@@ -322,6 +322,7 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
     <section className="pv-preview" aria-label="Preview">
       <header className="pv-preview-head">
         <div className="pv-preview-title"><strong title={file.path}>{name}</strong><small>{meta}</small></div>
+        <a className="pw-button" href={source.rawUrl(file.member, file.entry)} target="_blank" rel="noopener noreferrer">Open raw file</a>
         {pages > 1 && (
           <div className="pv-pager">
             <button type="button" className="pw-button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft size={15} aria-hidden="true" /> Prev</button>
@@ -337,11 +338,12 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
 /** File viewer: the files of a package or container as they sit, and a read-only preview of the selected one.
  * Inputs: a ViewerSource, a title and subtitle, the expected file count before the tree loads, and an optional close
  * callback. Effects: the source's tree, preview and raw reads only; nothing is copied or written. */
-export function StudioFileViewer({ source, title, subtitle, expected, onClose }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void }) {
+export function StudioFileViewer({ source, title, subtitle, expected, onClose, initialPath }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void; initialPath?: string }) {
   const tree = useQuery({ queryKey: [...source.key, "tree"], queryFn: ({ signal }) => source.tree(signal), staleTime: 60_000 });
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<ViewerFile | null>(null);
   const entries = useMemo(() => (tree.data?.entries ?? []) as ViewerFile[], [tree.data]);
+  const activeFile = selected ?? entries.find((entry) => entry.member === initialPath && !entry.entry) ?? null;
   const totals = useMemo(() => {
     const listed = new Set(entries.filter((entry) => entry.entry).map((entry) => entry.member));
     let files = 0, bytes = 0;
@@ -370,7 +372,7 @@ export function StudioFileViewer({ source, title, subtitle, expected, onClose }:
           </label>
           {tree.isPending ? <p className="studio-muted" role="status">Listing files…</p> : tree.error ? <PreviewError error={tree.error} /> : (
             <>
-              <FileTree entries={entries} filter={filter} selected={selected?.path ?? ""} onSelect={setSelected} />
+              <FileTree entries={entries} filter={filter} selected={activeFile?.path ?? ""} onSelect={setSelected} />
               {tree.data.truncated && <p className="studio-muted pv-note">Listing truncated; not every file or archive entry is shown.</p>}
               {tree.data.unreadable.length > 0 && (
                 <div className="pv-unreadable" role="status">
@@ -380,7 +382,7 @@ export function StudioFileViewer({ source, title, subtitle, expected, onClose }:
             </>
           )}
         </aside>
-        <FilePreview key={selected?.path ?? ""} source={source} file={selected} />
+        <FilePreview key={activeFile?.path ?? ""} source={source} file={activeFile} />
       </div>
       <p className="pv-footer studio-muted">Originals stay in B2 · read-only preview</p>
     </section>
@@ -397,4 +399,29 @@ export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClos
 export function StudioContainerFiles({ containerId, expected }: { containerId: string; expected?: number }) {
   const source = useMemo(() => containerSource(containerId), [containerId]);
   return <StudioFileViewer source={source} title="Container files" subtitle="Every file in this container, packaged or not" expected={expected} />;
+}
+
+/** Read-only viewer for one authorized vault file before any scan or container exists.
+ * Inputs: root ID and relative file path from the vault tree. Reads the same file handlers as package views;
+ * no catalog writes, source moves or discovery prerequisite. Archives expose their bounded member listing.
+ */
+export function StudioVaultFile({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
+  const source = useMemo<ViewerSource>(() => {
+    const rawUrl = (member: string, entry: string) => `${STUDIO_API_BASE}/vault/raw?${new URLSearchParams({ root, path: member, entry })}`;
+    return {
+      key: ["studio", "vault-file", root, path],
+      tree: (signal) => studioApi.vaultFileTree(root, path, signal),
+      preview: (member, entry, page, signal) => studioApi.vaultPreview(root, member, entry, page, signal) as Promise<ViewerPreview>,
+      raw: async (member, entry, signal) => {
+        const response = await fetch(rawUrl(member, entry), { credentials: "same-origin", signal });
+        if (!response.ok) {
+          const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+          throw new StudioApiError(response.status, typeof body?.detail === "string" ? body.detail : `Vault file request failed (${response.status})`);
+        }
+        return response.blob();
+      },
+      rawUrl,
+    };
+  }, [root, path]);
+  return <StudioFileViewer source={source} title={path.split("/").at(-1) ?? path} subtitle={`${root}/${path}`} initialPath={path} onClose={onClose} />;
 }

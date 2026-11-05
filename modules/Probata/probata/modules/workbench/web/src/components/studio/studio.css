@@ -176,3 +176,6 @@
 .studio-listing table { width: 100%; table-layout: auto; }
 .studio-listing .modified-column { white-space: nowrap; }
 @media (max-width: 1100px) { .studio-listing .modified-column { display: none; } }
+
+.studio-vault-types { display: flex; flex-wrap: wrap; gap: 0.5rem; border: 0; margin: 0; padding: 0; }
+.studio-vault-types legend { font-size: 0.75rem; margin-bottom: 0.25rem; }

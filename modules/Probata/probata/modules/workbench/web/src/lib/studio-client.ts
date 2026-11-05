@@ -137,6 +137,12 @@ export const studioApi = {
   /** List one folder of a root, subfolders first. Read-only, one directory read. */
   tree: (root: string, path: string, signal?: AbortSignal) =>
     studioRequest<StudioTreeListing>(`/tree?${new URLSearchParams({ root, path })}`, { signal }),
+  /** Inspect one authorized vault file or archive without a discovered package. */
+  vaultFileTree: (root: string, path: string, signal?: AbortSignal) =>
+    studioRequest<StudioPackageTree>(`/vault/tree?${new URLSearchParams({ root, path })}`, { signal }),
+  /** Preview an authorized vault file through the existing structured file handlers. */
+  vaultPreview: (root: string, path: string, entry: string, page: number, signal?: AbortSignal) =>
+    studioRequest<StudioTextPreview>(`/vault/preview?${new URLSearchParams({ root, path, entry, page: String(page) })}`, { signal }),
   /** Say whether catalog-first discovery is configured. */
   superindex: (signal?: AbortSignal) => studioRequest<StudioSuperindexStatus>("/superindex", { signal }),
   /** Scan a folder: from the Superindex with reassembly (`POST /reassemble`) or from the mount (`POST /scans`). Writes cs_* rows only. */

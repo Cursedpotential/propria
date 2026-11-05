@@ -12,6 +12,7 @@ import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { SourcesFrame } from "@/components/sources/sources-shell";
 import { STUDIO_KEY, studioApi, studioKeys, type StudioListing, type StudioScanResult } from "@/lib/studio-client";
+import { StudioVaultFile } from "./package-view";
 import { StudioContainerPanel } from "./container-panel";
 import { StudioFindingList } from "./findings";
 import { PackageTriageTable } from "./package-triage";
@@ -30,14 +31,18 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
   const navigate = useAppNavigate();
   const view = intakeView(params);
   const containerId = params.get(INTAKE_PARAMS.container);
+  const vaultFile = params.get(INTAKE_PARAMS.file);
+  const vaultRoot = params.get(INTAKE_PARAMS.root) ?? "";
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
-  const openContainer = (id: string) => void navigate.push(intakeWorkspaceHref(params, { [INTAKE_PARAMS.container]: id, [INTAKE_PARAMS.view]: "containers" }));
+  const openContainer = (id: string) => void navigate.push(intakeWorkspaceHref(params, { [INTAKE_PARAMS.container]: id, [INTAKE_PARAMS.view]: "containers", [INTAKE_PARAMS.file]: null }));
   const label = INTAKE_VIEWS.find((entry) => entry.id === view)?.label ?? "Discover";
 
   const centre = (
     <div className="studio-intake__centre">
       {showToolbar && <IntakeToolbar />}
-      {view === "discover" && <DiscoverScreen onOpenContainer={openContainer} />}
+      {view === "discover" && (vaultFile && vaultRoot
+        ? <StudioVaultFile key={`${vaultRoot}:${vaultFile}`} root={vaultRoot} path={vaultFile} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
+        : <DiscoverScreen onOpenContainer={openContainer} />)}
       {view === "containers" && (containerId
         ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button><StudioContainerPanel id={containerId} full /></div>
         : <ContainersScreen onOpenContainer={openContainer} />)}
@@ -84,14 +89,14 @@ function VaultTreePane() {
   const tree = useStudioTree(roots.data);
   const [name, setName] = useState("");
   const [showHidden, setShowHidden] = useState(false);
-  const [files, setFiles] = useState<"none" | "archives" | "all">("none");
-  const visibleTree = useMemo(() => filterVaultNodes(tree.tree, name, showHidden, files), [tree.tree, name, showHidden, files]);
+  const [types, setTypes] = useState({ folders: true, archives: true, files: true });
+  const visibleTree = useMemo(() => filterVaultNodes(tree.tree, name, showHidden, types), [tree.tree, name, showHidden, types]);
   const rootId = params.get(INTAKE_PARAMS.root) ?? "";
   const subpath = params.get(INTAKE_PARAMS.path) ?? "";
   const picked = !!rootId && params.has(INTAKE_PARAMS.path);
   const pick = (node: DremioNode) => void navigate.replace(intakeWorkspaceHref(params, {
     [INTAKE_PARAMS.root]: String(node.meta?.root ?? ""), [INTAKE_PARAMS.path]: String(node.meta?.path ?? ""),
-    [INTAKE_PARAMS.view]: null, [INTAKE_PARAMS.container]: null,
+    [INTAKE_PARAMS.view]: null, [INTAKE_PARAMS.container]: null, [INTAKE_PARAMS.file]: null,
   }));
   const rootsError = roots.isError ? `Couldn't list the scan roots: ${roots.error instanceof Error ? roots.error.message : "request failed"}` : undefined;
   return (
@@ -99,11 +104,12 @@ function VaultTreePane() {
       <div className="studio-vault-filters">
         <h3>Vault</h3>
         <input type="search" aria-label="Filter listed Vault names" placeholder="Filter listed names…" value={name} onChange={(event) => setName(event.target.value)} />
-        <select aria-label="Vault entry type" value={files} onChange={(event) => setFiles(event.target.value as typeof files)}>
-          <option value="none">Folders only</option>
-          <option value="archives">Folders and archives</option>
-          <option value="all">Folders and files</option>
-        </select>
+        <fieldset className="studio-vault-types">
+          <legend>Show entries</legend>
+          {(["folders", "archives", "files"] as const).map((type) => (
+            <label key={type}><input type="checkbox" checked={types[type]} onChange={(event) => setTypes((current) => ({ ...current, [type]: event.target.checked }))} /> {type[0].toUpperCase() + type.slice(1)}</label>
+          ))}
+        </fieldset>
         <label><input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} /> Show dot and underscore entries</label>
       </div>
       <ResourceTree
@@ -116,9 +122,17 @@ function VaultTreePane() {
         isNodeExpanded={tree.isExpanded}
         isNodeExpandable={(node) => node.meta?.kind !== "file"}
         formatIdFromNode={(node) => node.id}
-        selectedNodeId={picked ? studioNodeId(rootId, subpath) : undefined}
+        selectedNodeId={picked ? studioNodeId(rootId, params.get(INTAKE_PARAMS.file) ?? subpath) : undefined}
         handleSelectedNodeChange={(node, wasExpanded) => {
-          if (node.meta?.kind === "file") return;
+          if (node.meta?.kind === "file") {
+            const path = String(node.meta.path ?? "");
+            void navigate.replace(intakeWorkspaceHref(params, {
+              [INTAKE_PARAMS.root]: String(node.meta.root ?? ""),
+              [INTAKE_PARAMS.path]: path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "",
+              [INTAKE_PARAMS.file]: path, [INTAKE_PARAMS.view]: null, [INTAKE_PARAMS.container]: null,
+            }));
+            return;
+          }
           if (node.meta?.exists === false) return;
           pick(node);
           tree.toggle(node, wasExpanded);
@@ -231,7 +245,7 @@ function DiscoverScreen({ onOpenContainer }: { onOpenContainer: (id: string) => 
         <form className="studio-scan-form" onSubmit={(event) => { event.preventDefault(); if (picked) scan.mutate(); }}>
           <div className="studio-scan-form__intro">
             <ScanLine size={20} aria-hidden />
-            <div><h3>Selected folder</h3><p className="studio-mono">{picked ? scopeLabel(pickedRoot?.name ?? rootId, subpath) : "Click a folder in the tree"}</p></div>
+            <div><h3>Current folder</h3><p className="studio-mono">{picked ? scopeLabel(pickedRoot?.name ?? rootId, subpath) : "Click a folder in the tree"}</p></div>
           </div>
           <label>Provider detector
             <select value={provider} onChange={(event) => setProvider(event.target.value)}>

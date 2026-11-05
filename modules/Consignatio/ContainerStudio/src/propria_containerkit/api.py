@@ -67,6 +67,37 @@ def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, s
     return {str(k): str(v).rstrip("/") + "/" for k, v in obj.items() if str(v).strip("/")}
 
 
+def superindex_prefix(root_id: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> str | None:
+    """Resolve a configured catalog prefix for an authorized root or its expanded child.
+
+    Inputs: the requested root ID, resolved authorized mount roots and configured key prefixes.
+    Output: its exact prefix, or the nearest parent's prefix plus the matching relative folder;
+    None means no authorized mapping. Read-only. Use after resolve_scoped for folder scans.
+    Child inheritance requires both root-ID ancestry and matching mount paths, so an unrelated
+    root or a differently mounted alias cannot gain catalog access by sharing a name prefix.
+    """
+    from .preview import prefix_base
+
+    if root_id in prefixes and prefix_base(roots, root_id) is not None:
+        return prefixes[root_id]
+    if root_id not in roots:
+        return None
+    for parent_id in sorted(prefixes, key=len, reverse=True):
+        if not root_id.startswith(parent_id + "/"):
+            continue
+        relative = root_id[len(parent_id) + 1:]
+        parts = relative.split("/")
+        if any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts):
+            continue
+        base = prefix_base(roots, parent_id)
+        if base is None:
+            continue
+        expected = base.joinpath(*parts).resolve()
+        if expected == roots[root_id] and expected.is_relative_to(base):
+            return prefixes[parent_id] + relative + "/"
+    return None
+
+
 def location_identity(root_id: str, sub: str, *, recursive: bool = True) -> str:
     """Name a scanned folder by its place in the vault, the same whether it is read from the mount or the Superindex.
 
@@ -148,6 +179,13 @@ class TriageRequest(BaseModel):
 
 
 def configured_roots(environ: Mapping[str, str] | None = None) -> dict[str, Path]:
+    """Resolve configured source mounts, retaining wildcard bases and safe child aliases.
+
+    Input: CS_SCAN_ROOTS_JSON from the supplied environment or process environment.
+    Output: authorized root IDs and absolute resolved paths. Reads directory names only;
+    writes nothing. A wildcard base supports loose-file browsing while child aliases keep
+    existing deep links valid. Links outside that configured base are never authorized.
+    """
     env = environ if environ is not None else os.environ
     raw = env.get("CS_SCAN_ROOTS_JSON") or "{}"
     try:
@@ -160,21 +198,39 @@ def configured_roots(environ: Mapping[str, str] | None = None) -> dict[str, Path
     for name, value in obj.items():
         if not isinstance(name, str) or not isinstance(value, str) or not name.strip():
             raise ValueError("Invalid scan root name/path")
-        # A value ending in "/*" adds one root per immediate subfolder, named "<name>/<subfolder>", so a large
-        # tree (vault/v1) can be scanned one export folder at a time (owner, 2026-11-04).
+        # Wildcard child aliases preserve existing deep links; the base also exposes loose
+        # files (Sources workflow plan, owner 2026-11-05).
         expand = value.endswith("/*")
         path = Path(value[:-2] if expand else value).expanduser()
         if not path.is_absolute():
             raise ValueError("Scan roots must be absolute")
         path = path.resolve()
+        roots[name] = path
         if expand:
             if path.is_dir():
                 for child in sorted(path.iterdir(), key=lambda item: item.name.lower()):
-                    if child.is_dir():
-                        roots[f"{name}/{child.name}"] = child.resolve()
-        else:
-            roots[name] = path
+                    resolved_child = child.resolve()
+                    if child.is_dir() and resolved_child.is_relative_to(path):
+                        roots[f"{name}/{child.name}"] = resolved_child
     return roots
+
+
+def visible_scan_roots(roots: Mapping[str, Path]) -> dict[str, Path]:
+    """Return nonredundant browser roots without changing authorization or legacy aliases.
+
+    Input: resolved authorized roots. Output: roots with descendant aliases omitted only
+    when the same named location is reachable through a listed parent mount. No I/O or
+    mutations; separately configured mounts at different locations remain visible.
+    """
+    return {
+        root_id: path for root_id, path in roots.items()
+        if not any(
+            root_id.startswith(parent_id + "/")
+            and parent_path.joinpath(*root_id[len(parent_id) + 1:].split("/")) == path
+            and path.is_relative_to(parent_path)
+            for parent_id, parent_path in roots.items() if parent_id != root_id
+        )
+    }
 
 
 def resolve_scoped(roots: Mapping[str, Path], root_id: str, subpath: str = "") -> tuple[str, str, Path]:
@@ -294,6 +350,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     app = FastAPI(title="Container Studio Unit API", version="0.3.2a1", lifespan=lifespan,
         description="Read-only source scans, local SurrealDB working catalog and explicit platform handoff.")
 
+    from .vault_preview import vault_preview_router
+    app.include_router(vault_preview_router(roots))
+
     app.state.protected_paths = [str(value) for value in roots.values()] + [str(config.data_dir)]
     if config.embedded_path is not None:
         app.state.protected_paths.append(str(config.embedded_path))
@@ -318,8 +377,13 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     @app.get("/api/scan-roots")
     def scan_roots_list():
+        """List authorized browser mount choices once, with current availability.
+
+        No inputs. Returns root IDs, names and exists flags without database access or
+        source writes. Redundant child aliases stay authorized for existing deep links.
+        """
         return [{"id": key, "name": key, "exists": value.is_dir()}
-                for key, value in sorted(roots.items())]
+                for key, value in sorted(visible_scan_roots(roots).items())]
 
     @app.get("/api/tree")
     def tree(root: str, path: str = "", limit: int = Query(5000, ge=1, le=20000)):
@@ -378,7 +442,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         if not dsn:
             raise HTTPException(503, detail="Takeout part sets need the Superindex: set CS_SUPERINDEX_DSN or "
                                             "CS_SUPERINDEX_DSN_FILE (a read-only si login)")
-        prefix = superindex_prefixes().get(root_id)
+        prefix = superindex_prefix(root_id, roots, superindex_prefixes())
         if not prefix:
             raise HTTPException(409, detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)")
         base = prefix_base(roots, root_id)
@@ -454,7 +518,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             root_id, sub, folder = resolve_scoped(roots, request.root_id, request.subpath)
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
-        base = superindex_prefixes().get(root_id)
+        base = superindex_prefix(root_id, roots, superindex_prefixes())
         if not base:
             raise HTTPException(409, detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)")
         prefix = base + (sub + "/" if sub else "")
@@ -514,7 +578,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         if not dsn:
             raise HTTPException(503, detail="Catalog-first discovery needs CS_SUPERINDEX_DSN "
                                 "or CS_SUPERINDEX_DSN_FILE (a read-only si login)")
-        base = superindex_prefixes().get(root_id)
+        base = superindex_prefix(root_id, roots, superindex_prefixes())
         if not base:
             raise HTTPException(409, detail="No Superindex prefix configured for root " + root_id)
         prefix = base + sub + "/"

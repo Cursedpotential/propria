@@ -103,14 +103,33 @@ test("Vault filters shorten root labels, retain ancestry, and apply hidden and f
   const root = adapter.rootNode({ id: "vault-v1/Exports", name: "vault-v1/Exports", exists: true });
   const child = (name, kind) => adapter.entryNode({ name, kind, path: name }, "vault-v1/Exports", root);
   root.resources = [child(".hidden", "dir"), child("_scratch", "dir"), child("Takeout.zip", "file"), child("notes.txt", "file")];
-  const [folders] = adapter.filterVaultNodes([root], "", false, "none");
+  const [folders] = adapter.filterVaultNodes([root], "", false, { folders: true, archives: false, files: false });
   assert.equal(folders.name, "Exports");
   assert.equal(folders.id, root.id);
   assert.equal(folders.resources.length, 0);
-  const [archives] = adapter.filterVaultNodes([root], "takeout", false, "archives");
+  const [archives] = adapter.filterVaultNodes([root], "takeout", false, { folders: false, archives: true, files: false });
   assert.deepEqual(plain(archives.resources.map((entry) => entry.name)), ["Takeout.zip"]);
-  const [all] = adapter.filterVaultNodes([root], "", true, "all");
+  const [all] = adapter.filterVaultNodes([root], "", true, { folders: true, archives: true, files: true });
   assert.deepEqual(plain(all.resources.map((entry) => entry.name)), [".hidden", "_scratch", "Takeout.zip", "notes.txt"]);
+});
+
+test("Vault entry checkboxes allow all eight combinations and retain loaded navigation ancestry", () => {
+  const root = adapter.rootNode({ id: "vault", name: "vault", exists: true });
+  const child = (name, kind) => adapter.entryNode({ name, kind, path: name }, "vault", root);
+  const folder = child("Nested", "dir");
+  folder.resources = [child("inside.txt", "file")];
+  const empty = child("Empty", "dir");
+  empty.resources = [];
+  root.resources = [folder, empty, child("bundle.zip", "file"), child("notes.txt", "file")];
+  for (const folders of [false, true]) for (const archives of [false, true]) for (const files of [false, true]) {
+    const shown = adapter.filterVaultNodes([root], "", false, { folders, archives, files });
+    const names = shown[0]?.resources.map((node) => node.name) ?? [];
+    assert.equal(names.includes("bundle.zip"), archives);
+    assert.equal(names.includes("notes.txt"), files);
+    assert.equal(names.includes("Empty"), folders);
+    assert.equal(names.includes("Nested"), folders || files);
+    if (!folders && !archives && !files) assert.equal(shown.length, 0);
+  }
 });
 
 test("vault tree: roots are SOURCEs, folders FOLDERs, archives ARCHIVEs, files FILEs", () => {
@@ -121,6 +140,8 @@ test("vault tree: roots are SOURCEs, folders FOLDERs, archives ARCHIVEs, files F
     .map((entry) => adapter.entryNode(entry, "vault", root));
   assert.deepEqual(plain(kinds.map((node) => [node.type, node.fullPath.join("/"), node.meta.path])), [["FOLDER", "vault/v1", "v1"], ["ARCHIVE", "vault/+1906.zip", "+1906.zip"], ["FILE", "vault/a.txt", "a.txt"]]);
   assert.equal(adapter.studioNodeId("vault", "v1"), kinds[0].id);
+  for (const name of ["a.tar.bz2", "a.tbz2", "a.txz", "a.json.gz", "a.xz", "a.7z"]) assert.equal(adapter.isArchiveName(name), true);
+  assert.equal(adapter.isArchiveName("a.json"), false);
 });
 
 test("member tree groups paths into folders with file counts, folders first", () => {

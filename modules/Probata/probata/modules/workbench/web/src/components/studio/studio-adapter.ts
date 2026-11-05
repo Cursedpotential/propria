@@ -46,8 +46,8 @@ export function rootNode(root: StudioScanRoot): DremioNode {
   return { id: studioNodeId(root.id, ""), name: root.name, type: "SOURCE", fullPath: [root.name], state: { status: root.exists ? "good" : "bad" }, meta: { root: root.id, path: "", kind: "root", exists: root.exists } };
 }
 
-/** True for archive names the kit can list without extracting. */
-export function isArchiveName(name: string): boolean { return /\.(zip|tar|tgz|tar\.gz|7z)$/i.test(name); }
+/** True for supported archive/compression suffixes and recognized 7z files (raw fallback). */
+export function isArchiveName(name: string): boolean { return /\.(zip|tar|tgz|tbz2|txz|gz|bz2|xz|7z)$/i.test(name); }
 
 /** One folder or file of a root listing as a tree node: folders are FOLDER, archives ARCHIVE, the rest FILE. */
 export function entryNode(entry: StudioTreeEntry, root: string, parent: DremioNode): DremioNode {
@@ -55,18 +55,26 @@ export function entryNode(entry: StudioTreeEntry, root: string, parent: DremioNo
   return { id: studioNodeId(root, entry.path), name: entry.name, type, fullPath: [...parent.fullPath, entry.name], meta: { root, path: entry.path, kind: entry.kind, size: entry.size } };
 }
 
+/** Independent visible entry kinds; ancestor folders remain navigable for included descendants. */
+export interface VaultEntryFilters { folders: boolean; archives: boolean; files: boolean }
+
 /** Filter loaded Vault nodes without changing their IDs or scan paths.
- * Keeps ancestor folders for matches in opened branches. Hidden names stay excluded even during a name search.
+ * Keeps ancestor folders and unopened branches navigable for included file types. Hidden names stay
+ * excluded even during a name search. Inputs are the loaded tree and independent checkboxes; no I/O.
  */
 export function filterVaultNodes(
-  nodes: DremioNode[], name: string, showHidden: boolean, files: "none" | "archives" | "all",
+  nodes: DremioNode[], name: string, showHidden: boolean, types: VaultEntryFilters,
 ): DremioNode[] {
   const needle = name.trim().toLowerCase();
   function visible(node: DremioNode): DremioNode[] {
     const label = node.meta?.kind === "root" ? node.name.split("/").at(-1) || node.name : node.name;
     if (!showHidden && /^[._]/.test(label)) return [];
-    if (node.meta?.kind === "file" && (files === "none" || (files === "archives" && node.type !== "ARCHIVE"))) return [];
     const resources = node.resources?.flatMap(visible);
+    const isFile = node.meta?.kind === "file";
+    const included = isFile ? (node.type === "ARCHIVE" ? types.archives : types.files) : types.folders;
+    // Keep roots and ancestor folders as navigation when a file type is shown; loaded nonmatching folders disappear.
+    const navigation = !isFile && (types.archives || types.files) && (resources === undefined || !!resources.length);
+    if (!included && !navigation) return [];
     if (needle && !label.toLowerCase().includes(needle) && !resources?.length) return [];
     return [{ ...node, name: label, resources }];
   }
@@ -186,7 +194,7 @@ export const INTAKE_VIEWS = [
 ] as const;
 export type IntakeView = (typeof INTAKE_VIEWS)[number]["id"];
 /** URL parameters that hold the Intake mode's place, so a reload or a shared link returns to it. */
-export const INTAKE_PARAMS = { view: "studio_view", container: "studio_container", root: "studio_root", path: "studio_path" } as const;
+export const INTAKE_PARAMS = { view: "studio_view", container: "studio_container", root: "studio_root", path: "studio_path", file: "studio_file" } as const;
 
 /** Read the open Intake screen from the URL; an open container means the Containers screen. */
 export function intakeView(params: URLSearchParams): IntakeView {
