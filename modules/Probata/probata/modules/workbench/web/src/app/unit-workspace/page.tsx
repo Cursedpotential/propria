@@ -13,7 +13,7 @@ import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { CatalogMode } from "@/components/catalog/catalog-mode";
-import { IntakeMode } from "@/components/studio/intake-mode";
+import { IntakeMode, IntakeToolbar } from "@/components/studio/intake-mode";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
 import { SourcesCompactCard, SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
 import "./workspace.css";
@@ -47,7 +47,7 @@ function SourcesView({ onBack }: { onBack: () => void }) {
   useSourcesLive(true);
   /** Leaving the module drops its URL state, so a reload stays on the workspace grid. */
   const back = () => { void navigate.replace(intakeWorkspaceHref(params, Object.fromEntries(SOURCES_PARAMS.map((key) => [key, null])))); onBack(); };
-  return <SourcesModule mode={mode} onMode={setMode} onBack={back}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode />}</SourcesModule>;
+  return <SourcesModule mode={mode} onMode={setMode} onBack={back} toolbar={mode === "intake" ? <IntakeToolbar /> : undefined}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode showToolbar={false} />}</SourcesModule>;
 }
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [

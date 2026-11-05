@@ -137,7 +137,8 @@ test("triage filter and URL views", () => {
 
 test("the card's Intake mode is Workbench components, not an iframe or a second app", () => {
   const page = text("../src/app/unit-workspace/page.tsx");
-  assert.match(page, /<IntakeMode \/>/);
+  assert.match(page, /<IntakeMode showToolbar=\{false\} \/>/);
+  assert.match(page, /toolbar=\{mode === "intake" \? <IntakeToolbar \/>/, "the Intake tabs, counts and Scan folder sit in the Sources header");
   assert.doesNotMatch(page, /<iframe/);
   assert.match(page, /useSourcesLive\(true\)/, "the live stream runs while the expanded Sources module is mounted");
   assert.match(page, /<SourcesModule /, "the expanded card is the Sources module (header + three-pane frame)");
