@@ -164,6 +164,9 @@ services:
       CONTEXT_RETRIEVAL_PROFFER_VECTOR: ${CONTEXT_RETRIEVAL_PROFFER_VECTOR:-text_nim}
       CONTEXT_RETRIEVAL_AI_COLLECTION: ${CONTEXT_RETRIEVAL_AI_COLLECTION:-}
       CONTEXT_RETRIEVAL_AI_VECTOR: ${CONTEXT_RETRIEVAL_AI_VECTOR:-}
+      # CaseBible leg (2026-11-05): the Superindex's POST /chunks/search on CONTEXT_RETRIEVAL_INTAKE_URL,
+      # Postgres full-text + pgvector over this table (owner decision 2026-11-05; Weaviate was empty).
+      CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION: ${CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION:-si.si_chunk_text_20261015}
       # Parent verified live model metadata (three objects per collection)
       # and vector lengths on 2026-10-06: both IntakeCorpus.text_vector and
       # ProfferChunks20261002.text_nim use nemotron-3-embed-1b / 2048-d.

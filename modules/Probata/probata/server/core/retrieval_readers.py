@@ -33,14 +33,11 @@ from server.core.retrieval_ai import (
     ai_where,
 )
 from server.core.retrieval_casebible import (
-    CASEBIBLE_EMBED_DIMENSIONS,
-    CASEBIBLE_EMBED_MODEL,
-    CASEBIBLE_FIELDS,
     CASEBIBLE_MODES,
     CASEBIBLE_SCOPES,
     CASEBIBLE_VECTOR_NAME,
+    casebible_body,
     casebible_hits,
-    casebible_where,
 )
 from server.core.retrieval_composition import RetrievalLeg
 from server.core.retrieval_contracts import ReadHit, RetrievalRequest
@@ -71,6 +68,13 @@ def configured_name(value: str, *, collection: bool = False) -> str:
     pattern = r"[A-Z][A-Za-z0-9_]*" if collection else r"[A-Za-z_][A-Za-z0-9_]*"
     if re.fullmatch(pattern, value) is None:
         raise RuntimeError("context collection/vector is not configured")
+    return value
+
+
+def casebible_collection_name(value: str) -> str:
+    """Validate the server-allowlisted Postgres chunk table (schema.table, e.g. si.si_chunk_text_20261015); no I/O."""
+    if re.fullmatch(r"[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*", value) is None:
+        raise RuntimeError("CaseBible collection is not configured")
     return value
 
 
@@ -315,32 +319,26 @@ class ContextReaders:
         )
 
     async def casebible(self, request: RetrievalRequest) -> list[ReadHit]:
-        """Read active CaseBible chunks from an explicitly configured collection and preserve native source/version locators.
+        """Search CaseBible chunks through the Superindex's POST /chunks/search (Postgres full-text and pgvector).
 
-        Inputs are a bounded query and source/thread/path scope; output is cited CaseBible context. Effects are
-        Weaviate reads and query embedding only. Pick this for the native CaseBible chunk schema; no collection is
-        guessed, `active=true` is prefiltered, and an absent/unavailable collection fails instead of returning empty.
+        Inputs: a bounded query, mode keyword or hybrid, optional path_prefix. Output: cited CaseBible context with
+        the chunk's own source/document/version identity. Effects: one HTTP read of the Superindex (it embeds the
+        query itself for hybrid). The collection is server-allowlisted (CONTEXT_RETRIEVAL_CASEBIBLE_COLLECTION) and
+        checked against the response; an unavailable search fails the leg instead of returning empty.
         """
-        collection = configured_name(self.config.casebible_collection, collection=True)
-        vector_name = CASEBIBLE_VECTOR_NAME
-        if request.mode != "keyword":
-            _, model, dimensions = self.config.embedding_settings()
-            if model != CASEBIBLE_EMBED_MODEL or dimensions != CASEBIBLE_EMBED_DIMENSIONS:
-                raise RuntimeError("CaseBible query embedding does not match text_nim")
-        rows = await self.graphql(
-            request,
-            collection,
-            vector_name,
-            casebible_where(request.scope),
-            CASEBIBLE_FIELDS,
-            lexical_properties=None,
+        collection = casebible_collection_name(self.config.casebible_collection)
+        if request.mode == "vector":
+            raise ValueError("CaseBible search supports keyword and hybrid only")
+        mode = request.mode
+        if request.scope.requested_fields() - CASEBIBLE_SCOPES:
+            raise ValueError("CaseBible scope supports path_prefix only")
+        result = await self.post(
+            configured_origin(self.config.intake_url) + "/chunks/search",
+            casebible_body(request.query, mode, request.per_leg_limit, request.scope),
+            bearer_headers(self.config.intake_key_file),
+            request.leg_timeout_seconds,
         )
-        return casebible_hits(
-            collection,
-            rows,
-            mode=request.mode,
-            vector_name=vector_name if request.mode != "keyword" else None,
-        )
+        return casebible_hits(collection, result, mode=mode, limit=request.per_leg_limit)
 
     async def ai(self, request: RetrievalRequest) -> list[ReadHit]:
         """Read native AI chat content from its configured Weaviate collection.
@@ -415,11 +413,11 @@ class ContextReaders:
         }
 
     def casebible_capability(self) -> dict[str, Any]:
-        """Describe opt-in CaseBible configuration and schema-compatible modes without probing the collection or claiming coverage.
+        """Describe the CaseBible leg's configuration without probing the Superindex or claiming coverage.
 
-        Inputs are server environment settings; output distinguishes unconfigured, incomplete, and configured state.
-        No network or index operation occurs. Pick this capability before exposing modes; collection absence at query
-        time remains a leg failure, while a valid collection returning zero active rows is a successful empty result.
+        Inputs: server settings (the collection allowlist and the Superindex origin). Output: unconfigured, invalid
+        or configured, with modes keyword and hybrid (the Superindex embeds hybrid queries itself). No I/O. A search
+        that fails at query time is a leg failure; zero hits is a successful empty result.
         """
         base = {
             "configured_modes": [],
@@ -432,21 +430,13 @@ class ContextReaders:
         if not self.config.casebible_collection.strip():
             return {"state": "unconfigured", **base}
         try:
-            configured_name(self.config.casebible_collection, collection=True)
-            configured_origin(self.config.weaviate_url)
+            casebible_collection_name(self.config.casebible_collection)
+            configured_origin(self.config.intake_url)
         except RuntimeError:
             return {"state": "invalid_configuration", **base}
-        modes = ["keyword"]
-        try:
-            _, model, dimensions = self.config.embedding_settings()
-            if model == CASEBIBLE_EMBED_MODEL and dimensions == CASEBIBLE_EMBED_DIMENSIONS:
-                modes.extend(("hybrid", "vector"))
-        except RuntimeError:
-            pass
         return {
             "state": "configured",
             **base,
-            "configured_modes": modes,
-            "vector_name": CASEBIBLE_VECTOR_NAME if len(modes) > 1 else None,
-            "vector_dimensions": CASEBIBLE_EMBED_DIMENSIONS if len(modes) > 1 else None,
+            "configured_modes": sorted(CASEBIBLE_MODES),
+            "vector_name": CASEBIBLE_VECTOR_NAME,
         }

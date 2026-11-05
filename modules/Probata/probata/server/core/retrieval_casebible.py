@@ -1,112 +1,80 @@
-"""Adapt active CaseBible Weaviate chunks to exact context citations without changing their source identity.
+"""Adapt CaseBible chunk hits from the Superindex's Postgres search to exact context citations.
 
-Inputs are rows from the configured CaseBible chunk collection and query mode; output retains the original
-Weaviate object, source/document/version IDs, source SHA-1, chunk-text hash and source locators. No I/O or
-indexing occurs. Use this adapter for the native CaseBible chunk schema, not IntakeCorpus or Proffer chunks.
-Byline: Codex · GPT-6.1-Sol · 2026-10-06.
+Byline: Codex · GPT-6.1-Sol · 2026-10-06 (Weaviate adapter); Claude Code · Opus 5.5 · 2026-11-05 (moved to the
+Superindex's POST /chunks/search over si.si_chunk_text_20261015, owner decision 2026-11-05: full-text search and
+pgvector replace the empty Weaviate collection; plan D7: the Workbench talks to the Superindex for search).
+
+Inputs are the /chunks/search response and the requested mode; output keeps the chunk's own source/document/version
+identity, SHA-1 source fingerprint, chunk-text hash and character offsets. No I/O happens here.
 """
 
 from __future__ import annotations
 
-import json
 from typing import Any, Literal
 
-from server.core.retrieval_adapters import weaviate_score
 from server.core.retrieval_contracts import ReadHit, RetrievalScope
 
 CASEBIBLE_VECTOR_NAME = "text_nim"
-CASEBIBLE_EMBED_MODEL = "nvidia/nemotron-3-embed-1b"
-CASEBIBLE_EMBED_DIMENSIONS = 2048
-CASEBIBLE_FIELDS = (
-    "text source_id version_id document_id content_hash sha1 chunk_index chunk_ordinal "
-    "char_start char_end record_kind thread_id vault_key member_path catalog_path filename "
-    "chunker_version resolution origin_system active"
-)
-CASEBIBLE_MODES = frozenset({"keyword", "hybrid", "vector"})
-CASEBIBLE_SCOPES = frozenset({"source_id", "thread_id", "path_prefix"})
+CASEBIBLE_MODES = frozenset({"keyword", "hybrid"})
+CASEBIBLE_SCOPES = frozenset({"path_prefix"})
+LOCATOR_FIELDS = ("version_id", "sha1", "vault_key", "catalog_path", "filename", "char_start", "char_end", "resolution")
 
 
-def casebible_where(scope: RetrievalScope) -> str:
-    """Build only native CaseBible pre-ranking filters; input is typed scope, output is Weaviate GraphQL syntax, no I/O.
+def casebible_body(query: str, mode: Literal["keyword", "hybrid"], limit: int, scope: RetrievalScope) -> dict[str, Any]:
+    """Build the /chunks/search request; input is a validated query, mode, limit and scope, output is JSON, no I/O.
 
-    `active` is always required; source/thread/path filters use existing scalar properties. Pick this filter builder
-    for CaseBible chunks so inactive versions cannot rank and locator scopes are never applied post-search.
+    Only ``path_prefix`` narrows the search (the Postgres copy has no thread column; every chunk shares one
+    source). Wildcards are refused rather than passed through.
     """
-    operands = ['{path: ["active"], operator: Equal, valueBoolean: true}']
-    if scope.source_id:
-        operands.append(f'{{path: ["source_id"], operator: Equal, valueText: {_graphql_string(scope.source_id)}}}')
-    if scope.thread_id:
-        operands.append(f'{{path: ["thread_id"], operator: Equal, valueText: {_graphql_string(scope.thread_id)}}}')
+    body: dict[str, Any] = {"query": query, "mode": mode, "limit": limit}
     if scope.path_prefix:
         if any(wildcard in scope.path_prefix for wildcard in ("*", "?")):
-            raise ValueError("CaseBible path_prefix wildcards are unsupported by Weaviate Like")
-        operands.append(
-            f'{{path: ["vault_key"], operator: Like, valueText: {_graphql_string(scope.path_prefix + "*")}}}'
-        )
-    if len(operands) == 1:
-        return operands[0]
-    return "{operator: And, operands: [" + ", ".join(operands) + "]}"
-
-
-def _graphql_string(value: str) -> str:
-    """JSON-quote one GraphQL string value; input is a validated identifier/prefix, output cannot alter query syntax."""
-    return json.dumps(value, ensure_ascii=True)
+            raise ValueError("CaseBible path_prefix wildcards are unsupported")
+        body["path_prefix"] = scope.path_prefix
+    return body
 
 
 def casebible_hits(
     collection: str,
-    rows: list[dict[str, Any]],
+    result: dict[str, Any],
     *,
-    mode: Literal["keyword", "hybrid", "vector"],
-    vector_name: str | None,
+    mode: Literal["keyword", "hybrid"],
+    limit: int,
 ) -> list[ReadHit]:
-    """Convert native CaseBible rows to cited hits without guessing a version or locator; perform no I/O.
+    """Convert /chunks/search hits to cited hits without guessing identity; perform no I/O.
 
-    Inputs are the configured collection, bounded GraphQL rows, actual mode and named vector. Output preserves the
-    Weaviate ID, source/document/version identity, SHA-1 source fingerprint, SHA-256 chunk hash and byte locators.
-    Pick this over `proffer_hits` for CaseBible's `source_id`/`version_id` schema. Missing identity fails the leg.
+    Inputs: the allowlisted collection, the response, the requested mode and the leg limit. Output: one ReadHit per
+    hit with source_id, document_id, chunk_index, content_hash and a locator holding version_id, sha1, vault_key,
+    catalog_path, filename and character offsets. A hit without source, document, version or content hash fails the
+    leg, as does a response from a different collection or longer than the limit.
     """
+    if result.get("collection") != collection:
+        raise ValueError("CaseBible collection differs from the server allowlist")
+    rows = result.get("hits")
+    if not isinstance(rows, list) or len(rows) > limit:
+        raise ValueError("invalid CaseBible result list")
     hits = []
     for row in rows:
-        if row.get("active") is not True:
-            raise ValueError("CaseBible returned an inactive chunk")
         source_id = _required_text(row, "source_id")
         document_id = _required_text(row, "document_id")
         version_id = _required_text(row, "version_id")
         content_hash = _required_text(row, "content_hash")
-        additional = row["_additional"]
-        locator = {
-            key: str(row[key])
-            for key in (
-                "version_id",
-                "sha1",
-                "vault_key",
-                "member_path",
-                "catalog_path",
-                "filename",
-                "chunk_ordinal",
-                "char_start",
-                "char_end",
-                "chunker_version",
-                "resolution",
-                "origin_system",
-            )
-            if row.get(key) is not None and row[key] != ""
-        }
+        object_id = _required_text(row, "object_id")
+        locator = {key: str(row[key]) for key in LOCATOR_FIELDS if row.get(key) is not None and row[key] != ""}
         locator["version_id"] = version_id
+        chunk_index = row.get("chunk_index")
         hits.append(
             ReadHit(
-                text=row["text"],
-                score=weaviate_score(additional, mode),
+                text=_required_text(row, "text"),
+                score=float(row["score"]),
                 citation={
                     "collection": collection,
-                    "object_id": additional["id"],
+                    "object_id": object_id,
                     "source_id": source_id,
                     "document_id": document_id,
-                    "chunk_index": row["chunk_index"],
-                    "thread_id": row.get("thread_id") or None,
+                    "chunk_index": chunk_index if isinstance(chunk_index, int) else None,
                     "content_hash": content_hash,
-                    "vector_name": vector_name if mode != "keyword" else None,
+                    "vector_name": CASEBIBLE_VECTOR_NAME if mode == "hybrid" else None,
                     "record_kind": row.get("record_kind") or None,
                     "locator": locator,
                 },
@@ -116,7 +84,7 @@ def casebible_hits(
 
 
 def _required_text(row: dict[str, Any], field: str) -> str:
-    """Require a nonblank native identity field; input is one provider row, output is its unchanged string value."""
+    """Require a nonblank identity field; input is one hit, output is its unchanged string value."""
     value = row.get(field)
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"CaseBible chunk is missing {field}")
