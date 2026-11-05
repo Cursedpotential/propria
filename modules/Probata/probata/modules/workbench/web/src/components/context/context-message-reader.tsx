@@ -33,6 +33,7 @@ const categories = [
 function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: ReaderProps) {
   const identity = [selection.unit_id, selection.occurrence_id, selection.version_id, selection.generation_id ?? null];
   const source = useContextSource(selection);
+  const humanMessages = source.data?.source?.source_kind === "human_messaging";
   const [mode, setMode] = useState<"original" | "ingested" | "both">(selection.generation_id ? "both" : "original");
   const generation = useQuery({
     queryKey: ["context-reader", ...identity, "generation"],
@@ -67,6 +68,7 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
     && [body(record), speaker(record), record.kind, record.native_id].some(value => value.toLocaleLowerCase().includes(term)),
   );
   const loadedSelection = visible.find(record => record.ordinal === ordinal);
+  const pinnedSelection = loaded.find(record => record.ordinal === ordinal);
   const selectedRecord = useQuery({
     queryKey: ["context-reader", ...identity, "selected-record", ordinal],
     queryFn: async ({ signal }) => {
@@ -76,10 +78,12 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
       return record;
     },
     enabled: mode !== "original" && !!selection.generation_id && ordinal !== undefined &&
-      !records.isPending && !loaded.some(record => record.ordinal === ordinal),
+      !records.isPending && !pinnedSelection,
     retry: false, gcTime: 0,
   });
-  const inspected = loadedSelection ?? selectedRecord.data ?? (ordinal === undefined || !!term || !!branch || kind !== "all" ? visible[0] : undefined);
+  const inspected = humanMessages && ordinal !== undefined
+    ? pinnedSelection ?? selectedRecord.data
+    : loadedSelection ?? selectedRecord.data ?? (ordinal === undefined || !!term || !!branch || kind !== "all" ? visible[0] : undefined);
   const error = source.error || generation.error || records.error;
   const warnings = [...new Set([
     ...(source.data?.warnings ?? []),
@@ -90,16 +94,16 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
   return <section className="context-reader grid min-w-0 gap-4 bg-background p-4 text-foreground md:p-6" aria-label="Source reader">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
       <div className="min-w-0">
-        <p className="text-xs font-medium text-muted-foreground">Source reader</p>
+        <p className="text-xs font-medium text-muted-foreground">{humanMessages ? "Messages" : "Source reader"}</p>
         <h2 className="break-words text-lg font-semibold">{String(contextSourceTitle(source.data, source.data ? sourceFilename(source.data.source) : undefined))}</h2>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" aria-expanded={showMetadata} onClick={() => setShowMetadata(!showMetadata)}>Metadata</Button>
-        <Button asChild size="sm" variant="outline"><a href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original file</a></Button>
+        <Button asChild size="sm" variant="outline"><a href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">{humanMessages ? "Open original" : "Open original file"}</a></Button>
       </div>
     </header>
     {selection.generation_id && <div className="flex flex-wrap gap-2" role="group" aria-label="Reader mode">
-      {([["original", "Original file"], ["ingested", "Ingested view"], ["both", "Side by side"]] as const).map(([value, label]) =>
+      {([["original", humanMessages ? "Original" : "Original file"], ["ingested", humanMessages ? "Readable" : "Ingested view"], ["both", humanMessages ? "Twin" : "Side by side"]] as const).map(([value, label]) =>
         <Button key={value} size="sm" variant={mode === value ? "default" : "outline"} aria-pressed={mode === value} onClick={() => setMode(value)}>{label}</Button>
       )}
     </div>}
@@ -117,21 +121,21 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
     {warnings.length > 0 && <ul role="status" className="list-disc rounded border border-amber-600/50 py-2 pl-7 text-xs">
       {warnings.map(warning => <li key={warning}>{warning}</li>)}
     </ul>}
-    <div className={mode === "both" ? "context-reader-pair grid min-w-0 gap-4" : "grid min-w-0 gap-4"}>
+    <div className={`grid min-w-0 gap-4${mode === "both" ? humanMessages ? " lg:grid-cols-2" : " context-reader-pair" : ""}`}>
       {mode !== "original" && selection.generation_id && <div className="grid min-w-0 content-start gap-3 rounded border bg-card p-4">
-      <h3 className="text-sm font-semibold">Ingested conversation</h3>
+      <h3 className="text-sm font-semibold">{humanMessages ? "Readable messages" : "Ingested conversation"}</h3>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-44 flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-muted-foreground" />
           <Input type="search" aria-label="Find in loaded records" className="pl-9" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find in loaded records" />
         </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Record category">
+        {!humanMessages && <div className="flex flex-wrap gap-1" role="group" aria-label="Record category">
           {categories.map(category => <Button key={category.value} size="sm" variant={kind === category.value ? "default" : "outline"}
             aria-pressed={kind === category.value} onClick={() => setKind(category.value)}>{category.label}</Button>)}
           {branches.length > 1 && <Button size="sm" variant="outline" aria-expanded={showBranches} onClick={() => setShowBranches(!showBranches)}>
             {branch ? `Branch ${branches.indexOf(branch) + 1}` : "Branches"}
           </Button>}
-        </div>
+        </div>}
         <div className="flex gap-1" role="group" aria-label="Reading view">
           <Button size="sm" variant={view === "conversation" ? "default" : "outline"} aria-pressed={view === "conversation"} onClick={() => setView("conversation")}>Conversation</Button>
           <Button size="sm" variant={view === "table" ? "default" : "outline"} aria-pressed={view === "table"} onClick={() => setView("table")}>Table</Button>
@@ -169,12 +173,61 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
         </Button>
       </div>}
       {selectedRecord.isError && <p role="alert" className="text-sm">{selectedRecord.error.message}</p>}
-      {inspected && <RecordInspector key={inspected.ordinal} record={inspected} selection={selection} />}
+      {inspected && (humanMessages
+        ? <MessageRecordInspector record={inspected} selection={selection} />
+        : <RecordInspector key={inspected.ordinal} record={inspected} selection={selection} />)}
       </div>}
       {mode !== "ingested" && source.data && <ContextOriginalPreview selection={selection}
         source={source.data.source} parserId={generation.data?.generation.parser_id} />}
     </div>
   </section>;
+}
+
+/** Compare two representations of one retained message using its original record locator. */
+function MessageRecordInspector({ record, selection }: { record: ContextRecord; selection: ContextSelection }) {
+  const [view, setView] = useState<"original" | "json" | "twin">("json");
+  const { native, locator, warning, ...normalized } = record;
+  const exactLocation = !warning && locator.kind === "sbv_source_position";
+  const retained = exactLocation ? sourcePreview(record) : null;
+  const hasArtifact = exactLocation && object(object(native.sbv_record).RawLocator).StorageClass === "surrealfs_chunked";
+  const raw = useQuery({
+    queryKey: ["context-reader", selection, record.ordinal, "original-record"],
+    queryFn: ({ signal }) => readContextRecordOriginal(selection, record.ordinal, signal),
+    enabled: view !== "json" && hasArtifact && !retained,
+    retry: false,
+    gcTime: 0,
+  });
+
+  return <aside className="min-w-0 rounded border" aria-label="Selected message">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+      <div>
+        <h4 className="text-sm font-semibold">{recordSender(record)}</h4>
+        <time className="text-xs text-muted-foreground" dateTime={record.occurred_at ?? undefined}>{recordTime(record)}</time>
+      </div>
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Message record preview">
+        {([["original", "Original"], ["json", "JSON"], ["twin", "Twin"]] as const).map(([value, label]) =>
+          <Button key={value} size="sm" variant={view === value ? "default" : "outline"}
+            aria-pressed={view === value} onClick={() => setView(value)}>{label}</Button>)}
+      </div>
+    </header>
+    {warning && <p role="status" className="px-4 pt-3 text-xs">{warning}</p>}
+    <div className={view === "twin" ? "grid gap-3 p-4 sm:grid-cols-2" : "grid gap-3 p-4"}>
+      {view !== "json" && <section className="min-w-0 space-y-2" aria-label="Original message record">
+        <h5 className="text-sm font-semibold">Original record</h5>
+        {retained ? <><p className="text-xs text-muted-foreground">{retained.label}</p><RecordText text={retained.text} /></>
+          : hasArtifact ? <>
+            {raw.isPending && <p role="status" className="text-sm">Reading the original record…</p>}
+            {raw.isError && <div role="alert"><p className="text-sm">{raw.error.message}</p><Button size="sm" variant="outline" onClick={() => void raw.refetch()}>Retry</Button></div>}
+            {raw.data && <><RecordText text={raw.data.content} />{raw.data.truncated && <p className="text-xs">Showing the first 256 KiB.</p>}</>}
+          </> : <p className="text-sm text-muted-foreground">The original record is unavailable for this message. You can still open the original file.</p>}
+        {hasArtifact && <a className="text-sm text-primary underline" href={contextRecordOriginalUrl(selection, record.ordinal)}>Download source record</a>}
+      </section>}
+      {view !== "original" && <section className="min-w-0 space-y-2" aria-label="Normalized message record">
+        <h5 className="text-sm font-semibold">Normalized JSON</h5>
+        <JsonPreview value={{ ...normalized, locator }} />
+      </section>}
+    </div>
+  </aside>;
 }
 
 function RecordInspector({ record, selection }: { record: ContextRecord; selection: ContextSelection }) {
