@@ -62,7 +62,7 @@ def _export_chunks(out: Path, docs: Path, snapshot: Path, chunks: Path) -> None:
                    COALESCE(d.title, c.title) AS title,
                    COALESCE(d.short_summary, c.short_summary) AS short_summary,
                    c.chunk_ordinal, c.char_start, c.char_end, c.chunk_kind, c.text,
-                   c.indexed_at, '{snapshot.parent.name}' AS snapshot
+                   c.indexed_at, '{snapshot.parent.name}' AS snapshot, c.source_id, c.sha1
             FROM read_parquet('{_posix(chunks)}', union_by_name = true) c
             JOIN read_parquet('{_posix(docs)}') d USING (document_id, version_id, artifact_id)
         ) TO '{_posix(out / "chunk_text.parquet")}' (FORMAT parquet, COMPRESSION zstd)"""

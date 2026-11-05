@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS si.si_chunk_text_20261015 (
     indexed_at     timestamptz,
     snapshot       text NOT NULL
 );
+-- Source identity for Workbench citations (added 2026-11-05 after the first load; backfilled from
+-- the same chunk Parquet by si_chunk_text_identity_20261105.py).
+ALTER TABLE si.si_chunk_text_20261015 ADD COLUMN IF NOT EXISTS source_id text;
+ALTER TABLE si.si_chunk_text_20261015 ADD COLUMN IF NOT EXISTS sha1 text;
 
 -- The exact float32 vectors; the ANN index (step 3) is on a half-precision cast because pgvector
 -- indexes vector only up to 2,000 dimensions (halfvec up to 4,000).

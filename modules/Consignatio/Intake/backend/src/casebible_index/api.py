@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .catalog_source import catalog_dsn
 from .chunk_search import (
+    ChunkHit,
     ChunkSearchError,
     ChunkSearchRequest,
     ChunkSearchResponse,
@@ -40,6 +41,8 @@ from .message_search import (
 )
 from .models import LakeQueryRequest, SearchRequest, SearchResponse
 from .nim import NimClient, NimError
+from .pg_search import CHUNKS as PG_CHUNKS
+from .pg_search import PgSearchError, search_chunks_pg
 from .projections.runtime import connect_graph
 from .projections.surreal import (
     GraphOccurrenceProjectionError,
@@ -121,6 +124,74 @@ class GraphOccurrenceResolveResponse(BaseModel):
 
 
 log = logging.getLogger(__name__)
+
+
+async def _chunks_search_postgres(
+    config: Settings, dsn: str, request: ChunkSearchRequest
+) -> ChunkSearchResponse:
+    """Serve /chunks/search from Postgres: keyword lists, plus the vector list in hybrid mode.
+
+    Inputs: settings, catalog DSN, the validated request (hybrid needs slot text_nim, the only
+    vectors stored in Postgres; ``record_kind`` filters on the chunk kind). Output:
+    ChunkSearchResponse whose ``collection`` names the Postgres table. Side effects: one query
+    embedding (hybrid) and one read-only query.
+    """
+    vector = None
+    if request.mode == "hybrid":
+        if request.slot != "text_nim":
+            raise ValueError("Only the text_nim slot is stored in Postgres; use mode=keyword")
+        api_key = get_secret("NVIDIA_API_KEY")
+        if not api_key:
+            raise ValueError("NVIDIA_API_KEY is not configured")
+        async with NimClient(
+            api_key=api_key,
+            base_url=config.nim_base_url,
+            embed_model=config.embed_model,
+            summary_model=config.summary_model,
+            dimensions=config.embed_dimensions,
+            timeout_seconds=config.timeout_seconds,
+            max_retries=config.max_retries,
+            max_concurrency=config.max_concurrency,
+        ) as client:
+            vector = await client.embed_query(request.query)
+    kind = {"conversation_chunk": "conversation", "document_chunk": "document"}.get(
+        request.record_kind or ""
+    )
+    hits = await asyncio.to_thread(
+        search_chunks_pg,
+        dsn,
+        request.query,
+        vector,
+        limit=request.limit,
+        path_prefix=request.path_prefix,
+        chunk_kind=kind,
+    )
+    return ChunkSearchResponse(
+        query=request.query,
+        collection=PG_CHUNKS,
+        slot="text_nim" if vector is not None else None,
+        hits=[
+            ChunkHit(
+                object_id=str(hit.row["chunk_id"]),
+                score=hit.score,
+                text=str(hit.row.get("text") or ""),
+                record_kind=str(hit.row.get("chunk_kind") or ""),
+                vault_key=str(hit.row.get("vault_key") or ""),
+                catalog_path=str(hit.row.get("relative_path") or ""),
+                filename=str(hit.row.get("filename") or ""),
+                document_id=str(hit.row.get("document_id") or ""),
+                content_hash=str(hit.row.get("content_hash") or ""),
+                chunk_index=int(hit.row.get("chunk_ordinal") or 0),
+                resolution=str(hit.row.get("resolution") or ""),
+                source_id=str(hit.row.get("source_id") or ""),
+                version_id=str(hit.row.get("version_id") or ""),
+                sha1=str(hit.row.get("sha1") or ""),
+                char_start=hit.row.get("char_start"),
+                char_end=hit.row.get("char_end"),
+            )
+            for hit in hits
+        ],
+    )
 
 
 @asynccontextmanager
@@ -446,9 +517,19 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         """Search the chunks published by the automatic index cycle.
 
         Inputs: bounded query, mode and vector slot. Output: matching chunks or HTTP 503.
-        Side effects: query embedding and Weaviate reads. Pick this for indexed text chunks.
+        Side effects: with the catalog DSN set, one query embedding (hybrid) and one read-only
+        Postgres query (full-text plus pgvector, fused; owner 2026-11-05); otherwise the earlier
+        Weaviate reads. Pick this for indexed text chunks.
         """
         config = lake()
+        dsn = catalog_dsn()
+        if dsn:
+            try:
+                return await _chunks_search_postgres(config, dsn, request)
+            except (PgSearchError, NimError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=503, detail="Chunk search unavailable: " + type(exc).__name__
+                ) from None
         try:
             collection = (
                 os.getenv("INTAKE_CHUNK_COLLECTION", "").strip() or "CaseBibleChunks20261002"

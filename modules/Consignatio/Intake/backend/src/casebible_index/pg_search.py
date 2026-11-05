@@ -36,8 +36,10 @@ _EN = "to_tsvector('english', c.text)"
 _SIMPLE = "to_tsvector('simple', c.text)"
 _COLUMNS = (
     "chunk_id",
+    "source_id",
     "document_id",
     "version_id",
+    "sha1",
     "content_hash",
     "relative_path",
     "vault_key",

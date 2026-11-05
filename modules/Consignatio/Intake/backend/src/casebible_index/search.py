@@ -7,10 +7,13 @@ from pathlib import Path
 
 import duckdb
 
+from .catalog_source import catalog_dsn
 from .config import Settings
 from .embed_stage import vectors_dir
 from .models import SearchHit, SearchResponse
 from .nim import NimClient
+from .pg_search import CHUNKS as PG_CHUNKS
+from .pg_search import search_chunks_pg
 from .snapshots import newest_snapshot
 from .summaries import documents_relation
 
@@ -53,6 +56,16 @@ class SemanticSearcher:
         path_prefix: str | None = None,
         hybrid: bool = True,
     ) -> SearchResponse:
+        dsn = catalog_dsn()
+        if dsn:
+            return await self._search_postgres(
+                dsn,
+                query,
+                limit=limit,
+                document_type=document_type,
+                path_prefix=path_prefix,
+                hybrid=hybrid,
+            )
         snapshot = newest_snapshot(self.settings.output_dir)
         if snapshot is None:
             raise FileNotFoundError("No active index snapshot exists; run `casebible-index index`")
@@ -92,6 +105,55 @@ class SemanticSearcher:
             model=self.settings.embed_model,
             snapshot=str(snapshot),
             hits=hits[:limit],
+        )
+
+    async def _search_postgres(
+        self,
+        dsn: str,
+        query: str,
+        *,
+        limit: int,
+        document_type: str | None,
+        path_prefix: str | None,
+        hybrid: bool,
+    ) -> SearchResponse:
+        """Search the Postgres copy (owner 2026-11-05: full-text search plus pgvector).
+
+        Inputs: catalog DSN, query, limit, filters and ``hybrid`` (keyword and vector lists fused;
+        False = vector list only). Output: the same SearchResponse shape as the Parquet path, with
+        ``score`` the reciprocal-rank fusion, ``semantic_score`` the cosine similarity (0 when only
+        the keyword list found it) and ``lexical_score`` the 0..1 ts_rank_cd. ``snapshot`` names
+        the loaded snapshot. Side effects: one query embedding and one read-only transaction.
+        """
+        vector = await self.nim_client.embed_query(query)
+        hits = await asyncio.to_thread(
+            search_chunks_pg,
+            dsn,
+            query,
+            vector,
+            limit=limit,
+            path_prefix=path_prefix,
+            document_type=document_type,
+            use_keyword=hybrid,
+        )
+        snapshot = str(hits[0].row.get("snapshot") or "") if hits else ""
+        return SearchResponse(
+            query=query,
+            model=self.settings.embed_model,
+            snapshot=f"postgres:{PG_CHUNKS}" + (f"@{snapshot}" if snapshot else ""),
+            hits=[
+                SearchHit(
+                    score=hit.score,
+                    semantic_score=hit.semantic if hit.semantic is not None else 0.0,
+                    lexical_score=hit.lexical,
+                    **{
+                        k: ("" if v is None and k != "document_date" else v)
+                        for k, v in hit.row.items()
+                        if k in SearchHit.model_fields and k not in ("score",)
+                    },
+                )
+                for hit in hits
+            ],
         )
 
     def _query_chunks(

@@ -34,7 +34,7 @@ CHUNK_COLUMNS = (
     "chunk_id", "document_id", "version_id", "artifact_id", "content_hash", "relative_path",
     "vault_key", "resolution", "filename", "document_type", "document_date", "title",
     "short_summary", "chunk_ordinal", "char_start", "char_end", "chunk_kind", "text",
-    "indexed_at", "snapshot",
+    "indexed_at", "snapshot", "source_id", "sha1",
 )
 PG_EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
 COPY_HEADER = b"PGCOPY\n\xff\r\n\x00" + struct.pack("!ii", 0, 0)

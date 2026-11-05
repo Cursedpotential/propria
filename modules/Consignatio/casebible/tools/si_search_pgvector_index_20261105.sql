@@ -8,7 +8,10 @@
 \set ON_ERROR_STOP on
 \timing on
 SET maintenance_work_mem = '3GB';
-SET max_parallel_maintenance_workers = 4;
+-- No parallel workers: a parallel HNSW build allocates its graph in dynamic shared memory, and
+-- casebible-pg's /dev/shm is 64 MB ("could not resize shared memory segment ... No space left").
+-- A single-process build uses maintenance_work_mem instead.
+SET max_parallel_maintenance_workers = 0;
 
 -- Full text, both configurations (owner 03:02): 'english' stems, 'simple' keeps names and rare
 -- spellings as written. Search queries both and merges.

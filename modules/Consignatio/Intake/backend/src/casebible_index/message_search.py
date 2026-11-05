@@ -294,7 +294,10 @@ async def search_messages(
 # already live in the Superindex catalog with a GIN index on to_tsvector('english', body); no
 # message vectors were stored outside the emptied Weaviate collections, so this is full-text only.
 PG_MESSAGES = "si.si_comm_events_20260918"
-_PG_FTS = "to_tsvector('english', COALESCE(body, ''))"
+# 'english' (stemmed) and 'simple' (names and spellings as written), each with a GIN index; owner
+# 2026-11-05 03:02 EST: query both and merge.
+_PG_EN = "to_tsvector('english', COALESCE(body, ''))"
+_PG_SIMPLE = "to_tsvector('simple', COALESCE(body, ''))"
 _PG_COLUMNS = (
     "dedup_key, n_sources, sort_ts::text, source_format, event_kind, record_kind, "
     "conversation_title, conversation_id, sender, recipients, participants, direction, "
@@ -320,14 +323,15 @@ def pg_messages_sql(request: MessageSearchRequest) -> str:
     """Build the read-only full-text query for one request (values quoted, never interpolated raw).
 
     Inputs: a validated request. Output: one SQL statement over ``si.si_comm_events_20260918``
-    that uses the existing GIN index and ranks with ``ts_rank_cd`` flags 1|32 (divided by
+    that matches either the 'english' or the 'simple' GIN index and ranks each with ``ts_rank_cd``
+    flags 1|32, keeping the better (divided by
     1 + log(length), so a whole AI-chat file does not outrank a text by size alone, then scaled
     to 0..1), ties by the newest ``sort_ts``. Filters: sender, platform (``source_format``),
     direction, record_kind and the ``sort_ts`` window. No filter excludes a source type unless the
     caller asks for it.
     """
     query = _pg_literal(request.query)
-    where = [f"{_PG_FTS} @@ q.tsq"]
+    where = [f"({_PG_EN} @@ q.en OR {_PG_SIMPLE} @@ q.si)"]
     for column, value in (
         ("sender", request.sender),
         ("source_format", request.platform),
@@ -341,8 +345,11 @@ def pg_messages_sql(request: MessageSearchRequest) -> str:
     if request.before:
         where.append(f"sort_ts < {_pg_naive_utc(request.before)}")
     return (
-        f"SELECT {_PG_COLUMNS}, ts_rank_cd({_PG_FTS}, q.tsq, 33)::float8 AS score "
-        f"FROM {PG_MESSAGES}, (SELECT websearch_to_tsquery('english', {query}) AS tsq) q "
+        f"SELECT {_PG_COLUMNS}, greatest("
+        f"CASE WHEN {_PG_EN} @@ q.en THEN ts_rank_cd({_PG_EN}, q.en, 33) ELSE 0 END, "
+        f"CASE WHEN {_PG_SIMPLE} @@ q.si THEN ts_rank_cd({_PG_SIMPLE}, q.si, 33) ELSE 0 END"
+        f")::float8 AS score FROM {PG_MESSAGES}, (SELECT websearch_to_tsquery('english', {query}) "
+        f"AS en, websearch_to_tsquery('simple', {query}) AS si) q "
         f"WHERE {' AND '.join(where)} "
         f"ORDER BY score DESC, sort_ts DESC NULLS LAST LIMIT {int(request.limit)}"
     )

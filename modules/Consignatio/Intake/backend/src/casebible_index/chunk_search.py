@@ -55,6 +55,13 @@ class ChunkHit(BaseModel):
     participant_names: list[str] = Field(default_factory=list)
     chunker_version: str = ""
     resolution: str = ""
+    # Source identity for citations (Postgres lane, 2026-11-05): the CaseBible source, document
+    # version, B2 content SHA-1 and the chunk's character span in the extracted text.
+    source_id: str = ""
+    version_id: str = ""
+    sha1: str = ""
+    char_start: int | None = None
+    char_end: int | None = None
 
 
 class ChunkSearchResponse(BaseModel):
