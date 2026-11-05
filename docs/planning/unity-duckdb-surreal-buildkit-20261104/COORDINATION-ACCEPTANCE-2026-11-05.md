@@ -13,6 +13,37 @@ Owner direction: reconcile first, then start; create new chats for new tasks; co
 | `01a1abf6-8a2f-76d1-9cb5-789151745ebb` | Infrastructure reconciliation and owner-authorized existing-service repair, Go workflow registration and worker deployments; `LIVE-RECONCILIATION-2026-11-05.md` |
 | `01a1ac07-5a99-7310-af8f-577441e35712` | Owner-prioritized Sources repair: independent entry-type checkboxes, direct vault preview, expanded-root scan mapping |
 | `01a1ac26-d372-73f3-9fe7-8f384ab194cb` | New task: reconcile the backend membership contract before coding; UI chat retains frontend ownership |
+| `01a18259-68a7-7621-8356-c86b7ed29fce` | Existing Rebuild Intake and Probata chat: Context/SBV original-file reader plan; reconcile the shared shell with the native reader before UI edits |
+
+## Current dashboard and first-export state, 10:31 EST
+
+The owner supplied `F:/Users/matts/Downloads/Propria Intelligence Workspace Dashboard.png` and explicitly requires every UI-changing chat to open the actual image before editing. Sources, native-export, membership and the existing Rebuild Intake and Probata chat have confirmed actual image inspection. This includes all current UI owners. Infrastructure has been notified and is waiting on an unrelated connector approval; its image acknowledgement is pending and it has no UI assignment. No blanket claim that all chats have inspected the image is made yet.
+
+Shared UI ownership is reconciled: Rebuild Intake and Probata alone owns `unit-workspace/page.tsx`, `unit-workspace/workspace.css` and `components/context/context-message-reader.tsx` for the common Viewer mount, source header, return navigation and Context/SBV reading. The native-export chat supplies its native adapter and generation-pinned lookup without editing those shared files. Sources owns expanded Sources. This ownership agreement does not release the owner's planning hold.
+
+The reference's exact nine-card order, dark palette, selected-source context, obvious return from expanded cards and original-file versus ingested-view behavior are incorporated into `SOURCES-WORKFLOW-PLAN-2026-11-05.md`. The owner renewed the Sources and Context/SBV UI planning hold. Membership received separate direct owner authorization to begin backend coding after plans; that does not release the UI hold. Each chat retains its owned paths; the coordinator makes no application edits here.
+
+Check-ins and actionable reconciliation occurred around 10:16-10:18 and 10:28-10:31 EST. Next regular active-task check: 10:46 EST. Native and Context/SBV owners are reconciling a single Conversation / Viewer mount; Sources owns expanded Sources; membership owns backend membership/revision behavior. Infrastructure retains worker/runtime responsibility.
+
+The single first native export was registered by the native chat and dispatched once by the coordinator through the live Catalog -> Activity / Workflow UI. It completed without moving or sealing the source. This is a bounded processing proof; the full selection, reader-navigation and recovery acceptance gates below are still open.
+
+| Receipt | Observed value |
+|---|---|
+| Platform deployed commit | `6dac4983ed18ebf075f1c570b5056fd4dc1b22f5` |
+| Worker deployed commit | `8a34435d3be978322b111dc4d8a5073599014ed6` across the three owned worker applications |
+| Unit / member | `206f286e-73be-5f6b-ab8f-81635e1b0f7d` / `conversations` |
+| Exact original | `b2://salem-data/consignatio/vault/v1/transcript/mattsalem85/conversations.json` |
+| B2 source version | `4_z114e88e7f165bde198f00913_f106ef4758d9f9ac2_d20260916_m025821_c004_v0402012_t0026_u01789527501264` |
+| Workflow | `native-chatgpt-7699a2fe1b80a8a31572146581f35108c0aefd45801e3e71c7888a8bc9eca58e` |
+| Projection receipt | `ab822db396849a65b74a05a29d8f356e078c206ed6bcaa30203b9e7100fb4dba` |
+| Original bytes / SHA-256 | `1,410,610` / `1dd2177447f16ebb39e0cd3227fa86c640d4b9f5564626ff96bd16de8d1e58de` |
+| Completed counts | 23 conversations, 658 mapping nodes, 635 message parts |
+
+Coordinator independent readback: the catalog draft appeared without reload; the single Process click completed; the reader listed 23 conversations. Downloaded original bytes matched the pinned version and hash above. Parsing the original independently yielded 23 conversations, 658 mapping nodes (635 message nodes plus 23 structural/null nodes) and 635 parts. The first projected conversation exactly matched the original's first conversation at `/0`. The native chat additionally reports fresh reads of all three Unity-registered Delta tables and manifest at snapshot 1 with those same counts; that direct Delta read was performed by the native chat, not the coordinator.
+
+Outstanding browser failure: clicking the first **Open exact original message** link opened a browser error tab with `ERR_HTTP_RESPONSE_CODE_FAILURE`. A subsequent independent HTTP GET of that exact URL returned 200 with the correct source version, pointer `/0/mapping/8f7950eb-3a04-4950-a9bd-e986a4d04a1a/message` and value. The native owner's read-only follow-up returned two more 200s with document and JSON Accept headers; retained logs contain no matching entry establishing the earlier browser failure's cause. The current link opens a raw JSON API in a new tab. API success does not close the browser-link gate. Alternate branch navigation and all-conversation comparison are not yet independently exercised. The reader also remains inside Workflow and the selected-source header/navigation need integration with the reference.
+
+Sources remains partly verified: all eight SMS-folder entries and independent filters were exercised live, but a legacy child-root path drops `Evidence` when opening a file. The file preview and actual post-fix scan need successful live proof. No second scan, registration, processing workflow or placement is dispatched by the coordinator.
 
 Check-ins run in the active coordination task, with bounded waits and direct status/messages. First coordination check and follow-ups: 08:55 EST (13:55 UTC). Next scheduled check: 09:10 EST. Actionable findings are relayed earlier.
 

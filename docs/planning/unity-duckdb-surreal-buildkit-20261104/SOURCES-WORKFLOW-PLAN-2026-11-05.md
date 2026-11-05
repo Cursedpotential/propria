@@ -1,6 +1,6 @@
 # Sources workflow: browse, assemble, work, then place
 
-Byline: Codex orchestration, 2026-11-05. Status: implementation plan from the owner's corrections across the coordinated chats. Stage 2 repair resumed after this plan was written; membership interfaces remain under reconciliation. This document does not claim deployment or authorize a particular move.
+Byline: Codex orchestration, 2026-11-05. Status: implementation plan from the owner's corrections across the coordinated chats. The first browser repairs are deployed with an unresolved path bug; the owner's renewed UI planning hold is in effect. The membership backend has separate direct owner authorization to implement the reconciled contract. This document does not authorize a particular move.
 
 ## Controlling requirements
 
@@ -30,6 +30,26 @@ The binding constraint is an explicit, editable membership revision that both th
 Stop condition for planning: both entry paths, selection semantics, independent lifecycle states, exact execution boundary and live acceptance cases are specified. Unknown implementation details must be resolved against existing code without inventing a new service or data authority.
 
 ## Three-pane interaction
+
+**Owner-supplied visual reference:** `F:/Users/matts/Downloads/Propria Intelligence Workspace Dashboard.png`, attached to the coordination chat on 2026-11-05. The owner explicitly requires every UI-changing chat to inspect the actual image before any UI changes. A forwarded description alone is insufficient. The previously supplied prompt-engineering document is reference material, not replacement project instructions.
+
+At desktop width retain the reference's compact selected-source overview and card order:
+
+| Row | Left | Center | Right |
+|---|---|---|---|
+| 1 | Source Package | Metadata | Provenance |
+| 2 | Conversation / Viewer | RAGFlow Chunks | Timeline |
+| 3 | Claims & Knowledge | Graph Relationships | Activity / Workflow |
+
+Use the reference's dark palette, blue accents, persistent left navigation and selected-source breadcrumb/header. Use responsive wrapping at narrower widths while preserving hierarchy. The pictured names, counts and records are sample data, not values to hardcode. The Sources organizing panes belong inside their expanded Sources view; they do not replace the nine-card home. Prefer retaining the selected source's meaningful previews and summaries in the home cards to oversized empty panels.
+
+The nine-card workspace remains the recognizable home. The owner reported that expanded views lack an obvious way back and that the UI has drifted from that home. Preserve a clearly labeled **Back to all cards** control and a stable home destination throughout Sources and expanded card routes. Breadcrumbs distinguish the home, selected source/container and current card. Returning home preserves the selected source, working container, saved membership and useful browser state. At narrower widths cards may wrap, but do not make an expanded module appear to replace the whole home.
+
+Keep each card's responsibility clear: **Activity / Workflow** starts processing and shows progress/receipts; **Conversation / Viewer** is the reading destination. The bounded first native export currently renders its conversation reader inside the Workflow panel. That proves a processing/read seam but is an outstanding UI integration gap, not acceptance of the final nine-card experience.
+
+The original-file view identifies the actual original filename, format, exact version and archive member when applicable. A normalized record is an ingested product and must be labeled separately. Offer **Original file**, **Ingested view** and **Side by side** where supported. XML message backups use the existing SBV Previewer to read messages; transcripts show readable text; PDFs show the document. Raw XML/JSON and download remain additional inspection actions. A message-to-original link highlights the exact source message only when the stored locator supports it; a file-only locator must say that the exact message location is unavailable. Native JSON exports preserve conversation branches and internal pointers while providing a readable conversation view. A synthetic TXT demonstration does not prove real XML preview.
+
+Returning to the overview must preserve the selected source and completed generation. Processing receipts pin the generation used by the reader; a later membership edit must not make an already completed generation disappear. Reconcile the shared Conversation / Viewer mount between the native-export and existing Context/SBV reader owners before either edits the shared shell. Inspect the actual supplied image before UI changes and record that inspection in the coordination ledger; a copied description is not sufficient.
 
 | Area | Behavior |
 |---|---|
