@@ -11,7 +11,7 @@ from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from surrealdb import RecordID
 from temporalio.client import WorkflowExecutionStatus
 from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
@@ -183,10 +183,13 @@ async def read_native_chatgpt(
         }
 
 
-@router.get("/{unit_id}/original")
+@router.get("/{unit_id}/original", response_model=None)
 async def open_native_chatgpt_original(
-    who: Caller, unit_id: str, member_id: Member
-) -> StreamingResponse:
+    who: Caller,
+    unit_id: str,
+    member_id: Member,
+    pointer: Annotated[str | None, Query(min_length=1, max_length=4096)] = None,
+) -> StreamingResponse | JSONResponse:
     """Stream the exact B2 object recorded in the authenticated unit membership.
 
     Inputs: unit/member IDs. Output: versioned export bytes. Effects: one B2 read.
@@ -209,6 +212,45 @@ async def open_native_chatgpt_original(
     if response.get("VersionId") != version:
         response["Body"].close()
         raise HTTPException(502, "The object store returned a different original version")
+
+    if pointer is not None:
+
+        def read_value():
+            """Resolve one JSON pointer against the pinned original object."""
+            from server.analysis.ai_context_native import NativeDecodeInvalid, _array_documents
+
+            with closing(response["Body"]) as body:
+                tokens = pointer.split("/")
+                if (
+                    tokens[0]
+                    or len(tokens) < 2
+                    or not tokens[1].isascii()
+                    or not tokens[1].isdigit()
+                ):
+                    raise HTTPException(422, "Use an original JSON pointer from this conversation")
+                try:
+                    for index, _, value in _array_documents(body):
+                        if str(index) != tokens[1]:
+                            continue
+                        for token in tokens[2:]:
+                            token = token.replace("~1", "/").replace("~0", "~")
+                            if isinstance(value, list) and token.isascii() and token.isdigit():
+                                value = value[int(token)]
+                            elif isinstance(value, dict):
+                                value = value[token]
+                            else:
+                                raise KeyError(token)
+                        return value
+                except (NativeDecodeInvalid, KeyError, IndexError, ValueError):
+                    raise HTTPException(
+                        404, "Original JSON pointer could not be resolved"
+                    ) from None
+                raise HTTPException(404, "Original conversation index does not exist")
+
+        value = await asyncio.to_thread(read_value)
+        return JSONResponse(
+            {"source_version_id": version, "native_json_pointer": pointer, "value": value}
+        )
 
     def stream():
         with closing(response["Body"]) as body:

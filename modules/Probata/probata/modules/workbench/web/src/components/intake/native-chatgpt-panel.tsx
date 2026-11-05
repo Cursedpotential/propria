@@ -110,7 +110,9 @@ function ConversationBranch({ data, original }: { data: OpenConversation; origin
         {message.content?.parts?.map((part, index) => typeof part === "string"
           ? <p key={index} style={{ whiteSpace: "pre-wrap" }}>{part}</p>
           : <details key={index}><summary>Native content part</summary><pre>{JSON.stringify(part, null, 2)}</pre></details>)}
-        <details><summary>Original location</summary><code>{locator}</code><p>Version {data.source_version_id}</p></details>
+        <details><summary>Original location</summary><code>{locator}</code><p>Version {data.source_version_id}</p>
+          <a href={`${original}&pointer=${encodeURIComponent(locator)}`} target="_blank" rel="noreferrer">Open exact original message</a>
+        </details>
       </article>;
     })}
   </>;
