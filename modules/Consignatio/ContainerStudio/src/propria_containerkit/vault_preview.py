@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Mapping
+from typing import Literal, Mapping
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 
-from .preview import preview_raw, preview_text, unit_tree
+from .preview import PreviewWindowUnavailable, preview_raw, preview_text, unit_tree
 
 
 def vault_preview_router(roots: Mapping[str, Path]) -> APIRouter:
@@ -47,19 +47,24 @@ def vault_preview_router(roots: Mapping[str, Path]) -> APIRouter:
         return unit_tree(unit, authorized, {})
 
     @router.get("/preview")
-    def vault_preview(root: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+    def vault_preview(root: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000),
+                      view: Literal["head", "tail"] | None = None):
         """Preview a vault file or archive entry using the existing text and structured handlers.
 
-        Inputs: root, relative path, optional archive entry and page. Output: preview JSON.
+        Inputs: root, relative path, optional archive entry, page, or text view=head|tail.
+        Output: preview JSON; text includes exact byte bounds, partial and decoding metadata.
+        Head/Tail reads at most 100000 bytes; unsupported windows return 422.
         Checks root containment before reading; never writes or requires a discovered package.
         """
         unit, member = selected_file(root, path)
         try:
-            return preview_text(unit, member, entry, page, authorized, {})
+            return preview_text(unit, member, entry, page, authorized, {}, view=view)
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
             raise HTTPException(404, detail="File not found: " + str(exc)) from exc
+        except PreviewWindowUnavailable as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(413, detail=str(exc)) from exc
 

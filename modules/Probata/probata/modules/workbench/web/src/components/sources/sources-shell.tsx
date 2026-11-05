@@ -47,7 +47,7 @@ export function SourcesCompactCard({ onOpen }: { onOpen: (mode: SourcesMode) => 
 export function SourcesHeader({ mode, onMode, onBack, toolbar }: { mode: SourcesMode; onMode: (mode: SourcesMode) => void; onBack: () => void; toolbar?: ReactNode }) {
   return (
     <div className="src-header">
-      <button type="button" className="src-back" onClick={onBack}><ChevronLeft size={15} /> Back to workspace</button>
+      <button type="button" className="src-back" onClick={onBack}><ChevronLeft size={15} /> Back to all cards</button>
       <h1>Sources</h1>
       <div role="tablist" aria-label="Sources mode" className="src-modes">
         {MODES.map((entry) => (

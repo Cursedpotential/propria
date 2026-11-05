@@ -102,3 +102,45 @@ def test_wildcard_never_authorizes_a_child_link_outside_its_base(tmp_path):
         resolve_scoped(roots, "vault-v1", "escape")
     with pytest.raises(PermissionError):
         resolve_scoped(roots, "vault-v1/escape", "")
+
+
+@pytest.mark.parametrize("legacy_first", [False, True])
+def test_tree_cache_preserves_each_root_relative_path(tmp_path, legacy_first):
+    """Both root spellings return usable paths, regardless of which fills the cache first."""
+    vault = tmp_path / "vault"
+    folder = vault / "Evidence" / "Call data" / "SMS Backup & Restore Data"
+    (folder / "attachments").mkdir(parents=True)
+    (folder / "source.txt").write_text("Original source bytes", encoding="utf-8")
+    roots = configured_roots({"CS_SCAN_ROOTS_JSON": json.dumps({"vault-v1": str(vault) + "/*"})})
+    app = create_app(config=WorkspaceConfig(data_dir=tmp_path / "workspace"), scan_roots=roots)
+    client = TestClient(app)
+    scopes = [
+        ("vault-v1", "Evidence/Call data/SMS Backup & Restore Data"),
+        ("vault-v1/Evidence", "Call data/SMS Backup & Restore Data"),
+    ]
+    if legacy_first:
+        scopes.reverse()
+    for root, subpath in scopes + scopes:
+        response = client.get("/api/tree", params={"root": root, "path": subpath})
+        assert response.status_code == 200
+        body = response.json()
+        assert (body["root"], body["path"]) == (root, subpath)
+        assert {row["path"] for row in body["entries"]} == {
+            subpath + "/attachments", subpath + "/source.txt"}
+        for row in body["entries"]:
+            _, _, resolved = resolve_scoped(roots, root, row["path"])
+            assert resolved == folder / row["name"]
+            assert resolved.exists()
+    assert (folder / "source.txt").read_text(encoding="utf-8") == "Original source bytes"
+
+
+def test_warmed_folder_cache_keeps_requested_relative_prefix(tmp_path):
+    """Root warming with an empty subpath cannot strip the prefix from a later listing."""
+    from propria_containerkit.api import list_folder
+
+    folder = tmp_path / "Evidence"
+    folder.mkdir()
+    (folder / "source.txt").write_text("Source", encoding="utf-8")
+    assert list_folder(folder, "")[0]["path"] == "source.txt"
+    assert list_folder(folder, "Evidence")[0]["path"] == "Evidence/source.txt"
+    assert list_folder(folder, "")[0]["path"] == "source.txt"

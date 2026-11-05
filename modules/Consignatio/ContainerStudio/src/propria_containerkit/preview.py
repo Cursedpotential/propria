@@ -10,7 +10,7 @@ import mimetypes
 import tarfile
 import zipfile
 from pathlib import Path, PurePosixPath
-from typing import Iterator, Mapping
+from typing import Iterator, Literal, Mapping
 from urllib.request import url2pathname
 from urllib.parse import unquote, urlparse
 
@@ -21,6 +21,10 @@ TEXT_PAGE = 100_000            # bytes of text per preview page
 MAX_ZIP_LIST = 20_000          # central-directory entries listed per archive
 MAX_ZIP_ENTRY = 64 * 1024 ** 2  # a single ZIP entry streamed for preview
 MAX_RAW = 512 * 1024 ** 2      # a plain file streamed for preview (video, PDF, audio)
+
+
+class PreviewWindowUnavailable(ValueError):
+    """A requested byte window is unsupported by this file's preview handler."""
 
 KINDS = {
     "text": {".txt", ".log", ".md", ".markdown", ".json", ".jsonl", ".ndjson", ".xml", ".yaml", ".yml",
@@ -182,17 +186,30 @@ def _open(local: Path, member: str, entry: str):
     return open_entry(local, member, entry) if entry else open(local, "rb")
 
 
-def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes) -> dict:
+def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes,
+                 *, view: Literal["head", "tail"] | None = None) -> dict:
     """Return a preview of one file as JSON: a page of text, or a structured view for tables, email, SQLite, DOCX.
 
     Output always has ``{kind, name, size, page, pages, text}``; ``table`` (``{columns, rows, truncated}``),
     ``email`` (``{headers, text, html, attachments}``) or ``sqlite`` (``{tables}``) are added for those kinds; a
     DOCX comes back as paged paragraph text. Text pages are ``TEXT_PAGE`` bytes; a boundary may split a line.
-    Raises ValueError (413) when a file is too large for its handler. Read-only.
+    Optional ``view=head|tail`` overrides page for text/HTML: at most TEXT_PAGE bytes, with
+    inclusive byte_start, exclusive byte_end, partial and UTF-8 decoding metadata. These
+    are current mounted bytes, not version-pinned reads. Archive entries support head/page
+    only; tail would require sequential decompression. Structured handlers keep their views.
+    Raises PreviewWindowUnavailable for unsupported windows, ValueError for size limits.
+    Read-only; no source writes or whole-file buffering for text windows.
     """
     _m, local = _check(unit, member, entry, roots, prefixes)
     name = entry or member
     kind = kind_of(name)
+    if view is not None and view not in ("head", "tail"):
+        raise PreviewWindowUnavailable("Text view must be head or tail")
+    if view is not None and kind not in ("text", "html"):
+        raise PreviewWindowUnavailable("Head/Tail is available for text and HTML files; use this file's existing preview")
+    if view == "tail" and entry:
+        raise PreviewWindowUnavailable("Tail is unavailable for archive entries: reading the end requires sequential "
+                                       "decompression; use Head or page preview")
     page = max(1, page)
     size = (entry_size(local, member, entry) if entry else local.stat().st_size)
     out: dict = {"kind": kind, "name": name, "size": size, "page": 1, "pages": 1, "text": ""}
@@ -217,17 +234,39 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
                    text=encoded[(page - 1) * TEXT_PAGE:page * TEXT_PAGE].decode("utf-8", errors="replace"))
         return out
     start = (page - 1) * TEXT_PAGE
+    if view == "head":
+        start, page = 0, 1
+    elif view == "tail":
+        start = max(0, size - TEXT_PAGE)
+        page = max(1, -(-size // TEXT_PAGE))
+    elif size is not None:
+        start = min(start, size)
     with _open(local, member, entry) as stream:
         if entry:
             if start > MAX_ZIP_ENTRY:
                 raise ValueError("Page is past the preview limit for an archive entry")
-            stream.read(start)
+            remaining = start
+            while remaining:
+                skipped = stream.read(min(remaining, TEXT_PAGE))
+                if not skipped:
+                    break
+                remaining -= len(skipped)
         else:
             stream.seek(start)
         data = stream.read(TEXT_PAGE)
     total = size if size is not None else start + len(data)
+    try:
+        text = data.decode("utf-8")
+        decoding_errors = False
+    except UnicodeDecodeError:
+        text = data.decode("utf-8", errors="replace")
+        decoding_errors = True
     out.update(page=page, pages=max(1, -(-total // TEXT_PAGE)), size=size,
-               text=data.decode("utf-8", errors="replace"))
+               text=text, view=view or "page", byte_start=start, byte_end=start + len(data),
+               partial=size is None or start > 0 or start + len(data) < size,
+               encoding="utf-8", decoding_errors=decoding_errors,
+               boundary_note="Byte windows may split lines or multibyte characters. "
+               "Invalid or split UTF-8 sequences are displayed as replacement characters.")
     return out
 
 

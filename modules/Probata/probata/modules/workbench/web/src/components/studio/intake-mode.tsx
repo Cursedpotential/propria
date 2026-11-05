@@ -2,7 +2,7 @@ import "@/donors/dremio/dremio.css";
 import "./studio.css";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, CloudUpload, ScanLine } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ScanLine } from "lucide-react";
 import ResourceTree from "@/donors/dremio/resource-tree";
 import CatalogListingView from "@/donors/dremio/catalog-listing";
 import BreadCrumbs from "@/donors/dremio/bread-crumbs";
@@ -18,12 +18,15 @@ import { StudioFindingList } from "./findings";
 import { PackageTriageTable } from "./package-triage";
 import { containerRow, filterVaultNodes, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
 import { useStudioTree } from "./use-studio-tree";
+import { useStudioAssembly, type StudioAssembly } from "./use-studio-assembly";
+import { AssemblyPane } from "./assembly-pane";
+import { AssemblyBrowser } from "./assembly-browser";
 
 /** Intake mode of the Sources module: Container Studio inside the Workbench (plan D9 to D11, phase C3), in the three-pane
- * SourcesFrame (CC, fa8f497b): the vault tree on the left, the open screen in the centre, the Selection / Accept tray on the right.
+ * SourcesFrame (CC, fa8f497b): the vault tree on the left, the open screen in the centre, the explicit Stage / Accept membership pane on the right.
  * Inputs: URL state (`studio_view`, `studio_container`, `studio_root`, `studio_path`); `showToolbar` draws the screen tabs inside
  * the mode (default) until the Sources header shows `IntakeToolbar` instead. Effects: reads and writes Container Studio through
- * `/api/studio`; scans and triage change its working tables only, never a source; Accept is the owner's click.
+ * `/api/studio`; scans and accepted membership change working metadata only; physical saving and movement are separate later steps.
  * Choose it to find, reassemble and triage containers and packages; the Catalog mode shows what has been accepted.
  */
 export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
@@ -31,6 +34,8 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
   const navigate = useAppNavigate();
   const view = intakeView(params);
   const containerId = params.get(INTAKE_PARAMS.container);
+  const assembly = useStudioAssembly();
+  const [locationsOpen, setLocationsOpen] = useState(false);
   const vaultFile = params.get(INTAKE_PARAMS.file);
   const vaultRoot = params.get(INTAKE_PARAMS.root) ?? "";
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
@@ -42,7 +47,7 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
       {showToolbar && <IntakeToolbar />}
       {view === "discover" && (vaultFile && vaultRoot
         ? <StudioVaultFile key={`${vaultRoot}:${vaultFile}`} root={vaultRoot} path={vaultFile} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
-        : <DiscoverScreen onOpenContainer={openContainer} />)}
+        : <div className="studio-scroll"><AssemblyBrowser root={vaultRoot} path={params.get(INTAKE_PARAMS.path) ?? ""} assembly={assembly} onOpen={(path, file) => go({ [INTAKE_PARAMS.path]: file ? (path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "") : path, [INTAKE_PARAMS.file]: file ? path : null })} /><details className="studio-discovery-tools"><summary>Discover package suggestions in this folder</summary><DiscoverScreen onOpenContainer={openContainer} /></details></div>)}
       {view === "containers" && (containerId
         ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button><StudioContainerPanel id={containerId} full /></div>
         : <ContainersScreen onOpenContainer={openContainer} />)}
@@ -51,11 +56,12 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
     </div>
   );
   return (
-    <div className="studio-intake dremio-ui" data-source-mode="intake">
+    <div className={`studio-intake dremio-ui${locationsOpen ? " studio-intake--locations" : ""}`} data-source-mode="intake">
+      <button type="button" className="pw-button studio-locations-toggle" aria-expanded={locationsOpen} onClick={() => setLocationsOpen(open => !open)}>{locationsOpen ? "Hide locations" : "Show locations"}</button>
       <SourcesFrame
-        left={<VaultTreePane />}
+        left={<VaultTreePane assembly={assembly} />}
         centre={centre}
-        right={<SelectionTray containerId={containerId} onOpenContainer={openContainer} />}
+        right={<AssemblyPane assembly={assembly} inspectedContainer={containerId} />}
         labels={{ left: "Vault", centre: label, right: "Selection" }}
       />
     </div>
@@ -82,7 +88,7 @@ export function IntakeToolbar() {
 /** The vault tree (left pane): authorized scan roots and their folders; clicking a folder picks it for a scan and opens Discover.
  * Effects: `GET /scan-roots` and `GET /tree` per opened folder; URL state for the picked folder.
  */
-function VaultTreePane() {
+function VaultTreePane({ assembly }: { assembly: StudioAssembly }) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: ({ signal }) => studioApi.roots(signal) });
@@ -111,6 +117,8 @@ function VaultTreePane() {
           ))}
         </fieldset>
         <label><input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} /> Show dot and underscore entries</label>
+        <small>Display filters do not limit folder selection. Folder scope includes underscore names; hidden files are included only when this option is on.</small>
+        {assembly.reviewLocked && <p role="status">Selection is staged or awaiting a result. Revise it in the right pane to change checkboxes.</p>}
       </div>
       <ResourceTree
         heading="Vault"
@@ -137,74 +145,12 @@ function VaultTreePane() {
           pick(node);
           tree.toggle(node, wasExpanded);
         }}
+        selection={{ checkState: assembly.checkState, onToggle: (node) => void assembly.toggle(node, showHidden), isCheckable: (node) => node.meta?.exists !== false && !assembly.reviewLocked && !assembly.busy }}
         loadingItems={tree.loading}
         onRetryLoad={tree.retry}
         shouldAllowAdd={false}
         renderExtra={(node) => (tree.truncated[node.id] ? <small className="studio-count">{tree.truncated[node.id]}</small> : node.meta?.exists === false ? <small className="studio-count">unavailable</small> : null)}
       />
-    </div>
-  );
-}
-
-/** Selection / Accept tray (right pane): the open container's kept packages, Stage and Accept, and the outbox.
- * Accept moves the whole container to its Case Vault home and publishes it to the Intake catalog (9ed1456f), so it takes a
- * second, confirming click; nothing is accepted automatically. Effects: `GET /containers/{id}/view` (cached), `GET /platform/outbox`,
- * `POST /platform/stage/{id}`, `POST /platform/accept/{id}`; errors show the kit's own detail.
- */
-function SelectionTray({ containerId, onOpenContainer }: { containerId: string | null; onOpenContainer: (id: string) => void }) {
-  const client = useQueryClient();
-  const view = useQuery({ queryKey: studioKeys.containerView(containerId ?? ""), queryFn: ({ signal }) => studioApi.containerView(containerId ?? "", signal), enabled: !!containerId });
-  const outbox = useQuery({ queryKey: studioKeys.outbox(), queryFn: ({ signal }) => studioApi.outbox(signal) });
-  const selectedOutbox = outbox.data?.find((item) => item.container_id === containerId);
-  const selectedOutboxId = selectedOutbox?.outbox_id ?? "";
-  const execution = useQuery({
-    queryKey: [...studioKeys.outbox(), selectedOutboxId],
-    queryFn: ({ signal }) => studioApi.acceptStatus(selectedOutboxId, signal),
-    enabled: !!selectedOutboxId,
-    refetchInterval: (query) => query.state.data?.state === "submitted" ? 3000 : false,
-  });
-  const outcome = execution.data;
-  const [confirming, setConfirming] = useState(false);
-  const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const done = async (text: string) => { setNote({ tone: "ok", text }); setConfirming(false); await client.invalidateQueries({ queryKey: STUDIO_KEY }); };
-  const failed = (error: unknown) => { setNote({ tone: "error", text: error instanceof Error ? error.message : "Request failed" }); setConfirming(false); };
-  const stage = useMutation({ mutationFn: () => studioApi.stage(containerId ?? ""), onSuccess: (r) => done(`Staged as ${r.outbox_id.slice(0, 8)} (${r.state}${r.idempotent ? ", already staged" : ""}).`), onError: failed });
-  const accept = useMutation({ mutationFn: () => studioApi.accept(containerId ?? ""), onSuccess: (r) => done(r.state === "submitted" ? "Accept started." : `Accept ${r.state}${r.idempotent ? " (already accepted)" : ""}.`), onError: failed });
-  const kept = (view.data?.packages ?? []).filter((pkg) => pkg.selection === "keep" || pkg.selection === "priority");
-  const busy = stage.isPending || accept.isPending;
-  return (
-    <div className="studio-tray">
-      <h4 className="studio-subtitle">Selection</h4>
-      {!containerId ? <p className="studio-muted">Open a container to stage or accept it.</p> : view.isPending ? <p className="studio-muted" role="status">Loading…</p> : view.isError ? <p className="studio-error">{view.error instanceof Error ? view.error.message : "Couldn't read the container"}</p> : (
-        <>
-          <p><strong>{view.data.container.export_key || view.data.container.unit_id}</strong><br /><span className="studio-muted">{kept.length} of {view.data.packages.length} packages kept · {view.data.container.member_count.toLocaleString("en-US")} files</span></p>
-          {kept.length > 0 && <ul className="studio-tray__list">{kept.map((pkg) => <li key={pkg.unit_id}>{pkg.group_key}</li>)}</ul>}
-          <div className="studio-tray__actions">
-            <button type="button" className="pw-button" disabled={busy} onClick={() => { setNote(null); stage.mutate(); }}><CloudUpload size={14} /> Stage</button>
-            {!confirming
-              ? <button type="button" className="pw-button pw-primary" disabled={busy || kept.length === 0} title={kept.length === 0 ? "Keep at least one package first" : undefined} onClick={() => { setNote(null); setConfirming(true); }}>Accept…</button>
-              : <>
-                  <button type="button" className="pw-button pw-primary" disabled={busy} onClick={() => accept.mutate()}>{accept.isPending ? "Accepting…" : "Confirm accept"}</button>
-                  <button type="button" className="pw-button" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
-                </>}
-          </div>
-          {confirming && <p className="studio-note">Accept moves the whole container to its Case Vault home (copy, verify, then remove the original) and publishes it to the Intake catalog.</p>}
-        </>
-      )}
-      {note && <p role={note.tone === "error" ? "alert" : "status"} className={note.tone === "error" ? "studio-error" : "studio-note"}>{note.text}</p>}
-      {outcome?.state === "submitted" && <p role="status" className="studio-note">Accept is running in Temporal.</p>}
-      {outcome?.state === "failed" && <p role="alert" className="studio-error">{outcome.detail || "Accept failed. Retry to resume the workflow."}</p>}
-      {execution.isError && <p role="alert" className="studio-error">{execution.error.message}</p>}
-      {outcome?.state === "accepted" && outcome.receipt && <div className="studio-note studio-transfer" role="status">
-        <span>Marked {outcome.receipt.si_marked} · Verified {outcome.receipt.member_count} in Case Vault · Intake catalog revision {outcome.receipt.catalog_revision}</span>
-        <small className="studio-mono">{outcome.receipt.destination}</small>
-      </div>}
-      <h4 className="studio-subtitle">Outbox</h4>
-      {outbox.isPending ? <p className="studio-muted" role="status">Loading…</p> : outbox.isError ? <p className="studio-error">{outbox.error instanceof Error ? outbox.error.message : "Couldn't list the outbox"}</p>
-        : outbox.data.length === 0 ? <p className="studio-muted">Nothing staged yet.</p>
-        : <ul className="studio-tray__list">{outbox.data.slice(0, 50).map((item) => (
-            <li key={item.outbox_id}><button type="button" className="studio-link" onClick={() => onOpenContainer(item.container_id)}>{shortId(item.container_id)}</button> <span className={`studio-tag studio-tag--${item.state}`}>{item.outbox_id === outcome?.outbox_id ? outcome.state : item.state}</span></li>
-          ))}</ul>}
     </div>
   );
 }

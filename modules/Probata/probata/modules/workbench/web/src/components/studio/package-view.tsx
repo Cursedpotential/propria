@@ -21,7 +21,7 @@ type ViewerFile = Omit<StudioPackageFile, "kind"> & { kind: ViewerKind };
 interface ViewerTable { columns: Array<string | null>; rows: Array<Array<string | null>>; truncated: boolean; sheet?: string | null; sheets?: string[] }
 interface ViewerEmail { headers: Record<string, string>; text: string; html: string | null; attachments: Array<{ name: string | null; type: string; size: number }> }
 interface ViewerSqlite { tables: Array<{ name: string; columns: string[]; count: number; rows: Array<Array<string | null>> }>; table_count: number }
-type ViewerPreview = Omit<StudioTextPreview, "kind"> & { kind: ViewerKind; table?: ViewerTable; email?: ViewerEmail; sqlite?: ViewerSqlite };
+type ViewerPreview = Omit<StudioTextPreview, "kind"> & { view?: "head" | "tail" | "page"; byte_start?: number; byte_end?: number; partial?: boolean; decoding_errors?: boolean; boundary_note?: string; kind: ViewerKind; table?: ViewerTable; email?: ViewerEmail; sqlite?: ViewerSqlite };
 
 /** Where the viewer reads a file list and file contents from: a package or a container (same kit contract). */
 export interface ViewerSource {
@@ -30,6 +30,7 @@ export interface ViewerSource {
   preview: (path: string, entry: string, page: number, signal?: AbortSignal) => Promise<ViewerPreview>;
   raw: (path: string, entry: string, signal?: AbortSignal) => Promise<Blob>;
   rawUrl: (path: string, entry: string) => string;
+  window?: (path: string, entry: string, view: "head" | "tail", signal?: AbortSignal) => Promise<ViewerPreview>;
 }
 
 /** A package's files through the shared Workbench client (studio-client.ts, 828daa35). */
@@ -292,15 +293,17 @@ const STRUCTURED: ReadonlySet<ViewerKind> = new Set(["text", "html", "table", "e
 /** Preview pane for one file: header with type, size, B2 version and paging, then a body chosen by kind. */
 function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile | null }) {
   const [page, setPage] = useState(1);
+  const [windowView, setWindowView] = useState<"head" | "tail" | "page">("page");
+  const windowCapable = !!source.window && !!file && (file.kind === "text" || file.kind === "html");
   const viaPreview = !!file && STRUCTURED.has(file.kind);
   const preview = useQuery({
-    queryKey: [...source.key, "preview", file?.member ?? "", file?.entry ?? "", page],
+    queryKey: [...source.key, "preview", file?.member ?? "", file?.entry ?? "", page, windowView],
     enabled: viaPreview,
-    queryFn: ({ signal }) => source.preview(file!.member, file!.entry, page, signal),
-    staleTime: 60_000, retry: false, placeholderData: (previous) => previous,
+    queryFn: ({ signal }) => windowCapable && windowView !== "page" ? source.window!(file!.member, file!.entry, windowView, signal) : source.preview(file!.member, file!.entry, page, signal),
+    staleTime: 60_000, retry: false,
   });
   const name = file ? file.path.split("/").at(-1) ?? file.path : "";
-  const data = viaPreview && preview.data && preview.data.page === page ? preview.data : undefined;
+  const data = viaPreview && preview.data && (windowView !== "page" ? preview.data.view === windowView : preview.data.page === page) ? preview.data : undefined;
   const pretty = useMemo(() => (data ? prettyJson(name, data) : null), [data, name]);
   if (!file) return <section className="pv-preview" aria-label="Preview"><div className="pv-message"><FileQuestion size={22} aria-hidden="true" /><span>Select a file to preview it.</span></div></section>;
   const pages = data?.pages ?? 0;
@@ -323,13 +326,19 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
       <header className="pv-preview-head">
         <div className="pv-preview-title"><strong title={file.path}>{name}</strong><small>{meta}</small></div>
         <a className="pw-button" href={source.rawUrl(file.member, file.entry)} target="_blank" rel="noopener noreferrer">Open raw file</a>
-        {pages > 1 && (
+        {windowCapable && <div className="pv-pager" aria-label="Preview window">
+          <button type="button" className="pw-button" aria-pressed={windowView === "head"} onClick={() => setWindowView("head")}>Head</button>
+          <button type="button" className="pw-button" aria-pressed={windowView === "tail"} disabled={!!file.entry} title={file.entry ? "Tail requires sequential decompression for this archive entry" : "Read the final 100,000 bytes"} onClick={() => setWindowView("tail")}>Tail</button>
+          <button type="button" className="pw-button" aria-pressed={windowView === "page"} onClick={() => setWindowView("page")}>Pages</button>
+        </div>}
+        {pages > 1 && windowView === "page" && (
           <div className="pv-pager">
             <button type="button" className="pw-button" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft size={15} aria-hidden="true" /> Prev</button>
             <button type="button" className="pw-button" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next page">Next <ChevronRight size={15} aria-hidden="true" /></button>
           </div>
         )}
       </header>
+      {data?.byte_start !== undefined && <p className="pv-window-note" role="status">{data.view === "tail" ? "Tail" : data.view === "head" ? "Head" : "Page"} · bytes {data.byte_start.toLocaleString()}–{data.byte_end?.toLocaleString()} (end exclusive) of {data.size.toLocaleString()}{data.partial ? " · partial excerpt" : " · complete file"}{data.decoding_errors ? " · split or invalid UTF-8 shown as replacement characters" : ""}. Byte windows may split XML elements or lines.</p>}
       <div className="pv-body">{body}</div>
     </section>
   );
@@ -411,6 +420,7 @@ export function StudioVaultFile({ root, path, onClose }: { root: string; path: s
     return {
       key: ["studio", "vault-file", root, path],
       tree: (signal) => studioApi.vaultFileTree(root, path, signal),
+      window: (member, entry, view, signal) => studioGet<ViewerPreview>(`/vault/preview?${new URLSearchParams({ root, path: member, entry, view })}`, signal),
       preview: (member, entry, page, signal) => studioApi.vaultPreview(root, member, entry, page, signal) as Promise<ViewerPreview>,
       raw: async (member, entry, signal) => {
         const response = await fetch(rawUrl(member, entry), { credentials: "same-origin", signal });
