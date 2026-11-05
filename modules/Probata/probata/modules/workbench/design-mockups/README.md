@@ -1,5 +1,9 @@
 # Workbench Mockup Review Board
 
+> Historical review material. The Workbench redesign follows the
+> [active Workbench frontend instructions](../web/AGENTS.md#active-workbench-design-authority).
+> This board and its variants are retired as Workbench design references.
+
 > _Byline: Codex · GPT-5 · 2026-08-15_
 
 Open `index.html` directly to compare three self-contained Operator Workbench
