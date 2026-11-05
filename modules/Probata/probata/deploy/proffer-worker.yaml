@@ -76,9 +76,10 @@ services:
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       # One bounded raw-view callback; no extraction or indexing side effects.
       SOURCE_PREVIEW_CALLBACK_URL: ${SOURCE_PREVIEW_CALLBACK_URL:-}
-      # STEP 2 package processing (2026-10-31): the Go Activities call the Intake API (superindex, tailnet 8765).
+      # STEP 2 package processing (2026-10-31): the Go Activities call the Intake API. Since CP step 3 (2026-11-05)
+      # that is the Platform API on ovh-app (tailnet 9071, the tailnet-open /context paths), not the Superindex.
       # No service token (owner 2026-10-31): the private tailnet is the boundary and no Authorization header is sent.
-      INTAKE_CONTEXT_BACKEND_URL: ${INTAKE_CONTEXT_BACKEND_URL:-http://100.91.190.107:8765}
+      INTAKE_CONTEXT_BACKEND_URL: ${INTAKE_CONTEXT_BACKEND_URL:-http://100.72.169.40:9071}
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}
