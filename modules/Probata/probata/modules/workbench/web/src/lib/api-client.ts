@@ -889,7 +889,7 @@ export function inspectProfferSource(source: ProfferSourceObject, mode: MatterMo
  * Inputs: listed source and root ID. Output: source/version/size/ETag metadata.
  * Effect: one B2 HEAD through the BFF, no body read; use before AI context start.
  */
-export function getProfferSourceVersion(source: ProfferSourceObject, rootId: string, signal?: AbortSignal, expectedVersion?: string | null) {
+export function getProfferSourceVersion(source: Pick<ProfferSourceObject, "source_ref" | "key" | "etag" | "byte_length">, rootId: string, signal?: AbortSignal, expectedVersion?: string | null) {
   return apiFetch<{ source_ref: string; provider_version_id: string; byte_length: number; etag: string }>("/api/proffer/source-version", {
     method: "POST", signal, headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

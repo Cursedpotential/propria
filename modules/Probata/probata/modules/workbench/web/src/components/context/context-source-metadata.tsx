@@ -12,9 +12,9 @@ export function useContextSource(selection: ContextSelection) {
 }
 
 /** Prefer the owner’s display title while retaining the filename as a source fact. */
-export function contextSourceTitle(data?: ContextSourceEnvelope) {
+export function contextSourceTitle(data?: ContextSourceEnvelope, fallback = "Source reader") {
   const metadata = data?.source.metadata;
-  return data?.annotation?.title || [metadata?.filename, metadata?.title].find(value => typeof value === "string" && value.trim()) || "Source reader";
+  return data?.annotation?.title || [metadata?.filename, metadata?.title].find((value): value is string => typeof value === "string" && Boolean(value.trim())) || fallback;
 }
 
 /** Show the source summary in the card and the same metadata editor when expanded. */
