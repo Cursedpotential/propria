@@ -161,12 +161,18 @@ services:
       - traefik.http.middlewares.mcp-n8n-sse.replacepathregex.replacement=/servers/c961807d29e24cd790987ff05d940e7c/sse
       - traefik.http.middlewares.mcp-n8n-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
       - traefik.http.middlewares.mcp-n8n-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/c961807d29e24cd790987ff05d940e7c/mcp
-      - traefik.http.routers.mcp-docstore.rule=Host(`docstore.mcp.mitechconsult.com`)
+      # Native ContextForge transport, with OAuth registration/token translation only.
+      # Byline: Codex · GPT-6 · 2026-11-05.
+      - traefik.http.routers.mcp-docstore.rule=Host(`docstore.mcp.mitechconsult.com`) && (Path(`/mcp`) || Path(`/mcp/`) || Path(`/sse`) || Path(`/sse/`))
       - traefik.http.routers.mcp-docstore.entryPoints=https
       - traefik.http.routers.mcp-docstore.tls=true
       - traefik.http.routers.mcp-docstore.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-docstore.service=contextforge
-      - traefik.http.routers.mcp-docstore.middlewares=mcp-docstore-mcp,mcp-docstore-sse,mcp-docstore-wk
+      - traefik.http.routers.mcp-docstore.middlewares=mcp-docstore-auth,mcp-docstore-mcp,mcp-docstore-sse
+      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.address=http://propria-mcp-oauth:8790/native-oauth/docstore/check
+      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.trustForwardHeader=false
+      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.authRequestHeaders=Authorization
+      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.authResponseHeaders=Authorization
       - traefik.http.middlewares.mcp-docstore-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-docstore-mcp.replacepathregex.replacement=/servers/87cc9de6ea614d6b9bb816061be4c172/mcp
       - traefik.http.middlewares.mcp-docstore-sse.replacepathregex.regex=^/sse/?$

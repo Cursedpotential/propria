@@ -12,6 +12,9 @@ services:
       OAUTH_BRIDGE_SIGNING_KEY: ${OAUTH_BRIDGE_SIGNING_KEY:?}
       OAUTH_BRIDGE_ENCRYPTION_KEY: ${OAUTH_BRIDGE_ENCRYPTION_KEY:?}
       OAUTH_BRIDGE_STATE_DIR: /data/oauth
+      # Native MCP stays on ContextForge; this service supplies OAuth only.
+      # Byline: Codex · GPT-6 · 2026-11-05.
+      NATIVE_OAUTH_ORIGINS: '{"docstore":"https://docstore.mcp.mitechconsult.com"}'
       FAMILY_PRIVATE_LIBRARY: /data/family-library
       MCP_URL: https://mcp.mitechconsult.com/servers/320572d2bdd440f3ac61c8b64418d7b3/mcp
     volumes:
@@ -30,7 +33,17 @@ services:
       - traefik.http.routers.propria-runner.tls=true
       - traefik.http.routers.propria-runner.tls.certresolver=letsencrypt
       - traefik.http.services.propria-runner.loadbalancer.server.port=8790
-    networks: [coolify]
+      - traefik.http.routers.native-docstore-discovery.rule=Host(`docstore.mcp.mitechconsult.com`) && PathPrefix(`/.well-known/oauth-protected-resource`)
+      - traefik.http.routers.native-docstore-discovery.priority=200
+      - traefik.http.routers.native-docstore-discovery.entrypoints=https
+      - traefik.http.routers.native-docstore-discovery.tls=true
+      - traefik.http.routers.native-docstore-discovery.tls.certresolver=letsencrypt
+      - traefik.http.routers.native-docstore-discovery.service=propria-runner
+      - traefik.http.routers.native-docstore-discovery.middlewares=native-docstore-discovery
+      - traefik.http.middlewares.native-docstore-discovery.replacepath.path=/native-oauth/docstore/metadata
+    networks:
+      coolify:
+        aliases: [propria-mcp-oauth]
 networks:
   coolify:
     external: true

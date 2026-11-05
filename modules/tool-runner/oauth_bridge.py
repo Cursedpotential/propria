@@ -65,7 +65,7 @@ class GatewayOAuth:
     """
 
     def __init__(self, origin, upstream_issuer, client_id, client_secret,
-                 signing_key, encryption_key, state_dir, resources):
+                 signing_key, encryption_key, state_dir, resources, resource_origins=None):
         """Build maintained OAuth proxies with DCR, CIMD, PKCE and consent enabled.
 
         Inputs: configuration and keys. Outputs: a resource-specific provider map.
@@ -95,7 +95,7 @@ class GatewayOAuth:
                 upstream_client_id=client_id, upstream_client_secret=client_secret,
                 token_endpoint_auth_method='client_secret_post',
                 token_verifier=verifier, base_url=issuer, issuer_url=issuer,
-                resource_base_url=self.origin, redirect_path='/callback',
+                resource_base_url=(resource_origins or {}).get(domain, self.origin), redirect_path='/callback',
                 valid_scopes=['openid','profile','email','offline_access'],
                 forward_pkce=True, forward_resource=False,
                 client_storage=storage, jwt_signing_key=signing_key,

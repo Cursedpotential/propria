@@ -412,11 +412,16 @@ domains.install(sys.modules[__name__])
 OAUTH_BRIDGE = None
 if os.getenv('OAUTH_BRIDGE_ENABLED', '').lower() == 'true':
     from oauth_bridge import GatewayOAuth
+    from native_oauth import install_native_oauth
+    native_origins = json.loads(os.getenv('NATIVE_OAUTH_ORIGINS', '{}'))
     OAUTH_BRIDGE = GatewayOAuth(ORIGIN, ISSUER, CLIENT_ID, CLIENT_SECRET,
         os.environ['OAUTH_BRIDGE_SIGNING_KEY'], os.environ['OAUTH_BRIDGE_ENCRYPTION_KEY'],
         os.getenv('OAUTH_BRIDGE_STATE_DIR', '/data/oauth'),
-        {'hub': '/mcp', **{key: value['path'] for key, value in domains.DOMAINS.items()}})
+        {'hub': '/mcp', **{key: value['path'] for key, value in domains.DOMAINS.items()},
+         **{'native-' + key: '/mcp' for key in native_origins}},
+        resource_origins={'native-' + key: value for key, value in native_origins.items()})
     app.router.routes.extend(OAUTH_BRIDGE.routes)
+    install_native_oauth(app, OAUTH_BRIDGE, native_origins)
 
 
 async def gateway_access_token(domain, token):
