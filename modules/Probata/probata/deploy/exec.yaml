@@ -125,6 +125,10 @@ services:
       - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
       # Intake's /context/duckdb routes call the DuckDB ELT server (CP step 3; same token file as the Superindex).
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
+      # Container Studio catalog-first discovery (/api/reassemble, Takeout part sets): read-only si login
+      # container_studio_si_ro (SELECT on si.si_catalog_current only). On ovh-app the DSN points at
+      # casebible-pg over the tailnet (100.91.190.107:5433), not the ovh-files Docker name.
+      - /data/probata/secrets/container-studio/si-reader-dsn:/run/secrets/si-reader-dsn:ro
     env_file:
       - path: .env
         required: false
@@ -262,6 +266,7 @@ services:
       CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
       PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
       CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
+      CS_SUPERINDEX_DSN_FILE: /run/secrets/si-reader-dsn
       # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       # Intake routes (server/intake, CP step 3): the same intake/context database and login as
