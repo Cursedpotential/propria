@@ -1,6 +1,12 @@
 # Sources workflow: browse, assemble, work, then place
 
-Byline: Codex orchestration, 2026-11-05. Status: implementation plan from the owner's corrections across the coordinated chats. The first browser repairs are deployed with an unresolved path bug; the owner's renewed UI planning hold is in effect. The membership backend has separate direct owner authorization to implement the reconciled contract. This document does not authorize a particular move.
+Byline: Codex orchestration, 2026-11-05. Current status: the owner approved the completed [Workspace Design System](../../design/workspace-system/README.md) with "Begin" at 14:26 EST; [APPROVAL.md](../../design/workspace-system/APPROVAL.md) supersedes its retained pending-approval wording. Scoped implementation resumes against that baseline. The design-system chat owns shell/overview; Sources owns its expanded workflow, with reader/backend owners retaining their boundaries. The earlier rejected prototype and retired visual system remain rejected. A production rollout still requires the reviewed combined revision and live checks. Membership and placement repairs are committed; live integration is pending. No particular original container/revision has been selected for a move.
+
+## Current design authority
+
+The authoritative kit is `docs/design/workspace-system`, version `1.0.0-rc.1`, reviewed digest `c4fdec8d40f9ae5ce528da0752b0ce94f4a551ddafdde7847eea51b35c19609f`. Its current card composition, domain split and donor/interaction rules override older exact-nine-card language in the historical notes below. Sources and Knowledge Processing are approved names; Knowledge Processing keeps Proposed/Completed views. Messages, Context, Geo Data and Audio & Video have distinct roles; Photos is deferred. First-class Search covers authorized content, SuperIndex, catalog, bucket discovery and SurrealFS derived works, excluding Docstore/development indexes.
+
+The existing live interface, the old graphite/indigo or warm-paper design contract, the old General/Advanced mockups, and the rejected reader prototype are historical material, not specifications for the rebuilt UI. The reader owner reports the prototype moved to `E:/AI_Workspace/2026-11-05/con/to_be_deleted/rejected-propria-workspace-preview.html` and repository guidance corrected in `a137c737e`; keep historical artifacts without reusing their design by default. The owner's actual supplied dashboard image and applicable donor code/functionality must be reconciled component by component before any further production UI implementation. An invented approximation, a nine-card count or a passing browser/build check does not satisfy that requirement. The workflow rules below remain requirements; their references to existing panes/cards describe capabilities to preserve, not approval to preserve the rejected frontend architecture.
 
 ## Controlling requirements
 
@@ -113,6 +119,8 @@ There is no forced chain of `assemble -> move -> seal -> process`. A valid journ
 Workflows receive frozen references to the selected membership/package revision and exact source versions. Editing the draft does not mutate an already-running job's inputs. Results remain attached to the revision they processed; only affected selections need a new generation. Do not impose a whole-container readiness gate on an available package.
 
 ## Later placement
+
+The owner approved deploying the shared-parent Containers volume arrangement: one catalogued home volume with one directory per logical container, managed by the existing placement workflow. The implementation uses the existing B2 home registered as an external Unity volume. Feasibility, native Unity managed-volume semantics and the workflow are recorded in [PLACEMENT-VOLUME-PROPOSAL-2026-11-05.md](PLACEMENT-VOLUME-PROPOSAL-2026-11-05.md). This authorizes implementation/deployment of that arrangement, but no particular original container/revision/destination has yet been selected for transfer. Placement chat `01a1ac7b-58de-75c1-8df4-f2698e3d36ac` owns the new backend scope; existing UI owners retain their files.
 
 Placement starts only from a separately selected, concrete plan for a chosen membership revision. It lists included source objects, destination paths, sizes/versions, conflicts, missing dependencies and what will remain at the source.
 

@@ -1,5 +1,7 @@
 # Frontend phases
 
+Current visual and interaction authority is [Propria Workspace Design System](../../design/workspace-system/README.md), approved in [APPROVAL.md](../../design/workspace-system/APPROVAL.md). Read it before these older integration phases. "Existing UI" below names integration entry points and services, not permission to preserve the retired shell or rejected layouts. Current slice ownership and independent live proof remain required.
+
 ## F0: existing UI contract integration
 
 Own: current Workbench src/lib client types and the existing intake/catalog components. Proposed catalog-ingest-client.ts belongs beside studio-client.ts, not in a new app. Use contracts/run-status.schema.json and CONTRACT.md. Do not mount synthetic fallback data in the real UI.

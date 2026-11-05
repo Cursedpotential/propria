@@ -6,6 +6,10 @@ The first deliverable is one usable export journey: discover an export, explain 
 
 ## Start here
 
+**Current Workbench design baseline:** read [the owner approval](../../design/workspace-system/APPROVAL.md), then [Propria Workspace Design System](../../design/workspace-system/README.md). Matthew approved `1.0.0-rc.1` with "Begin" on November 5 at 14:26 EST. That package governs the visual system, current domain cards, expanded workflows and acceptance checks. This November 4 execution kit supplies backend/integration context; its older instruction to preserve the current shell is superseded. Do not restore the rejected frontend or prototype.
+
+Read [current coordination and verified receipts](COORDINATION-ACCEPTANCE-2026-11-05.md) before treating the original phase assignments below as unstarted work. Existing implementation owners retain their files; the design-system chat owns shell, overview and scoped design tokens.
+
 1. Read [HANDOFF.md](HANDOFF.md) for the next executable assignment and current limits.
 2. Read [EXECUTION-MAP.md](EXECUTION-MAP.md) for existing entry points, missing connections, and recovery.
 3. Follow [PHASES.md](PHASES.md) and the copy-paste instructions in [PROMPTS.md](PROMPTS.md).

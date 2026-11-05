@@ -1,6 +1,8 @@
 # Frontend task prompts
 
-Use PROMPTS.md first. Work in modules/Probata/probata/modules/workbench/web. Preserve the current Workbench shell, same-origin API and existing navigation.
+Read [the current design approval](../../design/workspace-system/APPROVAL.md) and [design baseline](../../design/workspace-system/README.md) before these integration prompts. Work in modules/Probata/probata/modules/workbench/web. Preserve the existing same-origin API, source identity and router contracts while implementing the approved visual and interaction design. The old instruction to preserve the current Workbench shell is superseded; the current legacy interface and rejected prototype are not design references. Coordinate exact files with the shell, Sources and reader owners before editing.
+
+The F0-F2 prompts below describe integration responsibilities, not authority to retain old card names/layouts or overwrite another owner's implementation. The approved package governs the expanded domain composition, visible read modes, return navigation and distinct membership/processing/placement states.
 
 ## F0
 

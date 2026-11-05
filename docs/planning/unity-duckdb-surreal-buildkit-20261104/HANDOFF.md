@@ -1,5 +1,11 @@
 # Handoff: finish one export journey
 
+## November 5 implementation continuation
+
+The approved UI design kit is [docs/design/workspace-system](../../design/workspace-system/README.md); read its [approval record](../../design/workspace-system/APPROVAL.md) first. Its `1.0.0-rc.1` baseline supersedes this execution kit's older visual/shell assumptions. The original scaffold assignments below remain historical context. Reconcile them with [current implementation and acceptance receipts](COORDINATION-ACCEPTANCE-2026-11-05.md) before repeating P0, native export, membership or placement work.
+
+The design owner implements the main shell and compact overview. Sources and reader owners adapt their existing capabilities to the approved interaction contracts; backend owners retain membership, native generation and placement boundaries. Implementation has resumed under the owner's "Begin"; production rollout and end-to-end acceptance still require the coordinated exact revision and live checks.
+
 ## Owner intent
 
 The previous conversation concentrated on schema and did not advance execution far enough. This work supplies the missing execution plan, integration map, phase prompts, and honest scaffold. Start with one export that becomes usable; do not begin another broad memory-architecture redesign.
