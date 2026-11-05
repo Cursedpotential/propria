@@ -335,6 +335,44 @@ async def read_records(
         return envelope | {"generation": generation, **page}
 
 
+@router.get("/records/{ordinal}/original")
+async def read_original_record(request: Request, who: Caller, selection: Selected, ordinal: int) -> StreamingResponse:
+    """Stream a retained SBV original record from the exact selected generation and ordinal.
+
+    Validates the record's artifact locator against the private manifest before using the
+    existing verified streaming handler. DuckDB derived rows remain on the record envelope.
+    """
+    from .attachments import read_content, read_manifest
+
+    if ordinal < 0 or selection.generation_id is None:
+        raise HTTPException(422, "An exact generation and record ordinal are required")
+    async with _request_selection(who, selection) as (store, source, _, _):
+        page = await store.list_records(source.matter_id, source.occurrence_id,
+                                        source.version_id, selection.generation_id,
+                                        after_ordinal=ordinal - 1, limit=1)
+        items = page["items"]
+        if not items or items[0]["ordinal"] != ordinal:
+            raise HTTPException(404, "Original record unavailable")
+        record = items[0]
+        raw = (record["native"].get("sbv_record") or {}).get("RawLocator") or {}
+        match = re.fullmatch(r"surrealfs\+chunks:///home/[^/]+/intake_attachments/([a-f0-9]{64})/manifest\.json",
+                             raw.get("URI", ""))
+        if raw.get("StorageClass") != "surrealfs_chunked" or not match:
+            raise HTTPException(404, "No separate original record artifact was retained")
+    attachment_id = match.group(1)
+    manifest = await read_manifest(attachment_id, who)
+    descriptor = manifest.get("descriptor") or {}
+    expected = selection.payload() | {"matter_id": source.matter_id}
+    artifact_selection = descriptor.get("selection") or {}
+    if (manifest.get("status") != "ready" or not raw.get("ContentHash")
+            or manifest.get("sha256") != raw["ContentHash"]
+            or descriptor.get("kind") != "raw_record"
+            or descriptor.get("parent_native_id") != record["native_id"]
+            or any(artifact_selection.get(key) != value for key, value in expected.items())):
+        raise HTTPException(409, "Original record artifact does not match this selection")
+    return await read_content(attachment_id, request, who)
+
+
 @router.get("/original")
 async def read_original(request: Request, who: Caller, selection: Selected) -> StreamingResponse:
     """Stream the exact authorized original through the existing pinned object reader.

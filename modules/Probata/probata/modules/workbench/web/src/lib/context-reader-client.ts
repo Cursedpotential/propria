@@ -103,6 +103,21 @@ export async function readContextRecords(selection: ContextSelection, afterOrdin
 /** Link the exact authorized original; source bytes remain independent of successful processing. */
 export function contextOriginalUrl(selection: ContextSelection): string { return `${prefix}/original?${coordinates(selection)}`; }
 
+/** Link the verified SBV artifact for an exact selected row. */
+export function contextRecordOriginalUrl(selection: ContextSelection, ordinal: number): string {
+  return `${prefix}/records/${ordinal}/original?${coordinates(selection)}`;
+}
+
+/** Preview at most the first 256 KiB of the retained raw record. */
+export async function readContextRecordOriginal(selection: ContextSelection, ordinal: number, signal?: AbortSignal) {
+  const response = await fetch(contextRecordOriginalUrl(selection, ordinal), {
+    credentials: "same-origin", headers: { Range: "bytes=0-262143" }, signal,
+  });
+  if (!response.ok) throw new ApiError("Original record preview unavailable.", response.status);
+  const range = response.headers.get("Content-Range")?.match(/^bytes \d+-(\d+)\/(\d+)$/);
+  return { content: await response.text(), truncated: Boolean(range && Number(range[1]) + 1 < Number(range[2])) };
+}
+
 /** Read canonical source coordinates from shared workspace or compatibility reader URLs. */
 export function contextSelectionFromParams(params: URLSearchParams): ContextSelection | null {
   const unit = params.get("context_unit"); const occurrence = params.get("occurrence"); const version = params.get("version");

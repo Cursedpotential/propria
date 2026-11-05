@@ -94,6 +94,7 @@ BROWSER_ALIASES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/context/reader/generation", "/api/context-reader/generation"),
     ("GET", "/context/reader/records", "/api/context-reader/records"),
     ("GET", "/context/reader/original", "/api/context-reader/original"),
+    ("GET", "/context/reader/records/{ordinal}/original", "/api/context-reader/records/{ordinal}/original"),
     ("POST", "/context/native-chatgpt/{unit_id}/run", "/api/native-chatgpt/{unit_id}/run"),
     ("GET", "/context/native-chatgpt/{unit_id}/run", "/api/native-chatgpt/{unit_id}/run"),
     ("GET", "/context/native-chatgpt/{unit_id}/conversations", "/api/native-chatgpt/{unit_id}/conversations"),

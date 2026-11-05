@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QueryClientProvider, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Download, FileText, GitBranch, List, MessageSquare, Search } from "lucide-react";
-import { CollapsibleText, BUBBLE_TEXT_LIMIT } from "@/components/sbv/collapsible-text";
+import { CollapsibleText } from "@/components/sbv/collapsible-text";
+import { MessageBubbleContent } from "@/components/sbv/message-bubble";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { queryClient } from "@/lib/query-client";
 import { ContextSourceMetadata, contextSourceTitle, useContextSource } from "./context-source-metadata";
-import { contextOriginalUrl, readContextGeneration, readContextRecords, type ContextRecord, type ContextSelection, type NativeFields } from "@/lib/context-reader-client";
+import { contextOriginalUrl, contextRecordOriginalUrl, readContextGeneration, readContextRecordOriginal, readContextRecords, type ContextRecord, type ContextSelection, type NativeFields } from "@/lib/context-reader-client";
 
 /** Render every platform's retained context records using the SBV reading presentation.
  * Inputs: exact canonical unit/occurrence/version and optional parser generation.
@@ -39,12 +40,80 @@ function SelectedContextReader({ selection }: { selection: ContextSelection }) {
     {!selection.generation_id ? <p className="py-10 text-center text-sm text-muted-foreground">The original is available independently of extraction. Select a retained generation to read its records.</p> : <>
       <div className="flex flex-wrap items-center gap-3"><div className="relative min-w-48 flex-1"><Search size={16} className="absolute left-3 top-2.5 text-muted-foreground" /><Input aria-label="Search loaded source records" className="pl-9" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find text in loaded records…" /></div><label className="text-xs">Branch <select className="ml-2 rounded border bg-background p-2" value={branch} onChange={event => setBranch(event.target.value)}><option value="">All retained branches</option>{branches.map(value => <option key={value} value={value}>{value}</option>)}</select></label><select aria-label="Record category" className="rounded border bg-background p-2 text-xs" value={kind} onChange={event => setKind(event.target.value)}><option value="all">All records</option><option value="works">Created works and documents</option><option value="tools">Tool activity</option></select><Button size="sm" variant="outline" onClick={() => setView(view === "conversation" ? "table" : "conversation")}>{view === "conversation" ? <List size={15} /> : <MessageSquare size={15} />}{view === "conversation" ? "Table" : "Conversation"}</Button></div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>{visible.length} displayed / {loaded.length} loaded{records.hasNextPage ? " · more records available" : ""}</span><span>{[...new Set(loaded.map(speaker))].filter(Boolean).join(" · ")}</span></div>
-      {records.isPending ? <p role="status" className="py-10 text-center">Reading retained records…</p> : !visible.length ? <p className="py-10 text-center text-muted-foreground">{loaded.length ? "No loaded records match these filters." : "This generation returned no records."}</p> : view === "table" ? <div className="overflow-auto rounded border"><table className="w-full text-left text-xs"><thead><tr className="border-b bg-muted/40"><th className="p-3">Order</th><th className="p-3">Participant / role</th><th className="p-3">Source time</th><th className="p-3">Content</th><th className="p-3">Details</th></tr></thead><tbody>{visible.map(record => <tr key={record.native_id} className="border-b align-top"><td className="p-3">{record.ordinal}</td><td className="p-3">{speaker(record) || (/message|sms|mms/i.test(record.kind) ? "Sender not recorded" : "—")}</td><td className="whitespace-nowrap p-3">{recordTime(record)}</td><td className="max-w-xl p-3"><CollapsibleText text={body(record)} limit={300} className="whitespace-pre-wrap break-words" /></td><td className="p-3"><button className="underline" onClick={() => setInspectedId(record.native_id)}>Inspect native record</button></td></tr>)}</tbody></table></div> : <div className="space-y-5 rounded border bg-muted/10 p-4">{visible.map(record => <NativeRecordBubble key={record.native_id} record={record} selection={selection} selected={inspectedId === record.native_id} onInspect={() => setInspectedId(record.native_id)} />)}</div>}
+      {records.isPending ? <p role="status" className="py-10 text-center">Reading retained records…</p> : !visible.length ? <p className="py-10 text-center text-muted-foreground">{loaded.length ? "No loaded records match these filters." : "This generation returned no records."}</p> : view === "table" ? <div className="overflow-auto rounded border"><table className="w-full text-left text-xs"><thead><tr className="border-b bg-muted/40"><th className="p-3">Order</th><th className="p-3">Participant / role</th><th className="p-3">Source time</th><th className="p-3">Content</th><th className="p-3">Details</th></tr></thead><tbody>{visible.map(record => <tr key={record.native_id} className="border-b align-top"><td className="p-3">{record.ordinal}</td><td className="p-3">{speaker(record) || (/message|sms|mms/i.test(record.kind) ? "Sender not recorded" : "—")}</td><td className="whitespace-nowrap p-3">{recordTime(record)}</td><td className="max-w-xl p-3"><CollapsibleText text={body(record)} limit={300} className="whitespace-pre-wrap break-words" /></td><td className="p-3"><button className="underline" onClick={() => setInspectedId(record.native_id)}>Compare records</button></td></tr>)}</tbody></table></div> : <div className="space-y-5 rounded border bg-muted/10 p-4">{visible.map(record => <NativeRecordBubble key={record.native_id} record={record} selection={selection} selected={inspectedId === record.native_id} onInspect={() => setInspectedId(record.native_id)} />)}</div>}
       {records.hasNextPage && <div className="text-center"><Button variant="outline" disabled={records.isFetchingNextPage} onClick={() => void records.fetchNextPage()}>{records.isFetchingNextPage ? "Reading more…" : "Load next 200 records"}</Button></div>}
     </>}
-    {inspected && <aside className="rounded border bg-card p-4" aria-label="Native source record inspector"><div className="flex items-center justify-between"><h3 className="font-semibold">Native record {inspected.native_id}</h3><Button size="sm" variant="ghost" onClick={() => setInspectedId("")}>Close inspector</Button></div><dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-xs"><dt>Kind / role</dt><dd>{inspected.kind} / {inspected.role || "Not supplied"}</dd><dt>Branch</dt><dd className="break-all">{inspected.branch_id || "No branch marker"}</dd><dt>Parent nodes</dt><dd className="break-all">{inspected.parent_native_ids.join(", ") || "None recorded"}</dd><dt>Source time</dt><dd>{recordTime(inspected)}</dd><dt>Known at</dt><dd>{inspected.known_at || "Unknown"}</dd></dl><CollapsibleText text={body(inspected)} limit={2000} className="my-4 whitespace-pre-wrap break-words text-sm leading-6" /><details><summary className="cursor-pointer text-xs font-medium">Complete native fields and source locator</summary><pre className="mt-3 max-h-[55vh] overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 text-xs">{JSON.stringify(inspected, null, 2)}</pre></details></aside>}
+    {inspected && <RecordInspector record={inspected} selection={selection} onClose={() => setInspectedId("")} />}
     <details className="rounded border p-3"><summary className="cursor-pointer text-sm font-medium">Source metadata</summary><ContextSourceMetadata selection={selection} /></details>
   </section>;
+}
+
+/** Compare one normalized row with its retained native payload and source locator. */
+function RecordInspector({ record, selection, onClose }: { record: ContextRecord; selection: ContextSelection; onClose: () => void }) {
+  const [preview, setPreview] = useState<"normalized" | "source">("normalized");
+  const inspector = useRef<HTMLElement>(null);
+  useEffect(() => { inspector.current?.scrollIntoView({ block: "nearest" }); }, [record.native_id]);
+  const retained = preview === "source" ? sourcePreview(record) : null;
+  const rawArtifact = object(object(record.native.sbv_record).RawLocator).StorageClass === "surrealfs_chunked";
+  const raw = useQuery({
+    queryKey: ["context-reader", selection, record.ordinal, "original-record"],
+    queryFn: ({ signal }) => readContextRecordOriginal(selection, record.ordinal, signal),
+    enabled: preview === "source" && rawArtifact && !retained, retry: false,
+  });
+  const { native, locator, warning, ...normalized } = record;
+  const recordJson = { ...normalized, sender: speaker(record) || null };
+  return <aside ref={inspector} className="space-y-3 rounded border bg-card p-4" aria-label="Record inspector">
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="break-all font-semibold">Record {record.native_id}</h3>
+      <Button size="sm" variant="ghost" onClick={onClose}>Close inspector</Button>
+    </header>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <label className="flex items-center gap-2 text-sm">Preview
+        <select className="rounded border bg-background p-2" value={preview} onChange={event => setPreview(event.target.value === "source" ? "source" : "normalized")}>
+          <option value="normalized">Normalized JSON</option>
+          <option value="source">Source record</option>
+        </select>
+      </label>
+      <a className="text-sm underline" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original</a>
+    </div>
+    {warning && <p role="status" className="text-xs">{warning}</p>}
+    {preview === "normalized" ? <div>
+      <h4 className="mb-1 text-xs font-medium">Normalized JSON</h4>
+      <JsonPreview value={recordJson} />
+    </div> : <div className="space-y-3">
+      {retained ? <div><h4 className="mb-1 text-xs font-medium">{retained.label}</h4>
+        <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 text-xs">{retained.text}</pre></div>
+        : rawArtifact ? <div className="space-y-2">
+          <h4 className="text-xs font-medium">Original SBV record</h4>
+          {raw.isPending && <p role="status">Reading original record…</p>}
+          {raw.isError && <p role="alert">{raw.error.message}</p>}
+          {raw.data && <><pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 text-xs">{raw.data.content}</pre>
+            {raw.data.truncated && <p className="text-xs">Preview shows the first 256 KiB.</p>}</>}
+          <a className="text-sm underline" href={contextRecordOriginalUrl(selection, record.ordinal)}>Download original record</a>
+        </div> : <p className="text-xs">This parser retained a native record envelope. Open the original file to inspect its source bytes.</p>}
+      <details open><summary className="cursor-pointer text-xs font-medium">Source locator</summary><JsonPreview value={locator} /></details>
+      <details open={!retained}><summary className="cursor-pointer text-xs font-medium">Native record JSON</summary><JsonPreview value={native} /></details>
+    </div>}
+  </aside>;
+}
+
+function JsonPreview({ value }: { value: unknown }) {
+  return <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 text-xs">{JSON.stringify(value, null, 2)}</pre>;
+}
+
+/** Preview retained SBV source bytes or the DuckDB row representation without fetching another object. */
+function sourcePreview(record: ContextRecord): { label: string; text: string } | null {
+  const raw = text(object(record.native.sbv_record).Raw);
+  if (raw) {
+    try {
+      const bytes = Uint8Array.from(atob(raw), char => char.charCodeAt(0));
+      return { label: "Original record bytes (UTF-8)", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+    } catch {
+      return { label: "Original record bytes (base64)", text: raw };
+    }
+  }
+  const retained = object(record.native.elt_row).stored_bytes;
+  return typeof retained === "string" ? { label: "Retained DuckDB source row", text: retained } : null;
 }
 
 /** Adapt SBV bubble alignment and full-text folding using explicit native direction only.
@@ -52,14 +121,34 @@ function SelectedContextReader({ selection }: { selection: ContextSelection }) {
  * Effects: none except user-opened authorized media; no legacy participant/preview API calls.
  */
 function NativeRecordBubble({ record, selection, selected, onInspect }: { record: ContextRecord; selection: ContextSelection; selected: boolean; onInspect: () => void }) {
-  const direction = text(record.native.direction); const sent = ["sent", "outgoing", "out"].includes(direction);
-  const attachments = Array.isArray(record.native.attachments) ? record.native.attachments : Array.isArray(record.native.native_parts) ? record.native.native_parts : [];
-  return <article className={`flex ${sent ? "justify-end" : "justify-start"}`} data-native-id={record.native_id} data-branch-id={record.branch_id || undefined}><div className={`w-full max-w-[88%] rounded-lg border p-3 ${sent ? "border-primary/30 bg-primary/5" : "bg-card"} ${selected ? "ring-2 ring-primary/40" : ""}`}>{record.warning && <p role="status" className="mb-2 rounded border border-amber-500/50 bg-amber-50 px-2 py-1 text-[11px] text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{record.warning}</p>}<header className="mb-2 flex flex-wrap items-center gap-2 text-xs">{(speaker(record) || /message|sms|mms/i.test(record.kind)) && <strong>{speaker(record) || "Sender not recorded"}</strong>}{record.role && <span className="rounded bg-muted px-1.5 py-0.5">{record.role}</span>}<span className="ml-auto text-muted-foreground">{record.kind}</span></header>{body(record) ? <CollapsibleText text={body(record)} limit={BUBBLE_TEXT_LIMIT} className="whitespace-pre-wrap break-words text-sm leading-6" /> : <p className="text-xs text-muted-foreground">This native record has no text body.</p>}{attachments.length > 0 && <div className="mt-3 grid gap-2">{attachments.map((attachment, index) => <NativeAttachment key={index} value={attachment} selection={selection} />)}</div>}<footer className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground"><span>{recordTime(record)} · source order {record.ordinal}</span><button className="inline-flex items-center gap-1 underline" onClick={onInspect}><FileText size={12} />Native details</button></footer>{record.branch_id && <p className="mt-2 flex items-center gap-1 break-all text-[10px] text-muted-foreground"><GitBranch size={11} />{record.branch_id}</p>}</div></article>;
+  const sbv = object(record.native.sbv_record);
+  const metadata = object(sbv.Metadata);
+  const explicitDirection = text(record.native.direction);
+  const smsType = metadata.type;
+  const direction = ["sent", "outgoing", "out"].includes(explicitDirection) || smsType === 2 || smsType === "2" ? "out"
+    : ["received", "incoming", "in"].includes(explicitDirection) || smsType === 1 || smsType === "1" ? "in" : "unknown";
+  const attachments = Array.isArray(record.native.attachments) ? record.native.attachments
+    : Array.isArray(record.native.native_parts) ? record.native.native_parts
+    : Array.isArray(sbv.Attachments) ? sbv.Attachments : [];
+  const content = body(record);
+  const label = speaker(record) || (/message|sms|mms/i.test(record.kind) ? "Sender not recorded" : "");
+  return <article data-native-id={record.native_id} data-branch-id={record.branch_id || undefined}>
+    <MessageBubbleContent direction={direction} body={content} senderLabel={label} messageId={record.native_id}
+      highlighted={selected} footer={<footer className={`mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] ${direction === "out" ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
+        <span><time dateTime={record.occurred_at ?? undefined}>{recordTime(record)}</time> · #{record.ordinal}</span>
+        <button className="inline-flex items-center gap-1 underline" onClick={onInspect}><FileText size={12} />Compare records</button>
+      </footer>}>
+      {record.warning && <p role="status" className="mt-2 rounded border border-amber-500/50 p-2 text-xs">{record.warning}</p>}
+      {!content && <p className="text-xs">No text body</p>}
+      {attachments.length > 0 && <div className="mt-3 grid gap-2">{attachments.map((attachment, index) => <NativeAttachment key={index} value={attachment} selection={selection} />)}</div>}
+      {record.branch_id && <p className="mt-2 flex items-center gap-1 break-all text-[10px]"><GitBranch size={11} />{record.branch_id}</p>}
+    </MessageBubbleContent>
+  </article>;
 }
 
 /** Show only explicitly returned media references on the authorized canonical reader origin. */
 function NativeAttachment({ value, selection }: { value: unknown; selection: ContextSelection }) {
-  const attachment = object(value); const label = text(attachment.filename) || text(attachment.name) || text(attachment.media_type) || "Retained native part";
+  const attachment = object(value); const label = text(attachment.filename) || text(attachment.name) || text(attachment.OriginalName) || text(attachment.media_type) || text(attachment.MIME) || "Retained native part";
   const href = mediaHref(text(attachment.href) || text(attachment.url), selection);
   const type = text(attachment.media_type) || text(attachment.content_type);
   return <details className="rounded border p-2 text-xs"><summary className="cursor-pointer">{label}</summary>{href ? <div className="mt-2 space-y-2">{type.startsWith("image/") ? <img loading="lazy" src={href} alt={label} className="max-h-80 max-w-full object-contain" /> : type.startsWith("audio/") ? <audio controls preload="none" src={href} /> : type.startsWith("video/") ? <video controls preload="none" src={href} className="max-h-80 max-w-full" /> : null}<a className="block underline" href={href} target="_blank" rel="noopener noreferrer">Open retained attachment</a></div> : <p className="mt-2 break-all text-muted-foreground">{text(attachment.source_ref) || text(attachment.locator_ref) || text(attachment.path) || "No authorized materialized attachment URL was returned."}</p>}<details className="mt-2"><summary>Native part fields</summary><pre className="mt-2 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(value, null, 2)}</pre></details></details>;
