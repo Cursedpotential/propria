@@ -19,7 +19,7 @@ from typing import Awaitable, Callable, Literal, Mapping
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .engine import discover
 from .storage import LocalStorage
@@ -30,7 +30,7 @@ from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, 
 class ScanRequest(BaseModel):
     root_id: str
     subpath: str = Field(default="", max_length=4096)
-    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "generic"] = "auto"
+    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "generic"] = "auto"
     inspect_zip: bool = False
     recursive: bool = True
 
@@ -38,7 +38,23 @@ class ScanRequest(BaseModel):
 class ReassembleRequest(BaseModel):
     root_id: str
     subpath: str = Field(default="", max_length=4096)
-    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "generic"] = "auto"
+    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "generic"] = "auto"
+
+
+class SelectedAiChatRequest(BaseModel):
+    """Explicit folder and exact original JSON members for manual AI detection."""
+    model_config = {"extra": "forbid"}
+
+    root_id: str = Field(min_length=1)
+    subpath: str = Field(min_length=1, max_length=4096)
+    selected_paths: list[str] = Field(min_length=1)
+
+    @field_validator("selected_paths")
+    @classmethod
+    def validate_selected_paths(cls, value: list[str]) -> list[str]:
+        """Reject ambiguous paths and duplicate ZIP or rendered representations."""
+        from .manual_ai import selected_json_paths
+        return selected_json_paths(value)
 
 
 def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -467,6 +483,74 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             "source_label": "si:" + label, "container_ids": [c.id for c in report.containers], "stats": stats,
             "scope_findings": [{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
                                if not row.get("container_id")]}
+
+    @app.post("/api/reassemble/ai-chat")
+    def reassemble_selected_ai_scope(request: SelectedAiChatRequest):
+        """Manually detect selected native ChatGPT JSON exports in one intact catalog folder.
+
+        Inputs: root_id, nonempty subpath, selected_paths relative to that folder.
+        Output: discovery counts, container IDs, selected paths and record counts.
+        Side effect: save_report writes through this backend's existing workspace only;
+        source files stay untouched. The full folder inventory, original ZIPs and other
+        representations remain in the container, but only selected JSON produces packages.
+        Use normal triage, stage and outbox routes afterward. Automatic detectors are unchanged.
+        Any invalid selection or incomplete detection fails before workspace persistence.
+        """
+        from .catalog import CatalogQuery, SuperindexCatalog
+        from .manual_ai import reassemble_selected_ai_chat
+        from .paths import safe_key
+        from .reader import ReadLimit
+
+        workspace = available()
+        try:
+            root_id, sub, folder = resolve_scoped(roots, request.root_id, request.subpath)
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        if not sub:
+            raise HTTPException(422, detail="Choose one export folder, not the entire scan root")
+        dsn = superindex_dsn()
+        if not dsn:
+            raise HTTPException(503, detail="Catalog-first discovery needs CS_SUPERINDEX_DSN "
+                                "or CS_SUPERINDEX_DSN_FILE (a read-only si login)")
+        base = superindex_prefixes().get(root_id)
+        if not base:
+            raise HTTPException(409, detail="No Superindex prefix configured for root " + root_id)
+        prefix = base + sub + "/"
+        catalog = SuperindexCatalog(dsn=dsn, key_prefix=prefix)
+        rows = list(catalog.scan(CatalogQuery(limit=2_000_001)))
+        if not rows:
+            raise HTTPException(404, detail="The Superindex lists no objects under " + prefix)
+        if len(rows) > 2_000_000:
+            raise HTTPException(422, detail="Select a narrower export folder; catalog scope is incomplete")
+
+        def opener(rel: str):
+            """Open only an exact selected catalog member inside the authorized export folder."""
+            safe_key(rel)
+            if rel not in request.selected_paths:
+                raise PermissionError("Source is not selected: " + rel)
+            path = (folder / rel).resolve()
+            if not path.is_relative_to(folder):
+                raise PermissionError("Catalog path leaves the selected export folder: " + rel)
+            return open(path, "rb")
+
+        try:
+            report, stats = reassemble_selected_ai_chat(
+                rows, selected_paths=request.selected_paths, opener=opener,
+                identity=location_identity(root_id, sub), root_name=folder.name, scope=prefix,
+            )
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        except (OSError, ValueError, ReadLimit) as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
+        label = "si:" + root_id + "/" + sub
+        outcome = workspace.save_report(report, source_label=label)
+        return {
+            "containers": len(report.containers), "packages": len(report.packages),
+            "unresolved": len(report.unresolved), "persisted": outcome,
+            "source_files_modified": False, "source_label": label,
+            "container_ids": [container.id for container in report.containers],
+            "stats": stats, "scope_findings": [],
+        }
 
     @app.get("/api/containers")
     def containers(limit: int = Query(1000, ge=1, le=5000)):

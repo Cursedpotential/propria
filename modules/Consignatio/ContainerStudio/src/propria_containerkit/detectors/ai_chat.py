@@ -339,7 +339,7 @@ class AiChatDetector:
         """Propose one ``ai_conversation`` package per conversation in ``container``.
 
         Inputs: a Container and a SourceReader. Outputs: (packages, findings). Side effects:
-        sets ``container.metadata['home']`` (``containers/ai_chat/<platform>/`` or ``.../mixed/``)
+        sets ``container.metadata['home']`` (``containers/ai-chats/<platform>/`` or ``.../mixed/``)
         and ``container.metadata['ai_chat_platforms']``; never writes or moves sources. Work
         product (``.docx`` or text without chat delimiters) gets a finding, never a package.
         ``<file>.sidecar.md`` notes join the package of ``<file>`` as companions.
@@ -383,7 +383,7 @@ class AiChatDetector:
         platforms = sorted({p.identity['platform'] for p in packages})
         container.metadata['ai_chat_platforms'] = platforms
         home = platforms[0] if len(platforms) == 1 else ('mixed' if platforms else 'unknown')
-        container.metadata['home'] = 'containers/ai_chat/' + home + '/'
+        container.metadata['home'] = 'containers/ai-chats/' + home + '/'
         return packages, issues
 
     def _package(self, container, reader, path, *, fmt, platform, basis, why, title, pointer=None,

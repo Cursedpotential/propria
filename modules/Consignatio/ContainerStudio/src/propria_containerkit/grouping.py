@@ -98,7 +98,7 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
     multiple matching phone stems or Takeout part series. The URI of the inventory
     root should be passed to source_identity to avoid cross-root ID collisions.
     """
-    if provider not in ('auto','phone','google_takeout','snapchat','facebook','generic'):
+    if provider not in ('auto','phone','google_takeout','snapchat','facebook','ai_chat','generic'):
         raise ValueError('Unknown provider: ' + provider)
     keys = sorted({safe_key(x) for x in keys})
     if not keys:
@@ -173,6 +173,9 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
             for p in loose: add(group[1],p,selected,reasons[group][0],reasons[group][1])
         elif not relevant_groups and selected in ('facebook','snapchat','google_takeout'):
             for p in loose: add(selected+':source-root',p,selected,'explicit_source_scope','source-root')
+    elif provider=='ai_chat' and not groups:
+        # AI chats are decided by content (detectors/ai_chat.py), so an explicit scan is one scope.
+        for p in keys: add('ai_chat:source-root',p,'ai_chat','explicit_source_scope',root_name or 'source-root')
     elif provider=='generic' and not groups:
         for p in keys: add('generic:source-root',p,'generic','explicit_source_scope',root_name or 'source-root')
     elif provider=='auto' and not groups:

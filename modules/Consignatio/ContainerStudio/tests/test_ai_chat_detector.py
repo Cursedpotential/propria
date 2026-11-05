@@ -51,7 +51,7 @@ def test_chatgpt_conversations_json_is_one_file_with_record_packages(tmp_path):
     assert {p.identity['platform'] for p in packages} == {'chatgpt'}
     assert packages[0].identity['format'] == 'chatgpt_native_json'
     assert packages[0].identity['native_conversation_id'] == 'c-1'
-    assert container.metadata['home'] == 'containers/ai_chat/chatgpt/'
+    assert container.metadata['home'] == 'containers/ai-chats/chatgpt/'
     assert not issues
 
 
@@ -66,7 +66,7 @@ def test_claude_export_inside_zip_uses_member_record_pointers(tmp_path):
     assert p.members[0].record_pointer == 'zip:/conversations.json#json:/[0]'
     assert p.identity['platform'] == 'claude' and p.identity['format'] == 'claude_conversations_zip'
     assert p.identity['title'] == 'Timeline help' and p.stats['message_count'] == 2
-    assert container.metadata['home'] == 'containers/ai_chat/claude/'
+    assert container.metadata['home'] == 'containers/ai-chats/claude/'
 
 
 def test_zip_without_export_gets_finding_not_package(tmp_path):
@@ -113,7 +113,7 @@ def test_gemini_markdown_and_name_hint_folder(tmp_path):
                  '# House\nExported on: 4/14/2026, 7:08:32 PM\n---\n**You:**\nhello\n**Gemini:**\nhi there\n')
     container, packages, _ = _run(tmp_path, [key])
     assert packages[0].identity['format'] == 'gemini_md' and packages[0].identity['platform'] == 'gemini'
-    assert container.metadata['home'] == 'containers/ai_chat/gemini/'
+    assert container.metadata['home'] == 'containers/ai-chats/gemini/'
 
 
 def test_gemini_chrome_export(tmp_path):
@@ -182,7 +182,7 @@ def test_work_product_never_becomes_a_conversation(tmp_path):
     container, packages, issues = _run(tmp_path, [md, docx])
     assert not packages
     assert sorted(i['path'] for i in issues if i['code'] == 'ai_work_product_not_transcript') == sorted([docx, md])
-    assert container.metadata['home'] == 'containers/ai_chat/unknown/'
+    assert container.metadata['home'] == 'containers/ai-chats/unknown/'
 
 
 def test_sidecar_joins_its_file_and_mixed_home(tmp_path):
@@ -195,7 +195,7 @@ def test_sidecar_joins_its_file_and_mixed_home(tmp_path):
     claude = next(p for p in packages if p.identity['platform'] == 'claude')
     assert [m.role for m in claude.members] == ['ai_chat_transcript', 'sidecar_note']
     assert len(packages) == 2
-    assert container.metadata['home'] == 'containers/ai_chat/mixed/'
+    assert container.metadata['home'] == 'containers/ai-chats/mixed/'
     assert any(i['code'] == 'sidecar_without_conversation' for i in issues)
     assert any(i['code'] == 'ai_chat_container_unclassified_members' and i['paths'] == [pic] for i in issues)
 

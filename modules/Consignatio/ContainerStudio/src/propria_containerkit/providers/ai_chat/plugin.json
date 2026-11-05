@@ -12,6 +12,6 @@
   ],
   "record_strategy": "one_context_only_package_per_conversation_with_record_pointers_into_shared_exports",
   "rules_global_by_default": false,
-  "status": "implemented_detector_not_registered",
+  "status": "implemented",
   "run_tests": "pytest -q tests/test_ai_chat_detector.py"
 }

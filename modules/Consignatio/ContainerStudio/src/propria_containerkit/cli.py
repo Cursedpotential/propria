@@ -65,7 +65,7 @@ def _add_source(p):
     p.add_argument('--region',help='S3 region')
     p.add_argument('--profile',help='SDK credential profile; never saved to manifests')
     p.add_argument('--prefix',default='',help='Storage key prefix')
-    p.add_argument('--provider',choices=['auto','phone','snapchat','facebook','google_takeout','generic'],default='auto')
+    p.add_argument('--provider',choices=['auto','phone','snapchat','facebook','google_takeout','ai_chat','generic'],default='auto')
     p.add_argument('--inspect-zip',action='store_true',help='Read ZIP central directories via seek or S3 ranges')
     p.add_argument('--keep',action='append',default=[],help='Exact counterpart thread/group key to Keep; repeatable')
     p.add_argument('--keep-file',help='Newline-separated counterparts to Keep')
