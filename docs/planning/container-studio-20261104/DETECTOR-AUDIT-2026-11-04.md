@@ -23,13 +23,13 @@ Source: the 46 containers in the live workspace (`GET /api/studio/api/containers
 | google_takeout | archive_browser.html | Export index | Proposed as a service package named `archive_browser.html` | Broken | 3798bca4: a file directly under `Takeout/` is not a service |
 | ai_chat | AI_Chats, chats, chats/ChatGPT_…, transcript/mattsalem85, transcript/salenma, context, context - Copy, Court/AI Chat Transcripts | AI-chat containers, one package per conversation, home `containers/ai-chats/<platform>/` | generic, `unclassified_source` (scanned before ai_chat was registered) | Missing | e13b5bf4 / 7e73fa3e: registered; auto scans sniff by content. Needs a rescan |
 | generic | .claude | Unclassified (not Snapchat) | generic | OK | — |
-| generic | 9 (`9.aut`, `autopsy.db`, Solr index) | An Autopsy case folder | generic | No detector | Autopsy case provider would be new work; SQLite now previews in the viewer |
+| generic | 9 (`9.aut`, `autopsy.db`, Solr index) | An Autopsy case folder | generic | Not doing | Owner 2026-11-05: no Autopsy provider; the folder stays generic. SQLite previews in the viewer |
 | generic | Court, Court/Archive | Mixed legal documents | generic | OK | — |
 
 ## Still open
 - Rescan after rz41 picks up bde0a558: Phone Records, Court & Legal Project and the AI-chat folders.
 - Takeout: Superindex login on rz41, then propose each set and merge the old per-folder rows.
-- New providers the vault needs (owner to confirm): SMS CSV / SMS Backup XML, Autopsy case folder.
+- New providers (owner 2026-11-05): SMS Backup XML with its calls XML is built (f4e163c94). Autopsy is not being done. The Call Data CSVs and mbox are not now.
 
 ## After the rescans (2026-11-05 ~02:30Z, rz41 lvkohhak = bde0a558 + 71cd8863)
 
@@ -82,7 +82,10 @@ it is deployed.
 | phone | Call Data | Before: generic ("+1 (810) 353-3592 2.pdf" not read as a number). After 4f433e45: phone container +18103533592, 1 thread package, no findings | Fixed, live |
 | google_takeout | set 20250302T161649Z | 27 service packages | OK |
 | google_takeout | set 20250209T092609Z | 0 packages: both copies are invalid ZIPs (one a stub) | OK (data) |
-| none | sms (SMS Backup XML, 708 files), Call Data conversation CSVs, mbox (8 .mbox) | generic | No detector: owner to decide on SMS/email providers |
+| sms_backup | sms (4 sms-*.xml, 6 calls-*.xml, 708 files with the engine's .derived output) | Before: generic, 0 packages. After f4e163c94 (rescan 2026-11-05 ~15:18Z, 111 s): one sms_backup container ctr_3be472f478cb10c49af0959c, home `containers/messaging/sms-backups/`, 298 packages (154 conversations, 144 call-only numbers, 11 MMS groups), 25,953 distinct records across the 10 backups; the first backup's 12,389 records equal the engine's derived manifest; 112 packages link the engine's derived thread NDJSON. Largest: +18103919475 (Jennifer Symons), 9,855 records. The old generic row ctr_1278ed6f0c9d40b3804a1ad5 is still in the workspace | Fixed, live |
+| none | Call Data conversation CSVs, mbox (8 .mbox) | generic | Not now (owner 2026-11-05: the CSVs are not the real call data) |
+
+The SMS Backup detector counts the SMS, the 1:1 MMS and the calls with one number as one package: the owner's own number (+18102594380, the FROM of a sent MMS) is dropped from the key, where the engine's thread keys keep it (`2152850413` and `2152850413_8102594380`). Each package lists the engine keys.
 
 Rescans of the three fixed samples ran 2026-11-05 ~10:05Z on rz41 iy0u0h8m (4f433e45); Google AI Studio again
 ~10:20Z on rz41 s0frxmfk (3d6003be4).
