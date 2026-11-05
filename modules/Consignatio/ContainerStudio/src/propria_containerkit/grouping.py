@@ -170,7 +170,13 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
         loose = [p for p in keys if p not in assigned]
         if len(relevant_groups) == 1 and (provider != 'auto' or selected in ('facebook','snapchat')):
             group=relevant_groups[0]
-            for p in loose: add(group[1],p,selected,reasons[group][0],reasons[group][1])
+            anchored = reasons[group][0] in ('snapchat_export_stem', 'facebook_export_root') and provider == 'auto'
+            stem = reasons[group][1].lower()
+            inside = [p for p in loose if not anchored or (_dir_prefix(p) or '').lower() == stem]
+            outside = [p for p in loose if p not in inside]
+            for p in inside: add(group[1],p,selected,reasons[group][0],reasons[group][1])
+            # Fix 2026-11-04 (Claude Code · Opus 5.5): files beside the export folder are not part of it.
+            for p in outside: add('generic:beside-export',p,'generic','no_provider_signature',root_name or 'source-root')
         elif not relevant_groups and selected in ('facebook','snapchat','google_takeout'):
             for p in loose: add(selected+':source-root',p,selected,'explicit_source_scope','source-root')
     elif provider=='ai_chat' and not groups:

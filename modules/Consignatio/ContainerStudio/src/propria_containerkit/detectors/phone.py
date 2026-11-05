@@ -7,6 +7,11 @@ from ..paths import stable_id
 from ..reader import ReadLimit
 from .base import uri
 
+def _named(path: str, number: str, ext: str) -> bool:
+    """True for <number>.<ext> or '<number> - <name>.<ext>' (fix 2026-11-04, Claude Code · Opus 5.5)."""
+    return re.fullmatch(re.escape(number) + r'(?:\s*-\s*[^/]*)?\.' + ext, PurePosixPath(path).name, re.I) is not None
+
+
 class PhoneDetector:
     name='phone'
     version='1.0.0'
@@ -18,15 +23,15 @@ class PhoneDetector:
         for path in container.members:
             basename=PurePosixPath(path).name
             suffix=PurePosixPath(path).suffix.lower()
-            if basename==number+'.txt': role='transcript_txt'
-            elif basename==number+'.pdf': role='rendering_pdf'
-            elif basename==number+'.zip': role='source_zip'
+            if _named(path,number,'txt'): role='transcript_txt'
+            elif _named(path,number,'pdf'): role='rendering_pdf'
+            elif _named(path,number,'zip'): role='source_zip'
             elif '/attachments/' in path.lower() and number in path: role='attachment'
             elif basename.lower()=='index.html' and number in path: role='html_index'
             else: role='unverified_companion'
             if role!='unverified_companion':
                 detected.append(PackageMember(uri(reader,path),role,path))
-        archives=[x for x in container.members if PurePosixPath(x).name==number+'.zip']
+        archives=[x for x in container.members if _named(x,number,'zip')]
         archive_attachments={}
         for path in archives:
             try:
@@ -37,7 +42,7 @@ class PhoneDetector:
                     detected.append(PackageMember(uri(reader,path),role,path,record_pointer='zip:/'+member,metadata={'uncompressed_size':size,'crc32':f'{crc:08x}'}))
             except Exception as exc:
                 issues.append({'code':'archive_not_verified','path':path,'detail':str(exc)})
-        txt=[x for x in container.members if PurePosixPath(x).name==number+'.txt']
+        txt=[x for x in container.members if _named(x,number,'txt')]
         refnames=[]
         for name in txt:
             try:
@@ -49,7 +54,8 @@ class PhoneDetector:
         missing=[n for n in set(refnames) if n not in extracted and n not in archive_attachments]
         if missing: issues.append({'code':'attachment_unresolved_in_scope','reference_source':txt,'filenames':sorted(missing),'scoped':True})
         matching_size=sum(1 for n,m in extracted.items() if n in archive_attachments and (reader.store.stat(m.path) and reader.store.stat(m.path).size==archive_attachments[n][0]))
-        if not (txt or archives or any(PurePosixPath(x).name==number+'.pdf' for x in container.members)):
+        if not (txt or archives or any(_named(x,number,'pdf') for x in container.members)
+                or any(m.role=='html_index' for m in detected)):
             return [], [{'code':'no_thread_anchor','container_id':container.id}]
         companions=[x for x in container.members if x not in {m.path for m in detected}]
         if companions:issues.append({'code':'candidate_companions','paths':companions,'classification':'container_only_until_review'})
