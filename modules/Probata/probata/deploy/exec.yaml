@@ -119,6 +119,9 @@ services:
       - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
       - /data/probata/secrets/container-studio/password:/run/secrets/container-studio-password:ro
       - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
+      # platform_runtime login (the same file proffer-worker mounts): the unit purge receipt
+      # in intake.unit_purge_receipt (process journal, 2026-11-04).
+      - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
     env_file:
       - path: .env
         required: false
@@ -256,6 +259,8 @@ services:
       CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
       PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
       CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
+      # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
+      PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]
       interval: 30s

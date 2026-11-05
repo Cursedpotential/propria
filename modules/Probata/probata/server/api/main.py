@@ -75,6 +75,11 @@ def create_app() -> FastAPI:
 
     register_studio(app)
 
+    # Platform catalog commands the Platform API owns directly (plan D7): unit purge for live-test cleanup.
+    from server.catalog import register_unit_purge
+
+    register_unit_purge(app)
+
     workbench_dir = str(_WORKBENCH_API_DIR)
     if workbench_dir not in sys.path:
         sys.path.append(workbench_dir)
