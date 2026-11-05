@@ -12,6 +12,10 @@ Mounted at their native paths, so internal callers (the Go Activities, OpenList,
   streaming sink).
 - ``/surrealfs-dav`` (the OpenList / Brain WebDAV view; it checks its own Basic credential).
 
+The Workbench screen reaches the same handlers at its own paths (BROWSER_ALIASES: /api/unit-catalog,
+/api/context-reader, /api/intake/packages), with the Workbench sign-in mapped onto Intake's caller. That replaced the
+Workbench relays to the Superindex (CP step 3b).
+
 Not mounted yet:
 
 - ``/context/containers`` (container_api): stays on the Superindex until C8 retires the old marks.
@@ -34,7 +38,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +52,9 @@ ROUTER_MODULES: tuple[str, ...] = (
     "casebible_index.investigation.duckdb_api",
     "casebible_index.investigation.package_process",
     "casebible_index.investigation.sbv_context",
+    # The SBV streaming Activity publishes attachments here (/context/attachments/begin, chunks, complete). The
+    # Superindex never mounted this router, so those calls answered 404 there; plan CP lists attachments.py.
+    "casebible_index.investigation.attachments",
     "casebible_index.surrealfs_webdav",
 )
 
@@ -68,8 +75,88 @@ def register_intake(app: FastAPI) -> list[str]:
         return []
     for module in modules:
         app.include_router(module.router)
+    _add_browser_aliases(app, [module.router for module in modules])
+    _map_workbench_identity(app)
     _chain_schema_startup(app)
     return list(ROUTER_MODULES)
+
+
+# The Workbench screen's paths for the same Intake handlers. They replace the Workbench relays
+# (runtime/unit_catalog.py, context_reader.py, intake_packages.py) that forwarded each call to the
+# Superindex with the signed-in subject and the configured matter (plan CP: no relay layer).
+BROWSER_ALIASES: tuple[tuple[str, str, str], ...] = (
+    ("GET", "/context/unit-catalog", "/api/unit-catalog"),
+    ("POST", "/context/unit-catalog/commands/register", "/api/unit-catalog/commands/register"),
+    ("GET", "/context/unit-catalog/{unit_id}", "/api/unit-catalog/{unit_id}"),
+    ("GET", "/context/reader/source", "/api/context-reader/source"),
+    ("GET", "/context/reader/generation", "/api/context-reader/generation"),
+    ("GET", "/context/reader/records", "/api/context-reader/records"),
+    ("GET", "/context/reader/original", "/api/context-reader/original"),
+    ("POST", "/context/packages/{package_id}/process", "/api/intake/packages/{package_id}/process"),
+    (
+        "GET",
+        "/context/packages/{package_id}/process/{workflow_id}",
+        "/api/intake/packages/{package_id}/process/{workflow_id}",
+    ),
+)
+
+
+def _add_browser_aliases(app: FastAPI, routers: list[Any]) -> None:
+    """Register each Intake handler a second time under the Workbench path the screen calls.
+
+    Inputs: the app and the Intake routers just included. Output: none. Side effects: adds one route per alias,
+    with the same endpoint, status code, response class and model. The source routes are read from the Intake
+    routers themselves: FastAPI 0.141 attaches an included router lazily, so app.router.routes does not list its
+    paths. Raises when a source route is missing, so a renamed Intake route fails loudly instead of silently
+    dropping a Workbench path.
+    """
+    from fastapi.routing import APIRoute
+
+    routes = {(m, r.path): r for router in routers for r in router.routes if isinstance(r, APIRoute) for m in r.methods}
+    for method, source, target in BROWSER_ALIASES:
+        route = routes.get((method, source))
+        if route is None:
+            raise RuntimeError(f"Intake route {method} {source} is missing; cannot serve {target}")
+        app.add_api_route(
+            target,
+            route.endpoint,
+            methods=[method],
+            status_code=route.status_code,
+            response_model=route.response_model,
+            response_class=route.response_class,
+            tags=["intake-workbench"],
+            include_in_schema=route.include_in_schema,
+        )
+
+
+def _map_workbench_identity(app: FastAPI) -> None:
+    """Make Intake's caller dependency read the Workbench sign-in on Workbench paths.
+
+    On ``/api/...`` the Workbench identity middleware has set ``request.state.subject_uid``; the caller is that
+    subject and the server's configured matter, exactly what the removed relays sent as X-Propria-Subject and
+    X-Propria-Matter-Id. On the tailnet-open ``/context`` paths the middleware does not run, the state is empty,
+    and Intake's own header identity applies unchanged.
+    """
+    from casebible_index import identity as intake_identity  # type: ignore[import-untyped]
+
+    def workbench_identity(request: Request) -> Any:
+        subject = str(getattr(request.state, "subject_uid", "") or "").strip()
+        if not subject:
+            return None
+        from app.service.matter_mode import configured_matter_id  # type: ignore[import-not-found]
+
+        return intake_identity.Identity(subject, str(configured_matter_id()))
+
+    def caller(request: Request) -> Any:
+        """Workbench sign-in on Workbench paths, else Intake's header identity."""
+        return workbench_identity(request) or intake_identity.caller(request)
+
+    def caller_with_matter(request: Request) -> Any:
+        """Workbench sign-in on Workbench paths, else Intake's header identity with a required matter."""
+        return workbench_identity(request) or intake_identity.caller_with_matter(request)
+
+    app.dependency_overrides[intake_identity.caller] = caller
+    app.dependency_overrides[intake_identity.caller_with_matter] = caller_with_matter
 
 
 async def _prepare_schemas() -> None:
