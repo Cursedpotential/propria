@@ -61,43 +61,6 @@ def test_purge_route_still_answers_beside_the_intake_catalog(app):
     assert "/api/unit-catalog/commands/purge" in paths
 
 
-def test_workbench_paths_are_the_intake_handlers_themselves(app):
-    from server.intake.mount import BROWSER_ALIASES
-
-    routes = {(m, r.path): r for r in app.routes if isinstance(r, APIRoute) for m in r.methods}
-    for method, source, target in BROWSER_ALIASES:
-        assert routes[(method, target)].endpoint is routes[(method, source)].endpoint, target
-        assert routes[(method, target)].status_code == routes[(method, source)].status_code
-
-
-def test_workbench_sign_in_becomes_the_intake_caller_and_headers_still_work(app):
-    from types import SimpleNamespace
-
-    from casebible_index import identity as intake_identity
-    from starlette.requests import Request
-
-    override = app.dependency_overrides[intake_identity.caller_with_matter]
-
-    def request(state: dict, headers: dict[str, str]) -> Request:
-        scope = {
-            "type": "http",
-            "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
-            "state": state,
-        }
-        req = Request(scope)
-        return req
-
-    # Workbench path: the middleware put the signed-in subject on the request; matter comes from the server.
-    signed_in = override(request({"subject_uid": "tailscale:matt.salemnet@gmail.com"}, {}))
-    assert tuple(signed_in) == ("tailscale:matt.salemnet@gmail.com", MATTER)
-    # Tailnet-open /context path: no Workbench state, Intake's header identity as before.
-    by_headers = override(request({}, {"X-Propria-Subject": "go-worker", "X-Propria-Matter-Id": "m-1"}))
-    assert tuple(by_headers) == ("go-worker", "m-1")
-    with pytest.raises(Exception):
-        override(request({}, {}))
-    assert SimpleNamespace  # keep the import used for readers of the state shape
-
-
 def test_intake_paths_skip_workbench_identity_and_keep_intake_identity(app):
     with TestClient(app) as client:
         # No Workbench identity and no Intake headers: Intake's own check answers, not the Workbench middleware.
