@@ -544,12 +544,40 @@ class SurrealWorkspace:
         copy.pop("id", None)
         return copy
 
+    def _clear_container_rows(self, container_id: str) -> dict[str, str]:
+        """Remove one container's packages, occurrences, findings and their edges before a rescan rewrites them.
+
+        Output: the triage selection of each package that existed, so the rescan keeps the owner's choices.
+        A rescan replaces what an earlier scan proposed; otherwise rows the detectors no longer produce (a
+        stale finding, the 4,257 files a fixed grouping no longer gives a container) would stay (fix 2026-11-05).
+        """
+        packages = self._list("cs_package", where="container_id = $container_id",
+                              variables={"container_id": container_id}, limit=50000)
+        selections = {r["unit_id"]: r.get("selection") or "pending" for r in packages}
+        self._query("DELETE $r->cs_edge;", {"r": self._rid("cs_container", container_id)})
+        ids = list(selections)
+        for i in range(0, len(ids), 200):
+            self._query("FOR $p IN $ps { DELETE $p->cs_edge; };",
+                        {"ps": [self._rid("cs_package", pid) for pid in ids[i:i + 200]]})
+        for table in ("cs_occurrence", "cs_package", "cs_finding"):
+            self._query(f"DELETE {table} WHERE container_id = $c;", {"c": container_id})
+        return selections
+
     @writes
     def save_report(self, report: DiscoveryReport, *, source_label: str = "manual_scan") -> dict:
+        """Persist a scan: each container's rows are replaced, reviewed package selections are kept.
+
+        Input: a validated DiscoveryReport and the source label. Effects: per container, the packages,
+        occurrences, findings and edges of an earlier scan are removed and rewritten; a package that is
+        proposed again keeps its triage selection. Never touches source files.
+        """
         validate_report(report)
         # Preserve reviewed selections across repeated read-only scans.
         stamp = utcnow()
         saved = {"containers": 0, "packages": 0, "occurrences": 0, "findings": 0, "edges": 0}
+        previous_selection: dict[str, str] = {}
+        for c in report.containers:
+            previous_selection.update(self._clear_container_rows(c.id))
         occurrences: list[tuple[str, dict]] = []
         edges: list[tuple[str, str, str, str, str, dict]] = []
         for c in report.containers:
@@ -559,8 +587,7 @@ class SurrealWorkspace:
                 "payload": c.as_dict()})
             saved["containers"] += 1
         for p in report.packages:
-            previous = self._read("cs_package", p.id)
-            selection = previous.get("selection", p.selection) if previous else p.selection
+            selection = previous_selection.get(p.id, p.selection)
             pdata = p.as_dict()
             pdata["selection"] = selection
             package_doc = {"unit_id": p.id, "container_id": p.container_id,

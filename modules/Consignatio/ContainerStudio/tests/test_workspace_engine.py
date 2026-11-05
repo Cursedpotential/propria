@@ -76,6 +76,23 @@ def test_rescan_does_not_duplicate_edges(tmp_path, phone_files):
         assert len(ws._query("SELECT * FROM cs_edge;")) == first
 
 
+def test_rescan_replaces_stale_rows_and_keeps_selections(tmp_path, phone_files):
+    """A rescan drops findings and files an earlier scan proposed; a kept package stays kept (fix 2026-11-05)."""
+    report = discover(LocalStorage(phone_files), provider="phone")
+    container = report.containers[0]
+    with workspace(tmp_path) as ws:
+        ws.save_report(report)
+        package_id = ws.list_packages()[0]["unit_id"]
+        ws.triage([package_id], "keep")
+        ws._query("CREATE cs_finding:stale SET container_id = $c, code = 'no_thread_anchor';", {"c": container.id})
+        ws._query("CREATE cs_occurrence:stale SET container_id = $c, role = 'container_source', path = 'gone.txt', uri = 'file:///gone.txt';",
+                  {"c": container.id})
+        ws.save_report(report)
+        assert not ws._query("SELECT * FROM cs_finding WHERE code = 'no_thread_anchor';")
+        assert "gone.txt" not in [m["path"] for m in ws.container_files(container.id)["payload"]["members"]]
+        assert ws.get_package(package_id)["selection"] == "keep"
+
+
 def test_container_files_lists_only_the_containers_own_files(tmp_path, phone_files):
     """The container file viewer gets every physical file once, not the package member rows."""
     report = discover(LocalStorage(phone_files), provider="phone", keep=["+19062044529"])
