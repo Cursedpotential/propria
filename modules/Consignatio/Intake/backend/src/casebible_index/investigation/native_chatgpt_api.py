@@ -7,10 +7,9 @@ import json
 import os
 from contextlib import closing, suppress
 from datetime import timedelta
-from typing import Annotated
-from urllib.parse import urlsplit
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from surrealdb import RecordID
 from temporalio.client import WorkflowExecutionStatus
@@ -18,13 +17,22 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
+from ..context.store import ContextConflict, ContextStore, ContextStoreError
 from ..identity import Identity, caller_with_matter
+from .native_chatgpt_delta import _generation_key
+from .native_chatgpt_selection import (
+    StudioNativeSelection,
+    authorized_b2_source,
+    reopen_selection,
+    studio_selection,
+)
 from .synapse_activity import graph_session
 from .unit_catalog import identity, read_unit_payload, temporal_client
 
 router = APIRouter(prefix="/context/native-chatgpt", tags=["native-chatgpt"])
 Caller = Annotated[Identity, Depends(caller_with_matter)]
 Member = Annotated[str, Query(min_length=1, max_length=512)]
+Generation = Annotated[str | None, Query(pattern=r"^[a-f0-9]{64}$")]
 
 
 async def _selection(who: Identity, unit_id: str, member_id: str) -> dict[str, str]:
@@ -68,18 +76,114 @@ async def _selection(who: Identity, unit_id: str, member_id: str) -> dict[str, s
     }
 
 
-@router.post("/{unit_id}/run", status_code=202)
-async def start_native_chatgpt(who: Caller, unit_id: str, member_id: Member) -> dict:
-    """Dispatch native normalization for a catalog-pinned unit member.
+def _receipt_id(generation: str) -> RecordID:
+    return RecordID("context_native_chatgpt_receipt", _generation_key(generation))
 
-    Inputs: selected unit and member IDs plus authenticated matter. Output: generation
-    and workflow IDs. Effects: joins or starts the Go workflow with exact original pins.
-    Choose for native ChatGPT context without starting a container move.
+
+async def _saved_selection(
+    who: Identity, unit_id: str, member_id: str, generation: str | None
+) -> tuple[dict[str, str], dict | None]:
+    """Read a frozen generation and its receipt; retain compatibility with the first draft."""
+    selected = None
+    if generation is None:
+        selected = await _selection(who, unit_id, member_id)
+        generation = selected["processing_generation"]
+    async with graph_session(who.subject) as (store, _, _):
+        try:
+            receipt = (
+                await store._query(
+                    "SELECT * FROM ONLY $record;", {"record": _receipt_id(generation)}
+                )
+            )[0]
+        except ContextStoreError as exc:
+            if str(exc) != "The table 'context_native_chatgpt_receipt' does not exist":
+                raise
+            receipt = None
+    if receipt and receipt.get("frozen_selection_json"):
+        frozen = json.loads(receipt["frozen_selection_json"])
+        return reopen_selection(frozen, who.matter, unit_id, member_id, generation), receipt
+    selected = selected or await _selection(who, unit_id, member_id)
+    if selected["processing_generation"] != generation:
+        raise HTTPException(404, "Native generation is unavailable in this selection")
+    return selected, receipt
+
+
+async def _freeze_selection(
+    store: ContextStore, matter: str, member_id: str, pins: dict[str, str], membership: dict
+) -> None:
+    """Write the generation's source pins once in the existing projection receipt record."""
+    generation = pins["processing_generation"]
+    frozen = json.dumps(
+        {"matter_id": matter, "member_id": member_id, "pins": pins, "membership": membership},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    try:
+        await store._query("DEFINE TABLE IF NOT EXISTS context_native_chatgpt_receipt SCHEMALESS;")
+        await store._query(
+            """
+                BEGIN TRANSACTION;
+                LET $old = (SELECT * FROM ONLY $record);
+                IF $old.frozen_selection_json != NONE AND $old.frozen_selection_json != $frozen {
+                    THROW 'context_native_chatgpt_selection_conflict';
+                };
+                IF $old = NONE OR $old.frozen_selection_json = NONE {
+                    UPSERT $record SET generation_id = $generation, frozen_selection_json = $frozen;
+                };
+                COMMIT TRANSACTION;
+                """,
+            {"record": _receipt_id(generation), "generation": generation, "frozen": frozen},
+        )
+    except ContextConflict:
+        raise HTTPException(
+            409, "Native generation already has different frozen source pins"
+        ) from None
+
+
+@router.post("/{unit_id}/run", status_code=202)
+async def start_native_chatgpt(
+    request: Request,
+    who: Caller,
+    unit_id: str,
+    member_id: Member,
+    studio: StudioNativeSelection | None = None,
+) -> dict:
+    """Dispatch native normalization for one selected member of a saved revision.
+
+    Inputs: selected unit and member IDs, authenticated matter, and optional Studio
+    revisions. Output: generation and workflow IDs. Effects: freezes the selection,
+    then joins or starts the existing workflow. Use for a complete native JSON export.
     """
-    selected = await _selection(who, unit_id, member_id)
+    membership = None
+    if studio is None:
+        selected = await _selection(who, unit_id, member_id)
+    else:
+        if getattr(request.state, "subject_uid", None) != who.subject:
+            raise HTTPException(
+                403, "Starting from Studio requires the signed-in Workbench session"
+            )
+        from propria_containerkit.membership import MembershipError, MembershipStore
+
+        mount = getattr(request.app.state, "container_studio", None)
+        workspace = getattr(mount, "workspace", None)
+        if workspace is None or mount.app.state.database_error:
+            raise HTTPException(503, "Container Studio membership is unavailable")
+        try:
+            bundle = await asyncio.to_thread(
+                MembershipStore(workspace).bundle, studio.container_id, studio.membership_revision
+            )
+        except MembershipError as exc:
+            raise HTTPException(exc.status, exc.error["message"]) from None
+        selected, membership = studio_selection(bundle, studio, who.matter, unit_id, member_id)
+        from app.repo.object_store_client import SOURCE_ROOTS
+
+        authorized_b2_source(selected["source_uri"], SOURCE_ROOTS.values())
     client = await temporal_client()
     generation = selected["processing_generation"]
     workflow_id = "native-chatgpt-" + generation
+    if membership is not None:
+        async with graph_session(who.subject) as (store, _, _):
+            await _freeze_selection(store, who.matter, member_id, selected, membership)
     with suppress(WorkflowAlreadyStartedError):
         await client.start_workflow(
             "NativeChatGPTExportWorkflow",
@@ -94,13 +198,18 @@ async def start_native_chatgpt(who: Caller, unit_id: str, member_id: Member) -> 
 
 
 @router.get("/{unit_id}/run")
-async def read_native_chatgpt_run(who: Caller, unit_id: str, member_id: Member) -> dict:
-    """Read Temporal status for the currently pinned native export selection.
+async def read_native_chatgpt_run(
+    who: Caller,
+    unit_id: str,
+    member_id: Member,
+    generation_id: Generation = None,
+) -> dict:
+    """Read Temporal status for a pinned native export selection.
 
-    Inputs: the original unit/member selection. Output: progress and a final receipt
-    when complete. Effects: read only. Use to poll after dispatch or reopen an existing run.
+    Inputs: unit/member and the returned generation for a Studio run. Output:
+    progress and the final receipt. Effects: read only. Use to poll after dispatch.
     """
-    selected = await _selection(who, unit_id, member_id)
+    selected, _ = await _saved_selection(who, unit_id, member_id, generation_id)
     client = await temporal_client()
     handle = client.get_workflow_handle("native-chatgpt-" + selected["processing_generation"])
     try:
@@ -122,6 +231,8 @@ async def read_native_chatgpt(
     unit_id: str,
     member_id: Member,
     conversation: Annotated[int | None, Query(ge=0)] = None,
+    generation_id: Generation = None,
+    view: Literal["native", "ingested"] = "native",
 ) -> dict:
     """Read a completed conversation list or the full native mapping for one conversation.
 
@@ -129,23 +240,16 @@ async def read_native_chatgpt(
     metadata or one complete conversation with exact native locators. Effects: hosted reads.
     Choose for branch navigation after the projection receipt is present.
     """
-    selected = await _selection(who, unit_id, member_id)
+    selected, receipt = await _saved_selection(who, unit_id, member_id, generation_id)
     generation = selected["processing_generation"]
-    from .native_chatgpt_delta import _generation_key
+    if (
+        not receipt
+        or receipt.get("generation_id") != generation
+        or not receipt.get("projection_receipt_id")
+    ):
+        raise HTTPException(404, "The selected native export has no completed projection")
 
     async with graph_session(who.subject) as (store, _, _):
-        receipt = (
-            await store._query(
-                "SELECT * FROM ONLY $record;",
-                {
-                    "record": RecordID(
-                        "context_native_chatgpt_receipt", _generation_key(generation)
-                    ),
-                },
-            )
-        )[0]
-        if not receipt or receipt["generation_id"] != generation:
-            raise HTTPException(404, "The selected native export has no completed projection")
         params = {
             "generation": generation,
             "unit": unit_id,
@@ -164,23 +268,76 @@ async def read_native_chatgpt(
                 )
             )[0]
             return {"generation_id": generation, "conversations": values}
+        fields = (
+            "native_json, native_json_pointer"
+            if view == "native"
+            else "title, current_node, native_json_pointer"
+        )
         values = (
             await store._query(
-                "SELECT native_json, native_json_pointer"
-                + scope
-                + " AND conversation_index = $conversation;",
+                "SELECT " + fields + scope + " AND conversation_index = $conversation;",
                 params | {"conversation": conversation},
             )
         )[0]
         if len(values) != 1:
             raise HTTPException(404, "Conversation is unavailable in the selected generation")
+        value = values[0]
+        if view == "ingested":
+            projected = await _ingested_conversation(
+                store, params | {"conversation": conversation}, value
+            )
+        else:
+            projected = json.loads(value["native_json"])
         return {
             "generation_id": generation,
-            "conversation": json.loads(values[0]["native_json"]),
-            "native_json_pointer": values[0]["native_json_pointer"],
+            "conversation": projected,
+            "native_json_pointer": value["native_json_pointer"],
             "source_uri": selected["source_uri"],
             "source_version_id": selected["source_version_id"],
         }
+
+
+async def _ingested_conversation(store, params, header):
+    """Assemble the ingested display from separately projected mapping and ordered part rows."""
+    scope = (
+        " FROM context_native_chatgpt WHERE generation_id = $generation AND unit_id = $unit "
+        "AND source_version_id = $source AND conversation_index = $conversation"
+    )
+    nodes = (
+        await store._query(
+            "SELECT node_key, parent_json, role, record_status"
+            + scope
+            + " AND kind = 'mapping_nodes';",
+            params,
+        )
+    )[0]
+    parts = (
+        await store._query(
+            "SELECT node_key, native_part_json, part_index"
+            + scope
+            + " AND kind = 'message_parts' ORDER BY part_index;",
+            params,
+        )
+    )[0]
+    grouped = {}
+    for part in parts:
+        grouped.setdefault(part["node_key"], []).append(json.loads(part["native_part_json"]))
+    return {
+        "title": header.get("title"),
+        "current_node": header.get("current_node"),
+        "mapping": {
+            row["node_key"]: {
+                "parent": json.loads(row["parent_json"]) if row.get("parent_json") else None,
+                "message": {
+                    "author": {"role": row.get("role")},
+                    "content": {"parts": grouped.get(row["node_key"], [])},
+                }
+                if row["record_status"] == "message"
+                else None,
+            }
+            for row in nodes
+        },
+    }
 
 
 @router.get("/{unit_id}/original", response_model=None)
@@ -189,22 +346,26 @@ async def open_native_chatgpt_original(
     unit_id: str,
     member_id: Member,
     pointer: Annotated[str | None, Query(min_length=1, max_length=4096)] = None,
+    generation_id: Generation = None,
 ) -> StreamingResponse | JSONResponse:
     """Stream the exact B2 object recorded in the authenticated unit membership.
 
-    Inputs: unit/member IDs. Output: versioned export bytes. Effects: one B2 read.
-    Use with the conversation or mapping JSON pointer to verify an original record.
+    Inputs: unit/member IDs, generation and optional JSON pointer. Output: versioned
+    export bytes or one original value. Effects: one authorized B2 version read.
+    Use with a conversation or mapping pointer to verify an original record.
     """
-    from app.repo.object_store_client import get_store_client
+    from app.repo.object_store_client import SOURCE_ROOTS, get_store_client
 
-    selected = await _selection(who, unit_id, member_id)
-    loc = urlsplit(selected["source_uri"])
+    selected, receipt = await _saved_selection(who, unit_id, member_id, generation_id)
+    if not receipt or not receipt.get("projection_receipt_id"):
+        raise HTTPException(404, "The selected native export has no completed projection")
+    bucket, key = authorized_b2_source(selected["source_uri"], SOURCE_ROOTS.values())
     version = selected["source_version_id"]
     try:
         response = await asyncio.to_thread(
             get_store_client("b2").get_object,
-            Bucket=loc.netloc,
-            Key=loc.path.lstrip("/"),
+            Bucket=bucket,
+            Key=key,
             VersionId=version,
         )
     except Exception:

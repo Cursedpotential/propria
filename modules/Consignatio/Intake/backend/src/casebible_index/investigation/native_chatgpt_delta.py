@@ -428,6 +428,19 @@ async def register_native_chatgpt_delta(receipt: dict) -> dict:
         ) from None
 
 
+async def _save_projection_receipt(store, record, output):
+    """Publish completion while preserving previously frozen dispatch metadata."""
+    await store._query("UPSERT $record MERGE $receipt;", {"record": record, "receipt": output})
+    stored = (
+        await store._query(
+            "SELECT generation_id, projection_receipt_id, counts FROM ONLY $record;",
+            {"record": record},
+        )
+    )[0]
+    if stored != output:
+        raise ValueError("Hosted projection receipt differs from readback")
+
+
 @activity.defn(name="project_native_chatgpt_delta")
 async def project_native_chatgpt_delta(receipt: dict) -> dict:
     """Project a Unity-published generation into hosted context with stable references."""
@@ -489,17 +502,7 @@ async def project_native_chatgpt_delta(receipt: dict) -> dict:
                         "Hosted native generation count differs from the registered Delta batch"
                     )
             record = RecordID("context_native_chatgpt_receipt", key)
-            await store._query(
-                "UPSERT $record CONTENT $receipt;", {"record": record, "receipt": output}
-            )
-            stored = (
-                await store._query(
-                    "SELECT generation_id, projection_receipt_id, counts FROM ONLY $record;",
-                    {"record": record},
-                )
-            )[0]
-            if stored != output:
-                raise ValueError("Hosted projection receipt differs from readback")
+            await _save_projection_receipt(store, record, output)
         return output
     except (ValueError, KeyError) as exc:
         raise ApplicationError(str(exc), type="NativeChatGPTInvalid", non_retryable=True) from None

@@ -71,7 +71,7 @@ RUN useradd --system --create-home --uid 10001 superindex \
 COPY --from=probata_server analysis/portable_master /app/server/analysis/portable_master
 COPY --from=probata_server analysis/ai_context_segments.py /app/server/analysis/ai_context_segments.py
 COPY --from=probata_server vendored/chatminer /app/server/vendored/chatminer
-RUN uv pip install --python /app/.venv/bin/python "jsonschema==4.26.0" "boto3>=1.34" \
+RUN uv pip install --python /app/.venv/bin/python "jsonschema>=4.26.0,<5" "boto3>=1.34" \
     && install -d -o superindex -g superindex /opt/propria/duckdb-extensions
 ENV PROPRIA_NATIVE_CHATGPT_DUCKDB_EXTENSIONS=/opt/propria/duckdb-extensions
 USER superindex
