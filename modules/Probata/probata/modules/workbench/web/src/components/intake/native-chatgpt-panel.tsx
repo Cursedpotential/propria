@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 import { AppLink } from "@/lib/router-compat";
 import { nativeChatGPTHref, type NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 
@@ -137,9 +136,10 @@ export function NativeChatGPTViewer({ selection, onSelectionChange }: {
       </option>)}
     </select></label>
     <div role="group" aria-label="ChatGPT view" className="flex flex-wrap gap-2">
-      {readerModes.map(({ mode: nextMode, label }) => <Button key={nextMode} type="button"
-        variant={mode === nextMode ? "secondary" : "outline"} aria-pressed={mode === nextMode}
-        onClick={() => onSelectionChange({ ...positioned, mode: nextMode })}>{label}</Button>)}
+      {readerModes.map(({ mode: nextMode, label }) => <button key={nextMode} type="button"
+        aria-pressed={mode === nextMode}
+        className="min-h-9 rounded-[var(--pw-radius-control)] border border-[color:var(--pw-color-border-control)] bg-[var(--pw-color-surface)] px-4 text-sm font-medium text-[color:var(--pw-color-text-primary)] hover:bg-[var(--pw-color-surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--pw-color-accent)] aria-pressed:border-[color:var(--pw-color-accent)] aria-pressed:bg-[var(--pw-color-surface-selected)]"
+        onClick={() => onSelectionChange({ ...positioned, mode: nextMode })}>{label}</button>)}
     </div>
     {failure && <p role="alert">{failure.message}</p>}
     {(listing.isLoading || opened.isLoading) && <p role="status">Opening conversation…</p>}
