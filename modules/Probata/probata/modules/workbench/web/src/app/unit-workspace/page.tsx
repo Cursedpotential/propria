@@ -206,7 +206,15 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
   const { section, native, selection, source, raw, handle, knowledgeView, onKnowledgeView, selectedOrdinal, onSelectRecord, onNativeSelectionChange, onOpen } = props;
   if (native.kind === "invalid") return <div className="pw-module-content"><SummaryState title="Selection unavailable" error>{native.message}</SummaryState><AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink></div>;
   if (native.kind === "selected") {
-    if (section === "context") return <div className="pw-module-content"><NativeChatGPTViewer selection={native.selection} onSelectionChange={onNativeSelectionChange} /></div>;
+    if (section === "context") {
+      const origin = native.returnTo ? new URL(native.returnTo, "https://workbench.invalid") : undefined;
+      const searchOrigin = origin?.pathname === "/search" || origin?.pathname === "/m/search";
+      const sourcesOrigin = origin?.pathname === "/sources" || (origin?.pathname === "/workspace" && origin.searchParams.get("view") === "units");
+      return <div className="pw-module-content">
+        {native.returnTo && <AppLink className="pw-back" href={native.returnTo}>{searchOrigin ? "Back to search results" : sourcesOrigin ? "Back to Sources" : "Back to previous view"}</AppLink>}
+        <NativeChatGPTViewer selection={native.selection} onSelectionChange={onNativeSelectionChange} />
+      </div>;
+    }
     return <div className="pw-module-content"><WorkspaceSummary {...props} /><button type="button" className="pw-button" onClick={() => onOpen("context")}>Open Context</button><AppLink className="pw-button" href="/workspace?view=units">Choose another source</AppLink></div>;
   }
   if (section === "metadata" && selection) return <div className="pw-module-content">
