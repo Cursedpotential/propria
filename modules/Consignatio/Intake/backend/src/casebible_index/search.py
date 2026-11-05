@@ -2,15 +2,29 @@ from __future__ import annotations
 
 import asyncio
 import re
+import tempfile
 from pathlib import Path
 
 import duckdb
 
 from .config import Settings
+from .embed_stage import vectors_dir
 from .models import SearchHit, SearchResponse
 from .nim import NimClient
 from .snapshots import newest_snapshot
 from .summaries import documents_relation
+
+# The embed stage's slot whose vectors match the query embedder (nemotron-3-embed-1b, 2048-d).
+SEARCH_SLOT = "text_nim"
+
+
+def _connect() -> duckdb.DuckDBPyConnection:
+    """Open an in-memory DuckDB capped at 2 GB that spills to the system temp directory."""
+    connection = duckdb.connect(":memory:")
+    connection.execute("SET memory_limit='2GB'")
+    temp = Path(tempfile.gettempdir()).resolve().as_posix().replace("'", "''")
+    connection.execute(f"SET temp_directory='{temp}'")
+    return connection
 
 
 def _sql_path(path: Path) -> str:
@@ -88,19 +102,83 @@ class SemanticSearcher:
         document_type: str | None,
         path_prefix: str | None,
     ) -> list[dict[str, object]]:
+        """Rank active chunks by cosine similarity against the slot's vector shards.
+
+        Inputs: the query vector, how many candidates to return, the active snapshot and the
+        optional document-type and path-prefix filters. Output: candidate rows with
+        ``semantic_score``. Effects: read-only DuckDB over Parquet, memory capped at 2 GB.
+
+        Vectors come from ``si_datasets/vectors/<slot>/`` keyed by ``content_hash`` (the embed
+        stage's output since 2026-10-02), not from the chunk shard's inline ``embedding`` column:
+        that column is the pre-2026-10-02 placeholder and is ``pending`` for 99.5% of chunks.
+        Cosine against a zero vector is NaN, and DuckDB sorts NaN first in ``DESC``, so reading
+        the inline column ranked arbitrary chunks on top of every query (fixed 2026-11-04).
+        Chunks without a ``content_hash`` have no vector and drop out, as in the embed stage.
+        """
         chunks_glob = self.settings.output_dir / "si_datasets" / "chunks" / "*.parquet"
-        clauses: list[str] = []
-        parameters: list[object] = [vector]
+        vectors_glob = vectors_dir(self.settings.output_dir, SEARCH_SLOT) / "*.parquet"
+        if not any(vectors_glob.parent.glob(vectors_glob.name)):
+            return []
+        dims = int(self.settings.embed_dimensions)
+        clauses: list[str] = ["c.content_hash IS NOT NULL"]
+        parameters: list[object] = []
         if document_type:
-            clauses.append("lower(c.document_type) = lower(?)")
+            clauses.append("lower(COALESCE(d.document_type, c.document_type)) = lower(?)")
             parameters.append(document_type)
         if path_prefix:
             clauses.append("starts_with(lower(c.relative_path), lower(?))")
             parameters.append(path_prefix.replace("\\", "/"))
-        where = "WHERE " + " AND ".join(clauses) if clauses else ""
-        parameters.append(candidate_limit)
-        connection = duckdb.connect(":memory:")
+        where = "WHERE " + " AND ".join(clauses)
+        filters = list(parameters)
+        joins = f"""
+            FROM read_parquet('{_sql_path(chunks_glob)}', union_by_name = true) c
+            JOIN read_parquet('{_sql_path(snapshot)}') s
+              USING (document_id, version_id, artifact_id)
+            JOIN {documents_relation(self.settings.output_dir)} d
+              USING (document_id, version_id, artifact_id)
+        """
+        vectors = f"read_parquet('{_sql_path(vectors_glob)}', union_by_name = true)"
+        # Two statements, never one: the lake is about 13,000 small Parquet files, and scanning the
+        # chunk and document globs twice in one plan ran out of file handles. Only named columns
+        # are read; the inline ``embedding`` column alone is about 4 GB.
+        # One connection per statement: DuckDB keeps a scan's file handles open on its connection,
+        # and the container allows 1,024.
+        connection = _connect()
         try:
+            score = f"""
+                SELECT v.content_hash,
+                       max(array_cosine_similarity(
+                           v.embedding::FLOAT[{dims}], ?::FLOAT[{dims}]
+                       )) AS semantic_score
+                FROM {vectors} v
+                {{semi}}
+                WHERE v.status = 'ok' AND len(v.embedding) = {dims}
+                GROUP BY v.content_hash
+                HAVING semantic_score IS NOT NULL AND NOT isnan(semantic_score)
+                ORDER BY semantic_score DESC
+                LIMIT ?
+            """
+            if filters:
+                # Filtered: score only the hashes of chunks that pass the filters.
+                connection.execute(
+                    f"CREATE TEMP TABLE hashes AS SELECT DISTINCT c.content_hash {joins} {where}",
+                    filters,
+                )
+                semi = "SEMI JOIN hashes h USING (content_hash)"
+            else:
+                # Unfiltered: every vector belongs to some chunk; inactive ones are dropped below.
+                semi = ""
+            top = connection.execute(
+                score.format(semi=semi), [vector, candidate_limit * 2]
+            ).fetchall()
+        finally:
+            connection.close()
+        if not top:
+            return []
+        connection = _connect()
+        try:
+            connection.execute("CREATE TABLE top (content_hash VARCHAR, semantic_score DOUBLE)")
+            connection.executemany("INSERT INTO top VALUES (?, ?)", top)
             cursor = connection.execute(
                 f"""
                 SELECT
@@ -123,20 +201,14 @@ class SemanticSearcher:
                     c.char_start,
                     c.char_end,
                     c.text,
-                    array_cosine_similarity(
-                        c.embedding::FLOAT[{self.settings.embed_dimensions}],
-                        ?::FLOAT[{self.settings.embed_dimensions}]
-                    ) AS semantic_score
-                FROM read_parquet('{_sql_path(chunks_glob)}', union_by_name = true) c
-                JOIN read_parquet('{_sql_path(snapshot)}') s
-                  USING (document_id, version_id, artifact_id)
-                JOIN {documents_relation(self.settings.output_dir)} d
-                  USING (document_id, version_id, artifact_id)
+                    t.semantic_score
+                {joins}
+                JOIN top t ON t.content_hash = c.content_hash
                 {where}
-                ORDER BY semantic_score DESC
+                ORDER BY t.semantic_score DESC, c.relative_path, c.chunk_ordinal
                 LIMIT ?
                 """,
-                parameters,
+                [*filters, candidate_limit],
             )
             columns = [description[0] for description in cursor.description]
             return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
