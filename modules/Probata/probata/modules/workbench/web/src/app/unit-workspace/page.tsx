@@ -18,12 +18,16 @@ import { useSourcesLive } from "@/components/studio/use-sources-live";
 import { SourcesCompactCard, SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
 import "./workspace.css";
 
-/** The Sources mode from the URL (`source_mode=catalog`); Intake is the default. */
+/** URL parameters that belong to the open Sources module; any of them deep-links straight into it. */
+const SOURCES_PARAMS = ["source_mode", "catalog", "studio_view", "studio_container", "studio_root", "studio_path"] as const;
+
+/** The Sources mode from the URL (`source_mode=intake|catalog`); Intake is the default. The mode is always written, so a reload or a
+ * shared link reopens the module in the same mode. */
 function useSourcesMode(): [SourcesMode, (next: SourcesMode) => void] {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const mode: SourcesMode = params.get("source_mode") === "catalog" ? "catalog" : "intake";
-  return [mode, (next) => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next === "catalog" ? "catalog" : null }))];
+  return [mode, (next) => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next }))];
 }
 
 /** The collapsed Sources card on the workspace grid (plan D11): counts and Open for each mode. */
@@ -37,9 +41,13 @@ function SourcesCard({ onOpen }: { onOpen: () => void }) {
  * (`CatalogMode`). While open, one /api/live stream keeps both current (`useSourcesLive`, plan D10).
  */
 function SourcesView({ onBack }: { onBack: () => void }) {
+  const params = useBrowserSearchParams();
+  const navigate = useAppNavigate();
   const [mode, setMode] = useSourcesMode();
   useSourcesLive(true);
-  return <SourcesModule mode={mode} onMode={setMode} onBack={onBack}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode />}</SourcesModule>;
+  /** Leaving the module drops its URL state, so a reload stays on the workspace grid. */
+  const back = () => { void navigate.replace(intakeWorkspaceHref(params, Object.fromEntries(SOURCES_PARAMS.map((key) => [key, null])))); onBack(); };
+  return <SourcesModule mode={mode} onMode={setMode} onBack={back}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode />}</SourcesModule>;
 }
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
@@ -68,7 +76,7 @@ export function SelectedUnitWorkspace() {
   const handle = params.get("package") || params.get("preview_handle") || params.get("resource") || "";
   const requestedView = params.get("view");
   const datasetRoute = useCurrentPath() === "/datasets";
-  const requestedSection = requestedView === "units" || params.has("source_selection") ? "package"
+  const requestedSection = requestedView === "units" || params.has("source_selection") || SOURCES_PARAMS.some((key) => params.has(key)) ? "package"
     : requestedView === "reader" ? "viewer"
     : params.has("dataset") || requestedView === "datasets" || datasetRoute ? "chunks" : null;
   const selectionKey = JSON.stringify([handle, params.get("context_unit"), params.get("occurrence"), params.get("version"), params.get("generation"), requestedView, params.get("dataset"), params.get("source_selection")]);
