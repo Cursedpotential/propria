@@ -23,7 +23,9 @@ New worktrees go under `Propria/_worktrees/`.
 - **Credentials:** never in tracked files. Ops scripts read `TRACEIQ_DSN_KV` (via `ops/db_env.py`),
   the UI reads `TRACEIQ_DSN`; values in `~/.secrets/traceiq-db.env`, names in `.env.example`.
 - **Ops:** `ops/` (ingest, validation, providers); validation reports `docs/VALIDATION_REPORT*.md`
-  and `ops/*REPORT.md`.
+  and `ops/*REPORT.md`. `ops/explode_timeline_duckdb.py` (+ `.sql`) is the database-free DuckDB
+  explode of a Timeline export into visits / activities / timeline_paths / points / exceptions
+  with Parquet copies, for looking at an export before any ingest (2026-11-05).
 - **UI:** `ui/` (Next.js, its own `AGENTS.md` and `README.md`). **Reports:** `reports/README.md`.
 
 Read `AGENT_MEMORY.md` next. Tool memories (`.claude/`, `.remember/`, `.memsearch/`) are context,
