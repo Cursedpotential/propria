@@ -164,3 +164,15 @@
 .studio-tray { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }
 .studio-tray__list { margin: 0; padding-left: 16px; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .studio-tray__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Containers listing in the narrow centre pane: tags drop under the name instead of clipping ("1 me…"),
+   the empty Size column is hidden, and the table fits the pane without sideways scrolling.
+   Byline: Claude Code · Opus 5.5 · 2026-11-05 (CC browser check of Intake in SourcesFrame). */
+.studio-listing { overflow-x: hidden; }
+.studio-listing .listing-name { flex-wrap: wrap; row-gap: 2px; }
+.studio-listing .listing-name > .tag-list { flex: 1 0 100% !important; margin-left: 28px !important; }
+.studio-listing .tag-list__tag { max-width: none; }
+.studio-listing .size-column { display: none; }
+.studio-listing table { width: 100%; table-layout: auto; }
+.studio-listing .modified-column { white-space: nowrap; }
+@media (max-width: 1100px) { .studio-listing .modified-column { display: none; } }
