@@ -41,11 +41,20 @@ async function main() {
     const query = new URLSearchParams({ view: "units", source_mode: "intake", studio_root: "vault-v1/Evidence", studio_path: "Call data/SMS Backup & Restore Data" });
     await page.goto("/workspace?" + query);
     await page.waitFor("document.querySelector('[aria-label=\"Organize selection\"]')", "sources_missing");
+    const catalog = await page.api("/api/unit-catalog");
+    const units = Array.isArray(catalog) ? catalog : catalog.items ?? [];
+    const selection = units.flatMap(unit => Object.values(unit.versions ?? {})).map(version => version.selection).find(pin => pin?.unit_id && pin?.version_id && pin?.occurrence_id);
+    requireValue(selection, "existing_catalog_source_pin_unavailable");
+    query.set("context_unit", selection.unit_id); query.set("version", selection.version_id); query.set("occurrence", selection.occurrence_id);
+    if (selection.generation_id) query.set("generation", selection.generation_id);
+    await page.goto("/workspace?" + query);
+    await page.waitFor("document.querySelector('[aria-label=\"Organize selection\"]')", "pinned_sources_missing");
+    report.selectedSource = selection;
     await waitFor(() => { const r = reads(); return r.studio > 0 && r.catalog > 0 && r.streams > 0; }, "initial_real_reads_or_stream_missing");
     // Enter a local, unsaved container-name draft. Never click Create/Stage/Accept.
     await page.eval(`(() => { const el = ${fieldByLabel("New container name")}; if (!el) throw Error('name_field_missing'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Sources return check - unsaved'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await page.waitFor(`(${fieldByLabel("New container name")})?.value === 'Sources return check - unsaved'`, "draft_input_missing");
-    const retained = await page.eval(`(() => { window.sourcesAuditPanel = document.querySelector('[aria-label="Organize selection"]'); return { params: ['studio_root','studio_path','studio_file'].map(k => [k,new URLSearchParams(location.search).get(k)]), storage: ['propria.sources.assembly.v1','propria.sources.staged-command.v1','propria.sources.pending-command.v1'].map(k => [k,sessionStorage.getItem(k)]) }; })()`);
+    const retained = await page.eval(`(() => { window.sourcesAuditPanel = document.querySelector('[aria-label="Organize selection"]'); return { params: ['context_unit','occurrence','version','generation','studio_root','studio_path','studio_file'].map(k => [k,new URLSearchParams(location.search).get(k)]), storage: ['propria.sources.assembly.v1','propria.sources.staged-command.v1','propria.sources.pending-command.v1'].map(k => [k,sessionStorage.getItem(k)]) }; })()`);
     await sleep(1000);
     await check("retained-panel-hide-reopen-refresh", async () => {
       await page.clickElement(button("Back to all cards"));
@@ -57,7 +66,7 @@ async function main() {
       await waitFor(() => { const r = reads(); return r.studio > before.studio && r.catalog > before.catalog && r.streams > before.streams; }, "activation_did_not_refresh_both_families");
       requireValue(await page.eval("window.sourcesAuditPanel === document.querySelector('[aria-label=\"Organize selection\"]')"), "sources_panel_remounted");
       requireValue(await page.eval(`(${fieldByLabel("New container name")})?.value === 'Sources return check - unsaved'`), "local_draft_lost");
-      const after = await page.eval(`({ params: ['studio_root','studio_path','studio_file'].map(k => [k,new URLSearchParams(location.search).get(k)]), storage: ['propria.sources.assembly.v1','propria.sources.staged-command.v1','propria.sources.pending-command.v1'].map(k => [k,sessionStorage.getItem(k)]) })`);
+      const after = await page.eval(`({ params: ['context_unit','occurrence','version','generation','studio_root','studio_path','studio_file'].map(k => [k,new URLSearchParams(location.search).get(k)]), storage: ['propria.sources.assembly.v1','propria.sources.staged-command.v1','propria.sources.pending-command.v1'].map(k => [k,sessionStorage.getItem(k)]) })`);
       requireValue(JSON.stringify(after) === JSON.stringify(retained), "source_or_command_storage_changed");
       await page.shot("sources-return-refresh");
       return { before, after: reads(), samePanel: true, localNameDraftRetained: true, sourceParametersAndCommandStorageUnchanged: true, populatedMembershipDraft: false };

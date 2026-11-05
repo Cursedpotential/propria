@@ -37,6 +37,8 @@ export function AssemblyBrowser({ root, path, assembly, onOpen }: {
     {assembly.reviewLocked && <p className="studio-note">Selection staged. Choose Revise staged selection to change checkboxes.</p>}
     {listing.isPending && <p role="status">Listing folder…</p>}
     {listing.error && <p role="alert" className="studio-error">{listing.error.message}</p>}
+    {listing.data && !listing.error && listing.data.entries.length === 0 && <p role="status">This folder has no listed files or folders.</p>}
+    {listing.data && !listing.error && listing.data.entries.length > 0 && entries.length === 0 && <p role="status">No entries match the current name and hidden-file filters. Clear the filter or show hidden names to see more.</p>}
     <table className="studio-browser__files"><thead><tr><th scope="col">Select</th><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Bytes</th></tr></thead>
       <tbody>{entries.slice(0,limit).map(e => {
         const n = node(e.path, e.kind, e.name), checked = assembly.checkState(n);

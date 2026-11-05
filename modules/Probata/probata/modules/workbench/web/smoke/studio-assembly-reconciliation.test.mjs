@@ -20,7 +20,7 @@ function load(relative) {
   runInNewContext(code, { module, exports: module.exports, require, URLSearchParams, JSON });
   return module.exports;
 }
-const { reconcileAcceptedDraft } = load("../src/components/studio/use-studio-assembly.ts");
+const { reconcileAcceptedDraft, removeFolderSelection } = load("../src/components/studio/use-studio-assembly.ts");
 const plain = value => JSON.parse(JSON.stringify(value));
 const draft = () => ({ target: "c1", sources: [{ entryId: "direct", key: "vault/a" }, { entryId: "grouped", key: "vault/b" }, { entryId: "later", key: "vault/c" }],
   proposals: [{ proposal_id: "p1", proposal_revision: "v1" }, { proposal_id: "p2", proposal_revision: "v2" }],
@@ -31,6 +31,26 @@ const command = { request_key: "same-request", expected_membership_revision: 1, 
   member_decisions: [{ entry_id: "direct", decision: "include" }, { association_id: "a1", decision: "exclude" }],
   edits: [{ operation: "create_package", label: "group", member_entry_ids: ["grouped"] }, { operation: "set_relative_path", association_id: "a1", path: "new/path" }, { operation: "remove_package", package_id: "old" }],
 };
+
+test("unchecking a folder preserves independent choices, exclusions and overlapping scopes", () => {
+  const original = { ...draft(), sources: [
+    { key: "vault/a", decision: "include", selectedIndividually: true },
+    { key: "vault/b", decision: "include", selectedIndividually: false },
+    { key: "vault/c", decision: "include", selectedIndividually: false },
+    { key: "vault/d", decision: "exclude", selectedIndividually: true },
+  ], folders: [{ key: "vault", members: ["vault/a", "vault/b", "vault/c", "vault/d"] }, { key: "other", members: ["vault/c"] }] };
+  const result = removeFolderSelection(original, "vault");
+  assert.deepEqual(plain(result.sources.map(source => source.key)), ["vault/a", "vault/c", "vault/d"]);
+  assert.equal(result.sources[2].decision, "exclude");
+  assert.equal(original.sources.length, 4);
+  assert.deepEqual(plain(removeFolderSelection(result, "other").sources.map(source => source.key)), ["vault/a", "vault/d"]);
+});
+
+test("unchecking a restored legacy folder never guesses away independently selected files", () => {
+  const result = removeFolderSelection(draft(), "vault");
+  assert.equal(result.sources.length, 3);
+  assert.equal(result.folders.length, 0);
+});
 
 test("acknowledgement removes direct and grouped accepted references while retaining unrelated work", () => {
   const original = draft();

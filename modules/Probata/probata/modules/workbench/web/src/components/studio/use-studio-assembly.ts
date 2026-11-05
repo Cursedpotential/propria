@@ -6,6 +6,8 @@ import { membershipApi, type MembershipProposal, type MembershipAcceptCommand } 
 export interface SelectedSource {
   entryId: string; key: string; root: string; path: string; uri: string;
   decision: "include" | "exclude"; size: number | null; group: string;
+  /** True for an explicit file choice; false for folder-only membership. Missing legacy provenance is preserved. */
+  selectedIndividually?: boolean;
 }
 interface FolderSelection { key: string; members: string[] }
 export interface AssemblyDraft {
@@ -19,6 +21,17 @@ const empty = (): AssemblyDraft => ({ target: "", sources: [], proposals: [], fo
 /** Match canonical and legacy root/path spellings without using a basename as identity. */
 export const sourceKey = (root: string, path: string) => [root, path].join("/").split("/").filter(Boolean).join("/");
 const join = (a: string, b: string) => [a, b].filter(Boolean).join("/");
+/** Uncheck one folder scope without discarding independent file choices or another selected folder's members.
+ * Input: retained draft and exact folder key. Output: new draft; no reads, writes, enumeration or acceptance.
+ * Legacy choices without provenance are retained rather than guessed to belong only to this folder.
+ */
+export function removeFolderSelection(draft: AssemblyDraft, key: string): AssemblyDraft {
+  const removed = new Set(draft.folders.find(folder => folder.key === key)?.members ?? []);
+  const folders = draft.folders.filter(folder => folder.key !== key);
+  const otherMembers = new Set(folders.flatMap(folder => folder.members));
+  return { ...draft, folders, sources: draft.sources.filter(source => !removed.has(source.key)
+    || source.selectedIndividually !== false || otherMembers.has(source.key)) };
+}
 /** Restore this tab's pending references; browser state never denotes accepted membership. */
 function restore(fallback: AssemblyDraft = empty()): AssemblyDraft {
   try {
@@ -97,8 +110,14 @@ export function useStudioAssembly() {
     const root = String(node.meta?.root ?? ""), path = String(node.meta?.path ?? "");
     const key = sourceKey(root, path), isFile = node.meta?.kind === "file";
     if (checkState(node) === "true") {
-      const members = isFile ? [key] : draft.folders.find(f => f.key === key)?.members ?? [];
-      update(d => ({ ...d, sources: d.sources.filter(s => !members.includes(s.key)), folders: d.folders.filter(f => f.key !== key) }));
+      update(d => isFile ? { ...d, sources: d.sources.map(source => source.key === key
+        ? { ...source, decision: "exclude", selectedIndividually: true } : source) } : removeFolderSelection(d, key));
+      return;
+    }
+    // Rechecking an explicitly excluded saved observation needs no second directory enumeration.
+    if (isFile && draft.sources.some(source => source.key === key)) {
+      update(d => ({ ...d, sources: d.sources.map(source => source.key === key
+        ? { ...source, decision: "include", selectedIndividually: true } : source) }));
       return;
     }
     lock.current = true; setBusy(true); setError(""); setNotice("");
@@ -112,13 +131,13 @@ export function useStudioAssembly() {
       if (!found.length) { setNotice(isFile ? "That file is no longer selectable in this directory." : "No selectable files were found in that scope."); return; }
       const sources: SelectedSource[] = found.map(e => ({
         entryId: e.unit_id, key: sourceKey(root, join(base, e.path)), root, path: join(base, e.path), uri: e.uri,
-        decision: "include", group: "", size: typeof e.payload?.size === "number" ? e.payload.size : null,
+        decision: "include", group: "", size: typeof e.payload?.size === "number" ? e.payload.size : null, selectedIndividually: isFile,
       }));
       update(d => {
         const next = new Map(d.sources.map(s => [s.key, s]));
         for (const item of sources) {
           const previous = next.get(item.key);
-          next.set(item.key, previous ? (isFile ? { ...previous, decision: "include" } : previous) : item);
+          next.set(item.key, previous ? (isFile ? { ...previous, decision: "include", selectedIndividually: true } : previous) : item);
         }
         return { ...d, sources: [...next.values()], folders: isFile ? d.folders : [...d.folders.filter(f => f.key !== key), { key, members: sources.map(s => s.key) }] };
       });
