@@ -185,9 +185,12 @@ def classify_json(head: bytes) -> tuple[str, str, str, bool] | None:
         return 'gemini_activity_json', 'gemini', 'header Gemini/Bard + time', False
     if b'"conversations"' in h and b'"uuid"' in h and b'"answers"' in h:
         return 'perplexity_gdpr_json', 'perplexity', 'conversations[] with uuid+answers', True
-    if b'"runSettings"' in h and (b'"chunkedPrompt"' in h or b'"models/' in h):
+    if (b'"runSettings"' in h and (b'"chunkedPrompt"' in h or b'"models/' in h)) or (
+            b'"chunkedPrompt"' in h and b'"chunks"' in h):
         # Google AI Studio prompt export: one conversation per file (sample scan of vault-v1/Google AI Studio, 2026-11-05).
-        return 'gemini_ai_studio_json', 'gemini', 'runSettings + chunkedPrompt (Google AI Studio)', False
+        # App-builder / code-assistant histories open with chunkedPrompt.chunks and put runSettings after a large
+        # transcript, past the 16 KiB head (15 such files in that folder; Claude Code · Opus 5.5).
+        return 'gemini_ai_studio_json', 'gemini', 'runSettings / chunkedPrompt.chunks (Google AI Studio)', False
     if b'"messages"' in h and GEMINI_JSON_AUTHOR.search(h) and b'"content"' in h:
         return 'gemini_json', 'gemini', 'messages[] author user/model/gemini + content', False
     if JSON_ROLE.search(h) and JSON_CONTENT.search(h):

@@ -85,6 +85,20 @@ def test_google_ai_studio_prompt_without_extension_is_an_ai_conversation(tmp_pat
     assert package.identity["format"] == "gemini_ai_studio_json"
 
 
+def test_ai_studio_app_builder_history_opens_with_chunked_prompt(tmp_path):
+    """Code-assistant histories put chunkedPrompt first and runSettings past the head (Google AI Studio, 2026-11-05)."""
+    import json
+    root = tmp_path / "Google AI Studio"
+    root.mkdir()
+    turns = json.dumps([{"id": 0, "author": "user", "payload": {"type": "text", "text": "x" * 20000}}])
+    doc = {"chunkedPrompt": {"chunks": [{"text": turns, "role": "user"}]},
+           "runSettings": {"model": "models/gemini-3-flash"}}
+    (root / "Code Assistant history").write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    report = discover(LocalStorage(root))
+    assert [c.provider for c in report.containers] == ["ai_chat"]
+    assert report.packages[0].identity["format"] == "gemini_ai_studio_json"
+
+
 def test_formatted_phone_number_names_the_thread(tmp_path):
     """'+1 (810) 353-3592 2.pdf' is the +18103533592 thread (vault-v1/Call Data, 2026-11-05)."""
     root = tmp_path / "Call Data"

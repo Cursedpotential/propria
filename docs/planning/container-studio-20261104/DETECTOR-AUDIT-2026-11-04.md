@@ -76,13 +76,14 @@ it is deployed.
 | facebook | social backup (fb) | 30 threads | OK |
 | snapchat | social backup (snap data) | 20 packages (10 chats, 9 snap activity, memories) | OK |
 | snapchat | Snap_Export_2024-11-24 | 1 memories collection (no chat history in this export) | OK |
-| snapchat | Snap_Export_2025-04-25 | 0 packages, no finding: the 2025 layout links chats from onclick buttons | Fixed in 4f433e45 |
+| snapchat | Snap_Export_2025-04-25 | Before: 0 packages (the 2025 layout links chats from onclick buttons). After 4f433e45: 61 packages (36 chats, 25 snap activity), no findings | Fixed, live |
 | ai_chat | Raw AI Chats | 8 conversations, mixed-folder finding | OK |
-| ai_chat | Google AI Studio | 0 packages: 13 extensionless AI Studio prompt JSON files (21 others are app ZIPs) | Fixed in 4f433e45 |
-| phone | Call Data | generic: "+1 (810) 353-3592 2.pdf" not read as a number | Fixed in 4f433e45 |
+| ai_chat | Google AI Studio | Before: 0 packages (extensionless AI Studio prompt JSON). After 4f433e45: mixed folder, 10 Gemini conversations; 15 more app-builder / code-assistant histories open with `chunkedPrompt.chunks` and keep `runSettings` past the 16 KiB head, so they were missed. Fixed in the follow-up commit (see below); the other files are AI Studio app folders, `applet_access_history*.json`, a dupeGuru HTML export and two `.json.txt` work-product files | 10 live; 15 fixed, awaiting deploy |
+| phone | Call Data | Before: generic ("+1 (810) 353-3592 2.pdf" not read as a number). After 4f433e45: phone container +18103533592, 1 thread package, no findings | Fixed, live |
 | google_takeout | set 20250302T161649Z | 27 service packages | OK |
 | google_takeout | set 20250209T092609Z | 0 packages: both copies are invalid ZIPs (one a stub) | OK (data) |
 | none | sms (SMS Backup XML, 708 files), Call Data conversation CSVs, mbox (8 .mbox) | generic | No detector: owner to decide on SMS/email providers |
 
-Rescan of the three fixed samples follows the next rz41 deploy.
+Rescans of the three fixed samples ran 2026-11-05 ~10:05Z on rz41 iy0u0h8m (4f433e45). Google AI Studio is
+rescanned again after the deploy of the `chunkedPrompt` fix.
 
