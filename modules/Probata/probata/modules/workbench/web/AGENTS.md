@@ -2,6 +2,28 @@
 
 > _Byline: Codex · GPT-5.6-Sol · 2026-08-30._
 
+## Active Workbench design authority
+
+The owner retired the previous Workbench design system on 2026-11-05. The
+September shared surface design, its graphite/indigo and warm-paper theme, the
+older General/Advanced mockups, the current legacy frontend, and the rejected
+`propria-workspace-preview.html` are historical records. Remove them from active
+design briefs, implementation prompts, and visual acceptance checks.
+
+Open the actual owner reference, `Propria Intelligence Workspace Dashboard.png`,
+before making UI decisions. It is recorded in the
+[redesign handoff](../../../../../../docs/planning/workbench-rebuild-20261018/HANDOFF-2026-10-28-OWNER-STOP.md).
+Use the owner-approved code and functionality donors for their assigned surfaces.
+Identify the exact donor component and the behavior being reused before changing a
+view. When a reference is missing or conflicts with another, resolve that issue
+before writing replacement presentation or binding a backend contract to the screen.
+
+Review the rendered screen against the actual references. Check the palette,
+spacing, proportions, navigation, control placement, card contents, and the full
+interaction. A palette name, a nine-card count, a successful endpoint, or a
+preview on a legacy route is insufficient evidence of design acceptance. Keep
+working backend capabilities available while the redesigned view is reviewed.
+
 - This subtree is React + Vite + TypeScript. Do not restore Next.js conventions, imports, runtime
   environment access, server components, or server actions.
 - Browser build-time variables use `import.meta.env.VITE_*`. The production default is same-origin;

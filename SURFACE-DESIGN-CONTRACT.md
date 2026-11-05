@@ -8,14 +8,19 @@ updated: 2026-09-24
 
 # Propria shared surface design contract
 
+> **Workbench design superseded on 2026-11-05.** This document's Workbench
+> visual system, layouts, palettes, and design-donor recommendations are historical.
+> The [active Workbench frontend instructions](modules/Probata/probata/modules/workbench/web/AGENTS.md#active-workbench-design-authority)
+> govern the redesign.
+
 > Updated 2026-09-24: palette references now reflect the owner-directed Probata color alignment; earlier verification dates below do not verify this update.
 
 <!-- Created by: Codex | Date: 2026-09-12 | Platform: Codex / win32 -->
 
 This contract gives Propria's owner-facing applications one recognizable operating language without
 turning them into one codebase, one runtime, or one data authority. It applies to the Propria home
-portal, project progress board, Consignatio Intake, the Indicia Probata Workbench, and the
-**advocatio Legal Workdesk**.
+portal, project progress board, Consignatio Intake, and the **advocatio Legal Workdesk**.
+References to Indicia Probata Workbench below record the previous design.
 
 The interaction and authority rules below consolidate current accepted decisions and verified
 implementation receipts. The owner selected **Probata graphite/indigo** on 2026-09-24,

@@ -1,6 +1,6 @@
 ---
 scope: workbench
-status: current
+status: historical_for_workbench_ui
 verified_at: 2026-08-27
 superseded_by: null
 authority:
@@ -16,6 +16,10 @@ contains_secrets: false
 
 # Operator Surface Memory
 
+> The Workbench visual system and frontend workflow described here are historical.
+> Use the [active Workbench frontend instructions](web/AGENTS.md#active-workbench-design-authority)
+> for the redesign and its acceptance references.
+
 > _Byline: Codex · GPT-5 · 2026-08-27._
 
 ## The six steps — measure every surface against these first
@@ -26,7 +30,7 @@ contains_secrets: false
 
 Before adding anything to a surface, name which step it serves; if none, it does not go on the surface. Sources owns 1–4. Review is 5–6 plus the decision, full screen, nothing else. Run status, receipts, stores, lineage and tool catalogs are not primary content on either.
 
-## Owner-approved product direction
+## Historical product direction
 
 - The unified surface combines an everyday **Evidence Operations Desk** with a more advanced
   **Modular Service Cockpit**, using one coherent visual language and light/dark themes.

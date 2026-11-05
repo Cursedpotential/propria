@@ -365,7 +365,8 @@ Every brief carries these, or the agent cannot comply:
 | [README.md](README.md) | Repository overview |
 | [AGENT_MEMORY.md](AGENT_MEMORY.md) | Progressive routing |
 | [SYSTEM-BOUNDARIES.md](SYSTEM-BOUNDARIES.md) | CCC / Intake / Docstore boundaries, indexing eligibility, duplicate provenance |
-| [SURFACE-DESIGN-CONTRACT.md](SURFACE-DESIGN-CONTRACT.md) | Surface design contract |
+| [Workbench frontend instructions](modules/Probata/probata/modules/workbench/web/AGENTS.md#active-workbench-design-authority) | Current Workbench redesign references and visual acceptance |
+| [SURFACE-DESIGN-CONTRACT.md](SURFACE-DESIGN-CONTRACT.md) | Shared surface history and guidance for its other consumers |
 | [docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md) | What Propria is, implemented features |
 | [docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md](docs/DOCSTORE-ORIGINAL-RETURN-2026-10-11.md) | Current Docstore operation |
 | [docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md](docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md) | Active lane routing |
