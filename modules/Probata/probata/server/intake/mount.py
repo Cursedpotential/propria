@@ -52,9 +52,6 @@ ROUTER_MODULES: tuple[str, ...] = (
     "casebible_index.investigation.duckdb_api",
     "casebible_index.investigation.package_process",
     "casebible_index.investigation.sbv_context",
-    # The SBV streaming Activity publishes attachments here (/context/attachments/begin, chunks, complete). The
-    # Superindex never mounted this router, so those calls answered 404 there; plan CP lists attachments.py.
-    "casebible_index.investigation.attachments",
     "casebible_index.surrealfs_webdav",
 )
 

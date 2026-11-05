@@ -70,14 +70,12 @@ def test_workbench_paths_are_the_intake_handlers_themselves(app):
         assert routes[(method, target)].status_code == routes[(method, source)].status_code
 
 
-def test_workbench_sign_in_becomes_the_intake_caller_and_headers_still_work(app, monkeypatch):
+def test_workbench_sign_in_becomes_the_intake_caller_and_headers_still_work(app):
     from types import SimpleNamespace
 
-    from app.service import matter_mode
     from casebible_index import identity as intake_identity
     from starlette.requests import Request
 
-    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda *_: MATTER)
     override = app.dependency_overrides[intake_identity.caller_with_matter]
 
     def request(state: dict, headers: dict[str, str]) -> Request:
