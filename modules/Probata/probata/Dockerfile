@@ -42,6 +42,15 @@ COPY --from=webbuild /web/dist /app/static
 COPY --from=containerstudio pyproject.toml README.md /opt/containerstudio/
 COPY --from=containerstudio src /opt/containerstudio/src
 RUN uv pip install --system --no-deps /opt/containerstudio
+# Intake (casebible_index), imported as a library by server/intake (one Probata backend, CP step 3, 2026-11-04).
+# Named build context "intake" = modules/Consignatio/Intake/backend. Only its router modules are imported; their
+# third-party deps are already in requirements.txt except surrealfs, installed here from the same pinned commit
+# Intake uses. --no-deps because surrealfs pins surrealdb==3.0.0b8 and the platform runs 3.0.0b10 (Intake's
+# uv.lock carries the same override).
+COPY --from=intake pyproject.toml README.md /opt/intake/
+COPY --from=intake src /opt/intake/src
+RUN uv pip install --system --no-deps /opt/intake \
+        "surrealfs @ https://github.com/surrealdb/surrealfs/archive/0b031af1d26248117a9776d37e0702f33fb61684.tar.gz"
 ENV STATIC_DIR=/app/static \
     LANCEDB_PATH=/data/lancedb
 

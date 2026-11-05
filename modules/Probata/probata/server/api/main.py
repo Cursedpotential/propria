@@ -80,12 +80,18 @@ def create_app() -> FastAPI:
 
     register_unit_purge(app)
 
+    # Intake context, catalog and SurrealFS routes (CP step 3), at their native /context and /surrealfs-dav paths.
+    # Tailnet-open like /v1: internal callers keep Intake's own header identity.
+    from server.intake import INTAKE_OPEN_PREFIXES, register_intake
+
+    register_intake(app)
+
     workbench_dir = str(_WORKBENCH_API_DIR)
     if workbench_dir not in sys.path:
         sys.path.append(workbench_dir)
     from app.assembly import register_workbench
 
-    register_workbench(app, open_prefixes=("/v1/",))
+    register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES))
     return app
 
 

@@ -77,6 +77,7 @@ services:
       # Paths resolve against the project directory (this module's root, modules/Probata/probata).
       additional_contexts:
         containerstudio: ../../Consignatio/ContainerStudio
+        intake: ../../Consignatio/Intake/backend
     container_name: platform-api
     image: ${IMAGE_NAME:-platform-api}:${IMAGE_TAG:-latest}
     # Prod: run the baked image (no live .:/app source mount). Redeploy to ship
@@ -122,6 +123,8 @@ services:
       # platform_runtime login (the same file proffer-worker mounts): the unit purge receipt
       # in intake.unit_purge_receipt (process journal, 2026-11-04).
       - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
+      # Intake's /context/duckdb routes call the DuckDB ELT server (CP step 3; same token file as the Superindex).
+      - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
     env_file:
       - path: .env
         required: false
@@ -261,6 +264,17 @@ services:
       CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
       # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
+      # Intake routes (server/intake, CP step 3): the same intake/context database and login as
+      # PROPRIA_CONTEXT_SURREAL_*, under the names casebible_index reads; values as on the Superindex.
+      PROPRIA_WORKSPACE_ENDPOINT: ${PROPRIA_WORKSPACE_ENDPOINT:-ws://100.91.190.107:8473/rpc}
+      PROPRIA_WORKSPACE_NAMESPACE: intake
+      PROPRIA_WORKSPACE_DATABASE: context
+      PROPRIA_WORKSPACE_USERNAME: propria_workspace
+      PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
+      # Activities of the Go Intake workflows still run on the Superindex worker's queue.
+      TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-superindex}
+      PROPRIA_DUCKDB_ELT_URL: ${PROPRIA_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
+      PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health >/dev/null || exit 1"]
       interval: 30s
