@@ -29,6 +29,7 @@ import re
 from datetime import UTC, datetime
 from typing import Literal
 
+import duckdb
 import httpx
 from pydantic import BaseModel, Field
 
@@ -59,6 +60,7 @@ class MessageSearchRequest(BaseModel):
     after: datetime | None = None
     before: datetime | None = None
     collapse: bool = True
+    record_kind: Literal["message", "call", "ai_chat"] | None = None
 
 
 class MessageOccurrence(BaseModel):
@@ -119,6 +121,7 @@ class MessageHit(BaseModel):
     content_sha256: str = ""
     dedup_key: str = ""
     attachments: str = ""
+    n_sources: int = 0
     occurrences: list[MessageOccurrence] = Field(default_factory=list)
 
 
@@ -283,4 +286,143 @@ async def search_messages(
             else "weaviate_bm25_per_collection"
         ),
         hits=hits[: request.limit],
+    )
+
+
+# Postgres full-text lane (Claude Code · Opus 5.5 · 2026-11-05). Owner decision 2026-11-05
+# 00:57 EST: "Use full text search, but move vector stores to PG vector." The message events
+# already live in the Superindex catalog with a GIN index on to_tsvector('english', body); no
+# message vectors were stored outside the emptied Weaviate collections, so this is full-text only.
+PG_MESSAGES = "si.si_comm_events_20260918"
+_PG_FTS = "to_tsvector('english', COALESCE(body, ''))"
+_PG_COLUMNS = (
+    "dedup_key, n_sources, sort_ts::text, source_format, event_kind, record_kind, "
+    "conversation_title, conversation_id, sender, recipients, participants, direction, "
+    "counterparty_phone, contact_name, body, attachments, vault_key, catalog_rel"
+)
+
+
+def _pg_literal(value: str) -> str:
+    """Quote a value as a PostgreSQL string literal; NUL is refused."""
+    if "\x00" in value:
+        raise ValueError("text must not contain NUL")
+    return "'" + value.replace("'", "''") + "'"
+
+
+def _pg_naive_utc(value: datetime) -> str:
+    """``sort_ts`` is timestamp without time zone in UTC; convert an aware bound to that."""
+    if value.tzinfo:
+        value = value.astimezone(UTC).replace(tzinfo=None)
+    return _pg_literal(value.isoformat(sep=" "))
+
+
+def pg_messages_sql(request: MessageSearchRequest) -> str:
+    """Build the read-only full-text query for one request (values quoted, never interpolated raw).
+
+    Inputs: a validated request. Output: one SQL statement over ``si.si_comm_events_20260918``
+    that uses the existing GIN index and ranks with ``ts_rank_cd`` flags 1|32 (divided by
+    1 + log(length), so a whole AI-chat file does not outrank a text by size alone, then scaled
+    to 0..1), ties by the newest ``sort_ts``. Filters: sender, platform (``source_format``),
+    direction, record_kind and the ``sort_ts`` window. No filter excludes a source type unless the
+    caller asks for it.
+    """
+    query = _pg_literal(request.query)
+    where = [f"{_PG_FTS} @@ q.tsq"]
+    for column, value in (
+        ("sender", request.sender),
+        ("source_format", request.platform),
+        ("direction", request.direction),
+        ("record_kind", request.record_kind),
+    ):
+        if value:
+            where.append(f"{column} = {_pg_literal(value)}")
+    if request.after:
+        where.append(f"sort_ts >= {_pg_naive_utc(request.after)}")
+    if request.before:
+        where.append(f"sort_ts < {_pg_naive_utc(request.before)}")
+    return (
+        f"SELECT {_PG_COLUMNS}, ts_rank_cd({_PG_FTS}, q.tsq, 33)::float8 AS score "
+        f"FROM {PG_MESSAGES}, (SELECT websearch_to_tsquery('english', {query}) AS tsq) q "
+        f"WHERE {' AND '.join(where)} "
+        f"ORDER BY score DESC, sort_ts DESC NULLS LAST LIMIT {int(request.limit)}"
+    )
+
+
+def _people(value: str | None) -> list[str]:
+    return [part.strip() for part in (value or "").split("|") if part.strip()]
+
+
+def search_messages_pg(dsn: str, request: MessageSearchRequest) -> MessageSearchResponse:
+    """Search message, call and AI-chat events with Postgres full-text search on the catalog.
+
+    Inputs: the catalog DSN (read-only login) and a validated request. Output: up to
+    ``request.limit`` hits, best first. Each event row is already one deduplicated message
+    (``n_sources`` copies), so ``collapse`` has nothing to merge; its one occurrence carries the
+    locators. Side effects: one read-only query. ``mode`` is accepted for compatibility: both modes
+    are keyword search until message vectors exist. Pick this for texts, iMessages, calls, chats.
+    """
+    from .investigation.container_tree import connect_catalog
+
+    sql = pg_messages_sql(request)
+    try:
+        con = connect_catalog(dsn)
+        try:
+            rows = con.execute("SELECT * FROM postgres_query('catalog', ?)", [sql]).fetchall()
+        finally:
+            con.close()
+    except duckdb.Error as exc:
+        raise MessageSearchError("Message search catalog unavailable") from exc
+    hits: list[MessageHit] = []
+    for (
+        dedup_key,
+        n_sources,
+        sort_ts,
+        source_format,
+        event_kind,
+        record_kind,
+        title,
+        conv_id,
+        sender,
+        recipients,
+        participants,
+        direction,
+        phone,
+        contact,
+        body,
+        attachments,
+        vault_key,
+        catalog_rel,
+        score,
+    ) in rows:
+        hit = MessageHit(
+            collection=PG_MESSAGES,
+            object_id=dedup_key,
+            score=float(score or 0.0),
+            body=body or "",
+            sender=sender or "",
+            recipients=_people(recipients),
+            participants=_people(participants),
+            direction=direction or "",
+            platform=source_format or "",
+            source_format=source_format or "",
+            record_kind=record_kind or "",
+            event_kind=event_kind or "",
+            conversation_id=conv_id or "",
+            conversation_title=title or "",
+            contact_name=contact or "",
+            counterparty_phone=phone or "",
+            sort_ts=sort_ts,
+            vault_key=vault_key or "",
+            catalog_path=catalog_rel or "",
+            dedup_key=dedup_key,
+            attachments=attachments or "",
+            n_sources=int(n_sources or 0),
+        )
+        hits.append(hit.model_copy(update={"occurrences": [_occurrence(hit)]}))
+    return MessageSearchResponse(
+        query=request.query,
+        collections=[PG_MESSAGES],
+        slot=None,
+        score_basis="postgres_fts_ts_rank_cd",
+        hits=hits,
     )

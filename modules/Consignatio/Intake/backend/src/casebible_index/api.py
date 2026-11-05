@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -8,6 +9,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from .catalog_source import catalog_dsn
 from .chunk_search import (
     ChunkSearchError,
     ChunkSearchRequest,
@@ -15,7 +17,6 @@ from .chunk_search import (
     search_chunks,
 )
 from .config import Settings
-from .context.api import router as context_router
 from .filesystem_search import (
     FilesystemSearchError,
     FilesystemSearchRequest,
@@ -27,13 +28,7 @@ from .image_search import ImageSearchError
 from .image_search_api import ImageSearchRequest, ImageSearchResponse, search_images
 from .intake_selection import IntakeSelectionPreviewRequest, intake_selection_preview
 from .investigation.container_api import router as container_router
-from .investigation.context_reader import router as context_reader_router
-from .investigation.duckdb_api import router as duckdb_router
-from .investigation.package_process import router as package_process_router
-from .investigation.sbv_context import router as sbv_context_router
 from .investigation.synapse_activity import prepare_schemas
-from .investigation.synapse_api import router as synapse_router
-from .investigation.unit_catalog import router as unit_catalog_router
 from .ledger import last_commit, read_stage_receipts
 from .message_search import (
     MessageSearchError,
@@ -41,6 +36,7 @@ from .message_search import (
     MessageSearchResponse,
     parse_collections,
     search_messages,
+    search_messages_pg,
 )
 from .models import LakeQueryRequest, SearchRequest, SearchResponse
 from .nim import NimClient, NimError
@@ -135,7 +131,9 @@ async def _lifespan(_: FastAPI):
     except Exception as exc:
         log.error(
             "Schema DDL did not run at startup (%s: %s). Fix the PROPRIA_WORKSPACE_* settings or "
-            "the database; the next request retries it.", type(exc).__name__, exc,
+            "the database; the next request retries it.",
+            type(exc).__name__,
+            exc,
         )
     yield
 
@@ -169,18 +167,16 @@ def create_api(settings: Settings | None = None) -> FastAPI:
         return lake_cache[0]
 
     api.include_router(placement_router)
+    # /workspaces stays until the Workbench unit_workspace relay (PROPRIA_WORKSPACE_URL) moves.
     api.include_router(workspace_router)
+    # /surrealfs-dav stays until the Unity trial (unity-message-phase0) moves to the Platform API;
+    # OpenList already reads it there.
     api.include_router(filesystem_browser_router)
-    api.include_router(context_router)
-    api.include_router(context_reader_router)
-    api.include_router(unit_catalog_router)
+    # /context/containers stays until C8 retires the old marks.
     api.include_router(container_router)
-    api.include_router(synapse_router)
-    api.include_router(duckdb_router)
-    # STEP 2: package processing start/progress, and the SBV sink that
-    # the Go streaming Activity publishes into.
-    api.include_router(package_process_router)
-    api.include_router(sbv_context_router)
+    # One Probata backend (CP step 3c, 2026-11-05): context, reader, unit-catalog, Synapse,
+    # DuckDB, package processing, the SBV sink and attachments are served by the Probata Platform
+    # API (server/intake/mount.py), which imports these same routers; every caller points there.
 
     @api.post("/intake/selection/preview")
     def preview_intake_selection(request: IntakeSelectionPreviewRequest) -> dict:
@@ -501,8 +497,20 @@ def create_api(settings: Settings | None = None) -> FastAPI:
 
         Inputs: bounded query, mode, and optional sender/platform/direction/date filters.
         Output: hits merged by score, each naming its collection and source locators, or HTTP 503.
-        Side effects: query embedding and Weaviate reads. Pick this for texts, iMessages, calls.
+        Side effects: one read-only catalog query (Postgres full-text search over
+        si.si_comm_events_20260918) when the catalog DSN is set, otherwise the earlier query
+        embedding and Weaviate reads. Pick this for texts, iMessages, calls and AI-chat events.
         """
+        dsn = catalog_dsn()
+        if dsn:
+            # Owner 2026-11-05: full-text search on Postgres; the Weaviate message collections were
+            # emptied 2026-10-30 (Claude Code · Opus 5.5).
+            try:
+                return await asyncio.to_thread(search_messages_pg, dsn, request)
+            except (MessageSearchError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=503, detail="Message search unavailable: " + type(exc).__name__
+                ) from None
         config = lake()
         try:
             collections = parse_collections(os.getenv("INTAKE_MESSAGE_COLLECTIONS", ""))
@@ -580,25 +588,29 @@ def create_api(settings: Settings | None = None) -> FastAPI:
                 # A protected or damaged receipt is not an empty or successful cycle.
                 kind = type(exc).__name__
                 issues.append({"cycle_id": folder.name, "error_type": kind})
-                recent.append({
-                    "cycle_id": folder.name,
-                    "stages": [],
-                    "committed": None,
-                    "changed": None,
-                    "inspection": "unavailable",
-                    "error_type": kind,
-                })
+                recent.append(
+                    {
+                        "cycle_id": folder.name,
+                        "stages": [],
+                        "committed": None,
+                        "changed": None,
+                        "inspection": "unavailable",
+                        "error_type": kind,
+                    }
+                )
                 continue
-            recent.append({
-                "cycle_id": folder.name,
-                "stages": [r.get("stage") for r in receipts],
-                "committed": any(r.get("stage") == "commit" for r in receipts),
-                "changed": next(
-                    (r.get("changed") for r in receipts if r.get("stage") == "discover"),
-                    None,
-                ),
-                "inspection": "readable",
-            })
+            recent.append(
+                {
+                    "cycle_id": folder.name,
+                    "stages": [r.get("stage") for r in receipts],
+                    "committed": any(r.get("stage") == "commit" for r in receipts),
+                    "changed": next(
+                        (r.get("changed") for r in receipts if r.get("stage") == "discover"),
+                        None,
+                    ),
+                    "inspection": "readable",
+                }
+            )
         try:
             committed = last_commit(config.output_dir)
         except (OSError, ValueError) as exc:
