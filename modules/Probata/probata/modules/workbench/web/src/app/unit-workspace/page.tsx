@@ -13,12 +13,14 @@ import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
-import { ContextSourceMetadataCard } from "@/components/context/context-source-metadata";
-import { contextSelectionFromParams } from "@/lib/context-reader-client";
+import { ContextSourceMetadataCard, contextSourceTitle, useContextSource } from "@/components/context/context-source-metadata";
+import { contextSelectionFromParams, type ContextSelection } from "@/lib/context-reader-client";
 import { CatalogMode } from "@/components/catalog/catalog-mode";
 import { IntakeMode, IntakeToolbar } from "@/components/studio/intake-mode";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
 import { SourcesCompactCard, SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
+import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
+import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import "./workspace.css";
 
 /** URL parameters that belong to the open Sources module; any of them deep-links straight into it. */
@@ -44,13 +46,9 @@ function SourcesCard({ onOpen }: { onOpen: () => void }) {
  * (`CatalogMode`). While open, one /api/live stream keeps both current (`useSourcesLive`, plan D10).
  */
 function SourcesView({ onBack }: { onBack: () => void }) {
-  const params = useBrowserSearchParams();
-  const navigate = useAppNavigate();
   const [mode, setMode] = useSourcesMode();
   useSourcesLive(true);
-  /** Leaving the module drops its URL state, so a reload stays on the workspace grid. */
-  const back = () => { void navigate.replace(intakeWorkspaceHref(params, Object.fromEntries(SOURCES_PARAMS.map((key) => [key, null])))); onBack(); };
-  return <SourcesModule mode={mode} onMode={setMode} onBack={back} toolbar={mode === "intake" ? <IntakeToolbar /> : undefined}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode showToolbar={false} />}</SourcesModule>;
+  return <SourcesModule mode={mode} onMode={setMode} onBack={onBack} toolbar={mode === "intake" ? <IntakeToolbar /> : undefined}>{mode === "catalog" ? <CatalogMode /> : <IntakeMode showToolbar={false} />}</SourcesModule>;
 }
 
 const sections: { id: string; title: string; icon: LucideIcon; empty: string; detail: string }[] = [
@@ -70,36 +68,79 @@ export default function UnitWorkspacePage() {
   return <QueryClientProvider client={queryClient}><SelectedUnitWorkspace /></QueryClientProvider>;
 }
 
+function SelectedSourceName({ selection }: { selection: ContextSelection }) {
+  const source = useContextSource(selection);
+  if (!source.data) return source.isError ? "Source unavailable" : "Reading source…";
+  const original = source.data.source;
+  return source.data.annotation?.title || contextSourceTitle(source.data, original.source_ref.split("/").at(-1));
+}
+
+/** The pre-ingestion SBV link carries pins issued by the existing source inspection service. */
+function rawMessageSelection(params: URLSearchParams): PreviewSelection | null {
+  const source_ref = params.get("raw_message_source");
+  const root_id = params.get("root");
+  const key = params.get("key");
+  const etag = params.get("etag");
+  const provider_version_id = params.get("source_version");
+  const byte_length = Number(params.get("bytes"));
+  if (!source_ref || !root_id || !key || !etag || !provider_version_id || provider_version_id === "null" ||
+      !Number.isSafeInteger(byte_length) || byte_length <= 0) return null;
+  return { source_ref, root_id, key, etag, provider_version_id, byte_length };
+}
+
 /** Keep the native selected package in the URL while expanding the retained chunk reader.
  * Inputs: router query. Output: existing workspace with source-bound chunk reads.
  * Effects: section state only; child readers own their abortable requests.
  */
 export function SelectedUnitWorkspace() {
   const params = useBrowserSearchParams();
+  const navigate = useAppNavigate();
   const contextSelection = contextSelectionFromParams(params);
+  const rawMessage = rawMessageSelection(params);
+  const sourceName = contextSelection ? <SelectedSourceName selection={contextSelection} />
+    : rawMessage ? rawMessage.key.split("/").at(-1) : "No source selected";
   const handle = params.get("package") || params.get("preview_handle") || params.get("resource") || "";
   const requestedView = params.get("view");
   const datasetRoute = useCurrentPath() === "/datasets";
-  const requestedSection = requestedView === "units" || params.has("source_selection") || SOURCES_PARAMS.some((key) => params.has(key)) ? "package"
-    : requestedView === "reader" ? "viewer"
+  const requestedSection = requestedView === "overview" ? null : requestedView === "reader" ? "viewer" : requestedView === "units" || params.has("source_selection") || SOURCES_PARAMS.some((key) => params.has(key)) ? "package"
     : requestedView === "process" ? "workflow"
     : params.has("dataset") || requestedView === "datasets" || datasetRoute ? "chunks" : null;
   const selectionKey = JSON.stringify([handle, params.get("context_unit"), params.get("occurrence"), params.get("version"), params.get("generation"), requestedView, params.get("dataset"), params.get("source_selection")]);
-  const initialSection = requestedSection || (handle ? "chunks" : null);
+  const initialSection = requestedSection || (requestedView !== "overview" && handle ? "chunks" : null);
   const [layout, setLayout] = useState<{ handle: string; section: string | null }>(() => ({ handle: selectionKey, section: initialSection }));
   const expanded = layout.handle === selectionKey ? layout.section : initialSection;
   const setExpanded = (section: string | null) => setLayout({ handle: selectionKey, section });
   const active = sections.find((section) => section.id === expanded);
-  const reading = expanded === "viewer" && contextSelection;
+  const backToCards = () => {
+    setExpanded(null);
+    void navigate.replace(intakeWorkspaceHref(params, { view: "overview" }, "/workspace"));
+  };
+  const openViewer = () => {
+    setExpanded("viewer");
+    void navigate.replace(intakeWorkspaceHref(params, { view: "reader" }, "/workspace"));
+  };
+  const rawOrdinal = params.get("record");
+  const parsedOrdinal = rawOrdinal !== null && /^\d+$/.test(rawOrdinal) ? Number(rawOrdinal) : undefined;
+  const recordOrdinal = Number.isSafeInteger(parsedOrdinal) ? parsedOrdinal : undefined;
+  const updateRecord = (ordinal: number) => {
+    if (ordinal !== recordOrdinal) void navigate.replace(intakeWorkspaceHref(params, { record: String(ordinal) }, "/workspace"));
+  };
   return (
-    <div className={reading ? "pw-shell pw-reading" : "pw-shell"}>
+    <div className="pw-shell">
       <header className="pw-topbar">
-        <AppLink href="/workspace" className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></AppLink>
-        <div className="pw-breadcrumb">{reading ? "Source reader" : <>Unit Workspace <span>/</span> <span className="pw-muted">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</span></>}</div>
-        <div className="pw-top-actions"><button className="pw-button" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Open Source</button>{!reading && <><button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button><button className="pw-export" disabled title="Select source content before exporting">Export</button></>}</div>
+        <button type="button" onClick={backToCards} className="pw-brand" aria-label="Propria workspace"><Box size={29} /><span>PROPRIA</span></button>
+        <nav className="pw-breadcrumb" aria-label="Source breadcrumb">
+          <button type="button" onClick={backToCards}>Unit Workspace</button>
+          {(contextSelection || rawMessage) && <><span aria-hidden="true">/</span><strong>{sourceName}</strong></>}
+          {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
+        </nav>
+        <div className="pw-top-actions"><button className="pw-button" onClick={() => setExpanded("package")}><FolderOpen size={16} /> Open Source</button>
+          <button disabled title="Select a source before reviewing"><ShieldCheck size={16} /> Review</button>
+          <button className="pw-export" disabled title="Select source content before exporting">Export</button>
+        </div>
       </header>
       <aside className="pw-sidebar" aria-label="Workspace navigation">
-        <button className={!expanded ? "pw-nav-active" : ""} onClick={() => setExpanded(null)}><Home size={20} /><span>Workspace</span></button>
+        <button className={!expanded ? "pw-nav-active" : ""} onClick={backToCards}><Home size={20} /><span>Workspace</span></button>
         <button className={expanded === "package" ? "pw-nav-active" : ""} onClick={() => setExpanded("package")}><FileText size={20} /><span>Sources</span></button>
         {(["chunks", "timeline", "graph", "claims"] as const).map((id) => {
           const section = sections.find((entry) => entry.id === id)!;
@@ -111,17 +152,37 @@ export function SelectedUnitWorkspace() {
         <div className="pw-sidebar-bottom"><AppLink href="/tools"><Settings2 size={20} /><span>Tools</span></AppLink></div>
       </aside>
       <main className="pw-main" id="workspace-content">
-        {reading ? <ContextMessageReader selection={reading} /> : expanded === "package" ? <SourcesView onBack={() => setExpanded(null)} /> : <>
-        <div className="pw-heading"><div><h1>{active?.title ?? "Unit Workspace"}</h1><p>Explore source content, generate knowledge, and build connections — all in one place.</p></div><div className="pw-unit"><FolderOpen size={24} /><div><span>Selected source package</span><strong className="break-all">{params.get("context_unit") || params.get("unit") || handle || "No source selected"}</strong></div><div><span>Version</span><strong>{params.get("version") || params.get("source_version") || "Read from source"}</strong></div></div></div>
-        {active && <button className="pw-back" onClick={() => setExpanded(null)}><ChevronLeft size={16} /> Back to workspace</button>}
+        <div className="pw-heading">
+          <div><h1>{active?.title ?? "Unit Workspace"}</h1>
+            <p>{active?.detail ?? "Explore source content, generate knowledge, and build connections."}</p>
+          </div>
+          <div className="pw-unit"><FolderOpen size={24} />
+            <div><span>Selected source</span><strong>{sourceName}</strong></div>
+            {(contextSelection || rawMessage) && <div><span>Source version</span>
+              <strong className="pw-source-pin" title={contextSelection?.version_id ?? rawMessage?.provider_version_id ?? undefined}>
+                {contextSelection?.version_id ?? rawMessage?.provider_version_id}
+              </strong>
+            </div>}
+          </div>
+        </div>
+        {active && <button className="pw-back" onClick={backToCards}><ChevronLeft size={16} /> Back to all cards</button>}
+        {expanded === "package" ? <SourcesView onBack={backToCards} /> : <>
         <div className={active ? "pw-grid pw-expanded" : "pw-grid"}>
           {sections.map((section) => {
             const Icon = section.icon;
             return <section key={section.id} className={`pw-card pw-${section.id}`} hidden={!!active && active.id !== section.id} aria-labelledby={`pw-title-${section.id}`}>
-              <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => setExpanded(expanded === section.id ? null : section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
-              {section.id === "package" ? <SourcesCard onOpen={() => setExpanded("package")} />
+              <button className="pw-card-heading" aria-expanded={expanded === section.id} onClick={() => expanded === section.id ? backToCards() : section.id === "viewer" ? openViewer() : setExpanded(section.id)}><Icon size={21} /><h2 id={`pw-title-${section.id}`}>{section.title}</h2><ChevronRight size={18} /></button>
+              {section.id === "package" && (contextSelection || rawMessage)
+                ? <div className="pw-source-summary"><strong>{sourceName}</strong><p>{contextSelection ? "Selected source version" : "Original message backup"}</p><button className="pw-button" onClick={openViewer}>Open viewer</button></div>
+                : section.id === "package" ? <SourcesCard onOpen={() => setExpanded("package")} />
                 : section.id === "metadata" && contextSelection ? <ContextSourceMetadataCard selection={contextSelection} expanded={expanded === "metadata"} />
-                : expanded === section.id && section.id === "viewer" ? <UnitIntakeWorkspace embedded initialView="reader" />
+                : expanded === section.id && section.id === "viewer" ? contextSelection
+                  ? <ContextMessageReader selection={contextSelection} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} />
+                  : rawMessage ? <div className="space-y-3 p-4"><p className="text-sm text-muted-foreground">Original file · SMS Backup &amp; Restore XML</p>
+                    <SourceMessagePreview selection={rawMessage} /></div>
+                  : <UnitIntakeWorkspace embedded initialView="reader" />
+                : section.id === "viewer" && (contextSelection || rawMessage)
+                  ? <div className="pw-source-summary"><strong>{sourceName}</strong><p>Read messages and open their original file.</p><button className="pw-button" onClick={openViewer}>Open viewer</button></div>
                 : expanded === section.id && section.id === "chunks" ? handle && !params.has("context_unit") ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />
                 : section.id === "workflow" ? <UnitProcessProgress />
                 : <div className="pw-empty"><div className="pw-empty-symbol"><Icon size={29} strokeWidth={1.25} /></div><h3>{section.empty}</h3><p>{section.detail}</p></div>}

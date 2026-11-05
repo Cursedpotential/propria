@@ -6,14 +6,14 @@
 /* Charcoal + blue/slate token override for everything rendered inside the unit workspace (owner, 2026-10-31).
    /workspace mounts outside the desktop ThemeProvider, so shadcn components fell back to the light :root
    palette and rendered cream panels. These values re-point every shadcn token to the workspace palette. */
-.pw-shell:not(.pw-reading){--background:#0c0f12;--foreground:#ecf0f4;--card:#12171c;--card-foreground:#ecf0f4;--popover:#141a20;--popover-foreground:#ecf0f4;--primary:#57b2ff;--primary-foreground:#081521;--secondary:#1a2129;--secondary-foreground:#e1e7ee;--muted:#161c22;--muted-foreground:#9aa6b5;--accent:#17222e;--accent-foreground:#cfe6ff;--destructive:#e06e65;--border:#262b31;--input:#323a43;--ring:#57b2ff;--ctl:#646f7c}
-.pw-shell:not(.pw-reading) table{width:100%;border-collapse:collapse;font-size:12px}
-.pw-shell:not(.pw-reading) th{background:#11161b;color:#9aa6b5;font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--pw-border)}
-.pw-shell:not(.pw-reading) td{padding:6px 10px;border-bottom:1px solid #1c2229;color:#dbe2ea}
-.pw-shell:not(.pw-reading) tbody tr:hover td{background:#141b22}
+.pw-shell{--background:#0c0f12;--foreground:#ecf0f4;--card:#12171c;--card-foreground:#ecf0f4;--popover:#141a20;--popover-foreground:#ecf0f4;--primary:#57b2ff;--primary-foreground:#081521;--secondary:#1a2129;--secondary-foreground:#e1e7ee;--muted:#161c22;--muted-foreground:#9aa6b5;--accent:#17222e;--accent-foreground:#cfe6ff;--destructive:#e06e65;--border:#262b31;--input:#323a43;--ring:#57b2ff;--ctl:#646f7c}
+.pw-shell table{width:100%;border-collapse:collapse;font-size:12px}
+.pw-shell th{background:#11161b;color:#9aa6b5;font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--pw-border)}
+.pw-shell td{padding:6px 10px;border-bottom:1px solid #1c2229;color:#dbe2ea}
+.pw-shell tbody tr:hover td{background:#141b22}
 .pw-shell select,.pw-shell input,.pw-shell textarea{background:var(--pw-control-bg,#11161b);color:var(--pw-control-text,#e7edf5);border:1px solid var(--ctl);border-radius:6px;min-height:30px;padding:0 8px}
-.pw-shell:not(.pw-reading) textarea{padding:6px 8px}
-.pw-shell:not(.pw-reading) input[type=checkbox],.pw-shell:not(.pw-reading) input[type=radio]{min-height:auto;accent-color:#57b2ff}
+.pw-shell textarea{padding:6px 8px}
+.pw-shell input[type=checkbox],.pw-shell input[type=radio]{min-height:auto;accent-color:#57b2ff}
 /* Embedded RAGFlow dataset panels (.ds-app) keep their own light tokens and hard-coded light colors.
    Inside the unit workspace, re-point them to the same charcoal + blue/slate palette (owner, 2026-10-31),
    so .pw-shell text colors never land on a white panel. */
@@ -41,28 +41,37 @@
 .pw-shell .ds-dataset-card,.pw-shell .ds-chunk,.pw-shell .ds-source-pane,.pw-shell .ds-settings-section,.pw-shell .ds-testing-form,.pw-shell .ds-testing-results,.pw-shell .ds-artifact-layout,.pw-shell .ds-log-list,.pw-shell .ds-menu>div{background:#12171c;color:#ecf0f4}
 .pw-shell .ds-search input{background:#11161b;color:#e7edf5;border-color:#646f7c}
 
-/* The reader follows the shared Workbench palette, with graphite navigation around the reading canvas. */
-.pw-reading {
-  --pw-blue: var(--sidebar-ring);
-  --pw-border: var(--sidebar-border);
-  --pw-control-bg: var(--card);
-  --pw-control-text: var(--foreground);
-  --ctl: var(--input);
+
+/* Keep the selected source and its expanded card in the same dashboard shell. */
+.pw-brand { border: 0; padding: 0; color: inherit; background: transparent; }
+.pw-breadcrumb { min-width: 0; }
+.pw-breadcrumb button { border: 0; padding: 0; color: inherit; background: transparent; white-space: nowrap; }
+.pw-breadcrumb strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-unit { min-width: 0; max-width: min(48%, 34rem); flex-shrink: 1; }
+.pw-unit > div { min-width: 0; }
+.pw-unit strong { overflow-wrap: anywhere; }
+.pw-unit .pw-source-pin { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12rem; }
+.pw-source-summary { padding: 8px 17px 16px; display: grid; gap: 8px; justify-items: start; }
+.pw-source-summary strong { overflow-wrap: anywhere; }
+.pw-source-summary p { color: var(--muted-foreground); margin: 0; }
+.pw-shell .context-reader input[type=search] { padding-inline-start: 2.25rem; }
+.pw-shell .context-reader tbody tr[aria-selected=true] td { background: var(--accent); }
+.pw-shell .context-reader a.text-primary { color: var(--primary); }
+
+@media (min-width: 1151px) {
+  .pw-grid:not(.pw-expanded) .pw-card { min-height: 166px; }
+  .pw-grid:not(.pw-expanded) .pw-package,
+  .pw-grid:not(.pw-expanded) .pw-metadata,
+  .pw-grid:not(.pw-expanded) .pw-provenance { min-height: 210px; }
+  .pw-grid:not(.pw-expanded) .pw-empty { min-height: 125px; padding: 8px 16px 16px; }
+  .pw-grid:not(.pw-expanded) .pw-empty-symbol { width: 34px; height: 34px; margin-bottom: 7px; }
+  .pw-grid:not(.pw-expanded) .pw-empty-symbol svg { width: 21px; height: 21px; }
 }
-.pw-reading .pw-topbar { background: var(--nav); color: var(--nav-foreground); }
-.pw-reading .pw-sidebar { background: var(--sidebar); }
-.pw-reading .pw-sidebar .pw-nav-active {
-  background: var(--sidebar-accent);
-  border-left-color: var(--sidebar-ring);
-  color: var(--sidebar-accent-foreground);
+@media (max-width: 1150px) {
+  .pw-unit { max-width: none; }
 }
-.pw-reading .pw-sidebar a:hover, .pw-reading .pw-sidebar button:hover { background: var(--sidebar-accent); }
-.pw-reading .pw-main {
-  background: var(--background);
-  color: var(--foreground);
-  color-scheme: normal;
-  padding: 0;
+
+.context-reader { container: source-reader / inline-size; }
+@container source-reader (min-width: 740px) {
+  .context-reader-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.pw-reading .context-reader :focus-visible { outline-color: var(--ring); }
-.pw-reading .context-reader a.text-primary { color: var(--primary); }
-.pw-reading .context-reader input[type=search] { padding-inline-start: 2.25rem; }
