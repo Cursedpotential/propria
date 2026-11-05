@@ -818,14 +818,16 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     async def accept_container(container_id: str, request: Request):
         """Accept a container into the platform: stage its kept packages, then hand the bundle to the host.
 
-        Inputs: container ID; headers X-Propria-Subject or X-authentik-uid (the signed-in subject). Output: the
+        Inputs: container ID and the subject resolved by the host's authentication middleware. Output: the
         stage result plus the host's answer ({state: accepted|submitted, receipt?}). Side effects: one cs_outbox
         row (idempotent per bundle hash) and the host's Accept. 501 when no host Accept is wired (desktop: use
         `container-studio publish`), 404 for an unknown container, the host's status and message otherwise.
         """
         if accept is None:
             raise HTTPException(501, detail="No platform Accept in this build; publish with PlatformPublisher")
-        subject = (request.headers.get("X-Propria-Subject") or request.headers.get("X-authentik-uid") or "").strip()
+        subject = getattr(request.state, "subject_uid", "").strip()
+        if not subject:
+            raise HTTPException(403, detail="Container Studio Accept requires a signed-in Workbench session")
         try:
             staged = await asyncio.to_thread(available().stage_for_platform, container_id)
             row = await asyncio.to_thread(available().get_outbox, staged["outbox_id"])
