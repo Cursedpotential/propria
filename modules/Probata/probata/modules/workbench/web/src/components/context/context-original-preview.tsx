@@ -25,8 +25,8 @@ async function resolveMessagePreview(source: ContextSourceVersion, signal: Abort
   const root = listing.available_roots
     .filter(candidate => source.source_ref.startsWith(candidate.root_ref))
     .sort((a, b) => b.root_ref.length - a.root_ref.length)[0];
-  const key = root && source.source_ref.slice(root.root_ref.length);
-  if (!root || !key) throw new Error("This backup is outside the available source roots.");
+  const encodedKey = root && source.source_ref.slice(root.root_ref.length);
+  if (!root || !encodedKey) throw new Error("This backup is outside the available source roots.");
   const key = decodeURIComponent(encodedKey);
   const resolved = await getProfferSourceVersion({
     source_ref: root.root_ref + key, key, etag: field(source.metadata.etag) || null, byte_length: length,
