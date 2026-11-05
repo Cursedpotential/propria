@@ -1,0 +1,136 @@
+"""Exercise placement manifest safety with explicit synthetic metadata, without mocks."""
+import copy
+
+import pytest
+
+from propria_containerkit.membership import MembershipError, fingerprint
+from propria_containerkit.placement import (
+    VOLUME_NAME,
+    VOLUME_ROOT,
+    build_plan,
+    validate_publication,
+)
+
+
+def fixture_bundle():
+    """Return synthetic accepted associations, including two references to one object."""
+    source = {"source_locator": "b2://salem-data/consignatio/placement-tests/source.json",
+              "provider_version": "fixture-version", "size": 5, "source_occurrence_id": "fixture-source",
+              "source_version_id": "fixture-version", "internal_locator": {"kind": "json_pointer", "value": "/0"}}
+    associations = [{"association_id": f"a{index}", "package_id": f"p{index}", "source": copy.deepcopy(source),
+                     "decision": "include", "container_relative_path": "uncompressed/source.json"}
+                    for index in range(2)]
+    bundle = {"contract": "container-studio.membership/v1", "container_id": "fixture-container",
+              "membership_revision": 2, "membership_revision_id": "fixture-revision",
+              "membership_digest": "fixture-digest", "packages": [], "included_associations": associations,
+              "exclusions_ref": "fixture-revision"}
+    return bundle | {"manifest_digest": fingerprint(bundle)}
+
+
+def volume():
+    """Return the declared external destination, with synthetic registration ID."""
+    return {"full_name": VOLUME_NAME, "storage_location": VOLUME_ROOT + "/",
+            "volume_type": "EXTERNAL", "volume_id": "fixture-volume"}
+
+
+def rehash(bundle):
+    """Bind intentional test mutations to a fresh metadata manifest digest."""
+    bundle["manifest_digest"] = fingerprint({k: v for k, v in bundle.items() if k != "manifest_digest"})
+    return bundle
+
+
+def test_shared_object_copies_once_and_preserves_identity_and_exclusions():
+    bundle = fixture_bundle()
+    excluded = [{"association_id": "excluded", "decision": "exclude"}]
+    before = copy.deepcopy(bundle)
+    plan = build_plan(bundle, "tests/fixture-container", volume(), excluded)
+    assert plan["counts"] == {"objects": 1, "bytes": 5, "associations": 2, "excluded": 1}
+    assert plan["members"][0]["association_ids"] == ["a0", "a1"]
+    assert plan["members"][0]["source_refs"][0]["internal_locator"]["value"] == "/0"
+    assert plan["members"][0]["destination"].endswith("tests/fixture-container/uncompressed/source.json")
+    assert plan["exclusions"] == excluded and plan["source_files_modified"] is False
+    assert plan["source_removal"] == "separate_owner_action"
+    assert bundle == before
+
+
+@pytest.mark.parametrize("directory", ["", "/absolute", "../escape", "safe/../escape", "safe//empty",
+                                       "safe/%2e%2e/escape", "safe\\escape", "C:/escape", ".propria/test",
+                                       "safe/.propria/secret", "safe/%2epropria/secret"])
+def test_unsafe_directory_is_rejected(directory):
+    with pytest.raises(MembershipError):
+        build_plan(fixture_bundle(), directory, volume(), [])
+
+
+@pytest.mark.parametrize("field,value", [("volume_type", "MANAGED"), ("full_name", "other.volume"),
+                                         ("storage_location", VOLUME_ROOT + "-sibling"), ("volume_id", "")])
+def test_changed_registered_destination_is_rejected(field, value):
+    with pytest.raises(MembershipError, match="destination differs"):
+        build_plan(fixture_bundle(), "fixture", volume() | {field: value}, [])
+
+
+@pytest.mark.parametrize("field,value", [("provider_version", None), ("provider_version", "null"), ("provider_version", 1),
+                                         ("size", -1), ("size", True), ("size", "5"),
+                                         ("source_locator", "b2://other/key"),
+                                         ("source_locator", "b2://salem-data/consignatio/key?version=other")])
+def test_unpinned_or_out_of_scope_sources_are_rejected(field, value):
+    bundle = fixture_bundle()
+    bundle["included_associations"][0]["source"][field] = value
+    with pytest.raises(MembershipError):
+        build_plan(rehash(bundle), "fixture", volume(), [])
+
+
+def test_distinct_same_name_objects_require_explicit_layout():
+    bundle = fixture_bundle()
+    bundle["included_associations"][1]["source"]["source_locator"] += ".other"
+    with pytest.raises(MembershipError, match="same destination"):
+        build_plan(rehash(bundle), "fixture", volume(), [])
+    bundle["included_associations"][1]["container_relative_path"] = "other/source.json"
+    plan = build_plan(rehash(bundle), "fixture", volume(), [])
+    assert plan["counts"]["objects"] == 2
+
+
+def test_shared_physical_object_requires_one_path():
+    bundle = fixture_bundle()
+    bundle["included_associations"][1]["container_relative_path"] = "other.json"
+    with pytest.raises(MembershipError, match="conflicting destination"):
+        build_plan(rehash(bundle), "fixture", volume(), [])
+
+
+def test_manifest_digest_is_checked_before_planning():
+    bundle = fixture_bundle()
+    bundle["membership_revision"] = 3
+    with pytest.raises(MembershipError, match="digest differs"):
+        build_plan(bundle, "fixture", volume(), [])
+
+
+def publication_fixture():
+    """Construct complete synthetic version references for catalog validation only."""
+    plan = build_plan(fixture_bundle(), "fixture", volume(), []) | {"plan_id": "fixture-plan"}
+    prefix = plan["home"] + ".propria/placements/fixture-plan/"
+    receipt = {key: plan[key] for key in ("plan_id", "plan_digest", "container_id", "membership_revision_id",
+               "membership_revision", "manifest_digest", "volume", "home", "exclusions", "exclusions_ref")}
+    receipt.update(source_retained=True, receipt_key=prefix + "publication.json", receipt_version="publication-version",
+        members=[member | {"destination_version": "destination-version", "sha256": "a"*64, "sha1": "b"*40,
+                  "verification_receipt_key": prefix + "member/verification.json",
+                  "verification_receipt_version": "verification-version", "source_retained": True}
+                 for member in plan["members"]])
+    return plan, receipt
+
+
+def test_publication_requires_complete_verification_not_just_matching_plan_id():
+    plan, receipt = publication_fixture()
+    validate_publication(plan, receipt)
+    receipt["members"] = []
+    with pytest.raises(MembershipError, match="Every planned member"):
+        validate_publication(plan, receipt)
+
+
+@pytest.mark.parametrize("field,value", [("destination_version", ""), ("destination_version", "null"),
+    ("sha256", "bad"), ("verification_receipt_version", ""), ("source_retained", False),
+    ("key", "different-source"), ("b2_version", "different-version"), ("size", 7),
+    ("verification_receipt_key", "other/receipt")])
+def test_publication_rejects_incomplete_or_changed_member_proof(field, value):
+    plan, receipt = publication_fixture()
+    receipt["members"][0][field] = value
+    with pytest.raises(MembershipError, match="Member proof differs"):
+        validate_publication(plan, receipt)

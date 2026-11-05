@@ -1,0 +1,292 @@
+"""Freeze exact membership into copy-only placement plans in the existing workspace.
+
+Inputs are saved membership revisions and a reviewed container directory. Outputs
+are immutable plans and durable reservations/publication receipts. Source identity,
+membership and processing generations remain unchanged; this module never deletes.
+"""
+from __future__ import annotations
+
+import json
+import re
+from urllib.parse import unquote, urlsplit
+
+from .membership import MembershipError, MembershipStore, fingerprint, relative_path, serialized
+from .workspace import digest_id, utcnow
+
+CONTRACT = "container-studio.placement/v1"
+VOLUME_NAME = "casevault.placement.containers"
+VOLUME_ROOT = "s3://salem-data/consignatio/casevault/containers"
+BUCKET = "salem-data"
+HOME_PREFIX = "consignatio/casevault/containers/"
+
+
+def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> dict:
+    """Resolve accepted associations into explicit pinned objects and safe destinations.
+
+    Inputs: server-read bundle/volume/exclusions and reviewed relative directory.
+    Output: canonical immutable plan. No I/O; unresolved pins or layout fail here.
+    """
+    if (volume.get("full_name") != VOLUME_NAME or volume.get("volume_type") != "EXTERNAL"
+            or volume.get("storage_location", "").rstrip("/") != VOLUME_ROOT or not volume.get("volume_id")):
+        raise MembershipError("destination_changed", "Registered Containers destination differs", 409)
+    relative_path(directory)
+    if not directory or ".propria" in unquote(directory).split("/"):
+        raise MembershipError("invalid_directory", "Choose a container directory below Containers", 422)
+    if bundle.get("contract") != "container-studio.membership/v1":
+        raise MembershipError("invalid_membership", "Placement requires revisioned accepted membership", 422)
+    source_digest = bundle.get("manifest_digest")
+    if fingerprint({k: v for k, v in bundle.items() if k != "manifest_digest"}) != source_digest:
+        raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
+    home = HOME_PREFIX + directory + "/"
+    objects, destinations = {}, {}
+    for association in bundle["included_associations"]:
+        if association.get("decision") != "include":
+            raise MembershipError("invalid_membership", "Execution manifest contains an exclusion", 409)
+        source = association["source"]
+        parsed = urlsplit(source.get("source_locator") or "")
+        pin = source.get("provider_version")
+        size = source.get("size")
+        if (parsed.scheme not in ("b2", "s3") or parsed.netloc != BUCKET or parsed.query or parsed.fragment
+                or not isinstance(pin, str) or not pin or pin == "null" or type(size) is not int or size < 0):
+            raise MembershipError("source_unpinned", "Refresh source metadata: exact B2 version and size required",
+                                  409, association_id=association["association_id"])
+        key = parsed.path.lstrip("/")
+        if not key or not key.startswith("consignatio/"):
+            raise MembershipError("source_outside_vault", "Source is outside the configured Case Vault", 422)
+        path = relative_path(association.get("container_relative_path"))
+        if not path or ".propria" in unquote(path).split("/"):
+            raise MembershipError("layout_required", "Set a safe relative path for every included object", 422)
+        destination = home + path
+        physical = (key, pin)
+        old = objects.get(physical)
+        if old and old["destination"] != destination:
+            raise MembershipError("physical_layout_conflict", "Shared source object has conflicting destination paths")
+        if destination in destinations and destinations[destination] != physical:
+            raise MembershipError("destination_collision", "Distinct source objects have the same destination path")
+        if old and old["size"] != size:
+            raise MembershipError("source_size_conflict", "Shared source version has conflicting sizes")
+        member = objects.setdefault(physical, {"bucket": BUCKET, "key": key, "b2_version": pin,
+            "size": size, "path": path, "destination": destination, "source_refs": [], "association_ids": []})
+        member["source_refs"].append(source)
+        member["association_ids"].append(association["association_id"])
+        destinations[destination] = physical
+    if not objects:
+        raise MembershipError("empty_membership", "Accept at least one package or supporting file before placement", 422)
+    members = sorted(objects.values(), key=lambda row: (row["destination"], row["key"], row["b2_version"]))
+    result = {"contract": CONTRACT, "container_id": bundle["container_id"],
+        "membership_revision": bundle["membership_revision"], "membership_revision_id": bundle["membership_revision_id"],
+        "membership_digest": bundle["membership_digest"], "manifest_digest": source_digest,
+        "volume": {k: volume[k] for k in ("full_name", "volume_id", "volume_type", "storage_location")},
+        "container_directory": directory, "home": home, "members": members,
+        "packages": bundle["packages"], "exclusions": exclusions, "exclusions_ref": bundle["exclusions_ref"],
+        "counts": {"objects": len(members), "bytes": sum(m["size"] for m in members),
+                   "associations": len(bundle["included_associations"]), "excluded": len(exclusions)},
+        "source_removal": "separate_owner_action", "source_files_modified": False}
+    return result | {"plan_digest": fingerprint(result)}
+
+
+class PlacementStore:
+    """Keep immutable plans and publication overlays in existing Studio record families."""
+
+    def __init__(self, workspace):
+        self.ws = workspace
+        self.membership = MembershipStore(workspace)
+
+    @serialized
+    def plan(self, container_id: str, request: dict, volume: dict, *, actor: str) -> dict:
+        """Save a reviewed exact-revision plan; does not reserve destinations or copy bytes.
+
+        Inputs: request key/revision/directory and trusted actor. Output: durable plan.
+        Writes cs_meta only; exact request retries return the original stored plan.
+        """
+        key = request.get("request_key")
+        if not key or not actor or len(key) > 256:
+            raise MembershipError("invalid_request", "Request key and signed-in actor are required", 422)
+        plan_id = "placement_" + digest_id(container_id, actor, key)
+        request_digest = fingerprint({"container_id": container_id, "request": request, "actor": actor})
+        old = self.ws._read("cs_meta", plan_id)
+        if old:
+            if old["request_digest"] != request_digest:
+                raise MembershipError("idempotency_key_reused", "Request key already names another placement")
+            return self.get(plan_id)
+        revision = request["membership_revision"]
+        self.membership._check_expected(self.membership._head(container_id), revision)
+        bundle = self.membership.bundle(container_id, revision)
+        _, entries, _ = self.membership.snapshot(container_id, revision)
+        plan = build_plan(bundle, request["container_directory"], volume,
+                          [row for row in entries if row["decision"] == "exclude"])
+        # Only verified catalog publications may supply an existing destination.
+        # This allows a later revision to add members without recopying unchanged ones.
+        previous = {}
+        publications = self.membership._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
+                                            {"cid": container_id})
+        for row in sorted(publications, key=lambda item: item["published_at"]):
+            receipt = json.loads(row["receipt_json"])
+            for member in receipt["members"]:
+                physical = (member["key"], member["b2_version"], member["destination"], member["size"])
+                previous[physical] = {"operation": receipt["plan_id"], "home": receipt["home"],
+                                      "destination_version": member["destination_version"]}
+        for member in plan["members"]:
+            prior = previous.get((member["key"], member["b2_version"], member["destination"], member["size"]))
+            if prior:
+                member["prior_placement"] = prior
+        plan["plan_digest"] = fingerprint({k: v for k, v in plan.items() if k != "plan_digest"})
+        record = {"unit_id": plan_id, "kind": "placement_plan", "plan_id": plan_id,
+                  "request_digest": request_digest, "plan_digest": plan["plan_digest"],
+                  "actor": actor, "created_at": utcnow(), "plan_json": json.dumps(plan, ensure_ascii=False)}
+        try:
+            self.ws._query("CREATE $rid CONTENT $doc;", {"rid": self.ws._rid("cs_meta", plan_id), "doc": record})
+        except Exception:
+            old = self.ws._read("cs_meta", plan_id)
+            if not old or old.get("request_digest") != request_digest:
+                raise
+        return self.get(plan_id)
+
+    def get(self, plan_id: str, digest: str | None = None) -> dict:
+        """Read and validate one immutable plan plus its separate mutable operation status."""
+        row = self.ws._read("cs_meta", plan_id)
+        if not row or row.get("kind") != "placement_plan":
+            raise MembershipError("plan_not_found", "Unknown placement plan", 404)
+        plan = json.loads(row["plan_json"])
+        computed = fingerprint({k: v for k, v in plan.items() if k != "plan_digest"})
+        if computed != row["plan_digest"] or plan["plan_digest"] != computed or (digest and digest != computed):
+            raise MembershipError("plan_digest_mismatch", "Placement plan differs from the reviewed digest")
+        state = self.ws._read("cs_outbox", plan_id) or {"state": "planned"}
+        published = self.ws._read("cs_audit", digest_id("placement-publication", plan_id))
+        if published:
+            state = state | {"state": "published", "publication_receipt_id": published["unit_id"],
+                             "source_retained": True}
+        return plan | {"plan_id": plan_id, "status": self.ws._strip(state),
+                       "publication": json.loads(published["receipt_json"]) if published else None}
+
+    @serialized
+    def reserve(self, plan_id: str, digest: str, *, actor: str) -> dict:
+        """Atomically bind the current membership revision and destination keys to one operation.
+
+        Inputs: reviewed plan ID/digest and trusted actor. Output: durable operation.
+        Writes reservations/outbox only. Retries retain the exact original operation.
+        """
+        plan = self.get(plan_id, digest)
+        existing = self.ws._read("cs_outbox", plan_id)
+        if existing:
+            return plan
+        reservations = [{"rid": self.ws._rid("cs_meta", digest_id("placement-destination", m["destination"])),
+                         "previous": (m.get("prior_placement") or {}).get("operation", ""),
+                         "doc": {"kind": "placement_destination", "plan_id": plan_id,
+                                 "destination": m["destination"], "container_id": plan["container_id"],
+                                 "source_key": m["key"], "source_version": m["b2_version"], "size": m["size"]}}
+                        for m in plan["members"]]
+        operation = {"unit_id": plan_id, "outbox_id": plan_id, "kind": "placement", "contract": CONTRACT,
+                     "container_id": plan["container_id"], "plan_digest": digest, "state": "reserved",
+                     "workflow_id": plan_id, "actor": actor, "created_at": utcnow()}
+        try:
+            self.ws._query("""BEGIN TRANSACTION;
+                LET $head = SELECT * FROM ONLY $container;
+                IF $head.membership_revision != $revision { THROW 'stale_membership_revision'; };
+                LET $registry = SELECT * FROM ONLY $home_registry;
+                UPSERT $home_registry SET revision = ($registry.revision ?? 0) + 1;
+                LET $overlap = SELECT * FROM cs_meta WHERE kind = 'placement_home' AND container_id != $cid
+                    AND (string::starts_with(home, $home) OR string::starts_with($home, home));
+                IF array::len($overlap) > 0 { THROW 'placement_home_reserved'; };
+                UPSERT $home_record CONTENT $home_doc;
+                FOR $item IN $reservations {
+                    LET $old = SELECT * FROM ONLY $item.rid;
+                    IF $old != NONE AND $old.plan_id != $plan {
+                        IF $old.plan_id != $item.previous OR $old.container_id != $item.doc.container_id OR
+                           $old.source_key != $item.doc.source_key OR $old.source_version != $item.doc.source_version OR
+                           $old.size != $item.doc.size { THROW 'placement_destination_reserved'; };
+                        LET $previous = SELECT * FROM cs_outbox WHERE outbox_id = $item.previous;
+                        IF $previous[0].state != 'published' { THROW 'placement_destination_reserved'; };
+                    };
+                    UPSERT $item.rid CONTENT $item.doc;
+                };
+                CREATE $outbox CONTENT $operation;
+                COMMIT TRANSACTION;""", {"container": self.ws._rid("cs_container", plan["container_id"]),
+                    "revision": plan["membership_revision"], "reservations": reservations, "plan": plan_id,
+                    "home_registry": self.ws._rid("cs_meta", "placement_home_registry"),
+                    "home_record": self.ws._rid("cs_meta", digest_id("placement-home", plan["home"])),
+                    "home_doc": {"kind": "placement_home", "home": plan["home"], "container_id": plan["container_id"]},
+                    "home": plan["home"], "cid": plan["container_id"],
+                    "outbox": self.ws._rid("cs_outbox", plan_id), "operation": operation})
+        except Exception as exc:
+            if self.ws._read("cs_outbox", plan_id):
+                return self.get(plan_id, digest)
+            self.membership._check_expected(self.membership._head(plan["container_id"]), plan["membership_revision"])
+            overlap = self.ws._query("SELECT * FROM cs_meta WHERE kind = 'placement_home' AND container_id != $cid "
+                "AND (string::starts_with(home, $home) OR string::starts_with($home, home));",
+                {"cid": plan["container_id"], "home": plan["home"]})
+            if overlap:
+                raise MembershipError("container_home_reserved", "Another container owns this directory or an ancestor") from exc
+            for item in reservations:
+                old = self.ws._query("SELECT * FROM ONLY $rid;", {"rid": item["rid"]})
+                if old and old[0].get("plan_id") != plan_id:
+                    raise MembershipError("destination_reserved", "Another placement owns a destination key") from exc
+            raise
+        return self.get(plan_id, digest)
+
+    def progress(self, plan_id: str, digest: str, state: str, **fields) -> dict:
+        """Record visible operation progress without modifying the frozen plan or membership."""
+        self.get(plan_id, digest)
+        if not self.ws._read("cs_outbox", plan_id):
+            raise MembershipError("not_started", "Start the reviewed placement plan first")
+        self.ws._query("UPDATE $rid MERGE $fields WHERE state != 'published';", {"rid": self.ws._rid("cs_outbox", plan_id),
+                       "fields": fields | {"state": state, "updated_at": utcnow()}})
+        return self.get(plan_id, digest)
+
+    @serialized
+    def publish(self, plan_id: str, digest: str, receipt: dict) -> dict:
+        """Publish verified old/new location mappings as an immutable revision-bound overlay.
+
+        Input: independently read-back B2 publication receipt. Output: stored catalog
+        receipt. Atomically writes overlay/outbox; preserves membership and generations.
+        """
+        plan = self.get(plan_id, digest)
+        if not self.ws._read("cs_outbox", plan_id):
+            raise MembershipError("not_started", "Placement operation has not been reserved")
+        receipt_id = digest_id("placement-publication", plan_id)
+        old = self.ws._read("cs_audit", receipt_id)
+        if old:
+            if old.get("receipt_json") != json.dumps(receipt, sort_keys=True):
+                raise MembershipError("publication_conflict", "A different placement receipt already exists")
+            return self.get(plan_id, digest)
+        if receipt.get("plan_digest") != digest or receipt.get("plan_id") != plan_id:
+            raise MembershipError("receipt_mismatch", "Publication receipt does not match the frozen plan")
+        validate_publication(plan, receipt)
+        doc = {"unit_id": receipt_id, "kind": "placement_publication", "plan_id": plan_id,
+               "container_id": plan["container_id"], "membership_revision_id": plan["membership_revision_id"],
+               "receipt_json": json.dumps(receipt, sort_keys=True), "published_at": utcnow()}
+        self.ws._query("""BEGIN TRANSACTION;
+            CREATE $receipt_id CONTENT $doc;
+            UPDATE $outbox MERGE {state: 'published', publication_receipt_id: $publication, source_retained: true};
+            COMMIT TRANSACTION;""", {"receipt_id": self.ws._rid("cs_audit", receipt_id), "doc": doc,
+                "outbox": self.ws._rid("cs_outbox", plan_id), "publication": receipt_id})
+        if not self.ws._read("cs_audit", receipt_id):
+            raise MembershipError("publication_unconfirmed", "Catalog publication has no readback receipt", 503)
+        return self.get(plan_id, digest)
+
+
+def validate_publication(plan: dict, receipt: dict) -> None:
+    """Require complete exact ordered transfer proof before a catalog overlay can publish.
+
+    Inputs: frozen plan and independently read-back receipt. Output: none. No I/O;
+    validates identity/coverage/version references, never substitutes for byte readback.
+    """
+    if (receipt.get("source_retained") is not True or not receipt.get("receipt_version")
+            or receipt.get("receipt_key") != plan["home"] + ".propria/placements/" + plan["plan_id"] + "/publication.json"
+            or any(receipt.get(key) != plan[key] for key in (
+                "plan_id", "plan_digest", "container_id", "membership_revision_id", "membership_revision",
+                "manifest_digest", "volume", "home", "exclusions", "exclusions_ref"))):
+        raise MembershipError("receipt_mismatch", "Publication receipt identity or source retention differs")
+    rows = receipt.get("members")
+    if not isinstance(rows, list) or len(rows) != len(plan["members"]):
+        raise MembershipError("incomplete_verification", "Every planned member requires verification")
+    for member, row in zip(plan["members"], rows, strict=True):
+        if (any(row.get(key) != value for key, value in member.items())
+                or not isinstance(row.get("destination_version"), str) or not row["destination_version"]
+                or row["destination_version"] == "null" or row.get("source_retained") is not True
+                or not row.get("verification_receipt_version")
+                or not str(row.get("verification_receipt_key", "")).startswith(
+                    plan["home"] + ".propria/placements/" + plan["plan_id"] + "/")
+                or not re.fullmatch(r"[a-f0-9]{64}", str(row.get("sha256", "")))
+                or not re.fullmatch(r"[a-f0-9]{40}", str(row.get("sha1", "")))):
+            raise MembershipError("incomplete_verification", "Member proof differs from the frozen source/destination pins")

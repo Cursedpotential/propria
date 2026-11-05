@@ -88,6 +88,9 @@ class StudioMount:
             workspace = SurrealWorkspace(config)
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
                              accept=accept, accept_status=accept_status)
+            from server.studio.placement import register_placement
+
+            register_placement(app, workspace, env)
         except ValueError as exc:
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"

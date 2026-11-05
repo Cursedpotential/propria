@@ -199,6 +199,7 @@ services:
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: superindex
+      PROPRIA_PLACEMENT_PLATFORM_URL: ${PROPRIA_PLACEMENT_PLATFORM_URL:-https://workbench.tilapia-skilift.ts.net}
       # Native AI exports: originals are resolved through the narrow Unity volume;
       # immutable Delta generations are written only under the disjoint derived root.
       PROPRIA_NATIVE_CHATGPT_UNITY_URL: ${PROPRIA_NATIVE_CHATGPT_UNITY_URL:-http://100.84.202.29:18880}
