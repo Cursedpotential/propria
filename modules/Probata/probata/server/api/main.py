@@ -84,7 +84,11 @@ def create_app() -> FastAPI:
     # Tailnet-open like /v1: internal callers keep Intake's own header identity.
     from server.intake import INTAKE_OPEN_PREFIXES, register_intake
 
-    register_intake(app)
+    intake_modules = register_intake(app)
+    if intake_modules:
+        from server.catalog.publication import register_publication_status
+
+        register_publication_status(app)
 
     workbench_dir = str(_WORKBENCH_API_DIR)
     if workbench_dir not in sys.path:
