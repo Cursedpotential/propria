@@ -353,6 +353,8 @@ class SurrealWorkspace:
                 kind = " TYPE RELATION" if name == "cs_edge" else ""
                 self._query(f"DEFINE TABLE IF NOT EXISTS {name}{kind};")
             self._ensure_relation_table()
+            for name in ("cs_occurrence", "cs_package", "cs_finding"):
+                self._query(f"DEFINE INDEX IF NOT EXISTS {name}_container ON {name} FIELDS container_id CONCURRENTLY;")
             self._write("cs_meta", "schema", {"schema_version": SCHEMA_VERSION, "unit_contract": UNIT_CONTRACT})
             self._connected = True
             self._lifecycle = "ready"
@@ -544,6 +546,30 @@ class SurrealWorkspace:
         copy.pop("id", None)
         return copy
 
+    DELETE_BATCH = 1000
+
+    def _delete_batched(self, select_ids: str, variables: dict) -> int:
+        """Delete the records ``select_ids`` (a ``SELECT VALUE id ...`` query) names, at most DELETE_BATCH per statement.
+
+        One DELETE of a whole large container outlived the 30 s query timeout live (2026-11-05: a 53,547-file
+        Google Photos package). Output: the number of batches run. Stops when the query names nothing more.
+        """
+        batches = 0
+        while batches < 1_000_000:
+            self._query(f"DELETE ({select_ids} LIMIT {self.DELETE_BATCH}) RETURN NONE;", variables)
+            batches += 1
+            if not self._query(f"{select_ids} LIMIT 1;", variables):
+                break
+        return batches
+
+    def _delete_container_rows(self, container_id: str, package_ids: list[str]) -> None:
+        """Remove a container's edges, occurrences, packages and findings in bounded batches (not the container row)."""
+        self._delete_batched("SELECT VALUE id FROM $r->cs_edge", {"r": self._rid("cs_container", container_id)})
+        for package_id in package_ids:
+            self._delete_batched("SELECT VALUE id FROM $r->cs_edge", {"r": self._rid("cs_package", package_id)})
+        for table in ("cs_occurrence", "cs_package", "cs_finding"):
+            self._delete_batched(f"SELECT VALUE id FROM {table} WHERE container_id = $c", {"c": container_id})
+
     def _clear_container_rows(self, container_id: str) -> dict[str, str]:
         """Remove one container's packages, occurrences, findings and their edges before a rescan rewrites them.
 
@@ -554,13 +580,7 @@ class SurrealWorkspace:
         packages = self._list("cs_package", where="container_id = $container_id",
                               variables={"container_id": container_id}, limit=50000)
         selections = {r["unit_id"]: r.get("selection") or "pending" for r in packages}
-        self._query("DELETE $r->cs_edge;", {"r": self._rid("cs_container", container_id)})
-        ids = list(selections)
-        for i in range(0, len(ids), 200):
-            self._query("FOR $p IN $ps { DELETE $p->cs_edge; };",
-                        {"ps": [self._rid("cs_package", pid) for pid in ids[i:i + 200]]})
-        for table in ("cs_occurrence", "cs_package", "cs_finding"):
-            self._query(f"DELETE {table} WHERE container_id = $c;", {"c": container_id})
+        self._delete_container_rows(container_id, list(selections))
         return selections
 
     @writes
@@ -741,14 +761,9 @@ class SurrealWorkspace:
                               {"c": container_id})
         occurrences = counted[0]["n"] if counted else 0
         # Every edge starts at the container or one of its packages (CONTAINS_PACKAGE, HAS_SOURCE,
-        # HAS_MEMBER), so deleting outgoing edges by graph adjacency is indexed; a WHERE in IN [...]
-        # scan of the edge table timed out on a 28,000-occurrence container (live, 2026-11-04).
-        self._query("DELETE $r->cs_edge;", {"r": self._rid("cs_container", container_id)})
-        for i in range(0, len(packages), 200):
-            self._query("FOR $p IN $ps { DELETE $p->cs_edge; };",
-                        {"ps": [self._rid("cs_package", p) for p in packages[i:i + 200]]})
-        for table in ("cs_occurrence", "cs_package", "cs_finding"):
-            self._query(f"DELETE {table} WHERE container_id = $c;", {"c": container_id})
+        # HAS_MEMBER), so edges are found by graph adjacency; rows go in bounded batches because a single
+        # DELETE of a large container outlived the 30 s query timeout (live, 2026-11-04 and 2026-11-05).
+        self._delete_container_rows(container_id, packages)
         self._query("DELETE $r;", {"r": self._rid("cs_container", container_id)})
         if merged_into:
             self._write("cs_alias", container_id, {"unit_id": container_id, "to": merged_into,
