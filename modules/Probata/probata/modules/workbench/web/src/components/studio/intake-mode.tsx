@@ -2,7 +2,7 @@ import "@/donors/dremio/dremio.css";
 import "./studio.css";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, ScanLine } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CloudUpload, ScanLine } from "lucide-react";
 import ResourceTree from "@/donors/dremio/resource-tree";
 import CatalogListingView from "@/donors/dremio/catalog-listing";
 import BreadCrumbs from "@/donors/dremio/bread-crumbs";
@@ -10,6 +10,7 @@ import { PureEntityIcon } from "@/donors/dremio/entity-icon";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
+import { SourcesFrame } from "@/components/sources/sources-shell";
 import { STUDIO_KEY, studioApi, studioKeys, type StudioListing, type StudioScanResult } from "@/lib/studio-client";
 import { StudioContainerPanel } from "./container-panel";
 import { StudioFindingList } from "./findings";
@@ -17,49 +18,162 @@ import { PackageTriageTable } from "./package-triage";
 import { containerRow, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
 import { useStudioTree } from "./use-studio-tree";
 
-/** Intake mode of the Source Package card: Container Studio inside the Workbench (plan D9 to D11, phase C3).
- * Inputs: URL state (`studio_view`, `studio_container`, `studio_root`, `studio_path`). Output: the screen tabs and the open screen.
- * Effects: reads and writes Container Studio through `/api/studio`; scans and triage change its working tables only, never a source.
+/** Intake mode of the Sources module: Container Studio inside the Workbench (plan D9 to D11, phase C3), in the three-pane
+ * SourcesFrame (CC, fa8f497b): the vault tree on the left, the open screen in the centre, the Selection / Accept tray on the right.
+ * Inputs: URL state (`studio_view`, `studio_container`, `studio_root`, `studio_path`); `showToolbar` draws the screen tabs inside
+ * the mode (default) until the Sources header shows `IntakeToolbar` instead. Effects: reads and writes Container Studio through
+ * `/api/studio`; scans and triage change its working tables only, never a source; Accept is the owner's click.
  * Choose it to find, reassemble and triage containers and packages; the Catalog mode shows what has been accepted.
  */
-export function IntakeMode() {
+export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const view = intakeView(params);
   const containerId = params.get(INTAKE_PARAMS.container);
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
   const openContainer = (id: string) => void navigate.push(intakeWorkspaceHref(params, { [INTAKE_PARAMS.container]: id, [INTAKE_PARAMS.view]: "containers" }));
+  const label = INTAKE_VIEWS.find((entry) => entry.id === view)?.label ?? "Discover";
 
+  const centre = (
+    <div className="studio-intake__centre">
+      {showToolbar && <IntakeToolbar />}
+      {view === "discover" && <DiscoverScreen onOpenContainer={openContainer} />}
+      {view === "containers" && (containerId
+        ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button><StudioContainerPanel id={containerId} full /></div>
+        : <ContainersScreen onOpenContainer={openContainer} />)}
+      {view === "packages" && <PackagesScreen onOpenContainer={openContainer} />}
+      {view === "findings" && <FindingsScreen onOpenContainer={openContainer} />}
+    </div>
+  );
   return (
     <div className="studio-intake dremio-ui" data-source-mode="intake">
-      <nav className="studio-tabs" aria-label="Intake screens">
-        {INTAKE_VIEWS.map((entry) => (
-          <button key={entry.id} type="button" aria-current={view === entry.id ? "page" : undefined} onClick={() => go({ [INTAKE_PARAMS.view]: entry.id === "discover" ? null : entry.id, [INTAKE_PARAMS.container]: null })}>{entry.label}</button>
-        ))}
-      </nav>
-      <div className="studio-intake__body">
-        {view === "discover" && <DiscoverScreen onOpenContainer={openContainer} />}
-        {view === "containers" && (containerId
-          ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button><StudioContainerPanel id={containerId} full /></div>
-          : <ContainersScreen onOpenContainer={openContainer} />)}
-        {view === "packages" && <PackagesScreen onOpenContainer={openContainer} />}
-        {view === "findings" && <FindingsScreen onOpenContainer={openContainer} />}
-      </div>
+      <SourcesFrame
+        left={<VaultTreePane />}
+        centre={centre}
+        right={<SelectionTray containerId={containerId} onOpenContainer={openContainer} />}
+        labels={{ left: "Vault", centre: label, right: "Selection" }}
+      />
     </div>
   );
 }
 
-/** Discovery: the vault tree on the left; pick a folder, choose how it is listed, and scan it; results appear in place below the form.
- * Effects: `GET /scan-roots`, `/superindex`, `/tree` per opened folder; `POST /reassemble` (Superindex listing, with reassembly across
+/** The Intake screen tabs, for the Sources header's toolbar slot (or inside the mode while the header does not show it).
+ * Effects: URL state only; changing tabs closes an open container.
+ */
+export function IntakeToolbar() {
+  const params = useBrowserSearchParams();
+  const navigate = useAppNavigate();
+  const view = intakeView(params);
+  return (
+    <nav className="studio-tabs" aria-label="Intake screens">
+      {INTAKE_VIEWS.map((entry) => (
+        <button key={entry.id} type="button" aria-current={view === entry.id ? "page" : undefined}
+          onClick={() => void navigate.replace(intakeWorkspaceHref(params, { [INTAKE_PARAMS.view]: entry.id === "discover" ? null : entry.id, [INTAKE_PARAMS.container]: null }))}>{entry.label}</button>
+      ))}
+    </nav>
+  );
+}
+
+/** The vault tree (left pane): authorized scan roots and their folders; clicking a folder picks it for a scan and opens Discover.
+ * Effects: `GET /scan-roots` and `GET /tree` per opened folder; URL state for the picked folder.
+ */
+function VaultTreePane() {
+  const params = useBrowserSearchParams();
+  const navigate = useAppNavigate();
+  const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: ({ signal }) => studioApi.roots(signal) });
+  const tree = useStudioTree(roots.data);
+  const rootId = params.get(INTAKE_PARAMS.root) ?? "";
+  const subpath = params.get(INTAKE_PARAMS.path) ?? "";
+  const picked = !!rootId && params.has(INTAKE_PARAMS.path);
+  const pick = (node: DremioNode) => void navigate.replace(intakeWorkspaceHref(params, {
+    [INTAKE_PARAMS.root]: String(node.meta?.root ?? ""), [INTAKE_PARAMS.path]: String(node.meta?.path ?? ""),
+    [INTAKE_PARAMS.view]: null, [INTAKE_PARAMS.container]: null,
+  }));
+  const rootsError = roots.isError ? `Couldn't list the scan roots: ${roots.error instanceof Error ? roots.error.message : "request failed"}` : undefined;
+  return (
+    <div className="studio-vault-tree">
+      <ResourceTree
+        heading="Vault"
+        resourceTree={tree.tree}
+        isLoading={roots.isLoading}
+        loadError={rootsError}
+        onRetry={() => void roots.refetch()}
+        emptyText="No authorized scan roots. Set CS_SCAN_ROOTS_JSON on the Platform API to register folders."
+        isNodeExpanded={tree.isExpanded}
+        isNodeExpandable={(node) => node.meta?.kind !== "file"}
+        formatIdFromNode={(node) => node.id}
+        selectedNodeId={picked ? studioNodeId(rootId, subpath) : undefined}
+        handleSelectedNodeChange={(node, wasExpanded) => {
+          if (node.meta?.kind === "file") return;
+          if (node.meta?.exists === false) return;
+          pick(node);
+          tree.toggle(node, wasExpanded);
+        }}
+        loadingItems={tree.loading}
+        onRetryLoad={tree.retry}
+        shouldAllowAdd={false}
+        renderExtra={(node) => (tree.truncated[node.id] ? <small className="studio-count">{tree.truncated[node.id]}</small> : node.meta?.exists === false ? <small className="studio-count">unavailable</small> : null)}
+      />
+    </div>
+  );
+}
+
+/** Selection / Accept tray (right pane): the open container's kept packages, Stage and Accept, and the outbox.
+ * Accept moves the whole container to its Case Vault home and publishes it to the Intake catalog (9ed1456f), so it takes a
+ * second, confirming click; nothing is accepted automatically. Effects: `GET /containers/{id}/view` (cached), `GET /platform/outbox`,
+ * `POST /platform/stage/{id}`, `POST /platform/accept/{id}`; errors show the kit's own detail.
+ */
+function SelectionTray({ containerId, onOpenContainer }: { containerId: string | null; onOpenContainer: (id: string) => void }) {
+  const client = useQueryClient();
+  const view = useQuery({ queryKey: studioKeys.containerView(containerId ?? ""), queryFn: ({ signal }) => studioApi.containerView(containerId ?? "", signal), enabled: !!containerId });
+  const outbox = useQuery({ queryKey: studioKeys.outbox(), queryFn: ({ signal }) => studioApi.outbox(signal) });
+  const [confirming, setConfirming] = useState(false);
+  const [note, setNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const done = async (text: string) => { setNote({ tone: "ok", text }); setConfirming(false); await client.invalidateQueries({ queryKey: STUDIO_KEY }); };
+  const failed = (error: unknown) => { setNote({ tone: "error", text: error instanceof Error ? error.message : "Request failed" }); setConfirming(false); };
+  const stage = useMutation({ mutationFn: () => studioApi.stage(containerId ?? ""), onSuccess: (r) => done(`Staged as ${r.outbox_id.slice(0, 8)} (${r.state}${r.idempotent ? ", already staged" : ""}).`), onError: failed });
+  const accept = useMutation({ mutationFn: () => studioApi.accept(containerId ?? ""), onSuccess: (r) => done(`Accept ${r.state}${r.idempotent ? " (already accepted)" : ""}.`), onError: failed });
+  const kept = (view.data?.packages ?? []).filter((pkg) => pkg.selection === "keep" || pkg.selection === "priority");
+  const busy = stage.isPending || accept.isPending;
+  return (
+    <div className="studio-tray">
+      <h4 className="studio-subtitle">Selection</h4>
+      {!containerId ? <p className="studio-muted">Open a container to stage or accept it.</p> : view.isPending ? <p className="studio-muted" role="status">Loading…</p> : view.isError ? <p className="studio-error">{view.error instanceof Error ? view.error.message : "Couldn't read the container"}</p> : (
+        <>
+          <p><strong>{view.data.container.export_key || view.data.container.unit_id}</strong><br /><span className="studio-muted">{kept.length} of {view.data.packages.length} packages kept · {view.data.container.member_count.toLocaleString("en-US")} files</span></p>
+          {kept.length > 0 && <ul className="studio-tray__list">{kept.map((pkg) => <li key={pkg.unit_id}>{pkg.group_key}</li>)}</ul>}
+          <div className="studio-tray__actions">
+            <button type="button" className="pw-button" disabled={busy} onClick={() => { setNote(null); stage.mutate(); }}><CloudUpload size={14} /> Stage</button>
+            {!confirming
+              ? <button type="button" className="pw-button pw-primary" disabled={busy || kept.length === 0} title={kept.length === 0 ? "Keep at least one package first" : undefined} onClick={() => { setNote(null); setConfirming(true); }}>Accept…</button>
+              : <>
+                  <button type="button" className="pw-button pw-primary" disabled={busy} onClick={() => accept.mutate()}>{accept.isPending ? "Accepting…" : "Confirm accept"}</button>
+                  <button type="button" className="pw-button" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
+                </>}
+          </div>
+          {confirming && <p className="studio-note">Accept moves the whole container to its Case Vault home (copy, verify, then remove the original) and publishes it to the Intake catalog.</p>}
+        </>
+      )}
+      {note && <p role={note.tone === "error" ? "alert" : "status"} className={note.tone === "error" ? "studio-error" : "studio-note"}>{note.text}</p>}
+      <h4 className="studio-subtitle">Outbox</h4>
+      {outbox.isPending ? <p className="studio-muted" role="status">Loading…</p> : outbox.isError ? <p className="studio-error">{outbox.error instanceof Error ? outbox.error.message : "Couldn't list the outbox"}</p>
+        : outbox.data.length === 0 ? <p className="studio-muted">Nothing staged yet.</p>
+        : <ul className="studio-tray__list">{outbox.data.slice(0, 50).map((item) => (
+            <li key={item.outbox_id}><button type="button" className="studio-link" onClick={() => onOpenContainer(item.container_id)}>{shortId(item.container_id)}</button> <span className={`studio-tag studio-tag--${item.state}`}>{item.state}</span></li>
+          ))}</ul>}
+    </div>
+  );
+}
+
+/** Discovery: pick a folder in the vault tree (left pane), choose how it is listed, and scan it; results appear in place below the form.
+ * Effects: `GET /scan-roots`, `/superindex`; `POST /reassemble` (Superindex listing, with reassembly across
  * the bucket) or `POST /scans` (vault mount). Both are read-only on the sources and write Container Studio's working tables.
  */
 function DiscoverScreen({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
   const params = useBrowserSearchParams();
-  const navigate = useAppNavigate();
   const client = useQueryClient();
   const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: ({ signal }) => studioApi.roots(signal) });
   const superindex = useQuery({ queryKey: studioKeys.superindex(), queryFn: ({ signal }) => studioApi.superindex(signal), retry: false });
-  const tree = useStudioTree(roots.data);
   const [provider, setProvider] = useState("auto");
   const [listingChoice, setListingChoice] = useState<StudioListing | "">("");
   const [recursive, setRecursive] = useState(true);
@@ -79,36 +193,10 @@ function DiscoverScreen({ onOpenContainer }: { onOpenContainer: (id: string) => 
     onSuccess: async (data) => { setResult(data); await client.invalidateQueries({ queryKey: STUDIO_KEY, predicate: (query) => query.queryKey[1] !== "tree" }); },
   });
 
-  const pick = (node: DremioNode) => void navigate.replace(intakeWorkspaceHref(params, { [INTAKE_PARAMS.root]: String(node.meta?.root ?? ""), [INTAKE_PARAMS.path]: String(node.meta?.path ?? "") }));
-  const rootsError = roots.isError ? `Couldn't list the scan roots: ${roots.error instanceof Error ? roots.error.message : "request failed"}` : undefined;
   const scanError = scan.error instanceof Error ? scan.error.message : scan.isError ? "Scan failed" : "";
 
   return (
     <div className="studio-discover">
-      <aside className="studio-discover__tree" aria-label="Vault folders">
-        <ResourceTree
-          heading="Vault"
-          resourceTree={tree.tree}
-          isLoading={roots.isLoading}
-          loadError={rootsError}
-          onRetry={() => void roots.refetch()}
-          emptyText="No authorized scan roots. Set CS_SCAN_ROOTS_JSON on the Platform API to register folders."
-          isNodeExpanded={tree.isExpanded}
-          isNodeExpandable={(node) => node.meta?.kind !== "file"}
-          formatIdFromNode={(node) => node.id}
-          selectedNodeId={picked ? studioNodeId(rootId, subpath) : undefined}
-          handleSelectedNodeChange={(node, wasExpanded) => {
-            if (node.meta?.kind === "file") return;
-            if (node.meta?.exists === false) return;
-            pick(node);
-            tree.toggle(node, wasExpanded);
-          }}
-          loadingItems={tree.loading}
-          onRetryLoad={tree.retry}
-          shouldAllowAdd={false}
-          renderExtra={(node) => (tree.truncated[node.id] ? <small className="studio-count">{tree.truncated[node.id]}</small> : node.meta?.exists === false ? <small className="studio-count">unavailable</small> : null)}
-        />
-      </aside>
       <div className="studio-scroll">
         <form className="studio-scan-form" onSubmit={(event) => { event.preventDefault(); if (picked) scan.mutate(); }}>
           <div className="studio-scan-form__intro">

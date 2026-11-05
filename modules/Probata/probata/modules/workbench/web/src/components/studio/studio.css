@@ -1,16 +1,19 @@
 /* Intake mode of the Source Package card (Container Studio, plan C3), in the shared charcoal and blue/slate tokens. No yellow, no light panels. */
-.studio-intake { display: flex; flex-direction: column; min-height: 0; height: calc(100vh - 270px); border-top: 1px solid #262b31; color: #dbe2ea; font-size: 12px; }
+.studio-intake { display: flex; flex-direction: column; flex: 1; min-height: 0; color: #dbe2ea; font-size: 12px; }
+.studio-intake__centre { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.studio-intake__centre > :not(.studio-tabs) { flex: 1; min-height: 0; min-width: 0; }
 .studio-tabs { display: flex; gap: 2px; padding: 6px 8px; border-bottom: 1px solid #262b31; }
 .studio-tabs button { border: 0; border-radius: 5px; background: transparent; color: #aeb8c5; padding: 5px 12px; font-size: 12px; }
 .studio-tabs button[aria-current="page"] { background: #17222e; color: #6cbcff; }
 .studio-intake__body { flex: 1; min-height: 0; display: flex; }
 .studio-intake__body > * { flex: 1; min-width: 0; }
 .studio-scroll { overflow: auto; padding: 10px 12px; min-height: 0; }
-.studio-discover { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; }
-.studio-discover__tree { border-right: 1px solid #262b31; overflow: auto; padding: 4px 4px 0; min-height: 0; resize: horizontal; }
+.studio-discover { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.studio-vault-tree { padding: 4px 4px 0; min-height: 0; }
 .studio-listing { display: flex; min-height: 0; overflow: auto; }
 .studio-listing > .catalog-listing-view { flex: 1; min-width: 0; }
-.studio-scan-form { display: grid; gap: 10px; max-width: 560px; padding: 12px; border: 1px solid #262b31; border-radius: 10px; background: #101419; }
+.studio-scan-form { display: grid; gap: 10px; width: 100%; max-width: 560px; min-width: 0; box-sizing: border-box; padding: 12px; border: 1px solid #262b31; border-radius: 10px; background: #101419; }
+.studio-scan-form select, .studio-scan-form .studio-mono { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .studio-scan-form__intro { display: flex; gap: 10px; align-items: flex-start; }
 .studio-scan-form__intro svg { color: #57b2ff; margin-top: 2px; }
 .studio-scan-form h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
@@ -78,9 +81,6 @@
 .studio-missing { margin: 0; padding: 4px 12px 8px 30px; max-height: 260px; overflow: auto; }
 .studio-missing li { margin: 2px 0; word-break: break-all; }
 @media (max-width: 900px) {
-  .studio-intake { height: auto; }
-  .studio-discover { grid-template-columns: minmax(0, 1fr); }
-  .studio-discover__tree { border-right: 0; border-bottom: 1px solid #262b31; max-height: 40vh; resize: none; }
   .studio-panel__grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -146,3 +146,8 @@
 .pv-mail-head dt { color: #8593a3; }
 .pv-mail-head dd { margin: 0; overflow-wrap: anywhere; }
 .pv-sqlite-table summary { cursor: pointer; padding: 4px 0; }
+
+/* Selection / Accept tray (right pane of the Sources frame). Byline: Claude Code · Opus 5.5 · 2026-11-04 */
+.studio-tray { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; }
+.studio-tray__list { margin: 0; padding-left: 16px; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.studio-tray__actions { display: flex; flex-wrap: wrap; gap: 6px; }
