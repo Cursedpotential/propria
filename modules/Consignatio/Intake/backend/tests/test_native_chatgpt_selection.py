@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from propria_containerkit.membership import CONTRACT, MembershipStore, fingerprint
 from propria_containerkit.models import (
     Container,
@@ -18,7 +18,12 @@ from surrealdb import Surreal
 from surrealdb.errors import UnsupportedEngineError
 
 from casebible_index.context.store import ContextStore
-from casebible_index.investigation.native_chatgpt_api import _freeze_selection, _receipt_id
+from casebible_index.identity import Identity
+from casebible_index.investigation.native_chatgpt_api import (
+    _freeze_selection,
+    _receipt_id,
+    start_native_chatgpt,
+)
 from casebible_index.investigation.native_chatgpt_delta import _save_projection_receipt
 from casebible_index.investigation.native_chatgpt_selection import (
     StudioNativeSelection,
@@ -136,6 +141,16 @@ def test_original_locator_requires_the_saved_selection_and_source_root():
         with pytest.raises(HTTPException) as rejected:
             authorized_b2_source(uri, roots)
         assert rejected.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_studio_dispatch_waits_for_updated_worker(monkeypatch):
+    """Block a signed-in Studio request before it reads membership or contacts Temporal."""
+    monkeypatch.delenv("PROPRIA_NATIVE_CHATGPT_STUDIO_DISPATCH_ENABLED", raising=False)
+    request = Request({"type": "http", "state": {"subject_uid": "owner"}})
+    with pytest.raises(HTTPException, match="waiting for the updated worker") as disabled:
+        await start_native_chatgpt(request, Identity("owner", "matter"), "unit", "member", _command())
+    assert disabled.value.status_code == 503
 
 
 @pytest.fixture

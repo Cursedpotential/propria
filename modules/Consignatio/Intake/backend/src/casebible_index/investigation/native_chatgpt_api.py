@@ -162,6 +162,10 @@ async def start_native_chatgpt(
             raise HTTPException(
                 403, "Starting from Studio requires the signed-in Workbench session"
             )
+        if os.getenv("PROPRIA_NATIVE_CHATGPT_STUDIO_DISPATCH_ENABLED") != "1":
+            raise HTTPException(
+                503, "Studio native ChatGPT processing is waiting for the updated worker"
+            )
         from propria_containerkit.membership import MembershipError, MembershipStore
 
         mount = getattr(request.app.state, "container_studio", None)
