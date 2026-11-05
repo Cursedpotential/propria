@@ -26,10 +26,14 @@ func TestDedicatedTemplateManifestPreservesLegacyAndNativePins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(templates) != 11 {
+	if len(templates) != 12 {
 		t.Fatalf("templates=%d", len(templates))
 	}
 	if templates[string(legacyChatGPTQueryFormat)] == templates["chatgpt_json_array"] {
 		t.Fatal("legacy and native template pins collapsed")
+	}
+	bracketed := templates["bracketed_message_transcript_v1"]
+	if bracketed == "" || bracketed == templates["imessage_text"] {
+		t.Fatal("bracketed and legacy transcript template pins collapsed")
 	}
 }
