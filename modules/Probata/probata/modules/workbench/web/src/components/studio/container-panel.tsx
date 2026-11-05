@@ -1,20 +1,24 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronRight, FolderOpen, LoaderCircle } from "lucide-react";
 import { StudioApiError, studioApi, studioKeys, type StudioPackage } from "@/lib/studio-client";
 import { StudioFindingList } from "./findings";
 import { StudioMemberTree } from "./member-tree";
 import { PackageTriageTable } from "./package-triage";
+import { StudioContainerFiles } from "./package-view";
 import { evidenceText, isStrongMatch, providerName, shortId } from "./studio-adapter";
 
 /** One container as a scan proposed it (the kit's `ContainerCard`): provider, confidence, evidence rule, member tree, packages with
  * triage, and its unresolved findings and missing parts.
  * Inputs: the container id; `full` draws up to 20,000 members instead of 3,000; `onOpen`, when given, adds an Open button (used in
  * scan results); `packageViewHref` is passed to the package table's link slot. Output: the panel, or a clear notice when the
- * container was merged or removed (a 404 also refetches the container list, which was stale). Effects: `GET /containers/{id}/view`.
+ * container was merged or removed (a 404 also refetches the container list, which was stale). The full view opens the container's
+ * file tree and preview (every file, packaged or not); a scan-result card opens it on "View files".
+ * Effects: `GET /containers/{id}/view`, and the file viewer's tree/preview/raw reads when shown.
  */
 export function StudioContainerPanel({ id, full = false, onOpen, packageViewHref }: { id: string; full?: boolean; onOpen?: (id: string) => void; packageViewHref?: (pkg: StudioPackage) => string | undefined }) {
   const client = useQueryClient();
+  const [showFiles, setShowFiles] = useState(full);
   const query = useQuery({
     queryKey: studioKeys.containerView(id),
     queryFn: ({ signal }) => studioApi.containerView(id, signal),
@@ -51,8 +55,11 @@ export function StudioContainerPanel({ id, full = false, onOpen, packageViewHref
         <dt>Packages</dt><dd>{packages.length}</dd>
         <dt>Findings</dt><dd>{findings.length}</dd>
       </dl>
-      <div className="studio-panel__grid">
-        <section aria-label="Members"><StudioMemberTree heading={`Members (${(payload.members ?? []).length.toLocaleString("en-US")})`} idPrefix={`container:${container.unit_id}`} paths={payload.members ?? []} max={full ? 20000 : 3000} /></section>
+      {showFiles
+        ? <StudioContainerFiles containerId={container.unit_id} expected={container.member_count} />
+        : <button type="button" className="pw-button studio-view-files" onClick={() => setShowFiles(true)}><FolderOpen size={14} /> View files</button>}
+      <div className={showFiles ? "studio-panel__grid studio-panel__grid--single" : "studio-panel__grid"}>
+        {!showFiles && <section aria-label="Members"><StudioMemberTree heading={`Members (${(payload.members ?? []).length.toLocaleString("en-US")})`} idPrefix={`container:${container.unit_id}`} paths={payload.members ?? []} max={3000} /></section>}
         <section aria-label="Packages and findings">
           <h4 className="studio-subtitle">Packages ({packages.length})</h4>
           <PackageTriageTable packages={packages} packageViewHref={packageViewHref} />

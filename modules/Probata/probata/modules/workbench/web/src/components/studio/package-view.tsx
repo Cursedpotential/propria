@@ -1,19 +1,84 @@
 // > _Byline: Claude Code · Opus 5.5 · 2026-11-04_ — ported from the kit's PackageDetail, PackageFileTree and FilePreview
 // (modules/Consignatio/ContainerStudio/web/src, 2ae900a1) into the Workbench Intake mode; the browser path only (no Tauri).
+// The same viewer serves a package and a whole container (owner request 2026-11-04 20:04 EST), with views for tables,
+// email, SQLite and documents from the kit's file handlers (handlers.py, 82a2634c).
 import { memo, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertCircle, Archive, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, File, FileAudio, FileImage, FileQuestion, FileText,
-  FileVideo, Folder, FolderOpen, Globe, LoaderCircle, Search, X,
+  AlertCircle, Archive, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Database, File, FileAudio, FileImage, FileQuestion,
+  FileSpreadsheet, FileText, FileVideo, Folder, FolderOpen, Globe, LoaderCircle, Mail, Search, X,
 } from "lucide-react";
-import { studioApi, StudioApiError, studioKeys, studioPackageRawUrl, type StudioPackage, type StudioPackageFile, type StudioPreviewKind, type StudioTextPreview } from "@/lib/studio-client";
+import {
+  STUDIO_API_BASE, studioApi, StudioApiError, studioKeys, studioPackageRawUrl,
+  type StudioPackage, type StudioPackageFile, type StudioPackageTree, type StudioPreviewKind, type StudioTextPreview,
+} from "@/lib/studio-client";
 
 const CHILD_CAP = 500;
 
-interface FileNode { name: string; path: string; children: Map<string, FileNode>; file: StudioPackageFile | null; files: number }
+/** Preview kinds, including the structured ones the kit's handlers add. */
+type ViewerKind = StudioPreviewKind | "table" | "email" | "sqlite" | "document";
+type ViewerFile = Omit<StudioPackageFile, "kind"> & { kind: ViewerKind };
+interface ViewerTable { columns: Array<string | null>; rows: Array<Array<string | null>>; truncated: boolean; sheet?: string | null; sheets?: string[] }
+interface ViewerEmail { headers: Record<string, string>; text: string; html: string | null; attachments: Array<{ name: string | null; type: string; size: number }> }
+interface ViewerSqlite { tables: Array<{ name: string; columns: string[]; count: number; rows: Array<Array<string | null>> }>; table_count: number }
+type ViewerPreview = Omit<StudioTextPreview, "kind"> & { kind: ViewerKind; table?: ViewerTable; email?: ViewerEmail; sqlite?: ViewerSqlite };
 
-/** Build a folder/archive tree from package entries; an archive member is both a file and the parent of its entries. */
-function buildFileTree(entries: readonly StudioPackageFile[]): FileNode {
+/** Where the viewer reads a file list and file contents from: a package or a container (same kit contract). */
+export interface ViewerSource {
+  key: readonly unknown[];
+  tree: (signal?: AbortSignal) => Promise<StudioPackageTree>;
+  preview: (path: string, entry: string, page: number, signal?: AbortSignal) => Promise<ViewerPreview>;
+  raw: (path: string, entry: string, signal?: AbortSignal) => Promise<Blob>;
+  rawUrl: (path: string, entry: string) => string;
+}
+
+/** A package's files through the shared Workbench client (studio-client.ts, 828daa35). */
+function packageSource(id: string): ViewerSource {
+  return {
+    key: studioKeys.packageTree(id),
+    tree: (signal) => studioApi.packageTree(id, signal),
+    preview: (path, entry, page, signal) => studioApi.packagePreview(id, path, entry, page, signal) as Promise<ViewerPreview>,
+    raw: (path, entry, signal) => studioApi.packageRaw(id, path, entry, signal),
+    rawUrl: (path, entry) => studioPackageRawUrl(id, path, entry),
+  };
+}
+
+async function studioGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${STUDIO_API_BASE}${path}`, { headers: { Accept: "application/json" }, credentials: "same-origin", signal });
+  const raw = await response.text();
+  let body: unknown = null;
+  try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
+  if (!response.ok) {
+    const detail = body && typeof body === "object" && "detail" in body ? (body as { detail: unknown }).detail : null;
+    throw new StudioApiError(response.status, typeof detail === "string" && detail ? detail : `Container Studio request failed (${response.status})`);
+  }
+  return body as T;
+}
+
+/** Every file of a container, including files no package claims (`/containers/{id}/tree|preview|raw`, 82a2634c). */
+function containerSource(id: string): ViewerSource {
+  const base = `/containers/${encodeURIComponent(id)}`;
+  const rawUrl = (path: string, entry: string) => `${STUDIO_API_BASE}${base}/raw?${new URLSearchParams({ path, entry })}`;
+  return {
+    key: ["studio", "container-files", id],
+    tree: (signal) => studioGet<StudioPackageTree>(`${base}/tree`, signal),
+    preview: (path, entry, page, signal) => studioGet<ViewerPreview>(`${base}/preview?${new URLSearchParams({ path, entry, page: String(page) })}`, signal),
+    raw: async (path, entry, signal) => {
+      const response = await fetch(rawUrl(path, entry), { credentials: "same-origin", signal });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+        throw new StudioApiError(response.status, typeof body?.detail === "string" && body.detail ? body.detail : `Container Studio request failed (${response.status})`);
+      }
+      return response.blob();
+    },
+    rawUrl,
+  };
+}
+
+interface FileNode { name: string; path: string; children: Map<string, FileNode>; file: ViewerFile | null; files: number }
+
+/** Build a folder/archive tree from entries; an archive member is both a file and the parent of its entries. */
+function buildFileTree(entries: readonly ViewerFile[]): FileNode {
   const root: FileNode = { name: "", path: "", children: new Map(), file: null, files: 0 };
   for (const entry of entries) {
     let node = root;
@@ -44,25 +109,32 @@ function formatSize(bytes: number | null | undefined): string {
   return `${value >= 100 ? value.toFixed(0) : value.toFixed(1)} ${units[index]}`;
 }
 
-const KIND_LABELS: Record<StudioPreviewKind, string> = { text: "Text", html: "HTML", image: "Image", pdf: "PDF", audio: "Audio", video: "Video", archive: "Archive", other: "File" };
+const KIND_LABELS: Record<ViewerKind, string> = {
+  text: "Text", html: "HTML", image: "Image", pdf: "PDF", audio: "Audio", video: "Video", archive: "Archive", other: "File",
+  table: "Table", email: "Email", sqlite: "SQLite", document: "Document",
+};
 
 /** A short human type for a file: its extension when it has one, else its preview kind. */
-function typeLabel(file: StudioPackageFile): string {
+function typeLabel(file: ViewerFile): string {
   const name = file.path.split("/").at(-1) ?? "";
   const dot = name.lastIndexOf(".");
   const ext = dot > 0 ? name.slice(dot + 1) : "";
   if (ext && ext.length <= 5) return ext === "md" || ext === "markdown" ? "Markdown" : ext.toUpperCase();
-  return KIND_LABELS[file.kind];
+  return KIND_LABELS[file.kind] ?? "File";
 }
 
-function KindIcon({ kind }: { kind: StudioPreviewKind }) {
-  const Icon = { text: FileText, html: Globe, image: FileImage, pdf: FileText, audio: FileAudio, video: FileVideo, archive: Archive, other: File }[kind];
+function KindIcon({ kind }: { kind: ViewerKind }) {
+  const icons: Record<ViewerKind, typeof File> = {
+    text: FileText, html: Globe, image: FileImage, pdf: FileText, audio: FileAudio, video: FileVideo, archive: Archive, other: File,
+    table: FileSpreadsheet, email: Mail, sqlite: Database, document: FileText,
+  };
+  const Icon = icons[kind] ?? File;
   return <Icon size={13} aria-hidden="true" />;
 }
 
 const sortKids = (node: FileNode) => [...node.children.values()].sort((a, b) => Number(!a.children.size) - Number(!b.children.size) || a.name.localeCompare(b.name));
 
-interface BranchProps { node: FileNode; depth: number; selected: string; onSelect: (file: StudioPackageFile) => void; forceOpen: boolean; initialOpen: boolean }
+interface BranchProps { node: FileNode; depth: number; selected: string; onSelect: (file: ViewerFile) => void; forceOpen: boolean; initialOpen: boolean }
 
 const Branch = memo(function Branch({ node, depth, selected, onSelect, forceOpen, initialOpen }: BranchProps) {
   const [open, setOpen] = useState(initialOpen);
@@ -100,16 +172,16 @@ const Branch = memo(function Branch({ node, depth, selected, onSelect, forceOpen
   );
 });
 
-/** Collapsible file tree for a package: folders and archives expand, files select into the preview pane. */
-function PackageFileTree({ entries, filter, selected, onSelect }: { entries: readonly StudioPackageFile[]; filter: string; selected: string; onSelect: (file: StudioPackageFile) => void }) {
+/** Collapsible file tree: folders and archives expand, files select into the preview pane. */
+function FileTree({ entries, filter, selected, onSelect }: { entries: readonly ViewerFile[]; filter: string; selected: string; onSelect: (file: ViewerFile) => void }) {
   const query = filter.trim().toLowerCase();
   const shown = useMemo(() => (query ? entries.filter((entry) => entry.path.toLowerCase().includes(query)) : entries), [entries, query]);
   const tree = useMemo(() => buildFileTree(shown), [shown]);
   const kids = sortKids(tree);
   const [limit, setLimit] = useState(CHILD_CAP);
-  if (!shown.length) return <p className="studio-muted pv-empty">{query ? "No files match this filter." : "This package lists no files."}</p>;
+  if (!shown.length) return <p className="studio-muted pv-empty">{query ? "No files match this filter." : "No files are listed."}</p>;
   return (
-    <div className="pv-tree" role="group" aria-label="Package files">
+    <div className="pv-tree" role="group" aria-label="Files">
       {kids.slice(0, limit).map((kid) => <Branch key={(query ? "f:" : "") + kid.path} node={kid} depth={0} selected={selected} onSelect={onSelect} forceOpen={!!query} initialOpen={!!query || kids.length === 1} />)}
       {kids.length > limit && (
         <button type="button" className="pv-more" onClick={() => setLimit(limit + CHILD_CAP)}>
@@ -124,22 +196,25 @@ function PackageFileTree({ entries, filter, selected, onSelect }: { entries: rea
 function PreviewError({ error }: { error: unknown }) {
   const status = error instanceof StudioApiError ? error.status : 0;
   const detail = error instanceof Error ? error.message : "The preview could not be loaded.";
-  const title = status === 413 ? "Too large to preview" : status === 403 ? "Not allowed" : status === 404 ? "File not found" : "Preview failed";
+  const title = status === 413 ? "No preview for this file" : status === 403 ? "Not allowed" : status === 404 ? "File not found" : "Preview failed";
   return <div className="pv-message pv-error" role="alert"><AlertCircle size={20} aria-hidden="true" /><div><strong>{title}</strong><p>{detail}</p></div></div>;
 }
 
 function Pending() { return <div className="pv-message" role="status"><LoaderCircle size={18} className="pv-spin" aria-hidden="true" /><span>Loading preview…</span></div>; }
 
-function prettyJson(name: string, preview: StudioTextPreview): string | null {
+function prettyJson(name: string, preview: ViewerPreview): string | null {
   if (preview.pages !== 1 || !/\.json$/i.test(name)) return null;
   try { return JSON.stringify(JSON.parse(preview.text), null, 2); } catch { return null; }
 }
 
+/** Revoke an object URL when it changes or the preview closes. */
+function useRevokeOnChange(url: string | null) { useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]); }
+
 /** Images and PDFs are fetched as a blob so an HTTP refusal (413, 403) shows its detail instead of a broken element. */
-function BlobPreview({ packageId, file }: { packageId: string; file: StudioPackageFile }) {
-  const raw = useQuery({ queryKey: [...studioKeys.packageTree(packageId), "raw", file.member, file.entry], queryFn: ({ signal }) => studioApi.packageRaw(packageId, file.member, file.entry, signal), staleTime: 60_000, gcTime: 30_000, retry: false });
+function BlobPreview({ source, file }: { source: ViewerSource; file: ViewerFile }) {
+  const raw = useQuery({ queryKey: [...source.key, "raw", file.member, file.entry], queryFn: ({ signal }) => source.raw(file.member, file.entry, signal), staleTime: 60_000, gcTime: 30_000, retry: false });
   const url = useMemo(() => (raw.data ? URL.createObjectURL(raw.data) : null), [raw.data]);
-  useEffectCleanupUrl(url);
+  useRevokeOnChange(url);
   const name = file.path.split("/").at(-1) ?? file.path;
   if (raw.error) return <PreviewError error={raw.error} />;
   if (!url) return <Pending />;
@@ -147,13 +222,10 @@ function BlobPreview({ packageId, file }: { packageId: string; file: StudioPacka
   return <iframe className="pv-frame" src={url} title={`PDF: ${name}`} />;
 }
 
-/** Revoke an object URL when it changes or the preview closes. */
-function useEffectCleanupUrl(url: string | null) { useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]); }
-
 /** Audio and video stream straight from the API (range reads); on a load error the HTTP detail is fetched to show. */
-function MediaPreview({ packageId, file }: { packageId: string; file: StudioPackageFile }) {
+function MediaPreview({ source, file }: { source: ViewerSource; file: ViewerFile }) {
   const [error, setError] = useState<unknown>(null);
-  const src = studioPackageRawUrl(packageId, file.member, file.entry);
+  const src = source.rawUrl(file.member, file.entry);
   const onError = () => {
     const probe = new AbortController();
     void fetch(src, { headers: { Range: "bytes=0-0" }, credentials: "same-origin", signal: probe.signal }).then(async (response) => {
@@ -168,31 +240,83 @@ function MediaPreview({ packageId, file }: { packageId: string; file: StudioPack
     : <div className="pv-media"><video controls preload="metadata" src={src} onError={onError} aria-label={`Video: ${file.path}`} /></div>;
 }
 
-/** Preview pane for one package file: header with type, size, B2 version and paging, then a body chosen by kind. */
-function FilePreview({ packageId, file }: { packageId: string; file: StudioPackageFile | null }) {
+function Grid({ columns, rows }: { columns: Array<string | null>; rows: Array<Array<string | null>> }) {
+  return (
+    <div className="pv-grid-wrap">
+      <table className="pv-grid">
+        <thead><tr>{columns.map((column, index) => <th key={index} scope="col">{column ?? ""}</th>)}</tr></thead>
+        <tbody>{rows.map((row, r) => <tr key={r}>{row.map((cell, c) => <td key={c}>{cell ?? ""}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function TableView({ table }: { table: ViewerTable }) {
+  return (
+    <div className="pv-structured">
+      {table.sheet && <p className="studio-muted">Sheet {table.sheet}{table.sheets && table.sheets.length > 1 ? ` (first of ${table.sheets.length})` : ""}</p>}
+      <Grid columns={table.columns} rows={table.rows} />
+      {table.truncated && <p className="studio-muted">First {table.rows.length.toLocaleString("en-US")} rows shown.</p>}
+    </div>
+  );
+}
+
+function EmailView({ mail }: { mail: ViewerEmail }) {
+  return (
+    <div className="pv-structured">
+      <dl className="pv-mail-head">{Object.entries(mail.headers).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+      {mail.attachments.length > 0 && <p className="studio-muted">Attachments: {mail.attachments.map((a) => `${a.name ?? "(unnamed)"} · ${formatSize(a.size)}`).join(", ")}</p>}
+      {mail.html !== null
+        ? <iframe className="pv-frame pv-html" sandbox="" srcDoc={mail.html} title="Email body" />
+        : <pre className="pv-text">{mail.text}</pre>}
+    </div>
+  );
+}
+
+function SqliteView({ db }: { db: ViewerSqlite }) {
+  return (
+    <div className="pv-structured">
+      <p className="studio-muted">{db.table_count.toLocaleString("en-US")} tables · opened read-only</p>
+      {db.tables.map((table) => (
+        <details key={table.name} className="pv-sqlite-table">
+          <summary><strong>{table.name}</strong> <span className="studio-muted">{table.count.toLocaleString("en-US")} rows</span></summary>
+          <Grid columns={table.columns} rows={table.rows} />
+        </details>
+      ))}
+    </div>
+  );
+}
+
+const STRUCTURED: ReadonlySet<ViewerKind> = new Set(["text", "html", "table", "email", "sqlite", "document"]);
+
+/** Preview pane for one file: header with type, size, B2 version and paging, then a body chosen by kind. */
+function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile | null }) {
   const [page, setPage] = useState(1);
-  const paged = !!file && (file.kind === "text" || file.kind === "html");
-  const text = useQuery({
-    queryKey: studioKeys.packagePreview(packageId, file?.member ?? "", file?.entry ?? "", page),
-    enabled: paged,
-    queryFn: ({ signal }) => studioApi.packagePreview(packageId, file!.member, file!.entry, page, signal),
+  const viaPreview = !!file && STRUCTURED.has(file.kind);
+  const preview = useQuery({
+    queryKey: [...source.key, "preview", file?.member ?? "", file?.entry ?? "", page],
+    enabled: viaPreview,
+    queryFn: ({ signal }) => source.preview(file!.member, file!.entry, page, signal),
     staleTime: 60_000, retry: false, placeholderData: (previous) => previous,
   });
   const name = file ? file.path.split("/").at(-1) ?? file.path : "";
-  const data = paged && text.data && text.data.page === page ? text.data : undefined;
+  const data = viaPreview && preview.data && preview.data.page === page ? preview.data : undefined;
   const pretty = useMemo(() => (data ? prettyJson(name, data) : null), [data, name]);
   if (!file) return <section className="pv-preview" aria-label="Preview"><div className="pv-message"><FileQuestion size={22} aria-hidden="true" /><span>Select a file to preview it.</span></div></section>;
   const pages = data?.pages ?? 0;
   const meta = [typeLabel(file), formatSize(file.size ?? data?.size), file.version ? `B2 version ${file.version.slice(0, 10)}` : null,
     pages > 1 ? `page ${page} of ${pages.toLocaleString("en-US")}` : null].filter(Boolean).join(" · ");
   let body;
-  if (paged) {
-    if (text.error) body = <PreviewError error={text.error} />;
+  if (viaPreview) {
+    if (preview.error) body = <PreviewError error={preview.error} />;
     else if (!data) body = <Pending />;
+    else if (data.table) body = <TableView table={data.table} />;
+    else if (data.email) body = <EmailView mail={data.email} />;
+    else if (data.sqlite) body = <SqliteView db={data.sqlite} />;
     else if (file.kind === "html") body = <iframe className="pv-frame pv-html" sandbox="" srcDoc={data.text} title={`HTML: ${name}`} />;
     else body = <pre className="pv-text">{pretty ?? data.text}</pre>;
-  } else if (file.kind === "image" || file.kind === "pdf") body = <BlobPreview packageId={packageId} file={file} />;
-  else if (file.kind === "audio" || file.kind === "video") body = <MediaPreview packageId={packageId} file={file} />;
+  } else if (file.kind === "image" || file.kind === "pdf") body = <BlobPreview source={source} file={file} />;
+  else if (file.kind === "audio" || file.kind === "video") body = <MediaPreview source={source} file={file} />;
   else body = <div className="pv-message"><FileQuestion size={22} aria-hidden="true" /><span>No preview for this type{file.kind === "archive" ? "; expand the archive in the tree to see its files" : ""}.</span></div>;
   return (
     <section className="pv-preview" aria-label="Preview">
@@ -210,15 +334,15 @@ function FilePreview({ packageId, file }: { packageId: string; file: StudioPacka
   );
 }
 
-/** Package view: the package's files as they sit in its container, with a read-only preview of the selected file (kit "Package").
- * Inputs: the package and a close callback. Effects: `GET /packages/{id}/tree`, `/preview` and `/raw` under /api/studio; nothing
- * is copied or written. */
-export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClose: () => void }) {
-  const tree = useQuery({ queryKey: studioKeys.packageTree(pkg.unit_id), queryFn: ({ signal }) => studioApi.packageTree(pkg.unit_id, signal), staleTime: 60_000 });
+/** File viewer: the files of a package or container as they sit, and a read-only preview of the selected one.
+ * Inputs: a ViewerSource, a title and subtitle, the expected file count before the tree loads, and an optional close
+ * callback. Effects: the source's tree, preview and raw reads only; nothing is copied or written. */
+export function StudioFileViewer({ source, title, subtitle, expected, onClose }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void }) {
+  const tree = useQuery({ queryKey: [...source.key, "tree"], queryFn: ({ signal }) => source.tree(signal), staleTime: 60_000 });
   const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<StudioPackageFile | null>(null);
+  const [selected, setSelected] = useState<ViewerFile | null>(null);
+  const entries = useMemo(() => (tree.data?.entries ?? []) as ViewerFile[], [tree.data]);
   const totals = useMemo(() => {
-    const entries = tree.data?.entries ?? [];
     const listed = new Set(entries.filter((entry) => entry.entry).map((entry) => entry.member));
     let files = 0, bytes = 0;
     for (const entry of entries) {
@@ -226,28 +350,28 @@ export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClos
       if (!entry.entry && entry.size) bytes += entry.size;
     }
     return { files, bytes };
-  }, [tree.data]);
+  }, [entries]);
   return (
-    <section className="pv-page" aria-label={`Package ${pkg.group_key}`}>
+    <section className="pv-page" aria-label={title}>
       <div className="pv-header">
         <div className="pv-header-main">
-          <strong className="pv-title">{pkg.kind.replace(/_/g, " ")} · {pkg.group_key}</strong>
-          <span className="studio-muted pv-repr">{pkg.representation}</span>
+          <strong className="pv-title">{title}</strong>
+          {subtitle && <span className="studio-muted pv-repr">{subtitle}</span>}
         </div>
         <div className="pv-header-side">
-          <span className="pv-totals studio-mono">{tree.data ? `${totals.files.toLocaleString("en-US")} files · ${formatSize(totals.bytes)}` : `${pkg.member_count.toLocaleString("en-US")} files`}</span>
-          <button type="button" className="pw-button" aria-label="Close package view" onClick={onClose}><X size={14} /></button>
+          <span className="pv-totals studio-mono">{tree.data ? `${totals.files.toLocaleString("en-US")} files · ${formatSize(totals.bytes)}` : expected !== undefined ? `${expected.toLocaleString("en-US")} files` : ""}</span>
+          {onClose && <button type="button" className="pw-button" aria-label="Close file viewer" onClick={onClose}><X size={14} /></button>}
         </div>
       </div>
       <div className="pv-panel">
-        <aside className="pv-aside" aria-label="Files in this package">
+        <aside className="pv-aside" aria-label="Files">
           <label className="pv-filter"><Search size={14} aria-hidden="true" />
-            <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter files in this package" aria-label="Filter files in this package" />
+            <input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter files" aria-label="Filter files" />
           </label>
           {tree.isPending ? <p className="studio-muted" role="status">Listing files…</p> : tree.error ? <PreviewError error={tree.error} /> : (
             <>
-              <PackageFileTree entries={tree.data.entries} filter={filter} selected={selected?.path ?? ""} onSelect={setSelected} />
-              {tree.data.truncated && <p className="studio-muted pv-note">Archive listing truncated; not every entry is shown.</p>}
+              <FileTree entries={entries} filter={filter} selected={selected?.path ?? ""} onSelect={setSelected} />
+              {tree.data.truncated && <p className="studio-muted pv-note">Listing truncated; not every file or archive entry is shown.</p>}
               {tree.data.unreadable.length > 0 && (
                 <div className="pv-unreadable" role="status">
                   {tree.data.unreadable.map((item) => <p key={item.member}><CircleAlert size={13} aria-hidden="true" /><span><code>{item.member}</code> {item.detail}</span></p>)}
@@ -256,9 +380,21 @@ export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClos
             </>
           )}
         </aside>
-        <FilePreview key={selected?.path ?? ""} packageId={pkg.unit_id} file={selected} />
+        <FilePreview key={selected?.path ?? ""} source={source} file={selected} />
       </div>
-      <p className="pv-footer studio-muted">Original stays in B2 · read-only preview</p>
+      <p className="pv-footer studio-muted">Originals stay in B2 · read-only preview</p>
     </section>
   );
+}
+
+/** The package view (kit "Package"): a package's files and a preview, under the package table. */
+export function StudioPackageView({ pkg, onClose }: { pkg: StudioPackage; onClose: () => void }) {
+  const source = useMemo(() => packageSource(pkg.unit_id), [pkg.unit_id]);
+  return <StudioFileViewer source={source} title={`${pkg.kind.replace(/_/g, " ")} · ${pkg.group_key}`} subtitle={pkg.representation} expected={pkg.member_count} onClose={onClose} />;
+}
+
+/** Every file of a container, including files no package claims, with a preview (owner request 2026-11-04). */
+export function StudioContainerFiles({ containerId, expected }: { containerId: string; expected?: number }) {
+  const source = useMemo(() => containerSource(containerId), [containerId]);
+  return <StudioFileViewer source={source} title="Container files" subtitle="Every file in this container, packaged or not" expected={expected} />;
 }
