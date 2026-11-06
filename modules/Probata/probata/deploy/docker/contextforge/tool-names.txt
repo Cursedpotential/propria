@@ -203,3 +203,4 @@ remote-mcp-listremotemcpservers
 superindex-chunks-search
 superindex-filesystem-search
 superindex-images-search
+superindex-messages-search

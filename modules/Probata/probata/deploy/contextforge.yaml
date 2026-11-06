@@ -203,6 +203,20 @@ services:
       - traefik.http.middlewares.mcp-search-sse.replacepathregex.replacement=/servers/5ed4b88921104386876ffbb3ba8fc326/sse
       - traefik.http.middlewares.mcp-search-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
       - traefik.http.middlewares.mcp-search-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/5ed4b88921104386876ffbb3ba8fc326/mcp
+      # superindex: the four Superindex search lanes alone (filesystem, chunks, messages, images), for ChatGPT, claude.ai
+      # and CLI clients that want the catalog index without memsearch/Docstore. Byline: Claude Code · Fable 5.1 · 2026-11-06.
+      - traefik.http.routers.mcp-superindex.rule=Host(`superindex.mcp.mitechconsult.com`)
+      - traefik.http.routers.mcp-superindex.entryPoints=https
+      - traefik.http.routers.mcp-superindex.tls=true
+      - traefik.http.routers.mcp-superindex.tls.certresolver=letsencrypt
+      - traefik.http.routers.mcp-superindex.service=contextforge
+      - traefik.http.routers.mcp-superindex.middlewares=mcp-superindex-mcp,mcp-superindex-sse,mcp-superindex-wk
+      - traefik.http.middlewares.mcp-superindex-mcp.replacepathregex.regex=^/mcp/?$
+      - traefik.http.middlewares.mcp-superindex-mcp.replacepathregex.replacement=/servers/c04b80a7ffeb42a5b3422cd995709cb3/mcp
+      - traefik.http.middlewares.mcp-superindex-sse.replacepathregex.regex=^/sse/?$
+      - traefik.http.middlewares.mcp-superindex-sse.replacepathregex.replacement=/servers/c04b80a7ffeb42a5b3422cd995709cb3/sse
+      - traefik.http.middlewares.mcp-superindex-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
+      - traefik.http.middlewares.mcp-superindex-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/c04b80a7ffeb42a5b3422cd995709cb3/mcp
       - traefik.http.routers.mcp-coolify.rule=Host(`coolify.mcp.mitechconsult.com`)
       - traefik.http.routers.mcp-coolify.entryPoints=https
       - traefik.http.routers.mcp-coolify.tls=true
