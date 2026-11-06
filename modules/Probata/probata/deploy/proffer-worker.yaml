@@ -1,15 +1,23 @@
-# Proffer worker — dedicated Coolify application.
+# Platform worker (Coolify app `proffer-worker`, d24bb9eoo47qtw9eq1xc6u64) — the one container for the
+# platform's Temporal workers (owner 2026-11-05 23:22 EST; the Superindex worker stays its own container).
 #
-# This service does not replace the existing Python temporal-worker. It polls
-# only ${TEMPORAL_TASK_QUEUE}, which must be a dedicated proffer queue and is
-# rejected at startup if set to evidence-pipeline.
+# supervisord (deploy/docker/proffer-worker/supervisord.conf) runs two processes and restarts each on its own:
+#   proffer-go       the Go engine worker on ${TEMPORAL_TASK_QUEUE} (proffer-desktop-v1), a dedicated proffer
+#                    queue; the Go worker refuses evidence-pipeline at startup.
+#   platform-python  the Python platform worker (server.temporal.worker) on evidence-pipeline: the Python
+#                    Activities the Go workflows schedule there (context chunks, timeline projection, discovery,
+#                    context graph, approved walk, AI content/context, entity/event extractors). It replaces the
+#                    former temporal-worker app and the stopped temporal-workers-consolidated service.
 #
-# Coolify watch paths — see deploy/WATCH-PATHS.md for the exact value to paste
-# into Coolify's Watch Paths field for this app. As of the vendored-build repair
-# (2026-09-02) they are:
-#   modules/engine/**
-#   deploy/docker/proffer-worker/**
-#   deploy/proffer-worker.yaml
+# Coolify watch paths (module prefix):
+#   modules/Probata/probata/modules/engine/**
+#   modules/Probata/probata/deploy/docker/proffer-worker/**
+#   modules/Probata/probata/deploy/docker/temporal-worker/requirements-chunking.txt
+#   modules/Probata/probata/deploy/proffer-worker.yaml
+#   modules/Probata/probata/server/**
+#   modules/Probata/probata/scripts/**
+#   modules/Probata/probata/sql/**
+#   modules/Probata/probata/requirements*.txt
 # modules/forks/sbv/** is deliberately NOT a watch path: the Go module vendor
 # snapshot under modules/engine/vendor/ is what the build actually reads, and it
 # only changes when someone re-runs `go mod vendor` (which touches
@@ -44,6 +52,18 @@ services:
       dockerfile: modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile
     image: ${PROFFER_WORKER_IMAGE:-platform-proffer-worker:latest}
     restart: unless-stopped
+    # Platform worker (owner 2026-11-05 23:22 EST): this one container runs the Go worker (proffer-desktop-v1) and
+    # the Python platform worker (evidence-pipeline) under supervisord, each restarted on its own. The Go worker's task queue
+    # is TEMPORAL_TASK_QUEUE below (Coolify sets proffer-desktop-v1); the Python worker's queue and its own settings
+    # are in deploy/docker/proffer-worker/supervisord.conf, so the Go worker's environment stays free of them. Byline: Claude Code · Opus 5.5 · 2026-11-05
+    mem_limit: 6g
+    stop_grace_period: 5m
+    healthcheck:
+      test: ["CMD", "supervisorctl", "-c", "/etc/platform-worker/supervisord.conf", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
     # CORRECTED 2026-09-20 (owner: "not sure why they were different to begin
     # with, fix it"): back on bridge + the shared `probata` network like every
     # other app. Host networking (2026-08-30) was a workaround for Docker's
@@ -206,6 +226,9 @@ services:
       SURREAL_CASE_PASSWORD_FILE: /run/secrets/surreal-case-password
       # Weaviate is retired for the Go worker (owner 2026-10-31): no CONTEXT_SEARCH_* or CONTEXT_CHUNKS_COLLECTION settings.
     volumes:
+      # Python platform worker: NIM key (chunk embeddings, AI content NIM fallbacks) and the AI content provider keys.
+      - /data/probata/secrets/intake-engine/nvidia-api-key:/run/secrets/nvidia-api-key:ro
+      - /data/probata/secrets/ai-content-providers:/run/secrets/ai-content:ro
       - /data/probata/secrets/source-placement/database-url:/run/secrets/source-placement-database-url:ro
       - /data/probata/volumes/proffer/derive-scratch/source-placement:/data/proffer/derive-scratch/source-placement
       - type: bind

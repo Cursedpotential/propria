@@ -50,16 +50,19 @@ RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_EN
 RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
     -o /out/context-graph ./cmd/context-graph
 
-FROM debian:bookworm-slim
+# Platform worker (owner 2026-11-05 23:22 EST: one worker container for the platform's Temporal workers;
+# the Superindex worker stays its own container). This stage carries the Go proffer-worker (task queue
+# proffer-desktop-v1) and the Python platform worker (server.temporal.worker, task queue evidence-pipeline),
+# run as two processes by supervisord, which restarts each one on its own (deploy/docker/proffer-worker/
+# supervisord.conf). The Python layers are the former deploy/docker/temporal-worker/Dockerfile.
+# Byline: Codex · GPT-6.1 · 2026-10-04 (library validation runtime); Claude Code · Opus 5.5 · 2026-11-05 (platform worker)
+FROM python:3.12-slim-bookworm
 
-# Extend this freshly built worker with the existing native HTML/PDF parser runtime.
-# Inputs: pinned requirements and selected existing parser modules. Outputs: private bounded extractor environment.
-# Effects: image installation only; no OCR, source processing, credentials or separate service.
-# Choose for optional toolkit validation; keep the existing Go builder and entrypoint.
-# Byline: Codex · GPT-6.1 · 2026-10-04.
+# Debian's python3 (3.11) keeps the library-validation venv exactly as before; the worker uses /usr/local/bin/python.
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates tzdata python3 python3-venv \
-    && python3 -m venv --copies /opt/library-validation/venv \
+    && apt-get install --no-install-recommends -y ca-certificates tzdata python3 python3-venv libmagic1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && /usr/bin/python3 -m venv --copies /opt/library-validation/venv \
     && groupadd --system --gid 10001 platform \
     && useradd --system --uid 10001 --gid platform --home-dir /nonexistent --shell /usr/sbin/nologin platform \
     && install -d -o platform -g platform -m 0750 \
@@ -69,6 +72,36 @@ RUN apt-get update \
        /data/proffer/inventory-manifests \
        /data/proffer/derive-scratch
 
+# --- Python platform worker (was deploy/docker/temporal-worker/Dockerfile) ---
+WORKDIR /app
+COPY modules/Probata/probata/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir temporalio supervisor==4.2.5
+COPY modules/Probata/probata/requirements-html-tools.txt ./
+RUN pip install --no-cache-dir -r requirements-html-tools.txt
+COPY modules/Probata/probata/requirements-extractors.txt ./
+RUN pip install --no-cache-dir -r requirements-extractors.txt
+# Chonkie's Neural chunker on distilbert, CPU torch, the pinned model baked in and loaded offline.
+COPY modules/Probata/probata/deploy/docker/temporal-worker/requirements-chunking.txt ./requirements-chunking.txt
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-chunking.txt
+ENV HF_HOME=/opt/hf-cache
+RUN python -c "from huggingface_hub import snapshot_download; snapshot_download('mirth/chonky_distilbert_base_uncased_1', revision='01d8aae08726368a1b1645de2a7086610f2e86a5')" \
+    && mkdir -p /opt/hf-cache/hub/models--mirth--chonky_distilbert_base_uncased_1/refs \
+    && printf '%s' 01d8aae08726368a1b1645de2a7086610f2e86a5 > /opt/hf-cache/hub/models--mirth--chonky_distilbert_base_uncased_1/refs/main \
+    && chmod -R a+rX /opt/hf-cache
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+RUN python -c "import chonkie; c = chonkie.NeuralChunker(model='mirth/chonky_distilbert_base_uncased_1', min_characters_per_chunk=1); print('neural chunker ok,', len(c.chunk('see you at six sounds good did you eat yes thanks')), 'chunk(s)')"
+COPY modules/Probata/probata/requirements-discovery.txt ./
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-discovery.txt
+COPY modules/Probata/probata/server/ ./server/
+COPY modules/Probata/probata/scripts/ ./scripts/
+COPY modules/Probata/probata/sql/ ./sql/
+COPY modules/Probata/probata/tests/unit/test_approved_walk.py ./tests/unit/test_approved_walk.py
+RUN python -c "import boto3, langgraph, openai, unittest; suite = unittest.defaultTestLoader.discover('tests/unit', pattern='test_approved_walk.py'); assert suite.countTestCases() >= 2, 'walk tests not discovered'; result = unittest.TextTestRunner(verbosity=2).run(suite); raise SystemExit(0 if result.wasSuccessful() and not result.skipped else 1)"
+# Fail the build if the worker module or its Activity imports are broken (no Temporal connection is opened).
+RUN PYTHONPATH=/app python -c "import server.temporal.worker"
+
+# --- Go proffer-worker and its library-validation runtime ---
 COPY modules/Probata/probata/modules/engine/extraction/libraryvalidation/runtime/requirements.txt /opt/library-validation/requirements.txt
 RUN /opt/library-validation/venv/bin/python -m pip install --no-cache-dir --only-binary=:all: --no-deps \
     -r /opt/library-validation/requirements.txt
@@ -84,6 +117,9 @@ COPY --from=builder /out/proffer-worker /usr/local/bin/proffer-worker
 COPY --from=builder /out/derive-sms /usr/local/bin/derive-sms
 COPY --from=builder /out/toolkit-currency-review /usr/local/bin/toolkit-currency-review
 COPY --from=builder /out/context-graph /usr/local/bin/context-graph
+COPY modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf /etc/platform-worker/supervisord.conf
+# Fail the build if supervisord cannot parse the two-process config (both programs, per-child autorestart).
+RUN TEMPORAL_HOST_PORT=x ANALYSIS_GRAPH_MATTER_ID=x python -c "from supervisor.options import ServerOptions; o = ServerOptions(); o.configfile = '/etc/platform-worker/supervisord.conf'; o.process_config(do_usage=False); names = sorted(p.name for g in o.process_group_configs for p in g.process_configs); assert names == ['platform-python', 'proffer-go'], names; print('supervisord config ok', names)"
 
 USER 10001:10001
 ENV SOURCE_OBJECT_DIR=/data/proffer/source-objects \
@@ -99,4 +135,5 @@ ENV SOURCE_OBJECT_DIR=/data/proffer/source-objects \
 RUN PYTHONPATH=/opt/library-validation/project /opt/library-validation/venv/bin/python -B \
     /opt/library-validation/project/modules/engine/extraction/libraryvalidation/extractor_bridge.py --check-runtime
 
-ENTRYPOINT ["/usr/local/bin/proffer-worker"]
+WORKDIR /
+ENTRYPOINT ["supervisord", "-n", "-c", "/etc/platform-worker/supervisord.conf"]
