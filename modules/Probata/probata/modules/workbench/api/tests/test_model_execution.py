@@ -228,7 +228,7 @@ def test_other_models_retry_as_themselves_without_json_mode() -> None:
 def test_provider_picks_a_default_model_and_an_explicit_model_wins(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("DEFAULT_MODEL_ID", "NVIDIA_MODEL_ID", "OLLAMA_MODEL_ID"):
         monkeypatch.delenv(name, raising=False)
-    assert require_model(ProviderName.NVIDIA) == KIMI_K3_MODEL_ID
+    assert require_model(ProviderName.NVIDIA) == model_providers.LITELLM_DEFAULT_ROUTE == "default"
     assert require_model(ProviderName.NVIDIA, "custom") == "custom"
     with pytest.raises(ValueError, match="OLLAMA_MODEL_ID"):
         require_model(ProviderName.OLLAMA)

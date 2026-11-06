@@ -329,10 +329,13 @@ call models through the LiteLLM proxy on the server (OpenAI-compatible) via
 `server/core/llm.py`. The former Agno agent stack and its settings remain in
 Git history only.
 
-The dated 2026-09-25 correction (Claude Code · Opus 5.5) selected NVIDIA NIM
-`moonshotai/kimi-k3` and made Ollama Cloud non-default. The owner's blanket ban
-on `glm-5.1` remains. A dated model preference does not establish current
-provider availability.
+The primary model is `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA NIM (owner,
+2026-11-05), served as LiteLLM's `default` route. Callers name the model
+`default` and send a LiteLLM virtual key; LiteLLM's tailnet door is
+`http://100.72.169.40:4110/v1`. NIM retired `moonshotai/kimi-k3` on 2026-10-15.
+Ollama Cloud is non-default. The owner's blanket ban on `glm-5.1` remains. A
+dated model preference does not establish current provider availability.
+_Claude Code · Opus 5.5 · 2026-11-05_
 
 ## Querying SurrealDB stores (every agent)
 

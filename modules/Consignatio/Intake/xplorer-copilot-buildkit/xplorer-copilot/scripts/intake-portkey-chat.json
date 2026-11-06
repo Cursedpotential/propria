@@ -1,5 +1,5 @@
 {
-  "_comment": "Byline: Claude Code · Opus 5 · 2026-09-18. Hosted Intake chat: Gemini 3.8 Flash (Google AI free tier, OpenAI-compatible endpoint) first, retried twice on 429/5xx (it returns transient 503 'high demand'); on any remaining error or a 45 s timeout Portkey falls back to Kimi K3 on NVIDIA NIM (free, slow queue ~90-130 s). Keys resolve from root-only secret files via NAME_FILE.",
+  "_comment": "Byline: Claude Code · Opus 5 · 2026-09-18. Hosted Intake chat: Gemini 3.8 Flash (Google AI free tier, OpenAI-compatible endpoint) first, retried twice on 429/5xx (it returns transient 503 'high demand'); on any remaining error or a 45 s timeout Portkey falls back to the LiteLLM proxy's `default` route (owner primary nvidia/nemotron-3-ultra-550b-a55b on NIM; Claude Code · Opus 5.5 · 2026-11-05, after NIM retired kimi-k3 on 2026-10-15). Keys resolve from root-only secret files via NAME_FILE.",
   "strategy": {
     "mode": "fallback"
   },
@@ -19,10 +19,10 @@
     },
     {
       "provider": "openai",
-      "custom_host": "https://integrate.api.nvidia.com/v1",
-      "api_key": "$NVIDIA_API_KEY",
+      "custom_host": "http://100.72.169.40:4110/v1",
+      "api_key": "$LITELLM_API_KEY",
       "override_params": {
-        "model": "moonshotai/kimi-k3"
+        "model": "default"
       }
     }
   ]

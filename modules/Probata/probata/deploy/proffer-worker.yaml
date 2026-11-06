@@ -183,9 +183,12 @@ services:
       INTAKE_DISCOVERY_PG_USER: metabase_ro
       INTAKE_DISCOVERY_PG_PASSWORD_FILE: /run/secrets/intake-catalog-readonly
       INTAKE_DISCOVERY_OBJECT_STORE: b2://salem-data
-      # Entity/event extraction (2026-09-26): kimi-k3 on NVIDIA NIM; without the key only the
-      # participant rules run. Byline: Claude Code · Opus 5.5 · 2026-09-26
-      ENTITY_MODEL_API_KEY_FILE: /run/secrets/nvidia-api-key
+      # Entity/event extraction: LiteLLM's `default` route (owner primary nemotron-3-ultra on NIM), keyed by the
+      # proffer-worker LiteLLM virtual key; without the key only the participant rules run.
+      # Byline: Claude Code · Opus 5.5 · 2026-09-26; repointed from NIM kimi-k3 (retired 2026-10-15) on 2026-11-05
+      ENTITY_MODEL_BASE_URL: http://100.72.169.40:4110/v1
+      ENTITY_MODEL_ID: default
+      ENTITY_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
       # Send to Surreal (owner 2026-10-02): conversations are upserted into surreal-case (SurrealDB 3.2.4 on ovh-files,
       # tailnet only) in their own conv_* tables, never the toolkit's. Without the two credential files the worker still
       # boots and the send reports "not configured". The login is a database-level user on the case database
@@ -247,7 +250,7 @@ services:
       - /data/probata/secrets/n8n/proffer-auth:/run/secrets/n8n-proffer-auth:ro
       - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
       - /data/probata/secrets/intake-engine/metabase-ro:/run/secrets/intake-catalog-readonly:ro
-      - /data/probata/secrets/intake-engine/nvidia-api-key:/run/secrets/nvidia-api-key:ro
+      - /data/probata/secrets/intake-engine/litellm-api-key:/run/secrets/litellm-api-key:ro
       - /data/probata/secrets/surreal-case/user:/run/secrets/surreal-case-user:ro
       - /data/probata/secrets/surreal-case/password:/run/secrets/surreal-case-password:ro
       # Tool gateway service token (D-132): the worker calls platform-tools ONLY through

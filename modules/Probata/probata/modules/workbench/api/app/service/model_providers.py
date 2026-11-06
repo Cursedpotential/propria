@@ -5,6 +5,7 @@ The provider name picks a default LiteLLM model; the LiteLLM proxy owns routing 
 
 Byline: Codex · GPT-5 · 2026-08-16
 Byline: Claude Code · Opus 5.5 · 2026-09-25 (glm-5.1 removed — owner blanket ban; NVIDIA NIM kimi-k3 default; no Ollama default)
+Byline: Claude Code · Opus 5.5 · 2026-11-05 (NVIDIA pin is LiteLLM's `default` route; NIM retired kimi-k3)
 Byline: Claude Code · Opus 5.5 · 2026-09-25 (kimi-k3 on NIM: JSON mode, thinking mode per prompt size with
 one retry in the other mode (app.service.nim_kimi); replies are read by app.service.model_replies, so the
 silent categories[0]/0.5 and neutral/0.0 fallbacks are gone)
@@ -19,20 +20,21 @@ from typing import Any
 from app.service import nim_kimi
 from app.service.litellm_client import configured
 from app.service.model_replies import ask_json
-from app.service.nim_kimi import KIMI_K3_MODEL_ID
 from app.types.classification import ProviderName, SentimentLabel
 
 _SENTIMENT_LABELS = frozenset(label.value for label in SentimentLabel)
+LITELLM_DEFAULT_ROUTE = "default"  # LiteLLM model name of the owner's primary route
 
 
 # Pinned default models per provider (can be overridden via env).
 # A provider missing from this dict has no default: callers must name a model.
 _PINNED_MODELS: dict[ProviderName, str] = {
     # OLLAMA: no default. glm-5.1 removed 2026-09-25, owner blanket ban; Ollama Cloud is a non-default option.
-    # NVIDIA NIM is the default since 2026-09-25 (owner: kimi-k3 on NIM replaces glm-5.1). Its reasoning mode
-    # is chosen per prompt (app.service.nim_kimi). nemotron-3-super, the previous pin, was intermittent
-    # (200 / 404 / 503) on 2026-09-25 and stays out of every default.
-    ProviderName.NVIDIA: KIMI_K3_MODEL_ID,
+    # NVIDIA is the default provider; its pin is LiteLLM's `default` route, which serves the owner's primary
+    # (nvidia/nemotron-3-ultra-550b-a55b on NIM, owner 2026-11-05). NIM retired moonshotai/kimi-k3 on 2026-10-15;
+    # app.service.nim_kimi still shapes a request that names kimi-k3 explicitly. nemotron-3-super was
+    # intermittent (200 / 404 / 503) on 2026-09-25 and stays out of every default.
+    ProviderName.NVIDIA: LITELLM_DEFAULT_ROUTE,
     ProviderName.OPENROUTER: "deepseek/deepseek-chat",
     ProviderName.ANTHROPIC: "claude-sonnet-4-6",
     ProviderName.OPENAI: "gpt-4o",
@@ -79,7 +81,7 @@ async def run_classification(
     categories: list[str],
     system_prompt: str | None = None,
     temperature: float = 0.0,
-    max_tokens: int = 2048,  # 1024 → 2048 2026-09-25: default model kimi-k3 reasons before answering
+    max_tokens: int = 2048,  # 1024 → 2048 2026-09-25: the default model reasons before answering
 ) -> tuple[str, float, str, str]:
     """Run classification with a LiteLLM model.
 
@@ -127,7 +129,7 @@ async def run_sentiment(
     text: str,
     system_prompt: str | None = None,
     temperature: float = 0.0,
-    max_tokens: int = 2048,  # 1024 → 2048 2026-09-25: default model kimi-k3 reasons before answering
+    max_tokens: int = 2048,  # 1024 → 2048 2026-09-25: the default model reasons before answering
     include_emotions: bool = True,
 ) -> tuple[str, float, dict[str, float], str, str]:
     """Run sentiment analysis with a LiteLLM model.

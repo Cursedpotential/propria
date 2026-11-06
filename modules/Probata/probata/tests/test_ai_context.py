@@ -184,7 +184,7 @@ def test_context_primary_call_reuses_existing_ai_only_options(monkeypatch):
     """Apply the existing AI-only primary completion settings without SDK retries.
 
     Inputs: configured primary model and mocked SDK. Outputs: exact JSON/token/
-    thinking/n request options and one call. Effects: memory only. Choose to keep
+    thinking request options and one call. Effects: memory only. Choose to keep
     max_model_calls meaningful and prevent thinking prose from breaking JSON.
     """
     import sys
@@ -192,8 +192,9 @@ def test_context_primary_call_reuses_existing_ai_only_options(monkeypatch):
 
     context = _module()
     provider = ModuleType("server.analysis.ai_content_provider")
-    provider.PRIMARY_MODELS = ("moonshotai/kimi-k3", "nvidia/nemotron-3-super-120b-a12b")
-    provider.NIM_URL = "https://integrate.api.nvidia.com/v1"
+    provider.PRIMARY_MODELS = ("default", "nvidia/nemotron-3-super-120b-a12b")
+    provider.LITELLM_URL = "http://100.72.169.40:4110/v1"
+    provider.litellm_url = lambda: provider.LITELLM_URL
     provider.MAX_OUTPUT_TOKENS = 6000
     monkeypatch.setitem(sys.modules, provider.__name__, provider)
     calls = {}
@@ -217,15 +218,15 @@ def test_context_primary_call_reuses_existing_ai_only_options(monkeypatch):
         return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
     monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=client))
-    monkeypatch.setenv("AI_CONTEXT_MODEL_BASE_URL", provider.NIM_URL)
+    monkeypatch.setenv("AI_CONTEXT_MODEL_BASE_URL", provider.LITELLM_URL)
     monkeypatch.setenv("AI_CONTEXT_MODEL_ID", provider.PRIMARY_MODELS[0])
     monkeypatch.setenv("AI_CONTEXT_MODEL_API_KEY", "unit-test-key")
     assert context._model_reply({"segments": []}, None) == {"candidates": []}
     assert calls["client"]["max_retries"] == 0
     assert calls["request"]["model"] == provider.PRIMARY_MODELS[0]
     assert calls["request"]["response_format"] == {"type": "json_object"}
-    assert calls["request"]["max_tokens"] == 6000 and calls["request"]["n"] == 1
-    assert calls["request"]["extra_body"] == {"chat_template_kwargs": {"thinking": False}}
+    assert calls["request"]["max_tokens"] == 6000 and "n" not in calls["request"]
+    assert calls["request"]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
 
 
 def test_b2_mounted_credentials_preserve_exact_version(monkeypatch, tmp_path):

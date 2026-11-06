@@ -1,12 +1,12 @@
 {
-  "_comment": "Updated 2026-09-25 (Claude Code · Opus 5.5): owner blanket ban on glm-5.1, so its target is removed. NVIDIA NIM moonshotai/kimi-k3 is the new primary (owner: Ollama Cloud is no longer primary after its pricing change). It answered a JSON-mode classification in 3.7 s on 2026-09-25; it is a reasoning model, so callers must not cap max_tokens low, and it retries 429/502/503/504 with the gateway's exponential backoff before falling through. The Ollama tier stays as a non-default fallback. Superseded comment of 2026-08-14: Comprehensive cheap/fast triage lane with expanded Ollama Cloud and NVIDIA model selection for classification tasks. Organized by speed and cost efficiency, using smaller, faster models appropriate for classification/triage. ~~Primary tier uses fast Ollama Cloud models with loadbalancing.~~ Fallback tiers include Google Gemini flash, ultra-fast providers, comprehensive NVIDIA NIM selection for fast inference, and Mistral small as absolute-last paid fallback.",
+  "_comment": "Updated 2026-11-05 (Claude Code · Opus 5.5): the primary target is the LiteLLM proxy's `default` route (owner primary nvidia/nemotron-3-ultra-550b-a55b on NIM); NIM retired moonshotai/kimi-k3 on 2026-10-15. Updated 2026-09-25 (Claude Code · Opus 5.5): owner blanket ban on glm-5.1, so its target is removed. Ollama Cloud is no longer primary after its pricing change. The primary is a reasoning model, so callers must not cap max_tokens low, and it retries 429/502/503/504 with the gateway's exponential backoff before falling through. The Ollama tier stays as a non-default fallback. Superseded comment of 2026-08-14: Comprehensive cheap/fast triage lane with expanded Ollama Cloud and NVIDIA model selection for classification tasks. Organized by speed and cost efficiency, using smaller, faster models appropriate for classification/triage. ~~Primary tier uses fast Ollama Cloud models with loadbalancing.~~ Fallback tiers include Google Gemini flash, ultra-fast providers, comprehensive NVIDIA NIM selection for fast inference, and Mistral small as absolute-last paid fallback.",
   "strategy": { "mode": "fallback" },
   "targets": [
     {
       "provider": "openai",
-      "custom_host": "https://integrate.api.nvidia.com/v1",
-      "api_key": "$NVIDIA_API_KEY",
-      "override_params": { "model": "moonshotai/kimi-k3" },
+      "custom_host": "http://100.72.169.40:4110/v1",
+      "api_key": "$LITELLM_API_KEY",
+      "override_params": { "model": "default" },
       "retry": { "attempts": 2, "on_status_codes": [429, 502, 503, 504] }
     },
     {

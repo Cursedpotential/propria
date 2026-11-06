@@ -83,10 +83,13 @@ services:
       # matches (server/context_chunks/ids.chunk_content_key). Absent collection = no reuse.
       CONTEXT_CHUNKS_REUSE_COLLECTION: CaseBibleChunks20261002
       CONTEXT_CHUNKS_EMBED_API_KEY_FILE: /run/secrets/nvidia-api-key
-      # The LangExtract entity/event extractor uses the default extractor's model settings (kimi-k3 on NVIDIA NIM,
-      # json_object replies, max tokens >= 1500); the same NIM key file the chunk Activities read.
-      # Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-      ENTITY_MODEL_API_KEY_FILE: /run/secrets/nvidia-api-key
+      # The LangExtract entity/event extractor uses the default extractor's model settings (LiteLLM's `default`
+      # route, json_object replies, max tokens >= 1500). The AI content router's first primary is the same route
+      # (LITELLM_API_KEY_FILE); its NIM fallbacks keep the NIM key (NVIDIA_API_KEY_FILE).
+      # Byline: Claude Code · Sonnet 5.5 · 2026-10-02; repointed from NIM kimi-k3 (retired 2026-10-15) on 2026-11-05
+      ENTITY_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
+      LITELLM_API_KEY_FILE: /run/secrets/litellm-api-key
+      NVIDIA_API_KEY_FILE: /run/secrets/nvidia-api-key
       # Existing AI search collection; Activities validate schema without creating it.
       CONTEXT_SEARCH_AI_CHAT_COLLECTION: ${CONTEXT_SEARCH_AI_CHAT_COLLECTION:-AiChatEvents20260918}
       # Narrative Activities use the existing document collection and validate its schema.
@@ -155,6 +158,7 @@ services:
           create_host_path: false
       - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
       - /data/probata/secrets/intake-engine/nvidia-api-key:/run/secrets/nvidia-api-key:ro
+      - /data/probata/secrets/intake-engine/litellm-api-key:/run/secrets/litellm-api-key:ro
 
 networks:
   probata:

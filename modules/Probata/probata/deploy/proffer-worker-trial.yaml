@@ -44,7 +44,9 @@ services:
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
       SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/consignatio/casevault/"},{"id":"b2-bucket","label":"B2
         / salem-data (whole bucket)","url":"b2://salem-data/"}]'
-      ENTITY_MODEL_API_KEY_FILE: /run/secrets/nvidia-api-key
+      ENTITY_MODEL_BASE_URL: http://100.72.169.40:4110/v1  # LiteLLM `default` route (2026-11-05)
+      ENTITY_MODEL_ID: default
+      ENTITY_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
       SURREAL_CASE_URL: http://100.108.135.88:8471
       SURREAL_CASE_NAMESPACE: ${SURREAL_CASE_NAMESPACE:-fct}
       SURREAL_CASE_DATABASE: ${SURREAL_CASE_DATABASE:-case}
@@ -129,8 +131,8 @@ services:
       bind:
         create_host_path: false
     - type: bind
-      source: /data/probata/secrets/intake-engine/nvidia-api-key
-      target: /run/secrets/nvidia-api-key
+      source: /data/probata/secrets/intake-engine/litellm-api-key
+      target: /run/secrets/litellm-api-key
       read_only: true
       bind:
         create_host_path: false

@@ -1,10 +1,12 @@
-"""LangExtract as an entity and event extractor, configured for kimi-k3 on NVIDIA NIM.
+"""LangExtract as an entity and event extractor, configured for the LiteLLM proxy's ``default`` route.
 
 Byline: Claude Code · Sonnet 5.5 · 2026-10-02
+Byline: Claude Code · Opus 5.5 · 2026-11-05 (default is LiteLLM's ``default`` route; NIM retired kimi-k3 2026-10-15)
 
 Google's ``langextract`` (PyPI, pinned in ``requirements-extractors.txt``) runs few-shot extraction over a window of
 messages and aligns every extraction to the exact span it came from. The model is the default extractor's: the same
-``ENTITY_MODEL_*`` environment, the same OpenAI-compatible NIM endpoint, the same rules:
+``ENTITY_MODEL_*`` environment, the same OpenAI-compatible LiteLLM endpoint (its ``default`` route serves the owner's
+primary, nvidia/nemotron-3-ultra-550b-a55b on NIM), the same rules:
 
 - ``response_format: json_object``; the reply must parse as one JSON object.
 - ``max_tokens`` at least 1500 (a reasoning model returns empty content below that).
@@ -32,8 +34,8 @@ ENV_MODEL_ID = "ENTITY_MODEL_ID"
 ENV_API_KEY_FILE = "ENTITY_MODEL_API_KEY_FILE"
 ENV_MAX_TOKENS = "ENTITY_MODEL_MAX_TOKENS"
 
-DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
-DEFAULT_MODEL_ID = "moonshotai/kimi-k3"
+DEFAULT_BASE_URL = "http://100.72.169.40:4110/v1"  # LiteLLM's tailnet door on ovh-app
+DEFAULT_MODEL_ID = "default"
 DEFAULT_MAX_TOKENS = 6000
 MIN_MAX_TOKENS = 1500
 

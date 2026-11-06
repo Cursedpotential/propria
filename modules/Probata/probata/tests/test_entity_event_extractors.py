@@ -154,8 +154,8 @@ def test_config_refuses_glm_and_too_few_tokens_and_skips_without_a_key(tmp_path,
     monkeypatch.setenv(lx_module.ENV_API_KEY_FILE, str(key))
     config = lx_module.config_from_env()
     assert (config.model_id, config.base_url, config.max_tokens, config.api_key) == (
-        "moonshotai/kimi-k3",
-        "https://integrate.api.nvidia.com/v1",
+        "default",
+        "http://100.72.169.40:4110/v1",
         6000,
         "nvapi-test-0000000000",
     )
@@ -196,12 +196,12 @@ def test_extractions_become_a_page_and_unmappable_ones_are_dropped():
         data.Extraction(extraction_class="mood", extraction_text="Hi"),
     ]
     page = lx_module.page_from_extractions(
-        extractions, window, text, spans, -1, version="1.7.0", model_id="moonshotai/kimi-k3"
+        extractions, window, text, spans, -1, version="1.7.0", model_id="default"
     )
     assert (
         page["extractor"] == "langextract"
         and page["extractor_version"] == "1.7.0"
-        and page["model_id"] == "moonshotai/kimi-k3"
+        and page["model_id"] == "default"
     )
     assert [p["name"] for p in page["people"]] == ["Katherine"]
     assert [o["name"] for o in page["organizations"]] == ["Lincoln Elementary"]
@@ -227,7 +227,7 @@ class FakeClient:
 
 def nim_model(replies):
     model = lx_module.build_model(
-        lx_module.Config("https://integrate.api.nvidia.com/v1", "moonshotai/kimi-k3", "nvapi-test-0000000000", 6000)
+        lx_module.Config("https://integrate.api.nvidia.com/v1", "default", "nvapi-test-0000000000", 6000)
     )
     model._client = FakeClient(replies)
     return model
@@ -244,7 +244,7 @@ def test_a_bad_reply_is_retried_once_with_thinking_on_and_the_wire_shape_is_kimi
     assert first["extra_body"] == {"chat_template_kwargs": {"thinking": False}}
     assert second["extra_body"] == {"chat_template_kwargs": {"thinking": True}}
     assert first["response_format"] == {"type": "json_object"}
-    assert first["max_tokens"] == 6000 and first["model"] == "moonshotai/kimi-k3"
+    assert first["max_tokens"] == 6000 and first["model"] == "default"
 
 
 def test_the_configured_token_budget_reaches_the_request_through_the_providers_own_infer():

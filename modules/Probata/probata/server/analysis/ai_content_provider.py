@@ -5,6 +5,7 @@ Outputs: one completion or a typed deferred/permanent failure. Effects: remote
 requests and persistent AI-only cooldown/paid accounting under AI_CONTENT_ROOT.
 Choose for AI content extraction, never shared SMS/agent defaults or local inference.
 Byline: Codex / GPT-6.1-Sol / 2026-10-07.
+Byline: Claude Code / Opus 5.5 / 2026-11-05 (first primary is LiteLLM's ``default`` route; NIM retired kimi-k3).
 """
 
 from __future__ import annotations
@@ -24,9 +25,12 @@ import time
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
-PRIMARY_MODELS = ("moonshotai/kimi-k3", "nvidia/nemotron-3-super-120b-a12b")
+# The first primary is the LiteLLM proxy's ``default`` route, which serves the owner's primary model
+# (nvidia/nemotron-3-ultra-550b-a55b on NIM, owner 2026-11-05); NIM retired moonshotai/kimi-k3 on 2026-10-15.
+PRIMARY_MODELS = ("default", "nvidia/nemotron-3-super-120b-a12b")
 BACKUP_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 NIM_URL = "https://integrate.api.nvidia.com/v1"
+LITELLM_DEFAULT_URL = "http://100.72.169.40:4110/v1"  # LiteLLM's tailnet door on ovh-app
 CLOUD_URL = "https://ollama.com/v1"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_FREE_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
@@ -144,25 +148,38 @@ def _key_file(name: str) -> str:
     return key
 
 
+def litellm_url() -> str:
+    """Return the LiteLLM proxy URL for the first primary profile.
+
+    Inputs: optional LITELLM_BASE_URL. Outputs: URL without a trailing slash. Effects: environment read only;
+    choose over a hard-coded endpoint so the in-network door (http://litellm:4000/v1) can be configured.
+    """
+    return (os.environ.get("LITELLM_BASE_URL", "").strip() or LITELLM_DEFAULT_URL).rstrip("/")
+
+
 def default_profiles() -> tuple[Profile, ...]:
     """Load the explicit AI-only NVIDIA plan and optional paid cloud route.
 
-    Inputs: mounted ENTITY_MODEL_API_KEY_FILE and explicit AI cloud configuration.
+    Inputs: mounted LITELLM_API_KEY_FILE (first primary), NVIDIA_API_KEY_FILE or else ENTITY_MODEL_API_KEY_FILE
+    (NIM profiles) and explicit
+    AI cloud configuration.
     Outputs: approved remote profiles, including explicitly disabled optional
     branches with safe repair reasons. Effects: configuration/credential reads;
     choose without changing shared LangExtract/SMS or global agent defaults.
     """
-    key = _key_file("ENTITY_MODEL_API_KEY_FILE")
+    # NIM profiles read NVIDIA_API_KEY_FILE when set: ENTITY_MODEL_API_KEY_FILE now holds the LiteLLM key that the
+    # Go and LangExtract extractors send to the `default` route (2026-11-05).
+    key = _key_file("NVIDIA_API_KEY_FILE" if os.environ.get("NVIDIA_API_KEY_FILE") else "ENTITY_MODEL_API_KEY_FILE")
     common = {"temperature": 0, "response_format": {"type": "json_object"}, "max_tokens": MAX_OUTPUT_TOKENS}
     profiles = []
+    litellm_key = _key_file("LITELLM_API_KEY_FILE")
     for model in (*PRIMARY_MODELS, BACKUP_MODEL):
         options = dict(common)
-        options["extra_body"] = {
-            "chat_template_kwargs": {"thinking": False} if model == PRIMARY_MODELS[0] else {"enable_thinking": False}
-        }
+        options["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
         if model == PRIMARY_MODELS[0]:
-            options["n"] = 1
-        profiles.append(Profile("nvidia", model, NIM_URL, "ai-nim-primary", key, options))
+            profiles.append(Profile("litellm", model, litellm_url(), "ai-litellm-default", litellm_key, options))
+        else:
+            profiles.append(Profile("nvidia", model, NIM_URL, "ai-nim-primary", key, options))
     if os.environ.get("OPENROUTER_API_KEY_FILE") or os.environ.get("OPENROUTER_API_KEY"):
         try:
             proof = os.environ.get("AI_CONTENT_OPENROUTER_PROOF_REF", "").strip()
@@ -359,14 +376,19 @@ class ProviderRouter:
                     raise ProviderUnavailable("only optional AI providers may be explicitly disabled")
                 continue
             if (
-                profile.provider not in {"nvidia", "openrouter_free", "ollama_cloud"}
+                profile.provider not in {"litellm", "nvidia", "openrouter_free", "ollama_cloud"}
                 or profile.paid != (profile.provider == "ollama_cloud")
                 or "glm-5.1" in profile.model_id.lower()
             ):
                 raise ProviderUnavailable("AI provider/model differs from the approved remote route")
             if not re.fullmatch(r"[a-z0-9_-]{1,80}", profile.credential_scope):
                 raise ProviderUnavailable("AI credential scope label is invalid")
-            approved_url = {"nvidia": NIM_URL, "ollama_cloud": CLOUD_URL, "openrouter_free": OPENROUTER_URL}[
+            approved_url = {
+                "litellm": litellm_url(),
+                "nvidia": NIM_URL,
+                "ollama_cloud": CLOUD_URL,
+                "openrouter_free": OPENROUTER_URL,
+            }[
                 profile.provider
             ]
             if profile.base_url != approved_url:

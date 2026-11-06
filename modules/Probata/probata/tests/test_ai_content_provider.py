@@ -297,23 +297,25 @@ def test_cloud_endpoint_and_banned_model_are_refused(harness):
 def test_default_profiles_pin_parent_verified_request_options(harness, monkeypatch):
     """Pin the reviewed model options independently of fake transport profiles.
 
-    Inputs: synthetic mounted key. Outputs: exact Kimi/Nemotron option assertions.
+    Inputs: synthetic mounted keys. Outputs: exact LiteLLM default/Nemotron option assertions.
     Effects: retained fixture key only; choose without treating fake calls as live
     model capability proof or adding any production credential to logs.
     """
     key = harness.root / "synthetic-key.txt"
     key.write_text("synthetic-test-only")
     monkeypatch.setenv("ENTITY_MODEL_API_KEY_FILE", str(key))
+    monkeypatch.setenv("LITELLM_API_KEY_FILE", str(key))
+    monkeypatch.delenv("LITELLM_BASE_URL", raising=False)
     monkeypatch.delenv("AI_CONTENT_CLOUD_MODEL", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_API_KEY_FILE", raising=False)
     profiles = p.default_profiles()
     assert tuple(profile.model_id for profile in profiles) == (*p.PRIMARY_MODELS, p.BACKUP_MODEL)
-    assert profiles[0].options["extra_body"] == {"chat_template_kwargs": {"thinking": False}}
-    assert profiles[0].options["n"] == 1
+    assert (profiles[0].provider, profiles[0].base_url) == ("litellm", p.LITELLM_DEFAULT_URL)
+    assert "n" not in profiles[0].options
     assert all(
         profile.options["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
-        for profile in profiles[1:]
+        for profile in profiles
     )
     assert all(profile.options["max_tokens"] == 6000 for profile in profiles)
 
@@ -414,6 +416,7 @@ def test_invalid_optional_configuration_is_retained_without_stopping_nim(harness
     key = h.root / "nim-fixture-key"
     key.write_text("synthetic-nim")
     monkeypatch.setenv("ENTITY_MODEL_API_KEY_FILE", str(key))
+    monkeypatch.setenv("LITELLM_API_KEY_FILE", str(key))
     monkeypatch.setenv("OPENROUTER_API_KEY_FILE", str(h.root / "missing-key"))
     monkeypatch.setenv("AI_CONTENT_OPENROUTER_PROOF_REF", "not-a-governed-ref")
     monkeypatch.setenv("AI_CONTENT_CLOUD_MODEL", "glm-5.3")

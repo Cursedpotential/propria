@@ -992,16 +992,15 @@ def _model_reply(chunk: dict[str, Any], model: Any = None) -> dict[str, Any]:
             key = path.read_text(encoding="utf-8").strip()
         if not base or not model_id or not key:
             raise RuntimeError("optional context extraction provider is unconfigured")
-        from server.analysis.ai_content_provider import PRIMARY_MODELS, NIM_URL, MAX_OUTPUT_TOKENS
+        from server.analysis.ai_content_provider import PRIMARY_MODELS, MAX_OUTPUT_TOKENS, litellm_url
 
         options: dict[str, Any] = {"temperature": 0}
-        if model_id == PRIMARY_MODELS[0] and base.rstrip("/") == NIM_URL:
-            # The existing AI-only primary profile; no provider/model fallback.
+        if model_id == PRIMARY_MODELS[0] and base.rstrip("/") == litellm_url():
+            # The existing AI-only primary profile (LiteLLM's `default` route, 2026-11-05); no provider/model fallback.
             options.update(
                 response_format={"type": "json_object"},
                 max_tokens=MAX_OUTPUT_TOKENS,
-                extra_body={"chat_template_kwargs": {"thinking": False}},
-                n=1,
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}},
             )
         client = OpenAI(base_url=base, api_key=key, timeout=120.0, max_retries=0)
         response = client.chat.completions.create(

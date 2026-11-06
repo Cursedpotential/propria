@@ -1,11 +1,13 @@
 // Byline: Claude Code · Opus 5.5 · 2026-09-25
+// Byline: Claude Code · Opus 5.5 · 2026-11-05 (default is LiteLLM's `default` route)
 //
 // Package model is the one place entity/event extraction talks to a language
 // model. The provider is configuration, not code: any OpenAI-compatible
-// chat-completions endpoint. The owner's 2026-09-25 choice is
-// moonshotai/kimi-k3 on NVIDIA NIM with response_format json_object
-// (NIM guided_json returns HTTP 400 for this model). GLM models are refused
-// outright (owner rule 2026-09-25: "Stop using GLM 5.1 in general").
+// chat-completions endpoint, asked with response_format json_object. The
+// default is the LiteLLM proxy's `default` route, which serves the owner's
+// primary model (nvidia/nemotron-3-ultra-550b-a55b on NVIDIA NIM, owner
+// 2026-11-05); the key file then holds a LiteLLM virtual key. GLM models are
+// refused outright (owner rule 2026-09-25: "Stop using GLM 5.1 in general").
 package model
 
 import (
@@ -31,13 +33,13 @@ const (
 	EnvMaxTokens  = "ENTITY_MODEL_MAX_TOKENS"
 )
 
-// Defaults: the owner's 2026-09-25 choice.
+// Defaults: LiteLLM's tailnet door on ovh-app and its `default` route.
 const (
-	DefaultBaseURL   = "https://integrate.api.nvidia.com/v1"
-	DefaultModelID   = "moonshotai/kimi-k3"
+	DefaultBaseURL   = "http://100.72.169.40:4110/v1"
+	DefaultModelID   = "default"
 	DefaultMaxTokens = 6000
-	// MinMaxTokens: kimi-k3 is a reasoning model; below ~1500 the answer
-	// content comes back empty (parent probe 2026-09-25).
+	// MinMaxTokens: the primary is a reasoning model; below ~1500 the answer
+	// content came back empty (probe 2026-09-25).
 	MinMaxTokens = 1500
 )
 

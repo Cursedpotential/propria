@@ -68,7 +68,7 @@ func (s *scripted) Complete(_ context.Context, _ []Message, options CallOptions)
 
 func TestExtractBatchGroundsEverything(t *testing.T) {
 	completer := &scripted{replies: []Completion{{Content: validReply, FinishReason: "stop"}}}
-	outcome, err := ExtractBatch(context.Background(), completer, "moonshotai/kimi-k3", testBatch(), entities.RunScope{GenerationID: "gen-1", SourceVersionID: "src-1"})
+	outcome, err := ExtractBatch(context.Background(), completer, "default", testBatch(), entities.RunScope{GenerationID: "gen-1", SourceVersionID: "src-1"})
 	if err != nil || outcome.Invalid {
 		t.Fatalf("err=%v outcome=%+v", err, outcome)
 	}
@@ -220,10 +220,10 @@ func TestClientBacksOffOnRateLimitAndSendsJSONObjectFormat(t *testing.T) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		_, _ = w.Write([]byte(`{"model":"moonshotai/kimi-k3","choices":[{"message":{"content":"{}"},"finish_reason":"stop"}]}`))
+		_, _ = w.Write([]byte(`{"model":"default","choices":[{"message":{"content":"{}"},"finish_reason":"stop"}]}`))
 	}))
 	defer server.Close()
-	client, err := NewClient(Config{BaseURL: server.URL, ModelID: "moonshotai/kimi-k3", APIKey: "test-key-123", MaxTokens: 2000})
+	client, err := NewClient(Config{BaseURL: server.URL, ModelID: "default", APIKey: "test-key-123", MaxTokens: 2000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestClientDoesNotRetryClientErrors(t *testing.T) {
 		_, _ = w.Write([]byte(`{"error":"guided_json not supported"}`))
 	}))
 	defer server.Close()
-	client, _ := NewClient(Config{BaseURL: server.URL, ModelID: "moonshotai/kimi-k3", APIKey: "test-key-123", MaxTokens: 2000})
+	client, _ := NewClient(Config{BaseURL: server.URL, ModelID: "default", APIKey: "test-key-123", MaxTokens: 2000})
 	_, err := client.Complete(context.Background(), nil, CallOptions{})
 	var transport *TransportError
 	if !errors.As(err, &transport) || transport.Status != 400 || calls != 1 {
@@ -257,7 +257,7 @@ func TestGLMAndTinyTokenBudgetsAreRefused(t *testing.T) {
 	if err := (Config{BaseURL: "https://x", ModelID: "z-ai/glm-5.1", APIKey: "k", MaxTokens: 4000}).Validate(); err == nil || !strings.Contains(err.Error(), "GLM") {
 		t.Fatalf("GLM must be refused: %v", err)
 	}
-	if err := (Config{BaseURL: "https://x", ModelID: "moonshotai/kimi-k3", APIKey: "k", MaxTokens: 800}).Validate(); err == nil {
+	if err := (Config{BaseURL: "https://x", ModelID: "default", APIKey: "k", MaxTokens: 800}).Validate(); err == nil {
 		t.Fatal("a reasoning model needs at least 1500 tokens")
 	}
 }

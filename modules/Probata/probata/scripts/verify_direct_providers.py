@@ -36,6 +36,8 @@ from typing import Any, Optional
 
 import requests
 
+PRIMARY_NIM_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"  # owner primary, 2026-11-05
+
 HOME = Path(os.environ.get("USERPROFILE") or os.environ.get("HOME") or "~").expanduser()
 SECRETS_DIR = HOME / ".secrets"
 PLATFORM_ENV = SECRETS_DIR / "probata.env"
@@ -171,9 +173,9 @@ def nvidia_chat_probe(api_key: str, model_id: str, base_url: str = NVIDIA_BASE_U
         "max_tokens": 8,
         "stream": False,
     }
-    if model_id == "moonshotai/kimi-k3":
+    if model_id == PRIMARY_NIM_MODEL:
         # Reasoning off: with it on, an 8-token cap is spent on reasoning and the content comes back empty.
-        payload["chat_template_kwargs"] = {"thinking": False}
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     resp = requests.post(f"{base_url}/chat/completions", headers=headers, json=payload, timeout=60)
     out: dict[str, Any] = {"http_status": resp.status_code, "ok": resp.status_code == 200}
     if out["ok"]:
@@ -355,8 +357,8 @@ def main() -> int:
         if r["ok"]:
             print(f"{r['model_count']} total — chat={len(r['chat_models'])} embed={len(r['embed_models'])} rerank={len(r['rerank_models'])}")
             if not args.skip_live_chat and r["chat_models"]:
-                # kimi-k3 is the NIM default since 2026-09-25; nemotron-3-super was intermittent that day.
-                probe_model = "moonshotai/kimi-k3" if "moonshotai/kimi-k3" in r["chat_models"] else r["chat_models"][0]
+                # The owner's primary since 2026-11-05 (NIM retired kimi-k3 on 2026-10-15).
+                probe_model = PRIMARY_NIM_MODEL if PRIMARY_NIM_MODEL in r["chat_models"] else r["chat_models"][0]
                 print(f"\nLive chat probe: model={probe_model!r}")
                 p = nvidia_chat_probe(nvidia_key, probe_model)
                 catalog["nvidia"]["chat_probe"] = p
