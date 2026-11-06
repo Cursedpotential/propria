@@ -62,3 +62,21 @@ Nothing from the afternoon's Codex lanes or the overview rebuild (`7ab80cc27`, `
 - **Not built:** C5 move, Seal, native consumption of a frozen revision, and adoption commands for rescan deltas.
 - **Tests (clean worktree, desktop):** 223 passed, 22 errors. All 22 are embedded-SurrealDB tests that pin surrealdb 3.0.0b10; the desktop has 3.0.0b8, so this is environment only and was not re-run on the VPS. Codex receipts claim 47 placement and 28 rescan tests passed on the ovh-files devbox.
 - **Broken:** nothing in the deployed code. The SMS detector commit is on main twice (b42cf758d and f4e163c94, identical; harmless).
+
+## Domain review: BE2 (repin, CP steps 3–4, purge), reported by its session ~20:48 EST
+
+- **Verdict:** mostly done; 3 open items and 1 test-environment problem.
+- **Done and live:**
+  - Repin: Intake and the Platform API both pin surrealdb 3.0.0b10, with an override for surrealfs's b8 pin (fad97462b).
+  - Purge route: 6816779cd + 8587a8832 (include_processed, dry_run) are deployed on rz41. `POST /api/unit-catalog/commands/purge` is in the live OpenAPI, and the test unit +12025550197 is gone.
+  - Step 3a/3b: the Platform API serves the Intake `/context/*` routes in-process (63ff18747, 578c3de9a, 3beede6e2).
+  - Step 3c: the Superindex answers 404 for `/context/unit-catalog`. The route removal landed inside an unrelated search commit (027e12405); the later b4aea3bc1 and its revert didn't restore the routes.
+  - Step 4: proffer-worker points `INTAKE_CONTEXT_BACKEND_URL` at rz41 :9071 (2b851b147). **proffer-worker is now deployed at `fd69a09b5`** (deploy 2971), newer than the `8a34435d3` noted at the top; its app status reads "running:unknown".
+- **Not done / not verified:**
+  - The Superindex still mounts `/workspaces`. It can come off now that 3beede6e2 is live.
+  - `/surrealfs-dav` is on both apps; whether OpenList and Brain have been repointed is unverified.
+  - The purge receipt row and the `/api/live` DELETE event have no GET to observe.
+  - No one has checked whether a Coolify env value overrides proffer-worker's `INTAKE_CONTEXT_BACKEND_URL`.
+- **Test environment:** test_intake_mount's version gate fails in the desktop uv venv (FastAPI 0.136.3 against 0.141.1 in requirements.txt). The devbox passes 20/20 (BE2-BOOT-GATE).
+- **Answer to its question:** unit `206f286e-73be-5f6b-ab8f-81635e1b0f7d` is **real**: Matt's ChatGPT export (`casevault.ai_chat_intake.original_mattsalem85`, pinned B2 original, 23 conversations). It is not test data. Do not purge it.
+- **Open for Matt:** take `/workspaces` off the Superindex now?
