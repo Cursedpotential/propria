@@ -382,6 +382,21 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
 .pw-step--failed .pw-step-mark { border-color: var(--pw-color-danger); color: var(--pw-color-danger); }
 .pw-step--pending span { color: var(--pw-color-text-muted); }
 
+/* Expanded Graph module (AntV G6). */
+.pw-graph-module { display: flex; flex-direction: column; gap: 10px; min-height: 60dvh; padding: 16px 20px 20px; }
+.pw-graph-module-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pw-graph-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; list-style: none; color: var(--pw-color-text-secondary); font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); }
+.pw-graph-legend > li { display: inline-flex; align-items: center; gap: 6px; }
+.pw-graph-legend i { display: inline-block; width: 10px; height: 10px; border-radius: var(--pw-radius-circle); }
+.pw-graph-module-hint { color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); line-height: var(--pw-type-caption-line); }
+.pw-graph-module-canvas { flex: 1; min-height: 480px; border: 1px solid var(--pw-border); border-radius: var(--pw-radius-inset); background: var(--pw-color-canvas); overflow: hidden; }
+.pw-graph-module-caption { position: static; }
+.pw-shell .g6-minimap { border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-control); background: var(--pw-color-surface); }
+.pw-shell .g6-minimap canvas { background: var(--pw-color-surface) !important; border-radius: var(--pw-radius-control); }
+.pw-shell .g6-minimap-mask, .pw-shell .g6-minimap .mask { border: 1px solid var(--pw-color-accent) !important; background: color-mix(in srgb, var(--pw-color-accent) 12%, transparent) !important; }
+.pw-g6-tip { display: grid; gap: 2px; padding: 6px 10px; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-control); color: var(--pw-color-text-primary); background: var(--pw-color-surface-raised); font: 12px/16px var(--pw-font-ui); }
+.pw-g6-tip span { color: var(--pw-color-text-muted); }
+
 /* Relationship graph (d3-force). */
 .pw-summary--graph { padding-bottom: 10px; }
 .pw-graph { position: relative; margin: 0; min-width: 0; }

@@ -23,6 +23,8 @@ import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
+import { GraphModule } from "./graph-module";
+import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
 
@@ -231,6 +233,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
     <ContextSourceMetadataCard selection={selection} expanded />
   </div>;
   if (section === "workflow") return <UnitProcessProgress />;
+  if (section === "graph") { const graph = graphSelection(props); return <div className="pw-module-content"><GraphModule nodes={graph.nodes} links={graph.links} caption={graph.caption} /></div>; }
   if (section === "provenance") return <div className="pw-module-content">
     <WorkspaceSummary {...props} />
     {source && <SummaryFields fields={[["Unit", source.selection.unit_id], ["Occurrence", source.selection.occurrence_id], ["Membership", source.catalog.membership_state]]} />}

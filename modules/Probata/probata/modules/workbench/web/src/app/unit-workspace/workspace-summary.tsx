@@ -14,7 +14,7 @@ import { readContextRecords, type ContextRecord, type ContextSelection, type Con
 import { packageProcessParam, readContainerWorkflow, readPackageProcess, runIsOpen } from "@/lib/intake-client";
 import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import { readWorkspaceChunks } from "./chunk-data";
-import { RelationshipGraph } from "./relationship-graph";
+import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
 import type { WorkspaceNativeLocation, WorkspaceSection } from "./workspace-state";
 
 export interface WorkspaceSummaryProps {
@@ -277,10 +277,16 @@ function GeoSummary() {
   </div>;
 }
 
-function GraphSummary({ source, native, raw }: WorkspaceSummaryProps) {
+/** The one relationship set both renderers draw: today the selected source alone, until the graph lane publishes edges. */
+export function graphSelection({ source, native, raw }: Pick<WorkspaceSummaryProps, "source" | "native" | "raw">): { nodes: GraphNode[]; links: GraphLink[]; caption: string } {
   const label = native.kind === "selected" ? "ChatGPT context" : source ? sourceTitle(source) : raw ? raw.key.split("/").at(-1) || "Source" : "No source";
+  return { nodes: [{ id: "source", label, kind: "source" }], links: [], caption: source || raw || native.kind === "selected" ? "No relationships loaded for this source" : "Select a source to see its relationships" };
+}
+
+function GraphSummary(props: WorkspaceSummaryProps) {
+  const graph = graphSelection(props);
   return <div className="pw-summary pw-summary--graph">
-    <RelationshipGraph nodes={[{ id: "source", label, kind: "source" }]} links={[]} height={136} caption={source || raw || native.kind === "selected" ? "No relationships loaded for this source" : "Select a source to see its relationships"} />
+    <RelationshipGraph nodes={graph.nodes} links={graph.links} height={136} caption={graph.caption} />
   </div>;
 }
 
