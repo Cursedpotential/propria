@@ -33,3 +33,12 @@ Nothing from the afternoon's Codex lanes or the overview rebuild (`7ab80cc27`, `
 
 - Sources Stage → Accept → reload (writes; needs Matt's say-so).
 - Timeline, Graph, Claims modules beyond their headings (they render placeholders).
+
+## Domain review: SI (Superindex search), reported by its session ~20:40 EST
+
+- **Done and live:** Postgres full-text + pgvector search (482,261 chunks, 447,730 vectors, 28,733 image patches); the superindex container runs `8a34435d3`, and its search files match main. 9/9 live probes 200; MCP `superindex_chunks_search` / `superindex_messages_search` return Postgres results; the Workbench casebible leg returns citations.
+- **Not done:** LOG.md entry and TODO items 599/585 (close) and 584 (update); no tests on the Postgres path (`pg_search`, `search_messages_pg`); image search and the filesystem MCP lane still on Weaviate; plugin 1.4.0 `superindex_content_search` / `catalog_search` not verified live.
+- **Broken / risk:**
+  - Keyword ranking re-computes `to_tsvector` on ~3.5k matches (5.7 of 5.85 s). "parenting time" through the Workbench leg took 13–22 s against a 10 s timeout, so it can time out.
+  - A scrambled binary chunk ranks #2 for "Katrina Kinzel" (1,901 chunks are >20% non-text). The fix must be content-based: no path/folder filtering (owner, 11:41 EST).
+  - `/messages` "Katrina Kinzel" ranks long AI-chat documents above her actual texts.
