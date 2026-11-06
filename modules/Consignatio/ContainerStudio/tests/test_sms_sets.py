@@ -116,3 +116,18 @@ def test_undetermined_backups_share_one_staging_container(tmp_path):
                                    opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
     assert len(report.containers) == 1 and stats["files"] == 2
     assert any(u["code"] == "unknown_owner" for u in report.unresolved)
+
+
+def test_census_reads_each_file_once_with_a_cache(tmp_path):
+    rows, opener = _vault(tmp_path)
+    opened = []
+
+    def counting(rel):
+        opened.append(rel)
+        return opener(rel)
+    reads = {}
+    first = census(rows, key_prefix=PREFIX, opener=counting, people=PEOPLE, reads=reads)
+    n = len(opened)
+    second = census(rows, key_prefix=PREFIX, opener=counting, people=PEOPLE, reads=reads)
+    assert n and len(opened) == n
+    assert first["people"].keys() == second["people"].keys()

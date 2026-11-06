@@ -95,13 +95,15 @@ def read_backup(handle: BinaryIO, *, whole: bool) -> dict[str, Any]:
 
 
 def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener,
-           people: Mapping[str, list[str]] | None = None) -> dict[str, Any]:
+           people: Mapping[str, list[str]] | None = None,
+           reads: dict[tuple, dict[str, Any]] | None = None) -> dict[str, Any]:
     """Find each backup's owner and person from its own fields.
 
     Inputs: Superindex rows (``SuperindexCatalog.sms_backups``), the root's key prefix, an opener for a path relative to
     the prefix (the read-only vault mount) and the people map. Output: {files: [...], people: {person: {...}}}; each
     file carries its owner number, how it was found and its person. Effects: reads at most ``HEAD`` bytes of each sms
-    backup and the whole of each calls backup; nothing is written.
+    backup and the whole of each calls backup; nothing is written. ``reads`` is an optional cache of each file's own
+    fields keyed by (key, size, sha1, version): a file already read is not read again.
     """
     people = load_people() if people is None else people
     person_of = {n: p for p, numbers in people.items() for n in numbers}
@@ -112,11 +114,16 @@ def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener
         if not match or ".derived/" in path:
             continue
         kind, stamp = match.group(1).lower(), match.group(2)
-        try:
-            with opener(path) as handle:
-                info = read_backup(handle, whole=kind == "calls")
-        except Exception as exc:  # noqa: BLE001 - an unreadable file is reported, never dropped
-            info = {"owner": None, "calls": [], "error": str(exc)}
+        ident = (row["key"], row.get("size"), row.get("sha1"), row.get("object_version_id"))
+        info = reads.get(ident) if reads is not None else None
+        if info is None:
+            try:
+                with opener(path) as handle:
+                    info = read_backup(handle, whole=kind == "calls")
+            except Exception as exc:  # noqa: BLE001 - an unreadable file is reported, never dropped
+                info = {"owner": None, "calls": [], "error": str(exc)}
+            if reads is not None and not info.get("error"):
+                reads[ident] = info
         files.append({"path": path, "key": row["key"], "size": row.get("size"), "sha1": row.get("sha1"),
                       "kind": kind, "stamp": stamp, "owner": info.get("owner"),
                       "how": "sent MMS FROM address" if info.get("owner") else None,

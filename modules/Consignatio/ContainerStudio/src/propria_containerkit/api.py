@@ -516,19 +516,42 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return opener
 
     sms_jobs: dict[str, dict] = {}
+    sms_reads: dict[tuple, dict] = {}  # each backup's own fields, read once per process (key, size, sha1, version)
+    sms_census_runs: dict[str, dict] = {}
 
     @app.get("/api/sms/sets")
-    def sms_sets(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
+    def sms_sets(response: Response, root_id: str = Query("vault-v1", min_length=1, max_length=200)):
         """Every SMS Backup & Restore file under a root grouped by person, with each file's owner and how it was found.
 
         The file list comes from the Superindex; each backup's owner is read from its own fields on the read-only
-        vault mount (at most 16 MB of an sms backup, the whole of a calls backup). Nothing is written. The owner checks
-        the grouping, then proposes a person with POST /api/sms/sets/propose. Owner decision 2026-11-05 22:21 EST.
+        vault mount (at most 16 MB of an sms backup, the whole of a calls backup), once per process. When every file
+        is already read the answer is immediate; otherwise the reading runs in the background and this returns 202
+        with ``state: running`` (call again). Nothing is written. Owner decision 2026-11-05 22:21 EST.
         """
-        from .sms_sets import census
+        import threading
+        from .sms_sets import NAME, census
         catalog, prefix, base = takeout_catalog(root_id)
-        result = census(catalog.sms_backups(), key_prefix=prefix, opener=vault_opener(base))
-        return {"root_id": root_id, "prefix": prefix, "files": len(result["files"]),
+        rows = catalog.sms_backups()
+        pending = [r for r in rows if ".derived/" not in r["key"] and NAME.match(r["key"].rsplit("/", 1)[-1])
+                   and (r["key"], r.get("size"), r.get("sha1"), r.get("object_version_id")) not in sms_reads]
+        run = sms_census_runs.get(root_id)
+        if pending:
+            if not run or run.get("state") != "running":
+                run = sms_census_runs[root_id] = {"state": "running", "to_read": len(pending)}
+
+                def warm():
+                    try:
+                        census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
+                        run.update(state="finished")
+                    except Exception as exc:  # noqa: BLE001 - reported on the next call
+                        run.update(state="failed", error=f"{type(exc).__name__}: {exc}")
+
+                threading.Thread(target=warm, name="sms-census-" + root_id, daemon=True).start()
+            response.status_code = 202
+            return {"root_id": root_id, "prefix": prefix, "state": run["state"], "to_read": len(pending),
+                    "error": run.get("error")}
+        result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
+        return {"root_id": root_id, "prefix": prefix, "state": "ready", "files": len(result["files"]),
                 "people": sorted(result["people"].values(), key=lambda p: -p["bytes"]), "backups": result["files"]}
 
     @app.post("/api/sms/sets/propose", status_code=202)
@@ -552,7 +575,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         def run():
             try:
                 rows = catalog.sms_backups()
-                result = census(rows, key_prefix=prefix, opener=vault_opener(base))
+                result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
                 report, stats = propose_person(rows, result, person=request.person, key_prefix=prefix,
                                                bucket=catalog.bucket, opener=vault_opener(base),
                                                identity=location_identity(request.root_id, "") + "#sms-sets")
