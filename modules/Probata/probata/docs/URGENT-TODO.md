@@ -25,6 +25,7 @@ _Seeded 2026-08-20 from the fleet audit. Queued per the "mid-task feedback is qu
 
 | # | Item | Impact | Status |
 |---|------|--------|--------|
+| 0 | **Proffer workers point `ANALYSIS_SURREAL_*` at NS `fct` DB `analysis`** (`deploy/proffer-worker.yaml`, `proffer-starter.yaml`, both `-trial` files, 2026-11-05). Owner, 2026-11-05: `fct` must not be attached to the platform; the platform namespaces are `intake`, `analysis` and `evidence` (the newest). Repoint the workers at NS `analysis` and move or retire the `fct`/`analysis` `ctx_*` tables. | Platform analysis writes land in the Family Court Toolkit's namespace | OPEN |
 | 1 | **Docker subnet `192.168.0.0/20` collides with owner's home LAN `192.168.10.0/24`** on ovh-files AND ovh-app. `ip route get 192.168.10.141` on ovh-files resolves to a local docker bridge — the VPS can never reach the home LAN. | Blocks home-LAN subnet routing; latent blackhole | OPEN |
 | 2 | **ovh-files and ovh-app use identical docker subnets** (both 172.17–172.31 + 192.168.0–128). Tailscale can only route one host per CIDR. | Blocks subnet-routing both hosts at once | OPEN |
 | 3 | Fix: set `/etc/docker/daemon.json` `default-address-pools` to a distinct 10.x range per host (neither box has a daemon.json; both run Docker defaults). Requires recreating networks = restart all stacks. | Resolves #1 and #2 | OPEN |
