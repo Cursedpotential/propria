@@ -55,8 +55,8 @@ Nothing from the afternoon's Codex lanes or the overview rebuild (`7ab80cc27`, `
 
 ## Domain review: CS (Container Studio detection, file tree, C2–C4), reported by its session ~20:40 EST
 
-- **Verdict:** not finished. Detection is done and live; everything added after 15:44 is on main and tested but not deployed.
-- **Done and live:** SMS Backup detector (`/containers/ctr_3be472f4…/view` and `/tree` 200, 298 packages); detector fixes 4f433e45, 3d6003be4; test-Accept purge confirmed (404); Takeout part sets C2 (`/takeout/sets` 200: 65 sets, 606 parts); file tree and view; `/health` ready; Stage 2 Sources browsing b55c6a965.
+- **Verdict (Matt, 22:15 EST, overrides the session's own read):** detection and containerization are **still very broken**. The endpoints below answer, but answering is not working detection; the session's "done" claim does not stand. Everything added after 15:44 is also undeployed.
+- **Endpoints that answer live (not proof of correct detection):** SMS Backup detector (`/containers/ctr_3be472f4…/view` and `/tree` 200, 298 packages); detector fixes 4f433e45, 3d6003be4; test-Accept purge confirmed (404); Takeout part sets C2 (`/takeout/sets` 200: 65 sets, 606 parts); file tree and view; `/health` ready; Stage 2 Sources browsing b55c6a965.
 - **On main, not deployed (live 404):** membership commands and manifests 2df9a8a7f (`/membership/proposals/{pkg}`, `/containers/{id}/membership`); rescan proposals 70379e122; placement 8609bac11 + dd8673657 (`/placement/volume`; only the Unity volume registration is live). The Sources UI and membership client (11fd9e0a7, 6237d412d, 2612d71b1, b20546862, a87fd00b0) are held for the owner's design decision; the final candidate 203eb9923 has no pass receipt.
 - **Waiting on Matt:** the C4 si mark DDL for Accept; merging the old generic sms row `ctr_1278ed6f…`, which is still live beside the new one.
 - **Not built:** C5 move, Seal, native consumption of a frozen revision, and adoption commands for rescan deltas.
