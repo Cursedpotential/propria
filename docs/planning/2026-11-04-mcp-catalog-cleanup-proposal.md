@@ -141,7 +141,7 @@ Dangling client pointer (not a ContextForge server any more): `servers/a14b17330
 | Item | Current | Proposed |
 |---|---|---|
 | Contents | 19: memsearch 4, Docstore 2, Superindex 3, plus 10 developer-doc tools | 9: memsearch, Docstore search/get, Superindex (D4) |
-| Superindex | `superindex-messages-search` exists in the local search plugin but not in ContextForge | Register it with the other three (needs its REST tool added) |
+| Superindex | all four lanes registered (`superindex-messages-search` added 2026-11-06, REST tool `6157cc43…`); dedicated host `superindex.mcp.mitechconsult.com` serves them alone (server `c04b80a7…`) | done |
 
 ### dev-docs (upstream doc servers)
 
