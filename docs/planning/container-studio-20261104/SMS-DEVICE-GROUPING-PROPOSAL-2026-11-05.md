@@ -1,8 +1,10 @@
-# SMS Backup & Restore: one container per phone (proposal)
+# SMS Backup & Restore: one container per person (proposal)
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-05. Owner 2026-11-05 22:17 EST (relayed): "all of the SMS Backup and Restore of an
 > individual number from the same device can all go into a container ... the couple from Katrina from her device can go into a
-> different container." Proposal only: nothing has been regrouped, rescanned or merged._
+> different container." 22:21 EST: "same device, same file type, same person: one container. I might have changed my number 4
+> times, but as long as it came from my device, I'm the sender and it's SMS Backup & Restore, that's one container."
+> Proposal only: nothing has been regrouped, rescanned or merged._
 
 ## How the phone was found (read-only, 2026-11-05 ~03:30Z)
 
@@ -13,7 +15,18 @@
   - **Who owns each number:** the contact names saved in each phone (first 8 MB of one backup per phone).
 - Folder names were not used to decide anything.
 
-## Proposed containers
+## Proposed containers (one per person)
+
+| Container | Owner numbers found (each backup's own sent-MMS sender) | vault-v1 files | Only outside vault-v1 |
+|---|---|---|---|
+| Matt Salem, SMS Backup & Restore | +18102594380 (June 2026 on), +18103535467 (2025 to May 2026), +18102959302 (2022) | 119 (26.4 GB) | 29 (35.5 GB) |
+| Katrina Kinzel, SMS Backup & Restore | +18102689630 (Nov 2024, Feb 2025) | 3 (1.8 GB) | 2 (0.0 GB) |
+| Not determined | none found | 2 (0.0 GB) | 5 (0.1 GB) |
+
+Inside each container: one package per counterpart number, calls joined; the person's own numbers are not counterparts. A
+counterpart with two numbers stays two packages (Katrina Kinzel is 8103533592 and 8102959303 in Matt's backups).
+
+## Per phone
 
 | Container (phone) | Whose | vault-v1 files | Only outside vault-v1 |
 |---|---|---|---|
@@ -27,7 +40,7 @@ Outside vault-v1 means `casevault/SourceCorpus/...`, `casevault/Recovered/...` a
 
 ## Questions for the owner
 
-1. Matt's backups come from three numbers. The proposal (owner's words, "from one number") is **A: one container per number**, so three containers for Matt and one for Katrina Kinzel. The alternative is **B: one container for all three of Matt's numbers**.
+1. Answered 22:21 EST: one container per person, across all of that person's numbers.
 2. The files only outside vault-v1 (36 files, 35.6 GB, most of them 8103535467 backups in the SMS quarantine): **A: leave them for the reintroduction plan** (default), or **B: include them in these containers now** (the scan reads them by their B2 key).
 3. The unassigned files: 4 hash-suffixed copies that do not parse as plain XML, a 698-byte test fixture, and two small 2025 call logs with no SMS backup of the same stamp. Default: they stay in a per-folder container with an "unknown phone" finding.
 
