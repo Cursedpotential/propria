@@ -42,3 +42,13 @@ Nothing from the afternoon's Codex lanes or the overview rebuild (`7ab80cc27`, `
   - Keyword ranking re-computes `to_tsvector` on ~3.5k matches (5.7 of 5.85 s). "parenting time" through the Workbench leg took 13–22 s against a 10 s timeout, so it can time out.
   - A scrambled binary chunk ranks #2 for "Katrina Kinzel" (1,901 chunks are >20% non-text). The fix must be content-based: no path/folder filtering (owner, 11:41 EST).
   - `/messages` "Katrina Kinzel" ranks long AI-chat documents above her actual texts.
+
+## Domain review: CC (Catalog / Dremio mode of Sources), reported by its session ~20:45 EST
+
+- **Verdict:** code works and tests pass on main (catalog-mode + studio-intake contracts 21/21, `tsc` clean); not finished.
+- **Live:** `/api/unit-catalog` 200 (total 1), `/api/live/status` studio + catalog "live", `/api/studio/api/health` ready; Catalog mode renders the tree and lists the one ChatGPT unit. The earlier register → appears without reload → open → purge proof (receipt 4) stands.
+- **Not deployed:** 23 web commits after the live `5c2db1612`, including 51af561a3 (open package → Process card), 11fd9e0a7, a87fd00b0 and 7ab80cc27. The live page still says "Back to workspace".
+- **Not built:**
+  - Type folder and container are guessed from the declaration's home key. An accepted but unplaced package shows "Not in the Case Vault yet / No container recorded" even when it has a type and a container (the live ChatGPT unit is an example). The plan says to read the C4 accepted-container record.
+  - Lineage is incomplete: the original vault/v1 path and version use field names no code writes, there are no processing-run IDs, and wiki/label writes have no routes.
+- **Broken next door:** preview and raw for `b2://` member URIs return 403 (Intake / Container Studio side).
