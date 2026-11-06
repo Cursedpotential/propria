@@ -80,3 +80,26 @@ Nothing from the afternoon's Codex lanes or the overview rebuild (`7ab80cc27`, `
 - **Test environment:** test_intake_mount's version gate fails in the desktop uv venv (FastAPI 0.136.3 against 0.141.1 in requirements.txt). The devbox passes 20/20 (BE2-BOOT-GATE).
 - **Answer to its question:** unit `206f286e-73be-5f6b-ab8f-81635e1b0f7d` is **real**: Matt's ChatGPT export (`casevault.ai_chat_intake.original_mattsalem85`, pinned B2 original, 23 conversations). It is not test data. Do not purge it.
 - **Open for Matt:** take `/workspaces` off the Superindex now?
+
+## Domain review: BE (one Probata backend, CP steps 2–4), reported by its session ~20:50 EST
+
+- **Verdict:** mostly done and live; not finished.
+- **Done and live:**
+  - The Workbench is served by the Platform API (rz41 at `5c2db1612`).
+  - SurrealDB SDK 3.0 is in the image.
+  - The Intake routes are moved onto the Platform API, which refuses requests without identity and returns 200 when signed (test_intake_mount 10 passed).
+  - The Superindex copies of those routes return 404.
+  - proffer-worker at `fd69a09b5` points at :9071.
+  - The purge route with its cascade: the test Accept is fully gone (unit, B2 and CS container).
+  - `/workspaces` calls Intake in-process.
+  - The duplicate-key deploy guard is live.
+- **Not done:**
+  - The CaseBible context leg is deployed and reports itself configured, but no live keyword or hybrid query has been run through it (`live_verified: false`).
+  - **Opening a real workspace returns 503 "Shared source placement is not configured"** from the Go proffer starter: placement was made opt-in in 35140b6ed and its settings don't exist yet.
+  - `/workspaces` (waiting on a log watch) and `/surrealfs-dav` (still read by the Unity trial) are still on the Superindex.
+  - The proffer-worker repoint has never been observed on a real package or SBV run.
+  - uv.lock (FastAPI 0.136.3) and requirements.txt (0.141.1) disagree; owner decision.
+- **Failing tests (nothing failing live):**
+  - The DuckDB pin test expects `==2.0.0`; 99c72aa41 changed it to `>=2.0.0`.
+  - Intake test_package_process: 2 of 49 fail. A started-package route returns 503 where 202 is expected, and the DuckDB template-format set lacks `bracketed_message_transcript_v1`; environment or code is undetermined, and these routes now run in the Platform API.
+  - test_proffer_deploy_contract: 3 fail with `KeyError CASEBIBLE_R2_CONFIG_PATH`; already routed.
