@@ -171,6 +171,12 @@ class TakeoutSetRequest(BaseModel):
     set: str = Field(pattern=r"^\d{8}T\d{6}Z(?:-\d+)?$")
 
 
+class SmsSetRequest(BaseModel):
+    """Propose one person's SMS Backup & Restore container (sms_sets.py), from the whole root."""
+    root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
+    person: str = Field(min_length=1, max_length=300)
+
+
 class TriageRequest(BaseModel):
     package_ids: list[str] = Field(min_length=1, max_length=500)
     action: Literal["keep", "exclude", "review", "priority", "pending"]
@@ -499,6 +505,76 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return {"containers": len(report.containers), "packages": len(report.packages),
                 "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
                 "source_label": label, "container_ids": [c.id for c in report.containers], "stats": stats}
+
+    def vault_opener(base: Path):
+        """An opener for a path relative to a root's mount folder that refuses to leave it."""
+        def opener(rel: str):
+            path = base.joinpath(*rel.split("/")).resolve()
+            if path != base and not path.is_relative_to(base):
+                raise PermissionError("Catalog path leaves the vault mount: " + rel)
+            return open(path, "rb")
+        return opener
+
+    sms_jobs: dict[str, dict] = {}
+
+    @app.get("/api/sms/sets")
+    def sms_sets(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
+        """Every SMS Backup & Restore file under a root grouped by person, with each file's owner and how it was found.
+
+        The file list comes from the Superindex; each backup's owner is read from its own fields on the read-only
+        vault mount (at most 16 MB of an sms backup, the whole of a calls backup). Nothing is written. The owner checks
+        the grouping, then proposes a person with POST /api/sms/sets/propose. Owner decision 2026-11-05 22:21 EST.
+        """
+        from .sms_sets import census
+        catalog, prefix, base = takeout_catalog(root_id)
+        result = census(catalog.sms_backups(), key_prefix=prefix, opener=vault_opener(base))
+        return {"root_id": root_id, "prefix": prefix, "files": len(result["files"]),
+                "people": sorted(result["people"].values(), key=lambda p: -p["bytes"]), "backups": result["files"]}
+
+    @app.post("/api/sms/sets/propose", status_code=202)
+    def sms_set_propose(request: SmsSetRequest):
+        """Build one person's SMS Backup & Restore container in the background: every backup of theirs from every folder.
+
+        Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reads the census again, then
+        the SMS Backup detector streams each of the person's backups once (tens of GB can take many minutes). One
+        package per counterpart number, calls joined. Side effect: writes cs_* rows; never moves or changes a source.
+        The container ID is the same each time the person is proposed. Jobs live in this process only.
+        """
+        import threading
+        import uuid
+        from datetime import datetime, timezone
+        from .sms_sets import census, propose_person
+        catalog, prefix, base = takeout_catalog(request.root_id)
+        job_id = uuid.uuid4().hex[:16]
+        job = sms_jobs[job_id] = {"id": job_id, "person": request.person, "root_id": request.root_id,
+                                  "state": "running", "started_at": datetime.now(timezone.utc).isoformat()}
+
+        def run():
+            try:
+                rows = catalog.sms_backups()
+                result = census(rows, key_prefix=prefix, opener=vault_opener(base))
+                report, stats = propose_person(rows, result, person=request.person, key_prefix=prefix,
+                                               bucket=catalog.bucket, opener=vault_opener(base),
+                                               identity=location_identity(request.root_id, "") + "#sms-sets")
+                label = f"si:{request.root_id} SMS Backup & Restore {request.person}"
+                outcome = available().save_report(report, source_label=label)
+                job.update(state="finished", persisted=outcome, source_label=label, stats=stats,
+                           containers=len(report.containers), packages=len(report.packages),
+                           unresolved=len(report.unresolved), container_ids=[c.id for c in report.containers])
+            except KeyError:
+                job.update(state="failed", error=f"No SMS Backup & Restore files for {request.person!r} under {prefix}")
+            except Exception as exc:  # the job reports every failure; nothing is half-written silently
+                job.update(state="failed", error=f"{type(exc).__name__}: {exc}")
+
+        threading.Thread(target=run, name="sms-set-" + job_id, daemon=True).start()
+        return job
+
+    @app.get("/api/sms/sets/jobs/{job_id}")
+    def sms_set_job(job_id: str):
+        """The state of one SMS set proposal job (running, finished with its container, or failed with the reason)."""
+        if job_id not in sms_jobs:
+            raise HTTPException(404, detail="No such SMS set job in this process (jobs end with a restart)")
+        return sms_jobs[job_id]
 
     @app.post("/api/reassemble")
     def reassemble_scope(request: ReassembleRequest):

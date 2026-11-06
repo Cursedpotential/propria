@@ -1,0 +1,8 @@
+{
+  "_byline": "Claude Code · Opus 5.5 · 2026-11-05",
+  "_source": "Owner 2026-11-05 22:21 EST: one SMS Backup & Restore container per person, across all of their numbers. Each number is the sender of that phone's own sent MMS; whose number it is comes from the contact names saved in each phone (docs/planning/container-studio-20261104/SMS-DEVICE-GROUPING-PROPOSAL-2026-11-05.md). Edit this file to add a number or a person.",
+  "people": {
+    "Matt Salem": ["+18102594380", "+18103535467", "+18102959302"],
+    "Katrina Kinzel": ["+18102689630"]
+  }
+}

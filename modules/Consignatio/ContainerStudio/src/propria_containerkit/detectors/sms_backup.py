@@ -246,7 +246,8 @@ class SmsBackupDetector:
             return [], issues + [{'code': 'no_sms_backup_xml', 'container_id': container.id}]
 
         groups: dict[frozenset, _Group] = defaultdict(_Group)
-        owners: set[str] = set()
+        # A per-person container (sms_sets.py) names every number of its person; they are owners, never counterparts.
+        owners: set[str] = set(container.metadata.get('sms_owner_numbers') or [])
         records = {}
         for path in backups:
             records[path] = self._stream(path, reader, groups, owners, issues)

@@ -33,7 +33,7 @@ propria-container-kit = "propria_containerkit.cli:main"
 "propria_containerkit.providers.facebook_meta" = ["plugin.json", "README.md"]
 "propria_containerkit.providers.google_takeout" = ["plugin.json", "README.md"]
 "propria_containerkit.providers.ai_chat" = ["plugin.json", "README.md"]
-"propria_containerkit.providers.sms_backup" = ["plugin.json", "README.md"]
+"propria_containerkit.providers.sms_backup" = ["plugin.json", "README.md", "people.json"]
 "propria_containerkit.providers.generic_unknown" = ["plugin.json", "README.md"]
 
 [tool.setuptools.packages.find]

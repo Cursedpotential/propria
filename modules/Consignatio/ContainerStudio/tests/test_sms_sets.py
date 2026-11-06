@@ -1,0 +1,106 @@
+"""SMS Backup & Restore sets: one container per person across folders (owner 2026-11-05 22:21 EST).
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-05_
+
+Fixtures follow the vault: Matt Salem's backups from two of his numbers in two folders, a calls log matched by stamp and
+one by shared records, Katrina Kinzel's phone backup, and a phone whose number is not in the people map.
+"""
+from __future__ import annotations
+
+from propria_containerkit.sms_sets import census, propose_person
+
+PEOPLE = {"Matt Salem": ["+18102594380", "+18103535467"], "Katrina Kinzel": ["+18102689630"]}
+PREFIX = "consignatio/vault/v1/"
+
+
+def _sms(owner, other, body, date):
+    return f"""<smses count="2">
+  <sms address="{other}" contact_name="Katrina" date="{date}" type="1" body="{body}"/>
+  <mms date="{date + 1000}" msg_box="2" address="{other}">
+    <parts><part ct="text/plain" text="photo"/></parts>
+    <addrs><addr address="{owner}" type="137"/><addr address="{other}" type="151"/></addrs>
+  </mms>
+</smses>"""
+
+
+CALLS_A = """<calls count="2"><call number="+18103533592" date="1700000400000" type="1" duration="5"/>
+<call number="+18108695919" date="1700000500000" type="2" duration="9"/></calls>"""
+CALLS_B = """<calls count="3"><call number="+18103533592" date="1700000400000" type="1" duration="5"/>
+<call number="+18108695919" date="1700000500000" type="2" duration="9"/>
+<call number="+18108695919" date="1700000600000" type="1" duration="2"/></calls>"""
+
+FILES = {
+    "sms/sms-20260609173028.xml": _sms("+18102594380", "+18103533592", "new phone", 1780000000000),
+    "sms/calls-20260609173028.xml": CALLS_A,
+    "Court & Legal Project/Archive/sms-20251102230302.xml": _sms("+18103535467", "+18103533592", "old phone", 1760000000000),
+    "moved/Evidence/calls-20251105000000.xml": CALLS_B,
+    "Evidence/Call data/SMS Backup & Restore Data/sms-20250218025955.xml": _sms("+18102689630", "+18102959302", "hi", 1739000000000),
+    "other/sms-20240101000000.xml": _sms("+13135550100", "+18108695919", "who", 1704000000000),
+    "sms/sms-20260609173028.xml.derived/threads/8103533592.0001.ndjson": "{}\n",
+}
+
+
+def _vault(tmp_path):
+    rows = []
+    for rel, text in FILES.items():
+        path = tmp_path.joinpath(*rel.split("/"))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        rows.append({"key": PREFIX + rel, "size": len(text.encode()), "sha1": None, "object_version_id": None})
+
+    def opener(rel):
+        return open(tmp_path.joinpath(*rel.split("/")), "rb")
+    return sorted(rows, key=lambda r: r["key"]), opener
+
+
+def test_census_groups_by_person_across_numbers_and_folders(tmp_path):
+    rows, opener = _vault(tmp_path)
+    result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
+    people = result["people"]
+    assert set(people) == {"Matt Salem", "Katrina Kinzel", "Owner +13135550100"}
+    matt = people["Matt Salem"]
+    assert matt["numbers"] == ["+18102594380", "+18103535467"] and matt["files"] == 4
+    assert len(matt["folders"]) == 3
+    how = {f["path"]: f["how"] for f in result["files"]}
+    assert how["sms/calls-20260609173028.xml"] == "same stamp as an sms backup of that phone"
+    assert how["moved/Evidence/calls-20251105000000.xml"].startswith("call records shared with")
+    assert people["Owner +13135550100"]["in_people_map"] is False
+    assert not any(".derived/" in f["path"] for f in result["files"])
+
+
+def test_person_container_keeps_own_numbers_out_of_counterparts(tmp_path):
+    rows, opener = _vault(tmp_path)
+    result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
+    report, stats = propose_person(rows, result, person="Matt Salem", key_prefix=PREFIX, bucket="salem-data",
+                                   opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
+    (container,) = report.containers
+    assert container.provider == "sms_backup" and container.export_key == "Matt Salem"
+    assert container.metadata["sms_owner_numbers"] == ["+18102594380", "+18103535467"]
+    keys = {p.group_key for p in report.packages}
+    # Katrina from both of Matt's phones is one package; Matt's own numbers never appear as counterparts.
+    assert keys == {"+18103533592", "+18108695919"}
+    katrina = next(p for p in report.packages if p.group_key == "+18103533592")
+    assert katrina.stats["sms"] == 2 and katrina.stats["mms"] == 2 and katrina.stats["calls"] == 2
+    assert any(m.role == "derived_thread_ndjson" for m in katrina.members)
+    assert stats["files"] == 4 and stats["derived"] == 1
+    assert any(u["code"] == "sms_backup_person_set" for u in report.unresolved)
+    again, _ = propose_person(rows, result, person="Matt Salem", key_prefix=PREFIX, bucket="salem-data",
+                              opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
+    assert again.containers[0].id == container.id
+
+
+def test_katrina_container_keeps_matt_as_her_counterpart(tmp_path):
+    rows, opener = _vault(tmp_path)
+    result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
+    report, _ = propose_person(rows, result, person="Katrina Kinzel", key_prefix=PREFIX, bucket="salem-data",
+                               opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
+    assert [p.group_key for p in report.packages] == ["+18102959302"]
+
+
+def test_unknown_owner_number_is_flagged(tmp_path):
+    rows, opener = _vault(tmp_path)
+    result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
+    report, _ = propose_person(rows, result, person="Owner +13135550100", key_prefix=PREFIX, bucket="salem-data",
+                               opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
+    assert report.containers[0].confidence == "candidate"
+    assert any(u["code"] == "owner_not_in_people_map" for u in report.unresolved)

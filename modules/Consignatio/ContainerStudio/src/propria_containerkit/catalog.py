@@ -295,6 +295,30 @@ class SuperindexCatalog:
             raise RuntimeError(f"More than {limit} takeout-* objects under {self.key_prefix}; raise the limit")
         return rows
 
+    SMS_BACKUP_SQL = (
+        "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id FROM si.si_catalog_current"
+        " WHERE bucket = %(bucket)s AND key >= %(lo)s AND key < %(hi)s"
+        " AND lower(key COLLATE \"default\") ~ '(^|/)(sms|calls)-[0-9]{8,}[^/]*\\.xml(\\.derived/.*)?$'"
+        " ORDER BY key LIMIT %(limit)s"
+    )
+
+    def sms_backups(self, *, limit: int = 50_000) -> list[dict]:
+        """Every SMS Backup & Restore file (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``) under this reader's prefix,
+        plus the engine's ``<xml>.derived/`` output beside each one.
+
+        Output: [{key, size, modtime, sha1, md5, object_version_id}]. One read-only query over the prefix range; no
+        object bytes are read. Raises RuntimeError when the limit is reached, so a census is never silently partial.
+        Byline: Claude Code · Opus 5.5 · 2026-11-05 (owner 22:21 EST: one SMS container per person).
+        """
+        import psycopg
+        from psycopg.rows import dict_row
+        params = {"bucket": self.bucket, "lo": self.key_prefix, "hi": self.upper_bound(self.key_prefix), "limit": limit}
+        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
+            rows = list(conn.execute(self.SMS_BACKUP_SQL, params))
+        if len(rows) >= limit:
+            raise RuntimeError(f"More than {limit} SMS Backup & Restore objects under {self.key_prefix}; raise the limit")
+        return rows
+
     def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
         """Page through the prefix by key; never claims the listing is newer than its inventory."""
         try:
