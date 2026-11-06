@@ -52,3 +52,13 @@ Nothing from the afternoon's Codex lanes or the overview rebuild (`7ab80cc27`, `
   - Type folder and container are guessed from the declaration's home key. An accepted but unplaced package shows "Not in the Case Vault yet / No container recorded" even when it has a type and a container (the live ChatGPT unit is an example). The plan says to read the C4 accepted-container record.
   - Lineage is incomplete: the original vault/v1 path and version use field names no code writes, there are no processing-run IDs, and wiki/label writes have no routes.
 - **Broken next door:** preview and raw for `b2://` member URIs return 403 (Intake / Container Studio side).
+
+## Domain review: CS (Container Studio detection, file tree, C2–C4), reported by its session ~20:40 EST
+
+- **Verdict:** not finished. Detection is done and live; everything added after 15:44 is on main and tested but not deployed.
+- **Done and live:** SMS Backup detector (`/containers/ctr_3be472f4…/view` and `/tree` 200, 298 packages); detector fixes 4f433e45, 3d6003be4; test-Accept purge confirmed (404); Takeout part sets C2 (`/takeout/sets` 200: 65 sets, 606 parts); file tree and view; `/health` ready; Stage 2 Sources browsing b55c6a965.
+- **On main, not deployed (live 404):** membership commands and manifests 2df9a8a7f (`/membership/proposals/{pkg}`, `/containers/{id}/membership`); rescan proposals 70379e122; placement 8609bac11 + dd8673657 (`/placement/volume`; only the Unity volume registration is live). The Sources UI and membership client (11fd9e0a7, 6237d412d, 2612d71b1, b20546862, a87fd00b0) are held for the owner's design decision; the final candidate 203eb9923 has no pass receipt.
+- **Waiting on Matt:** the C4 si mark DDL for Accept; merging the old generic sms row `ctr_1278ed6f…`, which is still live beside the new one.
+- **Not built:** C5 move, Seal, native consumption of a frozen revision, and adoption commands for rescan deltas.
+- **Tests (clean worktree, desktop):** 223 passed, 22 errors. All 22 are embedded-SurrealDB tests that pin surrealdb 3.0.0b10; the desktop has 3.0.0b8, so this is environment only and was not re-run on the VPS. Codex receipts claim 47 placement and 28 rescan tests passed on the ovh-files devbox.
+- **Broken:** nothing in the deployed code. The SMS detector commit is on main twice (b42cf758d and f4e163c94, identical; harmless).
