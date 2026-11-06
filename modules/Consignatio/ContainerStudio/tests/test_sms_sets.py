@@ -36,6 +36,8 @@ FILES = {
     "moved/Evidence/calls-20251105000000.xml": CALLS_B,
     "Evidence/Call data/SMS Backup & Restore Data/sms-20250218025955.xml": _sms("+18102689630", "+18102959302", "hi", 1739000000000),
     "other/sms-20240101000000.xml": _sms("+13135550100", "+18108695919", "who", 1704000000000),
+    "a/calls-20250625003455.xml": '<calls count="1"><call number="+15550001111" date="1" type="1" duration="1"/></calls>',
+    "b/calls-20250703043408.xml": '<calls count="1"><call number="+15550002222" date="2" type="1" duration="1"/></calls>',
     "sms/sms-20260609173028.xml.derived/threads/8103533592.0001.ndjson": "{}\n",
 }
 
@@ -57,7 +59,8 @@ def test_census_groups_by_person_across_numbers_and_folders(tmp_path):
     rows, opener = _vault(tmp_path)
     result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
     people = result["people"]
-    assert set(people) == {"Matt Salem", "Katrina Kinzel", "Owner +13135550100"}
+    assert set(people) == {"Matt Salem", "Katrina Kinzel", "Owner +13135550100", "Owner not determined"}
+    assert people["Owner not determined"]["files"] == 2 and len(people["Owner not determined"]["folders"]) == 2
     matt = people["Matt Salem"]
     assert matt["numbers"] == ["+18102594380", "+18103535467"] and matt["files"] == 4
     assert len(matt["folders"]) == 3
@@ -104,3 +107,12 @@ def test_unknown_owner_number_is_flagged(tmp_path):
                                opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
     assert report.containers[0].confidence == "candidate"
     assert any(u["code"] == "owner_not_in_people_map" for u in report.unresolved)
+
+
+def test_undetermined_backups_share_one_staging_container(tmp_path):
+    rows, opener = _vault(tmp_path)
+    result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
+    report, stats = propose_person(rows, result, person="Owner not determined", key_prefix=PREFIX, bucket="salem-data",
+                                   opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
+    assert len(report.containers) == 1 and stats["files"] == 2
+    assert any(u["code"] == "unknown_owner" for u in report.unresolved)

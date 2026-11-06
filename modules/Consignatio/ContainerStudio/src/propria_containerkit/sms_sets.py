@@ -11,7 +11,7 @@ How a backup's owner is found, from the file itself (folder names never decide):
   with the phone whose call log shares at least half of its records.
 * **sms-*.xml with no sent MMS in the head**: the calls backup of the same stamp.
 * A number becomes a person through ``providers/sms_backup/people.json``. A number not in that file is its own person,
-  ``Owner +1…``, with a finding. A backup whose owner is not found goes to ``Owner not determined (<folder>)``.
+  ``Owner +1…``, with a finding. A backup whose owner is not found goes to one staging container, ``Owner not determined``.
 
 The detector (detectors/sms_backup.py) then makes one package per counterpart number, calls joined; every number of the
 person is the owner's, never a counterpart. Nothing is written to a source.
@@ -36,6 +36,7 @@ from .reader import SourceReader
 from .reassembly import CatalogStorage
 
 HEAD = 16 * 1024 * 1024
+UNDETERMINED = "Owner not determined"  # one staging container for every backup whose owner is not found (2026-11-05)
 NAME = re.compile(r"^(sms|calls)-(\d{14})[^/]*\.xml$", re.IGNORECASE)
 Opener = Callable[[str], contextlib.AbstractContextManager[BinaryIO]]
 
@@ -151,7 +152,7 @@ def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener
         if f["owner"]:
             f["person"] = person_of.get(f["owner"]) or "Owner " + f["owner"]
         else:
-            f["person"] = f"Owner not determined ({PurePosixPath(f['path']).parent!s})"
+            f["person"] = UNDETERMINED
         entry = summary.setdefault(f["person"], {"person": f["person"], "numbers": set(), "files": 0, "bytes": 0,
                                                  "folders": set(), "in_people_map": f["person"] in people})
         if f["owner"]:
@@ -207,7 +208,11 @@ def propose_person(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, 
                                                for f in result["files"] if f["person"] == person],
         "detail": f"{len(paths)} SMS Backup & Restore files from {len(entry['folders'])} folder(s), owner numbers "
                   f"{', '.join(numbers) or 'not found'}."})
-    if not entry["in_people_map"]:
+    if person == UNDETERMINED:
+        report.unresolved.append({"code": "unknown_owner", "container_id": container.id,
+                                  "detail": "No sent MMS and no matching backup run names the phone these backups came "
+                                            "from; the owner says whose they are."})
+    elif not entry["in_people_map"]:
         report.unresolved.append({"code": "owner_not_in_people_map", "container_id": container.id, "person": person,
                                   "detail": "This owner number is not in providers/sms_backup/people.json; "
                                             "the owner says whose it is."})

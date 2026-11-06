@@ -21,10 +21,13 @@
 |---|---|---|---|
 | Matt Salem, SMS Backup & Restore | +18102594380 (June 2026 on), +18103535467 (2025 to May 2026), +18102959302 (2022) | 119 (26.4 GB) | 29 (35.5 GB) |
 | Katrina Kinzel, SMS Backup & Restore | +18102689630 (Nov 2024, Feb 2025) | 3 (1.8 GB) | 2 (0.0 GB) |
-| Not determined | none found | 2 (0.0 GB) | 5 (0.1 GB) |
+| Owner not determined (staging) | none found | 2 (0.0 GB) | 5 (0.1 GB) |
 
 Inside each container: one package per counterpart number, calls joined; the person's own numbers are not counterparts. A
 counterpart with two numbers stays two packages (Katrina Kinzel is 8103533592 and 8102959303 in Matt's backups).
+
+Built in 57245638e (`sms_sets.py`, `providers/sms_backup/people.json`): `GET /api/sms/sets` lists the grouping read-only;
+`POST /api/sms/sets/propose {"person": ...}` builds one container in a background job (`GET /api/sms/sets/jobs/{id}`).
 
 ## Per phone
 
@@ -41,8 +44,8 @@ Outside vault-v1 means `casevault/SourceCorpus/...`, `casevault/Recovered/...` a
 ## Questions for the owner
 
 1. Answered 22:21 EST: one container per person, across all of that person's numbers.
-2. The files only outside vault-v1 (36 files, 35.6 GB, most of them 8103535467 backups in the SMS quarantine): **A: leave them for the reintroduction plan** (default), or **B: include them in these containers now** (the scan reads them by their B2 key).
-3. The unassigned files: 4 hash-suffixed copies that do not parse as plain XML, a 698-byte test fixture, and two small 2025 call logs with no SMS backup of the same stamp. Default: they stay in a per-folder container with an "unknown phone" finding.
+2. The files only outside vault-v1 (36 files, 35.6 GB, mostly the SMS quarantine) belong to their person: 29 to Matt Salem, 2 to Katrina Kinzel, 5 not determined (orchestrator 23:22 EST, owner rule: folders never decide what counts). They join those containers under the quarantine reintroduction plan the owner signs off (counts, sizes, source to destination).
+3. The undetermined files (4 hash-suffixed copies that do not parse as plain XML, a 698-byte test fixture, two small 2025 call logs with no SMS backup of the same stamp) go to one staging container, "Owner not determined", with an `unknown_owner` finding (orchestrator 23:22 EST).
 
 ## +18102594380: Matt Salem, current phone, June 2026 on
 
