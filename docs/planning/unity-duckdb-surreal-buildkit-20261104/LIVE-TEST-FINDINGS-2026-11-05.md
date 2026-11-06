@@ -1,0 +1,35 @@
+# Live Workbench test findings — 2026-11-05 20:30 EST
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-05. Read-only pass against the live Workbench (`https://workbench.tilapia-skilift.ts.net`), no Stage/Accept/Process clicks, no data writes._
+
+## What is live versus main
+
+| App | Live commit | origin/main ahead by |
+|---|---|---|
+| propria-platform-api (rz41, serves the Workbench UI and API) | `5c2db1612` (deployed 15:44 EST) | 56 commits; 64 files, +7,488 lines in server/workbench/ContainerStudio |
+| superindex (Python worker) | `8a34435d3` (14:52) | 63 commits; 17 files, +1,850 lines in Intake backend + engine |
+| proffer-worker (Go) | `8a34435d3` (14:47) | same |
+
+Nothing from the afternoon's Codex lanes or the overview rebuild (`7ab80cc27`, `de33f9fda`) is live. Every "done" claim today stops at commit or VPS-snapshot level.
+
+## Breakages found on the live site
+
+1. **`/knowledge` renders a blank light-colored page.** All APIs it calls answer 200 (`/api/matters` in ~470 ms), so this is a front-end crash, and it ignores the dark theme.
+2. **`/case` stays on "Reading the registry…".** `/api/case-identity` answers 200 in ~1 s with the right matter (Salem v. Kinzel, 2025-53985-DC), so the page never consumes the response. It also still sends `mode=LIVE`, although Dev/Live mode was removed 2026-10-31.
+3. **Search & Read in the workspace rail drops you into the old Probata shell** (`/read`, blue-gray, different sidebar: Workspace / Sources / Activity / Library & Review / Case). It shows "No ingested category placements are available", while `/api/context/categories` returns an empty list even though one ChatGPT export was processed and is cataloged.
+4. **Activity shows "No imports".** `/api/proffer/operations` returns `items: []`, but the native ChatGPT export (23 conversations, 658 nodes) was run today. Either that run is not recorded as an operation or the list reads a different store.
+5. **Knowledge review is down:** `/api/knowledge-review/inbox` → 503 "knowledge review owner identity is not configured" (missing env setting on rz41).
+6. **The native ChatGPT reader API is not live:** `/api/context/native-chatgpt/{unit}/conversations` → 404; without `/api`, 403 "Send the X-Propria-Subject header". The Context reader work (Codex S02) needs the 56-commit deploy.
+7. **Container Studio live stream is not live:** `/api/studio/api/live` → 404 (the reconnect/refresh work is undeployed).
+8. **`/api/proffer/workspace/units` → 405** on GET; something in the old UI still calls it.
+9. **The workspace rail does not change the URL** on the live build (every module stays at `/workspace`), so refresh and the back button lose the place. Fixed on main by the Codex shell work; not deployed.
+10. **Expanded Sources layout (Matt's 19:57 screenshot):** the Organize pane on the right overflows: long names wrap with large vertical gaps, a horizontal scrollbar appears, and the kind labels (`human_conversation`, `ai_conversation`) wrap across lines. The listing columns (Select / Name / Kind / Bytes) leave Name centered in a very wide column, and Bytes shows only dashes for folders. The pane is still unstyled to the reference.
+
+## Catalog reality check
+
+- `/api/unit-catalog` total is **1** (the ChatGPT export, category `ai-chats`); `/api/studio/api/containers` lists 58 working containers. Everything else is pre-intake.
+
+## Not yet tested
+
+- Sources Stage → Accept → reload (writes; needs Matt's say-so).
+- Timeline, Graph, Claims modules beyond their headings (they render placeholders).
