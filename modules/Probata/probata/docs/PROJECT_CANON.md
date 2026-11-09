@@ -21,6 +21,12 @@
 > or database-extension installation is certified by this edit._
 >
 > [Reconciliation sources and validation boundary](../../../../docs/ARCHITECTURE-REFERENCE-RECONCILIATION-2026-10-17.md).
+>
+> **Stores, catalog and models updated 2026-11-09** (Claude Code · Opus 5.5) to the owner's rulings of
+> 2026-10-30 to 2026-11-09: the Propria root `AGENTS.md` (Product ownership: Stores, Catalog and index,
+> Data boundary) and the Engram decision records of 2026-11-09. Weaviate is retired for the platform,
+> Neo4j is dead, the vector home is SurrealDB, all catalogs and searching move to Unity Catalog, and
+> model calls go through LiteLLM. Where this file and the root disagree, the root wins.
 
 ## 0. Document Contract (ONE of each — read this to know what's authoritative)
 
@@ -111,7 +117,7 @@ durable product is a **multi-surface tool-platform GATEWAY** — it **serves** i
 own tools, **consumes** external tools, and **routes/proxies** between them, exposed
 across supported MCP/API clients. The evidence/analysis/legal arc is the first
 domain application of that tool platform. ContextForge owns MCP federation;
-Portkey owns model routing; Temporal and n8n own their distinct execution roles.
+the LiteLLM proxy owns model routing; Temporal and n8n own their distinct execution roles.
 Retired runtimes and donor implementations do not regain authority through this vision.
 
 
@@ -148,9 +154,9 @@ downstream review of an extracted proposal.
 | Source or output | Accepted route |
 |---|---|
 | Human SMS and telephone transcripts | Preserve complete records and their distinct existing normalized shapes; retain source fields and provenance. |
-| AI conversations | Keep bodies/messages outside PostgreSQL and outside human-SMS normalization. Extract coherent Chonkie neural topic chunks for Weaviate, with conversation/package identity, native turns, offsets and ordering. |
+| AI conversations | Keep bodies/messages outside PostgreSQL and outside human-SMS normalization. Extract coherent Chonkie topic chunks into SurrealDB (chunks and vectors), with conversation/package identity, native turns, offsets and ordering. |
 | Other context | Prefer existing DuckDB extraction/templates where supported; non-messaging content need not be duplicated into a general-purpose PG text table (D-158). |
-| Metadata and processing state | PostgreSQL retains source/package identities, provenance, locators, attempt and template references, decisions, projection coordinates and receipts. |
+| Metadata and processing state | Catalog identity (source/package identities, provenance, locators) moves to Unity Catalog with the rest of the catalogs (owner, 2026-11-08; not started; today the Superindex in PostgreSQL `si`). PostgreSQL keeps process journaling: runs, attempts, status and receipts. |
 | Complete created works | Retain actual files with their original package and exported data in the existing Case Vault hierarchy; catalog metadata and locators so they can be reopened. |
 | Analysis proposals | Preserve source-grounded entities, events, statements, relationships and other candidates. Selected Surreal materialization follows the existing downstream review contract. |
 
@@ -179,21 +185,20 @@ four-box table is not a deployment inventory.
 
 | Component | Accepted responsibility and source |
 |---|---|
-| PostgreSQL 18 | Canonical relational/JSON state, normalized messaging, metadata, lineage, governance and receipts; D-080, D-158 and the October 8 context scope. |
-| pg_duckdb, PostGIS, pgvector | The PostgreSQL deployment image configures these extensions. pg_duckdb runs DuckDB inside PG; it is not a second canonical database. See ADR-0013, D-080, and [the PostgreSQL Dockerfile](../deploy/docker/postgres/Dockerfile). Source configuration alone does not prove an extension is installed in a particular live database. |
-| Weaviate | Governed semantic/hybrid context search and retrieval projections; ADR-0040, D-080/D-158 and current context-processing decisions. |
-| Neo4j/DozerDB | Independent Semantica and SAT-RAG graph projections, with `evidence` and `sat-temporal` scope; D-093/D-106. Graphiti retirement does not retire Neo4j. |
-| SurrealDB | Governed temporal aggregation, walks and analysis; D-073/D-080/D-107/D-151. Separate Docstore, Intake and legal-library uses retain their own ownership. |
+| SurrealDB | The data: native records, normalized messages, attachments, chunks, vectors (the vector home, owner 2026-11-09), graph, corrections, extracted results and evidence (SurrealDB-only, empty until the owner flags something); derived works in SurrealFS, belonging to the container's volume. Also governed temporal aggregation, walks and analysis (D-073/D-080/D-151). Separate Docstore, Intake and legal-library uses retain their own ownership. |
+| Unity Catalog | All catalogs and searching move here (owner, 2026-11-08/09): one index, search as a function over it, Delta tables, a managed volume per container and the whole B2 drive as the external volume. Not started on 2026-11-09; until then the Superindex catalog stays in PostgreSQL `si`. |
+| PostgreSQL 18 | Process and metadata journaling: processing runs, status, move and verification receipts (owner, 2026-10-30, 2026-11-04). Vectors do not go here. |
+| DuckDB | A separate DuckDB 2.0 server for ELT and analysis (owner, 2026-10-31). |
+| Weaviate, Neo4j | Weaviate is retired for the platform (whether the Superindex keeps its Weaviate data is undecided); Neo4j is dead. No new work routes to either (owner, 2026-10-31, 2026-11-09). |
 | Temporal + n8n + Go | Durable execution, visual integration and bounded tool invocation as described in §2; D-107/D-130 and October 8. |
 | LlamaIndex + LangGraph | Accepted retrieval/indexing, stitching, SAT extraction and bounded assembly/state-machine roles; D-143/D-144. They consume canonical truth and produce derived results. |
-| ContextForge + Portkey | MCP federation and model/embedding/reranking routing respectively; D-107 and ADR-0042. |
+| ContextForge + LiteLLM | MCP federation, and model routing through the LiteLLM proxy on the server (owner, 2026-10-31; primary model `nvidia/nemotron-3-ultra-550b-a55b`, 2026-11-05). |
 | Coolify | Existing VPS application build/deployment plane, from the monorepo/module configuration; root deployment contract. |
 | Object storage / Case Vault | Complete retained originals and created works at their current governed locations; use current source locators and configuration. |
 | Docstore | CocoIndex/NIM/SurrealDB documentation retrieval; its DuckDB presentation role is separate from PostgreSQL's pg_duckdb role. |
 
-Milvus has a separate current memsearch use. Retiring its old platform-wide vector
-role is not authority to remove the memsearch store. Likewise, local/provisional
-SQLite use in a particular app is not a platform-wide storage decision.
+Milvus serves the shared memsearch agent memory only. Local/provisional SQLite use
+in a particular app is not a platform-wide storage decision.
 
 The October 11 scope correction records existing conversation-projection source
 routes; their code presence is separate from live acceptance. Custody-analysis
@@ -209,14 +214,15 @@ replace the old contradictory assertions in this section.
 | Concern | Current ruling | Authority |
 |---|---|---|
 | Graphiti | Retired; no live lane, required baseline, bake-off gate or replacement-store prerequisite. | D-070/D-095 |
-| AgentOS / Agno | AgentOS retired. Agno may remain only as the disabled bounded atomic-agent library adapter until a task contract enables it. | D-107 |
-| SurrealDB | Accepted analytical/temporal engine. Only the legacy Agno operational adapter was retired. | D-073/D-080/D-107/D-151 |
+| AgentOS / Agno | Both retired. | D-107; owner, 2026-10-31 |
+| SurrealDB | The data, vector and evidence store and the analytical/temporal engine. | D-073/D-080/D-151; owner, 2026-10-30 to 2026-11-09 |
+| Catalog and index | All catalogs and searching move to Unity Catalog; search is a function over one index. | Owner, 2026-11-08/09 (root `AGENTS.md`) |
 | Memgraph | Discussed graph candidate; not selected, scheduled or a blocking dependency. | D-095 |
 | LangGraph / LlamaIndex | Included with their defined bounded roles; the old benched/Agno-native-only assertions are superseded. | D-143/D-144 |
 | Context ingestion | No hashing, custody or pre-storage/search approval gate; AI bodies stay outside PG and AI conversations remain context. | October 8 Docstore owner correction, revision 9 |
 | Evidence and analytical inclusion | Context ingestion, selected Surreal materialization and eventual evidence admission keep their distinct existing contracts. | D-107/D-145 and October 8 amendment |
-| Model routing | Portkey is the model gateway; old LiteLLM routes are retired. Read current provider/model configuration rather than a copied historical priority list. | ADR-0042/D-107; current settings |
-| Case identity | One approved matter/court case in Dev and Live; independent operating, auth, evidence, feature and lifetime controls. | October 5 root decision |
+| Model routing | The LiteLLM proxy on the server is the model gateway (OpenAI-compatible). Read current provider/model configuration rather than a copied historical priority list. | Owner, 2026-10-31; current settings |
+| Case identity | One approved matter/court case. Dev mode is removed; there is one operating mode, Live. | October 5 root decision; owner, 2026-10-31 |
 | Source ownership | One Propria Git root with imported modules; per-product remotes are archives. | September 26 root decision |
 
 The source-grounded analytical requirements survive this infrastructure cleanup:

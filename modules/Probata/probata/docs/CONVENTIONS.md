@@ -9,6 +9,7 @@
 > updated 2026-08-09 (Claude Code · Sonnet 5);
 > drift-fix 2026-08-12 (Claude Code · Kimi K3: pin reference 2.8.0 → 2.8.7 per requirements.txt:3)_
 > _Byline amendment: Claude Code · Fable 5.1 · 2026-09-05 — naming canon sweep D-137..D-141; see `docs/NAMING.md`. The `Agno-MCP-Platform-alpha/chatminer` provenance path in the example below is a literal filesystem path and is unchanged._
+> _Byline amendment: Claude Code · Opus 5.5 · 2026-11-09 — the harness-first-tests and every-write-pauses-for-approval rules replaced by the owner's live-testing (2026-08-20) and no-approval-gate-on-context (2026-10-08) rules; Agno lines removed (retired 2026-10-31). A 2026-11-07 memsearch audit (Muse) had read the old rules as current principles._
 
 ## Artifact byline — provenance on EVERYTHING (required)
 
@@ -30,8 +31,7 @@ The SSOT is **plain markdown + the `AGENTS.md` standard** — deliberately tool-
 - **Claude Code** reads `CLAUDE.md` (symlink → `AGENTS.md`).
 - **Hermes** reads `AGENTS.md` natively.
 - **OpenCode** and **Codex** read `AGENTS.md` natively.
-- Any other agent (Gemini/Antigravity, a custom Agno agent) is onboarded by pointing it at `docs/PROJECT_CANON.md` → which routes to the 5 authoritative docs. No Claude-specific syntax in the canon/plan/structure/inventory.
-- Agno agents inside the platform consume the same docs via the knowledge engine (`platform_design` domain) once Phase B ingests them.
+- Any other agent (Gemini/Antigravity) is onboarded by pointing it at `docs/PROJECT_CANON.md` → which routes to the 5 authoritative docs. No Claude-specific syntax in the canon/plan/structure/inventory.
 - **Rule:** keep the 5 authoritative docs free of tool-specific directives. Tool-specific setup (hooks, slash-commands) lives in that tool's own config, never in the SSOT.
 
 ## Progressive Disclosure (context management)
@@ -57,9 +57,8 @@ docstring. This prevents context rot in LLM-based agents.
 
 - **No silent stubs (ADR-0021).** Unavoidable stub → grep-able `# STUB: <tag>` in code **and** a row in `docs/DEBT.md`. `grep -rn "# STUB:"` must match the register exactly. Prefer *removing* an unfinished tool over shipping a silent `NotImplementedError`.
 - **Doc-debt flagging — circle back, don't block (ADR-0022).** As you code, flag anything needing documentation with a grep-able **`# DOC: <what>`** (Python) / **`// DOC: <what>`** (TS) AND a row in **`docs/DOC_DEBT.md`**. `grep -rn "# DOC:"` ↔ `docs/DOC_DEBT.md`. Standing goal (feeds the living wiki, ADR-0022): **every function, plugin, app, tool, and 3rd-party library** documented **human-readable AND LLM-readable**. Do NOT write full docs inline mid-build — flag + register, circle back in a docs pass.
-- **Harness-first tests.** `pytest` + `python -m evals` must run green; write paths (custody/HITL/normalize) aren't trusted until governance/boundary evals pass.
-- **Verify Agno against the pinned wheel/image** via the agno skill + agno docs MCP — never from memory. (Current: agno **2.8.7** ~~2.8.0~~ — corrected 2026-08-12 per `requirements.txt:3`.)
-- **HITL is first-class.** Every write (ingestion/normalize/evidence/config/db) pauses for recorded approval (native `@approval` + `requires_confirmation`; ADR-0002).
+- **Live testing.** A change is verified against the real deployed service and real data, then its test data is purged; a green unit run is a local smoke check, not proof (owner testing policy, 2026-08-20).
+- **No approval gate on context.** Every source enters context and search without a custody, hashing or approval step (owner, 2026-10-08). Evidence promotion is a separate step the owner takes explicitly; destructive and data-moving changes are confirmed with the owner first.
 - **Owner-comms:** the owner does **not** code. Explain schemas/format/functions in **plain English**, no code dumps, when discussing design.
 - **One canonical data shape:** everything a tool emits normalizes to **`NormalizedRecord`** (`occurred_at` / `knowledge_time` / `disclosure_tier` / `attrs`). Don't invent parallel record types.
 
@@ -85,7 +84,7 @@ docstring. This prevents context rot in LLM-based agents.
 
 - Strict TS; **zod** for input schemas; tools expose MCP specs with `name` = `namespace.verb` (e.g. `evidence.hash_file`), a `description`, and an `inputSchema`.
 - Keep the donor file header convention: `// File: <path> | Date: <d> | Agent: <who> | Model: <m>`.
-- Don't port TS→Python wholesale; wrap behind Agno (REPO_STRUCTURE placement rules).
+- Don't port TS→Python wholesale; wrap the tool as an MCP service federated by ContextForge (REPO_STRUCTURE placement rules).
 
 ## SQL / schema
 
