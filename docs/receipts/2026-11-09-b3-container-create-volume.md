@@ -49,3 +49,20 @@ The row delete used a one-off script with the root login of `surreal-case` (`~/.
 - Reusing `PROPRIA_PLACEMENT_UNITY_URL` instead of a new setting.
 - `container.yaml` field `unity.state: in_external_volume`.
 - Purging the B2 files with `rclone purge`, including hidden versions.
+
+## Addendum: re-proof after the containers home moved to `propria-containers/` (18:29–18:31 EST)
+
+Owner moved the home at 18:08: B2 `propria-containers/` at the bucket root; Unity `casevault.placement.containers` is EXTERNAL at `s3://salem-data/propria-containers` (volume id now `f4eb2baf-138c-4eeb-8ee2-9bf7e9b9e834`). Code change `8e7d26790` (12 files: `placement.py`, `listing.py`, `unity.py` and `membership_api.py` in Container Studio; `test_container_volume.py`; Platform API `server/studio/home.py`; Intake `container_move.py`, `container_accept.py` and four Intake tests). The first proof above ran against the earlier path and volume.
+
+Test container `ctr_56e8ddd11350605d4074c96b08f602c0`, "B3 PROOF TEST 2 - purge me":
+
+| Check | Result |
+|---|---|
+| `POST …/containers` | HTTP 201, `home.state: written`, prefix `propria-containers/<ctr_id>/` |
+| `GET …/containers/<id>/volume` | row `working`; Unity `casevault.placement.containers` EXTERNAL at `s3://salem-data/propria-containers`; B2 listing `container.yaml` 1029 B, `inventory.parquet` 2659 B, `manifest.json` 1266 B |
+| Unity API direct | same volume id and location; `updated_at` 1794265810455, identical before and after the test |
+| B2 direct | `rclone lsl --b2-versions` shows the same three files; `container.yaml` records `unity.state: in_external_volume` with the volume id |
+| Purge | DB: `cs_container` 1, `cs_membership_revision` 2, `cs_audit` 1, `cs_meta` 2 deleted by this container's ID (59 → 58); B2: `rclone purge` of `propria-containers/<ctr_id>/` (3 files, all versions) |
+| Read-back after | all five DB counts 0; B2 prefix empty with versions; `propria-containers/` holds only `.keep`; live route 404 `container_not_found`; Unity volume unchanged |
+
+Same one-off root-login delete script as the first proof (Studio still has no delete route). Intake tests that need the embedded SurrealDB engine could not run in the Intake venv; the 51 Studio and placement tests pass.
