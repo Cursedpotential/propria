@@ -210,9 +210,9 @@ finished.
 
 Store roles are the Propria root `AGENTS.md`'s (Product ownership: Stores, Catalog
 and index, Data boundary). In short (owner, 2026-10-30 to 2026-11-09): SurrealDB
-holds the data, graph and evidence; PostgreSQL holds process journaling and the
-platform's pgvector vectors; Weaviate is retired for the platform and Neo4j is dead;
-the catalogs and indexes are being converted into Unity Catalog (not started on
+holds the data, vectors, graph and evidence; PostgreSQL holds process journaling;
+Weaviate is retired for the platform and Neo4j is dead; all catalogs and searching
+move to Unity Catalog, with search as a function over one index (not started on
 2026-11-09). Temporal owns durability and n8n the visual business/agent flow. ContextForge is
 the MCP gateway; model calls go through the LiteLLM proxy (see "Agent Topology and
 model calls" below); plain FastAPI is the platform HTTP host (D-107). AgentOS and
