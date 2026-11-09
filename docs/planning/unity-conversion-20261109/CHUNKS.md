@@ -1,0 +1,50 @@
+# Work chunks — backend and Workspace front end
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-09. Proposed order; Matt strikes or reorders. Decisions are in `PLAN-v2.md` §1. Donors are in `docs/DONORS.md` and `docs/design/workspace-system/05-donors.md`._
+
+## Rules for every chunk (Matt, 2026-11-09)
+
+- One chunk, one chat, one result. One chunk runs at a time.
+- Small enough to finish in one context. If it grows, stop and split it.
+- Check the listed prior conversations and docs before doing anything.
+- Use the donor code that is already in the repo. Adapt it; do not rebuild it. Custom code only where nothing existing covers the need.
+- No license checks. This is a personal project (14:29).
+- No trial servers, no trial code (14:12). Deploy from `main` to where it belongs.
+- No real containers until Container Studio is proven with a test container that is then purged (14:09).
+- No data is moved or deleted without Matt's sign-off on count and size.
+- Done means read back live. End with one short receipt in `docs/receipts/`.
+
+## Backend chunks
+
+| # | Chunk | Uses (existing, not new) | Read first | Done when |
+|---|---|---|---|---|
+| B0 | **Back up the vectors and normalized messages** to B2 so the stores can be recreated. 13 `si` tables in PostgreSQL `casebible`, about 10 GB. | `pg_dump` streamed through `rclone` to B2. No server-side archive. | Engram `conv_mwGO50xrdcV7DCoYiCuJ5`; this session's inventory (PLAN-v2 WP 0.1) | Dump in B2, checksum matches, archive listing reads back, row counts recorded |
+| B1 | **Container Studio reads work.** Every database read returns 500 because the pooled SurrealDB session loses its sign-in. | `propria_containerkit/async_transport.py` (uncommitted fix from the archived chat is on disk; review it first) | `docs/receipts/2026-11-09-d9-review.md` | `/api/studio` container list returns 200 on the live Platform API after 30 minutes idle |
+| B2 | **Unity Catalog deployed where it belongs**, storage root on B2, one test managed volume. | Unity Catalog OSS 0.7.0 as a Coolify app with bind mounts | Engram `conv_W8cOyDix_IfNtuinRn0Fh`; PLAN-v2 WP 1.1. Known: B2 returns 501 on `If-None-Match` writes; Unity 0.7.0 has no `s3.endpoint` property | Test volume written and read back, or the exact blocker written up for Matt |
+| B3 | **Container create** also makes the managed volume, `.propria/` and the Unity registration. | Container Studio `create()` (`membership.py`) | Engram `conv_3GuE0cMfI1gO9mzazDBOd`; PLAN-v2 WP 2.3 | One test container shows all three on read-back, then is purged |
+| B4 | **Vectors into SurrealDB.** One `chunk` table with an HNSW index, loaded in batches from the existing vectors. No re-embedding. | SurrealDB native HNSW; existing 447,730 vectors (`nvidia/nemotron-3-embed-1b`, 2048-d) | Engram `conv_mwGO50xrdcV7DCoYiCuJ5`; PLAN-v2 §4 | Counts match; a nearest-neighbour query returns file locators |
+| B5 | **Pre-intake search function:** vector search plus filename search, in the Platform API. | B4 index; existing `intake_discovery` routes | PLAN-v2 WP 3.5 | A live query returns files and locators with no Weaviate read |
+| B6 | **Work step reads the container listing.** Needs Matt's choice on how one original is extracted once for many packages (options A, B, C in the receipt). | Go engine, SBV Go parsers; commit `b24ea939c` | `docs/receipts/2026-11-09-engine-work-step-findings.md`; PLAN-v2 §5 | One real container processed once, records in SurrealDB |
+| B7 | **Retire the old stores** (PostgreSQL `si` index tables, Parquet, Weaviate). Counts stated, Matt signs off. | — | PLAN-v2 WP 5.1 | Old copies gone, space reclaimed |
+
+## Front-end chunks (twelve-card Workspace, approved baseline 1.0.0-rc.1)
+
+Each chunk binds one card to its donor and the live backend. Shell and card registry: `web/src/app/unit-workspace/page.tsx`.
+
+| # | Card | Donor already in the repo | Needs | Done when |
+|---|---|---|---|---|
+| F1 | Sources: browse, select, container, package | Dremio (`web/src/donors/dremio`), mounted through `components/catalog/catalog-mode.tsx` and `components/studio/intake-mode.tsx` | B1, B3 | A container and its packages are browsed and selected live |
+| F2 | Search | Existing discovery clients (`lib/api-client.ts` `searchDiscovery`) | B5 | A search opens a file and hands it to Sources |
+| F3 | Messages | SBV (`components/sbv/message-browser.tsx`), re-pointed to SurrealDB records | B6 | A processed thread opens at an exact message |
+| F4 | Knowledge Processing | RAGFlow panels (`app/unit-workspace/chunk-reader.tsx`, `app/datasets`) | B4 | Real chunks list, preview and retrieval test |
+| F5 | Chunk and vector inspection | turbopuffer-gui and Weavit UI (`web/src/donors/turbopuffer-gui`, `weavit-ui`), plus `regl-scatterplot` | B4 | Real vectors browsed and queried |
+| F6 | Metadata, Context, Activity | Existing components (`context-source-metadata.tsx`, `ai-context-package-workspace.tsx`, `UnitProcessProgress`) | B1 | Each card shows real data for the selected container |
+| F7 | Timeline | Timesketch fork, option B: vis-timeline over SurrealDB | B6 | Real events on the timeline with source links |
+| F8 | Claims & Knowledge, Graph | INITE Brain, Synapse, Taro | B6 | Real claims open with their sources |
+| F9 | Geo Data | Vestigia `MapView` and `ResultsTable` | Adapter to the Vestigia events API | Real points on the map |
+| F10 | Audio & Video | Existing media viewers | Donor choice is Matt's | — |
+| F11 | Documents | Retab and Extend | Matt names the exact repositories | — |
+
+## Order
+
+B0 → B1 → B2 → B3 → F1 → B4 → B5 → F2 → B6 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → B7. F10 and F11 wait on Matt.

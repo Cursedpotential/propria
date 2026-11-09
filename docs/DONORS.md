@@ -6,7 +6,7 @@ Definitions (container, package, human vs AI conversation layer, first/second/th
 
 ## Anti-knockoff rule (owner, 2026-10-30)
 
-1. Prefer **PART**: transplant the donor's real code with an `UPSTREAM.json` pin (repo, commit, license).
+1. Prefer **PART**: transplant the donor's real code with an `UPSTREAM.json` pin (repo, commit). No license checks: this is a personal project (owner, 2026-11-09 14:29).
 2. If a UI must be rebuilt, the donor's own source is the spec. Build a capability checklist from that source and review it side by side against the real donor before acceptance.
 3. Never ship a reduced imitation under the donor's name. "Every time we've copied likeness or borrowed features it ended up a wish.com version of what I wanted."
 

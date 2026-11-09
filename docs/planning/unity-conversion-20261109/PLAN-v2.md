@@ -2,7 +2,7 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09. Re-bases Muse's execution plan (`EXECUTION-PLAN.md`, verbatim copy of Matt's Downloads file, 11:54) on the decisions Matt made 12:13–13:31 EST. Where the two differ, this file wins. Where Matt's decisions differ from this file, his win._
 
-**Sequencing under re-evaluation (11-09 14:20):** the parallel run of phases 1-4 is stopped. Matt asked for a re-evaluated plan; the order below is not in force until he approves the new one. The decisions in §1 stand.
+**Sequencing under re-evaluation (11-09 14:20):** the parallel run of phases 1-4 is stopped. Matt asked for a re-evaluated plan; the order below is not in force. The proposed order, in chunks of one chat each for backend and front end with their donors, is in `CHUNKS.md`. The decisions in §1 stand.
 
 **Status: plan only.** Nothing here is built, migrated or deleted until its work package (WP) runs. Data moves and deletions state their count and size, and Matt signs off on the totals first.
 
