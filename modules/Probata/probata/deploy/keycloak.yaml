@@ -1,0 +1,77 @@
+# Keycloak: the one authorization server (replaces Authentik; owner 2026-11-09 08:57 EST "replace it with something
+# that works"). Plan: docs/planning/2026-11-09-keycloak-replaces-authentik.md.
+#
+# Coolify application on ovh-app, built from Git (base_directory /modules/Probata/probata, this file).
+# Bind mounts only (owner standing preference). One tailnet port: keycloak's 8080 on ${BIND_IP}:9076.
+# Public door: Traefik on ovh-app, https://id.int.mitechconsult.com (Let's Encrypt), via the labels below.
+# Credentials come from the Coolify environment of this application, never from this file:
+#   KEYCLOAK_DB_PASSWORD        postgres password for the keycloak role (also used by the keycloak-postgres service)
+#   KEYCLOAK_ADMIN_PASSWORD     bootstrap admin for the master realm (rotate after the propria realm exists)
+#   BIND_IP                     100.72.169.40 (ovh-app's tailnet address)
+#   KC_HOSTNAME                 https://id.int.mitechconsult.com
+# Features: cimd (Client ID Metadata Documents, experimental in 26.8) on top of the supported RFC 7591 DCR.
+# Resource Indicators stay off on purpose: Keycloak then ignores the MCP client's `resource` parameter instead of
+# rejecting values it was not told about; the gateway audience is set by a default client scope's Audience mapper.
+#
+# Byline: Claude Code · Fable 5.1 · 2026-11-09
+
+services:
+  keycloak-postgres:
+    image: docker.io/library/postgres:18-alpine
+    container_name: keycloak-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD required}
+    volumes:
+      - /data/probata/volumes/keycloak/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - probata
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: keycloak
+    restart: unless-stopped
+    command: ["start", "--features=cimd"]
+    depends_on:
+      keycloak-postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-postgres
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD required}
+      KC_HOSTNAME: ${KC_HOSTNAME:-https://id.int.mitechconsult.com}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-bootstrap-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD required}
+      JAVA_OPTS_KC_HEAP: "-Xms256m -Xmx768m"
+    volumes:
+      - /data/probata/volumes/keycloak/data:/opt/keycloak/data
+    ports:
+      - "${BIND_IP:-127.0.0.1}:9076:8080"
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=COOLIFY_APP_NETWORK
+      - traefik.http.routers.keycloak.rule=Host(`id.int.mitechconsult.com`)
+      - traefik.http.routers.keycloak.entryPoints=https
+      - traefik.http.routers.keycloak.tls=true
+      - traefik.http.routers.keycloak.tls.certresolver=letsencrypt
+      - traefik.http.routers.keycloak.service=keycloak
+      - traefik.http.services.keycloak.loadbalancer.server.port=8080
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true
