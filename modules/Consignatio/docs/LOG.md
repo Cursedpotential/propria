@@ -3800,3 +3800,10 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 **Owner steps.** Claude Code: `/mcp` → `superindex-oauth` → sign in at Keycloak as `msalem85` with the temporary password from `~/.secrets/keycloak.env`, set a new one. claude.ai / ChatGPT / Muse: add `https://<name>.mcp.mitechconsult.com/mcp` with automatic registration (no client ID needed any more).
 
 **Not done.** (c) path routers `mcp.mitechconsult.com/<name>/mcp` on ContextForge and the rest of the tool-runner `/oauth/*` shim (draft `path-routers.yaml` in the session scratchpad); (d) oauth2-proxy forward-auth for the ~24 public routes (draft compose + middleware ready) — blocked on code: Workbench API, Go engine `authenticatedActor`, Family Court Console web-auth and Legal-desktop BFF/API read `X-authentik-uid/-username/-jwt` and must move to `X-Auth-Request-*` / Keycloak tokens (audit 09:47); (e) the OIDC apps' issuer change; (g) Authentik removal. Keycloak CIMD client policy not configured yet (DCR is the proven path). The `superindex` bearer-token entries in `~/.claude.json` / Codex config still work. The JIT-provisioned ContextForge user `propria-workbench-api@machines.int.mitechconsult.com` (machine principal) stays.
+
+## 2026-11-04 — chat-rag-surreal scaffold (AI chats into a SurrealDB multi-model RAG store)
+> _Byline: Claude Code · Sonnet 5.5 · 2026-11-04_
+
+- New package `modules/Consignatio/chat-rag-surreal/` (branch `chat-rag-surreal-langchain`; not deployed): LangChain pipeline adapted from the SurrealDB "Multi-model RAG with LangChain" post. Design, schema and open questions: `chat-rag-surreal/docs/DESIGN.md`.
+- Live test on the ovh-files SurrealDB 3.3.4, new namespace `chatrag_test` / db `chat_corpus` (owner user `chatrag_rw` on that namespace only; ports 8471/8472/8473 front the same engine): ingest, hybrid query and answer worked; test rows purged and counted 0. The namespace and user remain.
+- Not verified: real Claude Code session ingest (desktop hook blocks scripted session-log reads), claude.ai/ChatGPT parsing, `si` catalog lookup, Docker build.
