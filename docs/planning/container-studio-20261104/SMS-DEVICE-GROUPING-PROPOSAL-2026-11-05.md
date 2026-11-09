@@ -41,6 +41,17 @@ Built in 57245638e (`sms_sets.py`, `providers/sms_backup/people.json`): `GET /ap
 
 Outside vault-v1 means `casevault/SourceCorpus/...`, `casevault/Recovered/...` and `intake/_quarantine/superseded-sms-backups/...`. Those copies count (owner rule 2026-11-05: folders never decide what counts), but Container Studio scans vault-v1, so bringing them in is part of the quarantine reintroduction plan the owner signs off.
 
+## Built (rz41 udkrjj2b, 57245638e)
+
+| Container | Built | Backups | Packages | Notes |
+|---|---|---|---|---|
+| Matt Salem, `ctr_af53523912acd51ccbfcb8a6` | 2026-11-06 ~04:45Z | 106 (8 folders), 914 engine-derived files | 263 conversations, 207 call-only numbers | 13 backups are cut off partway (`sms_backup_stream_stopped`: records before the cut are kept). Merged into it on 2026-11-09: `ctr_1278ed6f0c9d40b3804a1ad5` and `ctr_3be472f478cb10c49af0959c`, whose IDs now open it |
+| Katrina Kinzel, `ctr_beb06b3c0421b5bc9d82a265` | 2026-11-06 ~04:42Z | 2 | 320 | Largest: "Matthew" +18102959302, 23,122 records |
+| Owner not determined | waits for the next rz41 deploy (c7e32a19b, 8f66cbf91) | 16 in the live census | | Their owner proof is in sister backups outside vault-v1, which the live container cannot read |
+
+The live census found 16 not determined, not 2: in vault-v1 alone, 14 files have no sent MMS, no matching backup run and
+no shared call records. The bucket-wide survey placed them through sister backups outside vault-v1.
+
 ## Questions for the owner
 
 1. Answered 22:21 EST: one container per person, across all of that person's numbers.
