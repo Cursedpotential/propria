@@ -1,0 +1,78 @@
+# =============================================================================
+# UNITY CATALOG (OSS v0.7.0) — the one catalog (PLAN-v2 §1, O3, WP 1.1; chunk B2).
+# Byline: Claude Code · Fable 5.2 · 2026-11-09
+#
+# Coolify: app `unity-catalog` on ovh-files (100.91.190.107), repository
+# Cursedpotential/propria, branch main, base directory /modules/Probata/probata,
+# compose path /deploy/unity-catalog.yaml. Tailnet only, host port 8078
+# (deploy/service-port-registry.json, product code 78). No UI, no sidecars.
+# Receipt: docs/receipts/2026-11-09-b2-unity-deploy.md (Propria root).
+#
+# State is bind-mounted from /data/unity-catalog on the host (owner 100:101, the
+# image's `unitycatalog` user), so a redeploy never loses the catalog:
+#   db/      H2 metastore (h2db.mv.db): every catalog, schema, volume, table
+#   conf/    server.properties, hibernate.properties, log4j settings, and the
+#            signing keys and token the server generates on first start
+#   data/    local managed storage (file:// catalogs only; unused for B2)
+#   secrets/ b2.env, mode 400, never in Git: B2_S3_ACCESS_KEY_ID and
+#            B2_S3_SECRET_ACCESS_KEY (the bucket-scoped platform key for salem-data)
+#
+# Why the start command is wrapped:
+#  - The image ships its default config in etc/conf. A bind mount straight onto
+#    that path would hide it and the server would start with no config. So the
+#    host folder is mounted at /uc-conf, seeded once from the image defaults
+#    (existing files are never overwritten), and etc/conf is linked to it.
+#  - Unity reads a property from an environment variable of the same name before
+#    server.properties (ServerProperties.getProperty). The s3.* settings are set
+#    that way from the secrets file, so no key is written into Git, the Coolify
+#    database or the rendered compose.
+#
+# B2 specifics (tested 2026-11-09, see the receipt):
+#  - B2 has no STS. Unity only vends a per-bucket key without STS when
+#    s3.sessionToken.N is set, so it carries a fixed placeholder. B2 ignores the
+#    token on requests. The vended key is the long-lived platform key.
+#  - server.authorization is `disable` (image default): anyone on the tailnet who
+#    can reach this port can ask for that key. Tailnet-only binding is the control.
+#  - Unity 0.7.0 has no S3 endpoint property. Every client sets
+#    https://s3.us-west-004.backblazeb2.com and region us-west-004 itself.
+#  - B2 answers 501 to PUT with If-None-Match, so Delta log commits need a writer
+#    that does not use the conditional write. Volume file writes are plain PUTs.
+#  - The storage root is not a server setting in 0.7.0: it is `storage_root` on
+#    each catalog (s3://salem-data/consignatio/casevault/containers).
+# =============================================================================
+
+services:
+  server:
+    image: unitycatalog/unitycatalog:v0.7.0
+    restart: unless-stopped
+    mem_limit: 2g
+    ports:
+      - "${BIND_IP:-100.91.190.107}:8078:8080"
+    volumes:
+      - /data/unity-catalog/db:/home/unitycatalog/etc/db
+      - /data/unity-catalog/conf:/uc-conf
+      - /data/unity-catalog/data:/home/unitycatalog/etc/data
+      - /data/unity-catalog/secrets:/run/uc-secrets:ro
+    command:
+      - bash
+      - -ec
+      - |
+        if [ ! -L etc/conf ]; then
+          cp -an etc/conf/. /uc-conf/
+          rm -rf etc/conf
+          ln -s /uc-conf etc/conf
+        fi
+        . /run/uc-secrets/b2.env
+        exec env \
+          "s3.bucketPath.0=s3://salem-data" \
+          "s3.region.0=us-west-004" \
+          "s3.accessKey.0=$$B2_S3_ACCESS_KEY_ID" \
+          "s3.secretKey.0=$$B2_S3_SECRET_ACCESS_KEY" \
+          "s3.sessionToken.0=b2-static-no-sts" \
+          ./bin/start-uc-server
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/2.1/unity-catalog/catalogs"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
