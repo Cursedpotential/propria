@@ -452,6 +452,8 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 
 ### From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5)
 
+- [ ] **High — identity without tokens.** The plan takes identity from the signed-in user, but the Go worker has none. Define worker identity; start moves only from a signed-in action, with tailnet limits and an audit log. _(Restored 2026-11-09: it had been closed on the strength of an AGENTS.md "no service-to-service tokens" rule that Matt says he never made; that rule is removed.)_
+
 Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming-keller-5cs88s` (plan, ADR-0101, handoffs, cut sheet). No code or live system was tested; host figures are from 2026-10-26.
 
 **Verify when the cloud agent reports back (session on `claude/charming-keller-5cs88s`).** The owner said on 2026-10-31 that the first three items go to it. The other two were drafted for it in this chat; confirm whether they were sent.

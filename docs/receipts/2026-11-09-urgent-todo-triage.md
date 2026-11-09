@@ -22,8 +22,8 @@ The live checks for lines 1–430 ran on 2026-11-09 (27 items, read-only). The c
 | Result | Items |
 |---|---|
 | Moved to `COMPLETED-TODO.md` with proof (section "2026-11-09 — URGENT-TODO triage") | 20 |
-| Deleted as superseded (the ruling for each is in the tables below) | 47 |
-| Kept open, live-check evidence added where it ran | 142 |
+| Deleted as superseded (the ruling for each is in the tables below) | 46 |
+| Kept open, live-check evidence added where it ran | 143 (561 restored) |
 
 The open items that fall under the Unity conversion plan now sit at the top of `URGENT-TODO.md`, grouped by plan phase, with owner-only decisions listed after them.
 
@@ -237,7 +237,7 @@ Notes
 | 558 | High: archive lock vs move | SUPERSEDED | REC 89: closing is not a seal; "Build Seal" withdrawn | The ADR-0101 §5 lock no longer applies. |
 | 559 | High: retiring old systems before replacement passes | SUPERSEDED | Weaviate retired and emptied; reality overtook it | Principle still fair for Unity conversion. |
 | 560 | High: merged backend blast radius | OPEN | One backend per AGENTS 10-31; no isolation evidence | Route isolation and last-good rollback. |
-| 561 | High: identity without tokens (worker identity) | SUPERSEDED | AGENTS 10-31: internal calls trust tailnet, no tokens | Move-only-from-signed-in-action guard may remain. |
+| 561 | High: identity without tokens (worker identity) | OPEN (restored) | Was closed on an AGENTS.md "no service-to-service tokens" line Matt says he never made (removed 2026-11-09) | Back in URGENT-TODO. |
 | 562 | High: late locators (capture in P0) | OPEN | No evidence | Design item. |
 | 563 | High: reversible duplicate-message links | OPEN | 5acf1a105 match-up rule is related | Check confidence/reason fields. |
 | 564 | High: inferred timezones keep raw time and basis | OPEN | No evidence | Design item. |

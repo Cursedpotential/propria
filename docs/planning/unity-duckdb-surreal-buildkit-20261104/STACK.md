@@ -10,7 +10,7 @@ Application type: an extension to the existing desktop/browser Workbench and per
 | Durable normalized data | Versioned Delta tables registered in Unity | Prefer catalog-managed tables after real provider verification; externally registered Delta with a compatible scoped writer is the fallback, not an untested claim. |
 | Detection | Existing propria_containerkit | Source version 0.3.2a1; reuse detectors, models, grouping, and reassembly. |
 | Parsing | Existing Probata server/tools/parsers/ai_chat | Audit fidelity and streaming; do not replace native parsing with an LLM. |
-| API | Existing Probata Platform API | Keep same-origin Workbench calls and current internal trust contract. No new service-to-service token layer. |
+| API | Existing Probata Platform API | Keep same-origin Workbench calls. |
 | Orchestration | Existing Go engine + Temporal | Checked go.mod declares Go 1.26.6 and Temporal SDK 1.48.0. These are source pins, not verified deployed versions. |
 | Search/knowledge | Existing SurrealDB service | Reuse the installed client/namespace contract after Phase 0 confirms it; server version was not probed for this kit. |
 | UI | Existing React/TypeScript Workbench | Reuse studio-client.ts, intake-mode.tsx, catalog-mode.tsx, and the nine-card unit workspace. No standalone replacement UI. |
