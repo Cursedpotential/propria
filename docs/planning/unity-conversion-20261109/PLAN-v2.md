@@ -24,7 +24,7 @@
 | Container | Holds all of its packages. Often one export, but can be a collection (surveillance video, call audio). | 12:50 |
 | Package | A file, or a group of files that depend on each other. Moves as a whole. Exists to keep structures intact, label, classify, sort relevance, and reassemble what was torn apart. | 12:47–12:49 |
 | Identity | Container Studio assigns one stable, deterministic ID at creation. The existing `ctr_` is minted at `create()` from the request key (`ContainerStudio/src/propria_containerkit/membership.py:118,143`). | 12:40 |
-| Volumes | The external volume is the whole B2 drive. Each container gets its own managed volume under `s3://salem-data/consignatio/casevault/containers`, with `.propria/` inside (`container.yaml`, `manifest.json`, `inventory.parquet`, `verification.json`, `transfer-receipt.json` after a move, and `packages/<id>/`). | 11:03, 11:45 |
+| Volumes | Everything is external; there is no managed storage. The external volume for discovery is the whole B2 drive. All containers live in one external volume, `casevault.placement.containers`, at `s3://salem-data/consignatio/casevault/containers`; each container is a folder `containers/<ctr_id>/` with `.propria/` inside (`container.yaml`, `manifest.json`, `inventory.parquet`, `verification.json`, `transfer-receipt.json` after a move, and `packages/<id>/`). | 11:03, 15:06-15:10, 17:54 |
 | Lifecycle | Work starts at creation. Closing and consolidation are optional, never a seal. | 10:57, 12:44 |
 | Locks | Nothing is permanently locked. Originals may be set read-only as a plain storage setting. No hard-coded move refusals. | 12:44, 12:46 |
 | Moves | Copy, verify, delete the original. No extra copies. | 10-31, 11-04 |
@@ -82,7 +82,7 @@ If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap 
 |---|---|---|
 | 2.1 | Record the real Unity deployment (O3): host, storage root, access. The trial install on `ovh-trial-app` is left alone and is not a source for anything. | Recorded host, storage root, access |
 | 2.2 | Create the Delta tables (§4). | Tables exist; one row written and read back, then purged |
-| 2.3 | Container Studio `create()` also creates the container's volume at `containers/<ctr_id>/` (registered in Unity at that exact path; Matt, 15:06) and `.propria/`, and registers the container in Unity, in one action. | A created container shows all three on read-back |
+| 2.3 | Container Studio `create()` also creates the container's folder `containers/<ctr_id>/` with `.propria/`, inside the one external volume `casevault.placement.containers` (no managed storage, no volume per container; Matt, 15:06-15:10, restated 17:54), in one action. | A created container shows all three on read-back |
 | 2.4 | The container list and search read Unity plus the shared index. | List returns containers with packages |
 
 ### Phase 3 — database migration and search (needs O2)
