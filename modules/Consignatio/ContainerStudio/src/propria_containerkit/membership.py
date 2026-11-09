@@ -146,6 +146,32 @@ Effects: metadata only; the basis never automatically adopts its files.
                 "payload": {"id": cid, "export_key": label.strip(), "members": []}}
         return self._commit([(head, [], {})], [], rid, digest, actor, creating=True)
 
+    @serialized
+    def discard_new(self, created: dict) -> list[str]:
+        """Remove the records a just-committed ``create`` wrote, when a later create step failed.
+
+        Input: the ``create`` result (container ID, revision-0→1 header ID, receipt ID). Output: the record keys
+        removed. Only the empty revision-1 container is removed: it refuses a container that has moved past
+        revision 1, so real membership is never discarded. Effects: deletes the cs_container head, its
+        revision header and staged candidate, the command receipt, the listing summary and the home-write record.
+        """
+        from .listing import SUMMARY_KIND
+        cid = created["container_id"]
+        head = self.ws.get_container(cid)
+        if not head or head.get("membership_revision") != 1 or created.get("membership_revision") != 1:
+            raise MembershipError("discard_refused", "Only a container still at its first revision can be discarded")
+        rev_id = created["membership_revision_id"]
+        header = self.ws._read("cs_membership_revision", rev_id) or {}
+        targets = [("cs_container", cid), ("cs_membership_revision", rev_id),
+                   ("cs_audit", created["receipt_id"]), ("cs_meta", digest_id("home-write", cid))]
+        if header.get("entry_revision_id"):
+            targets.append(("cs_membership_revision", header["entry_revision_id"]))
+        if header.get("digest"):
+            targets.append(("cs_meta", digest_id(SUMMARY_KIND, rev_id, header["digest"])))
+        for table, key in targets:
+            self.ws._query("DELETE $record;", {"record": self.ws._rid(table, key)})
+        return [f"{table}:{key}" for table, key in targets]
+
     def snapshot(self, container_id: str, revision: int | None = None) -> tuple[dict, list, dict]:
         """Read one complete immutable revision, retaining exclusions and exact package definitions."""
         header = self._revision(container_id, revision)

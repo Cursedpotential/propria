@@ -27,6 +27,10 @@ def register_studio(app: FastAPI) -> None:
     studio = StudioMount.from_environment(accept=accept.import_bundle, accept_status=accept.status)
     accept.workspace = studio.workspace
     hub = LiveHub.from_environment()
+    # Registered before the mount: /v1/studio/... is the engine's tailnet-open read of the same listing.
+    from server.studio.listing import register_listing
+
+    register_listing(app, studio)
     app.mount("/api/studio", studio.app, name="container-studio")
     register_live_routes(app, hub)
     register_accept(app, accept)

@@ -315,7 +315,8 @@ def _warm(folder: Path) -> None:
 def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorkspace | None = None,
                scan_roots: Mapping[str, str | Path] | None = None,
                accept: Callable[[dict, str, str, str], Awaitable[dict]] | None = None,
-               accept_status: Callable[[str], Awaitable[dict]] | None = None) -> FastAPI:
+               accept_status: Callable[[str], Awaitable[dict]] | None = None,
+               home_writer=None, volumes=None) -> FastAPI:
     """Build the Container Studio Unit API.
 
     Inputs: workspace config, an optional workspace instance, scan roots, and ``accept``: the host platform's
@@ -370,7 +371,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return ws
 
     from .membership_api import membership_router
-    app.include_router(membership_router(available, config, roots))
+    app.include_router(membership_router(available, config, roots, home_writer, volumes))
 
     @app.get("/api/health")
     def health():

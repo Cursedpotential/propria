@@ -84,10 +84,14 @@ class StudioMount:
             # propria_containerkit.api builds a module-level app from the environment on import.
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         try:
+            from propria_containerkit.unity import volumes_from_environment
+            from server.studio.home import home_writer
+
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
-                             accept=accept, accept_status=accept_status)
+                             accept=accept, accept_status=accept_status, home_writer=home_writer(),
+                             volumes=volumes_from_environment(env))
             from server.studio.placement import register_placement
 
             register_placement(app, workspace, env)

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from .membership import MembershipError, MembershipStore, fingerprint
+from .workspace import digest_id
 
 
 class Command(BaseModel):
@@ -100,13 +101,39 @@ class ReassignPackage(Command):
     reason: str = ""
 
 
-def membership_router(available, config, roots) -> APIRouter:
+def membership_router(available, config, roots, home_writer=None, volumes=None) -> APIRouter:
     """Build in-process membership routes on the existing workspace.
 
-Inputs: workspace accessor/config. Output: router. Effects occur only on explicit
-commands; hosted writes use the existing signed-in subject, desktop uses local owner.
+Inputs: workspace accessor/config, the host's ``home_writer`` (B2 put/delete/list for ``.propria/``; None in
+a host without B2) and ``volumes`` (a ``unity.UnityVolumes``; None in a host without Unity, such as the desktop).
+Output: router. Effects occur only on explicit commands; hosted writes use the existing signed-in subject, desktop
+uses local owner. Creating a container also registers its Unity volume and writes its ``.propria/``; every later
+committed revision rewrites ``.propria/``. The response's ``home`` says whether that write happened.
 """
     router = APIRouter(prefix="/api", tags=["membership"])
+
+    def unity_record(container_id: str):
+        """The container's registered Unity volume, or None (not configured, not registered or Unity down)."""
+        if volumes is None:
+            return None
+        try:
+            found = volumes.get(container_id)
+        except Exception:  # the read route reports Unity errors; a rewrite must not fail because of them
+            return None
+        return None if found is None else {
+            "full_name": found.get("full_name"), "volume_id": found.get("volume_id"),
+            "volume_type": found.get("volume_type"), "storage_location": found.get("storage_location")}
+
+    def with_home(result):
+        """Write ``.propria/`` for each committed head in a membership result; leave error responses alone."""
+        if not isinstance(result, dict):
+            return result
+        from .home import write_home
+        heads = result.get("heads") or [result]
+        homes = {head["container_id"]: write_home(available(), head["container_id"], home_writer,
+                                                  unity_record(head["container_id"]))
+                 for head in heads if head.get("container_id")}
+        return result | {"home": homes.get(result.get("container_id")), "homes": homes}
 
     def actor(request: Request) -> str:
         """Resolve trusted identity without adding service tokens or accepting a body actor."""
@@ -145,8 +172,81 @@ commands; hosted writes use the existing signed-in subject, desktop uses local o
 
     @router.post("/containers", status_code=201)
     def create_container(body: CreateContainer, request: Request):
-        """Create an empty working container; returns its saved revision without adopting files."""
-        return invoke(MembershipStore(available()).create, body.model_dump(), actor=actor(request))
+        """Create an empty working container, register its Unity volume and write its ``.propria/``, in one action.
+
+        Steps, in order: (1) ``database``: the container row and first revision; (2) ``unity``: the EXTERNAL
+        volume ``<catalog>.<schema>.<ctr_id>`` at ``containers/<ctr_id>/``; (3) ``b2_home``: ``.propria/``
+        (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or 3 fails, the response is HTTP 502
+        with ``error.step`` naming it, the Unity volume this call created is removed, and (for a first-time create)
+        the container row is discarded, so nothing half-made remains; ``error.rolled_back`` says what was undone.
+        A retry with the same request key replays safely. A host without Unity (``volumes`` None) skips step 2.
+        Adopts no files and moves nothing.
+        """
+        store = MembershipStore(available())
+        created = invoke(store.create, body.model_dump(), actor=actor(request))
+        if not isinstance(created, dict):
+            return created
+        cid, replay = created["container_id"], bool(created.get("idempotent"))
+        from .home import write_home
+        volume, undone = None, []
+
+        def fail(step: str, message: str):
+            """Undo this call's work, then report the failed step (an error response, never a success)."""
+            if volume and volume.get("state") == "created":
+                try:
+                    volumes.remove(cid)
+                    undone.append("unity_volume")
+                except Exception as exc:
+                    undone.append(f"unity_volume_not_removed: {exc}")
+            if not replay:
+                try:
+                    store.discard_new(created)
+                    undone.append("container_row")
+                except Exception as exc:
+                    undone.append(f"container_row_not_removed: {exc}")
+            return JSONResponse({"error": {"code": "create_step_failed", "step": step, "message": message,
+                                            "container_id": cid, "rolled_back": undone}}, status_code=502)
+
+        if volumes is not None:
+            try:
+                volume = volumes.register(cid)
+            except Exception as exc:
+                return fail("unity", f"{type(exc).__name__}: {exc}")
+        home = write_home(available(), cid, home_writer, volume)
+        if home["state"] == "write_failed" or (home["state"] == "not_configured" and volumes is not None):
+            if home_writer is not None:
+                for key in home.get("keys", []):
+                    try:
+                        home_writer.delete(home["bucket"], key)
+                    except Exception:
+                        pass
+                undone.append("b2_home_keys_hidden")
+            return fail("b2_home", home.get("error") or "B2 home write failed")
+        return created | {"home": home, "homes": {cid: home}, "unity": volume}
+
+    @router.get("/containers/{container_id}/volume")
+    def container_volume(container_id: str):
+        """Show one container as created: its row, its Unity volume and its ``.propria/`` listing in B2.
+
+        Output: ``{container, unity, propria, home}``. ``unity`` is the volume from Unity's API (or an error
+        object / null if unregistered), ``propria`` the B2 objects under ``containers/<ctr_id>/.propria/``,
+        ``home`` the last write record. Each part reports its own error instead of failing the route. Read-only.
+        """
+        from .home import list_home
+        row = available().get_container(container_id)
+        if not row:
+            return JSONResponse({"error": {"code": "container_not_found", "message": "Unknown container"}},
+                                status_code=404)
+        if volumes is None:
+            unity = {"state": "not_configured"}
+        else:
+            try:
+                unity = volumes.get(container_id) or {"state": "not_registered"}
+            except Exception as exc:
+                unity = {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
+        return {"container": available()._strip(row), "unity": unity,
+                "propria": list_home(home_writer, container_id),
+                "home": (available()._read("cs_meta", digest_id("home-write", container_id)) or {}).get("result")}
 
     @router.get("/membership/proposals/{package_id}")
     def proposal(package_id: str):
@@ -178,19 +278,44 @@ commands; hosted writes use the existing signed-in subject, desktop uses local o
 
     @router.post("/containers/{container_id}/accept-packages")
     def accept_packages(container_id: str, body: AcceptPackages, request: Request):
-        """Accept package membership and explicit exceptions; no processing, seal or move occurs."""
-        return invoke(MembershipStore(available()).edit, container_id, body.model_dump(),
-                      actor=actor(request), accept=True)
+        """Add proposed packages and explicit exceptions to a container; rewrites ``.propria/``, moves nothing."""
+        return with_home(invoke(MembershipStore(available()).edit, container_id, body.model_dump(),
+                                actor=actor(request), accept=True))
 
     @router.post("/containers/{container_id}/membership")
     def edit_membership(container_id: str, body: EditMembership, request: Request):
-        """Commit revision-checked association changes; excluded files remain at source."""
-        return invoke(MembershipStore(available()).edit, container_id, body.model_dump(), actor=actor(request))
+        """Commit revision-checked association changes and rewrite ``.propria/``; excluded files stay at source."""
+        return with_home(invoke(MembershipStore(available()).edit, container_id, body.model_dump(),
+                                actor=actor(request)))
 
     @router.post("/packages/{package_id}/reassign")
     def reassign(package_id: str, body: ReassignPackage, request: Request):
-        """Transfer one package owner atomically with both membership revisions checked."""
-        return invoke(MembershipStore(available()).reassign, package_id, body.model_dump(), actor=actor(request))
+        """Transfer one package owner atomically with both revisions checked; rewrites both ``.propria/``."""
+        return with_home(invoke(MembershipStore(available()).reassign, package_id, body.model_dump(),
+                                actor=actor(request)))
+
+    @router.post("/containers/{container_id}/home")
+    def rewrite_home(container_id: str, request: Request):
+        """Write ``.propria/`` again for the head revision (after a write_failed); changes no membership."""
+        actor(request)
+        from .home import write_home
+        try:
+            return write_home(available(), container_id, home_writer)
+        except MembershipError as exc:
+            return JSONResponse({"error": exc.error}, status_code=exc.status)
+
+    @router.get("/listing/containers")
+    def listing_containers(after: str = "", limit: int = Query(100, ge=1, le=500)):
+        """List working containers with a committed revision (contract container-studio.listing/v1)."""
+        from .listing import ContainerListing
+        return invoke(ContainerListing(available()).containers, after, limit)
+
+    @router.get("/listing/containers/{container_id}")
+    def listing_container(container_id: str, revision: int | None = Query(None, ge=1), after: str = "",
+                          limit: int = Query(500, ge=1, le=2000)):
+        """One container's packages and a page of its included files with B2 locators and hashes."""
+        from .listing import ContainerListing
+        return invoke(ContainerListing(available()).container, container_id, revision, after, limit)
 
     @router.get("/containers/{container_id}/membership/{revision}/bundle")
     def bundle(container_id: str, revision: int):
