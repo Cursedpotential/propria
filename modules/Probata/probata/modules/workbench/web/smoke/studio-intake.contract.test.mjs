@@ -181,8 +181,9 @@ test("the card's Intake mode is Workbench components, not an iframe or a second 
   assert.match(page, /<WorkspaceSummary /, "collapsed cards use read-only source-aware summaries");
   const summary = text("../src/app/unit-workspace/workspace-summary.tsx");
   assert.match(summary, /useSourcesCounts\(\)/, "the Sources summary uses the existing catalog counts");
-  assert.match(summary, /Working containers/);
-  assert.match(summary, /Cataloged units/, "catalog inventory does not imply acceptance");
+  assert.match(summary, /label: "Containers"/);
+  assert.doesNotMatch(summary, /Cataloged units|Working containers/, "the retired intake unit catalog is not read for counts (owner, 2026-11-09)");
+  assert.match(summary, /<ContainerSummary /, "the Sources card lists the live Container Studio containers");
   assert.match(text("../src/components/catalog/catalog-mode.tsx"), /<SourcesFrame /, "Catalog fills the shared three-pane frame");
   const mode = text("../src/components/studio/intake-mode.tsx");
   assert.match(mode, /@\/donors\/dremio\/resource-tree/, "the vault tree is the ported Dremio tree");

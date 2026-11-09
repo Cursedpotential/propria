@@ -1,7 +1,7 @@
 /** The Sources card shell (plan D11, owner mockup 2026-11-04 "Sources, Intake mode"): the compact card on the workspace grid and the
  * expanded Sources module, a header with the Intake | Catalog tabs over one three-pane frame, in the charcoal and blue/slate tokens.
  * Container Studio (Intake) and the platform catalog (Catalog) fill the panes; there is no iframe and no second app.
- * Byline: Claude Code · Opus 5.5 · 2026-11-04
+ * Byline: Claude Code · Opus 5.5 · 2026-11-04; compact counts from Container Studio only, 2026-11-09.
  */
 import "./sources.css";
 import type { ReactNode } from "react";
@@ -28,8 +28,8 @@ export function SourcesCompactCard({ onOpen }: { onOpen: (mode: SourcesMode) => 
   return (
     <div className="src-compact">
       <dl className="src-compact__stats">
-        <div><dt>Proposed containers</dt><dd>{countText(counts.proposed)}</dd></div>
-        <div><dt>Accepted</dt><dd>{countText(counts.accepted)}</dd></div>
+        <div><dt>Containers</dt><dd>{countText(counts.containers)}</dd></div>
+        <div><dt>Files</dt><dd>{countText(counts.files)}</dd></div>
       </dl>
       <p>Find containers and packages in the vault, put split exports back together, triage and accept them. Catalog shows what has been accepted.</p>
       <div className="src-compact__actions">

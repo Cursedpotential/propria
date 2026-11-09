@@ -38,6 +38,14 @@ async function main() {
     const token = tokenGetter(readCredentials());
     server = await snapshotServer(process.env.SOURCES_DIST, token);
     chrome = await launchChrome(); page = new Page(chrome.port, token, out); await page.open();
+    // Observe native instances without replacing their network behavior or events.
+    await page.cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      const NativeEventSource = window.EventSource;
+      window.sourcesAuditStreams = [];
+      window.EventSource = class extends NativeEventSource {
+        constructor(...args) { super(...args); window.sourcesAuditStreams.push(this); }
+      };
+    })();` });
     const query = new URLSearchParams({ view: "units", source_mode: "intake", studio_root: "vault-v1/Evidence", studio_path: "Call data/SMS Backup & Restore Data" });
     await page.goto("/workspace?" + query);
     await page.waitFor("document.querySelector('[aria-label=\"Organize selection\"]')", "sources_missing");
@@ -59,8 +67,8 @@ async function main() {
     await check("retained-panel-hide-reopen-refresh", async () => {
       await page.clickElement(button("Back to all cards"));
       await page.waitFor("!document.querySelector('.pw-grid').hidden", "overview_missing");
-      await sleep(700);
-      requireValue(server.disconnectLive() === 0, "hidden_sources_kept_stream_open");
+      await page.waitFor("window.sourcesAuditStreams.length > 0 && window.sourcesAuditStreams.every(source => source.readyState === EventSource.CLOSED)", "hidden_sources_kept_native_stream_open");
+      const closedNativeStreams = await page.eval("window.sourcesAuditStreams.length");
       const before = reads();
       await page.clickElement("document.querySelector('#pw-open-package')");
       await waitFor(() => { const r = reads(); return r.studio > before.studio && r.catalog > before.catalog && r.streams > before.streams; }, "activation_did_not_refresh_both_families");
@@ -69,7 +77,7 @@ async function main() {
       const after = await page.eval(`({ params: ['context_unit','occurrence','version','generation','studio_root','studio_path','studio_file'].map(k => [k,new URLSearchParams(location.search).get(k)]), storage: ['propria.sources.assembly.v1','propria.sources.staged-command.v1','propria.sources.pending-command.v1'].map(k => [k,sessionStorage.getItem(k)]) })`);
       requireValue(JSON.stringify(after) === JSON.stringify(retained), "source_or_command_storage_changed");
       await page.shot("sources-return-refresh");
-      return { before, after: reads(), samePanel: true, localNameDraftRetained: true, sourceParametersAndCommandStorageUnchanged: true, populatedMembershipDraft: false };
+      return { before, after: reads(), closedNativeStreams, samePanel: true, localNameDraftRetained: true, sourceParametersAndCommandStorageUnchanged: true, populatedMembershipDraft: false };
     });
     await sleep(1000);
     await check("real-stream-reconnect-refresh", async () => {

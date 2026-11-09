@@ -1,6 +1,7 @@
 /** Selected-source workspace with read-only compact summaries and retained expanded modules.
  * Inputs: exact source pins and workspace navigation. Output: the approved domain overview.
  * Effects: authorized reads and navigation; mutations remain in existing expanded working modules.
+ * Container binding (`container=<id>`, Container Studio listing → packages → files): Claude Code · Opus 5.5 · 2026-11-09.
  */
 import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -24,6 +25,7 @@ import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
 import { GraphModule } from "./graph-module";
+import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
@@ -104,13 +106,17 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
   const origin = useRef<{ section: WorkspaceSection; element: HTMLElement | null; x: number; y: number } | null>(null);
   const previousExpanded = useRef<WorkspaceSection | null | undefined>(undefined);
   const packageId = legacyParams.get("context_unit") || legacyParams.get("unit");
-  const selected = native.kind !== "none" || !!(selection || raw || handle || packageId);
+  /* A container binds the Workspace only when no narrower source (native pin, catalog selection, raw message, package) is pinned. */
+  const containerId = native.kind === "none" && !(selection || raw || handle || packageId) ? selectedContainerId(legacyParams) : "";
+  const containerView = useStudioContainerView(containerId);
+  const selected = native.kind !== "none" || !!(selection || raw || handle || packageId || containerId);
   const sourceName = native.kind === "selected" ? "ChatGPT context" : native.kind === "invalid" ? "Selection unavailable"
+    : containerId ? (containerView.data ? containerLabel(containerView.data.container) : containerView.isError ? "Container unavailable" : "Reading container…")
     : source ? contextSourceTitle(source, source.source.source_ref.split("/").at(-1))
     : sourceError ? "Source unavailable" : sourcePending ? "Reading source…"
       : raw?.key.split("/").at(-1) || (handle || packageId ? "Selected package" : "No source selected");
   const recordOrdinal = workspaceRecordOrdinal(legacyParams);
-  const summaryProps = { native, selection, source, sourcePending, sourceError, raw, handle, params: legacyParams, knowledgeView, onKnowledgeView: setKnowledgeView };
+  const summaryProps = { native, selection, source, sourcePending, sourceError, raw, handle, params: legacyParams, knowledgeView, onKnowledgeView: setKnowledgeView, containerId };
   const open = (section: WorkspaceSection) => {
     if (!expanded) origin.current = { section, element: document.activeElement instanceof HTMLElement ? document.activeElement : null, x: window.scrollX, y: window.scrollY };
     setVisited(current => current.includes(section) ? current : [...current, section]);
@@ -147,7 +153,7 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
       <button type="button" className="pw-navigation-toggle" aria-controls="pw-workspace-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(!navigationOpen)}><Menu size={20} /><span>Navigation</span></button>
       <button type="button" onClick={backToCards} className="pw-brand" aria-label="Propria workspace"><img className="pw-brand-mark" src="/brand/approved-workspace.png" width={30} height={32} alt="" aria-hidden="true" draggable={false} /><span>PROPRIA</span></button>
       <nav className="pw-breadcrumb" aria-label="Source breadcrumb">
-        <button type="button" onClick={backToCards}>Unit Workspace</button>
+        <button type="button" onClick={backToCards}>Workspace</button>
         {selected && <><span aria-hidden="true">/</span><strong title={sourceName}>{sourceName}</strong></>}
         {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
       </nav>
@@ -174,12 +180,14 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
     </aside>
     <main className="pw-main" id="workspace-content">
       <div className="pw-heading">
-        <div><h1 ref={heading} tabIndex={-1}>{active?.title ?? (selected ? "Unit Workspace" : "Workspace")}</h1>
+        <div><h1 ref={heading} tabIndex={-1}>{active?.title ?? (containerId ? "Container Workspace" : "Workspace")}</h1>
           <p>{active?.detail ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
         <div className="pw-unit"><FolderOpen size={24} />
-          <div><span>Selected source</span><strong><span className="pw-source-pin" title={sourceName}>{sourceName}</span>{source && <span className="pw-pill pw-pill--blue">{source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}</span>}</strong></div>
+          <div><span>{containerId ? "Selected container" : "Selected source"}</span><strong><span className="pw-source-pin" title={sourceName}>{sourceName}</span>{source && <span className="pw-pill pw-pill--blue">{source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}</span>}</strong></div>
           {native.kind === "selected" && <div><span>Generation</span><strong className="pw-source-pin" title={native.selection.generationId}>{native.selection.generationId}</strong></div>}
           {(selection || raw) && <div><span>{selection ? "Catalog version" : "Original version"}</span><strong className="pw-source-pin" title={selection?.version_id ?? raw?.provider_version_id ?? undefined}>{selection?.version_id ?? raw?.provider_version_id}</strong></div>}
+          {containerView.data && <div><span>Container ID</span><strong className="pw-source-pin" title={containerView.data.container.unit_id}>{containerView.data.container.unit_id}</strong></div>}
+          {containerView.data && <div><span>Indexed</span><strong className="pw-source-pin" title={containerView.data.container.indexed_at || undefined}>{containerView.data.container.indexed_at || "Not recorded"}</strong></div>}
           {source && <div><span>Acquired</span><strong className="pw-source-pin" title={source.source.acquired_at || source.source.raw_acquired_at || undefined}>{source.source.acquired_at || source.source.raw_acquired_at || "Not supplied"}</strong></div>}
         </div>
       </div>
@@ -236,7 +244,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
   if (section === "graph") { const graph = graphSelection(props); return <div className="pw-module-content"><GraphModule nodes={graph.nodes} links={graph.links} caption={graph.caption} /></div>; }
   if (section === "provenance") return <div className="pw-module-content">
     <WorkspaceSummary {...props} />
-    {source && <SummaryFields fields={[["Unit", source.selection.unit_id], ["Occurrence", source.selection.occurrence_id], ["Membership", source.catalog.membership_state]]} />}
+    {source && <SummaryFields fields={[["Package", source.selection.unit_id], ["Occurrence", source.selection.occurrence_id], ["Membership", source.catalog.membership_state]]} />}
     {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open exact original</a>}
   </div>;
   if (section === "viewer" || section === "context" || section === "document") {

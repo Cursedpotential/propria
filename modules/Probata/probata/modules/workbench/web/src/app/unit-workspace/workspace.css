@@ -541,3 +541,18 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pw-shell { --pw-motion-hover: 0ms; --pw-motion-transition: 0ms; }
 }
+
+/* Container Studio listing rows (Sources card with nothing selected). Claude Code · Opus 5.5 · 2026-11-09 */
+.pw-container-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pw-container-list a { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border: 1px solid var(--pw-border); border-radius: var(--pw-radius-inset); color: var(--pw-color-text-primary); background: var(--pw-color-surface-raised); text-decoration: none; }
+.pw-container-list a { transition: border-color var(--pw-motion-hover), background var(--pw-motion-hover); }
+.pw-container-list a:hover { border-color: var(--pw-color-accent); }
+.pw-container-list svg { color: var(--pw-color-text-secondary); }
+.pw-container-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-container-meta { color: var(--pw-color-text-secondary); font-size: var(--pw-type-caption-size); white-space: nowrap; }
+.pw-container-more { color: var(--pw-color-accent); font-size: var(--pw-type-caption-size); }
+.pw-summary-description a { color: var(--pw-color-accent); }
+.pw-b2-search { display: grid; gap: 6px; }
+.pw-b2-search form { display: flex; align-items: center; gap: 8px; }
+.pw-b2-search input[type="search"] { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--pw-border); border-radius: var(--pw-radius-inset); color: var(--pw-color-text-primary); background: var(--pw-color-surface-raised); }
+.pw-b2-results li > div { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 32px; padding: 0 12px; border: 1px solid var(--pw-border); border-radius: var(--pw-radius-inset); background: var(--pw-color-surface-raised); }

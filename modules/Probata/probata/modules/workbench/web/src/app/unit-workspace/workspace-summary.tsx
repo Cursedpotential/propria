@@ -3,6 +3,7 @@
  * tiles, chart frame, claim rows, workflow steps, graph) and fills it from current read-only contracts; a value the
  * platform cannot supply yet is an em dash or an explicit sentence, never an invented number.
  * Byline: Claude Code · Fable 5.1 · 2026-11-05 (reference: docs/design/workspace-system/assets/approved-workspace.png).
+ * Container binding (Container Studio listing → packages → files): Claude Code · Opus 5.5 · 2026-11-09.
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -15,6 +16,7 @@ import { packageProcessParam, readContainerWorkflow, readPackageProcess, runIsOp
 import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import { readWorkspaceChunks } from "./chunk-data";
 import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
+import { ContainerSummary } from "./container-summary";
 import type { WorkspaceNativeLocation, WorkspaceSection } from "./workspace-state";
 
 export interface WorkspaceSummaryProps {
@@ -29,6 +31,8 @@ export interface WorkspaceSummaryProps {
   params: URLSearchParams;
   knowledgeView: "proposed" | "completed";
   onKnowledgeView: (view: "proposed" | "completed") => void;
+  /** Container Studio route id of the selected container; empty unless a container, and no narrower source, is selected. */
+  containerId: string;
 }
 
 const DASH = "—";
@@ -49,31 +53,31 @@ export function SummaryState({ title, children, error = false }: { title: string
     <p className="pw-summary-description" role={error ? "alert" : undefined}>{children}</p></div>;
 }
 
-function Pill({ tone = "blue", children, title }: { tone?: "blue" | "soft" | "positive" | "danger" | "neutral"; children: ReactNode; title?: string }) {
+export function Pill({ tone = "blue", children, title }: { tone?: "blue" | "soft" | "positive" | "danger" | "neutral"; children: ReactNode; title?: string }) {
   return <span className={"pw-pill pw-pill--" + tone} title={title}>{children}</span>;
 }
 
 /** Read-only preview switch styled as the reference's segmented pills; it never navigates. */
-function Tabs({ items, active, onChange, label }: { items: Array<{ id: string; label: string }>; active: string; onChange?: (id: string) => void; label: string }) {
+export function Tabs({ items, active, onChange, label }: { items: Array<{ id: string; label: string }>; active: string; onChange?: (id: string) => void; label: string }) {
   return <div className="pw-tabs" role="group" aria-label={label}>
     {items.map(item => <button type="button" key={item.id} aria-pressed={item.id === active} disabled={!onChange} onClick={() => onChange?.(item.id)}>{item.label}</button>)}
   </div>;
 }
 
 /** One raised strip with divided cells: icon, value, caption (reference Source Package footer). */
-function StatStrip({ cells, label }: { cells: Array<{ icon: LucideIcon; value: ReactNode; label: string }>; label: string }) {
+export function StatStrip({ cells, label }: { cells: Array<{ icon: LucideIcon; value: ReactNode; label: string }>; label: string }) {
   return <div className="pw-stat-strip" aria-label={label}>
     {cells.map(cell => { const Icon = cell.icon; return <div className="pw-stat-cell" key={cell.label}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><div><strong>{cell.value}</strong><span>{cell.label}</span></div></div>; })}
   </div>;
 }
 
 /** Separate metric tiles (reference RAGFlow Chunks header). */
-function Tiles({ tiles, label }: { tiles: Array<{ value: ReactNode; label: string }>; label: string }) {
+export function Tiles({ tiles, label }: { tiles: Array<{ value: ReactNode; label: string }>; label: string }) {
   return <div className="pw-tiles" aria-label={label}>{tiles.map(tile => <div className="pw-tile" key={tile.label}><strong>{tile.value}</strong><span>{tile.label}</span></div>)}</div>;
 }
 
 /** Four-slot thumbnail strip; real files get a typed tile and a caption, unfilled slots stay visibly empty. */
-function Thumbnails({ items }: { items: Array<{ name: string; kind: "image" | "json" | "file" | "device" }> }) {
+export function Thumbnails({ items }: { items: Array<{ name: string; kind: "image" | "json" | "file" | "device" }> }) {
   const slots = [...items.slice(0, 4)];
   while (slots.length < 4) slots.push({ name: "", kind: "file" });
   const icon: Record<string, LucideIcon> = { image: ImageIcon, json: FileJson, file: FileText, device: Smartphone };
@@ -87,7 +91,7 @@ function Thumbnails({ items }: { items: Array<{ name: string; kind: "image" | "j
 }
 
 /** Vertical lineage with the reference's connected blue markers. */
-function Lineage({ entries }: { entries: Array<{ title: string; when: string }> }) {
+export function Lineage({ entries }: { entries: Array<{ title: string; when: string }> }) {
   return <ol className="pw-lineage">{entries.map((entry, i) => <li key={i}><strong>{entry.title}</strong><span>{entry.when}</span></li>)}</ol>;
 }
 
@@ -109,7 +113,7 @@ function ClaimRows({ rows }: { rows: Array<{ icon: LucideIcon; tone: string; tex
 }
 
 /** Two-column workflow steps with completed/running/pending markers (reference Activity / Workflow). */
-function WorkflowSteps({ steps }: { steps: Array<{ title: string; detail: string; state: "complete" | "running" | "pending" | "failed" }> }) {
+export function WorkflowSteps({ steps }: { steps: Array<{ title: string; detail: string; state: "complete" | "running" | "pending" | "failed" }> }) {
   return <ol className="pw-steps">{steps.map((step, i) => <li key={i} className={"pw-step pw-step--" + step.state}>
     <span className="pw-step-mark" aria-hidden="true">{step.state === "complete" ? <Check size={14} strokeWidth={2.5} /> : i + 1}</span>
     <div><strong>{step.title}</strong><span>{step.detail}</span></div>
@@ -171,8 +175,8 @@ function SourcesSummary({ source, selection, raw, handle, params }: WorkspaceSum
     <p className="pw-summary-description pw-clamp-2">{description}</p>
     <Thumbnails items={selected && name !== "Selected package" ? [{ name, kind: fileKind(name) }] : []} />
     <StatStrip label="Current source inventory" cells={[
-      { icon: Boxes, value: count(counts.proposed), label: "Working containers" },
-      { icon: Layers3, value: count(counts.accepted), label: "Cataloged units" },
+      { icon: Boxes, value: count(counts.containers), label: "Containers" },
+      { icon: Layers3, value: count(counts.files), label: "Files" },
       { icon: HardDrive, value: raw ? bytes(raw.byte_length) : source ? readableLabel(kind!) : DASH, label: raw ? "Original size" : "Source type" },
     ]} />
   </div>;
@@ -334,13 +338,13 @@ function NativeSummary(props: WorkspaceSummaryProps) {
   const pin = native.selection;
   if (section === "package") return <div className="pw-summary pw-summary--sources">
     <div className="pw-source-title"><h3>ChatGPT context</h3><Pill>AI CONVERSATION</Pill></div>
-    <p className="pw-summary-description pw-clamp-2">Native export {pin.memberId} of unit {shortId(pin.unitId, 8)}; generation {shortId(pin.generationId, 8)}.</p>
+    <p className="pw-summary-description pw-clamp-2">Native export {pin.memberId} of package {shortId(pin.unitId, 8)}; generation {shortId(pin.generationId, 8)}.</p>
     <Thumbnails items={[{ name: `${pin.memberId}.json`, kind: "json" }]} />
-    <StatStrip label="Current source inventory" cells={[{ icon: Boxes, value: count(counts.proposed), label: "Working containers" }, { icon: Layers3, value: count(counts.accepted), label: "Cataloged units" }, { icon: HardDrive, value: "AI conversation", label: "Source type" }]} />
+    <StatStrip label="Current source inventory" cells={[{ icon: Boxes, value: count(counts.containers), label: "Containers" }, { icon: Layers3, value: count(counts.files), label: "Files" }, { icon: HardDrive, value: "AI conversation", label: "Source type" }]} />
   </div>;
   if (section === "metadata") return <div className="pw-summary"><SummaryFields fields={[["Source Type", "AI conversation", FileJson], ["Reader", "ChatGPT context"], ["Member", pin.memberId], ["Generation", shortId(pin.generationId, 12)], ["Metadata", DASH], ["Unresolved", DASH]]} /></div>;
   if (section === "provenance") return <div className="pw-summary">
-    <SummaryFields fields={[["Unit", <>{shortId(pin.unitId, 10)}<Copy size={15} aria-hidden="true" className="pw-field-glyph" /></>], ["Generation", <>{shortId(pin.generationId, 10)}<Copy size={15} aria-hidden="true" className="pw-field-glyph" /></>], ["Version Pin", <>Not loaded<Info size={15} aria-hidden="true" className="pw-field-glyph" /></>]]} />
+    <SummaryFields fields={[["Package", <>{shortId(pin.unitId, 10)}<Copy size={15} aria-hidden="true" className="pw-field-glyph" /></>], ["Generation", <>{shortId(pin.generationId, 10)}<Copy size={15} aria-hidden="true" className="pw-field-glyph" /></>], ["Version Pin", <>Not loaded<Info size={15} aria-hidden="true" className="pw-field-glyph" /></>]]} />
     <div className="pw-field-row pw-field-row--lineage"><dt className="pw-field-label">Lineage Summary</dt><dd className="pw-field-value"><Lineage entries={[{ title: "Native export retained", when: shortId(pin.generationId, 8) }, { title: "Conversation selected", when: pin.conversationIndex !== undefined ? `Position ${pin.conversationIndex + 1}` : DASH }, { title: "Original locator", when: "Not loaded" }]} /></dd></div>
   </div>;
   if (section === "context") {
@@ -363,6 +367,25 @@ function NativeSummary(props: WorkspaceSummaryProps) {
   </div>;
 }
 
+/** What each card that is not bound to containers waits on, in plain words. No numbers, charts or sample rows stand in for it.
+ * Sources is absent: it reads Container Studio. Chunk F1, Claude Code · Fable 5.2 · 2026-11-09.
+ */
+export const NOT_WIRED: Partial<Record<WorkspaceSection, string>> = {
+  metadata: "This card does not read containers yet. A container's fields will show here once it is bound to Container Studio.",
+  provenance: "This card does not read containers yet. Where a container's files came from will show here once it is bound to Container Studio.",
+  viewer: "Messages wait on the work step that reads and parses a container. Nothing has been parsed, so no messages are shown.",
+  context: "AI conversations wait on the work step that reads and parses a container. Nothing has been parsed, so none are shown.",
+  chunks: "Chunks wait on the vectors being loaded into SurrealDB. No chunk counts or passages are shown until then.",
+  timeline: "Events wait on the work step that reads and parses a container. No events are shown.",
+  geo: "Locations wait on the adapter to the Vestigia events API. No points, paths or visits are shown.",
+  graph: "People and relationships wait on the work step that reads and parses a container. No graph is shown.",
+  claims: "Claims wait on the work step that reads and parses a container. No claims are shown.",
+  workflow: "This card does not read containers yet. Processing runs for a container will show here once it is wired.",
+  media: "No backend is chosen for audio and video yet. No recordings or transcripts are shown.",
+};
+/** Cards that can still read an older pinned catalog source (their existing bodies); they keep doing so. */
+const READS_PINNED_SOURCE: ReadonlySet<WorkspaceSection> = new Set(["metadata", "provenance", "viewer", "context", "chunks", "workflow"]);
+
 /** Route each card to its body; unavailable data stays an explicit dash or sentence, never zero. */
 export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   const { section, native, selection, sourcePending, sourceError } = props;
@@ -370,6 +393,12 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   if (native.kind === "selected" && ["package", "metadata", "provenance", "viewer", "context", "chunks", "workflow"].includes(section)) return <NativeSummary {...props} />;
   if (selection && sourceError && ["metadata", "provenance", "viewer", "context"].includes(section)) return <SummaryState title="Source unavailable" error>{sourceError.message}</SummaryState>;
   if (selection && sourcePending && ["metadata", "provenance", "viewer", "context"].includes(section)) return <SummaryState title="Reading selected source…">The source identity and revision are retained while metadata loads.</SummaryState>;
+  /* Sources is bound to Container Studio: the container listing, or the selected container's packages and files. */
+  const legacySource = native.kind === "selected" || !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
+  if (section === "package" && !legacySource) return <ContainerSummary containerId={props.containerId} params={props.params} />;
+  /* Every other card says plainly that it is not wired, unless an older catalog source is pinned and the card can read it. */
+  const reason = NOT_WIRED[section];
+  if (reason && (!legacySource || !READS_PINNED_SOURCE.has(section))) return <SummaryState title="Not wired yet">{reason}</SummaryState>;
   switch (section) {
     case "package": return <SourcesSummary {...props} />;
     case "metadata": return <MetadataSummary {...props} />;

@@ -8,7 +8,7 @@ import CatalogListingView from "@/donors/dremio/catalog-listing";
 import BreadCrumbs from "@/donors/dremio/bread-crumbs";
 import { PureEntityIcon } from "@/donors/dremio/entity-icon";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
-import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
+import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { SourcesFrame } from "@/components/sources/sources-shell";
 import { STUDIO_KEY, studioApi, studioKeys, type StudioListing, type StudioScanResult } from "@/lib/studio-client";
@@ -49,7 +49,10 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
         ? <StudioVaultFile key={`${vaultRoot}:${vaultFile}`} root={vaultRoot} path={vaultFile} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
         : <div className="studio-scroll"><AssemblyBrowser root={vaultRoot} path={params.get(INTAKE_PARAMS.path) ?? ""} assembly={assembly} onOpen={(path, file) => go({ [INTAKE_PARAMS.path]: file ? (path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "") : path, [INTAKE_PARAMS.file]: file ? path : null })} /><details className="studio-discovery-tools"><summary>Discover package suggestions in this folder</summary><DiscoverScreen onOpenContainer={openContainer} /></details></div>)}
       {view === "containers" && (containerId
-        ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button><StudioContainerPanel id={containerId} full /></div>
+        ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button>
+          {/* Selects this container for the Workspace overview (`container=<id>`): URL state only, nothing is written. Chunk F1, 2026-11-09. */}
+          <AppLink className="pw-button" href={intakeWorkspaceHref(params, { container: containerId, view: "overview" }, "/workspace")}>Select for Workspace</AppLink>
+          <StudioContainerPanel id={containerId} full /></div>
         : <ContainersScreen onOpenContainer={openContainer} />)}
       {view === "packages" && <PackagesScreen onOpenContainer={openContainer} />}
       {view === "findings" && <FindingsScreen onOpenContainer={openContainer} />}
