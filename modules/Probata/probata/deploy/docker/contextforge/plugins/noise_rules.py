@@ -38,10 +38,32 @@ _BOUNDARY_RE = re.compile(r"^\s*(\[Tool[: ]|\[User\]:|\[Assistant\]:|#{1,6} |[-*
 _STUB_RE = re.compile(r"^\s*- Memory summary unavailable")
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")  # terminal colour codes in captured tool output
 
-# A run of 200+ base64/base64url characters: attachments, encrypted reasoning, image data.
-# 64-character hex hashes and ordinary identifiers are far below the threshold.
-_ENCODED_RE = re.compile(r"[A-Za-z0-9+/_-]{200,}={0,2}")
+# A run of 100+ base64/base64url characters with the letter mix of encoded bytes: attachments,
+# encrypted reasoning, image data. 100, not more, because search hits arrive trimmed (often to
+# 200-400 characters). 64-character hex hashes and identifiers are below it, and long paths or
+# snake_case names fail the mix test (encoded data is roughly 40% upper case and 15% digits).
+_ENCODED_RE = re.compile(r"[A-Za-z0-9+/_-]{100,}={0,2}")
+_ENCODED_MIN_UPPER = 0.2
+_ENCODED_MIN_DIGITS = 0.05
+# Paths with upper-case file names pass the mix test; their separators give them away (base64 has
+# about 1.6% "/" and no "-"/"_"; base64url about 3% "-"/"_"). Checked 2026-11-09 against every
+# memsearch journal: what is left matching is JWTs and encoded payloads.
+_ENCODED_MAX_SLASH = 0.04
+_ENCODED_MAX_DASH = 0.04
 ENCODED_MARKER = "[encoded data removed]"
+
+
+def _replace_encoded(match: re.Match[str]) -> str:
+    """Replace a run that looks like encoded bytes; leave paths and long names alone."""
+    run = match.group(0)
+    size = len(run)
+    looks_encoded = (
+        sum(c.isupper() for c in run) / size >= _ENCODED_MIN_UPPER
+        and sum(c.isdigit() for c in run) / size >= _ENCODED_MIN_DIGITS
+        and run.count("/") / size <= _ENCODED_MAX_SLASH
+        and (run.count("-") + run.count("_")) / size <= _ENCODED_MAX_DASH
+    )
+    return ENCODED_MARKER if looks_encoded else run
 
 # A session-log record pasted as one line: Codex rollouts ({"timestamp":..,"type":"response_item",
 # "payload":..}) and Claude Code transcripts ({"type":"user","message":..}).
@@ -134,5 +156,5 @@ def clean_text(text: str) -> str:
             in_tool = bool(_TOOL_RE.match(line) or _TOOL_HEADING_RE.match(line))
         if in_tool or _STUB_RE.match(line):
             continue
-        kept.append(_ENCODED_RE.sub(ENCODED_MARKER, line))
+        kept.append(_ENCODED_RE.sub(_replace_encoded, line))
     return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
