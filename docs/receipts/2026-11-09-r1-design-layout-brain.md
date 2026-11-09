@@ -35,7 +35,9 @@ Confirmed layout: namespace `propria` with database `index` (search vectors and 
 | 4 | SurrealDB `image_vec` | `propria.index` | Aligned. |
 | 5 | SurrealDB `derived` (parser output, extractions, text, full-text index) | `propria.platform` | **Conflict with the Brain** (section 2, row S1). The Brain writes parsed text to `source_chunk` and results to `knowledge_fact` in its tenant database. |
 | 6 | SurrealDB `catalog_entry` | `propria.platform` | Aligned. |
-| 7 | Container Studio `cs_*` (11 tables; live in `container_studio.workspace`, 175,775 rows) | `propria.platform` | Aligned by a setting: `CS_DB_NAMESPACE`, `CS_DB_DATABASE` (`propria_containerkit/workspace.py:130-131`). The rows are mostly the 60 demo containers (PLAN-v2 WP 5.2); move or purge is Matt's call. |
+| 7 | Container Studio `cs_*` (11 tables; live in `container_studio.workspace`, 175,775 rows) | `propria.platform` | Aligned by a setting: `CS_DB_NAMESPACE`, `CS_DB_DATABASE` (`propria_containerkit/workspace.py:130-131`). **None of those rows is a container.** Matt has created none; the 58 `cs_container` rows are detector output, which is called candidates, and are removed after an archive (CHUNKS "Sources card", 18:40-18:43). Nothing needs moving: the new database starts empty. The two membership tables are empty (layout receipt appendix). |
+| 7a | Files and directories become packages; packages go into containers; a file never goes in alone (Matt, 18:52) | `propria.platform` | **Already built, never run live.** `propria_containerkit/membership_api.py`: list a directory (`:152`), create a container (`:171`), make and edit packages (`:277`), move a package (`:283`), read container → packages → files (`:305`), revision bundle (`:312`). Not wired into the Sources card. Do not rebuild it. Note `:271` still exposes `accept-packages`, a retired word. |
+| 7b | **The catalog: every file known in one place** (the top of the Sources card and pre-intake search depend on it) | Unity | **No home yet.** Unity cannot write a Delta table on B2 (501 on the conditional write; root `AGENTS.md`, Status 17:55). The list of files is still PostgreSQL `si`. Decision D10. |
 | 8 | What the engine reads and writes today: `intake.context` (`context_unit_catalog`, `context_package_member`, `context_record`, `context_generation`, `file` with a 1536-d index) | None | **Conflict.** `intake.context` is not in the layout. `package_process.py:214` resolves members from it. |
 | 9 | SurrealFS (derived works as files) | Not named | **Gap.** Today it lives in `intake.context` under `/home`. It needs a database in the layout; `propria.platform` is the natural one. |
 | 10 | Brain system and tenant databases | Inside `propria` | **Conflict today, fixed by settings.** Live they are `analysis.brain_system` and `analysis.brain_tenant_propria`. Three settings move them (`deploy/tool-runtime.yaml:53-55`), but `scripts/brain_runtime_bootstrap.py:46-70` hard-codes `analysis`. The tenant holds no packs, facts or documents (layout receipt appendix: every Brain table empty except migrations and a copy of geo), so a fresh start in `propria` is cheaper than a move. |
@@ -50,7 +52,7 @@ Confirmed layout: namespace `propria` with database `index` (search vectors and 
 
 | Card | Data it needs | Home | Verdict |
 |---|---|---|---|
-| Sources | Containers, packages, membership, file tree | Unity + `propria.platform` (`cs_*`) | Aligned; live per the orchestrator. |
+| Sources | Top: all B2 files, browsable and searchable. Below: create a container, check its packages, preview files. The list of containers (CHUNKS "Sources card", reconciled 18:50) | Catalog (row 7b) + `propria.platform` (`cs_*`) | **Top half blocked** by the catalog having no home (D10). Bottom half: backend exists (row 7a), not wired. `DONORS.md:23` still describes selection as "catalog → container → package → dataset" with the dataset below the package; Matt, 15:15: the container is the full dataset. |
 | Metadata, Provenance | Container, package and file facts; lineage | Unity + `propria.platform` | Aligned once row 1 is settled. |
 | Messages | Normalized messages, threads, attachments | **Undecided**: a `propria.platform` table, or the Brain's `episode` table | Conflict, decision D2. |
 | Context | AI conversations, created works, references | Same question as Messages | Conflict, decision D2. |
@@ -75,6 +77,39 @@ Confirmed layout: namespace `propria` with database `index` (search vectors and 
 | `workspace-system/09-container-derived-workspace.md:23` | One shared volume, no volume per container | Agrees with today's ruling; PLAN-v2 is the one that is stale |
 | `DONORS.md:24` | "Dataset = package or collection" | Matt, 15:15: the container is the full dataset |
 | `DONORS.md` Knowledge row | Brain "Deployed; search timeouts" | The Brain process was turned off on 11-05 after it ran the server out of memory (memsearch journal 2026-11-05 03:10). Not checked live today. |
+
+## 2. Design against the Brain
+
+Paths are under `modules/Probata/probata/modules/forks/inite-brain/` unless they start with `modules/` or `docs/receipts`.
+
+| # | The design needs | The Brain already has | Gap | Smallest change |
+|---|---|---|---|---|
+| S1 | One home for parsed records and derived works, in `propria.platform` | It opens only its namespace, system database and tenant databases (`src/db/surreal.service.ts:247-249`). Parsed text goes to `source_document` and `source_chunk` (`src/db/migrations/0048_source_document.surql:32-65`), results to `knowledge_entity`, `knowledge_fact`, `knowledge_edge` (`src/db/schema.surql:23,47`) | It cannot write to `propria.platform`. Two homes | **Decision D1.** Default: the Brain tenant database is the home for parsed records and knowledge; `propria.platform` keeps containers, membership and `catalog_entry`. A setting, no code |
+| S2 | Domains and entity types | Packs with typed predicates (datatype, semantics, PII class, allowed values) (`docs/domain-packs.md:75-106`); 13 pack files in `packs/`, 7 selected for Propria | None installed live | Install the seven manifests (`POST /v1/admin/packs`, `docs/api.md:224`) |
+| S3 | Schema and predicate validation | `validatePack`, `assembleSeed`, collision check at load (`src/ai/domain-packs/validate.ts`, `index.ts`; `docs/domain-packs.md:120-131`). Tables are SCHEMAFULL (`0048:32,58`, `0049:35,52`). Outside submissions are checked against the pack and re-grounded against the source text (`docs/api.md:76`) | What happens to an unknown predicate on a plain fact write was not read | None known |
+| S4 | Every record carries container, package, source version and generation IDs | `source_document.meta` is a free object (`0048:48`), copied onto every fact's `source.meta`; capped at 16 short snake_case entries (`docs/document-pipeline.md:94-103`). `originUri` (`0048:34`). `sourceVersion` on an outside submission (`src/documents/dto/submit-candidates.dto.ts:158`). `knowledge_fact.source` and `episode.source` are free objects (`schema.surql:62`, `0073:47`) | No named fields; nothing checks they are present | A convention: `container_id`, `package_id`, `source_version`, `generation_id` in `meta`, set by the caller. Enforcing it is a small code check in the caller, not in the Brain |
+| S5 | Time | Two clocks on every fact: `validFrom`/`validUntil` and `recordedAt`/`retractedAt` (`docs/data-model.md:11-27`). `occurredAt` on documents and episodes (`0048:47`, `0073:42`). Search takes `asOf`, `knownAt`, `atInstant` (`modules/Probata/probata/server/tools/brain.py:19-40`) | Database snapshot reads are off while SurrealKV is deferred (`HANDOFF-2026-10-30-BRAIN-PROCESSING.md`, "BRAIN_VERSIONED_READS_SINCE remains unset") | None for building |
+| S6 | Provenance | `GET /v1/facts/:id/provenance` returns the verbatim source turns (`docs/api.md:104`); each fact keeps `source.indexers[]`, `source.evidence[]` (`docs/document-pipeline.md:79-83,170-177`) | None | None |
+| S7 | Conflicts | Scored resolver; close calls get status `COMPETING`, both kept (`docs/data-model.md:49-58`). Retract keeps history (`docs/api.md:189`). Entity merge through `POST /v1/ingest/link` with `identity_of` (`docs/api.md:44`) | An optional nightly job auto-picks a winner between competing facts by model (`DREAMS_RESOLVE_ENABLED`, `docs/architecture.md:202`) | Leave that flag off so a person decides |
+| S8 | Storage of files | A storage adapter interface with a SurrealFS one written for Propria (`propria/STORAGE.md:25-28`) | It points at `intake/context` through the Superindex service (section 1, row 11) | Repoint once SurrealFS has a home (a setting plus wherever the DAV bridge ends up) |
+| S9 | Vectors | 2048-d `nvidia/nemotron-3-embed-1b` provider written for Propria (`propria/PROVIDER.md:5-11`) | The Brain embeds its own facts, episodes and chunks in its tenant database, separate from `propria.index.chunk` | Part of D1. Nothing is re-embedded either way: the Brain's vectors are of new parsed text |
+| S10 | Search | `POST /v1/search` hybrid vector + BM25 with filters by entity type, predicate, time, confidence (`docs/api.md:97`; `server/tools/brain.py:19-40`); multi-hop; entity timeline; connections | No filter by `source.meta` (container or package) was seen in the search fields the wrapper passes. Not confirmed in the Brain's own search code | Check; if absent, a small filter in the fork's search where-builder |
+| S11 | An ingestion entry point | `POST /v1/ingest/document` (normalized text, `kind`, `occurredAt`, `originUri`, `meta`, `contextRef`, `indexers`, `mode`) (`src/documents/dto/ingest-document.dto.ts:31-123`); `POST /v1/ingest/mention`, `/fact`, `/link` (`docs/api.md:42-44`); `POST /v1/documents/:id/candidates` for pre-parsed entities, facts, relations, scenes (`submit-candidates.dto.ts:100-158`); a connector interface whose `fetch` can return a whole conversation as turns (`docs/source-plane.md:831-846`) | Documents are capped at 512,000 characters (`docs/document-pipeline.md` flags; `src/documents/documents-ingest.controller.ts:80`). One 1.78 GB SMS file cannot be one document | Send one document per thread or conversation. That matches Container Studio's packages (one thread each) |
+| S12 | Normalized messages for the Messages card | `episode`: verbatim turns with `conversationId`, `messageId`, `speaker`, `addressee`, `text`, `occurredAt` (`0073:32-47`); read through `GET /v1/episodes` (`docs/api.md:126`, behind `EPISODES_API_ENABLED`) | No attachments, no recipient list, no delivery or read state. `data-model.md:74` says raw message content is not persisted, which the episode table contradicts; which holds in this version was not settled | **Decision D2.** Default: messages stay in a platform table written by the existing parsers; the Brain gets the same text as documents for knowledge |
+| S13 | **No redaction** | — | **Blocker.** Emails become `[EMAIL]` and phone numbers are masked before storing, with no switch: documents (`src/documents/document-store.service.ts:157`), episodes (`src/ingest/episode-store.service.ts:73`), fact objects (`src/ingest/mention-persist.service.ts:341`); the function is `src/ingest/ingest-utils.ts:61-97` | A fork patch: one setting that turns `redactPii` into a pass-through. Small code change in three call sites or in the one function |
+| S14 | Step-by-step preview for the UI | Document header with its run ledger (`GET /v1/documents/:id`, `docs/api.md:74`); staged candidates with status and reason (`GET /v1/documents/:id/candidates`, `:75`); job list and a live stream (`GET /v1/admin/jobs`, `/stream`, `:264-267`); pack test run (`POST /v1/admin/packs/:packId/eval`, `:226`); an admin UI in the fork (not read) | **Candidates commit automatically.** Ingest stages them and commits in the same call (`src/documents/document-ingest.service.ts:150`); outside submissions also commit (`src/documents/external-candidates.service.ts:339`). There is no "hold for review" and no per-candidate approve or reject route in `docs/api.md` | A fork patch: a hold setting that skips the automatic commit, so `POST /v1/documents/:id/commit` (`docs/api.md:77`) becomes the approve step. Per-candidate approve, correct and reject routes are new code |
+| S15 | An API that an agent and the UI both drive | HTTP `/v1/...` with scopes `brain:read`, `brain:write`, `brain:admin`, `indexer:write` (`docs/api.md:334-346`); an MCP endpoint per tenant (`ALL /mcp/:companyId`, `:315`; tool files in `src/mcp/`); client packages in `clients/` (`brain-sdk`, `brain-mcp`, `brain-agent`; not read) | The Platform API wraps three calls only: status, search, remember (`modules/Probata/probata/server/tools/brain.py:91-182`), fixed to a local address (`:17`) | Add wrappers for document ingest, document and candidate reads, commit, retract, pack install and test, job list. Same file, same pattern. No new service |
+| S16 | Human in the loop | Retract a fact with a reason (`docs/api.md:189`); feedback votes (`:190`); manual commit (`:77`); competing facts kept for a person (`docs/data-model.md:57-58`) | Approve, correct and reject of a single candidate before it commits (S14) | The S14 patch |
+| S17 | Temporal in charge | The Brain has its own job queue, worker loop, crons and leases (`src/jobs/`; `docs/api.md:260-285`). `WORKER_LOOP_ENABLED=0` stops its workers; `DOCUMENT_MULTI_INDEXER_ENABLED=0` (the default) keeps document ingest synchronous in the request (`docs/document-pipeline.md` flags; `docs/operations.md:356`) | Two orchestrators if both run | **Decision D4**, options below |
+| S18 | Reading from zip members | Not found. The Brain takes text or bytes that a caller posts, or a connector fetches (`docs/source-plane.md:831-846`) | The Brain does not read B2 or zips itself | None in the Brain. The existing ranged zip readers stay in the caller (`Intake/backend/src/casebible_index/archive_members.py`, `ContainerStudio/src/propria_containerkit/reader.py`, engine `runtimeapi/zip_member_enumerator.go`; named by the orchestrator, not opened here) |
+| S19 | Model calls through the LiteLLM proxy | The chat client takes `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL` (`deploy/tool-runtime.yaml:60-62`); 18 separate model settings, three with paid defaults (`propria/PROVIDER.md:25-48`) | It is wired to OpenRouter today, not LiteLLM | Settings: point the base URL at LiteLLM, model `default`, set all 18 |
+| S20 | It has to run | The Brain was stopped on 11-05 after exhausting the server's memory (memsearch journal 2026-11-05 03:10). `BRAIN_RUNTIME_ENABLED` defaults to false (`deploy/tool-runtime.yaml:49`) | Not running. Cause of the memory use not established here | Find the cause before turning it on (local NER and reranker models are loaded in-process; `JOB_WORKER_POOL_SIZE`, local model settings in `propria/PROVIDER.md:50`) |
+
+### Temporal and the Brain's own jobs (S17)
+
+- **A (default). Temporal drives, the Brain answers.** Each step is one Temporal Activity that makes one HTTP call: ingest a document, read its candidates, wait for a person (a Temporal signal, as `packageprocess/workflow.go:133` and `proffer/workflow.go:999-1114` already do), commit. Keep the Brain's worker loop off for document work; leave only its housekeeping crons. Retries, waits and history live in Temporal alone.
+- **B. The Brain drives its own queue**, Temporal only starts and watches. Fewer calls, but two run ledgers, two retry policies, and the human wait has no durable home.
+- **C. Both, split by stage.** Temporal for parse and submit, the Brain's async mode for extraction. Fastest for large batches, hardest to follow.
 
 ## 3. The custom domain packs
 
@@ -113,3 +148,113 @@ Confirmed layout: namespace `propria` with database `index` (search vectors and 
 - The seven are **not installed**. The live tenant's `domain_pack` table is empty (layout receipt appendix). Install is `POST /v1/admin/packs` with the full manifest (`inite-brain/docs/api.md:224`; handoff `HANDOFF-2026-10-30-BRAIN-PROCESSING.md:146-150`). The JSON files do not replace the donor's built-in TypeScript packs by themselves (`PACK-ADAPTATIONS.md:17`).
 - **Separate graphs.** All packs installed in one tenant share one graph; they are told apart only by the predicate prefix. A physically separate entity graph is a separate tenant database (`data-model.md:60-67`). Whether Matt's "separate… different domains" means a prefix or a database is decision D3.
 - A pack's indexer can be `virtual` (rides the one shared extraction call), `dedicated` (its own extraction run and model) or `external` (an outside worker submits results) (`domain-packs.md:247-285`). `external` is the seam for the existing parsers (section 4).
+
+## 4. The Go engine against the Brain: where each piece of custom logic goes
+
+Matt, 14:56: the Brain takes over the engine's job, and the custom logic has to make it in, "likely mostly as custom domain packs, or by modifying the existing Brain packs."
+
+**Finding that shapes the table:** a pack holds vocabulary, extractor guidance, examples and tests. It cannot hold a parser or a file reader (`inite-brain/docs/domain-packs.md:75-106`; "A connector is platform code: a pack may only name it", `inite-brain/docs/source-plane.md:859-861`). Format parsing stays as code. What moves into packs is the meaning: predicates, rules, roles, examples.
+
+Homes: **(a)** the Brain already does it; **(b)** a new pack; **(c)** a change to an existing pack; **(d)** stays as code, run as a Temporal Activity that feeds the Brain.
+
+Depth: one line per engine package, from its doc comment and the worker's registration list (`profferworker/worker.go:230-377`; the list was cut there). Internals were not read. Paths are under `modules/Probata/probata/modules/engine/` unless fuller.
+
+### Parsers and readers
+
+| Custom logic | What it does | Home | Why |
+|---|---|---|---|
+| `packageprocess/routes.go:89-121` | The one table that routes a file to a parser by detected format | (d) | Routing bytes to code. Without it the Brain gets nothing |
+| `packageprocess/detect.go:60-128` | Decides format from leading bytes, never the name; refuses the SBV route for non-human sources | (d) | Same |
+| SBV fork `pkg/parseonly/parseonly.go:168-205`; `internal/sms_xml_importer.go`, `messaging_html_importers.go`, `messaging_txt_importers.go`, `messaging_csv_importer.go`, `google_voice_html_importer.go`, `google_chat_importer.go`, `facebook_json_importer.go`, `chatgpt_json_importer.go`, `email_importers.go`, `ndjson_importer.go` | Lossless message parsing: sender, recipients with roles, time, content, attachments, raw record bytes | (d), feeding `chat_memory` and `mail_memory` | Parsing. Only SMS XML has a streaming Activity today; the others are marked "needs a parser" (`routes.go:105-120`) |
+| `superindex/sbv_context.go:131-176` | The SBV extract Activity: opens the pinned original, streams it, publishes records | (d), re-pointed | Today it publishes to `intake.context` through the Intake backend; it would post to the Brain instead |
+| DuckDB templates `csv`, `ndjson`, `chatgpt_json_array`, `claude_ai_export_json`, `imessage_text`, `facebook_messenger_json`, `facebook_messenger_html`, `generic_html_document`, `plain_text_document` (`routes.go:91-99`; `cmd/duckdb-elt-templates/`, `dedicatedelt/`; Python `Intake/backend/src/casebible_index/investigation/duckdb_context.py`) | Structured extract of AI chats and tabular exports | (d), feeding `ai_chat`, `chat_memory`, `file_memory` | Parsing |
+| `humancontext/`, `aicontextsource/`, `sourcepreview/`, `xmlsourceframes/`, `sourceformat/`, `sourceintegrity/`, `sourceidentity/` | Human-message bundles; AI context bundles; bounded raw previews; XML element spans; format identification; byte coverage; upload identity | (d) | Reading and measuring source bytes. `sourcepreview` is an existing "preview a step" for raw sources |
+| `parser/`, `normalize/`, `toolgateway/`, `atomictool/`; Python `modules/Probata/probata/server/tools/` (`parsers/`, `extractors/`, `chunking/`, `repair/`, `ingest/`) | The boundary to the Python parser and extractor tools named in `DONORS.md` "Parsing" | (d) | Their text output is what gets posted to the Brain |
+| `chunk/`, `activities/` (51 files), `embedding/` | Deterministic chunking; embedding for pre-intake search | (a) for parsed text (the Brain chunks and embeds what it stores, `inite-brain/docs/document-pipeline.md:44-46`); (d) for `propria.index` | Vectors over raw files are not the Brain's job |
+| `cfjobs/`, `objectstores/`, `acquisition/`, `placement/`, `placementio/`, `sourceplacementconfig/`, `unitcontainers/`; `superindex` `ContainerWorkflow`, `ContainerPlacementWorkflow`, `ContainerAcceptWorkflow`, `ContainerAcceptV2Workflow`, `IntakeUnitWorkflow` (`worker.go:285-292`) | Bulk reads, object stores, placement and moves, the old container workflows | (d), outside the Brain | Container Studio's engine (PLAN-v2 WP 4.1). Container Studio's own membership API (section 1, row 7a) already covers create, package and reassign |
+
+### Proffer (the engine's Temporal workflow; broken since `fct` was dropped, not being repointed)
+
+| Workflow or Activity (`profferworker/worker.go` line) | What it does | Home |
+|---|---|---|
+| `ProfferWorkflow` (`:244`), with preview, repair and handler-selection decisions as signals (`proffer/workflow.go:999-1114`) | The single import workflow: preview, a person's decision, parse, commit | (d) for the pattern: its signal waits are the existing human-in-the-loop mechanism to reuse (decision D4). Its evidence-style stages are not reused |
+| `PackageProcessWorkflow`, `MemberExtractWorkflow` (`packageprocess/workflow.go:72,235`; step signal `:133`) | Process one package, member by member | (d): this is the workflow that would call the Brain |
+| `DocumentContextResumeWorkflow` (`:245`), `AIContentResumeWorkflow` (`:256`), `ContextGraphWorkflow` (`:258`), `BatchWorkflow` (`:261`), `NativeChatGPTExportWorkflow` (`:286`), `SynapseContextWorkflow` (`:284`) | Context import for documents and AI chats; batch runs; ChatGPT export; Synapse extraction | (a) for store-and-extract once the parsers post to the Brain; the parsing step stays (d) |
+| `ConversationChunksBackfillWorkflow`, `…RemovalWorkflow` (`:276-277`) | Chunk AI conversations | (a): the Brain chunks stored documents |
+| `MessageDedupeWorkflow` (`:280`) | Remove same-device duplicate messages | (d); the Brain dedupes whole documents by hash only (`0048:55`) |
+| `CallLogBackfillWorkflow` (`:270`) | Call-log records | **No clear home.** No call-log parser route (`routes.go:105`) and no pack for calls |
+| `SourceIntegrityWorkflow` (`:273`), `sourcepreview.Workflow` (`:230`), `PreviewAdmissionRepairWorkflow` (`:239`), `RepairPlanWorkflow` (`:297`) | Byte coverage; raw preview; repair | (d): before the Brain |
+| `ContactsImportWorkflow` (`:329`) | Import contacts | (d) for the import; (a) entity merge by `identity_of` (`inite-brain/docs/api.md:44`) |
+| `approvedgraphprojectionflow`, `approvedaigraphprojectionflow`, `approvedgraphqueryflow`, `approvedwalkflow` (`approved_graph.go:108-114`, `approved_ai_graph.go:38-39`) | Project reviewed candidates into a graph; query it; compare as-lived with hindsight | (a) for candidate → commit → graph. `approvedwalkflow` has **no direct Brain equivalent**; nearest is search with `knownAt` |
+| `nativeextraction.Workflow` (`native_extraction.go:85`), `stage_ai_candidate_bundle` (`:267`), `extraction` flows (`extraction.go:29`) | Extraction runs and staged candidate bundles | (a): the Brain's indexer runs and `candidate` table |
+| `superindex.CycleWorkflow` (`:281`), `PrepareUnitWorkspaceWorkflow` (`:283`) | The Superindex indexing cycle | (d): feeds `propria.index`, not the Brain |
+| `SelectParser`, `ExecuteParser`, `RunFlow` (`:304-319`), handler selection (`:313-316`) | n8n transport and parser choice | (d) |
+| Toolkit and AI work-product workflows (`:335-377`) | Legal toolkit library and created-work placement | (d): not parsing of case data |
+
+### Rules and vocabularies (what packs can carry)
+
+| Custom logic | What it does | Home | Note |
+|---|---|---|---|
+| Graph vocabulary: 37 families, 432 predicates (`docs/planning/workbench-rebuild-20261018/references/graph-vocabulary.md`; counts from `CHOSEN-BRAIN-AUDIT.md:54`, file not opened) | The project's own predicate names | (c), partly done: 314 predicates are in the seven packs, 287 mapped from families (`inite-brain/propria/PACK-ADAPTATIONS.md:15`) | **Roughly 118 predicates and the families not chosen have no pack.** Which ones was not listed here |
+| `extraction/` (`entities`, `events`, `model`, `flow`, `service`) | Entity and event extraction rules | (a) for the mechanics; (c) the rules become guidance and examples in `chat_memory`, `relationship`, `legal` | Rules not read; whoever ports them diffs them against each pack's `extractionProfile` |
+| `disclosure/` | "The ONE disclosure-tier rule": contemporaneous, hindsight, discovered | **No clear home** | The Brain has valid time and recorded time but no tier. Decision D11 |
+| `firstparty/`, `contextthread/` | First-party import planning; what a first-party thread is | (c) `chat_memory` guidance for the meaning; (d) for the import plan | First, second and third party (ADR-0101) has to reach the pack's speaker and role guidance |
+| `contacts/`, `caseidentity/` | Who is who, with the owner's edits | (a) in part (entity resolution, merges); (d) for the edits | **Collides with redaction (S13):** identity by phone number cannot work while numbers are masked |
+| `nativereview/`, `contextreview/`, `collectionreview/`, `proposal/` | Review enrolment, append-only review records, frozen pre-commit proposals | (a) in shape, but the Brain commits automatically (S14) | Needs the hold patch to keep review before commit |
+| `discovery/`, `discoveryflow/`, `investigation/`; Python `investigation/synapse.py`, `taro.py`, `brain.py` | Optional analysis; Synapse; Taro; three hand-ported Brain functions | Synapse and Taro are separate donors, (d). `Intake/backend/src/casebible_index/investigation/brain.py:19-89` becomes redundant once the real Brain runs | — |
+| `fidelity/` | A digest proving a derived result matches its source | **No clear home** | Nearest is the Brain's re-grounding of candidates against source text |
+| `stagegraph/`, `temporal/`, `runtimeapi/` (51 files), `postgres/` (83 files) | Stage graph, n8n transport, HTTP surface, PostgreSQL journaling | (d) | Orchestration and journaling |
+
+### The seam (how the code feeds the Brain)
+
+- **A (default). Outside worker, pushed by Temporal.** A Temporal Activity runs the existing parser on one package, posts each thread or conversation with `POST /v1/ingest/document` (IDs in `meta`), and, where the parser already knows the facts exactly (sender, recipients, times, attachments), submits them with `POST /v1/documents/:id/candidates` under a pack whose indexer is `external` (`inite-brain/docs/domain-packs.md:279-285`, `docs/api.md:76,87-91`). The Brain's extractor adds the rest. Nothing changes inside the Brain except the two patches (redaction, hold).
+- **B. A Propria connector inside the fork.** New TypeScript implementing the Brain's connector interface (`inite-brain/docs/source-plane.md:831-846`). The Brain then pulls. It is new code in a second language, the source plane is off by default (`inite-brain/docs/operations.md:139`), and the Brain's scheduler would drive the work instead of Temporal.
+- **C. Text only.** Post parsed text and let the Brain's extractor do everything. Least code, but what the parsers recover exactly is re-guessed by a model.
+
+## 5. Conflicts and decisions for Matt
+
+| # | Decision | Options | Default |
+|---|---|---|---|
+| D1 | Where parsed records and derived knowledge live | A: the Brain's tenant database; `propria.platform` keeps containers, membership and catalog entries. B: `propria.platform.derived`, with the Brain changed to write there (large code change). C: both, with a copy step | **A** |
+| D2 | Where normalized messages live (Messages and Context cards) | A: a platform table written by the existing parsers; the Brain gets the same text for knowledge. B: the Brain's `episode` table, extended for attachments and recipients | **A** |
+| D3 | What "separate… different domains" means | A: one tenant, packs separated by prefix, one connected graph. B: a tenant database per domain, no links across | **A** |
+| D4 | Who orchestrates | A: Temporal drives each step by HTTP, the Brain's workers off. B: the Brain's queue. C: split | **A** |
+| D5 | The engine-to-Brain seam | A: outside worker pushed by Temporal. B: connector in the fork. C: text only | **A** |
+| D6 | Redaction | Add one setting to the fork that turns the masking off | **Yes**; the no-redaction rule requires it |
+| D7 | Review before commit | A: a hold setting so nothing commits until approved. B: commit, then correct with retract | **A** |
+| D8 | Brain databases | Start fresh inside `propria`, or move the ones in `analysis` | **Start fresh**; they hold nothing |
+| D9 | SurrealFS and the Brain's files | Which database | `propria.platform` |
+| D10 | **The catalog tables have no home** (Unity cannot write Delta on B2) | A: Unity external tables over plain Parquet files in B2, which need no conditional write. B: keep the file list in PostgreSQL `si` until Delta works. C: put the Delta log on storage that supports the conditional write. | **A**, not tested. Nothing past this is designed here |
+| D11 | Rules with no home: disclosure tier, fidelity digest, as-lived against hindsight, call logs, about 118 unmapped predicates | A: a small custom pack for the vocabulary parts, the rest stays code. B: leave all as code for now | **A** |
+| D12 | Packs for geo, call logs, media, court documents | Nothing found saying these were discussed as packs | Matt names the list |
+
+## 6. What must be true before building starts
+
+- [ ] Matt has ruled on D1, D2, D4, D5, D6, D7 and D10.
+- [ ] `PLAN-v2.md` §1 and §4 are corrected: no managed volumes, catalog `casevault.placement`, where membership lives, where `derived` lives.
+- [ ] `workspace-system/04` line 55, `09` line 31, `DONORS.md` lines 23-24 and its Knowledge row are corrected.
+- [ ] The catalog has a home and a file-name lookup works against it (the top of the Sources card).
+- [ ] Container Studio's membership API has run live once on a test container and is wired into the Sources card; its settings point at `propria.platform`.
+- [ ] The Brain's three database settings point into `propria`; `brain_runtime_bootstrap.py` no longer hard-codes `analysis`.
+- [ ] The redaction switch exists and a stored phone number reads back unmasked.
+- [ ] The hold-before-commit switch exists, or Matt chose D7 B.
+- [ ] The Brain starts and stays within memory; the cause of the 11-05 stop is known.
+- [ ] All 18 model settings point at the LiteLLM proxy; no paid default is left.
+- [ ] The seven packs are installed and read back with versions and checksums; each pack's own test run passes.
+- [ ] The Brain's file storage points at a home that exists in the layout.
+- [ ] Search by container or package is confirmed in the Brain, or the filter is added.
+- [ ] Whether one query can span `propria.index` and `propria.platform` on SurrealDB 3.3.4 is tested.
+- [ ] `package_process.py:171-178` and `:394-403` no longer refuse containers that were not moved (`docs/receipts/2026-11-09-engine-work-step-findings.md`).
+- [ ] The Platform API wraps the Brain calls the UI needs (S15).
+- [ ] One test container goes through end to end and is purged.
+
+None of these was checked live in R1.
+
+## 7. Things in this receipt that are mine, not Matt's
+
+- Every "Default" in sections 2, 4 and 5, including D10 A.
+- The four ID keys in `meta` (S4).
+- A small custom pack for the disclosure tier and unmapped vocabulary (D11).
+- Reading "separate… different domains" as prefix against database (D3).
+- SurrealFS in `propria.platform` (D9); "start fresh" for the Brain databases (D8).
+- The (a) to (d) placement of each engine package and workflow; it rests on package comments and registration names, not on the code inside.
