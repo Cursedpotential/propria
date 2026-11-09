@@ -18,7 +18,7 @@
 |---|---|---|
 | Scope | Three parts: Unity conversion, database migration, retirement of the separate indexes and catalogs. | 11:49 |
 | Goal | Every file in B2 and local is findable. Then build containers, add packages and work them in the platform. | 10:54 |
-| Unity Catalog (self-hosted OSS) | Registration and placement: containers, packages, file locations, managed volumes, lineage. Delta Lake for new tables. Unity does not run search. | 10:52, 12:40 |
+| Unity Catalog (self-hosted OSS) | Registration and placement: containers, packages, file locations, the external volumes, lineage. Delta Lake for new tables. Unity does not run search. | 10:52, 12:40 |
 | Container Studio | The one implementation of container creation, assembly and membership, with modular, swappable detectors. The Go/Temporal workflows become its execution engine. There is no second Intake process. | 11:49, 12:40 |
 | SurrealDB / SurrealFS | One shared index (vectors, full-text, graph), plus working data and derived works. Vectors never go to PostgreSQL. Weaviate is retired. | 10:47, 12:13, 12:40 |
 | Container | Holds all of its packages. Often one export, but can be a collection (surveillance video, call audio). | 12:50 |
@@ -28,7 +28,7 @@
 | Lifecycle | Work starts at creation. Closing and consolidation are optional, never a seal. | 10:57, 12:44 |
 | Locks | Nothing is permanently locked. Originals may be set read-only as a plain storage setting. No hard-coded move refusals. | 12:44, 12:46 |
 | Moves | Copy, verify, delete the original. No extra copies. | 10-31, 11-04 |
-| Consolidation | Target is each container's managed volume. Source is B2. Only usable, relevant data. | 10:56, 12:53 |
+| Consolidation | Target is each container's folder, `containers/<ctr_id>/`, in the one external containers volume. Source is B2. Only usable, relevant data. | 10:56, 12:53 |
 | Search | **Pre-intake:** vector search plus filename search over all raw files, with no full-text and no derived works. **Platform (after intake):** full-text plus semantic over containers, packages, files and derived works; this is also how a container is found to act on. | 12:58–13:02 |
 | Derived works | In SurrealDB/SurrealFS, indexed, tagged with their container and package. | 12:40, 12:58 |
 | Embeddings | Reuse existing ones; never re-embed (standing rule). | 13:04 |
@@ -72,7 +72,7 @@ Each WP is one agent's job. Every WP ends with a receipt in `docs/receipts/`: wh
 
 | WP | Work | Done when |
 |---|---|---|
-| 1.1 | On the real Unity deployment (O3), not the trial host: set the metastore storage root to the containers home. Create one test managed volume and write to it. This tests on our self-hosted Unity, not from Databricks docs: does B2 support the Delta conditional write that failed on 11-05 (`If-None-Match`, 501)? Does Unity accept the managed root overlapping the existing external volume? | Writable test volume, or the exact error written up. **Done 15:03:** Unity is live on ovh-files (`http://100.91.190.107:8078`), storage root set, test volume written, read back and removed. Delta writes are still blocked by B2's 501. Receipt: `docs/receipts/2026-11-09-b2-unity-deploy.md`. |
+| 1.1 | On the real Unity deployment (O3), not the trial host: register the external containers volume and write to it (there is no managed storage; the first deployment set a managed storage root, which was removed at 17:55). This tests on our self-hosted Unity, not from Databricks docs: does B2 support the Delta conditional write that failed on 11-05 (`If-None-Match`, 501)? Does Unity accept the managed root overlapping the existing external volume? | Writable test volume, or the exact error written up. **Done 15:03:** Unity is live on ovh-files (`http://100.91.190.107:8078`), storage root set, test volume written, read back and removed. Delta writes are still blocked by B2's 501. Receipt: `docs/receipts/2026-11-09-b2-unity-deploy.md`. |
 
 If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap storage on our own.
 
@@ -104,7 +104,7 @@ If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap 
 | 4.1 | Inventory the Go/Temporal workflows. Move the container-process execution (creation, membership, moves; e.g. `IntakeUnitWorkflow`, `ContainerAcceptWorkflow`) into Container Studio as its engine, and retire the duplicate container process. Extraction workflows (`PackageProcessWorkflow` and similar) stay in the Go engine and are out of scope (§5). | One creation path, one membership path, one move path |
 | 4.2 | Creation flow: search, preview the file tree, select or deselect files, create or add to a container. Split screens for search and building. | A container is created end to end through the UI |
 | 4.3 | Detectors: modular and swappable. Fix splitting per record (one SMS XML is one package, not 26). Add reassembly of broken packages. | A new detector is added without touching the core; the SMS fixture yields one package |
-| 4.4 | Closing and consolidation: whole packages move into the managed volume (copy, verify, delete); `transfer-receipt.json` is written. Optional read-only flag on originals. No refusal code. | One container consolidated and read back |
+| 4.4 | Closing and consolidation: whole packages move into the container's folder (copy, verify, delete); `transfer-receipt.json` is written. Optional read-only flag on originals. No refusal code. | One container consolidated and read back |
 
 ### Phase 5 — retirement (each only after its replacement works)
 
@@ -125,7 +125,7 @@ One complete container: search, create, packages, work inside, optional close an
 | Table | One row per | Key columns |
 |---|---|---|
 | `files` | every B2 and local file | `file_id`, bucket, key, B2 version, size, hash, media type, current and original location, read-only, last seen |
-| `containers` | container | `ctr_` ID, label, created at and by, managed volume, membership revision, closed |
+| `containers` | container | `ctr_` ID, label, created at and by, folder path, membership revision, closed |
 | `packages` | package | `package_id`, container, detector, label, classification, relevance |
 | `package_files` | file in a package | package, file, role (main, attachment, sidecar), relative path |
 | `moves` | moved file | file, from, to, verified at, receipt |
