@@ -31,7 +31,7 @@
 
 ## Front-end chunks (twelve-card Workspace, approved baseline 1.0.0-rc.1)
 
-Each chunk binds one card to its donor and the live backend. Shell and card registry: `web/src/app/unit-workspace/page.tsx`.
+Each chunk binds one card to its donor and the live backend. Each card gets created, filled out or has its functions wired in as its backend lands, in the order the backend work dictates; a card with no backend wired yet is fine and says so (Matt, 14:59). Shell and card registry: `web/src/app/unit-workspace/page.tsx`.
 
 | # | Card | Donor already in the repo | Needs | Done when |
 |---|---|---|---|---|
