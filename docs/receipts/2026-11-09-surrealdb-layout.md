@@ -239,3 +239,18 @@ occurrence:31*, stored_at:31*, occurrence_has_content:4*, operation_run:3*, prod
 
 
 Empty (25): alternate_representation_of, archive_part, archive_series, atomic_unit, belongs_to_account, confirms_extraction, contains, corroborates, decides_on, export_event, identity_assertion, machine_proposal, member_of, originated_from, part_of_series, possible_extraction_of, proposal_object, proposal_subject, proposed_duplicate_of, proposes_subject_for, representation, represents, review_decision, subject_account, supersedes_decision
+
+## fct archived for later (Matt, 14:48)
+
+_Byline: Claude Code · Sonnet · 2026-11-09_
+
+Matt, 14:48: FCT was deployed incorrectly; archive it for later. Done as an archive only: the live `fct` namespace, Proffer and all config are untouched, nothing was dropped.
+
+Method: `GET /export` on `surreal-case` (namespace `fct`, each database), streamed through `tee` (sha256) into `rclone rcat` to B2. Nothing was written to the server's disk; no temp script left on the server.
+
+| B2 object | Bytes | sha256 (upload = read-back) |
+|---|---|---|
+| `b2:salem-data/db_backups/surrealdb/fct-archive-20261109/fct-case.surql` | 11,805,628 | `94e7d9c797b2a3ab329e5b12f2eb8471ebb1aa855db080699b94c86b66654ef7` |
+| `b2:salem-data/db_backups/surrealdb/fct-archive-20261109/fct-analysis.surql` | 28,142 | `98d0a4c5d0a41992e093a99af84067a01a348d09450fd1bded5b0c79afa2888a` |
+
+Verified: both objects read back from B2 and the sha256 matches the one computed during upload. `fct-case.surql` has 46 `DEFINE TABLE` and 533 records in its 12 `INSERT` statements (matches the 46 tables / 533 rows counted above). `fct-analysis.surql` has 11 `DEFINE TABLE` and no records (matches 11 tables / 0 rows). Dropping `fct` from the live database is a separate decision Matt has not made.
