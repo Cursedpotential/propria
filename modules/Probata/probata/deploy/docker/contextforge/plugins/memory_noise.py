@@ -6,7 +6,8 @@ any of the memory systems"; built into the bind-mounted plugin folder, owner 202
 Hooks:
 - ``tool_post_invoke``: for the tools named in ``config.read_tools``, every hit's ``text`` (and a
   plain-text result such as ``memsearch-recall``'s packed notes) goes through
-  ``noise_rules.clean_text``; hits left empty are dropped, and a hit whose cleaned text repeats an
+  ``noise_rules.clean_text``; hits whose heading names a tool call or tool output record and hits
+  left empty are dropped, and a hit whose cleaned text repeats an
   earlier hit's is dropped (results arrive best-first, so the best copy stays).
 - ``tool_pre_invoke``: for the tools named in ``config.write_tools``, every string argument is
   cleaned the same way before the upstream stores it.
@@ -34,7 +35,7 @@ from cpex.framework import (
     ToolPreInvokeResult,
 )
 
-from plugins.propria.noise_rules import clean_text
+from plugins.propria.noise_rules import clean_text, is_tool_heading
 
 _SPACE_RE = re.compile(r"\s+")
 
@@ -43,6 +44,8 @@ def _clean_hits(items: list[Any]) -> list[Any]:
     """Clean each hit's ``text``, then drop empty and repeated hits; other list items pass through."""
     out, seen = [], set()
     for item in items:
+        if isinstance(item, dict) and isinstance(item.get("heading"), str) and is_tool_heading(item["heading"]):
+            continue  # the whole chunk is a tool call or tool output record
         item = _clean_value(item)
         if isinstance(item, dict) and isinstance(item.get("text"), str):
             key = _SPACE_RE.sub(" ", item["text"]).strip().lower()

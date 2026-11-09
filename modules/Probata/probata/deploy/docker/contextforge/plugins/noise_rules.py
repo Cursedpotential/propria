@@ -11,6 +11,8 @@ byte-identical copy; ``UPSTREAM.json`` beside it records this file's SHA-256) an
 cleans memory text. Change it here, then copy it there.
 
 ``clean_text(text)`` returns the cleaned text; it never raises and an all-noise input returns "".
+``is_tool_heading(heading)`` tells a caller that holds a chunk's heading separately (a search hit)
+that the whole chunk is a tool call or tool output record.
 """
 
 from __future__ import annotations
@@ -26,6 +28,12 @@ _NOISE_BLOCK_RE = re.compile(
 # Tool calls appear at line start ("[Tool: bash ...]") or inline after narration
 # ("[Assistant]: [Tool: bash ...]") - the inline form was 1,255 surviving rows on 2026-09-14.
 _TOOL_RE = re.compile(r"^\s*(\[Assistant\]:\s*)?\[Tool[: ]")
+# Exported transcripts ("## Record 77 | tool | custom_tool_call_output | source line 283"): a heading that
+# names a tool call or its output opens a tool block, closed by the next heading like "[Tool: ...]" is.
+_TOOL_KINDS = r"(custom_tool_call|custom_tool_call_output|function_call|function_call_output|tool_use|tool_result)"
+_TOOL_HEADING_RE = re.compile(r"^\s*(#{1,6}\s+)?Record \d+ \| \w+ \| " + _TOOL_KINDS + r"\b")
+# A dumped content-part list ('[{"type": "input_text", "text": "Script completed...') is tool output.
+_PART_LIST_RE = re.compile(r'^\s*\[\{\s*"type"\s*:\s*"(input_text|output_text|text)"')
 _BOUNDARY_RE = re.compile(r"^\s*(\[Tool[: ]|\[User\]:|\[Assistant\]:|#{1,6} |[-*] |=== Turn|<!--)")
 _STUB_RE = re.compile(r"^\s*- Memory summary unavailable")
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")  # terminal colour codes in captured tool output
@@ -93,8 +101,15 @@ def _clean_record_line(line: str) -> str | None:
     return _record_message(record) if isinstance(record, dict) else ""
 
 
+def is_tool_heading(heading: str) -> bool:
+    """True when a chunk heading names a tool call or tool output record (the whole chunk is noise)."""
+    return bool(_TOOL_HEADING_RE.match(heading or ""))
+
+
 def _is_dump_line(line: str) -> bool:
-    """True for a JSON-escaped file dump or a minified line, which carry no readable memory."""
+    """True for a dumped content-part list, a JSON-escaped file dump or a minified line."""
+    if _PART_LIST_RE.match(line):
+        return True
     if len(line) >= _ESCAPED_MIN_CHARS and line.count("\\n") >= _ESCAPED_MIN_NEWLINES:
         return True
     return len(line) >= _DENSE_MIN_CHARS and line.count(" ") / len(line) < _DENSE_MAX_SPACE_RATIO
@@ -115,8 +130,8 @@ def clean_text(text: str) -> str:
                 continue
         elif _is_dump_line(line):
             continue
-        if _BOUNDARY_RE.match(line):
-            in_tool = bool(_TOOL_RE.match(line))
+        if _BOUNDARY_RE.match(line) or _TOOL_HEADING_RE.match(line):
+            in_tool = bool(_TOOL_RE.match(line) or _TOOL_HEADING_RE.match(line))
         if in_tool or _STUB_RE.match(line):
             continue
         kept.append(_ENCODED_RE.sub(ENCODED_MARKER, line))
