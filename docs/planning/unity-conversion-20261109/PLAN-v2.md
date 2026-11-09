@@ -72,7 +72,7 @@ Each WP is one agent's job. Every WP ends with a receipt in `docs/receipts/`: wh
 
 | WP | Work | Done when |
 |---|---|---|
-| 1.1 | On the real Unity deployment (O3), not the trial host: set the metastore storage root to the containers home. Create one test managed volume and write to it. This tests on our self-hosted Unity, not from Databricks docs: does B2 support the Delta conditional write that failed on 11-05 (`If-None-Match`, 501)? Does Unity accept the managed root overlapping the existing external volume? | Writable test volume, or the exact error written up |
+| 1.1 | On the real Unity deployment (O3), not the trial host: set the metastore storage root to the containers home. Create one test managed volume and write to it. This tests on our self-hosted Unity, not from Databricks docs: does B2 support the Delta conditional write that failed on 11-05 (`If-None-Match`, 501)? Does Unity accept the managed root overlapping the existing external volume? | Writable test volume, or the exact error written up. **Done 15:03:** Unity is live on ovh-files (`http://100.91.190.107:8078`), storage root set, test volume written, read back and removed. Delta writes are still blocked by B2's 501. Receipt: `docs/receipts/2026-11-09-b2-unity-deploy.md`. |
 
 If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap storage on our own.
 
