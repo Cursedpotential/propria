@@ -96,7 +96,7 @@ If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap 
 
 | WP | Work | Done when |
 |---|---|---|
-| 4.1 | Inventory the Go/Temporal workflows (`PackageProcessWorkflow`, `IntakeUnitWorkflow`, `ContainerAcceptWorkflow`, others). Move their useful execution into Container Studio as its engine; retire the duplicate container process. | One creation path, one membership path, one move path |
+| 4.1 | Inventory the Go/Temporal workflows. Move the container-process execution (creation, membership, moves; e.g. `IntakeUnitWorkflow`, `ContainerAcceptWorkflow`) into Container Studio as its engine, and retire the duplicate container process. Extraction workflows (`PackageProcessWorkflow` and similar) stay in the Go engine and are out of scope (§5). | One creation path, one membership path, one move path |
 | 4.2 | Creation flow: search, preview the file tree, select or deselect files, create or add to a container. Split screens for search and building. | A container is created end to end through the UI |
 | 4.3 | Detectors: modular and swappable. Fix splitting per record (one SMS XML is one package, not 26). Add reassembly of broken packages. | A new detector is added without touching the core; the SMS fixture yields one package |
 | 4.4 | Closing and consolidation: whole packages move into the managed volume (copy, verify, delete); `transfer-receipt.json` is written. Optional read-only flag on originals. No refusal code. | One container consolidated and read back |
@@ -139,7 +139,11 @@ One complete container: search, create, packages, work inside, optional close an
 - **Pre-intake:** KNN on `chunk` plus filename match on Unity `files`.
 - **Platform:** hybrid full-text plus KNN on `derived`, `chunk` and `catalog_entry`, filtered to the container's files, fetched from Unity at query time. Membership is not copied into SurrealDB.
 
-## 5. Corrections to Muse's plan
+## 5. Out of scope (Matt, 13:36)
+
+Extraction, normalization and named-entity recognition are not part of this plan and have not been designed or discussed. They come later, in the SBV-derived Go engine. That engine calls the container listing (WP 2.4) to get data to view and then process; Matt calls this step "work". This plan's only obligation to it is a container listing that the engine can read. "Derived works" in this plan means whatever that later step produces. Their storage and indexing (SurrealDB, tagged with container and package) is decided; how they are produced is not.
+
+## 6. Corrections to Muse's plan
 
 - R6 (move vs copy) was decided: copy, verify, delete (10-31, 11-04). Vector move-vs-copy on acceptance is moot (shared index).
 - R7 (which R2, OneDrive or Drive) is not a ruling. The source is B2; WP 0.4 checks for gaps.
