@@ -1,9 +1,12 @@
-# Upstream ContextForge v1.1.0, pinned by digest, with our plugin modes and tailnet patch applied.
+# Upstream ContextForge v1.1.0, pinned by digest, with our tailnet and resource-header patches applied.
+# Plugin modes and our own plugins are NOT baked in: they live in the bind-mounted plugin folder
+# (plugins/ here, /data/probata/config/contextforge/plugins on ovh-app, /app/plugins/propria in the
+# container; PLUGINS_CONFIG_FILE in deploy/contextforge.yaml), so adding one needs a restart only.
 FROM ghcr.io/ibm/mcp-context-forge@sha256:7eb21fb9a8070df59435c03c76c40d8c71230c55ba89f884f2482d2cc81cff1c
 USER root
-COPY apply_plugin_modes.py tool-names.txt patch_allow_tailnet.py patch_resource_header.py /opt/propria-contextforge/
+COPY patch_allow_tailnet.py patch_resource_header.py /opt/propria-contextforge/
 # The declared upstream list (MCPGATEWAY_CATALOG_FILE in deploy/contextforge.yaml); no secrets in it.
 COPY mcp-catalog.yml /app/mcp-catalog.yml
-RUN /app/.venv/bin/python /opt/propria-contextforge/apply_plugin_modes.py /app/plugins/config.yaml \
- && /app/.venv/bin/python /opt/propria-contextforge/patch_allow_tailnet.py \n && /app/.venv/bin/python /opt/propria-contextforge/patch_resource_header.py
+RUN /app/.venv/bin/python /opt/propria-contextforge/patch_allow_tailnet.py \
+ && /app/.venv/bin/python /opt/propria-contextforge/patch_resource_header.py
 USER 10001:10001

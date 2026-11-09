@@ -73,11 +73,14 @@ services:
       # The declared upstream list, baked into the image from deploy/docker/contextforge/mcp-catalog.yml.
       MCPGATEWAY_CATALOG_ENABLED: "true"
       MCPGATEWAY_CATALOG_FILE: "/app/mcp-catalog.yml"
-      # Plugin framework on (owner option A, 2026-11-01; Claude Code · Opus 5.5). The image sets SecretsDetection,
-      # EncodedExfilDetector, CircuitBreaker and Watchdog to audit mode (log only). Since 2026-11-04 it also runs
-      # ToonEncoder, CachedToolResult and OutputLengthGuard in enforce mode, scoped by exact tool-name lists
-      # (deploy/docker/contextforge/apply_plugin_modes.py). Every other plugin stays disabled.
+      # Plugin framework on (owner option A, 2026-11-01; Claude Code · Opus 5.5). SecretsDetection,
+      # EncodedExfilDetector, CircuitBreaker and Watchdog run in audit mode (log only); ToonEncoder,
+      # CachedToolResult, OutputLengthGuard and (since 2026-11-09) MemoryNoiseFilter in enforce mode, scoped by
+      # exact tool-name lists. Every other plugin stays disabled. The config and our plugins are read from the
+      # bind-mounted folder below, written by deploy/docker/contextforge/apply_plugin_modes.py (owner 2026-11-09:
+      # adding a plugin is a file copy plus a restart, not an image rebuild).
       PLUGINS_ENABLED: "true"
+      PLUGINS_CONFIG_FILE: "/app/plugins/propria/config.yaml"
       # The default is ERROR, and audit-mode plugin violations log at WARNING.
       LOG_LEVEL: "WARNING"
       # Rate limits (ContextForge v1.0.4 RateLimitMiddleware; behaviour checked against the v1.0.4 source).
@@ -124,6 +127,8 @@ services:
       # Preserve the former SQLite registry as migration/rollback source.
       # ContextForge no longer authors state here after the PG cutover.
       - /data/probata/volumes/contextforge:/data
+      # Plugin config and Propria plugins (copy of deploy/docker/contextforge/plugins/), read-only.
+      - /data/probata/config/contextforge/plugins:/app/plugins/propria:ro
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4444/health').status==200 else 1)\""]
       interval: 30s

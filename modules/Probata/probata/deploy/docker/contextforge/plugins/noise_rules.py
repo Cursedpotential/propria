@@ -1,0 +1,123 @@
+"""Line rules that strip agent-transcript noise out of memory text (one source for every cleaner).
+
+Byline: Claude Code · Opus 5.5 · 2026-11-09. The tag, tool-output and stub rules moved here unchanged
+from ``ingest_filter.py`` (2026-09-14/26); the transcript-record, encoded-data and escaped-dump rules
+are new (owner, 2026-11-09: Muse's memsearch audit came back full of raw Codex JSONL and base64).
+
+This file has no imports outside the standard library, so the same bytes run in three places:
+``memsearch.ingest_filter`` (before chunks are embedded), the ContextForge ``MemoryNoiseFilter``
+plugin (``Propria/modules/Probata/probata/deploy/docker/contextforge/plugins/noise_rules.py``, a
+byte-identical copy; ``UPSTREAM.json`` beside it records this file's SHA-256) and anything else that
+cleans memory text. Change it here, then copy it there.
+
+``clean_text(text)`` returns the cleaned text; it never raises and an all-noise input returns "".
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+_NOISE_BLOCK_RE = re.compile(
+    r"<(system-reminder|shell_metadata|task-notification|command-[a-z-]+|local-command-[a-z-]+"
+    r"|environment_context|user_instructions|permissions instructions)>.*?</\1>",
+    re.S,
+)
+# Tool calls appear at line start ("[Tool: bash ...]") or inline after narration
+# ("[Assistant]: [Tool: bash ...]") - the inline form was 1,255 surviving rows on 2026-09-14.
+_TOOL_RE = re.compile(r"^\s*(\[Assistant\]:\s*)?\[Tool[: ]")
+_BOUNDARY_RE = re.compile(r"^\s*(\[Tool[: ]|\[User\]:|\[Assistant\]:|#{1,6} |[-*] |=== Turn|<!--)")
+_STUB_RE = re.compile(r"^\s*- Memory summary unavailable")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")  # terminal colour codes in captured tool output
+
+# A run of 200+ base64/base64url characters: attachments, encrypted reasoning, image data.
+# 64-character hex hashes and ordinary identifiers are far below the threshold.
+_ENCODED_RE = re.compile(r"[A-Za-z0-9+/_-]{200,}={0,2}")
+ENCODED_MARKER = "[encoded data removed]"
+
+# A session-log record pasted as one line: Codex rollouts ({"timestamp":..,"type":"response_item",
+# "payload":..}) and Claude Code transcripts ({"type":"user","message":..}).
+_RECORD_START_RE = re.compile(r'^\s*\{\s*"(timestamp|type|parentUuid|isSidechain|uuid|sessionId)"\s*:')
+_RECORD_MIN_CHARS = 200
+# A JSON-escaped dump split across lines (a file body inside a string): many literal "\n" escapes.
+_ESCAPED_MIN_CHARS = 1000
+_ESCAPED_MIN_NEWLINES = 20
+# Minified code or data: a very long line with almost no spaces.
+_DENSE_MIN_CHARS = 2000
+_DENSE_MAX_SPACE_RATIO = 0.02
+
+_ROLE_PREFIX = {"user": "[User]: ", "assistant": "[Assistant]: "}
+_TEXT_PART_TYPES = {"text", "input_text", "output_text"}
+# User-role messages the harness injects (project instructions), not things the owner said.
+_INJECTED_PREFIXES = ("# AGENTS.md instructions", "<INSTRUCTIONS>")
+
+
+def _parts_text(content: object) -> str:
+    """Join the plain-text parts of a message's content (a string or a list of typed parts)."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    texts = [p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") in _TEXT_PART_TYPES]
+    return "\n".join(t for t in texts if isinstance(t, str) and t)
+
+
+def _record_message(record: dict) -> str:
+    """Return a session-log record as "[User]: ..." / "[Assistant]: ...", or "" for anything else.
+
+    Tool calls, tool output, reasoning, encrypted payloads and session metadata are dropped; only
+    what the owner and the assistant said survives.
+    """
+    payload = record.get("payload")
+    if isinstance(payload, dict) and payload.get("type") == "message":  # Codex rollout
+        role, content = payload.get("role"), payload.get("content")
+    elif isinstance(record.get("message"), dict):  # Claude Code transcript
+        role, content = record["message"].get("role"), record["message"].get("content")
+    else:
+        return ""
+    prefix = _ROLE_PREFIX.get(role)
+    text = _NOISE_BLOCK_RE.sub("", _parts_text(content)).strip() if prefix else ""
+    if not text or text.startswith(_INJECTED_PREFIXES):
+        return ""
+    return prefix + text
+
+
+def _clean_record_line(line: str) -> str | None:
+    """Rewrite or drop a pasted session-log record; None means the line is not one."""
+    if len(line) < _RECORD_MIN_CHARS or not _RECORD_START_RE.match(line):
+        return None
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return ""  # a record cut off mid-line by a file split: nothing recoverable
+    return _record_message(record) if isinstance(record, dict) else ""
+
+
+def _is_dump_line(line: str) -> bool:
+    """True for a JSON-escaped file dump or a minified line, which carry no readable memory."""
+    if len(line) >= _ESCAPED_MIN_CHARS and line.count("\\n") >= _ESCAPED_MIN_NEWLINES:
+        return True
+    return len(line) >= _DENSE_MIN_CHARS and line.count(" ") / len(line) < _DENSE_MAX_SPACE_RATIO
+
+
+def clean_text(text: str) -> str:
+    """Drop system-tag blocks, terminal colour codes, '[Tool: ...]' lines (also inline after
+    '[Assistant]:') plus the tool output under them (until the next [User]/[Assistant]/heading/
+    bullet/anchor line), failed-summary stubs, pasted session-log records (kept only as the
+    user's and assistant's words), JSON-escaped and minified dumps, and runs of encoded data."""
+    text = _NOISE_BLOCK_RE.sub("", _ANSI_RE.sub("", (text or "").replace("\r", "")))
+    kept, in_tool = [], False
+    for line in text.split("\n"):
+        record = _clean_record_line(line)
+        if record is not None:
+            line = record
+            if not line:
+                continue
+        elif _is_dump_line(line):
+            continue
+        if _BOUNDARY_RE.match(line):
+            in_tool = bool(_TOOL_RE.match(line))
+        if in_tool or _STUB_RE.match(line):
+            continue
+        kept.append(_ENCODED_RE.sub(ENCODED_MARKER, line))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()

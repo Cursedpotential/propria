@@ -6,9 +6,21 @@
 
 ## Plugins
 
+> _Bind-mounted plugin folder: Claude Code · Opus 5.5 · 2026-11-09 (owner)._
+
 `PLUGINS_ENABLED=true` turns the framework on. `LOG_LEVEL=WARNING` makes audit violations visible; the default `ERROR` hides them.
 
-`apply_plugin_modes.py` sets SecretsDetection, EncodedExfilDetector, CircuitBreaker and Watchdog to `audit` at build time. To add or change a plugin, edit that script or add the plugin to the config. Everything else is left as configured.
+The plugin config and our own plugins are not in the image. They live in `plugins/` here, copied to `/data/probata/config/contextforge/plugins/` on ovh-app and mounted read-only at `/app/plugins/propria` (`PLUGINS_CONFIG_FILE=/app/plugins/propria/config.yaml`). ContextForge reads plugins only at startup, so a change takes a container restart, not a rebuild.
+
+To change a plugin setting or add a plugin:
+
+1. Edit `apply_plugin_modes.py` (and add the plugin's `.py` under `plugins/`).
+2. Regenerate: `uv run --with pyyaml python apply_plugin_modes.py upstream-plugins-config-v1.1.0.yaml plugins/config.yaml`. The upstream file is v1.1.0's own `plugins/config.yaml`; it matched the running image on 2026-11-09.
+3. Commit, copy `plugins/` to the host folder, restart `exec-contextforge`.
+
+`apply_plugin_modes.py` sets SecretsDetection, EncodedExfilDetector, CircuitBreaker and Watchdog to `audit`. Everything else is left as configured.
+
+`MemoryNoiseFilter` (`plugins/memory_noise.py`) cleans agent-transcript noise (tool output, system tags, pasted session-log records, encoded data, escaped dumps) out of `memsearch-search`, `memsearch-expand` and `memsearch-recall` results, and drops empty and repeated hits. Its line rules, `plugins/noise_rules.py`, are a byte-identical copy of the memsearch fork's `src/memsearch/noise_rules.py`, which also cleans chunks before memsearch embeds them; `plugins/UPSTREAM.json` records the source and SHA-256. Change the rules in the fork, then copy them here. Its `write_tools` list (tools whose string arguments are cleaned before the upstream stores them) is empty until a memory write tool sits behind the gateway.
 
 - `audit` cannot block a call or change a payload. `permissive` is an alias for `transform`, which can change payloads, so it isn't used.
 - `block_on_detection` stays on because it raises the violation audit mode logs; audit suppresses the block.

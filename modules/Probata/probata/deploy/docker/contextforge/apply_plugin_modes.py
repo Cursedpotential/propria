@@ -1,11 +1,17 @@
-"""Set the plugin modes and configs in the image's ContextForge plugin config at build time.
+"""Write the bind-mounted ContextForge plugin config from the upstream one, with our modes and plugins.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-01 (owner option A); result-shaping plugins added by
-Claude Code · Fable 5.1 · 2026-11-04 (owner-approved plan "Serve ContextForge MCP servers directly").
+Claude Code · Fable 5.1 · 2026-11-04 (owner-approved plan "Serve ContextForge MCP servers directly");
+moved from build time to the bind-mounted `plugins/config.yaml` and MemoryNoiseFilter added by
+Claude Code · Opus 5.5 · 2026-11-09 (owner: bind-mount the plugin folder so adding a plugin needs a
+restart, not an image rebuild).
 
-Inputs: path of plugins/config.yaml. Output: the file rewritten with the plugins named below set as
-described. Side effects: writes that one file. Other plugins and any added later are left as configured.
-Pick this over a host-mounted config so the setting ships with the image's own plugin list.
+Inputs: the upstream v1.1.0 `plugins/config.yaml` (source) and the output path, normally
+`plugins/config.yaml` beside this script, which is copied to `/data/probata/config/contextforge/plugins/`
+on ovh-app and mounted at `/app/plugins/propria` (`PLUGINS_CONFIG_FILE` in `deploy/contextforge.yaml`).
+Output: that file. Side effects: writes that one file. Other plugins are left as upstream configured them.
+Run it locally whenever tool-names.txt or a plugin setting changes, commit the result, copy it to the host
+and restart the container.
 
 Modes (ContextForge 1.1.0): `audit` observes only and can neither block a call nor change a payload;
 `enforce` may change or block a payload; `permissive` is an alias for `transform`. Every plugin that
@@ -31,6 +37,24 @@ DETECTORS = {"SecretsDetection", "EncodedExfilDetector"}
 # truncated or cached. The gateway composes exposed names as `<gateway slug>-<original name>`.
 EXACT_RESULT_PREFIXES = ("docstore-", "family-court-", "memsearch-", "superindex-", "advocatio-")
 
+# Memory reads whose results MemoryNoiseFilter cleans (plugins/memory_noise.py). The owner took memory
+# results off the byte-for-byte rule for noise removal only (2026-11-09); they stay un-TOONed and uncached.
+MEMORY_READ_TOOLS = ("memsearch-search", "memsearch-expand", "memsearch-recall")
+
+MEMORY_NOISE_FILTER = {
+    "name": "MemoryNoiseFilter",
+    "kind": "plugins.propria.memory_noise.MemoryNoiseFilterPlugin",
+    "description": "Removes agent-transcript noise from memory reads and writes (shared noise_rules.py)",
+    "version": "1.0.0",
+    "author": "Propria",
+    "hooks": ["tool_pre_invoke", "tool_post_invoke"],
+    "tags": ["memory", "cleanup"],
+    "mode": "enforce",
+    "priority": 5,  # before every other result plugin, so the length guard measures cleaned text
+    "conditions": [],
+    "config": {"write_tools": []},
+}
+
 # Read-only documentation lookups whose answer for the same arguments is stable for minutes.
 CACHEABLE_PREFIXES = ("context7-", "cloudflare-docs-", "n8n-docs-", "glide-docs-", "hugging-face-hub-")
 
@@ -50,11 +74,15 @@ def exposed_tool_names() -> list[str]:
     return [line.strip() for line in snapshot.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
-def main(path: str) -> None:
-    """Apply the modes and print the active plugins."""
-    target = Path(path)
-    data = yaml.safe_load(target.read_text(encoding="utf-8"))
+def main(source: str, output: str) -> None:
+    """Apply the modes, add our plugins and print the active plugins."""
+    target = Path(output)
+    data = yaml.safe_load(Path(source).read_text(encoding="utf-8"))
     names = exposed_tool_names()
+    data["plugins"] = [p for p in data["plugins"] if p["name"] != MEMORY_NOISE_FILTER["name"]]
+    memory_filter = {**MEMORY_NOISE_FILTER, "config": dict(MEMORY_NOISE_FILTER["config"])}
+    memory_filter["config"]["read_tools"] = [n for n in names if n in MEMORY_READ_TOOLS]
+    data["plugins"].append(memory_filter)
     exact = [n for n in names if n.startswith(EXACT_RESULT_PREFIXES)]
     cacheable = [n for n in names if n.startswith(CACHEABLE_PREFIXES)]
 
@@ -103,4 +131,4 @@ def main(path: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])

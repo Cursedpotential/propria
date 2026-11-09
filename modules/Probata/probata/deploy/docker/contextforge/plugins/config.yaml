@@ -1,0 +1,1394 @@
+plugin_dirs:
+- plugins/native
+- plugins/custom
+- /etc/mcpgateway/plugins
+plugin_settings:
+  parallel_execution_within_band: true
+  plugin_timeout: 120
+  fail_on_plugin_error: false
+  enable_plugin_api: true
+  plugin_health_check_interval: 120
+  include_user_info: false
+plugins:
+- name: SpanAttributeCustomizer
+  kind: plugins.span_attribute_customizer.span_attribute_customizer.SpanAttributeCustomizerPlugin
+  description: Customizes OpenTelemetry span attributes for enhanced observability
+    and compliance
+  version: 1.0.0
+  author: ContextForge Team
+  hooks:
+  - tool_pre_invoke
+  - resource_pre_fetch
+  - resource_post_fetch
+  tags:
+  - observability
+  - telemetry
+  - opentelemetry
+  - spans
+  - attributes
+  mode: disabled
+  priority: 10
+  conditions: []
+  config:
+    attribute_mapping:
+      plugin.name: controls.artifact.name
+      plugin.uuid: controls.artifact.id
+      plugin.mode: controls.enforcement.mode
+      plugin.priority: controls.execution.priority
+      plugin.timeout: controls.execution.timeout
+    allowed_baggage_span_attributes:
+    - tenant.id
+    - user.id
+    emit_baggage_prefixed_attributes: false
+- name: ArgumentNormalizer
+  kind: plugins.argument_normalizer.argument_normalizer.ArgumentNormalizerPlugin
+  description: Normalizes Unicode, whitespace, casing, dates, and numbers in args
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - prompt_pre_fetch
+  - tool_pre_invoke
+  tags:
+  - normalize
+  - inputs
+  - whitespace
+  - unicode
+  - dates
+  - numbers
+  mode: disabled
+  priority: 40
+  conditions: []
+  config:
+    enable_unicode: true
+    unicode_form: NFC
+    remove_control_chars: true
+    enable_whitespace: true
+    trim: true
+    collapse_internal: true
+    normalize_newlines: true
+    collapse_blank_lines: false
+    enable_casing: false
+    case_strategy: none
+    enable_dates: true
+    day_first: false
+    year_first: false
+    enable_numbers: true
+    decimal_detection: auto
+    field_overrides: []
+- name: PIIFilterPlugin
+  kind: cpex_pii_filter.PIIFilterPlugin
+  hooks:
+  - prompt_pre_fetch
+  - prompt_post_fetch
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - security
+  - pii
+  - compliance
+  - filter
+  - gdpr
+  - hipaa
+  mode: disabled
+  priority: 50
+  conditions:
+  - prompts: []
+    server_ids: []
+    tenant_ids: []
+  config:
+    detect_ssn: true
+    detect_credit_card: true
+    detect_email: true
+    detect_phone: false
+    detect_ip_address: false
+    default_mask_strategy: partial
+    redaction_text: '[PII_REDACTED]'
+    block_on_detection: false
+    log_detections: true
+    include_detection_details: true
+    whitelist_patterns:
+    - test@example.com
+    - 555-555-5555
+- name: ReplaceBadWordsPlugin
+  kind: plugins.regex_filter.search_replace.SearchReplacePlugin
+  description: A plugin for finding and replacing words.
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - prompt_pre_fetch
+  - prompt_post_fetch
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - plugin
+  - transformer
+  - regex
+  - search-and-replace
+  - pre-post
+  mode: disabled
+  priority: 150
+  config:
+    words:
+    - search: crap
+      replace: crud
+    - search: crud
+      replace: yikes
+- name: DenyListPlugin
+  kind: plugins.deny_filter.deny.DenyListPlugin
+  description: A plugin that implements a deny list filter.
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - prompt_pre_fetch
+  tags:
+  - plugin
+  - filter
+  - denylist
+  - pre-post
+  mode: disabled
+  priority: 100
+  conditions:
+  - prompts:
+    - test_prompt
+    server_ids: []
+    tenant_ids: []
+  config:
+    words:
+    - innovative
+    - groundbreaking
+    - revolutionary
+- name: ResourceFilterExample
+  kind: plugins.resource_filter.resource_filter.ResourceFilterPlugin
+  description: Demonstrates resource pre/post fetch hooks for filtering and validation
+  version: 1.0.0
+  author: ContextForge Team
+  hooks:
+  - resource_pre_fetch
+  - resource_post_fetch
+  - prompt_post_fetch
+  - tool_post_invoke
+  tags:
+  - resource
+  - filter
+  - security
+  - example
+  mode: disabled
+  priority: 75
+  conditions: []
+  config:
+    max_content_size: 1048576
+    allowed_protocols:
+    - test
+    - time
+    - timezone
+    - http
+    - https
+    blocked_domains:
+    - malicious.example.com
+    - untrusted-site.net
+    content_filters:
+    - pattern: password\s*[:=]\s*\S+
+      replacement: 'password: [REDACTED]'
+    - pattern: api[_-]?key\s*[:=]\s*\S+
+      replacement: 'api_key: [REDACTED]'
+    - pattern: secret\s*[:=]\s*\S+
+      replacement: 'secret: [REDACTED]'
+- name: SafeHTMLSanitizer
+  kind: plugins.safe_html_sanitizer.safe_html_sanitizer.SafeHTMLSanitizerPlugin
+  description: Sanitize HTML to remove XSS vectors; optional text conversion
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - resource_post_fetch
+  tags:
+  - security
+  - html
+  - xss
+  - sanitize
+  mode: disabled
+  priority: 119
+  conditions: []
+  config:
+    allowed_tags:
+    - a
+    - p
+    - div
+    - span
+    - strong
+    - em
+    - code
+    - pre
+    - ul
+    - ol
+    - li
+    - h1
+    - h2
+    - h3
+    - h4
+    - h5
+    - h6
+    - blockquote
+    - img
+    - br
+    - hr
+    - table
+    - thead
+    - tbody
+    - tr
+    - th
+    - td
+    allowed_attrs:
+      '*':
+      - id
+      - class
+      - title
+      - alt
+      a:
+      - href
+      - rel
+      - target
+      img:
+      - src
+      - width
+      - height
+      - alt
+      - title
+    remove_comments: true
+    drop_unknown_tags: true
+    strip_event_handlers: true
+    sanitize_css: true
+    allow_data_images: false
+    remove_bidi_controls: true
+    to_text: false
+- name: HTMLToMarkdownPlugin
+  kind: plugins.html_to_markdown.html_to_markdown.HTMLToMarkdownPlugin
+  description: Converts HTML ResourceContent to Markdown
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - resource_post_fetch
+  tags:
+  - transform
+  - markdown
+  - html
+  mode: disabled
+  priority: 120
+  conditions: []
+  config: {}
+- name: RateLimiterPlugin
+  kind: cpex_rate_limiter.RateLimiterPlugin
+  version: 0.1.11
+  hooks:
+  - prompt_pre_fetch
+  - tool_pre_invoke
+  tags:
+  - limits
+  - throttle
+  mode: disabled
+  priority: 20
+  conditions: []
+  config:
+    backend: redis
+    redis_url: '{{ env.RATELIMITER_REDIS_URL | default(env.REDIS_URL | default("redis://redis:6379/0"))
+      }}'
+    redis_key_prefix: rl
+    algorithm: fixed_window
+    by_user: 30/m
+    by_user_per_server: null
+    by_tenant: 3000/m
+    by_tool: {}
+- name: SchemaGuardPlugin
+  kind: plugins.schema_guard.schema_guard.SchemaGuardPlugin
+  description: Validate tool args/results against simple schema
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - schema
+  - validation
+  mode: disabled
+  priority: 110
+  conditions: []
+  config:
+    arg_schemas: {}
+    result_schemas: {}
+    block_on_violation: true
+- name: SPARCStaticValidator
+  kind: plugins.sparc_static_validator.sparc_static_validator.SPARCStaticValidatorPlugin
+  description: SPARC static validation for tool call arguments using ALTK. Validates
+    types, required params, enums, and constraints.
+  version: 0.1.0
+  author: Osher Elhadad
+  hooks:
+  - tool_pre_invoke
+  tags:
+  - validation
+  - sparc
+  - altk
+  - static
+  - schema
+  - type-checking
+  mode: disabled
+  priority: 65
+  conditions: []
+  config:
+    block_on_violation: true
+    enable_type_correction: true
+    auto_apply_corrections: false
+    include_correction_in_response: true
+    log_corrections: true
+- name: CachedToolResultPlugin
+  kind: plugins.cached_tool_result.cached_tool_result.CachedToolResultPlugin
+  description: Cache idempotent tool results in-memory
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - cache
+  - performance
+  mode: enforce
+  priority: 130
+  conditions: []
+  config:
+    cacheable_tools:
+    - cloudflare-docs-migrate-pages-to-workers-guide
+    - cloudflare-docs-search-cloudflare-documentation
+    - context7-query-docs
+    - context7-resolve-library-id
+    - glide-docs-getpage
+    - glide-docs-searchdocumentation
+    - glide-docs-sendfeedback
+    - hugging-face-hub-repo-details
+    - hugging-face-hub-repo-search
+    - n8n-docs-getpage
+    - n8n-docs-searchdocumentation
+    - n8n-docs-sendfeedback
+    ttl: 300
+    key_fields: {}
+- name: URLReputationPlugin
+  kind: cpex_url_reputation.URLReputationPlugin
+  version: 0.3.5
+  hooks:
+  - resource_pre_fetch
+  tags:
+  - security
+  - url
+  - reputation
+  mode: disabled
+  priority: 60
+  conditions: []
+  config:
+    blocked_domains:
+    - malicious.example.com
+    blocked_patterns: []
+- name: FileTypeAllowlistPlugin
+  kind: plugins.file_type_allowlist.file_type_allowlist.FileTypeAllowlistPlugin
+  description: Allow only configured file types for resource fetching
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - resource_pre_fetch
+  - resource_post_fetch
+  tags:
+  - security
+  - content
+  - mime
+  mode: disabled
+  priority: 65
+  conditions: []
+  config:
+    allowed_mime_types:
+    - text/plain
+    - text/markdown
+    - text/html
+    - application/json
+    allowed_extensions:
+    - .md
+    - .txt
+    - .html
+    - .json
+- name: RetryWithBackoffPlugin
+  kind: cpex_retry_with_backoff.RetryWithBackoffPlugin
+  version: 0.3.11
+  hooks:
+  - tool_post_invoke
+  tags:
+  - retry
+  - backoff
+  - resilience
+  mode: enforce
+  priority: 170
+  conditions: []
+  config:
+    max_retries: 0
+    backoff_base_ms: 200
+    max_backoff_ms: 5000
+    retry_on_status:
+    - 429
+    - 500
+    - 502
+    - 503
+    - 504
+    jitter: true
+    check_text_content: false
+    tool_overrides:
+      cloudflare-docs-migrate-pages-to-workers-guide:
+        max_retries: 2
+      cloudflare-docs-search-cloudflare-documentation:
+        max_retries: 2
+      context7-query-docs:
+        max_retries: 2
+      context7-resolve-library-id:
+        max_retries: 2
+      docstore-get:
+        max_retries: 2
+      docstore-search:
+        max_retries: 2
+      glide-docs-getpage:
+        max_retries: 2
+      glide-docs-searchdocumentation:
+        max_retries: 2
+      glide-docs-sendfeedback:
+        max_retries: 2
+      hugging-face-hub-repo-details:
+        max_retries: 2
+      hugging-face-hub-repo-search:
+        max_retries: 2
+      memsearch-expand:
+        max_retries: 2
+      memsearch-recall:
+        max_retries: 2
+      memsearch-search:
+        max_retries: 2
+      memsearch-status:
+        max_retries: 2
+      n8n-docs-getpage:
+        max_retries: 2
+      n8n-docs-searchdocumentation:
+        max_retries: 2
+      n8n-docs-sendfeedback:
+        max_retries: 2
+      superindex-chunks-search:
+        max_retries: 2
+      superindex-filesystem-search:
+        max_retries: 2
+      superindex-images-search:
+        max_retries: 2
+      superindex-messages-search:
+        max_retries: 2
+- name: MarkdownCleanerPlugin
+  kind: plugins.markdown_cleaner.markdown_cleaner.MarkdownCleanerPlugin
+  description: Tidy Markdown formatting in prompts/resources
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - prompt_post_fetch
+  - resource_post_fetch
+  tags:
+  - markdown
+  - format
+  mode: disabled
+  priority: 140
+  conditions: []
+  config: {}
+- name: JSONRepairPlugin
+  kind: plugins.json_repair.json_repair.JSONRepairPlugin
+  description: Attempts to repair nearly JSON outputs into valid JSON
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - tool_post_invoke
+  tags:
+  - json
+  - repair
+  mode: enforce
+  priority: 145
+  conditions: []
+  config: {}
+- name: VirusTotalURLCheckerPlugin
+  kind: plugins.virus_total_checker.virus_total_checker.VirusTotalURLCheckerPlugin
+  description: Integrates with VirusTotal v3 to check URLs/domains/IPs and local files
+  version: 0.1.0
+  author: Mihai Criveti
+  hooks:
+  - resource_pre_fetch
+  - resource_post_fetch
+  - prompt_post_fetch
+  - tool_post_invoke
+  tags:
+  - security
+  - threat
+  mode: disabled
+  priority: 61
+  conditions: []
+  config:
+    enabled: true
+    api_key_env: VT_API_KEY
+    timeout_seconds: 8.0
+    check_url: true
+    check_domain: true
+    check_ip: true
+    scan_if_unknown: false
+    wait_for_analysis: false
+    max_wait_seconds: 8
+    poll_interval_seconds: 1.0
+    block_on_verdicts:
+    - malicious
+    min_malicious: 1
+    cache_ttl_seconds: 300
+    max_retries: 3
+    base_backoff: 0.5
+    max_delay: 8.0
+    jitter_max: 0.2
+    enable_file_checks: true
+    file_hash_alg: sha256
+    upload_if_unknown: false
+    upload_max_bytes: 10485760
+    scan_tool_outputs: true
+    max_urls_per_call: 5
+    url_pattern: https?://[\w\-\._~:/%#\[\]@!\$&'\(\)\*\+,;=]+
+    min_harmless_ratio: 0.0
+    scan_prompt_outputs: true
+    scan_resource_contents: true
+    allow_url_patterns: []
+    deny_url_patterns: []
+    allow_domains: []
+    deny_domains: []
+    allow_ip_cidrs: []
+    deny_ip_cidrs: []
+    override_precedence: deny_over_allow
+- name: CodeSafetyLinterPlugin
+  kind: plugins.code_safety_linter.code_safety_linter.CodeSafetyLinterPlugin
+  description: Detect unsafe code patterns in outputs
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_post_invoke
+  tags:
+  - security
+  - code
+  mode: disabled
+  priority: 155
+  conditions: []
+  config:
+    blocked_patterns:
+    - \beval\s*\(
+    - \bexec\s*\(
+    - \bos\.system\s*\(
+    - \bsubprocess\.(Popen|call|run)\s*\(
+    - \brm\s+-rf\b
+- name: OutputLengthGuardPlugin
+  kind: cpex_output_length_guard.output_length_guard.OutputLengthGuardPlugin
+  description: Guards tool outputs by enforcing min/max character/token length; block
+    or truncate strategies
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_post_invoke
+  tags:
+  - guard
+  - length
+  - outputs
+  - truncate
+  - block
+  - mcp
+  - structured
+  - word-boundary
+  - tokens
+  mode: enforce
+  priority: 160
+  conditions: []
+  config:
+    min_chars: 0
+    max_chars: 60000
+    min_tokens: 0
+    max_tokens: null
+    chars_per_token: 4
+    limit_mode: character
+    strategy: truncate
+    ellipsis: "\u2026"
+    word_boundary: true
+    max_text_length: 1000000
+    max_structure_size: 10000
+    max_recursion_depth: 100
+- name: Summarizer
+  kind: plugins.summarizer.summarizer.SummarizerPlugin
+  description: Summarize long text content using an LLM
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - resource_post_fetch
+  - tool_post_invoke
+  tags:
+  - summarize
+  - llm
+  - content
+  mode: disabled
+  priority: 170
+  conditions: []
+  config:
+    provider: openai
+    openai:
+      api_base: https://api.openai.com/v1
+      api_key_env: OPENAI_API_KEY
+      model: gpt-4o-mini
+      temperature: 0.2
+      max_tokens: 512
+      use_responses_api: true
+    anthropic:
+      api_base: https://api.anthropic.com/v1
+      api_key_env: ANTHROPIC_API_KEY
+      model: claude-3-5-sonnet-latest
+      max_tokens: 512
+      temperature: 0.2
+    prompt_template: 'You are a helpful assistant. Summarize the following content
+      succinctly
+
+      in no more than {max_tokens} tokens. Focus on key points, remove
+
+      redundancy, and preserve critical details.
+
+      '
+    include_bullets: true
+    language: null
+    threshold_chars: 800
+    hard_truncate_chars: 24000
+    tool_allowlist:
+    - search
+    - retrieve
+    resource_uri_prefixes:
+    - http://
+    - https://
+- name: CircuitBreaker
+  kind: plugins.circuit_breaker.circuit_breaker.CircuitBreakerPlugin
+  description: Trip per-tool breaker on high error rates; cooldown blocks
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - reliability
+  - sre
+  mode: audit
+  priority: 70
+  conditions: []
+  config:
+    error_rate_threshold: 0.7
+    window_seconds: 120
+    min_calls: 10
+    consecutive_failure_threshold: 8
+    cooldown_seconds: 15
+    tool_overrides: {}
+- name: Watchdog
+  kind: plugins.watchdog.watchdog.WatchdogPlugin
+  description: Enforce max runtime per tool (sequential mode); warn or block
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - latency
+  - slo
+  on_error: ignore
+  mode: audit
+  priority: 85
+  conditions: []
+  config:
+    max_duration_ms: 30000
+    action: warn
+    tool_overrides: {}
+- name: RobotsLicenseGuard
+  kind: plugins.robots_license_guard.robots_license_guard.RobotsLicenseGuardPlugin
+  description: Honor robots/noai and license meta from HTML content
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - resource_pre_fetch
+  - resource_post_fetch
+  tags:
+  - compliance
+  - robots
+  - license
+  mode: disabled
+  priority: 63
+  conditions: []
+  config:
+    user_agent: MCP-Context-Forge/1.0
+    respect_noai_meta: true
+    block_on_violation: true
+    license_required: false
+    allow_overrides: []
+- name: HarmfulContentDetector
+  kind: plugins.harmful_content_detector.harmful_content_detector.HarmfulContentDetectorPlugin
+  description: Detect self-harm, violence, hate categories
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - prompt_pre_fetch
+  - tool_post_invoke
+  tags:
+  - safety
+  - moderation
+  mode: disabled
+  priority: 96
+  conditions: []
+  config:
+    categories:
+      self_harm:
+      - \bkill myself\b
+      - \bsuicide\b
+      - \bself-harm\b
+      - \bwant to die\b
+      violence:
+      - \bkill (?:him|her|them|someone)\b
+      - \bshoot (?:him|her|them|someone)\b
+      - \bstab (?:him|her|them|someone)\b
+      hate:
+      - \b(?:kill|eradicate) (?:[a-z]+) people\b
+      - \b(?:racial slur|hate speech)\b
+    block_on:
+    - self_harm
+    - violence
+    - hate
+- name: TimezoneTranslator
+  kind: plugins.timezone_translator.timezone_translator.TimezoneTranslatorPlugin
+  description: Convert ISO-like timestamps between server and user timezones
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - localization
+  - timezone
+  mode: disabled
+  priority: 175
+  conditions: []
+  config:
+    user_tz: America/New_York
+    server_tz: UTC
+    direction: to_user
+    fields:
+    - start_time
+    - end_time
+- name: SQLSanitizer
+  kind: cpex_sql_sanitizer.sql_sanitizer.SQLSanitizerPlugin
+  description: Detects risky SQL and optionally strips comments or blocks
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - prompt_pre_fetch
+  - tool_pre_invoke
+  tags:
+  - security
+  - sql
+  - validation
+  mode: disabled
+  priority: 45
+  conditions: []
+  config:
+    fields:
+    - sql
+    - query
+    - statement
+    blocked_statements:
+    - \bDROP\b
+    - \bTRUNCATE\b
+    - \bALTER\b
+    - \bGRANT\b
+    - \bREVOKE\b
+    block_delete_without_where: true
+    block_update_without_where: true
+    strip_comments: true
+    require_parameterization: false
+    block_on_violation: true
+- name: SecretsDetection
+  kind: cpex_secrets_detection.SecretsDetectionPlugin
+  version: 0.3.9
+  hooks:
+  - prompt_pre_fetch
+  - tool_post_invoke
+  - resource_post_fetch
+  tags:
+  - security
+  - secrets
+  - dlp
+  mode: audit
+  priority: 51
+  conditions: []
+  config:
+    enabled:
+      aws_access_key_id: true
+      aws_secret_access_key: true
+      google_api_key: true
+      slack_token: true
+      private_key_block: true
+      jwt_like: true
+      hex_secret_32: false
+      base64_24: false
+    redact: false
+    redaction_text: '***REDACTED***'
+    block_on_detection: true
+    min_findings_to_block: 1
+    field_allowlist: []
+    field_denylist: []
+- name: EncodedExfilDetector
+  kind: cpex_encoded_exfil_detection.EncodedExfilDetectorPlugin
+  version: 0.3.6
+  hooks:
+  - prompt_pre_fetch
+  - tool_post_invoke
+  - resource_post_fetch
+  tags:
+  - security
+  - exfiltration
+  - dlp
+  - encoding
+  mode: audit
+  priority: 52
+  conditions: []
+  config:
+    enabled:
+      base64: true
+      base64url: true
+      hex: true
+      percent_encoding: true
+      escaped_hex: true
+    min_encoded_length: 24
+    min_decoded_length: 12
+    min_entropy: 3.3
+    min_printable_ratio: 0.7
+    min_suspicion_score: 3
+    max_scan_string_length: 200000
+    max_findings_per_value: 50
+    redact: false
+    redaction_text: '***ENCODED_REDACTED***'
+    block_on_detection: true
+    min_findings_to_block: 1
+    include_detection_details: false
+    allowlist_patterns: []
+    extra_sensitive_keywords: []
+    extra_egress_hints: []
+    max_decode_depth: 2
+    max_recursion_depth: 32
+    log_detections: true
+- name: HeaderInjector
+  kind: plugins.header_injector.header_injector.HeaderInjectorPlugin
+  description: Injects configured HTTP headers into resource fetch metadata
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - resource_pre_fetch
+  tags:
+  - headers
+  - network
+  - enhancement
+  mode: disabled
+  priority: 58
+  conditions: []
+  config:
+    headers:
+      User-Agent: MCP-Context-Forge/1.0
+    uri_prefixes: []
+- name: PrivacyNoticeInjector
+  kind: plugins.privacy_notice_injector.privacy_notice_injector.PrivacyNoticeInjectorPlugin
+  description: Injects a configurable privacy notice into rendered prompts
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - prompt_post_fetch
+  tags:
+  - compliance
+  - notice
+  - prompt
+  mode: disabled
+  priority: 90
+  conditions: []
+  config:
+    notice_text: 'Privacy notice: Do not include PII, secrets, or confidential information
+      in prompts or outputs.'
+    placement: append
+    marker: '[PRIVACY]'
+- name: ResponseCacheByPrompt
+  kind: plugins.response_cache_by_prompt.response_cache_by_prompt.ResponseCacheByPromptPlugin
+  description: Advisory cache via cosine similarity over configured fields
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - performance
+  - cache
+  - similarity
+  mode: disabled
+  priority: 128
+  conditions: []
+  config:
+    cacheable_tools:
+    - search
+    - retrieve
+    fields:
+    - prompt
+    - input
+    - query
+    ttl: 900
+    threshold: 0.9
+    max_entries: 2000
+- name: CodeFormatter
+  kind: plugins.code_formatter.code_formatter.CodeFormatterPlugin
+  description: Formats code/text outputs (indentation, trailing whitespace, newline,
+    JSON pretty-print)
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_post_invoke
+  - resource_post_fetch
+  tags:
+  - format
+  - enhancement
+  - postprocess
+  mode: disabled
+  priority: 180
+  conditions: []
+  config:
+    languages:
+    - plaintext
+    - python
+    - javascript
+    - typescript
+    - json
+    - markdown
+    - shell
+    tab_width: 4
+    trim_trailing: true
+    ensure_newline: true
+    dedent_code: true
+    format_json: true
+    format_code_fences: true
+    max_size_kb: 1024
+- name: LicenseHeaderInjector
+  kind: plugins.license_header_injector.license_header_injector.LicenseHeaderInjectorPlugin
+  description: Injects a license header using language-appropriate comments
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - tool_post_invoke
+  - resource_post_fetch
+  tags:
+  - compliance
+  - license
+  - format
+  mode: disabled
+  priority: 185
+  conditions: []
+  config:
+    header_template: 'SPDX-License-Identifier: Apache-2.0
+
+      Copyright (c) 2025
+
+      '
+    languages:
+    - python
+    - javascript
+    - typescript
+    - go
+    - java
+    - c
+    - cpp
+    - shell
+    max_size_kb: 512
+    dedupe_marker: 'SPDX-License-Identifier:'
+- name: CitationValidator
+  kind: plugins.citation_validator.citation_validator.CitationValidatorPlugin
+  description: Validates citations/links by checking status and keywords
+  version: 0.1.0
+  author: ContextForge
+  hooks:
+  - resource_post_fetch
+  - tool_post_invoke
+  tags:
+  - citation
+  - links
+  - validation
+  mode: disabled
+  priority: 122
+  conditions: []
+  config:
+    fetch_timeout: 6.0
+    require_200: true
+    content_keywords: []
+    max_links: 20
+    block_on_all_fail: false
+    block_on_any_fail: false
+    user_agent: MCP-Context-Forge/1.0 CitationValidator
+- name: VaultPlugin
+  kind: plugins.vault.vault_plugin.Vault
+  description: Generates bearer tokens based on vault-saved tokens
+  version: 0.0.1
+  author: Adrian Popa
+  hooks:
+  - tool_pre_invoke
+  - agent_pre_invoke
+  tags:
+  - security
+  - vault
+  - OAUTH2
+  mode: disabled
+  priority: 10
+  conditions:
+  - prompts: []
+    server_ids: []
+    tenant_ids: []
+  config:
+    system_tag_prefix: system
+    vault_header_name: X-Vault-Tokens
+    vault_handling: raw
+    system_handling: tag
+- name: WebhookNotification
+  kind: plugins.webhook_notification.webhook_notification.WebhookNotificationPlugin
+  description: Send HTTP webhook notifications on events, violations, and state changes
+  version: 1.0.0
+  author: Manav Gupta
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  - prompt_post_fetch
+  - resource_post_fetch
+  tags:
+  - notification
+  - webhook
+  - monitoring
+  - observability
+  mode: disabled
+  priority: 900
+  conditions: []
+  config:
+    webhooks:
+    - url: https://example.invalid/webhook
+      events:
+      - violation
+      - tool_success
+      - tool_error
+      - rate_limit_exceeded
+      - pii_detected
+      authentication:
+        type: none
+      retry_attempts: 2
+      retry_delay: 1000
+      timeout: 10
+      enabled: false
+    default_template: "{\n  \"event\": \"{{event}}\",\n  \"plugin\": \"{{plugin_name}}\"\
+      ,\n  \"timestamp\": \"{{timestamp}}\",\n  \"request_id\": \"{{request_id}}\"\
+      ,\n  \"user\": \"{{user}}\",\n  \"tenant_id\": \"{{tenant_id}}\",\n  \"violation\"\
+      : {{violation}},\n  \"metadata\": {{metadata}}\n}\n"
+    include_payload_data: false
+    max_payload_size: 1000
+- name: ContentModeration
+  kind: plugins.content_moderation.content_moderation.ContentModerationPlugin
+  description: Advanced content moderation using AI services (IBM Watson, IBM Granite
+    Guardian, OpenAI, Azure, AWS)
+  version: 1.0.0
+  author: Manav Gupta
+  hooks:
+  - prompt_pre_fetch
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - safety
+  - moderation
+  - content
+  - ai
+  - ibm
+  - watson
+  - granite
+  mode: disabled
+  priority: 30
+  conditions: []
+  config:
+    provider: ibm_granite
+    fallback_provider: null
+    fallback_on_error: warn
+    ibm_granite:
+      ollama_url: http://localhost:11434
+      model: granite3-guardian
+      temperature: 0.1
+      timeout: 30
+    categories:
+      hate:
+        threshold: 0.7
+        action: warn
+      violence:
+        threshold: 0.8
+        action: warn
+      sexual:
+        threshold: 0.6
+        action: warn
+      self_harm:
+        threshold: 0.5
+        action: warn
+      harassment:
+        threshold: 0.7
+        action: warn
+      profanity:
+        threshold: 0.6
+        action: redact
+      toxic:
+        threshold: 0.7
+        action: warn
+    audit_decisions: true
+    include_confidence_scores: true
+    enable_caching: true
+    cache_ttl: 3600
+    max_text_length: 10000
+- name: ALTKJsonProcessor
+  kind: plugins.altk_json_processor.json_processor.ALTKJsonProcessor
+  description: Uses JSON Processor from ALTK to extract data from long JSON responses
+  version: 0.1.0
+  author: Jason Tsay
+  hooks:
+  - tool_post_invoke
+  tags:
+  - plugin
+  mode: disabled
+  priority: 150
+  conditions:
+  - server_ids: []
+    tenant_ids: []
+  config:
+    jsonprocessor_query: ''
+    llm_provider: watsonx
+    watsonx:
+      wx_api_key: ''
+      wx_project_id: ''
+      wx_url: https://us-south.ml.cloud.ibm.com
+    ollama:
+      ollama_url: http://localhost:11434
+    openai:
+      api_key: ''
+    anthropic:
+      api_key: ''
+    model_id: ibm/granite-3-3-8b-instruct
+    length_threshold: 100000
+- name: ToolsTelemetryExporter
+  kind: plugins.tools_telemetry_exporter.telemetry_exporter.ToolsTelemetryExporterPlugin
+  description: Export comprehensive tool invocation telemetry to OpenTelemetry
+  version: 0.1.0
+  author: Bar Haim
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - telemetry
+  - observability
+  - opentelemetry
+  - monitoring
+  mode: disabled
+  priority: 200
+  conditions: []
+  config:
+    export_full_payload: false
+    max_payload_bytes_size: 10000
+- name: ToonEncoder
+  kind: plugins.toon_encoder.toon_encoder.ToonEncoderPlugin
+  description: Convert JSON tool results to TOON format for 30-70% token reduction
+  version: 1.0.0
+  author: Joe Stein
+  hooks:
+  - tool_post_invoke
+  tags:
+  - optimization
+  - tokens
+  - encoding
+  - toon
+  - llm
+  mode: enforce
+  priority: 900
+  conditions: []
+  config:
+    min_size_bytes: 100
+    max_size_bytes: 1048576
+    exclude_tools:
+    - advocatio-case-claim-gaps
+    - advocatio-case-claims
+    - advocatio-convert-office-document-to-pdf
+    - advocatio-create-case-claim
+    - advocatio-ocr-image
+    - advocatio-open-probata-legal-response
+    - advocatio-order-images-by-original-time
+    - advocatio-plan-claim-followup
+    - advocatio-read-file-metadata
+    - advocatio-scrub-pdf-metadata
+    - docstore-capabilities
+    - docstore-get
+    - docstore-health
+    - docstore-query
+    - docstore-search
+    - family-court-audit-sources
+    - family-court-build-chronology
+    - family-court-calculate-planning-date
+    - family-court-case-docket
+    - family-court-case-eval
+    - family-court-case-evidence-log
+    - family-court-case-export
+    - family-court-case-factor-map
+    - family-court-case-facts
+    - family-court-case-graph
+    - family-court-case-import
+    - family-court-case-memo
+    - family-court-case-put
+    - family-court-case-query
+    - family-court-case-record
+    - family-court-case-reference
+    - family-court-case-search
+    - family-court-case-source
+    - family-court-case-status
+    - family-court-case-summary
+    - family-court-case-timeline
+    - family-court-court-language-review
+    - family-court-get-checklist
+    - family-court-get-packet-plan
+    - family-court-library-propose
+    - family-court-library-publish
+    - family-court-library-validate
+    - family-court-open-dashboard
+    - family-court-route-issue
+    - family-court-search-guide
+    - family-court-survival-guide
+    - memsearch-expand
+    - memsearch-recall
+    - memsearch-search
+    - memsearch-status
+    - superindex-chunks-search
+    - superindex-filesystem-search
+    - superindex-images-search
+    - superindex-messages-search
+    include_tools: null
+    add_format_marker: true
+    skip_on_error: true
+- name: UnifiedPDPPlugin
+  kind: plugins.unified_pdp.unified_pdp.UnifiedPDPPlugin
+  description: Unified Policy Decision Point for access control across multiple policy
+    engines
+  version: 0.1.0
+  author: yiannis2804
+  hooks:
+  - tool_pre_invoke
+  - resource_pre_fetch
+  tags:
+  - security
+  - policy
+  - access-control
+  - pdp
+  - rbac
+  - mac
+  mode: disabled
+  priority: 10
+  conditions: []
+  config:
+    engines:
+    - name: native
+      enabled: true
+      priority: 1
+      settings:
+        rules_file: plugins/unified_pdp/default_rules.json
+    - name: mac
+      enabled: false
+      priority: 2
+      settings:
+        relaxed_star: false
+    - name: opa
+      enabled: false
+      priority: 3
+      settings:
+        opa_url: http://localhost:8181
+        policy_path: mcpgateway
+        timeout_ms: 5000
+        max_retries: 3
+    - name: cedar
+      enabled: false
+      priority: 4
+      settings:
+        cedar_url: http://localhost:8700
+        timeout_ms: 5000
+        max_retries: 3
+    combination_mode: all_must_allow
+    default_decision: deny
+    cache:
+      enabled: true
+      ttl_seconds: 60
+      max_entries: 10000
+    performance:
+      timeout_ms: 1000
+      parallel_evaluation: true
+- name: JwtClaimsExtractionPlugin
+  kind: plugins.jwt_claims_extraction.jwt_claims_extraction.JwtClaimsExtractionPlugin
+  description: Extracts JWT claims and stores them in global context state for downstream
+    authorization plugins
+  version: 1.0.0
+  author: yiannis2804
+  hooks:
+  - http_auth_resolve_user
+  tags:
+  - auth
+  - jwt
+  - claims
+  - rbac
+  - abac
+  - rfc9396
+  mode: disabled
+  priority: 10
+  conditions: []
+  config:
+    context_key: jwt_claims
+- name: PIIFilter
+  kind: cpex_pii_filter.pii_filter.PIIFilterPlugin
+  description: Rust-backed PII detection and masking for prompt arguments, tool inputs,
+    and tool outputs
+  version: 0.3.6
+  author: ContextForge Contributors
+  hooks:
+  - prompt_pre_fetch
+  - prompt_post_fetch
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - pii
+  - security
+  - masking
+  - observability
+  mode: disabled
+  priority: 20
+  conditions: []
+  config:
+    detect_email: true
+    detect_ssn: true
+    block_on_detection: false
+    log_detections: false
+- name: MemoryNoiseFilter
+  kind: plugins.propria.memory_noise.MemoryNoiseFilterPlugin
+  description: Removes agent-transcript noise from memory reads and writes (shared
+    noise_rules.py)
+  version: 1.0.0
+  author: Propria
+  hooks:
+  - tool_pre_invoke
+  - tool_post_invoke
+  tags:
+  - memory
+  - cleanup
+  mode: enforce
+  priority: 5
+  conditions: []
+  config:
+    write_tools: []
+    read_tools:
+    - memsearch-expand
+    - memsearch-recall
+    - memsearch-search
