@@ -254,3 +254,9 @@ Method: `GET /export` on `surreal-case` (namespace `fct`, each database), stream
 | `b2:salem-data/db_backups/surrealdb/fct-archive-20261109/fct-analysis.surql` | 28,142 | `98d0a4c5d0a41992e093a99af84067a01a348d09450fd1bded5b0c79afa2888a` |
 
 Verified: both objects read back from B2 and the sha256 matches the one computed during upload. `fct-case.surql` has 46 `DEFINE TABLE` and 533 records in its 12 `INSERT` statements (matches the 46 tables / 533 rows counted above). `fct-analysis.surql` has 11 `DEFINE TABLE` and no records (matches 11 tables / 0 rows). Dropping `fct` from the live database is a separate decision Matt has not made.
+
+## fct dropped from live (Matt, 17:50; run 18:15)
+
+_Byline: Claude Code · Sonnet · 2026-11-09_
+
+Matt approved dropping `fct` ("Yes on fct that was implemented wrong"). Archive was already in B2 with verified checksums (section above). Before dropping, `fct.case` was re-counted at 46 tables / 533 rows and `fct.analysis` at 11 tables / 0 rows, matching the archive. `REMOVE NAMESPACE fct;` returned OK on `surreal-case`. `INFO FOR ROOT` afterwards: namespaces 14 before, 13 after; `fct` gone; the other 13 unchanged. No other namespace, service or config touched; Proffer was not stopped or changed (it still has `fct` URL settings and will fail against the missing namespace until repointed).
