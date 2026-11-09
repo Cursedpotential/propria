@@ -3,8 +3,8 @@
 > _Byline: Claude Code · Sonnet 5.5 · 2026-11-09_
 
 Owner ruling (2026-11-09 17:54): no managed storage; everything is external, and ONE external volume covers all
-containers. It sits at ``s3://salem-data/consignatio/casevault/containers``; each container is its
-``containers/<ctr_id>/`` folder inside it, told apart by Container Studio's own records. This module only reads
+containers. It sits at ``s3://salem-data/propria-containers``; each container is its
+``propria-containers/<ctr_id>/`` folder inside it, told apart by Container Studio's own records. This module only reads
 that volume from Unity and validates it, as ``placement.py`` expects; it never registers or changes anything.
 The Unity address is the existing ``PROPRIA_PLACEMENT_UNITY_URL`` setting (the Unity host, no path).
 """

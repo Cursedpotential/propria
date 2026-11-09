@@ -81,7 +81,7 @@ def ai_bundle() -> dict:
 def test_ai_destination_uses_confirmed_content_not_the_path_or_home_hint():
     b = ai_bundle()
     assert accept.destination(b["container"], b["packages"]) == (
-        "consignatio/casevault/containers/ai-chats/chatgpt/Claude export__a1b2c3/"
+        "propria-containers/ai-chats/chatgpt/Claude export__a1b2c3/"
     )
     assert accept.type_folder("ai_chat") == "ai-chats/unknown"
     assert "/ai-chats/unknown/" in accept.destination(b["container"])
@@ -163,7 +163,7 @@ async def test_ai_accept_round_trips_shared_export_refs_and_metadata(monkeypatch
             refs = await catalog.page_package_members(store, MATTER, unit_id)
             assert len(refs) == 1
             # Accept now points members at their verified Case Vault copy (9ed1456f), not the vault/v1 original.
-            assert refs[0]["source_ref"].startswith("b2://salem-data/consignatio/casevault/containers/ai-chats/")
+            assert refs[0]["source_ref"].startswith("b2://salem-data/propria-containers/ai-chats/")
             assert refs[0]["source_ref"].endswith("/uncompressed/conversations.json")
             assert refs[0]["record_pointer"] == f"json:/[{index}]"
             assert refs[0]["role"] == "ai_chat_transcript"

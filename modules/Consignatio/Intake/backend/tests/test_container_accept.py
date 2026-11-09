@@ -174,7 +174,7 @@ def test_hash_matches_the_kit_format():
 def test_destination_follows_the_case_vault_layout():
     dest = accept.destination(bundle()["container"])
     assert dest == (
-        "consignatio/casevault/containers/messaging/phone-transcripts/+19062044529__564ca3/"
+        "propria-containers/messaging/phone-transcripts/+19062044529__564ca3/"
     )
     assert accept.type_folder("facebook_meta") == "exports/facebook"
     assert accept.type_folder("SNAPCHAT") == "exports/snapchat"

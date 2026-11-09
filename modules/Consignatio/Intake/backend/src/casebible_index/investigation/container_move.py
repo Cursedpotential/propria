@@ -14,7 +14,7 @@ from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
 BUCKET = "salem-data"
 SOURCE_PREFIX = "consignatio/vault/v1/"
-HOME_PREFIX = "consignatio/casevault/containers/"
+HOME_PREFIX = "propria-containers/"
 
 
 def json_bytes(value: dict) -> bytes:

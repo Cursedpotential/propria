@@ -11,7 +11,7 @@ from casebible_index.investigation.container_placement_transfer import (
     transfer_identity,
 )
 
-HOME = "consignatio/casevault/containers/test/placement-fixture/"
+HOME = "propria-containers/test/placement-fixture/"
 MEMBER = {
     "bucket": "salem-data",
     "key": "consignatio/vault/v1/test/placement-fixture.txt",
@@ -47,10 +47,10 @@ def test_rejects_unsafe_or_unpinned_member(field, value):
 
 
 @pytest.mark.parametrize("home", [
-    "consignatio/casevault/containers/",
-    "consignatio/casevault/containers-other/fixture/",
-    "consignatio/casevault/containers/../fixture/",
-    "consignatio/casevault/containers/fixture",
+    "propria-containers/",
+    "propria-containers-other/fixture/",
+    "propria-containers/../fixture/",
+    "propria-containers/fixture",
 ])
 def test_requires_a_distinct_container_directory(home):
     """A shared volume root or sibling prefix cannot be used as a container home."""

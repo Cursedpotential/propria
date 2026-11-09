@@ -15,9 +15,9 @@ from .workspace import digest_id, utcnow
 
 CONTRACT = "container-studio.placement/v1"
 VOLUME_NAME = "casevault.placement.containers"
-VOLUME_ROOT = "s3://salem-data/consignatio/casevault/containers"
+VOLUME_ROOT = "s3://salem-data/propria-containers"
 BUCKET = "salem-data"
-HOME_PREFIX = "consignatio/casevault/containers/"
+HOME_PREFIX = "propria-containers/"
 
 
 def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> dict:
