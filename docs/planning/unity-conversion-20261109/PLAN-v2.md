@@ -148,6 +148,8 @@ One complete container: search, create, packages, work inside, optional close an
 
 Extraction, normalization and named-entity recognition are not part of this plan and have not been designed or discussed. They come later, in the SBV-derived Go engine. That engine calls the container listing (WP 2.4) to get data to view and then process; Matt calls this step "work". This plan's only obligation to it is a container listing that the engine can read. "Derived works" in this plan means whatever that later step produces. Their storage and indexing (SurrealDB, tagged with container and package) is decided; how they are produced is not.
 
+**Matt, 14:43–14:44:** once the containers are figured out, the INITE Brain donor is modified with the custom domain packs already discussed and is used to read, parse and store each container's data into the normalized stores and tables. The existing Go engine and parsing logic can be incorporated into the Brain. This is chunk B6 in `CHUNKS.md`; its design is not done yet.
+
 ## 6. Corrections to Muse's plan
 
 - R6 (move vs copy) was decided: copy, verify, delete (10-31, 11-04). Vector move-vs-copy on acceptance is moot (shared index).
