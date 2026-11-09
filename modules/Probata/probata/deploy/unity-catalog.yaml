@@ -2,37 +2,39 @@
 # UNITY CATALOG (OSS v0.7.0) — the one catalog (PLAN-v2 §1, O3, WP 1.1; chunk B2).
 # Byline: Claude Code · Fable 5.2 · 2026-11-09
 #
-# Coolify: app `unity-catalog` on ovh-files (100.91.190.107), repository
-# Cursedpotential/propria, branch main, base directory /modules/Probata/probata,
-# compose path /deploy/unity-catalog.yaml. Tailnet only, host port 8078
-# (deploy/service-port-registry.json, product code 78). No UI, no sidecars.
-# Receipt: docs/receipts/2026-11-09-b2-unity-deploy.md (Propria root).
+# Coolify: app `unity-catalog` (qf6nxovmoarcrxaytbxykhk5) on ovh-files
+# (100.91.190.107), repository Cursedpotential/propria, branch main, base
+# directory /modules/Probata/probata, compose path /deploy/unity-catalog.yaml.
+# Tailnet only, host port 8078 (deploy/service-port-registry.json, product code
+# 78). No UI, no sidecars. Receipt: docs/receipts/2026-11-09-b2-unity-deploy.md.
 #
 # State is bind-mounted from /data/unity-catalog on the host (owner 100:101, the
 # image's `unitycatalog` user), so a redeploy never loses the catalog:
 #   db/      H2 metastore (h2db.mv.db): every catalog, schema, volume, table
-#   conf/    server.properties, hibernate.properties, log4j settings, and the
-#            signing keys and token the server generates on first start
+#   conf/    signing keys and token the server generates on first start
 #   data/    local managed storage (file:// catalogs only; unused for B2)
 #   secrets/ b2.env, mode 400, never in Git: B2_S3_ACCESS_KEY_ID and
 #            B2_S3_SECRET_ACCESS_KEY (the bucket-scoped platform key for salem-data)
 #
-# Why the start command is wrapped:
-#  - The image ships its default config in etc/conf. A bind mount straight onto
-#    that path would hide it and the server would start with no config. So the
-#    host folder is mounted at /uc-conf, seeded once from the image defaults
-#    (existing files are never overwritten), and etc/conf is linked to it.
-#  - Unity reads a property from an environment variable of the same name before
-#    server.properties (ServerProperties.getProperty). The s3.* settings are set
-#    that way from the secrets file, so no key is written into Git, the Coolify
-#    database or the rendered compose.
+# The published image ships NO etc/conf. Without etc/conf/hibernate.properties
+# the server silently runs on an in-memory H2 database and loses every catalog
+# on restart (HibernateConfigurator.setupHibernateProperties; seen live on the
+# first deploy, 2026-11-09). The file is therefore declared below as a compose
+# config and mounted into etc/conf. Its content is upstream's v0.7.0 default.
+#
+# Unity reads a property from an environment variable of the same name before
+# server.properties (ServerProperties.getProperty). The s3.* settings are set
+# that way by the start command, from the secrets file, so no key is written
+# into Git, the Coolify database or the rendered compose. There is no
+# server.properties file; every other setting is the server default.
 #
 # B2 specifics (tested 2026-11-09, see the receipt):
 #  - B2 has no STS. Unity only vends a per-bucket key without STS when
 #    s3.sessionToken.N is set, so it carries a fixed placeholder. B2 ignores the
 #    token on requests. The vended key is the long-lived platform key.
-#  - server.authorization is `disable` (image default): anyone on the tailnet who
-#    can reach this port can ask for that key. Tailnet-only binding is the control.
+#  - server.authorization is `disable` (server default): anyone on the tailnet
+#    who can reach this port can ask for that key. Tailnet-only binding is the
+#    control.
 #  - Unity 0.7.0 has no S3 endpoint property. Every client sets
 #    https://s3.us-west-004.backblazeb2.com and region us-west-004 itself.
 #  - B2 answers 501 to PUT with If-None-Match, so Delta log commits need a writer
@@ -50,18 +52,16 @@ services:
       - "${BIND_IP:-100.91.190.107}:8078:8080"
     volumes:
       - /data/unity-catalog/db:/home/unitycatalog/etc/db
-      - /data/unity-catalog/conf:/uc-conf
+      - /data/unity-catalog/conf:/home/unitycatalog/etc/conf
       - /data/unity-catalog/data:/home/unitycatalog/etc/data
       - /data/unity-catalog/secrets:/run/uc-secrets:ro
+    configs:
+      - source: hibernate_properties
+        target: /home/unitycatalog/etc/conf/hibernate.properties
     command:
       - bash
       - -ec
       - |
-        if [ ! -L etc/conf ]; then
-          cp -an etc/conf/. /uc-conf/
-          rm -rf etc/conf
-          ln -s /uc-conf etc/conf
-        fi
         . /run/uc-secrets/b2.env
         exec env \
           "s3.bucketPath.0=s3://salem-data" \
@@ -76,3 +76,19 @@ services:
       timeout: 5s
       retries: 5
       start_period: 90s
+
+configs:
+  hibernate_properties:
+    content: |
+      # Unity Catalog metastore: file-backed H2 under etc/db (bind-mounted).
+      # Upstream v0.7.0 etc/conf/hibernate.properties, unchanged.
+      hibernate.connection.driver_class=org.h2.Driver
+      hibernate.connection.url=jdbc:h2:file:./etc/db/h2db;DB_CLOSE_DELAY=-1
+      hibernate.hikari.maximumPoolSize=20
+      hibernate.hikari.minimumIdle=2
+      hibernate.hbm2ddl.auto=update
+      hibernate.show_sql=false
+      hibernate.archive.autodetection=class
+      hibernate.use_sql_comments=true
+      org.hibernate.SQL=INFO
+      org.hibernate.type.descriptor.sql.BasicBinder=TRACE
