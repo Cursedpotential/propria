@@ -4,7 +4,7 @@
 
 ## Rules for every chunk (Matt, 2026-11-09)
 
-- One chunk, one chat, one result. One chunk runs at a time.
+- One chunk, one chat, one result. Two chunks run together only when they share no files and no service. Chats use Sonnet where the work is mechanical (Matt, 14:31).
 - Small enough to finish in one context. If it grows, stop and split it.
 - Check the listed prior conversations and docs before doing anything.
 - Use the donor code that is already in the repo. Adapt it; do not rebuild it. Custom code only where nothing existing covers the need.
