@@ -208,13 +208,15 @@ finished.
 
 ## Stack
 
-PostgreSQL is the canonical source/control plane; Weaviate is the project search
-projection. Neo4j carries the Semantica-originated semantic graph; SurrealDB is
-the governed reconciled temporal-graph, walk and analysis target (D-073/D-080).
-Temporal owns durability and n8n the visual business/agent flow. ContextForge is
-the MCP gateway; Portkey is the sole model, embedding and reranking gateway;
-plain FastAPI is the platform HTTP host (D-107). AgentOS is retired. Agno may
-remain only as the disabled, bounded atomic-agent adapter described in D-107.
+Store roles are the Propria root `AGENTS.md`'s (Product ownership: Stores, Catalog
+and index, Data boundary). In short (owner, 2026-10-30 to 2026-11-09): SurrealDB
+holds the data, graph and evidence; PostgreSQL holds process journaling and the
+platform's pgvector vectors; Weaviate is retired for the platform and Neo4j is dead;
+the catalogs and indexes are being converted into Unity Catalog (not started on
+2026-11-09). Temporal owns durability and n8n the visual business/agent flow. ContextForge is
+the MCP gateway; model calls go through the LiteLLM proxy (see "Agent Topology and
+model calls" below); plain FastAPI is the platform HTTP host (D-107). AgentOS and
+Agno are retired (owner, 2026-10-31).
 LlamaIndex and LangGraph are selected for the roles in D-143/D-144; they do not
 replace Temporal/n8n orchestration or become writers of canonical truth.
 These are the owner-ruled boundaries, not a claim that every implementation is
@@ -226,8 +228,8 @@ pgvector, plus the `pg_stat_statements` preload. Sources: accepted ADR-0013,
 This is source configuration; the installed extensions and working DuckDB/PG
 integration require verification on the target database.
 
-The 2026-09-03 role ruling is **Milvus for shared memsearch only; Weaviate for
-the project vector projection**. It is not a perpetual service-health result.
+Milvus serves the shared memsearch memory only (2026-09-03 role ruling). It is not
+a perpetual service-health result.
 Use the root's memsearch routing and a current status check when that service is
 needed. The old Agno operational Surreal adapter/instance and Graphiti are
 retired (D-095/D-107/D-151); those retirements do not retire SurrealDB's
