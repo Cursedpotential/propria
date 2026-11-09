@@ -3807,3 +3807,12 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 - New package `modules/Consignatio/chat-rag-surreal/` (branch `chat-rag-surreal-langchain`; not deployed): LangChain pipeline adapted from the SurrealDB "Multi-model RAG with LangChain" post. Design, schema and open questions: `chat-rag-surreal/docs/DESIGN.md`.
 - Live test on the ovh-files SurrealDB 3.3.4, new namespace `chatrag_test` / db `chat_corpus` (owner user `chatrag_rw` on that namespace only; ports 8471/8472/8473 front the same engine): ingest, hybrid query and answer worked; test rows purged and counted 0. The namespace and user remain.
 - Not verified: real Claude Code session ingest (desktop hook blocks scripted session-log reads), claude.ai/ChatGPT parsing, `si` catalog lookup, Docker build.
+
+## 2026-11-09 — engine "work" step on one real container: not run, code contradicts the brief
+> _Byline: Claude Code · Opus 5.5 · 2026-11-09_
+
+- `PackageProcessWorkflow` gets members from the Intake catalog (`context_package_member`, written only by the old accept step), not from Container Studio, and refuses Container Studio containers that have not been moved (`Intake/backend/src/casebible_index/investigation/package_process.py:171-178, 394-403`), against the 12:44 ruling.
+- Neither Katrina Kinzel's `ctr_beb06b3c0421b5bc9d82a265` nor Matt Salem's `ctr_af53523912acd51ccbfcb8a6` is in the Intake catalog; it holds one 555-number test container and 0 extracted records.
+- Thread packages are `record_pointer` slices of a shared 1.78 GB original; the SBV route ignores the pointer and keys generations per package, so running all 320 would read the file 320 times and store it 320 times.
+- Container Studio listing endpoints return 500 (`Anonymous access not allowed` from the pooled Surreal session; credentials work on a fresh connection).
+- Options A/B/C put to the orchestrator; nothing run or deployed. Evidence: `docs/receipts/2026-11-09-engine-work-step-findings.md`.
