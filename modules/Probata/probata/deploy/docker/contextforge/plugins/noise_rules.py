@@ -72,6 +72,9 @@ _RECORD_MIN_CHARS = 200
 # A JSON-escaped dump split across lines (a file body inside a string): many literal "\n" escapes.
 _ESCAPED_MIN_CHARS = 1000
 _ESCAPED_MIN_NEWLINES = 20
+# "\r\n" written out as text, with one or more backslashes (JSON escaping can double them).
+_ESCAPED_CRLF_RE = re.compile(r"\\+r\\+n")
+_ESCAPED_QUOTE_RE = re.compile(r'\\+"')  # \" written out as text
 # Minified code or data: a very long line with almost no spaces.
 _DENSE_MIN_CHARS = 2000
 _DENSE_MAX_SPACE_RATIO = 0.02
@@ -131,6 +134,11 @@ def is_tool_heading(heading: str) -> bool:
 def _is_dump_line(line: str) -> bool:
     """True for a dumped content-part list, a JSON-escaped file dump or a minified line."""
     if _PART_LIST_RE.match(line):
+        return True
+    # Escaped CRLF ("\r\n" as text) twice in one line is a file body inside a string, even when a
+    # search hit is trimmed to a few hundred characters; prose never carries it.
+    crlf = len(_ESCAPED_CRLF_RE.findall(line))
+    if crlf >= 2 or (crlf and len(_ESCAPED_QUOTE_RE.findall(line)) >= 2):
         return True
     if len(line) >= _ESCAPED_MIN_CHARS and line.count("\\n") >= _ESCAPED_MIN_NEWLINES:
         return True
