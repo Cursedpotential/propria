@@ -1146,3 +1146,74 @@ _Byline: Codex · GPT-6 · 2026-10-06._
 ### 2026-11-01 — ContextForge v1.1.0 (Claude Code · Opus 5.5)
 
 - [x] **Upgrade ContextForge to v1.1.0.** Live on `dcf1373b6`; gateways, tools and servers match the pre-upgrade snapshot. Proof in [LOG.md](LOG.md), 2026-11-01 entry.
+
+### 2026-11-09 — URGENT-TODO triage (Claude Code · Opus 5.5)
+
+- [x] The Superindex app deploys from branch `claude/charming-keller-5cs88s`, not main. Its catalog connection (password file, `coolify` network), the bucket mount and the `si_` folder names exist only on that branch, so a deploy from main today would break it. Merge it to main.
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: Coolify API: superindex (f12skz) git_branch=main, repo Cursedpotential/propria. _(was under: top of file)_
+
+- [x] **Tier 1 full rclone metadata re-inventory of both Drives (owner 01:48 EDT: "it's cheap, pull whatever rclone can pull").**
+  - `rclone lsjson -R --files-only -M --hash --drive-metadata-owner read --drive-metadata-permissions read --drive-metadata-labels read`, with no `--drive-skip-gdocs`. Metadata only, no downloads.
+  - Supersedes the 2026-09-13 inventories as the baseline (those lack permissions, labels and native Docs).
+  - ~~Gate: … then sign-off.~~ **Corrected 02:00 EDT: AUTHORIZED.** The owner directed it at 01:48; it is a metadata-only listing and moves no data. Only constraint: don't starve the running salemnet copy-by-ID unit on the shared Drive client. Run by consignatio-d6.
+  - _Proof (2026-11-09 triage):_ COMP:19 (Tier 1 baseline queued behind salemnet copy); COMP:1121 (all Drives/R2/OneDrive finished listing, 2026-10-11) _(was under: From: 2026-09-14)_
+
+- [x] Traefik hygiene: rule-less `api@internal` router label on coolify-proxy (unreachable today) — remove.
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: docker inspect coolify-proxy (ovh-app) labels: zero "api@internal"; only coolify.* / traefik.enable=false. _(was under: From: 2026-09-14 night — change log (portal, logins, lockdown, DNS, federation))_
+
+- [x] **Owner go + timing:** move containerd and Docker data onto the block volume and add it to fstab. This means a 15–30 min outage of everything on ovh-app.
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: ovh-app: / on sda1 50G at 51%; sdb 250G mounted at /var/lib/containerd and /mnt/data. Docker data root not checked separately. _(was under: From: 2026-09-24 — tailnet short names, ovh-app disk, portal asks (owner 05:33–05:41 EDT))_
+
+- [x] **OpenCode ↔ local projects:** the owner expects OpenCode to pull/sync projects from his machine, or push out, and thinks this was part of the reason for OpenList. Check what exists: OpenCode mounts `/mnt/desktop-share` over SMB today.
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: No opencode app in the 45 Coolify apps and no opencode container on ovh-app/ovh-files. /mnt/desktop-share SMB mount exists on ovh-files. _(was under: From: 2026-09-24 — tailnet short names, ovh-app disk, portal asks (owner 05:33–05:41 EDT))_
+
+- [x] devbox disk is 93% full (15 GB free). The blank 500 GB `sdb` on ovh-files is still unused (earlier to-do).
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: ovh-files sdb 492G is now mounted at /data, /var/lib/docker, /var/lib/containerd; 81% used. No longer unused. devbox root 81% (not 93%). _(was under: From: 2026-09-24 09:28–10:15 EDT — extraction test run on Matt's 2023–24 side: breaks found and fixed (owner 09:39: "you're testing everything … this is where we find out where the breaks are, and we fix it. Make notes. Make to-dos."))_
+
+- [x] Empty stray folders `E:/AI_Workspace/Projects/Probata/probata/scripts/jev_eval/`, left by a wrong write path and since moved. The owner deletes them (the guard blocks it).
+  - _Proof (2026-11-09 triage):_ `ls` on 2026-11-09: path does not exist _(was under: From: 2026-09-24 13:20–14:30 EDT — publish, Jev scored, her other phone files, damaged backups salvaged)_
+
+- [x] **Five dangling gitlinks in Vestigia** (`Tether`, `TetherPro`, `notebooklm-mcp-source`,
+  `notebooklm-mcp-target`, `pandoc-lua-filters`) — mode 160000 with no `.gitmodules`, so a
+  recursive clone fails. Inherited from Vestigia's own history.
+  - _Proof (2026-11-09 triage):_ `git ls-files -s \ _(was under: From: Open)_
+
+- [x] **Progress board cutover — owner's go:** it still runs as the Coolify service
+  `homv6zeg4ay2r2puxtzakf83` straight from the host folder; switching it to the git-built image
+  takes port 3020 from it (the same permission gate as above). Re-check the host copy against the
+  README hashes first. `intake-build/` (251 MB of Intake preview releases) and
+  `data/URGENT-TODO.md` stay host data, written by processes outside the repo.
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: Coolify GET /services/homv6zeg4ay2r2puxtzakf83 returns 404; service no longer exists. Progress board presumably in propria-portal (git-built). _(was under: From: 2026-09-26 23:20 – 2026-09-27 01:00 EDT — Homepage portal declared in git and rebuilt (portal lane))_
+
+- [x] **Owner: local staging on ovh-files.** `/data/consignatio/lake-publish-20260927/` holds the published bytes (1.5 GB), the readback copies (1.5 GB) and the excluded exports (200 MB). Delete them or keep `2026-09-27/` as a local mirror; the guard blocks agent deletes.
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: ovh-files: sudo ls reports /data/consignatio/lake-publish-20260927 does not exist. _(was under: From: 2026-09-27 00:37–00:57 EDT — lakehouse published: the catalog on B2 as Parquet)_
+
+- [x] Owner: VNC_PW appeared in the Kasm service argv in `ps` (transcript only, not in git). The coolify-write half is fixed and moved to COMPLETED-TODO.md (2026-10-02).
+  - _Proof (2026-11-09 triage):_ live check 2026-11-09: ovh-files: count of ps lines matching VNC_PW = 0. _(was under: From: 2026-10-02 01:19 EDT – ongoing — Devbox becomes a Kasm Workspaces workspace (P-1), and agent work stops dying with the container (owner 01:19, 01:27))_
+
+- [x] Waiting on the owner's go: `deploy/kasm/install_kasm.sh` (3389 is now free), the auto-guard A/B choice, and the corpus read-only mount paths.
+  - _Proof (2026-11-09 triage):_ LOG 3309, 3119: Kasm installed; commits 6c8cbf4bc, 6efbcf412 _(was under: From: 2026-10-02 07:44–08:35 EDT — Devbox redeployed through Coolify; step 1 of P-1 verified live)_
+
+- [x] **Owner:** the 2 stray `source_version` rows from the terminated mistaken derive stay for now (owner: leave).
+  - _Proof (2026-11-09 triage):_ Owner ruled "leave" in the item itself _(was under: From: 2026-10-02 08:15 EDT – ongoing — owner's messages into Probata through Proffer (continuation of the overnight import))_
+
+- [x] Whoever created `investigation_test_advocatio_20261002` (owned by `ai`, today): the old `ai` password no longer works; the new one is in `~/.secrets/probata-db.env`.
+  - _Proof (2026-11-09 triage):_ Informational notice, no action _(was under: From: 2026-10-02 08:45–09:25 EDT — probata-db: `casebible` gets its own login, `ai` password rotated (owner option A, 08:49); Docstore follows the Vestigia rename)_
+
+- [x] `casebible/tools/scrambled_survey_20261002_candidates.sql` / `_classify.sql` (another session, today) read `si.si_vault_objects`, now renamed; a rerun fails until it is pointed at `vault_objects_20260916_r4` or `bucket_objects_current` — and `scrambled_objects_20261002` was keyed against the pre-dedupe listing (keys were existence-checked on B2), so review before reuse.
+  - _Proof (2026-11-09 triage):_ si_merge_rewrite_20261102.py rewrote table names (LOG 3702; 9b0a0f1ad) _(was under: From: 2026-10-02 19:00–19:55 EDT — catalog registry, whole-bucket listings, R2 nothing-lost proof)_
+
+- [x] **Install the `propria-toolbox` plugin** (pushed 679901d): `claude plugin install propria-toolbox@propria-plugins`; Codex also needs an `atomic-tools` connector in `~/.codex/config.toml`.
+  - _Proof (2026-11-09 triage):_ Plugin listed in this session (propria-toolbox:toolbox, atomic-tools MCP) _(was under: From: 2026-10-02 20:30–21:45 EDT — toolbox, contacts, extraction, Surreal, workers (Claude Code · Opus 5.5))_
+
+- [x] **Given to cloud — search survives the merge.** The plan stops the `:8765` SuperIndex API while `AGENTS.md` says to leave Superindex search alone. Verify `/messages/search` and the `propria-search` plugin's `PROPRIA_SUPERINDEX_URL` still return real results after the merge.
+  - _Proof (2026-11-09 triage):_ LOG 3776 (11-05): messages-search returned 3 hits through superindex.mcp _(was under: From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5))_
+
+- [x] **Given to cloud — possible double worker (never checked live).** `proffer-worker` (`d24bb9eoo47qtw9eq1xc6u64`) was redeployed per the 10-30 handoff while `proffer-evidence` (service `f6kiic6d1upammgioqqz2q3h`) also serves `proffer-v1`. Verify only one polls it, then update the "Retire `proffer-worker`" item above.
+  - _Proof (2026-11-09 triage):_ LOG 3747: proffer-evidence stopped 11-02, 0 pollers; platform-worker 3cbb93725 _(was under: From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5))_
+
+- [x] **Medium — releases off `main`.** Apps have deployed from branches and a stale merge reverted Workbench files. Merge first and record the deployed commit per app.
+  - _Proof (2026-11-09 triage):_ AGENTS: never deploy off main (11-04); 1d95f4266 _(was under: From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5))_
+
+- [x] **Make catalog search fast (owner asked 2026-11-01; recommendation sent to the owner, not yet approved).** It lives on the cloud agent's branch `claude/charming-keller-5cs88s` (`container_tree.py`, `catalog_search`). Its `lower(key) LIKE '%text%'` scan reads every row, and the cloud agent reports about 60 seconds. Recommended: a trigram GIN index on `lower(key)` with the search run in Postgres, `match=exact|prefix|contains|regex`, and bucket, root, prefix, extension, size and date filters. Add a result cache only if measurements call for it.
+  - _Proof (2026-11-09 triage):_ e0863fe58 trigram indexes applied on casebible-pg; b992fe1f1 si_catalog_current _(was under: From: 2026-11-01 — Superindex search (Claude Code · Opus 5.5))_
