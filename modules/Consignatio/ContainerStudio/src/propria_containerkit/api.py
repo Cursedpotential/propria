@@ -374,9 +374,21 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     @app.get("/api/health")
     def health():
+        """Report readiness from a real authenticated read, not from the connect-time flag.
+
+        Reads the ``cs_meta:schema`` row. A failed read (for example a session the server signed out and the
+        one re-sign-in could not restore) returns 503 ``database_unreadable`` so monitors see the fault.
+        """
         error = getattr(app.state, "database_error", None)
-        return {"status": "database_unavailable" if error else "ready", "version": "0.3.2a1",
-            "unit_contract": UNIT_CONTRACT, "database": config.public(), "runtime": ws.runtime_status(), "error": error}
+        status = "database_unavailable" if error else "ready"
+        if not error:
+            try:
+                ws._read("cs_meta", "schema")
+            except Exception as exc:  # any failed read means reads are broken
+                error, status = f"{type(exc).__name__}: {exc}", "database_unreadable"
+        body = {"status": status, "version": "0.3.2a1", "unit_contract": UNIT_CONTRACT,
+            "database": config.public(), "runtime": ws.runtime_status(), "error": error}
+        return JSONResponse(body, status_code=200 if status == "ready" else 503)
 
     @app.get("/api/settings")
     def settings():

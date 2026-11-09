@@ -13,6 +13,15 @@ from threading import Event, RLock, Thread, current_thread
 from typing import Any, Callable
 
 
+_AUTH_LOST = ('anonymous access not allowed', 'token has expired', 'session has expired', 'expired session')
+
+
+def _auth_lost(exc: BaseException) -> bool:
+    """True when the server refused a statement because the connection is no longer signed in."""
+    text = str(exc).lower()
+    return any(marker in text for marker in _AUTH_LOST)
+
+
 @dataclass(frozen=True)
 class ExecutedQuery:
     """SDK 3.0 query() returns one result per statement, not just its first row."""
@@ -40,6 +49,9 @@ class AsyncSurrealBridge:
         self._manager: Any = None
         self._client: Any = None
         self._connected = False
+        # Saved so a session the server dropped can be restored (see _call); never logged or returned.
+        self._credentials: dict[str, Any] | None = None
+        self._scope: tuple[str, str] | None = None
 
     def _run_loop(self) -> None:
         loop = asyncio.new_event_loop()
@@ -108,18 +120,38 @@ class AsyncSurrealBridge:
         return await result if inspect.isawaitable(result) else result
 
     def _call(self, name: str, *args: Any, **kwargs: Any) -> Any:
+        """Run one SDK call on the connection's loop; re-sign in once if the server lost the session.
+
+        A long-lived hosted connection can come back from the server as anonymous (the SDK reconnected
+        without auth, or the session expired): every statement then fails with "Anonymous access not
+        allowed" while the workspace still reports connected (live, Platform API 2026-11-06 to 11-09).
+        The server rejects such a statement before running it, so signing in again with the saved
+        credentials, restoring the namespace/database and retrying once cannot apply a write twice.
+        """
         with self._lock:
             if not self._connected:
                 raise RuntimeError('Database connection is not open')
-            return self._submit(self._invoke(name, args, kwargs))
+            try:
+                return self._submit(self._invoke(name, args, kwargs))
+            except Exception as exc:
+                if name in ('signin', 'use') or self._credentials is None or not _auth_lost(exc):
+                    raise
+                self._submit(self._invoke('signin', (self._credentials,), {}))
+                if self._scope is not None:
+                    self._submit(self._invoke('use', self._scope, {}))
+                return self._submit(self._invoke(name, args, kwargs))
 
     def use(self, namespace: str, database: str) -> Any:
-        return self._call('use', namespace, database)
+        result = self._call('use', namespace, database)
+        self._scope = (namespace, database)
+        return result
 
     def signin(self, credentials: dict[str, Any]) -> Any:
         if self.url.split(':', 1)[0].lower() in ('file', 'surrealkv'):
             raise ValueError('Embedded SurrealKV has no server signin; use filesystem permissions')
-        return self._call('signin', credentials)
+        result = self._call('signin', credentials)
+        self._credentials = dict(credentials)
+        return result
 
     def version(self) -> str:
         return str(self._call('version'))
