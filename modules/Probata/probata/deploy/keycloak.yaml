@@ -62,7 +62,7 @@ services:
       - "${BIND_IP:-127.0.0.1}:9076:8080"
     labels:
       - traefik.enable=true
-      - traefik.docker.network=COOLIFY_APP_NETWORK
+      - traefik.docker.network=oormkofhbsd8itzhevjdwlqs   # this app's own uuid network (the proxy joins it)
       - traefik.http.routers.keycloak.rule=Host(`id.int.mitechconsult.com`)
       - traefik.http.routers.keycloak.entryPoints=https
       - traefik.http.routers.keycloak.tls=true
