@@ -45,6 +45,7 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")  # terminal colour codes in cap
 _ENCODED_RE = re.compile(r"[A-Za-z0-9+/_-]{100,}={0,2}")
 _ENCODED_MIN_UPPER = 0.2
 _ENCODED_MIN_DIGITS = 0.05
+_ENCODED_MOSTLY_UPPER = 0.35
 # Paths with upper-case file names pass the mix test; their separators give them away (base64 has
 # about 1.6% "/" and no "-"/"_"; base64url about 3% "-"/"_"). Checked 2026-11-09 against every
 # memsearch journal: what is left matching is JWTs and encoded payloads.
@@ -57,9 +58,12 @@ def _replace_encoded(match: re.Match[str]) -> str:
     """Replace a run that looks like encoded bytes; leave paths and long names alone."""
     run = match.group(0)
     size = len(run)
+    upper = sum(c.isupper() for c in run) / size
+    digits = sum(c.isdigit() for c in run) / size
     looks_encoded = (
-        sum(c.isupper() for c in run) / size >= _ENCODED_MIN_UPPER
-        and sum(c.isdigit() for c in run) / size >= _ENCODED_MIN_DIGITS
+        upper >= _ENCODED_MIN_UPPER
+        # Zero-heavy binary encodes to mostly "A" with few digits; nothing else is 35% capitals.
+        and (digits >= _ENCODED_MIN_DIGITS or upper >= _ENCODED_MOSTLY_UPPER)
         and run.count("/") / size <= _ENCODED_MAX_SLASH
         and (run.count("-") + run.count("_")) / size <= _ENCODED_MAX_DASH
     )
@@ -75,6 +79,7 @@ _ESCAPED_MIN_NEWLINES = 20
 # "\r\n" written out as text, with one or more backslashes (JSON escaping can double them).
 _ESCAPED_CRLF_RE = re.compile(r"\\+r\\+n")
 _ESCAPED_QUOTE_RE = re.compile(r'\\+"')  # \" written out as text
+_ESCAPED_LF_RE = re.compile(r"\\+n(?![a-z])")  # \n written out as text (not \name, \node)
 # Minified code or data: a very long line with almost no spaces.
 _DENSE_MIN_CHARS = 2000
 _DENSE_MAX_SPACE_RATIO = 0.02
@@ -138,11 +143,45 @@ def _is_dump_line(line: str) -> bool:
     # Escaped CRLF ("\r\n" as text) twice in one line is a file body inside a string, even when a
     # search hit is trimmed to a few hundred characters; prose never carries it.
     crlf = len(_ESCAPED_CRLF_RE.findall(line))
-    if crlf >= 2 or (crlf and len(_ESCAPED_QUOTE_RE.findall(line)) >= 2):
+    quotes = len(_ESCAPED_QUOTE_RE.findall(line))
+    if crlf >= 2 or (crlf and quotes >= 2):
+        return True
+    # A piece of a JSON string holding code: "\n" escapes and "\"" escapes together.
+    if len(_ESCAPED_LF_RE.findall(line)) >= 2 and quotes >= 2:
         return True
     if len(line) >= _ESCAPED_MIN_CHARS and line.count("\\n") >= _ESCAPED_MIN_NEWLINES:
         return True
     return len(line) >= _DENSE_MIN_CHARS and line.count(" ") / len(line) < _DENSE_MAX_SPACE_RATIO
+
+
+def clean_lines(text: str) -> list[str]:
+    """Clean *text* line by line, keeping one output line per input line ("" for a dropped one).
+
+    Keeping the line count lets memsearch clean a whole file BEFORE chunking it, with chunk line
+    numbers still pointing at the original file: a very long line split into pieces by the
+    chunker no longer looks like a record or a dump, so it must be judged whole. A pasted record
+    kept as "[User]: ..." / "[Assistant]: ..." is joined onto its one line.
+    """
+    text = _ANSI_RE.sub("", (text or "").replace("\r", ""))
+    text = _NOISE_BLOCK_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+    out, in_tool = [], False
+    for line in text.split("\n"):
+        record = _clean_record_line(line)
+        if record is not None:
+            line = record.replace("\n", " ")
+            if not line:
+                out.append("")
+                continue
+        elif _is_dump_line(line):
+            out.append("")
+            continue
+        if _BOUNDARY_RE.match(line) or _TOOL_HEADING_RE.match(line):
+            in_tool = bool(_TOOL_RE.match(line) or _TOOL_HEADING_RE.match(line))
+        if in_tool or _STUB_RE.match(line):
+            out.append("")
+            continue
+        out.append(_ENCODED_RE.sub(_replace_encoded, line))
+    return out
 
 
 def clean_text(text: str) -> str:
@@ -150,19 +189,4 @@ def clean_text(text: str) -> str:
     '[Assistant]:') plus the tool output under them (until the next [User]/[Assistant]/heading/
     bullet/anchor line), failed-summary stubs, pasted session-log records (kept only as the
     user's and assistant's words), JSON-escaped and minified dumps, and runs of encoded data."""
-    text = _NOISE_BLOCK_RE.sub("", _ANSI_RE.sub("", (text or "").replace("\r", "")))
-    kept, in_tool = [], False
-    for line in text.split("\n"):
-        record = _clean_record_line(line)
-        if record is not None:
-            line = record
-            if not line:
-                continue
-        elif _is_dump_line(line):
-            continue
-        if _BOUNDARY_RE.match(line) or _TOOL_HEADING_RE.match(line):
-            in_tool = bool(_TOOL_RE.match(line) or _TOOL_HEADING_RE.match(line))
-        if in_tool or _STUB_RE.match(line):
-            continue
-        kept.append(_ENCODED_RE.sub(_replace_encoded, line))
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(clean_lines(text))).strip()
