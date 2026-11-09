@@ -105,24 +105,22 @@ def membership_router(available, config, roots, home_writer=None, volumes=None) 
     """Build in-process membership routes on the existing workspace.
 
 Inputs: workspace accessor/config, the host's ``home_writer`` (B2 put/delete/list for ``.propria/``; None in
-a host without B2) and ``volumes`` (a ``unity.UnityVolumes``; None in a host without Unity, such as the desktop).
+a host without B2) and ``volumes`` (a ``unity.ContainersVolume``, the one external volume; None in a host without
+Unity, such as the desktop).
 Output: router. Effects occur only on explicit commands; hosted writes use the existing signed-in subject, desktop
-uses local owner. Creating a container also registers its Unity volume and writes its ``.propria/``; every later
+uses local owner. Creating a container also checks the one Unity volume and writes its ``.propria/``; every later
 committed revision rewrites ``.propria/``. The response's ``home`` says whether that write happened.
 """
     router = APIRouter(prefix="/api", tags=["membership"])
 
-    def unity_record(container_id: str):
-        """The container's registered Unity volume, or None (not configured, not registered or Unity down)."""
+    def unity_record():
+        """The one external containers volume, or None (not configured or Unity down)."""
         if volumes is None:
             return None
         try:
-            found = volumes.get(container_id)
+            return volumes.check()
         except Exception:  # the read route reports Unity errors; a rewrite must not fail because of them
             return None
-        return None if found is None else {
-            "full_name": found.get("full_name"), "volume_id": found.get("volume_id"),
-            "volume_type": found.get("volume_type"), "storage_location": found.get("storage_location")}
 
     def with_home(result):
         """Write ``.propria/`` for each committed head in a membership result; leave error responses alone."""
@@ -131,7 +129,7 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         from .home import write_home
         heads = result.get("heads") or [result]
         homes = {head["container_id"]: write_home(available(), head["container_id"], home_writer,
-                                                  unity_record(head["container_id"]))
+                                                  unity_record())
                  for head in heads if head.get("container_id")}
         return result | {"home": homes.get(result.get("container_id")), "homes": homes}
 
@@ -172,15 +170,15 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
 
     @router.post("/containers", status_code=201)
     def create_container(body: CreateContainer, request: Request):
-        """Create an empty working container, register its Unity volume and write its ``.propria/``, in one action.
+        """Create an empty working container inside the one external Unity volume and write its ``.propria/``.
 
-        Steps, in order: (1) ``database``: the container row and first revision; (2) ``unity``: the EXTERNAL
-        volume ``<catalog>.<schema>.<ctr_id>`` at ``containers/<ctr_id>/``; (3) ``b2_home``: ``.propria/``
-        (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or 3 fails, the response is HTTP 502
-        with ``error.step`` naming it, the Unity volume this call created is removed, and (for a first-time create)
-        the container row is discarded, so nothing half-made remains; ``error.rolled_back`` says what was undone.
-        A retry with the same request key replays safely. A host without Unity (``volumes`` None) skips step 2.
-        Adopts no files and moves nothing.
+        Steps, in order: (1) ``database``: the container row and first revision; (2) ``unity``: check that the one
+        volume ``casevault.placement.containers`` is registered, EXTERNAL and at ``containers/``; (3) ``b2_home``:
+        ``containers/<ctr_id>/.propria/`` (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or
+        3 fails, the response is HTTP 502 with ``error.step`` naming it and (for a first-time create) the container
+        row is discarded, so nothing half-made remains; ``error.rolled_back`` says what was undone. A retry with the
+        same request key replays safely. A host without Unity (``volumes`` None) skips step 2. Adopts no files and
+        moves nothing; no volume is created or changed.
         """
         store = MembershipStore(available())
         created = invoke(store.create, body.model_dump(), actor=actor(request))
@@ -192,12 +190,6 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
 
         def fail(step: str, message: str):
             """Undo this call's work, then report the failed step (an error response, never a success)."""
-            if volume and volume.get("state") == "created":
-                try:
-                    volumes.remove(cid)
-                    undone.append("unity_volume")
-                except Exception as exc:
-                    undone.append(f"unity_volume_not_removed: {exc}")
             if not replay:
                 try:
                     store.discard_new(created)
@@ -209,7 +201,7 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
 
         if volumes is not None:
             try:
-                volume = volumes.register(cid)
+                volume = volumes.check()
             except Exception as exc:
                 return fail("unity", f"{type(exc).__name__}: {exc}")
         home = write_home(available(), cid, home_writer, volume)
@@ -226,10 +218,10 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
 
     @router.get("/containers/{container_id}/volume")
     def container_volume(container_id: str):
-        """Show one container as created: its row, its Unity volume and its ``.propria/`` listing in B2.
+        """Show one container: its row, the one external Unity volume it sits in, and its ``.propria/`` listing in B2.
 
         Output: ``{container, unity, propria, home}``. ``unity`` is the volume from Unity's API (or an error
-        object / null if unregistered), ``propria`` the B2 objects under ``containers/<ctr_id>/.propria/``,
+        object), ``propria`` the B2 objects under ``containers/<ctr_id>/.propria/``,
         ``home`` the last write record. Each part reports its own error instead of failing the route. Read-only.
         """
         from .home import list_home
@@ -241,7 +233,7 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
             unity = {"state": "not_configured"}
         else:
             try:
-                unity = volumes.get(container_id) or {"state": "not_registered"}
+                unity = volumes.check()
             except Exception as exc:
                 unity = {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
         return {"container": available()._strip(row), "unity": unity,

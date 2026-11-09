@@ -86,10 +86,11 @@ def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict
     container = {"schema": SCHEMA, "container_id": cid, "label": head["label"], "created_at": head["created_at"],
                  **revision, "home": home_of(cid), "counts": head["counts"],
                  "packages": [p["package_id"] for p in head["packages"]],
-                 "unity": ({"state": "registered", "volume": unity["full_name"], "volume_id": unity["volume_id"],
-                            "volume_type": unity["volume_type"], "storage_location": unity["storage_location"]}
-                           if unity else {"state": "not_registered",
-                                          "note": "No Unity registry is configured in this host."}),
+                 "unity": ({"state": "in_external_volume", "volume": unity["full_name"],
+                            "volume_id": unity["volume_id"], "volume_type": unity["volume_type"],
+                            "storage_location": unity["storage_location"]}
+                           if unity else {"state": "not_checked",
+                                          "note": "No Unity address is configured in this host."}),
                  "written_at": utcnow()}
     objects: dict[str, tuple[bytes, str]] = {
         ".propria/container.yaml": (_yaml(container), "application/yaml"),
