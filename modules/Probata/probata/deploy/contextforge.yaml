@@ -154,25 +154,22 @@ services:
       - traefik.http.routers.mcp-n8n.tls=true
       - traefik.http.routers.mcp-n8n.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-n8n.service=contextforge
-      - traefik.http.routers.mcp-n8n.middlewares=mcp-n8n-mcp,mcp-n8n-sse,mcp-n8n-wk
+      - traefik.http.routers.mcp-n8n.middlewares=mcp-n8n-mcp,mcp-n8n-sse,mcp-n8n-wk,mcp-n8n-hdr
+      - traefik.http.middlewares.mcp-n8n-hdr.headers.customrequestheaders.X-MCP-Resource=https://n8n.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-n8n-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-n8n-mcp.replacepathregex.replacement=/servers/c961807d29e24cd790987ff05d940e7c/mcp
       - traefik.http.middlewares.mcp-n8n-sse.replacepathregex.regex=^/sse/?$
       - traefik.http.middlewares.mcp-n8n-sse.replacepathregex.replacement=/servers/c961807d29e24cd790987ff05d940e7c/sse
       - traefik.http.middlewares.mcp-n8n-wk.replacepathregex.regex=^/\.well-known/oauth-protected-resource(/mcp)?/?$
       - traefik.http.middlewares.mcp-n8n-wk.replacepathregex.replacement=/.well-known/oauth-protected-resource/servers/c961807d29e24cd790987ff05d940e7c/mcp
-      # Native ContextForge transport, with OAuth registration/token translation only.
-      # Byline: Codex · GPT-6 · 2026-11-05.
-      - traefik.http.routers.mcp-docstore.rule=Host(`docstore.mcp.mitechconsult.com`) && (Path(`/mcp`) || Path(`/mcp/`) || Path(`/sse`) || Path(`/sse/`))
+      # docstore: same shape as every other host since 2026-11-09 (Keycloak is the authorization server; the tool-runner OAuth shim is gone).
+      - traefik.http.routers.mcp-docstore.rule=Host(`docstore.mcp.mitechconsult.com`)
       - traefik.http.routers.mcp-docstore.entryPoints=https
       - traefik.http.routers.mcp-docstore.tls=true
       - traefik.http.routers.mcp-docstore.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-docstore.service=contextforge
-      - traefik.http.routers.mcp-docstore.middlewares=mcp-docstore-auth,mcp-docstore-mcp,mcp-docstore-sse
-      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.address=http://propria-mcp-oauth:8790/native-oauth/docstore/check
-      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.trustForwardHeader=false
-      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.authRequestHeaders=Authorization
-      - traefik.http.middlewares.mcp-docstore-auth.forwardauth.authResponseHeaders=Authorization
+      - traefik.http.routers.mcp-docstore.middlewares=mcp-docstore-mcp,mcp-docstore-sse,mcp-docstore-wk,mcp-docstore-hdr
+      - traefik.http.middlewares.mcp-docstore-hdr.headers.customrequestheaders.X-MCP-Resource=https://docstore.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-docstore-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-docstore-mcp.replacepathregex.replacement=/servers/87cc9de6ea614d6b9bb816061be4c172/mcp
       - traefik.http.middlewares.mcp-docstore-sse.replacepathregex.regex=^/sse/?$
@@ -184,7 +181,8 @@ services:
       - traefik.http.routers.mcp-court.tls=true
       - traefik.http.routers.mcp-court.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-court.service=contextforge
-      - traefik.http.routers.mcp-court.middlewares=mcp-court-mcp,mcp-court-sse,mcp-court-wk
+      - traefik.http.routers.mcp-court.middlewares=mcp-court-mcp,mcp-court-sse,mcp-court-wk,mcp-court-hdr
+      - traefik.http.middlewares.mcp-court-hdr.headers.customrequestheaders.X-MCP-Resource=https://court.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-court-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-court-mcp.replacepathregex.replacement=/servers/0b85f64905be468ba477d75cb2a80323/mcp
       - traefik.http.middlewares.mcp-court-sse.replacepathregex.regex=^/sse/?$
@@ -196,7 +194,8 @@ services:
       - traefik.http.routers.mcp-search.tls=true
       - traefik.http.routers.mcp-search.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-search.service=contextforge
-      - traefik.http.routers.mcp-search.middlewares=mcp-search-mcp,mcp-search-sse,mcp-search-wk
+      - traefik.http.routers.mcp-search.middlewares=mcp-search-mcp,mcp-search-sse,mcp-search-wk,mcp-search-hdr
+      - traefik.http.middlewares.mcp-search-hdr.headers.customrequestheaders.X-MCP-Resource=https://search.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-search-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-search-mcp.replacepathregex.replacement=/servers/5ed4b88921104386876ffbb3ba8fc326/mcp
       - traefik.http.middlewares.mcp-search-sse.replacepathregex.regex=^/sse/?$
@@ -210,7 +209,8 @@ services:
       - traefik.http.routers.mcp-superindex.tls=true
       - traefik.http.routers.mcp-superindex.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-superindex.service=contextforge
-      - traefik.http.routers.mcp-superindex.middlewares=mcp-superindex-mcp,mcp-superindex-sse,mcp-superindex-wk
+      - traefik.http.routers.mcp-superindex.middlewares=mcp-superindex-mcp,mcp-superindex-sse,mcp-superindex-wk,mcp-superindex-hdr
+      - traefik.http.middlewares.mcp-superindex-hdr.headers.customrequestheaders.X-MCP-Resource=https://superindex.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-superindex-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-superindex-mcp.replacepathregex.replacement=/servers/c04b80a7ffeb42a5b3422cd995709cb3/mcp
       - traefik.http.middlewares.mcp-superindex-sse.replacepathregex.regex=^/sse/?$
@@ -222,7 +222,8 @@ services:
       - traefik.http.routers.mcp-coolify.tls=true
       - traefik.http.routers.mcp-coolify.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-coolify.service=contextforge
-      - traefik.http.routers.mcp-coolify.middlewares=mcp-coolify-mcp,mcp-coolify-sse,mcp-coolify-wk
+      - traefik.http.routers.mcp-coolify.middlewares=mcp-coolify-mcp,mcp-coolify-sse,mcp-coolify-wk,mcp-coolify-hdr
+      - traefik.http.middlewares.mcp-coolify-hdr.headers.customrequestheaders.X-MCP-Resource=https://coolify.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-coolify-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-coolify-mcp.replacepathregex.replacement=/servers/e0bc95b5e93148e785154c350fc72830/mcp
       - traefik.http.middlewares.mcp-coolify-sse.replacepathregex.regex=^/sse/?$
@@ -234,7 +235,8 @@ services:
       - traefik.http.routers.mcp-surrealdb.tls=true
       - traefik.http.routers.mcp-surrealdb.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-surrealdb.service=contextforge
-      - traefik.http.routers.mcp-surrealdb.middlewares=mcp-surrealdb-mcp,mcp-surrealdb-sse,mcp-surrealdb-wk
+      - traefik.http.routers.mcp-surrealdb.middlewares=mcp-surrealdb-mcp,mcp-surrealdb-sse,mcp-surrealdb-wk,mcp-surrealdb-hdr
+      - traefik.http.middlewares.mcp-surrealdb-hdr.headers.customrequestheaders.X-MCP-Resource=https://surrealdb.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-surrealdb-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-surrealdb-mcp.replacepathregex.replacement=/servers/b67cbe99052a46209acad26308a871e9/mcp
       - traefik.http.middlewares.mcp-surrealdb-sse.replacepathregex.regex=^/sse/?$
@@ -246,7 +248,8 @@ services:
       - traefik.http.routers.mcp-tools.tls=true
       - traefik.http.routers.mcp-tools.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-tools.service=contextforge
-      - traefik.http.routers.mcp-tools.middlewares=mcp-tools-mcp,mcp-tools-sse,mcp-tools-wk
+      - traefik.http.routers.mcp-tools.middlewares=mcp-tools-mcp,mcp-tools-sse,mcp-tools-wk,mcp-tools-hdr
+      - traefik.http.middlewares.mcp-tools-hdr.headers.customrequestheaders.X-MCP-Resource=https://tools.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-tools-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-tools-mcp.replacepathregex.replacement=/servers/85016c5244f6440eb665e2e9c9338eb1/mcp
       - traefik.http.middlewares.mcp-tools-sse.replacepathregex.regex=^/sse/?$
@@ -258,7 +261,8 @@ services:
       - traefik.http.routers.mcp-advocatio.tls=true
       - traefik.http.routers.mcp-advocatio.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-advocatio.service=contextforge
-      - traefik.http.routers.mcp-advocatio.middlewares=mcp-advocatio-mcp,mcp-advocatio-sse,mcp-advocatio-wk
+      - traefik.http.routers.mcp-advocatio.middlewares=mcp-advocatio-mcp,mcp-advocatio-sse,mcp-advocatio-wk,mcp-advocatio-hdr
+      - traefik.http.middlewares.mcp-advocatio-hdr.headers.customrequestheaders.X-MCP-Resource=https://advocatio.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-advocatio-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-advocatio-mcp.replacepathregex.replacement=/servers/48d341d4e7b441618ec79c96e6671dc1/mcp
       - traefik.http.middlewares.mcp-advocatio-sse.replacepathregex.regex=^/sse/?$
@@ -270,7 +274,8 @@ services:
       - traefik.http.routers.mcp-codex.tls=true
       - traefik.http.routers.mcp-codex.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-codex.service=contextforge
-      - traefik.http.routers.mcp-codex.middlewares=mcp-codex-mcp,mcp-codex-sse,mcp-codex-wk
+      - traefik.http.routers.mcp-codex.middlewares=mcp-codex-mcp,mcp-codex-sse,mcp-codex-wk,mcp-codex-hdr
+      - traefik.http.middlewares.mcp-codex-hdr.headers.customrequestheaders.X-MCP-Resource=https://codex.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-codex-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-codex-mcp.replacepathregex.replacement=/servers/184bba45ab93427696fea7f62d578ade/mcp
       - traefik.http.middlewares.mcp-codex-sse.replacepathregex.regex=^/sse/?$
@@ -282,7 +287,8 @@ services:
       - traefik.http.routers.mcp-memsearch.tls=true
       - traefik.http.routers.mcp-memsearch.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-memsearch.service=contextforge
-      - traefik.http.routers.mcp-memsearch.middlewares=mcp-memsearch-mcp,mcp-memsearch-sse,mcp-memsearch-wk
+      - traefik.http.routers.mcp-memsearch.middlewares=mcp-memsearch-mcp,mcp-memsearch-sse,mcp-memsearch-wk,mcp-memsearch-hdr
+      - traefik.http.middlewares.mcp-memsearch-hdr.headers.customrequestheaders.X-MCP-Resource=https://memsearch.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-memsearch-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-memsearch-mcp.replacepathregex.replacement=/servers/3b578fe024194f4ca1ef93c8ad362d95/mcp
       - traefik.http.middlewares.mcp-memsearch-sse.replacepathregex.regex=^/sse/?$
@@ -294,7 +300,8 @@ services:
       - traefik.http.routers.mcp-dev-docs.tls=true
       - traefik.http.routers.mcp-dev-docs.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-dev-docs.service=contextforge
-      - traefik.http.routers.mcp-dev-docs.middlewares=mcp-dev-docs-mcp,mcp-dev-docs-sse,mcp-dev-docs-wk
+      - traefik.http.routers.mcp-dev-docs.middlewares=mcp-dev-docs-mcp,mcp-dev-docs-sse,mcp-dev-docs-wk,mcp-dev-docs-hdr
+      - traefik.http.middlewares.mcp-dev-docs-hdr.headers.customrequestheaders.X-MCP-Resource=https://dev-docs.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-dev-docs-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-dev-docs-mcp.replacepathregex.replacement=/servers/e6bf594590134686a2f10990c244f97b/mcp
       - traefik.http.middlewares.mcp-dev-docs-sse.replacepathregex.regex=^/sse/?$
@@ -306,7 +313,8 @@ services:
       - traefik.http.routers.mcp-context7.tls=true
       - traefik.http.routers.mcp-context7.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-context7.service=contextforge
-      - traefik.http.routers.mcp-context7.middlewares=mcp-context7-mcp,mcp-context7-sse,mcp-context7-wk
+      - traefik.http.routers.mcp-context7.middlewares=mcp-context7-mcp,mcp-context7-sse,mcp-context7-wk,mcp-context7-hdr
+      - traefik.http.middlewares.mcp-context7-hdr.headers.customrequestheaders.X-MCP-Resource=https://context7.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-context7-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-context7-mcp.replacepathregex.replacement=/servers/afab426b3755478080a349052f99254a/mcp
       - traefik.http.middlewares.mcp-context7-sse.replacepathregex.regex=^/sse/?$
@@ -318,7 +326,8 @@ services:
       - traefik.http.routers.mcp-cloudflare-docs.tls=true
       - traefik.http.routers.mcp-cloudflare-docs.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-cloudflare-docs.service=contextforge
-      - traefik.http.routers.mcp-cloudflare-docs.middlewares=mcp-cloudflare-docs-mcp,mcp-cloudflare-docs-sse,mcp-cloudflare-docs-wk
+      - traefik.http.routers.mcp-cloudflare-docs.middlewares=mcp-cloudflare-docs-mcp,mcp-cloudflare-docs-sse,mcp-cloudflare-docs-wk,mcp-cloudflare-docs-hdr
+      - traefik.http.middlewares.mcp-cloudflare-docs-hdr.headers.customrequestheaders.X-MCP-Resource=https://cloudflare-docs.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-cloudflare-docs-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-cloudflare-docs-mcp.replacepathregex.replacement=/servers/cdb7aa4198bc4fc394ee8b11037559d6/mcp
       - traefik.http.middlewares.mcp-cloudflare-docs-sse.replacepathregex.regex=^/sse/?$
@@ -330,7 +339,8 @@ services:
       - traefik.http.routers.mcp-n8n-docs.tls=true
       - traefik.http.routers.mcp-n8n-docs.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-n8n-docs.service=contextforge
-      - traefik.http.routers.mcp-n8n-docs.middlewares=mcp-n8n-docs-mcp,mcp-n8n-docs-sse,mcp-n8n-docs-wk
+      - traefik.http.routers.mcp-n8n-docs.middlewares=mcp-n8n-docs-mcp,mcp-n8n-docs-sse,mcp-n8n-docs-wk,mcp-n8n-docs-hdr
+      - traefik.http.middlewares.mcp-n8n-docs-hdr.headers.customrequestheaders.X-MCP-Resource=https://n8n-docs.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-n8n-docs-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-n8n-docs-mcp.replacepathregex.replacement=/servers/4cd2eda15e634147a07f9c9848d97e6e/mcp
       - traefik.http.middlewares.mcp-n8n-docs-sse.replacepathregex.regex=^/sse/?$
@@ -342,7 +352,8 @@ services:
       - traefik.http.routers.mcp-glide.tls=true
       - traefik.http.routers.mcp-glide.tls.certresolver=letsencrypt
       - traefik.http.routers.mcp-glide.service=contextforge
-      - traefik.http.routers.mcp-glide.middlewares=mcp-glide-mcp,mcp-glide-sse,mcp-glide-wk
+      - traefik.http.routers.mcp-glide.middlewares=mcp-glide-mcp,mcp-glide-sse,mcp-glide-wk,mcp-glide-hdr
+      - traefik.http.middlewares.mcp-glide-hdr.headers.customrequestheaders.X-MCP-Resource=https://glide.mcp.mitechconsult.com/mcp
       - traefik.http.middlewares.mcp-glide-mcp.replacepathregex.regex=^/mcp/?$
       - traefik.http.middlewares.mcp-glide-mcp.replacepathregex.replacement=/servers/4c217785d57f48da9b12014eec7d91e7/mcp
       - traefik.http.middlewares.mcp-glide-sse.replacepathregex.regex=^/sse/?$
