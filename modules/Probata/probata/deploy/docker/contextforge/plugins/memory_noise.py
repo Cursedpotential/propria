@@ -35,7 +35,7 @@ from cpex.framework import (
     ToolPreInvokeResult,
 )
 
-from plugins.propria.noise_rules import clean_text, is_tool_heading
+from plugins.propria.noise_rules import ENCODED_MARKER, clean_text, is_tool_heading
 
 _SPACE_RE = re.compile(r"\s+")
 
@@ -48,7 +48,8 @@ def _clean_hits(items: list[Any]) -> list[Any]:
             continue  # the whole chunk is a tool call or tool output record
         item = _clean_value(item)
         if isinstance(item, dict) and isinstance(item.get("text"), str):
-            key = _SPACE_RE.sub(" ", item["text"]).strip().lower()
+            # A hit left holding only the removal marker (plus the server's "…" trim mark) is empty too.
+            key = _SPACE_RE.sub(" ", item["text"].replace(ENCODED_MARKER, "")).strip(" …").lower()
             if not key or key in seen:
                 continue
             seen.add(key)
