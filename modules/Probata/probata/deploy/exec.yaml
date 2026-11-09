@@ -269,6 +269,8 @@ services:
       PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
       CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
       CS_SUPERINDEX_DSN_FILE: /run/secrets/si-reader-dsn
+      # Unity Catalog on ovh-files (chunk B3): creating a container registers its volume here.
+      UNITY_CATALOG_URL: ${UNITY_CATALOG_URL:-http://100.91.190.107:8078/api/2.1/unity-catalog}
       # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       # Intake routes (server/intake, CP step 3): the same intake/context database and login as
