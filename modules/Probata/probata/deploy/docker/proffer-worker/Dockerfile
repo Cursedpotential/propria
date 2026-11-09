@@ -77,7 +77,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY modules/Probata/probata/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir temporalio supervisor==4.2.5
+    && pip install --no-cache-dir temporalio supervisor==4.3.0 "setuptools<81"
 COPY modules/Probata/probata/requirements-html-tools.txt ./
 RUN pip install --no-cache-dir -r requirements-html-tools.txt
 COPY modules/Probata/probata/requirements-extractors.txt ./
