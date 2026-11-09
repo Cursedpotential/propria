@@ -22,6 +22,7 @@ from temporalio.exceptions import ApplicationError
 from ..context.models import SourceVersion
 from ..identity import Identity, caller_with_matter
 from . import container_catalog as catalog
+from . import studio_membership as studio
 from .container_models import ContainerRoot, configured_roots
 from .synapse_activity import graph_session
 from .unit_catalog import identity, read_unit_payload, temporal_client
@@ -162,20 +163,14 @@ async def container_members(
     roots. Choose it for a package whose declaration carries a container_id; a direct unit
     uses members_of.
     """
+    # Owner, 2026-11-09 12:44: the move is not a processing prerequisite, so a container is
+    # processed wherever its bytes are now. Every member must still carry its pinned B2 version.
     members: list[dict] = []
     roots = configured_roots()
     async with graph_session(subject) as (store, _, _):
         container = await catalog.get_container(store, matter, container_id)
         if not container:
             raise ApplicationError("Intake catalog has no published container", non_retryable=True)
-        studio = container.get("source") == "container-studio"
-        if studio and not (
-            container.get("home_state") == "verified" and container.get("transfer_version")
-        ):
-            raise ApplicationError(
-                "Move and verify the Container Studio container before processing",
-                non_retryable=True,
-            )
         after = -1
         while True:
             page = await catalog.page_package_members(
@@ -183,16 +178,9 @@ async def container_members(
             )
             for row in page:
                 source_ref = member_source_ref(row, roots)
-                if studio and not (
-                    row.get("source_ref")
-                    and row["b2_version"]
-                    and unquote(urlsplit(source_ref).path).startswith(
-                        "/" + container["planned_home"]
-                    )
-                    and urlsplit(source_ref).netloc == "salem-data"
-                ):
+                if not row.get("b2_version"):
                     raise ApplicationError(
-                        "Intake member lacks its canonical B2 version", non_retryable=True
+                        "Package member has no pinned B2 version", non_retryable=True
                     )
                 members.append(
                     {
@@ -213,10 +201,12 @@ async def container_members(
 
 @activity.defn(name="package_resolve_members_activity")
 async def resolve_members(request: dict) -> dict:
-    """Resolve a package's members from the unit catalog.
+    """Resolve a package's members from Container Studio, or from the unit catalog.
 
     Inputs: subject, matter_id and package_id. Output: {package_id, members[]} with each
-    member's exact B2 pins. A direct unit lists its registered sources (with occurrence and
+    member's exact B2 pins. A Container Studio package (``pkg_…``) lists its members from
+    Container Studio's membership, in place, unmoved (studio_membership, a STUB bridge until the
+    listing API lands). A direct unit lists its registered sources (with occurrence and
     version IDs); a container package lists its package-member rows with empty occurrence_id,
     version_id and source_kind, plus byte_length, so the workflow registers each source after
     detecting its format. Effects: keyed hosted reads; no parsing, no writes. Choose it as the
@@ -227,6 +217,14 @@ async def resolve_members(request: dict) -> dict:
         value = request.get(key)
         if not isinstance(value, str) or not value.strip() or len(value) > 512:
             raise ApplicationError("Exact package selection required", non_retryable=True)
+    # Container Studio governs membership (owner, 2026-11-09 12:40): its packages resolve from
+    # Container Studio, never from rows the retired accept step copied into Intake.
+    listing = await studio_listing(request["package_id"])
+    if listing is not None:
+        roots = configured_roots()
+        for member in listing["members"]:
+            member_source_ref({"source_ref": member["source_ref"]}, roots)
+        return {"package_id": request["package_id"], "members": listing["members"]}
     try:
         unit = await read_unit_payload(
             request["subject"], request["matter_id"], request["package_id"]
@@ -288,13 +286,17 @@ async def register_member_source(request: dict) -> dict:
         request["matter_id"],
         request["package_id"],
     )
+    studio_row = await studio_member_row(package_id, request["path"])
     async with graph_session(subject) as (store, _, _):
         row = (
-            await store._query(
-                "SELECT * FROM ONLY $id;",
-                {"id": catalog.package_member_rid(matter, package_id, request["path"])},
-            )
-        )[0]
+            studio_row
+            or (
+                await store._query(
+                    "SELECT * FROM ONLY $id;",
+                    {"id": catalog.package_member_rid(matter, package_id, request["path"])},
+                )
+            )[0]
+        )
         if row is None or row.get("b2_version") != request["b2_version"]:
             raise ApplicationError(
                 "Member is not pinned by this package at that B2 version",
@@ -341,6 +343,39 @@ async def register_member_source(request: dict) -> dict:
         enrich=False,
     )
     return {"occurrence_id": occurrence_id, "version_id": source.version_id}
+
+
+async def studio_listing(package_id: str) -> dict | None:
+    """Return a Container Studio package's members, or None when it is not a Studio package.
+
+    Inputs: package ID. Output: {container_id, members[]} or None. Effects: read-only Container
+    Studio reads, only for ``pkg_`` IDs and only when the Container Studio login is configured.
+    """
+    if not package_id.startswith("pkg_") or not studio.configured():
+        return None
+    return await studio.package_members(package_id)
+
+
+async def studio_member_row(package_id: str, path: str) -> dict | None:
+    """Shape one Container Studio member like a package-member row for the register check.
+
+    Inputs: package ID and member path. Output: {b2_version, source_ref, size, container_id,
+    record_pointer, role} or None when the package is not a Container Studio package. Effects:
+    read-only Container Studio reads.
+    """
+    if not package_id.startswith("pkg_") or not studio.configured():
+        return None
+    member = await studio.member_pin(package_id, path)
+    if member is None:
+        return None
+    return {
+        "b2_version": member["b2_version"],
+        "source_ref": member["source_ref"],
+        "size": member["byte_length"],
+        "container_id": member["container_id"],
+        "record_pointer": member["record_pointer"],
+        "role": member["role"],
+    }
 
 
 ACTIVITIES = [resolve_members, register_member_source]
@@ -390,19 +425,20 @@ async def start_processing(
     from temporalio.exceptions import WorkflowAlreadyStartedError
 
     subject, matter = who
-    unit = await read_unit_payload(subject, matter, package_id)
-    if container_id := container_of(unit):
-        async with graph_session(subject) as (store, _, _):
-            container = await catalog.get_container(store, matter, container_id)
-        if not container or (
-            container.get("source") == "container-studio"
-            and not (
-                container.get("home_state") == "verified" and container.get("transfer_version")
-            )
-        ):
-            raise HTTPException(409, "Move and verify the container before processing its packages")
-    if not members_of(unit) and not (container_of(unit) and declared_member_count(unit)):
-        raise HTTPException(422, "Package has no received members to process")
+    # A container is workable from creation; the move is never a prerequisite (owner 12:44).
+    listing = await studio_listing(package_id)
+    if listing is not None:
+        if not listing["members"]:
+            raise HTTPException(422, "Package has no members to process")
+    else:
+        unit = await read_unit_payload(subject, matter, package_id)
+        if container_id := container_of(unit):
+            async with graph_session(subject) as (store, _, _):
+                container = await catalog.get_container(store, matter, container_id)
+            if not container:
+                raise HTTPException(404, "Intake catalog has no published container")
+        if not members_of(unit) and not (container_of(unit) and declared_member_count(unit)):
+            raise HTTPException(422, "Package has no received members to process")
     client = await temporal_client()
     wf_id = workflow_id(package_id, command.request_key)
     payload = {
@@ -448,7 +484,8 @@ async def read_processing(
     subject, matter = who
     if not workflow_id.startswith(WORKFLOW_PREFIX):
         raise HTTPException(404, "Processing workflow is unavailable")
-    await read_unit_payload(subject, matter, package_id)
+    if await studio_listing(package_id) is None:
+        await read_unit_payload(subject, matter, package_id)
     client = await temporal_client()
     handle = client.get_workflow_handle(workflow_id)
     try:

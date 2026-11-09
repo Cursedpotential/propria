@@ -20,6 +20,8 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 
 ### Phase 4 — Container Studio as the one implementation
 
+- [ ] **STUB — engine reads the container listing.** `package_resolve_members_activity` reads Container Studio membership straight from its database (`Intake/backend/src/casebible_index/investigation/studio_membership.py`, plus the `CS_DB_*` env and password mount on `superindex-worker` in `deploy/superindex.compose.yml`). Replace it with the `container-studio.listing/v1` API the cs-create session is building, then delete the module, the env and the mount. Also open: thread packages are slices of one shared original, and the SBV route extracts the whole original once per package (`docs/receipts/2026-11-09-engine-work-step-findings.md`, options A/B). _Claude Code · Opus 5.5 · 2026-11-09_
+
 - [ ] **Critical — device-holder rule.** ADR-0101 §9 makes an unconfirmed number or account export "the owner", while §8 says never guess. A second party's phone with an unconfirmed number would attribute that person's messages to the owner. Proposed: unconfirmed holder is `unresolved`; rebuild normalized records when corrected. _(from: From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5))_
 
 - [ ] **Critical — AI chats in open search.** A UI label alone can be lost. Proposed: `context, not evidence` in every API result; block AI records from evidence promotion and exports on the server. _(from: From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5))_

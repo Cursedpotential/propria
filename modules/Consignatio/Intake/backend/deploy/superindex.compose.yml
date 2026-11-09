@@ -190,7 +190,18 @@ services:
     mem_limit: 4g
     memswap_limit: 4g
     cpus: 3
-    volumes: *superindex-volumes
+    volumes:
+      - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
+      - /data/consignatio/volumes/superindex/output:/var/lib/superindex/output
+      - /srv/openlist:/mnt/si_openlist:ro,rslave
+      - /data/consignatio/volumes/superindex/state:/var/lib/superindex/state
+      - /data/consignatio/volumes/superindex/spool:/var/lib/superindex/spool
+      - /data/consignatio/volumes/superindex/home:/home/superindex
+      - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
+      - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
+      - /data/probata/secrets/casebible/metabase-ro:/run/secrets/intake-catalog-readonly:ro
+      # STUB bridge: Container Studio's database login, the same file the Platform API mounts.
+      - /data/probata/secrets/container-studio/password:/run/secrets/container-studio-password:ro
     secrets:
       - si-intake-writer
     networks: [coolify]
@@ -208,6 +219,13 @@ services:
       PROPRIA_NATIVE_CHATGPT_B2_CONFIG: /run/secrets/casebible-b2.json
       INTAKE_SI_MARK_DSN: ${INTAKE_SI_MARK_DSN:-}
       INTAKE_SI_MARK_PASSWORD_FILE: ${INTAKE_SI_MARK_PASSWORD_FILE:-}
+      # STUB bridge (Claude Code · Opus 5.5 · 2026-11-09): package_resolve_members_activity reads
+      # Container Studio membership with Container Studio's own read login until the listing API lands.
+      CS_DB_URL: ${CS_DB_URL:-ws://100.91.190.107:8473/rpc}
+      CS_DB_NAMESPACE: container_studio
+      CS_DB_DATABASE: workspace
+      CS_DB_USERNAME: container_studio
+      CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
       SUPERINDEX_MAX_CONCURRENT_ACTIVITIES: ${SUPERINDEX_MAX_CONCURRENT_ACTIVITIES:-16}
       INTAKE_EXTRACT_RSS_LIMIT_MB: ${INTAKE_EXTRACT_RSS_LIMIT_MB:-3000}
       INTAKE_EXTRACT_TIME_BUDGET_S: ${INTAKE_EXTRACT_TIME_BUDGET_S:-0}
