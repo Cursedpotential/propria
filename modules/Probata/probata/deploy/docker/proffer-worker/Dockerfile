@@ -21,6 +21,7 @@ COPY modules/Probata/probata/modules/engine/ ./
 # Byline: Codex · GPT-6.1-sol · 2026-10-08.
 COPY modules/Probata/probata/deploy/proffer-worker.yaml /src/modules/Probata/probata/deploy/proffer-worker.yaml
 COPY modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile /src/modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile
+COPY modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf /src/modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf
 COPY modules/Probata/probata/server/__init__.py /src/modules/Probata/probata/server/__init__.py
 COPY modules/Probata/probata/server/tools/__init__.py modules/Probata/probata/server/tools/registry.py /src/modules/Probata/probata/server/tools/
 COPY modules/Probata/probata/server/tools/extractors/__init__.py modules/Probata/probata/server/tools/extractors/extract_text.py /src/modules/Probata/probata/server/tools/extractors/
