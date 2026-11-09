@@ -2,6 +2,8 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09. Re-bases Muse's execution plan (`EXECUTION-PLAN.md`, verbatim copy of Matt's Downloads file, 11:54) on the decisions Matt made 12:13–13:31 EST. Where the two differ, this file wins. Where Matt's decisions differ from this file, his win._
 
+**Sequencing under re-evaluation (11-09 14:20):** the parallel run of phases 1-4 is stopped. Matt asked for a re-evaluated plan; the order below is not in force until he approves the new one. The decisions in §1 stand.
+
 **Status: plan only.** Nothing here is built, migrated or deleted until its work package (WP) runs. Data moves and deletions state their count and size, and Matt signs off on the totals first.
 
 ## 0. Sources
@@ -33,6 +35,9 @@
 | Superindex cleanup | Move existing vectors into SurrealDB in batches, freeing space as each batch lands. Clear all pre-intake parsed and full-text content, archiving it to B2 first. | 13:30–13:31 |
 | Terms retired | unit, accept, seal, kit, mark. Code identifiers keep their names until renamed. | 12:15, 12:43 |
 | Receipts | `docs/receipts/` in this repo. | 12:09 |
+| Backup first | Back up the vectors and the normalized messages so the stores can be recreated. This comes before any clearing or migration of the Superindex stores. | 14:09 |
+| Container Studio status | Not done and not tested. No real containers are built until it is. The two SMS containers built on 11-09 were not authorized by Matt. | 14:09 |
+| No trial anything | No trial servers and no trial code. Everything is deployed where it belongs. | 14:12 |
 
 ## 2. Open — design for Matt to approve, not decisions to reopen
 
@@ -40,7 +45,7 @@
 |---|---|---|---|
 | O1 | Unity table shape | Below (§4) | WP 2.2 |
 | O2 | SurrealDB index schema | Below (§4) | WP 3.1 |
-| O3 | Unity production deployment (host, sizing, auth) | Promote the trial service after WP 1.1 passes | WP 2.1 |
+| O3 | Unity deployment (host, sizing, auth) | Deploy Unity where it belongs, declared in Coolify with bind mounts. Nothing is promoted from the trial host (Matt, 14:12). Host is Matt's call; Claude's default is ovh-files, for data locality. | WP 1.1 |
 | O4 | GPU rental for the embedding backlog | Matt is looking at it later today, after the backlog count | WP 3.4 speed |
 
 ## 3. Phases and work packages
@@ -67,7 +72,7 @@ Each WP is one agent's job. Every WP ends with a receipt in `docs/receipts/`: wh
 
 | WP | Work | Done when |
 |---|---|---|
-| 1.1 | Set the metastore storage root to the containers home. Create one test managed volume and write to it. This tests on our self-hosted Unity, not from Databricks docs: does B2 support the Delta conditional write that failed on 11-05 (`If-None-Match`, 501)? Does Unity accept the managed root overlapping the existing external volume? | Writable test volume, or the exact error written up |
+| 1.1 | On the real Unity deployment (O3), not the trial host: set the metastore storage root to the containers home. Create one test managed volume and write to it. This tests on our self-hosted Unity, not from Databricks docs: does B2 support the Delta conditional write that failed on 11-05 (`If-None-Match`, 501)? Does Unity accept the managed root overlapping the existing external volume? | Writable test volume, or the exact error written up |
 
 If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap storage on our own.
 
@@ -75,7 +80,7 @@ If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap 
 
 | WP | Work | Done when |
 |---|---|---|
-| 2.1 | Promote the trial Unity to the real deployment (O3). | Recorded host, storage root, access |
+| 2.1 | Record the real Unity deployment (O3): host, storage root, access. The trial install on `ovh-trial-app` is left alone and is not a source for anything. | Recorded host, storage root, access |
 | 2.2 | Create the Delta tables (§4). | Tables exist; one row written and read back, then purged |
 | 2.3 | Container Studio `create()` also creates the managed volume and `.propria/`, and registers the container in Unity, in one action. | A created container shows all three on read-back |
 | 2.4 | The container list and search read Unity plus the shared index. | List returns containers with packages |
