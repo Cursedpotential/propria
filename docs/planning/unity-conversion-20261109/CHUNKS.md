@@ -48,6 +48,20 @@ Each chunk binds one card to its donor and the live backend. Each card gets crea
 | F10 | Audio & Video | Existing media viewers | Donor choice is Matt's | — |
 | F11 | Documents | Retab and Extend | Matt names the exact repositories | — |
 
+## Sources card — what it is (reconciled 2026-11-09 18:50)
+
+Sources: Matt's decisions of 2026-11-04 in `docs/planning/container-studio-20261104/PLAN.html` (D2, D8, D11 and the flow), and his statements today (15:02, 15:15, 18:40-18:44). Where they differ, today's win.
+
+- **One surface.** Everything to do with finding files and making containers happens in the Sources card. Container Studio's screens live inside it; there is no second app and no iframe (D11).
+- **Top: the data.** All the B2 files, browsable and searchable with the search tool (18:43, 15:02).
+- **Below: where containers are made.** A space to create a container, make sure its packages are right, and preview files (18:43).
+- **The list of existing containers,** and working inside one: opening a container is how the rest of the Workspace gets its subject (18:44).
+- **A container exists only when Matt creates it.** A detector is not a container and neither is what it finds (18:40). Detector output is called **candidates** (18:43) and appears only as suggestions in the create space.
+- **Detectors are being rewritten** because they were not imported properly, and package detection was very wrong; the existing detector data in the database is removed after an archive (18:43).
+- **The container is the full dataset** (15:15). This replaces D8's "virtual dataset = package"; how packages are shown inside it is not yet stated.
+- **Retired from the 11-04 flow:** the words accept, triage-as-approval and seal; the destination `casevault/containers/<type>/<subtype>/`, replaced by `propria-containers/<ctr_id>/`.
+- **Where it is stored:** Container Studio's working database is the SurrealDB server `surreal-case`, namespace `container_studio`, database `workspace` (D2), until the approved `propria` layout is applied.
+
 ## Order
 
 B0 → B1 → F1 → B2 → B3 → S1 → B4 (R1 runs alongside and gates only B6) → B5 → F2 → B6 → F3 → F4 → F5 → F6 → F7 → F8 → F9 → B7. F10 and F11 wait on Matt.
