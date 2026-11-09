@@ -82,7 +82,7 @@ If 1.1 fails on B2 compatibility, stop and put the options to Matt. Do not swap 
 |---|---|---|
 | 2.1 | Record the real Unity deployment (O3): host, storage root, access. The trial install on `ovh-trial-app` is left alone and is not a source for anything. | Recorded host, storage root, access |
 | 2.2 | Create the Delta tables (§4). | Tables exist; one row written and read back, then purged |
-| 2.3 | Container Studio `create()` also creates the managed volume and `.propria/`, and registers the container in Unity, in one action. | A created container shows all three on read-back |
+| 2.3 | Container Studio `create()` also creates the container's volume at `containers/<ctr_id>/` (registered in Unity at that exact path; Matt, 15:06) and `.propria/`, and registers the container in Unity, in one action. | A created container shows all three on read-back |
 | 2.4 | The container list and search read Unity plus the shared index. | List returns containers with packages |
 
 ### Phase 3 — database migration and search (needs O2)
