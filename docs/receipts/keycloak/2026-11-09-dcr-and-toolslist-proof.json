@@ -1,0 +1,65 @@
+{
+  "when": "2026-11-09T15:02:51.270301+00:00",
+  "steps": {
+    "dcr": {
+      "status": 201,
+      "client_id": "b28c935f-188b-4b50-82ea-d47c21f22881",
+      "scope": "address phone offline_access organization microprofile-jwt"
+    },
+    "token": {
+      "iss": "https://id.int.mitechconsult.com/realms/propria",
+      "aud": [
+        "https://mcp.mitechconsult.com",
+        "account"
+      ],
+      "azp": "propria-workbench-api"
+    },
+    "contextforge_oauth_config": {
+      "before": {
+        "authorization_servers": [
+          "https://id.int.mitechconsult.com/realms/propria"
+        ],
+        "resource": "https://mcp.mitechconsult.com",
+        "scopes_supported": [
+          "openid",
+          "profile",
+          "email",
+          "offline_access"
+        ]
+      },
+      "after": {
+        "authorization_servers": [
+          "https://id.int.mitechconsult.com/realms/propria"
+        ],
+        "resource": "https://mcp.mitechconsult.com",
+        "scopes_supported": [
+          "openid",
+          "profile",
+          "email",
+          "offline_access"
+        ]
+      },
+      "status": 200
+    },
+    "prm": {
+      "resource": "https://superindex.mcp.mitechconsult.com/servers/c04b80a7ffeb42a5b3422cd995709cb3/mcp",
+      "authorization_servers": [
+        "https://id.int.mitechconsult.com/realms/propria"
+      ],
+      "bearer_methods_supported": [
+        "header"
+      ],
+      "scopes_supported": [
+        "openid",
+        "profile",
+        "email",
+        "offline_access"
+      ]
+    },
+    "tools_list": {
+      "status": 200,
+      "tools": []
+    },
+    "dcr_probe_deleted": 204
+  }
+}
