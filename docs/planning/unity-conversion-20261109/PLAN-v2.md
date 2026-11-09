@@ -131,7 +131,7 @@ One complete container: search, create, packages, work inside, optional close an
 | `moves` | moved file | file, from, to, verified at, receipt |
 | `derived_works` | derived item | ID, container, package, source file, SurrealDB record, kind, generation |
 
-**SurrealDB (one shared index):**
+**SurrealDB (one shared index).** Layout confirmed by Matt 14:49-14:54: namespace `propria` with database `index` (the `chunk` and `image_vec` tables below, nothing else), database `platform` (`derived`, `catalog_entry`, containers and working data) and the Brain's own databases; a separate `evidence` namespace. Full statement: root `AGENTS.md`, Product ownership.
 
 | Table | Holds |
 |---|---|

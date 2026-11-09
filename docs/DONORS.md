@@ -14,7 +14,7 @@ Modes: **WHOLE** = run the donor engine behind an adapter. **PART** = copy its m
 
 ## Donor contract
 
-Every donor reads only through Propria APIs and runs only as Go-started Temporal Activities. It stores to SurrealDB `intake`/`analysis` (SurrealFS for files); originals stay in B2. Every donor shows a compact card plus an expanded module in the nine-card dark shell, using the shared charcoal and blue/slate tokens (no yellow, no light panels). Every item links back to its container, package, member and record. Datasets, sketches and collections map onto packages.
+Every donor reads only through Propria APIs and runs only as Go-started Temporal Activities. It stores to SurrealDB in the platform namespace `propria` (layout: root `AGENTS.md`, Product ownership; SurrealFS for files); originals stay in B2. Every donor shows a compact card plus an expanded module in the twelve-card Workspace shell (approved baseline `docs/design/workspace-system`), using the shared charcoal and blue/slate tokens (no yellow, no light panels). Every item links back to its container, package, member and record. Datasets, sketches and collections map onto packages.
 
 ## Surfaces
 
