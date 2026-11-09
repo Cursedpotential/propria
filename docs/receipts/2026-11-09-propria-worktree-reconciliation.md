@@ -2,7 +2,7 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09 — read-only inventory; nothing moved, merged or removed._
 
-Status: **plan awaiting Matt's sign-off.** Every action below waits for his yes (owner rule: moving or removing trees needs a yes on the plan first).
+Status: **executed 2026-11-09 13:07–13:30 EST on Matt's yes ("Yes, run it"; chat-rag onto main: "YES").** What ran is under "Executed" at the end. Two trees stay: `platform-worker` and the memsearch-fork tree (see there).
 
 ## Method
 
@@ -85,3 +85,18 @@ Status: **plan awaiting Matt's sign-off.** Every action below waits for his yes 
 4. Move group C/D items to `E:/AI_Workspace/Projects/Propria/to_be_deleted/2026-11-09-worktrees/` (same relative names). Nothing is hard-deleted; only Matt deletes from quarantine. (Owner rule: archives go to B2 rather than staying on a server; this is the desktop repo, so Matt chooses whether the quarantine goes to B2 after review.)
 5. Local branches stay after their trees go (`codex/chat-ingest-coolify-20261104`, `codex/pivot-surrealfs-runtime-20261028`, `ops/platform-worker`, `chat-rag-surreal-langchain`) until Matt says to delete them.
 6. Done when `git worktree list` equals the folders under `_worktrees/` plus `main`, and `_worktrees/` holds only live worktrees.
+
+## Executed (2026-11-09, Claude Code · Opus 5.5)
+
+- **On `main`:** `094b00663` (cherry-pick of `dbfaa0f22`, docstore sync manifests) and `22b864e76` (merge of `074bc03a9`, chat-rag-surreal; `LOG.md` keeps both entries). Pushed; the main checkout was fast-forwarded to `22b864e76`.
+  - Tests on this desktop: tool-runner `test_domains.py test_operation_routes.py` 43 OK. The 5 new `test_source_sync_receipts.py` tests pass once file writes use LF; they fail on Windows only because `Path.write_text` writes CRLF. `plugins/docstore/control/tests/test_source_root_tools.py` fails on `main` before and after the pick for environment reasons (`governance` / `httpx2` not importable in either the Probata venv or the plugin's own `uv` env); the 3 new tests fail the same way. Not proven green; needs a Linux run.
+  - chat-rag-surreal: all 12 Python files compile. Not built or deployed.
+- **Worktrees removed:** `docs-tailnet-20261105`, `native-docstore-oauth-20261105`, `pivot-surrealfs-runtime-20261028`, `chat-ingest-coolify-20261104`, `Propria-wt/chat-rag-surreal-langchain` (and the empty `Propria-wt/` folder), plus the temporary `cherry-dbfaa0f22-20261109`. `git worktree prune` run. Local branches kept.
+  - Before removal, ignored and untracked files were listed: `chat-rag-surreal/.env` and `.cache/` were copied to quarantine (byte-checked); the 105 MB `.venv` and `.ruff_cache` dirs were dropped as rebuildable; `chat-ingest`'s buildkit drafts were copied to quarantine.
+- **`wt_lock` (C8):** gone before this run. Another session copied its 377 unique U03 run-output files into the main checkout's `modules/Probata/probata/.local/` (6,262 → 6,639 files) and removed the worktree. They are run output, not code.
+- **Quarantined:** 92 items moved (same-volume rename) from `_worktrees/` to `to_be_deleted/2026-11-09-worktrees/` (gitignored): every group C and D folder, tar and loose file, including the `docstore-cloud-repair` clone, `cnf-owner-fork`, `cnf-background`, `wb-u10-private` and `toolkit-catalog-registration` (credential-shaped files inside, not opened). Nothing hard-deleted.
+- **Empty folders removed:** the 10 in group E.
+- **Still in `_worktrees/`:**
+  - `platform-worker` (registered, merged, clean): last used 09:50 EST today during the platform-worker image verification; remove once that work is confirmed finished.
+  - `memsearch-index-health-20261007`: a memsearch-fork worktree (3 uncommitted deletions); handed to the memsearch session. Not a Propria tree.
+- `git worktree list` now shows `main` and `platform-worker`; every folder in `_worktrees/` is either that worktree or the memsearch-fork tree.
