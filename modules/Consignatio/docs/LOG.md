@@ -3816,3 +3816,6 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 - Thread packages are `record_pointer` slices of a shared 1.78 GB original; the SBV route ignores the pointer and keys generations per package, so running all 320 would read the file 320 times and store it 320 times.
 - Container Studio listing endpoints return 500 (`Anonymous access not allowed` from the pooled Surreal session; credentials work on a fresh connection).
 - Options A/B/C put to the orchestrator; nothing run or deployed. Evidence: `docs/receipts/2026-11-09-engine-work-step-findings.md`.
+
+## 2026-11-09 — D9 review (Container Studio in the Platform API): not finished
+- Read-only review: the mount, `/api/live` and every commit under review (`2df9a8a7f`, `70379e122`, `8609bac11`) are deployed (`2d93b5fd3`), and the studio and membership tests pass (12 and 13), but every Container Studio database read on the live site has returned 500 ("Anonymous access not allowed") since 18:49Z while health still says "ready". Evidence: `docs/receipts/2026-11-09-d9-review.md` (Claude Code · Opus 5.5).
