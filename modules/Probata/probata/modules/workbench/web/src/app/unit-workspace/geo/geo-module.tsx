@@ -280,7 +280,7 @@ export function GeoModule() {
       <dl className="pw-geo-stats">
         <div><dt>Paths</dt><dd>{s.paths.toLocaleString()}</dd></div>
         <div><dt>Points</dt><dd>{s.points.toLocaleString()}</dd></div>
-        <div><dt>Nights away</dt><dd>{queryA.data ? queryA.data.overnights.toLocaleString() : "…"}</dd></div>
+        <div className="pw-geo-stat--nights"><dt>Nights away</dt><dd>{queryA.data ? queryA.data.overnights.toLocaleString() : "…"}</dd></div>
       </dl>
       <details className="pw-geo-method"><summary>More</summary><p>{s.visits_nested.toLocaleString()} nested visits (visits inside another visit). {s.visit_method}; times {s.timezone}; {s.crs}</p></details>
     </header>

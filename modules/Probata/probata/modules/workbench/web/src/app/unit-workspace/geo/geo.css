@@ -86,6 +86,7 @@
 .pw-geo-stats--main dd { font-size: 30px; font-weight: 700; line-height: 1.1; }
 .pw-geo-stat--visits dd { color: #5AA8F7; }
 .pw-geo-stat--activities dd { color: #7FE0D0; }
+.pw-geo-stat--nights dd { color: #FF8793; }
 .pw-geo-method { color: var(--pw-color-text-muted); font-size: 12px; }
 .pw-geo-method summary { cursor: pointer; }
 .pw-geo-method p { margin: 6px 0 0; overflow-wrap: anywhere; }
@@ -128,7 +129,7 @@
   .pw-geo-scope { padding: 8px 10px; gap: 8px; font-size: 13px; }
   .pw-geo-scope-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
   .pw-geo-scope-checks { display: grid; gap: 2px; padding-top: 4px; }
-  .pw-geo-checkline { flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+  .pw-geo-checkline { flex-wrap: wrap; justify-content: flex-start; gap: 2px 14px; }
   .pw-geo-maprow .pw-geo-checkline { flex: 1 1 100%; flex-wrap: nowrap; }
   .pw-geo-maprow .pw-geo-check { min-height: 30px; gap: 4px; font-size: 12.5px; }
   .pw-geo-maprow .pw-geo-check input { width: 15px; height: 15px; margin: 0; }
