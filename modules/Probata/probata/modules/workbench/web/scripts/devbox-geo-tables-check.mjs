@@ -77,6 +77,29 @@ try {
     await until(`/^SelectedVisit/.test(document.querySelector('.pw-geo-inspector')?.textContent ?? '')`, 40);
     out.select = { topBefore: before.top, topAfter: after?.top, scrolled: before.top !== after?.top, clicked, reloaded: await evaluate(read) };
   }
+
+  // Drill-down: a place lists its visits, a visit opens its day on the map, and Back returns one step at a time.
+  const rowClick = async () => {
+    const at = await evaluate(`(() => { const c = document.querySelector('.pw-geo-module > .pw-geo-grid [role=region] canvas'); if (!c) return null; c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: Math.round(r.left + 260), y: Math.round(r.top + 34 + 16) }; })()`);
+    if (!at) return false;
+    await sleep(1200);
+    const now = await evaluate(`(() => { const r = document.querySelector('.pw-geo-module > .pw-geo-grid [role=region] canvas').getBoundingClientRect(); return { x: Math.round(r.left + 260), y: Math.round(r.top + 34 + 16) }; })()`);
+    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x: now.x, y: now.y, button: "left", buttons: type === "mousePressed" ? 1 : 0, clickCount: 1 });
+    await sleep(2500);
+    return true;
+  };
+  const where = `({ tab: document.querySelector('.pw-geo-module > .pw-module-tabs button[aria-pressed=true]')?.textContent, banner: document.querySelector('.pw-geo-follow span')?.textContent?.slice(0, 110) ?? null,
+    bar: document.querySelector('.pw-geo-grid-bar span')?.textContent ?? null, inspector: document.querySelector('.pw-geo-inspector')?.textContent?.slice(0, 40) ?? null, loc: new URLSearchParams(location.search).get('g_loc') })`;
+  await send("Page.navigate", { url });
+  await until(`!!document.querySelector('.pw-geo-maptab')`, 120);
+  await click(".pw-geo-module > .pw-module-tabs button", "Places in scope");
+  await until(`(() => { const t = document.querySelector('.pw-geo-grid-bar span')?.textContent ?? ''; return t && !t.startsWith('0 rows'); })()`, 40);
+  const drill = { places: await evaluate(where) };
+  await rowClick(); await until(`document.querySelector('.pw-geo-follow')`, 20); await sleep(1500); drill.instances = await evaluate(where);
+  await rowClick(); await until(`document.querySelector('.pw-geo-maptab')`, 20); await sleep(2500); drill.day = await evaluate(where);
+  await evaluate(`[...document.querySelectorAll('.pw-geo-follow button')].find(b => b.textContent.startsWith('Back'))?.click()`); await sleep(2000); drill.back1 = await evaluate(where);
+  await evaluate(`[...document.querySelectorAll('.pw-geo-follow button')].find(b => b.textContent.startsWith('Back'))?.click()`); await sleep(2000); drill.back2 = await evaluate(where);
+  out.drill = drill;
   ws.close();
 } catch (error) {
   out.error = String(error);

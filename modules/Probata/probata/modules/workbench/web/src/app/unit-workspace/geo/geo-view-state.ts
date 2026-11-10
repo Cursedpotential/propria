@@ -24,8 +24,9 @@ const LAYER_KEYS = ["visits", "activities", "paths", "points", "homes", "heat"] 
 const DEFAULT_LAYERS: Array<keyof GeoLayers> = ["visits", "paths", "homes"];
 const SELECTION_KINDS = ["visit", "activity", "path", "point", "home", "location"] as const;
 
-/** A review finding being followed: what it is, and where "back" returns to. */
-export interface GeoFollow { title: string; backTab: GeoTab; backStart: string; backEnd: string }
+/** A drill-down in progress (a place's visits, or one record's day on the map): what it is, and where "back" returns to
+ * when the link was opened directly (otherwise Back is the browser's own history). */
+export interface GeoFollow { title: string; backTab: GeoTab; backStart: string; backEnd: string; backLoc?: string[] }
 
 /** The whole view. */
 export interface GeoView {
@@ -106,7 +107,7 @@ export function viewFromSearch(search: Search): GeoView {
     noise: flag(search.g_noise) ?? true, radius: numberOf(search.g_radius) ?? 150, basemap: oneOf(search.g_map, BASEMAPS) ?? "carto-dark",
     play: flag(search.g_play) ?? false, selection: sel && selKind ? { kind: selKind, id: sel.slice(cut + 1) } : null,
     kinds: Object.fromEntries(EVENT_KINDS.map(e => [e[0], kindList.includes(e[0])])) as Record<EventKind, boolean>,
-    follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, TAB_IDS) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? "") } : null,
+    follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, TAB_IDS) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? ""), backLoc: f.backLoc === undefined ? undefined : list(f.backLoc) } : null,
   };
 }
 
@@ -134,14 +135,23 @@ export function viewToSearch(patch: Partial<GeoView>): Search {
   return out;
 }
 
-/** The view and its one writer. `set` takes any part of the view and writes it in a single navigation, so several
- * changes made together (a scope, a tab and a selection) can never overwrite each other. */
-export function useGeoView(): { view: GeoView; set: (patch: Partial<GeoView>) => void } {
+/** Drill-down steps pushed onto the browser history in this page session; Back unwinds them one at a time. */
+let pushed = 0;
+
+/** The view and its writers. `set` takes any part of the view and writes it in a single navigation, so several changes
+ * made together (a scope, a tab and a selection) can never overwrite each other; `{ push: true }` makes the change a
+ * history entry (a drill-down the browser's Back returns from). `back` returns from a drill-down: one history step when
+ * this session pushed it, otherwise the `fallback` view (a link opened directly has no history to return to). */
+export function useGeoView(): { view: GeoView; set: (patch: Partial<GeoView>, options?: { push?: boolean }) => void; back: (fallback: Partial<GeoView>) => void } {
   const search = useSearch({ strict: false }) as Search;
   const navigate = useNavigate();
   const view = useMemo(() => viewFromSearch(search), [search]);
-  const set = useCallback((patch: Partial<GeoView>) => {
-    void navigate({ to: ".", replace: true, resetScroll: false, search: ((previous: Search) => ({ ...previous, ...viewToSearch(patch) })) as never });
+  const set = useCallback((patch: Partial<GeoView>, options?: { push?: boolean }) => {
+    if (options?.push) pushed += 1;
+    void navigate({ to: ".", replace: !options?.push, resetScroll: false, search: ((previous: Search) => ({ ...previous, ...viewToSearch(patch) })) as never });
   }, [navigate]);
-  return { view, set };
+  const back = useCallback((fallback: Partial<GeoView>) => {
+    if (pushed > 0) { pushed -= 1; window.history.back(); } else set(fallback);
+  }, [set]);
+  return { view, set, back };
 }

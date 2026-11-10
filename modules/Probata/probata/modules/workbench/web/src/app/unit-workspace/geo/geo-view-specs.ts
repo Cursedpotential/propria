@@ -72,8 +72,8 @@ export const GEO_TABLE_SPECS = {
     col("addr", "Address", 300, "address", { grow: 1 }), col("gname", "Google place", 220, "google_place_name"), col("visits", "Visits", 80, "visits"), col("time", "Time", 100, "total_hm"),
     col("on", "Overnights", 95, "overnights"), col("ln", "Late nights", 95, "late_nights"), open("map", "Maps link", 100, "map_link"),
   ] },
-  overnights: { label: "overnight visits in scope", file: "overnights.csv", source: { kind: "scope", extra: { overnight_only: true, limit: 5000 } }, columns: VISIT_COLUMNS },
-  late: { label: "late-night visits in scope (starting 23:00–04:59 ET)", file: "late-night.csv", source: { kind: "scope", extra: { late_only: true, limit: 5000 } }, columns: VISIT_COLUMNS },
+  overnights: { label: "overnight visits in scope", file: "overnights.csv", select: "visit", source: { kind: "scope", extra: { overnight_only: true, limit: 5000 } }, columns: VISIT_COLUMNS },
+  late: { label: "late-night visits in scope (starting 23:00–04:59 ET)", file: "late-night.csv", select: "visit", source: { kind: "scope", extra: { late_only: true, limit: 5000 } }, columns: VISIT_COLUMNS },
   locations: { label: "visited locations, whole record", file: "visited-locations.csv", source: { kind: "locations" }, columns: [
     col("addr", "Address", 250, "address", { grow: 1 }), col("gname", "Google place", 210, "google_place_name"), col("type", "Type", 110, "top_type"), col("visits", "Visits", 70, "visits"), col("days", "Days", 65, "days"),
     col("first", "First visit (ET)", 160, "first_visit"), col("last", "Last visit (ET)", 160, "last_visit"), col("gap", "Longest gap days", 120, "longest_gap_days"), col("total", "Total time", 100, "total_hm"),
@@ -93,15 +93,16 @@ export type GeoTableId = keyof typeof GEO_TABLE_SPECS;
 /** The tables offered under the map, in order. */
 export const MAP_TABLES = ["visits", "activities", "paths", "points", "events"] as const satisfies readonly GeoTableId[];
 
-/** One tab: `render` names what draws it; a "table" tab shows `table`, with `note` above it; `rowAction: "follow"` opens
- * the clicked row's day on the map. */
-export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device"; table?: GeoTableId; note?: string; rowAction?: "follow" }
+/** One tab: `render` names what draws it; a "table" tab shows `table`, with `note` above it. `rowAction` is what a row
+ * click does: "follow" opens the row's day on the map with the record selected; "instances" lists the visits at the
+ * row's place (and a click on one of those follows it). */
+export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" }
 export const GEO_TAB_SPECS = [
   { id: "map", label: "Map", render: "map" },
-  { id: "visits", label: "Visits", render: "table", table: "visits" },
-  { id: "places", label: "Places in scope", render: "table", table: "places" },
-  { id: "overnights", label: "Overnights", render: "table", table: "overnights" },
-  { id: "late", label: "Late night", render: "table", table: "late" },
+  { id: "visits", label: "Visits", render: "table", table: "visits", rowAction: "follow" },
+  { id: "places", label: "Places in scope", render: "table", table: "places", rowAction: "instances", note: "Click a place to list its visits; click a visit to open that day on the map." },
+  { id: "overnights", label: "Overnights", render: "table", table: "overnights", rowAction: "follow" },
+  { id: "late", label: "Late night", render: "table", table: "late", rowAction: "follow" },
   { id: "charts", label: "Charts", render: "scope-charts" },
   { id: "anomalies", label: "Anomalies", render: "anomaly-charts" },
   { id: "locations", label: "All visited locations", render: "table", table: "locations", note: "Every visited location over the whole record (stored table geo_location_stats); the scope bar does not filter this table." },

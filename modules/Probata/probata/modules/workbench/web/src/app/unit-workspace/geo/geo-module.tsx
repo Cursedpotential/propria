@@ -19,7 +19,7 @@ import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLa
 import { GeoScopeBar } from "./geo-scope-bar";
 import { defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
 import { GeoSpecTable, isNoise as noiseAt, MAX_TRACK_DAYS } from "./geo-spec-table";
-import { GEO_TABLE_SPECS, GEO_TAB_SPECS, MAP_TABLES } from "./geo-view-specs";
+import { GEO_TABLE_SPECS, GEO_TAB_SPECS, MAP_TABLES, type TableSpec } from "./geo-view-specs";
 import { EVENT_KINDS, useGeoView, type GeoView } from "./geo-view-state";
 import "./geo.css";
 
@@ -71,7 +71,7 @@ function Inspector({ selection, visits, activities, paths, points }: { selection
 /** The map tab: the scope's visits, plus paths and points when the window is short enough to draw them. Everything it
  * shows comes from the view (the URL); it holds no state of its own. */
 function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown; view: GeoView;
-  set: (patch: Partial<GeoView>) => void; onBack: () => void }) {
+  set: (patch: Partial<GeoView>, options?: { push?: boolean }) => void; onBack: () => void }) {
   const { layers, kinds, basemap, play: playback, selection, noise: hideNoise, radius, table: detail, follow } = view;
   const setSelection = (next: GeoSelection) => set({ selection: next });
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
@@ -144,7 +144,7 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
 /** Expanded Geo Data module. */
 export function GeoModule() {
   const params = useBrowserSearchParams();
-  const { view, set } = useGeoView();
+  const { view, set, back } = useGeoView();
   const { tab, layers, follow } = view;
   const sources = useGeoSources();
   const sha = params.get("geo_source") || sources.data?.[0]?.sha256 || "";
@@ -170,14 +170,22 @@ export function GeoModule() {
   if (!sha || !s || !scopeA) return <SummaryState title="No geo export loaded">No location export has been loaded into the geo database.</SummaryState>;
   const a = queryA.data;
   const spec = GEO_TAB_SPECS.find(t => t.id === tab) ?? GEO_TAB_SPECS[0];
-  /** Follow a finding: one change of view opens its day on the map with the record selected and every event listed. */
+  const here = { backTab: tab, backStart: scopeA.start, backEnd: scopeA.end, backLoc: scopeA.locKeys };
+  /** Follow a row (a finding or a visit): one change of view opens its day on the map with the record selected and every
+   * event that day listed. The place filter is lifted for that day so everything around the record shows. */
   const followRow = (r: Record<string, unknown>) => {
     const start = String(r.start_et ?? ""), end = String(r.end_et || r.start_et || "");
-    set({ follow: { title: `${String(r.rule ?? "").replaceAll("_", " ").toLowerCase()} · ${start} – ${end} ET`, backTab: tab, backStart: scopeA.start, backEnd: scopeA.end },
-      selection: r.path ? { kind: "path", id: String(r.path) } : r.activity ? { kind: "activity", id: String(r.activity) } : null,
-      layers: { ...layers, paths: true, activities: true, points: true },
-      scope: { ...scopeA, start: start.slice(0, 10), end: end.slice(0, 10) }, tab: "map", table: "events" });
+    const what = r.rule ? String(r.rule).replaceAll("_", " ").toLowerCase() : String(r.address ?? r.google_place_name ?? r.place_name ?? "visit");
+    const picked = "table" in spec && (GEO_TABLE_SPECS[spec.table] as TableSpec).select === "visit" ? { kind: "visit" as const, id: String(r.id) }
+      : r.path ? { kind: "path" as const, id: String(r.path) } : r.activity ? { kind: "activity" as const, id: String(r.activity) } : null;
+    set({ follow: { title: `${what} · ${start} – ${end} ET`, ...here }, selection: picked, layers: { ...layers, paths: true, activities: true, points: true },
+      scope: { ...scopeA, start: start.slice(0, 10), end: end.slice(0, 10), locKeys: [] }, tab: "map", table: "events" }, { push: true });
   };
+  /** List the visits at a place: the scope narrows to that place and the Visits table shows them. */
+  const instancesRow = (r: Record<string, unknown>) => set({ follow: { title: `visits at ${String(r.address ?? r.google_place_name ?? r.loc_key)}`, ...here },
+    scope: { ...scopeA, locKeys: [String(r.loc_key)] }, tab: "visits" }, { push: true });
+  const goBack = () => { if (follow) back({ scope: { ...scopeA, start: follow.backStart || scopeA.start, end: follow.backEnd || scopeA.end, locKeys: follow.backLoc ?? scopeA.locKeys },
+    tab: follow.backTab, table: "visits", selection: null, follow: null }); };
   return <div className="pw-module-content pw-geo-module">
     <header className="pw-geo-head">
       <div className="pw-geo-head-title"><strong>{s.subject ?? "Unknown subject"}</strong><span>{s.first_et.slice(0, 10)} to {s.last_et.slice(0, 10)} · Eastern time</span></div>
@@ -205,9 +213,12 @@ export function GeoModule() {
       {GEO_TAB_SPECS.map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })}>{t.label}</button>)}
     </div>
     {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} view={view} set={set}
-      onBack={() => { if (follow) set({ scope: { ...scopeA, start: follow.backStart || scopeA.start, end: follow.backEnd || scopeA.end }, tab: follow.backTab, table: "visits", selection: null, follow: null }); }} />}
-    {spec.render === "table" && <>{"note" in spec ? <p className="pw-summary-description">{spec.note}</p> : null}
-      <GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={620} onRow={"rowAction" in spec ? followRow : undefined} /></>}
+      onBack={goBack} />}
+    {spec.render === "table" && <>{follow ? <p className="pw-geo-follow" role="status"><span><strong>Showing</strong> {follow.title}. Click a row to open that day on the map.</span>
+        <button type="button" className="pw-button" onClick={goBack}>Back</button></p>
+      : "note" in spec ? <p className="pw-summary-description">{spec.note}</p> : null}
+      <GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={620}
+        onRow={"rowAction" in spec ? (spec.rowAction === "instances" ? instancesRow : followRow) : undefined} /></>}
     {tab === "charts" && (a ? <Suspense fallback={<p className="pw-summary-description">Loading charts…</p>}>
         <GeoScopeCharts a={a} b={scopeB ? queryB.data : undefined} labelA={`Scope A: ${describeScope(scopeA, placeNames)}`} labelB={scopeB ? `Scope B: ${describeScope(scopeB, placeNames)}` : undefined} />
       </Suspense> : <p className="pw-summary-description">Reading the scope…</p>)}
