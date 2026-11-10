@@ -119,7 +119,7 @@ Each one function, checked live before the next **[proposal]**:
 
 ## 8. Open for Matt
 
-1. **Order.** "Search first" (02:38) vs this container-model work — does Doc-1..7 wait for Find-1..7, run after, or interleave? (SEARCH.md order changes if this goes first.)
+1. ~~**Order.**~~ **Decided (Matt, 2026-11-10 08:37: "Search first, then this")**: Find-1..7 first; Doc-1..7 after.
 2. **Colocation** (§3-8): move the Studio workspace into `propria.platform` so index+platform share a namespace?
 3. **SurrealFS** §5: A (projection) or B (skip for now)?
 4. **Embedded desktop engine**: tests/desktop pin `surrealdb==3.0.0b10`; REFERENCE/COMPUTED there is **[open — not yet probed]**. Live 3.3.4 is proven.

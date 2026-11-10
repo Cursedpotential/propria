@@ -51,6 +51,10 @@ One function each. Each is checked live before the next one starts. Nothing down
 |---|---|---|---|---|
 | Find-1 | Words to a vector | Turn the words typed into a vector with the same model as the stored ones (`nvidia/nemotron-3-embed-1b`, 2,048 numbers). | One live call returns 2,048 numbers. | Nothing |
 | Find-2 | Vector search | Given a vector, return the nearest stored ones from `propria.index.chunk`, each as file locations and a score. No text. | A live search returns file locations. | Nothing |
+
+**Find-1 DONE (2026-11-10 ~08:50 EST, verified live).** No new code: the function already existed — `server/core/llm.py` `embed()` through the LiteLLM proxy, which serves the model as `embedding/nvidia/nvidia/nemotron-3-embed-1b`. One live call returned 2,048 numbers. Found while checking: `input_type="query"` and no `input_type` produce *different* vectors (asymmetric model); against the stored set, no-`input_type` queries score closer (0.54–0.64 vs 0.77+), so the stored side was most likely embedded without it — use none until the re-embed decides both sides.
+
+**Find-2 DONE (2026-11-10 ~08:55 EST, verified live).** Search as a function, literally: `DEFINE FUNCTION fn::vector_search($embedding, $limit)` in SurrealDB `propria.index` — KNN over `chunk_hnsw` (K 100, EF 100), returns locators (path, filename, sha1, source) and cosine distance, no text. Live: "Katrina Kinzel Facebook messenger conversation" → FB inbox JSONs, a Google Voice text export and the FB export for 18102689630 in 394 ms warm (3.6–4.5 s cold). Callable by any client of the database; the route (Find-6) will call it through one Python function.
 | Find-3 | The file list in Unity | One table that lists every file, loaded from the listings that already exist. Nothing is re-scanned. | The table reads back through Unity with the same counts as its source. | The table's shape (open since 11-09) |
 | Find-4 | File-name search | Match names and paths in that list. | A live search for a name returns its files from the Unity list. | Nothing |
 | Find-5 | One search function | Take the words and the kind (vectors, file names or both), call Find-2 and Find-4, return one list in one shape. | One live call returns both kinds. | Nothing |
@@ -65,7 +69,7 @@ Find-8 does not hold up Find-1 to Find-7. Until it is done, vector search reache
 - **The shape of the file list table.** PLAN-v2 §4 proposes one row per file with: file id, bucket, key, B2 version, size, hash, media type, current and original location, read-only, last seen.
 - **Local files.** His words are "my local files and stuff, if possible, if there's already a record of it". Which existing listings count has not been set out.
 - **"The vectors carry no text."** PLAN-v2 §4 marks this as Claude's reading of the 11-09 13:31 direction. The vectors were loaded that way.
-- **Where the words get turned into a vector.** No existing function for it has been located yet.
+- ~~**Where the words get turned into a vector.** No existing function for it has been located yet.~~ Answered 11-10: `server.core.llm.embed()` via LiteLLM (see Find-1 above).
 - **Speed.** A search on the new index takes 0.35 to 1.4 seconds and a full count takes more than five minutes. The suggested setting change needs a restart of the SurrealDB that Docstore and Container Studio share.
 - **Image vectors.** 28,733 rows for 39 images were not moved.
 
