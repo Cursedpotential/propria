@@ -38,7 +38,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object
                  type: $v.semantic_type ?? 'UNKNOWN', weekday: $d.weekday, hour: $d.hour_local,
                  arrive_h: $d.hour_local + time::minute($d.start_local) / 60.0,
                  leave_h: time::hour($d.end_local) + time::minute($d.end_local) / 60.0,
-                 overnight: $d.overnight, late: $d.late_night = true, night_event: $d.night_event = true,
+                 overnight: $d.overnight, overnight_home: $d.overnight_home = true, late: $d.late_night = true, night_event: $d.night_event = true,
                  late_start: $d.late_start = true, at_home: $d.at_home = true,
                  loc_key: $d.loc_key, address: $d.address, place_name: $d.place_name, google_place_name: $d.google_place_name,
                  google_place_url: $d.google_place_url, map_link: $d.map_link, home_address: $d.home.address,
@@ -63,7 +63,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object
     );
     LET $n = array::len($rows);
     LET $series = SELECT bucket, count() AS visits, math::sum(duration_s) AS total_s,
-                         count(overnight = true AND at_home = true) AS overnight_home, count(overnight = true AND at_home = false) AS overnight_away,
+                         count(overnight_home = true) AS overnight_home, count(overnight = true) AS overnight_away,
                          count(late = true) AS late_nights, count(night_event = true) AS night_events,
                          count(late_start = true) AS late_starts, array::len(array::distinct(array::group(loc_key))) AS places
                   FROM $rows GROUP BY bucket ORDER BY bucket;

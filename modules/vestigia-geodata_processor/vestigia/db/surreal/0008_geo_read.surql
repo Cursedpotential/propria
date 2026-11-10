@@ -118,13 +118,13 @@ DEFINE FUNCTION OVERWRITE fn::geo_homes() {
 } COMMENT 'The home bases with their date ranges, address points and Maps links';
 
 DEFINE FUNCTION OVERWRITE fn::geo_monthly($src: record<geo_source>) {
-    LET $v = SELECT time::format(start_local, '%Y-%m') AS month, of.semantic_type AS type, overnight, at_home,
+    LET $v = SELECT time::format(start_local, '%Y-%m') AS month, of.semantic_type AS type, overnight, overnight_home,
                     late_night AS late
              FROM geo_visit_d WHERE source = $src AND level0 = true;
     RETURN {
         visits_by_type: (SELECT month, type, count() AS n FROM $v GROUP BY month, type ORDER BY month),
-        overnights: (SELECT month, count(at_home = true) AS at_home, count(at_home != true) AS away FROM $v
-                     WHERE overnight = true GROUP BY month ORDER BY month),
+        overnights: (SELECT month, count(overnight_home = true) AS at_home, count(overnight = true) AS away FROM $v
+                     WHERE overnight = true OR overnight_home = true GROUP BY month ORDER BY month),
         late_night: (SELECT month, count() AS n FROM $v WHERE late = true GROUP BY month ORDER BY month),
         points: (SELECT time::format(time_local, '%Y-%m') AS month, count() AS n FROM geo_point_d WHERE source = $src
                  GROUP BY month ORDER BY month)

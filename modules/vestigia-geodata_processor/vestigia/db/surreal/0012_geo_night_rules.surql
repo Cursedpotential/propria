@@ -8,6 +8,9 @@
 --   late_start   (old late night) the stay starts 23:00-04:59 Eastern
 --   overnight    (new)            present at 03:00 Eastern, or at least 4 hours of the stay fall in 23:00-06:00
 --   late_night   (new)            at least 20 minutes of the stay fall in 00:00-04:00 Eastern
+-- Owner, 2026-11-10 12:28: the overnight flag also means the overnight location is not the home base. A visit that meets
+-- the overnight rule at the home in effect that day is overnight_home instead (kept as its own field, not dropped).
+-- at_home comes from fn::geo_link (0004), so fn::geo_apply_night_rules runs after it.
 -- Every number is a geo_parameter row (Claude's proposal except the owner's 23:00-06:00 overnight window); INSERT IGNORE
 -- keeps a value someone has changed.
 
@@ -68,7 +71,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_night_flags($s: any, $e: any) {
 DEFINE FIELD IF NOT EXISTS night_event ON geo_visit_d TYPE option<bool> COMMENT 'Touches 22:00-07:00 Eastern or crosses midnight (the old overnight)';
 DEFINE FIELD IF NOT EXISTS late_start  ON geo_visit_d TYPE option<bool> COMMENT 'Starts 23:00-04:59 Eastern (the old late night)';
 DEFINE FIELD IF NOT EXISTS late_night  ON geo_visit_d TYPE option<bool> COMMENT 'At least 20 min inside 00:00-04:00 Eastern';
-DEFINE FIELD OVERWRITE overnight ON geo_visit_d TYPE bool COMMENT 'Present at 03:00 Eastern, or 4 h+ inside 23:00-06:00';
+DEFINE FIELD OVERWRITE overnight ON geo_visit_d TYPE bool COMMENT 'Away from the home base, and present at 03:00 Eastern or 4 h+ inside 23:00-06:00';
+DEFINE FIELD IF NOT EXISTS overnight_home ON geo_visit_d TYPE option<bool> COMMENT 'Meets the overnight rule at the home base in effect that day';
 DEFINE FIELD IF NOT EXISTS night_event ON geo_activity_d TYPE option<bool>;
 DEFINE FIELD IF NOT EXISTS late_start  ON geo_activity_d TYPE option<bool>;
 DEFINE FIELD IF NOT EXISTS late_night  ON geo_activity_d TYPE option<bool>;
@@ -80,9 +84,10 @@ DEFINE FIELD OVERWRITE overnight ON geo_path_d TYPE bool COMMENT 'Present at 03:
 
 DEFINE FUNCTION OVERWRITE fn::geo_apply_night_rules($src: record<geo_source>) {
     UPDATE geo_visit_d MERGE fn::geo_night_flags(start_local, end_local) WHERE source = $src RETURN NONE;
+    UPDATE geo_visit_d SET overnight_home = overnight = true AND at_home = true, overnight = overnight = true AND at_home != true WHERE source = $src RETURN NONE;
     UPDATE geo_activity_d MERGE fn::geo_night_flags(start_local, end_local) WHERE source = $src RETURN NONE;
     UPDATE geo_path_d MERGE fn::geo_night_flags(start_local, end_local) WHERE source = $src RETURN NONE;
-    RETURN (SELECT count(night_event = true) AS night_events, count(overnight = true) AS overnights,
+    RETURN (SELECT count(night_event = true) AS night_events, count(overnight = true) AS overnights, count(overnight_home = true) AS overnights_at_home,
                    count(late_start = true) AS late_starts, count(late_night = true) AS late_nights
             FROM geo_visit_d WHERE source = $src AND level0 = true GROUP ALL)[0];
 } COMMENT 'Recompute the four night labels on every visit, activity and path of a source (after a parameter change)';
