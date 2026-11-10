@@ -74,8 +74,29 @@ function homeFeatures(homes: GeoHome[]) {
 const matchColor = (property: string, colors: Record<string, string>, fallback: string) =>
   ["match", ["get", property], ...Object.entries(colors).flat(), fallback] as unknown as import("maplibre-gl").ExpressionSpecification;
 
+/** Make the basemap's own street and place names readable (owner 2026-11-10 14:36: "so small and so faint that it's
+ * literally impossible to read them"): every label layer of a vector basemap gets a larger size that grows with zoom, a
+ * high-contrast colour and a halo. Raster basemaps carry their labels in the picture and are left alone. */
+function boostLabels(map: MLMap) {
+  const layers = map.getStyle()?.layers ?? [];
+  const background = layers.find(l => l.type === "background");
+  const dark = !background || String((background.paint as { "background-color"?: unknown } | undefined)?.["background-color"] ?? "#000").toLowerCase() < "#8";
+  for (const layer of layers) {
+    if (layer.type !== "symbol" || layer.id.startsWith("geo-")) continue;
+    const road = /road|street|highway|transport|bridge|tunnel|path/i.test(layer.id);
+    try {
+      map.setLayoutProperty(layer.id, "text-size", ["interpolate", ["linear"], ["zoom"], 8, road ? 11 : 13, 13, road ? 13 : 15, 16, road ? 16 : 18, 19, road ? 20 : 22]);
+      map.setPaintProperty(layer.id, "text-color", dark ? "#F4F6F8" : "#14181d");
+      map.setPaintProperty(layer.id, "text-halo-color", dark ? "#0b0d10" : "#ffffff");
+      map.setPaintProperty(layer.id, "text-halo-width", 1.6);
+      map.setPaintProperty(layer.id, "text-opacity", 1);
+    } catch { /* a layer without text keeps its own style */ }
+  }
+}
+
 /** Add the data sources and layers to a freshly loaded style. */
 function addData(map: MLMap) {
+  boostLabels(map);
   map.addSource("geo-paths", { type: "geojson", data: fc([]) });
   map.addSource("geo-points", { type: "geojson", data: fc([]) });
   map.addSource("geo-activities", { type: "geojson", data: fc([]) });

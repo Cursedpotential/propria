@@ -151,14 +151,18 @@ function Inspector({ selection, visits, activities, paths, points }: { selection
 }
 
 /** The map tab: the scope's visits, plus paths and points when the window is short enough to draw them. */
-function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown; layers: GeoLayers; setLayers: (update: (current: GeoLayers) => GeoLayers) => void }) {
+/** A finding being followed: the work surface opens on its day with the record selected and every event around it listed. */
+interface Follow { key: string; title: string; selection: GeoSelection; back: { tab: Tab; scope: ScopeState } }
+
+function MapTab({ sha, scope, rows, error, layers, setLayers, follow, onBack }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown; layers: GeoLayers;
+  setLayers: (update: (current: GeoLayers) => GeoLayers) => void; follow: Follow | null; onBack: () => void }) {
   const [kinds, setKinds] = useState<Record<EventKind, boolean>>({ visit: true, activity: true, path: true, gap: true });
   const [basemap, setBasemap] = useState<Basemap>("carto-dark");
   const [playback, setPlayback] = useState(false);
-  const [selection, setSelection] = useState<GeoSelection>(null);
+  const [selection, setSelection] = useState<GeoSelection>(follow?.selection ?? null);
   const [hideNoise, setHideNoise] = useState(true);
   const [radius, setRadius] = useState(150);
-  const [detail, setDetail] = useState<Detail>("visits");
+  const [detail, setDetail] = useState<Detail>(follow ? "events" : "visits");
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
   const paths = useGeoWindow<GeoPath>(sha, "paths", from, to, 2000, short && (layers.paths || playback));
@@ -187,6 +191,8 @@ function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; s
   const readError = error || paths.error || points.error || homes.error || events.error || activities.error;
   const shownEvents = useMemo(() => (events.data ?? []).filter(e => kinds[e.kind]), [events.data, kinds]);
   return <div className="pw-geo-maptab">
+    {follow && <p className="pw-geo-follow" role="status"><span><strong>Following</strong> {follow.title}. The map and the table below show everything recorded that day; the record is selected on the right.</span>
+      <button type="button" className="pw-button" onClick={onBack}>Back to the list</button></p>}
     <div className="pw-geo-controls pw-geo-maprow" role="group" aria-label="Map options">
       <div className="pw-geo-checkline">
         <label className="pw-geo-check"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label>
@@ -246,6 +252,7 @@ export function GeoModule() {
   const choices = useGeoLocationChoices(sha);
   const homes = useGeoHomes();
   const [tab, setTab] = useState<Tab>("map");
+  const [follow, setFollow] = useState<Follow | null>(null);
   const [layers, setLayers] = useState<GeoLayers>({ visits: true, activities: false, paths: true, points: false, homes: true, heat: false });
   const layerChecks = tab === "map" ? <>{(["visits", "activities", "paths", "points"] as Array<keyof GeoLayers>).map(key =>
     <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => setLayers(current => ({ ...current, [key]: !current[key] }))} />{key}</label>)}</> : null;
@@ -260,7 +267,7 @@ export function GeoModule() {
   const overnights = useGeoQuery(sha, scopeA && tab === "overnights" ? toApiScope(scopeA, { overnight_only: true, limit: 5000 }) : null);
   const late = useGeoQuery(sha, scopeA && tab === "late" ? toApiScope(scopeA, { late_only: true, limit: 5000 }) : null);
   const locations = useGeoLocations(sha, "visits");
-  const review = useGeoPart<Array<{ id: string; rule: string; start_et: string; end_et: string; duration_hm: string; detail?: unknown }>>(sha, "review", tab === "review");
+  const review = useGeoPart<Array<{ id: string; rule: string; start_et: string; end_et: string; duration_hm: string; detail?: unknown; path?: string | null; activity?: string | null }>>(sha, "review", tab === "review");
   const dual = useGeoPart<Record<string, number>>(sha, "dual-device", tab === "dual");
   const gaps = useGeoPart<GeoGap[]>(sha, "gaps?which=all&limit=5000", tab === "anomalies");
   const twins = useGeoPart<GeoTwin[]>(sha, "twins?limit=5000", tab === "anomalies");
@@ -280,6 +287,7 @@ export function GeoModule() {
       <dl className="pw-geo-stats">
         <div><dt>Paths</dt><dd>{s.paths.toLocaleString()}</dd></div>
         <div><dt>Points</dt><dd>{s.points.toLocaleString()}</dd></div>
+        <div className="pw-geo-wide-only"><dt>Nested visits</dt><dd>{s.visits_nested.toLocaleString()}</dd></div>
         <div className="pw-geo-stat--nights"><dt>Nights away</dt><dd>{queryA.data ? queryA.data.overnights.toLocaleString() : "…"}</dd></div>
       </dl>
       <details className="pw-geo-method"><summary>More</summary><p>{s.visits_nested.toLocaleString()} nested visits (visits inside another visit). {s.visit_method}; times {s.timezone}; {s.crs}</p></details>
@@ -295,7 +303,8 @@ export function GeoModule() {
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Geo Data view">
       {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
     </div>
-    {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} layers={layers} setLayers={setLayers} />}
+    {tab === "map" && <MapTab key={follow?.key ?? "map"} sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} layers={layers} setLayers={setLayers} follow={follow}
+      onBack={() => { if (follow) { write("g_", follow.back.scope); setTab(follow.back.tab); } setFollow(null); }} />}
     {tab === "visits" && <GeoGrid label="visits in scope" fileName={`visits-${scopeA.start}-${scopeA.end}.csv`} rows={a?.rows ?? []} columns={visitColumns} height={620} />}
     {tab === "places" && <GeoGrid label="places in scope (top 50 by visits)" fileName={`places-${scopeA.start}-${scopeA.end}.csv`} rows={places} columns={placeColumns} height={620} />}
     {tab === "overnights" && (overnights.error ? <SummaryState title="Read failed" error>{geoErrorText(overnights.error)}</SummaryState>
@@ -314,10 +323,18 @@ export function GeoModule() {
       {locations.error ? <SummaryState title="Read failed" error>{geoErrorText(locations.error)}</SummaryState>
         : <GeoGrid label="visited locations, whole record" fileName="visited-locations.csv" rows={locations.data ?? []} columns={locationColumns} height={620} />}</>}
     {tab === "review" && (review.error ? <SummaryState title="Read failed" error>{geoErrorText(review.error)}</SummaryState>
-      : <GeoGrid label="open review findings" fileName="review.csv" rows={review.data ?? []} height={620} columns={[
+      : <><p className="pw-summary-description">Click a finding to open that day on the map with the record selected and everything around it listed.</p>
+      <GeoGrid label="open review findings" fileName="review.csv" rows={review.data ?? []} height={620}
+        onSelect={r => {
+          setFollow({ key: r.id, title: `${r.rule.replaceAll("_", " ").toLowerCase()} · ${r.start_et} – ${r.end_et} ET`,
+            selection: r.path ? { kind: "path", id: r.path } : r.activity ? { kind: "activity", id: r.activity } : null, back: { tab: "review", scope: scopeA } });
+          setLayers(current => ({ ...current, paths: true, activities: true, points: true }));
+          write("g_", { ...scopeA, start: r.start_et.slice(0, 10), end: (r.end_et || r.start_et).slice(0, 10) });
+          setTab("map");
+        }} columns={[
         { id: "rule", title: "Rule", width: 200, value: r => r.rule }, { id: "start", title: "Start (ET)", width: 160, value: r => r.start_et },
         { id: "end", title: "End (ET)", width: 160, value: r => r.end_et }, { id: "dur", title: "Duration", width: 90, value: r => r.duration_hm },
-        { id: "detail", title: "Detail", width: 400, grow: 1, value: r => r.detail ? JSON.stringify(r.detail) : "" }]} />)}
+        { id: "detail", title: "Detail", width: 400, grow: 1, value: r => r.detail ? JSON.stringify(r.detail) : "" }]} /></>)}
     {tab === "dual" && (dual.error ? <SummaryState title="Read failed" error>{geoErrorText(dual.error)}</SummaryState>
       : dual.data ? <div><p className="pw-status">DRAFT — candidate signals, not findings. The dual-device logic is not settled.</p>
         <SummaryFields fields={Object.entries(dual.data).map(([k, v]) => [k.replaceAll("_", " "), String(v)] as [string, string])} /></div>

@@ -45,7 +45,8 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
   const years = useMemo(() => { const out: number[] = []; for (let y = Number(firstDay.slice(0, 4)); y <= Number(lastDay.slice(0, 4)); y++) out.push(y); return out; }, [firstDay, lastDay]);
   const byKey = useMemo(() => new Map(choices.map(c => [c.loc_key, c])), [choices]);
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter(v => v !== value) : [...list, value];
-  const [open, setOpen] = useState(false);
+  // Desktop has the room, so the full options start open there; a phone starts with the compact bar (owner 14:32).
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1000px)").matches);
   const active = [scope.hourFrom !== null, scope.weekdays.length > 0, scope.locKeys.length > 0, scope.near !== null, scope.home !== "any",
     scope.types.length > 0, scope.minMin !== null || scope.maxMin !== null, scope.overnightOnly, scope.lateOnly, scope.night !== ""].filter(Boolean).length;
   const clear = () => onChange({ ...scope, hourFrom: null, hourTo: null, weekdays: [], locKeys: [], near: null, home: "any", types: [], minMin: null, maxMin: null, overnightOnly: false, lateOnly: false, night: "" });

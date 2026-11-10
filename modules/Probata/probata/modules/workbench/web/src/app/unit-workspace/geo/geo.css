@@ -153,3 +153,23 @@
   .pw-geo-module .pw-module-tabs button { min-height: 40px; padding: 0 14px; }
   .pw-geo-sep { display: none; }
 }
+.pw-geo-follow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 8px 12px; border: 1px solid var(--pw-color-accent); border-radius: var(--pw-radius-inset, 8px); background: var(--pw-color-surface-selected); color: var(--pw-color-text-primary); font-size: 13px; }
+/* Desktop (owner 2026-11-10 14:31: the phone layout stretched across a wide screen). The header is one compact row and
+ * fields keep a sensible width instead of filling the window. */
+.pw-geo-wide-only { display: none !important; }
+@media (min-width: 761px) {
+  .pw-geo-wide-only { display: grid !important; }
+  .pw-geo-scope-panel { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
+  .pw-geo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 36px; padding: 8px 14px; }
+  .pw-geo-head-title { flex-direction: column; align-items: flex-start; gap: 0; }
+  .pw-geo-stats, .pw-geo-stats--main { display: flex; gap: 28px; padding: 0; border: 0; text-align: left; }
+  .pw-geo-stats div { justify-items: start; }
+  .pw-geo-stats--main dt { font-size: 10.5px; }
+  .pw-geo-stats--main dd { font-size: 22px; }
+  .pw-geo-stats--main { padding-right: 28px; border-right: 1px solid var(--pw-color-border-subtle); }
+  .pw-geo-method { margin-left: auto; }
+  .pw-geo-method[open] { flex: 1 1 100%; margin-left: 0; }
+  .pw-geo-scope-fields { grid-template-columns: repeat(4, minmax(130px, 160px)) minmax(220px, 380px); justify-content: start; }
+  .pw-geo-scope .pw-geo-night { margin-left: 8px; }
+  .pw-geo-scope-more { margin-left: auto; }
+}
