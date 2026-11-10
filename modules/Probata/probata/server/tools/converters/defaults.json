@@ -1,0 +1,24 @@
+{
+  "_about": "Defaults for the converter tools (server/tools/converters). Edit a value here to change it for every caller; any caller can still override it per call in payload['options']. Set PROPRIA_CONVERTERS_CONFIG to a JSON file path to replace this file without a code change. Byline: Claude Code · Fable 5.2 · 2026-11-10.",
+  "pandoc": {
+    "binary": "pandoc",
+    "timeout_s": 300,
+    "standalone": true,
+    "from": "markdown+pipe_tables+yaml_metadata_block+smart",
+    "pdf_engine": "typst",
+    "variables": { "papersize": "us-letter", "fontsize": "9pt" },
+    "extra_args": []
+  },
+  "typst": {
+    "binary": "typst",
+    "timeout_s": 300,
+    "pdf_standard": null,
+    "font_paths": [],
+    "inputs": {}
+  },
+  "pdf": {
+    "creator": "Propria",
+    "custom_namespace": "https://propria.local/ns/report/1.0/",
+    "custom_prefix": "propria"
+  }
+}
