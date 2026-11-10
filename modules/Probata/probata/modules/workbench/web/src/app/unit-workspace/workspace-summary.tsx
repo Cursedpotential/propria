@@ -17,6 +17,7 @@ import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import { readWorkspaceChunks } from "./chunk-data";
 import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
 import { ContainerSummary } from "./container-summary";
+import { geoErrorText, useGeoSources, useGeoSummary } from "@/lib/geo-client";
 import type { WorkspaceNativeLocation, WorkspaceSection } from "./workspace-state";
 
 export interface WorkspaceSummaryProps {
@@ -274,10 +275,22 @@ function TimelineSummary({ source }: WorkspaceSummaryProps) {
   </div>;
 }
 
+/** Geo Data card: the loaded export's points, paths and visits, its Eastern date range and enrichment, read from
+ * /api/geo (Vestigia's analysis/geo database). Not bound to the selected container: location exports are loaded on
+ * their own. Claude Code · Opus 5.5 · 2026-11-10. */
 function GeoSummary() {
+  const sources = useGeoSources();
+  const sha = sources.data?.[0]?.sha256 ?? "";
+  const summary = useGeoSummary(sha);
+  if (sources.isPending || (sha && summary.isPending)) return <SummaryState title="Reading geo data…">Counting points, paths and visits.</SummaryState>;
+  if (sources.error || summary.error) return <SummaryState title="Geo database unavailable" error>{geoErrorText(sources.error || summary.error)}</SummaryState>;
+  if (!sha || !summary.data) return <SummaryState title="No geo export loaded">No location export has been loaded into the geo database.</SummaryState>;
+  const s = summary.data;
   return <div className="pw-summary">
-    <Tiles label="Geo metrics" tiles={[{ value: DASH, label: "Points" }, { value: DASH, label: "Paths" }, { value: DASH, label: "Visits" }]} />
-    <div className="pw-map" role="img" aria-label="Map unavailable"><span>No recorded locations loaded</span></div>
+    <Tiles label="Geo metrics" tiles={[{ value: s.points.toLocaleString(), label: "Points" }, { value: s.paths.toLocaleString(), label: "Paths" }, { value: s.visits_top_level.toLocaleString(), label: "Visits" }]} />
+    <SummaryFields fields={[["Export", s.subject ?? "Unknown subject"], ["Range (ET)", `${s.first_et.slice(0, 10)} – ${s.last_et.slice(0, 10)}`],
+      ["Activities", s.activities.toLocaleString()], ["With address", `${s.visits_with_address.toLocaleString()} visits`],
+      ["Google places", `${s.visits_with_google_place.toLocaleString()} visits`], ["Open review", s.review_open.toLocaleString()]]} />
   </div>;
 }
 
@@ -377,7 +390,6 @@ export const NOT_WIRED: Partial<Record<WorkspaceSection, string>> = {
   context: "AI conversations wait on the work step that reads and parses a container. Nothing has been parsed, so none are shown.",
   chunks: "Chunks wait on the vectors being loaded into SurrealDB. No chunk counts or passages are shown until then.",
   timeline: "Events wait on the work step that reads and parses a container. No events are shown.",
-  geo: "Locations wait on the adapter to the Vestigia events API. No points, paths or visits are shown.",
   graph: "People and relationships wait on the work step that reads and parses a container. No graph is shown.",
   claims: "Claims wait on the work step that reads and parses a container. No claims are shown.",
   workflow: "This card does not read containers yet. Processing runs for a container will show here once it is wired.",
@@ -396,6 +408,8 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   /* Sources is bound to Container Studio: the container listing, or the selected container's packages and files. */
   const legacySource = native.kind === "selected" || !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
   if (section === "package" && !legacySource) return <ContainerSummary containerId={props.containerId} params={props.params} />;
+  /* Geo Data reads its own loaded location exports, whatever source is selected. */
+  if (section === "geo") return <GeoSummary />;
   /* Every other card says plainly that it is not wired, unless an older catalog source is pinned and the card can read it. */
   const reason = NOT_WIRED[section];
   if (reason && (!legacySource || !READS_PINNED_SOURCE.has(section))) return <SummaryState title="Not wired yet">{reason}</SummaryState>;
@@ -407,7 +421,6 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
     case "context": return <ReaderSummary {...props} domain="context" />;
     case "chunks": return <KnowledgeSummary {...props} />;
     case "timeline": return <TimelineSummary {...props} />;
-    case "geo": return <GeoSummary />;
     case "graph": return <GraphSummary {...props} />;
     case "claims": return <ClaimsSummary />;
     case "workflow": return <WorkflowSummary {...props} />;

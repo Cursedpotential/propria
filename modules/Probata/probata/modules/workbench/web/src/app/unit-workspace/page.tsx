@@ -25,6 +25,7 @@ import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
 import { GraphModule } from "./graph-module";
+import { GeoModule } from "./geo/geo-module";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
@@ -224,6 +225,7 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
 function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: number; onSelectRecord: (ordinal: number) => void; onNativeSelectionChange: (selection: NativeChatGPTSelection) => void; onOpen: (section: WorkspaceSection) => void }) {
   const { section, native, selection, source, raw, handle, knowledgeView, onKnowledgeView, selectedOrdinal, onSelectRecord, onNativeSelectionChange, onOpen } = props;
   if (native.kind === "invalid") return <div className="pw-module-content"><SummaryState title="Selection unavailable" error>{native.message}</SummaryState><AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink></div>;
+  if (section === "geo") return <GeoModule />;
   if (native.kind === "selected") {
     if (section === "context") {
       const origin = native.returnTo ? new URL(native.returnTo, "https://workbench.invalid") : undefined;

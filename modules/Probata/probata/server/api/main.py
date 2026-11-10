@@ -80,6 +80,11 @@ def create_app() -> FastAPI:
 
     register_unit_purge(app)
 
+    # Geo Data card reads (/api/geo): Vestigia's analysis/geo SurrealDB database, read-only (2026-11-10).
+    from server.geo import register_geo
+
+    register_geo(app)
+
     # Intake context, catalog and SurrealFS routes (CP step 3), at their native /context and /surrealfs-dav paths.
     # Tailnet-open like /v1: internal callers keep Intake's own header identity.
     from server.intake import INTAKE_OPEN_PREFIXES, register_intake

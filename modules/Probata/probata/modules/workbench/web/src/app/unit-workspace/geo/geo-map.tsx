@@ -1,0 +1,243 @@
+/** Geo Data map on MapLibre GL JS with the owner's plugins (2026-11-10): spiderfy for stacked visits, temporal control
+ * for day-by-day playback, export to PDF/PNG/SVG, address search over the loaded locations, and the MapLibre theme.
+ * Inputs: one window of visits, paths and points, the home bases, the visited locations (for search), layer switches,
+ * the selected record. Output: an interactive map; clicking a feature calls onSelect with its kind and id.
+ * Effects: loads maplibre-gl and the plugins on first use (dynamic import, kept out of the main bundle); fetches basemap
+ * tiles from the chosen basemap; no API fetch of its own.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-10. Donor: vestigia/ui MapView (map modes, legend), rebuilt on native
+ * MapLibre layers because the plugins act on MapLibre layers, not deck.gl.
+ */
+import { useEffect, useRef, useState } from "react";
+import type { GeoHome, GeoLocationStat, GeoPath, GeoPoint, GeoVisit } from "@/lib/geo-client";
+import { ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
+
+type MapLib = typeof import("maplibre-gl");
+type MLMap = import("maplibre-gl").Map;
+
+
+/* Basemaps the owner can switch between. Carto's public tiles are the interim choice: the self-hosted Michigan PMTiles
+ * basemap (plan G4, on first once sized) replaces them as the default; both stay selectable (modular, multiple). */
+const BASEMAPS: Record<Basemap, string> = {
+  "carto-dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  "carto-light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+};
+
+const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
+
+function visitFeatures(visits: GeoVisit[]) {
+  return fc(visits.map(v => ({ type: "Feature", geometry: { type: "Point", coordinates: [v.lng, v.lat] },
+    properties: { id: v.id, kind: "visit", type: v.type ?? "UNKNOWN", day: v.start_et.slice(0, 10), overnight: v.overnight,
+      label: v.google_place_name || v.place_name || v.address || "", start: v.start_et } })));
+}
+function pathFeatures(paths: GeoPath[]) {
+  return fc(paths.filter(p => p.points.length > 0).map(p => ({ type: "Feature",
+    geometry: p.points.length > 1 ? { type: "LineString", coordinates: p.points.map(q => [q[0], q[1]]) } : { type: "Point", coordinates: [p.points[0][0], p.points[0][1]] },
+    properties: { id: p.id, kind: "path", alignment: p.alignment ?? "unknown", day: p.start_et.slice(0, 10), start: p.start_et } })));
+}
+function pointFeatures(points: GeoPoint[]) {
+  return fc(points.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+    properties: { id: p.id, kind: "point", day: p.time_et.slice(0, 10), time: p.time_et } })));
+}
+function homeCoords(home: GeoHome): [number, number] | null {
+  const loc = home.location as unknown;
+  if (Array.isArray(loc)) return [Number(loc[0]), Number(loc[1])];
+  if (loc && typeof loc === "object" && Array.isArray((loc as { coordinates?: unknown }).coordinates)) {
+    const c = (loc as { coordinates: [number, number] }).coordinates; return [Number(c[0]), Number(c[1])];
+  }
+  return null;
+}
+function homeFeatures(homes: GeoHome[]) {
+  return fc(homes.flatMap(h => { const c = homeCoords(h); return c ? [{ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: c },
+    properties: { id: h.id, kind: "home", label: h.address, range: `${h.start_date} – ${h.end_date ?? "current"}` } }] : []; }));
+}
+
+const matchColor = (property: string, colors: Record<string, string>, fallback: string) =>
+  ["match", ["get", property], ...Object.entries(colors).flat(), fallback] as unknown as import("maplibre-gl").ExpressionSpecification;
+
+/** Add the data sources and layers to a freshly loaded style. */
+function addData(map: MLMap) {
+  map.addSource("geo-paths", { type: "geojson", data: fc([]) });
+  map.addSource("geo-points", { type: "geojson", data: fc([]) });
+  map.addSource("geo-visits", { type: "geojson", data: fc([]), cluster: true, clusterRadius: 28, clusterMaxZoom: 18 });
+  map.addSource("geo-visits-flat", { type: "geojson", data: fc([]) });
+  map.addSource("geo-homes", { type: "geojson", data: fc([]) });
+  map.addLayer({ id: "geo-heat", type: "heatmap", source: "geo-points", layout: { visibility: "none" },
+    paint: { "heatmap-radius": 18, "heatmap-intensity": 0.8, "heatmap-opacity": 0.75 } });
+  map.addLayer({ id: "geo-path-lines", type: "line", source: "geo-paths", filter: ["==", ["geometry-type"], "LineString"],
+    paint: { "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"), "line-width": 2.5, "line-opacity": 0.85 } });
+  map.addLayer({ id: "geo-point-dots", type: "circle", source: "geo-points", layout: { visibility: "none" },
+    paint: { "circle-radius": 2.5, "circle-color": "#E8EDF2", "circle-opacity": 0.7 } });
+  map.addLayer({ id: "geo-homes", type: "circle", source: "geo-homes",
+    paint: { "circle-radius": 11, "circle-color": "rgba(88,215,175,0.15)", "circle-stroke-color": "#58D7AF", "circle-stroke-width": 2.5 } });
+  map.addLayer({ id: "geo-visit-clusters", type: "circle", source: "geo-visits", filter: ["has", "point_count"],
+    paint: { "circle-radius": ["step", ["get", "point_count"], 12, 10, 16, 50, 22], "circle-color": "rgba(90,168,247,0.35)", "circle-stroke-color": "#5AA8F7", "circle-stroke-width": 1.5 } });
+  map.addLayer({ id: "geo-visit-count", type: "symbol", source: "geo-visits", filter: ["has", "point_count"],
+    layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11 }, paint: { "text-color": "#F2F3F5" } });
+  map.addLayer({ id: "geo-visit-dots", type: "circle", source: "geo-visits", filter: ["!", ["has", "point_count"]],
+    paint: { "circle-radius": 6, "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
+      "circle-stroke-color": ["case", ["get", "overnight"], "#FFFFFF", "#111316"], "circle-stroke-width": ["case", ["get", "overnight"], 2, 1] } });
+}
+
+/** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
+export function GeoMap({ visits, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback }: {
+  visits: GeoVisit[]; paths: GeoPath[]; points: GeoPoint[]; homes: GeoHome[]; locations: GeoLocationStat[];
+  layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MLMap | null>(null);
+  const libRef = useRef<MapLib | null>(null);
+  const temporalRef = useRef<{ control: import("maplibre-gl").IControl; layers: string[] } | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [message, setMessage] = useState("");
+  const [styleTick, setStyleTick] = useState(0);
+  const onSelectRef = useRef(onSelect);
+  const locationsRef = useRef(locations);
+  // Plugins call back long after mount; keep them on the latest props without recreating the map.
+  useEffect(() => { onSelectRef.current = onSelect; locationsRef.current = locations; });
+
+  // Create the map once; plugins load with it.
+  useEffect(() => {
+    let cancelled = false;
+    const element = container.current;
+    if (!element) return;
+    (async () => {
+      try {
+        const lib = await import("maplibre-gl");
+        await import("maplibre-theme/icons.default.css");
+        await import("maplibre-theme/modern.css");
+        if (cancelled || !container.current) return;
+        libRef.current = lib;
+        const map = new lib.Map({ container: element, style: BASEMAPS[basemap], center: [-83.68, 43.1], zoom: 10, attributionControl: { compact: true } });
+        mapRef.current = map;
+        map.addControl(new lib.NavigationControl({ visualizePitch: false }), "top-right");
+        map.addControl(new lib.ScaleControl({ unit: "imperial" }), "bottom-left");
+        const [{ default: MaplibreGeocoder }, exportMod, { default: Spiderfy }] = await Promise.all([
+          import("@maplibre/maplibre-gl-geocoder"), import("@watergis/maplibre-gl-export"), import("@nazka/map-gl-js-spiderfy"),
+          import("@maplibre/maplibre-gl-geocoder/dist/maplibre-gl-geocoder.css"), import("@watergis/maplibre-gl-export/dist/maplibre-gl-export.css"),
+        ]);
+        // Address search over this export's visited locations first (plan G7); outside geocoders are added as modules later.
+        const geocoder = new MaplibreGeocoder({
+          forwardGeocode: async (config: { query?: string | number[] }) => {
+            const q = String(config.query ?? "").toLowerCase();
+            const features = locationsRef.current.filter(l => [l.google_place_name, l.address, l.place_name, l.google_address].some(t => t?.toLowerCase().includes(q)))
+              .slice(0, 10).filter(l => l.lng !== null && l.lng !== undefined && l.lat !== null && l.lat !== undefined).map(l => ({
+                type: "Feature", geometry: { type: "Point", coordinates: [l.lng!, l.lat!] }, center: [l.lng!, l.lat!],
+                place_name: [l.google_place_name, l.address].filter(Boolean).join(" · "), properties: { id: l.id }, text: l.google_place_name || l.address || "",
+                place_type: ["poi"],
+              }));
+            return { type: "FeatureCollection", features } as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults;
+          },
+          reverseGeocode: async () => ({ type: "FeatureCollection", features: [] }) as unknown as import("@maplibre/maplibre-gl-geocoder").MaplibreGeocoderFeatureResults,
+        }, { maplibregl: lib, placeholder: "Search visited places", showResultsWhileTyping: true, marker: false, flyTo: { zoom: 17 } });
+        map.addControl(geocoder as unknown as import("maplibre-gl").IControl, "top-left");
+        map.addControl(new exportMod.MaplibreExportControl({ PageSize: exportMod.Size.LETTER, PageOrientation: exportMod.PageOrientation.Landscape,
+          Format: exportMod.Format.PNG, DPI: exportMod.DPI[300] }) as unknown as import("maplibre-gl").IControl, "top-right");
+        map.on("load", () => {
+          if (cancelled) return;
+          addData(map);
+          const spiderfy = new Spiderfy(map, { onLeafClick: (feature: GeoJSON.Feature) => onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }), forceSpiderifyMinZoom: 12 });
+          spiderfy.applyTo("geo-visit-clusters");
+          for (const layer of ["geo-visit-dots", "geo-path-lines", "geo-point-dots", "geo-homes"]) {
+            map.on("click", layer, event => { const f = event.features?.[0]; if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) }); });
+            map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
+            map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
+          }
+          setState("ready");
+          setStyleTick(t => t + 1);
+        });
+      } catch (error) {
+        if (!cancelled) { setState("error"); setMessage(error instanceof Error ? error.message : String(error)); }
+      }
+    })();
+    const observer = new ResizeObserver(() => mapRef.current?.resize());
+    observer.observe(element);
+    return () => { cancelled = true; observer.disconnect(); mapRef.current?.remove(); mapRef.current = null; };
+    // The map is created once; basemap changes go through setStyle below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Switch basemap: re-add the data layers once the new style loads.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready") return;
+    map.setStyle(BASEMAPS[basemap]);
+    map.once("style.load", () => { addData(map); setStyleTick(t => t + 1); });
+  }, [basemap, state]);
+
+  // Push data into the sources.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready" || !map.getSource("geo-visits")) return;
+    const set = (id: string, data: GeoJSON.FeatureCollection) => (map.getSource(id) as import("maplibre-gl").GeoJSONSource | undefined)?.setData(data);
+    set("geo-visits", visitFeatures(visits)); set("geo-visits-flat", visitFeatures(visits));
+    set("geo-paths", pathFeatures(paths)); set("geo-points", pointFeatures(points)); set("geo-homes", homeFeatures(homes));
+    const all = [...visits.map(v => [v.lng, v.lat]), ...points.map(p => [p.lng, p.lat])] as Array<[number, number]>;
+    if (all.length && libRef.current) {
+      const bounds = new libRef.current.LngLatBounds(all[0], all[0]);
+      for (const c of all) bounds.extend(c);
+      map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 600 });
+    }
+  }, [visits, paths, points, homes, state, styleTick]);
+
+  // Layer switches.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready" || !map.getLayer("geo-visit-dots")) return;
+    const show = (ids: string[], on: boolean) => ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
+    show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count"], layers.visits && !playback);
+    show(["geo-path-lines"], layers.paths && !playback);
+    show(["geo-point-dots"], layers.points);
+    show(["geo-homes"], layers.homes);
+    show(["geo-heat"], layers.heat);
+  }, [layers, playback, state, styleTick]);
+
+  // Day-by-day playback: one visit layer and one path layer per Eastern day, driven by the temporal control.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready" || !map.getSource("geo-visits-flat")) return;
+    const clear = () => {
+      const current = temporalRef.current;
+      if (!current) return;
+      try { map.removeControl(current.control); } catch { /* already removed with the style */ }
+      for (const id of current.layers) if (map.getLayer(id)) map.removeLayer(id);
+      temporalRef.current = null;
+    };
+    clear();
+    if (!playback) return;
+    let cancelled = false;
+    (async () => {
+      const { default: TemporalControl } = await import("maplibre-gl-temporal-control");
+      if (cancelled) return;
+      const days = [...new Set([...visits.map(v => v.start_et.slice(0, 10)), ...paths.map(p => p.start_et.slice(0, 10))])].sort();
+      const frames = days.map(day => {
+        const visitLayer = { id: `geo-day-v-${day}`, type: "circle", source: "geo-visits-flat", filter: ["==", ["get", "day"], day],
+          paint: { "circle-radius": 7, "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"), "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 1.5 } };
+        const pathLayer = { id: `geo-day-p-${day}`, type: "line", source: "geo-paths", filter: ["all", ["==", ["get", "day"], day], ["==", ["geometry-type"], "LineString"]],
+          paint: { "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"), "line-width": 3 } };
+        map.addLayer(pathLayer as import("maplibre-gl").LayerSpecification);
+        map.addLayer(visitLayer as import("maplibre-gl").LayerSpecification);
+        // The control takes the same layer objects that were added (README: "layer-objects corresponding to the layers added").
+        return { title: `${day} (Eastern)`, layers: [pathLayer, visitLayer] };
+      });
+      const control = new TemporalControl(frames, { interval: 900, position: "bottom-right" }) as unknown as import("maplibre-gl").IControl;
+      map.addControl(control);
+      temporalRef.current = { control, layers: days.flatMap(day => [`geo-day-v-${day}`, `geo-day-p-${day}`]) };
+    })();
+    return () => { cancelled = true; clear(); };
+  }, [playback, visits, paths, state, styleTick]);
+
+  // Fly to the selected record or a requested focus point.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready") return;
+    if (focus) { map.flyTo({ center: focus, zoom: Math.max(map.getZoom(), 16), duration: 700 }); return; }
+    if (!selected) return;
+    const coord = selected.kind === "visit" ? visits.find(v => v.id === selected.id) : selected.kind === "point" ? points.find(p => p.id === selected.id) : null;
+    if (coord) map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 16), duration: 700 });
+  }, [selected, focus, visits, points, state]);
+
+  return <div className="pw-geo-map">
+    <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="Geo Data map" />
+    {state !== "ready" && <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>{state === "loading" ? "Loading map…" : `Map failed: ${message}`}</p>}
+  </div>;
+}

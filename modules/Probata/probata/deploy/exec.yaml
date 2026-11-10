@@ -123,6 +123,8 @@ services:
       # platform_runtime login (the same file proffer-worker mounts): the unit purge receipt
       # in intake.unit_purge_receipt (process journal, 2026-11-04).
       - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
+      # Geo Data card (/api/geo, server/geo): the vestigia_geo login on surreal-analysis (2026-11-10).
+      - /data/probata/secrets/vestigia-geo/password:/run/secrets/vestigia-geo-password:ro
       # Intake's /context/duckdb routes call the DuckDB ELT server (CP step 3; same token file as the Superindex).
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
       # Container Studio catalog-first discovery (/api/reassemble, Takeout part sets): read-only si login
@@ -274,6 +276,12 @@ services:
       PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
       # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
+      # Geo Data card (/api/geo): SurrealDB 4.0.1 surreal-analysis, NS analysis, DB geo (Vestigia, 2026-11-10).
+      PROPRIA_GEO_SURREAL_URL: ws://100.91.190.107:8479
+      PROPRIA_GEO_SURREAL_NAMESPACE: analysis
+      PROPRIA_GEO_SURREAL_DATABASE: geo
+      PROPRIA_GEO_SURREAL_USER: vestigia_geo
+      PROPRIA_GEO_SURREAL_PASSWORD_FILE: /run/secrets/vestigia-geo-password
       # Intake routes (server/intake, CP step 3): the same intake/context database and login as
       # PROPRIA_CONTEXT_SURREAL_*, under the names casebible_index reads; values as on the Superindex.
       PROPRIA_WORKSPACE_ENDPOINT: ${PROPRIA_WORKSPACE_ENDPOINT:-ws://100.91.190.107:8473/rpc}

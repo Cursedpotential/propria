@@ -38,7 +38,12 @@ New worktrees go under `Propria/_worktrees/`.
   address, because the source file's home coordinates are 2.4-28 km off). Draft dual-device tests
   are stored functions `fn::geo_dd_*` (`0005_geo_dual_device.surql`; thresholds `dd_*` in
   `geo_parameter`; not review flags). One-line Surreal Studio saved queries for every analysis:
-  `db/surreal/queries/studio_saved_queries.surql`. Validate `.surql` with the surreal CLI 4.0.1;
+  `db/surreal/queries/studio_saved_queries.surql`. Old Radar answers from traceiq were merged with copy checks
+  (`0006_geo_radar_merge.surql`, `ops/merge_legacy_radar.sh`); every visit, point and activity end carries an
+  address, place name, the Google place as its own label and Google Maps links (`0007_geo_labels.surql`,
+  `ops/label_geo.sh`); every derived output is in Eastern time; windowed read functions (`0008_geo_read.surql`) and
+  the visited-location analytics table `geo_location_stats` (`0009_geo_location_stats.surql`) feed the Workbench
+  Geo Data card through the Platform API's `/api/geo` routes (`modules/Probata/probata/server/geo`). Validate `.surql` with the surreal CLI 4.0.1;
   `@surrealdb/surql-fmt` 0.1.0-beta.3 mis-formats 4.0 functions (moves COMMENT), so don't use it. Credential
   `~/.secrets/vestigia-surreal.env`, user `vestigia_geo`.
   Owner, 2026-11-05/09: geo data lives in the `analysis` namespace, in its own database until the

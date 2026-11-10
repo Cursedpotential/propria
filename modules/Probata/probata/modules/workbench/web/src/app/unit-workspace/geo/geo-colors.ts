@@ -1,0 +1,14 @@
+/** Shared Geo Data colours and types, kept apart from the map so the map (and MapLibre) stays in its own lazy chunk.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-10.
+ */
+export type GeoSelection = { kind: "visit" | "path" | "point" | "home" | "location"; id: string } | null;
+export interface GeoLayers { visits: boolean; paths: boolean; points: boolean; homes: boolean; heat: boolean }
+export type Basemap = "carto-dark" | "carto-light";
+
+export const TYPE_COLORS: Record<string, string> = {
+  HOME: "#58D7AF", INFERRED_HOME: "#2FB38C", WORK: "#C6A0FF", INFERRED_WORK: "#9E7BE0",
+  SEARCHED_ADDRESS: "#FFB86B", ALIASED_LOCATION: "#FF8793", UNKNOWN: "#5AA8F7",
+};
+export const ALIGNMENT_COLORS: Record<string, string> = {
+  aligned: "#5AA8F7", partial: "#FFB86B", multi_activity: "#C6A0FF", no_activity: "#FF5C70", single_point: "#9AA1A9",
+};
