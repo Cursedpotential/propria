@@ -51,6 +51,7 @@ DEFINE FIELD IF NOT EXISTS stay_center  ON geo_point_d TYPE option<geometry<poin
 DEFINE FIELD IF NOT EXISTS twin_of      ON geo_point_d TYPE option<record<geo_point>> COMMENT 'Near-copy of this earlier fix (both phones on her); a dual-device signal, never noise';
 DEFINE FIELD IF NOT EXISTS twin_m       ON geo_point_d TYPE option<float> COMMENT 'Metres to twin_of';
 DEFINE INDEX IF NOT EXISTS geo_point_d_twin ON geo_point_d FIELDS source, twin_of;
+DEFINE FIELD IF NOT EXISTS noise_m      ON geo_point_d TYPE option<float> COMMENT 'Smallest same-place radius (metres) at which this point counts as noise: 0 for an exact copy, else its distance from the stay it belongs to; NONE = never noise';
 DEFINE INDEX IF NOT EXISTS geo_point_d_noise ON geo_point_d FIELDS source, noise;
 
 -- One test for "the same place" (owner 2026-11-10 12:33: home matching "should use the same function" as the jitter
@@ -108,13 +109,20 @@ DEFINE FUNCTION OVERWRITE fn::geo_detect_noise($src: record<geo_source>, $from: 
         LET $pd = IF $prev.location != NONE THEN geo::distance($prev.location, $loc) ELSE NONE END;
         LET $twin = $pd != NONE AND $pd > 0 AND $pd <= $tmax AND time::unix($t) - time::unix($prev.time_utc) <= $twin_s;
         LET $cluster = $center != NONE AND math::max(array::map($w, |$q| geo::distance($q, $center))) <= $r;
+        -- noise_m: the radius at which this point becomes noise, so the radius can be changed without re-running this
+        -- (owner 13:33: "that should have been a function so I could adjust the parameters").
+        LET $edge = array::filter([IF $pv != NONE THEN geo::distance($loc, $pv.location) ELSE NONE END, IF $nv != NONE THEN geo::distance($loc, $nv.location) ELSE NONE END], |$x| $x != NONE);
+        LET $stay_m = IF $visit != NONE THEN $vdist ELSE IF array::len($edge) > 0 THEN math::min($edge) ELSE NONE END;
+        LET $cluster_m = IF $center != NONE AND ($vdist = NONE OR $vdist <= $far) THEN math::max(array::map($w, |$q| geo::distance($q, $center))) ELSE NONE END;
+        LET $cand = array::filter([$stay_m, $cluster_m], |$x| $x != NONE AND $x <= $far);
+        LET $noise_m = IF $d.duplicate_of != NONE THEN 0 ELSE IF array::len($cand) > 0 THEN math::fixed(math::min($cand), 1) ELSE NONE END;
         LET $reason = IF $d.duplicate_of != NONE THEN 'duplicate'
             ELSE IF $visit != NONE AND fn::geo_same_place($loc, $visit.location) THEN 'stay_jitter_visit'
             ELSE IF $between THEN 'stay_jitter_between'
             ELSE IF $edge_p OR $edge_n THEN 'stay_jitter_edge'
             ELSE IF ($vdist = NONE OR $vdist <= $far) AND $cluster THEN 'stay_jitter_cluster'
             ELSE NONE END;
-        UPDATE $d SET noise = $reason != NONE, noise_reason = $reason,
+        UPDATE $d SET noise = $reason != NONE, noise_reason = $reason, noise_m = $noise_m,
             stay_center = IF $reason = 'stay_jitter_visit' THEN $visit.location ELSE IF $reason = 'stay_jitter_between' THEN $pv.location ELSE IF $reason = 'stay_jitter_edge' THEN (IF $edge_p THEN $pv.location ELSE $nv.location END) ELSE IF $reason = 'stay_jitter_cluster' THEN $center ELSE NONE END,
             twin_of = IF $twin THEN $prev ELSE NONE END, twin_m = IF $twin THEN math::fixed($pd, 1) ELSE NONE END,
             flip = $spike, flip_m = IF $spike THEN math::fixed($pd, 1) ELSE NONE END
@@ -126,6 +134,16 @@ DEFINE FUNCTION OVERWRITE fn::geo_detect_noise($src: record<geo_source>, $from: 
         flips: (SELECT count() AS n FROM geo_point_d WHERE source = $src AND flip = true AND of.time_utc >= $from AND of.time_utc < $to GROUP ALL)[0].n ?? 0
     };
 } COMMENT 'Flag noise and twins on the points of one source in [from, to) (one transaction; run month by month)';
+
+DEFINE FUNCTION OVERWRITE fn::geo_noise_points($src: record<geo_source>, $from: datetime, $to: datetime, $radius_m: number) {
+    LET $sha = record::id($src);
+    LET $r = math::min([$radius_m, (SELECT VALUE value FROM ONLY geo_parameter:dd_far_m)]);
+    LET $rows = SELECT of AS point, code, fn::geo_et(of.time_utc) AS time_et, noise_m, noise_m != NONE AND noise_m <= $r AS noise, noise_reason AS reason_at_default,
+                       twin_m, flip, address, place_name, map_link
+                FROM geo_point_d WHERE source = $src AND of.time_utc >= $from AND of.time_utc < $to ORDER BY time_et;
+    RETURN { radius_m: $r, points: array::len($rows), hidden: array::len(array::filter($rows, |$p| $p.noise)),
+             kept: array::len(array::filter($rows, |$p| !$p.noise)), rows: $rows };
+} COMMENT 'The noise switch as a function: points of a source in [from, to) with noise decided by the radius you pass (metres; capped at dd_far_m so far-off dual-device fixes are never hidden). Nothing is written';
 
 DEFINE FUNCTION OVERWRITE fn::geo_noise_summary($src: record<geo_source>) {
     RETURN {

@@ -85,13 +85,13 @@ DEFINE FUNCTION OVERWRITE fn::geo_window_paths($src: record<geo_source>, $from: 
         LET $d = type::record('geo_path_d', record::id($p));
         LET $seg = record::id($p)[1];
         -- Points are keyed [sha, segment_index, seq]: one record-range read per path, already in seq order.
-        LET $pts = SELECT location.coordinates AS c, time_utc AS t, type::record('geo_point_d', record::id(id)).noise ?? false AS n
+        LET $pts = SELECT location.coordinates AS c, time_utc AS t, type::record('geo_point_d', record::id(id)).noise ?? false AS n, type::record('geo_point_d', record::id(id)).noise_m AS m
                    FROM geo_point:[$sha, $seg]..=[$sha, $seg, 999999];
         RETURN { id: $p, start_et: fn::geo_et($d.start_local), end_et: fn::geo_et($d.end_local), duration_hm: $d.duration_hm,
                  distance_mi: $d.distance_mi, alignment: $d.alignment, activity: $d.activity, point_count: $p.point_count,
                  points: array::map($pts, |$q| [$q.c[0], $q.c[1], time::unix($q.t)]),
                  point_times_et: array::map($pts, |$q| fn::geo_et($q.t)),
-                 point_noise: array::map($pts, |$q| $q.n), noise_points: array::len(array::filter($pts, |$q| $q.n)),
+                 point_noise: array::map($pts, |$q| $q.n), point_noise_m: array::map($pts, |$q| $q.m), noise_points: array::len(array::filter($pts, |$q| $q.n)),
                  code: fn::geo_code($d.first_point_utc ?? $p.start_utc, 'P') };
     });
     RETURN { rows: $rows, total_in_window: $total, truncated: $total > array::len($rows), limit: $limit, from: $from, to: $to };
@@ -105,7 +105,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_window_points($src: record<geo_source>, $from:
         LET $d = type::record('geo_point_d', record::id($p));
         RETURN { id: $p, time_et: fn::geo_et($d.time_local), lng: $p.location.coordinates[0],
                  lat: $p.location.coordinates[1], path: $p.path, gap_prev_hm: $d.gap_prev_hm, step_mi: $d.step_mi,
-                 duplicate_of: $d.duplicate_of, code: $d.code, noise: $d.noise ?? false, noise_reason: $d.noise_reason,
+                 duplicate_of: $d.duplicate_of, code: $d.code, noise_m: $d.noise_m, noise: $d.noise ?? false, noise_reason: $d.noise_reason,
                  twin_of: $d.twin_of, twin_m: $d.twin_m, flip: $d.flip ?? false, address: $d.address, place_name: $d.place_name, map_link: $d.map_link,
                  radar_match: $d.radar_match, radar_request_m: $d.radar_request_m, radar_answer_m: $d.radar_answer_m };
     });

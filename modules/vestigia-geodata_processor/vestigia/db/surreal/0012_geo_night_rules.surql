@@ -92,4 +92,27 @@ DEFINE FUNCTION OVERWRITE fn::geo_apply_night_rules($src: record<geo_source>) {
             FROM geo_visit_d WHERE source = $src AND level0 = true GROUP ALL)[0];
 } COMMENT 'Recompute the four night labels on every visit, activity and path of a source (after a parameter change)';
 
+-- The overnight rule as a function with its parameters as arguments (owner 2026-11-10 13:33: adjustable without
+-- re-flagging). Any option left out takes its geo_parameter value. Nothing is written.
+--   present_hour  Eastern hour she must be there (NONE in the object = use the parameter; -1 = ignore this test)
+--   from, to      the night window (Eastern hours);  min_hours  hours of the stay inside it
+--   where         'away' (not at the home base; default), 'home', 'unknown' (no home on file) or 'any'
+DEFINE FUNCTION OVERWRITE fn::geo_overnights_where($src: record<geo_source>, $opts: object) {
+    LET $core = (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_window);
+    LET $ph = $opts.present_hour ?? (SELECT VALUE value FROM ONLY geo_parameter:overnight_present_hour);
+    LET $from = $opts.from ?? $core.from;
+    LET $to = $opts.to ?? $core.to;
+    LET $min_h = $opts.min_hours ?? (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_min_h);
+    LET $where = $opts.where ?? 'away';
+    LET $rows = SELECT fn::geo_et(start_local) AS start_et, fn::geo_et(end_local) AS end_et, duration_hm, address, place_name, google_place_name, map_link,
+                       at_home, home_unknown, home.address AS home_address, home_distance_mi,
+                       math::fixed(fn::geo_overlap_s(fn::geo_lsec(start_local), fn::geo_lsec(end_local), $from, $to) / 3600.0, 2) AS hours_in_window,
+                       ($ph >= 0 AND fn::geo_overlap_s(fn::geo_lsec(start_local), fn::geo_lsec(end_local) + 1, $ph, $ph + 0.0003) > 0) AS present, of
+                FROM geo_visit_d WHERE source = $src AND level0 = true
+                  AND ($where = 'any' OR ($where = 'away' AND at_home != true) OR ($where = 'home' AND at_home = true) OR ($where = 'unknown' AND home_unknown = true))
+                ORDER BY start_local;
+    LET $hit = array::filter($rows, |$r| $r.present OR $r.hours_in_window >= $min_h);
+    RETURN { rule: { present_hour: $ph, from: $from, to: $to, min_hours: $min_h, where: $where }, visits: array::len($hit), rows: $hit };
+} COMMENT 'Overnights by the parameters you pass: {present_hour, from, to, min_hours, where: away|home|unknown|any}; anything left out uses geo_parameter. Read-only';
+
 REMOVE FUNCTION IF EXISTS fn::geo_overnight;

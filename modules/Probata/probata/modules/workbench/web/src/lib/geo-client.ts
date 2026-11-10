@@ -33,12 +33,12 @@ export interface GeoActivity {
 export interface GeoPath {
   id: string; start_et: string; end_et: string; duration_hm: string; distance_mi: number; alignment?: string | null;
   activity?: string | null; point_count: number; points: Array<[number, number, number]>; point_times_et: string[];
-  point_noise?: boolean[]; noise_points?: number; code?: string | null;
+  point_noise?: boolean[]; point_noise_m?: Array<number | null>; noise_points?: number; code?: string | null;
 }
 export interface GeoPoint {
   id: string; time_et: string; lng: number; lat: number; path: string; gap_prev_hm?: string | null; step_mi?: number | null;
   duplicate_of?: string | null; address?: string | null; place_name?: string | null; map_link?: string | null;
-  code?: string | null; noise?: boolean; noise_reason?: string | null; twin_of?: string | null; twin_m?: number | null; flip?: boolean;
+  code?: string | null; noise?: boolean; noise_m?: number | null; noise_reason?: string | null; twin_of?: string | null; twin_m?: number | null; flip?: boolean;
   radar_match?: string | null; radar_request_m?: number | null; radar_answer_m?: number | null;
 }
 export interface GeoHome { id: string; address: string; start_date: string; end_date?: string | null; location: { coordinates: [number, number] } | [number, number] | string; address_source?: string | null; map_link?: string | null }

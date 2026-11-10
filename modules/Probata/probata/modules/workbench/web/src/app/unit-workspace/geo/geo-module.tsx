@@ -157,6 +157,7 @@ function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; s
   const [playback, setPlayback] = useState(false);
   const [selection, setSelection] = useState<GeoSelection>(null);
   const [hideNoise, setHideNoise] = useState(true);
+  const [radius, setRadius] = useState(150);
   const [detail, setDetail] = useState<Detail>("visits");
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
@@ -167,13 +168,18 @@ function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; s
   const events = useGeoEvents(sha, from, to, 5000, short && detail === "events");
   const allPaths = useMemo(() => paths.data?.rows ?? [], [paths.data]);
   const allPoints = useMemo(() => points.data?.rows ?? [], [points.data]);
-  // Noise is a switch (owner 2026-11-10): flagged points are hidden, never removed; twins and flips are not noise.
+  // Noise is a switch with an adjustable radius (owner 2026-11-10): a point is noise when its noise_m (the radius at which
+  // it joins its stay; 0 for an exact copy) is within the radius. Hidden, never removed; twins and flips are not noise.
+  const isNoise = (m: number | null | undefined, flagged: boolean | undefined) => m === undefined ? !!flagged : m !== null && m <= radius;
   const shownPaths = useMemo(() => !hideNoise ? allPaths : allPaths.map(p => {
-    const keep = p.points.map((_, i) => !p.point_noise?.[i]);
+    const keep = p.points.map((_, i) => !isNoise(p.point_noise_m?.[i], p.point_noise?.[i]));
     return keep.every(Boolean) ? p : { ...p, points: p.points.filter((_, i) => keep[i]), point_times_et: p.point_times_et.filter((_, i) => keep[i]) };
-  }), [allPaths, hideNoise]);
-  const shownPoints = useMemo(() => hideNoise ? allPoints.filter(p => !p.noise) : allPoints, [allPoints, hideNoise]);
-  const noiseCount = allPoints.length ? allPoints.filter(p => p.noise).length : allPaths.reduce((n, p) => n + (p.noise_points ?? 0), 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [allPaths, hideNoise, radius]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shownPoints = useMemo(() => hideNoise ? allPoints.filter(p => !isNoise(p.noise_m, p.noise)) : allPoints, [allPoints, hideNoise, radius]);
+  const noiseCount = allPoints.length ? allPoints.filter(p => isNoise(p.noise_m, p.noise)).length
+    : allPaths.reduce((n, p) => n + p.points.filter((_, i) => isNoise(p.point_noise_m?.[i], p.point_noise?.[i])).length, 0);
   const homes = useGeoHomes();
   const visits: GeoVisit[] = useMemo(() => rows.map(r => ({ ...r, level0: true, visit_probability: null, place_probability: null, google_address: null, radar_match: null, radar_request_m: null, radar_answer_m: null })), [rows]);
   const counts = (label: string, w?: GeoWindow<unknown>) => !short ? `${label}: off for windows over ${MAX_TRACK_DAYS} days` : w ? `${label}: ${w.rows.length.toLocaleString()}${w.truncated ? ` of ${w.total_in_window.toLocaleString()} (cut at ${w.limit})` : ""}` : `${label}: …`;
@@ -181,11 +187,16 @@ function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; s
   const readError = error || paths.error || points.error || homes.error || events.error || activities.error;
   const shownEvents = useMemo(() => (events.data ?? []).filter(e => kinds[e.kind]), [events.data, kinds]);
   return <div className="pw-geo-maptab">
-    <div className="pw-geo-controls" role="group" aria-label="Map layers">
-      {(["homes", "heat"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} />{key === "heat" ? "heatmap" : key}</label>)}
-      <label className="pw-geo-check"><input type="checkbox" checked={hideNoise} onChange={() => setHideNoise(!hideNoise)} />hide noise ({noiseCount.toLocaleString()})</label>
-      <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => setPlayback(!playback)} />play by day</label>
-      <label>Basemap <select value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select></label>
+    <div className="pw-geo-controls pw-geo-maprow" role="group" aria-label="Map options">
+      <div className="pw-geo-checkline">
+        <label className="pw-geo-check"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label>
+        <label className="pw-geo-check"><input type="checkbox" checked={layers.heat} onChange={() => toggle("heat")} />heatmap</label>
+        <label className="pw-geo-check" title="Hide GPS jitter: points within the radius of the place she is staying at, and exact copies"><input type="checkbox" checked={hideNoise} onChange={() => setHideNoise(!hideNoise)} />noise ({noiseCount.toLocaleString()})</label>
+        <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => setPlayback(!playback)} />play</label>
+      </div>
+      <label className="pw-geo-radius" title="Noise radius in metres: a point this close to the place she is staying at is hidden as jitter (your setting is 150)">
+        <input type="number" min={0} max={500} step={10} value={radius} disabled={!hideNoise} aria-label="Noise radius in metres" onChange={e => setRadius(Math.max(0, Math.min(500, Number(e.target.value) || 0)))} />m</label>
+      <select aria-label="Map style" value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select>
     </div>
     <p className="pw-geo-counts" role="status">Visits in scope: {rows.length.toLocaleString()} · {counts("Paths", paths.data)} · {layers.points || layers.heat ? counts("Points", points.data) : "Points: off"}</p>
     {readError ? <SummaryState title="Geo read failed" error>{geoErrorText(readError)}</SummaryState> : null}
