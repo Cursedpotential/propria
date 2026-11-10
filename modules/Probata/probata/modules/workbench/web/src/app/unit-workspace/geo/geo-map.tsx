@@ -121,6 +121,7 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
   const [styleTick, setStyleTick] = useState(0);
+  const appliedBasemap = useRef(basemap);
   const onSelectRef = useRef(onSelect);
   const locationsRef = useRef(locations);
   // Plugins call back long after mount; keep them on the latest props without recreating the map.
@@ -190,9 +191,18 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   // Switch basemap: re-add the data layers once the new style loads.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || state !== "ready") return;
-    map.setStyle(BASEMAPS[basemap]);
-    map.once("style.load", () => { addData(map); setStyleTick(t => t + 1); });
+    if (!map || state !== "ready" || appliedBasemap.current === basemap) return;
+    appliedBasemap.current = basemap;
+    // A full replace, not a diff: a diff between a vector style and a raster one left the old basemap on screen.
+    map.setStyle(BASEMAPS[basemap], { diff: false });
+    const restore = () => {
+      if (!map.isStyleLoaded()) return;
+      map.off("styledata", restore);
+      if (!map.getSource("geo-visits")) addData(map);
+      setStyleTick(t => t + 1);
+    };
+    map.on("styledata", restore);
+    return () => { map.off("styledata", restore); };
   }, [basemap, state]);
 
   // Push data into the sources.
