@@ -2,7 +2,7 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-10. Draft for Matt — options, nothing built._
 
-**Decided (Matt, 2026-11-10 11:50): Option D** — the workspace plus the "found files" tray, the tray held back until Container Studio can take a list of locations. D's base ("B or C") was not named; the default until Matt says otherwise is **B** (two lanes + inspector), which is Claude's reading, his to change. The open questions in §5 stand.
+**Decided (Matt, 2026-11-10 11:50, refined 12:05): Option D on base B — and the search function lives in BOTH places.** His words (12:05): "It can be. Both. Dedicated search and view with collect and send to studio as well as studio (the old sources tab) has the same search function embedded for its ease." So: (1) a dedicated Search workspace, B's shape (name and meaning lanes with their own counts and Load more, right-hand inspector with every copy, hashes, Open file / Show folder / Open in Container Studio as a link, query and position in the URL), plus the collect-and-send-to-Studio tray (held back until Container Studio can take a list of locations); (2) Container Studio / the old Sources tab embeds the same search function for ease; (3) scoped ugrep (Find-9) is an option within it. One function (Find-5), two doors. The open questions in §5 stand.
 
 Tags, as in `CONTAINER-MODEL.md`: **[ruling]** = Matt's words on the record · **[code]** = read in the file named, today · **[proposal]** = Claude's design, Matt's to change · **[open]** = not decided.
 
