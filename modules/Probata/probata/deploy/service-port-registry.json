@@ -135,6 +135,18 @@
         }
       ]
     },
+    "analysis": {
+      "code": "79",
+      "endpoints": [
+        {
+          "family": "surreal",
+          "canonical_backend_port": 8479,
+          "service": "svc:surreal-analysis",
+          "client_endpoint": "wss://surreal-analysis.tilapia-skilift.ts.net",
+          "note": "SurrealDB 4.0.1 for the platform analysis namespace (NS analysis, DB geo), Coolify compose app surreal-analysis on ovh-files (deploy/surreal-analysis.yaml), container port 8000, tailnet-bound 100.91.190.107:8479. Owner option C 2026-11-09. Claude Code · Opus 5.5 · 2026-11-09."
+        }
+      ]
+    },
     "unity-catalog": {
       "code": "78",
       "endpoints": [

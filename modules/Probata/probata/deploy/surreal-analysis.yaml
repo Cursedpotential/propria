@@ -1,0 +1,59 @@
+# =============================================================================
+# SURREAL-ANALYSIS - the platform analysis namespace on its own SurrealDB 4.x server.
+# Owner ruling 2026-11-09 21:47 EST (option C): a separate 4.0 server for analysis only, so the
+# geo data can use 4.0's SPATIAL index and date/time/timestamp types while surreal-case stays on
+# 3.3.4 (the in-place 3 -> 4 upgrade is experimental in 4.0 and needs every client SDK upgraded
+# first; tooling is planned for 4.1). Holds NS analysis, DB geo (Vestigia). The Brain's analysis
+# databases stay on surreal-case until the Brain deployment is sorted (owner: leave it alone).
+# Deployed like surreal-case: its own Coolify "Docker Compose" app on ovh-files
+# (server cn89l8801u8gsginw1rxq5qt, tailnet 100.91.190.107), base directory /modules/Probata/probata.
+#
+# Byline: Claude Code · Opus 5.5 · 2026-11-09
+#
+# Clients connect to wss://surreal-analysis.tilapia-skilift.ts.net (Tailscale Service
+# svc:surreal-analysis -> 100.91.190.107:8479) or ws://100.91.190.107:8479 directly.
+# Root creds: ~/.secrets/surreal-analysis.env (SURREAL_ANALYSIS_URL/_USER/_PASS), never in this file.
+# Coolify env to set: BIND_IP=100.91.190.107, SURREAL_USER, SURREAL_PASS.
+# Coolify Watch Paths: modules/Probata/probata/deploy/surreal-analysis.yaml
+# Storage: SurrealKV (4.0's only on-disk engine), host bind /data/probata/volumes/surreal-analysis.
+# Tailnet-only by BIND_IP AND by the host DOCKER-USER rules (commit 7d4583d).
+# No CPU/memory cgroup cap: 2g/1.5cpu produced available_parallelism=1 and deadlocked a vector
+# ingest on 2026-09-09 (surreal-case); do not cap without a measured reason.
+# Port 8479: surreal family 84xx, next free product code 79 (deploy/service-port-registry.json).
+# =============================================================================
+
+services:
+  surreal-analysis:
+    image: surrealdb/surrealdb:v4.0.1
+    container_name: surreal-analysis
+    restart: unless-stopped
+    user: root                      # host bind; the 4.0 image defaults to uid 65532, which cannot write a root-owned bind
+    command:
+      - start
+      - --bind
+      - 0.0.0.0:8000
+      - --log
+      - info
+      - surrealkv:/data/analysis.db
+    environment:
+      SURREAL_USER: ${SURREAL_USER:?set SURREAL_USER in Coolify env}
+      SURREAL_PASS: ${SURREAL_PASS:?set SURREAL_PASS in Coolify env}
+      # /mcp DNS-rebinding guard: a non-empty list replaces the loopback default, so localhost is re-added.
+      SURREAL_MCP_ALLOWED_HOSTS: ${SURREAL_MCP_ALLOWED_HOSTS:-surreal-analysis.tilapia-skilift.ts.net,100.91.190.107,localhost,127.0.0.1}
+    ports:
+      - "${BIND_IP:-127.0.0.1}:8479:8000"   # ws://100.91.190.107:8479 - tailnet-only
+    volumes:
+      - /data/probata/volumes/surreal-analysis:/data
+      - /data/probata/exchange/surreal-docs:/exchange
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://127.0.0.1:8000"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - probata
+
+networks:
+  probata:
+    external: true
