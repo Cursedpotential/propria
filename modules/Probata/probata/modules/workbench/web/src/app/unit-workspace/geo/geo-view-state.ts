@@ -11,12 +11,12 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import type { Basemap, GeoLayers, GeoSelection } from "./geo-colors";
 import { NIGHT_LABELS, type NightLabel, type ScopeState } from "./geo-scope";
+import { GEO_TAB_SPECS, MAP_TABLES } from "./geo-view-specs";
 
-export const GEO_TABS = [["map", "Map"], ["visits", "Visits"], ["places", "Places in scope"], ["overnights", "Overnights"], ["late", "Late night"],
-  ["charts", "Charts"], ["anomalies", "Anomalies"], ["locations", "All visited locations"], ["review", "Review"], ["dual", "Dual-device (DRAFT)"]] as const;
-export type GeoTab = (typeof GEO_TABS)[number][0];
-export const GEO_TABLES = [["visits", "Visits"], ["activities", "Activities"], ["paths", "Paths"], ["points", "Points"], ["events", "All events"]] as const;
-export type GeoTable = (typeof GEO_TABLES)[number][0];
+/** A tab and a table under the map are ids from the spec registry (geo-view-specs.ts); nothing is listed twice. */
+export type GeoTab = (typeof GEO_TAB_SPECS)[number]["id"];
+export type GeoTable = (typeof MAP_TABLES)[number];
+const TAB_IDS = GEO_TAB_SPECS.map(t => t.id);
 export const EVENT_KINDS = [["visit", "visits"], ["activity", "activities"], ["path", "paths"], ["gap", "gaps"]] as const;
 export type EventKind = (typeof EVENT_KINDS)[number][0];
 const BASEMAPS: Basemap[] = ["carto-dark", "carto-light", "osm", "esri-streets", "satellite"];
@@ -80,8 +80,8 @@ export function scopeToSearch(prefix: string, s: ScopeState | null): Search {
 export function parseGeoSearch(raw: Search): Search {
   const out: Search = { ...raw };
   const keep = (key: string, value: unknown) => { if (value === undefined) delete out[key]; else out[key] = value; };
-  keep("g_tab", oneOf(raw.g_tab, GEO_TABS.map(t => t[0])));
-  keep("g_table", oneOf(raw.g_table, GEO_TABLES.map(t => t[0])));
+  keep("g_tab", oneOf(raw.g_tab, TAB_IDS));
+  keep("g_table", oneOf(raw.g_table, MAP_TABLES));
   keep("g_map", oneOf(raw.g_map, BASEMAPS));
   keep("g_radius", numberOf(raw.g_radius) === undefined ? undefined : Math.max(0, Math.min(500, numberOf(raw.g_radius) as number)));
   keep("g_noise", flag(raw.g_noise));
@@ -101,12 +101,12 @@ export function viewFromSearch(search: Search): GeoView {
   const f = search.g_follow && typeof search.g_follow === "object" ? (search.g_follow as Search) : null;
   return {
     scope: scopeFromSearch(search, "g_"), scopeB: scopeFromSearch(search, "gb_"),
-    tab: oneOf(search.g_tab, GEO_TABS.map(t => t[0])) ?? "map", table: oneOf(search.g_table, GEO_TABLES.map(t => t[0])) ?? "visits",
+    tab: oneOf(search.g_tab, TAB_IDS) ?? "map", table: oneOf(search.g_table, MAP_TABLES) ?? "visits",
     layers: Object.fromEntries(LAYER_KEYS.map(key => [key, layerList.includes(key)])) as unknown as GeoLayers,
     noise: flag(search.g_noise) ?? true, radius: numberOf(search.g_radius) ?? 150, basemap: oneOf(search.g_map, BASEMAPS) ?? "carto-dark",
     play: flag(search.g_play) ?? false, selection: sel && selKind ? { kind: selKind, id: sel.slice(cut + 1) } : null,
     kinds: Object.fromEntries(EVENT_KINDS.map(e => [e[0], kindList.includes(e[0])])) as Record<EventKind, boolean>,
-    follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, GEO_TABS.map(t => t[0])) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? "") } : null,
+    follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, TAB_IDS) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? "") } : null,
   };
 }
 
@@ -141,7 +141,7 @@ export function useGeoView(): { view: GeoView; set: (patch: Partial<GeoView>) =>
   const navigate = useNavigate();
   const view = useMemo(() => viewFromSearch(search), [search]);
   const set = useCallback((patch: Partial<GeoView>) => {
-    void navigate({ to: ".", replace: true, search: ((previous: Search) => ({ ...previous, ...viewToSearch(patch) })) as never });
+    void navigate({ to: ".", replace: true, resetScroll: false, search: ((previous: Search) => ({ ...previous, ...viewToSearch(patch) })) as never });
   }, [navigate]);
   return { view, set };
 }

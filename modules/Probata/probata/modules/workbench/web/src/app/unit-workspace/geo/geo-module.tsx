@@ -1,110 +1,34 @@
 /** Expanded Geo Data module. One scope bar (time, arrival hours, weekdays, places by real address, radius, home/away, types,
- * stay length, overnight or late-night only) drives every view: the map with its inspector and visit table, the visits,
- * places-in-scope, overnight and late-night tables, and the charts; a second scope can be compared on the charts.
- * The scope lives in the URL (g_* for A, gb_* for B), so a view can be bookmarked. Every time shown is Eastern.
+ * stay length, one night label) drives every view. The page holds no state: the whole view is in the URL
+ * (geo-view-state.ts, through TanStack Router), and its tabs and tables are drawn from the spec registry
+ * (geo-view-specs.ts) by one table component (geo-spec-table.tsx). The map and the two chart sets are named renderers.
+ * Every time shown is Eastern.
  * Inputs: none (`geo_source` in the URL picks an export when several are loaded). Effects: reads /api/geo only; opening a
- * Google Maps link opens a new tab.
- * Byline: Claude Code · Opus 5.5 · 2026-11-10. Owner 09:58 / 10:04: configurable context for the map, tables and charts.
+ * Google Maps link opens a new tab; view changes replace the URL.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-10; URL state and view specs Claude Code · Fable 5.2 · 2026-11-10.
+ * Owner 09:58 / 10:04: configurable context for the map, tables and charts. Owner 15:39: nothing hard-coded per screen.
  */
 import { lazy, Suspense, useMemo } from "react";
 import { useBrowserSearchParams } from "@/lib/router-compat";
 import {
-  geoErrorText, useGeoEvents, useGeoHomes, useGeoLocationChoices, useGeoLocations, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
-  type GeoActivity, type GeoEvent, type GeoGap, type GeoTwin, type GeoLocationStat, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
+  geoErrorText, useGeoEvents, useGeoHomes, useGeoLocationChoices, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
+  type GeoActivity, type GeoGap, type GeoTwin, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
 } from "@/lib/geo-client";
 import { SummaryFields, SummaryState } from "../workspace-summary";
-import { GeoGrid, type GeoColumn } from "./geo-grid";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
 import { GeoScopeBar } from "./geo-scope-bar";
 import { defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
-import { EVENT_KINDS, GEO_TABLES, GEO_TABS, useGeoView, type GeoView } from "./geo-view-state";
+import { GeoSpecTable, isNoise as noiseAt, MAX_TRACK_DAYS } from "./geo-spec-table";
+import { GEO_TABLE_SPECS, GEO_TAB_SPECS, MAP_TABLES } from "./geo-view-specs";
+import { EVENT_KINDS, useGeoView, type GeoView } from "./geo-view-state";
 import "./geo.css";
 
 const GeoMap = lazy(() => import("./geo-map").then(m => ({ default: m.GeoMap })));
 const GeoAnomalyCharts = lazy(() => import("./geo-anomaly-charts").then(m => ({ default: m.GeoAnomalyCharts })));
 const GeoScopeCharts = lazy(() => import("./geo-scope-charts").then(m => ({ default: m.GeoScopeCharts })));
 
-const MAX_TRACK_DAYS = 92;
-
 const link = (label: string, href?: string | null) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{label}</a> : "—";
 const has = <T,>(v: T | null | undefined): v is T => v !== null && v !== undefined;
-
-const visitColumns: GeoColumn<GeoQueryRow>[] = [
-  { id: "start", title: "Start (ET)", width: 160, value: v => v.start_et }, { id: "end", title: "End (ET)", width: 160, value: v => v.end_et },
-  { id: "dur", title: "Stay", width: 85, value: v => v.duration_hm }, { id: "wd", title: "Weekday", width: 95, value: v => v.weekday },
-  { id: "addr", title: "Address", width: 260, grow: 1, value: v => v.address }, { id: "gname", title: "Google place", width: 200, value: v => v.google_place_name },
-  { id: "pname", title: "Place name", width: 160, value: v => v.place_name }, { id: "type", title: "Type", width: 120, value: v => v.type },
-  { id: "night", title: "Overnight", width: 85, value: v => v.overnight ? "yes" : "" }, { id: "late", title: "Late night", width: 85, value: v => v.late ? "yes" : "" },
-  { id: "nevent", title: "Night event", width: 95, value: v => v.night_event ? "yes" : "" }, { id: "lstart", title: "Late start", width: 85, value: v => v.late_start ? "yes" : "" },
-  { id: "home", title: "At home", width: 75, value: v => v.at_home ? "yes" : "" }, { id: "homemi", title: "Home mi", width: 75, value: v => v.home_distance_mi },
-  { id: "gmap", title: "Google place link", width: 130, value: () => "Google place", link: v => v.google_place_url },
-  { id: "map", title: "Maps link", width: 100, value: () => "Open map", link: v => v.map_link },
-];
-const yes = (v?: boolean | null) => v ? "yes" : "";
-const activityColumns: GeoColumn<GeoActivity>[] = [
-  { id: "start", title: "Start (ET)", width: 160, value: a => a.start_et }, { id: "end", title: "End (ET)", width: 160, value: a => a.end_et },
-  { id: "dur", title: "Duration", width: 90, value: a => a.duration_hm }, { id: "type", title: "Type", width: 150, value: a => a.type ?? a.raw_type },
-  { id: "mi", title: "Miles", width: 70, value: a => a.distance_mi },
-  { id: "fplace", title: "From place", width: 170, value: a => a.start_place_name }, { id: "faddr", title: "From address", width: 250, grow: 1, value: a => a.start_address },
-  { id: "tplace", title: "To place", width: 170, value: a => a.end_place_name }, { id: "taddr", title: "To address", width: 250, grow: 1, value: a => a.end_address },
-  { id: "pts", title: "Route points", width: 100, value: a => a.route_points }, { id: "night", title: "Overnight", width: 85, value: a => yes(a.overnight) },
-  { id: "fmap", title: "From map", width: 95, value: () => "Open map", link: a => a.start_map_link }, { id: "tmap", title: "To map", width: 95, value: () => "Open map", link: a => a.end_map_link },
-];
-const pathColumns: GeoColumn<GeoPath>[] = [
-  { id: "code", title: "ID", width: 150, value: p => p.code }, { id: "start", title: "Start (ET)", width: 160, value: p => p.start_et },
-  { id: "end", title: "End (ET)", width: 160, value: p => p.end_et }, { id: "dur", title: "Duration", width: 90, value: p => p.duration_hm },
-  { id: "pts", title: "Points", width: 70, value: p => p.point_count }, { id: "noise", title: "Noise points", width: 100, value: p => p.noise_points },
-  { id: "mi", title: "Miles (point to point)", width: 150, value: p => p.distance_mi }, { id: "align", title: "Alignment with activities", width: 180, grow: 1, value: p => p.alignment },
-];
-const pointColumns: GeoColumn<GeoPoint>[] = [
-  { id: "code", title: "ID", width: 170, value: p => p.code }, { id: "time", title: "Time (ET)", width: 160, value: p => p.time_et },
-  { id: "addr", title: "Address", width: 260, grow: 1, value: p => p.address }, { id: "pname", title: "Place name", width: 170, value: p => p.place_name },
-  { id: "gap", title: "Since previous", width: 110, value: p => p.gap_prev_hm }, { id: "step", title: "Step mi", width: 80, value: p => p.step_mi },
-  { id: "noise", title: "Noise", width: 150, value: p => p.noise_reason ?? "" }, { id: "twin", title: "Twin m", width: 75, value: p => p.twin_m },
-  { id: "flip", title: "Flip", width: 60, value: p => yes(p.flip) }, { id: "lat", title: "Lat", width: 95, value: p => p.lat }, { id: "lng", title: "Lng", width: 95, value: p => p.lng },
-  { id: "map", title: "Maps link", width: 100, value: () => "Open map", link: p => p.map_link },
-];
-const eventColumns: GeoColumn<GeoEvent>[] = [
-  { id: "code", title: "ID", width: 150, value: e => e.code ?? e.id }, { id: "kind", title: "Kind", width: 75, value: e => e.kind },
-  { id: "date", title: "Date", width: 100, value: e => e.date_local }, { id: "wd", title: "Weekday", width: 95, value: e => e.weekday },
-  { id: "start", title: "Start (ET)", width: 160, value: e => e.start_et }, { id: "end", title: "End (ET)", width: 160, value: e => e.end_et },
-  { id: "dur", title: "Duration", width: 90, value: e => e.duration_hm },
-  { id: "fplace", title: "From place", width: 170, value: e => e.from_place }, { id: "faddr", title: "From address", width: 240, value: e => e.from_address },
-  { id: "place", title: "Place", width: 170, value: e => e.place_name }, { id: "addr", title: "Address", width: 260, grow: 1, value: e => e.address },
-  { id: "gname", title: "Google place", width: 190, value: e => e.google_place }, { id: "map", title: "Maps link", width: 100, value: () => "Open map", link: e => e.map_link },
-  { id: "mi", title: "Miles", width: 70, value: e => e.distance_mi }, { id: "type", title: "Type", width: 130, value: e => e.type },
-  { id: "home", title: "At home", width: 75, value: e => yes(e.at_home) }, { id: "nevent", title: "Night event", width: 95, value: e => yes(e.night_event) },
-  { id: "night", title: "Overnight", width: 85, value: e => yes(e.overnight) }, { id: "late", title: "Late night", width: 85, value: e => yes(e.late_night) },
-  { id: "lstart", title: "Late start", width: 85, value: e => yes(e.late_start) }, { id: "gapnext", title: "Gap to next", width: 100, value: e => e.gap_to_next_hm },
-  { id: "next", title: "Next event", width: 150, value: e => e.next_event }, { id: "moved", title: "Gap moved", width: 90, value: e => yes(e.gap_moved) },
-  { id: "pts", title: "Points", width: 70, value: e => e.points }, { id: "twins", title: "Twin points", width: 95, value: e => e.twin_points },
-  { id: "flips", title: "Flip points", width: 90, value: e => e.flip_points }, { id: "noisep", title: "Noise points", width: 100, value: e => e.noise_points },
-];
-
-type PlaceRow = { id: string; loc_key: string; visits: number; total_hm: string; overnights: number; late_nights: number; address?: string | null; google_place_name?: string | null; map_link?: string | null };
-const placeColumns: GeoColumn<PlaceRow>[] = [
-  { id: "addr", title: "Address", width: 300, grow: 1, value: p => p.address }, { id: "gname", title: "Google place", width: 220, value: p => p.google_place_name },
-  { id: "visits", title: "Visits", width: 80, value: p => p.visits }, { id: "time", title: "Time", width: 100, value: p => p.total_hm },
-  { id: "on", title: "Overnights", width: 95, value: p => p.overnights }, { id: "ln", title: "Late nights", width: 95, value: p => p.late_nights },
-  { id: "map", title: "Maps link", width: 100, value: () => "Open map", link: p => p.map_link },
-];
-const locationColumns: GeoColumn<GeoLocationStat>[] = [
-  { id: "addr", title: "Address", width: 250, grow: 1, value: l => l.address }, { id: "gname", title: "Google place", width: 210, value: l => l.google_place_name },
-  { id: "type", title: "Type", width: 110, value: l => l.top_type }, { id: "visits", title: "Visits", width: 70, value: l => l.visits }, { id: "days", title: "Days", width: 65, value: l => l.days },
-  { id: "first", title: "First visit (ET)", width: 160, value: l => l.first_visit }, { id: "last", title: "Last visit (ET)", width: 160, value: l => l.last_visit },
-  { id: "gap", title: "Longest gap days", width: 120, value: l => l.longest_gap_days }, { id: "total", title: "Total time", width: 100, value: l => l.total_hm },
-  { id: "avg", title: "Avg stay", width: 85, value: l => l.avg_hm }, { id: "median", title: "Median stay", width: 95, value: l => l.median_hm },
-  { id: "longest", title: "Longest", width: 85, value: l => l.longest_hm }, { id: "longon", title: "Longest on (ET)", width: 160, value: l => l.longest_on },
-  { id: "shortest", title: "Shortest", width: 80, value: l => l.shortest_hm }, { id: "on", title: "Overnights", width: 90, value: l => l.overnights },
-  { id: "onp", title: "Overnight %", width: 95, value: l => l.overnight_pct }, { id: "ln", title: "Late nights", width: 90, value: l => l.late_nights },
-  { id: "lnp", title: "Late-night %", width: 100, value: l => l.late_night_pct }, { id: "wk", title: "Weekend %", width: 90, value: l => l.weekend_pct },
-  { id: "hp", title: "At home %", width: 85, value: l => l.at_home_pct }, { id: "hmi", title: "Avg home mi", width: 95, value: l => l.avg_home_mi },
-  { id: "ea", title: "Earliest arrival", width: 115, value: l => l.earliest_arrival }, { id: "la", title: "Latest arrival", width: 105, value: l => l.latest_arrival },
-  { id: "ph", title: "Peak hour", width: 80, value: l => l.peak_hour }, { id: "tw", title: "Top weekday", width: 105, value: l => l.top_weekday },
-  { id: "dd", title: "DRAFT off-visit points", width: 150, value: l => l.dd_off_visit_points },
-  { id: "gmap", title: "Google place link", width: 130, value: () => "Google place", link: l => l.google_place_url },
-  { id: "map", title: "Maps link", width: 100, value: () => "Open map", link: l => l.map_link },
-];
 
 /** Inspector for the selected record: every label, both links, method notes. */
 function Inspector({ selection, visits, activities, paths, points }: { selection: GeoSelection; visits: GeoQueryRow[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[] }) {
@@ -161,7 +85,7 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
   const allPoints = useMemo(() => points.data?.rows ?? [], [points.data]);
   // Noise is a switch with an adjustable radius (owner 2026-11-10): a point is noise when its noise_m (the radius at which
   // it joins its stay; 0 for an exact copy) is within the radius. Hidden, never removed; twins and flips are not noise.
-  const isNoise = (m: number | null | undefined, flagged: boolean | undefined) => m === undefined ? !!flagged : m !== null && m <= radius;
+  const isNoise = (m: number | null | undefined, flagged: boolean | undefined) => noiseAt(m, flagged, radius);
   const shownPaths = useMemo(() => !hideNoise ? allPaths : allPaths.map(p => {
     const keep = p.points.map((_, i) => !isNoise(p.point_noise_m?.[i], p.point_noise?.[i]));
     return keep.every(Boolean) ? p : { ...p, points: p.points.filter((_, i) => keep[i]), point_times_et: p.point_times_et.filter((_, i) => keep[i]) };
@@ -176,7 +100,6 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
   const counts = (label: string, w?: GeoWindow<unknown>) => !short ? `${label}: off for windows over ${MAX_TRACK_DAYS} days` : w ? `${label}: ${w.rows.length.toLocaleString()}${w.truncated ? ` of ${w.total_in_window.toLocaleString()} (cut at ${w.limit})` : ""}` : `${label}: …`;
   const toggle = (key: keyof GeoLayers) => set({ layers: { ...layers, [key]: !layers[key] } });
   const readError = error || paths.error || points.error || homes.error || events.error || activities.error;
-  const shownEvents = useMemo(() => (events.data ?? []).filter(e => kinds[e.kind]), [events.data, kinds]);
   return <div className="pw-geo-maptab">
     {follow && <p className="pw-geo-follow" role="status"><span><strong>Following</strong> {follow.title}. The map and the table below show everything recorded that day; the record is selected on the right.</span>
       <button type="button" className="pw-button" onClick={onBack}>Back to the list</button></p>}
@@ -208,23 +131,13 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
       </aside>
     </div>
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Table under the map">
-      {GEO_TABLES.map(([id, label]) => <button key={id} type="button" aria-pressed={detail === id} onClick={() => set({ table: id })}>{label}</button>)}
+      {MAP_TABLES.map(id => <button key={id} type="button" aria-pressed={detail === id} onClick={() => set({ table: id })}>{GEO_TABLE_SPECS[id].button}</button>)}
     </div>
     {detail !== "visits" && !short ? <p className="pw-summary-description">Paths, points and the events table load for windows of {MAX_TRACK_DAYS} days or less.</p> : null}
-    {detail === "visits" && <GeoGrid label="visits in scope" fileName={`visits-${scope.start}-${scope.end}.csv`} rows={rows} columns={visitColumns}
-      selectedId={selection?.kind === "visit" ? selection.id : null} onSelect={row => setSelection({ kind: "visit", id: row.id })} />}
-    {detail === "activities" && short && <GeoGrid label="activities in this window" fileName={`activities-${scope.start}-${scope.end}.csv`} rows={allActivities} columns={activityColumns}
-      selectedId={selection?.kind === "activity" ? selection.id : null} onSelect={row => setSelection({ kind: "activity", id: row.id })} />}
-    {detail === "paths" && short && <GeoGrid label="paths in this window" fileName={`paths-${scope.start}-${scope.end}.csv`} rows={allPaths} columns={pathColumns}
-      selectedId={selection?.kind === "path" ? selection.id : null} onSelect={row => setSelection({ kind: "path", id: row.id })} />}
-    {detail === "points" && short && <GeoGrid label={hideNoise ? "points in this window (noise hidden)" : "points in this window"} fileName={`points-${scope.start}-${scope.end}.csv`} rows={shownPoints} columns={pointColumns}
-      selectedId={selection?.kind === "point" ? selection.id : null} onSelect={row => setSelection({ kind: "point", id: row.id })} />}
-    {detail === "events" && short && <>
-      <div className="pw-geo-controls" role="group" aria-label="Kinds of event shown">Show
-        {EVENT_KINDS.map(([kind, label]) => <label key={kind} className="pw-geo-check"><input type="checkbox" checked={kinds[kind]} onChange={() => set({ kinds: { ...kinds, [kind]: !kinds[kind] } })} />{label}</label>)}
-      </div>
-      <GeoGrid label="events in this window, in time order" fileName={`events-${scope.start}-${scope.end}.csv`} rows={shownEvents} columns={eventColumns} />
-    </>}
+    {detail === "events" && short && <div className="pw-geo-controls" role="group" aria-label="Kinds of event shown">Show
+      {EVENT_KINDS.map(([kind, label]) => <label key={kind} className="pw-geo-check"><input type="checkbox" checked={kinds[kind]} onChange={() => set({ kinds: { ...kinds, [kind]: !kinds[kind] } })} />{label}</label>)}
+    </div>}
+    <GeoSpecTable table={detail} sha={sha} scope={scope} view={view} set={set} selectable showError={false} />
   </div>;
 }
 
@@ -248,10 +161,6 @@ export function GeoModule() {
   const placeNames = useMemo(() => new Map((choices.data ?? []).map(c => [c.loc_key, c.address ?? c.google_place_name ?? c.loc_key])), [choices.data]);
   const queryA = useGeoQuery(sha, scopeA ? toApiScope(scopeA) : null);
   const queryB = useGeoQuery(sha, scopeB && tab === "charts" ? toApiScope(scopeB, { limit: 1 }) : null);
-  const overnights = useGeoQuery(sha, scopeA && tab === "overnights" ? toApiScope(scopeA, { overnight_only: true, limit: 5000 }) : null);
-  const late = useGeoQuery(sha, scopeA && tab === "late" ? toApiScope(scopeA, { late_only: true, limit: 5000 }) : null);
-  const locations = useGeoLocations(sha, "visits");
-  const review = useGeoPart<Array<{ id: string; rule: string; start_et: string; end_et: string; duration_hm: string; detail?: unknown; path?: string | null; activity?: string | null }>>(sha, "review", tab === "review");
   const dual = useGeoPart<Record<string, number>>(sha, "dual-device", tab === "dual");
   const gaps = useGeoPart<GeoGap[]>(sha, "gaps?which=all&limit=5000", tab === "anomalies");
   const twins = useGeoPart<GeoTwin[]>(sha, "twins?limit=5000", tab === "anomalies");
@@ -260,7 +169,15 @@ export function GeoModule() {
   if (sources.error || summary.error) return <SummaryState title="Geo database unavailable" error>{geoErrorText(sources.error || summary.error)}</SummaryState>;
   if (!sha || !s || !scopeA) return <SummaryState title="No geo export loaded">No location export has been loaded into the geo database.</SummaryState>;
   const a = queryA.data;
-  const places: PlaceRow[] = (a?.top_places ?? []).map(p => ({ ...p, id: p.loc_key }));
+  const spec = GEO_TAB_SPECS.find(t => t.id === tab) ?? GEO_TAB_SPECS[0];
+  /** Follow a finding: one change of view opens its day on the map with the record selected and every event listed. */
+  const followRow = (r: Record<string, unknown>) => {
+    const start = String(r.start_et ?? ""), end = String(r.end_et || r.start_et || "");
+    set({ follow: { title: `${String(r.rule ?? "").replaceAll("_", " ").toLowerCase()} · ${start} – ${end} ET`, backTab: tab, backStart: scopeA.start, backEnd: scopeA.end },
+      selection: r.path ? { kind: "path", id: String(r.path) } : r.activity ? { kind: "activity", id: String(r.activity) } : null,
+      layers: { ...layers, paths: true, activities: true, points: true },
+      scope: { ...scopeA, start: start.slice(0, 10), end: end.slice(0, 10) }, tab: "map", table: "events" });
+  };
   return <div className="pw-module-content pw-geo-module">
     <header className="pw-geo-head">
       <div className="pw-geo-head-title"><strong>{s.subject ?? "Unknown subject"}</strong><span>{s.first_et.slice(0, 10)} to {s.last_et.slice(0, 10)} · Eastern time</span></div>
@@ -285,16 +202,12 @@ export function GeoModule() {
     {scopeB && <GeoScopeBar label="Scope B (compared on the charts)" scope={scopeB} onChange={next => write("gb_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} />}
     {queryA.error ? <SummaryState title="Scope read failed" error>{geoErrorText(queryA.error)}</SummaryState> : null}
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Geo Data view">
-      {GEO_TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => set({ tab: id })}>{label}</button>)}
+      {GEO_TAB_SPECS.map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })}>{t.label}</button>)}
     </div>
     {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} view={view} set={set}
       onBack={() => { if (follow) set({ scope: { ...scopeA, start: follow.backStart || scopeA.start, end: follow.backEnd || scopeA.end }, tab: follow.backTab, table: "visits", selection: null, follow: null }); }} />}
-    {tab === "visits" && <GeoGrid label="visits in scope" fileName={`visits-${scopeA.start}-${scopeA.end}.csv`} rows={a?.rows ?? []} columns={visitColumns} height={620} />}
-    {tab === "places" && <GeoGrid label="places in scope (top 50 by visits)" fileName={`places-${scopeA.start}-${scopeA.end}.csv`} rows={places} columns={placeColumns} height={620} />}
-    {tab === "overnights" && (overnights.error ? <SummaryState title="Read failed" error>{geoErrorText(overnights.error)}</SummaryState>
-      : <GeoGrid label="overnight visits in scope" fileName="overnights.csv" rows={overnights.data?.rows ?? []} columns={visitColumns} height={620} />)}
-    {tab === "late" && (late.error ? <SummaryState title="Read failed" error>{geoErrorText(late.error)}</SummaryState>
-      : <GeoGrid label="late-night visits in scope (starting 23:00–04:59 ET)" fileName="late-night.csv" rows={late.data?.rows ?? []} columns={visitColumns} height={620} />)}
+    {spec.render === "table" && <>{"note" in spec ? <p className="pw-summary-description">{spec.note}</p> : null}
+      <GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={620} onRow={"rowAction" in spec ? followRow : undefined} /></>}
     {tab === "charts" && (a ? <Suspense fallback={<p className="pw-summary-description">Loading charts…</p>}>
         <GeoScopeCharts a={a} b={scopeB ? queryB.data : undefined} labelA={`Scope A: ${describeScope(scopeA, placeNames)}`} labelB={scopeB ? `Scope B: ${describeScope(scopeB, placeNames)}` : undefined} />
       </Suspense> : <p className="pw-summary-description">Reading the scope…</p>)}
@@ -303,21 +216,6 @@ export function GeoModule() {
         <GeoAnomalyCharts query={a} gaps={gaps.data.filter(g => g.gap_start_et.slice(0, 10) >= scopeA.start && g.gap_start_et.slice(0, 10) <= scopeA.end)}
           twins={twins.data.filter(t => t.time_et.slice(0, 10) >= scopeA.start && t.time_et.slice(0, 10) <= scopeA.end)} />
       </Suspense> : <p className="pw-summary-description">Reading gaps and twin fixes…</p>)}
-    {tab === "locations" && <><p className="pw-summary-description">Every visited location over the whole record (stored table geo_location_stats); the scope bar does not filter this table.</p>
-      {locations.error ? <SummaryState title="Read failed" error>{geoErrorText(locations.error)}</SummaryState>
-        : <GeoGrid label="visited locations, whole record" fileName="visited-locations.csv" rows={locations.data ?? []} columns={locationColumns} height={620} />}</>}
-    {tab === "review" && (review.error ? <SummaryState title="Read failed" error>{geoErrorText(review.error)}</SummaryState>
-      : <><p className="pw-summary-description">Click a finding to open that day on the map with the record selected and everything around it listed.</p>
-      <GeoGrid label="open review findings" fileName="review.csv" rows={review.data ?? []} height={620}
-        onSelect={r => {
-          set({ follow: { title: `${r.rule.replaceAll("_", " ").toLowerCase()} · ${r.start_et} – ${r.end_et} ET`, backTab: "review", backStart: scopeA.start, backEnd: scopeA.end },
-            selection: r.path ? { kind: "path", id: r.path } : r.activity ? { kind: "activity", id: r.activity } : null,
-            layers: { ...layers, paths: true, activities: true, points: true },
-            scope: { ...scopeA, start: r.start_et.slice(0, 10), end: (r.end_et || r.start_et).slice(0, 10) }, tab: "map", table: "events" });
-        }} columns={[
-        { id: "rule", title: "Rule", width: 200, value: r => r.rule }, { id: "start", title: "Start (ET)", width: 160, value: r => r.start_et },
-        { id: "end", title: "End (ET)", width: 160, value: r => r.end_et }, { id: "dur", title: "Duration", width: 90, value: r => r.duration_hm },
-        { id: "detail", title: "Detail", width: 400, grow: 1, value: r => r.detail ? JSON.stringify(r.detail) : "" }]} /></>)}
     {tab === "dual" && (dual.error ? <SummaryState title="Read failed" error>{geoErrorText(dual.error)}</SummaryState>
       : dual.data ? <div><p className="pw-status">DRAFT — candidate signals, not findings. The dual-device logic is not settled.</p>
         <SummaryFields fields={Object.entries(dual.data).map(([k, v]) => [k.replaceAll("_", " "), String(v)] as [string, string])} /></div>

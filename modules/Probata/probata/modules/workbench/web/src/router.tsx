@@ -1,6 +1,7 @@
 // Byline: Codex · GPT-5.6-Sol · 2026-08-30
 // Byline: Claude Code · Sonnet · 2026-10-02 (desktop and /m mobile shells as sibling layouts)
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-02 (desktop /conversations route)
+// Byline: Claude Code · Fable 5.2 · 2026-11-10 (/workspace validates the Geo Data view keys in its search)
 import {
   createRootRoute,
   createRoute,
