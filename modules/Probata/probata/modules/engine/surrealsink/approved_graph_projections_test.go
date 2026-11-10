@@ -108,7 +108,7 @@ func (f *projectionRPCFixture) serve(w http.ResponseWriter, r *http.Request) {
 func projectionFixture(t *testing.T, fixture *projectionRPCFixture) (*ApprovedClaimsSink, func()) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(fixture.serve))
-	client, err := NewAnalysis(Config{URL: server.URL, Namespace: "fct", Database: "analysis", AuthLevel: "database", User: "test", Password: "test"})
+	client, err := NewAnalysis(Config{URL: server.URL, Namespace: "propria", Database: "platform", AuthLevel: "database", User: "test", Password: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}

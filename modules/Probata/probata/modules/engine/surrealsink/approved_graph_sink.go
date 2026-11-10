@@ -15,7 +15,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/extraction/flow"
 )
 
-// ApprovedClaimsSink projects exact cited assertions through the existing fct/analysis client.
+// ApprovedClaimsSink projects exact cited assertions through the existing propria/platform client.
 type ApprovedClaimsSink struct {
 	Client           *Client
 	AccessPolicyID   string
@@ -51,7 +51,7 @@ func hashApprovedNodeKeys(keys []approvedNodeKey) string {
 
 // ApplyApprovedClaims writes bounded, immutable typed nodes and source-version relations.
 // Inputs: claims from approvedgraph.BuildClaims. Outputs: error after readback.
-// Effects: idempotent fct/analysis writes; pick only after exact owner receipt resolution.
+// Effects: idempotent propria/platform writes; pick only after exact owner receipt resolution.
 func (s *ApprovedClaimsSink) ApplyApprovedClaims(ctx context.Context, claims []approvedgraph.Claim) error {
 	if s == nil || s.Client == nil || !graphIdentifier(s.AccessPolicyID) || !graphIdentifier(s.CreatedByService) || len(claims) == 0 || len(claims) > 7000 {
 		return errors.New("approved graph: explicit sink and bounded nonempty claims required")

@@ -99,7 +99,7 @@ func decodeProjectionCursor(scope ApprovedProjectionScope, policy string) (strin
 
 // ListApprovedProjections lists completed checkpoints and bounded original-source pins.
 // Inputs: canonical case, limit and cursor; sink policy is server configured. Outputs: descriptor page.
-// Effects: read-only fct/analysis metadata queries; choose before a user selects an exact query scope.
+// Effects: read-only propria/platform metadata queries; choose before a user selects an exact query scope.
 func (s *ApprovedClaimsSink) ListApprovedProjections(ctx context.Context, scope ApprovedProjectionScope) (ApprovedProjectionPage, error) {
 	if !caseidentity.AdmittedIdentity(scope.MatterID, scope.CourtCaseID) {
 		return ApprovedProjectionPage{}, fmt.Errorf("%w: canonical case required", ErrApprovedProjectionInput)

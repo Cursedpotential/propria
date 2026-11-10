@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// AnalysisConfigFromEnv loads explicit fct/analysis DATABASE credentials from mounted files.
+// AnalysisConfigFromEnv loads explicit propria/platform DATABASE credentials from mounted files.
 // Inputs are ANALYSIS_SURREAL_URL/NAMESPACE/DATABASE/AUTH_LEVEL/USER_FILE/PASSWORD_FILE.
 // Output is existing Client configuration; effects only read mounted secret files.
 // Pick for analytical projection; no case defaults, root login or ambient identity is accepted.
@@ -33,8 +33,9 @@ func AnalysisConfigFromEnv() (Config, error) {
 }
 
 func validateAnalysisConfig(c Config) error {
-	if c.Validate() != nil || c.Namespace != "fct" || c.Database != "analysis" || c.AuthLevel != "database" {
-		return errors.New("explicit fct/analysis DATABASE identity required")
+	// propria/platform per the owner's 2026-11-09 layout; fct retired 2026-11-10.
+	if c.Validate() != nil || c.Namespace != "propria" || c.Database != "platform" || c.AuthLevel != "database" {
+		return errors.New("explicit propria/platform DATABASE identity required")
 	}
 	u, e := url.Parse(c.URL)
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {

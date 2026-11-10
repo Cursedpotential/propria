@@ -15,11 +15,11 @@ var approvedClaimFields = map[string]string{
 }
 
 // ApprovedGraphSchema generates the smallest additive typed Surreal schema for owner-approved assertions.
-// Inputs: none. Outputs: reviewable fct/analysis DDL text. Effects: none.
+// Inputs: none. Outputs: reviewable propria/platform DDL text. Effects: none.
 // Pick only after checking existing table metadata; application requires a separate owner-controlled release.
 func ApprovedGraphSchema() string {
 	var out strings.Builder
-	out.WriteString("-- Byline: Codex · GPT-6 · 2026-10-07\n-- Additive fct/analysis approved assertion schema; review before applying.\n")
+	out.WriteString("-- Byline: Codex · GPT-6 · 2026-10-07\n-- Additive propria/platform approved assertion schema; review before applying.\n")
 	for _, table := range []string{"ctx_entity_mention", "ctx_statement", "ctx_event_account"} {
 		fmt.Fprintf(&out, "DEFINE TABLE IF NOT EXISTS %s TYPE NORMAL SCHEMAFULL PERMISSIONS NONE;\n", table)
 		fields := graphFields("ctx_statement")

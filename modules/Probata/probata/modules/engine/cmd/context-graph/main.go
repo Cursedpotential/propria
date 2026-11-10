@@ -1,6 +1,6 @@
 // Byline: Codex | GPT-6.1-sol | 2026-10-07
 //
-// Command context-graph projects and reads retained real extraction bundles in fct/analysis.
+// Command context-graph projects and reads retained real extraction bundles in propria/platform.
 // Inputs are an explicit private bundle and mounted ANALYSIS_SURREAL credentials,
 // except approved-schema, which emits canonical SQL without either input or network.
 // Outputs are schema text or reference-only checkpoints; effects are limited to the

@@ -93,7 +93,7 @@ func newTestClient(t *testing.T) (*Client, *fakeSurreal) {
 	fake := &fakeSurreal{}
 	server := httptest.NewServer(http.HandlerFunc(fake.handler))
 	t.Cleanup(server.Close)
-	client, err := New(Config{URL: server.URL, Namespace: "fct", Database: "case", User: "proffer_conversations", Password: "p", AuthLevel: "database", CaseRef: "current"}, nil)
+	client, err := New(Config{URL: server.URL, Namespace: "propria", Database: "platform", User: "proffer_conversations", Password: "p", AuthLevel: "database", CaseRef: "current"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,8 +107,8 @@ func TestClientSendsCredentialsNamespaceAndVariables(t *testing.T) {
 	if err := client.UpsertThread(context.Background(), Thread{ID: "t1", MatterID: "m", ExportKey: "e", Conv: "c", MessageCount: 2, SentAt: now, SentBy: "owner", SendRequestID: "r"}); err != nil {
 		t.Fatal(err)
 	}
-	if fake.user != "proffer_conversations" || fake.headers.Get("surreal-ns") != "fct" || fake.headers.Get("surreal-db") != "case" ||
-		fake.headers.Get("surreal-auth-ns") != "fct" || fake.headers.Get("surreal-auth-db") != "case" {
+	if fake.user != "proffer_conversations" || fake.headers.Get("surreal-ns") != "propria" || fake.headers.Get("surreal-db") != "platform" ||
+		fake.headers.Get("surreal-auth-ns") != "propria" || fake.headers.Get("surreal-auth-db") != "platform" {
 		t.Fatalf("user = %q, headers = %v", fake.user, fake.headers)
 	}
 	if !strings.Contains(fake.queries[0], "UPSERT type::record('"+TableThread+"', $t.id)") {
@@ -153,7 +153,7 @@ func TestFailedStatementIsAnError(t *testing.T) {
 
 // TestConfigRefusesIncompleteOrUnsafeSettings proves the boot checks.
 func TestConfigRefusesIncompleteOrUnsafeSettings(t *testing.T) {
-	good := Config{URL: "http://x", Namespace: "fct", Database: "case", User: "u", Password: "p", AuthLevel: "database"}
+	good := Config{URL: "http://x", Namespace: "propria", Database: "platform", User: "u", Password: "p", AuthLevel: "database"}
 	if err := good.Validate(); err != nil {
 		t.Fatal(err)
 	}

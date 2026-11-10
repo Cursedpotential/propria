@@ -26,7 +26,7 @@ func contextGraphFormatInput(t *testing.T) (ContextGraphActivities, ContextGraph
 		t.Fatal(e)
 	}
 	scope := surrealsink.ContextGraphScope{MatterID: caseidentity.AuthoritativeMatterID, CaseID: caseidentity.AuthoritativeCourtCaseID, AccessPolicyID: "format-policy", CreatedByService: "format-service"}
-	a, e := NewContextGraphActivities(ContextGraphActivityConfig{Root: root, Scope: scope, Surreal: surrealsink.Config{URL: "http://127.0.0.1:1", Namespace: "fct", Database: "analysis", AuthLevel: "database", User: "format-user", Password: "format-password"}})
+	a, e := NewContextGraphActivities(ContextGraphActivityConfig{Root: root, Scope: scope, Surreal: surrealsink.Config{URL: "http://127.0.0.1:1", Namespace: "propria", Database: "platform", AuthLevel: "database", User: "format-user", Password: "format-password"}})
 	if e != nil {
 		t.Fatal(e)
 	}

@@ -28,7 +28,7 @@ func TestContextGraphPreflightMatchesActualRPCSerialization(t *testing.T) {
 		w.WriteHeader(400)
 	}))
 	defer server.Close()
-	client, e := NewAnalysis(Config{URL: server.URL, Namespace: "fct", Database: "analysis", AuthLevel: "database", User: "format-user", Password: "format-password"})
+	client, e := NewAnalysis(Config{URL: server.URL, Namespace: "propria", Database: "platform", AuthLevel: "database", User: "format-user", Password: "format-password"})
 	if e != nil {
 		t.Fatal(e)
 	}

@@ -113,7 +113,7 @@ func newSender(t *testing.T, conversations service.ConversationStore) (Conversat
 	recorder := &surrealRecorder{}
 	server := httptest.NewServer(http.HandlerFunc(recorder.serve))
 	t.Cleanup(server.Close)
-	client, err := surrealsink.New(surrealsink.Config{URL: server.URL, Namespace: "fct", Database: "case", User: "u", Password: "p", AuthLevel: "database", CaseRef: "current"}, nil)
+	client, err := surrealsink.New(surrealsink.Config{URL: server.URL, Namespace: "propria", Database: "platform", User: "u", Password: "p", AuthLevel: "database", CaseRef: "current"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

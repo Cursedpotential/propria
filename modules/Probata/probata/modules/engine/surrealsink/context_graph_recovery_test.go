@@ -37,7 +37,7 @@ func newRecoveryRPC(t *testing.T) (*Client, *recoveryRPC) {
 	f := &recoveryRPC{t: t, rows: map[string]map[string][]graphRow{}}
 	srv := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
-	c, err := NewAnalysis(Config{URL: srv.URL, Namespace: "fct", Database: "analysis", AuthLevel: "database", User: "synthetic", Password: "synthetic"})
+	c, err := NewAnalysis(Config{URL: srv.URL, Namespace: "propria", Database: "platform", AuthLevel: "database", User: "synthetic", Password: "synthetic"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func (f *recoveryRPC) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	u, p, ok := r.BasicAuth()
-	if r.Method != "POST" || r.URL.Path != "/rpc" || !ok || u != "synthetic" || p != "synthetic" || r.Header.Get("surreal-ns") != "fct" || r.Header.Get("surreal-db") != "analysis" || r.Header.Get("surreal-auth-ns") != "fct" || r.Header.Get("surreal-auth-db") != "analysis" {
+	if r.Method != "POST" || r.URL.Path != "/rpc" || !ok || u != "synthetic" || p != "synthetic" || r.Header.Get("surreal-ns") != "propria" || r.Header.Get("surreal-db") != "platform" || r.Header.Get("surreal-auth-ns") != "propria" || r.Header.Get("surreal-auth-db") != "platform" {
 		f.t.Error("incorrect HTTP or database-auth boundary")
 		w.WriteHeader(400)
 		return

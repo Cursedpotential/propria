@@ -68,7 +68,7 @@ func graphFields(kind string) map[string]string {
 // MinimalContextGraphSchema generates additive DDL for exactly the bundle's supported families.
 // Input is a validated real-output bundle; output is schema text with no body or I/O.
 // Effects are none: the root operator reviews/applies it after target metadata checks.
-// Pick for absent fct/analysis tables; it never overwrites existing definitions or creates users/databases.
+// Pick for absent propria/platform tables; it never overwrites existing definitions or creates users/databases.
 func MinimalContextGraphSchema(b ContextGraphBundle) (string, error) {
 	if e := b.Validate(); e != nil {
 		return "", e

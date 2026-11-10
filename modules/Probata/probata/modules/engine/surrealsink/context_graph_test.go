@@ -95,14 +95,14 @@ func TestMinimalGraphSchemaContainsOnlyUsedFamilies(t *testing.T) {
 // local HTTP only, with no graph corpus, SQL engine or live-database proof.
 func TestAnalysisTargetAdmissionAndErrorSanitation(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("surreal-db") != "analysis" || r.Header.Get("surreal-auth-db") != "analysis" {
+		if r.Header.Get("surreal-db") != "platform" || r.Header.Get("surreal-auth-db") != "platform" {
 			t.Error("analysis database identity missing")
 		}
 		w.WriteHeader(500)
 		_, _ = w.Write([]byte("private-case-body must never escape"))
 	}))
 	defer server.Close()
-	cfg := Config{URL: server.URL, Namespace: "fct", Database: "analysis", AuthLevel: "database", User: "format-user", Password: "format-password"}
+	cfg := Config{URL: server.URL, Namespace: "propria", Database: "platform", AuthLevel: "database", User: "format-user", Password: "format-password"}
 	client, e := NewAnalysis(cfg)
 	if e != nil {
 		t.Fatal(e)
@@ -115,7 +115,7 @@ func TestAnalysisTargetAdmissionAndErrorSanitation(t *testing.T) {
 	if _, e := NewAnalysis(cfg); e == nil {
 		t.Fatal("case fallback accepted")
 	}
-	cfg.Database = "analysis"
+	cfg.Database = "platform"
 	cfg.AuthLevel = "root"
 	if _, e := NewAnalysis(cfg); e == nil {
 		t.Fatal("root identity accepted")
@@ -137,7 +137,7 @@ func TestGraphMetadataFailsBeforeWrites(t *testing.T) {
 		_, _ = w.Write([]byte(`{"result":[{"status":"OK","result":{"tables":{}}}]}`))
 	}))
 	defer server.Close()
-	client, e := NewAnalysis(Config{URL: server.URL, Namespace: "fct", Database: "analysis", AuthLevel: "database", User: "format-user", Password: "format-password"})
+	client, e := NewAnalysis(Config{URL: server.URL, Namespace: "propria", Database: "platform", AuthLevel: "database", User: "format-user", Password: "format-password"})
 	if e != nil {
 		t.Fatal(e)
 	}

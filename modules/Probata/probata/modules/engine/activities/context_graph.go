@@ -39,7 +39,7 @@ type ContextGraphActivityConfig struct {
 	Surreal surrealsink.Config
 }
 
-// ContextGraphActivities projects or traverses retained bundles in fct/analysis only.
+// ContextGraphActivities projects or traverses retained bundles in propria/platform only.
 // Inputs are sealed references and hashes; outputs are reference-only receipts.
 // Effects are scoped graph writes or private readback artifacts; pick downstream
 // of ingestion/extraction, never as an ingestion, model or schema Activity.
@@ -72,7 +72,7 @@ func NewContextGraphActivities(cfg ContextGraphActivityConfig) (ContextGraphActi
 // Inputs: ANALYSIS_GRAPH_ROOT points to an existing private RW mount; managed scope
 // uses ANALYSIS_GRAPH_MATTER_ID, ANALYSIS_GRAPH_CASE_ID, ANALYSIS_GRAPH_ACCESS_POLICY_ID,
 // ANALYSIS_GRAPH_CREATED_BY_SERVICE. Surreal uses ANALYSIS_SURREAL_URL, explicit
-// ANALYSIS_SURREAL_NAMESPACE=fct, ANALYSIS_SURREAL_DATABASE=analysis,
+// ANALYSIS_SURREAL_NAMESPACE=propria, ANALYSIS_SURREAL_DATABASE=platform,
 // ANALYSIS_SURREAL_AUTH_LEVEL=database, ANALYSIS_SURREAL_USER_FILE and
 // ANALYSIS_SURREAL_PASSWORD_FILE (existing mounted credential files, never values).
 // Output is the Activity group; effects read metadata/secrets only. Pick at worker
