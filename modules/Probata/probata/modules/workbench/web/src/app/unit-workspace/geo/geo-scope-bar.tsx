@@ -66,10 +66,9 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
     {scope.locKeys.length > 0 && <div className="pw-geo-scope-picked">{scope.locKeys.map(key => { const c = byKey.get(key); return <span className="pw-geo-chip" key={key} title={c?.google_place_name ?? undefined}><span>{c?.address ?? c?.google_place_name ?? key}</span>
       <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}</div>}
     <div className="pw-geo-scope-checks">
-      {extra}
-      <div className="pw-geo-checkgroup" role="group" aria-label="Only these visits"><span>Only</span>
+      <div className="pw-geo-checkline">
+        {extra}
         <label className="pw-geo-check"><input type="checkbox" checked={scope.overnightOnly} onChange={() => set({ overnightOnly: !scope.overnightOnly })} />overnights</label>
-        <label className="pw-geo-check"><input type="checkbox" checked={scope.lateOnly} onChange={() => set({ lateOnly: !scope.lateOnly })} />late nights</label>
       </div>
       <button type="button" className="pw-button pw-geo-scope-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Fewer options ▴" : `More options${active ? ` (${active} on)` : ""} ▾`}</button>
@@ -120,6 +119,10 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
           <label>From <input type="number" min={0} placeholder="0" value={scope.minMin ?? ""} onChange={e => set({ minMin: e.target.value === "" ? null : Number(e.target.value) })} /></label>
           <label>to <input type="number" min={0} placeholder="any" value={scope.maxMin ?? ""} onChange={e => set({ maxMin: e.target.value === "" ? null : Number(e.target.value) })} /></label>
         </div>
+      </div>
+      <div className="pw-geo-scope-group">
+        <span className="pw-geo-scope-label">Night filters</span>
+        <label className="pw-geo-check"><input type="checkbox" checked={scope.lateOnly} onChange={() => set({ lateOnly: !scope.lateOnly })} />late nights only</label>
       </div>
       <div className="pw-geo-scope-group pw-geo-scope-group--end">
         <button type="button" className="pw-button" disabled={!active} onClick={clear}>Clear filters</button>
