@@ -20,8 +20,9 @@ type MLMap = import("maplibre-gl").Map;
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 const raster = (path: string) => ({ type: "raster" as const, tiles: [`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256, maxzoom: 19,
   attribution: "Imagery and labels © Esri and its data providers" });
-/* Streets (owner 2026-11-10 12:36: "road names and roof tops"): Carto Voyager names every road and draws building
- * footprints. Satellite: Esri World Imagery (real rooftops) with Esri's road and place-name overlays on top. */
+/* Owner 2026-11-10 12:36: "road names and roof tops". OpenStreetMap and Esri streets name every road; Satellite is Esri
+ * World Imagery (real rooftops) with Esri's road and place-name overlays on top. Carto Voyager drew grey blocks on the
+ * owner's phone and was dropped, with plain satellite and topographic (owner 13:01). */
 const GLYPHS = "https://tiles.basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf";
 /** A one-layer raster style (the glyphs are for our own count labels drawn on top). */
 const one = (id: string, source: import("maplibre-gl").RasterSourceSpecification): import("maplibre-gl").StyleSpecification =>
@@ -29,13 +30,10 @@ const one = (id: string, source: import("maplibre-gl").RasterSourceSpecification
 const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecification> = {
   "carto-dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   "carto-light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-  streets: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
   satellite: { version: 8, glyphs: GLYPHS,
     sources: { imagery: raster("World_Imagery"), roads: raster("Reference/World_Transportation"), names: raster("Reference/World_Boundaries_and_Places") },
     layers: [{ id: "imagery", type: "raster", source: "imagery" }, { id: "roads", type: "raster", source: "roads" }, { id: "names", type: "raster", source: "names" }] },
-  "satellite-plain": one("imagery", raster("World_Imagery")),
   "esri-streets": one("streets", raster("World_Street_Map")),
-  topo: one("topo", raster("World_Topo_Map")),
   osm: one("osm", { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap contributors" }),
 };
 
@@ -193,16 +191,23 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     const map = mapRef.current;
     if (!map || state !== "ready" || appliedBasemap.current === basemap) return;
     appliedBasemap.current = basemap;
-    // A full replace, not a diff: a diff between a vector style and a raster one left the old basemap on screen.
-    map.setStyle(BASEMAPS[basemap], { diff: false });
+    // The data layers go back once the replaced style is in. style.load is the signal; idle and a short timer are
+    // fallbacks, because a listener cleanup or a missed event left the map with a new basemap and no data (2026-11-10).
+    let restored = false;
     const restore = () => {
-      if (!map.isStyleLoaded()) return;
-      map.off("styledata", restore);
-      if (!map.getSource("geo-visits")) addData(map);
+      if (restored || mapRef.current !== map) return;
+      try {
+        if (!map.getSource("geo-visits")) addData(map);
+      } catch (error) { map.getContainer().dataset.geoLayers = `waiting: ${error instanceof Error ? error.message : String(error)}`; return; }
+      restored = true;
+      map.off("style.load", restore); map.off("idle", restore);
+      map.getContainer().dataset.geoLayers = map.getLayer("geo-visit-dots") ? "present" : "missing";
       setStyleTick(t => t + 1);
     };
-    map.on("styledata", restore);
-    return () => { map.off("styledata", restore); };
+    map.on("style.load", restore); map.on("idle", restore);
+    for (const ms of [800, 2000, 5000]) window.setTimeout(restore, ms);
+    // A full replace, not a diff: a diff between a vector style and a raster one left the old basemap on screen.
+    map.setStyle(BASEMAPS[basemap], { diff: false });
   }, [basemap, state]);
 
   // Push data into the sources.

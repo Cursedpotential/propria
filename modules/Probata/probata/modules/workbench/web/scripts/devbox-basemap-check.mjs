@@ -48,9 +48,10 @@ try {
     s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; })()`);
   await sleep(6000);
   const after = requests.slice(before).filter(r => r.includes(expect));
-  const layers = await evaluate(`document.querySelectorAll('.pw-geo-map canvas').length`);
-  failed = state !== "ready" || after.length === 0;
-  console.log(JSON.stringify({ mapState: state, selected, expected: expect, styleRequestsAfterChange: after.length, sample: after.slice(0, 2), canvases: layers, errors: errors.slice(0, 5) }));
+  const layers = await evaluate(`document.querySelector('.pw-geo-map-canvas')?.dataset.geoLayers ?? document.querySelector('[data-geo-layers]')?.dataset.geoLayers ?? 'not reported'`);
+  if (process.env.DEBUG_MAP) console.log(await evaluate("JSON.stringify([...document.querySelectorAll('.pw-geo-map-canvas')].map(e => [e.className, e.getAttribute('data-geo-layers'), e.childElementCount]))"));
+  failed = state !== "ready" || after.length === 0 || layers !== "present";
+  console.log(JSON.stringify({ mapState: state, selected, expected: expect, styleRequestsAfterChange: after.length, sample: after.slice(0, 2), dataLayersAfterChange: layers, errors: errors.slice(0, 5) }));
   ws.close();
 } catch (error) {
   console.log(JSON.stringify({ error: String(error) }));

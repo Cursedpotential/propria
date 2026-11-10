@@ -55,6 +55,7 @@ DEFINE FIELD IF NOT EXISTS points           ON geo_event TYPE option<int> COMMEN
 DEFINE FIELD IF NOT EXISTS at_home          ON geo_event TYPE option<bool>;
 DEFINE FIELD IF NOT EXISTS home_address     ON geo_event TYPE option<string> COMMENT 'Home base in effect that day';
 DEFINE FIELD IF NOT EXISTS home_distance_mi ON geo_event TYPE option<float>;
+DEFINE FIELD IF NOT EXISTS home_unknown     ON geo_event TYPE option<bool> COMMENT 'Visit on a day with no dated home base on file';
 DEFINE FIELD IF NOT EXISTS night_event      ON geo_event TYPE option<bool>;
 DEFINE FIELD IF NOT EXISTS overnight        ON geo_event TYPE option<bool>;
 DEFINE FIELD IF NOT EXISTS late_night       ON geo_event TYPE option<bool>;
@@ -91,7 +92,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_events($src: record<geo_source>, $from: 
             of.semantic_type AS type, of.visit_probability AS probability,
             place_name, address, map_link, google_place_name AS google_place, google_address, google_place_url,
             of.location.coordinates[1] AS lat, of.location.coordinates[0] AS lng,
-            at_home, home.address AS home_address, home_distance_mi,
+            at_home, home.address AS home_address, home_distance_mi, home_unknown,
             night_event, overnight, late_night, late_start,
             next_event, gap_to_next_s, gap_to_next_hm
         FROM geo_visit_d WHERE source = $src AND of.start_utc >= $from AND of.start_utc < $to;
