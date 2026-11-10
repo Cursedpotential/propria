@@ -24,7 +24,7 @@ last() { python3 -c 'import json,sys; r=json.load(sys.stdin); r=r if isinstance(
 echo "start $(date -Is)"
 for s in $(echo 'SELECT VALUE record::id(id) FROM geo_source;' | sql | grep -oE '[0-9a-f]{64}' | sort -u); do
   src="type::record('geo_source', '$s')"
-  span=$(echo "RETURN [time::format(math::min((SELECT VALUE time_utc FROM geo_point WHERE source = $src)), '%Y-%m'), time::format(math::max((SELECT VALUE time_utc FROM geo_point WHERE source = $src)), '%Y-%m')];" | sql | python3 -c 'import json,sys; r=json.load(sys.stdin)[-1]["result"]; print(r[0], r[1])')
+  span=$(echo "RETURN [time::format((SELECT VALUE time_utc FROM geo_point WHERE source = $src ORDER BY time_utc ASC LIMIT 1)[0], '%Y-%m'), time::format((SELECT VALUE time_utc FROM geo_point WHERE source = $src ORDER BY time_utc DESC LIMIT 1)[0], '%Y-%m')];" | sql | python3 -c 'import json,sys,re; r=json.load(sys.stdin)[-1]["result"]; assert all(re.fullmatch(r"[0-9]{4}-[0-9]{2}", x) for x in r), r; print(r[0], r[1])')
   read -r m0 m1 <<<"$span"
   m="$m0"
   while [[ "$m" < "$m1" || "$m" == "$m1" ]]; do
