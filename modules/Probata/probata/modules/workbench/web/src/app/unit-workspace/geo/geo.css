@@ -139,6 +139,7 @@
   .pw-geo-scope .pw-geo-checkline .pw-geo-check input { width: 14px; height: 14px; margin: 0; }
   .pw-geo-scope-more { margin: 4px 0 0; width: 100%; min-height: 34px; }
   .pw-geo-scope input[type="date"], .pw-geo-scope input[type="search"], .pw-geo-scope select { height: 36px; }
+  .pw-geo-scope input[type="date"] { height: 34px; padding: 0 6px; font-size: 13px; }
   .pw-geo-head { padding: 8px 10px; gap: 6px; }
   .pw-geo-stats { gap: 4px 12px; }
   .pw-geo-scope-panel { grid-template-columns: minmax(0, 1fr); gap: 18px; }
