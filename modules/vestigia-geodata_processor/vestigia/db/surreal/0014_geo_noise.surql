@@ -10,6 +10,10 @@
 -- Noise reasons, in priority order (one per point):
 --   duplicate          the same fix copied at an array edge (geo_point_d.duplicate_of)
 --   stay_jitter_visit  inside a top-level visit and within noise_stay_radius_m of the visit's place
+--   stay_jitter_between  between two top-level visits at the same place (within the radius of each other) and within
+--                      the radius of it: Google split one stay because the fix drifted (found at 11090 Varna St)
+--   stay_jitter_edge   outside a visit but within the radius of the place she just left or is about to arrive at
+--                      (47 of the 95 points left near Varna St in April 2024 were these)
 --   stay_jitter_cluster  every point within +-noise_stay_window_min is within noise_stay_radius_m of their median (a stay
 --                      Google did not label)
 -- Never noise: a point inside a visit but farther than dd_far_m (500 m): a DRAFT dual-device candidate, kept visible.
@@ -40,7 +44,7 @@ INSERT IGNORE INTO geo_parameter [
 ];
 
 DEFINE FIELD IF NOT EXISTS noise        ON geo_point_d TYPE option<bool> COMMENT 'Soft noise flag (hidden on the map unless shown); never deleted';
-DEFINE FIELD IF NOT EXISTS noise_reason ON geo_point_d TYPE option<string> COMMENT 'duplicate | stay_jitter_visit | stay_jitter_cluster';
+DEFINE FIELD IF NOT EXISTS noise_reason ON geo_point_d TYPE option<string> COMMENT 'duplicate | stay_jitter_visit | stay_jitter_between | stay_jitter_edge | stay_jitter_cluster';
 DEFINE FIELD IF NOT EXISTS flip         ON geo_point_d TYPE option<bool> COMMENT 'Jumps away and back at impossible speed: likely the other phone (dual-device signal, never noise)';
 DEFINE FIELD IF NOT EXISTS flip_m       ON geo_point_d TYPE option<float> COMMENT 'Metres the flip jumps from the previous fix';
 DEFINE FIELD IF NOT EXISTS stay_center  ON geo_point_d TYPE option<geometry<point>> COMMENT 'Where the stay is drawn instead of this jittering point';
@@ -79,6 +83,12 @@ DEFINE FUNCTION OVERWRITE fn::geo_detect_noise($src: record<geo_source>, $from: 
         LET $visit = (SELECT VALUE of FROM geo_visit_t:[$sha, $t - $back]..=[$sha, $t, 999999]
                       WHERE level0 = true AND end_utc >= $t ORDER BY id DESC LIMIT 1)[0];
         LET $vdist = IF $visit != NONE THEN geo::distance($loc, $visit.location) ELSE NONE END;
+        LET $pv = (SELECT VALUE of FROM geo_visit_t:[$sha, $t - $back]..=[$sha, $t, 999999] WHERE level0 = true ORDER BY id DESC LIMIT 1)[0];
+        LET $nv = (SELECT VALUE of FROM geo_visit_t:[$sha, $t]..[$sha, $t + $back] WHERE level0 = true LIMIT 1)[0];
+        LET $between = $visit = NONE AND $pv != NONE AND $nv != NONE AND geo::distance($pv.location, $nv.location) <= $r
+            AND geo::distance($loc, $pv.location) <= $r;
+        LET $edge_p = $visit = NONE AND $pv != NONE AND geo::distance($loc, $pv.location) <= $r;
+        LET $edge_n = $visit = NONE AND $nv != NONE AND geo::distance($loc, $nv.location) <= $r;
         LET $w = SELECT VALUE of.location FROM geo_point_t:[$sha, $t - $win]..=[$sha, $t + $win, 999999, 999999];
         LET $center = IF array::len($w) >= $minpts
             THEN <geometry<point>> [math::median(array::map($w, |$q| $q.coordinates[0])), math::median(array::map($w, |$q| $q.coordinates[1]))]
@@ -88,10 +98,12 @@ DEFINE FUNCTION OVERWRITE fn::geo_detect_noise($src: record<geo_source>, $from: 
         LET $cluster = $center != NONE AND math::max(array::map($w, |$q| geo::distance($q, $center))) <= $r;
         LET $reason = IF $d.duplicate_of != NONE THEN 'duplicate'
             ELSE IF $vdist != NONE AND $vdist <= $r THEN 'stay_jitter_visit'
+            ELSE IF $between THEN 'stay_jitter_between'
+            ELSE IF $edge_p OR $edge_n THEN 'stay_jitter_edge'
             ELSE IF ($vdist = NONE OR $vdist <= $far) AND $cluster THEN 'stay_jitter_cluster'
             ELSE NONE END;
         UPDATE $d SET noise = $reason != NONE, noise_reason = $reason,
-            stay_center = IF $reason = 'stay_jitter_visit' THEN $visit.location ELSE IF $reason = 'stay_jitter_cluster' THEN $center ELSE NONE END,
+            stay_center = IF $reason = 'stay_jitter_visit' THEN $visit.location ELSE IF $reason = 'stay_jitter_between' THEN $pv.location ELSE IF $reason = 'stay_jitter_edge' THEN (IF $edge_p THEN $pv.location ELSE $nv.location END) ELSE IF $reason = 'stay_jitter_cluster' THEN $center ELSE NONE END,
             twin_of = IF $twin THEN $prev ELSE NONE END, twin_m = IF $twin THEN math::fixed($pd, 1) ELSE NONE END,
             flip = $spike, flip_m = IF $spike THEN math::fixed($pd, 1) ELSE NONE END
             RETURN NONE;

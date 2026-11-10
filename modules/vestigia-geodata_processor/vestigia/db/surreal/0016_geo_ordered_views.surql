@@ -15,7 +15,7 @@ USE NS analysis DB geo;
 
 REMOVE TABLE IF EXISTS geo_view_events_ordered;
 DEFINE TABLE geo_view_events_ordered AS SELECT
-        kind AS `01_kind`, date_local AS `02_date`, weekday AS `03_weekday`, start_et AS `04_start`, end_et AS `05_end`,
+        code AS `00_code`, kind AS `01_kind`, date_local AS `02_date`, weekday AS `03_weekday`, start_et AS `04_start`, end_et AS `05_end`,
         duration_hm AS `06_duration`,
         from_place AS `07_from_place`, from_address AS `08_from_address`, from_map_link AS `09_from_map_link`,
         place_name AS `10_place`, address AS `11_address`, google_place AS `12_google_place`, map_link AS `13_map_link`,
@@ -31,6 +31,7 @@ DEFINE TABLE geo_view_events_ordered AS SELECT
 
 REMOVE TABLE IF EXISTS geo_view_visits_ordered;
 DEFINE TABLE geo_view_visits_ordered AS SELECT
+        fn::geo_code(of.start_utc, IF level0 THEN 'V' ELSE string::concat('V', <string> of.hierarchy_level) END) AS `00_code`,
         date_local AS `01_date`, weekday AS `02_weekday`, fn::geo_et(start_local) AS `03_start`, fn::geo_et(end_local) AS `04_end`,
         duration_hm AS `05_duration`,
         place_name AS `06_place`, address AS `07_address`, google_place_name AS `08_google_place`, map_link AS `09_map_link`,
