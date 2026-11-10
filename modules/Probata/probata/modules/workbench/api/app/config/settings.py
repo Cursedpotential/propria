@@ -114,6 +114,18 @@ class Settings(BaseSettings):
     litellm_base_url: str = ""
     litellm_api_key_file: str = ""
 
+    # --- Search (Find-5): the one search function over the two stores ---
+    # Vectors: the LiteLLM embedding route plus SurrealDB's fn::vector_search (namespace propria, database index).
+    # Names: the Unity Catalog table casevault.index.files, a Delta table on B2 read with the b2 key file.
+    search_embed_model: str = "embedding/nvidia/nvidia/nemotron-3-embed-1b"
+    search_surreal_url: str = ""  # e.g. http://100.91.190.107:8471
+    search_surreal_ns: str = "propria"
+    search_surreal_db: str = "index"
+    search_surreal_user: str = "root"
+    search_surreal_pass_file: str = ""
+    search_unity_url: str = ""  # e.g. http://100.91.190.107:8078/api/2.1/unity-catalog
+    search_b2_key_file: str = ""  # rclone-style ini with the b2 account/key
+
     # --- Copilot preset prompts (optional JSON override, merged over
     # in-code defaults — see app/service/copilot_presets.py) ---
     copilot_presets_path: str = "/data/copilot/presets.json"
