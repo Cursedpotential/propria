@@ -120,10 +120,10 @@ export function ToolExplorer() {
         type="button"
         onClick={() => handleSelect(f.serverKey, f.tool)}
         className={cn(
-          "w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent",
+          "w-full rounded-pw-control px-2 py-1.5 text-left text-xs hover:bg-pw-surface-hover",
           selected?.serverKey === f.serverKey &&
             selected?.tool.name === f.tool.name &&
-            "bg-accent font-medium",
+            "bg-pw-surface-hover font-medium",
         )}
       >
         <div className="flex items-center gap-1.5">
@@ -135,7 +135,7 @@ export function ToolExplorer() {
           )}
         </div>
         {f.tool.description && (
-          <p className="line-clamp-1 text-[11px] text-muted-foreground">{f.tool.description}</p>
+          <p className="line-clamp-1 text-[11px] text-pw-text-muted">{f.tool.description}</p>
         )}
       </button>
     </li>
@@ -147,7 +147,7 @@ export function ToolExplorer() {
         <CardHeader>
           <CardTitle>Servers &amp; tools</CardTitle>
           <div className="relative mt-2">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-pw-text-muted" />
             <Input
               className="pl-8"
               placeholder="Search tools (name or description)…"
@@ -157,7 +157,7 @@ export function ToolExplorer() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {catalogError && <div role="alert" className="flex items-center gap-2 text-xs text-destructive"><span>{catalogError}</span><Button variant="outline" size="sm" onClick={handleRetry} disabled={retrying}>Retry</Button></div>}
+          {catalogError && <div role="alert" className="flex items-center gap-2 text-xs text-pw-danger"><span>{catalogError}</span><Button variant="outline" size="sm" onClick={handleRetry} disabled={retrying}>Retry</Button></div>}
           {loading ? (
             <div className="space-y-2">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -174,7 +174,7 @@ export function ToolExplorer() {
                   </Badge>
                 </div>
                 {essentialFlat.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-pw-text-muted">
                     {q ? "No essentials match your search." : "No essentials configured yet."}
                   </p>
                 ) : (
@@ -183,7 +183,7 @@ export function ToolExplorer() {
               </div>
 
               {groupedServers.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No MCP servers configured.</p>
+                <p className="text-sm text-pw-text-muted">No MCP servers configured.</p>
               ) : (
                 groupedServers.map((server) => (
                   <div key={server.key} className="space-y-1.5 border-t pt-3 first:border-t-0 first:pt-0">
@@ -211,8 +211,8 @@ export function ToolExplorer() {
                       )}
                     </div>
                     {server.error ? (
-                      <div className="space-y-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2">
-                        <p className="text-xs text-destructive">{server.error}</p>
+                      <div className="space-y-1.5 rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-2">
+                        <p className="text-xs text-pw-danger">{server.error}</p>
                         <Button variant="outline" size="sm" onClick={handleRetry} disabled={retrying}>
                           <RotateCw className={cn("h-3.5 w-3.5 mr-1", retrying && "animate-spin")} />
                           {retrying ? "Retrying…" : "Retry"}
@@ -220,7 +220,7 @@ export function ToolExplorer() {
                       </div>
                     ) : isExpanded(server.key) ? (
                       server.tools.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-pw-text-muted">
                           {q ? "No matches in this server." : "No non-essential tools."}
                         </p>
                       ) : (
@@ -243,7 +243,7 @@ export function ToolExplorer() {
         <CardHeader>
           <CardTitle>{selected ? selected.tool.name : "Select a tool"}</CardTitle>
           {selected?.tool.description && (
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+            <p className="text-sm text-pw-text-muted whitespace-pre-wrap">
               {selected.tool.description}
             </p>
           )}
@@ -253,12 +253,12 @@ export function ToolExplorer() {
             <>
               <div className="space-y-4 text-sm">
                 <p>This catalog describes published tools. To run one of the approved source-file actions, use the reviewed source and hash form.</p>
-                <AppLink href="/tools#source-pinned-action" className="inline-flex rounded border px-3 py-2 font-medium hover:bg-accent">Run an approved source action</AppLink>
-                {selected.tool.inputSchema?.required?.length ? <p className="text-xs text-muted-foreground">Catalog inputs: {selected.tool.inputSchema.required.join(", ")}</p> : null}
+                <AppLink href="/tools#source-pinned-action" className="inline-flex rounded-pw-control border px-3 py-2 font-medium hover:bg-pw-surface-hover">Run an approved source action</AppLink>
+                {selected.tool.inputSchema?.required?.length ? <p className="text-xs text-pw-text-muted">Catalog inputs: {selected.tool.inputSchema.required.join(", ")}</p> : null}
               </div>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-pw-text-muted">
               Pick a tool from the left to see its parameters.
             </p>
           )}

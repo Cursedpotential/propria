@@ -65,7 +65,7 @@ export default function ReadPage({ resolveAiPackage }: {
     const etag = params.get("etag") ?? "";
     return <div className="space-y-4 p-4">
       <header className="flex items-center justify-between gap-3"><div><h1 className="text-xl font-semibold">Messages</h1>
-        <p className="text-sm text-muted-foreground">{key.split("/").at(-1)}</p></div>
+        <p className="text-sm text-pw-text-muted">{key.split("/").at(-1)}</p></div>
         <AppLink href={`/sources?${new URLSearchParams({ root, file: key.split("/").at(-1) ?? "" })}`} className="text-sm underline">Back to Sources</AppLink></header>
       {root && key && etag && params.has("bytes") && Number.isSafeInteger(bytes) && bytes >= 0 ?
         <SourceMessagePreview key={`${rawSource}:${etag}`} selection={{ source_ref: rawSource, root_id: root, key, etag, byte_length: bytes }} /> :
@@ -76,7 +76,7 @@ export default function ReadPage({ resolveAiPackage }: {
   if (decodedSource) return <div className="space-y-4 p-4">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-semibold">Messages</h1>
-        <p className="mt-1 break-all text-sm text-muted-foreground">{decodedSource.split("/").at(-1)}</p></div>
+        <p className="mt-1 break-all text-sm text-pw-text-muted">{decodedSource.split("/").at(-1)}</p></div>
       <AppLink href={`/sources?${new URLSearchParams({ root: params.get("root") ?? "", file: decodedSource.split("/").at(-1) ?? "" })}`} className="text-sm underline underline-offset-4">Back to Sources</AppLink>
     </header>
     <DecodedSourceViewer key={decodedSource} sourceRef={decodedSource} />
@@ -91,7 +91,7 @@ export default function ReadPage({ resolveAiPackage }: {
   return (
     <div className="space-y-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-xl font-semibold">Read</h1><p className="text-sm text-muted-foreground">Processing previews</p></div>
+        <div><h1 className="text-xl font-semibold">Read</h1><p className="text-sm text-pw-text-muted">Processing previews</p></div>
         <AppLink href={importedReadingHref(params)} className="text-sm underline underline-offset-4">Back to imported reading</AppLink>
       </header>
       <ProfferPreviewClient />

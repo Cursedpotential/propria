@@ -201,15 +201,15 @@ export function ToolForm({ serverKey, tool, disabled = false, disabledReason, on
           <div key={key} className="space-y-1.5">
             <Label htmlFor={`tool-field-${key}`}>
               {key}
-              {required.has(key) && <span className="text-destructive"> *</span>}
+              {required.has(key) && <span className="text-pw-danger"> *</span>}
             </Label>
             {propSchema.description && (
-              <p className="text-xs text-muted-foreground">{propSchema.description}</p>
+              <p className="text-xs text-pw-text-muted">{propSchema.description}</p>
             )}
             {propSchema.enum ? (
               <select
                 id={`tool-field-${key}`}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                className="flex h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-pw-accent focus-visible:ring-pw-accent/50 focus-visible:ring-[3px]"
                 value={(values[key] as string) ?? ""}
                 onChange={(e) => setValue(key, e.target.value)}
               >
@@ -246,7 +246,7 @@ export function ToolForm({ serverKey, tool, disabled = false, disabledReason, on
         ))
       )}
 
-      {fieldError && <p className="text-xs text-destructive">{fieldError}</p>}
+      {fieldError && <p className="text-xs text-pw-danger">{fieldError}</p>}
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={handleInvoke} disabled={busy || disabled || !onStart} title={disabled ? disabledReason : undefined}>
@@ -259,7 +259,7 @@ export function ToolForm({ serverKey, tool, disabled = false, disabledReason, on
           Save current args as example
         </Button>
       </div>
-      {disabled && disabledReason && <p className="text-xs leading-5 text-muted-foreground">{disabledReason}</p>}
+      {disabled && disabledReason && <p className="text-xs leading-5 text-pw-text-muted">{disabledReason}</p>}
     </div>
   );
 }

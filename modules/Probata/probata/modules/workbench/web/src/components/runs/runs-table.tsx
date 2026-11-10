@@ -85,7 +85,7 @@ function FailedRunSnippet({ run }: { run: RunSummary }) {
   const snippet = raw.length > SNIPPET_MAX_CHARS ? `${raw.slice(0, SNIPPET_MAX_CHARS)}…` : raw;
   const prefix = failedStage ? `${failedStage.name}: ` : "";
   return (
-    <div className="truncate text-xs text-destructive/80" title={`${prefix}${raw}`}>
+    <div className="truncate text-xs text-pw-danger/80" title={`${prefix}${raw}`}>
       {prefix}
       {snippet}
     </div>
@@ -171,7 +171,7 @@ export function RunsTable() {
           <CardTitle>Runs</CardTitle>
           <div className="flex items-center gap-2 flex-wrap">
             <select
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+              className="h-9 rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm outline-none focus-visible:border-pw-accent focus-visible:ring-pw-accent/50 focus-visible:ring-[3px]"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as RunStatus | "all")}
               aria-label="Filter by status"
@@ -200,7 +200,7 @@ export function RunsTable() {
               ))}
             </div>
           ) : runs.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-12 text-center">
+            <p className="text-sm text-pw-text-muted py-12 text-center">
               No runs yet. Start one from a staged file or drop a new one.
             </p>
           ) : (
@@ -238,7 +238,7 @@ export function RunsTable() {
                         {run.status === "paused" && run.gate_state === "waiting" && (
                           <Badge
                             variant="outline"
-                            className="border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                            className="border-pw-attention/60 bg-pw-attention/10 text-pw-attention"
                           >
                             gated
                           </Badge>
@@ -256,7 +256,7 @@ export function RunsTable() {
                         }
                       />
                     </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
+                    <TableCell className="text-pw-text-muted text-xs">
                       {ageFrom(run.updated_at)}
                     </TableCell>
                   </TableRow>

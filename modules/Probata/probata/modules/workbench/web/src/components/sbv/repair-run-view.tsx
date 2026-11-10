@@ -30,15 +30,15 @@ export function RepairCheckList({ checks }: { checks: readonly ProfferRepairChec
       {checks.map((check) => (
         <li key={check.rule} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 text-xs" data-status={check.status}>
           {check.status === "pass" ? (
-            <CheckCircle2 className="mt-0.5 size-3.5 text-emerald-600" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 size-3.5 text-pw-positive" aria-hidden="true" />
           ) : (
-            <XCircle className="mt-0.5 size-3.5 text-destructive" aria-hidden="true" />
+            <XCircle className="mt-0.5 size-3.5 text-pw-danger" aria-hidden="true" />
           )}
           <span className="min-w-0">
             <span className="font-medium">{ruleLabel(check.rule)}</span>
             <span className="sr-only"> {check.status === "pass" ? "passed" : "failed"}</span>
             {check.reason && (
-              <span className={cn("block break-words text-[11px]", check.status === "pass" ? "text-muted-foreground" : "text-destructive")}>
+              <span className={cn("block break-words text-[11px]", check.status === "pass" ? "text-pw-text-muted" : "text-pw-danger")}>
                 {check.reason}
               </span>
             )}
@@ -58,11 +58,11 @@ const STEP_ICON: Record<ProfferRepairStepState, typeof Circle> = {
 };
 
 const STEP_TONE: Record<ProfferRepairStepState, string> = {
-  pending: "text-muted-foreground",
-  running: "animate-spin text-primary motion-reduce:animate-none",
-  succeeded: "text-emerald-600",
-  failed: "text-destructive",
-  skipped: "text-muted-foreground",
+  pending: "text-pw-text-muted",
+  running: "animate-spin text-pw-accent motion-reduce:animate-none",
+  succeeded: "text-pw-positive",
+  failed: "text-pw-danger",
+  skipped: "text-pw-text-muted",
 };
 
 const RUN_LABEL: Record<ProfferRepairRunStatus["status"], string> = {
@@ -77,7 +77,7 @@ export function RepairRunView({ status, onOpenRun }: { status: ProfferRepairRunS
     <div className="space-y-2" data-testid="repair-run" data-status={status.status}>
       <p className="text-xs">
         <span className="font-medium">Repair run {RUN_LABEL[status.status]}</span>
-        {status.reason && <span className="block break-words text-[11px] text-destructive">{status.reason}</span>}
+        {status.reason && <span className="block break-words text-[11px] text-pw-danger">{status.reason}</span>}
       </p>
       <ol className="space-y-1.5" aria-label="Repair steps">
         {status.steps.map((step) => {
@@ -88,19 +88,19 @@ export function RepairRunView({ status, onOpenRun }: { status: ProfferRepairRunS
               <Icon className={cn("mt-0.5 size-3.5", STEP_TONE[step.status])} aria-hidden="true" />
               <div className="min-w-0">
                 <p className="truncate" title={step.activity}>
-                  <span className="font-mono text-[10px] text-muted-foreground">{step.step_id}</span> {toolLabel(step.activity)}
-                  <span className="text-muted-foreground"> · {step.status}</span>
+                  <span className="font-mono text-[10px] text-pw-text-muted">{step.step_id}</span> {toolLabel(step.activity)}
+                  <span className="text-pw-text-muted"> · {step.status}</span>
                 </p>
-                {step.reason && <p className="break-words text-[11px] text-destructive">{step.reason}</p>}
+                {step.reason && <p className="break-words text-[11px] text-pw-danger">{step.reason}</p>}
                 {step.output_ref && (
                   <p className="truncate font-mono text-[10px]" title={step.output_ref}>
                     → {refName(step.output_ref)}
-                    {step.output_sha256 && <span className="text-muted-foreground"> · sha256 {step.output_sha256.slice(0, 12)}</span>}
+                    {step.output_sha256 && <span className="text-pw-text-muted"> · sha256 {step.output_sha256.slice(0, 12)}</span>}
                   </p>
                 )}
-                {counts && <p className="text-[11px] text-muted-foreground">{counts}</p>}
+                {counts && <p className="text-[11px] text-pw-text-muted">{counts}</p>}
                 {step.receipt_ref && (
-                  <p className="truncate font-mono text-[10px] text-muted-foreground" title={step.receipt_ref}>receipt {step.receipt_ref}</p>
+                  <p className="truncate font-mono text-[10px] text-pw-text-muted" title={step.receipt_ref}>receipt {step.receipt_ref}</p>
                 )}
               </div>
             </li>
@@ -115,7 +115,7 @@ export function RepairRunView({ status, onOpenRun }: { status: ProfferRepairRunS
         <RepairBatchRuns mode={status.matter_mode} batchId={status.reentry_batch_id} lead="Re-entered →" onOpenRun={onOpenRun} />
       )}
       {status.reentry_receipt_ref && (
-        <p className="truncate font-mono text-[10px] text-muted-foreground" title={status.reentry_receipt_ref}>
+        <p className="truncate font-mono text-[10px] text-pw-text-muted" title={status.reentry_receipt_ref}>
           re-entry receipt {status.reentry_receipt_ref}
         </p>
       )}
@@ -159,7 +159,7 @@ export function RepairedRunLine({
           {name ? `${name} · run ${handle.slice(0, 8)}` : `run ${handle.slice(0, 8)}`}
         </Button>
       ) : (
-        <span className="min-w-0 truncate font-mono text-[10px] text-muted-foreground">{fallback ?? "new run"}</span>
+        <span className="min-w-0 truncate font-mono text-[10px] text-pw-text-muted">{fallback ?? "new run"}</span>
       )}
     </p>
   );
@@ -173,7 +173,7 @@ export function BatchRunList({ batch, lead, onOpenRun }: { batch: ProfferBatchSt
     <div className="space-y-1 text-xs" data-testid="repair-batch-runs">
       <p>
         <span className="font-medium">{lead}</span> {counts.total} run{counts.total === 1 ? "" : "s"}
-        <span className="text-muted-foreground">
+        <span className="text-pw-text-muted">
           {" "}· {counts.done} done · {counts.queued + counts.running} in progress · {counts.waiting_on_gate} waiting · {counts.failed} failed
         </span>
       </p>
@@ -194,11 +194,11 @@ export function BatchRunList({ batch, lead, onOpenRun }: { batch: ProfferBatchSt
             ) : (
               <span className="min-w-0 truncate">{refName(item.source_ref || item.key)}</span>
             )}
-            <span className="shrink-0 text-muted-foreground">· {item.status.replaceAll("_", " ")}</span>
+            <span className="shrink-0 text-pw-text-muted">· {item.status.replaceAll("_", " ")}</span>
           </li>
         ))}
       </ul>
-      {batch.items.length > shown.length && <p className="text-[11px] text-muted-foreground">+{batch.items.length - shown.length} more</p>}
+      {batch.items.length > shown.length && <p className="text-[11px] text-pw-text-muted">+{batch.items.length - shown.length} more</p>}
     </div>
   );
 }
@@ -214,7 +214,7 @@ export function RepairBatchRuns({ mode, batchId, lead, onOpenRun }: { mode: Matt
     return (
       <p className="flex min-w-0 items-center gap-1 text-xs" title={query.error?.message}>
         <span className="shrink-0 font-medium">{lead}</span>
-        <span className="min-w-0 truncate font-mono text-[10px] text-muted-foreground">batch {batchId}</span>
+        <span className="min-w-0 truncate font-mono text-[10px] text-pw-text-muted">batch {batchId}</span>
       </p>
     );
   }

@@ -16,7 +16,7 @@ export function WorkspaceSourcePicker() {
     <p>Choose an existing processed source, or <AppLink className="underline" href="/sources">browse original files</AppLink>. Processing dates and missing chunks remain visible.</p>
     {query.isPending && <p role="status">Reading existing sources…</p>}
     {query.isError && <div role="alert"><p>{query.error.message}</p><button className="pw-button" onClick={() => void query.refetch()}>Retry source list</button></div>}
-    <ul className="space-y-3">{items.map(item => <li key={item.preview_handle} className="rounded border border-border p-3">
+    <ul className="space-y-3">{items.map(item => <li key={item.preview_handle} className="rounded-pw-control border border-pw-border-subtle p-3">
       <AppLink className="block break-all underline" href={`/workspace?${new URLSearchParams({ package: item.preview_handle, source_version: item.source_version_ref ?? "" })}`}>{item.source_ref}</AppLink>
       <p className="break-all text-sm">Version: {item.source_version_ref ?? "Unresolved"}</p>
       <p className="text-sm">Processed: {item.created_at} · {item.lifecycle} · {item.chunk_preview_available ? `${item.chunk_count ?? "Unknown"} recorded chunks` : "No available chunk preview"}</p>

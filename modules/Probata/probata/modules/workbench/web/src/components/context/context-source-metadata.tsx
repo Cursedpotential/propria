@@ -52,8 +52,8 @@ export function ContextSourceMetadata({ selection }: { selection: ContextSelecti
   const { source: original, catalog, annotation = emptyAnnotation } = source.data;
   return <div className="space-y-3 p-3">
     {draft ? <form className="grid gap-3" onSubmit={submit}>
-      <label className="grid gap-1 text-sm">Display title <input className="rounded border bg-background p-2" value={draft.title} maxLength={256} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm">Notes <textarea className="rounded border bg-background p-2" value={draft.notes} maxLength={4000} onChange={event => setDraft({ ...draft, notes: event.target.value })} /></label>
+      <label className="grid gap-1 text-sm">Display title <input className="rounded-pw-control border bg-pw-canvas p-2" value={draft.title} maxLength={256} onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
+      <label className="grid gap-1 text-sm">Notes <textarea className="rounded-pw-control border bg-pw-canvas p-2" value={draft.notes} maxLength={4000} onChange={event => setDraft({ ...draft, notes: event.target.value })} /></label>
       <div className="flex gap-2"><Button type="submit" disabled={save.isPending}>Save metadata</Button><Button type="button" variant="outline" disabled={save.isPending} onClick={() => { save.reset(); setDraft(null); }}>Cancel</Button></div>
     </form> : <div className="space-y-2"><p className="font-medium">{String(contextSourceTitle(source.data))}</p>
       {annotation.notes && <p className="whitespace-pre-wrap text-sm">{annotation.notes}</p>}
@@ -62,7 +62,7 @@ export function ContextSourceMetadata({ selection }: { selection: ContextSelecti
     </div>}
     {save.isError && <p role="alert">{save.error.message}</p>}
     {draft && save.isError && <Button size="sm" variant="outline" onClick={() => { save.reset(); setDraft(null); void source.refetch(); }}>Reload saved metadata</Button>}
-    <details className="rounded border p-3 text-xs" onToggle={event => setShowProvenance(event.currentTarget.open)}>
+    <details className="rounded-pw-control border p-3 text-xs" onToggle={event => setShowProvenance(event.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">Source provenance</summary>
       <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 break-all">
         <dt>Unit</dt><dd>{selection.unit_id}</dd><dt>Occurrence</dt><dd>{selection.occurrence_id}</dd>

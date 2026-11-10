@@ -23,7 +23,7 @@ export const PartialMaster: Story = {
       <p>go-kimi-k3: 2 of 7 retained units covered.</p>
       <p>semantica: failed before returning findings.</p>
       <p>langextract: not run.</p>
-      <p className="text-sm text-muted-foreground">Recorded synthetic states only. Run/retry is not connected.</p>
+      <p className="text-sm text-pw-text-muted">Recorded synthetic states only. Run/retry is not connected.</p>
     </section>,
   },
 };

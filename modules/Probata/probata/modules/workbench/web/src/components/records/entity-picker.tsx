@@ -60,7 +60,7 @@ export function EntityPicker({ label, rawIdentity, value, disabled, onChange }: 
   };
 
   return (
-    <div className="space-y-1.5 rounded-md border p-2">
+    <div className="space-y-1.5 rounded-pw-control border p-2">
       <p className="text-xs font-medium">{label}: {rawIdentity || "missing raw identity"}</p>
       <div className="flex gap-2">
         <Input
@@ -81,7 +81,7 @@ export function EntityPicker({ label, rawIdentity, value, disabled, onChange }: 
         </Button>
       </div>
       <select
-        className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm"
+        className="flex h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 py-1 text-sm"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={`Select entity for ${label}`}
@@ -96,7 +96,7 @@ export function EntityPicker({ label, rawIdentity, value, disabled, onChange }: 
       </select>
       <div className="flex gap-2">
         <select
-          className="flex h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+          className="flex h-8 rounded-pw-control border border-pw-border-control bg-transparent px-2 text-xs"
           value={entityType}
           onChange={(event) => setEntityType(event.target.value)}
           aria-label={`New entity type for ${label}`}

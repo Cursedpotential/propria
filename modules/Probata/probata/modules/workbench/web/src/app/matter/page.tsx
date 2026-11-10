@@ -5,7 +5,7 @@ import { MatterWorkspace } from "@/components/matters/matter-workspace";
 
 export default function MatterPage() {
   return (
-    <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Loading Matter workspace…</p>}>
+    <Suspense fallback={<p className="py-10 text-center text-sm text-pw-text-muted">Loading Matter workspace…</p>}>
       <MatterWorkspace />
     </Suspense>
   );

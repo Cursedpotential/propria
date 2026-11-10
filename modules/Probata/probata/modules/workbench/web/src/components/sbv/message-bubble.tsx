@@ -3,7 +3,7 @@
 // including its sender-label-for-group-conversations rule and incoming/outgoing
 // alignment/coloring)
 // MIT, Copyright (c) 2025 lowcarbdev
-// Adapted: Bootstrap utility classes (`d-flex`, `bg-primary text-white`, `card`, …)
+// Adapted: Bootstrap utility classes (`d-flex`, Bootstrap primary/white bubble classes, `card`, …)
 // replaced with this app's own Tailwind + shadcn tokens; SBV's `message.type === 2`
 // sent/received check replaced with this app's own participant-derived `direction`
 // (see use-preview-messages.ts, "self" display name convention); the highlighted/
@@ -54,13 +54,13 @@ export function MessageBubbleContent({ direction, body, senderLabel, highlighted
     <div className={cn("flex", isSent ? "justify-end" : "justify-start")} data-testid="message-bubble" data-direction={direction} data-message-id={messageId}>
       <div className={wide ? "w-[90%]" : "max-w-[90%] sm:max-w-[70%]"}>
         {senderLabel && (
-          <div className="mb-1 ml-2 break-words text-[11px] text-muted-foreground">{senderLabel}</div>
+          <div className="mb-1 ml-2 break-words text-[11px] text-pw-text-muted">{senderLabel}</div>
         )}
         <div
           className={cn(
-            "rounded-md border px-3 py-1.5 shadow-sm",
-            isSent ? "border-primary/40 bg-primary text-primary-foreground" : "bg-card",
-            highlighted && "ring-2 ring-offset-1 ring-[#c69027]",
+            "rounded-pw-control border px-3 py-1.5 shadow-sm",
+            isSent ? "border-pw-accent/40 bg-pw-accent-fill text-pw-on-accent-fill" : "bg-pw-surface",
+            highlighted && "ring-2 ring-offset-1 ring-pw-attention",
           )}
         >
           {body && (
@@ -68,7 +68,7 @@ export function MessageBubbleContent({ direction, body, senderLabel, highlighted
               text={body}
               limit={BUBBLE_TEXT_LIMIT}
               className="whitespace-pre-wrap break-words text-sm leading-5"
-              toggleClassName={isSent ? "text-primary-foreground underline" : undefined}
+              toggleClassName={isSent ? "text-pw-on-accent-fill underline" : undefined}
             />
           )}
           {children}
@@ -96,7 +96,7 @@ export function MessageBubble({ row, previewHandle, mode, showSenderLabel, highl
         </div>
       )}
       <div className={cn("mt-1 flex items-center gap-1 text-[11px]",
-        isSent ? "text-primary-foreground/70" : "text-muted-foreground")}>
+        isSent ? "text-pw-on-accent-fill/70" : "text-pw-text-muted")}>
         <time dateTime={message.sent_at ?? undefined}>{row.timeLabel}</time>
         <span className="font-mono opacity-70">{message.ordinal === undefined ? "Ordinal unavailable" : `#${message.ordinal}`}</span>
         {direction === "unknown" && <span>Direction unavailable</span>}

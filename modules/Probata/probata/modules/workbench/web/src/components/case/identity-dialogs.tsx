@@ -38,14 +38,14 @@ const ROLE_OPTIONS = ["user", "co_parent", "partner", "child", "witness", "evalu
 const CONNECTION_OPTIONS = ["plaintiff", "defendant", "petitioner", "respondent", "child", "mutual", "third_party", "unknown"];
 
 const selectClass =
-  "h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-9 w-full rounded-pw-control border border-pw-border-control bg-pw-canvas px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pw-accent";
 
 function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <div className="grid gap-1.5">
-      <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</Label>
+      <Label className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">{label}</Label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[11px] text-pw-text-muted">{hint}</p>}
     </div>
   );
 }
@@ -172,7 +172,7 @@ function IdentifierForm({ target, onClose }: { target: IdentifierDialogTarget; o
             : "The spelling is kept exactly as typed; every reader matches on its normalized form."}
         </DialogDescription>
       </DialogHeader>
-      {editing ? <section className="rounded border p-3 text-xs" aria-label="Identifier correction scope">
+      {editing ? <section className="rounded-pw-control border p-3 text-xs" aria-label="Identifier correction scope">
         {impact.isPending ? <p role="status">Reading affected scope…</p> : impact.isError ? <p role="alert">Scope could not be read. Refresh before saving.</p> : impact.data ? <>
           <p>{impact.data.scope}</p>
           <p className="mt-2">Imported display impact: {impact.data.imported.available ? `${impact.data.imported.records} records in ${impact.data.imported.conversations} conversations and ${impact.data.imported.source_versions} source versions` : impact.data.imported.reason}.</p>

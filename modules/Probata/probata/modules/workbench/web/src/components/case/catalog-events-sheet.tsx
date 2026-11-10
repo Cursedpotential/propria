@@ -8,7 +8,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
-import { useGridTheme } from "@/components/sbv/grid-theme";
+import { useWorkspaceGridTheme } from "@/components/shared/workspace-grid-theme";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { getCatalogEvents, type CatalogEvent } from "@/lib/case-identity-client";
 
@@ -52,7 +52,7 @@ function cellText(event: CatalogEvent | undefined, column: number): string {
 
 export function CatalogEventsSheet({ target, onClose }: { target: CatalogEventsTarget | null; onClose: () => void }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const theme = useGridTheme(host);
+  const theme = useWorkspaceGridTheme(host);
   const events = useInfiniteQuery({
     queryKey: ["case-identity", "catalog-events", target?.identifier, target?.matchOn],
     queryFn: ({ pageParam }) => getCatalogEvents(target!.identifier, target!.matchOn, pageParam),
@@ -81,8 +81,8 @@ export function CatalogEventsSheet({ target, onClose }: { target: CatalogEventsT
           </SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-4">
-          {events.isError && <p className="text-sm text-destructive">{(events.error as Error).message}</p>}
-          <div ref={setHost} className="min-h-0 flex-1 rounded-md border" data-testid="case-catalog-events-grid">
+          {events.isError && <p className="text-sm text-pw-danger">{(events.error as Error).message}</p>}
+          <div ref={setHost} className="min-h-0 flex-1 rounded-pw-control border" data-testid="case-catalog-events-grid">
             {theme && (
               <DataEditor
                 width="100%"
@@ -104,7 +104,7 @@ export function CatalogEventsSheet({ target, onClose }: { target: CatalogEventsT
               />
             )}
           </div>
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <p className="flex items-center gap-2 text-xs text-pw-text-muted">
             {events.isFetching && <Loader2 className="h-3 w-3 animate-spin" />}
             {rows.length.toLocaleString()} shown{events.hasNextPage ? " · scroll for more" : ""}
           </p>

@@ -96,9 +96,9 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
 
   if (error) {
     return (
-      <Card className="border-destructive">
+      <Card className="border-pw-danger">
         <CardHeader><CardTitle>Workspace unavailable</CardTitle></CardHeader>
-        <CardContent className="text-sm text-destructive">{error}</CardContent>
+        <CardContent className="text-sm text-pw-danger">{error}</CardContent>
       </Card>
     );
   }
@@ -109,18 +109,18 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Matters</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-pw-text-muted">
               Choose an enduring Matter workspace. Court proceedings remain separate within it.
             </p>
           </div>
         </div>
         {matters.length === 0 ? (
-          <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">No Matter workspace is available.</CardContent></Card>
+          <Card><CardContent className="py-10 text-center text-sm text-pw-text-muted">No Matter workspace is available.</CardContent></Card>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {matters.map((item) => (
               <Link key={item.id} href={`/matter?matter_id=${encodeURIComponent(item.id)}`}>
-                <Card className="h-full transition-colors hover:border-primary">
+                <Card className="h-full transition-colors hover:border-pw-accent">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2"><BriefcaseBusiness className="h-5 w-5" />{item.title}</CardTitle>
                     <CardDescription>{item.description || "No description"}</CardDescription>
@@ -151,7 +151,7 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
           <h1 className="text-3xl font-bold tracking-tight">{matter.title}</h1>
           <Badge>{matter.status}</Badge>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">{matter.description || "Matter workspace"}</p>
+        <p className="mt-1 text-sm text-pw-text-muted">{matter.description || "Matter workspace"}</p>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -180,14 +180,14 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
           </CardHeader>
           <CardContent className="space-y-2">
             {matter.court_cases.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No court proceeding is configured.</p>
+              <p className="text-sm text-pw-text-muted">No court proceeding is configured.</p>
             ) : matter.court_cases.map((courtCase) => (
-              <div key={courtCase.id} className="flex flex-wrap items-center gap-2 rounded-md border p-3">
+              <div key={courtCase.id} className="flex flex-wrap items-center gap-2 rounded-pw-control border p-3">
                 <Scale className="h-4 w-4" aria-hidden="true" />
                 <span className="font-medium">{courtCase.caption}</span>
                 {courtCase.is_primary && <Badge>Primary</Badge>}
                 <Badge variant="outline">{courtCase.status}</Badge>
-                {courtCase.docket_number && <span className="text-xs text-muted-foreground">Docket {courtCase.docket_number}</span>}
+                {courtCase.docket_number && <span className="text-xs text-pw-text-muted">Docket {courtCase.docket_number}</span>}
               </div>
             ))}
           </CardContent>
@@ -200,7 +200,7 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
             <h2 id="matter-knowledge-heading" className="text-xl font-semibold tracking-tight">
               Find canonical Knowledge
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-pw-text-muted">
               Search this Matter&apos;s bound partition and promote only an exact, custody-backed normalized record.
             </p>
           </div>
@@ -218,10 +218,10 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
           />
         </section>
       ) : advancedEvidenceAvailable ? (
-        <Card className="border-amber-500/60" role="status">
+        <Card className="border-pw-attention/60" role="status">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 text-pw-attention" aria-hidden="true" />
               Knowledge search unavailable
             </CardTitle>
             <CardDescription>
@@ -232,10 +232,10 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
           </CardHeader>
         </Card>
       ) : (
-        <Card className="border-amber-500/60" role="status">
+        <Card className="border-pw-attention/60" role="status">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+              <AlertTriangle className="h-4 w-4 text-pw-attention" aria-hidden="true" />
               Evidence operations not yet available
             </CardTitle>
             <CardDescription>
@@ -252,11 +252,11 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
         </CardHeader>
         <CardContent className="space-y-3">
           {evidence.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No draft evidence has been added.</p>
+            <p className="py-8 text-center text-sm text-pw-text-muted">No draft evidence has been added.</p>
           ) : evidence.map((item) => (
-            <article key={item.id} className="rounded-lg border border-amber-500/60 bg-amber-500/5 p-4">
+            <article key={item.id} className="rounded-pw-inset border border-pw-attention/60 bg-pw-attention/5 p-4">
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                <AlertTriangle className="h-4 w-4 text-pw-attention" aria-hidden="true" />
                 <span className="font-medium">{item.title}</span>
                 <Badge variant="outline">{item.review_status}</Badge>
                 {item.hitl_required && <Badge variant="outline">HITL required</Badge>}
@@ -273,8 +273,8 @@ function ModeScopedMatterWorkspace({ mode }: { mode: "LIVE" }) {
                 )}
                 <EvidenceReviewHistoryDialog item={item} />
               </div>
-              {item.quote && <blockquote className="border-l-2 pl-3 text-sm text-muted-foreground">{item.quote}</blockquote>}
-              <p className="mt-2 font-mono text-xs text-muted-foreground">Record {item.normalized_record_id}</p>
+              {item.quote && <blockquote className="border-l-2 pl-3 text-sm text-pw-text-muted">{item.quote}</blockquote>}
+              <p className="mt-2 font-mono text-xs text-pw-text-muted">Record {item.normalized_record_id}</p>
             </article>
           ))}
         </CardContent>

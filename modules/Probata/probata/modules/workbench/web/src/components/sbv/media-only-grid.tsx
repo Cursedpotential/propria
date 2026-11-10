@@ -40,7 +40,7 @@ export function MediaOnlyGrid({ rows, previewHandle, mode }: MediaOnlyGridProps)
 
   if (mediaItems.length === 0) {
     return (
-      <div className="grid min-h-40 place-content-center text-center text-sm text-muted-foreground" data-testid="media-only-grid-empty">
+      <div className="grid min-h-40 place-content-center text-center text-sm text-pw-text-muted" data-testid="media-only-grid-empty">
         No photos or videos found in this conversation.
       </div>
     );

@@ -134,9 +134,9 @@ function StepRow({
 }) {
   const id = stepId(index);
   return (
-    <li className="space-y-1 border bg-background/60 p-1.5" data-activity={step.activity}>
+    <li className="space-y-1 border bg-pw-canvas/60 p-1.5" data-activity={step.activity}>
       <div className="flex min-w-0 items-center gap-1">
-        <span className="font-mono text-[10px] text-muted-foreground">{id}</span>
+        <span className="font-mono text-[10px] text-pw-text-muted">{id}</span>
         <span className="min-w-0 flex-1 truncate text-xs font-medium" title={tool?.description || step.activity}>
           {toolLabel(step.activity)}
         </span>
@@ -152,11 +152,11 @@ function StepRow({
         </Button>
       </div>
       {tool && (
-        <p className="truncate font-mono text-[10px] text-muted-foreground" title={types(tool)}>
+        <p className="truncate font-mono text-[10px] text-pw-text-muted" title={types(tool)}>
           {types(tool)} · {tool.writes === "derived" ? "writes a derived copy" : "reads only"}
         </p>
       )}
-      {toolsLoaded && !tool && <p className="text-[11px] text-destructive">Not in the engine&apos;s tool list</p>}
+      {toolsLoaded && !tool && <p className="text-[11px] text-pw-danger">Not in the engine&apos;s tool list</p>}
       {paramFields(tool?.params_schema).map((field) => (
         <ParamField
           key={field.name}
@@ -184,8 +184,8 @@ function ToolList({ tools, disabled, onAdd }: { tools: readonly ProfferRepairToo
               <Plus /> Add
             </Button>
           </div>
-          <p className="text-[11px] leading-4 text-muted-foreground">{tool.description}</p>
-          <p className="truncate font-mono text-[10px] text-muted-foreground">{types(tool)}</p>
+          <p className="text-[11px] leading-4 text-pw-text-muted">{tool.description}</p>
+          <p className="truncate font-mono text-[10px] text-pw-text-muted">{types(tool)}</p>
         </li>
       ))}
     </ul>
@@ -230,8 +230,8 @@ export function RepairStepEditor({
           ))}
         </ol>
       )}
-      {toolsLoading && <p className="text-[11px] text-muted-foreground" role="status">Reading the tool list…</p>}
-      {toolsError && <p className="text-[11px] text-destructive" role="status">{toolsError}</p>}
+      {toolsLoading && <p className="text-[11px] text-pw-text-muted" role="status">Reading the tool list…</p>}
+      {toolsError && <p className="text-[11px] text-pw-danger" role="status">{toolsError}</p>}
       {toolsLoaded && steps.length === 0 && <ToolList tools={tools} disabled={disabled} onAdd={(activity) => onChange(addStep(steps, activity))} />}
       {toolsLoaded && steps.length > 0 && (
         <DropdownMenu>
@@ -250,7 +250,7 @@ export function RepairStepEditor({
             {tools.map((tool) => (
               <DropdownMenuItem key={tool.id} className="flex-col items-start gap-0.5" onSelect={() => onChange(addStep(steps, tool.id))}>
                 <span className="font-medium">{toolLabel(tool.id)}</span>
-                <span className="font-mono text-[10px] text-muted-foreground">{types(tool)}</span>
+                <span className="font-mono text-[10px] text-pw-text-muted">{types(tool)}</span>
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

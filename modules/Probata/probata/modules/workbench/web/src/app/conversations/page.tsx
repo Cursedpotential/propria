@@ -98,7 +98,7 @@ function Messages({ threadId }: { threadId: string }) {
     <div className="space-y-1.5 px-3 py-3" aria-label="Conversation">
       {query.hasNextPage
         ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} label="Load earlier messages" />
-        : <p className="py-2 text-center text-xs text-muted-foreground">Start of this conversation</p>}
+        : <p className="py-2 text-center text-xs text-pw-text-muted">Start of this conversation</p>}
       {messages.map((message, index) => (
         <MessageBubble key={message.id} row={toMessageRow(message, index)} previewHandle="" mode="LIVE" showSenderLabel={!message.outgoing} highlighted={false} />
       ))}
@@ -117,16 +117,16 @@ export default function ConversationsPage() {
       <div className="min-w-0 space-y-4">
         <header>
           <h1 className="text-xl font-semibold">Imported conversations</h1>
-          <p className="pt-1 text-sm text-muted-foreground">
+          <p className="pt-1 text-sm text-pw-text-muted">
             Pick a file, check whole conversations, then extract entities and events or send them to Surreal.
           </p>
         </header>
         <section aria-label="Source files"><SourcePicker onPick={(source) => void router.navigate({ href: `/conversations?source=${encodeURIComponent(source.id)}` })} /></section>
-        <section aria-label="Conversations" className="rounded-lg border border-border">
+        <section aria-label="Conversations" className="rounded-pw-inset border border-pw-border-subtle">
           {sourceId ? <SourceConversations sourceId={sourceId} /> : <Empty>Choose a file above to list its conversations.</Empty>}
         </section>
       </div>
-      <section aria-label="Conversation" className="min-w-0 rounded-lg border border-border">
+      <section aria-label="Conversation" className="min-w-0 rounded-pw-inset border border-pw-border-subtle">
         {threadId ? (
           <>
             <ConversationToolbar threadId={threadId} placement="desktop" />

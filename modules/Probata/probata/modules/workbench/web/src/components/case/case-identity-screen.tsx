@@ -84,12 +84,12 @@ function CatalogChips({
   onOpen: (target: CatalogEventsTarget) => void;
 }) {
   const mine = counts.filter((count) => count.identifier === identifier.normalized);
-  if (!mine.length) return <div className="text-xs text-muted-foreground">Case Bible: nothing in the catalog for this identifier</div>;
+  if (!mine.length) return <div className="text-xs text-pw-text-muted">Case Bible: nothing in the catalog for this identifier</div>;
   const byMatch = new Map<string, CatalogCount[]>();
   for (const count of mine) byMatch.set(count.match_on, [...(byMatch.get(count.match_on) ?? []), count]);
   return (
     <div className="flex flex-wrap gap-1.5">
-      <p className="w-full text-xs text-muted-foreground">Sender and other-party filters can include the same record. These counts are non-additive. Open Edit to preview unique provenance keys and overlap.</p>
+      <p className="w-full text-xs text-pw-text-muted">Sender and other-party filters can include the same record. These counts are non-additive. Open Edit to preview unique provenance keys and overlap.</p>
       {[...byMatch.entries()].map(([matchOn, rows]) => {
         const first = rows.map((row) => row.first_at).filter(Boolean).sort()[0];
         const last = rows.map((row) => row.last_at).filter(Boolean).sort().at(-1);
@@ -98,7 +98,7 @@ function CatalogChips({
           <button
             key={matchOn}
             type="button"
-            className="rounded-md border border-border bg-muted/40 px-2 py-0.5 text-left text-xs hover:bg-accent"
+            className="rounded-pw-control border border-pw-border-subtle bg-pw-surface-tile/40 px-2 py-0.5 text-left text-xs hover:bg-pw-surface-hover"
             title={`Case Bible catalog (si.si_comm_events_20260918), ${MATCH_LABEL[matchOn]}. Sources: ${[...new Set(rows.flatMap((row) => row.sources))].join(", ")}`}
             onClick={() =>
               onOpen({
@@ -108,7 +108,7 @@ function CatalogChips({
               })
             }
           >
-            <span className="font-semibold">{text}</span> <span className="text-muted-foreground">{MATCH_LABEL[matchOn]} · {range(first, last)}</span>
+            <span className="font-semibold">{text}</span> <span className="text-pw-text-muted">{MATCH_LABEL[matchOn]} · {range(first, last)}</span>
           </button>
         );
       })}
@@ -118,7 +118,7 @@ function CatalogChips({
 
 function ProbataChips({ view, keyValue }: { view: CaseIdentityView; keyValue: string }) {
   const rows = view.probata_counts.filter((count) => count.key === keyValue);
-  if (!rows.length) return <span className="block text-xs text-muted-foreground">Probata: nothing ingested yet</span>;
+  if (!rows.length) return <span className="block text-xs text-pw-text-muted">Probata: nothing ingested yet</span>;
   return (
     <span className="text-xs">
       Probata:{" "}
@@ -149,7 +149,7 @@ function IdentifierRow({
   const retired = identifier.status === "retired";
   return (
     <li
-      className={`grid grid-cols-[minmax(9rem,13rem)_1fr_auto] gap-3 border-t border-border/60 py-2 first:border-t-0 ${retired ? "opacity-60" : ""}`}
+      className={`grid grid-cols-[minmax(9rem,13rem)_1fr_auto] gap-3 border-t border-pw-border-subtle/60 py-2 first:border-t-0 ${retired ? "opacity-60" : ""}`}
       data-testid="case-identifier"
       data-identifier={identifier.raw_value}
       data-status={identifier.status}
@@ -160,15 +160,15 @@ function IdentifierRow({
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-1">
           <Badge variant={statusVariant(identifier.status)}>{identifier.status}</Badge>
-          <span className="text-[11px] text-muted-foreground">{identifier.kind}</span>
-          {identifier.period && <span className="text-[11px] text-muted-foreground">· {identifier.period}</span>}
+          <span className="text-[11px] text-pw-text-muted">{identifier.kind}</span>
+          {identifier.period && <span className="text-[11px] text-pw-text-muted">· {identifier.period}</span>}
         </div>
       </div>
       <div className="min-w-0 space-y-1">
         <CatalogChips counts={view.catalog.counts} identifier={identifier} onOpen={onEvents} />
         <ProbataChips view={view} keyValue={identifier.normalized} />
         {identifier.basis && (
-          <p className="line-clamp-2 text-[11px] text-muted-foreground" title={identifier.basis}>
+          <p className="line-clamp-2 text-[11px] text-pw-text-muted" title={identifier.basis}>
             {identifier.basis}
           </p>
         )}
@@ -219,24 +219,24 @@ function PersonCard({
   const names = person.identifiers.length - phones;
   const legalResponseUrl = buildAdvocatioEntityUrl(person.id, import.meta.env.VITE_ADVOCATIO_WEB_ORIGIN);
   return (
-    <section className="rounded-lg border border-border bg-card p-4" data-testid="case-person" data-person-id={person.id}>
+    <section className="rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4" data-testid="case-person" data-person-id={person.id}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{person.display_name}</h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-pw-text-muted">
             {label(person.role_in_case, ROLE_LABEL)} · {label(person.connection_to)}
             {person.short_name ? ` · catalog label "${person.short_name}"` : ""}
             {person.relationship_type ? ` · ${person.relationship_type}` : ""}
             {person.is_minor ? " · minor" : ""}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-pw-text-muted">
             {phones} phone{phones === 1 ? "" : "s"} · {names} name{names === 1 ? "" : "s"} and accounts · <ProbataChips view={view} keyValue={person.id} />
           </p>
         </div>
         <div className="flex flex-wrap gap-1">
           {legalResponseUrl && (
             <a
-              className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex h-8 items-center justify-center rounded-pw-control border border-pw-border-control bg-pw-canvas px-3 text-xs font-medium hover:bg-pw-surface-hover hover:text-pw-text-primary"
               href={legalResponseUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -268,7 +268,7 @@ function PersonCard({
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-sm text-muted-foreground">No identifiers recorded yet.</p>
+        <p className="mt-3 text-sm text-pw-text-muted">No identifiers recorded yet.</p>
       )}
     </section>
   );
@@ -293,9 +293,9 @@ function UnknownList({
     <div>
       <h3 className="platform-kicker mb-1">{title}</h3>
       {items.length === 0 ? (
-        <p className="text-xs text-muted-foreground">None.</p>
+        <p className="text-xs text-pw-text-muted">None.</p>
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="divide-y divide-pw-border-subtle/60">
           {items.map((item) => (
             <li key={item.identifier} className="flex items-center gap-2 py-1.5">
               <button
@@ -311,7 +311,7 @@ function UnknownList({
                 }
               >
                 <div className="truncate font-mono text-xs">{item.identifier}</div>
-                <div className="text-[11px] text-muted-foreground">
+                <div className="text-[11px] text-pw-text-muted">
                   {item.events.toLocaleString()} events · {range(item.first_at, item.last_at)}
                 </div>
               </button>
@@ -346,12 +346,12 @@ function ChangeItem({ change }: { change: CaseIdentityView["history"][number] })
   const keys = [...new Set([...Object.keys(change.before), ...Object.keys(change.after)])];
   const verb = Object.keys(change.before).length === 0 ? "added" : Object.keys(change.after).length === 0 ? "deleted" : "edited";
   return (
-    <li className="rounded border border-border p-2" data-testid="case-change">
+    <li className="rounded-pw-control border border-pw-border-subtle p-2" data-testid="case-change">
       <p>
         <span className="font-semibold">{change.subject_table}</span> {verb} · {change.recorded_by} · {change.recorded_at.replace("T", " ").slice(0, 19)} UTC
       </p>
       <p>{change.change_reason}</p>
-      <pre className="mt-1 overflow-auto whitespace-pre-wrap text-[10px] text-muted-foreground">
+      <pre className="mt-1 overflow-auto whitespace-pre-wrap text-[10px] text-pw-text-muted">
         {keys
           .filter((key) => JSON.stringify(change.before[key]) !== JSON.stringify(change.after[key]))
           .map((key) => `${key}: ${JSON.stringify(change.before[key] ?? null)} → ${JSON.stringify(change.after[key] ?? null)}`)
@@ -372,15 +372,15 @@ function RecordDrawer({ view, open, onClose, focus }: { view: CaseIdentityView; 
         <div className="space-y-5 overflow-auto px-4 pb-6 text-xs">
           {focus && (
             <ol className="space-y-2">
-              <li className="rounded border border-border p-2">
+              <li className="rounded-pw-control border border-pw-border-subtle p-2">
                 <div className="flex items-center gap-2">
                   <Badge variant={statusVariant(focus.status)}>{focus.status}</Badge>
                   <span>now</span>
-                  <span className="text-muted-foreground">last written by {focus.recorded_by}</span>
+                  <span className="text-pw-text-muted">last written by {focus.recorded_by}</span>
                 </div>
                 {focus.period && <p>Period: {focus.period}</p>}
                 {focus.basis && <p>Basis: {focus.basis}</p>}
-                <p className="font-mono text-[10px] text-muted-foreground">registry.entity_alias {focus.id}</p>
+                <p className="font-mono text-[10px] text-pw-text-muted">registry.entity_alias {focus.id}</p>
               </li>
               {view.history
                 .filter((change) => change.subject_id === focus.id)
@@ -411,7 +411,7 @@ function RecordDrawer({ view, open, onClose, focus }: { view: CaseIdentityView; 
               <section>
                 <h3 className="platform-kicker mb-1">Change log (registry.identity_change)</h3>
                 {view.history.length === 0 ? (
-                  <p className="text-muted-foreground">No header or profile edits yet.</p>
+                  <p className="text-pw-text-muted">No header or profile edits yet.</p>
                 ) : (
                   <ol className="space-y-2">
                     {view.history.map((change) => (
@@ -462,7 +462,7 @@ function ModeScopedCaseIdentityScreen() {
 
   if (query.isLoading) {
     return (
-      <div className="grid h-full place-content-center text-sm text-muted-foreground" role="status" aria-label="Reading case identity">
+      <div className="grid h-full place-content-center text-sm text-pw-text-muted" role="status" aria-label="Reading case identity">
         <Loader2 className="mx-auto h-5 w-5 animate-spin" /> Reading the registry…
       </div>
     );
@@ -470,7 +470,7 @@ function ModeScopedCaseIdentityScreen() {
   if (query.isError || !view) {
     return (
       <div className="grid h-full place-content-center gap-2 text-center text-sm" role="alert" aria-label="Case identity unavailable">
-        <AlertTriangle className="mx-auto h-5 w-5 text-destructive" />
+        <AlertTriangle className="mx-auto h-5 w-5 text-pw-danger" />
         <p>{(query.error as Error | null)?.message ?? "The case identity could not be read"}</p>
         <Button type="button" variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching}>
           {query.isFetching ? "Retrying…" : "Retry"}
@@ -481,12 +481,12 @@ function ModeScopedCaseIdentityScreen() {
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="case-identity-screen">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-6 py-4" data-testid="case-header">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-pw-border-subtle px-6 py-4" data-testid="case-header">
         <div className="min-w-0">
           <p className="platform-kicker">Case · {view.mode}</p>
           <h1 className="truncate text-2xl font-semibold tracking-tight">{caption ?? "No case has been recorded for this mode"}</h1>
           {view.court_case && (
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm text-pw-text-muted">
               {[
                 view.court_case.docket_number && `No. ${view.court_case.docket_number}`,
                 view.court_case.court_name,
@@ -498,7 +498,7 @@ function ModeScopedCaseIdentityScreen() {
                 .join(" · ")}
             </p>
           )}
-          {!view.matter && <p className="mt-1 text-sm text-muted-foreground">The registry holds no {view.mode} matter yet.</p>}
+          {!view.matter && <p className="mt-1 text-sm text-pw-text-muted">The registry holds no {view.mode} matter yet.</p>}
         </div>
         <div className="flex gap-2">
           {view.matter && view.court_case && (
@@ -517,7 +517,7 @@ function ModeScopedCaseIdentityScreen() {
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-h-0 space-y-4 overflow-auto pr-1" data-testid="case-people">
-          {people.length === 0 && <p className="text-sm text-muted-foreground">No people are recorded in the registry yet.</p>}
+          {people.length === 0 && <p className="text-sm text-pw-text-muted">No people are recorded in the registry yet.</p>}
           {people.map((person) => (
             <PersonCard
               key={person.id}
@@ -531,24 +531,24 @@ function ModeScopedCaseIdentityScreen() {
             />
           ))}
           {!view.catalog.available && (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <p className="flex items-center gap-2 text-xs text-pw-text-muted">
               <AlertTriangle className="h-3.5 w-3.5" /> Case Bible counts unavailable: {view.catalog.error}
             </p>
           )}
         </div>
-        <aside className="min-h-0 space-y-4 overflow-auto rounded-lg border border-border bg-card p-4" data-testid="case-unknowns">
+        <aside className="min-h-0 space-y-4 overflow-auto rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4" data-testid="case-unknowns">
           <div>
             <h2 className="text-sm font-semibold">Tied to nobody</h2>
-            <p className="text-[11px] text-muted-foreground">Most frequent identifiers in the Case Bible catalog that no person carries. Assign one to a person or set it aside.</p>
+            <p className="text-[11px] text-pw-text-muted">Most frequent identifiers in the Case Bible catalog that no person carries. Assign one to a person or set it aside.</p>
           </div>
           {view.probata_unknowns.length > 0 && (
             <div>
               <h3 className="platform-kicker mb-1">Probata participants</h3>
-              <ul className="divide-y divide-border/60">
+              <ul className="divide-y divide-pw-border-subtle/60">
                 {view.probata_unknowns.slice(0, 25).map((item) => (
                   <li key={item.normalized} className="flex items-center gap-2 py-1.5 text-xs">
                     <span className="min-w-0 flex-1 truncate font-mono">{item.raw_value}</span>
-                    <span className="text-muted-foreground">{item.events}</span>
+                    <span className="text-pw-text-muted">{item.events}</span>
                     <Button size="xs" variant="outline" onClick={() => setIdentifierTarget({ mode: "add", person: null, people, raw: item.raw_value, kind: /^[0-9]+$/.test(item.normalized) ? "phone" : "name" })}>
                       Assign
                     </Button>

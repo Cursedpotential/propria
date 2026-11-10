@@ -52,19 +52,19 @@ export function PackageRetry({ handle, capabilities, disabled, onDirtyChange, on
     catch { /* The mutation's actual error stays visible and drafts remain intact. */ }
     finally { onPendingChange(false); }
   };
-  return <details className="rounded border bg-card p-3 text-xs"><summary className="cursor-pointer font-medium">Retry model extraction</summary>
+  return <details className="rounded-pw-control border bg-pw-surface p-3 text-xs"><summary className="cursor-pointer font-medium">Retry model extraction</summary>
     {canRetry && <div className="mt-3 flex flex-wrap items-end gap-2">
-      {models.length > 0 ? <label>Configured model<select aria-label="Configured extraction model" className="mt-1 block rounded border bg-background p-2" value={selected} disabled={disabled || mutation.isPending} onChange={(event) => { setModel(event.target.value); onDirtyChange(Boolean(event.target.value)); }}>
+      {models.length > 0 ? <label>Configured model<select aria-label="Configured extraction model" className="mt-1 block rounded-pw-control border bg-pw-canvas p-2" value={selected} disabled={disabled || mutation.isPending} onChange={(event) => { setModel(event.target.value); onDirtyChange(Boolean(event.target.value)); }}>
         <option value="">Choose a configured model</option>{models.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
       </select></label> : <p>Configured model: {selected}</p>}
       <Button size="sm" disabled={disabled || mutation.isPending || !selected} onClick={() => void retry()}>{mutation.isPending ? "Starting retry…" : "Retry extraction"}</Button>
       {model && <Button size="sm" variant="ghost" disabled={mutation.isPending} onClick={() => { setModel(""); onDirtyChange(false); }}>Discard retry draft</Button>}
     </div>}
-    {mutation.error && <p role="alert" className="mt-2 text-destructive">{mutation.error.message}</p>}
+    {mutation.error && <p role="alert" className="mt-2 text-pw-danger">{mutation.error.message}</p>}
     {statusPath && <section className="mt-3 space-y-2" aria-label="Extraction retry business progress">
-      <p role="status" className={attempt.data?.status === "failed" || String(attempt.data?.status).startsWith("partial") ? "font-semibold text-destructive" : "font-semibold"}>Extraction business status: {typeof attempt.data?.status === "string" ? attempt.data.status : "awaiting status read"}</p>
+      <p role="status" className={attempt.data?.status === "failed" || String(attempt.data?.status).startsWith("partial") ? "font-semibold text-pw-danger" : "font-semibold"}>Extraction business status: {typeof attempt.data?.status === "string" ? attempt.data.status : "awaiting status read"}</p>
       {typeof attempt.data?.reason === "string" && attempt.data.reason && <p className="whitespace-pre-wrap">{attempt.data.reason}</p>}
-      {attempt.error && <p role="alert" className="text-destructive">{attempt.error.message}</p>}
+      {attempt.error && <p role="alert" className="text-pw-danger">{attempt.error.message}</p>}
       <Button size="sm" variant="outline" disabled={attempt.isFetching} onClick={() => void attempt.refetch()}>Refresh attempt status</Button>
       {attempt.data && <details><summary className="cursor-pointer">Complete attempt progress and source references</summary><pre className="mt-2 whitespace-pre-wrap break-all">{JSON.stringify(attempt.data, null, 2)}</pre></details>}
     </section>}

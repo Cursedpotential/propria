@@ -86,7 +86,7 @@ export function MessageBrowserToolbar({
     <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2" role="toolbar" aria-label="Message list controls">
       <label className="relative min-w-52 flex-1">
         <span className="sr-only">Search messages</span>
-        <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
+        <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-pw-text-muted" aria-hidden="true" />
         <Input
           className="pl-9"
           value={draftQuery}

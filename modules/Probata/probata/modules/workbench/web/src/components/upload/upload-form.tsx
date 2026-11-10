@@ -111,9 +111,9 @@ export function UploadForm() {
         {results.length > 0 && (
           <div className="space-y-2">
             {results.map((r, i) => (
-              <div key={`${r.sha256}-${i}`} className="rounded-md border p-3 text-sm">
+              <div key={`${r.sha256}-${i}`} className="rounded-pw-control border p-3 text-sm">
                 <p>{r.name} uploaded · {humanizeBytes(r.byte_length)} · {r.mime}</p>
-                <details className="mt-1 text-xs text-muted-foreground">
+                <details className="mt-1 text-xs text-pw-text-muted">
                   <summary>Acquisition receipt</summary>
                   <p className="break-all">{r.acquisition_ref}</p>
                   <p className="break-all">SHA-256: {r.sha256}</p>

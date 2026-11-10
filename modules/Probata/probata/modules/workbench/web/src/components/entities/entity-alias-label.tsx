@@ -8,5 +8,5 @@ import { cn } from "@/lib/utils";
  * account/device alias is never silently displayed as a resolved person's identity.
  */
 export function EntityAliasLabel({ alias }: { alias: Pick<EntityAlias, "text" | "kind" | "address_kind" | "scope"> }) {
-  return <><span className={cn(alias.address_kind && "font-mono")}>{alias.address_kind === "self" ? "self (this source)" : alias.text}</span><span className="text-[10px] text-muted-foreground">{alias.kind}</span></>;
+  return <><span className={cn(alias.address_kind && "font-mono")}>{alias.address_kind === "self" ? "self (this source)" : alias.text}</span><span className="text-[10px] text-pw-text-muted">{alias.kind}</span></>;
 }

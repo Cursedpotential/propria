@@ -26,27 +26,27 @@ export function DateRangeFilter({ from, to, onFromChange, onToChange }: DateRang
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="date-range-filter">
-      <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <CalendarDays className="size-3.5 shrink-0 text-pw-text-muted" aria-hidden="true" />
       <label className="flex items-center gap-1" htmlFor="preview-date-from">
-        <span className="font-medium text-muted-foreground">From</span>
+        <span className="font-medium text-pw-text-muted">From</span>
         <input
           id="preview-date-from"
           type="date"
           value={from}
           max={to || undefined}
           onChange={(event) => onFromChange(event.target.value)}
-          className="h-7 rounded-md border bg-background px-1.5 text-xs shadow-xs"
+          className="h-7 rounded-pw-control border bg-pw-canvas px-1.5 text-xs shadow-xs"
         />
       </label>
       <label className="flex items-center gap-1" htmlFor="preview-date-to">
-        <span className="font-medium text-muted-foreground">To</span>
+        <span className="font-medium text-pw-text-muted">To</span>
         <input
           id="preview-date-to"
           type="date"
           value={to}
           min={from || undefined}
           onChange={(event) => onToChange(event.target.value)}
-          className="h-7 rounded-md border bg-background px-1.5 text-xs shadow-xs"
+          className="h-7 rounded-pw-control border bg-pw-canvas px-1.5 text-xs shadow-xs"
         />
       </label>
       {(from || to) && (

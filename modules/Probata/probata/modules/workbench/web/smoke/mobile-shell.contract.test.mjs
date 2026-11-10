@@ -77,7 +77,7 @@ test("the imported views are built on existing components, not new UI", () => {
   assert.match(views, /import \{ ImportedGrid, type ImportedColumn \} from "@\/components\/imported\/imported-grid"/);
   const grid = read("../src/components/imported/imported-grid.tsx");
   assert.match(grid, /from "@glideapps\/glide-data-grid"/);
-  assert.match(grid, /useGridTheme/);
+  assert.match(grid, /useWorkspaceGridTheme/);
   assert.match(read("../src/components/sbv/conversation-list.tsx"), /Ported from modules\/forks\/sbv\/frontend\/src\/components\/ConversationList\.jsx/);
   const sheet = read("../src/components/identity/who-is-this.tsx");
   assert.match(sheet, /from "@\/components\/ui\/sheet"/);

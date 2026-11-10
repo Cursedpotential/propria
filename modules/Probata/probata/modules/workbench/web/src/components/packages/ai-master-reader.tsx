@@ -110,7 +110,7 @@ function MasterReaderSession({ package: data, initialLocation, initialSource, re
     if (!initialSource || initialSource.unit_id !== unit.id || initialSource.block_index !== blockIndex
         || initialSource.coordinate_system !== "unicode_codepoints") return text;
     const points = Array.from(text);
-    return <>{points.slice(0, initialSource.char_start!).join("")}<mark tabIndex={-1} data-source-match className="bg-primary/15 text-foreground focus-visible:outline-2 focus-visible:outline-ring">{points.slice(initialSource.char_start!, initialSource.char_end!).join("")}</mark>{points.slice(initialSource.char_end!).join("")}</>;
+    return <>{points.slice(0, initialSource.char_start!).join("")}<mark tabIndex={-1} data-source-match className="bg-pw-accent-fill/15 text-pw-text-primary focus-visible:outline-2 focus-visible:outline-pw-accent">{points.slice(initialSource.char_start!, initialSource.char_end!).join("")}</mark>{points.slice(initialSource.char_end!).join("")}</>;
   };
 
   useLayoutEffect(() => {
@@ -148,27 +148,27 @@ function MasterReaderSession({ package: data, initialLocation, initialSource, re
   const original = <div className="space-y-5">
     {isArchive && <p className="text-sm">Package members retain their own names, metadata and byte occurrences. Retention integrity does not establish conversation completeness or attachment binding.</p>}
     {!isArchive && <label className="flex flex-wrap items-center gap-2 text-sm">Branch
-      <select className="min-h-11 max-w-full rounded border border-input bg-background px-3 text-foreground"
+      <select className="min-h-11 max-w-full rounded-pw-control border border-pw-border-control bg-pw-canvas px-3 text-pw-text-primary"
         value={branch} onChange={event => { setBranch(event.target.value); setPage(0); }}>
         <option value="">All branches</option>
         {branches.map(id => <option key={id} value={id}>{id}</option>)}
       </select>
     </label>}
-    {issues.length > 0 && <div role="status"><ul className="space-y-1 text-sm text-muted-foreground">{issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul></div>}
+    {issues.length > 0 && <div role="status"><ul className="space-y-1 text-sm text-pw-text-muted">{issues.map((issue, i) => <li key={i}>{issue}</li>)}</ul></div>}
     {!visible.length && <ReviewResultNotice state="empty" message={isArchive ? "No package members are loaded. Check the recorded read issues." : "No retained turns are loaded for this branch. Extraction is not required to read retained turns."} />}
     {visible.map((unit, index) => <article key={index + page * PAGE_SIZE} tabIndex={-1}
-      aria-label={unit.id} data-master-unit={unit.id} className="space-y-3 border-b border-border pb-6 focus-visible:outline-2 focus-visible:outline-ring">
+      aria-label={unit.id} data-master-unit={unit.id} className="space-y-3 border-b border-pw-border-subtle pb-6 focus-visible:outline-2 focus-visible:outline-pw-accent">
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold">{manifest.actors.find(actor => actor.id === unit.actor_id)?.labels.join(" / ") || unit.native_role || unit.kind}</h3>
-        <span className="text-xs text-muted-foreground">{unit.kind.startsWith("archive.") ? "Package context" : `${unit.native_role ?? "Role unspecified"} · ${unit.branch_id ?? "Branch unspecified"}`}</span>
+        <span className="text-xs text-pw-text-muted">{unit.kind.startsWith("archive.") ? "Package context" : `${unit.native_role ?? "Role unspecified"} · ${unit.branch_id ?? "Branch unspecified"}`}</span>
       </header>
-      {unit.kind === "archive.member" && <p className="text-sm text-muted-foreground">Archive member; not a conversation turn. Its retained metadata and bytes may include opaque content. Interpretation and binding are separate results.</p>}
+      {unit.kind === "archive.member" && <p className="text-sm text-pw-text-muted">Archive member; not a conversation turn. Its retained metadata and bytes may include opaque content. Interpretation and binding are separate results.</p>}
       {unit.status === "unresolved" && <p role="status" className="text-sm">This retained segment is unresolved.</p>}
       {unit.content.map((block, blockIndex) => <div key={blockIndex}>
         {block.type === "text" && typeof block.text === "string"
           ? <p className={textClass}>{textBlock(block.text, unit, blockIndex)}</p>
           : block.type === "structured"
-            ? <pre tabIndex={-1} data-source-match={initialSource?.unit_id === unit.id && initialSource.block_index === blockIndex ? true : undefined} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded bg-muted p-3 text-sm focus-visible:outline-2 focus-visible:outline-ring">{JSON.stringify(block.value, null, 2)}</pre>
+            ? <pre tabIndex={-1} data-source-match={initialSource?.unit_id === unit.id && initialSource.block_index === blockIndex ? true : undefined} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-pw-control bg-pw-surface-tile p-3 text-sm focus-visible:outline-2 focus-visible:outline-pw-accent">{JSON.stringify(block.value, null, 2)}</pre>
             : block.type === "asset" && typeof block.asset_id === "string"
               ? openAsset(block.asset_id, "unit:" + unit.id + ":" + blockIndex, typeof block.caption === "string" ? block.caption : undefined)
               : <div role="status"><p className="text-sm">Unsupported segment; retained fields:</p><pre className={textClass}>{JSON.stringify(block, null, 2)}</pre></div>}
@@ -206,10 +206,10 @@ function MasterReaderSession({ package: data, initialLocation, initialSource, re
   </div>;
   const properties = <div className="space-y-5">
     <h3 className="font-semibold">Export contributions</h3>
-    <p className="text-sm text-muted-foreground">Recorded input coverage. A represented component does not establish that the whole export is complete.</p>
+    <p className="text-sm text-pw-text-muted">Recorded input coverage. A represented component does not establish that the whole export is complete.</p>
     {manifest.sources.map(source => <section key={source.id} className="space-y-2 border-b pb-4">
       <h4 className="font-medium">{source.original_name ?? source.id}</h4><p className="text-sm">{source.platform} · {source.format} · {source.availability}</p>
-      {renderSourceContribution?.(source, pin) ?? <p className="text-sm text-muted-foreground">Contribution comparison has not been supplied. Recorded coverage below does not decide overlap or differences.</p>}
+      {renderSourceContribution?.(source, pin) ?? <p className="text-sm text-pw-text-muted">Contribution comparison has not been supplied. Recorded coverage below does not decide overlap or differences.</p>}
       {data.inventory.filter(item => item.source_ref.source_id === source.id).map(item => {
         const records = data.coverage.filter(record => record.inventory_id === item.id);
         return <div key={item.id} className="border-l-2 pl-3 text-sm"><p className="font-medium">{item.component_kind}: {item.expectation}</p>

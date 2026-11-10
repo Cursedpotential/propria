@@ -24,7 +24,7 @@ export function ReadWorkspace() {
   return <div className="mx-auto max-w-[100rem] space-y-5 p-4 lg:p-6">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-semibold">Imported library</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Find a source, then open its unit to read messages, inspect stored records and review outputs.</p>
+        <p className="mt-1 text-sm text-pw-text-muted">Find a source, then open its unit to read messages, inspect stored records and review outputs.</p>
       </div>
       <Button asChild variant="outline"><AppLink href={readHref(params, { view: "review" })}>Processing previews</AppLink></Button>
     </header>

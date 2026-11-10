@@ -130,19 +130,19 @@ function SelectionPanel({ selection, mode, onOpenSource, api: suppliedApi }: Pro
     <header className="space-y-1">
       <h2 className="text-lg font-semibold">Review selected sources</h2>
       <p>{selection.members.length} saved sources from {selection.matched_count} matches. {selection.request.excluded_versions.length} excluded.</p>
-      <p className="text-sm text-muted-foreground">Membership stays fixed across pages. Marks do not start processing or send data.</p>
+      <p className="text-sm text-pw-text-muted">Membership stays fixed across pages. Marks do not start processing or send data.</p>
     </header>
     {loading && <p role="status">Reading saved review marks…</p>}
     {(error || query.error) && <div role="alert"><p>{error || query.error?.message}</p><Button variant="outline" onClick={() => { setError(null); void query.refetch(); }}>Reload marks</Button></div>}
     <label className="flex flex-wrap items-center gap-2">Show in saved selection
-      <select className="min-h-11 rounded border bg-background px-2 text-foreground" value={filter} onChange={(e) => { setFilter(e.target.value as ReviewMark | "all"); setPage(0); }}>
+      <select className="min-h-11 rounded-pw-control border bg-pw-canvas px-2 text-pw-text-primary" value={filter} onChange={(e) => { setFilter(e.target.value as ReviewMark | "all"); setPage(0); }}>
         <option value="all">All saved sources</option>{reviewMarks.map((mark) => <option key={mark} value={mark}>{labels[mark]}</option>)}
       </select>
     </label>
     <ul className="divide-y" aria-label="Selected sources">
       {visible.slice(currentPage * 10, currentPage * 10 + 10).map((pin) => <li key={pin.source_version_ref} className="space-y-1 py-3">
         <button className="min-h-11 w-full break-all text-left underline underline-offset-4 focus-visible:outline focus-visible:outline-2" onClick={() => onOpenSource(pin)}>{pin.source_ref}</button>
-        <p className="text-sm text-muted-foreground">{reviewMarks.filter((m) => byVersion.get(pin.source_version_ref)?.fields[`mark:${m}`]?.value === true).map((m) => labels[m]).join(", ") || "No saved marks"}</p>
+        <p className="text-sm text-pw-text-muted">{reviewMarks.filter((m) => byVersion.get(pin.source_version_ref)?.fields[`mark:${m}`]?.value === true).map((m) => labels[m]).join(", ") || "No saved marks"}</p>
         {(field || target !== "metadata") && <p className="break-words text-sm" data-testid="field-readback">{target === "metadata" ? field : labels[target]}: {describeValue(byVersion.get(pin.source_version_ref)?.fields[selectedFieldKey])}; Note: {JSON.stringify(byVersion.get(pin.source_version_ref)?.fields[selectedFieldKey]?.note) ?? "Not set"}</p>}
       </li>)}
     </ul>
@@ -161,17 +161,17 @@ function SelectionPanel({ selection, mode, onOpenSource, api: suppliedApi }: Pro
         <Button onClick={() => void save(false)} disabled={!selection.members.length || Object.values(choices).every((v) => v === "leave")}>Save marks for {selection.members.length} sources</Button>
       </ReviewBulkMarkChoices>
     </fieldset>
-    <fieldset aria-label="Metadata and notes" disabled={busy || unknown || loading || !!error || query.isError || mode !== "LIVE"} className="min-w-0 space-y-3 rounded-lg border p-4">
+    <fieldset aria-label="Metadata and notes" disabled={busy || unknown || loading || !!error || query.isError || mode !== "LIVE"} className="min-w-0 space-y-3 rounded-pw-inset border p-4">
       <legend className="px-1 font-semibold">Metadata and notes</legend>
       <p>Changes apply to all {selection.members.length} saved sources. Leave preserves each source’s current value or note. Clear removes it. Setting Null saves an explicit null value.</p>
-      <label className="grid gap-1">Edit target<select className="min-h-11 rounded border bg-background px-2" value={target} onChange={(event) => setTarget(event.target.value as typeof target)}><option value="metadata">Metadata field</option>{reviewMarks.map((mark) => <option key={mark} value={mark}>{labels[mark]} note</option>)}</select></label>
+      <label className="grid gap-1">Edit target<select className="min-h-11 rounded-pw-control border bg-pw-canvas px-2" value={target} onChange={(event) => setTarget(event.target.value as typeof target)}><option value="metadata">Metadata field</option>{reviewMarks.map((mark) => <option key={mark} value={mark}>{labels[mark]} note</option>)}</select></label>
       {target === "metadata" && <>
         <label className="grid gap-1">Metadata field name<Input value={field} onChange={(event) => setField(event.target.value)} maxLength={100} list={`${editorId}-fields`} /></label>
         <datalist id={`${editorId}-fields`}>{[...new Set(states.flatMap((state) => Object.keys(state.fields).filter((key) => key.startsWith("metadata:")).map((key) => key.slice(9))))].sort().map((name) => <option key={name} value={name} />)}</datalist>
         <FieldChoice label="Value action" value={valueChoice} onChange={setValueChoice} />
         {valueChoice === "set" && <>
-          <label className="grid gap-1">Value type<select className="min-h-11 rounded border bg-background px-2" value={scalarType} onChange={(event) => setScalarType(event.target.value as ScalarType)}><option value="text">Text</option><option value="number">Number</option><option value="boolean">Boolean</option><option value="null">Null</option></select></label>
-          {scalarType === "boolean" ? <label className="grid gap-1">Boolean value<select className="min-h-11 rounded border bg-background px-2" value={booleanText} onChange={(event) => setBooleanText(event.target.value)}><option value="false">False</option><option value="true">True</option></select></label> : scalarType !== "null" && <label className="grid gap-1">Field value<Input value={scalarText} inputMode={scalarType === "number" ? "decimal" : "text"} onChange={(event) => setScalarText(event.target.value)} aria-invalid={!!editError} aria-describedby={editError ? `${editorId}-error` : undefined} /></label>}
+          <label className="grid gap-1">Value type<select className="min-h-11 rounded-pw-control border bg-pw-canvas px-2" value={scalarType} onChange={(event) => setScalarType(event.target.value as ScalarType)}><option value="text">Text</option><option value="number">Number</option><option value="boolean">Boolean</option><option value="null">Null</option></select></label>
+          {scalarType === "boolean" ? <label className="grid gap-1">Boolean value<select className="min-h-11 rounded-pw-control border bg-pw-canvas px-2" value={booleanText} onChange={(event) => setBooleanText(event.target.value)}><option value="false">False</option><option value="true">True</option></select></label> : scalarType !== "null" && <label className="grid gap-1">Field value<Input value={scalarText} inputMode={scalarType === "number" ? "decimal" : "text"} onChange={(event) => setScalarText(event.target.value)} aria-invalid={!!editError} aria-describedby={editError ? `${editorId}-error` : undefined} /></label>}
         </>}
       </>}
       {target !== "metadata" && <p>The mark’s current value stays unchanged.</p>}

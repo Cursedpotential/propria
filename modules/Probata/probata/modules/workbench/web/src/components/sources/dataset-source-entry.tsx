@@ -27,5 +27,5 @@ export function DatasetSourceEntry({ source, rootId, expectedVersion }: { source
     } catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause : new Error(String(cause))); }
     finally { if (!controller.signal.aborted) setBusy(false); }
   }
-  return <div className="flex flex-wrap items-center gap-2 border-b bg-card px-3 py-2 text-xs"><Button size="sm" variant="outline" disabled={busy || !rootId} onClick={() => void openDataset()}>{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Database className="h-3 w-3" />}{busy ? "Confirming selected version…" : "Open selected original in Intake"}</Button><span className="truncate text-muted-foreground" title={source.name}>{source.name}</span>{error && <span role="alert" className="text-destructive">{error.message}</span>}</div>;
+  return <div className="flex flex-wrap items-center gap-2 border-b bg-pw-surface px-3 py-2 text-xs"><Button size="sm" variant="outline" disabled={busy || !rootId} onClick={() => void openDataset()}>{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Database className="h-3 w-3" />}{busy ? "Confirming selected version…" : "Open selected original in Intake"}</Button><span className="truncate text-pw-text-muted" title={source.name}>{source.name}</span>{error && <span role="alert" className="text-pw-danger">{error.message}</span>}</div>;
 }

@@ -1,7 +1,7 @@
 // Byline: Claude Code · Sonnet · 2026-10-02
 // One Glide Data Grid adapter for every imported list (sources, files, unknown numbers): virtualized rows,
 // header-click sorting, a filter box and a column toggle, on the Workbench's own grid theme
-// (components/sbv/grid-theme.ts). Glide is the settled data-grid library of this app (see
+// (components/shared/workspace-grid-theme.ts). Glide is the settled data-grid library of this app (see
 // components/sbv/message-browser-grid.tsx and components/sources/source-rows-grid.tsx); this file is the one
 // place the imported views import it. On a phone it starts with only the columns marked `phone` and the
 // column toggle brings the rest back.
@@ -19,7 +19,7 @@ import {
 import { ArrowDown, ArrowUp, Check, Columns3 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 
-import { useGridTheme } from "@/components/sbv/grid-theme";
+import { useWorkspaceGridTheme } from "@/components/shared/workspace-grid-theme";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -59,7 +59,7 @@ const PREFETCH_ROW_MARGIN = 20;
 export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filterLabel = "Filter", empty = "Nothing to show.", className }: ImportedGridProps<Row>) {
   const phone = useIsMobile();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const theme = useGridTheme(host);
+  const theme = useWorkspaceGridTheme(host);
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string> | null>(null);
@@ -137,13 +137,13 @@ export function ImportedGrid<Row>({ rows, columns, onRowClick, onReachEnd, filte
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <p className="px-4 pb-1 text-xs text-muted-foreground" aria-live="polite">
+      <p className="px-4 pb-1 text-xs text-pw-text-muted" aria-live="polite">
         {shown.length} {shown.length === 1 ? "row" : "rows"}
         {sort ? <> · sorted by {columns.find((c) => c.id === sort.id)?.title} {sort.dir === 1 ? <ArrowUp className="inline size-3" /> : <ArrowDown className="inline size-3" />}</> : " · tap a column title to sort"}
       </p>
       <div ref={setHost} className="min-h-0 flex-1" data-testid="imported-grid">
         {shown.length === 0 ? (
-          <p className="px-6 py-12 text-center text-sm text-muted-foreground">{empty}</p>
+          <p className="px-6 py-12 text-center text-sm text-pw-text-muted">{empty}</p>
         ) : theme ? (
           <DataEditor
             width="100%"

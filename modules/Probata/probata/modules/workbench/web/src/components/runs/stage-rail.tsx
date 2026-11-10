@@ -43,15 +43,15 @@ interface StageRailProps {
 function statusColorClasses(status: StageStatus): string {
   switch (status) {
     case "success":
-      return "bg-green-600 border-green-600 text-white";
+      return "bg-pw-positive border-pw-positive text-pw-on-accent";
     case "running":
-      return "bg-blue-600 border-blue-600 text-white";
+      return "bg-pw-accent-fill border-pw-accent text-pw-on-accent-fill";
     case "failed":
-      return "bg-destructive border-destructive text-white";
+      return "bg-pw-danger border-pw-danger text-pw-on-accent";
     case "skipped":
-      return "bg-muted border-muted-foreground/50 text-muted-foreground";
+      return "bg-pw-surface-tile border-pw-border-control/50 text-pw-text-muted";
     default:
-      return "bg-muted border-muted-foreground/30 text-muted-foreground";
+      return "bg-pw-surface-tile border-pw-border-control/30 text-pw-text-muted";
   }
 }
 
@@ -87,7 +87,7 @@ export function StageRail({ stages, variant = "full", activeSeq, onSelect, gated
                   "inline-flex size-2.5 shrink-0 rounded-full border",
                   statusColorClasses(stage.status).split(" ").slice(0, 2).join(" "),
                   stage.seq === gatedSeq &&
-                    "ring-2 ring-amber-500 ring-offset-1 ring-offset-background animate-pulse",
+                    "ring-2 ring-pw-attention ring-offset-1 ring-offset-pw-canvas animate-pulse",
                 )}
               />
             </TooltipTrigger>
@@ -118,9 +118,9 @@ export function StageRail({ stages, variant = "full", activeSeq, onSelect, gated
               className={cn(
                 "flex size-8 items-center justify-center rounded-full border-2 transition-colors",
                 statusColorClasses(stage.status),
-                activeSeq === stage.seq && "ring-2 ring-ring ring-offset-2 ring-offset-background",
+                activeSeq === stage.seq && "ring-2 ring-pw-accent ring-offset-2 ring-offset-pw-canvas",
                 stage.seq === gatedSeq &&
-                  "ring-2 ring-amber-500 ring-offset-2 ring-offset-background animate-pulse",
+                  "ring-2 ring-pw-attention ring-offset-2 ring-offset-pw-canvas animate-pulse",
               )}
             >
               <StatusIcon status={stage.status} />
@@ -131,7 +131,7 @@ export function StageRail({ stages, variant = "full", activeSeq, onSelect, gated
             <div
               className={cn(
                 "mt-4 h-0.5 flex-1",
-                stage.status === "success" ? "bg-green-600" : "bg-muted-foreground/20",
+                stage.status === "success" ? "bg-pw-positive" : "bg-pw-text-muted/20",
               )}
             />
           )}

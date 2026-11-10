@@ -231,12 +231,12 @@ export function AddToCaseDialog({
           </DialogHeader>
 
           {loading && <p className="flex items-center text-sm" role="status"><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />Checking canonical provenance…</p>}
-          {error && <div role="alert" className="rounded-md border border-destructive bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
+          {error && <div role="alert" className="rounded-pw-control border border-pw-danger bg-pw-danger/5 p-3 text-sm text-pw-danger">{error}</div>}
 
           {result ? (
-            <div className="space-y-3 rounded-lg border border-amber-500 bg-amber-500/5 p-4" role="status" aria-live="polite">
+            <div className="space-y-3 rounded-pw-inset border border-pw-attention bg-pw-attention/5 p-4" role="status" aria-live="polite">
               <div className="flex flex-wrap items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-amber-600" aria-hidden="true" />
+                <AlertTriangle className="h-5 w-5 text-pw-attention" aria-hidden="true" />
                 <span className="font-semibold">Evidence {result.created ? "draft created" : "already existed"}</span>
                 <Badge variant="outline">{result.item.review_status}</Badge>
                 {result.item.hitl_required && <Badge variant="outline">HITL required</Badge>}
@@ -248,16 +248,16 @@ export function AddToCaseDialog({
                   ? "This is an unauthenticated, legally unsafe draft. Human content review is required, and separate authentication/legal-release gates still remain."
                   : "This canonical source was promoted previously. Its current review and safety state is shown above; retrying did not create a duplicate."}
               </p>
-              <p className="font-mono text-xs text-muted-foreground">Evidence {result.item.id}</p>
+              <p className="font-mono text-xs text-pw-text-muted">Evidence {result.item.id}</p>
             </div>
           ) : (
             <div className="space-y-5">
               {boundMatter ? (
-                <div className="rounded-md border bg-muted/40 p-3 text-sm">
+                <div className="rounded-pw-control border bg-pw-surface-tile/40 p-3 text-sm">
                   <span className="font-medium">Fixed scope:</span> {boundMatter.title}
-                  <span className="mx-2 text-muted-foreground" aria-hidden="true">/</span>
+                  <span className="mx-2 text-pw-text-muted" aria-hidden="true">/</span>
                   {boundMatter.court_cases.find((item) => item.id === defaultCourtCaseId)?.caption || "No primary court proceeding"}
-                  <div className="mt-1 font-mono text-xs text-muted-foreground">Partition {source.partition_key}</div>
+                  <div className="mt-1 font-mono text-xs text-pw-text-muted">Partition {source.partition_key}</div>
                 </div>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -265,7 +265,7 @@ export function AddToCaseDialog({
                   <Label htmlFor="promotion-matter">Matter</Label>
                   <select
                     id="promotion-matter"
-                    className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                    className="h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm"
                     value={selectedMatterId}
                     disabled={loading}
                     onChange={(event) => {
@@ -290,7 +290,7 @@ export function AddToCaseDialog({
                 <fieldset className="space-y-2">
                   <legend className="text-sm font-medium">Choose one exact normalized record</legend>
                   {candidates.map((candidate) => (
-                    <label key={candidate.normalized_record_id} className="flex cursor-pointer gap-3 rounded-lg border p-3 has-[:checked]:border-primary">
+                    <label key={candidate.normalized_record_id} className="flex cursor-pointer gap-3 rounded-pw-inset border p-3 has-[:checked]:border-pw-accent">
                       <input
                         type="radio"
                         name="normalized-record"
@@ -306,7 +306,7 @@ export function AddToCaseDialog({
                           <Badge variant="outline">{candidate.review_status}</Badge>
                         </span>
                         <span className="block whitespace-pre-wrap text-sm">{candidate.content}</span>
-                        <span className="block break-all font-mono text-xs text-muted-foreground">Record {candidate.normalized_record_id}</span>
+                        <span className="block break-all font-mono text-xs text-pw-text-muted">Record {candidate.normalized_record_id}</span>
                       </span>
                     </label>
                   ))}
@@ -318,7 +318,7 @@ export function AddToCaseDialog({
                   {boundMatter ? (
                     <div className="space-y-1">
                       <Label>Court proceeding</Label>
-                      <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                      <div className="rounded-pw-control border bg-pw-surface-tile/40 px-3 py-2 text-sm">
                         {matter.court_cases.find((item) => item.id === courtCaseId)?.caption || "No primary court proceeding"}
                       </div>
                     </div>
@@ -327,7 +327,7 @@ export function AddToCaseDialog({
                       <Label htmlFor="promotion-court-case">Court proceeding</Label>
                       <select
                         id="promotion-court-case"
-                        className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                        className="h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm"
                         value={courtCaseId}
                         onChange={(event) => setCourtCaseId(event.target.value)}
                       >
@@ -344,7 +344,7 @@ export function AddToCaseDialog({
                     <Label htmlFor="promotion-description">Operator note (optional)</Label>
                     <Textarea id="promotion-description" maxLength={20000} value={description} onChange={(event) => setDescription(event.target.value)} />
                   </div>
-                  <div className="rounded-md border border-amber-500 bg-amber-500/5 p-3 text-sm">
+                  <div className="rounded-pw-control border border-pw-attention bg-pw-attention/5 p-3 text-sm">
                     <strong>Human review gate:</strong> creation produces an unreviewed, HITL-required, unauthenticated draft that is unsafe for legal use.
                   </div>
                 </div>

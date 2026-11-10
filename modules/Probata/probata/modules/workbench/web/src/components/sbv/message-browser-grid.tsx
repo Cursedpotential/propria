@@ -1,5 +1,5 @@
 // Byline: Claude Code · Opus 5 · 2026-09-20 (Glide Data Grid message list with cursor-driven paging)
-// Byline: Claude Code · Opus 5.5 · 2026-10-01 (useGridTheme moved to grid-theme.ts, shared with the Case page events grid)
+// Byline: Claude Code · Opus 5.5 · 2026-10-01 (grid theme now components/shared/workspace-grid-theme.ts, shared with the Case page events grid)
 "use client";
 
 import {
@@ -13,7 +13,7 @@ import {
 } from "@glideapps/glide-data-grid";
 import { useCallback, useMemo, useState } from "react";
 
-import { useGridTheme } from "@/components/sbv/grid-theme";
+import { useWorkspaceGridTheme } from "@/components/shared/workspace-grid-theme";
 import type { PreviewMessageRow } from "@/hooks/use-preview-messages";
 
 import "@glideapps/glide-data-grid/dist/index.css";
@@ -43,7 +43,7 @@ export function MessageBrowserGrid({
   onReachEnd,
 }: MessageBrowserGridProps) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const theme = useGridTheme(host);
+  const theme = useWorkspaceGridTheme(host);
 
   const getCellContent = useCallback(
     ([column, row]: Item): GridCell => {

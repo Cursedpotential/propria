@@ -49,7 +49,7 @@ function TextSession({ load, encoding, className }: TxtPreviewerProps) {
     return () => { cancelled = true; controller.abort(); };
   }, [load, encoding, attempt]);
   const ready = state.reader === load;
-  return <div data-testid="retained-text-preview" className={cn("relative h-full w-full overflow-auto rounded-md border border-border bg-background p-4", className)}>
+  return <div data-testid="retained-text-preview" className={cn("relative h-full w-full overflow-auto rounded-pw-control border border-pw-border-subtle bg-pw-canvas p-4", className)}>
     {ready && state.error ? <ReviewResultNotice state="error" message={state.error}
       action={<Button variant="outline" className="min-h-11" onClick={() => { setState({}); setAttempt(attempt + 1); }}>Retry file read</Button>} />
       : ready && state.data !== undefined ? <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] p-2 text-base leading-6">{state.data}</pre>

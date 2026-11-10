@@ -65,7 +65,7 @@ export function RepairProposalList({
               {proposal.steps.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1">
                   {proposal.steps.map((step) => (
-                    <span key={step.step_id} className="rounded-sm border px-1 text-[10px]" title={step.activity}>
+                    <span key={step.step_id} className="rounded-pw-control border px-1 text-[10px]" title={step.activity}>
                       {toolLabel(step.activity)}
                     </span>
                   ))}
@@ -159,7 +159,7 @@ export function RepairBuilder({
           {propose.isPending ? <Loader2 className="animate-spin motion-reduce:animate-none" /> : <Wand2 />} Propose repairs
         </Button>
       </div>
-      {propose.error && <p className="text-[11px] text-destructive" role="status">{propose.error.message}</p>}
+      {propose.error && <p className="text-[11px] text-pw-danger" role="status">{propose.error.message}</p>}
       {propose.data && <RepairProposalList response={propose.data} onUse={(proposal) => openDraft(draftFromProposal(proposal))} />}
 
       {draft && !workflowId && (
@@ -195,16 +195,16 @@ export function RepairBuilder({
               </Button>
             </div>
           )}
-          {validate.error && <p className="text-[11px] text-destructive" role="status">{validate.error.message}</p>}
+          {validate.error && <p className="text-[11px] text-pw-danger" role="status">{validate.error.message}</p>}
           {checked && <RepairCheckList checks={checked.checks} />}
           {refused && (
             <>
-              <p className="break-words text-[11px] text-destructive" role="status">{refused.detail}</p>
+              <p className="break-words text-[11px] text-pw-danger" role="status">{refused.detail}</p>
               <RepairCheckList checks={refused.checks} />
             </>
           )}
           {start.error && !(start.error instanceof RepairRunRefusedError) && (
-            <p className="text-[11px] text-destructive" role="status">{start.error.message}</p>
+            <p className="text-[11px] text-pw-danger" role="status">{start.error.message}</p>
           )}
         </div>
       )}
@@ -216,7 +216,7 @@ export function RepairBuilder({
           <p className="flex items-center gap-1.5 text-xs" role="status">
             {run.error ? (
               <>
-                <span className="min-w-0 flex-1 text-destructive">{run.error.message}</span>
+                <span className="min-w-0 flex-1 text-pw-danger">{run.error.message}</span>
                 <Button type="button" variant="ghost" size="xs" onClick={() => void run.refetch()}>
                   <RotateCcw /> Check again
                 </Button>

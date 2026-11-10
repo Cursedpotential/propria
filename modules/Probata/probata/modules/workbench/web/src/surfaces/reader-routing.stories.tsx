@@ -4,7 +4,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import ReadPage from "@/app/read/page";
-import { ThemeProvider } from "@/components/layout/theme-provider";
 
 /** Mount the real reader routes and allow their actual clients to make HTTP requests.
  * Inputs: initial category/human/decoded route. Output: unmodified Read-page components.
@@ -25,7 +24,7 @@ function ReaderRouting({ route }: { route: "category" | "human" | "decoded" }) {
     const read = createRoute({ getParentRoute: () => root, path: "/read", component: ReadPage });
     return createRouter({ routeTree: root.addChildren([read]), history: createMemoryHistory({ initialEntries: [`/read?${params}`] }) });
   });
-  return <ThemeProvider><QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider></ThemeProvider>;
+  return <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>;
 }
 
 const meta = { title: "Packages/Actual reader routing", component: ReaderRouting, parameters: { layout: "fullscreen" } } satisfies Meta<typeof ReaderRouting>;

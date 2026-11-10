@@ -74,14 +74,14 @@ export function SourcesView() {
           <CardContent className="space-y-2 px-4">
             <p className="text-sm">
               <strong>{formatCount(totals.committed)}</strong> of {formatCount(totals.normalized)} records done
-              <span className="text-muted-foreground"> · {formatCount(totals.raw)} raw · {formatCount(totals.sources)} sources</span>
+              <span className="text-pw-text-muted"> · {formatCount(totals.raw)} raw · {formatCount(totals.sources)} sources</span>
             </p>
             <div className="flex flex-wrap gap-1.5">
               {(Object.entries(byStatus) as [SourceStatus, number][]).map(([status, count]) => (
                 <Badge key={status} variant="secondary">{formatCount(count)} {statusLabel(status).toLowerCase()}</Badge>
               ))}
             </div>
-            {summary.data && !summary.data.run_state_available ? <p className="text-xs text-muted-foreground">Run status is still loading; finished files already show as done.</p> : null}
+            {summary.data && !summary.data.run_state_available ? <p className="text-xs text-pw-text-muted">Run status is still loading; finished files already show as done.</p> : null}
           </CardContent>
         </Card>
       ) : null}
@@ -154,18 +154,18 @@ function SourceSummary({ source }: { source: ImportedSource }) {
               </SheetHeader>
               <dl className="grid grid-cols-3 gap-2 px-4 pb-4 text-center">
                 {([["Raw", source.raw], ["Normalized", source.normalized], ["Done", source.committed]] as [string, number][]).map(([label, value]) => (
-                  <div key={label} className="rounded-md bg-muted/70 px-1 py-2"><dd className="text-base font-semibold tabular-nums">{formatCount(value)}</dd><dt className="text-[11px] text-muted-foreground">{label}</dt></div>
+                  <div key={label} className="rounded-pw-control bg-pw-surface-tile/70 px-1 py-2"><dd className="text-base font-semibold tabular-nums">{formatCount(value)}</dd><dt className="text-[11px] text-pw-text-muted">{label}</dt></div>
                 ))}
               </dl>
               <ul className="space-y-1 px-4 pb-6 text-sm">
                 <li>{formatCount(source.files)} files · {formatRange(source.first_at, source.last_at)}</li>
                 {counts.map(([status, count]) => <li key={status}>{formatCount(count)} {statusLabel(status).toLowerCase()}</li>)}
-                {source.failed_attempts > 0 ? <li className="text-muted-foreground">{formatCount(source.failed_attempts)} earlier attempts failed; the file's current status is what counts.</li> : null}
+                {source.failed_attempts > 0 ? <li className="text-pw-text-muted">{formatCount(source.failed_attempts)} earlier attempts failed; the file's current status is what counts.</li> : null}
               </ul>
             </SheetContent>
           </Sheet>
         </div>
-        <p className="text-xs text-muted-foreground">{formatCount(source.normalized)} records · {formatRange(source.first_at, source.last_at)}</p>
+        <p className="text-xs text-pw-text-muted">{formatCount(source.normalized)} records · {formatRange(source.first_at, source.last_at)}</p>
       </CardContent>
     </Card>
   );
@@ -205,15 +205,15 @@ export function ThreadView({ threadId }: { threadId: string }) {
         <div className="space-y-1.5 px-3 py-3" aria-label="Conversation">
           {query.hasNextPage
             ? <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} label="Load earlier messages" />
-            : <p className="py-2 text-center text-xs text-muted-foreground">Start of this conversation</p>}
+            : <p className="py-2 text-center text-xs text-pw-text-muted">Start of this conversation</p>}
           {messages.map((message, index) => {
             const day = formatDate(message.at);
             const header = index === 0 || day !== formatDate(messages[index - 1].at);
             return (
               <div key={message.id} id={`msg-${message.id}`}>
-                {header ? <p className="py-2 text-center text-xs font-semibold text-muted-foreground">{day}</p> : null}
+                {header ? <p className="py-2 text-center text-xs font-semibold text-pw-text-muted">{day}</p> : null}
                 <MessageBubble row={toMessageRow(message, index)} previewHandle="" mode="LIVE" showSenderLabel={!message.outgoing} highlighted={message.id === focus} />
-                {message.party ? <p className={`px-2 text-[10px] text-muted-foreground ${message.outgoing ? "text-right" : ""}`}>{message.party === "first_party" ? "first-party" : "third-party"}</p> : null}
+                {message.party ? <p className={`px-2 text-[10px] text-pw-text-muted ${message.outgoing ? "text-right" : ""}`}>{message.party === "first_party" ? "first-party" : "third-party"}</p> : null}
               </div>
             );
           })}
@@ -242,7 +242,7 @@ export function CallsView() {
   return (
     <div>
       <PageBar title="Calls" subtitle={query.data ? `Read from ${query.data.pages[0].read_from}` : undefined} />
-      <Button asChild variant="outline" className="mx-4 mt-3 h-12 w-[calc(100%-2rem)] justify-between border-amber-500/60 bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      <Button asChild variant="outline" className="mx-4 mt-3 h-12 w-[calc(100%-2rem)] justify-between border-pw-attention/60 bg-pw-attention/10 text-pw-attention">
         <AppLink href="/m/unknown"><span>Unnamed numbers, most frequent first</span><span aria-hidden="true">&rsaquo;</span></AppLink>
       </Button>
       {query.isPending ? <Loading /> : query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : (
@@ -250,7 +250,7 @@ export function CallsView() {
           {summary ? (
             <dl className="grid grid-cols-4 gap-2 p-4 pb-2 text-center">
               {cells.map(([label, value]) => (
-                <Card key={label} className="gap-0 py-2"><CardContent className="px-1"><dd className="text-base font-semibold tabular-nums">{formatCount(value)}</dd><dt className="text-[11px] text-muted-foreground">{label}</dt></CardContent></Card>
+                <Card key={label} className="gap-0 py-2"><CardContent className="px-1"><dd className="text-base font-semibold tabular-nums">{formatCount(value)}</dd><dt className="text-[11px] text-pw-text-muted">{label}</dt></CardContent></Card>
               ))}
             </dl>
           ) : null}

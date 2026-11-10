@@ -33,16 +33,16 @@ function OriginalContent({ inspection, identity }: {
       : ["image", "audio", "video"].includes(inspection.preview_kind) && inspection.preview_url
         ? <SourceMediaPreview inspection={inspection} />
         : inspection.preview_kind === "pdf" && inspection.preview_url
-          ? <iframe className="h-[65vh] w-full rounded border bg-white" src={inspection.preview_url}
+          ? <iframe className="h-[65vh] w-full rounded-pw-control border bg-pw-surface" src={inspection.preview_url}
             title={`Original PDF: ${inspection.name}`} />
           : inspection.preview_kind === "text" && inspection.preview_url
             ? <OriginalText inspection={inspection} identity={identity} />
-            : <p role="status" className="text-sm text-slate-400">
+            : <p role="status" className="text-sm text-pw-text-muted">
               {inspection.preview_url
                 ? "This format has no inline reader. Open the original version to inspect its content."
                 : "The source service did not return an original reader URL."}
             </p>}
-    <p className="break-all text-xs text-slate-400">
+    <p className="break-all text-xs text-pw-text-muted">
       {inspection.content_type} · {inspection.provider_version_id
         ? `Provider version ${inspection.provider_version_id}`
         : "Provider version unavailable; original reads use the returned ETag and length."}
@@ -69,10 +69,10 @@ function OriginalText({ inspection, identity }: {
       onClick={() => void query.refetch()}>Retry original read</button>
   </div>;
   return <div className="space-y-2">
-    <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded border p-3 text-xs leading-5">
+    <pre className="max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded-pw-control border p-3 text-xs leading-5">
       {query.data.text || "Empty file."}
     </pre>
-    {query.data.truncated && <p role="status" className="text-xs text-slate-400">
+    {query.data.truncated && <p role="status" className="text-xs text-pw-text-muted">
       Showing the first 250 KB. Open the original version to read the whole file.
     </p>}
   </div>;

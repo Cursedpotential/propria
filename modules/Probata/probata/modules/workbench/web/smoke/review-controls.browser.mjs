@@ -186,8 +186,7 @@ try {
   }
   await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }, session);
   await story("ready");
-  await evaluate(`document.documentElement.classList.add('dark')`);
-  await screenshot("source-dark-1440.png");
+  await screenshot("source-1440.png");
   // The continuation exercises actual copied donor code, using the same browser harness.
   const fixtureOrigin = `http://127.0.0.1:${server.address().port}`;
   await command("Browser.grantPermissions", { origin: fixtureOrigin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });

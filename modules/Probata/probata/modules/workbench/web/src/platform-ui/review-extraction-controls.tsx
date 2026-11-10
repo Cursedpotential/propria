@@ -48,11 +48,11 @@ export function ReviewExtractionCoverage({ tools, defaultOpen = [] }: { tools: R
           <AccordionTrigger className="px-3">
             <span className="min-w-0 space-y-2 break-words">
               <span className="flex flex-wrap items-center gap-2"><span>{tool.label}</span><ReviewStatusChip label={stateLabels[tool.state]} tone={tool.state === "failed" ? "error" : tool.state === "partial" ? "attention" : "neutral"} /></span>
-              <span className="block font-normal leading-6 text-foreground">{coverageText(tool)}</span>
+              <span className="block font-normal leading-6 text-pw-text-primary">{coverageText(tool)}</span>
             </span>
           </AccordionTrigger>
           <AccordionContent className="space-y-3 break-words px-3 text-base leading-6">
-            <p className="text-sm text-muted-foreground">Scope: {tool.scope}</p>
+            <p className="text-sm text-pw-text-muted">Scope: {tool.scope}</p>
             {tool.children}
           </AccordionContent>
         </AccordionItem>
@@ -85,16 +85,16 @@ export function ReviewBulkMarkChoices({ marks, selectionSummary, onChoiceChange,
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-4 rounded-lg border border-border p-4">
+    <section aria-labelledby={`${id}-title`} className="min-w-0 space-y-4 rounded-pw-inset border border-pw-border-subtle p-4">
       <h3 id={`${id}-title`} className="text-base font-semibold">Independent review marks</h3>
       <p className="break-words text-sm leading-6">{selectionSummary}</p>
-      <p className="text-sm text-muted-foreground">Leave keeps the current value; Set requests a mark; Clear requests its removal.</p>
+      <p className="text-sm text-pw-text-muted">Leave keeps the current value; Set requests a mark; Clear requests its removal.</p>
       {marks.map((mark, index) => {
         const prefix = `${id}-${index}`;
         return (
-          <fieldset key={mark.id} data-review-mark={mark.id} className="min-w-0 space-y-1 border-t border-border pt-3">
+          <fieldset key={mark.id} data-review-mark={mark.id} className="min-w-0 space-y-1 border-t border-pw-border-subtle pt-3">
             <legend id={`${prefix}-label`} className="break-words pr-2 font-medium">{mark.label}</legend>
-            {mark.description && <p id={`${prefix}-description`} className="text-sm leading-6 text-muted-foreground">{mark.description}</p>}
+            {mark.description && <p id={`${prefix}-description`} className="text-sm leading-6 text-pw-text-muted">{mark.description}</p>}
             <RadioGroup value={mark.choice} orientation="horizontal" aria-labelledby={`${prefix}-label`} aria-describedby={mark.description ? `${prefix}-description` : undefined}
               onValueChange={(choice) => { if (choice === "leave" || choice === "clear" || (choice === "set" && !mark.setDisabledReason)) onChoiceChange(mark.id, choice); }} className="flex flex-wrap gap-x-5 gap-y-1">
               {(["leave", "set", "clear"] as const).map((choice) => (
@@ -104,7 +104,7 @@ export function ReviewBulkMarkChoices({ marks, selectionSummary, onChoiceChange,
                 </label>
               ))}
             </RadioGroup>
-            {mark.setDisabledReason && <p id={`${prefix}-reason`} className="text-sm leading-6 text-muted-foreground">Set unavailable: {mark.setDisabledReason}</p>}
+            {mark.setDisabledReason && <p id={`${prefix}-reason`} className="text-sm leading-6 text-pw-text-muted">Set unavailable: {mark.setDisabledReason}</p>}
           </fieldset>
         );
       })}

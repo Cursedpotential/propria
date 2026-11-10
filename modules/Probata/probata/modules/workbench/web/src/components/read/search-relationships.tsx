@@ -30,7 +30,7 @@ export function SearchRelationships({ sourceId, documentId }: { sourceId: string
       {resolution.data?.overflow ? <p className="text-xs">Too many matching snapshots; select a specific source version before exploring.</p> : null}
       {resolution.isSuccess && !resolution.data.overflow && !matches.length ? <p className="text-xs">No completed graph projection matches this source.</p> : null}
       {matches.length > 1 ? <label className="block text-xs">Choose a recorded snapshot
-        <select className="ml-2 max-w-full rounded border bg-background p-1" value={selected ?? ""} onChange={(event) => setSelected(event.target.value)}>
+        <select className="ml-2 max-w-full rounded-pw-control border bg-pw-canvas p-1" value={selected ?? ""} onChange={(event) => setSelected(event.target.value)}>
           <option value="">Select snapshot</option>
           {matches.map((item) => <option key={item.record_id} value={item.record_id}>{item.version_id || "Unversioned source"} · {item.snapshot_key}</option>)}
         </select>
@@ -58,7 +58,7 @@ function Neighborhood({ recordId }: { recordId: string }) {
   const root = query.data?.root as Record<string, unknown> | undefined;
   const edges = (Array.isArray(query.data?.edges) ? query.data.edges : []) as { id: string; in: string; out: string; relation: string }[];
   const title = [root?.name, root?.source_path, root?.path, root?.label].find((value) => typeof value === "string") as string | undefined;
-  return <div className="space-y-2 rounded border p-2 text-xs">
+  return <div className="space-y-2 rounded-pw-control border p-2 text-xs">
     <div className="flex items-center gap-2"><strong>{title || table.replaceAll("_", " ")}</strong>
       {trail.length > 1 ? <Button size="sm" variant="ghost" onClick={() => setTrail((items) => items.slice(0, -1))}>Back</Button> : null}</div>
     {!reference ? <p>The returned graph reference cannot be opened.</p> : query.isPending ? <Loading /> : null}

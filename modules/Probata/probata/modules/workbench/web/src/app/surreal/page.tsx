@@ -30,7 +30,7 @@ export default function SurrealProjectionPage() {
         </div>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Surreal projection</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+          <p className="mt-1 max-w-3xl text-sm text-pw-text-muted">
             Inspect the isolated Horizon T0 projection and open the official SurrealDB Studio
             operator surface. PostgreSQL remains canonical; this pane never promotes evidence or
             replaces Graphiti.
@@ -51,8 +51,8 @@ export default function SurrealProjectionPage() {
           <CardContent>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               {Object.entries(connectionProfile).map(([key, value]) => (
-                <div key={key} className="rounded-lg border bg-muted/30 p-3">
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">{key}</dt>
+                <div key={key} className="rounded-pw-inset border bg-pw-surface-tile/30 p-3">
+                  <dt className="text-xs uppercase tracking-wide text-pw-text-muted">{key}</dt>
                   <dd className="mt-1 break-all font-mono text-xs">{value}</dd>
                 </div>
               ))}
@@ -68,7 +68,7 @@ export default function SurrealProjectionPage() {
             <CardDescription>The current official GUI, opened outside Workbench.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
-            <p className="text-muted-foreground">
+            <p className="text-pw-text-muted">
               The database has no public port. Studio access requires a separately authenticated,
               temporary operator tunnel; Workbench does not reveal or persist that credential.
             </p>
@@ -76,7 +76,7 @@ export default function SurrealProjectionPage() {
               href="https://studio.surrealdb.com"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+              className="inline-flex items-center gap-2 rounded-pw-control bg-pw-accent-fill px-3 py-2 text-sm font-medium text-pw-on-accent-fill hover:bg-pw-accent-fill/90"
             >
               Open SurrealDB Studio <ArrowUpRight className="h-4 w-4" />
             </a>
@@ -108,8 +108,8 @@ export default function SurrealProjectionPage() {
 
 function Proof({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border p-3">
-      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
+    <div className="rounded-pw-inset border p-3">
+      <div className="text-xs uppercase tracking-wide text-pw-text-muted">{label}</div>
       <div className="mt-1 font-medium">{value}</div>
     </div>
   );

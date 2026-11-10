@@ -31,7 +31,7 @@ function UnboundFlag({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
     <span
-      className="shrink-0 rounded-sm border px-1.5 py-0.5 text-[10px] text-muted-foreground"
+      className="shrink-0 rounded-pw-control border px-1.5 py-0.5 text-[10px] text-pw-text-muted"
       title="Their Dev / Live policy has no verifiable explicit durable operation receipt, so they are not listed under either mode."
       data-testid="review-unbound-flag"
     >
@@ -68,10 +68,10 @@ function when(value: string) {
 }
 
 const DOT: Record<string, string> = {
-  completed: "bg-emerald-500",
-  failed: "bg-destructive",
-  unavailable: "bg-destructive",
-  cancelled: "bg-muted-foreground",
+  completed: "bg-pw-positive",
+  failed: "bg-pw-danger",
+  unavailable: "bg-pw-danger",
+  cancelled: "bg-pw-text-muted",
 };
 
 export function ReviewResourceList({ resources, unboundCount = 0, loading, selectedHandle, onSelect }: ReviewResourceListProps) {
@@ -97,7 +97,7 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
 
   if (loading && resources.length === 0) {
     return (
-      <div className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
+      <div className="flex items-center gap-2 px-4 py-6 text-sm text-pw-text-muted">
         <Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> Loading available sources and proposals…
       </div>
     );
@@ -105,9 +105,9 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
   if (resources.length === 0) {
     return (
       <div className="px-5 py-10 text-center">
-        <CircleDot className="mx-auto size-5 text-muted-foreground" />
+        <CircleDot className="mx-auto size-5 text-pw-text-muted" />
         <p className="mt-3 text-sm font-semibold">No context proposals are available</p>
-        <p className="mt-1 text-xs text-muted-foreground">Start intake to select source material and create the first reviewable attempt.</p>
+        <p className="mt-1 text-xs text-pw-text-muted">Start intake to select source material and create the first reviewable attempt.</p>
         {unboundCount > 0 && <p className="mt-2"><UnboundFlag count={unboundCount} /></p>}
       </div>
     );
@@ -123,7 +123,7 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
               type="button"
               aria-pressed={filter === value}
               onClick={() => setFilter(value)}
-              className={`rounded-md px-2 py-1 text-xs capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${filter === value ? "bg-accent font-semibold" : "text-muted-foreground hover:bg-accent/40"}`}
+              className={`rounded-pw-control px-2 py-1 text-xs capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pw-accent ${filter === value ? "bg-pw-surface-hover font-semibold" : "text-pw-text-muted hover:bg-pw-surface-hover/40"}`}
             >
               {value} <span className="tabular-nums">{counts[value]}</span>
             </button>
@@ -132,12 +132,12 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
         <UnboundFlag count={unboundCount} />
         <label className="relative ml-auto w-full max-w-xs">
           <span className="sr-only">Find a source by name</span>
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-pw-text-muted" />
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find by file name" className="h-8 pl-7 text-xs" />
         </label>
       </div>
       {visible.length === 0 ? (
-        <p className="px-4 py-4 text-xs text-muted-foreground">No runs match this filter.</p>
+        <p className="px-4 py-4 text-xs text-pw-text-muted">No runs match this filter.</p>
       ) : (
         <ul className="max-h-56 divide-y overflow-y-auto lg:max-h-[calc(100vh-15rem)]" aria-label="Sources and proposals">
           {visible.map((resource) => {
@@ -150,16 +150,16 @@ export function ReviewResourceList({ resources, unboundCount = 0, loading, selec
                   aria-pressed={selected}
                   onClick={() => onSelect(resource.preview_handle)}
                   title={`${resource.source_ref}\n${resource.representation_detail}`}
-                  className={`grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 px-4 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selected ? "bg-accent" : "hover:bg-accent/40"}`}
+                  className={`grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-0.5 px-4 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pw-accent ${selected ? "bg-pw-surface-hover" : "hover:bg-pw-surface-hover/40"}`}
                 >
                   {/* Name gets the full row width (was squeezed to one letter by a
                       long no-wrap status column); status drops to a second line.
                       Owner 2026-09-24: run names showed as "sms-…", "s…", "b2…". */}
-                  <span aria-hidden className={`mt-1.5 size-2 rounded-full ${DOT[resource.lifecycle] ?? "bg-amber-500"}`} />
+                  <span aria-hidden className={`mt-1.5 size-2 rounded-full ${DOT[resource.lifecycle] ?? "bg-pw-attention"}`} />
                   <span className="min-w-0">
                     <strong className="block truncate text-sm font-medium">{name}</strong>
-                    {context && <span className="block truncate text-[11px] text-muted-foreground">{context}</span>}
-                    <span className="block truncate text-[11px] capitalize text-muted-foreground">
+                    {context && <span className="block truncate text-[11px] text-pw-text-muted">{context}</span>}
+                    <span className="block truncate text-[11px] capitalize text-pw-text-muted">
                       {resource.lifecycle.replaceAll("_", " ")} · {resource.completed_stage_count} stages · {when(resource.created_at)}
                     </span>
                   </span>

@@ -91,10 +91,10 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
     ...(records.data?.pages.flatMap(page => page.warnings ?? []) ?? []),
   ])];
 
-  return <section className="context-reader grid min-w-0 gap-4 bg-background p-4 text-foreground md:p-6" aria-label="Source reader">
+  return <section className="context-reader grid min-w-0 gap-4 bg-pw-canvas p-4 text-pw-text-primary md:p-6" aria-label="Source reader">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
       <div className="min-w-0">
-        <p className="text-xs font-medium text-muted-foreground">{humanMessages ? "Messages" : "Source reader"}</p>
+        <p className="text-xs font-medium text-pw-text-muted">{humanMessages ? "Messages" : "Source reader"}</p>
         <h2 className="break-words text-lg font-semibold">{String(contextSourceTitle(source.data, source.data ? sourceFilename(source.data.source) : undefined))}</h2>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -107,8 +107,8 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
         <Button key={value} size="sm" variant={mode === value ? "default" : "outline"} aria-pressed={mode === value} onClick={() => setMode(value)}>{label}</Button>
       )}
     </div>}
-    {showMetadata && <aside className="rounded border bg-card" aria-label="Metadata"><ContextSourceMetadata selection={selection} /></aside>}
-    {error && <div role="alert" className="rounded border border-destructive/40 p-3 text-sm text-destructive">
+    {showMetadata && <aside className="rounded-pw-control border bg-pw-surface" aria-label="Metadata"><ContextSourceMetadata selection={selection} /></aside>}
+    {error && <div role="alert" className="rounded-pw-control border border-pw-danger/40 p-3 text-sm text-pw-danger">
       {error.message}
       <Button size="sm" variant="outline" className="ml-3" onClick={() => {
         void source.refetch();
@@ -118,15 +118,15 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
         }
       }}>Retry</Button>
     </div>}
-    {warnings.length > 0 && <ul role="status" className="list-disc rounded border border-amber-600/50 py-2 pl-7 text-xs">
+    {warnings.length > 0 && <ul role="status" className="list-disc rounded-pw-control border border-pw-attention/50 py-2 pl-7 text-xs">
       {warnings.map(warning => <li key={warning}>{warning}</li>)}
     </ul>}
     <div className={`grid min-w-0 gap-4${mode === "both" ? humanMessages ? " lg:grid-cols-2" : " context-reader-pair" : ""}`}>
-      {mode !== "original" && selection.generation_id && <div className="grid min-w-0 content-start gap-3 rounded border bg-card p-4">
+      {mode !== "original" && selection.generation_id && <div className="grid min-w-0 content-start gap-3 rounded-pw-control border bg-pw-surface p-4">
       <h3 className="text-sm font-semibold">{humanMessages ? "Readable messages" : "Ingested conversation"}</h3>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-44 flex-1">
-          <Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-muted-foreground" />
+          <Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-pw-text-muted" />
           <Input type="search" aria-label="Find in loaded records" className="pl-9" value={search} onChange={event => setSearch(event.target.value)} placeholder="Find in loaded records" />
         </div>
         {!humanMessages && <div className="flex flex-wrap gap-1" role="group" aria-label="Record category">
@@ -147,14 +147,14 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
           onClick={() => setBranch(id)}>Branch {index + 1}</Button>)}
       </div>}
       {records.isPending ? <p role="status" className="py-8 text-center">Reading messages…</p> : !visible.length
-        ? <p className="py-8 text-center text-muted-foreground">{loaded.length ? "No loaded records match these filters." : "There are no records in this version."}</p>
-        : <div className="max-h-[min(36rem,42dvh)] overflow-auto rounded border bg-card" aria-label="Loaded records">
+        ? <p className="py-8 text-center text-pw-text-muted">{loaded.length ? "No loaded records match these filters." : "There are no records in this version."}</p>
+        : <div className="max-h-[min(36rem,42dvh)] overflow-auto rounded-pw-control border bg-pw-surface" aria-label="Loaded records">
           {view === "table" ? <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-muted"><tr>
+            <thead className="sticky top-0 z-10 bg-pw-surface-tile"><tr>
               <th className="px-3 py-2">Sender</th><th className="px-3 py-2">Time</th><th className="px-3 py-2">Message</th>
             </tr></thead>
             <tbody>{visible.map(record => <tr key={record.ordinal}
-              className={`cursor-pointer border-b align-top hover:bg-accent ${inspected?.ordinal === record.ordinal ? "bg-accent" : ""}`}
+              className={`cursor-pointer border-b align-top hover:bg-pw-surface-hover ${inspected?.ordinal === record.ordinal ? "bg-pw-surface-hover" : ""}`}
               aria-selected={inspected?.ordinal === record.ordinal} onClick={event => selectRecord(event, () => selectOrdinal(record.ordinal))}>
               <td className="px-3 py-2"><button type="button" className="text-left font-medium" aria-pressed={inspected?.ordinal === record.ordinal}
                 aria-label={`Inspect record ${record.ordinal}, ${recordSender(record)}`} onClick={() => selectOrdinal(record.ordinal)}>{recordSender(record)}</button></td>
@@ -167,7 +167,7 @@ function SelectedContextReader({ selection, selectedOrdinal, onSelectRecord }: R
           </div>}
         </div>}
       {records.hasNextPage && <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">{visible.length} shown · {loaded.length} loaded</span>
+        <span className="text-xs text-pw-text-muted">{visible.length} shown · {loaded.length} loaded</span>
         <Button size="sm" variant="outline" disabled={records.isFetchingNextPage} onClick={() => void records.fetchNextPage()}>
           {records.isFetchingNextPage ? "Reading more…" : "Load more"}
         </Button>
@@ -198,11 +198,11 @@ function MessageRecordInspector({ record, selection }: { record: ContextRecord; 
     gcTime: 0,
   });
 
-  return <aside className="min-w-0 rounded border" aria-label="Selected message">
+  return <aside className="min-w-0 rounded-pw-control border" aria-label="Selected message">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
       <div>
         <h4 className="text-sm font-semibold">{recordSender(record)}</h4>
-        <time className="text-xs text-muted-foreground" dateTime={record.occurred_at ?? undefined}>{recordTime(record)}</time>
+        <time className="text-xs text-pw-text-muted" dateTime={record.occurred_at ?? undefined}>{recordTime(record)}</time>
       </div>
       <div className="flex flex-wrap gap-1" role="group" aria-label="Message record preview">
         {([["original", "Original"], ["json", "JSON"], ["twin", "Twin"]] as const).map(([value, label]) =>
@@ -214,13 +214,13 @@ function MessageRecordInspector({ record, selection }: { record: ContextRecord; 
     <div className={view === "twin" ? "grid gap-3 p-4 sm:grid-cols-2" : "grid gap-3 p-4"}>
       {view !== "json" && <section className="min-w-0 space-y-2" aria-label="Original message record">
         <h5 className="text-sm font-semibold">Original record</h5>
-        {retained ? <><p className="text-xs text-muted-foreground">{retained.label}</p><RecordText text={retained.text} /></>
+        {retained ? <><p className="text-xs text-pw-text-muted">{retained.label}</p><RecordText text={retained.text} /></>
           : hasArtifact ? <>
             {raw.isPending && <p role="status" className="text-sm">Reading the original record…</p>}
             {raw.isError && <div role="alert"><p className="text-sm">{raw.error.message}</p><Button size="sm" variant="outline" onClick={() => void raw.refetch()}>Retry</Button></div>}
             {raw.data && <><RecordText text={raw.data.content} />{raw.data.truncated && <p className="text-xs">Showing the first 256 KiB.</p>}</>}
-          </> : <p className="text-sm text-muted-foreground">The original record is unavailable for this message. You can still open the original file.</p>}
-        {hasArtifact && <a className="text-sm text-primary underline" href={contextRecordOriginalUrl(selection, record.ordinal)}>Download source record</a>}
+          </> : <p className="text-sm text-pw-text-muted">The original record is unavailable for this message. You can still open the original file.</p>}
+        {hasArtifact && <a className="text-sm text-pw-accent underline" href={contextRecordOriginalUrl(selection, record.ordinal)}>Download source record</a>}
       </section>}
       {view !== "original" && <section className="min-w-0 space-y-2" aria-label="Normalized message record">
         <h5 className="text-sm font-semibold">Normalized JSON</h5>
@@ -243,9 +243,9 @@ function RecordInspector({ record, selection }: { record: ContextRecord; selecti
   });
   const { native, locator, warning, ...normalized } = record;
   const exactSource = !warning && locator.kind === "sbv_source_position" && (retained || rawArtifact);
-  return <section className="min-w-0 rounded border" aria-label="Selected ingested record">
+  return <section className="min-w-0 rounded-pw-control border" aria-label="Selected ingested record">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-      <div><h4 className="font-semibold">{recordSender(record)}</h4><p className="text-xs text-muted-foreground">{recordTime(record)}</p></div>
+      <div><h4 className="font-semibold">{recordSender(record)}</h4><p className="text-xs text-pw-text-muted">{recordTime(record)}</p></div>
       <div className="flex flex-wrap gap-1" role="group" aria-label="Record details">
         {([["record", "Message"], ["json", "JSON"], ["provenance", "Provenance"]] as const).map(([value, label]) =>
           <Button key={value} size="sm" variant={details === value ? "default" : "outline"} aria-pressed={details === value} onClick={() => setDetails(value)}>{label}</Button>
@@ -257,14 +257,14 @@ function RecordInspector({ record, selection }: { record: ContextRecord; selecti
       {details === "record" ? <>
         <p className="whitespace-pre-wrap break-words text-sm">{body(record) || "No text body"}</p>
         {exactSource ? <Button size="sm" variant="outline" aria-expanded={showSource} onClick={() => setShowSource(!showSource)}>Source XML for this message</Button>
-          : <p className="text-xs text-muted-foreground">Exact message location is unavailable. Open the original file to inspect the source.</p>}
+          : <p className="text-xs text-pw-text-muted">Exact message location is unavailable. Open the original file to inspect the source.</p>}
         {exactSource && showSource && <>
           {retained && <RecordText text={sourcePreview(record)?.text ?? retained} />}
           {rawArtifact && !retained && <>
             {raw.isPending && <p role="status">Reading the retained XML record…</p>}
             {raw.isError && <div role="alert"><p>{raw.error.message}</p><Button size="sm" variant="outline" onClick={() => void raw.refetch()}>Retry</Button></div>}
             {raw.data && <><RecordText text={raw.data.content} />{raw.data.truncated && <p className="text-xs">Showing the first 256 KiB.</p>}</>}
-            <a className="text-sm text-primary underline" href={contextRecordOriginalUrl(selection, record.ordinal)}>Download source record</a>
+            <a className="text-sm text-pw-accent underline" href={contextRecordOriginalUrl(selection, record.ordinal)}>Download source record</a>
           </>}
         </>}
       </> : details === "json" ? <>
@@ -276,7 +276,7 @@ function RecordInspector({ record, selection }: { record: ContextRecord; selecti
 }
 
 function RecordText({ text }: { text: string }) {
-  return <pre className="max-h-[35dvh] overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-xs">{text}</pre>;
+  return <pre className="max-h-[35dvh] overflow-auto whitespace-pre-wrap break-words rounded-pw-control bg-pw-surface-tile p-3 text-xs">{text}</pre>;
 }
 
 function JsonPreview({ value }: { value: unknown }) {
@@ -319,15 +319,15 @@ function NativeRecordBubble({ record, selection, selected, onInspect }: { record
     : Array.isArray(sbv.Attachments) ? sbv.Attachments : [];
   const content = body(record);
   return <article data-native-id={record.native_id} data-branch-id={record.branch_id || undefined}
-    className={`cursor-pointer rounded px-2 py-1 hover:bg-accent/60 ${selected ? "bg-accent/60" : ""}`}
+    className={`cursor-pointer rounded-pw-control px-2 py-1 hover:bg-pw-surface-hover/60 ${selected ? "bg-pw-surface-hover/60" : ""}`}
     onClick={event => selectRecord(event, onInspect)}>
     <MessageBubbleContent direction={direction} body={content} senderLabel={recordSender(record)} messageId={record.native_id}
-      footer={<footer className={`mt-2 flex items-center justify-between gap-3 text-[11px] ${direction === "out" ? "text-primary-foreground/80" : "text-muted-foreground"}`}>
+      footer={<footer className={`mt-2 flex items-center justify-between gap-3 text-[11px] ${direction === "out" ? "text-pw-on-accent-fill/80" : "text-pw-text-muted"}`}>
         <time dateTime={record.occurred_at ?? undefined}>{recordTime(record)}</time>
-        <button type="button" className="rounded px-1 hover:underline focus-visible:underline" aria-label={`Inspect record ${record.ordinal}, ${recordSender(record)}`}
+        <button type="button" className="rounded-pw-control px-1 hover:underline focus-visible:underline" aria-label={`Inspect record ${record.ordinal}, ${recordSender(record)}`}
           aria-pressed={selected} onClick={onInspect}>#{record.ordinal}</button>
       </footer>}>
-      {record.warning && <p role="status" className="mt-2 rounded border border-amber-500/50 p-2 text-xs">{record.warning}</p>}
+      {record.warning && <p role="status" className="mt-2 rounded-pw-control border border-pw-attention/50 p-2 text-xs">{record.warning}</p>}
       {!content && <p className="text-xs">No text body</p>}
       {attachments.length > 0 && <div className="mt-3 grid gap-2">{attachments.map((attachment, index) => <NativeAttachment key={index} value={attachment} selection={selection} />)}</div>}
     </MessageBubbleContent>
@@ -343,7 +343,7 @@ function NativeAttachment({ value, selection }: { value: unknown; selection: Con
   const attachment = object(value); const label = text(attachment.filename) || text(attachment.name) || text(attachment.OriginalName) || text(attachment.media_type) || text(attachment.MIME) || "Retained native part";
   const href = mediaHref(text(attachment.href) || text(attachment.url), selection);
   const type = text(attachment.media_type) || text(attachment.content_type);
-  return <details className="rounded border p-2 text-xs"><summary className="cursor-pointer">{label}</summary>{href ? <div className="mt-2 space-y-2">{type.startsWith("image/") ? <img loading="lazy" src={href} alt={label} className="max-h-80 max-w-full object-contain" /> : type.startsWith("audio/") ? <audio controls preload="none" src={href} /> : type.startsWith("video/") ? <video controls preload="none" src={href} className="max-h-80 max-w-full" /> : null}<a className="block underline" href={href} target="_blank" rel="noopener noreferrer">Open retained attachment</a></div> : <p className="mt-2 break-all text-muted-foreground">{text(attachment.source_ref) || text(attachment.locator_ref) || text(attachment.path) || "No authorized materialized attachment URL was returned."}</p>}<details className="mt-2"><summary>Native part fields</summary><pre className="mt-2 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(value, null, 2)}</pre></details></details>;
+  return <details className="rounded-pw-control border p-2 text-xs"><summary className="cursor-pointer">{label}</summary>{href ? <div className="mt-2 space-y-2">{type.startsWith("image/") ? <img loading="lazy" src={href} alt={label} className="max-h-80 max-w-full object-contain" /> : type.startsWith("audio/") ? <audio controls preload="none" src={href} /> : type.startsWith("video/") ? <video controls preload="none" src={href} className="max-h-80 max-w-full" /> : null}<a className="block underline" href={href} target="_blank" rel="noopener noreferrer">Open retained attachment</a></div> : <p className="mt-2 break-all text-pw-text-muted">{text(attachment.source_ref) || text(attachment.locator_ref) || text(attachment.path) || "No authorized materialized attachment URL was returned."}</p>}<details className="mt-2"><summary>Native part fields</summary><pre className="mt-2 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(value, null, 2)}</pre></details></details>;
 }
 
 /** Accept only same-origin canonical reader URLs retaining the selected source identity. */

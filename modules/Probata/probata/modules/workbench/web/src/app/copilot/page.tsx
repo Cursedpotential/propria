@@ -12,7 +12,7 @@ export default function CopilotPage() {
     <div className="flex h-full flex-col space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Ops Copilot</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-pw-text-muted">
           Ask about a run, a staged file, or anything else — backed by the platform&apos;s OpenCode server.
         </p>
       </div>

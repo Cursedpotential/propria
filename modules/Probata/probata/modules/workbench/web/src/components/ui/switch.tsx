@@ -32,9 +32,9 @@ function Switch({ checked, onCheckedChange, className, disabled, ...props }: Swi
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         "peer inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-colors outline-none",
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
+        "focus-visible:border-pw-accent focus-visible:ring-pw-accent/50 focus-visible:ring-[3px]",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-primary" : "bg-input dark:bg-input/80",
+        checked ? "bg-pw-accent-fill" : " bg-pw-border-control/80",
         className
       )}
       {...props}
@@ -42,7 +42,7 @@ function Switch({ checked, onCheckedChange, className, disabled, ...props }: Swi
       <span
         data-slot="switch-thumb"
         className={cn(
-          "pointer-events-none block size-4 rounded-full bg-background shadow-lg ring-0 transition-transform",
+          "pointer-events-none block size-4 rounded-full bg-pw-canvas shadow-lg ring-0 transition-transform",
           checked ? "translate-x-4" : "translate-x-0.5"
         )}
       />

@@ -71,23 +71,23 @@ function ReadAnalysisView({ params, workflowId }: { params: URLSearchParams; wor
       setMessage(""); start.mutate({ query, key: crypto.randomUUID() });
     } catch (error) { setMessage(error instanceof Error ? error.message : "Analysis could not start"); }
   };
-  return <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label="Analysis reading">
+  return <section className="space-y-3 rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4" aria-label="Analysis reading">
     <h2 className="text-sm font-semibold">Read analysis</h2>
-    {unavailable ? <p role="status" className="rounded border p-3 text-sm">{unavailable.reason}</p> : null}
+    {unavailable ? <p role="status" className="rounded-pw-control border p-3 text-sm">{unavailable.reason}</p> : null}
     <fieldset disabled={Boolean(unavailable)} className="border-0 p-0"><form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <label className="min-w-48 flex-1 text-xs">Completed snapshot
-        <select className="mt-1 block w-full rounded border bg-background p-2 text-sm" value={selected ?? ""} onChange={(event) => setSelectedOverride(event.target.value)}>
+        <select className="mt-1 block w-full rounded-pw-control border bg-pw-canvas p-2 text-sm" value={selected ?? ""} onChange={(event) => setSelectedOverride(event.target.value)}>
           <option value="">Choose a recorded snapshot</option>
           {choices.map((item) => <option key={item.projection_generation_id} value={item.projection_generation_id}>{item.source_pins?.[0]?.source_object_uri.split("/").pop() || "Approved context"} · {item.claim_count} findings{item.completed_at ? ` · ${new Date(item.completed_at).toLocaleString()}` : ""}</option>)}
         </select>
       </label>
       <label className="text-xs">Perspective
-        <select className="mt-1 block rounded border bg-background p-2 text-sm" value={perspective} onChange={(event) => setPerspectiveOverride(event.target.value as AnalysisQuery["perspective"])}>
+        <select className="mt-1 block rounded-pw-control border bg-pw-canvas p-2 text-sm" value={perspective} onChange={(event) => setPerspectiveOverride(event.target.value as AnalysisQuery["perspective"])}>
           <option value="as_lived">As lived</option><option value="hindsight">Hindsight</option>
         </select>
       </label>
       {perspective === "as_lived" ? <label className="text-xs">Known by ({Intl.DateTimeFormat().resolvedOptions().timeZone})
-        <input className="mt-1 block rounded border bg-background p-2 text-sm" type="datetime-local" step="1" required value={cutoff} onChange={(event) => setCutoffOverride(event.target.value)} />
+        <input className="mt-1 block rounded-pw-control border bg-pw-canvas p-2 text-sm" type="datetime-local" step="1" required value={cutoff} onChange={(event) => setCutoffOverride(event.target.value)} />
       </label> : null}
       <Button type="submit" disabled={!projection || start.isPending}>{start.isPending ? "Starting…" : "Read findings"}</Button>
     </form></fieldset>
@@ -95,20 +95,20 @@ function ReadAnalysisView({ params, workflowId }: { params: URLSearchParams; wor
     {catalog.isError ? <ErrorBox error={catalog.error} onRetry={() => void catalog.refetch()} /> : null}
     {catalog.isSuccess && !unavailable && !choices.length ? <p className="text-sm">No completed analysis snapshots are recorded yet.</p> : null}
     {catalog.hasNextPage ? <Button variant="outline" size="sm" disabled={catalog.isFetchingNextPage} onClick={() => void catalog.fetchNextPage()}>More snapshots</Button> : null}
-    {message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null}
+    {message ? <p role="alert" className="text-sm text-pw-danger">{message}</p> : null}
     {start.isError ? <ErrorBox error={start.error} onRetry={() => start.variables && start.mutate(start.variables)} /> : null}
     {workflowId && status.isPending ? <Loading /> : null}
     {status.isError ? <ErrorBox error={status.error} onRetry={() => void status.refetch()} /> : null}
     {status.data?.outcome === "running" ? <p role="status" className="text-sm">Reading the selected graph snapshot…</p> : null}
-    {status.data && !["running", "completed"].includes(status.data.outcome) ? <p role="alert" className="text-sm text-destructive">{status.data.error || `Query ${status.data.outcome}`}</p> : null}
+    {status.data && !["running", "completed"].includes(status.data.outcome) ? <p role="alert" className="text-sm text-pw-danger">{status.data.error || `Query ${status.data.outcome}`}</p> : null}
     {content.isFetching ? <Loading /> : null}
     {content.isError ? <ErrorBox error={content.error} onRetry={() => void content.refetch()} /> : null}
     {content.data ? <div className="space-y-3" aria-live="polite">
       <p className="text-sm font-medium">{content.data.perspective === "as_lived" ? `As lived · known by ${new Date(content.data.horizon!).toLocaleString()}` : "Hindsight"} · {content.data.claims.length} findings on this page</p>
       {!content.data.claims.length ? <p className="text-sm">No findings match this snapshot and perspective.</p> : null}
-      <ul className="max-h-[65vh] space-y-3 overflow-auto">{content.data.claims.map((claim) => <li key={claim.id} className="space-y-2 rounded border p-3">
+      <ul className="max-h-[65vh] space-y-3 overflow-auto">{content.data.claims.map((claim) => <li key={claim.id} className="space-y-2 rounded-pw-control border p-3">
         <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{claim.text}</p>
-        <p className="text-xs text-muted-foreground">{claim.kind.replaceAll("_", " ")}{claim.predicate ? ` · ${claim.predicate}` : ""}{claim.occurred_at ? ` · occurred ${new Date(claim.occurred_at).toLocaleString()}` : ""} · source available {claim.source_available_from ? new Date(claim.source_available_from).toLocaleString() : "precise timestamp unknown"}</p>
+        <p className="text-xs text-pw-text-muted">{claim.kind.replaceAll("_", " ")}{claim.predicate ? ` · ${claim.predicate}` : ""}{claim.occurred_at ? ` · occurred ${new Date(claim.occurred_at).toLocaleString()}` : ""} · source available {claim.source_available_from ? new Date(claim.source_available_from).toLocaleString() : "precise timestamp unknown"}</p>
         <details className="text-xs"><summary className="cursor-pointer underline underline-offset-4">Source citation</summary>
           <dl className="mt-2 space-y-1 break-all">
             <div><dt>Original source</dt><dd>{claim.source_object_uri}</dd></div>
@@ -125,7 +125,7 @@ function ReadAnalysisView({ params, workflowId }: { params: URLSearchParams; wor
       </li>)}</ul>
       {content.data.has_more ? <Button type="button" variant="outline" disabled={start.isPending} onClick={() => submit(content.data!.next_cursor, content.data)}>Next findings</Button> : null}
     </div> : null}
-    {status.data ? <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Pinned query details</summary>
+    {status.data ? <details className="text-xs text-pw-text-muted"><summary className="cursor-pointer">Pinned query details</summary>
       <dl className="mt-2 space-y-1 break-all"><div><dt>Workflow</dt><dd>{workflowId}</dd></div>
         {result ? <><div><dt>Approval revision and digest</dt><dd>{result.approved_revision_id} · {result.approval_digest}</dd></div>
           <div><dt>Graph generation and hash</dt><dd>{result.projection_generation_id} · {result.projection_hash}</dd></div>

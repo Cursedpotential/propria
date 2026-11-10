@@ -140,11 +140,11 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
           </DialogHeader>
           <div className="space-y-4">
             {detailLoading ? (
-              <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground" role="status">
+              <p className="flex items-center gap-2 py-8 text-sm text-pw-text-muted" role="status">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading exact evidence provenance before review
               </p>
             ) : detailError ? (
-              <div role="alert" className="space-y-3 rounded-md border border-destructive p-3 text-sm text-destructive">
+              <div role="alert" className="space-y-3 rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">
                 <p>Review is locked: {detailError}</p>
                 <Button type="button" size="sm" variant="outline" onClick={() => void loadDetail()}>
                   <RefreshCw aria-hidden="true" /> Retry provenance inspection
@@ -153,7 +153,7 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
             ) : detail ? (
               <EvidenceDetailContent detail={detail} />
             ) : null}
-            {error && <p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>}
+            {error && <p role="alert" className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">{error}</p>}
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline">{item.review_status}</Badge>
               <Badge variant="destructive">Unsafe for legal use</Badge>
@@ -163,7 +163,7 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
               <Label htmlFor={`review-decision-${item.id}`}>Decision</Label>
               <select
                 id={`review-decision-${item.id}`}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                className="h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm"
                 value={decision}
                 disabled={saving || detailLoading || !detail}
                 onChange={(event) => setDecision(event.target.value as EvidenceReviewDecision)}
@@ -182,8 +182,8 @@ export function EvidenceReviewDialog({ item, onReviewed }: EvidenceReviewDialogP
                 placeholder="State what was reviewed and why this decision is appropriate."
               />
             </div>
-            <div className="flex gap-2 rounded-md border border-amber-500 bg-amber-500/5 p-3 text-sm">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <div className="flex gap-2 rounded-pw-control border border-pw-attention bg-pw-attention/5 p-3 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-pw-attention" aria-hidden="true" />
               <p>Even an approved review remains unauthenticated and unsafe for legal use until a separate authentication gate is completed.</p>
             </div>
           </div>
@@ -254,26 +254,26 @@ export function EvidenceReviewHistoryDialog({ item }: EvidenceReviewHistoryDialo
             </DialogDescription>
           </DialogHeader>
           {loading ? (
-            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground" role="status">
+            <div className="flex items-center gap-2 py-6 text-sm text-pw-text-muted" role="status">
               <Loader2 className="animate-spin" aria-hidden="true" /> Loading review history
             </div>
           ) : error ? (
-            <p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>
+            <p role="alert" className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">{error}</p>
           ) : history.length === 0 ? (
-            <p className="py-6 text-sm text-muted-foreground">No reviewer decision has been recorded.</p>
+            <p className="py-6 text-sm text-pw-text-muted">No reviewer decision has been recorded.</p>
           ) : (
             <ol className="max-h-[60vh] space-y-3 overflow-y-auto">
               {history.map((record) => (
-                <li key={record.decision_id} className="rounded-md border p-3">
+                <li key={record.decision_id} className="rounded-pw-control border p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{record.decision.replaceAll("_", " ")}</Badge>
                     <Badge variant="outline">{record.court_readiness.replaceAll("_", " ")}</Badge>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-pw-text-muted">
                       {new Date(record.decided_at).toLocaleString()}
                     </span>
                   </div>
                   <p className="mt-2 text-sm">{record.rationale}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">Reviewer: {record.reviewer}</p>
+                  <p className="mt-2 text-xs text-pw-text-muted">Reviewer: {record.reviewer}</p>
                 </li>
               ))}
             </ol>

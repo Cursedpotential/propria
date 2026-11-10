@@ -57,7 +57,7 @@ interface MessageBrowserProps {
 type ViewMode = "thread" | "table" | "media";
 
 const HANDLE_CLASS =
-  "w-px bg-border transition-colors data-[resize-handle-state=drag]:bg-primary data-[resize-handle-state=hover]:bg-primary";
+  "w-px bg-pw-border-subtle transition-colors data-[resize-handle-state=drag]:bg-pw-accent-fill data-[resize-handle-state=hover]:bg-pw-accent-fill";
 
 /** Read one processed message page while retaining server-side search semantics.
  * Inputs: exact legacy attempt or native human handle, mode and optional package/manifest projection. Output: one bounded page
@@ -136,7 +136,7 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
   // component when the preview handle or DEV/LIVE mode changes.
   if (query.isError) {
     return (
-      <div className="border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
+      <div className="border border-pw-danger/40 bg-pw-danger/5 p-4 text-sm text-pw-danger" role="alert">
         Message rows are unavailable: {query.error instanceof Error ? query.error.message : "unknown error"}
         <div className="mt-2 flex gap-2">
           <Button size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Retry messages</Button>
@@ -165,12 +165,12 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
         </div>
         <div className="flex items-center gap-3">
           {query.isFetching && (
-            <span className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+            <span className="flex items-center gap-2 text-xs text-pw-text-muted" role="status">
               <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Loading rows…
             </span>
           )}
           <div
-            className="inline-flex rounded-md border p-0.5"
+            className="inline-flex rounded-pw-control border p-0.5"
             role="group"
             aria-label="Message view mode"
             data-testid="message-browser-view-mode"
@@ -180,7 +180,7 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
               size="sm"
               variant="ghost"
               aria-pressed={viewMode === "thread"}
-              className={cn("h-7 px-3", viewMode === "thread" && "bg-accent text-accent-foreground")}
+              className={cn("h-7 px-3", viewMode === "thread" && "bg-pw-surface-hover text-pw-text-primary")}
               onClick={() => setViewMode("thread")}
               data-testid="message-browser-mode-thread"
               title="Optional SBV-style bubble conversation view"
@@ -192,7 +192,7 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
               size="sm"
               variant="ghost"
               aria-pressed={viewMode === "table"}
-              className={cn("h-7 px-3", viewMode === "table" && "bg-accent text-accent-foreground")}
+              className={cn("h-7 px-3", viewMode === "table" && "bg-pw-surface-hover text-pw-text-primary")}
               onClick={() => setViewMode("table")}
               data-testid="message-browser-mode-table"
             >
@@ -203,7 +203,7 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
               size="sm"
               variant="ghost"
               aria-pressed={viewMode === "media"}
-              className={cn("h-7 px-3", viewMode === "media" && "bg-accent text-accent-foreground")}
+              className={cn("h-7 px-3", viewMode === "media" && "bg-pw-surface-hover text-pw-text-primary")}
               onClick={() => setViewMode("media")}
               data-testid="message-browser-mode-media"
               title="Photos and videos in the loaded messages; a missing one keeps its slot"
@@ -213,7 +213,7 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
           </div>
           {missingPayloads > 0 && (
             <span
-              className="rounded border border-destructive/60 px-2 py-0.5 text-[11px] text-destructive"
+              className="rounded-pw-control border border-pw-danger/60 px-2 py-0.5 text-[11px] text-pw-danger"
               data-testid="message-browser-missing-payloads"
               title="Attachments this backup names but carries no bytes for, in the messages loaded so far"
             >
@@ -273,9 +273,9 @@ export function MessageBrowser({ previewHandle, mode, packageProjection, nativeM
           <Panel id="message-list" order={1} defaultSize={52} minSize={30}>
             <div className="min-h-0 h-full flex-1">
               {query.isPending ? (
-                <p className="p-4 text-sm text-muted-foreground" role="status">Loading message rows…</p>
+                <p className="p-4 text-sm text-pw-text-muted" role="status">Loading message rows…</p>
               ) : rows.length === 0 ? (
-                <p className="p-4 text-sm text-muted-foreground">
+                <p className="p-4 text-sm text-pw-text-muted">
                   {nativeHuman ? "No native message records are available on this page." : "No message rows are projected for this attempt with the current filters."}
                 </p>
               ) : (

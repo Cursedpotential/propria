@@ -92,21 +92,21 @@ function MetadataCard({
       disabled={!onOpen}
       className={
         isTile
-          ? "flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-md border bg-muted/40 p-2 text-center disabled:cursor-default"
-          : "flex w-full min-w-0 items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-left disabled:cursor-default"
+          ? "flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-pw-control border bg-pw-surface-tile/40 p-2 text-center disabled:cursor-default"
+          : "flex w-full min-w-0 items-center gap-2 rounded-pw-control border bg-pw-surface-tile/30 px-2 py-1.5 text-left disabled:cursor-default"
       }
       data-testid="attachment-preview-metadata"
       data-kind={kind}
     >
-      <Icon className={isTile ? "size-6 text-muted-foreground" : "size-4 shrink-0 text-muted-foreground"} aria-hidden="true" />
+      <Icon className={isTile ? "size-6 text-pw-text-muted" : "size-4 shrink-0 text-pw-text-muted"} aria-hidden="true" />
       <span className={isTile ? "min-w-0" : "min-w-0 flex-1"}>
         <span className="block truncate text-xs font-medium">{attachment.filename ?? KIND_LABEL[kind]}</span>
-        <span className="block truncate text-[10px] text-muted-foreground">
+        <span className="block truncate text-[10px] text-pw-text-muted">
           {KIND_LABEL[kind]} · {byteLabel(attachment.byte_length)}
         </span>
       </span>
       <span
-        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-pw-surface-tile px-1.5 py-0.5 text-[9px] font-medium text-pw-text-muted"
         title="The derived media file for this attachment is not available (commonly: this source version predates ingest). Only metadata is shown."
         data-testid="attachment-preview-unwired-flag"
       >
@@ -128,16 +128,16 @@ function PdfLinkCard({ attachment, url, variant }: { attachment: ProfferPreviewA
     <div
       className={
         isTile
-          ? "flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-md border bg-muted/40 p-2 text-center"
-          : "flex w-full min-w-0 items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-left"
+          ? "flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-pw-control border bg-pw-surface-tile/40 p-2 text-center"
+          : "flex w-full min-w-0 items-center gap-2 rounded-pw-control border bg-pw-surface-tile/30 px-2 py-1.5 text-left"
       }
       data-testid="attachment-preview-pdf"
       data-kind="pdf"
     >
-      <FileText className={isTile ? "size-6 text-muted-foreground" : "size-4 shrink-0 text-muted-foreground"} aria-hidden="true" />
+      <FileText className={isTile ? "size-6 text-pw-text-muted" : "size-4 shrink-0 text-pw-text-muted"} aria-hidden="true" />
       <span className={isTile ? "min-w-0" : "min-w-0 flex-1"}>
-        <span className="block truncate text-xs font-medium text-foreground">{attachment.filename ?? KIND_LABEL.pdf}</span>
-        <span className="block truncate text-[10px] text-muted-foreground">
+        <span className="block truncate text-xs font-medium text-pw-text-primary">{attachment.filename ?? KIND_LABEL.pdf}</span>
+        <span className="block truncate text-[10px] text-pw-text-muted">
           {KIND_LABEL.pdf} · {byteLabel(attachment.byte_length)}
         </span>
       </span>
@@ -172,13 +172,13 @@ export function AttachmentPreview({ attachment, previewHandle, mode, variant = "
     return (
       <div
         className={isTile
-          ? "grid aspect-square w-full place-content-center rounded-md border border-dashed border-destructive/60 p-2 text-center"
-          : "rounded-md border border-dashed border-destructive/60 px-3 py-2"}
+          ? "grid aspect-square w-full place-content-center rounded-pw-control border border-dashed border-pw-danger/60 p-2 text-center"
+          : "rounded-pw-control border border-dashed border-pw-danger/60 px-3 py-2"}
         data-testid="attachment-payload-missing"
         title={`${attachment.filename ?? "Attachment"} is named in this backup, but the backup holds no bytes for it.`}
       >
         <span className="block truncate text-xs font-medium">{attachment.filename ?? KIND_LABEL[kind]}</span>
-        <span className="block text-[11px] text-destructive">Missing from this backup</span>
+        <span className="block text-[11px] text-pw-danger">Missing from this backup</span>
       </div>
     );
   }
@@ -196,8 +196,8 @@ export function AttachmentPreview({ attachment, previewHandle, mode, variant = "
   }
 
   const frame = isTile
-    ? "aspect-square w-full overflow-hidden rounded-md border bg-muted/20"
-    : "max-w-full overflow-hidden rounded-md border";
+    ? "aspect-square w-full overflow-hidden rounded-pw-control border bg-pw-surface-tile/20"
+    : "max-w-full overflow-hidden rounded-pw-control border";
 
   return (
     <button
@@ -233,7 +233,7 @@ export function AttachmentPreview({ attachment, previewHandle, mode, variant = "
       )}
       {kind === "audio" && isTile && (
         <div className="flex size-full items-center justify-center">
-          <AudioLines className="size-6 text-muted-foreground" aria-hidden="true" />
+          <AudioLines className="size-6 text-pw-text-muted" aria-hidden="true" />
         </div>
       )}
     </button>

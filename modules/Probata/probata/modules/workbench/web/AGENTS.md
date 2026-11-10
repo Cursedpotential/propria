@@ -10,6 +10,14 @@ older General/Advanced mockups, the current legacy frontend, and the rejected
 `propria-workspace-preview.html` are historical records. Remove them from active
 design briefs, implementation prompts, and visual acceptance checks.
 
+Its tokens were deleted from the code on 2026-11-10 (owner: "DELETE THIS SHIT"). Every screen
+styles itself with the approved workspace tokens (`--pw-*`, `src/app/unit-workspace/workspace-tokens.css`,
+set on `<html class="propria-workspace-v1">`) through the Tailwind aliases in `src/app/globals.css`
+(`bg-pw-surface`, `text-pw-text-muted`, `border-pw-border-subtle`, `rounded-pw-control`, …). There is
+no light mode and no ThemeProvider. Glide grids take `useWorkspaceGridTheme` from
+`src/components/shared/workspace-grid-theme.ts`. The mapping and the owner's rulings are in
+`docs/planning/retired-tokens-20261110/MAPPING.md`. _Claude Code · Opus 5.5 · 2026-11-10_
+
 Open the actual owner reference, `Propria Intelligence Workspace Dashboard.png`,
 before making UI decisions. It is recorded in the
 [redesign handoff](../../../../../../docs/planning/workbench-rebuild-20261018/HANDOFF-2026-10-28-OWNER-STOP.md).

@@ -41,7 +41,7 @@ export function OriginalAssetMedia({ url, name, type, onOpen }: { url: string; n
   }
   if (kind === "audio") return <audio src={url} controls preload="none" className="w-full" aria-label={name} onError={() => setBroken(true)} />;
   if (kind === "video") return <video src={url} controls playsInline preload="metadata" className="max-h-80 w-full" aria-label={name} onError={() => setBroken(true)} />;
-  return <a href={url} target="_blank" rel="noopener noreferrer" className="block rounded border px-3 py-2 text-xs underline">Open {name}</a>;
+  return <a href={url} target="_blank" rel="noopener noreferrer" className="block rounded-pw-control border px-3 py-2 text-xs underline">Open {name}</a>;
 }
 
 /** Read a real original-file descriptor and retain missing or unresolved references.
@@ -59,11 +59,11 @@ export function UnitAssetPreview({ href, name, metadata, sourceRef }: {
   const descriptor = preview.data?.descriptor;
   const url = preview.data?.status === "available" ? originalMediaUrl(descriptor?.preview_url) : null;
   const title = descriptor?.name || name;
-  return <div ref={ref} className="min-w-0 space-y-2 rounded-md border bg-muted/20 p-2" data-testid="unit-original-asset">
+  return <div ref={ref} className="min-w-0 space-y-2 rounded-pw-control border bg-pw-surface-tile/20 p-2" data-testid="unit-original-asset">
     <div className="flex items-center justify-between gap-2"><p className="min-w-0 break-all text-xs font-medium">{title}</p>
       {url ? <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>Expand</Button> : null}
     </div>
-    {!visible || preview.isPending ? <p className="text-[11px] text-muted-foreground">Loading original-file preview…</p> : null}
+    {!visible || preview.isPending ? <p className="text-[11px] text-pw-text-muted">Loading original-file preview…</p> : null}
     {preview.isError ? <div className="text-xs" role="alert"><p>{preview.error.message}</p><Button variant="ghost" size="sm" onClick={() => void preview.refetch()}>Retry file read</Button></div> : null}
     {preview.data && preview.data.status !== "available" ? <p className="text-xs" role="status">
       <strong>{preview.data.status === "missing" ? "Referenced file missing" : preview.data.status === "changed" ? "Original changed" : "Preview unresolved"}</strong>
@@ -71,7 +71,7 @@ export function UnitAssetPreview({ href, name, metadata, sourceRef }: {
       {preview.data.status === "changed" || preview.data.status === "unavailable" ? <Button variant="ghost" size="sm" onClick={() => void preview.refetch()}>Retry original read</Button> : null}
     </p> : null}
     {url && descriptor ? <OriginalAssetMedia key={url} url={url} name={title} type={descriptor.content_type} onOpen={() => setExpanded(true)} /> : null}
-    <details className="text-[11px] text-muted-foreground"><summary className="cursor-pointer">Source and all metadata</summary>
+    <details className="text-[11px] text-pw-text-muted"><summary className="cursor-pointer">Source and all metadata</summary>
       <p className="mt-2 break-all">{sourceRef || descriptor?.source_ref || "No original locator retained"}</p>
       {preview.data?.version_basis ? <p className="mt-2">{preview.data.version_basis}</p> : null}
       <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all">{JSON.stringify({ native: metadata ?? null, readback: preview.data ?? null }, null, 2)}</pre>

@@ -43,7 +43,7 @@ export function CopyButton({ text }: { text: string }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 py-1 text-sm">
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-pw-text-muted">{label}</span>
       <span className="text-right">{children}</span>
     </div>
   );
@@ -56,7 +56,7 @@ function RawJson({ value }: { value: unknown }) {
       <div className="absolute right-1 top-1">
         <CopyButton text={text} />
       </div>
-      <pre className="max-h-64 overflow-auto rounded-md border bg-muted/30 p-3 text-xs">{text}</pre>
+      <pre className="max-h-64 overflow-auto rounded-pw-control border bg-pw-surface-tile/30 p-3 text-xs">{text}</pre>
     </div>
   );
 }
@@ -112,7 +112,7 @@ function ParseView({ output }: { output: ParseOutput }) {
       </div>
       {Array.isArray(output.attempts) && output.attempts.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
             Attempts
           </p>
           <RawJson value={output.attempts} />
@@ -120,14 +120,14 @@ function ParseView({ output }: { output: ParseOutput }) {
       )}
       {Array.isArray(output.sample_records) && output.sample_records.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
             Sample records
           </p>
           {/* Server-side already JSON.dumps()+truncates these to 500 chars —
               render as text (a table already got them once). */}
           <div className="max-h-64 space-y-1.5 overflow-y-auto">
             {output.sample_records.map((sample, i) => (
-              <pre key={i} className="overflow-x-auto rounded-md border bg-muted/30 p-2 text-xs whitespace-pre-wrap">
+              <pre key={i} className="overflow-x-auto rounded-pw-control border bg-pw-surface-tile/30 p-2 text-xs whitespace-pre-wrap">
                 {sample}
               </pre>
             ))}
@@ -163,7 +163,7 @@ function KnowledgeView({ output }: { output: KnowledgeOutput }) {
 
 export function StageOutputView({ stageName, output }: { stageName: string; output: unknown }) {
   if (output === null || output === undefined) {
-    return <p className="text-sm text-muted-foreground">No output recorded for this stage.</p>;
+    return <p className="text-sm text-pw-text-muted">No output recorded for this stage.</p>;
   }
   switch (stageName.toLowerCase()) {
     case "custody":

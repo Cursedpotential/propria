@@ -11,12 +11,12 @@ export function ToolResultPane({ result }: { result: ToolInvokeResult | null }) 
   const [copied, setCopied] = useState(false);
 
   if (!result) {
-    return <p className="text-sm text-muted-foreground">Invoke a tool to see its result here.</p>;
+    return <p className="text-sm text-pw-text-muted">Invoke a tool to see its result here.</p>;
   }
 
   if (!result.ok) {
     return (
-      <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+      <div className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-3 text-sm text-pw-danger">
         {result.error}
       </div>
     );
@@ -43,7 +43,7 @@ export function ToolResultPane({ result }: { result: ToolInvokeResult | null }) 
           Copy
         </Button>
       </div>
-      <pre className="max-h-96 overflow-auto rounded-md border bg-muted/30 p-3 text-xs">{text}</pre>
+      <pre className="max-h-96 overflow-auto rounded-pw-control border bg-pw-surface-tile/30 p-3 text-xs">{text}</pre>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export function SelectableConversations({ items, placement = "desktop" }: { item
     <>
       {items.length > 1 ? (
         <div className="flex items-center justify-between px-4 py-2">
-          <p className="text-xs text-muted-foreground">Check conversations to extract from them or send them to Surreal.</p>
+          <p className="text-xs text-pw-text-muted">Check conversations to extract from them or send them to Surreal.</p>
           <Button type="button" variant="ghost" className="h-10 shrink-0" onClick={() => (all ? clear() : setAll(ids))}>
             {all ? "Clear" : `Select all ${items.length}`}
           </Button>

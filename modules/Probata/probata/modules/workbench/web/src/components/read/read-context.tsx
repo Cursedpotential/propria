@@ -13,20 +13,20 @@ import { AppLink } from "@/lib/router-compat";
 function ExtractionCitations({ group, params }: { group: ExtractionGroup; params: URLSearchParams }) {
   const citedEntities = group.entities.filter((entity) => entity.mentions.length > 0);
   return (
-    <details className="rounded-md border border-border p-3 text-xs">
+    <details className="rounded-pw-control border border-pw-border-subtle p-3 text-xs">
       <summary className="cursor-pointer font-semibold">{group.label}: citations and run details</summary>
       <div className="mt-3 space-y-3">
         <ul className="space-y-2 break-all">
-          {group.runs.map((run) => <li key={run.id}><strong>{run.extractor}</strong> · version {run.version || "not supplied"}<br />Run {run.id} · {run.status}{run.model_id ? <><br />Model {run.model_id}</> : null}{run.error ? <p className="text-destructive">{run.error}</p> : null}</li>)}
+          {group.runs.map((run) => <li key={run.id}><strong>{run.extractor}</strong> · version {run.version || "not supplied"}<br />Run {run.id} · {run.status}{run.model_id ? <><br />Model {run.model_id}</> : null}{run.error ? <p className="text-pw-danger">{run.error}</p> : null}</li>)}
         </ul>
         {citedEntities.map((entity) => (
           <div key={entity.id} className="space-y-1">
             <p className="font-medium">{entity.name} · {entity.review_state} · confidence {entity.confidence}</p>
-            <p className="break-all text-muted-foreground">Entity {entity.id} · run {entity.run_id}</p>
+            <p className="break-all text-pw-text-muted">Entity {entity.id} · run {entity.run_id}</p>
             <ul className="space-y-2">
               {entity.mentions.map((mention, index) => <li key={`${mention.record_id}:${index}`}>
                 {mention.snippet ? <p className="whitespace-pre-wrap break-words">“{mention.snippet}”</p> : null}
-                {mention.record_id ? <AppLink href={readHref(params, { around: mention.record_id })} className="break-all underline underline-offset-4">Source message {mention.record_id}</AppLink> : <p className="text-muted-foreground">This mention has no source record ID.</p>}
+                {mention.record_id ? <AppLink href={readHref(params, { around: mention.record_id })} className="break-all underline underline-offset-4">Source message {mention.record_id}</AppLink> : <p className="text-pw-text-muted">This mention has no source record ID.</p>}
               </li>)}
             </ul>
           </div>
@@ -34,12 +34,12 @@ function ExtractionCitations({ group, params }: { group: ExtractionGroup; params
         {group.events.map((event) => (
           <div key={event.id} className="space-y-1">
             <p className="font-medium">{event.title} · {event.review_state} · confidence {event.confidence}</p>
-            <p className="break-all text-muted-foreground">Event {event.id} · run {event.run_id}</p>
+            <p className="break-all text-pw-text-muted">Event {event.id} · run {event.run_id}</p>
             {event.description ? <p className="whitespace-pre-wrap break-words">{event.description}</p> : null}
-            {event.record_ids.length ? <ul className="space-y-1">{event.record_ids.map((id) => <li key={id}><AppLink href={readHref(params, { around: id })} className="break-all underline underline-offset-4">Source message {id}</AppLink></li>)}</ul> : <p className="text-muted-foreground">This event has no source record ID.</p>}
+            {event.record_ids.length ? <ul className="space-y-1">{event.record_ids.map((id) => <li key={id}><AppLink href={readHref(params, { around: id })} className="break-all underline underline-offset-4">Source message {id}</AppLink></li>)}</ul> : <p className="text-pw-text-muted">This event has no source record ID.</p>}
           </div>
         ))}
-        {!citedEntities.length && !group.events.length ? <p className="text-muted-foreground">No source-record citations were supplied for this extraction.</p> : null}
+        {!citedEntities.length && !group.events.length ? <p className="text-pw-text-muted">No source-record citations were supplied for this extraction.</p> : null}
       </div>
     </details>
   );
@@ -53,12 +53,12 @@ function ExtractionCitations({ group, params }: { group: ExtractionGroup; params
 export function ReadContext({ threadId, params }: { threadId: string; params: URLSearchParams }) {
   const query = useThreadExtractions(threadId);
   return (
-    <aside className="min-w-0 rounded-lg border border-border bg-card" aria-label="Extracted context and citations">
-      <header className="space-y-1 p-4"><h2 className="text-sm font-semibold">Extracted context</h2><p className="text-xs text-muted-foreground">Findings by extractor. Open citations to read the source messages and inspect run details.</p></header>
+    <aside className="min-w-0 rounded-pw-inset border border-pw-border-subtle bg-pw-surface" aria-label="Extracted context and citations">
+      <header className="space-y-1 p-4"><h2 className="text-sm font-semibold">Extracted context</h2><p className="text-xs text-pw-text-muted">Findings by extractor. Open citations to read the source messages and inspect run details.</p></header>
       <ExtractionsView threadId={threadId} />
       <div className="space-y-3 p-4 pt-0">
         {query.data?.extractors.map((group) => <ExtractionCitations key={group.id} group={group} params={params} />)}
-        {query.data?.extractors.length ? <p className="text-xs text-muted-foreground">This extraction response provides record IDs and run versions. Source byte hashes and validation receipts are not supplied here; inspect processing previews for their available custody details.</p> : null}
+        {query.data?.extractors.length ? <p className="text-xs text-pw-text-muted">This extraction response provides record IDs and run versions. Source byte hashes and validation receipts are not supplied here; inspect processing previews for their available custody details.</p> : null}
       </div>
     </aside>
   );

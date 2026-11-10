@@ -14,10 +14,10 @@ const STATE_LABEL: Record<RunEventConnectionState, string> = {
 };
 
 function levelClass(level: RunEventLevel): string {
-  if (level === "error") return "text-destructive";
-  if (level === "warning") return "text-amber-700 dark:text-amber-400";
-  if (level === "debug") return "text-muted-foreground";
-  return "text-foreground";
+  if (level === "error") return "text-pw-danger";
+  if (level === "warning") return " text-pw-attention";
+  if (level === "debug") return "text-pw-text-muted";
+  return "text-pw-text-primary";
 }
 
 function displayScalar(value: SafeRunEventScalar): string {
@@ -34,7 +34,7 @@ export function RunEventsPanel({ runId }: { runId: string }) {
   const { events, state, maxEvents } = useRunEvents(runId);
 
   return (
-    <section className="rounded-md border" aria-label="Live run progress">
+    <section className="rounded-pw-control border" aria-label="Live run progress">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
         <div className="flex items-center gap-2">
           <Activity className="size-4" aria-hidden="true" />
@@ -46,8 +46,8 @@ export function RunEventsPanel({ runId }: { runId: string }) {
       </header>
 
       {events.length === 0 ? (
-        <div className="flex items-center gap-2 px-3 py-4 text-xs text-muted-foreground" role="status">
-          {state === "unavailable" && <CircleAlert className="size-4 text-destructive" />}
+        <div className="flex items-center gap-2 px-3 py-4 text-xs text-pw-text-muted" role="status">
+          {state === "unavailable" && <CircleAlert className="size-4 text-pw-danger" />}
           {state === "live" && "Connected; waiting for the next structured event."}
           {state === "connecting" && "Connecting to the durable event stream…"}
           {state === "reconnecting" && "Connection interrupted; replay-safe reconnect in progress…"}
@@ -62,16 +62,16 @@ export function RunEventsPanel({ runId }: { runId: string }) {
             return (
               <li key={event.sequence} className="space-y-1 px-3 py-2 text-xs">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono">
-                  <span className="text-muted-foreground">#{event.sequence}</span>
+                  <span className="text-pw-text-muted">#{event.sequence}</span>
                   <time dateTime={event.occurred_at}>{displayTime(event.occurred_at)}</time>
                   <span className={`font-semibold uppercase ${levelClass(event.level)}`}>
                     {event.level}
                   </span>
-                  <span className="text-muted-foreground">{event.source}</span>
+                  <span className="text-pw-text-muted">{event.source}</span>
                 </div>
                 <p className={levelClass(event.level)}>{event.message}</p>
                 {(event.trace_id || event.span_id) && (
-                  <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-muted-foreground">
+                  <div className="flex flex-wrap gap-x-3 font-mono text-[11px] text-pw-text-muted">
                     {event.trace_id && (
                       <span title={`Trace ${event.trace_id}`}>trace {event.trace_id.slice(0, 12)}…</span>
                     )}
@@ -79,11 +79,11 @@ export function RunEventsPanel({ runId }: { runId: string }) {
                   </div>
                 )}
                 {attributes.length > 0 && (
-                  <dl className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                  <dl className="flex flex-wrap gap-x-3 gap-y-1 text-pw-text-muted">
                     {attributes.map(([key, value]) => (
                       <div key={key} className="flex gap-1">
                         <dt>{key}:</dt>
-                        <dd className="font-mono text-foreground">{displayScalar(value)}</dd>
+                        <dd className="font-mono text-pw-text-primary">{displayScalar(value)}</dd>
                       </div>
                     ))}
                   </dl>
@@ -94,7 +94,7 @@ export function RunEventsPanel({ runId }: { runId: string }) {
         </ol>
       )}
 
-      <footer className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+      <footer className="border-t px-3 py-1.5 text-[11px] text-pw-text-muted">
         Ordered by durable sequence · showing at most the newest {maxEvents} safe events
       </footer>
     </section>

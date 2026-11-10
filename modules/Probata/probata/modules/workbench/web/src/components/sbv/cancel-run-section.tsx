@@ -23,7 +23,7 @@ export function CancelRunSection({ snapshot }: { snapshot: ProfferOperatorSnapsh
 
   if (snapshot.terminal) {
     return snapshot.lifecycle === "cancelled" ? (
-      <section className="border-t pt-3 text-xs text-muted-foreground" data-testid="review-actions-cancel">
+      <section className="border-t pt-3 text-xs text-pw-text-muted" data-testid="review-actions-cancel">
         Cancelled{snapshot.reason ? ` — ${snapshot.reason.replace(/^cancelled( by)?\s*/, "")}` : ""}
       </section>
     ) : null;
@@ -46,7 +46,7 @@ export function CancelRunSection({ snapshot }: { snapshot: ProfferOperatorSnapsh
 
   return (
     <section aria-labelledby="review-cancel-heading" className="space-y-1.5 border-t pt-3" data-testid="review-actions-cancel">
-      <h3 id="review-cancel-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cancel</h3>
+      <h3 id="review-cancel-heading" className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">Cancel</h3>
       {requested ? (
         <p className="text-xs" role="status">Cancel requested. The run stops and is listed as cancelled.</p>
       ) : open ? (
@@ -54,7 +54,7 @@ export function CancelRunSection({ snapshot }: { snapshot: ProfferOperatorSnapsh
           <label className="block text-xs" htmlFor="review-cancel-reason">Why cancel this run?</label>
           <input
             id="review-cancel-reason"
-            className="h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
+            className="h-8 w-full rounded-pw-control border border-pw-border-control bg-transparent px-2 text-xs"
             value={reason}
             maxLength={4000}
             onChange={(event) => setReason(event.target.value)}
@@ -72,7 +72,7 @@ export function CancelRunSection({ snapshot }: { snapshot: ProfferOperatorSnapsh
           <XCircle className="size-3.5" /> Cancel this run
         </Button>
       )}
-      {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
+      {error && <p className="text-xs text-pw-danger" role="alert">{error}</p>}
     </section>
   );
 }

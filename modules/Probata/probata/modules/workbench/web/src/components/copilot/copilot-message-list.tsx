@@ -22,7 +22,7 @@ export function CopilotMessageList({
 }) {
   if (messages.length === 0 && !loading) {
     return (
-      <p className="flex-1 text-sm text-muted-foreground">
+      <p className="flex-1 text-sm text-pw-text-muted">
         Ask about a run, a staged file, or anything else — pick a preset below or just type.
       </p>
     );
@@ -34,18 +34,18 @@ export function CopilotMessageList({
         <div
           key={i}
           className={cn(
-            "rounded-md border px-3 py-2",
-            m.role === "user" ? "bg-accent/40" : "bg-transparent",
+            "rounded-pw-control border px-3 py-2",
+            m.role === "user" ? "bg-pw-surface-hover/40" : "bg-transparent",
           )}
         >
-          <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="mb-1 text-[10px] font-medium uppercase tracking-wide text-pw-text-muted">
             {m.role === "user" ? "You" : "Copilot"}
           </p>
           <pre className="whitespace-pre-wrap break-words font-mono text-xs">{m.text}</pre>
         </div>
       ))}
       {loading && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-pw-text-muted">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
           Streaming through Portkey…
         </div>

@@ -76,21 +76,21 @@ export function MediaOnlyCarousel({ items, index, previewHandle, mode, onIndexCh
     >
       <button
         type="button"
-        className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+        className="absolute right-4 top-4 rounded-full bg-pw-text-primary/10 p-2 text-pw-text-primary hover:bg-pw-text-primary/20"
         onClick={onClose}
         aria-label="Close"
       >
         <X className="size-5" />
       </button>
 
-      <div className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1 text-xs text-white">
+      <div className="absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-pw-text-primary/10 px-3 py-1 text-xs text-pw-text-primary">
         {index + 1} / {items.length}
       </div>
 
       {index > 0 && (
         <button
           type="button"
-          className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+          className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-pw-text-primary/10 p-2 text-pw-text-primary hover:bg-pw-text-primary/20"
           onClick={(event) => {
             event.stopPropagation();
             onIndexChange(index - 1);
@@ -103,7 +103,7 @@ export function MediaOnlyCarousel({ items, index, previewHandle, mode, onIndexCh
       {index < items.length - 1 && (
         <button
           type="button"
-          className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+          className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-pw-text-primary/10 p-2 text-pw-text-primary hover:bg-pw-text-primary/20"
           onClick={(event) => {
             event.stopPropagation();
             onIndexChange(index + 1);
@@ -120,7 +120,7 @@ export function MediaOnlyCarousel({ items, index, previewHandle, mode, onIndexCh
             <img
               src={url ?? undefined}
               alt={current.filename ?? "Attachment"}
-              className="max-h-[85vh] max-w-full rounded-md object-contain"
+              className="max-h-[85vh] max-w-full rounded-pw-control object-contain"
               onError={() => setBroken()}
             />
           ) : (
@@ -129,38 +129,38 @@ export function MediaOnlyCarousel({ items, index, previewHandle, mode, onIndexCh
               controls
               autoPlay
               playsInline
-              className="max-h-[85vh] max-w-full rounded-md"
+              className="max-h-[85vh] max-w-full rounded-pw-control"
               onError={() => setBroken()}
             />
           )}
-          <p className="text-xs text-white/70">{current.filename ?? "Attachment"}</p>
+          <p className="text-xs text-pw-text-secondary">{current.filename ?? "Attachment"}</p>
         </div>
       ) : (
         <div
-          className="max-h-[85vh] w-full max-w-lg rounded-md border bg-card p-6 text-card-foreground shadow-lg"
+          className="max-h-[85vh] w-full max-w-lg rounded-pw-control border bg-pw-surface p-6 text-pw-text-primary shadow-lg"
           onClick={(event) => event.stopPropagation()}
         >
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{kind}</p>
+          <p className="text-xs uppercase tracking-wide text-pw-text-muted">{kind}</p>
           <h3 className="mt-1 break-all text-sm font-semibold">{current.filename ?? "Unnamed attachment"}</h3>
           <dl className="mt-4 space-y-2 text-xs">
             <div>
-              <dt className="text-muted-foreground">Media type</dt>
+              <dt className="text-pw-text-muted">Media type</dt>
               <dd className="font-mono">{current.media_type ?? "not reported"}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Size</dt>
+              <dt className="text-pw-text-muted">Size</dt>
               <dd className="font-mono">{byteLabel(current.byte_length)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">SHA-256</dt>
+              <dt className="text-pw-text-muted">SHA-256</dt>
               <dd className="break-all font-mono">{current.sha256 ?? "not reported"}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground">Source locator</dt>
+              <dt className="text-pw-text-muted">Source locator</dt>
               <dd className="break-all font-mono">{current.source_locator_ref}</dd>
             </div>
           </dl>
-          <p className="mt-4 rounded-md bg-muted px-2 py-1.5 text-[11px] text-muted-foreground">
+          <p className="mt-4 rounded-pw-control bg-pw-surface-tile px-2 py-1.5 text-[11px] text-pw-text-muted">
             Preview unavailable — the derived media file for this attachment was not found
             (commonly: this source version predates ingest).
           </p>

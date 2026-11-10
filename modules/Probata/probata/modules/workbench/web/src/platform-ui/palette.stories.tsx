@@ -43,7 +43,7 @@ function PlatformPalette() {
       <div className="mx-auto max-w-5xl">
         <p className="platform-kicker mb-2">Shared visual contract</p>
         <h1 className="text-2xl font-semibold tracking-tight">Platform palette</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-pw-text-muted">
           Graphite shell, warm-paper workspace, and one restrained indigo interaction accent.
           Status colors carry meaning and are not decorative accents.
         </p>
@@ -57,9 +57,9 @@ function PlatformPalette() {
               <ul className="space-y-3">
                 {group.colors.map(([name, value]) => (
                   <li key={name} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 text-xs">
-                    <span className="h-8 w-10 border border-border" style={{ backgroundColor: value }} aria-hidden="true" />
+                    <span className="h-8 w-10 border border-pw-border-subtle" style={{ backgroundColor: value }} aria-hidden="true" />
                     <span className="font-medium">{name}</span>
-                    <code className="text-muted-foreground">{value.toUpperCase()}</code>
+                    <code className="text-pw-text-muted">{value.toUpperCase()}</code>
                   </li>
                 ))}
               </ul>

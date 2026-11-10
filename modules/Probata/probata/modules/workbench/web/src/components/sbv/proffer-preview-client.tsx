@@ -564,7 +564,7 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
             </Button>
           </div>
         </header>
-        {resourcesError && <div className="border-b border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive" role="alert"><strong>Resource list unavailable.</strong> {resourcesError}</div>}
+        {resourcesError && <div className="border-b border-pw-danger/40 bg-pw-danger/5 px-4 py-3 text-sm text-pw-danger" role="alert"><strong>Resource list unavailable.</strong> {resourcesError}</div>}
         <ReviewResourceList resources={resources} unboundCount={unboundCount} loading={resourcesLoading} selectedHandle={previewHandle} onSelect={selectResource} />
       </section>
 
@@ -580,17 +580,17 @@ function ModeScopedPreviewClient({ mode }: { mode: "LIVE" }) {
       />}
 
       {!previewHandle ? (
-        <div className="platform-panel rounded-md px-5 py-8 text-center">
-          <CircleDot className="mx-auto size-9 text-muted-foreground" />
+        <div className="platform-panel rounded-pw-control px-5 py-8 text-center">
+          <CircleDot className="mx-auto size-9 text-pw-text-muted" />
           <p className="mt-3 text-sm font-medium">Choose a source proposal or start intake.</p>
         </div>
       ) : snapshotError ? (
-        <div className="platform-panel border-destructive/50 p-5 text-sm text-destructive" role="alert">{snapshotError}</div>
+        <div className="platform-panel border-pw-danger/50 p-5 text-sm text-pw-danger" role="alert">{snapshotError}</div>
       ) : !preview || !operatorSnapshot ? (
-        <section className="platform-panel flex items-center justify-center p-6 text-sm text-muted-foreground" aria-label="Review loading"><Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> Loading the {mode} review workspace…</section>
+        <section className="platform-panel flex items-center justify-center p-6 text-sm text-pw-text-muted" aria-label="Review loading"><Loader2 className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> Loading the {mode} review workspace…</section>
       ) : (
         <>
-          {eventError && <p className="truncate px-1 text-[11px] text-muted-foreground" role="status" title={eventError}>Live updates paused: {eventError}</p>}
+          {eventError && <p className="truncate px-1 text-[11px] text-pw-text-muted" role="status" title={eventError}>Live updates paused: {eventError}</p>}
           {content && <nav className="flex flex-wrap items-center gap-2 border px-3 py-2" aria-label="Record and chunk pages">
             <Button size="sm" variant="outline" disabled={contentPages.index === 0 || contentLoading} onClick={() => {
               const index = contentPages.index - 1;

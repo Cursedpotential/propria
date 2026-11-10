@@ -12,7 +12,7 @@ const alertVariants = cva(
     "has-[>[data-slot=alert-title]+[data-slot=alert-description]]:[&_[data-slot=alert-action]]:sm:row-end-3",
     "has-[>[data-slot=alert-title]+[data-slot=alert-description]]:items-start",
     "has-[>[data-slot=alert-title]+[data-slot=alert-description]]:[&_svg]:translate-y-0.5",
-    "rounded-md",
+    "rounded-pw-control",
     "px-3",
     "py-2.5",
     "has-[>svg]:gap-x-2.5",
@@ -20,9 +20,9 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-card text-card-foreground",
+        default: "bg-pw-surface text-pw-text-primary",
         destructive:
-          "border-destructive/30 bg-destructive/4 [&>svg]:text-destructive",
+          "border-pw-danger/30 bg-pw-danger/4 [&>svg]:text-pw-danger",
       },
     },
     defaultVariants: {
@@ -77,7 +77,7 @@ function AlertDescription({
     <div
       data-slot="alert-description"
       className={cn(
-        "text-muted-foreground col-start-2 grid justify-items-start gap-1 text-sm [&_p]:leading-relaxed",
+        "text-pw-text-muted col-start-2 grid justify-items-start gap-1 text-sm [&_p]:leading-relaxed",
         className
       )}
       {...props}

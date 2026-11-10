@@ -57,7 +57,7 @@ function PackageReadSession({ handle, binding }: { handle: string; binding: AiPa
           try { source = sourceForItem?.(item); } catch { /* An unmappable result never blocks raw opening. */ }
           return <div className="space-y-2 border-b p-3">
             {source ? <Button variant="outline" className="min-h-11" onClick={() => open(source)}>Read this result in source</Button>
-              : <p className="text-sm text-muted-foreground">No exact retained source mapping supplied for this result. Read retained source remains available.</p>}
+              : <p className="text-sm text-pw-text-muted">No exact retained source mapping supplied for this result. Read retained source remains available.</p>}
           </div>;
         }} />
     </div>

@@ -49,13 +49,13 @@ function ActionProgress({ workflowId, runId, threadIds, title, requested, retryi
   useOperationNotifications(notify ? workflowId : undefined, status.data?.run_id ?? runId, progress?.outcome, title, status.data?.steps.filter((step) => step.status === "failed").map((step) => step.detail).filter(Boolean).join("; "));
   const failedExtractors = status.data ? failedConversationExtractors(status.data, threadIds, requested) : [];
   const prerequisiteFailed = status.data?.steps.some((step) => /canonical writes unavailable/i.test(`${step.detail ?? ""} ${step.last_failure ?? ""}`));
-  const readError = status.isError ? <div className="space-y-2"><p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" role="alert">{errorText(status.error)}</p><Button variant="outline" disabled={status.isFetching} onClick={() => void status.refetch()}>Retry status read</Button></div> : null;
+  const readError = status.isError ? <div className="space-y-2"><p className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-3 text-sm" role="alert">{errorText(status.error)}</p><Button variant="outline" disabled={status.isFetching} onClick={() => void status.refetch()}>Retry status read</Button></div> : null;
   if (!progress) return readError ?? <Skeleton className="h-24 w-full" />;
   return (
     <div className="space-y-2">
       <dl className="break-all text-xs"><dt>Workflow ID</dt><dd>{workflowId}</dd><dt>Run ID</dt><dd>{status.data?.run_id ?? runId ?? "Not returned by this status endpoint"}</dd></dl>
       {readError}
-      {result?.summary && <p role={progress.outcome === "failed" ? "alert" : "status"} className={cn("rounded border p-3 text-sm", progress.outcome === "failed" && "border-destructive/40 text-destructive")}>{result.summary}</p>}
+      {result?.summary && <p role={progress.outcome === "failed" ? "alert" : "status"} className={cn("rounded-pw-control border p-3 text-sm", progress.outcome === "failed" && "border-pw-danger/40 text-pw-danger")}>{result.summary}</p>}
       <WorkflowSteps progress={progress} title={title} />
       {prerequisiteFailed ? <p className="text-sm">This attempt failed a permanent admission prerequisite. Resolve the recorded operation mode before a new attempt.</p> : null}
       {onRetry && !prerequisiteFailed && status.data?.kind === "extraction" && ["failed", "partial"].includes(progress.outcome) && <div className="flex flex-wrap gap-2">
@@ -64,7 +64,7 @@ function ActionProgress({ workflowId, runId, threadIds, title, requested, retryi
       </div>}
       <details className="text-xs"><summary className="cursor-pointer">Complete attempt status and errors</summary><pre className="whitespace-pre-wrap break-all">{JSON.stringify(status.data, null, 2)}</pre></details>
       {status.data?.receipts.length ? (
-        <ul className="space-y-1 text-xs text-muted-foreground" aria-label="Receipts">
+        <ul className="space-y-1 text-xs text-pw-text-muted" aria-label="Receipts">
           {status.data.receipts.map((receipt) => (
             <li key={receipt.thread_id}>
               Receipt · {receipt.verified.messages} of {receipt.plan.messages} messages and {receipt.verified.entities} entities, {receipt.verified.events} events read back from surreal-case
@@ -79,7 +79,7 @@ function ActionProgress({ workflowId, runId, threadIds, title, requested, retryi
 
 function ExtractorChoice({ extractor, checked, onChange }: { extractor: ExtractorInfo; checked: boolean; onChange: (next: boolean) => void }) {
   return (
-    <label className={cn("flex min-h-14 cursor-pointer items-start gap-3 rounded-md border p-3", checked && "border-primary bg-primary/5")}>
+    <label className={cn("flex min-h-14 cursor-pointer items-start gap-3 rounded-pw-control border p-3", checked && "border-pw-accent bg-pw-accent-fill/5")}>
       <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} className="mt-0.5 size-5" aria-label={extractor.label} data-testid={`extractor-${extractor.id}`} />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-1.5">
@@ -87,7 +87,7 @@ function ExtractorChoice({ extractor, checked, onChange }: { extractor: Extracto
           {extractor.default ? <Badge variant="secondary">default</Badge> : null}
           {extractor.compare_only ? <Badge variant="outline">compare only</Badge> : null}
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{extractor.description}</span>
+        <span className="mt-0.5 block text-xs text-pw-text-muted">{extractor.description}</span>
       </span>
     </label>
   );
@@ -172,12 +172,12 @@ export function ConversationActionSheet({ kind, threadIds, open, onOpenChange, o
           </SheetDescription>
         </SheetHeader>
         <div className="space-y-3 px-4 pb-2">
-          {admissionError ? <p role="alert" className="text-sm text-destructive">{admissionError}</p> : null}
-          {retryTarget && !started ? <details open className="rounded border p-3" aria-label="Previous extraction attempt retained during retry">
+          {admissionError ? <p role="alert" className="text-sm text-pw-danger">{admissionError}</p> : null}
+          {retryTarget && !started ? <details open className="rounded-pw-control border p-3" aria-label="Previous extraction attempt retained during retry">
             <summary className="cursor-pointer text-sm font-semibold">Previous attempt remains available while checking this retry</summary>
             <ActionProgress workflowId={retryTarget.workflowId} runId={retryTarget.runId} threadIds={retryTarget.threadIds} requested={retryTarget.extractors} retrying={pending} notify={false} title="Previous extraction attempt" />
           </details> : null}
-          {kind === "extract" && !started ? <section className="space-y-2 rounded border p-3 text-xs" aria-label="Extraction preflight">
+          {kind === "extract" && !started ? <section className="space-y-2 rounded-pw-control border p-3 text-xs" aria-label="Extraction preflight">
             <h3 className="font-semibold">Exact selection and workload</h3>
             {preflight.isPending ? <p role="status">Checking durable source admission and full-text sizes…</p> : preflight.isError ? <p role="alert">Preflight unavailable: {errorText(preflight.error)}</p> : preflight.data ? <>
               {preflight.data.targets.map((target) => <details key={`${target.ref.export_key}:${target.ref.conv}`} open><summary className="break-all">{target.ref.export_key} · {target.ref.conv}</summary>
@@ -187,7 +187,7 @@ export function ConversationActionSheet({ kind, threadIds, open, onOpenChange, o
               </details>)}
               <p>{preflight.data.cost_estimate}. {preflight.data.runtime_estimate}.</p>
               <ul>{preflight.data.bounds.map((bound) => <li key={bound}>{bound}</li>)}</ul>
-              {preflight.data.blockers.map((blocker) => <p key={blocker} role="alert" className="text-destructive">{blocker}</p>)}
+              {preflight.data.blockers.map((blocker) => <p key={blocker} role="alert" className="text-pw-danger">{blocker}</p>)}
               <p>Comparison-only candidates and Review proposals retain their existing rules. Extraction does not promote evidence.</p>
             </> : null}
           </section> : null}
@@ -197,7 +197,7 @@ export function ConversationActionSheet({ kind, threadIds, open, onOpenChange, o
             </div>
           ) : kind === "extract" ? (
             extractors.isPending ? <Skeleton className="h-32 w-full" /> : extractors.isError ? (
-              <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" role="alert">{errorText(extractors.error)}</p>
+              <p className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-3 text-sm" role="alert">{errorText(extractors.error)}</p>
             ) : (
               <div className="space-y-2" role="group" aria-label="Extractors">
                 {extractors.data.extractors.map((extractor) => (
@@ -208,12 +208,12 @@ export function ConversationActionSheet({ kind, threadIds, open, onOpenChange, o
               </div>
             )
           ) : (
-            <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border p-3 text-sm">
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-pw-control border p-3 text-sm">
               <Checkbox checked={includeExtractions} onCheckedChange={(value) => setIncludeExtractions(value === true)} className="size-5" aria-label="Include the extractions" />
               Include the entities and events already extracted (every extractor, each tagged)
             </label>
           )}
-          {error ? <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" role="alert">{errorText(error)}</p> : null}
+          {error ? <p className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-3 text-sm" role="alert">{errorText(error)}</p> : null}
         </div>
         <SheetFooter>
           {started ? (
@@ -252,7 +252,7 @@ export function ConversationSelectionBar({ threadIds, onClear, placement = "desk
           role="region"
           aria-label="Selected conversations"
           className={cn(
-            "z-40 flex items-center gap-2 border-t border-border bg-card px-3 py-2 shadow-lg",
+            "z-40 flex items-center gap-2 border-t border-pw-border-subtle bg-pw-surface px-3 py-2 shadow-lg",
             placement === "mobile"
               ? "fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))]"
               : "sticky bottom-0",

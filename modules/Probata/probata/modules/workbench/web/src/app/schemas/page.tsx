@@ -7,7 +7,7 @@ export default function SchemasPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Data Explorer</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-pw-text-muted">
           Inspect canonical PostgreSQL tables without changing them.
         </p>
       </div>

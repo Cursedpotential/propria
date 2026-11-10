@@ -72,9 +72,9 @@ export function AICandidateReview({ workflowId }: { workflowId: string }) {
   }
 
   const rows = pages.data?.pages.flatMap((page) => page.candidates) ?? [];
-  return <section className="space-y-4 rounded-lg border border-border bg-card p-4" aria-label="AI extraction review">
+  return <section className="space-y-4 rounded-pw-inset border border-pw-border-subtle bg-pw-surface p-4" aria-label="AI extraction review">
     <header><h2 className="text-lg font-semibold">Review extracted context</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Check each proposal against its source quote, then choose what to keep.</p></header>
+      <p className="mt-1 text-sm text-pw-text-muted">Check each proposal against its source quote, then choose what to keep.</p></header>
     {status.isPending ? <Loading /> : null}
     {status.isError ? <ErrorBox error={status.error} onRetry={() => void status.refetch()} /> : null}
     {status.data && !status.data.review_source ? <p role="status" className="text-sm">
@@ -93,11 +93,11 @@ export function AICandidateReview({ workflowId }: { workflowId: string }) {
         snapshot.approved_revision_id === receipt.decision_id && snapshot.approval_digest === receipt.request_digest
         && snapshot.source_pins?.some((pin) => pin.source_version_id === row.candidate.source_version_id
           && pin.source_object_sha256 === row.candidate.source_sha256 && pin.source_object_uri === row.candidate.source_ref));
-      return <article key={row.candidate_id} className="space-y-3 rounded-md border border-border p-3">
+      return <article key={row.candidate_id} className="space-y-3 rounded-pw-control border border-pw-border-subtle p-3">
       <div className="flex flex-wrap justify-between gap-2"><h3 className="text-base font-medium">{row.candidate.name || row.candidate.statement || row.reported_kind}</h3>
-        <span className="text-xs text-muted-foreground">{row.reported_kind} · {receipts[row.candidate_id]?.decision ?? row.review_state}</span></div>
-      {row.candidate.evidence_quote ? <blockquote className="whitespace-pre-wrap border-l-2 border-border pl-3 text-sm">{row.candidate.evidence_quote}</blockquote> : null}
-      <p className="text-xs text-muted-foreground">{row.candidate.occurred_at || "Precise timestamp unknown"}{row.candidate.predicate ? ` · ${row.candidate.predicate}` : ""}</p>
+        <span className="text-xs text-pw-text-muted">{row.reported_kind} · {receipts[row.candidate_id]?.decision ?? row.review_state}</span></div>
+      {row.candidate.evidence_quote ? <blockquote className="whitespace-pre-wrap border-l-2 border-pw-border-subtle pl-3 text-sm">{row.candidate.evidence_quote}</blockquote> : null}
+      <p className="text-xs text-pw-text-muted">{row.candidate.occurred_at || "Precise timestamp unknown"}{row.candidate.predicate ? ` · ${row.candidate.predicate}` : ""}</p>
       <details className="text-xs"><summary className="cursor-pointer">Original source and locator</summary>
         <dl className="mt-2 grid gap-1 break-all"><dt>Original</dt><dd>{row.candidate.source_ref}</dd>
           <dt>Source version</dt><dd>{row.candidate.source_version_id} · {row.candidate.version_id || "No provider version recorded"}</dd>
@@ -109,13 +109,13 @@ export function AICandidateReview({ workflowId }: { workflowId: string }) {
         disabled={busy !== null || finalDecision || reviewState === choice.value}
         onClick={() => void decide(row, choice.value)}>{busy === row.candidate_id ? "Saving…" : choice.label}</Button>)}</div>
       {(receipts[row.candidate_id] || row.decision_id) ? <p role="status" className="break-all text-xs">Decision recorded: {receipts[row.candidate_id]?.decision_id ?? row.decision_id}.</p> : null}
-      {receipts[row.candidate_id]?.decision === "approved" ? <div role="status" className="text-xs text-muted-foreground">
+      {receipts[row.candidate_id]?.decision === "approved" ? <div role="status" className="text-xs text-pw-text-muted">
         Graph publication: {published ? "completed and verified" : receipt?.projection?.status === "enqueued" ? "queued" : receipt?.projection?.status || "not confirmed"}.
         {projections.error && !published ? " Publication status could not be read; your decision remains recorded." : ""}
         {receipts[row.candidate_id].projection?.error ? ` ${receipts[row.candidate_id].projection?.error}` : ""}
         {!published && receipt?.projection?.status === "pending" && receipt.projection.retryable ?
           <Button className="ml-2" variant="outline" size="sm" disabled={busy !== null} onClick={() => void decide(row, "approved")}>Retry graph publication</Button> : null}
-      </div> : row.review_state === "approved" ? <p className="text-xs text-muted-foreground">Approval is recorded. Graph publication has not been confirmed by this review readback.</p> : null}
+      </div> : row.review_state === "approved" ? <p className="text-xs text-pw-text-muted">Approval is recorded. Graph publication has not been confirmed by this review readback.</p> : null}
     </article>; })}
     {pages.hasNextPage ? <LoadMore onClick={() => void pages.fetchNextPage()} loading={pages.isFetchingNextPage} label="Load more proposals" /> : null}
   </section>;

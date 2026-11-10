@@ -29,7 +29,7 @@ function Dot({ status }: { status: DepStatus["status"] }) {
     <span
       className={cn(
         "inline-block size-2 shrink-0 rounded-full",
-        status === "ok" ? "bg-green-500" : "bg-red-500",
+        status === "ok" ? "bg-pw-positive" : "bg-pw-danger",
       )}
     />
   );
@@ -67,7 +67,7 @@ export function HealthChips() {
         return (
           <Tooltip key={key}>
             <TooltipTrigger asChild>
-              <span className="flex items-center gap-1.5 text-xs text-nav-foreground/70">
+              <span className="flex items-center gap-1.5 text-xs text-pw-text-primary/70">
                 <Dot status={dep.status} />
                 <span className="hidden sm:inline">{DEP_LABELS[key]}</span>
               </span>

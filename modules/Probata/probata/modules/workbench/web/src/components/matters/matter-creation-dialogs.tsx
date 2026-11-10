@@ -77,7 +77,7 @@ export function CreateMatterDialog({ onCreated }: CreateMatterDialogProps) {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            {error && <p className="rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>}
+            {error && <p className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">{error}</p>}
             <div className="space-y-1">
               <Label htmlFor="matter-title">Matter title</Label>
               <Input id="matter-title" maxLength={300} value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -89,7 +89,7 @@ export function CreateMatterDialog({ onCreated }: CreateMatterDialogProps) {
             <div className="space-y-1">
               <Label htmlFor="matter-partition">Knowledge partition (optional)</Label>
               <Input id="matter-partition" maxLength={200} value={partitionKey} onChange={(event) => setPartitionKey(event.target.value)} placeholder="Generated from the Matter ID when blank" />
-              <p className="text-xs text-muted-foreground">This is a retrieval boundary, not a court docket or tenant identifier.</p>
+              <p className="text-xs text-pw-text-muted">This is a retrieval boundary, not a court docket or tenant identifier.</p>
             </div>
           </div>
           <DialogFooter>
@@ -165,7 +165,7 @@ export function CreateCourtCaseDialog({ matterId, onCreated }: CreateCourtCaseDi
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            {error && <p className="rounded-md border border-destructive p-3 text-sm text-destructive sm:col-span-2">{error}</p>}
+            {error && <p className="rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger sm:col-span-2">{error}</p>}
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="case-caption">Caption</Label>
               <Input id="case-caption" maxLength={300} value={caption} onChange={(event) => setCaption(event.target.value)} />

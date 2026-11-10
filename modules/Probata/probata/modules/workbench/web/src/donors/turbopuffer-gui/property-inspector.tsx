@@ -51,7 +51,7 @@ export function PropertyInspector({ document }: { document: Record<string, unkno
     {viewMode === "pretty" ? <>
       <label htmlFor={id} className="grid gap-1 text-sm">Filter property names or values
         <input id={id} value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)}
-          className="h-11 min-w-0 rounded-md border border-input bg-card px-3" />
+          className="h-11 min-w-0 rounded-pw-control border border-pw-border-control bg-pw-surface px-3" />
       </label>
       <p role="status" className="text-sm">{filteredEntries.length} matching properties</p>
       <dl className="grid max-h-96 min-w-0 gap-2 overflow-auto text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
@@ -59,7 +59,7 @@ export function PropertyInspector({ document }: { document: Record<string, unkno
           <dd className="min-w-0 whitespace-pre-wrap break-words">{typeof value === "object" ? safeStringify(value) : String(value)}</dd></div>)}
       </dl>
     </> : <pre tabIndex={0} aria-label="Complete index properties JSON"
-      className="max-h-96 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border p-3 text-xs">{safeStringify(document)}</pre>}
+      className="max-h-96 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-pw-control border border-pw-border-subtle p-3 text-xs">{safeStringify(document)}</pre>}
     <p role="status" className="text-sm">{outcome}</p>
   </section>;
 }

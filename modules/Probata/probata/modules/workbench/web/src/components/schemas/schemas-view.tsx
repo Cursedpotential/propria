@@ -39,7 +39,7 @@ const PG_SCHEMAS: PgSchemaName[] = ["evidence", "working", "analysis", "referenc
 
 function ErrorCard({ message }: { message: string }) {
   return (
-    <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+    <div className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-3 text-sm text-pw-danger">
       {message}
     </div>
   );
@@ -74,10 +74,10 @@ function PgTableRow({ schema, table, onInspect }: PgTableRowProps) {
         </TableCell>
         <TableCell className="font-mono text-sm">{table.table}</TableCell>
         <TableCell><Badge variant={table.authority === "authored" ? "secondary" : "outline"}>{table.authority}</Badge></TableCell>
-        <TableCell className="text-right text-sm text-muted-foreground">
+        <TableCell className="text-right text-sm text-pw-text-muted">
           {table.row_count_is_estimate ? "≈" : ""}{table.row_count.toLocaleString()} rows
         </TableCell>
-        <TableCell className="text-right text-xs text-muted-foreground">{table.columns.length} columns</TableCell>
+        <TableCell className="text-right text-xs text-pw-text-muted">{table.columns.length} columns</TableCell>
         <TableCell className="text-right">
           <Button type="button" size="sm" variant="outline" onClick={() => onInspect(schema, table.table)}>
             <Eye className="size-4" aria-hidden="true" /> Inspect
@@ -86,7 +86,7 @@ function PgTableRow({ schema, table, onInspect }: PgTableRowProps) {
       </TableRow>
       {expanded && (
         <TableRow>
-          <TableCell colSpan={6} className="bg-muted/20">
+          <TableCell colSpan={6} className="bg-pw-surface-tile/20">
             <div className="flex flex-wrap gap-1.5 py-1">
               {table.columns.map((column) => (
                 <Badge key={column.name} variant="outline" className="font-mono text-xs">
@@ -110,7 +110,7 @@ function PgSection({ pg, onInspect }: { pg?: SchemasResponse["pg"]; onInspect: P
         <section key={schema}>
           <h3 className="mb-2 font-mono text-sm font-semibold">{schema}</h3>
           {(pg[schema] ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No tables reported.</p>
+            <p className="text-sm text-pw-text-muted">No tables reported.</p>
           ) : (
             <Table>
               <TableHeader>
@@ -160,8 +160,8 @@ function TableDrawer({ detail, open, onOpenChange }: { detail: TableDetail | nul
             </section>
             <section>
               <h3 className="mb-2 text-sm font-semibold">Indexes</h3>
-              {detail.indexes.length === 0 ? <p className="text-sm text-muted-foreground">No indexes reported.</p> : detail.indexes.map((index) => (
-                <details key={index.name} className="rounded-md border p-3">
+              {detail.indexes.length === 0 ? <p className="text-sm text-pw-text-muted">No indexes reported.</p> : detail.indexes.map((index) => (
+                <details key={index.name} className="rounded-pw-control border p-3">
                   <summary className="cursor-pointer font-mono text-xs">{index.name}</summary>
                   <pre className="mt-2 overflow-auto whitespace-pre-wrap text-xs">{index.definition}</pre>
                 </details>
@@ -169,8 +169,8 @@ function TableDrawer({ detail, open, onOpenChange }: { detail: TableDetail | nul
             </section>
             <section>
               <h3 className="mb-2 text-sm font-semibold">Row samples</h3>
-              {detail.rows.length === 0 ? <p className="text-sm text-muted-foreground">No rows returned.</p> : (
-                <div className="overflow-auto rounded-md border">
+              {detail.rows.length === 0 ? <p className="text-sm text-pw-text-muted">No rows returned.</p> : (
+                <div className="overflow-auto rounded-pw-control border">
                   <Table>
                     <TableHeader><TableRow>{rowColumns.map((column) => <TableHead key={column} className="font-mono text-xs">{column}</TableHead>)}</TableRow></TableHeader>
                     <TableBody>{detail.rows.map((row, index) => (

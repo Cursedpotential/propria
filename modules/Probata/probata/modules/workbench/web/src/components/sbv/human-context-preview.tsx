@@ -25,11 +25,11 @@ export function HumanContextPreview({ handle, mode }: { handle: string; mode: Ma
   return <section className="space-y-3" aria-label="Native human message preview">
     <header className="flex flex-wrap items-center justify-between gap-2">
       <div><h2 className="text-base font-semibold">{snapshot.data?.source_ref.split("/").at(-1) ?? "Messages"}</h2>
-        <p className="text-xs text-muted-foreground">{snapshot.data?.manifest_ref ? "Processed source messages" : "Waiting for extracted messages…"}</p></div>
+        <p className="text-xs text-pw-text-muted">{snapshot.data?.manifest_ref ? "Processed source messages" : "Waiting for extracted messages…"}</p></div>
       <Button size="sm" variant="outline" disabled={snapshot.isFetching} onClick={() => void snapshot.refetch()}>Refresh processing status</Button>
     </header>
-    {snapshot.error && <p role="alert" className="text-sm text-destructive">{snapshot.error.message}</p>}
-    {snapshot.data && <details className="rounded border p-3 text-xs">
+    {snapshot.error && <p role="alert" className="text-sm text-pw-danger">{snapshot.error.message}</p>}
+    {snapshot.data && <details className="rounded-pw-control border p-3 text-xs">
       <summary className="cursor-pointer">Source and processing details</summary>
       <dl className="mt-2 space-y-1 break-all"><dt>Source</dt><dd>{snapshot.data.source_ref}</dd>
         <dt>Source version</dt><dd>{snapshot.data.source_version_ref}</dd>

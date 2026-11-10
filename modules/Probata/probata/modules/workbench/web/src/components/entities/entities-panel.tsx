@@ -120,7 +120,7 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
 
   return (
     <div className="space-y-2" data-testid="entities-panel">
-      <header className="flex flex-wrap items-center gap-2 border bg-card px-3 py-2">
+      <header className="flex flex-wrap items-center gap-2 border bg-pw-surface px-3 py-2">
         <h2 className="text-sm font-semibold">Entities and events</h2>
         <label className="ml-auto inline-flex items-center gap-1 text-xs" title="Also read message text with the extraction model: names, places, organizations and events">
           <input type="checkbox" checked={useModel} disabled={Boolean(extractionUnavailableReason)} onChange={(change) => setUseModel(change.target.checked)} /> Read message text
@@ -143,16 +143,16 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
           <Play /> Run workflow
         </Button>
       </header>
-      {extractionUnavailableReason && <p className="border bg-card p-3 text-sm text-muted-foreground" role="status">{extractionUnavailableReason}</p>}
+      {extractionUnavailableReason && <p className="border bg-pw-surface p-3 text-sm text-pw-text-muted" role="status">{extractionUnavailableReason}</p>}
 
       {runs.length > 0 && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-muted-foreground">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 px-1 text-[11px] text-pw-text-muted">
           {runs.map((extractionRun) => (
             <span key={extractionRun.id} className="inline-flex items-center gap-1">
               {extractionRun.extractor.replace("probata.", "")} · {extractionRun.status} · {formatWhen(extractionRun.finished_at ?? extractionRun.started_at)}
               {invalidBatches(extractionRun).length > 0 && (
                 <span
-                  className="text-[#8a5a00] dark:text-[#ffd48a]"
+                  className=" text-pw-attention"
                   title={invalidBatches(extractionRun).map((batch) => `messages #${batch.first_ordinal}–#${batch.last_ordinal}: ${batch.reason}`).join("\n")}
                 >
                   <Flag className="inline size-3" aria-label="some model output failed validation and was not used" />
@@ -171,7 +171,7 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
       )}
       <ValidationChecklist report={report} />
       {(error || proposals.error || extraction.error || commit.error) && (
-        <p className="flex items-start gap-1 px-1 text-xs text-destructive" role="alert">
+        <p className="flex items-start gap-1 px-1 text-xs text-pw-danger" role="alert">
           <Flag className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
           {error ?? ((proposals.error ?? extraction.error ?? commit.error) as Error).message}
         </p>
@@ -185,7 +185,7 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
             role="tab"
             aria-selected={view === id}
             onClick={() => setView(id)}
-            className={cn("border-b-2 px-3 py-1.5 text-xs font-semibold", view === id ? "border-primary text-primary" : "border-transparent text-muted-foreground")}
+            className={cn("border-b-2 px-3 py-1.5 text-xs font-semibold", view === id ? "border-pw-accent text-pw-accent" : "border-transparent text-pw-text-muted")}
           >
             {label}
           </button>
@@ -193,7 +193,7 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
       </nav>
 
       {selected.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2 border bg-accent/30 px-2 py-1 text-xs">
+        <div className="flex flex-wrap items-center gap-2 border bg-pw-surface-hover/30 px-2 py-1 text-xs">
           <GitMerge className="size-3.5" aria-hidden="true" />
           Merge {selected.length} into one
           <Input
@@ -209,9 +209,9 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
         </div>
       )}
 
-      {proposals.isLoading && <p className="text-xs text-muted-foreground">Loading proposals…</p>}
+      {proposals.isLoading && <p className="text-xs text-pw-text-muted">Loading proposals…</p>}
       {data && view === "entities" && (entities.length === 0 ? (
-        <p className="border p-4 text-center text-xs text-muted-foreground">No proposals yet. Extract entities to propose the people, places and organizations in this run.</p>
+        <p className="border p-4 text-center text-xs text-pw-text-muted">No proposals yet. Extract entities to propose the people, places and organizations in this run.</p>
       ) : (
         <ul className="space-y-1">
           {entities.map((proposal) => (
@@ -230,7 +230,7 @@ export function EntitiesPanel({ previewHandle, mode, extractionUnavailableReason
         </ul>
       ))}
       {data && view === "events" && (events.length === 0 ? (
-        <p className="border p-4 text-center text-xs text-muted-foreground">No events proposed. Extraction proposes them from message text; open any message to mark one worth recalling.</p>
+        <p className="border p-4 text-center text-xs text-pw-text-muted">No events proposed. Extraction proposes them from message text; open any message to mark one worth recalling.</p>
       ) : (
         <ul className="space-y-1">
           {events.map((event) => (

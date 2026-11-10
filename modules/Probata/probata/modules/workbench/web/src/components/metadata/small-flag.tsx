@@ -13,9 +13,9 @@ export function SmallFlag({ children, title, tone = "attention", className }: {
   className?: string;
 }) {
   const tones = {
-    attention: "border-[#c58214] bg-[#fff4dd] text-[#684b18] dark:bg-[#43351f] dark:text-[#ffe0a6]",
-    info: "border-[#4051b9] bg-[#e9ecfb] text-[#2b3785] dark:bg-[#313a66] dark:text-[#c9d0fb]",
-    hindsight: "border-[#7a4bb5] bg-[#f1e9fb] text-[#4d2a7a] dark:bg-[#3a2a52] dark:text-[#dcc6fb]",
+    attention: "border-pw-attention bg-pw-attention/10 text-pw-attention",
+    info: "border-pw-accent bg-pw-accent/10 text-pw-accent",
+    hindsight: "border-pw-attention bg-pw-attention/10 text-pw-attention",
   } as const;
   return (
     <span

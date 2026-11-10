@@ -54,19 +54,19 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
             <div className="space-y-4 px-4 pb-4">
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Started</span>
+                  <span className="text-pw-text-muted">Started</span>
                   <span>{stage.started_at ? formatDate(stage.started_at) : "—"}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Finished</span>
+                  <span className="text-pw-text-muted">Finished</span>
                   <span>{stage.finished_at ? formatDate(stage.finished_at) : "—"}</span>
                 </div>
               </div>
 
               {(stage.outcome_reason_code || stage.outcome_reason_detail) && (
-                <div className="rounded-md border bg-muted/20 p-3 text-xs">
+                <div className="rounded-pw-control border bg-pw-surface-tile/20 p-3 text-xs">
                   <p className="font-medium">Outcome reason: {stage.outcome_reason_code ?? "unspecified"}</p>
-                  {stage.outcome_reason_detail && <p className="mt-1 text-muted-foreground">{stage.outcome_reason_detail}</p>}
+                  {stage.outcome_reason_detail && <p className="mt-1 text-pw-text-muted">{stage.outcome_reason_detail}</p>}
                 </div>
               )}
 
@@ -74,15 +74,15 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
                 <>
                   <Separator />
                   <div>
-                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
                       Content
                     </p>
                     <div
                       className={
-                        "rounded-md border p-3 text-xs whitespace-pre-wrap max-h-40 overflow-y-auto " +
+                        "rounded-pw-control border p-3 text-xs whitespace-pre-wrap max-h-40 overflow-y-auto " +
                         (stage.status === "failed"
-                          ? "border-destructive/40 bg-destructive/10 text-destructive font-medium"
-                          : "bg-muted/30 font-mono")
+                          ? "border-pw-danger/40 bg-pw-danger/10 text-pw-danger font-medium"
+                          : "bg-pw-surface-tile/30 font-mono")
                       }
                     >
                       {stage.content}
@@ -93,7 +93,7 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
 
               <Separator />
               <div>
-                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
                   Output
                 </p>
                 <StageOutputView stageName={stage.name} output={stage.output} />
@@ -105,11 +105,11 @@ export function StageDrawer({ stage, open, onOpenChange, sha256 }: StageDrawerPr
                 <>
                   <Separator />
                   <div>
-                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-pw-text-muted">
                       Raw-source fingerprint
                     </p>
                     <p className="break-all font-mono text-xs">{sha256 || "No source fingerprint recorded."}</p>
-                    <p className="mt-2 text-xs text-muted-foreground">Recorded source SHA-256 only; not a custody seal or a new verification result.</p>
+                    <p className="mt-2 text-xs text-pw-text-muted">Recorded source SHA-256 only; not a custody seal or a new verification result.</p>
                   </div>
                 </>
               )}

@@ -20,7 +20,7 @@ function NotFound() {
     <section className="mx-auto grid min-h-full max-w-3xl place-content-center px-6 py-16 text-center">
       <p className="platform-kicker">Unknown destination</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">This Workbench route does not exist.</h1>
-      <a className="mt-6 text-sm font-semibold text-primary underline underline-offset-4" href="/">
+      <a className="mt-6 text-sm font-semibold text-pw-accent underline underline-offset-4" href="/">
         Return to Sources
       </a>
     </section>

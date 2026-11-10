@@ -63,12 +63,12 @@ export function VCardPreview({ attachment, previewHandle, mode }: VCardPreviewPr
   }, [url]);
 
   if (state.status === "loading") {
-    return <p className="text-xs text-muted-foreground" role="status">Loading contact…</p>;
+    return <p className="text-xs text-pw-text-muted" role="status">Loading contact…</p>;
   }
 
   if (state.status === "unavailable") {
     return (
-      <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-xs text-muted-foreground" data-testid="vcard-preview-unavailable">
+      <div className="flex items-center gap-2 rounded-pw-control border bg-pw-surface-tile/30 px-2 py-1.5 text-xs text-pw-text-muted" data-testid="vcard-preview-unavailable">
         <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
         {attachment.filename ?? "Contact"} · preview unavailable (derived media not found)
       </div>
@@ -90,53 +90,53 @@ export function VCardPreview({ attachment, previewHandle, mode }: VCardPreviewPr
   }
 
   return (
-    <div className="max-w-sm rounded-md border bg-card p-3 shadow-sm" data-testid="vcard-preview">
+    <div className="max-w-sm rounded-pw-control border bg-pw-surface p-3 shadow-sm" data-testid="vcard-preview">
       <div className="flex items-center gap-3">
         {contact.photo ? (
           <img src={contact.photo} alt={contact.name} className="size-12 rounded-full object-cover" />
         ) : (
-          <div className="flex size-12 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
+          <div className="flex size-12 items-center justify-center rounded-full bg-pw-accent-fill text-lg font-bold text-pw-on-accent-fill">
             {contact.name ? contact.name.charAt(0).toUpperCase() : <Contact2 className="size-5" />}
           </div>
         )}
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{contact.name || contact.formattedName || "Unknown contact"}</p>
-          {contact.title && <p className="truncate text-xs text-muted-foreground">{contact.title}</p>}
-          {contact.organization && <p className="truncate text-xs text-muted-foreground">{contact.organization}</p>}
+          {contact.title && <p className="truncate text-xs text-pw-text-muted">{contact.title}</p>}
+          {contact.organization && <p className="truncate text-xs text-pw-text-muted">{contact.organization}</p>}
         </div>
       </div>
 
       <div className="mt-3 space-y-2 text-xs">
         {contact.phoneNumbers.length > 0 && (
           <div>
-            <p className="flex items-center gap-1 font-medium text-muted-foreground"><Phone className="size-3" /> Phone</p>
+            <p className="flex items-center gap-1 font-medium text-pw-text-muted"><Phone className="size-3" /> Phone</p>
             {contact.phoneNumbers.map((phone, index) => (
               <p key={index} className="ml-4">
-                <span className="text-muted-foreground">{phone.type}:</span>{" "}
-                <a href={`tel:${phone.number}`} className="text-primary hover:underline">{phone.number}</a>
+                <span className="text-pw-text-muted">{phone.type}:</span>{" "}
+                <a href={`tel:${phone.number}`} className="text-pw-accent hover:underline">{phone.number}</a>
               </p>
             ))}
           </div>
         )}
         {contact.emails.length > 0 && (
           <div>
-            <p className="flex items-center gap-1 font-medium text-muted-foreground"><Mail className="size-3" /> Email</p>
+            <p className="flex items-center gap-1 font-medium text-pw-text-muted"><Mail className="size-3" /> Email</p>
             {contact.emails.map((email, index) => (
               <p key={index} className="ml-4">
-                <span className="text-muted-foreground">{email.type}:</span>{" "}
-                <a href={`mailto:${email.address}`} className="text-primary hover:underline">{email.address}</a>
+                <span className="text-pw-text-muted">{email.type}:</span>{" "}
+                <a href={`mailto:${email.address}`} className="text-pw-accent hover:underline">{email.address}</a>
               </p>
             ))}
           </div>
         )}
         {contact.addresses.length > 0 && (
           <div>
-            <p className="flex items-center gap-1 font-medium text-muted-foreground"><MapPin className="size-3" /> Address</p>
+            <p className="flex items-center gap-1 font-medium text-pw-text-muted"><MapPin className="size-3" /> Address</p>
             {contact.addresses.map((address, index) => {
               const formatted = formatAddress(address);
               return formatted ? (
                 <p key={index} className="ml-4">
-                  <span className="text-muted-foreground">{address.type}:</span> {formatted}
+                  <span className="text-pw-text-muted">{address.type}:</span> {formatted}
                 </p>
               ) : null;
             })}
@@ -144,31 +144,31 @@ export function VCardPreview({ attachment, previewHandle, mode }: VCardPreviewPr
         )}
         {contact.birthday && (
           <div>
-            <p className="flex items-center gap-1 font-medium text-muted-foreground"><Cake className="size-3" /> Birthday</p>
+            <p className="flex items-center gap-1 font-medium text-pw-text-muted"><Cake className="size-3" /> Birthday</p>
             <p className="ml-4">{formatBirthday(contact.birthday)}</p>
           </div>
         )}
         {contact.url && (
           <div>
-            <p className="flex items-center gap-1 font-medium text-muted-foreground"><Globe className="size-3" /> Website</p>
-            <p className="ml-4"><a href={contact.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{contact.url}</a></p>
+            <p className="flex items-center gap-1 font-medium text-pw-text-muted"><Globe className="size-3" /> Website</p>
+            <p className="ml-4"><a href={contact.url} target="_blank" rel="noopener noreferrer" className="text-pw-accent hover:underline">{contact.url}</a></p>
           </div>
         )}
         {contact.note && (
           <div>
-            <p className="flex items-center gap-1 font-medium text-muted-foreground"><StickyNote className="size-3" /> Note</p>
-            <p className="ml-4 text-muted-foreground">{contact.note}</p>
+            <p className="flex items-center gap-1 font-medium text-pw-text-muted"><StickyNote className="size-3" /> Note</p>
+            <p className="ml-4 text-pw-text-muted">{contact.note}</p>
           </div>
         )}
         {contact.organization === "" && contact.phoneNumbers.length === 0 && contact.emails.length === 0 && (
-          <p className="flex items-center gap-1 text-muted-foreground"><Building2 className="size-3" /> No further contact details recorded</p>
+          <p className="flex items-center gap-1 text-pw-text-muted"><Building2 className="size-3" /> No further contact details recorded</p>
         )}
       </div>
 
       <button
         type="button"
         onClick={download}
-        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium hover:bg-accent"
+        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-pw-control border px-2 py-1.5 text-xs font-medium hover:bg-pw-surface-hover"
       >
         <Download className="size-3.5" /> Download contact
       </button>

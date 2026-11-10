@@ -42,7 +42,7 @@ function PopoverContent({
       <PopoverPrimitive.Content
         align={align}
         className={cn(
-          "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[state=closed]:animate-out data-[state=open]:animate-in",
+          "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 z-50 w-72 rounded-pw-control border bg-pw-surface-raised p-4 text-pw-text-primary shadow-md outline-hidden data-[state=closed]:animate-out data-[state=open]:animate-in",
           "max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto break-words motion-reduce:animate-none",
           className,
         )}
@@ -52,7 +52,7 @@ function PopoverContent({
       >
         {props.children}
         {showArrow && (
-          <PopoverPrimitive.Arrow className="-my-px fill-popover drop-shadow-[0_1px_0_var(--border)]" />
+          <PopoverPrimitive.Arrow className="-my-px fill-pw-surface-raised drop-shadow-[0_1px_0_var(--pw-color-border-subtle)]" />
         )}
       </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>

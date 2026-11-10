@@ -108,13 +108,13 @@ export function ImportedLibrary({ params, selectedSourceId }: {
   }
 
   return (
-    <section className="overflow-hidden rounded-lg border bg-card" aria-label="Imported library" data-testid="imported-library">
+    <section className="overflow-hidden rounded-pw-inset border bg-pw-surface" aria-label="Imported library" data-testid="imported-library">
       <header className="border-b px-3 py-3">
         <div className="flex items-center gap-2">
-          <Archive className="size-4 text-primary" aria-hidden="true" />
+          <Archive className="size-4 text-pw-accent" aria-hidden="true" />
           <h2 className="text-sm font-semibold">Imported library</h2>
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-xs text-pw-text-muted">
           Browse recorded imports by source type. Processing attempts remain linked to the source.
         </p>
       </header>
@@ -126,8 +126,8 @@ export function ImportedLibrary({ params, selectedSourceId }: {
           return (
             <button key={category.id} type="button" aria-pressed={chosen}
               className={chosen
-                ? "flex min-h-10 items-center gap-2 rounded-md border border-primary bg-primary/10 px-3 py-2 text-left text-xs font-semibold text-foreground"
-                : "flex min-h-10 items-center gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground"}
+                ? "flex min-h-10 items-center gap-2 rounded-pw-control border border-pw-accent bg-pw-accent-fill/10 px-3 py-2 text-left text-xs font-semibold text-pw-text-primary"
+                : "flex min-h-10 items-center gap-2 rounded-pw-control border border-pw-border-subtle bg-pw-surface-tile/30 px-3 py-2 text-left text-xs text-pw-text-muted hover:bg-pw-surface-hover hover:text-pw-text-primary"}
               onClick={() => {
                 setFormat(category.id);
                 preserve({ lib_format: category.id });
@@ -152,9 +152,9 @@ export function ImportedLibrary({ params, selectedSourceId }: {
           </div>
         </form>
         <div className="grid grid-cols-2 gap-2">
-          <label className="space-y-1 text-xs text-muted-foreground">
+          <label className="space-y-1 text-xs text-pw-text-muted">
             <span className="block">Processing state</span>
-            <select className="h-9 w-full rounded border bg-background px-2 text-xs text-foreground"
+            <select className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-xs text-pw-text-primary"
               value={status} onChange={(event) => {
                 const value = event.target.value as "all" | SourceStatus;
                 setStatus(value);
@@ -163,9 +163,9 @@ export function ImportedLibrary({ params, selectedSourceId }: {
               {STATUSES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select>
           </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
+          <label className="space-y-1 text-xs text-pw-text-muted">
             <span className="block">Recorded source owner</span>
-            <select className="h-9 w-full rounded border bg-background px-2 text-xs text-foreground"
+            <select className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-xs text-pw-text-primary"
               value={ownerFilter} onChange={(event) => {
                 const value = event.target.value as LibraryOwnerFilter;
                 setOwnerFilter(value);
@@ -177,7 +177,7 @@ export function ImportedLibrary({ params, selectedSourceId }: {
             </select>
           </label>
         </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-[11px] leading-relaxed text-pw-text-muted">
           {hasDisplayFilter ? "Filters apply across all recorded imports. " : ""}
           {format === "all" ? "All recorded formats" : "Recorded " + format + " sources"}
           {typeof total === "number" ? " · " + formatCount(total) + " total" : ""}
@@ -197,23 +197,23 @@ export function ImportedLibrary({ params, selectedSourceId }: {
               return (
                 <li key={source.id + ":" + index}>
                   <button type="button" aria-current={active ? "true" : undefined}
-                    className={active ? "w-full border-l-2 border-primary bg-primary/5 px-3 py-2.5 text-left" : "w-full border-l-2 border-transparent px-3 py-2.5 text-left hover:bg-accent/60"}
+                    className={active ? "w-full border-l-2 border-pw-accent bg-pw-accent-fill/5 px-3 py-2.5 text-left" : "w-full border-l-2 border-transparent px-3 py-2.5 text-left hover:bg-pw-surface-hover/60"}
                     onClick={() => preserve({ source: source.id, thread: null, around: null })}>
-                    <span className="block break-all text-sm font-medium text-foreground">{source.file_name}</span>
-                    <span className="mt-1 block break-all text-[11px] text-muted-foreground">{source.casevault_key || "No source path recorded"}</span>
-                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                    <span className="block break-all text-sm font-medium text-pw-text-primary">{source.file_name}</span>
+                    <span className="mt-1 block break-all text-[11px] text-pw-text-muted">{source.casevault_key || "No source path recorded"}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-pw-text-muted">
                       <span>{source.format}</span>
                       <span>{statusLabel(source.status)}</span>
                       <span>{formatCount(source.messages + source.calls)} communications</span>
                     </span>
-                    <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">Source owner: {owner}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-pw-text-muted">Source owner: {owner}</span>
                   </button>
                 </li>
               );
             })}
           </ul>
           {!shown.length ? (
-            <p className="px-3 py-7 text-sm text-muted-foreground">
+            <p className="px-3 py-7 text-sm text-pw-text-muted">
               No recorded imported sources match these filters.
             </p>
           ) : null}
@@ -230,51 +230,51 @@ export function ImportedLibrary({ params, selectedSourceId }: {
       ) : null}
 
       {selected ? (
-        <div className="space-y-2 border-t bg-muted/20 p-3" aria-label="Selected source processing history">
+        <div className="space-y-2 border-t bg-pw-surface-tile/20 p-3" aria-label="Selected source processing history">
           <h3 className="text-xs font-semibold">Recorded processing history</h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-pw-text-muted">
             {formatCount(selected.files)} files · {formatCount(selected.raw)} raw records ·
             {" " + formatCount(selected.normalized)} extracted · {formatCount(selected.committed)} committed
           </p>
           {selected.failed_attempts > 0 ? (
-            <p className="text-xs text-muted-foreground">{formatCount(selected.failed_attempts)} historical failed attempts recorded</p>
+            <p className="text-xs text-pw-text-muted">{formatCount(selected.failed_attempts)} historical failed attempts recorded</p>
           ) : null}
           {selected.split ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-pw-text-muted">
               Split package: {formatCount(selected.split.done)} done, {formatCount(selected.split.failed)} failed,
               {" " + formatCount(selected.split.in_progress)} in progress of {formatCount(selected.split.total)}
             </p>
           ) : null}
-          <div className="space-y-2 rounded-md border bg-card p-2">
-            <button type="button" className="flex w-full items-center justify-between text-left text-xs font-semibold text-foreground"
+          <div className="space-y-2 rounded-pw-control border bg-pw-surface p-2">
+            <button type="button" className="flex w-full items-center justify-between text-left text-xs font-semibold text-pw-text-primary"
               aria-expanded={showHistory} onClick={() => setShowHistory((open) => !open)}>
               <span>View recorded source versions</span>
-              <span className="text-muted-foreground">{showHistory ? "Hide" : "Open"}</span>
+              <span className="text-pw-text-muted">{showHistory ? "Hide" : "Open"}</span>
             </button>
             {showHistory ? <>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[11px] text-pw-text-muted">
                 Exact export-key association, not proof that two files or generated versions are duplicates.
               </p>
               {history.isPending ? <Loading /> : null}
               {history.isError ? <ErrorBox error={history.error} onRetry={() => void history.refetch()} /> : null}
               {history.data ? <>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-pw-text-muted">
                   {formatCount(historyRows.length)} of {formatCount(history.data.pages[0].total)} recorded versions
                 </p>
                 <ul className="max-h-72 divide-y overflow-y-auto" aria-label="Recorded source versions">
                   {historyRows.map((entry) => (
                     <li key={entry.source_version_id} className="space-y-1 py-2 text-xs">
-                      <p className="break-all font-medium text-foreground">{entry.source_key}</p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="break-all font-medium text-pw-text-primary">{entry.source_key}</p>
+                      <p className="text-[11px] text-pw-text-muted">
                         {entry.relation === "export_root" ? "Export root" : "Member of recorded export"}
                         {" · version " + entry.version_ordinal}
                         {" · " + (entry.published ? "published" : entry.approved ? "approved" : entry.rejected ? "rejected" : "not yet approved")}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[11px] text-pw-text-muted">
                         {formatCount(entry.raw)} raw · {formatCount(entry.normalized)} extracted
                         {" · " + (entry.acquired_at || "acquisition time unknown")}
                       </p>
-                      <p className="break-all font-mono text-[10px] text-muted-foreground">Source version: {entry.source_version_id}</p>
+                      <p className="break-all font-mono text-[10px] text-pw-text-muted">Source version: {entry.source_version_id}</p>
                     </li>
                   ))}
                 </ul>
@@ -290,11 +290,11 @@ export function ImportedLibrary({ params, selectedSourceId }: {
           {candidateNames.length ? (
             <details className="text-xs">
               <summary className="cursor-pointer font-medium">Same-name imports in loaded results ({candidateNames.length})</summary>
-              <p className="mt-1 text-muted-foreground">Name match only; bytes and derivation are not verified.</p>
+              <p className="mt-1 text-pw-text-muted">Name match only; bytes and derivation are not verified.</p>
               <ul className="mt-2 space-y-2">
                 {candidateNames.map((candidate) => (
                   <li key={candidate.id} className="break-all">
-                    <button type="button" className="text-left text-primary underline underline-offset-4"
+                    <button type="button" className="text-left text-pw-accent underline underline-offset-4"
                       onClick={() => preserve({ source: candidate.id, thread: null, around: null })}>
                       {candidate.casevault_key || candidate.id}
                     </button>
@@ -303,7 +303,7 @@ export function ImportedLibrary({ params, selectedSourceId }: {
               </ul>
             </details>
           ) : null}
-          <details className="text-xs text-muted-foreground">
+          <details className="text-xs text-pw-text-muted">
             <summary className="cursor-pointer">Source identity and status detail</summary>
             <p className="mt-2 break-all">Import ID: {selected.id}</p>
             <p className="mt-1 break-all">Recorded location: {selected.casevault_key || "unavailable"}</p>

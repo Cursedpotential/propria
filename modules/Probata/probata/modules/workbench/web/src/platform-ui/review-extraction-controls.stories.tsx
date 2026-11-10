@@ -24,8 +24,8 @@ function ExtractionSpecimen({ scenario = "mixed" }: { scenario?: "mixed" | "conf
   const [sourceOpened, setSourceOpened] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   return (
-    <main className="min-h-screen bg-background p-2 font-sans sm:p-6">
-      <p className="mx-auto mb-3 max-w-5xl text-sm text-muted-foreground">Synthetic component specimen · no extraction or mark writes</p>
+    <main className="min-h-screen bg-pw-canvas p-2 font-sans sm:p-6">
+      <p className="mx-auto mb-3 max-w-5xl text-sm text-pw-text-muted">Synthetic component specimen · no extraction or mark writes</p>
       <ReviewReadingSurface header={<ReviewSourceHeader title="Compare original with separate extractor results" summary="AI context · fixture master garden · generation 3 · branch main" status={{ label: "Original available" }} actions={<Button type="button" variant="outline" className="min-h-11" onClick={() => setSourceOpened(true)}>Open original source</Button>} />}>
         {sourceOpened && <p role="status" className="p-4">Exact original requested: fixture://garden/master/generation-3/branches/main. No navigation or write performed.</p>}
         <ReviewComparison activeSide={side} onActiveSideChange={setSide}

@@ -36,14 +36,14 @@ function errorText(error: unknown) {
 function GateRow({ label, passed, detail }: { label: string; passed: boolean; detail: string }) {
   const Icon = passed ? CheckCircle2 : CircleX;
   return (
-    <li className="flex gap-3 rounded-md border p-3">
+    <li className="flex gap-3 rounded-pw-control border p-3">
       <Icon
-        className={passed ? "mt-0.5 h-4 w-4 shrink-0 text-emerald-600" : "mt-0.5 h-4 w-4 shrink-0 text-destructive"}
+        className={passed ? "mt-0.5 h-4 w-4 shrink-0 text-pw-positive" : "mt-0.5 h-4 w-4 shrink-0 text-pw-danger"}
         aria-hidden="true"
       />
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}: {passed ? "Pass" : "Blocked"}</p>
-        <p className="break-words text-xs text-muted-foreground">{detail}</p>
+        <p className="break-words text-xs text-pw-text-muted">{detail}</p>
       </div>
     </li>
   );
@@ -65,9 +65,9 @@ function ReadinessContent({ readiness }: { readiness: CourtReadiness }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-md border border-amber-500/60 bg-amber-500/5 p-3 text-sm">
+      <div className="rounded-pw-control border border-pw-attention/60 bg-pw-attention/5 p-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+          <AlertTriangle className="h-4 w-4 text-pw-attention" aria-hidden="true" />
           <Badge variant={gates.court_export.view_member ? "outline" : "destructive"}>
             {gates.court_export.view_member ? "In database export view" : "Not in database export view"}
           </Badge>
@@ -75,7 +75,7 @@ function ReadinessContent({ readiness }: { readiness: CourtReadiness }) {
             {readiness.readiness_passed ? "Supplemental readiness checks pass" : "Supplemental readiness checks blocked"}
           </Badge>
         </div>
-        <p className="mt-2 text-muted-foreground">
+        <p className="mt-2 text-pw-text-muted">
           This is database gate status only. It does not determine admissibility, satisfy court rules, or provide legal advice.
         </p>
       </div>
@@ -96,10 +96,10 @@ function ReadinessContent({ readiness }: { readiness: CourtReadiness }) {
       </section>
 
       {readiness.blockers.length > 0 && (
-        <section aria-labelledby={`readiness-blockers-${readiness.evidence_item_id}`} className="rounded-md border border-destructive/60 p-3">
-          <h3 id={`readiness-blockers-${readiness.evidence_item_id}`} className="font-semibold text-destructive">Database blockers</h3>
+        <section aria-labelledby={`readiness-blockers-${readiness.evidence_item_id}`} className="rounded-pw-control border border-pw-danger/60 p-3">
+          <h3 id={`readiness-blockers-${readiness.evidence_item_id}`} className="font-semibold text-pw-danger">Database blockers</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-            {readiness.blockers.map((blocker) => <li key={blocker}>{BLOCKER_LABELS[blocker]} <span className="font-mono text-xs text-muted-foreground">({blocker})</span></li>)}
+            {readiness.blockers.map((blocker) => <li key={blocker}>{BLOCKER_LABELS[blocker]} <span className="font-mono text-xs text-pw-text-muted">({blocker})</span></li>)}
           </ul>
         </section>
       )}
@@ -159,11 +159,11 @@ export function CourtReadinessDialog({ item }: { item: EvidenceItem }) {
             <DialogDescription>Read-only database gates for this exact Matter evidence item.</DialogDescription>
           </DialogHeader>
           {loading ? (
-            <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground" role="status">
+            <p className="flex items-center gap-2 py-8 text-sm text-pw-text-muted" role="status">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading database gate status
             </p>
           ) : error ? (
-            <div role="alert" className="space-y-3 rounded-md border border-destructive p-3 text-sm text-destructive">
+            <div role="alert" className="space-y-3 rounded-pw-control border border-pw-danger p-3 text-sm text-pw-danger">
               <p>{error}</p>
               <Button type="button" size="sm" variant="outline" onClick={() => void loadReadiness()}>
                 <RefreshCw aria-hidden="true" /> Retry readiness check

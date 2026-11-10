@@ -41,7 +41,7 @@ function Selectable(args: React.ComponentProps<typeof StripReport>) {
   return (
     <div className="grid max-w-[1100px] gap-3 p-4">
       <StripReport {...args} selectedRowId={row} onSelectRow={setRow} />
-      <p className="text-sm text-muted-foreground">{row ? `Picked ${row}` : "Click a row."}</p>
+      <p className="text-sm text-pw-text-muted">{row ? `Picked ${row}` : "Click a row."}</p>
     </div>
   );
 }
@@ -98,10 +98,10 @@ function SchemeRow({ scheme }: { scheme: Scheme }) {
   const steps = Object.keys(ramp).map(Number).sort((a, b) => a - b);
   const wordsAt = (v: number) => Object.entries(scheme.values).filter(([, x]) => x === v).map(([w]) => w);
   return (
-    <section className="grid gap-2 rounded-md border bg-card p-4">
+    <section className="grid gap-2 rounded-pw-control border bg-pw-surface p-4">
       <div className="flex flex-wrap items-baseline gap-x-3">
         <b>{scheme.label}</b>
-        <span className="text-sm text-muted-foreground">
+        <span className="text-sm text-pw-text-muted">
           {scheme.kind}
           {scheme.ends ? ` · ${scheme.ends[0]} ↔ ${scheme.ends[1]}` : ""}
         </span>
@@ -109,14 +109,14 @@ function SchemeRow({ scheme }: { scheme: Scheme }) {
       {steps.length ? (
         <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
           {steps.map((v) => (
-            <div key={v} className="grid gap-1 text-xs text-muted-foreground">
-              <span className="h-5 rounded" style={{ background: ramp[v] }} />
+            <div key={v} className="grid gap-1 text-xs text-pw-text-muted">
+              <span className="h-5 rounded-pw-control" style={{ background: ramp[v] }} />
               <span>{wordsAt(v).join(", ") || "—"}</span>
             </div>
           ))}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No order: each category takes the next palette color, in order of appearance.</p>
+        <p className="text-sm text-pw-text-muted">No order: each category takes the next palette color, in order of appearance.</p>
       )}
     </section>
   );
@@ -129,7 +129,7 @@ export const Schemes: Story = {
       {Object.values(SCHEMES).map((s) => (
         <SchemeRow key={s.id} scheme={s} />
       ))}
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-pw-text-muted">
         Ramps: red–blue {Object.keys(RAMPS.redBlue).length} steps (sentiment, tone), orange–purple (conflict ↔ cooperation),
         blues and oranges (low → high), status (yes / no / unknown).
       </p>

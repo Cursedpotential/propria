@@ -6,7 +6,6 @@ import { Outlet } from "@tanstack/react-router";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Header } from "@/components/layout/header";
-import { ThemeProvider } from "@/components/layout/theme-provider";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -19,7 +18,6 @@ import { queryClient } from "@/lib/query-client";
 export function AppShell() {
   return (
     <QueryClientProvider client={queryClient}>
-    <ThemeProvider>
       <RefreshProvider>
         <FixedCaseProvider>
           <NewRunDialogProvider>
@@ -31,11 +29,11 @@ export function AppShell() {
               <Header />
               <div className="flex min-h-0 flex-1">
                 <AppSidebar />
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-pw-canvas">
                   <main className="platform-workspace relative flex-1 overflow-auto">
                     <Outlet />
                   </main>
-                  <footer className="hidden h-9 shrink-0 items-center justify-between border-t border-[#3c4952] bg-[#172129] px-5 text-[10px] text-[#aeb7bc] md:flex">
+                  <footer className="hidden h-9 shrink-0 items-center justify-between border-t border-pw-border-subtle bg-pw-surface px-5 text-[10px] text-pw-text-muted md:flex">
                     <span>Probata Workbench</span>
                     <span>Sources · Activity · Read</span>
                   </footer>
@@ -48,7 +46,6 @@ export function AppShell() {
           </NewRunDialogProvider>
         </FixedCaseProvider>
       </RefreshProvider>
-    </ThemeProvider>
     </QueryClientProvider>
   );
 }

@@ -40,7 +40,7 @@ export function CopilotComposer({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <select
-          className="rounded-md border bg-transparent px-2 py-1 text-xs"
+          className="rounded-pw-control border bg-transparent px-2 py-1 text-xs"
           value={presetId}
           onChange={(e) => applyPreset(e.target.value)}
         >
@@ -52,7 +52,7 @@ export function CopilotComposer({
           ))}
         </select>
         {selectedPreset?.wants_context && (
-          <span className="text-[10px] text-muted-foreground">
+          <span className="text-[10px] text-pw-text-muted">
             attach a {selectedPreset.wants_context} in the Session panel before sending
           </span>
         )}

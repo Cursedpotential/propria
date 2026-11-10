@@ -25,6 +25,6 @@ export function NumberIdentity({ value, context }: { value: string | null | unde
   });
   const item = phone ? status.data?.items[phone] : undefined;
   if (!phone || !item) return null;
-  if (item.state === "known") return <span className="text-xs text-muted-foreground">{item.label}</span>;
+  if (item.state === "known") return <span className="text-xs text-pw-text-muted">{item.label}</span>;
   return <WhoIsThis number={item.number} entityId={item.entity_id} context={context} />;
 }

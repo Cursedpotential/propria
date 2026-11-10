@@ -31,7 +31,7 @@ function byteLabel(value: number | null | undefined) {
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-[10px] uppercase tracking-wide text-pw-text-muted">{label}</dt>
       <dd className="mt-0.5 break-all font-mono text-[11px]">{value}</dd>
     </div>
   );
@@ -45,14 +45,14 @@ function NativeParts({ value }: { value: unknown }) {
   const parts = Array.isArray(value) ? value : [];
   return <section>
     <h4 className="platform-rule-title text-xs">Native parts ({parts.length})</h4>
-    {parts.length === 0 ? <p className="mt-2 text-xs text-muted-foreground">No native parts are recorded.</p> :
+    {parts.length === 0 ? <p className="mt-2 text-xs text-pw-text-muted">No native parts are recorded.</p> :
       <ul className="mt-2 space-y-2">{parts.map((part: unknown, index) => {
         const metadata = part && typeof part === "object" ? part as Record<string, unknown> : {};
         const ranges = Array.isArray(metadata.payload_ranges) ? metadata.payload_ranges : [];
-        return <li key={index} className="rounded border p-2 text-xs">
+        return <li key={index} className="rounded-pw-control border p-2 text-xs">
           <p className="break-all font-medium">{typeof metadata.filename === "string" && metadata.filename ? metadata.filename : `Part ${index + 1}`}</p>
           <p>{typeof metadata.content_type === "string" ? metadata.content_type : "Content type unavailable"}</p>
-          <p className="mt-1 text-muted-foreground">{ranges.length ? "Original payload ranges recorded; decoded media is not materialized." : "No payload range is recorded for this part."}</p>
+          <p className="mt-1 text-pw-text-muted">{ranges.length ? "Original payload ranges recorded; decoded media is not materialized." : "No payload range is recorded for this part."}</p>
           <details className="mt-2"><summary className="cursor-pointer">Original attributes and byte ranges</summary>
             <pre className="mt-1 whitespace-pre-wrap break-all font-mono text-[11px]">{JSON.stringify(part, null, 2)}</pre>
           </details>
@@ -79,7 +79,7 @@ export function MessageSourcePanel({ row, packageProjection, previewHandle, mode
             {row ? (
               <Field label="Source locator" value={row.message.source_locator_ref} />
             ) : (
-              <p className="text-xs text-muted-foreground">No row is selected.</p>
+              <p className="text-xs text-pw-text-muted">No row is selected.</p>
             )}
           </dl>
         </section>
@@ -90,13 +90,13 @@ export function MessageSourcePanel({ row, packageProjection, previewHandle, mode
               Attachments ({row.attachmentCount})
             </h4>
             {row.attachmentCount === 0 ? (
-              <p className="mt-2 text-xs text-muted-foreground">This message carries no retained attachment.</p>
+              <p className="mt-2 text-xs text-pw-text-muted">This message carries no retained attachment.</p>
             ) : (
               <ul className="mt-2 space-y-3">
                 {row.message.attachments.map((attachment) => (
                   <li key={attachment.attachment_id} className="border p-2">
                     <div className="flex items-start gap-1.5">
-                      <FileText className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <FileText className="mt-0.5 size-3.5 shrink-0 text-pw-text-muted" aria-hidden="true" />
                       <span className="min-w-0 flex-1 break-all text-xs font-medium">{attachment.filename ?? "Unnamed attachment"}</span>
                       {attachment.sha256 && (
                         <Button
@@ -149,14 +149,14 @@ export function MessageSourcePanel({ row, packageProjection, previewHandle, mode
               <Field label="Storage class" value={packageProjection.storage_class ?? "not reported"} />
             </dl>
           ) : (
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-2 text-xs text-pw-text-muted">
               The package projection has not been returned for this attempt.
             </p>
           )}
         </section>}
       </div>
 
-      <footer className="border-t px-4 py-2 text-[10px] text-muted-foreground">
+      <footer className="border-t px-4 py-2 text-[10px] text-pw-text-muted">
         {row?.message.native_record ? "Native source bundle · exact source locators" : "Read-only projection · PostgreSQL remains canonical"}
       </footer>
       <FileMetadataScreen

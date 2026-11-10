@@ -65,12 +65,12 @@ export function SourcePinnedAction({ initialSourceRef = "", initialSHA256 = "" }
     } finally { setPending(false); }
   }
 
-  return <section id="source-pinned-action" className="border bg-card p-5" aria-label="Source-pinned tool action">
+  return <section id="source-pinned-action" className="border bg-pw-surface p-5" aria-label="Source-pinned tool action">
     <p className="platform-rule-title">One source · one tool</p>
     <h2 className="mt-1 text-lg font-semibold">Run a source-backed tool</h2>
-    <p className="mt-1 text-sm text-muted-foreground">Choose an existing immutable source and enter its verified SHA-256. The tool reads a checked copy; the result stays in the content store.</p>
+    <p className="mt-1 text-sm text-pw-text-muted">Choose an existing immutable source and enter its verified SHA-256. The tool reads a checked copy; the result stays in the content store.</p>
     <form onSubmit={start} className="mt-4 grid gap-3 md:grid-cols-2">
-      <label className="text-sm">Tool<select className="mt-1 block h-10 w-full border bg-background px-3" value={toolID} onChange={(event) => { setToolID(event.target.value as typeof toolID); setClickKey(crypto.randomUUID()); }}>
+      <label className="text-sm">Tool<select className="mt-1 block h-10 w-full border bg-pw-canvas px-3" value={toolID} onChange={(event) => { setToolID(event.target.value as typeof toolID); setClickKey(crypto.randomUUID()); }}>
         {SOURCE_TOOLS.map((tool) => <option key={tool.id} value={tool.id}>{tool.label}</option>)}
       </select></label>
       <label className="text-sm">Immutable source locator<Input className="mt-1" value={sourceRef} onChange={(event) => { setSourceRef(event.target.value); setClickKey(crypto.randomUUID()); }} placeholder="r2://… or b2://…" required /></label>
@@ -78,12 +78,12 @@ export function SourcePinnedAction({ initialSourceRef = "", initialSHA256 = "" }
       <label className="text-sm">Options (JSON)<Input className="mt-1 font-mono" value={options} onChange={(event) => { setOptions(event.target.value); setClickKey(crypto.randomUUID()); }} /></label>
       <div className="md:col-span-2"><Button type="submit" disabled={pending || !!started && status?.outcome !== "failed" && status?.outcome !== "completed"}>{pending ? "Starting…" : "Run read-only tool"}</Button></div>
     </form>
-    {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+    {error && <p role="alert" className="mt-3 text-sm text-pw-danger">{error}</p>}
     {started && <div className="mt-4 border-t pt-3 text-sm" role="status">
       <p>Workflow: <code className="break-all">{started.workflow_id}</code></p>
       <p>Run: <code className="break-all">{started.run_id}</code></p>
       <p>State: {status?.outcome ?? "accepted"}</p>
-      {status?.error && <p className="text-destructive">{status.error}</p>}
+      {status?.error && <p className="text-pw-danger">{status.error}</p>}
       {status?.result && <>
         <p>Result reference: <code className="break-all">{status.result.result_ref}</code></p>
         <p>Audit chain: <code className="break-all">{status.result.audit_chain_head}</code></p>

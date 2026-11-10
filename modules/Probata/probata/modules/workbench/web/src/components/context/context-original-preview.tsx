@@ -86,11 +86,11 @@ export function ContextOriginalPreview({ selection, source, parserId }: {
     enabled: !showMessages && (textSource || xmlMessages), retry: false, gcTime: 0,
   });
   const archiveMember = field(source.metadata.archive_member) || field(source.metadata.archive_entry);
-  return <section className="grid min-w-0 content-start gap-3 rounded border bg-card p-4" aria-label="Original file preview">
+  return <section className="grid min-w-0 content-start gap-3 rounded-pw-control border bg-pw-surface p-4" aria-label="Original file preview">
     <header className="space-y-1">
       <h3 className="text-sm font-semibold">Original file</h3>
       <p className="break-words font-medium">{filename}</p>
-      <p className="text-xs text-muted-foreground">{xmlMessages ? "SMS Backup & Restore XML" : extension ? extension.toUpperCase() : mime || "Format unavailable"}
+      <p className="text-xs text-pw-text-muted">{xmlMessages ? "SMS Backup & Restore XML" : extension ? extension.toUpperCase() : mime || "Format unavailable"}
         {archiveMember && ` · Archive member ${archiveMember}`}</p>
     </header>
     {(xmlMessages || textSource) && <div className="flex flex-wrap gap-2" role="group" aria-label="Original file preview mode">
@@ -106,13 +106,13 @@ export function ContextOriginalPreview({ selection, source, parserId }: {
       {excerpt.isPending && <p role="status">Reading original file excerpt…</p>}
       {excerpt.isError && <div role="alert" className="space-y-2"><p>{excerpt.error.message}</p><Button size="sm" variant="outline" onClick={() => void excerpt.refetch()}>Retry excerpt</Button></div>}
       {excerpt.data && <>
-        <p className="text-xs text-muted-foreground">Bytes {excerpt.data.start + 1}–{excerpt.data.end + 1} of {excerpt.data.total.toLocaleString()}</p>
-        <pre className="max-h-[55dvh] overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-xs">{excerpt.data.text}</pre>
+        <p className="text-xs text-pw-text-muted">Bytes {excerpt.data.start + 1}–{excerpt.data.end + 1} of {excerpt.data.total.toLocaleString()}</p>
+        <pre className="max-h-[55dvh] overflow-auto whitespace-pre-wrap break-words rounded-pw-control bg-pw-surface-tile p-3 text-xs">{excerpt.data.text}</pre>
       </>}
-    </> : mime === "application/pdf" || extension === "pdf" ? <iframe className="h-[60dvh] w-full rounded border" title={filename} src={url} />
+    </> : mime === "application/pdf" || extension === "pdf" ? <iframe className="h-[60dvh] w-full rounded-pw-control border" title={filename} src={url} />
       : mediaKind === "image" ? <img src={url} alt={filename} className="max-h-[55dvh] object-contain" />
       : mediaKind === "audio" ? <audio src={url} controls preload="none" />
       : mediaKind === "video" ? <video src={url} controls preload="none" className="max-h-[55dvh]" />
-      : <p className="text-sm text-muted-foreground">Use Open original file to read this format.</p>}
+      : <p className="text-sm text-pw-text-muted">Use Open original file to read this format.</p>}
   </section>;
 }

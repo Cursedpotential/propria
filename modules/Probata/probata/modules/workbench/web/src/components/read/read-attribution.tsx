@@ -19,7 +19,7 @@ export function ReadAttribution({ message }: { message: ImportedMessage }) {
   const raw = attribution?.raw_sender;
   const digits = raw?.replace(/\D/g, "").slice(-10);
   const matches = registry.data?.people.flatMap((person) => person.identifiers.filter((alias) => alias.status !== "retired" && raw && (alias.normalized === raw || (digits && alias.kind === "phone" && alias.normalized.replace(/\D/g, "").slice(-10) === digits))).map((identifier) => ({ person, identifier }))) ?? [];
-  return <details className="mt-1 px-2 text-xs text-muted-foreground" onToggle={(event) => setOpen(event.currentTarget.open)}>
+  return <details className="mt-1 px-2 text-xs text-pw-text-muted" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer">Inspect attribution</summary>
     <dl className="mt-2 space-y-1 break-words">
       <dt className="font-semibold">Raw normalized speaker</dt><dd>{raw ?? "Unknown: no explicit sender role"}</dd>
@@ -35,7 +35,7 @@ export function ReadAttribution({ message }: { message: ImportedMessage }) {
     </dl>
     <p className="mt-2">Identifier correction edits one global registry alias. Its period is descriptive; Imported does not enforce it as a date filter. A single-message speaker override is unavailable.</p>
     {registry.isError ? <p role="alert">Registry mapping unavailable.</p> : null}
-    {matches.map(({ person, identifier }) => <div key={identifier.id} className="mt-2 rounded border p-2">
+    {matches.map(({ person, identifier }) => <div key={identifier.id} className="mt-2 rounded-pw-control border p-2">
       <p>{person.display_name} · identifier {identifier.status} · basis: {identifier.basis || "Not supplied"} · period: {identifier.period || "Not supplied"} (descriptive; no Imported time filter)</p>
       <Button variant="outline" size="sm" className="mt-2" onClick={() => setEdit({ mode: "edit", person, people: registry.data!.people, identifier })}>Inspect scope and correct {identifier.raw_value}</Button>
     </div>)}

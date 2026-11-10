@@ -60,7 +60,7 @@ export function StripSummary({ rows, title, description, scheme, nouns = {}, fac
             <i style={{ flexGrow: b.negative, background: ramp[-2] }} title={`${scheme.ends?.[0] ?? "Negative"} side ${pct(b.negative, t.weight)}`} />
             <i style={{ flexGrow: b.neutral, background: ramp[0] }} title={`Neutral ${pct(b.neutral, t.weight)}`} />
             <i style={{ flexGrow: b.positive, background: ramp[2] }} title={`${scheme.ends?.[1] ?? "Positive"} side ${pct(b.positive, t.weight)}`} />
-            {b.unmapped ? <i style={{ flexGrow: b.unmapped, background: "var(--muted)" }} title={`Not on the scale ${pct(b.unmapped, t.weight)}`} /> : null}
+            {b.unmapped ? <i style={{ flexGrow: b.unmapped, background: "var(--pw-color-surface-tile)" }} title={`Not on the scale ${pct(b.unmapped, t.weight)}`} /> : null}
           </div>
           <div className="strip-balance-labels">
             <span title={side((v) => v < 0)}>{scheme.ends?.[0] ?? "Negative"} side <b>{pct(b.negative, t.weight)}</b></span>

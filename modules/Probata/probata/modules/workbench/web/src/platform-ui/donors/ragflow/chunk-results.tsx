@@ -22,16 +22,16 @@ export function ChunkCard({ item, selected, clickChunkCard, textMode }: {
 }) {
   const blocks = packageTextBlocks(item.fields);
   const handleContentClick = () => clickChunkCard(item.id);
-  return <Card data-result-id={item.id} className={cn("w-full min-w-0 gap-3 rounded-lg p-3", selected && "border-primary bg-accent/30")}>
+  return <Card data-result-id={item.id} className={cn("w-full min-w-0 gap-3 rounded-pw-inset p-3", selected && "border-pw-accent bg-pw-surface-hover/30")}>
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
       <div className="min-w-0 flex-1"><h3 className="break-words [overflow-wrap:anywhere] font-semibold">{item.label}</h3>
-        <p className="break-all text-xs text-muted-foreground">{item.kind} · {item.id} · revision {item.revision}</p></div>
+        <p className="break-all text-xs text-pw-text-muted">{item.kind} · {item.id} · revision {item.revision}</p></div>
       <Button variant={selected ? "secondary" : "outline"} className="min-h-11" aria-pressed={selected} onClick={handleContentClick}>Inspect result</Button>
     </div>
     <section aria-label="Result text" className="min-w-0 space-y-3">
-      {blocks.map(block => <div key={block.path}><p className="text-xs text-muted-foreground">{block.path}</p>
+      {blocks.map(block => <div key={block.path}><p className="text-xs text-pw-text-muted">{block.path}</p>
         <p className={cn("whitespace-pre-wrap [overflow-wrap:anywhere] text-base leading-6", textMode === "preview" && "line-clamp-4")}>{block.text}</p></div>)}
-      {!blocks.length && <p className="text-sm text-muted-foreground">No text field supplied. The complete recorded result is available below.</p>}
+      {!blocks.length && <p className="text-sm text-pw-text-muted">No text field supplied. The complete recorded result is available below.</p>}
     </section>
     <details><summary className="min-h-11 cursor-pointer py-3 text-sm">Recorded result, stage and source references</summary>
       <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] text-xs">{JSON.stringify(item, null, 2)}</pre>

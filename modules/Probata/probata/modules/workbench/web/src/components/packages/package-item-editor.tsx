@@ -111,26 +111,26 @@ export function PackageItemEditor({ item, onSave, onDirtyChange, onSelect, exter
   };
 
   return <aside className="space-y-5 p-4" aria-label="Selected item editor" data-testid="package-item-editor">
-    {Boolean(item.correction) && <p className="rounded border bg-accent px-3 py-2 text-xs">Showing the current owner-reviewed revision. Source originals and correction history remain in the complete item and package metadata.</p>}
+    {Boolean(item.correction) && <p className="rounded-pw-control border bg-pw-surface-hover px-3 py-2 text-xs">Showing the current owner-reviewed revision. Source originals and correction history remain in the complete item and package metadata.</p>}
     <PackageItemContent item={item} />
     <section aria-label="All item fields"><h3 className="platform-kicker mb-2">{canonical ? "Candidate assertion fields" : "All fields"} · {Object.keys(editorFields).length}</h3>
       <MetadataFieldTable rows={Object.entries(editorFields).map(([fieldKey, value]) => ({ fieldKey, label: fieldKey, value }))} corrections={new Map()} correctable={Boolean(edit) && !busy && !reason && !patch && !target && !fieldDirty}
         pendingField={pendingField} onSubmit={correct} valueTitle={item.correction ? "Current owner-reviewed value; source originals remain in the complete item record" : undefined} canCorrect={(row) => !immutableFields.has(row.fieldKey)} onDirtyChange={(value) => { setFieldDirty(value); onDirtyChange(value || Boolean(reason || patch || target)); }} />
     </section>
     {item.placement && <section><h3 className="platform-kicker mb-2">Recorded placement</h3><pre className="whitespace-pre-wrap break-all text-xs">{JSON.stringify(item.placement, null, 2)}</pre></section>}
-    {supplement && <details className="rounded border p-3"><summary className="cursor-pointer text-sm font-medium">Supplement or edit fields</summary>
-      <p className="my-2 text-xs text-muted-foreground">Append field corrections as a JSON object. Recorded source values remain preserved.</p>
+    {supplement && <details className="rounded-pw-control border p-3"><summary className="cursor-pointer text-sm font-medium">Supplement or edit fields</summary>
+      <p className="my-2 text-xs text-pw-text-muted">Append field corrections as a JSON object. Recorded source values remain preserved.</p>
       <Textarea aria-label="Supplemental fields JSON" className="min-h-28 font-mono text-xs" value={patch} disabled={busy || fieldDirty} onChange={(event) => { setPatch(event.target.value); onDirtyChange(Boolean(event.target.value || reason || target)); }} />
     </details>}
-    {reassociate && <section className="space-y-2 rounded border p-3" aria-label="Reassociate item"><h3 className="text-sm font-medium">Reassociate</h3>
-      {associationFields.length > 0 && <label className="block text-xs">Association field<select className="mt-1 block w-full rounded border bg-background p-2" aria-label="Association field" value={associationField} disabled={busy || fieldDirty} onChange={(event) => setAssociationField(event.target.value)}>{associationFields.map((field) => <option key={field} value={field}>{field.replaceAll("_", " ")}</option>)}</select></label>}
+    {reassociate && <section className="space-y-2 rounded-pw-control border p-3" aria-label="Reassociate item"><h3 className="text-sm font-medium">Reassociate</h3>
+      {associationFields.length > 0 && <label className="block text-xs">Association field<select className="mt-1 block w-full rounded-pw-control border bg-pw-canvas p-2" aria-label="Association field" value={associationField} disabled={busy || fieldDirty} onChange={(event) => setAssociationField(event.target.value)}>{associationFields.map((field) => <option key={field} value={field}>{field.replaceAll("_", " ")}</option>)}</select></label>}
       <div className="flex gap-2"><Input aria-label="Find existing person, account or device" value={targetQuery} onChange={(event) => setTargetQuery(event.target.value)} />
         <Button variant="outline" size="sm" disabled={searching || !targetQuery.trim() || busy} onClick={() => void findTargets()}>Find existing</Button></div>
-      {targets.length > 0 && <select className="w-full rounded border bg-background p-2 text-xs" aria-label="Association target" value={target} disabled={busy || fieldDirty} onChange={(event) => { setTarget(event.target.value); onDirtyChange(Boolean(event.target.value || reason || patch)); }}>
+      {targets.length > 0 && <select className="w-full rounded-pw-control border bg-pw-canvas p-2 text-xs" aria-label="Association target" value={target} disabled={busy || fieldDirty} onChange={(event) => { setTarget(event.target.value); onDirtyChange(Boolean(event.target.value || reason || patch)); }}>
         <option value="">Choose a recorded identity</option>{targets.map((entry) => <option key={entry.id} value={entry.id}>{entry.display_name} · {entry.registry_type} · {entry.id}</option>)}</select>}
-      {!searching && targetQuery && !targets.length && <p className="text-xs text-muted-foreground">No identities loaded. Use Find existing to query the registry.</p>}
+      {!searching && targetQuery && !targets.length && <p className="text-xs text-pw-text-muted">No identities loaded. Use Find existing to query the registry.</p>}
     </section>}
-    {(actions.length > 0 || supplement || reassociate) && <section className="sticky bottom-0 space-y-2 border-t bg-card py-3" aria-label="Human review actions">
+    {(actions.length > 0 || supplement || reassociate) && <section className="sticky bottom-0 space-y-2 border-t bg-pw-surface py-3" aria-label="Human review actions">
       <label className="block text-xs font-medium">Reason for this change or decision<Input className="mt-1" aria-label="Review reason" value={reason} maxLength={4000} disabled={busy || fieldDirty} onChange={(event) => { setReason(event.target.value); onDirtyChange(Boolean(event.target.value || patch || target)); }} /></label>
       <div className="flex flex-wrap gap-2">
         {supplement && patch.trim() && <Button size="sm" disabled={busy || !reason.trim()} onClick={() => void savePatch()}>Save supplemental fields</Button>}
@@ -138,14 +138,14 @@ export function PackageItemEditor({ item, onSave, onDirtyChange, onSelect, exter
         {actions.map((operation) => <Button key={operation} size="sm" variant={operation === "reject" ? "outline" : "default"} disabled={busy || !reason.trim() || Boolean(patch.trim()) || Boolean(target)} onClick={() => void submit(operation, undefined, reason.trim())}>{packageCapability(item.capabilities, operation)?.label ?? (operation === "accept" ? "Accept" : operation === "reject" ? "Reject" : "Commit reviewed assertion")}</Button>)}
         {(reason || patch || target) && <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setReason(""); setPatch(""); setTarget(""); onDirtyChange(false); }}>Discard action draft</Button>}
       </div>
-      {actions.includes("commit") && <p className="text-xs text-muted-foreground">{canonical ? "Commit publishes the accepted working candidate through the review decision writer and records its correction receipt." : "Commit records the accepted assertion and its source references in package review history."}</p>}
+      {actions.includes("commit") && <p className="text-xs text-pw-text-muted">{canonical ? "Commit publishes the accepted working candidate through the review decision writer and records its correction receipt." : "Commit records the accepted assertion and its source references in package review history."}</p>}
       {pendingField !== null && <p role="status" className="text-xs">Saving {pendingField}…</p>}
-      {error && <p role="alert" className="whitespace-pre-wrap text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="whitespace-pre-wrap text-sm text-pw-danger">{error}</p>}
       {receipt && <details className="text-xs"><summary className="cursor-pointer">Saved review receipt</summary><pre className="mt-1 whitespace-pre-wrap break-all">{JSON.stringify(receipt, null, 2)}</pre></details>}
     </section>}
-    {!actions.length && !edit && !reassociate && <p className="text-xs text-muted-foreground">The backend advertises no review writes for this item.</p>}
-    {error && !actions.length && !supplement && !reassociate && <p role="alert" className="text-destructive">{error}</p>}
+    {!actions.length && !edit && !reassociate && <p className="text-xs text-pw-text-muted">The backend advertises no review writes for this item.</p>}
+    {error && !actions.length && !supplement && !reassociate && <p role="alert" className="text-pw-danger">{error}</p>}
     <PackageRelations items={[item]} selected={item} onSelect={onSelect} />
-    <details className="rounded border p-3 text-xs"><summary className="cursor-pointer">Complete item record and review history</summary><pre className="mt-2 whitespace-pre-wrap break-all">{JSON.stringify(item, null, 2)}</pre></details>
+    <details className="rounded-pw-control border p-3 text-xs"><summary className="cursor-pointer">Complete item record and review history</summary><pre className="mt-2 whitespace-pre-wrap break-all">{JSON.stringify(item, null, 2)}</pre></details>
   </aside>;
 }

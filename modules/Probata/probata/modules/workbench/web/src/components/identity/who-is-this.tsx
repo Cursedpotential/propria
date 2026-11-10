@@ -58,7 +58,7 @@ export function WhoIsThis({ number, label, currentName, entityId, candidates, co
         variant="outline"
         size="sm"
         onClick={(event) => { event.preventDefault(); event.stopPropagation(); setOpen(true); }}
-        className={cn("h-9 gap-1.5 rounded-full border-amber-500/60 bg-amber-100 text-xs font-semibold text-amber-950 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-100", className)}
+        className={cn("h-9 gap-1.5 rounded-full border-pw-attention/60 text-xs font-semibold hover:bg-pw-attention/10 bg-pw-attention/10 text-pw-attention", className)}
       >
         <UserRoundSearch className="size-4" aria-hidden="true" /> {currentName ? "Confirm" : "Who is this?"}
       </Button>
@@ -147,7 +147,7 @@ export function WhoIsThisSheet({ open, onOpenChange, number, label, currentName,
   return (
     <>
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl pb-[env(safe-area-inset-bottom)]">
+      <SheetContent side="bottom" className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-pw-card pb-[env(safe-area-inset-bottom)]">
         <SheetHeader>
           <SheetTitle className="text-lg">Who is {shown}?</SheetTitle>
           <SheetDescription>
@@ -157,8 +157,8 @@ export function WhoIsThisSheet({ open, onOpenChange, number, label, currentName,
 
         {done ? (
           <div className="space-y-3 px-4 pb-6">
-            <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">{done}</p>
-            <p className="text-xs text-muted-foreground">Recorded in the case identity log. Every call and message for this number now shows the name.</p>
+            <p className="text-sm font-semibold text-pw-positive">{done}</p>
+            <p className="text-xs text-pw-text-muted">Recorded in the case identity log. Every call and message for this number now shows the name.</p>
             <Button type="button" onClick={() => onOpenChange(false)} className="h-12 w-full">Done</Button>
           </div>
         ) : (
@@ -206,7 +206,7 @@ export function WhoIsThisSheet({ open, onOpenChange, number, label, currentName,
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="who-role">Who are they in the case?</Label>
-                  <select id="who-role" value={role} onChange={(event) => setRole(event.target.value)} className="h-12 w-full rounded-md border border-input bg-background px-3 text-base">
+                  <select id="who-role" value={role} onChange={(event) => setRole(event.target.value)} className="h-12 w-full rounded-pw-control border border-pw-border-control bg-pw-canvas px-3 text-base">
                     {ROLES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                   </select>
                 </div>
@@ -215,9 +215,9 @@ export function WhoIsThisSheet({ open, onOpenChange, number, label, currentName,
               <div className="space-y-2">
                 <Label htmlFor="who-find">Find a person</Label>
                 <Input id="who-find" type="search" value={find} onChange={(event) => setFind(event.target.value)} autoComplete="off" placeholder="Type to filter" className="h-12 text-base" />
-                {people.isPending ? <p className="text-sm text-muted-foreground">Loading people</p> : (
+                {people.isPending ? <p className="text-sm text-pw-text-muted">Loading people</p> : (
                   <ul className="max-h-64 space-y-2 overflow-y-auto" role="listbox" aria-label="People">
-                    {matches.length === 0 ? <li className="py-3 text-sm text-muted-foreground">No one matches. Use "Name them" to add a new person.</li> : null}
+                    {matches.length === 0 ? <li className="py-3 text-sm text-pw-text-muted">No one matches. Use "Name them" to add a new person.</li> : null}
                     {matches.map((person) => (
                       <li key={person.entity_id}>
                         <Button type="button" role="option" aria-selected={target === person.entity_id} variant={target === person.entity_id ? "default" : "outline"}
@@ -229,7 +229,7 @@ export function WhoIsThisSheet({ open, onOpenChange, number, label, currentName,
                     ))}
                   </ul>
                 )}
-                <p className="text-xs text-muted-foreground">Their number joins that person, and every call and message for it moves to them.</p>
+                <p className="text-xs text-pw-text-muted">Their number joins that person, and every call and message for it moves to them.</p>
               </div>
             )}
 
@@ -238,7 +238,7 @@ export function WhoIsThisSheet({ open, onOpenChange, number, label, currentName,
               <Textarea id="who-note" value={note} onChange={(event) => setNote(event.target.value)} rows={2} placeholder="For example: Katrina's sister, babysitter, coworker" />
             </div>
 
-            {failure ? <p className="text-sm font-semibold text-destructive" role="alert">{failure}</p> : null}
+            {failure ? <p className="text-sm font-semibold text-pw-danger" role="alert">{failure}</p> : null}
             <div className="grid grid-cols-2 gap-2">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="h-12">Cancel</Button>
               <Button

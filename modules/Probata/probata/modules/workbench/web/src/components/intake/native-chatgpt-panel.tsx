@@ -202,7 +202,7 @@ function ConversationBranch({ data, selection, onSelectionChange }: {
       if (!message) return null;
       const locator = `${pointer}/mapping/${node.replaceAll("~", "~0").replaceAll("/", "~1")}/message`;
       return <article key={node} ref={selectedMessage === node ? selectedArticle : undefined}
-        className={selectedMessage === node ? "rounded border border-primary p-2" : undefined}
+        className={selectedMessage === node ? "rounded-pw-control border border-pw-accent p-2" : undefined}
         aria-current={selectedMessage === node ? "location" : undefined}>
         <strong>{message.author?.role || "Unknown role"}</strong>
         {message.content?.parts?.map((part, index) => typeof part === "string"

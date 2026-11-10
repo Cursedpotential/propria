@@ -133,11 +133,11 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
   };
 
   return (
-    <div className="space-y-4 rounded-lg bg-white p-4 shadow">
+    <div className="space-y-4 rounded-pw-inset bg-pw-surface p-4 shadow">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-semibold text-gray-900">Model providers</h3>
-          <p className="mt-1 text-xs text-gray-500">
+          <h3 className="font-semibold text-pw-text-primary">Model providers</h3>
+          <p className="mt-1 text-xs text-pw-text-muted">
             Portkey calls are traced. Direct providers are diagnostic bypasses.
           </p>
         </div>
@@ -146,7 +146,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
             type="button"
             onClick={() => void loadCatalog(true)}
             disabled={isRefreshing}
-            className="text-blue-600 hover:text-blue-700 disabled:text-gray-400"
+            className="text-pw-accent hover:text-pw-accent disabled:text-pw-text-muted"
           >
             {isRefreshing ? 'Refreshing…' : 'Refresh models'}
           </button>
@@ -154,7 +154,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
             type="button"
             onClick={addProvider}
             disabled={providers.length >= 5}
-            className="text-blue-600 hover:text-blue-700 disabled:text-gray-400"
+            className="text-pw-accent hover:text-pw-accent disabled:text-pw-text-muted"
           >
             + Add
           </button>
@@ -162,13 +162,13 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
       </div>
 
       {catalogError && (
-        <div role="alert" className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+        <div role="alert" className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/10 p-2 text-sm text-pw-danger">
           {catalogError}
         </div>
       )}
 
       {catalogResponse && (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-pw-text-muted">
           Catalog refreshed {new Date(catalogResponse.refreshed_at).toLocaleString()}
           {catalogResponse.cache_hit ? ' (cached)' : ''}.
         </p>
@@ -183,13 +183,13 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
             : 'Direct diagnostic bypass';
 
           return (
-            <div key={index} className="space-y-3 rounded-lg border border-gray-200 p-4">
+            <div key={index} className="space-y-3 rounded-pw-inset border border-pw-border-subtle p-4">
               <div className="flex items-center justify-between gap-3">
                 <select
                   aria-label={`Provider ${index + 1}`}
                   value={providerConfig.provider}
                   onChange={(event) => handleProviderChange(index, event.target.value as ProviderName)}
-                  className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="rounded-pw-control border border-pw-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pw-accent"
                 >
                   {(catalog.length > 0 ? catalog : Object.keys(PROVIDER_LABELS).map((provider) => ({ provider }))).map((entry) => {
                     const provider = entry.provider as ProviderName;
@@ -206,7 +206,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
                   <button
                     type="button"
                     onClick={() => removeProvider(index)}
-                    className="text-sm font-medium text-red-500 hover:text-red-700"
+                    className="text-sm font-medium text-pw-danger hover:text-pw-danger"
                   >
                     Remove
                   </button>
@@ -214,21 +214,21 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
               </div>
 
               <div className="text-xs">
-                <span className={providerConfig.provider === 'portkey' ? 'text-green-700' : 'text-amber-700'}>
+                <span className={providerConfig.provider === 'portkey' ? 'text-pw-positive' : 'text-pw-attention'}>
                   {routeLabel}
                 </span>
-                <span className="text-gray-500">
+                <span className="text-pw-text-muted">
                   {' · '}{info?.models.length ?? 0} live models
                 </span>
               </div>
 
               {info?.error && (
-                <p className="rounded bg-amber-50 p-2 text-xs text-amber-800">{info.error}</p>
+                <p className="rounded-pw-control bg-pw-attention/10 p-2 text-xs text-pw-attention">{info.error}</p>
               )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label htmlFor={`model-${index}`} className="mb-1 block text-xs font-medium text-gray-500">
+                  <label htmlFor={`model-${index}`} className="mb-1 block text-xs font-medium text-pw-text-muted">
                     Model
                   </label>
                   <input
@@ -237,7 +237,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
                     value={providerConfig.model_id ?? ''}
                     onChange={(event) => updateProvider(index, { model_id: event.target.value })}
                     placeholder={info?.default_model ?? 'Refresh or enter a model ID'}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full rounded-pw-control border border-pw-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pw-accent"
                   />
                   <datalist id={modelListId}>
                     {info?.models.map((model) => <option key={model} value={model} />)}
@@ -245,7 +245,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
                 </div>
 
                 <div>
-                  <label htmlFor={`temperature-${index}`} className="mb-1 block text-xs font-medium text-gray-500">
+                  <label htmlFor={`temperature-${index}`} className="mb-1 block text-xs font-medium text-pw-text-muted">
                     Temperature
                   </label>
                   <input
@@ -256,12 +256,12 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
                     min={0}
                     max={2}
                     step={0.1}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full rounded-pw-control border border-pw-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pw-accent"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor={`max-tokens-${index}`} className="mb-1 block text-xs font-medium text-gray-500">
+                  <label htmlFor={`max-tokens-${index}`} className="mb-1 block text-xs font-medium text-pw-text-muted">
                     Max tokens
                   </label>
                   <input
@@ -272,7 +272,7 @@ export function ModelSelector({ providers, onChange }: ModelSelectorProps) {
                     min={1}
                     max={8192}
                     step={1}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full rounded-pw-control border border-pw-border-subtle px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pw-accent"
                   />
                 </div>
               </div>

@@ -34,7 +34,7 @@ export function ReviewSourceReference({ reference, children, onOpen }: {
           <Button type="button" variant="outline" className="min-h-11" onClick={() => { void copy(reference); }}>Copy reference</Button>
           {onOpen && <Button type="button" variant="outline" className="min-h-11" onClick={onOpen}>Open source</Button>}
         </ButtonGroup>
-        <p role={error ? "alert" : "status"} className="text-sm text-muted-foreground">{error ?? (copied ? "Reference copied." : "Copying preserves the exact source reference.")}</p>
+        <p role={error ? "alert" : "status"} className="text-sm text-pw-text-muted">{error ?? (copied ? "Reference copied." : "Copying preserves the exact source reference.")}</p>
       </PopoverContent>
     </Popover>
   );
@@ -47,7 +47,7 @@ export function ReviewSourceReference({ reference, children, onOpen }: {
  */
 export function ReviewSelectionActions({ count, children }: { count: number | null; children: ReactNode }) {
   return (
-    <div aria-label="Selection actions" role="region" className="flex min-w-0 flex-wrap items-center gap-3 border-y border-border p-3">
+    <div aria-label="Selection actions" role="region" className="flex min-w-0 flex-wrap items-center gap-3 border-y border-pw-border-subtle p-3">
       <ButtonGroupText className="min-h-11 text-sm font-medium" role="status">{count === null ? "Selection count unavailable" : `${count} selected`}</ButtonGroupText>
       <ButtonGroup aria-label="Actions for selected items" className="max-w-full flex-wrap gap-y-2">{children}</ButtonGroup>
     </div>
@@ -68,7 +68,7 @@ export function ReviewComparison({ left, right, activeSide, onActiveSideChange }
   onActiveSideChange: (side: "left" | "right") => void;
 }) {
   const mobile = useIsMobile();
-  const panel = (side: ReviewComparisonSide, inset = true) => <section tabIndex={0} aria-label={side.label} className={`h-full min-w-0 overflow-auto text-base leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${inset ? "p-4" : ""}`}><h3 className="mb-3 break-words font-semibold">{side.label}</h3>{side.content}</section>;
+  const panel = (side: ReviewComparisonSide, inset = true) => <section tabIndex={0} aria-label={side.label} className={`h-full min-w-0 overflow-auto text-base leading-6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pw-accent ${inset ? "p-4" : ""}`}><h3 className="mb-3 break-words font-semibold">{side.label}</h3>{side.content}</section>;
   if (mobile) {
     return <ReviewResultTabs label="Comparison accounts" value={activeSide}
       onValueChange={(value) => { if (value === "left" || value === "right") onActiveSideChange(value); }}

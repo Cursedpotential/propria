@@ -6,7 +6,6 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import SourcesPage from "@/app/sources/page";
 import { FixedCaseProvider } from "@/lib/fixed-case-context";
 import ReadPage from "@/app/read/page";
-import { ThemeProvider } from "@/components/layout/theme-provider";
 
 /** Mount the actual document Read route for VPS HTTP journeys.
  * Inputs: scenario query. Outputs: actual reader. Effects: original query clients and router reads.
@@ -27,7 +26,7 @@ function DocumentRoute({ scenario }: { scenario: string }) {
     }
     return createRouter({ routeTree: root.addChildren([read, sources]), history: createMemoryHistory({ initialEntries: [scenario === "sources-selected" ? "/sources?" + new URLSearchParams({ mode: "LIVE", root: "synthetic-root", prefix: "selected/", file: "记 account.md" }) : scenario === "sources" ? "/sources?mode=LIVE" : "/read?" + params] }) });
   });
-  return <ThemeProvider><QueryClientProvider client={client}><FixedCaseProvider><RouterProvider router={router} /></FixedCaseProvider></QueryClientProvider></ThemeProvider>;
+  return <QueryClientProvider client={client}><FixedCaseProvider><RouterProvider router={router} /></FixedCaseProvider></QueryClientProvider>;
 }
 const meta = { title: "Packages/Document reader routing", component: DocumentRoute, parameters: { layout: "fullscreen" } } satisfies Meta<typeof DocumentRoute>;
 export default meta;

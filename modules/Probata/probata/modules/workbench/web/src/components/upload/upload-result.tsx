@@ -18,13 +18,13 @@ const TYPE_LABEL: Record<UploadResponse["detected_type"], string> = {
 export function UploadResult({ result }: UploadResultProps) {
   if (result.duplicate) {
     return (
-      <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
-        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 mt-0.5" />
+      <div className="flex items-start gap-2 rounded-pw-control border border-pw-attention/40 bg-pw-attention/10 px-3 py-2 text-xs">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-pw-attention mt-0.5" />
         <div>
-          <p className="font-medium text-amber-700 dark:text-amber-400">
+          <p className="font-medium text-pw-attention">
             {result.name} — already staged
           </p>
-          <p className="text-muted-foreground mt-0.5">
+          <p className="text-pw-text-muted mt-0.5">
             This file matches an existing staged file (id {result.id}); no new copy was created.
           </p>
         </div>
@@ -33,8 +33,8 @@ export function UploadResult({ result }: UploadResultProps) {
   }
 
   return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      <CheckCircle2 className="h-3.5 w-3.5 text-green-600 shrink-0" />
+    <div className="flex items-center gap-2 text-xs text-pw-text-muted">
+      <CheckCircle2 className="h-3.5 w-3.5 text-pw-positive shrink-0" />
       <span className="truncate">{result.name} staged</span>
       <Badge variant="outline" className="text-[10px]">
         {TYPE_LABEL[result.detected_type] ?? result.detected_type}

@@ -68,14 +68,14 @@ function StatusLine({ label, value }: { label: string; value: ProfferOperatorAva
   const text = value.status === "available" ? (value.ref ?? "ready") : value.status === "pending" ? "not run yet" : "not reported";
   return (
     <p className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2 text-xs" title={value.reason || undefined}>
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-pw-text-muted">{label}</span>
       <span className="truncate font-mono text-[11px]">{text}</span>
     </p>
   );
 }
 
 function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
-  return <h3 id={id} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{children}</h3>;
+  return <h3 id={id} className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">{children}</h3>;
 }
 
 export function ReviewActionsPanel({
@@ -159,15 +159,15 @@ export function ReviewActionsPanel({
   ].join(" · ");
 
   if (preview.results?.source_kind === "ai_chat") return (
-    <aside aria-label="Actions" className={cn("space-y-3 border bg-card p-3", className)} data-testid="review-actions-panel">
+    <aside aria-label="Actions" className={cn("space-y-3 border bg-pw-surface p-3", className)} data-testid="review-actions-panel">
       <h2 className="text-sm font-semibold">AI context</h2>
       <p className="text-xs">AI chat content uses the existing native Weaviate context workflow. Human-message extraction and legacy parser, repair, or approval controls do not apply to this operation.</p>
-      <p className="text-xs text-muted-foreground">{preview.results.reason}</p>
+      <p className="text-xs text-pw-text-muted">{preview.results.reason}</p>
     </aside>
   );
 
   return (
-    <aside aria-label="Actions" className={cn("space-y-3 border bg-card p-3", className)} data-testid="review-actions-panel">
+    <aside aria-label="Actions" className={cn("space-y-3 border bg-pw-surface p-3", className)} data-testid="review-actions-panel">
       <h2 className="text-sm font-semibold">Actions</h2>
 
       {decision && (
@@ -191,7 +191,7 @@ export function ReviewActionsPanel({
       <section aria-labelledby="review-parser-heading" className="space-y-1.5 border-t pt-3" data-testid="review-actions-parser">
         <SectionTitle id="review-parser-heading">Parser</SectionTitle>
         {handlerNotOffered && pendingAnswers?.handler && (
-          <p className="text-xs text-destructive" role="status">{pendingAnswers.handler.handler_id} is not offered for this run. Choose one below.</p>
+          <p className="text-xs text-pw-danger" role="status">{pendingAnswers.handler.handler_id} is not offered for this run. Choose one below.</p>
         )}
         <ParserSelectionPanel
           inspection={null}
@@ -218,7 +218,7 @@ export function ReviewActionsPanel({
         <RepairedLink stages={snapshot.stages} mode={snapshot.matter_mode} onOpenRun={onOpenRun} />
         {failure?.repairCheck && (
           <div className="flex items-center gap-2 text-xs">
-            <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+            <AlertTriangle className="size-3.5 shrink-0 text-pw-danger" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate" title={snapshot.reason || failure.text}>Repair check failed: {failure.text}</span>
             <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={blocked} onClick={() => onRerun(request())}>
               <RotateCcw className="size-3.5" /> Retry
@@ -247,20 +247,20 @@ export function ReviewActionsPanel({
         <SectionTitle id="review-process-heading">Process</SectionTitle>
         {failure && !failure.repairCheck && (
           <p className="flex items-center gap-2 text-xs" title={snapshot.reason || failure.text}>
-            <AlertTriangle className="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+            <AlertTriangle className="size-3.5 shrink-0 text-pw-danger" aria-hidden="true" />
             <span className="min-w-0 truncate">Stopped at {failure.stage || "an unreported stage"}: {failure.text}</span>
           </p>
         )}
         {(pendingAnswers?.handler || pendingAnswers?.repair) && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-pw-text-muted">
             This run will answer its own stops: {[pendingAnswers.handler ? `parser ${pendingAnswers.handler.handler_id}` : null, pendingAnswers.repair ? "continue without repair" : null].filter(Boolean).join(" · ")}
           </p>
         )}
-        <p className="text-[11px] text-muted-foreground" title="What a re-run carries">Carries: {carries}</p>
+        <p className="text-[11px] text-pw-text-muted" title="What a re-run carries">Carries: {carries}</p>
         <Button type="button" className="w-full" disabled={blocked} onClick={() => onRerun(request())} data-testid="review-rerun">
           {rerunPending ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" /> : <RotateCcw className="size-4" />} Re-run this source
         </Button>
-        {blockedReason && <p className="text-[11px] text-muted-foreground">{blockedReason}</p>}
+        {blockedReason && <p className="text-[11px] text-pw-text-muted">{blockedReason}</p>}
       </section>
 
       {snapshot.mutation_eligible && <CancelRunSection snapshot={snapshot} />}

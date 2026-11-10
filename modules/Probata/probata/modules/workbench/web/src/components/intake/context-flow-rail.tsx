@@ -31,7 +31,7 @@ export function ContextFlowRail({
   return (
     // One line (owner ruling 2026-09-20 23:48: one-viewport Review). The status copy stays for
     // assistive tech and as a tooltip; it no longer takes a row of its own.
-    <section className="flex items-center gap-x-4 overflow-x-auto whitespace-nowrap border-b bg-card px-3 py-1.5" aria-labelledby="context-flow-heading">
+    <section className="flex items-center gap-x-4 overflow-x-auto whitespace-nowrap border-b bg-pw-surface px-3 py-1.5" aria-labelledby="context-flow-heading">
       <h2 id="context-flow-heading" className="text-xs font-semibold" title="Checkpoint completion is separate from saved artifact availability.">Context processing</h2>
       <p className="sr-only">Checkpoint completion is separate from saved artifact availability.</p>
       <ol className="flex items-center gap-x-3" aria-label="Context processing checkpoints">
@@ -54,16 +54,16 @@ export function ContextFlowRail({
             >
               <span
                 className={cn(
-                  "grid h-5 w-5 place-items-center rounded-full border bg-card text-[10px] font-semibold",
-                  status === "completed" && "border-[#2f9d67] bg-[#2f9d67] text-white",
-                  status === "running" && "border-primary text-primary",
-                  status === "failed" && "border-destructive bg-destructive text-destructive-foreground",
+                  "grid h-5 w-5 place-items-center rounded-full border bg-pw-surface text-[10px] font-semibold",
+                  status === "completed" && "border-pw-positive bg-pw-positive text-pw-on-accent",
+                  status === "running" && "border-pw-accent text-pw-accent",
+                  status === "failed" && "border-pw-danger bg-pw-danger text-destructive-foreground",
                 )}
                 aria-hidden="true"
               >
                 {status === "completed" ? <Check className="h-3 w-3" /> : status === "running" ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" /> : status === "failed" ? <AlertTriangle className="h-3 w-3" /> : index + 1}
               </span>
-              <strong className={cn("text-xs font-medium", status === "failed" && "text-destructive")}>{checkpoint.label}</strong>
+              <strong className={cn("text-xs font-medium", status === "failed" && "text-pw-danger")}>{checkpoint.label}</strong>
               <span className="sr-only" role={status === "failed" ? "alert" : "status"}>
                 {statusCopy}
               </span>

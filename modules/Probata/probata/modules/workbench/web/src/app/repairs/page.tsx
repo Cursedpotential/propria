@@ -79,7 +79,7 @@ export default function RepairsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Repair Lab</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-pw-text-muted">
           Inspect damaged evidence, create separately hashed derivatives, and retain custody originals.
         </p>
       </div>
@@ -116,9 +116,9 @@ export default function RepairsPage() {
           <CardContent className="space-y-2">
             {tools.map((tool) => (
               <button key={tool.id} onClick={() => { setSelected(tool.id); setApproved(false); }}
-                className={`w-full rounded-md border p-3 text-left ${selected === tool.id ? "border-primary bg-accent" : "hover:bg-accent/50"}`}>
+                className={`w-full rounded-pw-control border p-3 text-left ${selected === tool.id ? "border-pw-accent bg-pw-surface-hover" : "hover:bg-pw-surface-hover/50"}`}>
                 <div className="font-mono text-sm font-medium">{tool.id}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{tool.description}</div>
+                <div className="mt-1 text-xs text-pw-text-muted">{tool.description}</div>
                 <div className="mt-2 flex flex-wrap gap-1">
                   <Badge variant="outline">{tool.side_effect}</Badge>
                   <Badge variant={tool.execution_policy === "manual_approval_required" ? "destructive" : "secondary"}>{tool.execution_policy}</Badge>
@@ -136,7 +136,7 @@ export default function RepairsPage() {
           <CardContent className="space-y-4">
             <div className="space-y-2"><Label htmlFor="repair-payload">Payload (JSON)</Label><Textarea id="repair-payload" className="min-h-56 font-mono" value={payloadText} onChange={(event) => setPayloadText(event.target.value)} /></div>
             {selectedTool?.execution_policy === "manual_approval_required" && (
-              <label className="flex items-start gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+              <label className="flex items-start gap-2 rounded-pw-control border border-pw-attention/50 bg-pw-attention/10 p-3 text-sm">
                 <input type="checkbox" checked={approved} onChange={(event) => setApproved(event.target.checked)} className="mt-1" />
                 <span><strong>Explicit approval required.</strong> The quarantine tool only creates a verified copy inside <code>to_be_deleted</code>; it retains the original.</span>
               </label>
@@ -148,7 +148,7 @@ export default function RepairsPage() {
         </Card>
       </div>
 
-      {result !== null && <Card><CardHeader><CardTitle>Operation result</CardTitle><CardDescription>Includes operation ID, mode, timestamps, step outcomes, and tool output.</CardDescription></CardHeader><CardContent><pre className="max-h-[36rem] overflow-auto rounded-md bg-muted p-4 text-xs">{JSON.stringify(result, null, 2)}</pre></CardContent></Card>}
+      {result !== null && <Card><CardHeader><CardTitle>Operation result</CardTitle><CardDescription>Includes operation ID, mode, timestamps, step outcomes, and tool output.</CardDescription></CardHeader><CardContent><pre className="max-h-[36rem] overflow-auto rounded-pw-control bg-pw-surface-tile p-4 text-xs">{JSON.stringify(result, null, 2)}</pre></CardContent></Card>}
     </div>
   );
 }

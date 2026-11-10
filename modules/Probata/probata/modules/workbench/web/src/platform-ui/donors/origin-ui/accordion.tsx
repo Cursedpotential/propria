@@ -20,7 +20,7 @@ function AccordionItem({
 }: React.ComponentProps<typeof AccordionPrimitive.Item>) {
   return (
     <AccordionPrimitive.Item
-      className={cn("min-w-0 border-b border-border last:border-b-0", className)}
+      className={cn("min-w-0 border-b border-pw-border-subtle last:border-b-0", className)}
       data-slot="accordion-item"
       {...props}
     />
@@ -37,7 +37,7 @@ function AccordionTrigger({
     <AccordionPrimitive.Header className="flex">
       <AccordionPrimitive.Trigger
         className={cn(
-          "flex min-h-11 min-w-0 flex-1 items-center justify-between gap-4 rounded-md py-4 text-left font-semibold text-sm outline-none transition-all motion-reduce:transition-none hover:underline focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
+          "flex min-h-11 min-w-0 flex-1 items-center justify-between gap-4 rounded-pw-control py-4 text-left font-semibold text-sm outline-none transition-all motion-reduce:transition-none hover:underline focus-visible:border-pw-accent focus-visible:ring-[3px] focus-visible:ring-pw-accent/50 disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
           className,
         )}
         data-slot="accordion-trigger"

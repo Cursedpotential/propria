@@ -53,8 +53,8 @@ function Section({ label, title, aside, children }: { label: string; title: stri
 
 function Fact({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
-    <div className="bg-card px-3 py-2">
-      <dt className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</dt>
+    <div className="bg-pw-surface px-3 py-2">
+      <dt className="text-[10px] uppercase tracking-wide text-pw-text-muted">{label}</dt>
       <dd className={mono ? "mt-0.5 break-all font-mono text-[10px]" : "mt-0.5 break-words text-xs"}>{value}</dd>
     </div>
   );
@@ -157,12 +157,12 @@ export function FileMetadataScreen({
 
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4">
           {query.isPending && open && (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="size-4 animate-spin" /> Reading metadata</p>
+            <p className="flex items-center gap-2 text-sm text-pw-text-muted" role="status"><Loader2 className="size-4 animate-spin" /> Reading metadata</p>
           )}
           {screen && (
             <>
               <Section label="This file" title="This file">
-                <dl className="grid gap-px border bg-border sm:grid-cols-2 xl:grid-cols-3">
+                <dl className="grid gap-px border bg-pw-border-subtle sm:grid-cols-2 xl:grid-cols-3">
                   <Fact label="SHA-256" value={screen.subject_sha256 || "not recorded"} mono />
                   <Fact label="Size" value={formatBytes(isSource ? source?.original?.byte_length : screen.attachment?.byte_length)} />
                   <Fact label={isSource ? "Declared format" : "Media type"} value={(isSource ? source?.declared_format : screen.attachment?.media_type) || "not recorded"} />
@@ -194,8 +194,8 @@ export function FileMetadataScreen({
                   const { fields, truncated } = flattenFields(row.fields);
                   return (
                     <div key={row.metadata_ref} className="space-y-1" data-metadata-class={row.metadata_class}>
-                      <p className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                        <strong className="text-foreground">{METADATA_CLASS_LABEL[row.metadata_class] ?? row.metadata_class}</strong>
+                      <p className="flex flex-wrap items-center gap-2 text-[11px] text-pw-text-muted">
+                        <strong className="text-pw-text-primary">{METADATA_CLASS_LABEL[row.metadata_class] ?? row.metadata_class}</strong>
                         <span className="font-mono">{row.extractor_id}{row.extractor_version ? `@${row.extractor_version}` : ""}</span>
                         <span>recorded {formatWhen(row.generated_at)}</span>
                         {row.fields === null && <SmallFlag>{`larger than the screen reads (${formatBytes(row.fields_bytes)})`}</SmallFlag>}
@@ -213,7 +213,7 @@ export function FileMetadataScreen({
                   );
                 })}
                 {isSource && screen.record_metadata_count > 0 && (
-                  <p className="text-[11px] text-muted-foreground">{screen.record_metadata_count.toLocaleString()} per-record native metadata rows belong to individual messages and records.</p>
+                  <p className="text-[11px] text-pw-text-muted">{screen.record_metadata_count.toLocaleString()} per-record native metadata rows belong to individual messages and records.</p>
                 )}
               </Section>
 
@@ -230,11 +230,11 @@ export function FileMetadataScreen({
                     </>
                   }
                 >
-                  {screen.sidecars.length === 0 && <p className="text-xs text-muted-foreground">No sidecar was found for this file.</p>}
+                  {screen.sidecars.length === 0 && <p className="text-xs text-pw-text-muted">No sidecar was found for this file.</p>}
                   {screen.sidecars.map((sidecar) => (
                     <div key={`${sidecar.found_via}:${sidecar.key}`} className="space-y-1" data-sidecar-kind={sidecar.kind}>
-                      <p className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                        <strong className="break-all text-foreground">{sidecar.name}</strong>
+                      <p className="flex flex-wrap items-center gap-2 text-[11px] text-pw-text-muted">
+                        <strong className="break-all text-pw-text-primary">{sidecar.name}</strong>
                         <span>{SIDECAR_KIND_LABEL[sidecar.kind] ?? sidecar.kind}</span>
                         <span>{sidecar.found_via === "beside_object" ? "beside the file" : "in the catalog's original folder"}</span>
                         <span>{formatBytes(sidecar.byte_length)}</span>
@@ -245,7 +245,7 @@ export function FileMetadataScreen({
                         <MetadataFieldTable rows={sidecarRows(sidecar)} corrections={corrections} conflicts={conflicts} correctable={correctable} pendingField={pendingField} onSubmit={submit} />
                       )}
                       {sidecar.text !== null && (
-                        <pre className="max-h-72 overflow-auto whitespace-pre-wrap border bg-muted/30 p-2 font-mono text-[10px] leading-4">
+                        <pre className="max-h-72 overflow-auto whitespace-pre-wrap border bg-pw-surface-tile/30 p-2 font-mono text-[10px] leading-4">
                           {sidecar.text}{sidecar.text_truncated ? "\n…" : ""}
                         </pre>
                       )}
@@ -261,7 +261,7 @@ export function FileMetadataScreen({
                       <li key={`${hash.hash_kind}:${hash.digest}`} className="grid gap-1 px-3 py-1.5 md:grid-cols-[14rem_minmax(0,1fr)_12rem]">
                         <span>{hash.hash_kind.replaceAll("_", " ")}</span>
                         <span className="break-all font-mono text-[10px]">{hash.digest}</span>
-                        <span className="text-muted-foreground">{hash.computed_by} · {formatWhen(hash.computed_at)}</span>
+                        <span className="text-pw-text-muted">{hash.computed_by} · {formatWhen(hash.computed_at)}</span>
                       </li>
                     ))}
                   </ol>
@@ -278,7 +278,7 @@ export function FileMetadataScreen({
                       <li key={member.object_ref} className="grid gap-1 px-3 py-1.5 md:grid-cols-[10rem_minmax(0,1fr)_10rem]">
                         <span>{member.role.replaceAll("_", " ")}</span>
                         <span className="break-all font-mono text-[10px]">{member.sha256}</span>
-                        <span className="text-muted-foreground">{formatBytes(member.byte_length)} · {member.storage_class}</span>
+                        <span className="text-pw-text-muted">{formatBytes(member.byte_length)} · {member.storage_class}</span>
                       </li>
                     ))}
                   </ol>

@@ -39,10 +39,10 @@ function SourceOpeningFixture() {
   }, [opened]);
   return <main className="mx-auto max-w-5xl space-y-4 p-4">
     <h1 className="text-xl font-semibold">Synthetic source-opening integration</h1>
-    <p className="text-sm text-muted-foreground">Actual U03 portable records; controlled transport. No provider execution or saved marks.</p>
+    <p className="text-sm text-pw-text-muted">Actual U03 portable records; controlled transport. No provider execution or saved marks.</p>
     <div hidden={opened} className="space-y-3" data-testid="originating-results">
       <label htmlFor="source-draft">Search draft</label><Input id="source-draft" value={draft} onChange={event => setDraft(event.target.value)} />
-      <label htmlFor="read-mode">Read response</label><select id="read-mode" className="min-h-11 border bg-background" value={mode} onChange={event => setMode(event.target.value)}>
+      <label htmlFor="read-mode">Read response</label><select id="read-mode" className="min-h-11 border bg-pw-canvas" value={mode} onChange={event => setMode(event.target.value)}>
         <option value="ready">Ready</option><option value="stale">Wrong generation</option><option value="unsupported">Unsupported version</option><option value="retry">Interrupted read</option>
       </select>
       <p>Exact retained turn: unit:2 · branch:alternative · generation 1</p>

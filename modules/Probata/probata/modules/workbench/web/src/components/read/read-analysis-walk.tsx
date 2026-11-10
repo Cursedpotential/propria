@@ -44,9 +44,9 @@ export function ReadAnalysisWalk({ projection, params }: { projection: AnalysisP
         setMessage(""); start.mutate({ body, key: click.current.key });
       } catch (error) { setMessage(error instanceof Error ? error.message : "Walk could not start"); }
     }}>
-      <p className="text-xs text-muted-foreground">Choose dates in order ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Hindsight is compared separately after the last date.</p>
+      <p className="text-xs text-pw-text-muted">Choose dates in order ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Hindsight is compared separately after the last date.</p>
       <div className="flex flex-wrap gap-2">{dates.map((date, position) => <label key={position} className="text-xs">Known by {position + 1}
-        <input className="mt-1 block rounded border bg-background p-2 text-sm" type="datetime-local" step="1" required value={date}
+        <input className="mt-1 block rounded-pw-control border bg-pw-canvas p-2 text-sm" type="datetime-local" step="1" required value={date}
           onChange={(event) => setDates((old) => old.map((value, i) => i === position ? event.target.value : value))} />
       </label>)}</div>
       <div className="flex flex-wrap gap-2">
@@ -55,18 +55,18 @@ export function ReadAnalysisWalk({ projection, params }: { projection: AnalysisP
         <Button type="submit" disabled={!projection || start.isPending}>{start.isPending ? "Starting…" : "Compare dates"}</Button>
       </div>
     </form>
-    {message ? <p role="alert" className="text-sm text-destructive">{message}</p> : null}
+    {message ? <p role="alert" className="text-sm text-pw-danger">{message}</p> : null}
     {start.isError ? <ErrorBox error={start.error} onRetry={() => start.variables && start.mutate(start.variables)} /> : null}
     {status.isFetching && !status.data ? <Loading /> : null}
     {status.isError ? <ErrorBox error={status.error} onRetry={() => void status.refetch()} /> : null}
     {status.data?.outcome === "running" ? <p role="status" className="text-sm">Comparing knowledge dates · step {status.data.step + 1}…</p> : null}
-    {status.data && status.data.outcome !== "running" && status.data.outcome !== "completed" ? <p role="alert" className="text-sm text-destructive">{status.data.error || `Walk ${status.data.outcome}`}</p> : null}
+    {status.data && status.data.outcome !== "running" && status.data.outcome !== "completed" ? <p role="alert" className="text-sm text-pw-danger">{status.data.error || `Walk ${status.data.outcome}`}</p> : null}
     {content.isFetching ? <Loading /> : null}
     {content.isError ? <ErrorBox error={content.error} onRetry={() => void content.refetch()} /> : null}
     {content.data ? <div className="space-y-3">
       <p className="text-sm">{content.data.partial ? "Partial retrieval · " : ""}{content.data.coverage}</p>
       <label className="text-xs">Read a step
-        <select className="mt-1 block rounded border bg-background p-2 text-sm" value={index} onChange={(event) => setIndex(Number(event.target.value))}>
+        <select className="mt-1 block rounded-pw-control border bg-pw-canvas p-2 text-sm" value={index} onChange={(event) => setIndex(Number(event.target.value))}>
           {content.data.cutoffs.map((date, i) => <option key={i} value={i}>As lived · {new Date(date).toLocaleString()}</option>)}
           <option value={content.data.cutoffs.length}>Hindsight · separate perspective</option>
         </select>
@@ -74,8 +74,8 @@ export function ReadAnalysisWalk({ projection, params }: { projection: AnalysisP
       <p className="text-xs">Hindsight includes {content.data.comparison.hindsight_only_claim_ids.length} additional claims; {content.data.comparison.unknown_availability_claim_ids.length} have unknown availability dates.</p>
       <details className="text-sm"><summary className="cursor-pointer">What differs in hindsight</summary>
         {content.data.comparison.hindsight_findings_not_identical_to_last_as_lived.length === 0 ? <p className="mt-2">No changed findings were recorded.</p> :
-          <ul className="mt-2 space-y-2">{content.data.comparison.hindsight_findings_not_identical_to_last_as_lived.map((finding, i) => <li key={i} className="rounded border p-2">
-            <p className="text-xs text-muted-foreground">{finding.kind.replaceAll("_", " ")}</p>
+          <ul className="mt-2 space-y-2">{content.data.comparison.hindsight_findings_not_identical_to_last_as_lived.map((finding, i) => <li key={i} className="rounded-pw-control border p-2">
+            <p className="text-xs text-pw-text-muted">{finding.kind.replaceAll("_", " ")}</p>
             <p className="whitespace-pre-wrap">{finding.text}</p>
             {finding.citations.map((cite, j) => <details key={j} className="mt-1 break-all text-xs"><summary className="cursor-pointer">Source citation {j + 1}</summary>
               <blockquote className="whitespace-pre-wrap">{cite.quote}</blockquote>
@@ -89,8 +89,8 @@ export function ReadAnalysisWalk({ projection, params }: { projection: AnalysisP
       {checkpoint ? <div className="space-y-3" aria-live="polite">
         <h4 className="text-sm font-medium">{checkpoint.perspective === "hindsight" ? "Hindsight" : `As lived · ${new Date(checkpoint.horizon!).toLocaleString()}`}</h4>
         {!checkpoint.findings.length ? <p className="text-sm">No supported findings were returned for this step.</p> : null}
-        <ul className="max-h-[65vh] space-y-3 overflow-auto">{checkpoint.findings.map((finding, i) => <li key={i} className="space-y-2 rounded border p-3">
-          <p className="text-xs text-muted-foreground">{finding.kind.replaceAll("_", " ")}</p>
+        <ul className="max-h-[65vh] space-y-3 overflow-auto">{checkpoint.findings.map((finding, i) => <li key={i} className="space-y-2 rounded-pw-control border p-3">
+          <p className="text-xs text-pw-text-muted">{finding.kind.replaceAll("_", " ")}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{finding.text}</p>
           {finding.citations.map((cite, j) => <details key={j} className="text-xs">
             <summary className="cursor-pointer underline underline-offset-4">Source citation {j + 1}</summary>

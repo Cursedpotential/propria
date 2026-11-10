@@ -2,7 +2,7 @@
 // Adapted from sbv/message-browser-grid.tsx: same Glide selection and token theme.
 import { CompactSelection, DataEditor, GridCellKind, type GridCell, type GridColumn, type GridSelection, type Item } from "@glideapps/glide-data-grid";
 import { useCallback, useMemo, useState } from "react";
-import { useGridTheme } from "@/components/sbv/grid-theme";
+import { useWorkspaceGridTheme } from "@/components/shared/workspace-grid-theme";
 import type { ContextPackageItem } from "@/lib/context-package-client";
 import "@glideapps/glide-data-grid/dist/index.css";
 
@@ -17,7 +17,7 @@ const COLUMNS: GridColumn[] = [
  */
 export function PackageItemsGrid({ rows, selectedId, onSelect }: { rows: ContextPackageItem[]; selectedId: string | null; onSelect: (id: string) => void }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
-  const theme = useGridTheme(host);
+  const theme = useWorkspaceGridTheme(host);
   const index = rows.findIndex((row) => row.id === selectedId);
   const selection = useMemo<GridSelection>(() => ({
     columns: CompactSelection.empty(), rows: CompactSelection.empty(),

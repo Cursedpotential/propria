@@ -493,7 +493,6 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
 .pw-shell .context-reader { container: source-reader / inline-size; }
 .pw-shell .context-reader input[type="search"] { padding-inline-start: 2.25rem; }
 .pw-shell .context-reader tbody tr[aria-selected="true"] td { background: var(--pw-color-surface-selected); }
-.pw-shell .context-reader a.text-primary { color: var(--pw-color-accent); }
 @container source-reader (min-width: 740px) {
   .pw-shell .context-reader-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

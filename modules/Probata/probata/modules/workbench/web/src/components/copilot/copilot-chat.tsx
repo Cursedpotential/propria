@@ -106,7 +106,7 @@ export function CopilotChat() {
         </CardHeader>
         <CardContent className="flex flex-1 flex-col gap-4">
           <CopilotMessageList messages={displayMessages} loading={loading} />
-          {error && <p className="text-sm text-destructive">{error.message}</p>}
+          {error && <p className="text-sm text-pw-danger">{error.message}</p>}
           <CopilotComposer presets={presets} onSend={handleSend} disabled={loading} />
         </CardContent>
       </Card>
@@ -117,7 +117,7 @@ export function CopilotChat() {
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <label className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">
               Model
             </label>
             <Input
@@ -125,17 +125,17 @@ export function CopilotChat() {
               onChange={(e) => setModel(e.target.value)}
               placeholder="Portkey config default"
             />
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[10px] text-pw-text-muted">
               Portkey owns fallback, tracing, and audit. Leave blank to use the saved gateway config.
             </p>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <label className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">
               Attach context
             </label>
             <select
-              className="w-full rounded-md border bg-transparent px-2 py-1.5 text-sm disabled:opacity-50"
+              className="w-full rounded-pw-control border bg-transparent px-2 py-1.5 text-sm disabled:opacity-50"
               value={attachPage}
               onChange={(e) => setAttachPage(e.target.value)}
             >
@@ -145,7 +145,7 @@ export function CopilotChat() {
               <option value="tools">Tools page</option>
             </select>
             <select
-              className="w-full rounded-md border bg-transparent px-2 py-1.5 text-sm disabled:opacity-50"
+              className="w-full rounded-pw-control border bg-transparent px-2 py-1.5 text-sm disabled:opacity-50"
               value={attachRunId}
               onChange={(e) => setAttachRunId(e.target.value)}
             >
@@ -157,7 +157,7 @@ export function CopilotChat() {
               ))}
             </select>
             <select
-              className="w-full rounded-md border bg-transparent px-2 py-1.5 text-sm disabled:opacity-50"
+              className="w-full rounded-pw-control border bg-transparent px-2 py-1.5 text-sm disabled:opacity-50"
               value={attachFileId}
               onChange={(e) => setAttachFileId(e.target.value)}
             >

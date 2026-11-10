@@ -113,7 +113,7 @@ export function MessageThreadView({
         </div>
         <div className="flex items-center gap-2">
           {fetching && (
-            <span className="flex items-center gap-2 text-xs text-muted-foreground" role="status">
+            <span className="flex items-center gap-2 text-xs text-pw-text-muted" role="status">
               <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Loading…
             </span>
           )}
@@ -133,22 +133,22 @@ export function MessageThreadView({
 
       <div
         ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto bg-muted/25 p-4 outline-none"
+        className="min-h-0 flex-1 overflow-y-auto bg-pw-surface-tile/25 p-4 outline-none"
         tabIndex={0}
         onKeyDown={handleKeyDown}
         aria-label="Oldest first; Home jumps to the oldest loaded message, End jumps to the newest loaded message"
       >
         {loading && rows.length === 0 && (
-          <p className="text-sm text-muted-foreground" role="status">Loading messages…</p>
+          <p className="text-sm text-pw-text-muted" role="status">Loading messages…</p>
         )}
         {error && (
-          <div className="rounded border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+          <div className="rounded-pw-control border border-pw-danger/40 bg-pw-danger/5 p-3 text-sm text-pw-danger" role="alert">
             {error}
           </div>
         )}
         {!loading && !error && rows.length === 0 && (
           <div className="mx-auto max-w-md py-16 text-center">
-            <MessageSquareText className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
+            <MessageSquareText className="mx-auto size-8 text-pw-text-muted" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium">No message records match the current filters.</p>
           </div>
         )}
@@ -183,7 +183,7 @@ export function MessageThreadView({
         )}
       </div>
 
-      <footer className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+      <footer className="border-t px-4 py-2 text-[11px] text-pw-text-muted">
         {nativeHuman ? `Source ${previewHandle} · native source bundle` : `Attempt ${previewHandle} · read-only platform projection · PostgreSQL remains canonical`}
       </footer>
     </section>

@@ -113,7 +113,7 @@ export function RecordsBrowser() {
               </Label>
               <select
                 id="records-run-select"
-                className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                className="h-9 rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm outline-none focus-visible:border-pw-accent focus-visible:ring-pw-accent/50 focus-visible:ring-[3px]"
                 value={runId}
                 onChange={(e) => setRunId(e.target.value)}
               >
@@ -163,11 +163,11 @@ export function RecordsBrowser() {
               ))}
             </div>
           ) : !runId && !artifactId ? (
-            <p className="text-sm text-muted-foreground py-12 text-center">
+            <p className="text-sm text-pw-text-muted py-12 text-center">
               Pick a run or paste an artifact UUID before searching records.
             </p>
           ) : records.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-12 text-center">No records found.</p>
+            <p className="text-sm text-pw-text-muted py-12 text-center">No records found.</p>
           ) : (
             <>
               <Table>
@@ -191,7 +191,7 @@ export function RecordsBrowser() {
                         setDetailOpen(true);
                       }}
                     >
-                      <TableCell className="text-muted-foreground">{record.idx}</TableCell>
+                      <TableCell className="text-pw-text-muted">{record.idx}</TableCell>
                       <TableCell>{record.record_type}</TableCell>
                       <TableCell>{record.third_party_conversation?.actual_sender || record.role || "—"}</TableCell>
                       <TableCell>
@@ -199,7 +199,7 @@ export function RecordsBrowser() {
                           {record.source_kind.replaceAll("_", " ")}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className="text-xs text-pw-text-muted">
                         {record.ts ? formatDate(record.ts) : "—"}
                       </TableCell>
                       <TableCell className="max-w-md">
@@ -211,7 +211,7 @@ export function RecordsBrowser() {
               </Table>
 
               <div className="flex items-center justify-between pt-3">
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-pw-text-muted">
                   {total !== undefined
                     ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, total)} of ${total}`
                     : `${offset + 1}–${offset + records.length}`}

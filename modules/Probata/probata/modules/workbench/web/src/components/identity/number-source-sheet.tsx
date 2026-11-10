@@ -21,10 +21,10 @@ import { AppLink } from "@/lib/router-compat";
 function SourceCaption({ record }: { record: NumberRecord }) {
   const { source } = record;
   return (
-    <div className="mb-1 rounded-md bg-muted/60 px-3 py-2 text-xs">
+    <div className="mb-1 rounded-pw-control bg-pw-surface-tile/60 px-3 py-2 text-xs">
       <p className="break-all font-semibold">{source.file_name}</p>
-      <p className="break-all text-muted-foreground">{source.casevault_key}</p>
-      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-muted-foreground">
+      <p className="break-all text-pw-text-muted">{source.casevault_key}</p>
+      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-pw-text-muted">
         <Badge variant="outline" className="text-[11px]">{source.format}</Badge>
         {source.device ? <span>phone {source.device}</span> : null}
         {source.owner ? <span>· {source.owner}</span> : null}
@@ -48,7 +48,7 @@ export function NumberSourceSheet({ open, onOpenChange, number, onNavigate }: {
   const counts = query.data?.pages[0]?.counts;
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl pb-[env(safe-area-inset-bottom)]">
+      <SheetContent side="bottom" className="mx-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-pw-card pb-[env(safe-area-inset-bottom)]">
         <SheetHeader>
           <SheetTitle className="text-lg">Where {prettyNumber(number)} appears</SheetTitle>
           <SheetDescription>
@@ -57,7 +57,7 @@ export function NumberSourceSheet({ open, onOpenChange, number, onNavigate }: {
         </SheetHeader>
         {query.isPending ? <Loading /> : query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : (
           <div className="space-y-4 px-4 pb-6">
-            {items.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No imported record carries this number.</p> : null}
+            {items.length === 0 ? <p className="py-8 text-center text-sm text-pw-text-muted">No imported record carries this number.</p> : null}
             {items.map((record, index) => (
               <div key={record.id} data-testid="number-record">
                 <SourceCaption record={record} />

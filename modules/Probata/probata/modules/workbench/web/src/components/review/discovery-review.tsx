@@ -18,7 +18,7 @@ const choices: { value: DiscoveryFeedbackKind; label: string }[] = [
   { value: "partial_match", label: "Partial match" }, { value: "skip", label: "Skip" }, { value: "free_text", label: "Other correction" },
 ];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const field = "mt-1 block w-full rounded border bg-background p-2 text-sm";
+const field = "mt-1 block w-full rounded-pw-control border bg-pw-canvas p-2 text-sm";
 
 /** Link only genuine Imported identities to the existing reader; never turn source URLs into links.
  * Inputs: recorded source and operating mode. Output: internal reader href or null.
@@ -35,11 +35,11 @@ export function discoveryRecordHref(record: DiscoveryRecord, scope: DiscoverySco
  */
 function SourceContext({ records, scope }: { records: DiscoveryRecord[]; scope: DiscoveryScope }) {
   const ordered = [...records].sort((a, b) => (a.occurred_at ?? "9999").localeCompare(b.occurred_at ?? "9999") || a.ordinal - b.ordinal);
-  return <ol className="space-y-3">{ordered.map((record) => <li key={record.record_id} className="rounded border p-3">
-    <p className="text-xs text-muted-foreground">{record.occurred_at ? new Date(record.occurred_at).toLocaleString() : "Time not recorded"} · {record.platform || record.source_kind}
+  return <ol className="space-y-3">{ordered.map((record) => <li key={record.record_id} className="rounded-pw-control border p-3">
+    <p className="text-xs text-pw-text-muted">{record.occurred_at ? new Date(record.occurred_at).toLocaleString() : "Time not recorded"} · {record.platform || record.source_kind}
       {record.participants?.length ? ` · ${record.participants.map((person) => `${person.display_name || person.identifier} (${person.role})`).join(", ")}` : ""}</p>
     <p className="my-2 whitespace-pre-wrap break-words text-sm">{record.text}</p>
-    {record.context_uncertainty?.map((note, index) => <p key={index} className="text-xs text-muted-foreground">{note}</p>)}
+    {record.context_uncertainty?.map((note, index) => <p key={index} className="text-xs text-pw-text-muted">{note}</p>)}
     {discoveryRecordHref(record, scope) ? <AppLink href={discoveryRecordHref(record, scope)!} className="text-xs underline">Open original message</AppLink> : null}
     <details className="break-all text-xs"><summary className="cursor-pointer">Source citation</summary>
       <dl className="mt-2 grid gap-1"><dt>Source version</dt><dd>{record.source_version_id}</dd>
@@ -54,7 +54,7 @@ function SourceContext({ records, scope }: { records: DiscoveryRecord[]; scope: 
         {record.native_source_available_from ? <><dt>Native source available</dt><dd>{record.native_source_available_from}</dd></> : null}
         {record.group_knowledge_available_from ? <><dt>Group context available</dt><dd>{record.group_knowledge_available_from}</dd></> : null}
         {record.group_revision ? <><dt>Group revision</dt><dd>{record.group_revision}</dd></> : null}</dl>
-      {record.locators?.map((locator) => <div key={locator.locator_id} className="mt-2 rounded border p-2">
+      {record.locators?.map((locator) => <div key={locator.locator_id} className="mt-2 rounded-pw-control border p-2">
         <p>Locator {locator.locator_id} · [{locator.range_start}, {locator.range_end}) {locator.coordinate_system}</p>
         {locator.exact_slice_sha256 ? <p>Exact slice SHA-256: {locator.exact_slice_sha256}</p> : null}
         {locator.verification_activity_receipt_id ? <p>Verification receipt: {locator.verification_activity_receipt_id}</p> : null}
@@ -125,13 +125,13 @@ function CandidateReview({ row, runId, revision, scope, scopeKey, refresh, defin
   const ids = definitions.map((definition) => definition.hypothesis_id)
     .sort((left, right) => right.length - left.length).map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const rationale = ids.length ? (row.rationale ?? "").replace(new RegExp(`\\b(${ids.join("|")})\\b`, "g"), (id) => definitionText(id)) : row.rationale;
-  return <article className="space-y-3 rounded-lg border bg-card p-4">
+  return <article className="space-y-3 rounded-pw-inset border bg-pw-surface p-4">
     <header><h3 className="font-semibold">{row.title}</h3><p className="mt-1 text-sm">{row.summary}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{row.labels?.map(definitionText).join(", ")} · Rank score {row.score.toFixed(2)}{row.review_state ? ` · ${row.review_state}` : ""}</p></header>
+      <p className="mt-1 text-xs text-pw-text-muted">{row.labels?.map(definitionText).join(", ")} · Rank score {row.score.toFixed(2)}{row.review_state ? ` · ${row.review_state}` : ""}</p></header>
     <p className="text-sm">{rationale}</p>
     <p className="text-xs">Speakers: {row.speaker_ids?.join(", ") || "Not recorded"}. Attributed conduct: {row.attributed_actor_ids?.join(", ") || "Not established"}. {row.attribution_basis}</p>
-    {row.uncertainty?.length ? <ul className="list-disc pl-5 text-xs text-muted-foreground">{row.uncertainty.map((text, index) => <li key={index}>{text}</li>)}</ul> : null}
-    {row.citations?.map((cite, index) => <blockquote key={index} className="border-l-2 pl-3 text-sm"><p>{cite.quote}</p><p className="break-all text-xs text-muted-foreground">Record {cite.record_id} · locator {cite.locator_id}</p></blockquote>)}
+    {row.uncertainty?.length ? <ul className="list-disc pl-5 text-xs text-pw-text-muted">{row.uncertainty.map((text, index) => <li key={index}>{text}</li>)}</ul> : null}
+    {row.citations?.map((cite, index) => <blockquote key={index} className="border-l-2 pl-3 text-sm"><p>{cite.quote}</p><p className="break-all text-xs text-pw-text-muted">Record {cite.record_id} · locator {cite.locator_id}</p></blockquote>)}
     <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>{open ? "Hide source context" : "Check chronological source context"}</Button>
     {open && context.isPending ? <Loading label="Loading source context" /> : null}
     {open && context.isError ? <ErrorBox error={context.error} onRetry={() => void context.refetch()} /> : null}
@@ -141,7 +141,7 @@ function CandidateReview({ row, runId, revision, scope, scopeKey, refresh, defin
       {kind === "wrong_behavior" || kind === "partial_match" ? <fieldset className="space-y-2 text-xs" disabled={busy || scope.mode !== "LIVE"}>
         <legend className="mb-1">Which behaviors apply?</legend>
         {definitions.map((definition) => <label key={definition.hypothesis_id} className="flex items-start gap-2"><input type="checkbox" checked={labels.includes(definition.hypothesis_id)} onChange={(event) => setLabels(event.target.checked ? [...labels, definition.hypothesis_id] : labels.filter((id) => id !== definition.hypothesis_id))} />{definition.text}</label>)}
-        <p className="text-muted-foreground">Clear all behaviors if none apply.</p>
+        <p className="text-pw-text-muted">Clear all behaviors if none apply.</p>
       </fieldset> : null}
       {kind === "wrong_person" ? <label className="block text-xs">Attributed person identifiers (comma separated)<input className={field} value={people} onChange={(event) => setPeople(event.target.value)} disabled={busy} maxLength={1000} /></label> : null}
       <label className="block text-xs">Correction or missing context<textarea className={field} value={note} onChange={(event) => setNote(event.target.value)} disabled={busy || scope.mode !== "LIVE"} maxLength={4000} rows={2} /></label>
@@ -213,8 +213,8 @@ export function DiscoveryReview({ scope }: { scope: DiscoveryScope }) {
   }
   const refresh = async () => { await run.refetch(); await queue.refetch(); };
   return <main className="mx-auto max-w-6xl space-y-5 p-4 lg:p-6">
-    <header><h1 className="text-xl font-semibold">Discovery</h1><p className="mt-1 text-sm text-muted-foreground">Find possible behavior across source-linked episodes, check the context, and teach this discovery scope through your corrections.</p></header>
-    <form className="space-y-3 rounded-lg border bg-card p-4" onSubmit={(event) => { event.preventDefault(); void start(); }}>
+    <header><h1 className="text-xl font-semibold">Discovery</h1><p className="mt-1 text-sm text-pw-text-muted">Find possible behavior across source-linked episodes, check the context, and teach this discovery scope through your corrections.</p></header>
+    <form className="space-y-3 rounded-pw-inset border bg-pw-surface p-4" onSubmit={(event) => { event.preventDefault(); void start(); }}>
       <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs">Input backend<select className={field} disabled={busy} value={backend} onChange={(event) => { setBackend(event.target.value as DiscoveryBackend); setSelected(""); setGenerations(null); }}><option value="postgresql">PostgreSQL</option><option value="surrealdb">SurrealDB</option></select></label>
         <label className="text-xs">Dataset and source generations<select className={field} value={selected} disabled={busy || datasets.isPending} onChange={(event) => { setSelected(event.target.value); setGenerations(null); }}><option value="">Choose recorded inputs</option>{choices.map((item) => <option key={item.dataset_id} value={item.dataset_id}>{item.label} · {item.generation_ids.length} generations</option>)}</select></label></div>
       {dataset ? <details className="break-all text-xs"><summary className="cursor-pointer">Selected source pins</summary><p>{dataset.selection_revision}</p><fieldset className="mt-2 space-y-1"><legend>Source generations to include</legend>{dataset.generation_ids.map((id) => <label key={id} className="flex items-start gap-2"><input type="checkbox" disabled={busy} checked={selectedGenerations.includes(id)} onChange={(event) => setGenerations(event.target.checked ? [...selectedGenerations, id] : selectedGenerations.filter((entry) => entry !== id))} />{id}</label>)}</fieldset></details> : null}
@@ -237,7 +237,7 @@ export function DiscoveryReview({ scope }: { scope: DiscoveryScope }) {
       {queue.isPending && run.data.score_revision > 0 ? <Loading /> : null}
       {queue.isError ? <ErrorBox error={queue.error} onRetry={() => void queue.refetch()} /> : null}
       {queue.isSuccess && !groups.length ? <p className="text-sm">No candidate episodes in this bounded run.</p> : null}
-      {groups.map(([episode, rows]) => <section key={episode} className="space-y-3" aria-label="Candidate episode"><h3 className="text-xs text-muted-foreground">Episode · {rows.length} proposals</h3>{rows.map((row) => <CandidateReview key={`${validRunId}:${row.candidate_id}`} row={row} runId={validRunId!} revision={run.data!.revision} scope={scope} scopeKey={scopeKey} refresh={refresh} definitions={run.data!.request.hypotheses} />)}</section>)}
+      {groups.map(([episode, rows]) => <section key={episode} className="space-y-3" aria-label="Candidate episode"><h3 className="text-xs text-pw-text-muted">Episode · {rows.length} proposals</h3>{rows.map((row) => <CandidateReview key={`${validRunId}:${row.candidate_id}`} row={row} runId={validRunId!} revision={run.data!.revision} scope={scope} scopeKey={scopeKey} refresh={refresh} definitions={run.data!.request.hypotheses} />)}</section>)}
       {queue.hasNextPage ? <LoadMore onClick={() => void queue.fetchNextPage()} loading={queue.isFetchingNextPage} label="More episode proposals" /> : null}
     </section> : null}
   </main>;

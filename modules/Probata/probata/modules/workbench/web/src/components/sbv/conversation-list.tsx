@@ -81,16 +81,16 @@ export interface ConversationSelection {
 export function ConversationList({ items, className, selection }: { items: ConversationListItem[]; className?: string; selection?: ConversationSelection }) {
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-muted-foreground">
+      <div className="flex flex-col items-center gap-2 px-6 py-12 text-center text-pw-text-muted">
         <MessageSquareText className="size-12 opacity-50" aria-hidden="true" />
-        <p className="font-medium text-foreground">No conversations found</p>
+        <p className="font-medium text-pw-text-primary">No conversations found</p>
       </div>
     );
   }
   return (
-    <ul className={cn("divide-y divide-border", className)} data-testid="conversation-list">
+    <ul className={cn("divide-y divide-pw-border-subtle", className)} data-testid="conversation-list">
       {items.map((item) => (
-        <li key={item.href} className={cn(selection && item.id && "flex items-stretch", selection && item.id && selection.selected.has(item.id) && "bg-primary/5")}>
+        <li key={item.href} className={cn(selection && item.id && "flex items-stretch", selection && item.id && selection.selected.has(item.id) && "bg-pw-accent-fill/5")}>
           {selection && item.id ? (
             <label className="flex min-h-16 w-14 shrink-0 cursor-pointer items-center justify-center" aria-label={`Select ${displayName(item)}`}>
               <Checkbox
@@ -101,16 +101,16 @@ export function ConversationList({ items, className, selection }: { items: Conve
               />
             </label>
           ) : null}
-          <AppLink href={item.href} className={cn("flex min-h-16 items-start gap-3 py-3 hover:bg-muted/60 active:bg-muted", selection && item.id ? "min-w-0 flex-1 pr-4" : "px-4")}>
-            <span className="mt-1 shrink-0 rounded-full bg-muted p-2 shadow-sm">
-              {item.type === "call" ? <Phone className="size-5 text-emerald-600" aria-hidden="true" /> : <MessageSquareText className="size-5 text-primary" aria-hidden="true" />}
+          <AppLink href={item.href} className={cn("flex min-h-16 items-start gap-3 py-3 hover:bg-pw-surface-tile/60 active:bg-pw-surface-tile", selection && item.id ? "min-w-0 flex-1 pr-4" : "px-4")}>
+            <span className="mt-1 shrink-0 rounded-full bg-pw-surface-tile p-2 shadow-sm">
+              {item.type === "call" ? <Phone className="size-5 text-pw-positive" aria-hidden="true" /> : <MessageSquareText className="size-5 text-pw-accent" aria-hidden="true" />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline justify-between gap-2">
                 <span className="truncate text-sm font-semibold">{displayName(item)}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{relativeDate(item.lastDate)}</span>
+                <span className="shrink-0 text-xs text-pw-text-muted">{relativeDate(item.lastDate)}</span>
               </span>
-              <span className="block truncate text-[13px] text-muted-foreground">{truncate(item.lastMessage)}</span>
+              <span className="block truncate text-[13px] text-pw-text-muted">{truncate(item.lastMessage)}</span>
               <span className="mt-1 flex items-center gap-1">
                 <Badge variant="secondary" className="text-[11px]">
                   {item.count.toLocaleString("en-US")} {item.type === "call" ? "call" : "message"}{item.count === 1 ? "" : "s"}

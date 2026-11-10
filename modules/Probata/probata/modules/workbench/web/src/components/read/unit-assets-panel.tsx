@@ -26,31 +26,31 @@ export function UnitOriginalFiles({ sourceId, folder = "", onFolder, compact = f
   const folders = pages.flatMap((page) => page.folders);
   return <section aria-label="Original unit files" className="space-y-2 p-3" data-testid="unit-original-files">
     <h3 className="text-xs font-semibold">Original files &amp; folders</h3>
-    <p className="text-[11px] text-muted-foreground">Includes files not yet imported. This list is independent of message search.</p>
+    <p className="text-[11px] text-pw-text-muted">Includes files not yet imported. This list is independent of message search.</p>
     {folder ? <Button type="button" variant="ghost" size="sm" onClick={() => onFolder(folder.replace(/\/$/, "").split("/").slice(0, -1).join("/"))}>Up one folder</Button> : null}
     {folder ? <p className="break-all text-[11px]">{folder}</p> : null}
     {query.isPending ? <Loading /> : null}
     {query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : null}
     <ul className="space-y-2">
-      {folders.map((item) => <li key={item.source_ref}><button type="button" className="flex w-full items-center gap-2 rounded p-2 text-left text-xs hover:bg-accent" onClick={() => onFolder(item.folder)}>
+      {folders.map((item) => <li key={item.source_ref}><button type="button" className="flex w-full items-center gap-2 rounded-pw-control p-2 text-left text-xs hover:bg-pw-surface-hover" onClick={() => onFolder(item.folder)}>
         <Folder className="size-4 shrink-0" /><span className="break-all">{item.name}</span>
       </button></li>)}
-      {files.map((file) => <li key={file.source_ref} className="rounded border">
-        <button type="button" className="flex w-full items-start gap-2 p-2 text-left text-xs hover:bg-accent"
+      {files.map((file) => <li key={file.source_ref} className="rounded-pw-control border">
+        <button type="button" className="flex w-full items-start gap-2 p-2 text-left text-xs hover:bg-pw-surface-hover"
           aria-expanded={opened === file.source_ref} onClick={() => setOpened((current) => current === file.source_ref ? null : file.source_ref)}>
-          <FileText className="size-4 shrink-0 text-muted-foreground" />
+          <FileText className="size-4 shrink-0 text-pw-text-muted" />
           <span className="min-w-0"><span className="block break-all font-medium">{file.name}</span>
-            <span className="mt-1 block text-[10px] text-muted-foreground">{file.import_state === "registered" ? "Imported source registered" : "Not imported"}
+            <span className="mt-1 block text-[10px] text-pw-text-muted">{file.import_state === "registered" ? "Imported source registered" : "Not imported"}
               {file.byte_length !== null ? ` · ${file.byte_length.toLocaleString()} bytes` : ""}</span>
           </span>
         </button>
         {opened === file.source_ref ? <div className="p-2 pt-0"><UnitAssetPreview href={file.preview_href} name={file.name} sourceRef={file.source_ref} metadata={file} /></div> : null}
       </li>)}
     </ul>
-    {head && !files.length && !folders.length ? <p className="text-xs text-muted-foreground">No objects were returned for this folder.</p> : null}
+    {head && !files.length && !folders.length ? <p className="text-xs text-pw-text-muted">No objects were returned for this folder.</p> : null}
     {query.hasNextPage ? <Button type="button" variant="outline" size="sm" className="w-full" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
       {query.isFetchingNextPage ? "Loading files…" : "Load more original files"}</Button> : null}
-    {head ? <details className="text-[11px] text-muted-foreground"><summary className="cursor-pointer">Membership and readback</summary>
+    {head ? <details className="text-[11px] text-pw-text-muted"><summary className="cursor-pointer">Membership and readback</summary>
       <p className="mt-2 break-all">{head.directory_ref || "Single original source"}</p>
       <p className="mt-1">{files.length} files and {folders.length} folders loaded{query.hasNextPage ? " · more pages available" : " in this folder"}.</p>
       <p className="mt-1">{head.coverage}</p>
@@ -80,17 +80,17 @@ export function UnitAttachmentGallery({ sourceId, threadId, memberId, generation
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   return <section className="space-y-3 p-3" aria-label="Unit attachment gallery" data-testid="unit-attachment-gallery">
     <div><h3 className="text-sm font-semibold">Referenced attachments</h3>
-      <p className="mt-1 text-xs text-muted-foreground">All retained references in the selected unit/member, independently of the message text filter. {items.length} loaded.</p></div>
+      <p className="mt-1 text-xs text-pw-text-muted">All retained references in the selected unit/member, independently of the message text filter. {items.length} loaded.</p></div>
     {query.isPending ? <Loading /> : null}
     {query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : null}
     <div className="grid items-start gap-3 xl:grid-cols-2">
       {items.map((item) => <div key={`${item.record_id}:${item.id}`} className="min-w-0 space-y-1">
         <UnitAssetPreview href={item.preview_href} name={item.filename || "Attachment"} metadata={item} sourceRef={item.source_ref} />
-        <button type="button" className="rounded px-2 py-1 text-xs underline" onClick={() => onRecord(item.record_id)}>Inspect source message</button>
+        <button type="button" className="rounded-pw-control px-2 py-1 text-xs underline" onClick={() => onRecord(item.record_id)}>Inspect source message</button>
       </div>)}
     </div>
-    {query.data && !items.length ? <p className="text-xs text-muted-foreground">No retained attachment descriptors were returned. Original files may still be present; browse the unit’s original folders.</p> : null}
+    {query.data && !items.length ? <p className="text-xs text-pw-text-muted">No retained attachment descriptors were returned. Original files may still be present; browse the unit’s original folders.</p> : null}
     {query.hasNextPage ? <Button type="button" variant="outline" className="w-full" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Loading…" : "Load more attachment references"}</Button> : null}
-    {query.data ? <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Gallery coverage</summary><p className="mt-2">{query.data.pages[0].coverage}</p></details> : null}
+    {query.data ? <details className="text-xs text-pw-text-muted"><summary className="cursor-pointer">Gallery coverage</summary><p className="mt-2">{query.data.pages[0].coverage}</p></details> : null}
   </section>;
 }

@@ -17,7 +17,7 @@ export function ReadMessageResults({ pages, threadId, params }: { pages: Message
   const selectedId = params.get("around") ?? items[0]?.id ?? null;
   const selected = items.find(item => item.id === selectedId);
   return <section aria-label="Imported message results" className="min-w-0 space-y-3">
-    <p className="px-3 pt-3 text-xs text-muted-foreground">{items.length} loaded human messages. Source locators refer to Imported normalized records; native pointers and byte hashes are not supplied by this view.</p>
+    <p className="px-3 pt-3 text-xs text-pw-text-muted">{items.length} loaded human messages. Source locators refer to Imported normalized records; native pointers and byte hashes are not supplied by this view.</p>
     <ChunkResults items={items} selectedId={selectedId} onSelect={id => {
       const source = items.find(item => item.id === id)?.source_refs[0];
       const sourceId = source && typeof source === "object" && typeof source.source_id === "string" ? source.source_id : null;

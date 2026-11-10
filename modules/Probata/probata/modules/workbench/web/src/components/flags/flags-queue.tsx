@@ -82,7 +82,7 @@ function FlagCard({ flag, onChanged }: { flag: Flag; onChanged: () => void }) {
   };
 
   return (
-    <div className="space-y-2 rounded-md border p-3">
+    <div className="space-y-2 rounded-pw-control border p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm font-medium">{flag.claim}</p>
         <Badge variant="outline" className="capitalize shrink-0">
@@ -90,7 +90,7 @@ function FlagCard({ flag, onChanged }: { flag: Flag; onChanged: () => void }) {
         </Badge>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-pw-text-muted">
         {range && <span>{range}</span>}
         {flag.evidence_wanted?.map((t) => (
           <Badge key={t} variant="secondary" className="capitalize">
@@ -138,7 +138,7 @@ function FlagCard({ flag, onChanged }: { flag: Flag; onChanged: () => void }) {
       </div>
 
       {flag.link_artifact && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-pw-text-muted">
           Corroborated by artifact <span className="font-mono">{flag.link_artifact.sha256.slice(0, 16)}…</span>
         </p>
       )}
@@ -188,7 +188,7 @@ export function FlagsQueue() {
           </Label>
           <select
             id="flags-status-filter"
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+            className="h-9 rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm outline-none focus-visible:border-pw-accent focus-visible:ring-pw-accent/50 focus-visible:ring-[3px]"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as FlagStatus | "all")}
           >
@@ -212,14 +212,14 @@ export function FlagsQueue() {
             ))}
           </div>
         ) : flags.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-12 text-center">
+          <p className="text-sm text-pw-text-muted py-12 text-center">
             No {statusFilter === "all" ? "" : statusFilter} flags — nothing waiting on corroborating evidence.
           </p>
         ) : (
           orderedGroupKeys.map((key) => (
             <div key={key} className="space-y-2">
               <h3 className="text-sm font-semibold capitalize">
-                {key} <span className="text-muted-foreground font-normal">({groups.get(key)!.length})</span>
+                {key} <span className="text-pw-text-muted font-normal">({groups.get(key)!.length})</span>
               </h3>
               <div className="space-y-2">
                 {groups.get(key)!.map((flag) => (

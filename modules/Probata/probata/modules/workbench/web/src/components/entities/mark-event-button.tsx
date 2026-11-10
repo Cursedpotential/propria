@@ -37,7 +37,7 @@ export function MarkEventButton({
 
   if (done) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs text-[#2f9d67]" role="status">
+      <span className="inline-flex items-center gap-1 text-xs text-pw-positive" role="status">
         <Check className="size-3.5" /> Proposed as an event
       </span>
     );
@@ -78,7 +78,7 @@ export function MarkEventButton({
       />
       <Button type="submit" size="xs" disabled={actions.mark.isPending}>Propose event</Button>
       <Button type="button" size="xs" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-      {error && <span className="basis-full text-xs text-destructive" role="alert">{error}</span>}
+      {error && <span className="basis-full text-xs text-pw-danger" role="alert">{error}</span>}
     </form>
   );
 }

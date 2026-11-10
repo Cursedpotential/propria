@@ -37,7 +37,7 @@ export function InspectionDialog({ trigger, title, description, children, action
             {description}
           </DialogDescription>
         </DialogHeader>
-        <div tabIndex={0} role="region" aria-label="Inspected content" className="min-h-0 max-h-[50dvh] overflow-y-auto break-words p-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <div tabIndex={0} role="region" aria-label="Inspected content" className="min-h-0 max-h-[50dvh] overflow-y-auto break-words p-1 outline-none focus-visible:ring-2 focus-visible:ring-pw-accent">
           {children}
         </div>
         <DialogFooter className="shrink-0 gap-2">

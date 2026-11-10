@@ -31,20 +31,20 @@ function verdictStyle(verdict: VerifyVerdict): VerdictStyle {
     case "intact":
       return {
         icon: ShieldCheck,
-        className: "border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+        className: "border-pw-positive/50 bg-pw-positive/10 text-pw-positive",
         label: "Intact",
       };
     case "hash-only-ok":
       return {
         icon: ShieldQuestion,
-        className: "border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+        className: "border-pw-attention/50 bg-pw-attention/10 text-pw-attention",
         label: "Hash-only OK (light tier)",
       };
     case "broken":
     default:
       return {
         icon: ShieldAlert,
-        className: "border-destructive/50 bg-destructive/10 text-destructive",
+        className: "border-pw-danger/50 bg-pw-danger/10 text-pw-danger",
         label: "Broken",
       };
   }
@@ -56,7 +56,7 @@ function VerifyVerdictCard({ result }: { result: VerifyResponse }) {
   const failingLinks = (result.chain ?? []).filter((l) => !l.ok);
 
   return (
-    <div className={`space-y-2 rounded-md border p-3 text-sm ${style.className}`}>
+    <div className={`space-y-2 rounded-pw-control border p-3 text-sm ${style.className}`}>
       <div className="flex items-center gap-2 font-semibold">
         <Icon className="size-4 shrink-0" />
         {style.label}
@@ -89,7 +89,7 @@ function VerifyVerdictCard({ result }: { result: VerifyResponse }) {
               <Badge
                 key={link.seq}
                 variant={link.ok ? "outline" : "destructive"}
-                className={link.ok ? "border-emerald-500/50 text-emerald-700 dark:text-emerald-400" : ""}
+                className={link.ok ? "border-pw-positive/50 text-pw-positive" : ""}
               >
                 #{link.seq} {link.ok ? "ok" : "FAIL"}
               </Badge>
@@ -136,7 +136,7 @@ export function VerifyPanel({ sha256 }: { sha256: string | null | undefined }) {
         <Button size="sm" variant="outline" onClick={handleVerify} disabled={!sha256 || loading}>
           {loading ? "Verifying…" : "Verify"}
         </Button>
-        {!sha256 && <span className="text-xs text-muted-foreground">No sha256 recorded yet</span>}
+        {!sha256 && <span className="text-xs text-pw-text-muted">No sha256 recorded yet</span>}
       </div>
       {result && <VerifyVerdictCard result={result} />}
     </div>

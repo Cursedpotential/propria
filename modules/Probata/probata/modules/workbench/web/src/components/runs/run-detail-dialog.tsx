@@ -246,7 +246,7 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
           </DialogHeader>
 
           {!run ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+            <p className="py-8 text-center text-sm text-pw-text-muted">Loading…</p>
           ) : (
             <div className="space-y-4">
               {/* C2.6 requirement 3: prominent red banner at the TOP for a
@@ -255,14 +255,14 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                   only when an exception escaped the runner itself, rare)
                   in a monospace block with a copy button. */}
               {run.status === "failed" && (
-                <div className="space-y-2 rounded-md border-2 border-destructive bg-destructive/10 p-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
+                <div className="space-y-2 rounded-pw-control border-2 border-pw-danger bg-pw-danger/10 p-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-pw-danger">
                     <AlertTriangle className="size-4 shrink-0" />
                     {failedStage ? `Run failed at stage "${ingestStageLabel(failedStage.name)}"` : "Run failed"}
                   </div>
                   {failedStage?.content && (
                     <div className="relative">
-                      <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-destructive/30 bg-background p-2 pr-9 font-mono text-xs text-destructive">
+                      <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-pw-control border border-pw-danger/30 bg-pw-canvas p-2 pr-9 font-mono text-xs text-pw-danger">
                         {failedStage.content}
                       </pre>
                       <div className="absolute right-1 top-1">
@@ -272,8 +272,8 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
                   )}
                   {run.error && run.error !== failedStage?.content && (
                     <div className="relative">
-                      <p className="text-xs font-medium uppercase tracking-wide text-destructive/80">Run error</p>
-                      <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-destructive/30 bg-background p-2 pr-9 font-mono text-xs text-destructive">
+                      <p className="text-xs font-medium uppercase tracking-wide text-pw-danger/80">Run error</p>
+                      <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-pw-control border border-pw-danger/30 bg-pw-canvas p-2 pr-9 font-mono text-xs text-pw-danger">
                         {run.error}
                       </pre>
                       <div className="absolute right-1 top-6">
@@ -285,10 +285,10 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
               )}
 
               {abortConfirmOpen && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border-2 border-destructive bg-destructive/10 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-pw-control border-2 border-pw-danger bg-pw-danger/10 p-3">
                   <div>
-                    <p className="text-sm font-semibold text-destructive">Confirm run abort</p>
-                    <p className="text-xs text-muted-foreground">This stops the run at its next safe stage boundary and cannot be undone.</p>
+                    <p className="text-sm font-semibold text-pw-danger">Confirm run abort</p>
+                    <p className="text-xs text-pw-text-muted">This stops the run at its next safe stage boundary and cannot be undone.</p>
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => setAbortConfirmOpen(false)}>Cancel</Button>
@@ -298,10 +298,10 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
               )}
 
               {isGated && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-pw-control border border-pw-attention/50 bg-pw-attention/10 px-3 py-2">
                   <div className="flex items-center gap-2 text-sm">
-                    <Pause className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    <span className="font-medium text-amber-700 dark:text-amber-400">
+                    <Pause className="size-4 shrink-0 text-pw-attention" />
+                    <span className="font-medium text-pw-attention">
                       Paused at gate — next: {gatedStage ? ingestStageLabel(gatedStage.name) : "unknown stage"}
                     </span>
                   </div>
@@ -380,27 +380,27 @@ export function RunDetailDialog({ runId, open, onOpenChange, onNavigateToRun }: 
               <Separator />
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Run ID</span>
+                  <span className="text-pw-text-muted">Run ID</span>
                   <span className="truncate font-mono text-xs">{run.run_id}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">sha256</span>
+                  <span className="text-pw-text-muted">sha256</span>
                   <span className="truncate font-mono text-xs">{run.sha256}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Created</span>
+                  <span className="text-pw-text-muted">Created</span>
                   <span>{formatDate(run.created_at)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Updated</span>
+                  <span className="text-pw-text-muted">Updated</span>
                   <span>{formatDate(run.updated_at)}</span>
                 </div>
                 {run.parent_run_id && (
                   <div className="col-span-2 flex justify-between">
-                    <span className="text-muted-foreground">Retried from</span>
+                    <span className="text-pw-text-muted">Retried from</span>
                     <button
                       type="button"
-                      className="truncate font-mono text-xs underline underline-offset-2 hover:text-foreground disabled:no-underline disabled:opacity-60"
+                      className="truncate font-mono text-xs underline underline-offset-2 hover:text-pw-text-primary disabled:no-underline disabled:opacity-60"
                       onClick={() => onNavigateToRun?.(run.parent_run_id as string)}
                       disabled={!onNavigateToRun}
                       title={onNavigateToRun ? "Open the parent run" : run.parent_run_id}

@@ -117,14 +117,14 @@ export function RetainedGraphInspector({
       <p className="break-words text-sm">{selection.mapping?.extractor} · {selection.mapping?.lane ?? "Unmapped"} · Result {selection.result_version}</p>
       <p className="text-sm">These are source assertions. Repeated AI accounts do not establish independent corroboration.</p>
       <p aria-live="polite" className="text-sm">{page.loaded} shown on this page · {page.total} candidates · {page.remaining} remaining</p>
-      {(error || sourceError) && <p role="alert" className="break-words text-destructive">{error || sourceError}</p>}
+      {(error || sourceError) && <p role="alert" className="break-words text-pw-danger">{error || sourceError}</p>}
       {!onOpenSource && <p className="text-sm">{sourceUnavailableReason || "Exact source reader binding is unavailable."}</p>}
       <ul className="space-y-2" aria-label="Separate candidate accounts">
         {page.items.map((row) => {
           const candidate = row.candidate;
           if (candidate === null || typeof candidate !== "object" || Array.isArray(candidate) || row.status === "unsupported") {
             return (
-              <li key={row.id} className="min-w-0 space-y-2 border bg-card p-3 text-sm" data-candidate-id={row.id}>
+              <li key={row.id} className="min-w-0 space-y-2 border bg-pw-surface p-3 text-sm" data-candidate-id={row.id}>
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="secondary">{row.family}</Badge>
                   <Badge variant="outline">Unsupported candidate</Badge>
@@ -139,7 +139,7 @@ export function RetainedGraphInspector({
           }
           const supports = candidate.source_spans ?? candidate.mentions?.flatMap((mention) => mention.source_spans ?? []) ?? [];
           return (
-            <li key={row.id} className="min-w-0 space-y-2 border bg-card p-3 text-sm" data-candidate-id={row.id}>
+            <li key={row.id} className="min-w-0 space-y-2 border bg-pw-surface p-3 text-sm" data-candidate-id={row.id}>
               <div className="flex flex-wrap gap-2">
                 <Badge variant="secondary">{row.family}</Badge>
                 <Badge variant="outline">{row.status === "ready" ? "Unreviewed context" : row.status}</Badge>

@@ -105,10 +105,10 @@ export function parseCallRecords(records: ProfferGenericRecord[]): CallRow[] {
 }
 
 function directionMeta(row: CallRow) {
-  if (row.missed) return { label: "Missed", Icon: PhoneMissed, tone: "text-destructive" };
-  if (row.direction === "incoming") return { label: "Incoming", Icon: PhoneIncoming, tone: "text-emerald-600 dark:text-emerald-400" };
-  if (row.direction === "outgoing") return { label: "Outgoing", Icon: PhoneOutgoing, tone: "text-primary" };
-  return { label: "Call", Icon: Phone, tone: "text-muted-foreground" };
+  if (row.missed) return { label: "Missed", Icon: PhoneMissed, tone: "text-pw-danger" };
+  if (row.direction === "incoming") return { label: "Incoming", Icon: PhoneIncoming, tone: " text-pw-positive" };
+  if (row.direction === "outgoing") return { label: "Outgoing", Icon: PhoneOutgoing, tone: "text-pw-accent" };
+  return { label: "Call", Icon: Phone, tone: "text-pw-text-muted" };
 }
 
 interface CallsTableProps {
@@ -119,7 +119,7 @@ interface CallsTableProps {
 export function CallsTable({ rows }: CallsTableProps) {
   if (!rows.length) {
     return (
-      <div className="border p-6 text-center text-sm text-muted-foreground" data-testid="calls-table-empty">
+      <div className="border p-6 text-center text-sm text-pw-text-muted" data-testid="calls-table-empty">
         No call records are projected for this attempt.
       </div>
     );
@@ -132,16 +132,16 @@ export function CallsTable({ rows }: CallsTableProps) {
         return (
           <div
             key={row.recordId}
-            className="flex items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 shadow-sm"
+            className="flex items-center justify-between gap-3 rounded-pw-control border bg-pw-surface px-3 py-2.5 shadow-sm"
             data-testid="calls-table-row"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <div className={`shrink-0 rounded-full bg-muted p-2 ${tone}`}>
+              <div className={`shrink-0 rounded-full bg-pw-surface-tile p-2 ${tone}`}>
                 {row.missed ? <PhoneOff className="size-4" /> : row.direction === "unknown" ? <PhoneCall className="size-4" /> : <Icon className="size-4" />}
               </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{row.number}</p>
-                <p className="text-xs text-muted-foreground">Duration: {row.durationLabel}</p>
+                <p className="text-xs text-pw-text-muted">Duration: {row.durationLabel}</p>
                 <NumberIdentity value={row.number} context="a call" />
               </div>
             </div>
@@ -149,7 +149,7 @@ export function CallsTable({ rows }: CallsTableProps) {
               <Badge variant={row.missed ? "destructive" : "outline"} className="text-[11px]">
                 {label}{row.disposition !== "—" ? ` · ${row.disposition}` : ""}
               </Badge>
-              <p className="mt-1 text-xs text-muted-foreground">{row.whenLabel}</p>
+              <p className="mt-1 text-xs text-pw-text-muted">{row.whenLabel}</p>
             </div>
           </div>
         );

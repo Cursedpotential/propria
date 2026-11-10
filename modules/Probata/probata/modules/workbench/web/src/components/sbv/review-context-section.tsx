@@ -112,35 +112,35 @@ export function ReviewContextSection({
   return (
     <section aria-labelledby="review-context-heading" className="space-y-1.5" data-testid="review-actions-context">
       <header className="flex items-center justify-between gap-2">
-        <h3 id="review-context-heading" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Context &amp; metadata</h3>
+        <h3 id="review-context-heading" className="text-xs font-semibold uppercase tracking-wide text-pw-text-muted">Context &amp; metadata</h3>
         <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={loading || Boolean(error) || !observation} onClick={startEditing}>
           <PencilLine className="size-3.5" /> {current ? "Edit" : "Add context"}
         </Button>
       </header>
       {loading ? (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Reading this run&apos;s context…</p>
+        <p className="flex items-center gap-2 text-xs text-pw-text-muted"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Reading this run&apos;s context…</p>
       ) : error ? (
-        <p className="truncate text-xs text-muted-foreground" title={error}>Context read-back unavailable: {error}</p>
+        <p className="truncate text-xs text-pw-text-muted" title={error}>Context read-back unavailable: {error}</p>
       ) : current ? (
         <>
           <dl className="space-y-0.5 text-xs">
             {visibleSummary.map(([label, value]) => (
               <div key={label} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
-                <dt className="text-muted-foreground">{label}</dt>
+                <dt className="text-pw-text-muted">{label}</dt>
                 <dd className="line-clamp-2 break-words" title={value}>{value}</dd>
               </div>
             ))}
           </dl>
-          {summary.length > 5 && <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline" onClick={() => setShowAll((value) => !value)}>{showAll ? "Show less" : `Show all ${summary.length}`}</button>}
-          <p className="text-[11px] text-muted-foreground">Revision {current.revision} · {current.actor_username || "operator"} · {when(current.recorded_at)}</p>
+          {summary.length > 5 && <button type="button" className="text-[11px] text-pw-text-muted underline-offset-2 hover:underline" onClick={() => setShowAll((value) => !value)}>{showAll ? "Show less" : `Show all ${summary.length}`}</button>}
+          <p className="text-[11px] text-pw-text-muted">Revision {current.revision} · {current.actor_username || "operator"} · {when(current.recorded_at)}</p>
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">No context recorded for this run yet.</p>
+        <p className="text-xs text-pw-text-muted">No context recorded for this run yet.</p>
       )}
-      {blockedReason && <p className="text-[11px] text-muted-foreground">{blockedReason}</p>}
+      {blockedReason && <p className="text-[11px] text-pw-text-muted">{blockedReason}</p>}
       {saved && (
-        <div className="flex flex-wrap items-center gap-2 border-l-2 border-l-[#2f9d67] pl-2 text-xs">
-          <span className="font-semibold text-[#17794b] dark:text-[#72d9a1]">Saved as revision {saved.revision}</span>
+        <div className="flex flex-wrap items-center gap-2 border-l-2 border-l-pw-positive pl-2 text-xs">
+          <span className="font-semibold text-pw-positive">Saved as revision {saved.revision}</span>
           <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={refreshing || rerunPending} onClick={onRerunWithContext}>
             <RotateCcw className="size-3.5" /> Re-run with this context
           </Button>
@@ -155,16 +155,16 @@ export function ReviewContextSection({
               Your assertions about this source. Saving records a new revision with your identity; earlier revisions stay as they were.
             </DialogDescription>
           </DialogHeader>
-          <section className="rounded border p-3 text-xs" aria-label="Source context correction scope">
+          <section className="rounded-pw-control border p-3 text-xs" aria-label="Source context correction scope">
             <p className="break-all">Scope: request {runContext?.request_id} · source {snapshot.source_ref}. One new revision supersedes {current?.source_context_ref ?? "no prior context revision"} for the recorded observation.</p>
             <p className="mt-2">Historical normalized messages changed by this save: 0. Existing speaker labels, extraction results and approvals retain their versions. Re-run with this context is a separate new-version action.</p>
           </section>
           <SourceAssertionsFields value={form} onChange={update} className="mt-0" />
           <label className="grid gap-1.5 text-xs font-semibold">Why this change
-            <input className="h-9 border bg-background px-3 font-normal" value={reason} maxLength={4000} onChange={(event) => setReason(event.target.value)} />
+            <input className="h-9 border bg-pw-canvas px-3 font-normal" value={reason} maxLength={4000} onChange={(event) => setReason(event.target.value)} />
           </label>
-          {saveError && <p className="text-xs text-destructive" role="alert">{saveError}</p>}
-          <DialogFooter className="sticky bottom-0 border-t bg-background py-3">
+          {saveError && <p className="text-xs text-pw-danger" role="alert">{saveError}</p>}
+          <DialogFooter className="sticky bottom-0 border-t bg-pw-canvas py-3">
             <Button type="button" variant="outline" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="button" disabled={saving || !reason.trim()} onClick={() => void save()}>
               {saving && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />} Save revision

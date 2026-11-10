@@ -4,7 +4,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import ReadPage from "@/app/read/page";
-import { ThemeProvider } from "@/components/layout/theme-provider";
 import type { AiPackageReadBinding } from "@/components/packages/ai-context-package-workspace";
 import type { AiMasterPackage } from "@/lib/ai-master-reader-model";
 import type { ReopenedMasterRecords } from "@/lib/ai-master-reader-loader";
@@ -78,7 +77,7 @@ function Scenario(props: ScenarioProps) {
     const route = createRoute({ getParentRoute: () => root, path: "/read", component: () => <ReadPage resolveAiPackage={handle => handle === HANDLE ? binding : undefined} /> });
     return createRouter({ routeTree: root.addChildren([route]), history: createMemoryHistory({ initialEntries: [`/read?package=${HANDLE}&section=chunks&item=result%3Aexact&mode=LIVE`] }) });
   });
-  return <ThemeProvider><QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider></ThemeProvider>;
+  return <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>;
 }
 
 const meta = { title: "Packages/AI context page", component: Scenario, beforeEach: installApi, parameters: { layout: "fullscreen" } } satisfies Meta<typeof Scenario>;

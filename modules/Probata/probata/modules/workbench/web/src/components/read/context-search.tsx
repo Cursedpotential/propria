@@ -71,7 +71,7 @@ export function ContextSearch({
     ),
     enabled: Boolean(submitted), retry: false,
   });
-  return <section className="space-y-3 rounded-md border bg-card p-3" aria-label="Search content across sources">
+  return <section className="space-y-3 rounded-pw-control border bg-pw-surface p-3" aria-label="Search content across sources">
     <form className="space-y-3" role="search" onSubmit={(event) => {
       event.preventDefault();
       if (!draft.trim() || !legs.length) return;
@@ -81,13 +81,13 @@ export function ContextSearch({
     }}>
       <label className="block text-sm font-semibold" htmlFor="combined-search-query">Search content</label>
       <div className="flex gap-2">
-        <input id="combined-search-query" type="search" className="min-w-0 flex-1 rounded border bg-background px-3 py-2 text-sm"
+        <input id="combined-search-query" type="search" className="min-w-0 flex-1 rounded-pw-control border bg-pw-canvas px-3 py-2 text-sm"
           value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={2000} placeholder="Find a passage, topic, or phrase" />
         <Button disabled={!draft.trim() || !legs.length || query.isFetching} type="submit">{query.isFetching ? "Searching…" : "Search"}</Button>
         {submitted ? <Button type="button" variant="outline" onClick={() => { setSubmitted(null); setDraft(""); setPathPrefix(""); setSourceId(""); onSubmit?.("", { mode, legs, pathPrefix: "", sourceId: "" }); }}>Clear</Button> : null}
       </div>
       <div className="flex flex-wrap items-center gap-4 text-xs">
-        <label>Match <select className="ml-2 rounded border bg-background px-2 py-1" value={mode} onChange={(event) => setMode(event.target.value as RetrievalMode)}>
+        <label>Match <select className="ml-2 rounded-pw-control border bg-pw-canvas px-2 py-1" value={mode} onChange={(event) => setMode(event.target.value as RetrievalMode)}>
           <option value="hybrid">Words and meaning</option><option value="keyword">Full text</option><option value="vector">Meaning</option>
         </select></label>
         {families.map((family) => <label className="flex items-center gap-1.5" key={family.id}>
@@ -97,23 +97,23 @@ export function ContextSearch({
           {family.label}
         </label>)}
       </div>
-      <details className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+      <details className="rounded-pw-control border border-pw-border-subtle/70 bg-pw-surface-tile/20 px-3 py-2">
         <summary className="cursor-pointer text-xs font-medium">Advanced search · exact source filters</summary>
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 text-xs text-pw-text-muted">
           Source and path filters narrow Super Index before results are ranked. Clear both to search other sources together.
         </p>
         <div className="mt-2 grid gap-2 md:grid-cols-2">
-          <label className="space-y-1 text-xs text-muted-foreground">
+          <label className="space-y-1 text-xs text-pw-text-muted">
             <span className="block">Vault path prefix</span>
-            <input className="h-9 w-full rounded border bg-background px-2 text-sm text-foreground"
+            <input className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-sm text-pw-text-primary"
               value={pathPrefix} onChange={(event) => {
                 setPathPrefix(event.target.value);
                 if (event.target.value.trim()) setLegs(["casebible"]);
               }} placeholder="source-packages/" />
           </label>
-          <label className="space-y-1 text-xs text-muted-foreground">
+          <label className="space-y-1 text-xs text-pw-text-muted">
             <span className="block">Exact source ID</span>
-            <input className="h-9 w-full rounded border bg-background px-2 text-sm text-foreground"
+            <input className="h-9 w-full rounded-pw-control border bg-pw-canvas px-2 text-sm text-pw-text-primary"
               value={sourceId} onChange={(event) => {
                 setSourceId(event.target.value);
                 if (event.target.value.trim()) setLegs(["casebible"]);
@@ -125,8 +125,8 @@ export function ContextSearch({
     {submitted && query.isPending ? <Loading /> : null}
     {submitted && query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : null}
     {submitted && query.data ? <div className="space-y-3" aria-live="polite">
-      <p className="text-xs text-muted-foreground">{query.data.items.length} ranked results for “{submitted.text}”</p>
-      {query.data.legs.filter((leg) => leg.status === "failed").map((leg) => <p className="text-sm text-amber-700 dark:text-amber-300" role="status" key={leg.name}>
+      <p className="text-xs text-pw-text-muted">{query.data.items.length} ranked results for “{submitted.text}”</p>
+      {query.data.legs.filter((leg) => leg.status === "failed").map((leg) => <p className="text-sm text-pw-attention" role="status" key={leg.name}>
         {families.find((family) => family.id === leg.name)?.label ?? leg.name}: {leg.error === "timeout" ? "search timed out" : leg.error === "unsupported_mode" ? "this matching mode is not available" : "search could not complete"}.
       </p>)}
       {!query.data.items.length && query.data.status !== "failed" ? <p className="text-sm">No matches in the indexes that answered.</p> : null}
@@ -166,9 +166,9 @@ function SearchHit({ hit, query }: { hit: RetrievalHit; query: string }) {
   const kind = locator.source_kind || locator.record_type || locator.content_type || "type not supplied by index";
   const origin = hit.origin_system || hit.citation.origin_system || locator.origin_system || hit.legs.join(", ") || "origin not supplied";
   const excerpt = searchExcerpt(hit.text);
-  return <li className="space-y-2 rounded border p-3">
+  return <li className="space-y-2 rounded-pw-control border p-3">
     <p className="text-sm font-semibold">{title}</p>
-    <p className="text-xs text-muted-foreground">{kind} · Indexed match from {origin} · {hit.citation.source_version_ids.length} recorded source version(s)</p>
+    <p className="text-xs text-pw-text-muted">{kind} · Indexed match from {origin} · {hit.citation.source_version_ids.length} recorded source version(s)</p>
     <p className="line-clamp-5 whitespace-pre-wrap break-words text-sm leading-relaxed">{excerpt}</p>
     <details className="text-sm">
       <summary className="cursor-pointer underline underline-offset-4">Details: complete indexed passage</summary>
@@ -177,12 +177,12 @@ function SearchHit({ hit, query }: { hit: RetrievalHit; query: string }) {
     <div className="flex flex-wrap gap-3">{links.map((source) =>
       <AppLink className="text-sm underline underline-offset-4" key={source.id}
         href={source.href}>Read {source.name}</AppLink>)}</div>
-    {target.native && !links.length ? <p className="text-xs text-muted-foreground">This indexed passage has no verified human-source reader reference. Its excerpt and source coordinates remain available.</p> : null}
+    {target.native && !links.length ? <p className="text-xs text-pw-text-muted">This indexed passage has no verified human-source reader reference. Its excerpt and source coordinates remain available.</p> : null}
     {hit.location?.href.startsWith("/sources?") ? <AppLink className="inline-block text-sm underline underline-offset-4"
       href={hit.location.href}>Locate original file</AppLink> : null}
-    {hit.navigation?.status === "unavailable" ? <p className="text-xs text-muted-foreground">The source lookup could not complete.</p> : null}
+    {hit.navigation?.status === "unavailable" ? <p className="text-xs text-pw-text-muted">The source lookup could not complete.</p> : null}
     {!target.native && hit.citation.source_id && hit.citation.document_id ? <SearchRelationships sourceId={hit.citation.source_id} documentId={hit.citation.document_id} /> : null}
-    <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Source details</summary>
+    <details className="text-xs text-pw-text-muted"><summary className="cursor-pointer">Source details</summary>
       <dl className="mt-2 space-y-1 break-all">
         {Object.entries(locator).map(([key, value]) => <div key={key}><dt className="font-semibold">{key.replaceAll("_", " ")}</dt><dd>{value}</dd></div>)}
         {hit.citation.source_version_ids.map((version) => <div key={version}><dt>Source version</dt><dd>{version}</dd></div>)}

@@ -85,56 +85,56 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
   return <div className="space-y-4 p-4 lg:p-5" data-testid="unit-workspace">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <AppLink className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground" href={readHref(effectiveParams, {
+        <AppLink className="inline-flex items-center gap-1 text-xs text-pw-text-muted hover:text-pw-text-primary" href={readHref(effectiveParams, {
           source: null, thread: null, around: null, unit_member: null, unit_q: null, unit_view: null, unit_folder: null,
         })}><ArrowLeft className="size-3.5" /> Back to library</AppLink>
-        <h1 className="mt-2 flex items-center gap-2 text-lg font-semibold"><Layers className="size-5 text-primary" />
+        <h1 className="mt-2 flex items-center gap-2 text-lg font-semibold"><Layers className="size-5 text-pw-accent" />
           {detail.members[0]?.source.format === "Facebook" ? "Messaging workspace" : "Source workspace"}
         </h1>
-        <p className="mt-1 break-all text-xs text-muted-foreground">{detail.root}</p>
+        <p className="mt-1 break-all text-xs text-pw-text-muted">{detail.root}</p>
       </div>
-      <p className="text-xs text-muted-foreground">{detail.members.length} registered parts · {detail.message_count.toLocaleString()} messages in selected generations</p>
+      <p className="text-xs text-pw-text-muted">{detail.members.length} registered parts · {detail.message_count.toLocaleString()} messages in selected generations</p>
     </header>
 
     <div className="grid items-start gap-4 lg:grid-cols-[12.5rem_minmax(0,1fr)] 2xl:grid-cols-[13rem_minmax(0,1fr)_21rem]">
       <nav className="min-w-0 space-y-3" aria-label="Unit members">
-        <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="overflow-hidden rounded-pw-inset border bg-pw-surface">
           <div className="border-b p-3"><h2 className="text-xs font-semibold">Normalized conversation parts</h2>
-            <p className="mt-1 text-[11px] text-muted-foreground">{detail.membership_basis === "registered_facebook_folder" ? "Facebook conversation folder" : "Recorded export"}</p>
+            <p className="mt-1 text-[11px] text-pw-text-muted">{detail.membership_basis === "registered_facebook_folder" ? "Facebook conversation folder" : "Recorded export"}</p>
           </div>
           <div className="flex gap-1 overflow-x-auto p-2 lg:max-h-[38dvh] lg:flex-col lg:overflow-y-auto">
-            <button type="button" aria-pressed={!memberId} className={`shrink-0 rounded px-3 py-2 text-left text-xs ${!memberId ? "bg-primary/15 font-semibold" : "hover:bg-accent"}`}
+            <button type="button" aria-pressed={!memberId} className={`shrink-0 rounded-pw-control px-3 py-2 text-left text-xs ${!memberId ? "bg-pw-accent-fill/15 font-semibold" : "hover:bg-pw-surface-hover"}`}
               onClick={() => show({ unit_member: null })}>All registered parts</button>
             {detail.members.map((item) => <button key={item.source.id} type="button" aria-pressed={memberId === item.source.id}
-              className={`shrink-0 rounded p-2 text-left text-xs ${memberId === item.source.id ? "bg-primary/15 font-semibold" : "hover:bg-accent"}`}
+              className={`shrink-0 rounded-pw-control p-2 text-left text-xs ${memberId === item.source.id ? "bg-pw-accent-fill/15 font-semibold" : "hover:bg-pw-surface-hover"}`}
               onClick={() => show({ unit_member: item.source.id })}>
-              <span className="flex items-center gap-2"><FileJson className="size-4 shrink-0 text-muted-foreground" /><span className="break-all">{item.source.file_name}</span></span>
-              <span className="mt-1 block pl-6 text-[10px] text-muted-foreground">{item.messages.toLocaleString()} messages</span>
+              <span className="flex items-center gap-2"><FileJson className="size-4 shrink-0 text-pw-text-muted" /><span className="break-all">{item.source.file_name}</span></span>
+              <span className="mt-1 block pl-6 text-[10px] text-pw-text-muted">{item.messages.toLocaleString()} messages</span>
             </button>)}
           </div>
           {detail.membership_basis !== "registered_facebook_folder" && detail.extraction_targets.length > 1 ? <label className="block border-t p-3 text-xs">
             Conversation
-            <select aria-label="Conversation within this unit" className="mt-2 w-full rounded border bg-background p-2" value={threadId ?? ""}
+            <select aria-label="Conversation within this unit" className="mt-2 w-full rounded-pw-control border bg-pw-canvas p-2" value={threadId ?? ""}
               onChange={(event) => show({ thread: event.target.value || null })}>
               <option value="">All conversations in unit</option>
               {detail.extraction_targets.map((target) => <option key={target.thread_id} value={target.thread_id}>{target.label}</option>)}
             </select>
           </label> : null}
-          <details className="border-t p-3 text-[11px] text-muted-foreground"><summary className="cursor-pointer">Normalized coverage</summary>
+          <details className="border-t p-3 text-[11px] text-pw-text-muted"><summary className="cursor-pointer">Normalized coverage</summary>
             <p className="mt-2">{detail.coverage}</p><p className="mt-2">Original files are listed separately below, including files without normalized records.</p>
           </details>
         </div>
         {view !== "media" ? <UnitOriginalFiles sourceId={sourceId} folder={folder} onFolder={(next) => show({ unit_folder: next || null })} compact />
-          : <p className="px-2 text-[11px] text-muted-foreground">Original folders and media are open in the working area. Your unit and message selection are retained.</p>}
+          : <p className="px-2 text-[11px] text-pw-text-muted">Original folders and media are open in the working area. Your unit and message selection are retained.</p>}
       </nav>
 
-      <section className="min-w-0 overflow-hidden rounded-lg border bg-card" aria-label="Selected unit content">
+      <section className="min-w-0 overflow-hidden rounded-pw-inset border bg-pw-surface" aria-label="Selected unit content">
         <form className="flex items-center gap-2 border-b p-3" role="search" onSubmit={(event) => {
           event.preventDefault();
           const query = String(new FormData(event.currentTarget).get("unit_search") ?? "").trim();
           show({ unit_q: query || null, unit_view: null });
         }}>
-          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Search className="size-4 shrink-0 text-pw-text-muted" aria-hidden="true" />
           <Input key={appliedQuery} name="unit_search" type="search" defaultValue={appliedQuery} maxLength={200}
             aria-label={member ? "Search selected member" : "Search entire unit"} placeholder={member ? `Search ${member.source.file_name}` : "Search all messages in this unit"} className="min-w-0 border-0 shadow-none" />
           <Button type="submit" size="sm">Find</Button>
@@ -142,7 +142,7 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
         </form>
         <div className="flex gap-1 overflow-x-auto border-b px-2 py-1" aria-label="Source representations">
           {VIEWS.map((item) => <button key={item.id} type="button" aria-pressed={view === item.id}
-            className={`shrink-0 border-b-2 px-3 py-2 text-xs ${view === item.id ? "border-primary font-semibold" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={`shrink-0 border-b-2 px-3 py-2 text-xs ${view === item.id ? "border-pw-accent font-semibold" : "border-transparent text-pw-text-muted hover:text-pw-text-primary"}`}
             onClick={() => show({ unit_view: item.id === "reader" ? null : item.id })}>{item.label}</button>)}
         </div>
         <div className="max-h-[68dvh] min-h-80 overflow-auto">
@@ -153,22 +153,22 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
               const row = toMessageRow(message, message.attribution?.record_ordinal ?? index);
               row.direction = message.attribution?.direction === "sent" ? "out" : message.attribution?.direction === "received" ? "in" : "unknown";
               return <article key={message.id} className="group" id={`unit-message-${message.id}`}>
-                {index === 0 || formatDate(message.at) !== formatDate(rows[index - 1].at) ? <p className="py-2 text-center text-[11px] text-muted-foreground">{formatDate(message.at)}</p> : null}
+                {index === 0 || formatDate(message.at) !== formatDate(rows[index - 1].at) ? <p className="py-2 text-center text-[11px] text-pw-text-muted">{formatDate(message.at)}</p> : null}
                 <MessageBubble row={row} previewHandle={message.attribution?.preview_handle ?? ""} mode={mode} showSenderLabel highlighted={message.id === selectedId}
                   attachmentsContent={<UnitMessageAssets items={message.attachment_items} count={message.attachments} status={message.attachment_read_status} />} />
-                <div className={`mt-1 flex items-center gap-2 text-[10px] text-muted-foreground ${message.outgoing ? "justify-end" : ""}`}>
-                  <span>{message.source.file_name}</span><button className="rounded px-1 py-1 underline underline-offset-2 focus-visible:ring-2" onClick={() => openMessage(message)}>Inspect record</button>
+                <div className={`mt-1 flex items-center gap-2 text-[10px] text-pw-text-muted ${message.outgoing ? "justify-end" : ""}`}>
+                  <span>{message.source.file_name}</span><button className="rounded-pw-control px-1 py-1 underline underline-offset-2 focus-visible:ring-2" onClick={() => openMessage(message)}>Inspect record</button>
                 </div>
               </article>;
             })}
             {!rows.length && !messages.isPending && !messages.isError ? <Empty>{appliedQuery ? "No matching normalized messages in this scope." : "No normalized messages were returned for these registered generations."}</Empty> : null}
           </div> : null}
           {view === "records" ? <div className="space-y-2 p-3" aria-label="PostgreSQL normalized records">
-            <p className="mb-3 text-xs text-muted-foreground">Actual stored rows. Open a record to see every normalized field and its source coordinates.</p>
-            {rows.map((message) => <button type="button" key={message.id} onClick={() => openMessage(message)} className={`block w-full rounded border p-3 text-left ${selectedId === message.id ? "border-primary bg-primary/5" : "hover:bg-accent"}`}>
+            <p className="mb-3 text-xs text-pw-text-muted">Actual stored rows. Open a record to see every normalized field and its source coordinates.</p>
+            {rows.map((message) => <button type="button" key={message.id} onClick={() => openMessage(message)} className={`block w-full rounded-pw-control border p-3 text-left ${selectedId === message.id ? "border-pw-accent bg-pw-accent-fill/5" : "hover:bg-pw-surface-hover"}`}>
               <span className="block text-xs font-medium">{message.sender.label} · {message.at ?? "Timestamp unknown"}</span>
               <span className="mt-1 block break-words text-xs">{message.body.slice(0, 220) || "Record without text"}</span>
-              <span className="mt-2 block break-all font-mono text-[10px] text-muted-foreground">{message.source.file_name} · #{message.attribution?.record_ordinal} · {message.id}</span>
+              <span className="mt-2 block break-all font-mono text-[10px] text-pw-text-muted">{message.source.file_name} · #{message.attribution?.record_ordinal} · {message.id}</span>
             </button>)}
           </div> : null}
           {view === "media" ? <div className="space-y-4 p-3">
@@ -177,16 +177,16 @@ export function UnitWorkspace({ sourceId, threadId, params }: {
             <UnitOriginalFiles sourceId={sourceId} folder={folder} onFolder={(next) => show({ unit_folder: next || null })} />
           </div> : null}
           {view === "extractions" ? <div className="space-y-4 p-3">
-            <p className="text-xs text-muted-foreground">Existing extraction controls apply to each recorded conversation below. They do not yet pin a whole-unit extraction to this viewing generation set.</p>
+            <p className="text-xs text-pw-text-muted">Existing extraction controls apply to each recorded conversation below. They do not yet pin a whole-unit extraction to this viewing generation set.</p>
             {mode === "LIVE" ? <SelectableConversations items={items} placement="desktop" /> : null}
             {currentThreads.map((target) => <UnitExtraction key={target.thread_id} threadId={target.thread_id} label={target.label}
               params={effectiveParams} onRun={mode === "LIVE" ? () => setExtractThread(target.thread_id) : undefined} />)}
-            {!currentThreads.length ? <p className="text-xs text-muted-foreground">No normalized message conversations are registered in this selection.</p> : null}
-            <p className="text-[11px] text-muted-foreground">Targets cover the resolved unit membership, independently of message pagination. Choosing an extractor applies to that whole conversation, not just text-search matches.</p>
+            {!currentThreads.length ? <p className="text-xs text-pw-text-muted">No normalized message conversations are registered in this selection.</p> : null}
+            <p className="text-[11px] text-pw-text-muted">Targets cover the resolved unit membership, independently of message pagination. Choosing an extractor applies to that whole conversation, not just text-search matches.</p>
           </div> : null}
           {view === "history" ? <div className="space-y-3 p-3">
-            <p className="text-xs text-muted-foreground">{detail.generation_policy}</p>
-            {detail.members.map((item) => <details key={item.source.id} className="rounded border p-3"><summary className="cursor-pointer text-sm font-medium">{item.source.file_name}</summary>
+            <p className="text-xs text-pw-text-muted">{detail.generation_policy}</p>
+            {detail.members.map((item) => <details key={item.source.id} className="rounded-pw-control border p-3"><summary className="cursor-pointer text-sm font-medium">{item.source.file_name}</summary>
               {item.versions.map((version) => <dl key={version.source_version_id} className="mt-3 space-y-1 break-all text-xs">
                 <dt className="font-semibold">Selected source version</dt><dd>{version.source_version_id}</dd>
                 <dt className="font-semibold">Normalization generation</dt><dd>{version.generation_id ?? "Not created"}</dd>
@@ -215,7 +215,7 @@ function MemberHistory({ sourceId }: { sourceId: string }) {
   });
   return <div className="mt-3"><Button variant="outline" size="sm" onClick={() => setOpened((value) => !value)}>{opened ? "Hide retained history" : "Show all retained versions"}</Button>
     {opened ? <>{history.isError ? <ErrorBox error={history.error} onRetry={() => void history.refetch()} /> : null}
-      {history.data?.pages.flatMap((page) => page.items).map((version) => <p key={version.source_version_id} className="mt-2 break-all text-[11px] text-muted-foreground">v{version.version_ordinal} · {version.source_version_id} · {version.normalized} extracted · {version.published ? "published" : "not published"}</p>)}
+      {history.data?.pages.flatMap((page) => page.items).map((version) => <p key={version.source_version_id} className="mt-2 break-all text-[11px] text-pw-text-muted">v{version.version_ordinal} · {version.source_version_id} · {version.normalized} extracted · {version.published ? "published" : "not published"}</p>)}
       {history.hasNextPage ? <Button className="mt-2" size="sm" variant="ghost" onClick={() => void history.fetchNextPage()}>More history</Button> : null}</> : null}
   </div>;
 }
@@ -228,7 +228,7 @@ function UnitExtraction({ threadId, label, params, onRun }: {
   threadId: string; label: string; params: URLSearchParams; onRun?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  return <details className="rounded border p-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
+  return <details className="rounded-pw-control border p-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer text-sm font-medium">{label}</summary>
     {open ? <>{onRun ? <Button className="my-3" size="sm" variant="outline" onClick={onRun}>Available extractors</Button> : null}
       <ReadContext threadId={threadId} params={params} /></> : null}

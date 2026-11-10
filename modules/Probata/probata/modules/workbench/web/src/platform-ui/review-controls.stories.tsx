@@ -20,8 +20,8 @@ function ReviewControlsSpecimen({ resultState = "ready" }: {
   const [retryRequested, setRetryRequested] = useState(false);
   const sourceRef = useRef<HTMLElement>(null);
   return (
-    <main className="min-h-screen bg-background p-2 font-sans sm:p-6">
-      <p className="mx-auto mb-3 max-w-5xl text-sm text-muted-foreground">
+    <main className="min-h-screen bg-pw-canvas p-2 font-sans sm:p-6">
+      <p className="mx-auto mb-3 max-w-5xl text-sm text-pw-text-muted">
         Component specimen · synthetic content · selections are not saved
       </p>
       <ReviewReadingSurface
@@ -42,12 +42,12 @@ function ReviewControlsSpecimen({ resultState = "ready" }: {
           <ReviewSelection label="Hindsight" checked={hindsight} onCheckedChange={setHindsight} />
           <ReviewSelection label="Evidence candidate" checked={false} onCheckedChange={() => {}}
             disabledReason="AI conversations and their derivatives remain context." />
-          <p role="status" className="basis-full pb-2 text-sm text-muted-foreground">
+          <p role="status" className="basis-full pb-2 text-sm text-pw-text-muted">
             {selected ? "1 source selected" : "No sources selected"} · {hindsight ? "Hindsight checked" : "Hindsight unchecked"} · not saved
           </p>
         </>}>
         <ReviewResultTabs label="Source and extraction results" value={tab} onValueChange={setTab} tabs={[
-          { id: "source", label: "Source", content: <article ref={sourceRef} tabIndex={-1} aria-label="Conversation" className="max-w-prose space-y-6 text-base leading-6 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          { id: "source", label: "Source", content: <article ref={sourceRef} tabIndex={-1} aria-label="Conversation" className="max-w-prose space-y-6 text-base leading-6 outline-none focus-visible:ring-2 focus-visible:ring-pw-accent">
             <div><h3 className="mb-2 font-semibold">You · Turn 1</h3><p>We discussed planting herbs next Saturday, but the date depends on when the soil arrives. Keep both possibilities in the notes.</p></div>
             <div><h3 className="mb-2 font-semibold">Assistant · Turn 2</h3><p>The plan is provisional. Keep “next Saturday” as stated until the conversation date and delivery date are available.</p></div>
           </article> },

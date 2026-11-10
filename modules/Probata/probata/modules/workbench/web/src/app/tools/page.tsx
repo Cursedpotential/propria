@@ -9,12 +9,12 @@ export default function ToolsPage() {
       <header className="border-b pb-5">
         <p className="platform-kicker">Source actions and catalog</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Tools</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-pw-text-muted">
           Run an approved source-file action with its verified hash, or browse the governed tool catalog.
         </p>
       </header>
       <SourcePinnedAction />
-      <details className="border bg-card p-4">
+      <details className="border bg-pw-surface p-4">
         <summary className="cursor-pointer text-sm font-semibold">Browse published tools</summary>
         <div className="mt-4"><ToolExplorer /></div>
       </details>

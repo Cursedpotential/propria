@@ -50,11 +50,11 @@ export function RunReportPanel({
   };
 
   return (
-    <section className="space-y-3 rounded-md border p-3">
+    <section className="space-y-3 rounded-pw-control border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold">Durable run report</p>
-          <p className="text-xs text-muted-foreground">Schema {report.schema_version} · original outcomes are never overwritten</p>
+          <p className="text-xs text-pw-text-muted">Schema {report.schema_version} · original outcomes are never overwritten</p>
         </div>
         <div className="flex flex-wrap gap-1">
           <Badge variant="default">{summary.passed} ran successfully</Badge>
@@ -65,16 +65,16 @@ export function RunReportPanel({
 
       {reviewStages.length > 0 && (
         <div className="space-y-1.5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Needs review</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-pw-text-muted">Needs review</p>
           {reviewStages.map((stage) => (
             <button
               type="button"
               key={stage.seq}
               onClick={() => setSelectedSeq(stage.seq)}
-              className={`block w-full rounded border p-2 text-left text-xs ${selectedSeq === stage.seq ? "border-primary bg-primary/5" : ""}`}
+              className={`block w-full rounded-pw-control border p-2 text-left text-xs ${selectedSeq === stage.seq ? "border-pw-accent bg-pw-accent-fill/5" : ""}`}
             >
               <span className="font-semibold">{stage.seq}. {ingestStageLabel(stage.name)} — {stage.status}</span>
-              <span className="mt-0.5 block text-muted-foreground">
+              <span className="mt-0.5 block text-pw-text-muted">
                 {stage.reason.code || "unspecified"}: {stage.reason.detail || "No detail recorded"}
               </span>
             </button>
@@ -112,7 +112,7 @@ export function RunReportPanel({
           <summary className="cursor-pointer text-xs font-medium">Review history ({report.data.review_actions.length})</summary>
           <div className="mt-2 space-y-1">
             {report.data.review_actions.map((action) => (
-              <div key={action.action_id} className="rounded border p-2 text-xs">
+              <div key={action.action_id} className="rounded-pw-control border p-2 text-xs">
                 <span className="font-semibold">{action.action_type}</span>
                 {action.stage_seq ? ` · stage ${action.stage_seq}` : " · whole run"} — {action.reason}
               </div>

@@ -240,7 +240,7 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
       </div>}
 
       {matterContext && (
-        <aside className="rounded-md border border-blue-300 bg-blue-50 p-3 text-sm text-blue-950">
+        <aside className="rounded-pw-control border border-pw-accent/40 bg-pw-accent/10 p-3 text-sm text-pw-accent">
           <strong>Matter-bound knowledge projection.</strong> Searches are prefiltered to partition <code>{activePartition}</code> before vector ranking.
         </aside>
       )}
@@ -265,9 +265,9 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
               {matterContext ? (
                 <div className="space-y-1">
                   <Label>Knowledge scope</Label>
-                  <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                  <div className="rounded-pw-control border bg-pw-surface-tile/40 px-3 py-2 text-sm">
                     <span className="font-medium">{matterContext.matter.title}</span>
-                    <span className="block font-mono text-xs text-muted-foreground">partition: {activePartition}</span>
+                    <span className="block font-mono text-xs text-pw-text-muted">partition: {activePartition}</span>
                   </div>
                 </div>
               ) : <div className="space-y-1">
@@ -278,7 +278,7 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                 <Label htmlFor="knowledge-lane">Knowledge lane</Label>
                 <select
                   id="knowledge-lane"
-                  className="h-9 w-full rounded-md border border-input bg-muted px-3 text-sm"
+                  className="h-9 w-full rounded-pw-control border border-pw-border-control bg-pw-surface-tile px-3 text-sm"
                   value={EVIDENCE_SEARCH_LANE}
                   disabled
                 >
@@ -302,12 +302,12 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
             {loading && searchHits.length === 0 ? (
               <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
             ) : searchCount === null ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">Search the selected case to inspect grounded knowledge.</p>
+              <p className="py-10 text-center text-sm text-pw-text-muted">Search the selected case to inspect grounded knowledge.</p>
             ) : searchHits.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">No matching knowledge found.</p>
+              <p className="py-10 text-center text-sm text-pw-text-muted">No matching knowledge found.</p>
             ) : (
               <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-pw-text-muted">
                   {searchCount} result{searchCount === 1 ? "" : "s"}
                   {searchScope && ` · scope ${searchScope.partitionKey} / ${searchScope.lane}`}
                 </p>
@@ -316,10 +316,10 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                     ? sourceRefForHit(hit, searchScope.lane, searchScope.partitionKey)
                     : null;
                   return (
-                    <article key={hit.id || `${hit.content_id}-${index}`} className="rounded-lg border p-4">
+                    <article key={hit.id || `${hit.content_id}-${index}`} className="rounded-pw-inset border p-4">
                       <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          <BookOpen className="h-4 w-4 text-muted-foreground" />
+                          <BookOpen className="h-4 w-4 text-pw-text-muted" />
                           <span className="font-medium">{hit.name || hit.content_origin || "Knowledge result"}</span>
                           {hit.reranking_score !== null && hit.reranking_score !== undefined && <Badge variant="secondary">score {hit.reranking_score.toFixed(3)}</Badge>}
                           {metadataBadges(hit.meta_data)}
@@ -386,7 +386,7 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                 <select
                   id="sources-lane"
                   required
-                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                  className="h-9 w-full rounded-pw-control border border-pw-border-control bg-transparent px-3 text-sm"
                   value={catalogLane}
                   onChange={(event) => {
                     setCatalogLane(event.target.value);
@@ -410,9 +410,9 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
             {loading && contents.length === 0 ? (
               <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>
             ) : contents.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">No knowledge sources found.</p>
+              <p className="py-10 text-center text-sm text-pw-text-muted">No knowledge sources found.</p>
             ) : (
-              <div className="divide-y rounded-lg border">
+              <div className="divide-y rounded-pw-inset border">
                 {contents.map((row) => (
                   <div key={row.id} className="space-y-2 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -425,7 +425,7 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                         <Eye className="size-4" aria-hidden="true" /> Inspect source
                       </Button>
                     </div>
-                    {row.description && <p className="text-sm text-muted-foreground">{row.description}</p>}
+                    {row.description && <p className="text-sm text-pw-text-muted">{row.description}</p>}
                     <div className="flex flex-wrap gap-2">
                       {metadataBadges(row.metadata)}
                       {row.metadata?.parser_id !== undefined && row.metadata.parser_id !== null && <Badge variant="secondary">parser: {String(row.metadata.parser_id)}</Badge>}
@@ -434,7 +434,7 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
                       {row.metadata?.chunk_count !== undefined && <Badge variant="outline">{String(row.metadata.chunk_count)} derived chunks</Badge>}
                     </div>
                     {row.metadata?.source_sha256 !== undefined && row.metadata.source_sha256 !== null && (
-                      <p className="break-all font-mono text-xs text-muted-foreground">
+                      <p className="break-all font-mono text-xs text-pw-text-muted">
                         SHA-256 {String(row.metadata.source_sha256)}
                       </p>
                     )}
@@ -443,7 +443,7 @@ export function KnowledgeBrowser({ matterContext }: KnowledgeBrowserProps = {}) 
               </div>
             )}
             <div className="flex items-center justify-between">
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-pw-text-muted">
                 {contentTotal ? `${contentOffset + 1}–${Math.min(contentOffset + PAGE_SIZE, contentTotal)} of ${contentTotal}` : "0 sources"}
               </span>
               <div className="flex gap-2">

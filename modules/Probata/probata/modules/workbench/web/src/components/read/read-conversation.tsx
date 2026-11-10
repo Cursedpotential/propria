@@ -110,19 +110,19 @@ function ConversationWindow({ threadId, around, params }: { threadId: string; ar
   const results = humanMessages && params.get("message_view") === "results";
   return (
     <section className="grid min-w-0 items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_22rem]" aria-label="Conversation reader">
-      <div className="min-w-0 rounded-lg border border-border bg-card">
-        <header className="space-y-2 border-b border-border p-4">
+      <div className="min-w-0 rounded-pw-inset border border-pw-border-subtle bg-pw-surface">
+        <header className="space-y-2 border-b border-pw-border-subtle p-4">
           <h2 className="break-words text-lg font-semibold">{conversationTitle(thread?.participants ?? messages.map((message) => message.sender), head.source.format, head.source.file_name)}</h2>
-          <p className="break-words text-sm text-muted-foreground">{[head.source.file_name, head.source.format, head.source.device, head.source.owner_name].filter(Boolean).join(" · ")}</p>
+          <p className="break-words text-sm text-pw-text-muted">{[head.source.file_name, head.source.format, head.source.device, head.source.owner_name].filter(Boolean).join(" · ")}</p>
           <AppLink href={readHref(readingParams, { around: null })} className="inline-block text-sm underline underline-offset-4">Browse this source’s conversations</AppLink>
-          {params.get("source") && params.get("source") !== head.source.id ? <p className="text-sm text-amber-700 dark:text-amber-300">This thread belongs to the source shown here. The source selection in the URL differs; use the link above to align it.</p> : null}
+          {params.get("source") && params.get("source") !== head.source.id ? <p className="text-sm text-pw-attention">This thread belongs to the source shown here. The source selection in the URL differs; use the link above to align it.</p> : null}
           {humanMessages && <div role="group" aria-label="Message display" className="flex flex-wrap gap-2">
             <Button asChild variant={results ? "outline" : "secondary"}><AppLink href={readHref(readingParams, { message_view: null })} aria-current={!results ? "page" : undefined}>Conversation</AppLink></Button>
             <Button asChild variant={results ? "secondary" : "outline"}><AppLink href={readHref(readingParams, { message_view: "results" })} aria-current={results ? "page" : undefined}>Results</AppLink></Button>
           </div>}
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">Source and conversation details</summary>
-            <dl className="mt-2 space-y-1 break-all text-xs text-muted-foreground">
+            <dl className="mt-2 space-y-1 break-all text-xs text-pw-text-muted">
               <dt className="font-semibold">Source ID</dt><dd>{head.source.id}</dd>
               <dt className="font-semibold">Thread ID</dt><dd>{threadId}</dd>
               <dt className="font-semibold">Original conversation key</dt><dd>{head.conversation}</dd>
@@ -138,17 +138,17 @@ function ConversationWindow({ threadId, around, params }: { threadId: string; ar
         {query.isError ? <ErrorBox error={query.error} onRetry={() => void query.refetch()} /> : null}
         {around && !focusLoaded ? <p className="p-4 text-sm" role="status">The requested message is outside this loaded window. Reopen its link to return to it.</p> : null}
         {query.hasPreviousPage ? <LoadMore onClick={() => loadPage("before")} loading={query.isFetching} label="Load earlier messages" />
-          : <p className="p-3 text-center text-xs text-muted-foreground">Start of this conversation</p>}
+          : <p className="p-3 text-center text-xs text-pw-text-muted">Start of this conversation</p>}
         {!messages.length ? <Empty>No message content is available for this conversation.</Empty> : null}
         {results ? <ReadMessageResults pages={[{ ...head, items: messages }]} threadId={threadId} params={readingParams} /> : <div className="space-y-3 p-3" aria-label="Messages">
           {messages.map((message, index) => (
             <article key={message.id} id={`read-message-${message.id}`} tabIndex={-1} aria-label={`Message from ${message.sender.label}`}>
-              {index === 0 || formatDate(message.at) !== formatDate(messages[index - 1].at) ? <p className="py-2 text-center text-xs text-muted-foreground">{formatDate(message.at)}</p> : null}
+              {index === 0 || formatDate(message.at) !== formatDate(messages[index - 1].at) ? <p className="py-2 text-center text-xs text-pw-text-muted">{formatDate(message.at)}</p> : null}
               <p className="px-2 text-xs font-medium">Speaker: {message.sender.label} · {message.attribution?.direction ?? "direction unknown"} relative to source account/device</p>
               <MessageBubble row={toMessageRow(message)} previewHandle="" mode="LIVE" showSenderLabel highlighted={message.id === around} />
               <ReadAttribution message={message} />
-              {!message.body.trim() && message.attachments === 0 ? <p className={`mt-1 px-2 text-xs text-muted-foreground ${message.outgoing ? "text-right" : ""}`}>No text in this record</p> : null}
-              <details className="mt-1 px-2 text-xs text-muted-foreground">
+              {!message.body.trim() && message.attachments === 0 ? <p className={`mt-1 px-2 text-xs text-pw-text-muted ${message.outgoing ? "text-right" : ""}`}>No text in this record</p> : null}
+              <details className="mt-1 px-2 text-xs text-pw-text-muted">
                 <summary className="cursor-pointer">Citation and message details</summary>
                 <dl className="mt-2 space-y-1 break-all">
                   <dt className="font-semibold">Original record ID</dt><dd>{message.id}</dd>
@@ -163,7 +163,7 @@ function ConversationWindow({ threadId, around, params }: { threadId: string; ar
           ))}
         </div>}
         {query.hasNextPage ? <LoadMore onClick={() => loadPage("after")} loading={query.isFetching} label="Load newer messages" />
-          : <p className="p-3 text-center text-xs text-muted-foreground">End of this conversation</p>}
+          : <p className="p-3 text-center text-xs text-pw-text-muted">End of this conversation</p>}
         {around ? <div className="p-4"><Button asChild variant="outline"><AppLink href={readHref(readingParams, { around: null })}>Jump to latest messages</AppLink></Button></div> : null}
       </div>
       <ReadContext threadId={threadId} params={readingParams} />

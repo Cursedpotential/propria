@@ -57,7 +57,7 @@ export function MetadataFieldTable({
   const [draftReason, setDraftReason] = useState("");
   const [openHistory, setOpenHistory] = useState<Set<string>>(new Set());
 
-  if (!rows.length) return <p className="px-3 py-2 text-xs text-muted-foreground">No fields recorded.</p>;
+  if (!rows.length) return <p className="px-3 py-2 text-xs text-pw-text-muted">No fields recorded.</p>;
 
   const startEdit = (row: FieldRow, current: MetadataCorrection | undefined) => {
     onDirtyChange?.(true);
@@ -89,10 +89,10 @@ export function MetadataFieldTable({
         const showHistory = openHistory.has(row.fieldKey);
         return (
           <div key={row.fieldKey} className="grid gap-1 px-3 py-1.5 text-xs md:grid-cols-[minmax(10rem,18rem)_minmax(0,1fr)_auto]" data-field-key={row.fieldKey}>
-            <dt className="break-all font-mono text-[10px] text-muted-foreground">{row.label}</dt>
+            <dt className="break-all font-mono text-[10px] text-pw-text-muted">{row.label}</dt>
             <dd className="min-w-0 space-y-1">
               <p className="flex flex-wrap items-start gap-1.5">
-                <span className={active ? "break-all text-muted-foreground" : "break-all"} title={valueTitle}>{formatValue(row.value)}</span>
+                <span className={active ? "break-all text-pw-text-muted" : "break-all"} title={valueTitle}>{formatValue(row.value)}</span>
                 {conflict && <SmallFlag title={conflict}>sidecar disagrees</SmallFlag>}
               </p>
               {active && (
@@ -102,7 +102,7 @@ export function MetadataFieldTable({
                 </p>
               )}
               {isEditing && (
-                <div className="grid gap-1.5 border-l-2 border-primary pl-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="grid gap-1.5 border-l-2 border-pw-accent pl-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <Input aria-label={`Corrected value for ${row.label}`} className="h-7 text-xs" value={draftValue} onChange={(event) => setDraftValue(event.target.value)} />
                   <Input aria-label="Reason for the correction" className="h-7 text-xs" placeholder="Why (required)" value={draftReason} onChange={(event) => setDraftReason(event.target.value)} maxLength={4000} />
                   <span className="flex gap-1">
@@ -119,7 +119,7 @@ export function MetadataFieldTable({
                 </div>
               )}
               {showHistory && history.length > 0 && (
-                <ol className="space-y-0.5 border-l pl-2 text-[10px] text-muted-foreground" aria-label={`Correction history for ${row.label}`}>
+                <ol className="space-y-0.5 border-l pl-2 text-[10px] text-pw-text-muted" aria-label={`Correction history for ${row.label}`}>
                   {history.map((item) => (
                     <li key={item.correction_ref}>
                       r{item.revision} · {item.action === "retract" ? "withdrawn" : formatValue(item.corrected_value)} · {item.change_reason} · {item.actor_username} · {formatWhen(item.recorded_at)}

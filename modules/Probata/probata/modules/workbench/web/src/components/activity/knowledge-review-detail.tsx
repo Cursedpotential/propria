@@ -82,15 +82,15 @@ export function KnowledgeReviewDetail({ reviewRef }: { reviewRef: string }) {
   }
   return (
     <div className="space-y-3 border-t pt-4" aria-label="Knowledge review decision">
-      {query.isPending?<p role="status" className="text-xs text-muted-foreground">Loading source references…</p>:null}
-      {query.isError?<p role="alert" className="text-xs text-destructive">{query.error.message}</p>:null}
+      {query.isPending?<p role="status" className="text-xs text-pw-text-muted">Loading source references…</p>:null}
+      {query.isError?<p role="alert" className="text-xs text-pw-danger">{query.error.message}</p>:null}
       {query.data?<>
         <h3 className="text-sm font-semibold">{query.data.summary}</h3>
-        <p className="break-all text-xs text-muted-foreground">
+        <p className="break-all text-xs text-pw-text-muted">
           {query.data.kind.replaceAll("_"," ")} · {query.data.severity} · {query.data.status} · version {query.data.case_version}
         </p>
         <p className="text-xs font-medium">Original source IDs and expected revisions</p>
-        <ul className="max-h-44 space-y-1 overflow-auto rounded border p-2 text-xs">
+        <ul className="max-h-44 space-y-1 overflow-auto rounded-pw-control border p-2 text-xs">
           {query.data.source_revisions.map(item=><li key={item.ref+item.revision} className="break-all">
             <code>{item.ref}</code> · revision {item.revision}
           </li>)}
@@ -98,25 +98,25 @@ export function KnowledgeReviewDetail({ reviewRef }: { reviewRef: string }) {
         {["queued","deferred"].includes(query.data.status)?<>
           <label htmlFor="knowledge-review-choice" className="block text-xs font-medium">Decision</label>
           <select id="knowledge-review-choice" value={choice} onChange={e=>setChoice(e.target.value as Choice)}
-            className="w-full max-w-lg rounded border bg-background px-2 py-2 text-sm">
+            className="w-full max-w-lg rounded-pw-control border bg-pw-canvas px-2 py-2 text-sm">
             <option value="defer">Defer for more investigation</option>
             <option value="reject">Reject the proposed action</option>
             <option value="approve_plan">Approve proposed action (native writer still required)</option>
           </select>
           <label htmlFor="knowledge-review-reason" className="block text-xs font-medium">Reason</label>
           <textarea id="knowledge-review-reason" value={reason} onChange={e=>setReason(e.target.value)}
-            rows={2} maxLength={2000} className="w-full max-w-2xl rounded border bg-background px-3 py-2 text-sm"
+            rows={2} maxLength={2000} className="w-full max-w-2xl rounded-pw-control border bg-pw-canvas px-3 py-2 text-sm"
             placeholder="Why is this decision correct? Include any necessary correction."/>
           <button type="button" disabled={pending||reason.trim().length<2}
-            onClick={()=>void decide()} className="rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50">
+            onClick={()=>void decide()} className="rounded-pw-control border px-3 py-2 text-xs font-semibold disabled:opacity-50">
             {pending?"Recording…":"Record owner decision"}
           </button>
-        </>:<p className="text-xs text-muted-foreground">
+        </>:<p className="text-xs text-pw-text-muted">
           Final disposition: {query.data.final_disposition||"recorded"}. Check the native writer receipt before claiming a memory was changed.
         </p>}
       </>:null}
-      {feedback?<p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{feedback}</p>:null}
-      {error?<p role="alert" className="text-xs text-destructive">{error}</p>:null}
+      {feedback?<p role="status" className="text-xs text-pw-positive">{feedback}</p>:null}
+      {error?<p role="alert" className="text-xs text-pw-danger">{error}</p>:null}
     </div>
   );
 }

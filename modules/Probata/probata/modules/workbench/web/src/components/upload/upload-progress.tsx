@@ -21,11 +21,11 @@ interface UploadProgressProps {
 function StatusIcon({ status }: { status: UploadItemStatus }) {
   switch (status) {
     case "uploading":
-      return <Loader2 className="h-4 w-4 animate-spin text-primary" />;
+      return <Loader2 className="h-4 w-4 animate-spin text-pw-accent" />;
     case "complete":
-      return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+      return <CheckCircle2 className="h-4 w-4 text-pw-positive" />;
     case "error":
-      return <XCircle className="h-4 w-4 text-destructive" />;
+      return <XCircle className="h-4 w-4 text-pw-danger" />;
   }
 }
 
@@ -37,14 +37,14 @@ export function UploadProgress({ items }: UploadProgressProps) {
       {items.map((item) => (
         <div
           key={item.id}
-          className="flex items-center gap-3 rounded-lg border p-3"
+          className="flex items-center gap-3 rounded-pw-inset border p-3"
         >
-          <FileIcon className="h-8 w-8 shrink-0 text-muted-foreground" />
+          <FileIcon className="h-8 w-8 shrink-0 text-pw-text-muted" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium truncate">{item.file.name}</p>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-pw-text-muted">
                   {humanizeBytes(item.file.size)}
                 </span>
                 <StatusIcon status={item.status} />
@@ -54,7 +54,7 @@ export function UploadProgress({ items }: UploadProgressProps) {
               <Progress value={item.progress} className="mt-2 h-1.5" />
             )}
             {item.error && (
-              <p className="text-xs text-destructive mt-1">{item.error}</p>
+              <p className="text-xs text-pw-danger mt-1">{item.error}</p>
             )}
           </div>
         </div>

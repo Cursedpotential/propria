@@ -63,10 +63,10 @@ function PartyEditor({ label, parties, disabled, onChange }: {
   };
   return (
     <div className="space-y-1">
-      <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</Label>
+      <Label className="text-[10px] uppercase tracking-wide text-pw-text-muted">{label}</Label>
       <div className="flex flex-wrap gap-1">
         {parties.map((party) => (
-          <span key={party.label} className="inline-flex items-center gap-1 border bg-accent/40 px-1.5 py-0.5 text-[11px]">
+          <span key={party.label} className="inline-flex items-center gap-1 border bg-pw-surface-hover/40 px-1.5 py-0.5 text-[11px]">
             {party.label}
             <button type="button" disabled={disabled} aria-label={`Remove ${party.label}`} onClick={() => onChange(parties.filter((item) => item.label !== party.label))}>
               <X className="size-3" />
@@ -144,15 +144,15 @@ export function ContextReviewPanel({ previewHandle, mode, messageId }: { preview
         {current && <SmallFlag tone="info" title={`${current.change_reason} · ${current.actor_username}`}>revision {current.revision}</SmallFlag>}
         {query.isError && <SmallFlag title={query.error instanceof Error ? query.error.message : undefined}>review unavailable</SmallFlag>}
         {error && <SmallFlag title={error}>not saved</SmallFlag>}
-        {query.isPending && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="Loading review" />}
+        {query.isPending && <Loader2 className="size-3.5 animate-spin text-pw-text-muted" aria-label="Loading review" />}
       </header>
 
       <PartyEditor label="To" parties={value.addressed_to} disabled={disabled} onChange={(parties) => edit({ addressed_to: parties })} />
       <PartyEditor label="About" parties={value.about} disabled={disabled} onChange={(parties) => edit({ about: parties })} />
 
       <div className="space-y-1">
-        <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">About the child</Label>
-        <div className="inline-flex rounded-md border p-0.5" role="group" aria-label="About the child">
+        <Label className="text-[10px] uppercase tracking-wide text-pw-text-muted">About the child</Label>
+        <div className="inline-flex rounded-pw-control border p-0.5" role="group" aria-label="About the child">
           {CHILD_CHOICES.map((choice) => (
             <Button
               key={choice.value}
@@ -161,7 +161,7 @@ export function ContextReviewPanel({ previewHandle, mode, messageId }: { preview
               variant="ghost"
               disabled={disabled}
               aria-pressed={value.about_child === choice.value}
-              className={cn("h-6 px-2 text-xs", value.about_child === choice.value && "bg-accent text-accent-foreground")}
+              className={cn("h-6 px-2 text-xs", value.about_child === choice.value && "bg-pw-surface-hover text-pw-text-primary")}
               onClick={() => edit({ about_child: value.about_child === choice.value ? null : choice.value })}
             >
               {choice.label}
@@ -190,11 +190,11 @@ export function ContextReviewPanel({ previewHandle, mode, messageId }: { preview
           {pending === "flag" && <Loader2 className="size-3.5 animate-spin" />}
         </label>
         <Input className="h-7 text-xs" value={flagNote} disabled={disabled} maxLength={4000} placeholder="What you know now (optional, saved with the next flag change)" onChange={(event) => setFlagNote(event.target.value)} aria-label="Foreshadowing note" />
-        {flag?.note && <p className="text-[10px] text-muted-foreground">Saved note: {flag.note}</p>}
+        {flag?.note && <p className="text-[10px] text-pw-text-muted">Saved note: {flag.note}</p>}
       </div>
 
       {query.data && query.data.reviews.length > 1 && (
-        <details className="text-[10px] text-muted-foreground">
+        <details className="text-[10px] text-pw-text-muted">
           <summary className="cursor-pointer">History ({query.data.reviews.length} revisions)</summary>
           <ol className="mt-1 space-y-0.5">
             {query.data.reviews.map((item) => (
