@@ -149,6 +149,37 @@ Providers offered (each a row; the owner switches on the ones he wants):
 | TomTom | hosted | 20,000 + 20,000/month | restricted |
 | Esri, Stadia, Mapbox, Amazon, Azure, Jawg | hosted | see the list | restricted or forbidden |
 
+**Where each provider's data comes from (owner asked, 2026-11-10).** Two providers that read the same
+map are not two independent checks, so every provider row records its **data family**, and a
+verify or tie-break step prefers a provider from a different family than the answer it checks. Where a
+response names its own source, that per-answer source is stored too (Geoapify returns
+`properties.datasource.sourcename`, e.g. `openstreetmap`; Pelias, Stadia and Geocode Earth return a
+`source` such as `osm`, `oa`, `wof`, `gn`). Families as known on 2026-11-10, to be confirmed against
+each provider's own documentation before a row is marked confirmed:
+- OpenStreetMap: Nominatim, Photon, Jawg, Maptoolkit; mostly OSM: Geoapify, MapTiler, OpenCage.
+- OSM + OpenAddresses + Who's on First + GeoNames: Pelias, Stadia.
+- Own proprietary map: Google, HERE, TomTom.
+- Mixed or bought in: Radar ("open and commercial datasets", no named list found), Esri, Mapbox,
+  Amazon Location (HERE and Esri underneath), Azure Maps (TomTom data since 2019 per Microsoft and
+  TomTom; current geocoding sources not confirmed).
+
+**Old enrichment data in PostgreSQL `traceiq` (read-only look, 2026-11-10 04:55).** To be brought in
+as provider results, each row keeping its source file:
+- `geo.legacy_radar_cache`: 49,250 Radar rows from 901 source files (38,588 distinct), the largest
+  `lite/radar_geocode_cache.db` (18,968 rows) and two copies of `geocoding_cache (1).json` (5,902
+  each).
+- `src.radar_api_batch`: 8,958 raw Radar responses, 5,688 distinct coordinates, 896 batch files, all
+  called 2025-07-12.
+- `src.radar_csv`: 4,760 coordinates with review columns (good/bad/questionable match, manually
+  verified, custom label), all unset.
+- `src.google_place_cache`: 643 places, the same count as `geo_place`.
+- `geo.provider`: 8 providers (Radar, Geoapify, HERE, Google, geodata; road-snap Mapbox, OSRM,
+  Valhalla switched off), 10 logged calls. Credentials stay where they are.
+- `ref.known_place`: 3 rows, all test rows ("smoke test place", "Test Place", "LatLng Place"), so
+  there are no real known-place labels to bring across (G5).
+How many of these coordinates are not already in `geo_radar` (6,136) is measured when they are
+loaded.
+
 Self-hosting cost: Nominatim needs its own PostgreSQL; Photon and Pelias each need Elasticsearch
 (new infrastructure, which the platform has avoided so far). Each is a new Coolify service on
 ovh-files on `/` (164 GB free; `/data` is 85 % full), sized and timed on the server before any
