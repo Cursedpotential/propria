@@ -1,8 +1,9 @@
 /** Shared Geo Data colours and types, kept apart from the map so the map (and MapLibre) stays in its own lazy chunk.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10.
  */
-export type GeoSelection = { kind: "visit" | "path" | "point" | "home" | "location"; id: string } | null;
-export interface GeoLayers { visits: boolean; paths: boolean; points: boolean; homes: boolean; heat: boolean }
+export type GeoSelection = { kind: "visit" | "activity" | "path" | "point" | "home" | "location"; id: string } | null;
+export interface GeoLayers { visits: boolean; activities: boolean; paths: boolean; points: boolean; homes: boolean; heat: boolean }
+export const ACTIVITY_COLOR = "#7FE0D0";
 export type Basemap = "carto-dark" | "carto-light";
 
 export const TYPE_COLORS: Record<string, string> = {

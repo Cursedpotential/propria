@@ -10,11 +10,11 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import {
   geoErrorText, useGeoEvents, useGeoHomes, useGeoLocationChoices, useGeoLocations, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
-  type GeoEvent, type GeoLocationStat, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
+  type GeoActivity, type GeoEvent, type GeoLocationStat, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
 } from "@/lib/geo-client";
 import { SummaryFields, SummaryState } from "../workspace-summary";
 import { GeoGrid, type GeoColumn } from "./geo-grid";
-import { ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
+import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
 import { GeoScopeBar } from "./geo-scope-bar";
 import { defaultScope, describeScope, scopeFromParams, scopeToParams, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
 import "./geo.css";
@@ -42,6 +42,15 @@ const visitColumns: GeoColumn<GeoQueryRow>[] = [
   { id: "map", title: "Maps link", width: 100, value: () => "Open map", link: v => v.map_link },
 ];
 const yes = (v?: boolean | null) => v ? "yes" : "";
+const activityColumns: GeoColumn<GeoActivity>[] = [
+  { id: "start", title: "Start (ET)", width: 160, value: a => a.start_et }, { id: "end", title: "End (ET)", width: 160, value: a => a.end_et },
+  { id: "dur", title: "Duration", width: 90, value: a => a.duration_hm }, { id: "type", title: "Type", width: 150, value: a => a.type ?? a.raw_type },
+  { id: "mi", title: "Miles", width: 70, value: a => a.distance_mi },
+  { id: "fplace", title: "From place", width: 170, value: a => a.start_place_name }, { id: "faddr", title: "From address", width: 250, grow: 1, value: a => a.start_address },
+  { id: "tplace", title: "To place", width: 170, value: a => a.end_place_name }, { id: "taddr", title: "To address", width: 250, grow: 1, value: a => a.end_address },
+  { id: "pts", title: "Route points", width: 100, value: a => a.route_points }, { id: "night", title: "Overnight", width: 85, value: a => yes(a.overnight) },
+  { id: "fmap", title: "From map", width: 95, value: () => "Open map", link: a => a.start_map_link }, { id: "tmap", title: "To map", width: 95, value: () => "Open map", link: a => a.end_map_link },
+];
 const pathColumns: GeoColumn<GeoPath>[] = [
   { id: "code", title: "ID", width: 150, value: p => p.code }, { id: "start", title: "Start (ET)", width: 160, value: p => p.start_et },
   { id: "end", title: "End (ET)", width: 160, value: p => p.end_et }, { id: "dur", title: "Duration", width: 90, value: p => p.duration_hm },
@@ -72,8 +81,10 @@ const eventColumns: GeoColumn<GeoEvent>[] = [
   { id: "pts", title: "Points", width: 70, value: e => e.points }, { id: "twins", title: "Twin points", width: 95, value: e => e.twin_points },
   { id: "flips", title: "Flip points", width: 90, value: e => e.flip_points }, { id: "noisep", title: "Noise points", width: 100, value: e => e.noise_points },
 ];
-type Detail = "visits" | "paths" | "points" | "events";
-const DETAILS: Array<[Detail, string]> = [["visits", "Visits"], ["paths", "Paths"], ["points", "Points"], ["events", "All events"]];
+type Detail = "visits" | "activities" | "paths" | "points" | "events";
+type EventKind = GeoEvent["kind"];
+const EVENT_KINDS: Array<[EventKind, string]> = [["visit", "visits"], ["activity", "activities"], ["path", "paths"], ["gap", "gaps"]];
+const DETAILS: Array<[Detail, string]> = [["visits", "Visits"], ["activities", "Activities"], ["paths", "Paths"], ["points", "Points"], ["events", "All events"]];
 
 type PlaceRow = { id: string; loc_key: string; visits: number; total_hm: string; overnights: number; late_nights: number; address?: string | null; google_place_name?: string | null; map_link?: string | null };
 const placeColumns: GeoColumn<PlaceRow>[] = [
@@ -101,7 +112,7 @@ const locationColumns: GeoColumn<GeoLocationStat>[] = [
 ];
 
 /** Inspector for the selected record: every label, both links, method notes. */
-function Inspector({ selection, visits, paths, points }: { selection: GeoSelection; visits: GeoQueryRow[]; paths: GeoPath[]; points: GeoPoint[] }) {
+function Inspector({ selection, visits, activities, paths, points }: { selection: GeoSelection; visits: GeoQueryRow[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[] }) {
   if (!selection) return <p className="pw-summary-description">Select a visit, path or point on the map or in the table.</p>;
   if (selection.kind === "visit") {
     const v = visits.find(row => row.id === selection.id);
@@ -112,6 +123,14 @@ function Inspector({ selection, visits, paths, points }: { selection: GeoSelecti
       ["Overnight", v.overnight ? "yes" : "no"], ["Late night", v.late ? "yes" : "no"],
       ["At home", v.at_home ? `yes (${v.home_address})` : v.home_address ? `no — ${v.home_distance_mi} mi from ${v.home_address}` : "no home in effect"],
       ["Method", "Source-supplied visit (Google Timeline); not inferred"], ["Record", v.id]]} />;
+  }
+  if (selection.kind === "activity") {
+    const a = activities.find(row => row.id === selection.id);
+    if (!a) return <p className="pw-summary-description">That activity is outside the loaded window.</p>;
+    return <SummaryFields fields={[["Activity", `${a.start_et} – ${a.end_et} ET`], ["Duration", a.duration_hm], ["Type (Google)", a.type ?? a.raw_type], ["Miles", has(a.distance_mi) ? String(a.distance_mi) : "—"],
+      ["From", a.start_address ?? a.start_place_name ?? "—"], ["From map", link("Open in Google Maps", a.start_map_link)],
+      ["To", a.end_address ?? a.end_place_name ?? "—"], ["To map", link("Open in Google Maps", a.end_map_link)],
+      ["Note", "Drawn as a straight line between its two ends; Google gives no route for an activity."], ["Record", a.id]]} />;
   }
   if (selection.kind === "path") {
     const p = paths.find(row => row.id === selection.id);
@@ -132,7 +151,8 @@ function Inspector({ selection, visits, paths, points }: { selection: GeoSelecti
 
 /** The map tab: the scope's visits, plus paths and points when the window is short enough to draw them. */
 function MapTab({ sha, scope, rows, error }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown }) {
-  const [layers, setLayers] = useState<GeoLayers>({ visits: true, paths: true, points: false, homes: true, heat: false });
+  const [layers, setLayers] = useState<GeoLayers>({ visits: true, activities: false, paths: true, points: false, homes: true, heat: false });
+  const [kinds, setKinds] = useState<Record<EventKind, boolean>>({ visit: true, activity: true, path: true, gap: true });
   const [basemap, setBasemap] = useState<Basemap>("carto-dark");
   const [playback, setPlayback] = useState(false);
   const [selection, setSelection] = useState<GeoSelection>(null);
@@ -142,6 +162,8 @@ function MapTab({ sha, scope, rows, error }: { sha: string; scope: ScopeState; r
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
   const paths = useGeoWindow<GeoPath>(sha, "paths", from, to, 2000, short && (layers.paths || playback));
   const points = useGeoWindow<GeoPoint>(sha, "points", from, to, 5000, short && (layers.points || layers.heat || detail === "points"));
+  const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 2000, short && (layers.activities || detail === "activities"));
+  const allActivities = useMemo(() => activities.data?.rows ?? [], [activities.data]);
   const events = useGeoEvents(sha, from, to, 5000, short && detail === "events");
   const allPaths = useMemo(() => paths.data?.rows ?? [], [paths.data]);
   const allPoints = useMemo(() => points.data?.rows ?? [], [points.data]);
@@ -156,10 +178,11 @@ function MapTab({ sha, scope, rows, error }: { sha: string; scope: ScopeState; r
   const visits: GeoVisit[] = useMemo(() => rows.map(r => ({ ...r, level0: true, visit_probability: null, place_probability: null, google_address: null, radar_match: null, radar_request_m: null, radar_answer_m: null })), [rows]);
   const counts = (label: string, w?: GeoWindow<unknown>) => !short ? `${label}: off for windows over ${MAX_TRACK_DAYS} days` : w ? `${label}: ${w.rows.length.toLocaleString()}${w.truncated ? ` of ${w.total_in_window.toLocaleString()} (cut at ${w.limit})` : ""}` : `${label}: …`;
   const toggle = (key: keyof GeoLayers) => setLayers(current => ({ ...current, [key]: !current[key] }));
-  const readError = error || paths.error || points.error || homes.error || events.error;
+  const readError = error || paths.error || points.error || homes.error || events.error || activities.error;
+  const shownEvents = useMemo(() => (events.data ?? []).filter(e => kinds[e.kind]), [events.data, kinds]);
   return <div className="pw-geo-maptab">
     <div className="pw-geo-controls" role="group" aria-label="Map layers">
-      {(["visits", "paths", "points", "homes", "heat"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} />{key === "heat" ? "heatmap" : key}</label>)}
+      {(["visits", "activities", "paths", "points", "homes", "heat"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} />{key === "heat" ? "heatmap" : key}</label>)}
       <label className="pw-geo-check"><input type="checkbox" checked={hideNoise} onChange={() => setHideNoise(!hideNoise)} />hide noise ({noiseCount.toLocaleString()})</label>
       <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => setPlayback(!playback)} />play by day</label>
       <label>Basemap <select value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Carto dark</option><option value="carto-light">Carto light</option></select></label>
@@ -168,15 +191,15 @@ function MapTab({ sha, scope, rows, error }: { sha: string; scope: ScopeState; r
     {readError ? <SummaryState title="Geo read failed" error>{geoErrorText(readError)}</SummaryState> : null}
     <div className="pw-geo-split">
       <Suspense fallback={<div className="pw-geo-map"><p className="pw-geo-map-state">Loading map…</p></div>}>
-        <GeoMap visits={visits} paths={short ? shownPaths : []} points={short ? shownPoints : []} homes={homes.data ?? []} locations={[]}
+        <GeoMap visits={visits} activities={short && layers.activities ? allActivities : []} paths={short ? shownPaths : []} points={short ? shownPoints : []} homes={homes.data ?? []} locations={[]}
           layers={layers} basemap={basemap} selected={selection} focus={null} onSelect={setSelection} playback={playback && short} />
       </Suspense>
       <aside className="pw-geo-inspector" aria-label="Selected record">
         <h3>Selected</h3>
-        <Inspector selection={selection} visits={rows} paths={allPaths} points={allPoints} />
+        <Inspector selection={selection} visits={rows} activities={allActivities} paths={allPaths} points={allPoints} />
         <h3>Legend</h3>
         <ul className="pw-geo-legend">{Object.entries(TYPE_COLORS).map(([type, color]) => <li key={type}><i style={{ background: color }} />{type}</li>)}
-          <li><i className="pw-geo-ring" />overnight visit (white ring)</li><li><i className="pw-geo-home" />home base</li></ul>
+          <li><i className="pw-geo-line" style={{ background: ACTIVITY_COLOR }} />activity (dashed, start to end)</li><li><i className="pw-geo-ring" />overnight visit (white ring)</li><li><i className="pw-geo-home" />home base</li></ul>
         <ul className="pw-geo-legend">{Object.entries(ALIGNMENT_COLORS).map(([kind, color]) => <li key={kind}><i className="pw-geo-line" style={{ background: color }} />path: {kind.replace("_", " ")}</li>)}</ul>
       </aside>
     </div>
@@ -186,11 +209,18 @@ function MapTab({ sha, scope, rows, error }: { sha: string; scope: ScopeState; r
     {detail !== "visits" && !short ? <p className="pw-summary-description">Paths, points and the events table load for windows of {MAX_TRACK_DAYS} days or less.</p> : null}
     {detail === "visits" && <GeoGrid label="visits in scope" fileName={`visits-${scope.start}-${scope.end}.csv`} rows={rows} columns={visitColumns}
       selectedId={selection?.kind === "visit" ? selection.id : null} onSelect={row => setSelection({ kind: "visit", id: row.id })} />}
+    {detail === "activities" && short && <GeoGrid label="activities in this window" fileName={`activities-${scope.start}-${scope.end}.csv`} rows={allActivities} columns={activityColumns}
+      selectedId={selection?.kind === "activity" ? selection.id : null} onSelect={row => setSelection({ kind: "activity", id: row.id })} />}
     {detail === "paths" && short && <GeoGrid label="paths in this window" fileName={`paths-${scope.start}-${scope.end}.csv`} rows={allPaths} columns={pathColumns}
       selectedId={selection?.kind === "path" ? selection.id : null} onSelect={row => setSelection({ kind: "path", id: row.id })} />}
     {detail === "points" && short && <GeoGrid label={hideNoise ? "points in this window (noise hidden)" : "points in this window"} fileName={`points-${scope.start}-${scope.end}.csv`} rows={shownPoints} columns={pointColumns}
       selectedId={selection?.kind === "point" ? selection.id : null} onSelect={row => setSelection({ kind: "point", id: row.id })} />}
-    {detail === "events" && short && <GeoGrid label="all events in this window, in time order" fileName={`events-${scope.start}-${scope.end}.csv`} rows={events.data ?? []} columns={eventColumns} />}
+    {detail === "events" && short && <>
+      <div className="pw-geo-controls" role="group" aria-label="Kinds of event shown">Show
+        {EVENT_KINDS.map(([kind, label]) => <label key={kind} className="pw-geo-check"><input type="checkbox" checked={kinds[kind]} onChange={() => setKinds(current => ({ ...current, [kind]: !current[kind] }))} />{label}</label>)}
+      </div>
+      <GeoGrid label="events in this window, in time order" fileName={`events-${scope.start}-${scope.end}.csv`} rows={shownEvents} columns={eventColumns} />
+    </>}
   </div>;
 }
 

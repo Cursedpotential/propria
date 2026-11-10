@@ -8,8 +8,8 @@
  * MapLibre layers because the plugins act on MapLibre layers, not deck.gl.
  */
 import { useEffect, useRef, useState } from "react";
-import type { GeoHome, GeoLocationStat, GeoPath, GeoPoint, GeoVisit } from "@/lib/geo-client";
-import { ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
+import type { GeoHome, GeoLocationStat, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
+import { ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection, ACTIVITY_COLOR } from "./geo-colors";
 
 type MapLib = typeof import("maplibre-gl");
 type MLMap = import("maplibre-gl").Map;
@@ -28,6 +28,11 @@ function visitFeatures(visits: GeoVisit[]) {
   return fc(visits.map(v => ({ type: "Feature", geometry: { type: "Point", coordinates: [v.lng, v.lat] },
     properties: { id: v.id, kind: "visit", type: v.type ?? "UNKNOWN", day: v.start_et.slice(0, 10), overnight: v.overnight,
       label: v.google_place_name || v.place_name || v.address || "", start: v.start_et } })));
+}
+function activityFeatures(activities: GeoActivity[]) {
+  return fc(activities.filter(a => a.start && a.end).map(a => ({ type: "Feature",
+    geometry: { type: "LineString", coordinates: [a.start as [number, number], a.end as [number, number]] },
+    properties: { id: a.id, kind: "activity", day: a.start_et.slice(0, 10), start: a.start_et, type: a.type ?? a.raw_type } })));
 }
 function pathFeatures(paths: GeoPath[]) {
   return fc(paths.filter(p => p.points.length > 0).map(p => ({ type: "Feature",
@@ -58,6 +63,7 @@ const matchColor = (property: string, colors: Record<string, string>, fallback: 
 function addData(map: MLMap) {
   map.addSource("geo-paths", { type: "geojson", data: fc([]) });
   map.addSource("geo-points", { type: "geojson", data: fc([]) });
+  map.addSource("geo-activities", { type: "geojson", data: fc([]) });
   map.addSource("geo-visits", { type: "geojson", data: fc([]), cluster: true, clusterRadius: 28, clusterMaxZoom: 18 });
   map.addSource("geo-visits-flat", { type: "geojson", data: fc([]) });
   map.addSource("geo-homes", { type: "geojson", data: fc([]) });
@@ -65,6 +71,9 @@ function addData(map: MLMap) {
     paint: { "heatmap-radius": 18, "heatmap-intensity": 0.8, "heatmap-opacity": 0.75 } });
   map.addLayer({ id: "geo-path-lines", type: "line", source: "geo-paths", filter: ["==", ["geometry-type"], "LineString"],
     paint: { "line-color": matchColor("alignment", ALIGNMENT_COLORS, "#5AA8F7"), "line-width": 2.5, "line-opacity": 0.85 } });
+  // An activity is drawn as a straight dashed line from its start to its end: Google gives only the two ends, not a route.
+  map.addLayer({ id: "geo-activity-lines", type: "line", source: "geo-activities", layout: { visibility: "none" },
+    paint: { "line-color": ACTIVITY_COLOR, "line-width": 2, "line-opacity": 0.8, "line-dasharray": [2, 2] } });
   map.addLayer({ id: "geo-point-dots", type: "circle", source: "geo-points", layout: { visibility: "none" },
     paint: { "circle-radius": 2.5, "circle-color": "#E8EDF2", "circle-opacity": 0.7 } });
   map.addLayer({ id: "geo-homes", type: "circle", source: "geo-homes",
@@ -84,8 +93,8 @@ function addData(map: MLMap) {
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
-export function GeoMap({ visits, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback }: {
-  visits: GeoVisit[]; paths: GeoPath[]; points: GeoPoint[]; homes: GeoHome[]; locations: GeoLocationStat[];
+export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback }: {
+  visits: GeoVisit[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[]; homes: GeoHome[]; locations: GeoLocationStat[];
   layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -142,7 +151,7 @@ export function GeoMap({ visits, paths, points, homes, locations, layers, basema
           addData(map);
           const spiderfy = new Spiderfy(map, { onLeafClick: (feature: GeoJSON.Feature) => onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }), forceSpiderifyMinZoom: 12 });
           spiderfy.applyTo("geo-visit-spider");
-          for (const layer of ["geo-visit-dots", "geo-path-lines", "geo-point-dots", "geo-homes"]) {
+          for (const layer of ["geo-visit-dots", "geo-activity-lines", "geo-path-lines", "geo-point-dots", "geo-homes"]) {
             map.on("click", layer, event => { const f = event.features?.[0]; if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) }); });
             map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
             map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
@@ -175,14 +184,14 @@ export function GeoMap({ visits, paths, points, homes, locations, layers, basema
     if (!map || state !== "ready" || !map.getSource("geo-visits")) return;
     const set = (id: string, data: GeoJSON.FeatureCollection) => (map.getSource(id) as import("maplibre-gl").GeoJSONSource | undefined)?.setData(data);
     set("geo-visits", visitFeatures(visits)); set("geo-visits-flat", visitFeatures(visits));
-    set("geo-paths", pathFeatures(paths)); set("geo-points", pointFeatures(points)); set("geo-homes", homeFeatures(homes));
+    set("geo-activities", activityFeatures(activities)); set("geo-paths", pathFeatures(paths)); set("geo-points", pointFeatures(points)); set("geo-homes", homeFeatures(homes));
     const all = [...visits.map(v => [v.lng, v.lat]), ...points.map(p => [p.lng, p.lat])] as Array<[number, number]>;
     if (all.length && libRef.current) {
       const bounds = new libRef.current.LngLatBounds(all[0], all[0]);
       for (const c of all) bounds.extend(c);
       map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 600 });
     }
-  }, [visits, paths, points, homes, state, styleTick]);
+  }, [visits, activities, paths, points, homes, state, styleTick]);
 
   // Layer switches.
   useEffect(() => {
@@ -191,6 +200,7 @@ export function GeoMap({ visits, paths, points, homes, locations, layers, basema
     const show = (ids: string[], on: boolean) => ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
     show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count", "geo-visit-spider"], layers.visits && !playback);
     show(["geo-path-lines"], layers.paths && !playback);
+    show(["geo-activity-lines"], layers.activities && !playback);
     show(["geo-point-dots"], layers.points);
     show(["geo-homes"], layers.homes);
     show(["geo-heat"], layers.heat);
