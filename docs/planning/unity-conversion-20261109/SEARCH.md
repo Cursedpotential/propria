@@ -84,6 +84,10 @@ Find-8 does not hold up Find-1 to Find-7. Until it is done, vector search reache
 - **Speed.** A search on the new index takes 0.35 to 1.4 seconds and a full count takes more than five minutes. The suggested setting change needs a restart of the SurrealDB that Docstore and Container Studio share.
 - **Image vectors.** 28,733 rows for 39 images were not moved.
 
+## Where this converges (Matt, 2026-11-10 16:27)
+
+Once containers, packages, files and the project's documents all live as documents in the one model — SurrealFS's `file` table with its built-in hybrid search (`fn::sfs_hybrid_search`: full-text + vector, permission-filtered, in the schema itself) — the search processes stop being divided: "searching the file system will be searching the container store. And vice versa." Refined (16:29): the big pre-intake index — the Superindex replacement, the Unity file list plus the vectors — stays; it is how files are found to build containers. But **once a container is created**, its contents are on the model and every search feature arrives free, together: full-text, semantic, hybrid, the same for the filesystem view and the container store. Platform search becomes easy at container creation, not at some later indexing step. The Find-1..9 pieces are the working bridge until that lands (Doc-1..7 brings Container Studio onto the model; the queued refactor brings Docstore onto it).
+
 ## Not part of this
 
 Container Studio, containers, packages, detectors, the Brain work step, search after intake, and consolidating or moving files.

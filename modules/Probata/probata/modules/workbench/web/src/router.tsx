@@ -79,6 +79,8 @@ const mobileTree = mobileRoute.addChildren([
 const desktopTree = desktopRoute.addChildren([
   legacyRoute("/"),
   applicationRoute("activity", () => import("@/app/activity/page")),
+  // The Search workspace (Find-7): names + meaning over the one index (Claude Code · Fable 5 · 2026-11-10).
+  applicationRoute("search", () => import("@/app/search/page")),
   applicationRoute("read", () => import("@/app/read/page")),
   // The Case page over registry, the one identity store (Claude Code · Opus 5.5 · 2026-10-01).
   applicationRoute("case", () => import("@/app/case/page")),
