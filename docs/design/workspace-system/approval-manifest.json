@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
-  "status": "changed-since-approval",
+  "version": "1.0.0-rc.1",
+  "status": "approved-baseline",
   "scope": "Workbench design documents and token proposal only",
-  "package_sha256": "362a58c362e15228f233084273f6336df0dcdae23ba7a24883e84e253ca60307",
+  "package_sha256": "c4fdec8d40f9ae5ce528da0752b0ce94f4a551ddafdde7847eea51b35c19609f",
   "digest_method": "SHA256 of sorted per-member SHA256 + two spaces + relative path + LF; ordered by absolute path",
   "owner_approval": {
     "actor": "Matthew",
@@ -10,7 +10,7 @@
     "source": "APPROVAL.md",
     "reviewed_package_sha256": "c4fdec8d40f9ae5ce528da0752b0ce94f4a551ddafdde7847eea51b35c19609f"
   },
-  "implementation_authorized": false,
+  "implementation_authorized": true,
   "files": [
     {
       "path": "01-foundations.md",
@@ -49,8 +49,8 @@
     },
     {
       "path": "08-decisions-and-sources.md",
-      "sha256": "cf0974f5452981a85646565598bb65c3c7e59ecb37cb935e91540333b666432e",
-      "bytes": 9798
+      "sha256": "c707dd6729d0e650c20fd5f3f1b09e449bdbc810f46aea27a8cc6ad17e921d65",
+      "bytes": 8708
     },
     {
       "path": "09-container-derived-workspace.md",
@@ -69,13 +69,13 @@
     },
     {
       "path": "tokens.css",
-      "sha256": "f9a20115dfacfacfdf99b4c3ed20d59995abf7a2c2f4949be248666123399d93",
-      "bytes": 2892
+      "sha256": "496ac9e95e9d0dd8cf6e54c0c13ce6f53d12a50f8036ae8f0da6fc5b1025208d",
+      "bytes": 2752
     },
     {
       "path": "tokens.json",
-      "sha256": "65b0fea831d956ff2fe7fe00f572bc12d022190926e6f298e82ccb6842e90dc2",
-      "bytes": 2704
+      "sha256": "5a5e3f06fa70d7443dbe887cbef51a2ca5c4a01e9464f2bc968779d80ac34007",
+      "bytes": 2191
     }
   ],
   "excluded_administrative_files": [
