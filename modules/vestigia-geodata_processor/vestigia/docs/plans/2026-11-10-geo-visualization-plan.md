@@ -63,6 +63,25 @@ locally" note.
 **G6. Access.** **A (default): tailnet only** (`svc:` service tagged `tag:docker`); sign-in waits for
 the Keycloak work. B: behind Keycloak from the start.
 
+**G7. Address search on the map** (owner sent maplibre-gl-geocoder, 2026-11-10: MapLibre's official
+search-box control, ISC licence, works with any geocoding provider).
+- **A (default): add it, searching our own data first** (Google place names and addresses, Radar
+  addresses, home bases in `analysis/geo`), then the G8 geocoder for any other address. Type
+  "11090 Varna St" and the map flies there with that place's visits listed.
+- B: leave search out.
+
+**G8. A geocoder we run ourselves** (owner sent Nominatim, 2026-11-10: OpenStreetMap's geocoding
+engine, GPL-3.0, self-hosted). The public nominatim.openstreetmap.org allows one request a second
+and no bulk use, and would see every coordinate, so only a self-hosted copy fits.
+- **A (default): self-hosted Nominatim with a Michigan extract**, as a third reverse-geocode
+  source beside Google and Radar, loaded into its own enrichment table `geo_osm` (no change to raw
+  tables). It fills what the other two miss: 271 visits have no Radar answer, and only 19,887 of
+  39,974 points have a Radar address within 40 m. It also serves the G7 search box. Cost: one new
+  Coolify service on ovh-files (a new container, for sign-off), a one-time Michigan import, and
+  disk on `/` (164 GB free; `/data` is 85 % full, so not there). Import size and time to be
+  measured on the server before any download, with the numbers shown first.
+- B: not now; search and enrichment stay with Google and Radar.
+
 ## The data seam (same for every option)
 
 All reads are stored functions in `analysis/geo` (logic stays durable in the database), windowed
