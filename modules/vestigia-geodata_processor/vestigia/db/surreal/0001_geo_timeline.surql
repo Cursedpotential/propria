@@ -1,8 +1,10 @@
--- Vestigia geo tables in the platform analysis namespace.
--- Byline: Claude Code · Fable 5.1 · 2026-11-05
--- Target: surreal-case instance, NS analysis, DB geo (owner, 2026-11-05: geo data in its own database
--- inside the analysis namespace; cross-database joins happen in queries, not record links; the
--- Brain databases in the same namespace are not touched).
+-- Vestigia geo RAW tables in the platform analysis namespace: only what the source file says.
+-- Byline: Claude Code · Fable 5.1 · 2026-11-05; raw/derived split and 4.0 target Claude Code · Opus 5.5 · 2026-11-09
+-- Target: surreal-analysis (SurrealDB 4.0.1, ws://100.91.190.107:8479), NS analysis, DB geo
+-- (owner, 2026-11-09: a separate 4.0 server for analysis; geo in its own database).
+-- Owner, 2026-11-09: keep enrichments separate from raw data tables. These tables hold the source
+-- values verbatim (geo_path start/end are Google's own container window); every derived value
+-- lives in the *_d tables of 0002_geo_derived.surql, keyed by the same record id.
 -- Every statement is IF NOT EXISTS: re-running is a no-op. Applied by ops/load_timeline_surreal.py.
 -- Record ids: geo_source:⟨sha256⟩; geo_visit / geo_activity / geo_path / geo_exception:[sha256, segment_index];
 -- geo_point:[sha256, segment_index, seq]. Coordinates are (longitude, latitude) GeoJSON order.
@@ -45,6 +47,8 @@ DEFINE INDEX IF NOT EXISTS geo_visit_start   ON geo_visit FIELDS start_utc;
 DEFINE INDEX IF NOT EXISTS geo_visit_place   ON geo_visit FIELDS place_id;
 DEFINE INDEX IF NOT EXISTS geo_visit_type    ON geo_visit FIELDS semantic_type;
 DEFINE INDEX IF NOT EXISTS geo_visit_source  ON geo_visit FIELDS source;
+DEFINE INDEX IF NOT EXISTS geo_visit_src_time ON geo_visit FIELDS source, start_utc;
+DEFINE INDEX IF NOT EXISTS geo_visit_location ON geo_visit FIELDS location SPATIAL;   -- 4.0 grid index: radius / INSIDE queries
 
 -- Activities: movement between places (Google's activitySegment). raw_type 'timelineMemory' rows
 -- are Google's trip memories, folded in with their trip fields kept.
@@ -67,8 +71,13 @@ DEFINE FIELD IF NOT EXISTS raw                    ON geo_activity TYPE object FL
 DEFINE INDEX IF NOT EXISTS geo_activity_start  ON geo_activity FIELDS start_utc;
 DEFINE INDEX IF NOT EXISTS geo_activity_type   ON geo_activity FIELDS activity_type;
 DEFINE INDEX IF NOT EXISTS geo_activity_source ON geo_activity FIELDS source;
+DEFINE INDEX IF NOT EXISTS geo_activity_src_time ON geo_activity FIELDS source, start_utc;
+DEFINE INDEX IF NOT EXISTS geo_activity_start_loc ON geo_activity FIELDS start_location SPATIAL;
+DEFINE INDEX IF NOT EXISTS geo_activity_end_loc   ON geo_activity FIELDS end_location SPATIAL;
 
--- Paths: a timelinePath segment (a window of timestamped points). line is NONE for one-point paths.
+-- Paths: a timelinePath segment as Google wrote it. start_utc/end_utc are Google's container window
+-- (about 2 hours, owner: useless for analysis); the times of the first and last point are in geo_path_d.
+-- line is the array's points as a LineString (NONE for one-point arrays).
 DEFINE TABLE IF NOT EXISTS geo_path SCHEMAFULL COMMENT 'Timeline path segment (window of points)';
 DEFINE FIELD IF NOT EXISTS source        ON geo_path TYPE record<geo_source>;
 DEFINE FIELD IF NOT EXISTS segment_index ON geo_path TYPE int;
@@ -78,6 +87,7 @@ DEFINE FIELD IF NOT EXISTS point_count   ON geo_path TYPE int;
 DEFINE FIELD IF NOT EXISTS line          ON geo_path TYPE option<geometry<line>>;
 DEFINE INDEX IF NOT EXISTS geo_path_start  ON geo_path FIELDS start_utc;
 DEFINE INDEX IF NOT EXISTS geo_path_source ON geo_path FIELDS source;
+DEFINE INDEX IF NOT EXISTS geo_path_line   ON geo_path FIELDS line SPATIAL;
 
 -- Points: one timestamped position inside a path, in file order (seq).
 DEFINE TABLE IF NOT EXISTS geo_point SCHEMAFULL COMMENT 'One timestamped position of a timeline path';
@@ -90,6 +100,8 @@ DEFINE FIELD IF NOT EXISTS location      ON geo_point TYPE geometry<point>;
 DEFINE INDEX IF NOT EXISTS geo_point_time   ON geo_point FIELDS time_utc;
 DEFINE INDEX IF NOT EXISTS geo_point_path   ON geo_point FIELDS path;
 DEFINE INDEX IF NOT EXISTS geo_point_source ON geo_point FIELDS source;
+DEFINE INDEX IF NOT EXISTS geo_point_src_time ON geo_point FIELDS source, time_utc;
+DEFINE INDEX IF NOT EXISTS geo_point_location ON geo_point FIELDS location SPATIAL;
 
 -- Exceptions: segments that did not route to a table (kept verbatim, with the reason).
 DEFINE TABLE IF NOT EXISTS geo_exception SCHEMAFULL COMMENT 'Timeline segment that did not parse';

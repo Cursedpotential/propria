@@ -1,28 +1,32 @@
-"""Load the DuckDB timeline tables (from explode_timeline_duckdb.py) into SurrealDB geo_* tables.
+"""Load the DuckDB timeline tables (from explode_timeline_duckdb.py) into SurrealDB, then build the derived tables.
 
 Inputs: the ``timeline.duckdb`` an explode run produced (tables sources, visits, activities,
 timeline_paths, points, exceptions). Target: the SurrealDB named in
 ``~/.secrets/vestigia-surreal.env`` (``VESTIGIA_SURREAL_URL``, ``_USER``, ``_PASS``, ``_NS``,
-``_DB``, optional ``_AUTH`` = root | ns | db), today NS ``analysis`` DB ``geo`` (its own database
-in the analysis namespace, on the surreal-case instance; owner, 2026-11-05).
-Outputs: one ``geo_source`` per distinct file sha256 and its ``geo_visit`` / ``geo_activity`` /
-``geo_path`` / ``geo_point`` / ``geo_exception`` rows; prints DuckDB counts beside what Surreal
-reads back and exits non-zero when they differ.
-Side effects: applies ``db/surreal/0001_geo_timeline.surql`` (every statement IF NOT EXISTS),
-inserts rows in batches of ``--batch`` (default 300; the instance refuses /sql bodies over ~700 KB).
-A sha256 already present in ``geo_source`` is skipped and reported, so re-running is safe;
-``--bootstrap-user ROOT_ENV`` once defines the database-level user from a root credential file and
-writes the vestigia env file (nothing secret is printed).
+``_DB``, optional ``_AUTH`` = root | ns | db): surreal-analysis (SurrealDB 4.0.1,
+ws://100.91.190.107:8479), NS ``analysis`` DB ``geo`` (owner, 2026-11-09, option C).
+Outputs: one ``geo_source`` per distinct file sha256 and its RAW ``geo_visit`` / ``geo_activity`` /
+``geo_path`` / ``geo_point`` / ``geo_exception`` rows (source values only; owner 2026-11-09: keep
+enrichments separate from raw data tables), then ``fn::geo_build`` builds every derived table,
+relation and review flag inside the database. Prints DuckDB counts beside what Surreal reads back
+and the build summary; exits non-zero when a count differs.
+Side effects: applies ``db/surreal/0001``-``0003`` (IF NOT EXISTS; functions OVERWRITE), inserts in
+batches of ``--batch``. A sha256 already in ``geo_source`` is not re-inserted (``--rebuild`` re-runs
+fn::geo_build on it). ``--bootstrap-user`` once defines the database-level user from the server's
+root credential file (``~/.secrets/surreal-analysis.env``) and writes the vestigia env file; nothing
+secret is printed.
 When to use: after ``explode_timeline_duckdb.py``; ``ingest_export.py`` is the PostgreSQL ingest.
 
 Usage:
     python ops/load_timeline_surreal.py --only "K- Timeline.json" --subject "Katrina Kinzel" <timeline.duckdb>
-    python ops/load_timeline_surreal.py --bootstrap-user ~/.secrets/family-court-toolkit.env
+    python ops/load_timeline_surreal.py --bootstrap-user
+    python ops/load_timeline_surreal.py --rebuild <timeline.duckdb>
 
 Owner, 2026-11-05: when several files are the same export, load only the best one (the complete,
 unedited file); ``--only`` names it.
 
-Byline: Claude Code · Fable 5.1 · 2026-11-05
+Byline: Claude Code · Fable 5.1 · 2026-11-05; 4.0 server, raw/derived split and in-database build
+Claude Code · Opus 5.5 · 2026-11-09
 """
 
 from __future__ import annotations
@@ -30,10 +34,10 @@ from __future__ import annotations
 import argparse
 import base64
 import json
-import os
 import re
 import secrets
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import timezone
@@ -42,8 +46,10 @@ from pathlib import Path
 import duckdb
 
 HERE = Path(__file__).resolve().parent
-SCHEMA = HERE.parent / "db" / "surreal" / "0001_geo_timeline.surql"
+SCHEMAS = [HERE.parent / "db" / "surreal" / n for n in
+           ("0001_geo_timeline.surql", "0002_geo_derived.surql", "0003_geo_review.surql")]
 ENV_FILE = Path.home() / ".secrets" / "vestigia-surreal.env"
+ROOT_ENV = Path.home() / ".secrets" / "surreal-analysis.env"
 LOADER = "vestigia/ops/load_timeline_surreal.py"
 KV = re.compile(r'^\s*([A-Z_]+)\s*=\s*"?(.+?)"?\s*$')
 
@@ -61,10 +67,11 @@ def read_env(path: Path) -> dict[str, str]:
 class Surreal:
     """Minimal HTTP /sql client: stateless calls, headers carry namespace and database."""
 
-    def __init__(self, url: str, user: str, password: str, ns: str, db: str, auth: str = "root"):
+    def __init__(self, url: str, user: str, password: str, ns: str, db: str, auth: str = "root",
+                 timeout: int = 1800):
         self.url = re.sub(r"^wss?://", lambda m: "https://" if m.group(0) == "wss://" else "http://", url).rstrip("/")
         self.auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
-        self.ns, self.db, self.level = ns, db, auth
+        self.ns, self.db, self.level, self.timeout = ns, db, auth, timeout
 
     def sql(self, text: str) -> list[dict]:
         """POST SurrealQL; raise on HTTP or statement error; return the per-statement results."""
@@ -78,13 +85,13 @@ class Surreal:
         if self.level == "db":
             req.add_header("Surreal-Auth-DB", self.db)
         try:
-            with urllib.request.urlopen(req, timeout=300) as resp:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 results = json.loads(resp.read())
         except urllib.error.HTTPError as e:
-            raise SystemExit(f"HTTP {e.code} from {self.url}/sql: {e.read()[:300]!r}") from e
+            raise SystemExit(f"HTTP {e.code} from {self.url}/sql: {e.read()[:400]!r}") from e
         for r in results:
             if r.get("status") != "OK":
-                raise SystemExit(f"SurrealQL error: {r.get('result')!s:.400}")
+                raise SystemExit(f"SurrealQL error: {r.get('result')!s:.600}")
         return results
 
 
@@ -123,7 +130,7 @@ def rid(table: str, sha: str, *parts) -> str:
     return f"{table}:[{s(sha)}, " + ", ".join(str(p) for p in parts) + "]"
 
 
-# ----------------------------------------------------------------------------- row -> record
+# ----------------------------------------------------------------------------- row -> raw record
 def visit_row(sha, r) -> str:
     (seg, start_utc, end_utc, so, eo, hl, vp, place_id, stype, pp, lat, lng, raw) = r
     return (f"{{ id: {rid('geo_visit', sha, seg)}, source: {src_id(sha)}, segment_index: {seg}, "
@@ -148,6 +155,7 @@ def activity_row(sha, r) -> str:
 
 
 def path_row(sha, r) -> str:
+    """Raw path: Google's own startTime/endTime (the container window) and its points as a line."""
     (seg, start_utc, end_utc, n, coords) = r
     line = "NONE"
     if coords and len(coords) >= 2:
@@ -175,13 +183,25 @@ def insert_batches(db: Surreal, table: str, rows: list[str], batch: int) -> int:
     return len(rows)
 
 
-def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subject: str | None = None,
-         derive_after: bool = True) -> int:
-    """Load the distinct sources in the DuckDB file (all, or those named in ``only``); non-zero on mismatch.
+BUILD_STEPS = ["geo_build_index", "geo_build_visits", "geo_build_activities", "geo_build_points", "geo_build_paths",
+               "geo_build_within", "geo_build_chain", "geo_review_paths", "geo_review_activities", "geo_review_gaps"]
 
-    After a source reconciles, applies db/surreal/0002_geo_derived.surql and runs geo_derive.derive
-    on it (Eastern fields, point gaps, path times from points, path->activity, geo_next chain)."""
-    db.sql(SCHEMA.read_text(encoding="utf-8"))
+
+def build(db: Surreal, sha: str) -> dict:
+    """Run the fn::geo_build steps for one source inside the database, one call (one transaction) per step."""
+    out = {}
+    for step in BUILD_STEPS:
+        t = time.time()
+        out[step] = db.sql(f"RETURN fn::{step}({src_id(sha)});")[0]["result"]
+        print(f"      fn::{step:24} {time.time() - t:6.0f}s  {json.dumps(out[step], default=str)[:200]}", flush=True)
+    return out
+
+
+def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subject: str | None = None,
+         rebuild: bool = False) -> int:
+    """Load the distinct sources in the DuckDB file (all, or those named in ``only``) and build their derived data."""
+    for p in SCHEMAS:
+        db.sql(p.read_text(encoding="utf-8"))
     con = duckdb.connect(str(duck), read_only=True)
     sources = con.execute(
         "SELECT source_sha256, list(source_file ORDER BY source_file), max(source_bytes) "
@@ -194,7 +214,11 @@ def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subj
         f = names[0]  # one representative file; identical bytes, identical rows
         present = db.sql(f"SELECT count() FROM geo_source WHERE sha256 = {s(sha)} GROUP ALL;")[0]["result"]
         if present and present[0].get("count", 0) > 0:
-            print(f"skip  {names}: sha256 {sha[:12]}… already loaded")
+            if rebuild:
+                print(f"rebuild {names}: sha256 {sha[:12]}…")
+                build(db, sha)
+            else:
+                print(f"skip  {names}: sha256 {sha[:12]}… already loaded (--rebuild re-runs fn::geo_build)")
             continue
         seg_n, pts, first, last = con.execute(
             "SELECT count(*), coalesce(sum(json_array_length(seg->'timelinePath')),0), "
@@ -224,7 +248,6 @@ def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subj
         expected["geo_exception"] = insert_batches(db, "geo_exception", [exception_row(sha, r) for r in con.execute(
             "SELECT segment_index, reason, raw FROM exceptions WHERE source_file = ? ORDER BY segment_index",
             [f]).fetchall()], batch)
-        # read back
         q = " ".join(f"SELECT count() FROM {t} WHERE source = {src_id(sha)} GROUP ALL;" for t in expected)
         got = {t: (r["result"][0]["count"] if r["result"] else 0) for t, r in zip(expected, db.sql(q))}
         ok = got == expected
@@ -232,46 +255,46 @@ def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subj
         print(f"{'ok   ' if ok else 'FAIL '} {names} sha256 {sha[:12]}…")
         for t in expected:
             print(f"      {t:14} duckdb {expected[t]:>7}  surreal {got[t]:>7}")
-        if ok and derive_after:
-            from geo_derive import derive  # noqa: PLC0415  (sibling module)
-            db.sql((HERE.parent / "db" / "surreal" / "0002_geo_derived.surql").read_text(encoding="utf-8"))
-            failed += derive(db, con, sha, f, batch)
+        if ok:
+            build(db, sha)
     con.close()
     return 1 if failed else 0
 
 
 # ----------------------------------------------------------------------------- bootstrap
-def bootstrap_user(root_env: Path, ns: str, db_name: str) -> None:
-    """Define a database-level OWNER user for this loader and write its env file (values never printed)."""
-    r = read_env(root_env)
-    root = Surreal(r["CUSTODY_CASE_DB"], r["CUSTODY_CASE_DB_USER"], r["CUSTODY_CASE_DB_PASS"], ns, db_name)
+def bootstrap_user(ns: str, db_name: str) -> None:
+    """Define the vestigia_geo database-level OWNER user on surreal-analysis and write its env file (values never printed)."""
+    r = read_env(ROOT_ENV)
+    url = r["SURREAL_ANALYSIS_URL_DIRECT"]
+    root = Surreal(url, r["SURREAL_ANALYSIS_USER"], r["SURREAL_ANALYSIS_PASS"], ns, db_name)
+    root.sql(f"DEFINE NAMESPACE IF NOT EXISTS {ns}; USE NS {ns}; DEFINE DATABASE IF NOT EXISTS {db_name};")
     user, password = "vestigia_geo", secrets.token_urlsafe(32)
     root.sql(f"DEFINE USER OVERWRITE {user} ON DATABASE PASSWORD {s(password)} ROLES OWNER;")
     ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
     ENV_FILE.write_text(
-        f"# Vestigia loader credential for surreal-case NS {ns} DB {db_name}; written by {LOADER}\n"
-        f"VESTIGIA_SURREAL_URL={r['CUSTODY_CASE_DB']}\nVESTIGIA_SURREAL_USER={user}\n"
+        f"# Vestigia loader credential for surreal-analysis NS {ns} DB {db_name}; written by {LOADER}\n"
+        f"VESTIGIA_SURREAL_URL={url}\nVESTIGIA_SURREAL_USER={user}\n"
         f"VESTIGIA_SURREAL_PASS={password}\nVESTIGIA_SURREAL_NS={ns}\nVESTIGIA_SURREAL_DB={db_name}\n"
         f"VESTIGIA_SURREAL_AUTH=db\n", encoding="utf-8")
     print(f"defined user {user} ON DATABASE {ns}/{db_name}; env written to {ENV_FILE}")
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry: --bootstrap-user once, then load a DuckDB file."""
+    """CLI entry: --bootstrap-user once, then load (or --rebuild) a DuckDB file."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("duckdb_file", nargs="?", type=Path, help="timeline.duckdb from explode_timeline_duckdb.py")
     ap.add_argument("--batch", type=int, default=300)
-    ap.add_argument("--bootstrap-user", type=Path, metavar="ROOT_ENV",
-                    help="define the vestigia_geo database user with this root credential file")
+    ap.add_argument("--bootstrap-user", action="store_true",
+                    help="define the vestigia_geo database user with the surreal-analysis root credential")
     ap.add_argument("--ns", default="analysis")
     ap.add_argument("--db", default="geo")
     ap.add_argument("--only", action="append", metavar="FILE_NAME",
                     help="load only sources whose file name is listed (repeatable); default: all")
     ap.add_argument("--subject", help="whose device/account the export is; written to geo_source.subject")
-    ap.add_argument("--no-derive", action="store_true", help="insert only; skip geo_derive after load")
+    ap.add_argument("--rebuild", action="store_true", help="re-run fn::geo_build on sources already loaded")
     args = ap.parse_args(argv)
     if args.bootstrap_user:
-        bootstrap_user(args.bootstrap_user, args.ns, args.db)
+        bootstrap_user(args.ns, args.db)
         if not args.duckdb_file:
             return 0
     if not args.duckdb_file or not args.duckdb_file.is_file():
@@ -281,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
                  e.get("VESTIGIA_SURREAL_NS", args.ns), e.get("VESTIGIA_SURREAL_DB", args.db),
                  e.get("VESTIGIA_SURREAL_AUTH", "root"))
     return load(db, args.duckdb_file, args.batch, set(args.only) if args.only else None, args.subject,
-                derive_after=not args.no_derive)
+                rebuild=args.rebuild)
 
 
 if __name__ == "__main__":

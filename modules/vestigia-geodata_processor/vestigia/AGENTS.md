@@ -27,12 +27,20 @@ New worktrees go under `Propria/_worktrees/`.
   explode of a Timeline export into visits / activities / timeline_paths / points / exceptions
   with Parquet copies, for looking at an export before any ingest (2026-11-05).
   `ops/load_timeline_surreal.py` loads that DuckDB file into the platform analysis store:
-  surreal-case, NS `analysis`, DB `geo` (its own database), tables `geo_source` / `geo_visit` /
-  `geo_activity` / `geo_path` / `geo_point` / `geo_exception`, derived fields and the `geo_next` /
-  `geo_within` chain (schemas `db/surreal/0001_geo_timeline.surql`, `0002_geo_derived.surql`;
-  `ops/geo_derive.py`; credential `~/.secrets/vestigia-surreal.env`, user `vestigia_geo`).
-  Owner, 2026-11-05: geo data lives in the `analysis` namespace, in its own database until the
-  Brain is sorted; cross-database joins happen in queries; `fct` is not a platform namespace.
+  surreal-analysis (SurrealDB 4.0.1, Coolify on ovh-files, `ws://100.91.190.107:8479`), NS
+  `analysis`, DB `geo` (its own database). Raw tables `geo_source` / `geo_visit` / `geo_activity` /
+  `geo_path` / `geo_point` / `geo_exception` (`db/surreal/0001_geo_timeline.surql`); derived
+  `*_d` tables, time-keyed `*_t` lookups and the `geo_next` / `geo_within` chain, all built by
+  stored functions inside SurrealDB (`0002_geo_derived.surql`); review flags and views
+  (`0003_geo_review.surql`). `ops/load_geo_enrichment.py` loads the Google place cache, the Radar
+  answers and the six home bases into separate enrichment tables and links visits and points to
+  them (`0004_geo_enrichment.surql`; home points come from the Radar/Google record of each exact
+  address, because the source file's home coordinates are 2.4-28 km off). Draft dual-device tests:
+  `db/surreal/queries/dual_device_tests.surql` (not review flags). Credential
+  `~/.secrets/vestigia-surreal.env`, user `vestigia_geo`.
+  Owner, 2026-11-05/09: geo data lives in the `analysis` namespace, in its own database until the
+  Brain is sorted; cross-database joins happen in queries; `fct` is not a platform namespace;
+  enrichments stay separate from the raw tables.
 - **UI:** `ui/` (Next.js, its own `AGENTS.md` and `README.md`). **Reports:** `reports/README.md`.
 
 Read `AGENT_MEMORY.md` next. Tool memories (`.claude/`, `.remember/`, `.memsearch/`) are context,
