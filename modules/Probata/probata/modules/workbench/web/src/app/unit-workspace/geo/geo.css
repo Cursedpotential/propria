@@ -49,6 +49,12 @@
 .pw-geo-checkgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .pw-geo-checkgroup > span { width: 38px; flex: none; }
 .pw-geo-scope-more { margin-left: auto; }
+.pw-geo-pillrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pw-geo-pillrow > span:first-child { flex: none; color: var(--pw-color-text-muted); font-size: 11px; white-space: nowrap; }
+.pw-geo-pillrow .pw-geo-chips { flex-wrap: nowrap; }
+.pw-geo-pillrow .pw-geo-chips button { height: 26px; padding: 0 10px; }
+.pw-geo-pillrow .pw-geo-chips button { white-space: nowrap; display: inline-flex; align-items: center; }
+.pw-geo-pillrow .pw-geo-chips button[aria-pressed="true"] { border-color: var(--pw-color-accent); background: var(--pw-color-accent); color: #0b1016; font-weight: 600; }
 .pw-geo-scope-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px 24px; padding-top: 12px; border-top: 1px solid var(--pw-color-border-subtle); }
 .pw-geo-scope-group { display: grid; align-content: start; gap: 8px; min-width: 0; }
 .pw-geo-scope-group--end { align-content: end; justify-items: start; }
@@ -108,11 +114,10 @@
   .pw-geo-chip button { width: 32px; height: 32px; }
   .pw-geo-scope { padding: 8px 10px; gap: 8px; font-size: 13px; }
   .pw-geo-scope-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
-  .pw-geo-scope-checks { display: grid; gap: 2px; padding-top: 4px; }
-  .pw-geo-checkgroup { display: grid; grid-template-columns: 40px repeat(2, minmax(0, 1fr)); gap: 0 8px; }
-  .pw-geo-checkgroup > span { width: auto; grid-row: span 2; align-self: start; padding-top: 7px; }
-  .pw-geo-scope .pw-geo-check { min-height: 28px; font-size: 13px; }
-  .pw-geo-scope .pw-geo-check input { width: 16px; height: 16px; }
+  .pw-geo-scope-checks { display: grid; gap: 6px; padding-top: 6px; }
+  .pw-geo-pillrow > span:first-child { width: 68px; }
+  .pw-geo-pillrow .pw-geo-chips { gap: 4px; }
+  .pw-geo-pillrow .pw-geo-chips button { height: 30px; padding: 0 8px; font-size: 12.5px; }
   .pw-geo-scope-more { margin: 4px 0 0; width: 100%; min-height: 34px; }
   .pw-geo-scope input[type="date"], .pw-geo-scope input[type="search"], .pw-geo-scope select { height: 36px; }
   .pw-geo-head { padding: 8px 10px; gap: 6px; }

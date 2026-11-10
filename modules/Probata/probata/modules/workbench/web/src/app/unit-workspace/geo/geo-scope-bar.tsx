@@ -67,9 +67,11 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
       <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}</div>}
     <div className="pw-geo-scope-checks">
       {extra}
-      <div className="pw-geo-checkgroup" role="group" aria-label="Only these visits"><span>Only</span>
-        <label className="pw-geo-check"><input type="checkbox" checked={scope.overnightOnly} onChange={() => set({ overnightOnly: !scope.overnightOnly })} />overnights</label>
-        <label className="pw-geo-check"><input type="checkbox" checked={scope.lateOnly} onChange={() => set({ lateOnly: !scope.lateOnly })} />late nights</label>
+      <div className="pw-geo-pillrow" role="group" aria-label="Keep only these visits"><span>Keep only</span>
+        <span className="pw-geo-chips">
+          <button type="button" aria-pressed={scope.overnightOnly} title="Show only overnight visits" onClick={() => set({ overnightOnly: !scope.overnightOnly })}>overnights</button>
+          <button type="button" aria-pressed={scope.lateOnly} title="Show only late-night visits" onClick={() => set({ lateOnly: !scope.lateOnly })}>late nights</button>
+        </span>
       </div>
       <button type="button" className="pw-button pw-geo-scope-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Fewer options ▴" : `More options${active ? ` (${active} on)` : ""} ▾`}</button>

@@ -235,8 +235,9 @@ export function GeoModule() {
   const homes = useGeoHomes();
   const [tab, setTab] = useState<Tab>("map");
   const [layers, setLayers] = useState<GeoLayers>({ visits: true, activities: false, paths: true, points: false, homes: true, heat: false });
-  const layerChecks = tab === "map" ? <div className="pw-geo-checkgroup" role="group" aria-label="Shown on the map"><span>Show</span>
-    {(["visits", "activities", "paths", "points"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => setLayers(current => ({ ...current, [key]: !current[key] }))} />{key}</label>)}</div> : null;
+  const layerChecks = tab === "map" ? <div className="pw-geo-pillrow" role="group" aria-label="Drawn on the map"><span>On the map</span>
+    <span className="pw-geo-chips">{(["visits", "activities", "paths", "points"] as Array<keyof GeoLayers>).map(key =>
+      <button type="button" key={key} aria-pressed={layers[key]} title={`${layers[key] ? "Hide" : "Draw"} ${key} on the map`} onClick={() => setLayers(current => ({ ...current, [key]: !current[key] }))}>{key}</button>)}</span></div> : null;
   const s = summary.data;
   const fallback = useMemo(() => s ? defaultScope(s.first_et, s.last_et) : null, [s]);
   const scopeA = fallback ? scopeFromParams(params, "g_", fallback) ?? fallback : null;
