@@ -40,6 +40,10 @@ services:
       SURREAL_PASS: ${SURREAL_PASS:?set SURREAL_PASS in Coolify env}
       # /mcp DNS-rebinding guard: a non-empty list replaces the loopback default, so localhost is re-added.
       SURREAL_MCP_ALLOWED_HOSTS: ${SURREAL_MCP_ALLOWED_HOSTS:-surreal-analysis.tilapia-skilift.ts.net,100.91.190.107,localhost,127.0.0.1}
+      # What one call to array::windows / array::range / array::concat / string::join ... may allocate, as a power of
+      # two: 24 = 16 MiB (SurrealDB's default is 20 = 1 MiB, its ceiling 28). Owner 2026-11-10 18:56: "16 then", and
+      # still code safely: reads stay set-based; only one-off builds lean on it. (Claude Code · Fable 5.2)
+      SURREAL_GENERATION_ALLOCATION_LIMIT: "24"
     ports:
       - "${BIND_IP:-127.0.0.1}:8479:8000"   # ws://100.91.190.107:8479 - tailnet-only
     volumes:
