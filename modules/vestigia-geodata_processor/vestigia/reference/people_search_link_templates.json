@@ -1,0 +1,67 @@
+{
+  "_byline": "Claude Code · Fable 5.2 · 2026-11-10",
+  "_purpose": "Link templates for opening people-search and address-lookup sites from an address (or a person) in Geo Data. Owner, 2026-11-10 14:46: \"create templates from these to open these sites… ready to use later, we don't need to deploy that feature at the moment.\" Saved only; nothing reads this file yet.",
+  "_how_to_fill": {
+    "number": "house number, e.g. 12337",
+    "street": "street name with direction and suffix, no house number, e.g. N Jennings Rd",
+    "unit": "unit or apartment number, e.g. 3",
+    "city": "city, e.g. Clio",
+    "state": "two-letter state, e.g. MI",
+    "zip": "five-digit ZIP, e.g. 48420",
+    "transforms": {
+      "lower-hyphen": "lower case, spaces to hyphens (N Jennings Rd -> n-jennings-rd)",
+      "title-hyphen": "keep capitals, spaces to hyphens (N Jennings Rd -> N-Jennings-Rd)",
+      "lower": "lower case (MI -> mi)",
+      "url": "URL-encode (spaces -> %20, comma kept)"
+    }
+  },
+  "templates": [
+    {
+      "id": "thatsthem_address",
+      "site": "thatsthem.com",
+      "looks_up": "address",
+      "template": "https://thatsthem.com/address/{number}-{street:title-hyphen}-{city:title-hyphen}-{state}-{zip}",
+      "example": "https://thatsthem.com/address/12337-N-Jennings-Rd-Clio-MI-48420"
+    },
+    {
+      "id": "fastpeoplesearch_address",
+      "site": "fastpeoplesearch.com",
+      "looks_up": "address",
+      "template": "https://www.fastpeoplesearch.com/address/{number}-{street:lower-hyphen}_{city:lower-hyphen}-{state:lower}-{zip}",
+      "example": "https://www.fastpeoplesearch.com/address/302-hughes-st_clio-mi-48420"
+    },
+    {
+      "id": "fastpeoplesearch_address_unit",
+      "site": "fastpeoplesearch.com",
+      "looks_up": "address with a unit",
+      "template": "https://www.fastpeoplesearch.com/address/{number}-{street:lower-hyphen}-unit-{unit}_{state:lower}-{zip}",
+      "example": "https://www.fastpeoplesearch.com/address/7416-roger-thomas-dr-unit-3_mi-48458",
+      "note": "The owner's example has no city after the underscore, unlike the plain address form. Kept exactly as given; untested whether the city form also works for units."
+    },
+    {
+      "id": "truepeoplesearch_address",
+      "site": "truepeoplesearch.com",
+      "looks_up": "address",
+      "template": "https://www.truepeoplesearch.com/resultaddress?streetaddress={number}%20{street:url}&citystatezip={city:url},%20{state}%20{zip}",
+      "example": "https://www.truepeoplesearch.com/resultaddress?streetaddress=6047%20Surrey%20Ln&citystatezip=Burton,%20MI%2048519"
+    },
+    {
+      "id": "michiganresidentdatabase_street",
+      "site": "michiganresidentdatabase.com",
+      "looks_up": "everyone listed on a street within a ZIP (no house number)",
+      "template": "https://www.michiganresidentdatabase.com/address/people/{zip}/{city:lower-hyphen}/{street:lower-hyphen}",
+      "examples": [
+        "https://www.michiganresidentdatabase.com/address/people/48503/flint/chelsea-cir",
+        "https://www.michiganresidentdatabase.com/address/people/48503/flint/6th-st"
+      ]
+    },
+    {
+      "id": "fastpeoplesearch_person",
+      "site": "fastpeoplesearch.com",
+      "looks_up": "one person's record",
+      "template": "https://www.fastpeoplesearch.com/{first:lower-hyphen}-{last:lower-hyphen}_id_{site_id}",
+      "example": "https://www.fastpeoplesearch.com/diane-crawford_id_G-6998641400742008198",
+      "note": "site_id (G-…) is the site's own record id. It cannot be built from a name or address; it has to be copied from a result page, so this one is a saved-link shape, not a lookup."
+    }
+  ]
+}
