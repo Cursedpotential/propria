@@ -29,4 +29,4 @@ So B2 cannot do the conditional create that Delta clients use for an atomic log 
 
 - Registered the 0.22.3-written table in Unity as `propria.wp11_test.probe_delta` (EXTERNAL DELTA, table id `49d05b12-…`). Read it back through the location Unity returned: rows `[2, 1]`.
 - **Constraint:** unsafe rename is safe only with **one writer per table**. With two concurrent writers, a commit can be silently overwritten. Releases newer than 0.22.3 cannot write to B2 at all without conditional PUT support.
-- Not tested: Spark/Delta-Java (`S3SingleDriverLogStore`, plain PUT), or Unity-managed tables (catalog-managed commits, Spark only).
+- Not tested: Spark/Delta-Java (`S3SingleDriverLogStore`, plain PUT). Tables are registered as external only.
