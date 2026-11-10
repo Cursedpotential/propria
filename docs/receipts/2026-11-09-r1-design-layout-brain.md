@@ -197,7 +197,7 @@ Depth: one line per engine package, from its doc comment and the worker's regist
 |---|---|---|---|
 | Graph vocabulary: 37 families, 432 predicates (`docs/planning/workbench-rebuild-20261018/references/graph-vocabulary.md`; counts from `CHOSEN-BRAIN-AUDIT.md:54`, file not opened) | The project's own predicate names | (c), partly done: 314 predicates are in the seven packs, 287 mapped from families (`inite-brain/propria/PACK-ADAPTATIONS.md:15`) | **Roughly 118 predicates and the families not chosen have no pack.** Which ones was not listed here |
 | `extraction/` (`entities`, `events`, `model`, `flow`, `service`) | Entity and event extraction rules | (a) for the mechanics; (c) the rules become guidance and examples in `chat_memory`, `relationship`, `legal` | Rules not read; whoever ports them diffs them against each pack's `extractionProfile` |
-| `disclosure/` | "The ONE disclosure-tier rule": contemporaneous, hindsight, discovered | A stored field on the record, not an analysis feature | Matt, 19:03: records are classified with when a thing was discovered; the comparison is a later query. The Brain has valid time and recorded time but no tier, so the tier has to be carried as a field. Decision D11 |
+| `disclosure/` | "The ONE disclosure-tier rule": contemporaneous, hindsight, discovered | **The Brain's second clock** | Matt, 19:07: when a thing became known and when it was discovered are the same thing. The Brain already stores when a fact was true and when it became known, so no separate tier field or pack is needed; contemporaneous, hindsight and discovered are read off those two clocks by a query. |
 | `firstparty/`, `contextthread/` | First-party import planning; what a first-party thread is | (c) `chat_memory` guidance for the meaning; (d) for the import plan | First, second and third party (ADR-0101) has to reach the pack's speaker and role guidance |
 | `contacts/`, `caseidentity/` | Who is who, with the owner's edits | (a) in part (entity resolution, merges); (d) for the edits | **Collides with redaction (S13):** identity by phone number cannot work while numbers are masked |
 | `nativereview/`, `contextreview/`, `collectionreview/`, `proposal/` | Review enrolment, append-only review records, frozen pre-commit proposals | (a) in shape, but the Brain commits automatically (S14) | Needs the hold patch to keep review before commit |
@@ -225,7 +225,7 @@ Depth: one line per engine package, from its doc comment and the worker's regist
 | D8 | Brain databases | Start fresh inside `propria`, or move the ones in `analysis` | **Start fresh**; they hold nothing |
 | D9 | SurrealFS and the Brain's files | Which database | `propria.platform` |
 | D10 | **The catalog tables have no home** (Unity cannot write Delta on B2) | A: Unity external tables over plain Parquet files in B2, which need no conditional write. B: keep the file list in PostgreSQL `si` until Delta works. C: put the Delta log on storage that supports the conditional write. | **A**, not tested. Nothing past this is designed here |
-| D11 | Rules with no home: disclosure tier (a stored field), fidelity digest, call logs, about 118 unmapped predicates. As-lived against hindsight is not on this list: it is a later query (Matt, 19:03) | A: a small custom pack for the vocabulary parts, the rest stays code. B: leave all as code for now | **A** |
+| D11 | Rules with no home: fidelity digest, call logs, about 118 unmapped predicates. Not on this list: the disclosure tier (the Brain's second clock; Matt, 19:07) and as-lived against hindsight (a later Brain query; Matt, 19:03-19:05) | A: a small custom pack for the vocabulary parts, the rest stays code. B: leave all as code for now | **A** |
 | D12 | Packs for geo, call logs, media, court documents | Nothing found saying these were discussed as packs | Matt names the list |
 
 ## 6. What must be true before building starts
@@ -254,7 +254,7 @@ None of these was checked live in R1.
 
 - Every "Default" in sections 2, 4 and 5, including D10 A.
 - The four ID keys in `meta` (S4).
-- A small custom pack for the disclosure tier and unmapped vocabulary (D11).
+- A small custom pack for the unmapped vocabulary (D11). The disclosure tier needs none: it is the Brain's second clock.
 - Reading "separate… different domains" as prefix against database (D3).
 - SurrealFS in `propria.platform` (D9); "start fresh" for the Brain databases (D8).
 - The (a) to (d) placement of each engine package and workflow; it rests on package comments and registration names, not on the code inside.
