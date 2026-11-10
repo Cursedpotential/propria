@@ -79,12 +79,17 @@ def test_person_container_keeps_own_numbers_out_of_counterparts(tmp_path):
     (container,) = report.containers
     assert container.provider == "sms_backup" and container.export_key == "Matt Salem"
     assert container.metadata["sms_owner_numbers"] == ["+18102594380", "+18103535467"]
+    # One package per backup file (owner 2026-11-09); Matt's own numbers never appear as counterparts.
     keys = {p.group_key for p in report.packages}
-    # Katrina from both of Matt's phones is one package; Matt's own numbers never appear as counterparts.
-    assert keys == {"+18103533592", "+18108695919"}
-    katrina = next(p for p in report.packages if p.group_key == "+18103533592")
-    assert katrina.stats["sms"] == 2 and katrina.stats["mms"] == 2 and katrina.stats["calls"] == 2
-    assert any(m.role == "derived_thread_ndjson" for m in katrina.members)
+    assert keys == {"sms-20251102230302.xml", "sms-20260609173028.xml",
+                    "calls-20251105000000.xml", "calls-20260609173028.xml"}
+    counterparts = {r["label"] for p in report.packages for r in p.stats["counterparts"]}
+    assert counterparts == {"+18103533592", "+18108695919"}
+    derived_pkg = next(p for p in report.packages if p.group_key == "sms-20260609173028.xml")
+    assert any(m.role == "derived_output" for m in derived_pkg.members)
+    katrina_rows = [r for p in report.packages for r in p.stats["counterparts"] if r["label"] == "+18103533592"]
+    assert sum(r["sms"] for r in katrina_rows) == 2 and sum(r["mms"] for r in katrina_rows) == 2
+    assert sum(r["calls"] for r in katrina_rows) == 2
     assert stats["files"] == 4 and stats["derived"] == 1
     assert any(u["code"] == "sms_backup_person_set" for u in report.unresolved)
     again, _ = propose_person(rows, result, person="Matt Salem", key_prefix=PREFIX, bucket="salem-data",
@@ -97,7 +102,8 @@ def test_katrina_container_keeps_matt_as_her_counterpart(tmp_path):
     result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
     report, _ = propose_person(rows, result, person="Katrina Kinzel", key_prefix=PREFIX, bucket="salem-data",
                                opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
-    assert [p.group_key for p in report.packages] == ["+18102959302"]
+    assert [p.group_key for p in report.packages] == ["sms-20250218025955.xml"]
+    assert [r["label"] for r in report.packages[0].stats["counterparts"]] == ["+18102959302"]
 
 
 def test_unknown_owner_number_is_flagged(tmp_path):

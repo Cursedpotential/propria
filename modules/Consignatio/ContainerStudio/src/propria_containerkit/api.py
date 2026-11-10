@@ -573,7 +573,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
         Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reads the census again, then
         the SMS Backup detector streams each of the person's backups once (tens of GB can take many minutes). One
-        package per counterpart number, calls joined. Side effect: writes cs_* rows; never moves or changes a source.
+        package per backup file, counterparts listed in its stats. Side effect: writes cs_* rows; never moves a source.
         The container ID is the same each time the person is proposed. Jobs live in this process only.
         """
         import threading

@@ -16,7 +16,8 @@ const blankChanges = () => ({ decisions: {} as Record<string, "include" | "exclu
 /** Right-pane assembly decisions: explicit membership, grouping and proposed layout, never physical movement.
  * Inputs: persistent pending selection and optionally inspected discovery container.
  * Outputs: owner-reviewed revision commands and receipt/status. Effects: the membership API only;
- * the former move-first Accept route is deliberately not used.
+ * the former move-first platform route is deliberately not used. Chunk C2 (Claude Code · Opus 5.5 · 2026-11-10): the retired
+ * word is gone from what a person reads.
  */
 export function AssemblyPane({ assembly, inspectedContainer }: { assembly: StudioAssembly; inspectedContainer: string | null }) {
   const { draft, update } = assembly;
@@ -68,7 +69,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
       sessionStorage.removeItem(STAGE_KEY); setStaged(null);
       sessionStorage.removeItem(REQUEST_KEY); setPending(null);
       window.dispatchEvent(new Event(ASSEMBLY_STORAGE_EVENT));
-      setMessage(`Membership revision ${receipt.membership_revision} accepted. ${receipt.counts.included_objects} included objects; ${receipt.counts.excluded} excluded. Source files unchanged.`);
+      setMessage(`Saved as revision ${receipt.membership_revision} of the container: ${receipt.counts.packages} ${receipt.counts.packages === 1 ? "package" : "packages"}, ${receipt.counts.included_objects} files included, ${receipt.counts.excluded} left out. Source files unchanged.`);
       await client.invalidateQueries({ queryKey: STUDIO_KEY });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Membership request failed");
@@ -77,7 +78,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
     } finally { setBusy(false); }
   };
 
-  /** Compile exactly the reviewed observations, proposal fingerprints and accepted association edits. */
+  /** Compile exactly the reviewed observations, proposal fingerprints and saved association edits. */
   const stage = () => {
     if (!current.data || locked || assembly.busy) return;
     const groups = new Map<string, string[]>();
@@ -96,7 +97,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
       ], edits,
     } };
     try { sessionStorage.setItem(STAGE_KEY, JSON.stringify(command)); setStaged(command); setError(""); }
-    catch { setError("Could not retain this staged selection in the tab. Nothing was accepted."); }
+    catch { setError("Could not retain this staged selection in the tab. Nothing was added."); }
   };
   const reviewLatest = async () => {
     setBusy(true);
@@ -140,7 +141,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
     <p className="studio-muted">Choose what belongs together. Folder selection does not create a container.</p>
     <fieldset disabled={locked} className="studio-assembly__target">
       <label>Target container<select value={draft.target} onChange={e => update(d => ({ ...d, target: e.target.value }))}>
-        <option value="">Choose a working container</option>
+        <option value="">Choose a container</option>
         {draft.target && !targetChoices.some(c => c.unit_id === draft.target) && <option value={draft.target}>{draft.target}</option>}
         {targetChoices.map(c => <option key={c.unit_id} value={c.unit_id}>{containerLabel(c)}</option>)}
       </select></label>
@@ -148,7 +149,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
       <button className="pw-button" type="button" disabled={!label.trim()} onClick={() => void execute({ kind: "create", body: { request_key: crypto.randomUUID(), label: label.trim() } })}>Create empty container</button>
     </fieldset>
     {containers.error && <p role="alert" className="studio-error">{containers.error.message}</p>}
-    {draft.target && current.isPending && <p role="status">Reading accepted membership…</p>}
+    {draft.target && current.isPending && <p role="status">Reading the container's packages and files…</p>}
     {current.error && <p role="alert" className="studio-error">{current.error.message}</p>}
     {assembly.error && <p role="alert" className="studio-error">{assembly.error}</p>}
     {assembly.storageError && <p role="alert" className="studio-error">{assembly.storageError}</p>}
@@ -172,41 +173,41 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
       </fieldset>
     </section>
 
-    <details className="studio-assembly__proposals"><summary>Detected package proposals ({choices.length})</summary>
+    <details className="studio-assembly__proposals"><summary>Packages the detectors found ({choices.length})</summary>
       {candidates.error && <p role="alert">{candidates.error.message}</p>}
       {choices.map(p => <label key={p.unit_id}><input type="checkbox" disabled={locked} checked={draft.proposals.some(s => s.proposal_id === p.unit_id)} onChange={() => void assembly.toggleProposal(p.unit_id)} />{p.group_key} <small>{p.kind}</small></label>)}
     </details>
-    {!!draft.proposals.length && <section aria-label="Pending packages"><h4>Pending packages ({draft.proposals.length})</h4>
+    {!!draft.proposals.length && <section aria-label="Packages waiting to be added"><h4>Packages waiting to be added ({draft.proposals.length})</h4>
       {draft.proposals.map(p => <div key={p.proposal_id} className="studio-assembly__member">
         <strong>{p.package.group_key}</strong><small>{p.package.member_count} proposed members</small>
-        {p.owner_container_id && p.owner_container_id !== draft.target && <p className="studio-note">Already owned by {p.owner_container_id}. Reassign from that container instead of accepting it again.</p>}
-        <button className="studio-link" type="button" disabled={locked} onClick={() => void assembly.toggleProposal(p.proposal_id)}>Remove pending package</button>
+        {p.owner_container_id && p.owner_container_id !== draft.target && <p className="studio-note">Already in container {p.owner_container_id}. Move it from that container instead of adding it again.</p>}
+        <button className="studio-link" type="button" disabled={locked} onClick={() => void assembly.toggleProposal(p.proposal_id)}>Remove waiting package</button>
       </div>)}
     </section>}
 
     {current.data && <>
-      <section aria-label="Accepted packages"><h4>Accepted packages · revision {current.data.membership_revision}</h4>
+      <section aria-label="Packages in this container"><h4>Packages in this container · revision {current.data.membership_revision}</h4>
         {current.data.packages.map(p => <div key={p.package_id} className="studio-assembly__member">
           <strong>{p.label || p.package_id}</strong><small>Package revision {p.package_revision}</small>
-          <label><input type="checkbox" disabled={locked} checked={changes.removed.includes(p.package_id)} onChange={e => change(c => ({ ...c, removed: e.target.checked ? [...c.removed, p.package_id] : c.removed.filter(id => id !== p.package_id) }))} />Remove package association on acceptance</label>
-          <button type="button" className="pw-button" disabled={locked || !reassignTo || reassignTo === draft.target || pendingCount > 0} onClick={() => void reassign(p.package_id, p.package_revision)}>Reassign package</button>
+          <label><input type="checkbox" disabled={locked} checked={changes.removed.includes(p.package_id)} onChange={e => change(c => ({ ...c, removed: e.target.checked ? [...c.removed, p.package_id] : c.removed.filter(id => id !== p.package_id) }))} />Remove this package from the container when saved</label>
+          <button type="button" className="pw-button" disabled={locked || !reassignTo || reassignTo === draft.target || pendingCount > 0} onClick={() => void reassign(p.package_id, p.package_revision)}>Move package</button>
         </div>)}
-        {!!current.data.packages.length && <label>Reassign destination<select disabled={locked} value={reassignTo} onChange={e => setReassignTo(e.target.value)}>
+        {!!current.data.packages.length && <label>Move to container<select disabled={locked} value={reassignTo} onChange={e => setReassignTo(e.target.value)}>
           <option value="">Choose another container</option>{targetChoices.filter(c => c.unit_id !== draft.target).map(c => <option value={c.unit_id} key={c.unit_id}>{containerLabel(c)}</option>)}
-        </select><small>Reassignment changes logical ownership only. Accept or undo pending edits first.</small></label>}
+        </select><small>Moving a package changes only which container holds it; no files move. Save or undo waiting changes first.</small></label>}
       </section>
-      <section aria-label="Accepted membership">
-        <h4>Accepted members ({current.data.entries.length})</h4>
-        <input type="search" aria-label="Filter accepted members" placeholder="Filter accepted members" value={memberFilter} onChange={e => { setMemberFilter(e.target.value); setMemberLimit(100); }} />
+      <section aria-label="Files in this container">
+        <h4>Files in this container ({current.data.entries.length})</h4>
+        <input type="search" aria-label="Filter files in this container" placeholder="Filter files in this container" value={memberFilter} onChange={e => { setMemberFilter(e.target.value); setMemberLimit(100); }} />
         <fieldset disabled={locked}>{filtered.slice(0, memberLimit).map(e => <div key={e.association_id} className="studio-assembly__member">
           <small className="studio-mono">{e.source.source_locator}</small>
           <small>{e.package_id ? current.data.packages.find(p => p.package_id === e.package_id)?.label || e.package_id : "Supporting file"} · {e.source.version_state.replaceAll("_", " ")}</small>
-          <label>Membership<select aria-label={`Accepted membership for ${e.source.source_locator}`} value={changes.decisions[e.association_id] ?? e.decision} onChange={event => change(c => ({ ...c, decisions: { ...c.decisions, [e.association_id]: event.target.value as "include" | "exclude" } }))}>
+          <label>Membership<select aria-label={`Membership for ${e.source.source_locator}`} value={changes.decisions[e.association_id] ?? e.decision} onChange={event => change(c => ({ ...c, decisions: { ...c.decisions, [e.association_id]: event.target.value as "include" | "exclude" } }))}>
             <option value="include">Include</option><option value="exclude">Leave out</option>
           </select></label>
           <label>Planned relative destination<input aria-label={`Planned path for ${e.source.source_locator}`} value={changes.paths[e.association_id] ?? e.container_relative_path ?? ""} placeholder="Original relative path" onChange={event => change(c => ({ ...c, paths: { ...c.paths, [e.association_id]: event.target.value } }))} /></label>
         </div>)}</fieldset>
-        {filtered.length > memberLimit && <button type="button" className="pw-button" onClick={() => setMemberLimit(n => n + 100)}>Show 100 more accepted members ({filtered.length - memberLimit} remaining)</button>}
+        {filtered.length > memberLimit && <button type="button" className="pw-button" onClick={() => setMemberLimit(n => n + 100)}>Show 100 more files ({filtered.length - memberLimit} remaining)</button>}
       </section>
       {!!current.data.findings.length && <details><summary>Membership findings ({current.data.findings.length})</summary>{current.data.findings.map((f,i) => <p key={i}>{f.message || f.code}</p>)}</details>}
     </>}
@@ -214,20 +215,20 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
     <footer className="studio-assembly__save">
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="studio-error">{error}</p>}
-      {pending && <div className="studio-note"><p>{conflict ? "Membership or a proposal changed. Pending choices are preserved." : rejected ? "The request was rejected before acceptance. Revise the retained choices before trying again." : "A command is awaiting a confirmed result. Retry the identical request before issuing another."}</p>
+      {pending && <div className="studio-note"><p>{conflict ? "Membership or a proposal changed. Pending choices are preserved." : rejected ? "The server refused this request. Change the retained choices before trying again." : "A command is awaiting a confirmed result. Retry the identical request before issuing another."}</p>
         {!conflict && !rejected && <button type="button" className="pw-button" disabled={busy} onClick={() => void execute(pending)}>Retry exact request</button>}
         {rejected && <button type="button" className="pw-button" disabled={busy} onClick={reviseRejected}>Revise rejected selection</button>}
         {conflict && <button type="button" className="pw-button" disabled={busy} onClick={() => void reviewLatest()}>Refresh membership and proposals for review</button>}
         {conflict && <button type="button" className="pw-button" disabled={busy} onClick={reviseRejected}>Revise retained choices without refresh</button>}
       </div>}
       {staged && !pending && <div className="studio-note" role="status">
-        <p>Selection staged for review. Accept commits membership; saving files and moving them happen later.</p>
-        <button type="button" className="pw-button pw-primary" disabled={busy} onClick={() => void execute(staged)}>Accept membership</button>
+        <p>Selection staged for review. Adding it saves the container's packages; no files are copied or moved.</p>
+        <button type="button" className="pw-button pw-primary" disabled={busy} onClick={() => void execute(staged)}>Add to container</button>
         <button type="button" className="pw-button" disabled={busy} onClick={() => { sessionStorage.removeItem(STAGE_KEY); setStaged(null); }}>Revise staged selection</button>
       </div>}
       <button type="button" className="pw-button pw-primary" disabled={locked || assembly.busy || !current.data || pendingCount === 0 || current.isFetching} onClick={stage}>Stage selection</button>
       <button type="button" className="pw-button" disabled={locked || assembly.busy || pendingCount === 0} onClick={() => update(d => ({ ...d, sources: [], proposals: [], folders: [], changes: { ...d.changes, [d.target]: blankChanges() } }))}>Undo pending choices</button>
-      <small>Pending choices are kept in this tab. Accept commits membership and planned paths. Saving out files and moving to a physical destination are separate, later steps.</small>
+      <small>Waiting choices are kept in this tab. Adding to the container saves its packages and planned paths. Moving files is a separate, later step.</small>
     </footer>
   </div>;
 }

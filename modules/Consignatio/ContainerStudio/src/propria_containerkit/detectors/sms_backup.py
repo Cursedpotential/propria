@@ -1,8 +1,11 @@
-"""Android "SMS Backup & Restore" exports: sms-*.xml and calls-*.xml, one package per number or group.
+"""Android "SMS Backup & Restore" exports: sms-*.xml and calls-*.xml, ONE package per backup file.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-05. Owner 2026-11-05 07:48 EST: build SMS Backup XML now, port Probata's
-> existing SMS parsers whole, one package per conversation thread, home under messaging. 07:49: real call data is
-> XML too (calls-*.xml beside sms-*.xml); one provider, messages and calls per number, as packages._
+> existing SMS parsers whole. Revised 2026-11-09 (Claude Code · Opus 5.5), owner ruling 12:47-12:50 and the
+> Container Studio brief: a package is a file or a group of files that depend on each other, so one SMS XML is
+> ONE package, not one per number or thread (the 2026-11-05 per-number packages split one file 26 ways). The
+> backup's engine-derived output (``<xml>.derived/``) depends on it and joins its package. Each number or group
+> is now a row in the package's ``stats.counterparts`` (for labelling and relevance), not a package._
 
 Ported, not reinvented:
 
@@ -16,9 +19,9 @@ Ported, not reinvented:
   links to ``<xml>.derived/threads/<key>.NNNN.ndjson`` when the engine has derived that backup.
 
 One deliberate difference from the engine key: the engine keeps the phone owner's own number in an MMS thread
-(``2152850413_8102594380``) while the SMS thread with the same person is ``2152850413``. Owner asked for packages per
-number, so the owner's number is dropped from the package key. The owner's number is read from the backup itself:
-the FROM address (type 137) of a sent MMS. Calls (one engine thread, ``calls``) join the package of their number.
+(``2152850413_8102594380``) while the SMS thread with the same person is ``2152850413``. The counterpart rows drop
+the owner's number from the key. The owner's number is read from the backup itself: the FROM address (type 137) of
+a sent MMS. Calls (one engine thread, ``calls``) are counted on the row of their number.
 
 The detector reads each XML once, streaming. It proposes packages; it never writes or changes a source.
 """
@@ -219,13 +222,13 @@ class SmsBackupDetector:
                     'shared_export_record_pointers': True, 'auto_rules': False}
 
     def detect(self, container, reader):
-        """Stream every SMS Backup & Restore XML in the container and propose one package per number or group.
+        """Stream every SMS Backup & Restore XML in the container and propose one package per backup file.
 
         Inputs: the container (its members) and a read-only source reader. Output: packages (kind
-        ``human_conversation`` when the number has messages, ``call_log`` when it has only calls) and findings.
-        Each package's members are the backup files with a ``sms_backup:`` record pointer and per-file counts,
-        plus the engine's derived thread NDJSON when present. Sets ``container.metadata['home']`` to
-        ``containers/messaging/sms-backups/``. No source is written.
+        ``human_conversation`` when the file has messages, ``call_log`` when it has only calls) and findings.
+        A package's members are the XML (role ``sms_backup_xml``) and every file under its ``<xml>.derived/``
+        folder (role ``derived_output``). ``stats.counterparts`` lists each number or group in the file with its
+        counts and dates. No source is written; the container's home is set by Container Studio, not here.
         """
         issues: list[dict] = []
         backups = []
@@ -245,24 +248,24 @@ class SmsBackupDetector:
         if not backups:
             return [], issues + [{'code': 'no_sms_backup_xml', 'container_id': container.id}]
 
-        groups: dict[frozenset, _Group] = defaultdict(_Group)
         # A per-person container (sms_sets.py) names every number of its person; they are owners, never counterparts.
         owners: set[str] = set(container.metadata.get('sms_owner_numbers') or [])
-        records = {}
+        records, per_file = {}, {}
         for path in backups:
+            groups: dict[frozenset, _Group] = defaultdict(_Group)
             records[path] = self._stream(path, reader, groups, owners, issues)
+            per_file[path] = groups
 
+        # Owners are known only after every file is read, so counterpart keys are built afterwards.
         owner_parties = {normalize_party(o) for o in owners}
-        merged: dict[str, list[tuple[frozenset, _Group]]] = defaultdict(list)
-        for raw_set, group in groups.items():
-            key, _ = conversation_key([p for p in raw_set if normalize_party(p) not in owner_parties])
-            merged[key].append((raw_set, group))
-
-        derived = {m for m in container.members if '.derived/threads/' in m and m.endswith('.ndjson')}
         packages = []
-        for key, parts in sorted(merged.items()):
-            packages.append(self._package(container, reader, key, parts, derived, owners))
-        container.metadata['home'] = 'containers/messaging/sms-backups/'
+        for path in backups:
+            merged: dict[str, list[_Group]] = defaultdict(list)
+            for raw_set, group in per_file[path].items():
+                key, _ = conversation_key([p for p in raw_set if normalize_party(p) not in owner_parties])
+                merged[key].append(group)
+            derived = sorted(m for m in container.members if m.startswith(path + '.derived/'))
+            packages.append(self._file_package(container, reader, path, merged, derived, owners, records[path]))
         container.metadata['sms_backup'] = {'backups': len(backups), 'records_by_file': records,
                                             'owner_numbers': sorted(owners)}
         used = set(backups) | {m.path for p in packages for m in p.members}
@@ -320,16 +323,13 @@ class SmsBackupDetector:
                                'detail': f'{exc}; records before the stop are kept, the rest of the file is not read'})
         return dict(counts)
 
-    def _package(self, container, reader, key, parts, derived, owners) -> Package:
-        """Build one package from the raw participant sets that share a key once the owner's number is dropped."""
-        by_file = defaultdict(lambda: defaultdict(int))
+    @staticmethod
+    def _counterpart(key: str, groups: list[_Group]) -> dict:
+        """One counterpart row: a number or group in one backup, with its counts, names and dates."""
         names, engine_keys, distinct = set(), set(), set()
         counts, flags = defaultdict(int), defaultdict(int)
         first = last = None
-        for _raw, group in parts:
-            for path, tag_counts in group.by_file.items():
-                for tag, n in tag_counts.items():
-                    by_file[path][tag] += n
+        for group in groups:
             names |= group.names
             engine_keys |= group.engine_keys
             distinct |= group.distinct
@@ -340,34 +340,43 @@ class SmsBackupDetector:
             if group.first:
                 first = min(first or group.first, group.first)
                 last = max(last or group.last, group.last)
-        members = [PackageMember(uri(reader, path), 'sms_backup_xml', path, record_pointer='sms_backup:thread/' + key,
-                                 metadata={'records': dict(tags)}) for path, tags in sorted(by_file.items())]
-        for engine_key in sorted(engine_keys - {'calls'}):
-            for path in sorted(d for d in derived if PurePosixPath(d).name.startswith(engine_key + '.')):
-                members.append(PackageMember(uri(reader, path), 'derived_thread_ndjson', path,
-                                             metadata={'engine_thread_key': engine_key}))
-        messages = counts['sms'] + counts['mms']
         number = key if key.isdigit() else None
-        group_key = ('+1' + key if number and len(key) == 10 else ('+' + key if number and len(key) > 10 else key))
-        kind = 'human_conversation' if messages else 'call_log'
-        identity = {'conversation_key': key, 'participants': key.split('_') if key != 'unknown' else [],
-                    'contact_names': sorted(names), 'engine_thread_keys': sorted(engine_keys),
-                    'owner_numbers_dropped': sorted(owners), 'verified_person': False}
-        if number and '_' not in key:
-            identity['counterpart_phone'] = group_key
+        label = ('+1' + key if number and len(key) == 10 else ('+' + key if number and len(key) > 10 else key))
+        return {'conversation_key': key, 'label': label,
+                'participants': key.split('_') if key != 'unknown' else [],
+                'counterpart_phone': label if number and '_' not in key else None,
+                'contact_names': sorted(names), 'engine_thread_keys': sorted(engine_keys),
+                'record_count': len(distinct), 'sms': counts['sms'], 'mms': counts['mms'], 'calls': counts['call'],
+                'attachments_payload_absent': counts['attachments_payload_absent'],
+                'by_type': {k: n for k, n in counts.items() if k not in _TAGS},
+                'blocked_call_flags': dict(flags), 'first_occurred_at': first, 'last_occurred_at': last}
+
+    def _file_package(self, container, reader, path, merged, derived, owners, counts) -> Package:
+        """Build the one package for one backup file: the XML plus its engine-derived output folder."""
+        rows = sorted((self._counterpart(key, groups) for key, groups in merged.items()),
+                      key=lambda row: -row['record_count'])
+        members = [PackageMember(uri(reader, path), 'sms_backup_xml', path, metadata={'records': dict(counts)})]
+        members += [PackageMember(uri(reader, item), 'derived_output', item) for item in derived]
+        messages = sum(row['sms'] + row['mms'] for row in rows)
+        name = PurePosixPath(path).name
         unresolved = []
-        if counts['attachments_payload_absent']:
-            unresolved.append({'code': 'attachment_payload_absent', 'count': counts['attachments_payload_absent'],
+        absent = sum(row['attachments_payload_absent'] for row in rows)
+        if absent:
+            unresolved.append({'code': 'attachment_payload_absent', 'count': absent,
                                'detail': 'The backup names these MMS parts but carries no bytes for them.'})
-        if key == 'unknown':
+        if any(row['conversation_key'] == 'unknown' for row in rows):
             unresolved.append({'code': 'no_counterparty', 'detail': 'Records with no address or number.'})
+        dates = [row[k] for row in rows for k in ('first_occurred_at', 'last_occurred_at') if row[k]]
         return Package(
-            id=stable_id('pkg', container.id, 'sms_backup', key), container_id=container.id, kind=kind,
-            group_key=group_key, confidence='probable', members=members, representation='xml_records',
-            evidence=[Evidence('sms_backup_participant_set', 'xml_records', key, .85)], identity=identity,
-            stats={'record_count': len(distinct), 'records_across_backups': sum(counts[t] for t in _TAGS),
-                   'message_count': messages, 'sms': counts['sms'], 'mms': counts['mms'], 'calls': counts['call'],
-                   'by_type': {k: n for k, n in counts.items() if k not in _TAGS},
-                   'blocked_call_flags': dict(flags), 'first_occurred_at': first, 'last_occurred_at': last,
-                   'backups': len(by_file)},
+            id=stable_id('pkg', container.id, 'sms_backup', path), container_id=container.id,
+            kind='human_conversation' if messages else 'call_log', group_key=name, confidence='probable',
+            members=members, representation='xml_records',
+            evidence=[Evidence('sms_backup_file', path, name, .9)],
+            identity={'backup_file': name, 'owner_numbers': sorted(owners), 'verified_person': False,
+                      'counterpart_phones': sorted(r['counterpart_phone'] for r in rows if r['counterpart_phone'])},
+            stats={'record_count': sum(row['record_count'] for row in rows), 'message_count': messages,
+                   'sms': counts.get('sms', 0), 'mms': counts.get('mms', 0), 'calls': counts.get('call', 0),
+                   'counterpart_count': len(rows), 'counterparts': rows,
+                   'first_occurred_at': min(dates) if dates else None,
+                   'last_occurred_at': max(dates) if dates else None, 'derived_files': len(derived)},
             unresolved=unresolved)

@@ -1,7 +1,11 @@
-"""Snapchat per-user record packages and independent HTML, Snap and Memories indexes.
+"""Snapchat export packages: one per shared JSON file, one per HTML section with its pages, one for Memories.
 
-A giant shared JSON file is never split physically. Separate HTML and JSON
-occurrences remain separate representation packages and can be compared later.
+A package is a file or a group of files that depend on each other (owner, 2026-11-09). ``chat_history.json``
+is one package; each username in it is a row in ``stats.counterparts``, not a package. An HTML section index
+(``chat_history.html``) and the subpages it links are one package. Separate HTML and JSON representations stay
+separate packages, linked as the same section, and can be compared later.
+
+> _Byline revised: Claude Code · Opus 5.5 · 2026-11-09 (per-username packages replaced by one package per file)._
 """
 from __future__ import annotations
 from collections import defaultdict
@@ -79,29 +83,34 @@ class SnapchatDetector:
                                 friend_names.setdefault(user,[]).append({'display_name':item['Display Name'],'source':path,'section':section})
                 except Exception as exc:issues.append({'code':'friends_unreadable','path':path,'detail':str(exc)})
 
-        # Shared username-keyed JSON: make *one inner package per username*, per representation.
+        # Shared username-keyed JSON: the whole file is ONE package (owner 2026-11-09: a package is a file or a
+        # group of dependent files; chat_history.json is one package). Each username is a stats row, not a package.
         for path in sorted(keys):
             kind=None
             if _section(path,'json/chat_history.json'):kind='human_conversation'
             if _section(path,'json/snap_history.json'):kind='snap_activity'
             if kind is None:continue
+            section=PurePosixPath(path).stem
             try:
                 doc=reader.json(path)
                 if not isinstance(doc,dict):raise ValueError('expected username-keyed JSON object')
+                counterparts=[]
                 for username,records in doc.items():
                     if not isinstance(records,list):
                         issues.append({'code':'unexpected_records_type','source':path,'group_key':username})
                         continue
-                    pointer='/'+str(username).replace('~','~0').replace('/','~1')
-                    member=PackageMember(uri(reader,path),'json_record_group',path,record_pointer='json:'+pointer,
-                                         metadata={'record_count':len(records)})
-                    packages.append(Package(id=stable_id('pkg',container.id,kind,username,'json',path),
-                       container_id=container.id,kind=kind,group_key=username,confidence='probable',
-                       members=[member],representation='json',
-                       identity={'counterpart_username':username,'friend_name_signals':friend_names.get(username,[]),'account_id':container.account_id},
-                       stats={'record_count':len(records),'timestamp_first':min((r.get('Created(microseconds)') for r in records if isinstance(r,dict) and r.get('Created(microseconds)') is not None),default=None),
-                              'timestamp_last':max((r.get('Created(microseconds)') for r in records if isinstance(r,dict) and r.get('Created(microseconds)') is not None),default=None)},
-                       evidence=[Evidence('username_keyed_export_json',path,username,.9)]))
+                    times=[r.get('Created(microseconds)') for r in records if isinstance(r,dict) and r.get('Created(microseconds)') is not None]
+                    counterparts.append({'username':username,'record_count':len(records),
+                                         'friend_name_signals':friend_names.get(username,[]),
+                                         'timestamp_first':min(times,default=None),'timestamp_last':max(times,default=None)})
+                counterparts.sort(key=lambda row:-row['record_count'])
+                packages.append(Package(id=stable_id('pkg',container.id,kind,'json',path),
+                   container_id=container.id,kind=kind,group_key=section,confidence='probable',
+                   members=[PackageMember(uri(reader,path),'json_export',path,metadata={'counterparts':len(counterparts)})],
+                   representation='json',identity={'account_id':container.account_id,'section':section},
+                   stats={'record_count':sum(r['record_count'] for r in counterparts),'counterpart_count':len(counterparts),
+                          'counterparts':counterparts},
+                   evidence=[Evidence('username_keyed_export_json',path,section,.9)]))
             except Exception as exc: issues.append({'code':'json_unreadable_or_too_large','path':path,'detail':str(exc),'needs_streaming_or_recovery':True})
 
         # The export-level index catalogs expected section docs, not actual source bytes.
@@ -139,17 +148,25 @@ class SnapchatDetector:
                         m=USERNAME_PAGE.search(p)
                         if m and '/'+section.lower()+'/' in '/'+p.lower(): expected[p]=m.group(1)
                     missing=[];relocated=[]
+                    # The section index and the subpages it links depend on each other: ONE package (owner 2026-11-09).
+                    members=[PackageMember(uri(reader,path),'html_index',path)]
+                    counterparts=[]
                     for target,username in sorted(expected.items()):
                         state=_resolve_expected(target,keys)
                         if state['status']=='unresolved_in_scoped_inventory':
                             missing.append(state)
                         elif state['status']=='found_elsewhere_candidate':relocated.append(state)
                         if target in keys:
-                            packages.append(Package(id=stable_id('pkg',container.id,kind,username,'html',target),
-                              container_id=container.id,kind=kind,group_key=username,confidence='probable',
-                              members=[PackageMember(uri(reader,target),'html_conversation_page' if kind=='human_conversation' else 'html_activity_page',target)],
-                              representation='html',identity={'counterpart_username':username,'friend_name_signals':friend_names.get(username,[]),'account_id':container.account_id},
-                              evidence=[Evidence('subpage_href',path,target,.95)]))
+                            members.append(PackageMember(uri(reader,target),'html_conversation_page' if kind=='human_conversation' else 'html_activity_page',target,
+                                                         metadata={'counterpart_username':username}))
+                            counterparts.append({'username':username,'page':target,
+                                                 'friend_name_signals':friend_names.get(username,[])})
+                    packages.append(Package(id=stable_id('pkg',container.id,kind,'html',path),
+                      container_id=container.id,kind=kind,group_key=section,confidence='probable',
+                      members=members,representation='html',identity={'account_id':container.account_id,'section':section},
+                      stats={'counterpart_count':len(counterparts),'counterparts':counterparts,
+                             'expected_pages':len(expected),'unresolved_pages':len(missing)},
+                      evidence=[Evidence('subpage_href',path,str(len(expected)),.95)],unresolved=missing+relocated))
                     container.metadata.setdefault('index_summary',[]).append({'source':path,'kind':section,'expected_count':len(expected),'present_count':len(expected)-len(missing)-len(relocated),'unresolved_count':len(missing),'relocated_candidates':len(relocated)})
                     if missing or relocated:
                         issues.append({'code':'subpages_unresolved_in_scope','index':path,'kind':section,'expected_count':len(expected),'unresolved_count':len(missing),'relocated_candidates':len(relocated),'references':missing,'relocated':relocated,'scoped':True})

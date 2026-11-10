@@ -36,11 +36,15 @@ def test_snapchat_json_record_pointer_and_index_links(snapchat_files):
     assert len(report.containers)==1
     assert report.containers[0].account_id=='account_one'
     chat=[p for p in report.packages if p.kind=='human_conversation']
-    assert len(chat)==3 # alice JSON; bob JSON; alice HTML
-    alice_json=next(x for x in chat if x.group_key=='alice' and x.representation=='json')
-    assert alice_json.members[0].record_pointer=='json:/alice'
-    assert alice_json.identity['friend_name_signals'][0]['display_name']=='Alice'
-    assert 'json/chat_history.json' in alice_json.members[0].path
+    assert len(chat)==2 # chat_history.json (alice, bob); chat_history.html with alice's page — one package per file
+    chat_json=next(x for x in chat if x.representation=='json')
+    assert chat_json.group_key=='chat_history' and len(chat_json.members)==1
+    assert chat_json.members[0].record_pointer is None
+    assert 'json/chat_history.json' in chat_json.members[0].path
+    alice=next(c for c in chat_json.stats['counterparts'] if c['username']=='alice')
+    assert alice['friend_name_signals'][0]['display_name']=='Alice'
+    assert {c['username'] for c in chat_json.stats['counterparts']}=={'alice','bob'}
+    alice_json=chat_json
     assert any(x['code']=='subpages_unresolved_in_scope' and x['unresolved_count']==1 for x in report.unresolved)
     memory=next(x for x in report.packages if x.kind=='media_collection')
     assert memory.stats['expected_count']==2

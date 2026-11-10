@@ -1,5 +1,4 @@
-/* Approved design tokens, revision 1.0.1 (2026-11-05): values sampled from assets/approved-workspace.png.
-   The application projection at modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/workspace-tokens.css must stay identical. */
+/* Proposed design artifact. Not imported by the application. */
 .propria-workspace-v1 {
   --pw-color-canvas: #0D0E0F;
   --pw-color-chrome: #101113;

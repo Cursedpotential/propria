@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-11-05T21:17:58.471655+00:00",
-  "package_sha256": "c4fdec8d40f9ae5ce528da0752b0ce94f4a551ddafdde7847eea51b35c19609f",
+  "checked_at": "2026-11-05T22:02:25.185614+00:00",
+  "package_sha256": "362a58c362e15228f233084273f6336df0dcdae23ba7a24883e84e253ca60307",
   "checks": [
     {
       "check": "reference_hash",
@@ -23,7 +23,7 @@
       "check": "token_contrast",
       "foreground": "text-primary",
       "background": "canvas",
-      "ratio": 17.488,
+      "ratio": 17.403,
       "minimum": 4.5,
       "passed": true
     },
@@ -31,7 +31,7 @@
       "check": "token_contrast",
       "foreground": "text-secondary",
       "background": "canvas",
-      "ratio": 11.885,
+      "ratio": 11.477,
       "minimum": 4.5,
       "passed": true
     },
@@ -39,7 +39,7 @@
       "check": "token_contrast",
       "foreground": "text-muted",
       "background": "canvas",
-      "ratio": 7.959,
+      "ratio": 7.402,
       "minimum": 4.5,
       "passed": true
     },
@@ -47,7 +47,7 @@
       "check": "token_contrast",
       "foreground": "accent",
       "background": "canvas",
-      "ratio": 8.185,
+      "ratio": 7.709,
       "minimum": 4.5,
       "passed": true
     },
@@ -55,7 +55,7 @@
       "check": "token_contrast",
       "foreground": "positive",
       "background": "canvas",
-      "ratio": 10.888,
+      "ratio": 10.815,
       "minimum": 4.5,
       "passed": true
     },
@@ -63,7 +63,7 @@
       "check": "token_contrast",
       "foreground": "attention",
       "background": "canvas",
-      "ratio": 9.146,
+      "ratio": 9.085,
       "minimum": 4.5,
       "passed": true
     },
@@ -71,7 +71,7 @@
       "check": "token_contrast",
       "foreground": "danger",
       "background": "canvas",
-      "ratio": 8.466,
+      "ratio": 8.409,
       "minimum": 4.5,
       "passed": true
     },
@@ -79,7 +79,7 @@
       "check": "token_contrast",
       "foreground": "text-primary",
       "background": "surface",
-      "ratio": 16.739,
+      "ratio": 16.759,
       "minimum": 4.5,
       "passed": true
     },
@@ -87,7 +87,7 @@
       "check": "token_contrast",
       "foreground": "text-secondary",
       "background": "surface",
-      "ratio": 11.376,
+      "ratio": 11.052,
       "minimum": 4.5,
       "passed": true
     },
@@ -95,7 +95,7 @@
       "check": "token_contrast",
       "foreground": "text-muted",
       "background": "surface",
-      "ratio": 7.618,
+      "ratio": 7.128,
       "minimum": 4.5,
       "passed": true
     },
@@ -103,7 +103,7 @@
       "check": "token_contrast",
       "foreground": "accent",
       "background": "surface",
-      "ratio": 7.835,
+      "ratio": 7.424,
       "minimum": 4.5,
       "passed": true
     },
@@ -111,7 +111,7 @@
       "check": "token_contrast",
       "foreground": "positive",
       "background": "surface",
-      "ratio": 10.422,
+      "ratio": 10.415,
       "minimum": 4.5,
       "passed": true
     },
@@ -119,7 +119,7 @@
       "check": "token_contrast",
       "foreground": "attention",
       "background": "surface",
-      "ratio": 8.755,
+      "ratio": 8.749,
       "minimum": 4.5,
       "passed": true
     },
@@ -127,7 +127,7 @@
       "check": "token_contrast",
       "foreground": "danger",
       "background": "surface",
-      "ratio": 8.103,
+      "ratio": 8.098,
       "minimum": 4.5,
       "passed": true
     },
@@ -135,7 +135,7 @@
       "check": "token_contrast",
       "foreground": "text-primary",
       "background": "surface-raised",
-      "ratio": 15.533,
+      "ratio": 16.051,
       "minimum": 4.5,
       "passed": true
     },
@@ -143,7 +143,7 @@
       "check": "token_contrast",
       "foreground": "text-secondary",
       "background": "surface-raised",
-      "ratio": 10.556,
+      "ratio": 10.585,
       "minimum": 4.5,
       "passed": true
     },
@@ -151,7 +151,7 @@
       "check": "token_contrast",
       "foreground": "text-muted",
       "background": "surface-raised",
-      "ratio": 7.069,
+      "ratio": 6.827,
       "minimum": 4.5,
       "passed": true
     },
@@ -159,7 +159,7 @@
       "check": "token_contrast",
       "foreground": "accent",
       "background": "surface-raised",
-      "ratio": 7.27,
+      "ratio": 7.111,
       "minimum": 4.5,
       "passed": true
     },
@@ -167,7 +167,7 @@
       "check": "token_contrast",
       "foreground": "positive",
       "background": "surface-raised",
-      "ratio": 9.671,
+      "ratio": 9.975,
       "minimum": 4.5,
       "passed": true
     },
@@ -175,7 +175,7 @@
       "check": "token_contrast",
       "foreground": "attention",
       "background": "surface-raised",
-      "ratio": 8.124,
+      "ratio": 8.379,
       "minimum": 4.5,
       "passed": true
     },
@@ -183,7 +183,7 @@
       "check": "token_contrast",
       "foreground": "danger",
       "background": "surface-raised",
-      "ratio": 7.519,
+      "ratio": 7.756,
       "minimum": 4.5,
       "passed": true
     },
@@ -191,7 +191,7 @@
       "check": "token_contrast",
       "foreground": "text-primary",
       "background": "surface-hover",
-      "ratio": 14.094,
+      "ratio": 14.763,
       "minimum": 4.5,
       "passed": true
     },
@@ -199,7 +199,7 @@
       "check": "token_contrast",
       "foreground": "text-secondary",
       "background": "surface-hover",
-      "ratio": 9.578,
+      "ratio": 9.736,
       "minimum": 4.5,
       "passed": true
     },
@@ -207,7 +207,7 @@
       "check": "token_contrast",
       "foreground": "text-muted",
       "background": "surface-hover",
-      "ratio": 6.414,
+      "ratio": 6.279,
       "minimum": 4.5,
       "passed": true
     },
@@ -215,7 +215,7 @@
       "check": "token_contrast",
       "foreground": "accent",
       "background": "surface-hover",
-      "ratio": 6.597,
+      "ratio": 6.54,
       "minimum": 4.5,
       "passed": true
     },
@@ -223,7 +223,7 @@
       "check": "token_contrast",
       "foreground": "positive",
       "background": "surface-hover",
-      "ratio": 8.775,
+      "ratio": 9.174,
       "minimum": 4.5,
       "passed": true
     },
@@ -231,7 +231,7 @@
       "check": "token_contrast",
       "foreground": "attention",
       "background": "surface-hover",
-      "ratio": 7.371,
+      "ratio": 7.706,
       "minimum": 4.5,
       "passed": true
     },
@@ -239,7 +239,7 @@
       "check": "token_contrast",
       "foreground": "danger",
       "background": "surface-hover",
-      "ratio": 6.823,
+      "ratio": 7.133,
       "minimum": 4.5,
       "passed": true
     },
@@ -247,7 +247,7 @@
       "check": "token_contrast",
       "foreground": "text-primary",
       "background": "surface-selected",
-      "ratio": 14.149,
+      "ratio": 14.091,
       "minimum": 4.5,
       "passed": true
     },
@@ -255,7 +255,7 @@
       "check": "token_contrast",
       "foreground": "text-secondary",
       "background": "surface-selected",
-      "ratio": 9.616,
+      "ratio": 9.292,
       "minimum": 4.5,
       "passed": true
     },
@@ -263,7 +263,7 @@
       "check": "token_contrast",
       "foreground": "text-muted",
       "background": "surface-selected",
-      "ratio": 6.439,
+      "ratio": 5.993,
       "minimum": 4.5,
       "passed": true
     },
@@ -271,7 +271,7 @@
       "check": "token_contrast",
       "foreground": "accent",
       "background": "surface-selected",
-      "ratio": 6.623,
+      "ratio": 6.242,
       "minimum": 4.5,
       "passed": true
     },
@@ -279,7 +279,7 @@
       "check": "token_contrast",
       "foreground": "positive",
       "background": "surface-selected",
-      "ratio": 8.809,
+      "ratio": 8.757,
       "minimum": 4.5,
       "passed": true
     },
@@ -287,7 +287,7 @@
       "check": "token_contrast",
       "foreground": "attention",
       "background": "surface-selected",
-      "ratio": 7.4,
+      "ratio": 7.355,
       "minimum": 4.5,
       "passed": true
     },
@@ -295,7 +295,7 @@
       "check": "token_contrast",
       "foreground": "danger",
       "background": "surface-selected",
-      "ratio": 6.849,
+      "ratio": 6.808,
       "minimum": 4.5,
       "passed": true
     },
@@ -303,7 +303,7 @@
       "check": "token_contrast",
       "foreground": "on-accent",
       "background": "accent",
-      "ratio": 7.944,
+      "ratio": 7.533,
       "minimum": 4.5,
       "passed": true
     },
@@ -319,7 +319,7 @@
       "check": "token_contrast",
       "foreground": "border-control",
       "background": "canvas",
-      "ratio": 4.128,
+      "ratio": 4.101,
       "minimum": 3,
       "passed": true
     },
@@ -327,7 +327,7 @@
       "check": "token_contrast",
       "foreground": "border-control",
       "background": "surface",
-      "ratio": 3.952,
+      "ratio": 3.949,
       "minimum": 3,
       "passed": true
     },
@@ -335,7 +335,7 @@
       "check": "token_contrast",
       "foreground": "border-control",
       "background": "surface-raised",
-      "ratio": 3.667,
+      "ratio": 3.782,
       "minimum": 3,
       "passed": true
     },
@@ -343,7 +343,7 @@
       "check": "token_contrast",
       "foreground": "border-control",
       "background": "surface-hover",
-      "ratio": 3.327,
+      "ratio": 3.479,
       "minimum": 3,
       "passed": true
     },
@@ -351,7 +351,7 @@
       "check": "token_contrast",
       "foreground": "border-control",
       "background": "surface-selected",
-      "ratio": 3.34,
+      "ratio": 3.32,
       "minimum": 3,
       "passed": true
     },
@@ -361,10 +361,10 @@
     },
     {
       "check": "approved_baseline_unchanged",
-      "passed": true
+      "passed": false
     }
   ],
-  "passed": true,
+  "passed": false,
   "limits": [
     "No application implementation, rendered UI, runtime, accessibility interaction or deployment verification.",
     "Contrast checks cover listed solid token pairs, not every possible rendered composite.",

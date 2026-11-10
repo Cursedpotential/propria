@@ -79,40 +79,52 @@ def test_one_container_with_derived_output_and_companions(tmp_path):
     assert len(result.containers[0].members) == len(keys) and not result.unassigned
 
 
-def test_messages_and_calls_per_number(tmp_path):
+def test_one_package_per_backup_file_with_counterpart_rows(tmp_path):
+    """One package per backup file (owner 2026-11-09 12:47-12:50); counterparts are stats rows, not packages."""
     report = discover(LocalStorage(_vault(tmp_path)))
     assert [c.provider for c in report.containers] == ["sms_backup"]
     container = report.containers[0]
-    assert container.metadata["home"] == "containers/messaging/sms-backups/"
+    # The container's home is set by Container Studio, not the detector.
+    assert "home" not in container.metadata
     assert container.metadata["sms_backup"]["owner_numbers"] == [OWNER]
     by_key = {p.group_key: p for p in report.packages}
-    assert set(by_key) == {"+12152850413", "+13135550100", "129", "8102753539_8108695919"}
+    assert set(by_key) == {"sms-20260609173028.xml", "sms-20260709205641.xml", "calls-20260709205641.xml"}
 
-    kristen = by_key["+12152850413"]
-    assert kristen.kind == "human_conversation" and kristen.identity["counterpart_phone"] == "+12152850413"
-    # SMS thread and the 1:1 MMS (which carries the owner's own number) are one package, calls included.
-    assert kristen.identity["engine_thread_keys"] == ["2152850413", "2152850413_8102594380", "calls"]
-    assert kristen.stats["sms"] == 4 and kristen.stats["mms"] == 1 and kristen.stats["calls"] == 3
-    # The same SMS in two overlapping backups counts once.
-    assert kristen.stats["record_count"] == 7 and kristen.stats["records_across_backups"] == 8
-    assert kristen.stats["by_type"]["attachments"] == 2
-    assert kristen.stats["blocked_call_flags"] == {"call actively rejected": 1,
-                                                   "outgoing call with 0 duration - did not connect": 1}
-    assert any(u["code"] == "attachment_payload_absent" for u in kristen.unresolved)
-    roles = sorted((m.role, m.path) for m in kristen.members)
-    assert ("derived_thread_ndjson", "sms-20260609173028.xml.derived/threads/2152850413.0001.ndjson") in roles
-    assert ("derived_thread_ndjson",
-            "sms-20260609173028.xml.derived/threads/2152850413_8102594380.0001.ndjson") in roles
-    assert {m.path for m in kristen.members if m.role == "sms_backup_xml"} == {
-        "sms-20260609173028.xml", "sms-20260709205641.xml", "calls-20260709205641.xml"}
-    assert all(m.record_pointer == "sms_backup:thread/2152850413" for m in kristen.members if m.role == "sms_backup_xml")
+    first = by_key["sms-20260609173028.xml"]
+    assert first.kind == "human_conversation" and first.identity["backup_file"] == "sms-20260609173028.xml"
+    # The XML and everything under its .derived/ folder are one package.
+    assert [(m.role, m.path) for m in first.members] == [
+        ("sms_backup_xml", "sms-20260609173028.xml"),
+        ("derived_output", "sms-20260609173028.xml.derived/manifest.json"),
+        ("derived_output", "sms-20260609173028.xml.derived/media/abc.jpeg"),
+        ("derived_output", "sms-20260609173028.xml.derived/threads/2152850413.0001.ndjson"),
+        ("derived_output", "sms-20260609173028.xml.derived/threads/2152850413_8102594380.0001.ndjson")]
+    assert first.stats["sms"] == 3 and first.stats["mms"] == 2 and first.stats["derived_files"] == 4
+    assert first.stats["counterpart_count"] == 3
+    rows = {r["conversation_key"]: r for r in first.stats["counterparts"]}
+    assert set(rows) == {"2152850413", "129", "8102753539_8108695919"}
+    kristen = rows["2152850413"]
+    # SMS thread and the 1:1 MMS (which carries the owner's own number) are one counterpart row.
+    assert kristen["label"] == "+12152850413" and kristen["contact_names"] == ["Kristen"]
+    assert kristen["engine_thread_keys"] == ["2152850413", "2152850413_8102594380"]
+    assert kristen["sms"] == 2 and kristen["mms"] == 1 and kristen["by_type"]["attachments"] == 2
+    group = rows["8102753539_8108695919"]
+    assert group["mms"] == 1 and group["counterpart_phone"] is None
+    assert first.identity["counterpart_phones"] == ["+12152850413", "129"]
+    assert any(u["code"] == "attachment_payload_absent" for u in first.unresolved)
 
-    assert by_key["+13135550100"].kind == "call_log"
-    group = by_key["8102753539_8108695919"]
-    assert group.stats["mms"] == 1 and "counterpart_phone" not in group.identity
+    later = by_key["sms-20260709205641.xml"]
+    assert later.kind == "human_conversation" and later.stats["sms"] == 2
+    assert [r["conversation_key"] for r in later.stats["counterparts"]] == ["2152850413"]
 
-    codes = {u["code"] for u in report.unresolved}
-    assert "engine_derived_output_present" in codes and "candidate_companions" in codes
+    calls = by_key["calls-20260709205641.xml"]
+    assert calls.kind == "call_log" and calls.stats["calls"] == 4
+    crows = {r["conversation_key"]: r for r in calls.stats["counterparts"]}
+    assert crows["2152850413"]["calls"] == 3 and crows["3135550100"]["calls"] == 1
+    assert crows["2152850413"]["blocked_call_flags"] == {"call actively rejected": 1,
+                                                         "outgoing call with 0 duration - did not connect": 1}
+
+    assert "candidate_companions" in {u["code"] for u in report.unresolved}
 
 
 def test_stray_ampersand_in_a_small_backup_is_sanitized(tmp_path):
@@ -122,7 +134,8 @@ def test_stray_ampersand_in_a_small_backup_is_sanitized(tmp_path):
         '<smses count="1"><sms address="+15551234567" date="1700000000000" type="1" body="Tom & Jerry"/></smses>',
         encoding="utf-8")
     report = discover(LocalStorage(root))
-    assert [p.group_key for p in report.packages] == ["+15551234567"]
+    assert [p.group_key for p in report.packages] == ["sms-20260101000000.xml"]
+    assert [r["label"] for r in report.packages[0].stats["counterparts"]] == ["+15551234567"]
     assert any(u["code"] == "sms_backup_sanitized" for u in report.unresolved)
 
 

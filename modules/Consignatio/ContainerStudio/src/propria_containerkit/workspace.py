@@ -895,19 +895,28 @@ class SurrealWorkspace:
 
     @reads
     def roster(self) -> list[dict]:
+        """People in conversation packages: one row per counterpart, across packages and containers.
+
+        A package that holds many counterparts in one file (SMS backup, Snapchat JSON/HTML; 2026-11-09) lists them
+        in ``payload.stats.counterparts``; each row counts there. Other packages count under their group key.
+        """
         rows: dict[str, dict] = {}
         for p in self.list_packages(limit=10000):
             if p["kind"] != "human_conversation":
                 continue
-            key = p["group_key"]
-            item = rows.setdefault(key, {"group_key": key, "packages": 0,
-                "containers": set(), "representations": set(), "message_records_observed": 0,
-                "selection": set()})
-            item["packages"] += 1
-            item["containers"].add(p["container_id"])
-            item["representations"].add(p["representation"])
-            item["selection"].add(p["selection"])
-            item["message_records_observed"] += p.get("message_count", 0)
+            listed = ((p.get("payload") or {}).get("stats") or {}).get("counterparts")
+            people = ([(c.get("label") or c.get("username") or c.get("conversation_key"),
+                        c.get("record_count") or (c.get("sms", 0) + c.get("mms", 0))) for c in listed]
+                      if listed else [(p["group_key"], p.get("message_count", 0))])
+            for key, count in people:
+                item = rows.setdefault(key, {"group_key": key, "packages": 0,
+                    "containers": set(), "representations": set(), "message_records_observed": 0,
+                    "selection": set()})
+                item["packages"] += 1
+                item["containers"].add(p["container_id"])
+                item["representations"].add(p["representation"])
+                item["selection"].add(p["selection"])
+                item["message_records_observed"] += count or 0
         return [{**v, "containers": len(v["containers"]), "representations": sorted(v["representations"]),
              "selection": sorted(v["selection"])} for k, v in sorted(rows.items())]
 

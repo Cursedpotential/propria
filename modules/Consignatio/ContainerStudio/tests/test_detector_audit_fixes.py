@@ -67,7 +67,11 @@ def test_snapchat_2025_onclick_subpages_become_conversations(tmp_path):
         (root / "html" / "chat_history" / f"subpage_{u}.html").write_text("<html>chat</html>", encoding="utf-8")
     report = discover(LocalStorage(root))
     assert [c.provider for c in report.containers] == ["snapchat"]
-    assert sorted(p.group_key for p in report.packages if p.kind == "human_conversation") == ["brandimay95", "brynnvenable"]
+    # One package: the section index plus the pages it links (owner 2026-11-09); each user is a counterpart row.
+    chats = [p for p in report.packages if p.kind == "human_conversation"]
+    assert len(chats) == 1 and chats[0].group_key == "chat_history"
+    assert sorted(c["username"] for c in chats[0].stats["counterparts"]) == ["brandimay95", "brynnvenable"]
+    assert len(chats[0].members) == 3
 
 
 def test_google_ai_studio_prompt_without_extension_is_an_ai_conversation(tmp_path):

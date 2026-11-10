@@ -72,7 +72,8 @@ def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
             report.unresolved.append({'code':'detector_failed','provider':container.provider,'container_id':container.id,'detail':str(exc)})
             continue
         for p in packages:
-            if p.group_key.casefold() in normalized_keeps or (p.identity.get('counterpart_phone') or '').casefold() in normalized_keeps:
+            names={p.group_key,p.identity.get('counterpart_phone') or ''}|counterpart_names(p)
+            if {n.casefold() for n in names if n}&normalized_keeps:
                 p.selection='keep'
         report.packages.extend(packages)
         report.unresolved.extend([{**x,'container_id':container.id} for x in issues])
@@ -140,11 +141,11 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
                 else:rep='media_fragment'
                 candidates[('human_conversation',match.group(1),rep)].append(path)
         elif c.provider=='snapchat':
+            # A section index and its subpages are one package (owner 2026-11-09), as in detectors/snapchat.py.
             for path in c.members:
-                match=re.search(r'/chat_history/subpage_(.+)\.html$',path,re.I)
-                if match:candidates[('human_conversation',match.group(1),'html')].append(path)
-                match=re.search(r'/snap_history/subpage_(.+)\.html$',path,re.I)
-                if match:candidates[('snap_activity',match.group(1),'html')].append(path)
+                for section,kind in (('chat_history','human_conversation'),('snap_history','snap_activity')):
+                    if re.search(r'/'+section+r'(?:/subpage_.+)?\.html$',path,re.I):
+                        candidates[(kind,section,'html')].append(path)
         for (kind,key,representation),members in candidates.items():
             if not members:continue
             report.packages.append(Package(id=stable_id('pkg','catalog_only',c.id,kind,key,representation),
@@ -162,20 +163,37 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
     return report
 
 
+def counterpart_names(package) -> set[str]:
+    """Names a multi-counterpart package lists in ``stats.counterparts`` (username, label, phone, thread key)."""
+    names=set()
+    for row in (package.stats or {}).get('counterparts') or []:
+        names.update(v for v in (row.get('username'),row.get('label'),row.get('counterpart_phone'),
+                                 row.get('conversation_key')) if v)
+    return names
+
+
 def roster(report:DiscoveryReport) -> list[dict]:
-    """A row per counterpart/type; user can Keep without reading message content."""
+    """A row per counterpart/type; user can Keep without reading message content.
+
+    A package holding many counterparts in one file (SMS backup, Snapchat; 2026-11-09) adds a row per entry in
+    ``stats.counterparts``; any other conversation package adds one row under its group key.
+    """
     people=defaultdict(lambda: {'packages':0,'containers':set(),'representations':set(),'messages':0,'unresolved':0,'selection':set(),'labels':set()})
     for p in report.packages:
         if p.kind!='human_conversation':continue
-        item=people[p.group_key]
-        item['packages']+=1
-        item['containers'].add(p.container_id)
-        item['representations'].add(p.representation)
-        item['messages']+=p.stats.get('record_count',p.stats.get('message_count',0)) or 0
-        item['unresolved']+=len(p.unresolved)
-        item['selection'].add(p.selection)
-        item['labels'].update(n for n in p.identity.get('participants',[]) if n)
-        item['labels'].update(x['display_name'] for x in p.identity.get('friend_name_signals',[]) if x.get('display_name'))
+        listed=p.stats.get('counterparts') or []
+        rows=[(c.get('username') or c.get('label') or c.get('conversation_key'),c.get('record_count',0),c) for c in listed] or \
+             [(p.group_key,p.stats.get('record_count',p.stats.get('message_count',0)),{})]
+        for key,count,row in rows:
+            item=people[key]
+            item['packages']+=1
+            item['containers'].add(p.container_id)
+            item['representations'].add(p.representation)
+            item['messages']+=count or 0
+            item['unresolved']+=len(p.unresolved)
+            item['selection'].add(p.selection)
+            item['labels'].update(n for n in (row.get('participants') or p.identity.get('participants',[])) if n)
+            item['labels'].update(x['display_name'] for x in (row.get('friend_name_signals') or p.identity.get('friend_name_signals',[])) if x.get('display_name'))
     return [{'group_key':k,'package_occurrences':v['packages'],
              'container_occurrences':len(v['containers']),
              'representations':sorted(v['representations']),
