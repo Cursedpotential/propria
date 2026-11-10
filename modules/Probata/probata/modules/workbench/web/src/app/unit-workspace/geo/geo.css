@@ -1,6 +1,6 @@
 /* Geo Data module: map, inspector, tables and charts on the workspace tokens (dark charcoal, blue/slate; no yellow).
  * Byline: Claude Code · Opus 5.5 · 2026-11-10. */
-.pw-geo-module { display: grid; gap: 12px; min-width: 0; }
+.pw-geo-module, .pw-geo-maptab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .pw-geo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--pw-color-text-secondary); font-size: var(--pw-type-caption-size, 12px); }
 .pw-geo-controls input[type="date"], .pw-geo-controls select { height: var(--pw-layout-compact-control-height, 30px); padding: 0 8px; border: 1px solid var(--pw-color-border-control); border-radius: var(--pw-radius-control, 6px); background: var(--pw-color-surface-raised); color: var(--pw-color-text-primary); color-scheme: dark; }
 .pw-geo-check { display: inline-flex; align-items: center; gap: 5px; text-transform: capitalize; }
