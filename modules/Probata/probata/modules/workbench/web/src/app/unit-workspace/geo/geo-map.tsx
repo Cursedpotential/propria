@@ -73,6 +73,11 @@ function addData(map: MLMap) {
     paint: { "circle-radius": ["step", ["get", "point_count"], 12, 10, 16, 50, 22], "circle-color": "rgba(90,168,247,0.35)", "circle-stroke-color": "#5AA8F7", "circle-stroke-width": 1.5 } });
   map.addLayer({ id: "geo-visit-count", type: "symbol", source: "geo-visits", filter: ["has", "point_count"],
     layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11 }, paint: { "text-color": "#F2F3F5" } });
+  // Spiderfy works only on a symbol layer with a clustered source: this one carries the cluster counts and is what
+  // spiderfy fans out; its leaves draw as dots coloured like the visit layer.
+  map.addLayer({ id: "geo-visit-spider", type: "symbol", source: "geo-visits",
+    layout: { "text-field": ["case", ["has", "point_count"], "", "●"], "text-size": 18, "text-allow-overlap": true, "text-ignore-placement": true },
+    paint: { "text-color": matchColor("type", TYPE_COLORS, "#5AA8F7"), "text-opacity": ["case", ["has", "point_count"], 0, 1] } });
   map.addLayer({ id: "geo-visit-dots", type: "circle", source: "geo-visits", filter: ["!", ["has", "point_count"]],
     paint: { "circle-radius": 6, "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
       "circle-stroke-color": ["case", ["get", "overnight"], "#FFFFFF", "#111316"], "circle-stroke-width": ["case", ["get", "overnight"], 2, 1] } });
@@ -136,7 +141,7 @@ export function GeoMap({ visits, paths, points, homes, locations, layers, basema
           if (cancelled) return;
           addData(map);
           const spiderfy = new Spiderfy(map, { onLeafClick: (feature: GeoJSON.Feature) => onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }), forceSpiderifyMinZoom: 12 });
-          spiderfy.applyTo("geo-visit-clusters");
+          spiderfy.applyTo("geo-visit-spider");
           for (const layer of ["geo-visit-dots", "geo-path-lines", "geo-point-dots", "geo-homes"]) {
             map.on("click", layer, event => { const f = event.features?.[0]; if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) }); });
             map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -184,7 +189,7 @@ export function GeoMap({ visits, paths, points, homes, locations, layers, basema
     const map = mapRef.current;
     if (!map || state !== "ready" || !map.getLayer("geo-visit-dots")) return;
     const show = (ids: string[], on: boolean) => ids.forEach(id => map.getLayer(id) && map.setLayoutProperty(id, "visibility", on ? "visible" : "none"));
-    show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count"], layers.visits && !playback);
+    show(["geo-visit-dots", "geo-visit-clusters", "geo-visit-count", "geo-visit-spider"], layers.visits && !playback);
     show(["geo-path-lines"], layers.paths && !playback);
     show(["geo-point-dots"], layers.points);
     show(["geo-homes"], layers.homes);

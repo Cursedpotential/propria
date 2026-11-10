@@ -9,7 +9,7 @@
 .pw-geo-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; min-height: 560px; }
 @media (max-width: 1100px) { .pw-geo-split { grid-template-columns: minmax(0, 1fr); } }
 .pw-geo-map { position: relative; min-height: 560px; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-inset, 8px); overflow: hidden; background: var(--pw-color-surface-raised); }
-.pw-geo-map-canvas { position: absolute; inset: 0; }
+.pw-geo-map-canvas, .pw-geo-map .pw-geo-map-canvas.maplibregl-map { position: absolute; inset: 0; } /* maplibre-gl's own CSS sets the map element to position: relative */
 .pw-geo-map-state { position: absolute; inset: auto 12px 12px 12px; margin: 0; color: var(--pw-color-text-muted); }
 .pw-geo-inspector { display: grid; align-content: start; gap: 8px; min-width: 0; max-height: 640px; overflow: auto; padding: 12px; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-inset, 8px); background: var(--pw-color-surface); }
 .pw-geo-inspector h3 { margin: 4px 0 0; font-size: 13px; color: var(--pw-color-text-secondary); }

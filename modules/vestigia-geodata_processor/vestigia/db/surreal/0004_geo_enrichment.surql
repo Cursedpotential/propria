@@ -211,42 +211,6 @@ DEFINE TABLE IF NOT EXISTS geo_view_late_night_activity AS
     COMMENT 'Activities starting 23:00-04:59 Eastern';
 
 -- ---------------------------------------------------------------- read functions
-DEFINE FUNCTION OVERWRITE fn::geo_unique_places($src: record<geo_source>) {
-    -- 4.0 GROUP BY returns non-grouped fields as arrays, so place fields are read in the outer SELECT.
-    RETURN SELECT place, place.name AS name, place.address AS address, place.primary_type AS type, visits, days,
-                  fn::geo_hm(total_s) AS total_time, fn::geo_hm(math::round(total_s / visits)) AS avg_time,
-                  overnights, at_home_visits, first_seen, last_seen, earliest_arrival, latest_arrival
-           FROM (SELECT place, count() AS visits, array::len(array::distinct(array::group(date_local))) AS days,
-                        math::sum(duration_s) AS total_s,
-                        count(overnight = true) AS overnights, count(at_home = true) AS at_home_visits,
-                        math::min(start_local) AS first_seen, math::max(end_local) AS last_seen,
-                        math::min(time::format(start_local, '%H:%M')) AS earliest_arrival,
-                        math::max(time::format(start_local, '%H:%M')) AS latest_arrival
-                 FROM geo_visit_d WHERE source = $src AND level0 = true GROUP BY place)
-           ORDER BY visits DESC;
-} COMMENT 'Every unique Google place visited (level-0 visits): visits, days, total and average time, overnights, arrival times';
-
-DEFINE FUNCTION OVERWRITE fn::geo_unique_cells($src: record<geo_source>, $min_points: int) {
-    RETURN SELECT cell4, points, first_seen, last_seen FROM geo_view_location_cell
-           WHERE source = $src AND points >= $min_points ORDER BY points DESC;
-} COMMENT 'Unique ~11 m GPS locations with at least $min_points points (the sample database used more than 5)';
-
-DEFINE FUNCTION OVERWRITE fn::geo_overnights($src: record<geo_source>, $away_only: bool) {
-    RETURN SELECT start_local, end_local, duration_hm, of.semantic_type AS type, place.name AS place_name,
-                  radar.formatted_address AS radar_address, home.address AS home_address, home_distance_mi, at_home, of
-           FROM geo_visit_d WHERE source = $src AND level0 = true AND overnight = true
-             AND ($away_only = false OR at_home != true)
-           ORDER BY start_local;
-} COMMENT 'Overnight visits in order, with place, Radar address and distance from the home base in effect; $away_only = not at home';
-
-DEFINE FUNCTION OVERWRITE fn::geo_late_night($src: record<geo_source>) {
-    RETURN array::sort::asc(array::concat(
-        (SELECT VALUE { start_local: start_local, end_local: end_local, kind: 'visit', duration: duration_hm,
-                        type: of.semantic_type, place: place.name, radar: radar.formatted_address,
-                        home_mi: home_distance_mi, at_home: at_home, record: of }
-         FROM geo_visit_d WHERE source = $src AND level0 = true AND (hour_local >= 23 OR hour_local < 5)),
-        (SELECT VALUE { start_local: start_local, end_local: end_local, kind: 'activity', duration: duration_hm,
-                        type: of.activity_type, miles: distance_mi, record: of }
-         FROM geo_activity_d WHERE source = $src AND (hour_local >= 23 OR hour_local < 5))
-    ));
-} COMMENT 'Late-night visits and activities (starting 23:00-04:59 Eastern) in time order';
+-- fn::geo_unique_places, fn::geo_unique_cells, fn::geo_overnights and fn::geo_late_night live in 0007_geo_labels.surql
+-- (with addresses, place names, Google labels, Maps links and Eastern times). They were removed from this file on
+-- 2026-11-10 because re-applying it overwrote the newer versions.

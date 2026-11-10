@@ -80,11 +80,13 @@ DEFINE FUNCTION OVERWRITE fn::geo_window_paths($src: record<geo_source>, $from: 
     LET $ids = SELECT VALUE of FROM geo_path_t:[$sha, $from]..[$sha, $to] LIMIT $limit;
     LET $rows = array::map($ids, |$p| {
         LET $d = type::record('geo_path_d', record::id($p));
-        RETURN { id: $p, start_et: fn::geo_et($d.start_local), end_et: fn::geo_et($d.end_local), duration_hm: $d.duration_hm, distance_mi: $d.distance_mi,
-                 alignment: $d.alignment, activity: $d.activity, point_count: $p.point_count,
-                 points: (SELECT VALUE [location.coordinates[0], location.coordinates[1], time::unix(time_utc)]
-                          FROM geo_point WHERE path = $p ORDER BY seq),
-                 point_times_et: (SELECT VALUE fn::geo_et(time_utc) FROM geo_point WHERE path = $p ORDER BY seq) };
+        LET $seg = record::id($p)[1];
+        -- Points are keyed [sha, segment_index, seq]: one record-range read per path, already in seq order.
+        LET $pts = SELECT location.coordinates AS c, time_utc AS t FROM geo_point:[$sha, $seg]..=[$sha, $seg, 999999];
+        RETURN { id: $p, start_et: fn::geo_et($d.start_local), end_et: fn::geo_et($d.end_local), duration_hm: $d.duration_hm,
+                 distance_mi: $d.distance_mi, alignment: $d.alignment, activity: $d.activity, point_count: $p.point_count,
+                 points: array::map($pts, |$q| [$q.c[0], $q.c[1], time::unix($q.t)]),
+                 point_times_et: array::map($pts, |$q| fn::geo_et($q.t)) };
     });
     RETURN { rows: $rows, total_in_window: $total, truncated: $total > array::len($rows), limit: $limit, from: $from, to: $to };
 } COMMENT 'Paths (one array each) whose first point is in [$from, $to): ordered [lng, lat, unix seconds] points for animation, the same times as Eastern text, and the alignment class';
