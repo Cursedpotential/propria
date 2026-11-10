@@ -28,7 +28,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_off_visit($src: record<geo_source>) {
     LET $vs = SELECT id, start_utc, end_utc, location, semantic_type FROM geo_visit
               WHERE source = $src AND (hierarchy_level ?? 0) = 0;
     RETURN array::flatten(array::map($vs, |$v| (
-        SELECT of AS point, of.time_utc AS time_utc, $v.id AS visit, $v.semantic_type AS visit_type,
+        SELECT of AS point, fn::geo_et(of.time_utc) AS time_et, $v.id AS visit, $v.semantic_type AS visit_type,
                type::record('geo_point_d', record::id(of)).address AS point_address,
                type::record('geo_point_d', record::id(of)).place_name AS point_place_name,
                type::record('geo_point_d', record::id(of)).map_link AS point_map_link,
@@ -58,13 +58,13 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_flip_flop($src: record<geo_source>, $min_ea
         LET $n = array::len(array::filter($d, |$x| $x <= $near));
         LET $f = array::len(array::filter($d, |$x| $x > $far));
         LET $vd = type::record('geo_visit_d', record::id($v.id));
-        RETURN { visit: $v.id, type: $v.semantic_type, start_utc: $v.start_utc, points: array::len($d),
+        RETURN { visit: $v.id, type: $v.semantic_type, start_et: fn::geo_et($v.start_utc), points: array::len($d),
                  address: $vd.address, place_name: $vd.place_name, google_place_name: $vd.google_place_name,
                  google_place_url: $vd.google_place_url, map_link: $vd.map_link,
                  near: $n, far: $f, worst: math::min([$n, $f]) };
     });
     RETURN SELECT * FROM array::filter($rows, |$r| $r.near >= $min_each AND $r.far >= $min_each)
-           ORDER BY worst DESC, start_utc;
+           ORDER BY worst DESC, start_et;
 } COMMENT 'DRAFT T5: level-0 visits with at least $min_each near and $min_each far points; worst first';
 
 -- T2
@@ -73,7 +73,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_aba_flip($src: record<geo_source>) {
     LET $leg = fn::geo_param('dd_flip_leg_m');
     LET $ret = fn::geo_param('dd_flip_return_m');
     LET $win = fn::geo_param('dd_flip_window_s');
-    RETURN SELECT of AS point, of.time_utc AS time_utc, address, place_name, map_link, prev.address AS prev_address,
+    RETURN SELECT of AS point, fn::geo_et(of.time_utc) AS time_et, address, place_name, map_link, prev.address AS prev_address,
                   step_m AS leg2_m, prev.step_m AS leg1_m, return_m
     FROM (
         SELECT *, type::record('geo_point_d', [$sha, of.segment_index, of.seq - 1]) AS prev,
@@ -81,14 +81,14 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_aba_flip($src: record<geo_source>) {
                   time::unix(of.time_utc) - time::unix(type::record('geo_point', [$sha, of.segment_index, of.seq - 2]).time_utc) AS span_s
         FROM geo_point_d WHERE source = $src AND of.seq >= 3 AND step_m >= $leg
     ) WHERE prev.step_m >= $leg AND return_m <= $ret AND span_s <= $win
-    ORDER BY time_utc;
+    ORDER BY time_et;
 } COMMENT 'DRAFT T2: A -> B -> back to A within one array (legs >= dd_flip_leg_m, return <= dd_flip_return_m, within dd_flip_window_s)';
 
 -- T3
 DEFINE FUNCTION OVERWRITE fn::geo_dd_same_minute_jump($src: record<geo_source>) {
     LET $jump = fn::geo_param('dd_jump_m');
-    RETURN SELECT of AS point, of.time_utc AS time_utc, address, place_name, map_link, step_m FROM geo_point_d
-           WHERE source = $src AND gap_prev_s = 0 AND step_m >= $jump ORDER BY time_utc;
+    RETURN SELECT of AS point, fn::geo_et(of.time_utc) AS time_et, address, place_name, map_link, step_m FROM geo_point_d
+           WHERE source = $src AND gap_prev_s = 0 AND step_m >= $jump ORDER BY time_et;
 } COMMENT 'DRAFT T3: consecutive points of one array in the same minute, at least dd_jump_m apart';
 
 -- T4
@@ -98,7 +98,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_cross_array($src: record<geo_source>) {
              FROM geo_point WHERE source = $src GROUP BY time_utc;
     LET $multi = array::filter($g, |$r| array::len(array::distinct($r.paths)) > 1);
     RETURN array::filter(array::map($multi, |$r| {
-        time_utc: $r.time_utc, paths: array::distinct($r.paths), n: $r.n,
+        time_et: fn::geo_et($r.time_utc), paths: array::distinct($r.paths), n: $r.n,
         spread_m: math::round(math::max(array::flatten(array::map($r.locs, |$a| array::map($r.locs, |$b| geo::distance($a, $b))))))
     }), |$r| $r.spread_m > $min);
 } COMMENT 'DRAFT T4: different arrays with points at the same minute more than multi_device_min_m apart';

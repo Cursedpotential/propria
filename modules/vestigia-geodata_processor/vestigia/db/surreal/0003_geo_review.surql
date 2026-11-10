@@ -155,7 +155,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_day($src: record<geo_source>, $date: date) {
 } COMMENT 'One Eastern day as the timeline chain (visit -> activity -> path -> ...): local times, hours and minutes, miles';
 
 DEFINE FUNCTION OVERWRITE fn::geo_review_open($src: record<geo_source>, $rule: option<string>) {
-    RETURN SELECT id, rule, start_local, end_local, duration_hm, path, activity, before, after, detail, note
+    RETURN SELECT id, rule, fn::geo_et(start_local) AS start_et, fn::geo_et(end_local) AS end_et, duration_hm, path, activity, before, after, detail, note
            FROM geo_review WHERE source = $src AND reviewed = false AND ($rule = NONE OR rule = $rule)
            ORDER BY start_utc;
 } COMMENT 'Open review findings for a source, optionally one rule, in time order';

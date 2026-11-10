@@ -30,6 +30,11 @@ DEFINE FIELD IF NOT EXISTS map_link          ON geo_point_d TYPE option<string> 
 DEFINE FIELD IF NOT EXISTS start_map_link    ON geo_activity_d TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS end_map_link      ON geo_activity_d TYPE option<string>;
 
+DEFINE FUNCTION OVERWRITE fn::geo_et($t: any) {
+    RETURN IF $t = NONE THEN NONE ELSE IF type::is_datetime($t) THEN time::format(fn::geo_local($t), '%Y-%m-%d %H:%M:%S')
+           ELSE time::format($t, '%Y-%m-%d %H:%M:%S') END;
+} COMMENT 'A UTC datetime or an Eastern timestamp -> Eastern wall-clock text YYYY-MM-DD HH:MM:SS (owner 2026-11-10: every derived or enriched view is in Eastern time)';
+
 DEFINE FUNCTION OVERWRITE fn::geo_num_text($x: number) {
     RETURN string::replace(<string> $x, /f$/, '');
 } COMMENT 'Number -> plain text (4.0 writes floats as 43.01f; the suffix is dropped)';
@@ -118,7 +123,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_unique_places($src: record<geo_source>) {
                   array::first(array::filter(addresses, |$x| $x != NONE)) AS address,
                   array::first(array::filter(place_names, |$x| $x != NONE)) AS place_name,
                   visits, days, fn::geo_hm(total_s) AS total_time, fn::geo_hm(math::round(total_s / visits)) AS avg_time,
-                  overnights, at_home_visits, first_seen, last_seen, earliest_arrival, latest_arrival
+                  overnights, at_home_visits, fn::geo_et(first_seen) AS first_et, fn::geo_et(last_seen) AS last_et,
+                  earliest_arrival, latest_arrival
            FROM (SELECT place, count() AS visits, array::len(array::distinct(array::group(date_local))) AS days,
                         math::sum(duration_s) AS total_s, array::group(address) AS addresses,
                         array::group(place_name) AS place_names,
@@ -136,12 +142,12 @@ DEFINE FUNCTION OVERWRITE fn::geo_unique_cells($src: record<geo_source>, $min_po
     RETURN array::map($cells, |$c| {
         LET $p = (SELECT address, place_name, map_link FROM geo_point_d WHERE cell4 = $c.cell4 AND address != NONE LIMIT 1)[0];
         RETURN { cell4: $c.cell4, address: $p.address, place_name: $p.place_name, map_link: $p.map_link, points: $c.points,
-                 first_seen: $c.first_seen, last_seen: $c.last_seen };
+                 first_et: fn::geo_et($c.first_seen), last_et: fn::geo_et($c.last_seen) };
     });
 } COMMENT 'Unique ~11 m GPS locations with at least $min_points points, with an address and place name';
 
 DEFINE FUNCTION OVERWRITE fn::geo_overnights($src: record<geo_source>, $away_only: bool) {
-    RETURN SELECT start_local, end_local, duration_hm, of.semantic_type AS type, address, place_name,
+    RETURN SELECT fn::geo_et(start_local) AS start_et, fn::geo_et(end_local) AS end_et, duration_hm, of.semantic_type AS type, address, place_name,
                   google_place_name, google_address, google_place_url, map_link,
                   home.address AS home_address, home_distance_mi, at_home, of
            FROM geo_visit_d WHERE source = $src AND level0 = true AND overnight = true
@@ -151,13 +157,13 @@ DEFINE FUNCTION OVERWRITE fn::geo_overnights($src: record<geo_source>, $away_onl
 
 DEFINE FUNCTION OVERWRITE fn::geo_late_night($src: record<geo_source>) {
     RETURN array::sort::asc(array::concat(
-        (SELECT VALUE { start_local: start_local, end_local: end_local, kind: 'visit', duration: duration_hm,
+        (SELECT VALUE { start_et: fn::geo_et(start_local), end_et: fn::geo_et(end_local), kind: 'visit', duration: duration_hm,
                         type: of.semantic_type, address: address, place_name: place_name,
                         google_place_name: google_place_name, google_address: google_address,
                         google_place_url: google_place_url, map_link: map_link,
                         home_mi: home_distance_mi, at_home: at_home, record: of }
          FROM geo_visit_d WHERE source = $src AND level0 = true AND (hour_local >= 23 OR hour_local < 5)),
-        (SELECT VALUE { start_local: start_local, end_local: end_local, kind: 'activity', duration: duration_hm,
+        (SELECT VALUE { start_et: fn::geo_et(start_local), end_et: fn::geo_et(end_local), kind: 'activity', duration: duration_hm,
                         type: of.activity_type, miles: distance_mi,
                         address: start_address, place_name: start_place_name,
                         map_link: start_map_link, end_address: end_address, end_place_name: end_place_name,

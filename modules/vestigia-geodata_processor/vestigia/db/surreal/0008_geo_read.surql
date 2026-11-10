@@ -23,8 +23,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_sources() {
 DEFINE FUNCTION OVERWRITE fn::geo_summary($src: record<geo_source>) {
     LET $sha = record::id($src);
     RETURN {
-        source: $src, subject: $src.subject, first_utc: $src.first_start, last_utc: $src.last_end,
-        timezone: 'America/New_York (US DST rule since 2007)', crs: 'WGS84 (EPSG:4326)',
+        source: $src, subject: $src.subject, first_et: fn::geo_et($src.first_start), last_et: fn::geo_et($src.last_end),
+        timezone: 'Eastern (America/New_York, US DST rule since 2007); every time shown is Eastern', crs: 'WGS84 (EPSG:4326)',
         points: (SELECT count() AS n FROM geo_point_t:[$sha]..[$sha, ..] GROUP ALL)[0].n ?? 0,
         paths: (SELECT count() AS n FROM geo_path_t:[$sha]..[$sha, ..] GROUP ALL)[0].n ?? 0,
         visits_top_level: (SELECT count() AS n FROM geo_visit_t:[$sha]..[$sha, ..] WHERE level0 = true GROUP ALL)[0].n ?? 0,
@@ -45,14 +45,15 @@ DEFINE FUNCTION OVERWRITE fn::geo_window_visits($src: record<geo_source>, $from:
     LET $ids = SELECT VALUE of FROM geo_visit_t:[$sha, $from]..[$sha, $to] LIMIT $limit;
     LET $rows = array::map($ids, |$v| {
         LET $d = type::record('geo_visit_d', record::id($v));
-        RETURN { id: $v, start_utc: $v.start_utc, end_utc: $v.end_utc, start_local: $d.start_local, end_local: $d.end_local,
+        RETURN { id: $v, start_et: fn::geo_et($d.start_local), end_et: fn::geo_et($d.end_local),
                  duration_hm: $d.duration_hm, duration_s: $d.duration_s, type: $v.semantic_type, level0: $d.level0,
                  lng: $v.location.coordinates[0], lat: $v.location.coordinates[1],
                  visit_probability: $v.visit_probability, place_probability: $v.place_probability,
                  address: $d.address, place_name: $d.place_name, google_place_name: $d.google_place_name,
                  google_address: $d.google_address, google_place_url: $d.google_place_url, map_link: $d.map_link,
                  overnight: $d.overnight, at_home: $d.at_home, home_address: $d.home.address,
-                 home_distance_mi: $d.home_distance_mi, radar_distance_m: $d.radar_distance_m };
+                 home_distance_mi: $d.home_distance_mi, radar_match: $d.radar_match,
+                 radar_request_m: $d.radar_request_m, radar_answer_m: $d.radar_answer_m };
     });
     RETURN { rows: $rows, total_in_window: $total, truncated: $total > array::len($rows), limit: $limit, from: $from, to: $to };
 } COMMENT 'Visits starting in [$from, $to): labelled rows (address, place name, Google place, Maps links) with the true window count';
@@ -63,7 +64,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_window_activities($src: record<geo_source>, $f
     LET $ids = SELECT VALUE of FROM geo_activity_t:[$sha, $from]..[$sha, $to] LIMIT $limit;
     LET $rows = array::map($ids, |$a| {
         LET $d = type::record('geo_activity_d', record::id($a));
-        RETURN { id: $a, start_utc: $a.start_utc, end_utc: $a.end_utc, start_local: $d.start_local, end_local: $d.end_local,
+        RETURN { id: $a, start_et: fn::geo_et($d.start_local), end_et: fn::geo_et($d.end_local),
                  duration_hm: $d.duration_hm, type: $a.activity_type, raw_type: $a.raw_type, distance_mi: $d.distance_mi,
                  start: $a.start_location.coordinates, end: $a.end_location.coordinates,
                  start_address: $d.start_address, start_place_name: $d.start_place_name, start_map_link: $d.start_map_link,
@@ -79,14 +80,14 @@ DEFINE FUNCTION OVERWRITE fn::geo_window_paths($src: record<geo_source>, $from: 
     LET $ids = SELECT VALUE of FROM geo_path_t:[$sha, $from]..[$sha, $to] LIMIT $limit;
     LET $rows = array::map($ids, |$p| {
         LET $d = type::record('geo_path_d', record::id($p));
-        RETURN { id: $p, first_point_utc: $d.first_point_utc, last_point_utc: $d.last_point_utc,
-                 start_local: $d.start_local, end_local: $d.end_local, duration_hm: $d.duration_hm, distance_mi: $d.distance_mi,
+        RETURN { id: $p, start_et: fn::geo_et($d.start_local), end_et: fn::geo_et($d.end_local), duration_hm: $d.duration_hm, distance_mi: $d.distance_mi,
                  alignment: $d.alignment, activity: $d.activity, point_count: $p.point_count,
                  points: (SELECT VALUE [location.coordinates[0], location.coordinates[1], time::unix(time_utc)]
-                          FROM geo_point WHERE path = $p ORDER BY seq) };
+                          FROM geo_point WHERE path = $p ORDER BY seq),
+                 point_times_et: (SELECT VALUE fn::geo_et(time_utc) FROM geo_point WHERE path = $p ORDER BY seq) };
     });
     RETURN { rows: $rows, total_in_window: $total, truncated: $total > array::len($rows), limit: $limit, from: $from, to: $to };
-} COMMENT 'Paths (one array each) whose first point is in [$from, $to): ordered [lng, lat, unix time] points and alignment class';
+} COMMENT 'Paths (one array each) whose first point is in [$from, $to): ordered [lng, lat, unix seconds] points for animation, the same times as Eastern text, and the alignment class';
 
 DEFINE FUNCTION OVERWRITE fn::geo_window_points($src: record<geo_source>, $from: datetime, $to: datetime, $limit: int) {
     LET $sha = record::id($src);
@@ -94,10 +95,10 @@ DEFINE FUNCTION OVERWRITE fn::geo_window_points($src: record<geo_source>, $from:
     LET $ids = SELECT VALUE of FROM geo_point_t:[$sha, $from]..[$sha, $to] LIMIT $limit;
     LET $rows = array::map($ids, |$p| {
         LET $d = type::record('geo_point_d', record::id($p));
-        RETURN { id: $p, time_utc: $p.time_utc, time_local: $d.time_local, lng: $p.location.coordinates[0],
+        RETURN { id: $p, time_et: fn::geo_et($d.time_local), lng: $p.location.coordinates[0],
                  lat: $p.location.coordinates[1], path: $p.path, gap_prev_hm: $d.gap_prev_hm, step_mi: $d.step_mi,
                  duplicate_of: $d.duplicate_of, address: $d.address, place_name: $d.place_name, map_link: $d.map_link,
-                 radar_distance_m: $d.radar_distance_m };
+                 radar_match: $d.radar_match, radar_request_m: $d.radar_request_m, radar_answer_m: $d.radar_answer_m };
     });
     RETURN { rows: $rows, total_in_window: $total, truncated: $total > array::len($rows), limit: $limit, from: $from, to: $to };
 } COMMENT 'GPS points in [$from, $to): coordinate, Eastern time, gap and step, address, place name and Maps link, true window count';
