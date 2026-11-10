@@ -10,7 +10,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import {
   geoErrorText, useGeoEvents, useGeoHomes, useGeoLocationChoices, useGeoLocations, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
-  type GeoActivity, type GeoEvent, type GeoLocationStat, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
+  type GeoActivity, type GeoEvent, type GeoGap, type GeoTwin, type GeoLocationStat, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
 } from "@/lib/geo-client";
 import { SummaryFields, SummaryState } from "../workspace-summary";
 import { GeoGrid, type GeoColumn } from "./geo-grid";
@@ -20,11 +20,12 @@ import { defaultScope, describeScope, scopeFromParams, scopeToParams, spanDays, 
 import "./geo.css";
 
 const GeoMap = lazy(() => import("./geo-map").then(m => ({ default: m.GeoMap })));
+const GeoAnomalyCharts = lazy(() => import("./geo-anomaly-charts").then(m => ({ default: m.GeoAnomalyCharts })));
 const GeoScopeCharts = lazy(() => import("./geo-scope-charts").then(m => ({ default: m.GeoScopeCharts })));
 
-type Tab = "map" | "visits" | "places" | "overnights" | "late" | "locations" | "charts" | "review" | "dual";
+type Tab = "map" | "visits" | "places" | "overnights" | "late" | "locations" | "charts" | "anomalies" | "review" | "dual";
 const TABS: Array<[Tab, string]> = [["map", "Map"], ["visits", "Visits"], ["places", "Places in scope"], ["overnights", "Overnights"], ["late", "Late night"],
-  ["charts", "Charts"], ["locations", "All visited locations"], ["review", "Review"], ["dual", "Dual-device (DRAFT)"]];
+  ["charts", "Charts"], ["anomalies", "Anomalies"], ["locations", "All visited locations"], ["review", "Review"], ["dual", "Dual-device (DRAFT)"]];
 const MAX_TRACK_DAYS = 92;
 
 const link = (label: string, href?: string | null) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{label}</a> : "—";
@@ -184,7 +185,7 @@ function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; s
       {(["homes", "heat"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} />{key === "heat" ? "heatmap" : key}</label>)}
       <label className="pw-geo-check"><input type="checkbox" checked={hideNoise} onChange={() => setHideNoise(!hideNoise)} />hide noise ({noiseCount.toLocaleString()})</label>
       <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => setPlayback(!playback)} />play by day</label>
-      <label>Basemap <select value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets (OpenStreetMap: road names, house numbers)</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite with road names</option></select></label>
+      <label>Basemap <select value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select></label>
     </div>
     <p className="pw-geo-counts" role="status">Visits in scope: {rows.length.toLocaleString()} · {counts("Paths", paths.data)} · {layers.points || layers.heat ? counts("Points", points.data) : "Points: off"}</p>
     {readError ? <SummaryState title="Geo read failed" error>{geoErrorText(readError)}</SummaryState> : null}
@@ -250,6 +251,8 @@ export function GeoModule() {
   const locations = useGeoLocations(sha, "visits");
   const review = useGeoPart<Array<{ id: string; rule: string; start_et: string; end_et: string; duration_hm: string; detail?: unknown }>>(sha, "review", tab === "review");
   const dual = useGeoPart<Record<string, number>>(sha, "dual-device", tab === "dual");
+  const gaps = useGeoPart<GeoGap[]>(sha, "gaps?which=all&limit=5000", tab === "anomalies");
+  const twins = useGeoPart<GeoTwin[]>(sha, "twins?limit=5000", tab === "anomalies");
 
   if (sources.isPending || summary.isPending) return <SummaryState title="Reading geo data…">Listing the loaded location exports.</SummaryState>;
   if (sources.error || summary.error) return <SummaryState title="Geo database unavailable" error>{geoErrorText(sources.error || summary.error)}</SummaryState>;
@@ -259,16 +262,21 @@ export function GeoModule() {
   return <div className="pw-module-content pw-geo-module">
     <header className="pw-geo-head">
       <div className="pw-geo-head-title"><strong>{s.subject ?? "Unknown subject"}</strong><span>{s.first_et.slice(0, 10)} to {s.last_et.slice(0, 10)} · Eastern time</span></div>
-      <dl className="pw-geo-stats">
-        {([["Points", s.points], ["Paths", s.paths], ["Visits", s.visits_top_level], ["Nested visits", s.visits_nested], ["Activities", s.activities]] as Array<[string, number]>).map(([name, n]) =>
-          <div key={name}><dt>{name}</dt><dd>{n.toLocaleString()}</dd></div>)}
+      <dl className="pw-geo-stats pw-geo-stats--main">
+        <div className="pw-geo-stat--visits"><dt>Visits</dt><dd>{s.visits_top_level.toLocaleString()}</dd></div>
+        <div className="pw-geo-stat--activities"><dt>Activities</dt><dd>{s.activities.toLocaleString()}</dd></div>
       </dl>
-      <details className="pw-geo-method"><summary>Method</summary><p>{s.visit_method}; times {s.timezone}; {s.crs}</p></details>
+      <dl className="pw-geo-stats">
+        <div><dt>Paths</dt><dd>{s.paths.toLocaleString()}</dd></div>
+        <div><dt>Points</dt><dd>{s.points.toLocaleString()}</dd></div>
+        <div><dt>Nights away</dt><dd>{queryA.data ? queryA.data.overnights.toLocaleString() : "…"}</dd></div>
+      </dl>
+      <details className="pw-geo-method"><summary>More</summary><p>{s.visits_nested.toLocaleString()} nested visits (visits inside another visit). {s.visit_method}; times {s.timezone}; {s.crs}</p></details>
     </header>
-    <GeoScopeBar label={scopeB ? "Scope A" : "Scope"} scope={scopeA} onChange={next => write("g_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} extra={layerChecks} />
+    <GeoScopeBar label={scopeB ? "Scope A" : "Scope"} scope={scopeA} onChange={next => write("g_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} extra={layerChecks}
+      menu={scopeB ? <button type="button" className="pw-button" onClick={() => write("gb_", null)}>Stop comparing</button>
+        : <button type="button" className="pw-button" onClick={() => write("gb_", scopeA)}>Compare with a second scope</button>} />
     <div className="pw-geo-controls">
-      {scopeB ? <button type="button" className="pw-button" onClick={() => write("gb_", null)}>Stop comparing</button>
-        : <button type="button" className="pw-button" onClick={() => write("gb_", scopeA)}>Compare with a second scope</button>}
       <span className="pw-geo-counts" role="status">{queryA.isFetching ? "Reading…" : a ? `${a.total_visits.toLocaleString()} visits at ${a.places} places on ${a.days_with_visits} days · ${a.total_time_hm} · ${a.overnights} overnights · ${a.late_nights} late nights${a.truncated ? " · table shows the first 2,000" : ""}` : ""}</span>
     </div>
     {scopeB && <GeoScopeBar label="Scope B (compared on the charts)" scope={scopeB} onChange={next => write("gb_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} />}
@@ -286,6 +294,11 @@ export function GeoModule() {
     {tab === "charts" && (a ? <Suspense fallback={<p className="pw-summary-description">Loading charts…</p>}>
         <GeoScopeCharts a={a} b={scopeB ? queryB.data : undefined} labelA={`Scope A: ${describeScope(scopeA, placeNames)}`} labelB={scopeB ? `Scope B: ${describeScope(scopeB, placeNames)}` : undefined} />
       </Suspense> : <p className="pw-summary-description">Reading the scope…</p>)}
+    {tab === "anomalies" && (gaps.error || twins.error ? <SummaryState title="Read failed" error>{geoErrorText(gaps.error || twins.error)}</SummaryState>
+      : a && gaps.data && twins.data ? <Suspense fallback={<p className="pw-summary-description">Loading charts…</p>}>
+        <GeoAnomalyCharts query={a} gaps={gaps.data.filter(g => g.gap_start_et.slice(0, 10) >= scopeA.start && g.gap_start_et.slice(0, 10) <= scopeA.end)}
+          twins={twins.data.filter(t => t.time_et.slice(0, 10) >= scopeA.start && t.time_et.slice(0, 10) <= scopeA.end)} />
+      </Suspense> : <p className="pw-summary-description">Reading gaps and twin fixes…</p>)}
     {tab === "locations" && <><p className="pw-summary-description">Every visited location over the whole record (stored table geo_location_stats); the scope bar does not filter this table.</p>
       {locations.error ? <SummaryState title="Read failed" error>{geoErrorText(locations.error)}</SummaryState>
         : <GeoGrid label="visited locations, whole record" fileName="visited-locations.csv" rows={locations.data ?? []} columns={locationColumns} height={620} />}</>}

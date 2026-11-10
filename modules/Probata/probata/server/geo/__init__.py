@@ -164,6 +164,8 @@ class GeoScope(BaseModel):
     late_only: bool = False
     night_event_only: bool = False
     late_start_only: bool = False
+    overnight_home_only: bool = False
+    home_unknown_only: bool = False
     limit: int = Field(default=2000, ge=1, le=MAX_LIMIT)
 
     @field_validator("bucket")

@@ -12,7 +12,8 @@
 --   weekdays        ['Monday', …]                                 loc_keys visited locations (geo_location_stats.loc_key)
 --   near            { lat, lng, miles }                           home     'any' | 'only' | 'exclude'
 --   types           Google visit types                            min_s, max_s   stay length in seconds
---   overnight_only, late_only, night_event_only, late_start_only   booleans (0012 night rules)                          limit    rows returned (default 2000)
+--   overnight_only, late_only, night_event_only, late_start_only, overnight_home_only, home_unknown_only   booleans:
+--       each isolates one label (0012 night rules; home_unknown from 0017)                          limit    rows returned (default 2000)
 -- Top-level visits only. Every time returned is Eastern text.
 
 USE NS analysis DB geo;
@@ -38,7 +39,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object
                  type: $v.semantic_type ?? 'UNKNOWN', weekday: $d.weekday, hour: $d.hour_local,
                  arrive_h: $d.hour_local + time::minute($d.start_local) / 60.0,
                  leave_h: time::hour($d.end_local) + time::minute($d.end_local) / 60.0,
-                 overnight: $d.overnight, overnight_home: $d.overnight_home = true, late: $d.late_night = true, night_event: $d.night_event = true,
+                 overnight: $d.overnight, overnight_home: $d.overnight_home = true, home_unknown: $d.home_unknown = true, late: $d.late_night = true, night_event: $d.night_event = true,
                  late_start: $d.late_start = true, at_home: $d.at_home = true,
                  loc_key: $d.loc_key, address: $d.address, place_name: $d.place_name, google_place_name: $d.google_place_name,
                  google_place_url: $d.google_place_url, map_link: $d.map_link, home_address: $d.home.address,
@@ -58,6 +59,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object
         AND ($scope.overnight_only != true OR $r.overnight)
         AND ($scope.late_only != true OR $r.late)
         AND ($scope.night_event_only != true OR $r.night_event)
+        AND ($scope.overnight_home_only != true OR $r.overnight_home)
+        AND ($scope.home_unknown_only != true OR $r.home_unknown)
         AND ($scope.late_start_only != true OR $r.late_start)
         AND ($hf = NONE OR $ht = NONE OR (IF $hf <= $ht THEN $r.arrive_h >= $hf AND $r.arrive_h < $ht ELSE $r.arrive_h >= $hf OR $r.arrive_h < $ht END))
     );

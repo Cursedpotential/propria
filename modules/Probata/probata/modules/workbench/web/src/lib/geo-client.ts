@@ -130,19 +130,19 @@ export interface GeoScope {
   from?: string; to?: string; bucket?: "day" | "week" | "month" | "year";
   hour_from?: number; hour_to?: number; weekdays?: string[]; loc_keys?: string[];
   near?: { lat: number; lng: number; miles: number }; home?: "any" | "only" | "exclude"; types?: string[];
-  min_s?: number; max_s?: number; overnight_only?: boolean; late_only?: boolean; night_event_only?: boolean; late_start_only?: boolean; limit?: number;
+  min_s?: number; max_s?: number; overnight_only?: boolean; late_only?: boolean; night_event_only?: boolean; late_start_only?: boolean; overnight_home_only?: boolean; home_unknown_only?: boolean; limit?: number;
 }
 export interface GeoQueryRow {
   id: string; start_et: string; end_et: string; duration_s: number; duration_hm: string; type: string; weekday: string; hour: number;
-  arrive_h: number; leave_h: number; overnight: boolean; late: boolean; night_event?: boolean; late_start?: boolean; at_home: boolean; loc_key?: string | null;
+  arrive_h: number; leave_h: number; overnight: boolean; late: boolean; night_event?: boolean; late_start?: boolean; overnight_home?: boolean; home_unknown?: boolean; at_home: boolean; loc_key?: string | null;
   address?: string | null; place_name?: string | null; google_place_name?: string | null; google_place_url?: string | null; map_link?: string | null;
   home_address?: string | null; home_distance_mi?: number | null; lat: number; lng: number; bucket: string;
 }
 export interface GeoQueryResult {
   from_et: string; to_et: string; bucket: string; total_visits: number; total_in_window: number; total_time_hm: string;
-  overnights: number; late_nights: number; days_with_visits: number; places: number; truncated: boolean;
+  overnights: number; late_nights: number; night_events?: number; late_starts?: number; days_with_visits: number; places: number; truncated: boolean;
   rows: GeoQueryRow[];
-  series: Array<{ bucket: string; visits: number; total_s: number; total_hm: string; overnight_home: number; overnight_away: number; late_nights: number; places: number }>;
+  series: Array<{ bucket: string; visits: number; total_s: number; total_hm: string; overnight_home: number; overnight_away: number; late_nights: number; night_events?: number; late_starts?: number; places: number }>;
   days: Array<{ day: string; weekday: string; visits: number; total_s: number }>;
   grid: Array<{ weekday: string; hour: number; n: number }>;
   durations: Array<{ bin: string; n: number }>;
@@ -169,6 +169,11 @@ export function useGeoQuery(sha: string, scope: GeoScope | null) {
     queryFn: ({ signal }) => geoQuery(sha, scope!, signal) });
 }
 /** Every visited location for the place picker. */
+/** One data gap (table geo_gap): no recorded data between two events. */
+export interface GeoGap { key: unknown; gap_start_et: string; gap_end_et: string; gap_hm: string; gap_s: number; distance_mi?: number | null; moved?: boolean | null; after_night: boolean;
+  before_address?: string | null; before_place?: string | null; after_address?: string | null; after_place?: string | null }
+/** One twin fix (both phones on her). */
+export interface GeoTwin { point: string; twin_m: number; time_et: string; address?: string | null; place_name?: string | null; map_link?: string | null }
 /** One row of the flat events table (geo_event): a visit, activity, path or data gap; the id is its readable code. */
 export interface GeoEvent {
   id: string; code?: string | null; kind: "visit" | "activity" | "path" | "gap"; level?: number | null; date_local: string; weekday?: string | null;

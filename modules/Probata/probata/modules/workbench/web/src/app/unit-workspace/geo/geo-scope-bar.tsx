@@ -8,7 +8,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import type { GeoHome, GeoLocationChoice } from "@/lib/geo-client";
-import { addDays, spanDays, VISIT_TYPES, WEEKDAYS, type ScopeState } from "./geo-scope";
+import { addDays, NIGHT_LABELS, spanDays, VISIT_TYPES, WEEKDAYS, type NightLabel, type ScopeState } from "./geo-scope";
 
 const HOURS = Array.from({ length: 25 }, (_, h) => h);
 const pad = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -37,8 +37,8 @@ function PlaceSearch({ choices, onPick, placeholder }: { choices: GeoLocationCho
   </div>;
 }
 
-export function GeoScopeBar({ scope, onChange, first, last, choices, homes, label, extra }: {
-  scope: ScopeState; onChange: (next: ScopeState) => void; first: string; last: string; choices: GeoLocationChoice[]; homes: GeoHome[]; label: string; extra?: ReactNode;
+export function GeoScopeBar({ scope, onChange, first, last, choices, homes, label, extra, menu }: {
+  scope: ScopeState; onChange: (next: ScopeState) => void; first: string; last: string; choices: GeoLocationChoice[]; homes: GeoHome[]; label: string; extra?: ReactNode; menu?: ReactNode;
 }) {
   const set = (patch: Partial<ScopeState>) => onChange({ ...scope, ...patch });
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
@@ -47,8 +47,8 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter(v => v !== value) : [...list, value];
   const [open, setOpen] = useState(false);
   const active = [scope.hourFrom !== null, scope.weekdays.length > 0, scope.locKeys.length > 0, scope.near !== null, scope.home !== "any",
-    scope.types.length > 0, scope.minMin !== null || scope.maxMin !== null, scope.overnightOnly, scope.lateOnly].filter(Boolean).length;
-  const clear = () => onChange({ ...scope, hourFrom: null, hourTo: null, weekdays: [], locKeys: [], near: null, home: "any", types: [], minMin: null, maxMin: null, overnightOnly: false, lateOnly: false });
+    scope.types.length > 0, scope.minMin !== null || scope.maxMin !== null, scope.overnightOnly, scope.lateOnly, scope.night !== ""].filter(Boolean).length;
+  const clear = () => onChange({ ...scope, hourFrom: null, hourTo: null, weekdays: [], locKeys: [], near: null, home: "any", types: [], minMin: null, maxMin: null, overnightOnly: false, lateOnly: false, night: "" });
   return <section className="pw-geo-scope" aria-label={label}>
     <div className="pw-geo-scope-head">
       <strong className="pw-geo-scope-title">{label}</strong>
@@ -68,7 +68,9 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
     <div className="pw-geo-scope-checks">
       <div className="pw-geo-checkline">
         {extra}
-        <label className="pw-geo-check"><input type="checkbox" checked={scope.overnightOnly} onChange={() => set({ overnightOnly: !scope.overnightOnly })} />overnights</label>
+        <select className="pw-geo-night" aria-label="Narrow to one night label" title={NIGHT_LABELS.find(n => n[0] === scope.night)?.[2]} value={scope.night}
+          onChange={e => set({ night: e.target.value as NightLabel, overnightOnly: false, lateOnly: false })}>
+          {NIGHT_LABELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
       </div>
       <button type="button" className="pw-button pw-geo-scope-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Fewer options ▴" : `More options${active ? ` (${active} on)` : ""} ▾`}</button>
@@ -120,11 +122,8 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
           <label>to <input type="number" min={0} placeholder="any" value={scope.maxMin ?? ""} onChange={e => set({ maxMin: e.target.value === "" ? null : Number(e.target.value) })} /></label>
         </div>
       </div>
-      <div className="pw-geo-scope-group">
-        <span className="pw-geo-scope-label">Night filters</span>
-        <label className="pw-geo-check"><input type="checkbox" checked={scope.lateOnly} onChange={() => set({ lateOnly: !scope.lateOnly })} />late nights only</label>
-      </div>
       <div className="pw-geo-scope-group pw-geo-scope-group--end">
+        {menu}
         <button type="button" className="pw-button" disabled={!active} onClick={clear}>Clear filters</button>
       </div>
     </div>}
