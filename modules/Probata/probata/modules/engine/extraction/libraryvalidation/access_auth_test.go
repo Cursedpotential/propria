@@ -81,7 +81,7 @@ func TestAccessSQLClientUsesBoundRecordTokenCachesAndRefreshes(t *testing.T) {
 			require.Equal(t, ValidatorAccess, payload["AC"])
 			require.Equal(t, "mounted-record-name", payload["username"])
 			require.Equal(t, "mounted-record-password", payload["password"])
-			claims, _ := json.Marshal(map[string]any{"NS": "fct", "DB": "fixture", "AC": ValidatorAccess, "ID": ValidatorPrincipal, "exp": now.Add(time.Minute).Unix()})
+			claims, _ := json.Marshal(map[string]any{"NS": "propria", "DB": "fixture", "AC": ValidatorAccess, "ID": ValidatorPrincipal, "exp": now.Add(time.Minute).Unix()})
 			token := "fixture-header." + base64.RawURLEncoding.EncodeToString(claims) + ".fixture-signature"
 			_ = json.NewEncoder(w).Encode(map[string]any{"code": 200, "token": token})
 		case "/rpc":
@@ -89,14 +89,14 @@ func TestAccessSQLClientUsesBoundRecordTokenCachesAndRefreshes(t *testing.T) {
 			require.True(t, strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "))
 			require.Empty(t, r.Header.Get("surreal-auth-ns"))
 			require.Empty(t, r.Header.Get("surreal-auth-db"))
-			require.Equal(t, "fct", r.Header.Get("surreal-ns"))
+			require.Equal(t, "propria", r.Header.Get("surreal-ns"))
 			_, _ = w.Write([]byte(`{"result":[{"status":"OK","result":true}]}`))
 		default:
 			t.Fatal("unexpected credential endpoint")
 		}
 	}))
 	defer server.Close()
-	client, err := NewAccessSQLClient(AccessConfig{DB: surrealsink.Config{URL: server.URL, Namespace: "fct", Database: "fixture", User: "mounted-record-name", Password: "mounted-record-password", AuthLevel: "database"}, Access: ValidatorAccess, Principal: ValidatorPrincipal}, server.Client().Transport)
+	client, err := NewAccessSQLClient(AccessConfig{DB: surrealsink.Config{URL: server.URL, Namespace: "propria", Database: "fixture", User: "mounted-record-name", Password: "mounted-record-password", AuthLevel: "database"}, Access: ValidatorAccess, Principal: ValidatorPrincipal}, server.Client().Transport)
 	require.NoError(t, err)
 	client.HTTP.Transport.(*accessTransport).now = func() time.Time { return now }
 	_, err = client.Query(t.Context(), "RETURN true;", nil)
@@ -129,7 +129,7 @@ func TestRecordAuthRejectsSystemWrongPrincipalRedirectAndBudgetWithoutQuery(t *t
 					_, _ = w.Write([]byte(strings.Repeat("x", 16385)))
 					return
 				}
-				claims := map[string]any{"NS": "fct", "DB": "fixture", "AC": ValidatorAccess, "ID": ValidatorPrincipal, "exp": time.Now().Add(time.Hour).Unix()}
+				claims := map[string]any{"NS": "propria", "DB": "fixture", "AC": ValidatorAccess, "ID": ValidatorPrincipal, "exp": time.Now().Add(time.Hour).Unix()}
 				if mode == "system token" {
 					delete(claims, "AC")
 					delete(claims, "ID")
@@ -144,7 +144,7 @@ func TestRecordAuthRejectsSystemWrongPrincipalRedirectAndBudgetWithoutQuery(t *t
 				_ = json.NewEncoder(w).Encode(map[string]any{"code": 200, "token": "header." + base64.RawURLEncoding.EncodeToString(raw) + ".signature"})
 			}))
 			defer server.Close()
-			cfg := AccessConfig{DB: surrealsink.Config{URL: server.URL, Namespace: "fct", Database: "fixture", User: "fixture-user", Password: "never-print-fixture-secret", AuthLevel: "database"}, Access: ValidatorAccess, Principal: ValidatorPrincipal}
+			cfg := AccessConfig{DB: surrealsink.Config{URL: server.URL, Namespace: "propria", Database: "fixture", User: "fixture-user", Password: "never-print-fixture-secret", AuthLevel: "database"}, Access: ValidatorAccess, Principal: ValidatorPrincipal}
 			client, err := NewAccessSQLClient(cfg, server.Client().Transport)
 			require.NoError(t, err)
 			_, err = client.Query(t.Context(), "RETURN true;", nil)

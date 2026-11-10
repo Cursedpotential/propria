@@ -47,7 +47,7 @@ func TestProposalPreparationRetriesDispatchRaceAndUsesServerImmutableDigest(t *t
 					version = fullBefore
 				}
 				return Record{ID: id, Version: version, Fields: fields}, nil
-			}), DB: SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "fct", Database: "fixture", AuthLevel: "database", User: "validator", Password: "fixture"}, HTTP: server.Client()}}
+			}), DB: SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "propria", Database: "fixture", AuthLevel: "database", User: "validator", Password: "fixture"}, HTTP: server.Client()}}
 			p, err := r.Proposal(t.Context(), fixture.proposal.ID)
 			if thrash {
 				require.ErrorContains(t, err, "bounded preparation reads")
@@ -120,12 +120,12 @@ func TestSQLClientSelectsActualThrowBeforeNotExecuted(t *testing.T) {
 		require.True(t, ok)
 		require.Equal(t, "fixture-validator", user)
 		require.Equal(t, "literal-fixture-secret", password)
-		require.Equal(t, "fct-fixture", r.Header.Get("surreal-ns"))
+		require.Equal(t, "propria-fixture", r.Header.Get("surreal-ns"))
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"result":[{"status":"ERR","result":"NotExecuted"},{"status":"ERR","result":"An error occurred: Library source changed"},{"status":"ERR","result":"The query was not executed due to a failed transaction"}]}`))
 	}))
 	defer server.Close()
-	db := SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "fct-fixture", Database: "isolated", User: "fixture-validator", Password: "literal-fixture-secret", AuthLevel: "database"}, HTTP: server.Client()}
+	db := SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "propria-fixture", Database: "isolated", User: "fixture-validator", Password: "literal-fixture-secret", AuthLevel: "database"}, HTTP: server.Client()}
 	_, err := db.Query(t.Context(), "fixture SQL", nil)
 	require.ErrorContains(t, err, "Library source changed")
 	require.NotContains(t, err.Error(), "NotExecuted")
@@ -160,7 +160,7 @@ func TestTrustedCommitUsesRecordAndDatetimeCastsAndReadback(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"result": []any{map[string]any{"status": "OK", "result": map[string]any{"id": "library_validation:" + strings.TrimPrefix(receipt.ProposalID, "library_proposal:"), "signature": receipt.Signature}}}})
 	}))
 	defer server.Close()
-	trusted := HTTPRepository{SigningKey: fixtureKey, DB: SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "fct", Database: "fixture", User: "validator", Password: "fixture", AuthLevel: "database"}, HTTP: server.Client()}}
+	trusted := HTTPRepository{SigningKey: fixtureKey, DB: SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "propria", Database: "fixture", User: "validator", Password: "fixture", AuthLevel: "database"}, HTTP: server.Client()}}
 	id, err := trusted.Commit(t.Context(), repo.receipt)
 	require.NoError(t, err)
 	require.Contains(t, id, "library_validation:")

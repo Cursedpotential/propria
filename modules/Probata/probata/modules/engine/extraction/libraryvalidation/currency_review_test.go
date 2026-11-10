@@ -47,7 +47,7 @@ func currencyReviewFixture(t *testing.T) (*CurrencyReviewService, CurrencyReview
 		_ = json.NewEncoder(w).Encode(map[string]any{"result": []any{map[string]any{"status": "OK", "result": map[string]any{"signature": vars.Evidence.Signature}}}})
 	}))
 	t.Cleanup(server.Close)
-	reviewer := &CurrencyReviewService{Repository: repo, Artifacts: store, Extractor: s.Extractor, Fetcher: s.Fetcher, SigningKey: fixtureKey, CurrencyKey: fixtureCurrencyKey, ApprovalKey: []byte(strings.Repeat("protected-approval-authority-", 2)), Now: s.Now, DB: SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "fct", Database: "fixture", AuthLevel: "database", User: "currency-writer-only", Password: "fixture"}, HTTP: server.Client()}}
+	reviewer := &CurrencyReviewService{Repository: repo, Artifacts: store, Extractor: s.Extractor, Fetcher: s.Fetcher, SigningKey: fixtureKey, CurrencyKey: fixtureCurrencyKey, ApprovalKey: []byte(strings.Repeat("protected-approval-authority-", 2)), Now: s.Now, DB: SQLClient{Config: surrealsink.Config{URL: server.URL, Namespace: "propria", Database: "fixture", AuthLevel: "database", User: "currency-writer-only", Password: "fixture"}, HTTP: server.Client()}}
 	release, err := reviewer.CaptureRelease(t.Context(), fixtureURL)
 	require.NoError(t, err)
 	approval := CurrencyReviewApproval{ReviewID: "synthetic-reviewed-release", ReviewerID: "authenticated-reviewer", DecisionID: "authorized-decision", ReviewScope: CurrencyReviewScope, SourceSnapshotRef: primary.Ref, ReleaseSnapshotRef: release, ReleaseVersion: "fixture-current-release", ReleasePinpoint: "MCR 3.215(E)(4)", ReleaseQuote: fixtureQuote, EffectiveAt: fixtureNow.Add(-time.Hour), ReviewedThrough: fixtureNow, ApprovedAt: fixtureNow, ExpiresAt: fixtureNow.Add(time.Hour)}
