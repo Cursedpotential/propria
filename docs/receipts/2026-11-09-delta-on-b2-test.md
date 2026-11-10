@@ -4,6 +4,8 @@
 
 **What this establishes:** Delta tables can be written to B2 by one writer per table, with `deltalake` 0.22.3 in unsafe-rename mode, and Unity Catalog 0.7.0 registers such a table as an external Delta table. Every volume and table is external; nothing here uses managed storage. The Unity registration below was done on the old trial install and has not been repeated on the real deployment on ovh-files.
 
+**Delta Kernel (Matt, 2026-11-09 20:19):** Matt pointed to Delta Kernel (`https://docs.delta.io/delta-kernel/`), the Delta project's current libraries in Java and Rust for reading and writing Delta tables from a single process, with no engine needed; the same docs mark Delta Standalone as deprecated in favour of it. The page covers creating a table, inserting, appending and checkpointing. It does not say how a commit is made atomic on S3-style storage, so whether Delta Kernel can commit on B2 is **not yet tested**. Until it is, the pinned `deltalake` 0.22.3 below is the only writer proven on B2.
+
 ## B2 S3 behaviour (probed with curl SigV4 on ovh-trial-app, prefix `containers/_tests/wp11-probe-20261109/`)
 
 | Call | Result |
