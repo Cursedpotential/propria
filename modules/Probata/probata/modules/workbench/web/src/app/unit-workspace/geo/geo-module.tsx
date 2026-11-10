@@ -57,7 +57,7 @@ const pointColumns: GeoColumn<GeoPoint>[] = [
   { id: "map", title: "Maps link", width: 100, value: () => "Open map", link: p => p.map_link },
 ];
 const eventColumns: GeoColumn<GeoEvent>[] = [
-  { id: "code", title: "ID", width: 150, value: e => e.id }, { id: "kind", title: "Kind", width: 75, value: e => e.kind },
+  { id: "code", title: "ID", width: 150, value: e => e.code ?? e.id }, { id: "kind", title: "Kind", width: 75, value: e => e.kind },
   { id: "date", title: "Date", width: 100, value: e => e.date_local }, { id: "wd", title: "Weekday", width: 95, value: e => e.weekday },
   { id: "start", title: "Start (ET)", width: 160, value: e => e.start_et }, { id: "end", title: "End (ET)", width: 160, value: e => e.end_et },
   { id: "dur", title: "Duration", width: 90, value: e => e.duration_hm },
