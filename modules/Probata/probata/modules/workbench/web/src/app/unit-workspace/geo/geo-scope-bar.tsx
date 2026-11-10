@@ -55,13 +55,13 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
       <span className="pw-geo-scope-note">{spanDays(scope).toLocaleString()} days · Eastern</span>
     </div>
     <div className="pw-geo-scope-fields">
-      <label className="pw-geo-field"><span>From</span><input type="date" value={scope.start} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ start: e.target.value })} /></label>
-      <label className="pw-geo-field"><span>To</span><input type="date" value={scope.end} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ end: e.target.value })} /></label>
-      <label className="pw-geo-field"><span>Year</span><select value="" onChange={e => e.target.value && set({ start: `${e.target.value}-01-01`, end: `${e.target.value}-12-31` })}>
-        <option value="">Pick…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
-      <label className="pw-geo-field"><span>Home</span><select value={scope.home} onChange={e => set({ home: e.target.value as ScopeState["home"] })}>
+      <label className="pw-geo-field"><input type="date" aria-label="From date" title="From" value={scope.start} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ start: e.target.value })} /></label>
+      <label className="pw-geo-field"><input type="date" aria-label="To date" title="To" value={scope.end} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ end: e.target.value })} /></label>
+      <label className="pw-geo-field"><select aria-label="Year" value="" onChange={e => e.target.value && set({ start: `${e.target.value}-01-01`, end: `${e.target.value}-12-31` })}>
+        <option value="">Year…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+      <label className="pw-geo-field"><select aria-label="Home or away" value={scope.home} onChange={e => set({ home: e.target.value as ScopeState["home"] })}>
         <option value="any">Home and away</option><option value="exclude">Away only</option><option value="only">Home only</option></select></label>
-      <div className="pw-geo-field pw-geo-field--wide"><span>Place</span><PlaceSearch choices={choices} placeholder="Search a place or address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} /></div>
+      <div className="pw-geo-field pw-geo-field--wide"><PlaceSearch choices={choices} placeholder="Search a place or address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} /></div>
     </div>
     {scope.locKeys.length > 0 && <div className="pw-geo-scope-picked">{scope.locKeys.map(key => { const c = byKey.get(key); return <span className="pw-geo-chip" key={key} title={c?.google_place_name ?? undefined}><span>{c?.address ?? c?.google_place_name ?? key}</span>
       <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}</div>}
