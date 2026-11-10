@@ -189,6 +189,25 @@ RUN curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_a
 RUN apt-get update && apt-get install -y --no-install-recommends pandoc qpdf poppler-utils \
     && apt-get clean && rm -r /var/lib/apt/lists
 
+# Current pandoc and the Typst compiler, the same pinned builds as the Platform API image (root Dockerfile); they sit
+# ahead of the apt pandoc on PATH. pikepdf goes into the shared venv for PDF repair, metadata and attachments (owner
+# 2026-11-10: "Pike PDF should already be there… that's the tool that I'm using to repair some PDFs").
+RUN apt-get update && apt-get install -y --no-install-recommends xz-utils curl \
+    && apt-get clean && rm -r /var/lib/apt/lists
+ARG PANDOC_VERSION=3.13
+ARG PANDOC_SHA256=38aa33b325a2bc96a4c39409631212db55702f564250bcdbead180b3bf646389
+ARG TYPST_VERSION=0.15.1
+ARG TYPST_SHA256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+RUN set -eux; cd /tmp; \
+    curl -fsSL -o pandoc.tar.gz "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz"; \
+    echo "${PANDOC_SHA256}  pandoc.tar.gz" | sha256sum -c -; \
+    tar -xzf pandoc.tar.gz; install -m 0755 "pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/local/bin/pandoc; \
+    curl -fsSL -o typst.tar.xz "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz"; \
+    echo "${TYPST_SHA256}  typst.tar.xz" | sha256sum -c -; \
+    tar -xJf typst.tar.xz; install -m 0755 typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst; \
+    rm -rf /tmp/pandoc* /tmp/typst*; pandoc --version | head -1; typst --version
+RUN if [ -x /opt/venv/bin/python3 ]; then uv pip install --python /opt/venv/bin/python3 pikepdf; fi
+
 # EXIF / image stack (owner: exiv2, gimp, pinta replace PhotoScape — no snapd in Docker and the
 # PhotoScape snap is a Wine wrapper anyway). DROPPED pinta (live build failure 2026-09-08):
 # `apt-cache policy pinta` on a stock ubuntu:24.04 image shows "Candidate: (none)" — no apt

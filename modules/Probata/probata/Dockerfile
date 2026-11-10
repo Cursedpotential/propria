@@ -18,9 +18,26 @@ FROM python:3.12-slim
 # System dependencies
 # ---------------------------------------------------------------------------
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        curl \
+        curl xz-utils \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir uv
+
+# Document conversion programs for the shared converter tools (server/tools/converters: convert.pandoc,
+# convert.typst-pdf). Owner 2026-11-10: "installed on the server… available tools… callable… atomic". Exact versions,
+# checked against the SHA-256 of the official release archives (read from github.com/jgm/pandoc and
+# github.com/typst/typst on 2026-11-10). pikepdf, used by pdf.set-metadata and pdf.attach-files, is in requirements.txt.
+ARG PANDOC_VERSION=3.13
+ARG PANDOC_SHA256=38aa33b325a2bc96a4c39409631212db55702f564250bcdbead180b3bf646389
+ARG TYPST_VERSION=0.15.1
+ARG TYPST_SHA256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+RUN set -eux; cd /tmp; \
+    curl -fsSL -o pandoc.tar.gz "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-linux-amd64.tar.gz"; \
+    echo "${PANDOC_SHA256}  pandoc.tar.gz" | sha256sum -c -; \
+    tar -xzf pandoc.tar.gz; install -m 0755 "pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/local/bin/pandoc; \
+    curl -fsSL -o typst.tar.xz "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz"; \
+    echo "${TYPST_SHA256}  typst.tar.xz" | sha256sum -c -; \
+    tar -xJf typst.tar.xz; install -m 0755 typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst; \
+    rm -rf /tmp/pandoc* /tmp/typst*; pandoc --version | head -1; typst --version
 
 # ---------------------------------------------------------------------------
 # Application code

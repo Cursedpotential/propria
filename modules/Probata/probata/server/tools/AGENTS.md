@@ -30,6 +30,11 @@ chunking/                  chonkie_{token,fast,sentence,recursive} (capability c
                             only the temporal-worker runs them)
 repair/                    tools.py (repair.*) + json_repair_text.py (repair.json-repair, capability repair.json)
 visualizers/               geo_map (capability viz.geo_map) + vendored Leaflet assets
+converters/                pandoc_convert (convert.pandoc, capability convert.document: any format pandoc reads to any it
+                            writes, PDF through the Typst engine), typst_compile (convert.typst-pdf), pdf_embed
+                            (pdf.set-metadata, pdf.attach-files; pikepdf). Shared by every module; defaults in
+                            converters/defaults.json, overridable per call or by PROPRIA_CONVERTERS_CONFIG. The pandoc
+                            and typst programs are installed by the root Dockerfile (2026-11-10)
 gateway/                   G4 progressive-disclosure tool gateway (moved here from
                             server/evidence/tool_finder/, ADR-0035) — see below
 ```
