@@ -35,8 +35,11 @@ New worktrees go under `Propria/_worktrees/`.
   (`0003_geo_review.surql`). `ops/load_geo_enrichment.py` loads the Google place cache, the Radar
   answers and the six home bases into separate enrichment tables and links visits and points to
   them (`0004_geo_enrichment.surql`; home points come from the Radar/Google record of each exact
-  address, because the source file's home coordinates are 2.4-28 km off). Draft dual-device tests:
-  `db/surreal/queries/dual_device_tests.surql` (not review flags). Credential
+  address, because the source file's home coordinates are 2.4-28 km off). Draft dual-device tests
+  are stored functions `fn::geo_dd_*` (`0005_geo_dual_device.surql`; thresholds `dd_*` in
+  `geo_parameter`; not review flags). One-line Surreal Studio saved queries for every analysis:
+  `db/surreal/queries/studio_saved_queries.surql`. Validate `.surql` with the surreal CLI 4.0.1;
+  `@surrealdb/surql-fmt` 0.1.0-beta.3 mis-formats 4.0 functions (moves COMMENT), so don't use it. Credential
   `~/.secrets/vestigia-surreal.env`, user `vestigia_geo`.
   Owner, 2026-11-05/09: geo data lives in the `analysis` namespace, in its own database until the
   Brain is sorted; cross-database joins happen in queries; `fct` is not a platform namespace;
