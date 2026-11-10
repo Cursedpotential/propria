@@ -33,10 +33,12 @@ export interface GeoActivity {
 export interface GeoPath {
   id: string; start_et: string; end_et: string; duration_hm: string; distance_mi: number; alignment?: string | null;
   activity?: string | null; point_count: number; points: Array<[number, number, number]>; point_times_et: string[];
+  point_noise?: boolean[]; noise_points?: number; code?: string | null;
 }
 export interface GeoPoint {
   id: string; time_et: string; lng: number; lat: number; path: string; gap_prev_hm?: string | null; step_mi?: number | null;
   duplicate_of?: string | null; address?: string | null; place_name?: string | null; map_link?: string | null;
+  code?: string | null; noise?: boolean; noise_reason?: string | null; twin_of?: string | null; twin_m?: number | null; flip?: boolean;
   radar_match?: string | null; radar_request_m?: number | null; radar_answer_m?: number | null;
 }
 export interface GeoHome { id: string; address: string; start_date: string; end_date?: string | null; location: { coordinates: [number, number] } | [number, number] | string; address_source?: string | null; map_link?: string | null }
@@ -120,4 +122,70 @@ export function useGeoPart<T>(sha: string, part: string, enabled = true) {
 /** The home bases. */
 export function useGeoHomes() {
   return useQuery({ queryKey: geoKeys.homes, queryFn: ({ signal }) => geoGet<GeoHome[]>("/homes", signal), staleTime: 300_000, retry: false });
+}
+
+/* ---------- scope bar (owner 2026-11-10 09:58 / 10:04): one scope for the map, tables and charts ---------- */
+
+export interface GeoScope {
+  from?: string; to?: string; bucket?: "day" | "week" | "month" | "year";
+  hour_from?: number; hour_to?: number; weekdays?: string[]; loc_keys?: string[];
+  near?: { lat: number; lng: number; miles: number }; home?: "any" | "only" | "exclude"; types?: string[];
+  min_s?: number; max_s?: number; overnight_only?: boolean; late_only?: boolean; night_event_only?: boolean; late_start_only?: boolean; limit?: number;
+}
+export interface GeoQueryRow {
+  id: string; start_et: string; end_et: string; duration_s: number; duration_hm: string; type: string; weekday: string; hour: number;
+  arrive_h: number; leave_h: number; overnight: boolean; late: boolean; night_event?: boolean; late_start?: boolean; at_home: boolean; loc_key?: string | null;
+  address?: string | null; place_name?: string | null; google_place_name?: string | null; google_place_url?: string | null; map_link?: string | null;
+  home_address?: string | null; home_distance_mi?: number | null; lat: number; lng: number; bucket: string;
+}
+export interface GeoQueryResult {
+  from_et: string; to_et: string; bucket: string; total_visits: number; total_in_window: number; total_time_hm: string;
+  overnights: number; late_nights: number; days_with_visits: number; places: number; truncated: boolean;
+  rows: GeoQueryRow[];
+  series: Array<{ bucket: string; visits: number; total_s: number; total_hm: string; overnight_home: number; overnight_away: number; late_nights: number; places: number }>;
+  days: Array<{ day: string; weekday: string; visits: number; total_s: number }>;
+  grid: Array<{ weekday: string; hour: number; n: number }>;
+  durations: Array<{ bin: string; n: number }>;
+  arrivals: Array<{ start_et: string; arrive_h: number; leave_h: number; duration_hm: string; address?: string | null; google_place_name?: string | null }>;
+  top_places: Array<{ loc_key: string; visits: number; total_hm: string; total_s: number; overnights: number; late_nights: number; address?: string | null; google_place_name?: string | null; map_link?: string | null }>;
+}
+export interface GeoLocationChoice { loc_key: string; address?: string | null; google_place_name?: string | null; place_name?: string | null; google_address?: string | null; visits: number; lat?: number | null; lng?: number | null; map_link?: string | null }
+
+/** POST one scope to /api/geo/sources/{sha}/query. */
+export async function geoQuery(sha: string, scope: GeoScope, signal?: AbortSignal): Promise<GeoQueryResult> {
+  const response = await fetch(`${GEO_API_BASE}/sources/${sha}/query`, {
+    method: "POST", credentials: "same-origin", signal, headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(scope),
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { const body = await response.json(); detail = typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body); } catch { /* keep status text */ }
+    throw new GeoApiError(response.status, detail);
+  }
+  return response.json() as Promise<GeoQueryResult>;
+}
+/** The scoped query, cached per scope. */
+export function useGeoQuery(sha: string, scope: GeoScope | null) {
+  return useQuery({ queryKey: ["geo", sha, "query", scope], enabled: !!sha && !!scope, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoQuery(sha, scope!, signal) });
+}
+/** Every visited location for the place picker. */
+/** One row of the flat events table (geo_event): a visit, activity, path or data gap; the id is its readable code. */
+export interface GeoEvent {
+  id: string; code?: string | null; kind: "visit" | "activity" | "path" | "gap"; level?: number | null; date_local: string; weekday?: string | null;
+  start_et: string; end_et?: string | null; duration_hm?: string | null; type?: string | null;
+  from_place?: string | null; from_address?: string | null; from_map_link?: string | null;
+  place_name?: string | null; address?: string | null; google_place?: string | null; map_link?: string | null; google_place_url?: string | null;
+  distance_mi?: number | null; points?: number | null; at_home?: boolean | null; home_distance_mi?: number | null;
+  night_event?: boolean | null; overnight?: boolean | null; late_night?: boolean | null; late_start?: boolean | null;
+  gap_to_next_hm?: string | null; next_event?: string | null; gap_moved?: boolean | null; gap_after_night?: boolean | null;
+  twin_points?: number | null; flip_points?: number | null; noise_points?: number | null;
+}
+/** Every event in [from, to), flat and in time order (table geo_event). */
+export function useGeoEvents(sha: string, from: string, to: string, limit: number, enabled = true) {
+  return useQuery({ queryKey: ["geo", sha, "events", from, to] as const, enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoGet<GeoEvent[]>(`/sources/${sha}/events?${windowQuery(from, to, limit)}`, signal) });
+}
+export function useGeoLocationChoices(sha: string) {
+  return useQuery({ queryKey: ["geo", sha, "location-choices"], enabled: !!sha, staleTime: 300_000, retry: false,
+    queryFn: ({ signal }) => geoGet<GeoLocationChoice[]>(`/sources/${sha}/location-choices`, signal) });
 }
