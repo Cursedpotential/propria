@@ -1,7 +1,7 @@
 # vault-v1-mount: read-only rclone mount of b2:salem-data/consignatio/vault/v1 at /mnt/b2-vault-v1 on ovh-app
 # (100.72.169.40), for Container Studio mounted in the Platform API at /api/studio (plan D9,
-# docs/planning/container-studio-20261104/PLAN.html). Same pattern as service vault-v1 in
-# modules/Consignatio/ContainerStudio/deploy/container-studio.yaml, which serves the stopgap app on ovh-files.
+# docs/planning/container-studio-20261104/PLAN.html). The standalone app's own vault-v1 mount on ovh-files was retired
+# with it (stopped 2026-11-04; files archived 2026-11-10 under ContainerStudio/archive/).
 #
 # Coolify "Docker Compose" app on ovh-app, repository Cursedpotential/propria @ main, base directory
 # /modules/Probata/probata, compose file /deploy/vault-v1-mount.yaml.

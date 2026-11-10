@@ -23,7 +23,6 @@ test = ["pytest>=8,<10", "httpx>=0.28,<1", "fastapi>=0.115,<1", "jsonschema>=4,<
 all = ["boto3>=1.34,<2", "psycopg[binary]>=3.2,<4", "google-auth>=2.20,<3", "google-api-python-client>=2.100,<3", "duckdb>=2.0.0", "pyarrow>=18,<26", "pytest>=8,<10", "surrealdb[embedded]==3.0.0b10", "surrealdb-embedded==3.0.0b10", "jsonschema>=4,<5", "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "httpx>=0.28,<1"]
 
 [project.scripts]
-container-studio-desktop = "propria_containerkit.desktop_sidecar:main"
 container-studio = "propria_containerkit.cli:main"
 propria-container-kit = "propria_containerkit.cli:main"
 

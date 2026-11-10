@@ -18,6 +18,9 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 
 - [ ] **Critical — backups.** Test a restore of SurrealDB before P3 (corrections live there; export them too) and of PostgreSQL (it now decides what is safe to move or delete). No tested restore was found in these documents. _(from: From: 2026-10-31 — Workbench failure analysis and cloud handoff (Claude Code · Opus 5.5))_
 
+### Container Studio desktop: local storage and local filesystem search (owner, 2026-11-10)
+- The desktop app's purpose is tight integration with local storage: browse, search and select local files and bring them into containers through the Platform API (`/api/studio`). Owner: "secondary" to the API cutover, which is done (LOG 2026-11-10). Not designed or built. Design goes to the owner before code.
+
 ### Phase 4 — Container Studio as the one implementation
 
 - [ ] **STUB — engine reads the container listing.** `package_resolve_members_activity` reads Container Studio membership straight from its database (`Intake/backend/src/casebible_index/investigation/studio_membership.py`, plus the `CS_DB_*` env and password mount on `superindex-worker` in `deploy/superindex.compose.yml`). Replace it with the `container-studio.listing/v1` API the cs-create session is building, then delete the module, the env and the mount. Also open: thread packages are slices of one shared original, and the SBV route extracts the whole original once per package (`docs/receipts/2026-11-09-engine-work-step-findings.md`, options A/B). _Claude Code · Opus 5.5 · 2026-11-09_

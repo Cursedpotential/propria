@@ -1,4 +1,4 @@
-/** Browser mode uses HTTP; Tauri uses the same Unit API over private stdio. */
+/** Browser mode uses HTTP; Tauri sends the same Unit API calls through its native bridge to the Platform API (/api/studio). */
 export function inDesktop(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 }
