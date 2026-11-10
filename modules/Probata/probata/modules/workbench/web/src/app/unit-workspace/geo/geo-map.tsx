@@ -17,9 +17,26 @@ type MLMap = import("maplibre-gl").Map;
 
 /* Basemaps the owner can switch between. Carto's public tiles are the interim choice: the self-hosted Michigan PMTiles
  * basemap (plan G4, on first once sized) replaces them as the default; both stay selectable (modular, multiple). */
-const BASEMAPS: Record<Basemap, string> = {
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+const raster = (path: string) => ({ type: "raster" as const, tiles: [`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}`], tileSize: 256, maxzoom: 19,
+  attribution: "Imagery and labels © Esri and its data providers" });
+/* Streets (owner 2026-11-10 12:36: "road names and roof tops"): Carto Voyager names every road and draws building
+ * footprints. Satellite: Esri World Imagery (real rooftops) with Esri's road and place-name overlays on top. */
+const GLYPHS = "https://tiles.basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf";
+/** A one-layer raster style (the glyphs are for our own count labels drawn on top). */
+const one = (id: string, source: import("maplibre-gl").RasterSourceSpecification): import("maplibre-gl").StyleSpecification =>
+  ({ version: 8, glyphs: GLYPHS, sources: { [id]: source }, layers: [{ id, type: "raster", source: id }] });
+const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecification> = {
   "carto-dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   "carto-light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  streets: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
+  satellite: { version: 8, glyphs: GLYPHS,
+    sources: { imagery: raster("World_Imagery"), roads: raster("Reference/World_Transportation"), names: raster("Reference/World_Boundaries_and_Places") },
+    layers: [{ id: "imagery", type: "raster", source: "imagery" }, { id: "roads", type: "raster", source: "roads" }, { id: "names", type: "raster", source: "names" }] },
+  "satellite-plain": one("imagery", raster("World_Imagery")),
+  "esri-streets": one("streets", raster("World_Street_Map")),
+  topo: one("topo", raster("World_Topo_Map")),
+  osm: one("osm", { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap contributors" }),
 };
 
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });

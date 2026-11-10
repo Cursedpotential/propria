@@ -4,7 +4,7 @@
 export type GeoSelection = { kind: "visit" | "activity" | "path" | "point" | "home" | "location"; id: string } | null;
 export interface GeoLayers { visits: boolean; activities: boolean; paths: boolean; points: boolean; homes: boolean; heat: boolean }
 export const ACTIVITY_COLOR = "#7FE0D0";
-export type Basemap = "carto-dark" | "carto-light";
+export type Basemap = "carto-dark" | "carto-light" | "streets" | "satellite" | "satellite-plain" | "esri-streets" | "topo" | "osm";
 
 export const TYPE_COLORS: Record<string, string> = {
   HOME: "#58D7AF", INFERRED_HOME: "#2FB38C", WORK: "#C6A0FF", INFERRED_WORK: "#9E7BE0",

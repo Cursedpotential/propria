@@ -184,7 +184,7 @@ function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; s
       {(["homes", "heat"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} />{key === "heat" ? "heatmap" : key}</label>)}
       <label className="pw-geo-check"><input type="checkbox" checked={hideNoise} onChange={() => setHideNoise(!hideNoise)} />hide noise ({noiseCount.toLocaleString()})</label>
       <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => setPlayback(!playback)} />play by day</label>
-      <label>Basemap <select value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Carto dark</option><option value="carto-light">Carto light</option></select></label>
+      <label>Basemap <select value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="streets">Streets (road names, buildings)</option><option value="osm">OpenStreetMap (road names, house numbers)</option><option value="esri-streets">Esri streets</option><option value="satellite">Satellite with road names</option><option value="satellite-plain">Satellite only</option><option value="topo">Topographic</option></select></label>
     </div>
     <p className="pw-geo-counts" role="status">Visits in scope: {rows.length.toLocaleString()} · {counts("Paths", paths.data)} · {layers.points || layers.heat ? counts("Points", points.data) : "Points: off"}</p>
     {readError ? <SummaryState title="Geo read failed" error>{geoErrorText(readError)}</SummaryState> : null}

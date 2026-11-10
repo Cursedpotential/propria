@@ -22,6 +22,13 @@
 .pw-geo-legend i.pw-geo-home { width: 14px; height: 14px; border: 2px solid #58d7af; background: rgba(88, 215, 175, 0.15); }
 .pw-geo-grid { display: grid; gap: 6px; min-width: 0; }
 .pw-geo-grid-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--pw-color-text-muted); font-size: 12px; }
+.pw-geo-grid-tools { display: inline-flex; align-items: center; gap: 8px; }
+.pw-geo-columns { position: relative; }
+.pw-geo-columns summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; }
+.pw-geo-columns summary::-webkit-details-marker { display: none; }
+.pw-geo-columns > div { position: absolute; z-index: 30; right: 0; top: calc(100% + 4px); display: grid; grid-template-columns: repeat(2, minmax(150px, 1fr)); gap: 2px 14px; width: min(420px, 88vw); max-height: 50vh; overflow: auto; padding: 10px 12px; border: 1px solid var(--pw-color-border-control); border-radius: 8px; background: var(--pw-color-surface-raised); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+.pw-geo-columns > div p, .pw-geo-columns > div button { grid-column: 1 / -1; margin: 0 0 4px; justify-self: start; }
+.pw-geo-columns .pw-geo-check { text-transform: none; min-height: 26px; color: var(--pw-color-text-primary); }
 .pw-geo-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 12px; }
 .pw-geo-chart { padding: 12px; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-inset, 8px); background: var(--pw-color-surface); min-width: 0; }
 .pw-geo-chart h3 { margin: 0; font-size: 14px; color: var(--pw-color-text-primary); }
