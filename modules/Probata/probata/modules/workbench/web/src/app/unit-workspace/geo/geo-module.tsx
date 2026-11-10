@@ -150,8 +150,7 @@ function Inspector({ selection, visits, activities, paths, points }: { selection
 }
 
 /** The map tab: the scope's visits, plus paths and points when the window is short enough to draw them. */
-function MapTab({ sha, scope, rows, error }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown }) {
-  const [layers, setLayers] = useState<GeoLayers>({ visits: true, activities: false, paths: true, points: false, homes: true, heat: false });
+function MapTab({ sha, scope, rows, error, layers, setLayers }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown; layers: GeoLayers; setLayers: (update: (current: GeoLayers) => GeoLayers) => void }) {
   const [kinds, setKinds] = useState<Record<EventKind, boolean>>({ visit: true, activity: true, path: true, gap: true });
   const [basemap, setBasemap] = useState<Basemap>("carto-dark");
   const [playback, setPlayback] = useState(false);
@@ -182,7 +181,7 @@ function MapTab({ sha, scope, rows, error }: { sha: string; scope: ScopeState; r
   const shownEvents = useMemo(() => (events.data ?? []).filter(e => kinds[e.kind]), [events.data, kinds]);
   return <div className="pw-geo-maptab">
     <div className="pw-geo-controls" role="group" aria-label="Map layers">
-      {(["visits", "activities", "paths", "points", "homes", "heat"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} />{key === "heat" ? "heatmap" : key}</label>)}
+      {(["homes", "heat"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => toggle(key)} />{key === "heat" ? "heatmap" : key}</label>)}
       <label className="pw-geo-check"><input type="checkbox" checked={hideNoise} onChange={() => setHideNoise(!hideNoise)} />hide noise ({noiseCount.toLocaleString()})</label>
       <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => setPlayback(!playback)} />play by day</label>
       <label>Basemap <select value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Carto dark</option><option value="carto-light">Carto light</option></select></label>
@@ -235,6 +234,9 @@ export function GeoModule() {
   const choices = useGeoLocationChoices(sha);
   const homes = useGeoHomes();
   const [tab, setTab] = useState<Tab>("map");
+  const [layers, setLayers] = useState<GeoLayers>({ visits: true, activities: false, paths: true, points: false, homes: true, heat: false });
+  const layerChecks = tab === "map" ? <span className="pw-geo-scope-row" role="group" aria-label="Shown on the map">Show
+    {(["visits", "activities", "paths", "points"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => setLayers(current => ({ ...current, [key]: !current[key] }))} />{key}</label>)}</span> : null;
   const s = summary.data;
   const fallback = useMemo(() => s ? defaultScope(s.first_et, s.last_et) : null, [s]);
   const scopeA = fallback ? scopeFromParams(params, "g_", fallback) ?? fallback : null;
@@ -258,7 +260,7 @@ export function GeoModule() {
     <SummaryFields fields={[["Export", `${s.subject ?? "Unknown subject"} · ${s.first_et} – ${s.last_et} ET`],
       ["Points · paths · visits", `${s.points.toLocaleString()} points · ${s.paths.toLocaleString()} paths · ${s.visits_top_level.toLocaleString()} visits (+${s.visits_nested} nested) · ${s.activities.toLocaleString()} activities`],
       ["Method", `${s.visit_method}; times ${s.timezone}; ${s.crs}`]]} />
-    <GeoScopeBar label={scopeB ? "Scope A" : "Scope"} scope={scopeA} onChange={next => write("g_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} />
+    <GeoScopeBar label={scopeB ? "Scope A" : "Scope"} scope={scopeA} onChange={next => write("g_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} extra={layerChecks} />
     <div className="pw-geo-controls">
       {scopeB ? <button type="button" className="pw-button" onClick={() => write("gb_", null)}>Stop comparing</button>
         : <button type="button" className="pw-button" onClick={() => write("gb_", scopeA)}>Compare with a second scope</button>}
@@ -269,7 +271,7 @@ export function GeoModule() {
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Geo Data view">
       {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
     </div>
-    {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} />}
+    {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} layers={layers} setLayers={setLayers} />}
     {tab === "visits" && <GeoGrid label="visits in scope" fileName={`visits-${scopeA.start}-${scopeA.end}.csv`} rows={a?.rows ?? []} columns={visitColumns} height={620} />}
     {tab === "places" && <GeoGrid label="places in scope (top 50 by visits)" fileName={`places-${scopeA.start}-${scopeA.end}.csv`} rows={places} columns={placeColumns} height={620} />}
     {tab === "overnights" && (overnights.error ? <SummaryState title="Read failed" error>{geoErrorText(overnights.error)}</SummaryState>

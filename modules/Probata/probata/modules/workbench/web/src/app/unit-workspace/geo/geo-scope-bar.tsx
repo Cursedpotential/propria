@@ -2,11 +2,11 @@
  * address (multi-select), a radius around an address or home base, home / away, Google visit types, stay length, and
  * overnight or late-night only. Inputs: the scope, the visited-location choices and home bases. Output: the bar; every
  * change calls onChange with a new scope. Effects: none (the parent writes it to the URL).
- * Layout (owner 2026-11-10 11:23): one compact bar with the common settings (dates, shift, year, home/away, overnights,
- * late nights) and a "More options" arrow that opens the full panel, grouped under plain headings.
+ * Layout (owner 2026-11-10 11:23): a compact two-line bar with the common settings (dates, shift, year, home/away, place search;
+ * then the caller's layer checkboxes, overnights, late nights and the picked places) and a "More options" arrow that opens the full panel, grouped under plain headings.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; collapsible layout Claude Code · Fable 5.2 · 2026-11-10.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { GeoHome, GeoLocationChoice } from "@/lib/geo-client";
 import { addDays, spanDays, VISIT_TYPES, WEEKDAYS, type ScopeState } from "./geo-scope";
 
@@ -37,8 +37,8 @@ function PlaceSearch({ choices, onPick, placeholder }: { choices: GeoLocationCho
   </div>;
 }
 
-export function GeoScopeBar({ scope, onChange, first, last, choices, homes, label }: {
-  scope: ScopeState; onChange: (next: ScopeState) => void; first: string; last: string; choices: GeoLocationChoice[]; homes: GeoHome[]; label: string;
+export function GeoScopeBar({ scope, onChange, first, last, choices, homes, label, extra }: {
+  scope: ScopeState; onChange: (next: ScopeState) => void; first: string; last: string; choices: GeoLocationChoice[]; homes: GeoHome[]; label: string; extra?: ReactNode;
 }) {
   const set = (patch: Partial<ScopeState>) => onChange({ ...scope, ...patch });
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
@@ -63,8 +63,15 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
         <option value="">Year…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
       <select aria-label="Home or away" value={scope.home} onChange={e => set({ home: e.target.value as ScopeState["home"] })}>
         <option value="any">Home and away</option><option value="exclude">Away only</option><option value="only">Home only</option></select>
+      <span className="pw-geo-scope-place"><PlaceSearch choices={choices} placeholder="Place or address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} /></span>
+    </div>
+    <div className="pw-geo-scope-bar pw-geo-scope-bar--second">
+      {extra}
+      {extra ? <span className="pw-geo-sep" aria-hidden="true" /> : null}
       <label className="pw-geo-check"><input type="checkbox" checked={scope.overnightOnly} onChange={() => set({ overnightOnly: !scope.overnightOnly })} />overnights</label>
       <label className="pw-geo-check"><input type="checkbox" checked={scope.lateOnly} onChange={() => set({ lateOnly: !scope.lateOnly })} />late nights</label>
+      {scope.locKeys.map(key => { const c = byKey.get(key); return <span className="pw-geo-chip" key={key} title={c?.google_place_name ?? undefined}>{c?.address ?? c?.google_place_name ?? key}
+        <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}
       <span className="pw-geo-scope-note">{spanDays(scope)} days</span>
       <button type="button" className="pw-button pw-geo-scope-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Fewer options ▴" : `More options${active ? ` (${active} on)` : ""} ▾`}</button>
@@ -93,12 +100,6 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
       <div className="pw-geo-scope-group">
         <span className="pw-geo-scope-label">Weekdays</span>
         <span className="pw-geo-chips" role="group" aria-label="Weekdays">{WEEKDAYS.map(d => <button type="button" key={d} aria-pressed={scope.weekdays.includes(d)} onClick={() => set({ weekdays: toggle(scope.weekdays, d) })}>{d.slice(0, 3)}</button>)}</span>
-      </div>
-      <div className="pw-geo-scope-group">
-        <span className="pw-geo-scope-label">Places</span>
-        <PlaceSearch choices={choices} placeholder="Add a place by address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} />
-        {scope.locKeys.length > 0 && <div className="pw-geo-scope-row">{scope.locKeys.map(key => { const c = byKey.get(key); return <span className="pw-geo-chip" key={key} title={c?.google_place_name ?? undefined}>{c?.address ?? c?.google_place_name ?? key}
-          <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}</div>}
       </div>
       <div className="pw-geo-scope-group">
         <span className="pw-geo-scope-label">Within a radius</span>
