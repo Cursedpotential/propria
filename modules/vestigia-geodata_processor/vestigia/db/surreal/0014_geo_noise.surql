@@ -63,12 +63,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_same_place($a: option<geometry<point>>, $b: op
     RETURN $a != NONE AND $b != NONE AND geo::distance($a, $b) <= fn::geo_place_radius_m();
 } COMMENT 'True when two points are within the place radius: used by the noise rules and the at-home flag';
 
-DEFINE FUNCTION OVERWRITE fn::geo_apply_home($src: record<geo_source>) {
-    UPDATE geo_visit_d SET at_home = IF home != NONE THEN fn::geo_same_place(of.location, home.address_location ?? home.location) ELSE NONE END
-        WHERE source = $src RETURN NONE;
-    RETURN (SELECT count(at_home = true) AS at_home, count(at_home = false) AS away, count(home = NONE) AS no_home_on_file
-            FROM geo_visit_d WHERE source = $src AND level0 = true GROUP ALL)[0];
-} COMMENT 'Recompute at_home on every visit with fn::geo_same_place (after a radius change); then run fn::geo_apply_night_rules';
+-- fn::geo_apply_home (recompute home and at_home with this test) is in 0017_geo_home_fixes.surql.
 
 DEFINE FUNCTION OVERWRITE fn::geo_mph($a: geometry<point>, $b: geometry<point>, $dt_s: number) {
     RETURN geo::distance($a, $b) / 1609.344 / (math::max([60, $dt_s]) / 3600.0);

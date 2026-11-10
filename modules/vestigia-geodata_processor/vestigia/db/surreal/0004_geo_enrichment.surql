@@ -149,6 +149,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_link_visits($src: record<geo_source>) {
         LET $r = fn::geo_radar_for($v.location);
         LET $day = $d.date_local;
         LET $home = array::find($homes, |$h| $h.start_date <= $day AND ($h.end_date = NONE OR $h.end_date >= $day));
+        -- A day with no dated home gets the default home afterwards, in fn::geo_apply_home (0017).
         LET $hd = IF $home != NONE THEN math::fixed(geo::distance($v.location, $home.location), 1) ELSE NONE END;
         UPDATE $d SET cell4 = fn::geo_cell4($v.location),
             place = IF $v.place_id != NONE AND type::record('geo_place', $v.place_id).source_file != NONE
