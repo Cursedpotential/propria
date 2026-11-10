@@ -29,6 +29,12 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_off_visit($src: record<geo_source>) {
               WHERE source = $src AND (hierarchy_level ?? 0) = 0;
     RETURN array::flatten(array::map($vs, |$v| (
         SELECT of AS point, of.time_utc AS time_utc, $v.id AS visit, $v.semantic_type AS visit_type,
+               type::record('geo_point_d', record::id(of)).address AS point_address,
+               type::record('geo_point_d', record::id(of)).place_name AS point_place_name,
+               type::record('geo_point_d', record::id(of)).map_link AS point_map_link,
+               type::record('geo_visit_d', record::id($v.id)).address AS visit_address,
+               type::record('geo_visit_d', record::id($v.id)).place_name AS visit_place_name,
+               type::record('geo_visit_d', record::id($v.id)).google_place_name AS visit_google_place_name,
                math::round(geo::distance(of.location, $v.location)) AS dist_m,
                (of.time_utc - $v.start_utc < $edge OR $v.end_utc - of.time_utc < $edge) AS at_edge
         FROM geo_point_t:[$sha, $v.start_utc]..=[$sha, $v.end_utc, 999999, 999999]
@@ -51,7 +57,10 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_flip_flop($src: record<geo_source>, $min_ea
                  WHERE of.time_utc > $v.start_utc AND of.time_utc < $v.end_utc;
         LET $n = array::len(array::filter($d, |$x| $x <= $near));
         LET $f = array::len(array::filter($d, |$x| $x > $far));
+        LET $vd = type::record('geo_visit_d', record::id($v.id));
         RETURN { visit: $v.id, type: $v.semantic_type, start_utc: $v.start_utc, points: array::len($d),
+                 address: $vd.address, place_name: $vd.place_name, google_place_name: $vd.google_place_name,
+                 google_place_url: $vd.google_place_url, map_link: $vd.map_link,
                  near: $n, far: $f, worst: math::min([$n, $f]) };
     });
     RETURN SELECT * FROM array::filter($rows, |$r| $r.near >= $min_each AND $r.far >= $min_each)
@@ -64,7 +73,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_aba_flip($src: record<geo_source>) {
     LET $leg = fn::geo_param('dd_flip_leg_m');
     LET $ret = fn::geo_param('dd_flip_return_m');
     LET $win = fn::geo_param('dd_flip_window_s');
-    RETURN SELECT of AS point, of.time_utc AS time_utc, step_m AS leg2_m, prev.step_m AS leg1_m, return_m
+    RETURN SELECT of AS point, of.time_utc AS time_utc, address, place_name, map_link, prev.address AS prev_address,
+                  step_m AS leg2_m, prev.step_m AS leg1_m, return_m
     FROM (
         SELECT *, type::record('geo_point_d', [$sha, of.segment_index, of.seq - 1]) AS prev,
                   geo::distance(of.location, type::record('geo_point', [$sha, of.segment_index, of.seq - 2]).location) AS return_m,
@@ -77,7 +87,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_dd_aba_flip($src: record<geo_source>) {
 -- T3
 DEFINE FUNCTION OVERWRITE fn::geo_dd_same_minute_jump($src: record<geo_source>) {
     LET $jump = fn::geo_param('dd_jump_m');
-    RETURN SELECT of AS point, of.time_utc AS time_utc, step_m FROM geo_point_d
+    RETURN SELECT of AS point, of.time_utc AS time_utc, address, place_name, map_link, step_m FROM geo_point_d
            WHERE source = $src AND gap_prev_s = 0 AND step_m >= $jump ORDER BY time_utc;
 } COMMENT 'DRAFT T3: consecutive points of one array in the same minute, at least dd_jump_m apart';
 
