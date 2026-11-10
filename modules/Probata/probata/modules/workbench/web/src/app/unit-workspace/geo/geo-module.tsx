@@ -235,8 +235,8 @@ export function GeoModule() {
   const homes = useGeoHomes();
   const [tab, setTab] = useState<Tab>("map");
   const [layers, setLayers] = useState<GeoLayers>({ visits: true, activities: false, paths: true, points: false, homes: true, heat: false });
-  const layerChecks = tab === "map" ? <span className="pw-geo-scope-row" role="group" aria-label="Shown on the map">Show
-    {(["visits", "activities", "paths", "points"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => setLayers(current => ({ ...current, [key]: !current[key] }))} />{key}</label>)}</span> : null;
+  const layerChecks = tab === "map" ? <div className="pw-geo-checkgroup" role="group" aria-label="Shown on the map"><span>Show</span>
+    {(["visits", "activities", "paths", "points"] as Array<keyof GeoLayers>).map(key => <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => setLayers(current => ({ ...current, [key]: !current[key] }))} />{key}</label>)}</div> : null;
   const s = summary.data;
   const fallback = useMemo(() => s ? defaultScope(s.first_et, s.last_et) : null, [s]);
   const scopeA = fallback ? scopeFromParams(params, "g_", fallback) ?? fallback : null;
@@ -257,9 +257,14 @@ export function GeoModule() {
   const a = queryA.data;
   const places: PlaceRow[] = (a?.top_places ?? []).map(p => ({ ...p, id: p.loc_key }));
   return <div className="pw-module-content pw-geo-module">
-    <SummaryFields fields={[["Export", `${s.subject ?? "Unknown subject"} · ${s.first_et} – ${s.last_et} ET`],
-      ["Points · paths · visits", `${s.points.toLocaleString()} points · ${s.paths.toLocaleString()} paths · ${s.visits_top_level.toLocaleString()} visits (+${s.visits_nested} nested) · ${s.activities.toLocaleString()} activities`],
-      ["Method", `${s.visit_method}; times ${s.timezone}; ${s.crs}`]]} />
+    <header className="pw-geo-head">
+      <div className="pw-geo-head-title"><strong>{s.subject ?? "Unknown subject"}</strong><span>{s.first_et.slice(0, 10)} to {s.last_et.slice(0, 10)} · Eastern time</span></div>
+      <dl className="pw-geo-stats">
+        {([["Points", s.points], ["Paths", s.paths], ["Visits", s.visits_top_level], ["Nested visits", s.visits_nested], ["Activities", s.activities]] as Array<[string, number]>).map(([name, n]) =>
+          <div key={name}><dt>{name}</dt><dd>{n.toLocaleString()}</dd></div>)}
+      </dl>
+      <details className="pw-geo-method"><summary>Method</summary><p>{s.visit_method}; times {s.timezone}; {s.crs}</p></details>
+    </header>
     <GeoScopeBar label={scopeB ? "Scope A" : "Scope"} scope={scopeA} onChange={next => write("g_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} extra={layerChecks} />
     <div className="pw-geo-controls">
       {scopeB ? <button type="button" className="pw-button" onClick={() => write("gb_", null)}>Stop comparing</button>

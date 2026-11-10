@@ -44,35 +44,33 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
   const years = useMemo(() => { const out: number[] = []; for (let y = Number(firstDay.slice(0, 4)); y <= Number(lastDay.slice(0, 4)); y++) out.push(y); return out; }, [firstDay, lastDay]);
   const byKey = useMemo(() => new Map(choices.map(c => [c.loc_key, c])), [choices]);
-  const shift = (direction: number) => { const n = spanDays(scope) * direction; set({ start: addDays(scope.start, n), end: addDays(scope.end, n) }); };
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter(v => v !== value) : [...list, value];
   const [open, setOpen] = useState(false);
   const active = [scope.hourFrom !== null, scope.weekdays.length > 0, scope.locKeys.length > 0, scope.near !== null, scope.home !== "any",
     scope.types.length > 0, scope.minMin !== null || scope.maxMin !== null, scope.overnightOnly, scope.lateOnly].filter(Boolean).length;
   const clear = () => onChange({ ...scope, hourFrom: null, hourTo: null, weekdays: [], locKeys: [], near: null, home: "any", types: [], minMin: null, maxMin: null, overnightOnly: false, lateOnly: false });
   return <section className="pw-geo-scope" aria-label={label}>
-    <div className="pw-geo-scope-bar">
+    <div className="pw-geo-scope-head">
       <strong className="pw-geo-scope-title">{label}</strong>
-      <label>From <input type="date" value={scope.start} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ start: e.target.value })} /></label>
-      <label>To <input type="date" value={scope.end} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ end: e.target.value })} /></label>
-      <span className="pw-geo-scope-pair">
-        <button type="button" className="pw-button" onClick={() => shift(-1)} title="Move the window back by its own length" aria-label="Earlier">◀</button>
-        <button type="button" className="pw-button" onClick={() => shift(1)} title="Move the window forward by its own length" aria-label="Later">▶</button>
-      </span>
-      <select aria-label="Year" value="" onChange={e => e.target.value && set({ start: `${e.target.value}-01-01`, end: `${e.target.value}-12-31` })}>
-        <option value="">Year…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select>
-      <select aria-label="Home or away" value={scope.home} onChange={e => set({ home: e.target.value as ScopeState["home"] })}>
-        <option value="any">Home and away</option><option value="exclude">Away only</option><option value="only">Home only</option></select>
-      <span className="pw-geo-scope-place"><PlaceSearch choices={choices} placeholder="Place or address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} /></span>
+      <span className="pw-geo-scope-note">{spanDays(scope).toLocaleString()} days · Eastern</span>
     </div>
-    <div className="pw-geo-scope-bar pw-geo-scope-bar--second">
+    <div className="pw-geo-scope-fields">
+      <label className="pw-geo-field"><span>From</span><input type="date" value={scope.start} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ start: e.target.value })} /></label>
+      <label className="pw-geo-field"><span>To</span><input type="date" value={scope.end} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ end: e.target.value })} /></label>
+      <label className="pw-geo-field"><span>Year</span><select value="" onChange={e => e.target.value && set({ start: `${e.target.value}-01-01`, end: `${e.target.value}-12-31` })}>
+        <option value="">Pick…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+      <label className="pw-geo-field"><span>Home</span><select value={scope.home} onChange={e => set({ home: e.target.value as ScopeState["home"] })}>
+        <option value="any">Home and away</option><option value="exclude">Away only</option><option value="only">Home only</option></select></label>
+      <div className="pw-geo-field pw-geo-field--wide"><span>Place</span><PlaceSearch choices={choices} placeholder="Search a place or address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} /></div>
+    </div>
+    {scope.locKeys.length > 0 && <div className="pw-geo-scope-picked">{scope.locKeys.map(key => { const c = byKey.get(key); return <span className="pw-geo-chip" key={key} title={c?.google_place_name ?? undefined}><span>{c?.address ?? c?.google_place_name ?? key}</span>
+      <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}</div>}
+    <div className="pw-geo-scope-checks">
       {extra}
-      {extra ? <span className="pw-geo-sep" aria-hidden="true" /> : null}
-      <label className="pw-geo-check"><input type="checkbox" checked={scope.overnightOnly} onChange={() => set({ overnightOnly: !scope.overnightOnly })} />overnights</label>
-      <label className="pw-geo-check"><input type="checkbox" checked={scope.lateOnly} onChange={() => set({ lateOnly: !scope.lateOnly })} />late nights</label>
-      {scope.locKeys.map(key => { const c = byKey.get(key); return <span className="pw-geo-chip" key={key} title={c?.google_place_name ?? undefined}>{c?.address ?? c?.google_place_name ?? key}
-        <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}
-      <span className="pw-geo-scope-note">{spanDays(scope)} days</span>
+      <div className="pw-geo-checkgroup" role="group" aria-label="Only these visits"><span>Only</span>
+        <label className="pw-geo-check"><input type="checkbox" checked={scope.overnightOnly} onChange={() => set({ overnightOnly: !scope.overnightOnly })} />overnights</label>
+        <label className="pw-geo-check"><input type="checkbox" checked={scope.lateOnly} onChange={() => set({ lateOnly: !scope.lateOnly })} />late nights</label>
+      </div>
       <button type="button" className="pw-button pw-geo-scope-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "Fewer options ▴" : `More options${active ? ` (${active} on)` : ""} ▾`}</button>
     </div>
