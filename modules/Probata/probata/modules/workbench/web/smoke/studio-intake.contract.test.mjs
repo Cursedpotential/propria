@@ -91,7 +91,7 @@ test("a pushed working-table change invalidates the Intake reads; occurrences an
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "context_unit_catalog" }), false);
   assert.equal(calls.length, 0);
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_package", record: { container_id: "c1" } }), true);
-  assert.deepEqual(calls, [["studio", "containers"], ["studio", "packages"], ["studio", "findings"], ["studio", "roster"], ["studio", "package"], ["studio", "container-view", "c1"]]);
+  assert.deepEqual(calls, [["studio", "containers"], ["studio", "container-listing"], ["studio", "packages"], ["studio", "findings"], ["studio", "roster"], ["studio", "package"], ["studio", "container-view", "c1"]]);
   calls.length = 0;
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_outbox", record: { container_id: "c1" } }), true);
   assert.ok(calls.some((key) => key.join("/") === "studio/outbox"), "an outbox change refreshes the Accept tray");
@@ -184,6 +184,15 @@ test("the card's Intake mode is Workbench components, not an iframe or a second 
   assert.match(summary, /label: "Containers"/);
   assert.doesNotMatch(summary, /Cataloged units|Working containers/, "the retired intake unit catalog is not read for counts (owner, 2026-11-09)");
   assert.match(summary, /<ContainerSummary /, "the Sources card lists the live Container Studio containers");
+  const card = text("../src/app/unit-workspace/container-summary.tsx");
+  assert.ok(card.indexOf("<B2Search />") < card.indexOf("<CreatedContainers") && card.indexOf("<CreatedContainers") < card.indexOf("<CreateContainer />"),
+    "the Sources card shows the B2 search first, then the created containers, then the place to create one");
+  assert.match(card, /No containers created yet/, "the card says plainly that there are no containers");
+  assert.match(card, /A container exists only when you create one/, "the card says a container exists only when a person creates it");
+  assert.match(text("../src/app/unit-workspace/create-container.tsx"), /membershipApi\.create\(/, "creating a container goes through the one membership client");
+  for (const file of ["container-summary.tsx", "create-container.tsx", "b2-search.tsx"]) {
+    assert.doesNotMatch(text(`../src/app/unit-workspace/${file}`).replace(/\/\*[\s\S]*?\*\//g, ""), /\b(unit|accept(ed)?|seal(ed)?|kit|mark(ed)?|approved)\b/i, `${file} uses none of the retired words`);
+  }
   assert.match(text("../src/components/catalog/catalog-mode.tsx"), /<SourcesFrame /, "Catalog fills the shared three-pane frame");
   const mode = text("../src/components/studio/intake-mode.tsx");
   assert.match(mode, /@\/donors\/dremio\/resource-tree/, "the vault tree is the ported Dremio tree");

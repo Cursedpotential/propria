@@ -23,7 +23,9 @@ Embedded/hosted remains configurable. This increment does not create a separate
 session-manager service, rewrite provider plugins in Rust, or open a second database.
 The browser/API/CLI modes and stable Intake/Probata unit contract are preserved.
 
-Container Studio identifies **whole logical containers**, then proposes **packages inside each container**. It is designed for disorganized original archives, extracted copies, independent HTML/JSON/TXT/PDF presentations, loose media, and existing catalog rows.
+Container Studio's detectors find **candidate containers** and propose **packages inside each**. It is designed for disorganized original archives, extracted copies, independent HTML/JSON/TXT/PDF presentations, loose media, and existing catalog rows.
+
+**Containers and candidates (owner, 2026-11-09):** a container exists only when a person creates one (`POST /api/containers`; the row carries `record_kind: "working"`). What a detector finds (`/api/scans`, `/api/reassemble`, the Takeout and SMS set routes) is a *candidate*: it is saved as proposals and read back through `/api/packages` and `/api/findings`, and it is never returned by `GET /api/containers`, `GET /api/containers/{id}`, `/view` or `/volume`, which answer only for created containers (a candidate's id is a 404 there). Files and directories become packages, packages go into containers, and a file never goes into a container on its own: pick a directory (`POST /api/membership/enumerations`), create a container, then make a package from the chosen entries (`create_package` in `POST /api/containers/{id}/membership`). `GET /api/listing/containers` lists the created containers with their package and file counts.
 
 A container **does not equal a ZIP**. For example, a phone-message container can include `+number.zip`, `+number.txt`, `+number.pdf`, a `+number - Contact/` folder and its attachments, with one human-conversation package referencing the appropriate original members. Snapchat's shared JSON can contribute only a record range to a package, without splitting the JSON file.
 

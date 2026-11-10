@@ -12,7 +12,7 @@ def test_sidecar_zip_requires_keep_and_source_stays_untouched(phone_files,tmp_pa
     with TestClient(app) as c:
         c.post('/api/scans',json={'root_id':'phone','provider':'phone'}).raise_for_status()
         pkg=c.get('/api/packages').json()[0]
-        cont=c.get('/api/containers').json()[0]
+        cont={'unit_id':pkg['container_id']}
         assert c.get(f"/api/packages/{pkg['unit_id']}/manifest").status_code==409
         assert c.post('/api/triage',json={'package_ids':[pkg['unit_id']],'action':'keep'}).status_code==200
         manifest=c.get(f"/api/packages/{pkg['unit_id']}/manifest").json()

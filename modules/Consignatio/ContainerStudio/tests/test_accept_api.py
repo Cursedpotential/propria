@@ -15,7 +15,7 @@ def _scan_and_keep(c):
     c.post('/api/scans', json={'root_id': 'phone', 'provider': 'phone'}).raise_for_status()
     pkg = c.get('/api/packages').json()[0]
     c.post('/api/triage', json={'package_ids': [pkg['unit_id']], 'action': 'keep'}).raise_for_status()
-    return c.get('/api/containers').json()[0]['unit_id']
+    return pkg['container_id']
 
 
 def _bind_workbench_subject(app):

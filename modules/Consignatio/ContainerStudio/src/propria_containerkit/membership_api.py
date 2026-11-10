@@ -225,7 +225,7 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         ``home`` the last write record. Each part reports its own error instead of failing the route. Read-only.
         """
         from .home import list_home
-        row = available().get_container(container_id)
+        row = available().get_created_container(container_id)
         if not row:
             return JSONResponse({"error": {"code": "container_not_found", "message": "Unknown container"}},
                                 status_code=404)

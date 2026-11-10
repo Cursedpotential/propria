@@ -110,7 +110,9 @@ def test_takeout_routes_list_sets_and_propose_one(tmp_path, monkeypatch):
         assert made.status_code == 200, made.text
         body = made.json()
         assert body["containers"] == 1 and body["packages"] == 3
-        view = client.get(f"/api/containers/{body['container_ids'][0]}/view").json()
+        # The proposed set is a candidate, so only the workspace reads it back (the container routes answer 404).
+        assert client.get(f"/api/containers/{body['container_ids'][0]}/view").status_code == 404
+        view = ws.container_view(body["container_ids"][0])
         assert view["container"]["member_count"] == 4
         assert any(f["code"] == "takeout_set" for f in view["findings"])
         assert client.post("/api/takeout/sets/propose", json={"set": "20990101T000000Z-1"}).status_code == 404

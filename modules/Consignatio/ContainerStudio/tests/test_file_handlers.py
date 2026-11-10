@@ -76,8 +76,9 @@ def test_container_tree_and_every_handler(tmp_path):
     ws, _ = store(tmp_path)
     app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": folder})
     with TestClient(app) as client:
-        client.post("/api/scans", json={"root_id": "vault", "provider": "generic"}).raise_for_status()
-        cid = client.get("/api/containers").json()[0]["unit_id"]
+        scan = client.post("/api/scans", json={"root_id": "vault", "provider": "generic"})
+        scan.raise_for_status()
+        cid = scan.json()["container_ids"][0]
         tree = client.get(f"/api/containers/{cid}/tree").json()
         paths = {e["path"]: e for e in tree["entries"]}
         assert "backup.tar.gz/inner/notes.txt" in paths and "log.txt.gz/log.txt" in paths

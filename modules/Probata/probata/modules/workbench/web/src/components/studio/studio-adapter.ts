@@ -175,11 +175,17 @@ export function scanSummary(result: StudioScanResult): string {
 
 /** A container as a listing row (a Dremio FOLDER): Type column = provider, Status = confidence, Uploaded = when it was indexed. */
 export function containerRow(container: StudioContainer, packageCount: number | undefined): DremioNode {
+  const name = containerLabel(container);
   return {
-    id: `studio-container::${container.unit_id}`, name: container.export_key || container.unit_id, type: "FOLDER", fullPath: [container.source_label, container.export_key],
-    tags: [`${container.member_count.toLocaleString("en-US")} members`, ...(packageCount === undefined ? [] : [`${packageCount} packages`])],
-    meta: { containerId: container.unit_id, typeLabel: providerName(container.provider), status: container.confidence, modified: container.indexed_at, provider: container.provider, sourceLabel: container.source_label },
+    id: `studio-container::${container.unit_id}`, name, type: "FOLDER", fullPath: [container.source_label ?? "Created containers", name],
+    tags: [...(container.member_count === undefined ? [] : [`${container.member_count.toLocaleString("en-US")} members`]), ...(packageCount === undefined ? [] : [`${packageCount} packages`])],
+    meta: { containerId: container.unit_id, typeLabel: container.provider ? providerName(container.provider) : "Container", status: container.confidence ?? "", modified: container.indexed_at ?? "", provider: container.provider ?? "", sourceLabel: container.source_label ?? "" },
   };
+}
+
+/** The name a person reads for a container: the name it was created with, then (for older rows) its source label, export key or id. */
+export function containerLabel(container: Pick<StudioContainer, "unit_id" | "label" | "source_label" | "export_key">): string {
+  return container.label?.trim() || container.source_label?.trim() || container.export_key?.trim() || container.unit_id;
 }
 
 /** Shorten a long id to its head and tail for display; the full id stays in the title. */

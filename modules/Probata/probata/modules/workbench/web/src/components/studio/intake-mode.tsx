@@ -16,7 +16,7 @@ import { StudioVaultFile } from "./package-view";
 import { StudioContainerPanel } from "./container-panel";
 import { StudioFindingList } from "./findings";
 import { PackageTriageTable } from "./package-triage";
-import { containerRow, filterVaultNodes, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
+import { containerLabel, containerRow, filterVaultNodes, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
 import { useStudioTree } from "./use-studio-tree";
 import { useStudioAssembly, type StudioAssembly } from "./use-studio-assembly";
 import { AssemblyPane } from "./assembly-pane";
@@ -249,12 +249,12 @@ function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: string) =
     for (const pkg of packages.data) byContainer.set(pkg.container_id, (byContainer.get(pkg.container_id) ?? 0) + 1);
     return byContainer;
   }, [packages.data]);
-  const providers = useMemo(() => [...new Set((containers.data ?? []).map((container) => container.provider))].sort(), [containers.data]);
+  const providers = useMemo(() => [...new Set((containers.data ?? []).map((container) => container.provider ?? "").filter(Boolean))].sort(), [containers.data]);
   const rows = useMemo(() => {
     const needle = filter.trim().toLowerCase();
     return (containers.data ?? [])
       .filter((container) => (provider === "all" || container.provider === provider)
-        && (!needle || `${container.export_key} ${container.provider} ${container.source_label} ${container.account_id ?? ""} ${container.unit_id}`.toLowerCase().includes(needle)))
+        && (!needle || `${containerLabel(container)} ${container.provider ?? ""} ${container.source_label ?? ""} ${container.account_id ?? ""} ${container.unit_id}`.toLowerCase().includes(needle)))
       .sort((a, b) => (b.indexed_at || "").localeCompare(a.indexed_at || ""))
       .map((container) => containerRow(container, counts ? counts.get(container.unit_id) ?? 0 : undefined));
   }, [containers.data, provider, filter, counts]);
@@ -282,7 +282,7 @@ function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: string) =
         )}
         onOpen={(node) => onOpenContainer(String(node.meta?.containerId ?? ""))}
         typeOf={(node) => String(node.meta?.typeLabel ?? "")}
-        emptyTitle={filter || provider !== "all" ? "No matching containers." : "No containers yet. Scan a folder in Discover."}
+        emptyTitle={filter || provider !== "all" ? "No matching containers." : "No containers created yet. A container exists only when you create one, in Organize selection."}
       />
     </div>
   );

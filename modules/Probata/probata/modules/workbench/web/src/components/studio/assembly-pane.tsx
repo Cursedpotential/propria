@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { STUDIO_KEY, studioApi, studioKeys } from "@/lib/studio-client";
 import { membershipApi, MembershipApiError, type MembershipAcceptCommand, type MembershipCreateCommand, type MembershipReassignCommand, type MembershipEdit } from "@/lib/studio-membership-client";
 import { ASSEMBLY_STORAGE_EVENT, reconcileAcceptedDraft, type StudioAssembly } from "./use-studio-assembly";
+import { containerLabel } from "./studio-adapter";
 
 type Pending = { kind: "create"; body: MembershipCreateCommand } | { kind: "accept"; target: string; body: MembershipAcceptCommand } | { kind: "reassign"; packageId: string; body: MembershipReassignCommand };
 const REQUEST_KEY = "propria.sources.pending-command.v1";
@@ -37,7 +38,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
   const [pendingLimit, setPendingLimit] = useState(100);
   const changes = draft.changes?.[draft.target] ?? blankChanges();
   const pendingCount = draft.sources.length + draft.proposals.length + Object.keys(changes.decisions).length + Object.keys(changes.paths).length + changes.removed.length;
-  const targetChoices = (containers.data ?? []).filter(c => (c as unknown as { record_kind?: string }).record_kind === "working" || typeof (c as unknown as { membership_revision?: number }).membership_revision === "number");
+  const targetChoices = containers.data ?? [];
   const locked = busy || !!pending || !!staged;
   const setReviewLocked = assembly.setReviewLocked;
   useEffect(() => { setReviewLocked(busy || !!pending || !!staged); return () => setReviewLocked(false); }, [busy, pending, staged, setReviewLocked]);
@@ -141,7 +142,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
       <label>Target container<select value={draft.target} onChange={e => update(d => ({ ...d, target: e.target.value }))}>
         <option value="">Choose a working container</option>
         {draft.target && !targetChoices.some(c => c.unit_id === draft.target) && <option value={draft.target}>{draft.target}</option>}
-        {targetChoices.map(c => <option key={c.unit_id} value={c.unit_id}>{c.export_key || c.unit_id}</option>)}
+        {targetChoices.map(c => <option key={c.unit_id} value={c.unit_id}>{containerLabel(c)}</option>)}
       </select></label>
       <label>New container name<input value={label} maxLength={512} onChange={e => setLabel(e.target.value)} /></label>
       <button className="pw-button" type="button" disabled={!label.trim()} onClick={() => void execute({ kind: "create", body: { request_key: crypto.randomUUID(), label: label.trim() } })}>Create empty container</button>
@@ -191,7 +192,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
           <button type="button" className="pw-button" disabled={locked || !reassignTo || reassignTo === draft.target || pendingCount > 0} onClick={() => void reassign(p.package_id, p.package_revision)}>Reassign package</button>
         </div>)}
         {!!current.data.packages.length && <label>Reassign destination<select disabled={locked} value={reassignTo} onChange={e => setReassignTo(e.target.value)}>
-          <option value="">Choose another container</option>{targetChoices.filter(c => c.unit_id !== draft.target).map(c => <option value={c.unit_id} key={c.unit_id}>{c.export_key || c.unit_id}</option>)}
+          <option value="">Choose another container</option>{targetChoices.filter(c => c.unit_id !== draft.target).map(c => <option value={c.unit_id} key={c.unit_id}>{containerLabel(c)}</option>)}
         </select><small>Reassignment changes logical ownership only. Accept or undo pending edits first.</small></label>}
       </section>
       <section aria-label="Accepted membership">

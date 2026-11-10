@@ -40,6 +40,8 @@ class FakeQuery:
             docs=[v for v in docs if v.get('container_id')==self.params['container_id']]
         if 'selection = $selection' in self.sql:
             docs=[v for v in docs if v.get('selection')==self.params['selection']]
+        if "record_kind = 'working'" in self.sql:
+            docs=[v for v in docs if v.get('record_kind')=='working']
         return docs[:self.params['limit']]
 
 
@@ -156,12 +158,17 @@ def test_api_contract_and_remote_never_written(phone_files,tmp_path):
         r=client.post('/api/scans',json={'root_id':'Phone fixtures','provider':'phone','inspect_zip':True})
         assert r.status_code==200,r.text
         assert r.json()['containers']==1
-        view=client.get(f"/api/containers/{r.json()['container_ids'][0]}/view").json()
+        cid=r.json()['container_ids'][0]
+        # A scan finds candidates. None of them is a container: the container routes know only what a person created.
+        assert client.get('/api/containers').json()==[]
+        assert client.get(f'/api/containers/{cid}').status_code==404
+        assert client.get(f'/api/containers/{cid}/view').status_code==404
+        view=ws.container_view(cid)
         assert view['container']['provider']=='phone' and len(view['packages'])>=1
         assert all(f['container_id']==view['container']['unit_id'] for f in view['findings'])
         assert client.get('/api/containers/missing/view').status_code==404
         pkg=client.get('/api/packages').json()[0]
-        c=client.get('/api/containers').json()[0]
+        c={'unit_id':cid}
         assert pkg['selection']=='pending'
         assert client.post('/api/triage',json={'package_ids':[pkg['unit_id']],'action':'keep'}).json()['changed_count']==1
         bundle=client.get(f"/api/units/{c['unit_id']}/bundle").json()

@@ -6,7 +6,7 @@ import { StudioFindingList } from "./findings";
 import { StudioMemberTree } from "./member-tree";
 import { PackageTriageTable } from "./package-triage";
 import { StudioContainerFiles } from "./package-view";
-import { evidenceText, isStrongMatch, providerName, shortId } from "./studio-adapter";
+import { containerLabel, evidenceText, isStrongMatch, providerName, shortId } from "./studio-adapter";
 
 /** One container as a scan proposed it (the kit's `ContainerCard`): provider, confidence, evidence rule, member tree, packages with
  * triage, and its unresolved findings and missing parts.
@@ -28,30 +28,30 @@ export function StudioContainerPanel({ id, full = false, onOpen, packageViewHref
   useEffect(() => { if (gone) void client.invalidateQueries({ queryKey: studioKeys.containers() }); }, [gone, client]);
 
   if (query.isPending) return <div className="studio-panel studio-loading" role="status"><LoaderCircle size={16} className="studio-spin" /> Loading container…</div>;
-  if (gone) return <div className="studio-panel"><h3>This container no longer exists</h3><p className="studio-muted">It was merged into another container or removed. The container list has been refreshed.</p></div>;
+  if (gone) return <div className="studio-panel"><h3>This container does not exist</h3><p className="studio-muted">It was removed, or only a detector found it: a detector's output is a candidate, not a container. The container list has been refreshed.</p></div>;
   if (query.isError) return <div className="studio-panel" role="alert"><h3>Couldn't read this container</h3><p className="studio-error">{query.error instanceof Error ? query.error.message : "Request failed"}</p><button type="button" className="pw-button" onClick={() => void query.refetch()}>Retry</button></div>;
 
   const { container, packages, findings, merged_from: mergedFrom } = query.data;
   const payload = container.payload ?? {};
   const archives = payload.archives ?? [];
   return (
-    <article className="studio-panel" aria-label={`Container ${container.export_key}`}>
+    <article className="studio-panel" aria-label={`Container ${containerLabel(container)}`}>
       {mergedFrom && <p role="status" className="studio-note">The container you opened ({mergedFrom}) was merged into this one.</p>}
       <header className="studio-panel__head">
         <div>
-          <div className="studio-eyebrow">{providerName(container.provider)}</div>
-          <h3>{container.export_key || container.unit_id}</h3>
-          <small className="studio-muted">{container.source_label} · <code title={container.unit_id}>{shortId(container.unit_id)}</code></small>
+          {container.provider && <div className="studio-eyebrow">{providerName(container.provider)}</div>}
+          <h3>{containerLabel(container)}</h3>
+          <small className="studio-muted">{container.source_label ? `${container.source_label} · ` : ""}<code title={container.unit_id}>{shortId(container.unit_id)}</code></small>
         </div>
         <div className="studio-panel__tags">
-          <span className={container.provider === "generic" ? "studio-tag studio-tag--warn" : "studio-tag studio-tag--provider"}>{container.provider}</span>
-          <span className={isStrongMatch(container.confidence) ? "studio-tag studio-tag--strong" : "studio-tag"}>{container.confidence}</span>
+          {container.provider && <span className={container.provider === "generic" ? "studio-tag studio-tag--warn" : "studio-tag studio-tag--provider"}>{container.provider}</span>}
+          {container.confidence && <span className={isStrongMatch(container.confidence) ? "studio-tag studio-tag--strong" : "studio-tag"}>{container.confidence}</span>}
           {onOpen && <button type="button" className="pw-button" onClick={() => onOpen(container.unit_id)}>Open <ChevronRight size={14} /></button>}
         </div>
       </header>
       <dl className="studio-facts">
         <dt>Evidence rule</dt><dd>{evidenceText(container)}</dd>
-        <dt>Members</dt><dd>{container.member_count.toLocaleString("en-US")} files{archives.length ? ` · ${archives.length} archives` : ""}{payload.completeness ? ` · ${String(payload.completeness)}` : ""}</dd>
+        <dt>Members</dt><dd>{(container.member_count ?? (payload.members ?? []).length).toLocaleString("en-US")} files{archives.length ? ` · ${archives.length} archives` : ""}{payload.completeness ? ` · ${String(payload.completeness)}` : ""}</dd>
         <dt>Packages</dt><dd>{packages.length}</dd>
         <dt>Findings</dt><dd>{findings.length}</dd>
       </dl>

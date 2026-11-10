@@ -718,6 +718,29 @@ class SurrealWorkspace:
         return self._strip(r) if r else None
 
     @reads
+    def list_created_containers(self, *, limit: int = 1000) -> list[dict]:
+        """List the containers a person created, never what a detector found.
+
+        Input: a row limit. Output: the ``cs_container`` rows whose ``record_kind`` is ``working`` (the kind
+        ``MembershipStore.create`` writes), newest ID order. Detector rows (``save_report``) carry no
+        ``record_kind``, so they are candidates and never appear here. Read-only. Pick it for any screen or
+        route that lists containers; ``list_containers`` still returns every row, for scans and tests.
+        """
+        rows = self._query("SELECT * FROM cs_container WHERE record_kind = 'working' ORDER BY unit_id LIMIT $limit;",
+                           {"limit": limit})
+        return [self._strip(r) for r in rows]
+
+    @reads
+    def get_created_container(self, container_id: str) -> dict | None:
+        """Return one container only if a person created it; a detector row (a candidate) returns None.
+
+        Input: container ID. Output: the ``cs_container`` row with ``record_kind == "working"``, else None.
+        Read-only. Pick it over ``get_container`` for routes that name a container to a person.
+        """
+        row = self.get_container(container_id)
+        return row if row and row.get("record_kind") == "working" else None
+
+    @reads
     def list_packages(self, *, container_id: str | None = None, selection: str | None = None, limit: int = 3000) -> list[dict]:
         if selection is not None and selection not in SELECTIONS:
             raise ValueError("Unsupported selection")

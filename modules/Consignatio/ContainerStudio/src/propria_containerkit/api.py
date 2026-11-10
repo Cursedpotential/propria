@@ -736,18 +736,34 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     @app.get("/api/containers")
     def containers(limit: int = Query(1000, ge=1, le=5000)):
-        return available().list_containers(limit=limit)
+        """List the containers a person created. Detector output is never listed here.
 
-    @app.get("/api/containers/{container_id}")
-    def container_detail(container_id: str):
-        item = available().get_container(container_id)
+        A container exists only when a person creates one (``POST /api/containers``); a detector's rows are
+        candidates, not containers (owner, 2026-11-09). Output: the ``cs_container`` rows whose ``record_kind``
+        is ``working``; with none created the answer is ``[]``. Read-only. Pick ``/api/listing/containers`` for
+        the same list with package and file counts.
+        """
+        return available().list_created_containers(limit=limit)
+
+    def _created_or_404(container_id: str) -> dict:
+        """Read one created container, or answer 404 for an unknown id or a detector row (a candidate)."""
+        item = available().get_created_container(container_id)
         if not item:
             raise HTTPException(404, detail="Unknown container")
         return item
 
+    @app.get("/api/containers/{container_id}")
+    def container_detail(container_id: str):
+        """Return one created container's row; 404 when it is unknown or only a detector found it."""
+        return _created_or_404(container_id)
+
     @app.get("/api/containers/{container_id}/view")
     def container_view(container_id: str):
-        """Return a container with its packages and findings for the Discovery results and the detail page."""
+        """Return a created container with its packages and findings for the Workspace and the detail page.
+
+        404 when the id is unknown or names a detector row (a candidate, not a container). Read-only.
+        """
+        _created_or_404(container_id)
         try:
             return available().container_view(container_id)
         except KeyError as exc:

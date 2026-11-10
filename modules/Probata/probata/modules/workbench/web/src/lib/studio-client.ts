@@ -9,17 +9,21 @@ import type { QueryClient } from "@tanstack/react-query";
 /** Where the Platform API mounts the kit's own `/api` routes. */
 export const STUDIO_API_BASE = "/api/studio/api";
 
-/** One container a scan proposed (`cs_container`). */
+/** One container a person created (`cs_container` with `record_kind` "working"). Detector output is never returned as a container:
+ * it is a candidate. The fields from `provider` to `source_label` belong to that candidate shape and are absent on a created row. */
 export interface StudioContainer {
   unit_id: string;
   container_id: string;
-  provider: string;
-  export_key: string;
-  account_id: string | null;
-  confidence: string;
-  member_count: number;
-  indexed_at: string;
-  source_label: string;
+  record_kind?: "working";
+  label?: string;
+  membership_revision?: number;
+  provider?: string;
+  export_key?: string;
+  account_id?: string | null;
+  confidence?: string;
+  member_count?: number;
+  indexed_at?: string;
+  source_label?: string;
   payload: {
     archives?: string[];
     members?: string[];
@@ -57,6 +61,15 @@ export interface StudioPackage {
 }
 /** One unresolved finding (`cs_finding`): a missing part, an unmatched member or a structural irregularity, always scoped. */
 export interface StudioFinding { unit_id: string; code: string; container_id?: string; payload: Record<string, unknown> }
+/** One created container in the listing contract `container-studio.listing/v1` (`GET /listing/containers`): its name, when it was
+ * created, its head revision and the package, file and byte counts of that revision. */
+export interface StudioListedContainer {
+  container_id: string;
+  label: string | null;
+  created_at: string | null;
+  membership_revision: number;
+  counts: { packages: number; files: number; bytes: number; loose_files: number };
+}
 /** A container with its packages and findings (`GET /containers/{id}/view`). `merged_from` names the id that was opened when it was merged here. */
 export interface StudioContainerView { container: StudioContainer; packages: StudioPackage[]; findings: StudioFinding[]; merged_from?: string | null }
 /** An authorized scan root (`GET /scan-roots`). */
@@ -149,8 +162,11 @@ export const studioApi = {
   scan: (request: StudioScanRequest) => request.listing === "si"
     ? studioRequest<StudioScanResult>("/reassemble", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider } })
     : studioRequest<StudioScanResult>("/scans", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider, inspect_zip: request.inspectZip, recursive: request.recursive } }),
-  /** List every proposed container. */
+  /** List every container a person created (none until one is created). Detector output is not listed. */
   containers: (signal?: AbortSignal) => studioRequest<StudioContainer[]>("/containers", { signal }),
+  /** List the created containers with their package and file counts (the listing contract the Go engine reads). */
+  containerListing: (signal?: AbortSignal) =>
+    studioRequest<{ contract: string; containers: StudioListedContainer[]; next_cursor: string | null }>("/listing/containers?limit=500", { signal }),
   /** Read a container with its packages and findings; 404 when it was removed. */
   containerView: (id: string, signal?: AbortSignal) => studioRequest<StudioContainerView>(`/containers/${encodeURIComponent(id)}/view`, { signal }),
   /** List packages, optionally of one container. */
@@ -201,6 +217,7 @@ export const studioKeys = {
   superindex: () => [...STUDIO_KEY, "superindex"] as const,
   tree: (root: string, path: string) => [...STUDIO_KEY, "tree", root, path] as const,
   containers: () => [...STUDIO_KEY, "containers"] as const,
+  listing: () => [...STUDIO_KEY, "container-listing"] as const,
   containerView: (id: string) => [...STUDIO_KEY, "container-view", id] as const,
   packages: () => [...STUDIO_KEY, "packages"] as const,
   findings: () => [...STUDIO_KEY, "findings"] as const,
@@ -225,7 +242,7 @@ export interface StudioLiveEvent { source?: string; table?: string; action?: str
  */
 export function applyStudioLiveEvent(client: Pick<QueryClient, "invalidateQueries">, event: StudioLiveEvent): boolean {
   if (!event || typeof event.table !== "string" || !STUDIO_LIVE_TABLES.has(event.table)) return false;
-  for (const key of [studioKeys.containers(), studioKeys.packages(), studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
+  for (const key of [studioKeys.containers(), studioKeys.listing(), studioKeys.packages(), studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
   if (event.table === "cs_outbox") void client.invalidateQueries({ queryKey: studioKeys.outbox() });
   if (event.table === "cs_package") void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "package"] });
   const record = event.record ?? {};
