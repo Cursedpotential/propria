@@ -35,6 +35,9 @@ defusedxml==0.7.1
 deprecated==3.0.0
 deprecation==2.1.0
 detect-installer==0.1.0
+# Find-6: the names side of search reads the Unity file list, a Delta table on B2.
+# 0.22.3 is the newest deltalake that works on B2 (docs/receipts/2026-11-09-delta-on-b2-test.md).
+deltalake==0.22.3
 dirtyjson==1.0.8
 distro==1.9.0
 dnspython==2.8.0
