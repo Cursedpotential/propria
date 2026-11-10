@@ -20,7 +20,7 @@ So search is the first step. Container Studio, intake and the platform do not us
 | Before intake: file names | "FILENAME SEARCH IS GOOD" | 11-09 13:02 |
 | Nothing is normalized before intake | "my intention was never to have all the normalized messages until after intake. When I wanted them like indexed or searchable, I just figured we would search the fucking vectors." | 11-09 11:14 |
 | Derived works | "I still want them indexed. Just the pre-intake search doesn't find them." | 11-09 12:58 |
-| The stored vectors are reused | "And two was already supposed to be done. 47 times I've said that." (two = reuse the existing vectors) | 11-09 13:04 |
+| The stored vectors are reused | "And two was already supposed to be done. 47 times I've said that." (two = reuse the existing vectors) — **superseded 11-10 04:29–04:37**: "so we reembed", on Google Colab, "whatever open model we want or free model" (an Ollama model). Model not chosen; whether the 447,730 existing vectors are kept is not stated. Find-1/Find-2 build on the existing vectors until that is decided. | 11-09 13:04; 11-10 04:29–04:37 |
 | The Superindex | "Superindex is retiring." | 11-10 02:18 |
 | After intake (not this work) | "Full-text and semantic search at the platform level, once intake is done, is appropriate." It is the same thing as the index of containers and packages. | 11-09 13:00, 13:01 |
 
