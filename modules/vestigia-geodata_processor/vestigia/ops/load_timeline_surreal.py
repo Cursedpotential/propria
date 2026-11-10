@@ -3,8 +3,8 @@
 Inputs: the ``timeline.duckdb`` an explode run produced (tables sources, visits, activities,
 timeline_paths, points, exceptions). Target: the SurrealDB named in
 ``~/.secrets/vestigia-surreal.env`` (``VESTIGIA_SURREAL_URL``, ``_USER``, ``_PASS``, ``_NS``,
-``_DB``, optional ``_AUTH`` = root | ns | db), today NS ``analysis`` DB ``brain_tenant_propria``
-on the surreal-case instance (owner, 2026-11-05).
+``_DB``, optional ``_AUTH`` = root | ns | db), today NS ``analysis`` DB ``geo`` (its own database
+in the analysis namespace, on the surreal-case instance; owner, 2026-11-05).
 Outputs: one ``geo_source`` per distinct file sha256 and its ``geo_visit`` / ``geo_activity`` /
 ``geo_path`` / ``geo_point`` / ``geo_exception`` rows; prints DuckDB counts beside what Surreal
 reads back and exits non-zero when they differ.
@@ -175,8 +175,12 @@ def insert_batches(db: Surreal, table: str, rows: list[str], batch: int) -> int:
     return len(rows)
 
 
-def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subject: str | None = None) -> int:
-    """Load the distinct sources in the DuckDB file (all, or those named in ``only``); non-zero on mismatch."""
+def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subject: str | None = None,
+         derive_after: bool = True) -> int:
+    """Load the distinct sources in the DuckDB file (all, or those named in ``only``); non-zero on mismatch.
+
+    After a source reconciles, applies db/surreal/0002_geo_derived.surql and runs geo_derive.derive
+    on it (Eastern fields, point gaps, path times from points, path->activity, geo_next chain)."""
     db.sql(SCHEMA.read_text(encoding="utf-8"))
     con = duckdb.connect(str(duck), read_only=True)
     sources = con.execute(
@@ -228,6 +232,10 @@ def load(db: Surreal, duck: Path, batch: int, only: set[str] | None = None, subj
         print(f"{'ok   ' if ok else 'FAIL '} {names} sha256 {sha[:12]}…")
         for t in expected:
             print(f"      {t:14} duckdb {expected[t]:>7}  surreal {got[t]:>7}")
+        if ok and derive_after:
+            from geo_derive import derive  # noqa: PLC0415  (sibling module)
+            db.sql((HERE.parent / "db" / "surreal" / "0002_geo_derived.surql").read_text(encoding="utf-8"))
+            failed += derive(db, con, sha, f, batch)
     con.close()
     return 1 if failed else 0
 
@@ -256,10 +264,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bootstrap-user", type=Path, metavar="ROOT_ENV",
                     help="define the vestigia_geo database user with this root credential file")
     ap.add_argument("--ns", default="analysis")
-    ap.add_argument("--db", default="brain_tenant_propria")
+    ap.add_argument("--db", default="geo")
     ap.add_argument("--only", action="append", metavar="FILE_NAME",
                     help="load only sources whose file name is listed (repeatable); default: all")
     ap.add_argument("--subject", help="whose device/account the export is; written to geo_source.subject")
+    ap.add_argument("--no-derive", action="store_true", help="insert only; skip geo_derive after load")
     args = ap.parse_args(argv)
     if args.bootstrap_user:
         bootstrap_user(args.bootstrap_user, args.ns, args.db)
@@ -271,7 +280,8 @@ def main(argv: list[str] | None = None) -> int:
     db = Surreal(e["VESTIGIA_SURREAL_URL"], e["VESTIGIA_SURREAL_USER"], e["VESTIGIA_SURREAL_PASS"],
                  e.get("VESTIGIA_SURREAL_NS", args.ns), e.get("VESTIGIA_SURREAL_DB", args.db),
                  e.get("VESTIGIA_SURREAL_AUTH", "root"))
-    return load(db, args.duckdb_file, args.batch, set(args.only) if args.only else None, args.subject)
+    return load(db, args.duckdb_file, args.batch, set(args.only) if args.only else None, args.subject,
+                derive_after=not args.no_derive)
 
 
 if __name__ == "__main__":

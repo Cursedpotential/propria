@@ -27,11 +27,12 @@ New worktrees go under `Propria/_worktrees/`.
   explode of a Timeline export into visits / activities / timeline_paths / points / exceptions
   with Parquet copies, for looking at an export before any ingest (2026-11-05).
   `ops/load_timeline_surreal.py` loads that DuckDB file into the platform analysis store:
-  surreal-case, NS `analysis`, DB `brain_tenant_propria`, tables `geo_source` / `geo_visit` /
-  `geo_activity` / `geo_path` / `geo_point` / `geo_exception` (schema
-  `db/surreal/0001_geo_timeline.surql`; credential `~/.secrets/vestigia-surreal.env`, user
-  `vestigia_geo`). Owner, 2026-11-05: geo data lives in `analysis` so anything there can link to
-  it; the Brain's own tables in that database are not touched; `fct` is not a platform namespace.
+  surreal-case, NS `analysis`, DB `geo` (its own database), tables `geo_source` / `geo_visit` /
+  `geo_activity` / `geo_path` / `geo_point` / `geo_exception`, derived fields and the `geo_next` /
+  `geo_within` chain (schemas `db/surreal/0001_geo_timeline.surql`, `0002_geo_derived.surql`;
+  `ops/geo_derive.py`; credential `~/.secrets/vestigia-surreal.env`, user `vestigia_geo`).
+  Owner, 2026-11-05: geo data lives in the `analysis` namespace, in its own database until the
+  Brain is sorted; cross-database joins happen in queries; `fct` is not a platform namespace.
 - **UI:** `ui/` (Next.js, its own `AGENTS.md` and `README.md`). **Reports:** `reports/README.md`.
 
 Read `AGENT_MEMORY.md` next. Tool memories (`.claude/`, `.remember/`, `.memsearch/`) are context,

@@ -1,13 +1,13 @@
 -- Vestigia geo tables in the platform analysis namespace.
 -- Byline: Claude Code · Fable 5.1 · 2026-11-05
--- Target: surreal-case instance, NS analysis, DB brain_tenant_propria (owner, 2026-11-05: geo data
--- lives in analysis so anything there can link to it; links only work inside one database, so the
--- tables sit beside the Brain's tables; the Brain's own tables are not touched).
+-- Target: surreal-case instance, NS analysis, DB geo (owner, 2026-11-05: geo data in its own database
+-- inside the analysis namespace; cross-database joins happen in queries, not record links; the
+-- Brain databases in the same namespace are not touched).
 -- Every statement is IF NOT EXISTS: re-running is a no-op. Applied by ops/load_timeline_surreal.py.
 -- Record ids: geo_source:⟨sha256⟩; geo_visit / geo_activity / geo_path / geo_exception:[sha256, segment_index];
 -- geo_point:[sha256, segment_index, seq]. Coordinates are (longitude, latitude) GeoJSON order.
 
-USE NS analysis DB brain_tenant_propria;
+USE NS analysis DB geo;
 
 -- One row per distinct export file (by sha256). Two files with the same bytes are one source.
 DEFINE TABLE IF NOT EXISTS geo_source SCHEMAFULL
