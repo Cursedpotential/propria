@@ -1,8 +1,8 @@
 # Adjustable settings (`geo_parameter`)
 
-> _Generated from the live database (INFO FOR DB) on 2026-11-10 by Claude Code · Fable 5.2. Regenerate after schema changes; the database is the authority._
+> _Generated from the live database (INFO FOR DB) on 2026-11-10 by regenerate_references.py. The database is the authority._
 
-Every threshold the rules use is a row here. Change one with `UPDATE geo_parameter:<id> SET value = …;` and then re-run the function that uses it (see SKILL.md, "After changing a setting").
+Every threshold the rules use is a row here. Change one with `UPDATE geo_parameter:<id> SET value = …;` and then refresh the caches (see SKILL.md, "After changing a setting"), or pass the value to a `_where` function to try it without changing anything.
 
 | Setting | Value | What it controls |
 |---|---|---|

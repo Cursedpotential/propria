@@ -40,32 +40,53 @@ DEFINE FUNCTION OVERWRITE fn::geo_overlap_s($a: number, $b: number, $from_h: num
     })) ?? 0;
 } COMMENT 'Seconds of [a, b] (wall-clock seconds) inside a daily window from_h-to_h (wraps past midnight when to_h <= from_h)';
 
-DEFINE FUNCTION OVERWRITE fn::geo_night_event($s: any, $e: any) {
+-- ONE DEFINITION, CALLED FROM EVERYWHERE (owner 2026-11-10 15:39-15:41: nothing hard-coded into a single table or
+-- report; "that would be the point of putting everything into a database"). The rules are a plain object; the labels
+-- are a pure function of one stay and that object. The stored label columns are only a cache of this function at the
+-- saved settings (fn::geo_apply_night_rules); any caller can ask the same question with other settings and nothing is
+-- written (fn::geo_visits_where).
+DEFINE FUNCTION OVERWRITE fn::geo_rules($over: option<object>) {
+    LET $core = (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_window);
+    LET $late = (SELECT VALUE value FROM ONLY geo_parameter:late_night_window);
+    LET $ls = (SELECT VALUE value FROM ONLY geo_parameter:late_start_window);
     LET $w = (SELECT VALUE value FROM ONLY geo_parameter:overnight_window);
-    LET $from = <int> string::slice($w.start, 0, 2) + <int> string::slice($w.start, 3, 5) / 60.0;
-    LET $to = <int> string::slice($w.end, 0, 2) + <int> string::slice($w.end, 3, 5) / 60.0;
-    RETURN fn::geo_overlap_s(fn::geo_lsec($s), fn::geo_lsec($e), $from, $to) > 0
-        OR time::format($e, '%Y-%m-%d') > time::format($s, '%Y-%m-%d');
-} COMMENT 'Night event: any part of the stay inside geo_parameter:overnight_window (22:00-07:00), or it crosses local midnight (2026-11-10: the first version only looked at the start and end times and missed stays starting after midnight)';
+    LET $saved = {
+        present_hour: (SELECT VALUE value FROM ONLY geo_parameter:overnight_present_hour),
+        overnight_from: $core.from, overnight_to: $core.to,
+        overnight_min_h: (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_min_h),
+        late_night_from: $late.from, late_night_to: $late.to,
+        late_night_min_min: (SELECT VALUE value FROM ONLY geo_parameter:late_night_min_min),
+        late_start_from: $ls.from, late_start_to: $ls.to,
+        night_from: <int> string::slice($w.start, 0, 2) + <int> string::slice($w.start, 3, 5) / 60.0,
+        night_to: <int> string::slice($w.end, 0, 2) + <int> string::slice($w.end, 3, 5) / 60.0
+    };
+    RETURN object::extend($saved, $over ?? {});
+} COMMENT 'The night-label rules as one object: the saved settings (geo_parameter) with any overrides laid on top. Keys: present_hour (-1 = skip the test), overnight_from/_to/_min_h, late_night_from/_to/_min_min, late_start_from/_to, night_from/_to (Eastern hours)';
 
-DEFINE FUNCTION OVERWRITE fn::geo_night_flags($s: any, $e: any) {
+DEFINE FUNCTION OVERWRITE fn::geo_labels($s: any, $e: any, $at_home: option<bool>, $r: object) {
     LET $a = fn::geo_lsec($s);
     LET $b = fn::geo_lsec($e);
-    LET $ph = (SELECT VALUE value FROM ONLY geo_parameter:overnight_present_hour);
-    LET $core = (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_window);
-    LET $core_h = (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_min_h);
-    LET $late = (SELECT VALUE value FROM ONLY geo_parameter:late_night_window);
-    LET $late_min = (SELECT VALUE value FROM ONLY geo_parameter:late_night_min_min);
-    LET $ls = (SELECT VALUE value FROM ONLY geo_parameter:late_start_window);
-    LET $present = array::any(array::range(math::floor($a / 86400) - 1, math::floor($b / 86400) + 1), |$d| $a <= $d * 86400 + $ph * 3600 AND $d * 86400 + $ph * 3600 <= $b);
     LET $h = time::hour($s);
+    LET $present = $r.present_hour >= 0 AND array::any(array::range(math::floor($a / 86400) - 1, math::floor($b / 86400) + 1),
+        |$d| $a <= $d * 86400 + $r.present_hour * 3600 AND $d * 86400 + $r.present_hour * 3600 <= $b);
+    LET $night = $present OR fn::geo_overlap_s($a, $b, $r.overnight_from, $r.overnight_to) >= $r.overnight_min_h * 3600;
     RETURN {
-        night_event: fn::geo_night_event($s, $e),
-        late_start: IF $ls.from <= $ls.to THEN $h >= $ls.from AND $h < $ls.to ELSE $h >= $ls.from OR $h < $ls.to END,
-        overnight: $present OR fn::geo_overlap_s($a, $b, $core.from, $core.to) >= $core_h * 3600,
-        late_night: fn::geo_overlap_s($a, $b, $late.from, $late.to) >= $late_min * 60
+        night_event: fn::geo_overlap_s($a, $b, $r.night_from, $r.night_to) > 0 OR time::format($e, '%Y-%m-%d') > time::format($s, '%Y-%m-%d'),
+        late_start: IF $r.late_start_from <= $r.late_start_to THEN $h >= $r.late_start_from AND $h < $r.late_start_to ELSE $h >= $r.late_start_from OR $h < $r.late_start_to END,
+        late_night: fn::geo_overlap_s($a, $b, $r.late_night_from, $r.late_night_to) >= $r.late_night_min_min * 60,
+        overnight: $night AND $at_home != true,
+        overnight_home: $night AND $at_home = true
     };
-} COMMENT 'The four night labels for one Eastern span: night_event, late_start, overnight, late_night (geo_parameter rows)';
+} COMMENT 'Pure: the five night labels for one Eastern stay ($s to $e), given whether it was at home and a rules object from fn::geo_rules. overnight = the night rule away from home; overnight_home = the same rule at home';
+
+DEFINE FUNCTION OVERWRITE fn::geo_night_event($s: any, $e: any) {
+    RETURN fn::geo_labels($s, $e, NONE, fn::geo_rules(NONE)).night_event;
+} COMMENT 'Night event for one stay at the saved settings (wrapper over fn::geo_labels)';
+
+DEFINE FUNCTION OVERWRITE fn::geo_night_flags($s: any, $e: any) {
+    LET $l = fn::geo_labels($s, $e, NONE, fn::geo_rules(NONE));
+    RETURN { night_event: $l.night_event, late_start: $l.late_start, overnight: $l.overnight, late_night: $l.late_night };
+} COMMENT 'Night labels for a stay with no home (activities, paths, and visits before fn::geo_apply_night_rules), at the saved settings';
 
 -- Fields on the derived tables (overnight already exists; its meaning is now the tighter rule).
 DEFINE FIELD IF NOT EXISTS night_event ON geo_visit_d TYPE option<bool> COMMENT 'Touches 22:00-07:00 Eastern or crosses midnight (the old overnight)';
@@ -83,36 +104,49 @@ DEFINE FIELD IF NOT EXISTS late_night  ON geo_path_d TYPE option<bool>;
 DEFINE FIELD OVERWRITE overnight ON geo_path_d TYPE bool COMMENT 'Present at 03:00 Eastern, or 4 h+ inside 23:00-06:00';
 
 DEFINE FUNCTION OVERWRITE fn::geo_apply_night_rules($src: record<geo_source>) {
-    UPDATE geo_visit_d MERGE fn::geo_night_flags(start_local, end_local) WHERE source = $src RETURN NONE;
-    UPDATE geo_visit_d SET overnight_home = overnight = true AND at_home = true, overnight = overnight = true AND at_home != true WHERE source = $src RETURN NONE;
-    UPDATE geo_activity_d MERGE fn::geo_night_flags(start_local, end_local) WHERE source = $src RETURN NONE;
-    UPDATE geo_path_d MERGE fn::geo_night_flags(start_local, end_local) WHERE source = $src RETURN NONE;
+    LET $r = fn::geo_rules(NONE);
+    UPDATE geo_visit_d MERGE fn::geo_labels(start_local, end_local, at_home, $r) WHERE source = $src RETURN NONE;
+    UPDATE geo_activity_d MERGE object::remove(fn::geo_labels(start_local, end_local, NONE, $r), 'overnight_home') WHERE source = $src RETURN NONE;
+    UPDATE geo_path_d MERGE object::remove(fn::geo_labels(start_local, end_local, NONE, $r), 'overnight_home') WHERE source = $src RETURN NONE;
     RETURN (SELECT count(night_event = true) AS night_events, count(overnight = true) AS overnights, count(overnight_home = true) AS overnights_at_home,
                    count(late_start = true) AS late_starts, count(late_night = true) AS late_nights
             FROM geo_visit_d WHERE source = $src AND level0 = true GROUP ALL)[0];
-} COMMENT 'Recompute the four night labels on every visit, activity and path of a source (after a parameter change)';
+} COMMENT 'Refresh the cached label columns on every visit, activity and path from fn::geo_labels at the saved settings (run fn::geo_apply_home first when homes or the radius changed)';
 
--- The overnight rule as a function with its parameters as arguments (owner 2026-11-10 13:33: adjustable without
--- re-flagging). Any option left out takes its geo_parameter value. Nothing is written.
---   present_hour  Eastern hour she must be there (NONE in the object = use the parameter; -1 = ignore this test)
---   from, to      the night window (Eastern hours);  min_hours  hours of the stay inside it
---   where         'away' (not at the home base; default), 'home', 'unknown' (no home on file) or 'any'
-DEFINE FUNCTION OVERWRITE fn::geo_overnights_where($src: record<geo_source>, $opts: object) {
-    LET $core = (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_window);
-    LET $ph = $opts.present_hour ?? (SELECT VALUE value FROM ONLY geo_parameter:overnight_present_hour);
-    LET $from = $opts.from ?? $core.from;
-    LET $to = $opts.to ?? $core.to;
-    LET $min_h = $opts.min_hours ?? (SELECT VALUE value FROM ONLY geo_parameter:overnight_core_min_h);
-    LET $where = $opts.where ?? 'away';
-    LET $rows = SELECT fn::geo_et(start_local) AS start_et, fn::geo_et(end_local) AS end_et, duration_hm, address, place_name, google_place_name, map_link,
+-- Visits with their labels computed live from any rules. Options (all optional):
+--   from, to   datetimes (UTC) bounding the visit start
+--   rules      overrides for fn::geo_rules, e.g. { overnight_from: 22, overnight_to: 7, overnight_min_h: 5, present_hour: -1 }
+--   where      'any' (default) | 'away' (not at home; includes days with no home on file) | 'away_known' (a home is on
+--              file and she was not at it) | 'home' | 'unknown' (no home base on file that day)
+--   label      keep only visits carrying this label: night_event | overnight | overnight_home | late_night | late_start
+DEFINE FUNCTION OVERWRITE fn::geo_visits_where($src: record<geo_source>, $opts: object) {
+    LET $r = fn::geo_rules($opts.rules);
+    LET $where = $opts.where ?? 'any';
+    LET $rows = SELECT of AS visit, fn::geo_et(start_local) AS start_et, fn::geo_et(end_local) AS end_et, date_local, weekday, duration_s, duration_hm,
+                       of.semantic_type AS type, address, place_name, google_place_name, map_link, loc_key,
                        at_home, home_unknown, home.address AS home_address, home_distance_mi,
-                       math::fixed(fn::geo_overlap_s(fn::geo_lsec(start_local), fn::geo_lsec(end_local), $from, $to) / 3600.0, 2) AS hours_in_window,
-                       ($ph >= 0 AND fn::geo_overlap_s(fn::geo_lsec(start_local), fn::geo_lsec(end_local) + 1, $ph, $ph + 0.0003) > 0) AS present, of
+                       fn::geo_labels(start_local, end_local, at_home, $r) AS labels
                 FROM geo_visit_d WHERE source = $src AND level0 = true
-                  AND ($where = 'any' OR ($where = 'away' AND at_home != true) OR ($where = 'home' AND at_home = true) OR ($where = 'unknown' AND home_unknown = true))
+                  AND ($opts.from = NONE OR of.start_utc >= $opts.from) AND ($opts.to = NONE OR of.start_utc < $opts.to)
+                  AND ($where = 'any' OR ($where = 'away' AND at_home != true) OR ($where = 'away_known' AND at_home = false) OR ($where = 'home' AND at_home = true) OR ($where = 'unknown' AND home_unknown = true))
                 ORDER BY start_local;
-    LET $hit = array::filter($rows, |$r| $r.present OR $r.hours_in_window >= $min_h);
-    RETURN { rule: { present_hour: $ph, from: $from, to: $to, min_hours: $min_h, where: $where }, visits: array::len($hit), rows: $hit };
-} COMMENT 'Overnights by the parameters you pass: {present_hour, from, to, min_hours, where: away|home|unknown|any}; anything left out uses geo_parameter. Read-only';
+    LET $kept = IF $opts.label = NONE THEN $rows ELSE array::filter($rows, |$v| $v.labels[$opts.label] = true) END;
+    RETURN { rules: $r, where: $where, label: $opts.label, visits: array::len($kept),
+             counts: { night_event: array::len(array::filter($rows, |$v| $v.labels.night_event)), overnight: array::len(array::filter($rows, |$v| $v.labels.overnight)),
+                       overnight_home: array::len(array::filter($rows, |$v| $v.labels.overnight_home)), late_night: array::len(array::filter($rows, |$v| $v.labels.late_night)),
+                       late_start: array::len(array::filter($rows, |$v| $v.labels.late_start)) },
+             rows: $kept };
+} COMMENT 'Top-level visits with the five night labels computed live from the rules you pass (saved settings where you pass none); filter by dates, home/away/unknown and one label. Read-only: the definition every table, chart, map and report shares';
+
+-- Kept for callers of the first version: the overnight question alone, now answered by fn::geo_visits_where.
+--   present_hour, from, to, min_hours   overrides of the overnight rule;  where: away (default) | away_known | home | unknown | any
+DEFINE FUNCTION OVERWRITE fn::geo_overnights_where($src: record<geo_source>, $opts: object) {
+    LET $over = object::from_entries(array::filter([['present_hour', $opts.present_hour], ['overnight_from', $opts.from], ['overnight_to', $opts.to], ['overnight_min_h', $opts.min_hours]], |$p| $p[1] != NONE));
+    LET $where = $opts.where ?? 'away';
+    LET $all = fn::geo_visits_where($src, { rules: $over, where: $where });
+    LET $hit = array::filter($all.rows, |$v| $v.labels.overnight OR $v.labels.overnight_home);
+    RETURN { rule: { present_hour: $all.rules.present_hour, from: $all.rules.overnight_from, to: $all.rules.overnight_to, min_hours: $all.rules.overnight_min_h, where: $where },
+             visits: array::len($hit), rows: $hit };
+} COMMENT 'Overnights by the rule you pass ({present_hour, from, to, min_hours, where}); a wrapper over fn::geo_visits_where. Read-only';
 
 REMOVE FUNCTION IF EXISTS fn::geo_overnight;

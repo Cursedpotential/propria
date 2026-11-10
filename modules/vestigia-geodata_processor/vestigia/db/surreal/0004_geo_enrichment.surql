@@ -197,27 +197,22 @@ DEFINE TABLE IF NOT EXISTS geo_view_place_visits AS
            math::min(start_local) AS first_seen, math::max(end_local) AS last_seen
     FROM geo_visit_d WHERE level0 = true GROUP BY source, place
     COMMENT 'Visits per Google place (level-0): count, total time, overnights, first and last seen';
-DEFINE TABLE IF NOT EXISTS geo_view_overnight_visit AS
-    SELECT * FROM geo_visit_d WHERE level0 = true AND overnight = true
-    COMMENT 'Level-0 overnight visits: present at 03:00 Eastern or 4 h+ inside 23:00-06:00';
-DEFINE TABLE IF NOT EXISTS geo_view_overnight_activity AS
-    SELECT * FROM geo_activity_d WHERE overnight = true
-    COMMENT 'Overnight activities: present at 03:00 Eastern or 4 h+ inside 23:00-06:00';
-DEFINE TABLE IF NOT EXISTS geo_view_late_night_visit AS
-    SELECT * FROM geo_visit_d WHERE level0 = true AND late_night = true
-    COMMENT 'Level-0 late-night visits: 20 min+ inside 00:00-04:00 Eastern';
-DEFINE TABLE IF NOT EXISTS geo_view_late_night_activity AS
-    SELECT * FROM geo_activity_d WHERE late_night = true
-    COMMENT 'Late-night activities: 20 min+ inside 00:00-04:00 Eastern';
-
 -- ---------------------------------------------------------------- read functions
 -- fn::geo_unique_places, fn::geo_unique_cells, fn::geo_overnights and fn::geo_late_night live in 0007_geo_labels.surql
 -- (with addresses, place names, Google labels, Maps links and Eastern times). They were removed from this file on
 -- 2026-11-10 because re-applying it overwrote the newer versions.
 
-DEFINE TABLE IF NOT EXISTS geo_view_night_event_visit AS
-    SELECT * FROM geo_visit_d WHERE level0 = true AND night_event = true
-    COMMENT 'Level-0 night events: touch 22:00-07:00 Eastern or cross midnight (the old overnight rule)';
-DEFINE TABLE IF NOT EXISTS geo_view_late_start_visit AS
-    SELECT * FROM geo_visit_d WHERE level0 = true AND late_start = true
-    COMMENT 'Level-0 visits starting 23:00-04:59 Eastern (the old late-night rule)';
+-- The six night-label filter views are gone (owner 2026-11-10: a view is a stored copy rewritten on every change; a
+-- filter belongs in an index and a function). Ask fn::geo_visits_where($src, { label: 'overnight' }) or filter the
+-- cached column: SELECT * FROM geo_visit_d WHERE source = $src AND overnight = true.
+REMOVE TABLE IF EXISTS geo_view_overnight_visit;
+REMOVE TABLE IF EXISTS geo_view_overnight_activity;
+REMOVE TABLE IF EXISTS geo_view_late_night_visit;
+REMOVE TABLE IF EXISTS geo_view_late_night_activity;
+REMOVE TABLE IF EXISTS geo_view_night_event_visit;
+REMOVE TABLE IF EXISTS geo_view_late_start_visit;
+DEFINE INDEX IF NOT EXISTS geo_visit_d_overnight      ON geo_visit_d FIELDS source, overnight;
+DEFINE INDEX IF NOT EXISTS geo_visit_d_overnight_home ON geo_visit_d FIELDS source, overnight_home;
+DEFINE INDEX IF NOT EXISTS geo_visit_d_late_night     ON geo_visit_d FIELDS source, late_night;
+DEFINE INDEX IF NOT EXISTS geo_visit_d_night_event    ON geo_visit_d FIELDS source, night_event;
+DEFINE INDEX IF NOT EXISTS geo_visit_d_late_start     ON geo_visit_d FIELDS source, late_start;

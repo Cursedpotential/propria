@@ -1,6 +1,6 @@
 # Stored functions in `analysis/geo`
 
-> _Generated from the live database (INFO FOR DB) on 2026-11-10 by Claude Code · Fable 5.2. Regenerate after schema changes; the database is the authority._
+> _Generated from the live database (INFO FOR DB) on 2026-11-10 by regenerate_references.py. The database is the authority._
 
 Call a function with `RETURN fn::name(args);`. A source argument is `type::record('geo_source', '<sha256>')`.
 
@@ -8,7 +8,7 @@ Call a function with `RETURN fn::name(args);`. A source argument is `type::recor
 |---|---|
 | `fn::geo_addr_key($a: none ` |  string) / Address -> comparison key: lowercase words, letters and digits only, sorted, so "MI US 48458" = "MI 48458 US" |
 | `fn::geo_apply_home($src: record<geo_source>)` | Recompute home, distance and at_home on every visit of a source; a day with no dated home is flagged home_unknown. Then run fn::geo_apply_night_rules |
-| `fn::geo_apply_night_rules($src: record<geo_source>)` | Recompute the four night labels on every visit, activity and path of a source (after a parameter change) |
+| `fn::geo_apply_night_rules($src: record<geo_source>)` | Refresh the cached label columns on every visit, activity and path from fn::geo_labels at the saved settings (run fn::geo_apply_home first when homes or the radius change |
 | `fn::geo_bucket($t: any, $bucket: string)` | Eastern timestamp -> bucket label: day YYYY-MM-DD, week ISO YYYY-Www, month YYYY-MM, year YYYY |
 | `fn::geo_build($src: record<geo_source>)` | Build every derived table, relation and review flag for one source; safe to re-run |
 | `fn::geo_build_activities($src: record<geo_source>)` | Build geo_activity_d for one source (route_points by a time-range read on geo_point_t) |
@@ -47,6 +47,7 @@ Call a function with `RETURN fn::name(args);`. A source argument is `type::recor
 | `fn::geo_label_activities($src: record<geo_source>, $from: datetime, $to: datetime)` | Address and place name for the start and end of every activity of a source |
 | `fn::geo_label_points($src: record<geo_source>)` | Address and place name on every GPS point of a source |
 | `fn::geo_label_visits($src: record<geo_source>)` | Address, place name and the separate Google place label on every visit of a source |
+| `fn::geo_labels($s: any, $e: any, $at_home: none ` |  bool, $r: object) / Pure: the five night labels for one Eastern stay ($s to $e), given whether it was at home and a rules object from fn::geo_rules. overnight = the night rule away from home |
 | `fn::geo_late_night($src: record<geo_source>)` | Late-night visits and activities (20 min+ inside 00:00-04:00 Eastern) in time order, with addresses and place names |
 | `fn::geo_link($src: record<geo_source>)` | Run every enrichment link for one source; safe to re-run |
 | `fn::geo_link_points($src: record<geo_source>)` | Link every point of a source to its Radar answer and ~11 m cell |
@@ -59,14 +60,14 @@ Call a function with `RETURN fn::name(args);`. A source argument is `type::recor
 | `fn::geo_max_span($src: record<geo_source>, $table: string)` | Longest span of a source in geo_activity or geo_visit, as a duration |
 | `fn::geo_monthly($src: record<geo_source>)` | Monthly series for the charts: visits by type, overnights at home vs away, late nights, GPS points |
 | `fn::geo_mph($a: geometry<point>, $b: geometry<point>, $dt_s: number)` | Miles per hour between two fixes; a step under a minute counts as one minute (minute-resolution export) |
-| `fn::geo_night_event($s: any, $e: any)` | Night event: any part of the stay inside geo_parameter:overnight_window (22:00-07:00), or it crosses local midnight (2026-11-10: the first version only looked at the star |
-| `fn::geo_night_flags($s: any, $e: any)` | The four night labels for one Eastern span: night_event, late_start, overnight, late_night (geo_parameter rows) |
+| `fn::geo_night_event($s: any, $e: any)` | Night event for one stay at the saved settings (wrapper over fn::geo_labels) |
+| `fn::geo_night_flags($s: any, $e: any)` | Night labels for a stay with no home (activities, paths, and visits before fn::geo_apply_night_rules), at the saved settings |
 | `fn::geo_noise_points($src: record<geo_source>, $from: datetime, $to: datetime, $radius_m: number)` | The noise switch as a function: points of a source in [from, to) with noise decided by the radius you pass (metres; capped at dd_far_m so far-off dual-device fixes are ne |
 | `fn::geo_noise_summary($src: record<geo_source>)` | Points per noise reason (NONE = kept) and twin counts |
 | `fn::geo_num_text($x: number)` | Number -> plain text (4.0 writes floats as 43.01f; the suffix is dropped) |
 | `fn::geo_overlap_s($a: number, $b: number, $from_h: number, $to_h: number)` | Seconds of [a, b] (wall-clock seconds) inside a daily window from_h-to_h (wraps past midnight when to_h <= from_h) |
 | `fn::geo_overnights($src: record<geo_source>, $away_only: bool)` | Overnight visits in order: address, place name, Google place, home base in effect and distance; $away_only = not at home |
-| `fn::geo_overnights_where($src: record<geo_source>, $opts: object)` | Overnights by the parameters you pass: {present_hour, from, to, min_hours, where: away / home / unknown / any}; anything left out uses geo_parameter. Read-only |
+| `fn::geo_overnights_where($src: record<geo_source>, $opts: object)` | Overnights by the rule you pass ({present_hour, from, to, min_hours, where}); a wrapper over fn::geo_visits_where. Read-only |
 | `fn::geo_param($name: string)` | Value of one geo_parameter row by name |
 | `fn::geo_pct($n: number, $of: number)` | Percentage to one decimal, 0 when the base is 0 |
 | `fn::geo_place_name($r: none ` |  record<geo_radar>) / Place name from a Radar record: its place label, else its short street address |
@@ -85,12 +86,14 @@ Call a function with `RETURN fn::name(args);`. A source argument is `type::recor
 | `fn::geo_review_gaps($src: record<geo_source>)` | Flag every stretch longer than dwell_threshold_min with no visit, activity or path recorded (phone off, data removed) |
 | `fn::geo_review_open($src: record<geo_source>, $rule: none ` |  string) / Open review findings for a source, optionally one rule, in time order |
 | `fn::geo_review_paths($src: record<geo_source>)` | Classify every path of a source against its activities; flag every non-aligned path in geo_review |
+| `fn::geo_rules($over: none ` |  object) / The night-label rules as one object: the saved settings (geo_parameter) with any overrides laid on top. Keys: present_hour (-1 = skip the test), overnight_from/_to/_min_h |
 | `fn::geo_same_place($a: none ` |  geometry<point>, $b: none  /  geometry<point>) / True when two points are within the place radius: used by the noise rules and the at-home flag |
 | `fn::geo_sources()` | Every loaded geo export: subject, files, date range, counts |
 | `fn::geo_summary($src: record<geo_source>)` | Card summary for one export: points, paths, visits (top-level and nested), activities, enrichment and review counts |
 | `fn::geo_twins($src: record<geo_source>, $limit: int)` | Twin fixes (both phones on her): time, distance to the earlier fix, address and Maps link |
 | `fn::geo_unique_cells($src: record<geo_source>, $min_points: int)` | Unique ~11 m GPS locations with at least $min_points points, with an address and place name |
 | `fn::geo_unique_places($src: record<geo_source>)` | Every unique Google place visited (level-0 visits): Google label, Radar address and place name, visits, days, times |
+| `fn::geo_visits_where($src: record<geo_source>, $opts: object)` | Top-level visits with the five night labels computed live from the rules you pass (saved settings where you pass none); filter by dates, home/away/unknown and one label.  |
 | `fn::geo_window_activities($src: record<geo_source>, $from: datetime, $to: datetime, $limit: int)` | Activities starting in [$from, $to): start and end with addresses, place names and Maps links, true window count |
 | `fn::geo_window_paths($src: record<geo_source>, $from: datetime, $to: datetime, $limit: int)` | Paths (one array each) whose first point is in [$from, $to): ordered [lng, lat, unix seconds] points for animation, the same times as Eastern text, and the alignment clas |
 | `fn::geo_window_points($src: record<geo_source>, $from: datetime, $to: datetime, $limit: int)` | GPS points in [$from, $to): coordinate, Eastern time, gap and step, address, place name and Maps link, true window count |

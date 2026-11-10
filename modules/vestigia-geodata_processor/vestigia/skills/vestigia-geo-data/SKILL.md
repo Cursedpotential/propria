@@ -92,8 +92,10 @@ LET $src = type::record('geo_source', '6df477c7f0eb951c6b9b6ddd3668d0dfca08aada8
 -- Visits in a scope, with totals, per-bucket series and top places (the Workbench's scope bar)
 RETURN fn::geo_query($src, { from: d'2024-04-01T04:00:00Z', to: d'2024-05-01T04:00:00Z', home: 'exclude', overnight_only: true });
 
--- Overnights with your own rule; anything left out uses the saved setting. where: away | home | unknown | any
-RETURN fn::geo_overnights_where($src, { present_hour: -1, from: 22, to: 7, min_hours: 5, where: 'away' });
+-- THE shared definition: visits with all five night labels computed live from any rules; nothing is written.
+-- where: any | away (includes home-unknown days) | away_known | home | unknown;  label: keep one label only
+RETURN fn::geo_visits_where($src, { rules: { present_hour: -1, overnight_from: 22, overnight_to: 7, overnight_min_h: 5 }, where: 'away', label: 'overnight' });
+RETURN fn::geo_rules(NONE);   -- the saved rules as one object
 
 -- Noise decided by a radius you pass (metres); nothing is written
 RETURN fn::geo_noise_points($src, d'2024-04-01T04:00:00Z', d'2024-05-01T04:00:00Z', 100);
@@ -128,7 +130,8 @@ read only.
 - **A field's type cannot be narrowed on a table with rows** without `MIGRATE EXISTING ROWS AS <name> USING <expr> FALLBACK <value>`,
   and not while a view or index reads the field. `date_local` still accepts `string | date` for that reason; its values are text.
 - **Do not define one function in two files.** Re-applying the older file silently replaces the newer definition.
-- **Views are stored copies** rewritten on every change to their table. Prefer an index and a `WHERE` for simple filters.
+- **Views are stored copies** rewritten on every change to their table. The six night-label filter views were removed on 2026-11-10; use `fn::geo_visits_where` or the indexed cached columns (`WHERE source = $src AND overnight = true`).
+- **One definition, many callers.** The label rules live in `fn::geo_labels` (pure) with `fn::geo_rules` (settings object). The label columns on `geo_visit_d` are a cache of it at the saved settings. Add new questions as parameterised read functions, never as a new table or view per screen or report.
 - **Home matching uses 150 m on purpose** (owner). At 200 m, 369 visits to 7359 Joubran Dr (a theatre 173 m from the
   7416 Roger Thomas Dr home) and neighbouring shops were counted as "at home".
 - **Home bases have gaps** (2017-09-20 to 2018-08-17, 2020-03-16 to 2020-09-30, 2023-03-28 to 2023-03-31, 2024-02-19 to
@@ -143,9 +146,10 @@ read only.
 
 - `references/entities.md`: entity definitions, ids and how records link
 - `references/metrics.md`: every label and count, its exact rule, source and caveats
-- `references/tables.md`: all 44 tables and views with their role (generated)
-- `references/functions.md`: all 89 stored functions with their signatures (generated)
-- `references/parameters.md`: all 29 adjustable settings with current values (generated)
+- `references/tables.md`: every table and view with its role (generated)
+- `references/functions.md`: every stored function with its signature (generated)
+- `references/parameters.md`: every adjustable setting with its current value (generated)
+- `regenerate_references.py`: rebuilds the three generated files from `ops/dump_geo_schema.sh` output
 
 ## Not yet known (ask the owner; do not guess)
 
