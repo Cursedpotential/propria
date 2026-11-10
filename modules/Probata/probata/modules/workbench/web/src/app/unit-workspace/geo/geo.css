@@ -54,3 +54,32 @@
 .pw-geo-search li span { color: var(--pw-color-text-muted); font-size: 11px; }
 .pw-geo-chart--wide { grid-column: 1 / -1; }
 .pw-geo-scope-summary { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--pw-color-surface); color: var(--pw-color-text-secondary); font-size: 13px; }
+/* Phone and tablet layout (owner 2026-11-10 11:14: "responsive and mobile friendly"). Byline: Claude Code · Fable 5.2. */
+.pw-geo-module .pw-module-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.pw-geo-module .pw-module-tabs button { flex: none; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .pw-geo-split { min-height: 0; }
+  .pw-geo-inspector { max-height: 320px; }
+}
+@media (max-width: 760px) {
+  .pw-geo-module { gap: 10px; }
+  .pw-geo-map { min-height: 62vh; }
+  .pw-geo-charts { grid-template-columns: minmax(0, 1fr); }
+  .pw-geo-controls { gap: 8px 12px; }
+  .pw-geo-controls input[type="date"], .pw-geo-controls select,
+  .pw-geo-scope input[type="date"], .pw-geo-scope input[type="number"], .pw-geo-scope input[type="search"], .pw-geo-scope select { height: 40px; font-size: 16px; } /* 16px stops iOS zooming on focus */
+  .pw-geo-check { min-height: 36px; font-size: 14px; }
+  .pw-geo-check input { width: 18px; height: 18px; }
+  .pw-geo-chips button { height: 36px; padding: 0 12px; font-size: 13px; }
+  .pw-geo-chip { max-width: 100%; }
+  .pw-geo-chip button { width: 32px; height: 32px; }
+  .pw-geo-scope { padding: 10px; }
+  .pw-geo-scope-row { align-items: flex-start; }
+  .pw-geo-scope-label { width: 100%; }
+  .pw-geo-search, .pw-geo-search input { width: 100%; }
+  .pw-geo-search ul { width: 100%; max-height: 50vh; }
+  .pw-geo-search li button { padding: 10px 8px; }
+  .pw-geo-grid-bar { flex-wrap: wrap; }
+  .pw-geo-module .pw-module-tabs button { min-height: 40px; padding: 0 14px; }
+  .pw-geo-sep { display: none; }
+}
