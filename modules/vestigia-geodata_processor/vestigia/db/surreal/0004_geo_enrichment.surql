@@ -96,7 +96,7 @@ DEFINE FIELD IF NOT EXISTS home              ON geo_visit_d TYPE option<record<g
 DEFINE FIELD IF NOT EXISTS home_distance_m   ON geo_visit_d TYPE option<float>;
 DEFINE FIELD IF NOT EXISTS home_distance_mi  ON geo_visit_d TYPE option<float>
     VALUE IF home_distance_m != NONE THEN math::fixed(home_distance_m / 1609.344, 1) ELSE NONE END;
-DEFINE FIELD IF NOT EXISTS at_home           ON geo_visit_d TYPE option<bool> COMMENT 'Within geo_parameter:cluster_radius_m of that home';
+DEFINE FIELD IF NOT EXISTS at_home           ON geo_visit_d TYPE option<bool> COMMENT 'Same place as that home (fn::geo_same_place, the jitter radius)';
 DEFINE INDEX IF NOT EXISTS geo_visit_d_place ON geo_visit_d FIELDS place;
 DEFINE INDEX IF NOT EXISTS geo_visit_d_cell4 ON geo_visit_d FIELDS cell4;
 
@@ -143,7 +143,6 @@ DEFINE FIELD OVERWRITE radar_match ON geo_visit_d TYPE option<string> COMMENT 'e
 DEFINE FIELD OVERWRITE radar_match ON geo_point_d TYPE option<string> COMMENT 'exact | cell | exact_address_only';
 
 DEFINE FUNCTION OVERWRITE fn::geo_link_visits($src: record<geo_source>) {
-    LET $radius = (SELECT VALUE value FROM ONLY geo_parameter:cluster_radius_m);
     LET $homes = SELECT id, start_date, end_date, address_location ?? location AS location FROM geo_home_base;
     FOR $v IN (SELECT id, location, place_id FROM geo_visit WHERE source = $src) {
         LET $d = type::record('geo_visit_d', record::id($v.id));
@@ -157,7 +156,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_link_visits($src: record<geo_source>) {
             radar = $r.radar, radar_match = $r.match, radar_request_m = $r.request_m, radar_answer_m = $r.distance_m,
             radar_exact = $r.exact,
             home = $home.id ?? NONE, home_distance_m = $hd,
-            at_home = IF $hd != NONE THEN $hd <= $radius ELSE NONE END;
+            at_home = IF $home != NONE THEN fn::geo_same_place($v.location, $home.location) ELSE NONE END;
     };
     RETURN {
         visits: (SELECT count() AS n FROM geo_visit_d WHERE source = $src GROUP ALL)[0].n,

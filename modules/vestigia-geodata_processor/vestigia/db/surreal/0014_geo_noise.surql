@@ -53,13 +53,30 @@ DEFINE FIELD IF NOT EXISTS twin_m       ON geo_point_d TYPE option<float> COMMEN
 DEFINE INDEX IF NOT EXISTS geo_point_d_twin ON geo_point_d FIELDS source, twin_of;
 DEFINE INDEX IF NOT EXISTS geo_point_d_noise ON geo_point_d FIELDS source, noise;
 
+-- One test for "the same place" (owner 2026-11-10 12:33: home matching "should use the same function" as the jitter
+-- switch). The noise rules and the at-home flag both call it, so one radius (noise_stay_radius_m) decides both.
+DEFINE FUNCTION OVERWRITE fn::geo_place_radius_m() {
+    RETURN (SELECT VALUE value FROM ONLY geo_parameter:noise_stay_radius_m);
+} COMMENT 'Metres within which two fixes count as the same place (geo_parameter:noise_stay_radius_m)';
+
+DEFINE FUNCTION OVERWRITE fn::geo_same_place($a: option<geometry<point>>, $b: option<geometry<point>>) {
+    RETURN $a != NONE AND $b != NONE AND geo::distance($a, $b) <= fn::geo_place_radius_m();
+} COMMENT 'True when two points are within the place radius: used by the noise rules and the at-home flag';
+
+DEFINE FUNCTION OVERWRITE fn::geo_apply_home($src: record<geo_source>) {
+    UPDATE geo_visit_d SET at_home = IF home != NONE THEN fn::geo_same_place(of.location, home.address_location ?? home.location) ELSE NONE END
+        WHERE source = $src RETURN NONE;
+    RETURN (SELECT count(at_home = true) AS at_home, count(at_home = false) AS away, count(home = NONE) AS no_home_on_file
+            FROM geo_visit_d WHERE source = $src AND level0 = true GROUP ALL)[0];
+} COMMENT 'Recompute at_home on every visit with fn::geo_same_place (after a radius change); then run fn::geo_apply_night_rules';
+
 DEFINE FUNCTION OVERWRITE fn::geo_mph($a: geometry<point>, $b: geometry<point>, $dt_s: number) {
     RETURN geo::distance($a, $b) / 1609.344 / (math::max([60, $dt_s]) / 3600.0);
 } COMMENT 'Miles per hour between two fixes; a step under a minute counts as one minute (minute-resolution export)';
 
 DEFINE FUNCTION OVERWRITE fn::geo_detect_noise($src: record<geo_source>, $from: datetime, $to: datetime) {
     LET $sha = record::id($src);
-    LET $r = (SELECT VALUE value FROM ONLY geo_parameter:noise_stay_radius_m);
+    LET $r = fn::geo_place_radius_m();
     LET $win = type::duration(string::concat(<string> (SELECT VALUE value FROM ONLY geo_parameter:noise_stay_window_min), 'm'));
     LET $minpts = (SELECT VALUE value FROM ONLY geo_parameter:noise_stay_min_points);
     LET $vmax = (SELECT VALUE value FROM ONLY geo_parameter:impossible_speed_mph);
@@ -85,10 +102,10 @@ DEFINE FUNCTION OVERWRITE fn::geo_detect_noise($src: record<geo_source>, $from: 
         LET $vdist = IF $visit != NONE THEN geo::distance($loc, $visit.location) ELSE NONE END;
         LET $pv = (SELECT VALUE of FROM geo_visit_t:[$sha, $t - $back]..=[$sha, $t, 999999] WHERE level0 = true ORDER BY id DESC LIMIT 1)[0];
         LET $nv = (SELECT VALUE of FROM geo_visit_t:[$sha, $t]..[$sha, $t + $back] WHERE level0 = true LIMIT 1)[0];
-        LET $between = $visit = NONE AND $pv != NONE AND $nv != NONE AND geo::distance($pv.location, $nv.location) <= $r
-            AND geo::distance($loc, $pv.location) <= $r;
-        LET $edge_p = $visit = NONE AND $pv != NONE AND geo::distance($loc, $pv.location) <= $r;
-        LET $edge_n = $visit = NONE AND $nv != NONE AND geo::distance($loc, $nv.location) <= $r;
+        LET $between = $visit = NONE AND $pv != NONE AND $nv != NONE AND fn::geo_same_place($pv.location, $nv.location)
+            AND fn::geo_same_place($loc, $pv.location);
+        LET $edge_p = $visit = NONE AND $pv != NONE AND fn::geo_same_place($loc, $pv.location);
+        LET $edge_n = $visit = NONE AND $nv != NONE AND fn::geo_same_place($loc, $nv.location);
         LET $w = SELECT VALUE of.location FROM geo_point_t:[$sha, $t - $win]..=[$sha, $t + $win, 999999, 999999];
         LET $center = IF array::len($w) >= $minpts
             THEN <geometry<point>> [math::median(array::map($w, |$q| $q.coordinates[0])), math::median(array::map($w, |$q| $q.coordinates[1]))]
@@ -97,7 +114,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_detect_noise($src: record<geo_source>, $from: 
         LET $twin = $pd != NONE AND $pd > 0 AND $pd <= $tmax AND time::unix($t) - time::unix($prev.time_utc) <= $twin_s;
         LET $cluster = $center != NONE AND math::max(array::map($w, |$q| geo::distance($q, $center))) <= $r;
         LET $reason = IF $d.duplicate_of != NONE THEN 'duplicate'
-            ELSE IF $vdist != NONE AND $vdist <= $r THEN 'stay_jitter_visit'
+            ELSE IF $visit != NONE AND fn::geo_same_place($loc, $visit.location) THEN 'stay_jitter_visit'
             ELSE IF $between THEN 'stay_jitter_between'
             ELSE IF $edge_p OR $edge_n THEN 'stay_jitter_edge'
             ELSE IF ($vdist = NONE OR $vdist <= $far) AND $cluster THEN 'stay_jitter_cluster'
