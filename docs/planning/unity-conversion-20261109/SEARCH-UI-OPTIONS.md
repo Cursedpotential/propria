@@ -2,6 +2,8 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-10. Draft for Matt — options, nothing built._
 
+**Decided (Matt, 2026-11-10 11:50): Option D** — the workspace plus the "found files" tray, the tray held back until Container Studio can take a list of locations. D's base ("B or C") was not named; the default until Matt says otherwise is **B** (two lanes + inspector), which is Claude's reading, his to change. The open questions in §5 stand.
+
 Tags, as in `CONTAINER-MODEL.md`: **[ruling]** = Matt's words on the record · **[code]** = read in the file named, today · **[proposal]** = Claude's design, Matt's to change · **[open]** = not decided.
 
 **Method.** The brief asked for several thinking skills, with systems thinking first. What was actually run:
