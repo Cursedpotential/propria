@@ -498,5 +498,4 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 ### From: 2026-11-04 — environment setup scripts (Claude Code · Opus 5.5)
 
 - [ ] **Docling's model work on a hosted Granite model.** The owner believes IBM Granite (docling's document model) is now offered on Ollama Cloud. Check that, then point docling's VLM pipeline at the hosted endpoint. The desktop runs `docling-slim` without torch (owner 2026-11-04: no models on the desktop; CPU models on the VPS only if they don't strain it, hosted services preferred).
-
-
+- [ ] **Geo Data: following a review finding does not select a record.** Clicking a row in the Review tab opens its day on the map, but the "Selected" panel stays on its prompt: recording-gap findings carry no path or activity (they have `before` and `after`), and for path findings the selection is not shown either (seen live 2026-11-10 with the first finding, a recording gap). Repair on the next pass with other Geo work (owner 2026-11-10 14:58): select the path or activity when there is one, otherwise the event before the gap, and show the finding's own details (rule, times, detail) in the panel. Code: `modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/geo/geo-module.tsx` (Follow, Inspector); check with `scripts/devbox-geo-ui-check.mjs`. _Claude Code · Fable 5.2 · 2026-11-10_
