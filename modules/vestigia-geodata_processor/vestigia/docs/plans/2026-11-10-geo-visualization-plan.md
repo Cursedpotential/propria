@@ -17,21 +17,44 @@
   desktop dev server. Its "paths" mode draws one line through every event centroid, which is not a
   Google path.
 
+## Rule for every choice below: modular and multiple (owner, 2026-11-10)
+
+"I said modular and multiple … you don't need to remove one to add another." Every engine, path
+mode, basemap, geocoder and plugin below is a module that sits beside the others and is switched on
+or off in configuration, **and modules run concurrently** (owner, 02:01: "with concurrent use"):
+- several geocoders are called at the same time for one point and their answers compared;
+- several path modes and layers are drawn on the map at once;
+- the MapLibre view and the kepler.gl view can be open side by side on the same time window;
+- two basemaps can be compared with a swipe or side-by-side view.
+
+Nothing is picked instead of something else; "default" only means what is switched on first.
+
 ## Decisions for the owner
 
-**G1. Which map engine.** From the MapLibre GIS & Analytics list the owner sent
-(makewithmaplibre.com, 2026-11-10). Hosted products (Felt, CARTO, Atlas.co, Plotly Studio) would
-upload Katrina Kinzel's location data to a third party; Kibana/Elastic Maps needs Elasticsearch (no
-new infrastructure); FSQ Spatial Desktop is a desktop app (nothing runs on the desktop).
-- **A (default): kepler.gl** (open source, the engine under FSQ Spatial Desktop), as a donor in
-  PART mode with an `UPSTREAM.json` pin. It already has what this data needs: time playback, a trip
-  layer that animates a path through its own timestamps, point, arc, hexbin and heatmap layers,
-  filters and a layer panel. Fed from our endpoints, self-hosted.
-- B: extend the existing `vestigia/ui` deck.gl map by hand.
-- C: GeoLens (open-source catalog + map builder, OGC APIs). Built for cataloguing layers more than
-  for a timeline.
-- To check before building A: kepler.gl's current release and whether it runs on MapLibre without
-  a Mapbox token.
+**G1. Map engines (all of them, side by side).** From the MapLibre GIS & Analytics list the owner
+sent (makewithmaplibre.com, 2026-11-10). Left out on purpose, not by preference: hosted products
+(Felt, CARTO, Atlas.co, Plotly Studio) would upload Katrina Kinzel's location data to a third
+party; Kibana/Elastic Maps needs Elasticsearch; FSQ Spatial Desktop is a desktop app (nothing runs
+on the desktop). Over the same data and the same read functions:
+- **MapLibre GL JS workspace with the plugins below and deck.gl layers on top** (on first). This is
+  the engine `vestigia/ui` already uses (deck.gl 9 over MapLibre 5), so the plugins drop in. Heavy
+  layers (39,974 points) come as windowed GeoJSON per time range, or as vector tiles if that is too
+  slow (the maplibre-tile-sources skill puts 5,000-50,000 GeoJSON features in a 1-3 s "lag zone").
+- **kepler.gl view** (open source, the engine under FSQ Spatial Desktop): its own time playback,
+  trip layer, hexbins and filter panel, opened on the same window of data. It draws its own map, so
+  the MapLibre plugins work in the first view, not this one.
+- **GeoLens** (open-source catalog + map builder, OGC APIs): optional later, for publishing and
+  cataloguing layers.
+
+**MapLibre plugins the owner sent (2026-11-10)**, each pinned as a donor (PART, `UPSTREAM.json`):
+| Plugin | Licence | What it does here |
+|---|---|---|
+| maplibre-gl-temporal-control (MUG-JP) | MIT | Time slider that animates time-series layers: playback over 2017-2024, and the one-day chain |
+| map-gl-js-spiderfy (Nazka Mapps) | BSD-3 | Fans out visits stacked on one place (823 visits at 7416 Roger Thomas Dr) so each can be clicked |
+| maplibre-gl-export (Water GIS) | MIT | Export the current view as PDF, PNG, JPEG or SVG at a chosen DPI and page size, for exhibits |
+| MapLibre Theme (Pentatrion) | MIT | Restyles the map's own controls to the Workbench dark tokens |
+| route-snapper (Dustin Carlino) | Apache-2.0 | Draws routes snapped to the road network. It snaps routes a person draws, not recorded GPS points, so it serves hand-drawn or corrected routes; matching the recorded points to roads (the "snap-to-road before any speed" rule) needs a map-matching engine (Valhalla or OSRM, self-hosted), listed as G9 |
+| maplibre-gl-geocoder (MapLibre) | ISC | Address search box, G7 |
 
 **G2. Where it lives.**
 - **A (default): a card plus expanded module in the Workbench** (the donor contract in
@@ -42,23 +65,25 @@ new infrastructure); FSQ Spatial Desktop is a desktop app (nothing runs on the d
 - B: the standalone `vestigia/ui` app on Coolify (the 2026-10-02 plan's V-2 A). Faster, but it is a
   second backend and a new container, against the newer donor contract and one-backend rulings.
 
-**G3. Paths (owner, 2026-11-09: "we might need to discuss how to properly display the paths").**
-- **A (default): each `geo_path` array drawn as its own line**, animated by its point times (kepler
-  trip layer), coloured by its review class (aligned / partial / multi-activity / no activity /
-  single point).
-- B: only the GPS points, joined by thin lines inside each array.
-- C: only paths that line up with an activity; the rest listed in the review table.
+**G3. Path display modes (owner, 2026-11-09: "we might need to discuss how to properly display the
+paths").** All of these, as a switch on the map:
+- each `geo_path` array as its own line, animated by its point times, coloured by its review class
+  (aligned / partial / multi-activity / no activity / single point) (on first);
+- the GPS points only, joined by thin lines inside each array;
+- only paths that line up with an activity, the rest listed in the review table;
+- the road-snapped version of each path once G9 exists.
 
-**G4. Basemap.** Carto's public tiles send every viewed area to Carto and break the "serve assets
-locally" note.
-- **A (default): self-hosted vector tiles** (one Protomaps PMTiles extract of Michigan, kept on B2
-  and served same-origin).
-- B: Carto public tiles (what `vestigia/ui` uses now).
+**G4. Basemaps (several, chosen on the map).** Carto's public tiles send every viewed area to Carto
+and break the "serve assets locally" note, so the self-hosted one is on first:
+- self-hosted vector tiles: a Protomaps PMTiles extract of Michigan on B2, served same-origin
+  through the `pmtiles` protocol (`url: 'pmtiles://…'`, which reads the zoom range from the
+  archive header) (on first);
+- Carto light and dark (what `vestigia/ui` uses now), off until switched on;
+- room for aerial imagery or terrain as further basemaps later.
 
-**G5. The old app and its data.** The known-place editor writes to PostgreSQL `traceiq`.
-- **A (default): park `vestigia/ui` unchanged** (no deletion); known-place labels move to a
-  `geo_known_place` enrichment table in `analysis/geo` when the map is built.
-- B: keep `vestigia/ui` running as well, on its old data.
+**G5. The old app and its data.** The known-place editor writes to PostgreSQL `traceiq`. Both stay:
+`vestigia/ui` keeps working on its old data (no deletion), and known-place labels are also brought
+into a `geo_known_place` enrichment table in `analysis/geo`, so the new views can use them.
 
 **G6. Access.** **A (default): tailnet only** (`svc:` service tagged `tag:docker`); sign-in waits for
 the Keycloak work. B: behind Keycloak from the start.
@@ -70,17 +95,73 @@ search-box control, ISC licence, works with any geocoding provider).
   "11090 Varna St" and the map flies there with that place's visits listed.
 - B: leave search out.
 
-**G8. A geocoder we run ourselves** (owner sent Nominatim, 2026-11-10: OpenStreetMap's geocoding
-engine, GPL-3.0, self-hosted). The public nominatim.openstreetmap.org allows one request a second
-and no bulk use, and would see every coordinate, so only a self-hosted copy fits.
-- **A (default): self-hosted Nominatim with a Michigan extract**, as a third reverse-geocode
-  source beside Google and Radar, loaded into its own enrichment table `geo_osm` (no change to raw
-  tables). It fills what the other two miss: 271 visits have no Radar answer, and only 19,887 of
-  39,974 points have a Radar address within 40 m. It also serves the G7 search box. Cost: one new
-  Coolify service on ovh-files (a new container, for sign-off), a one-time Michigan import, and
-  disk on `/` (164 GB free; `/data` is 85 % full, so not there). Import size and time to be
-  measured on the server before any download, with the numbers shown first.
-- B: not now; search and enrichment stay with Google and Radar.
+**G8. Geocoding: many providers, configured, checking each other** (owner, 2026-11-10: "build
+this with options, not just a single solution … one service to check, another service to check
+another service … configurable … add Google and Radar, but those are going to be custom … add
+Mapify and a couple others"; and keep the old enrichment data).
+
+What already exists and is reused, not rebuilt: ADR-0014 (accepted 2026-07-24) and
+`ops/provider.py` make each provider **data, not code**: a provider row (functions served, base
+URL, enabled, rate and cost), call templates (method, URL template, auth header), credentials in
+their own audited table, and a ledger row for every call. Geoapify, HERE and Radar passed live
+reverse-geocode calls on 2026-07-26 (`ops/PROVIDER_TEST_REPORT.md`); Google is registered with no
+template yet. That registry lives in PostgreSQL `traceiq`; its old call ledger and results are the
+"old enrichment data" to bring across (contents not yet read: the owner stopped a read-only look on
+2026-11-10, so the counts come when he says go).
+
+The design:
+1. **Provider registry** (ADR-0014 rows): every provider is configured, switched on or off,
+   given a priority, a daily quota, its terms (may results be stored, may they be shown on a
+   non-Google map) and where its key lives. A new provider with the same request shape is a new
+   row; a provider whose answer looks different gets one small response mapping, nothing more.
+2. **Check chains, configurable**: a chain is an ordered list of steps, each a provider with a
+   role: **answer**, **verify** (asks the second provider and records agree / disagree with the
+   distance between the two answers), **tie-break** (a third provider when the first two
+   disagree by more than a set distance), and **fill** (only where earlier steps returned
+   nothing). Steps run in sequence, or a group of providers runs **concurrently** for the same
+   request and all their answers are compared at once (each provider keeps its own rate limit and
+   quota). Example default chain for a visit: Radar answer (custom, already held for 6,965
+   visits) → Google verify (custom, already held for 7,236) → Nominatim tie-break → Geoapify fill.
+   Chains, distances and roles are rows in `geo_parameter`-style tables, edited in Studio or the
+   UI.
+3. **Results stay enrichment**: one result table for every provider (request, provider, answer
+   point, address parts, distance to the request, raw response, call id), plus a **consensus**
+   record per visit or point (which providers agreed, the spread in metres, the chosen answer and
+   why). Disagreements beyond the set distance become `geo_review` items (rule
+   `GEOCODE_DISAGREE`). The existing `geo_place` (Google) and `geo_radar` (Radar) tables become the
+   first two providers' results as they stand; nothing in them is rewritten.
+4. **Where calls run**: on the server, as Temporal Activities started by the Go engine (the donor
+   contract), never from the browser or the desktop. Every call writes its ledger row (process
+   journaling, PostgreSQL) and its result (SurrealDB `analysis/geo`).
+
+Providers offered (each a row; the owner switches on the ones he wants):
+| Provider | Kind | Free tier (makewithmaplibre.com, checked Sept 2026) | Storing results |
+|---|---|---|---|
+| Radar | custom, already loaded | (not on the list) | to check |
+| Google | custom, already loaded | 10,000/month | restricted; not with a non-Google map |
+| Nominatim | self-hosted (OSM, PostgreSQL) | unlimited | allowed |
+| Photon | self-hosted (OSM, Elasticsearch) | unlimited | allowed |
+| Pelias | self-hosted (OSM + Who's on First + GeoNames + OpenAddresses, Elasticsearch) | unlimited | allowed |
+| Geoapify ("Mapify"?) | hosted, tested 2026-07-26 | 3,000/day | allowed |
+| MapTiler | hosted | 100,000/month, non-commercial | allowed |
+| OpenCage | hosted | trial only | allowed |
+| HERE | hosted, tested 2026-07-26 | 30,000/month | restricted (30 days) |
+| TomTom | hosted | 20,000 + 20,000/month | restricted |
+| Esri, Stadia, Mapbox, Amazon, Azure, Jawg | hosted | see the list | restricted or forbidden |
+
+Self-hosting cost: Nominatim needs its own PostgreSQL; Photon and Pelias each need Elasticsearch
+(new infrastructure, which the platform has avoided so far). Each is a new Coolify service on
+ovh-files on `/` (164 GB free; `/data` is 85 % full), sized and timed on the server before any
+download, numbers shown first.
+Every provider in the table is configured as a module; any number run at once, and adding one
+never removes another. Switched on first: Radar and Google (held data), Nominatim (self-hosted,
+Michigan) and Geoapify. The rest are configured and switched on as keys and services exist; Photon
+and Pelias come in as further self-hosted modules when the owner wants them (each is its own
+service).
+
+**G9. Snap-to-road (map matching).** Needed before any speed is shown. Valhalla (its Meili matcher)
+or OSRM, self-hosted with a Michigan extract, as another configured provider of kind `road-snap`
+(ADR-0014 already names that function). Same sizing-first rule. Default: plan it, build after G8.
 
 ## The data seam (same for every option)
 
