@@ -67,8 +67,37 @@ try {
     await sleep(1200);
     out.back = await evaluate(`({ tab: document.querySelector('.pw-geo-module > .pw-module-tabs button[aria-pressed=true]')?.textContent, url: location.search })`);
   }
+
+  // 4. The view is the link: an old-style scope link still reads, and a reload restores the tab, table, layers, radius and map style.
+  const state = `({ search: location.search, dates: [...document.querySelectorAll('.pw-geo-scope input[type=date]')].map(i => i.value),
+    tab: document.querySelector('.pw-geo-module > .pw-module-tabs button[aria-pressed=true]')?.textContent,
+    table: document.querySelector('.pw-geo-maptab .pw-module-tabs button[aria-pressed=true]')?.textContent ?? null,
+    checked: [...document.querySelectorAll('.pw-geo-check')].filter(l => l.querySelector('input')?.checked).map(l => l.textContent.replace(/ \\(.*/, '')),
+    radius: document.querySelector('.pw-geo-radius input')?.value ?? null, style: document.querySelector('select[aria-label="Map style"]')?.value ?? null,
+    counts: document.querySelector('.pw-geo-counts')?.textContent?.slice(0, 90) })`;
+  const base = new URL(url);
+  await send("Page.navigate", { url: `${base.origin}${base.pathname}?view=geo&g_start=2024-04-01&g_end=2024-04-30&g_home=exclude&g_wd=Friday,Saturday&g_hf=18&g_ht=23` });
+  await until(`!!document.querySelector('.pw-geo-maptab')`);
+  await until(`/visits at/.test(document.querySelector('.pw-geo-counts')?.textContent ?? '')`, 60);
+  out.oldLink = await evaluate(state);
+  await evaluate(`(() => { const set = (el, v) => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, v); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
+    [...document.querySelectorAll('.pw-geo-check')].find(l => l.textContent === 'heatmap')?.querySelector('input').click();
+    setTimeout(() => [...document.querySelectorAll('.pw-geo-maptab .pw-module-tabs button')].find(b => b.textContent === 'Points')?.click(), 300);
+    setTimeout(() => set(document.querySelector('.pw-geo-radius input'), '100'), 600);
+    setTimeout(() => set(document.querySelector('select[aria-label="Map style"]'), 'carto-light'), 900); })()`);
+  await sleep(2500);
+  out.changed = await evaluate(state);
+  await send("Page.reload");
+  await sleep(1500);
+  await until(`!!document.querySelector('.pw-geo-maptab')`);
+  await sleep(2500);
+  out.reloaded = await evaluate(state);
+  const same = (a, b) => JSON.stringify([a?.dates, a?.tab, a?.table, a?.checked, a?.radius, a?.style]) === JSON.stringify([b?.dates, b?.tab, b?.table, b?.checked, b?.radius, b?.style]);
+  out.urlState = { oldLinkRead: out.oldLink?.dates?.join() === "2024-04-01,2024-04-30", changedApplied: out.changed?.table === "Points" && out.changed?.radius === "100" && out.changed?.style === "carto-light" && out.changed?.checked?.includes("heatmap"), reloadSame: same(out.changed, out.reloaded) };
+
   out.errors = errors.slice(0, 5);
-  failed = !out.loaded || !(out.anomalies?.drawn >= 3) || !out.columns?.after?.includes("hidden") || !out.follow?.banner || out.back?.tab !== "Review";
+  failed = !out.loaded || !(out.anomalies?.drawn >= 3) || !out.columns?.after?.includes("hidden") || !out.follow?.banner || out.back?.tab !== "Review"
+    || !out.urlState.oldLinkRead || !out.urlState.changedApplied || !out.urlState.reloadSame;
   ws.close();
 } catch (error) {
   out.error = String(error);

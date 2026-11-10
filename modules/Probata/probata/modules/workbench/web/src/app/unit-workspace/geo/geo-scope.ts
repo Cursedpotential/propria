@@ -1,4 +1,4 @@
-/** Geo Data scope state: the scope bar's choices, kept in the URL so a view can be bookmarked and shared, and turned into
+/** Geo Data scope state: the scope bar's choices (read from and written to the URL by geo-view-state.ts), turned into
  * the API scope (UTC window). Eastern dates become UTC with the right daylight-saving offset for that date.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10. Owner 09:58 / 10:04: configurable context for the map, tables and charts.
  */
@@ -60,40 +60,6 @@ export function toApiScope(state: ScopeState, extra: Partial<GeoScope> = {}): Ge
     ...(state.minMin !== null ? { min_s: state.minMin * 60 } : {}), ...(state.maxMin !== null ? { max_s: state.maxMin * 60 } : {}),
     overnight_only: state.overnightOnly, late_only: state.lateOnly, ...(state.night ? { [NIGHT_KEYS[state.night]]: true } : {}), ...extra,
   };
-}
-
-const list = (v: string | null) => (v ? v.split(",").filter(Boolean) : []);
-const num = (v: string | null) => (v === null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
-
-/** Read a scope from the URL under a prefix ("g_" for A, "gb_" for the compare scope); null when absent. */
-export function scopeFromParams(params: URLSearchParams, prefix: string, fallback: ScopeState): ScopeState | null {
-  if (!params.has(`${prefix}start`)) return null;
-  const near = params.get(`${prefix}near`)?.split(",");
-  return {
-    start: params.get(`${prefix}start`) || fallback.start, end: params.get(`${prefix}end`) || fallback.end,
-    bucket: (params.get(`${prefix}bucket`) as ScopeState["bucket"]) || "month",
-    hourFrom: num(params.get(`${prefix}hf`)), hourTo: num(params.get(`${prefix}ht`)),
-    weekdays: list(params.get(`${prefix}wd`)), locKeys: list(params.get(`${prefix}loc`)),
-    near: near && near.length >= 3 ? { lat: Number(near[0]), lng: Number(near[1]), miles: Number(near[2]), label: decodeURIComponent(near.slice(3).join(",")) } : null,
-    home: (params.get(`${prefix}home`) as ScopeState["home"]) || "any", types: list(params.get(`${prefix}types`)),
-    minMin: num(params.get(`${prefix}min`)), maxMin: num(params.get(`${prefix}max`)),
-    overnightOnly: params.get(`${prefix}on`) === "1", lateOnly: params.get(`${prefix}ln`) === "1",
-    night: (NIGHT_LABELS.find(n => n[0] === params.get(`${prefix}night`))?.[0] ?? "") as NightLabel,
-  };
-}
-
-/** Write a scope into URL parameters under a prefix (null removes it). */
-export function scopeToParams(params: URLSearchParams, prefix: string, state: ScopeState | null): URLSearchParams {
-  const next = new URLSearchParams(params);
-  for (const key of [...next.keys()]) if (key.startsWith(prefix)) next.delete(key);
-  if (!state) return next;
-  const set = (k: string, v: string | number | null | undefined) => { if (v !== null && v !== undefined && v !== "") next.set(prefix + k, String(v)); };
-  set("start", state.start); set("end", state.end); set("bucket", state.bucket); set("hf", state.hourFrom); set("ht", state.hourTo);
-  set("wd", state.weekdays.join(",")); set("loc", state.locKeys.join(",")); set("home", state.home === "any" ? "" : state.home);
-  set("types", state.types.join(",")); set("min", state.minMin); set("max", state.maxMin);
-  if (state.near) set("near", `${state.near.lat},${state.near.lng},${state.near.miles},${encodeURIComponent(state.near.label)}`);
-  if (state.overnightOnly) set("on", "1"); if (state.lateOnly) set("ln", "1"); set("night", state.night);
-  return next;
 }
 
 /** One line describing a scope, for chart titles and comparisons. */

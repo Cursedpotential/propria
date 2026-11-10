@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 
 import { AppShell } from "@/app-shell";
+import { parseGeoSearch } from "@/app/unit-workspace/geo/geo-view-state";
 import { canonicalWorkflowHref } from "@/lib/workflow-links";
 import { MobileShell } from "@/components/mobile/mobile-shell";
 
@@ -117,6 +118,8 @@ const desktopTree = desktopRoute.addChildren([
 const unitWorkspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "workspace",
+  // Geo Data keeps its whole view in the URL; its keys are checked here and every other key passes through untouched.
+  validateSearch: parseGeoSearch,
   component: lazyRouteComponent(() => import("@/app/unit-workspace/page")),
 });
 const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute]);

@@ -1,0 +1,147 @@
+/** Geo Data view state, held in the URL by TanStack Router (the /workspace route validates it with parseGeoSearch).
+ * Everything that decides what the page shows is here: the scope (and the compare scope), the tab, the table under
+ * the map, the map layers, the noise switch and radius, the map style, playback, the selected record, the kinds shown
+ * in the events table, and the finding being followed. So a view is a link: the same URL gives the same page and the
+ * same report, and nothing about a view lives only in a component's memory.
+ * Inputs: the route's search. Output: useGeoView() returns the typed view and one `set(patch)` that writes the URL in a
+ * single navigation. Effects: navigation (replace) only.
+ * Byline: Claude Code · Fable 5.2 · 2026-11-10. Owner 15:39: "isn't this precisely what TanStack… is made for?"
+ */
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useCallback, useMemo } from "react";
+import type { Basemap, GeoLayers, GeoSelection } from "./geo-colors";
+import { NIGHT_LABELS, type NightLabel, type ScopeState } from "./geo-scope";
+
+export const GEO_TABS = [["map", "Map"], ["visits", "Visits"], ["places", "Places in scope"], ["overnights", "Overnights"], ["late", "Late night"],
+  ["charts", "Charts"], ["anomalies", "Anomalies"], ["locations", "All visited locations"], ["review", "Review"], ["dual", "Dual-device (DRAFT)"]] as const;
+export type GeoTab = (typeof GEO_TABS)[number][0];
+export const GEO_TABLES = [["visits", "Visits"], ["activities", "Activities"], ["paths", "Paths"], ["points", "Points"], ["events", "All events"]] as const;
+export type GeoTable = (typeof GEO_TABLES)[number][0];
+export const EVENT_KINDS = [["visit", "visits"], ["activity", "activities"], ["path", "paths"], ["gap", "gaps"]] as const;
+export type EventKind = (typeof EVENT_KINDS)[number][0];
+const BASEMAPS: Basemap[] = ["carto-dark", "carto-light", "osm", "esri-streets", "satellite"];
+const LAYER_KEYS = ["visits", "activities", "paths", "points", "homes", "heat"] as const;
+const DEFAULT_LAYERS: Array<keyof GeoLayers> = ["visits", "paths", "homes"];
+const SELECTION_KINDS = ["visit", "activity", "path", "point", "home", "location"] as const;
+
+/** A review finding being followed: what it is, and where "back" returns to. */
+export interface GeoFollow { title: string; backTab: GeoTab; backStart: string; backEnd: string }
+
+/** The whole view. */
+export interface GeoView {
+  scope: ScopeState | null; scopeB: ScopeState | null; tab: GeoTab; table: GeoTable; layers: GeoLayers; noise: boolean; radius: number;
+  basemap: Basemap; play: boolean; selection: GeoSelection; kinds: Record<EventKind, boolean>; follow: GeoFollow | null;
+}
+
+type Search = Record<string, unknown>;
+const text = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v : typeof v === "number" ? String(v) : undefined);
+const numberOf = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
+const flag = (v: unknown): boolean | undefined => (v === true || v === 1 || v === "1" || v === "true" ? true : v === false || v === 0 || v === "0" || v === "false" ? false : undefined);
+/** A list written as an array, or (older links) as comma-separated text. */
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String).filter(Boolean) : typeof v === "string" ? v.split(",").filter(Boolean) : typeof v === "number" ? [String(v)] : []);
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined => (allowed as readonly string[]).includes(String(v)) ? (v as T) : undefined;
+
+/** Read one scope ("g_" is scope A, "gb_" the compare scope) from the search; null when the link carries none. */
+export function scopeFromSearch(search: Search, prefix: string): ScopeState | null {
+  const start = text(search[`${prefix}start`]), end = text(search[`${prefix}end`]);
+  if (!start || !end) return null;
+  const rawNear = search[`${prefix}near`];
+  const parts = typeof rawNear === "string" ? rawNear.split(",") : null;
+  const near = rawNear && typeof rawNear === "object" && !Array.isArray(rawNear)
+    ? { lat: Number((rawNear as Search).lat), lng: Number((rawNear as Search).lng), miles: Number((rawNear as Search).miles), label: String((rawNear as Search).label ?? "") }
+    : parts && parts.length >= 3 ? { lat: Number(parts[0]), lng: Number(parts[1]), miles: Number(parts[2]), label: decodeURIComponent(parts.slice(3).join(",")) } : null;
+  return {
+    start, end, bucket: oneOf(search[`${prefix}bucket`], ["day", "week", "month", "year"] as const) ?? "month",
+    hourFrom: numberOf(search[`${prefix}hf`]) ?? null, hourTo: numberOf(search[`${prefix}ht`]) ?? null,
+    weekdays: list(search[`${prefix}wd`]), locKeys: list(search[`${prefix}loc`]),
+    near: near && [near.lat, near.lng, near.miles].every(Number.isFinite) ? near : null,
+    home: oneOf(search[`${prefix}home`], ["any", "only", "exclude"] as const) ?? "any", types: list(search[`${prefix}types`]),
+    minMin: numberOf(search[`${prefix}min`]) ?? null, maxMin: numberOf(search[`${prefix}max`]) ?? null,
+    overnightOnly: flag(search[`${prefix}on`]) === true, lateOnly: flag(search[`${prefix}ln`]) === true,
+    night: (oneOf(search[`${prefix}night`], NIGHT_LABELS.map(n => n[0])) ?? "") as NightLabel,
+  };
+}
+
+/** One scope as search keys; a default value is written as undefined so the link stays short. A null scope clears it. */
+export function scopeToSearch(prefix: string, s: ScopeState | null): Search {
+  const k = (name: string) => `${prefix}${name}`;
+  return {
+    [k("start")]: s?.start, [k("end")]: s?.end, [k("bucket")]: s && s.bucket !== "month" ? s.bucket : undefined,
+    [k("hf")]: s?.hourFrom ?? undefined, [k("ht")]: s?.hourTo ?? undefined,
+    [k("wd")]: s?.weekdays.length ? s.weekdays : undefined, [k("loc")]: s?.locKeys.length ? s.locKeys : undefined,
+    [k("near")]: s?.near ?? undefined, [k("home")]: s && s.home !== "any" ? s.home : undefined,
+    [k("types")]: s?.types.length ? s.types : undefined, [k("min")]: s?.minMin ?? undefined, [k("max")]: s?.maxMin ?? undefined,
+    [k("on")]: s?.overnightOnly ? true : undefined, [k("ln")]: s?.lateOnly ? true : undefined, [k("night")]: s?.night || undefined,
+  };
+}
+
+/** The route's validateSearch: every other key passes through untouched (other Workspace modules own them); the Geo
+ * Data keys are checked, and a value that is not allowed is dropped so the page falls back to its default. */
+export function parseGeoSearch(raw: Search): Search {
+  const out: Search = { ...raw };
+  const keep = (key: string, value: unknown) => { if (value === undefined) delete out[key]; else out[key] = value; };
+  keep("g_tab", oneOf(raw.g_tab, GEO_TABS.map(t => t[0])));
+  keep("g_table", oneOf(raw.g_table, GEO_TABLES.map(t => t[0])));
+  keep("g_map", oneOf(raw.g_map, BASEMAPS));
+  keep("g_radius", numberOf(raw.g_radius) === undefined ? undefined : Math.max(0, Math.min(500, numberOf(raw.g_radius) as number)));
+  keep("g_noise", flag(raw.g_noise));
+  keep("g_play", flag(raw.g_play));
+  if (raw.g_layers !== undefined) keep("g_layers", list(raw.g_layers).filter(l => (LAYER_KEYS as readonly string[]).includes(l)));
+  if (raw.g_kinds !== undefined) keep("g_kinds", list(raw.g_kinds).filter(l => EVENT_KINDS.some(e => e[0] === l)));
+  return out;
+}
+
+/** The typed view from a validated search. */
+export function viewFromSearch(search: Search): GeoView {
+  const layerList = search.g_layers === undefined ? DEFAULT_LAYERS : (list(search.g_layers) as Array<keyof GeoLayers>);
+  const kindList = search.g_kinds === undefined ? EVENT_KINDS.map(e => e[0]) : list(search.g_kinds);
+  const sel = text(search.g_sel);
+  const cut = sel ? sel.indexOf(":") : -1;
+  const selKind = sel && cut > 0 ? oneOf(sel.slice(0, cut), SELECTION_KINDS) : undefined;
+  const f = search.g_follow && typeof search.g_follow === "object" ? (search.g_follow as Search) : null;
+  return {
+    scope: scopeFromSearch(search, "g_"), scopeB: scopeFromSearch(search, "gb_"),
+    tab: oneOf(search.g_tab, GEO_TABS.map(t => t[0])) ?? "map", table: oneOf(search.g_table, GEO_TABLES.map(t => t[0])) ?? "visits",
+    layers: Object.fromEntries(LAYER_KEYS.map(key => [key, layerList.includes(key)])) as unknown as GeoLayers,
+    noise: flag(search.g_noise) ?? true, radius: numberOf(search.g_radius) ?? 150, basemap: oneOf(search.g_map, BASEMAPS) ?? "carto-dark",
+    play: flag(search.g_play) ?? false, selection: sel && selKind ? { kind: selKind, id: sel.slice(cut + 1) } : null,
+    kinds: Object.fromEntries(EVENT_KINDS.map(e => [e[0], kindList.includes(e[0])])) as Record<EventKind, boolean>,
+    follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, GEO_TABS.map(t => t[0])) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? "") } : null,
+  };
+}
+
+/** A partial view as search keys (defaults become undefined, which removes the key from the link). */
+export function viewToSearch(patch: Partial<GeoView>): Search {
+  const out: Search = {};
+  if ("scope" in patch) Object.assign(out, scopeToSearch("g_", patch.scope ?? null));
+  if ("scopeB" in patch) Object.assign(out, scopeToSearch("gb_", patch.scopeB ?? null));
+  if (patch.tab !== undefined) out.g_tab = patch.tab === "map" ? undefined : patch.tab;
+  if (patch.table !== undefined) out.g_table = patch.table === "visits" ? undefined : patch.table;
+  if (patch.layers !== undefined) {
+    const on = LAYER_KEYS.filter(key => patch.layers?.[key]);
+    out.g_layers = on.length === DEFAULT_LAYERS.length && DEFAULT_LAYERS.every(key => on.includes(key)) ? undefined : on;
+  }
+  if (patch.noise !== undefined) out.g_noise = patch.noise ? undefined : false;
+  if (patch.radius !== undefined) out.g_radius = patch.radius === 150 ? undefined : patch.radius;
+  if (patch.basemap !== undefined) out.g_map = patch.basemap === "carto-dark" ? undefined : patch.basemap;
+  if (patch.play !== undefined) out.g_play = patch.play ? true : undefined;
+  if ("selection" in patch) out.g_sel = patch.selection ? `${patch.selection.kind}:${patch.selection.id}` : undefined;
+  if (patch.kinds !== undefined) {
+    const on = EVENT_KINDS.map(e => e[0]).filter(kind => patch.kinds?.[kind]);
+    out.g_kinds = on.length === EVENT_KINDS.length ? undefined : on;
+  }
+  if ("follow" in patch) out.g_follow = patch.follow ?? undefined;
+  return out;
+}
+
+/** The view and its one writer. `set` takes any part of the view and writes it in a single navigation, so several
+ * changes made together (a scope, a tab and a selection) can never overwrite each other. */
+export function useGeoView(): { view: GeoView; set: (patch: Partial<GeoView>) => void } {
+  const search = useSearch({ strict: false }) as Search;
+  const navigate = useNavigate();
+  const view = useMemo(() => viewFromSearch(search), [search]);
+  const set = useCallback((patch: Partial<GeoView>) => {
+    void navigate({ to: ".", replace: true, search: ((previous: Search) => ({ ...previous, ...viewToSearch(patch) })) as never });
+  }, [navigate]);
+  return { view, set };
+}

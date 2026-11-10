@@ -6,8 +6,8 @@
  * Google Maps link opens a new tab.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10. Owner 09:58 / 10:04: configurable context for the map, tables and charts.
  */
-import { lazy, Suspense, useMemo, useState } from "react";
-import { useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
+import { lazy, Suspense, useMemo } from "react";
+import { useBrowserSearchParams } from "@/lib/router-compat";
 import {
   geoErrorText, useGeoEvents, useGeoHomes, useGeoLocationChoices, useGeoLocations, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
   type GeoActivity, type GeoEvent, type GeoGap, type GeoTwin, type GeoLocationStat, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
@@ -16,16 +16,14 @@ import { SummaryFields, SummaryState } from "../workspace-summary";
 import { GeoGrid, type GeoColumn } from "./geo-grid";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
 import { GeoScopeBar } from "./geo-scope-bar";
-import { defaultScope, describeScope, scopeFromParams, scopeToParams, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
+import { defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
+import { EVENT_KINDS, GEO_TABLES, GEO_TABS, useGeoView, type GeoView } from "./geo-view-state";
 import "./geo.css";
 
 const GeoMap = lazy(() => import("./geo-map").then(m => ({ default: m.GeoMap })));
 const GeoAnomalyCharts = lazy(() => import("./geo-anomaly-charts").then(m => ({ default: m.GeoAnomalyCharts })));
 const GeoScopeCharts = lazy(() => import("./geo-scope-charts").then(m => ({ default: m.GeoScopeCharts })));
 
-type Tab = "map" | "visits" | "places" | "overnights" | "late" | "locations" | "charts" | "anomalies" | "review" | "dual";
-const TABS: Array<[Tab, string]> = [["map", "Map"], ["visits", "Visits"], ["places", "Places in scope"], ["overnights", "Overnights"], ["late", "Late night"],
-  ["charts", "Charts"], ["anomalies", "Anomalies"], ["locations", "All visited locations"], ["review", "Review"], ["dual", "Dual-device (DRAFT)"]];
 const MAX_TRACK_DAYS = 92;
 
 const link = (label: string, href?: string | null) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{label}</a> : "—";
@@ -82,10 +80,6 @@ const eventColumns: GeoColumn<GeoEvent>[] = [
   { id: "pts", title: "Points", width: 70, value: e => e.points }, { id: "twins", title: "Twin points", width: 95, value: e => e.twin_points },
   { id: "flips", title: "Flip points", width: 90, value: e => e.flip_points }, { id: "noisep", title: "Noise points", width: 100, value: e => e.noise_points },
 ];
-type Detail = "visits" | "activities" | "paths" | "points" | "events";
-type EventKind = GeoEvent["kind"];
-const EVENT_KINDS: Array<[EventKind, string]> = [["visit", "visits"], ["activity", "activities"], ["path", "paths"], ["gap", "gaps"]];
-const DETAILS: Array<[Detail, string]> = [["visits", "Visits"], ["activities", "Activities"], ["paths", "Paths"], ["points", "Points"], ["events", "All events"]];
 
 type PlaceRow = { id: string; loc_key: string; visits: number; total_hm: string; overnights: number; late_nights: number; address?: string | null; google_place_name?: string | null; map_link?: string | null };
 const placeColumns: GeoColumn<PlaceRow>[] = [
@@ -150,19 +144,12 @@ function Inspector({ selection, visits, activities, paths, points }: { selection
   return <SummaryFields fields={[["Selected", selection.id]]} />;
 }
 
-/** The map tab: the scope's visits, plus paths and points when the window is short enough to draw them. */
-/** A finding being followed: the work surface opens on its day with the record selected and every event around it listed. */
-interface Follow { key: string; title: string; selection: GeoSelection; back: { tab: Tab; scope: ScopeState } }
-
-function MapTab({ sha, scope, rows, error, layers, setLayers, follow, onBack }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown; layers: GeoLayers;
-  setLayers: (update: (current: GeoLayers) => GeoLayers) => void; follow: Follow | null; onBack: () => void }) {
-  const [kinds, setKinds] = useState<Record<EventKind, boolean>>({ visit: true, activity: true, path: true, gap: true });
-  const [basemap, setBasemap] = useState<Basemap>("carto-dark");
-  const [playback, setPlayback] = useState(false);
-  const [selection, setSelection] = useState<GeoSelection>(follow?.selection ?? null);
-  const [hideNoise, setHideNoise] = useState(true);
-  const [radius, setRadius] = useState(150);
-  const [detail, setDetail] = useState<Detail>(follow ? "events" : "visits");
+/** The map tab: the scope's visits, plus paths and points when the window is short enough to draw them. Everything it
+ * shows comes from the view (the URL); it holds no state of its own. */
+function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown; view: GeoView;
+  set: (patch: Partial<GeoView>) => void; onBack: () => void }) {
+  const { layers, kinds, basemap, play: playback, selection, noise: hideNoise, radius, table: detail, follow } = view;
+  const setSelection = (next: GeoSelection) => set({ selection: next });
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
   const paths = useGeoWindow<GeoPath>(sha, "paths", from, to, 2000, short && (layers.paths || playback));
@@ -187,7 +174,7 @@ function MapTab({ sha, scope, rows, error, layers, setLayers, follow, onBack }: 
   const homes = useGeoHomes();
   const visits: GeoVisit[] = useMemo(() => rows.map(r => ({ ...r, level0: true, visit_probability: null, place_probability: null, google_address: null, radar_match: null, radar_request_m: null, radar_answer_m: null })), [rows]);
   const counts = (label: string, w?: GeoWindow<unknown>) => !short ? `${label}: off for windows over ${MAX_TRACK_DAYS} days` : w ? `${label}: ${w.rows.length.toLocaleString()}${w.truncated ? ` of ${w.total_in_window.toLocaleString()} (cut at ${w.limit})` : ""}` : `${label}: …`;
-  const toggle = (key: keyof GeoLayers) => setLayers(current => ({ ...current, [key]: !current[key] }));
+  const toggle = (key: keyof GeoLayers) => set({ layers: { ...layers, [key]: !layers[key] } });
   const readError = error || paths.error || points.error || homes.error || events.error || activities.error;
   const shownEvents = useMemo(() => (events.data ?? []).filter(e => kinds[e.kind]), [events.data, kinds]);
   return <div className="pw-geo-maptab">
@@ -197,12 +184,12 @@ function MapTab({ sha, scope, rows, error, layers, setLayers, follow, onBack }: 
       <div className="pw-geo-checkline">
         <label className="pw-geo-check"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label>
         <label className="pw-geo-check"><input type="checkbox" checked={layers.heat} onChange={() => toggle("heat")} />heatmap</label>
-        <label className="pw-geo-check" title="Hide GPS jitter: points within the radius of the place she is staying at, and exact copies"><input type="checkbox" checked={hideNoise} onChange={() => setHideNoise(!hideNoise)} />noise ({noiseCount.toLocaleString()})</label>
-        <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => setPlayback(!playback)} />play</label>
+        <label className="pw-geo-check" title="Hide GPS jitter: points within the radius of the place she is staying at, and exact copies"><input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />noise ({noiseCount.toLocaleString()})</label>
+        <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => set({ play: !playback })} />play</label>
       </div>
       <label className="pw-geo-radius" title="Noise radius in metres: a point this close to the place she is staying at is hidden as jitter (your setting is 150)">
-        <input type="number" min={0} max={500} step={10} value={radius} disabled={!hideNoise} aria-label="Noise radius in metres" onChange={e => setRadius(Math.max(0, Math.min(500, Number(e.target.value) || 0)))} />m</label>
-      <select aria-label="Map style" value={basemap} onChange={e => setBasemap(e.target.value as Basemap)}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select>
+        <input type="number" min={0} max={500} step={10} value={radius} disabled={!hideNoise} aria-label="Noise radius in metres" onChange={e => set({ radius: Math.max(0, Math.min(500, Number(e.target.value) || 0)) })} />m</label>
+      <select aria-label="Map style" value={basemap} onChange={e => set({ basemap: e.target.value as Basemap })}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select>
     </div>
     <p className="pw-geo-counts" role="status">Visits in scope: {rows.length.toLocaleString()} · {counts("Paths", paths.data)} · {layers.points || layers.heat ? counts("Points", points.data) : "Points: off"}</p>
     {readError ? <SummaryState title="Geo read failed" error>{geoErrorText(readError)}</SummaryState> : null}
@@ -221,7 +208,7 @@ function MapTab({ sha, scope, rows, error, layers, setLayers, follow, onBack }: 
       </aside>
     </div>
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Table under the map">
-      {DETAILS.map(([id, label]) => <button key={id} type="button" aria-pressed={detail === id} onClick={() => setDetail(id)}>{label}</button>)}
+      {GEO_TABLES.map(([id, label]) => <button key={id} type="button" aria-pressed={detail === id} onClick={() => set({ table: id })}>{label}</button>)}
     </div>
     {detail !== "visits" && !short ? <p className="pw-summary-description">Paths, points and the events table load for windows of {MAX_TRACK_DAYS} days or less.</p> : null}
     {detail === "visits" && <GeoGrid label="visits in scope" fileName={`visits-${scope.start}-${scope.end}.csv`} rows={rows} columns={visitColumns}
@@ -234,7 +221,7 @@ function MapTab({ sha, scope, rows, error, layers, setLayers, follow, onBack }: 
       selectedId={selection?.kind === "point" ? selection.id : null} onSelect={row => setSelection({ kind: "point", id: row.id })} />}
     {detail === "events" && short && <>
       <div className="pw-geo-controls" role="group" aria-label="Kinds of event shown">Show
-        {EVENT_KINDS.map(([kind, label]) => <label key={kind} className="pw-geo-check"><input type="checkbox" checked={kinds[kind]} onChange={() => setKinds(current => ({ ...current, [kind]: !current[kind] }))} />{label}</label>)}
+        {EVENT_KINDS.map(([kind, label]) => <label key={kind} className="pw-geo-check"><input type="checkbox" checked={kinds[kind]} onChange={() => set({ kinds: { ...kinds, [kind]: !kinds[kind] } })} />{label}</label>)}
       </div>
       <GeoGrid label="events in this window, in time order" fileName={`events-${scope.start}-${scope.end}.csv`} rows={shownEvents} columns={eventColumns} />
     </>}
@@ -244,23 +231,20 @@ function MapTab({ sha, scope, rows, error, layers, setLayers, follow, onBack }: 
 /** Expanded Geo Data module. */
 export function GeoModule() {
   const params = useBrowserSearchParams();
-  const navigate = useAppNavigate();
-  const pathname = useCurrentPath();
+  const { view, set } = useGeoView();
+  const { tab, layers, follow } = view;
   const sources = useGeoSources();
   const sha = params.get("geo_source") || sources.data?.[0]?.sha256 || "";
   const summary = useGeoSummary(sha);
   const choices = useGeoLocationChoices(sha);
   const homes = useGeoHomes();
-  const [tab, setTab] = useState<Tab>("map");
-  const [follow, setFollow] = useState<Follow | null>(null);
-  const [layers, setLayers] = useState<GeoLayers>({ visits: true, activities: false, paths: true, points: false, homes: true, heat: false });
   const layerChecks = tab === "map" ? <>{(["visits", "activities", "paths", "points"] as Array<keyof GeoLayers>).map(key =>
-    <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => setLayers(current => ({ ...current, [key]: !current[key] }))} />{key}</label>)}</> : null;
+    <label key={key} className="pw-geo-check"><input type="checkbox" checked={layers[key]} onChange={() => set({ layers: { ...layers, [key]: !layers[key] } })} />{key}</label>)}</> : null;
   const s = summary.data;
   const fallback = useMemo(() => s ? defaultScope(s.first_et, s.last_et) : null, [s]);
-  const scopeA = fallback ? scopeFromParams(params, "g_", fallback) ?? fallback : null;
-  const scopeB = fallback ? scopeFromParams(params, "gb_", fallback) : null;
-  const write = (prefix: string, next: ScopeState | null) => void navigate.replace(`${pathname}?${scopeToParams(params, prefix, next).toString()}`);
+  const scopeA = view.scope ?? fallback;
+  const scopeB = view.scopeB;
+  const write = (prefix: "g_" | "gb_", next: ScopeState | null) => set(prefix === "g_" ? { scope: next } : { scopeB: next });
   const placeNames = useMemo(() => new Map((choices.data ?? []).map(c => [c.loc_key, c.address ?? c.google_place_name ?? c.loc_key])), [choices.data]);
   const queryA = useGeoQuery(sha, scopeA ? toApiScope(scopeA) : null);
   const queryB = useGeoQuery(sha, scopeB && tab === "charts" ? toApiScope(scopeB, { limit: 1 }) : null);
@@ -301,10 +285,10 @@ export function GeoModule() {
     {scopeB && <GeoScopeBar label="Scope B (compared on the charts)" scope={scopeB} onChange={next => write("gb_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} />}
     {queryA.error ? <SummaryState title="Scope read failed" error>{geoErrorText(queryA.error)}</SummaryState> : null}
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Geo Data view">
-      {TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+      {GEO_TABS.map(([id, label]) => <button key={id} type="button" aria-pressed={tab === id} onClick={() => set({ tab: id })}>{label}</button>)}
     </div>
-    {tab === "map" && <MapTab key={follow?.key ?? "map"} sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} layers={layers} setLayers={setLayers} follow={follow}
-      onBack={() => { if (follow) { write("g_", follow.back.scope); setTab(follow.back.tab); } setFollow(null); }} />}
+    {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} view={view} set={set}
+      onBack={() => { if (follow) set({ scope: { ...scopeA, start: follow.backStart || scopeA.start, end: follow.backEnd || scopeA.end }, tab: follow.backTab, table: "visits", selection: null, follow: null }); }} />}
     {tab === "visits" && <GeoGrid label="visits in scope" fileName={`visits-${scopeA.start}-${scopeA.end}.csv`} rows={a?.rows ?? []} columns={visitColumns} height={620} />}
     {tab === "places" && <GeoGrid label="places in scope (top 50 by visits)" fileName={`places-${scopeA.start}-${scopeA.end}.csv`} rows={places} columns={placeColumns} height={620} />}
     {tab === "overnights" && (overnights.error ? <SummaryState title="Read failed" error>{geoErrorText(overnights.error)}</SummaryState>
@@ -326,11 +310,10 @@ export function GeoModule() {
       : <><p className="pw-summary-description">Click a finding to open that day on the map with the record selected and everything around it listed.</p>
       <GeoGrid label="open review findings" fileName="review.csv" rows={review.data ?? []} height={620}
         onSelect={r => {
-          setFollow({ key: r.id, title: `${r.rule.replaceAll("_", " ").toLowerCase()} · ${r.start_et} – ${r.end_et} ET`,
-            selection: r.path ? { kind: "path", id: r.path } : r.activity ? { kind: "activity", id: r.activity } : null, back: { tab: "review", scope: scopeA } });
-          setLayers(current => ({ ...current, paths: true, activities: true, points: true }));
-          write("g_", { ...scopeA, start: r.start_et.slice(0, 10), end: (r.end_et || r.start_et).slice(0, 10) });
-          setTab("map");
+          set({ follow: { title: `${r.rule.replaceAll("_", " ").toLowerCase()} · ${r.start_et} – ${r.end_et} ET`, backTab: "review", backStart: scopeA.start, backEnd: scopeA.end },
+            selection: r.path ? { kind: "path", id: r.path } : r.activity ? { kind: "activity", id: r.activity } : null,
+            layers: { ...layers, paths: true, activities: true, points: true },
+            scope: { ...scopeA, start: r.start_et.slice(0, 10), end: (r.end_et || r.start_et).slice(0, 10) }, tab: "map", table: "events" });
         }} columns={[
         { id: "rule", title: "Rule", width: 200, value: r => r.rule }, { id: "start", title: "Start (ET)", width: 160, value: r => r.start_et },
         { id: "end", title: "End (ET)", width: 160, value: r => r.end_et }, { id: "dur", title: "Duration", width: 90, value: r => r.duration_hm },
