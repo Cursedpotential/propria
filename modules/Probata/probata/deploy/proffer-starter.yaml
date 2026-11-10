@@ -47,8 +47,8 @@ services:
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
       AI_CONTEXT_ROOT: /data/proffer/derive-scratch/ai-content/context
       ANALYSIS_SURREAL_URL: http://100.91.190.107:8471
-      ANALYSIS_SURREAL_NAMESPACE: fct
-      ANALYSIS_SURREAL_DATABASE: analysis
+      ANALYSIS_SURREAL_NAMESPACE: propria
+      ANALYSIS_SURREAL_DATABASE: platform
       ANALYSIS_SURREAL_AUTH_LEVEL: database
       ANALYSIS_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password

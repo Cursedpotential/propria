@@ -136,8 +136,8 @@ services:
       ANALYSIS_GRAPH_ACCESS_POLICY_ID: ${ANALYSIS_GRAPH_ACCESS_POLICY_ID:?set}
       ANALYSIS_GRAPH_CREATED_BY_SERVICE: ${ANALYSIS_GRAPH_CREATED_BY_SERVICE:?set}
       ANALYSIS_SURREAL_URL: http://surreal-case:8000
-      ANALYSIS_SURREAL_NAMESPACE: fct
-      ANALYSIS_SURREAL_DATABASE: analysis
+      ANALYSIS_SURREAL_NAMESPACE: propria
+      ANALYSIS_SURREAL_DATABASE: platform
       ANALYSIS_SURREAL_AUTH_LEVEL: database
       ANALYSIS_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
@@ -219,8 +219,8 @@ services:
       #   chmod 0400        /data/probata/secrets/surreal-case/user /data/probata/secrets/surreal-case/password
       # Byline: Claude Code · Sonnet 5.5 · 2026-10-02
       SURREAL_CASE_URL: ${SURREAL_CASE_URL:-http://100.91.190.107:8471}
-      SURREAL_CASE_NAMESPACE: ${SURREAL_CASE_NAMESPACE:-fct}
-      SURREAL_CASE_DATABASE: ${SURREAL_CASE_DATABASE:-case}
+      SURREAL_CASE_NAMESPACE: ${SURREAL_CASE_NAMESPACE:-propria}
+      SURREAL_CASE_DATABASE: ${SURREAL_CASE_DATABASE:-platform}
       SURREAL_CASE_AUTH_LEVEL: database
       SURREAL_CASE_USER_FILE: /run/secrets/surreal-case-user
       SURREAL_CASE_PASSWORD_FILE: /run/secrets/surreal-case-password

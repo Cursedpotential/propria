@@ -33,10 +33,11 @@ const (
 	EnvCaseRef      = "SURREAL_CASE_STATUS_ID"
 )
 
-// Defaults: the toolkit's case database. The conv_ tables are new and separate.
+// Defaults: the platform's working database (owner layout 2026-11-09; fct is retired —
+// its login and namespace were removed from surreal-case on 2026-11-10).
 const (
-	DefaultNamespace = "fct"
-	DefaultDatabase  = "case"
+	DefaultNamespace = "propria"
+	DefaultDatabase  = "platform"
 	DefaultCaseRef   = "current"
 )
 
