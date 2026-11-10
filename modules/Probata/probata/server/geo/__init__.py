@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
 
 SHA = re.compile(r"^[0-9a-f]{64}$")
 MAX_LIMIT = 5000
@@ -132,6 +133,73 @@ def bounded(limit: int) -> int:
     return max(1, min(limit, MAX_LIMIT))
 
 
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+class GeoNear(BaseModel):
+    """A radius around a point: visits within `miles` of (lat, lng)."""
+
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    miles: float = Field(gt=0, le=500)
+
+
+class GeoScope(BaseModel):
+    """One scope for fn::geo_query: time window (UTC), Eastern arrival hours, weekdays, places, radius, home, types,
+    stay length, overnight or late-night only, chart bucket and row limit. Every field is optional."""
+
+    from_: datetime | None = Field(default=None, alias="from")
+    to: datetime | None = None
+    bucket: str = "month"
+    hour_from: float | None = Field(default=None, ge=0, le=24)
+    hour_to: float | None = Field(default=None, ge=0, le=24)
+    weekdays: list[str] = []
+    loc_keys: list[str] = Field(default=[], max_length=500)
+    near: GeoNear | None = None
+    home: str = "any"
+    types: list[str] = []
+    min_s: int | None = Field(default=None, ge=0)
+    max_s: int | None = Field(default=None, ge=0)
+    overnight_only: bool = False
+    late_only: bool = False
+    night_event_only: bool = False
+    late_start_only: bool = False
+    limit: int = Field(default=2000, ge=1, le=MAX_LIMIT)
+
+    @field_validator("bucket")
+    @classmethod
+    def _bucket(cls, value: str) -> str:
+        if value not in ("day", "week", "month", "year"):
+            raise ValueError("bucket must be day, week, month or year")
+        return value
+
+    @field_validator("home")
+    @classmethod
+    def _home(cls, value: str) -> str:
+        if value not in ("any", "only", "exclude"):
+            raise ValueError("home must be any, only or exclude")
+        return value
+
+    @field_validator("weekdays")
+    @classmethod
+    def _weekdays(cls, value: list[str]) -> list[str]:
+        bad = [day for day in value if day not in WEEKDAYS]
+        if bad:
+            raise ValueError(f"unknown weekdays: {bad}")
+        return value
+
+    def as_params(self) -> dict[str, Any]:
+        """The scope as SurrealDB parameters: unset fields left out, datetimes as UTC ISO text."""
+        data = self.model_dump(by_alias=True, exclude_none=True)
+        for key in ("from", "to"):
+            if key in data:
+                data[key] = plain(data[key])
+        return data
+
+
+GAP_KINDS = ("all", "moved", "same", "after_night_moved", "after_night_same")
+
+
 def register_geo(app: FastAPI) -> None:
     """Add the read-only /api/geo routes to the Platform API. Register before the Workbench SPA catch-all."""
 
@@ -222,7 +290,8 @@ def register_geo(app: FastAPI) -> None:
 
     @app.get("/api/geo/sources/{sha}/late-night", tags=["geo"])
     async def late_night(sha: str) -> Any:
-        """Visits and activities starting 23:00-04:59 Eastern, in time order, with addresses and links. Read-only."""
+        """Late-night visits and activities (20 min+ inside 00:00-04:00 Eastern), in time order, with addresses and
+        links. Read-only."""
         return await call(f"RETURN fn::geo_late_night({src});", {"sha": source_sha(sha)})
 
     @app.get("/api/geo/sources/{sha}/monthly", tags=["geo"])
@@ -246,3 +315,56 @@ def register_geo(app: FastAPI) -> None:
     async def dual_device(sha: str) -> Any:
         """DRAFT dual-device test counts (T1-T5). Candidate signals, not review findings. Read-only."""
         return await call(f"RETURN fn::geo_dd_summary({src});", {"sha": source_sha(sha)})
+
+    @app.post("/api/geo/sources/{sha}/query", tags=["geo"])
+    async def query(sha: str, scope: GeoScope) -> Any:
+        """Scoped visits for the scope bar: filters (time, Eastern arrival hours, weekdays, places, radius, home, Google
+        types, stay length, overnight or late-night only) and, within that scope, the rows, per-bucket series, calendar
+        days, weekday x hour grid, stay-length bins, arrival times and top places. One SurrealDB function
+        (fn::geo_query); read-only. Datetimes in the body are UTC; every time returned is Eastern."""
+        params = scope.as_params()
+        sql = f"RETURN fn::geo_query({src}, $scope);"
+        return await call(sql, {"sha": source_sha(sha), "scope": params})
+
+    @app.get("/api/geo/sources/{sha}/events", tags=["geo"])
+    async def events(
+        sha: str, start: datetime = Query(alias="from"), end: datetime = Query(alias="to"), limit: int = 5000
+    ) -> Any:
+        """Every event in [from, to) from the flat table geo_event, in time order: visits at every level, activities,
+        paths and data gaps, each with Eastern times, place, address, Google label, Maps links, home, night labels,
+        the next event and the gap to it, and twin/flip/noise point counts. Read-only."""
+        if end <= start:
+            raise HTTPException(400, "`to` must be after `from`")
+        return await call(
+            f"RETURN fn::geo_events({src}, <datetime> $from, <datetime> $to, $limit);",
+            {"sha": source_sha(sha), "from": plain(start), "to": plain(end), "limit": bounded(limit)},
+        )
+
+    @app.get("/api/geo/sources/{sha}/gaps", tags=["geo"])
+    async def gaps(sha: str, which: str = "all", limit: int = 2000) -> Any:
+        """Data gaps (no recorded data for at least geo_parameter gap_min_min) with both ends, distance, the next event
+        as a link, and night labels. which: all, moved, same, after_night_moved or after_night_same. Read-only."""
+        if which not in GAP_KINDS:
+            raise HTTPException(400, f"which must be one of {', '.join(GAP_KINDS)}")
+        return await call(
+            f"RETURN fn::geo_gaps({src}, $which, $limit);",
+            {"sha": source_sha(sha), "which": which, "limit": bounded(limit)},
+        )
+
+    @app.get("/api/geo/sources/{sha}/noise", tags=["geo"])
+    async def noise(sha: str) -> Any:
+        """Point counts per noise reason (duplicate, stationary jitter at a visit or a stay) plus twin and flip counts,
+        the two-phone signals that are never noise. Read-only."""
+        return await call(f"RETURN fn::geo_noise_summary({src});", {"sha": source_sha(sha)})
+
+    @app.get("/api/geo/sources/{sha}/twins", tags=["geo"])
+    async def twins(sha: str, limit: int = 2000) -> Any:
+        """Twin fixes (both phones on her: a near-copy of the previous fix in the same minute, a few metres apart) with
+        Eastern time, distance, address and Maps link. A dual-device signal, not noise. Read-only."""
+        return await call(f"RETURN fn::geo_twins({src}, $limit);", {"sha": source_sha(sha), "limit": bounded(limit)})
+
+    @app.get("/api/geo/sources/{sha}/location-choices", tags=["geo"])
+    async def location_choices(sha: str) -> Any:
+        """Every visited location for the scope bar's place picker: real address, Google name, visits, point, Maps link.
+        Read-only."""
+        return await call(f"RETURN fn::geo_location_choices({src});", {"sha": source_sha(sha)})

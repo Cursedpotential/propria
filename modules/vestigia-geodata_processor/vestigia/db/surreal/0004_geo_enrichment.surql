@@ -45,8 +45,8 @@ DEFINE TABLE IF NOT EXISTS geo_radar_cell SCHEMAFULL
 DEFINE FIELD IF NOT EXISTS of ON geo_radar_cell TYPE record<geo_radar>;
 
 DEFINE TABLE IF NOT EXISTS geo_home_base SCHEMAFULL COMMENT 'Home bases with date ranges (owner: the actual home bases)';
-DEFINE FIELD IF NOT EXISTS start_date  ON geo_home_base TYPE date;
-DEFINE FIELD IF NOT EXISTS end_date    ON geo_home_base TYPE option<date> COMMENT 'NONE = still current';
+DEFINE FIELD IF NOT EXISTS start_date  ON geo_home_base TYPE string COMMENT 'YYYY-MM-DD';
+DEFINE FIELD IF NOT EXISTS end_date    ON geo_home_base TYPE option<string> COMMENT 'YYYY-MM-DD; NONE = still current';
 DEFINE FIELD IF NOT EXISTS address     ON geo_home_base TYPE string;
 DEFINE FIELD IF NOT EXISTS city        ON geo_home_base TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS state       ON geo_home_base TYPE option<string>;
@@ -199,18 +199,25 @@ DEFINE TABLE IF NOT EXISTS geo_view_place_visits AS
     COMMENT 'Visits per Google place (level-0): count, total time, overnights, first and last seen';
 DEFINE TABLE IF NOT EXISTS geo_view_overnight_visit AS
     SELECT * FROM geo_visit_d WHERE level0 = true AND overnight = true
-    COMMENT 'Level-0 visits that touch the overnight window or cross local midnight';
+    COMMENT 'Level-0 overnight visits: present at 03:00 Eastern or 4 h+ inside 23:00-06:00';
 DEFINE TABLE IF NOT EXISTS geo_view_overnight_activity AS
     SELECT * FROM geo_activity_d WHERE overnight = true
-    COMMENT 'Activities that touch the overnight window or cross local midnight';
+    COMMENT 'Overnight activities: present at 03:00 Eastern or 4 h+ inside 23:00-06:00';
 DEFINE TABLE IF NOT EXISTS geo_view_late_night_visit AS
-    SELECT * FROM geo_visit_d WHERE level0 = true AND (hour_local >= 23 OR hour_local < 5)
-    COMMENT 'Level-0 visits starting 23:00-04:59 Eastern';
+    SELECT * FROM geo_visit_d WHERE level0 = true AND late_night = true
+    COMMENT 'Level-0 late-night visits: 20 min+ inside 00:00-04:00 Eastern';
 DEFINE TABLE IF NOT EXISTS geo_view_late_night_activity AS
-    SELECT * FROM geo_activity_d WHERE hour_local >= 23 OR hour_local < 5
-    COMMENT 'Activities starting 23:00-04:59 Eastern';
+    SELECT * FROM geo_activity_d WHERE late_night = true
+    COMMENT 'Late-night activities: 20 min+ inside 00:00-04:00 Eastern';
 
 -- ---------------------------------------------------------------- read functions
 -- fn::geo_unique_places, fn::geo_unique_cells, fn::geo_overnights and fn::geo_late_night live in 0007_geo_labels.surql
 -- (with addresses, place names, Google labels, Maps links and Eastern times). They were removed from this file on
 -- 2026-11-10 because re-applying it overwrote the newer versions.
+
+DEFINE TABLE IF NOT EXISTS geo_view_night_event_visit AS
+    SELECT * FROM geo_visit_d WHERE level0 = true AND night_event = true
+    COMMENT 'Level-0 night events: touch 22:00-07:00 Eastern or cross midnight (the old overnight rule)';
+DEFINE TABLE IF NOT EXISTS geo_view_late_start_visit AS
+    SELECT * FROM geo_visit_d WHERE level0 = true AND late_start = true
+    COMMENT 'Level-0 visits starting 23:00-04:59 Eastern (the old late-night rule)';

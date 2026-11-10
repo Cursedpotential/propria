@@ -48,9 +48,13 @@ DEFINE FIELD IF NOT EXISTS shortest_hm         ON geo_location_stats TYPE string
 DEFINE FIELD IF NOT EXISTS shortest_on         ON geo_location_stats TYPE option<string> COMMENT '(+) Eastern start of the shortest visit';
 DEFINE FIELD IF NOT EXISTS total_s             ON geo_location_stats TYPE int;
 DEFINE FIELD IF NOT EXISTS avg_s               ON geo_location_stats TYPE int;
-DEFINE FIELD IF NOT EXISTS overnights          ON geo_location_stats TYPE int COMMENT 'Visits touching 22:00-07:00 Eastern or crossing midnight';
+DEFINE FIELD OVERWRITE overnights          ON geo_location_stats TYPE int COMMENT 'Overnight visits: present at 03:00 Eastern or 4 h+ inside 23:00-06:00';
 DEFINE FIELD IF NOT EXISTS overnight_pct       ON geo_location_stats TYPE float;
-DEFINE FIELD IF NOT EXISTS late_nights         ON geo_location_stats TYPE int COMMENT 'Visits starting 23:00-04:59 Eastern';
+DEFINE FIELD OVERWRITE late_nights         ON geo_location_stats TYPE int COMMENT 'Late-night visits: 20 min+ inside 00:00-04:00 Eastern';
+DEFINE FIELD IF NOT EXISTS night_events        ON geo_location_stats TYPE option<int> COMMENT 'Night events: touch 22:00-07:00 or cross midnight (the old overnight)';
+DEFINE FIELD IF NOT EXISTS night_event_pct     ON geo_location_stats TYPE option<float>;
+DEFINE FIELD IF NOT EXISTS late_starts         ON geo_location_stats TYPE option<int> COMMENT 'Visits starting 23:00-04:59 (the old late night)';
+DEFINE FIELD IF NOT EXISTS late_start_pct      ON geo_location_stats TYPE option<float>;
 DEFINE FIELD IF NOT EXISTS late_night_pct      ON geo_location_stats TYPE float;
 DEFINE FIELD IF NOT EXISTS weekend_pct         ON geo_location_stats TYPE float COMMENT '(+) visits starting Saturday or Sunday';
 DEFINE FIELD IF NOT EXISTS at_home_pct         ON geo_location_stats TYPE float COMMENT '(+) visits within the at-home radius of the home in effect';
@@ -83,7 +87,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_location_stats($src: record<geo_source>)
     LET $dd = SELECT visit, count() AS n FROM fn::geo_dd_off_visit($src) GROUP BY visit;
     LET $groups = SELECT loc_key, count() AS visits, array::group(of) AS ids,
                          array::group(<string> date_local) AS dates, array::group(duration_s) AS durs,
-                         count(overnight = true) AS overnights, count(hour_local >= 23 OR hour_local < 5) AS lates,
+                         count(overnight = true) AS overnights, count(late_night = true) AS lates,
+                         count(night_event = true) AS night_events, count(late_start = true) AS late_starts,
                          count(weekday IN ['Saturday', 'Sunday']) AS weekend, count(at_home = true) AS at_home,
                          array::group(home_distance_mi) AS home_mi, array::group(hour_local) AS hours,
                          array::group(weekday) AS weekdays, array::group(of.semantic_type) AS types,
@@ -127,6 +132,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_location_stats($src: record<geo_source>)
             shortest_hm: fn::geo_hm(math::min($g.durs)), shortest_on: $vd[0].s,
             overnights: $g.overnights, overnight_pct: fn::geo_pct($g.overnights, $g.visits),
             late_nights: $g.lates, late_night_pct: fn::geo_pct($g.lates, $g.visits),
+            night_events: $g.night_events, night_event_pct: fn::geo_pct($g.night_events, $g.visits),
+            late_starts: $g.late_starts, late_start_pct: fn::geo_pct($g.late_starts, $g.visits),
             weekend_pct: fn::geo_pct($g.weekend, $g.visits), at_home_pct: fn::geo_pct($g.at_home, $g.visits),
             avg_home_mi: IF array::len($home) > 0 THEN math::fixed(math::mean($home), 1) ELSE NONE END,
             earliest_arrival: $arr[0], latest_arrival: $arr[array::len($arr) - 1],

@@ -21,7 +21,7 @@ DEFINE FIELD IF NOT EXISTS start_utc   ON geo_review TYPE datetime;
 DEFINE FIELD IF NOT EXISTS end_utc     ON geo_review TYPE datetime;
 DEFINE FIELD IF NOT EXISTS start_local ON geo_review TYPE timestamp VALUE fn::geo_local(start_utc);
 DEFINE FIELD IF NOT EXISTS end_local   ON geo_review TYPE timestamp VALUE fn::geo_local(end_utc);
-DEFINE FIELD IF NOT EXISTS date_local  ON geo_review TYPE date VALUE <date> fn::geo_local(start_utc);
+DEFINE FIELD IF NOT EXISTS date_local  ON geo_review TYPE string VALUE time::format(fn::geo_local(start_utc), '%Y-%m-%d') COMMENT 'Eastern calendar day YYYY-MM-DD';
 DEFINE FIELD IF NOT EXISTS duration_s  ON geo_review TYPE int VALUE time::unix(end_utc) - time::unix(start_utc);
 DEFINE FIELD IF NOT EXISTS duration_hm ON geo_review TYPE string VALUE fn::geo_hm(time::unix(end_utc) - time::unix(start_utc));
 DEFINE FIELD IF NOT EXISTS path        ON geo_review TYPE option<record<geo_path>>;
@@ -144,7 +144,7 @@ DEFINE TABLE IF NOT EXISTS geo_view_place AS
     COMMENT 'One row per place and semantic type: visit count, first and last seen (raw values only)';
 
 -- ---------------------------------------------------------------- read functions
-DEFINE FUNCTION OVERWRITE fn::geo_day($src: record<geo_source>, $date: date) {
+DEFINE FUNCTION OVERWRITE fn::geo_day($src: record<geo_source>, $date: string) {
     RETURN SELECT seq, meta::tb(in) AS kind,
                   type::record(string::concat(meta::tb(in), '_d'), record::id(in)) AS d,
                   in.semantic_type AS place_type, in.place_id AS place_id, in.activity_type AS activity_type,

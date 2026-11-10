@@ -112,7 +112,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_homes() {
 
 DEFINE FUNCTION OVERWRITE fn::geo_monthly($src: record<geo_source>) {
     LET $v = SELECT time::format(start_local, '%Y-%m') AS month, of.semantic_type AS type, overnight, at_home,
-                    (hour_local >= 23 OR hour_local < 5) AS late
+                    late_night AS late
              FROM geo_visit_d WHERE source = $src AND level0 = true;
     RETURN {
         visits_by_type: (SELECT month, type, count() AS n FROM $v GROUP BY month, type ORDER BY month),
@@ -122,7 +122,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_monthly($src: record<geo_source>) {
         points: (SELECT time::format(time_local, '%Y-%m') AS month, count() AS n FROM geo_point_d WHERE source = $src
                  GROUP BY month ORDER BY month)
     };
-} COMMENT 'Monthly series for the charts: visits by type, overnights at home vs away, late-night starts, GPS points';
+} COMMENT 'Monthly series for the charts: visits by type, overnights at home vs away, late nights, GPS points';
 
 DEFINE FUNCTION OVERWRITE fn::geo_hour_grid($src: record<geo_source>) {
     RETURN SELECT weekday, hour_local AS hour, count() AS n FROM geo_visit_d

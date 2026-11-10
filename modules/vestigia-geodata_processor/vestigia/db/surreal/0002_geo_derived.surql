@@ -37,11 +37,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_local($t: datetime) {
     RETURN <timestamp> (IF $t >= $dst_start AND $t < $dst_end THEN $t - 4h ELSE $t - 5h END);
 } COMMENT 'UTC datetime -> US Eastern local timestamp (DST: 2nd Sunday of March 2:00 to 1st Sunday of November 2:00, rule since 2007)';
 
-DEFINE FUNCTION OVERWRITE fn::geo_overnight($s: timestamp, $e: timestamp) {
-    LET $w = (SELECT VALUE value FROM ONLY geo_parameter:overnight_window);
-    RETURN time::format($s, '%H:%M') >= $w.start OR time::format($e, '%H:%M') < $w.end
-        OR <date> $e > <date> $s;
-} COMMENT 'True when a local span touches geo_parameter:overnight_window or crosses local midnight';
+-- The night labels (night_event, late_start, overnight, late_night) are computed by fn::geo_night_flags in
+-- 0012_geo_night_rules.surql (owner 2026-11-10); the old fn::geo_overnight became fn::geo_night_event there.
 
 -- ---------------------------------------------------------------- parameters
 DEFINE TABLE IF NOT EXISTS geo_parameter SCHEMAFULL COMMENT 'Named analysis parameters, judge-readable';
@@ -77,7 +74,7 @@ DEFINE FIELD IF NOT EXISTS duration_s  ON geo_visit_d TYPE int;
 DEFINE FIELD IF NOT EXISTS duration_hm ON geo_visit_d TYPE string VALUE fn::geo_hm(duration_s);
 DEFINE FIELD IF NOT EXISTS start_local ON geo_visit_d TYPE timestamp;
 DEFINE FIELD IF NOT EXISTS end_local   ON geo_visit_d TYPE timestamp;
-DEFINE FIELD IF NOT EXISTS date_local  ON geo_visit_d TYPE date;
+DEFINE FIELD IF NOT EXISTS date_local  ON geo_visit_d TYPE string COMMENT 'Eastern calendar day YYYY-MM-DD (text: a date type showed as the evening before in Studio)';
 DEFINE FIELD IF NOT EXISTS weekday     ON geo_visit_d TYPE string;
 DEFINE FIELD IF NOT EXISTS hour_local  ON geo_visit_d TYPE int;
 DEFINE FIELD IF NOT EXISTS overnight   ON geo_visit_d TYPE bool;
@@ -95,7 +92,7 @@ DEFINE FIELD IF NOT EXISTS distance_mi  ON geo_activity_d TYPE option<float>
     VALUE IF distance_m != NONE THEN math::fixed(distance_m / 1609.344, 1) ELSE NONE END;
 DEFINE FIELD IF NOT EXISTS start_local  ON geo_activity_d TYPE timestamp;
 DEFINE FIELD IF NOT EXISTS end_local    ON geo_activity_d TYPE timestamp;
-DEFINE FIELD IF NOT EXISTS date_local   ON geo_activity_d TYPE date;
+DEFINE FIELD IF NOT EXISTS date_local   ON geo_activity_d TYPE string COMMENT 'Eastern calendar day YYYY-MM-DD';
 DEFINE FIELD IF NOT EXISTS weekday      ON geo_activity_d TYPE string;
 DEFINE FIELD IF NOT EXISTS hour_local   ON geo_activity_d TYPE int;
 DEFINE FIELD IF NOT EXISTS overnight    ON geo_activity_d TYPE bool;
@@ -122,7 +119,7 @@ DEFINE FIELD IF NOT EXISTS alignment        ON geo_path_d TYPE option<string>
 DEFINE FIELD IF NOT EXISTS overlapping_activities ON geo_path_d TYPE option<int>;
 DEFINE FIELD IF NOT EXISTS start_local      ON geo_path_d TYPE timestamp;
 DEFINE FIELD IF NOT EXISTS end_local        ON geo_path_d TYPE timestamp;
-DEFINE FIELD IF NOT EXISTS date_local       ON geo_path_d TYPE date;
+DEFINE FIELD IF NOT EXISTS date_local       ON geo_path_d TYPE string COMMENT 'Eastern calendar day YYYY-MM-DD';
 DEFINE FIELD IF NOT EXISTS weekday          ON geo_path_d TYPE string;
 DEFINE FIELD IF NOT EXISTS hour_local       ON geo_path_d TYPE int;
 DEFINE FIELD IF NOT EXISTS overnight        ON geo_path_d TYPE bool;
@@ -211,9 +208,10 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_visits($src: record<geo_source>) {
         LET $e = fn::geo_local($v.end_utc);
         UPSERT type::record('geo_visit_d', record::id($v.id)) CONTENT {
             of: $v.id, source: $src, duration_s: time::unix($v.end_utc) - time::unix($v.start_utc),
-            start_local: $s, end_local: $e, date_local: <date> $s, weekday: time::format($s, '%A'),
-            hour_local: time::hour($s), overnight: fn::geo_overnight($s, $e), level0: ($v.hierarchy_level ?? 0) = 0
+            start_local: $s, end_local: $e, date_local: time::format($s, '%Y-%m-%d'), weekday: time::format($s, '%A'),
+            hour_local: time::hour($s), level0: ($v.hierarchy_level ?? 0) = 0
         };
+        UPDATE type::record('geo_visit_d', record::id($v.id)) MERGE fn::geo_night_flags($s, $e) RETURN NONE;
     };
     RETURN (SELECT count() AS n FROM geo_visit_d WHERE source = $src GROUP ALL)[0].n;
 } COMMENT 'Build geo_visit_d for one source';
@@ -228,10 +226,11 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_activities($src: record<geo_source>) {
         LET $n = (SELECT count() AS n FROM geo_point_t:[$sha, $f]..=[$sha, $t, 999999, 999999] GROUP ALL)[0].n ?? 0;
         UPSERT type::record('geo_activity_d', record::id($a.id)) CONTENT {
             of: $a.id, source: $src, duration_s: time::unix($a.end_utc) - time::unix($a.start_utc),
-            distance_m: $a.distance_meters, start_local: $s, end_local: $e, date_local: <date> $s,
-            weekday: time::format($s, '%A'), hour_local: time::hour($s), overnight: fn::geo_overnight($s, $e),
+            distance_m: $a.distance_meters, start_local: $s, end_local: $e, date_local: time::format($s, '%Y-%m-%d'),
+            weekday: time::format($s, '%A'), hour_local: time::hour($s),
             route_points: $n
         };
+        UPDATE type::record('geo_activity_d', record::id($a.id)) MERGE fn::geo_night_flags($s, $e) RETURN NONE;
     };
     RETURN (SELECT count() AS n FROM geo_activity_d WHERE source = $src GROUP ALL)[0].n;
 } COMMENT 'Build geo_activity_d for one source (route_points by a time-range read on geo_point_t)';
@@ -289,9 +288,10 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_paths($src: record<geo_source>) {
             path_time_source: IF array::len(array::distinct($times)) >= 2 THEN 'points_first_last' ELSE 'points_single' END,
             duration_s: time::unix($last) - time::unix($first), distance_m: $dist,
             activity: $cand.id ?? NONE, anchor: $anchor,
-            start_local: $s, end_local: $e, date_local: <date> $s, weekday: time::format($s, '%A'),
-            hour_local: time::hour($s), overnight: fn::geo_overnight($s, $e)
+            start_local: $s, end_local: $e, date_local: time::format($s, '%Y-%m-%d'), weekday: time::format($s, '%A'),
+            hour_local: time::hour($s)
         };
+        UPDATE type::record('geo_path_d', record::id($p.id)) MERGE fn::geo_night_flags($s, $e) RETURN NONE;
         CREATE type::record('geo_path_t', [$sha, $first, $p.seg]) CONTENT { of: $p.id, end_utc: $last };
     };
     RETURN (SELECT anchor, count() AS paths FROM geo_path_d WHERE source = $src GROUP BY anchor);

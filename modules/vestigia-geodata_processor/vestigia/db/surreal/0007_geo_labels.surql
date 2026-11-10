@@ -162,15 +162,15 @@ DEFINE FUNCTION OVERWRITE fn::geo_late_night($src: record<geo_source>) {
                         google_place_name: google_place_name, google_address: google_address,
                         google_place_url: google_place_url, map_link: map_link,
                         home_mi: home_distance_mi, at_home: at_home, record: of }
-         FROM geo_visit_d WHERE source = $src AND level0 = true AND (hour_local >= 23 OR hour_local < 5)),
+         FROM geo_visit_d WHERE source = $src AND level0 = true AND late_night = true),
         (SELECT VALUE { start_et: fn::geo_et(start_local), end_et: fn::geo_et(end_local), kind: 'activity', duration: duration_hm,
                         type: of.activity_type, miles: distance_mi,
                         address: start_address, place_name: start_place_name,
                         map_link: start_map_link, end_address: end_address, end_place_name: end_place_name,
                         end_map_link: end_map_link, record: of }
-         FROM geo_activity_d WHERE source = $src AND (hour_local >= 23 OR hour_local < 5))
+         FROM geo_activity_d WHERE source = $src AND late_night = true)
     ));
-} COMMENT 'Late-night visits and activities (starting 23:00-04:59 Eastern) in time order, with addresses and place names';
+} COMMENT 'Late-night visits and activities (20 min+ inside 00:00-04:00 Eastern) in time order, with addresses and place names';
 
 DEFINE FUNCTION OVERWRITE fn::geo_link($src: record<geo_source>) {
     RETURN { visits: fn::geo_link_visits($src), points: fn::geo_link_points($src), labels: fn::geo_label($src) };
