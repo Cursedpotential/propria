@@ -111,6 +111,26 @@ async def tree_endpoint(parent: str = Query("", max_length=4096), limit: int = Q
         raise HTTPException(error.status, error.message) from None
 
 
+@router.get("/copies")
+async def copies_endpoint(
+    sha1: str | None = Query(None, min_length=8, max_length=64),
+    md5: str | None = Query(None, min_length=8, max_length=64),
+    limit: int = Query(200, ge=1, le=1000),
+):
+    """Every recorded copy of one content, by hash, from the Unity file list (Find-7's inspector).
+
+    Inputs: sha1 and/or md5 (at least one). Output: rows in the one search shape. Side effects: a Delta scan
+    on B2. A missing hash never matches; rows with no hash are never grouped with anything.
+    """
+    if not sha1 and not md5:
+        raise HTTPException(422, "Pass sha1 or md5")
+    try:
+        rows = await search_core.copies(sha1=sha1, md5=md5, limit=limit)
+    except RuntimeError as error:
+        raise HTTPException(502, str(error)) from None
+    return {"items": rows, "count": len(rows)}
+
+
 # Old UI modes, mapped onto the Find-5 kinds while the Search screen is rebuilt (Find-7).
 _MODE_TO_KIND = {"filename_prefix": "names", "filename_substring": "names", "contents": "vectors", "hybrid": "both"}
 

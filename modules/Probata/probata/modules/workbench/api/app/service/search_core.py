@@ -212,6 +212,69 @@ def _name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
     return rows[:limit]
 
 
+def _copies_sync(sha1: str | None, md5: str | None, limit: int) -> list[dict[str, Any]]:
+    """Scan casevault.index.files for every copy carrying this hash and return rows in the one shape.
+
+    Inputs: a sha1 and/or md5 (at least one required) and a row cap. Output: one row per copy, same shape as
+    name-search rows. Side effects: a full read of the hash columns of the Delta table. A missing hash is never
+    treated as a match (rows with empty hashes are skipped). Raises RuntimeError naming the failing step.
+    """
+    label = "copies lookup"
+    if not sha1 and not md5:
+        raise RuntimeError(f"{label}: pass sha1 or md5")
+    unity = _required(settings.search_unity_url, label, "search_unity_url")
+    try:
+        from deltalake import DeltaTable  # lazy, as in _name_rows_sync
+        import pyarrow.compute as pc
+    except ImportError as error:
+        raise RuntimeError(f"{label}: deltalake and pyarrow are required ({error}); install them") from error
+    try:
+        reply = httpx.get(f"{unity}/tables/casevault.index.files", timeout=_TIMEOUT)
+        reply.raise_for_status()
+        location = reply.json()["storage_location"]
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        raise RuntimeError(f"{label}: Unity table casevault.index.files lookup failed at {unity}: {error}") from error
+    account, key = _b2_credentials()
+    options = {"AWS_ACCESS_KEY_ID": account, "AWS_SECRET_ACCESS_KEY": key,
+               "AWS_ENDPOINT_URL": _B2_ENDPOINT, "AWS_REGION": _B2_REGION}
+    columns = ["provider", "bucket", "key", "size", "sha1", "md5", "media_type"]
+    rows: list[dict[str, Any]] = []
+    try:
+        scanner = DeltaTable(location, storage_options=options).to_pyarrow_dataset().scanner(
+            columns=columns, batch_size=65536)
+        for batch in scanner.to_batches():
+            mask = None
+            if sha1:
+                mask = pc.equal(batch.column("sha1"), sha1)
+            if md5:
+                md5_mask = pc.equal(batch.column("md5"), md5)
+                mask = md5_mask if mask is None else pc.or_kleene(mask, md5_mask)
+            mask = pc.fill_null(mask, False)
+            if not pc.any(mask).as_py():
+                continue
+            for item in batch.filter(mask).to_pylist():
+                rows.append({"match": "name", "score": None,
+                             "path": f"{item['provider']}:{item['bucket']}/{item['key']}",
+                             "filename": posixpath.basename(item["key"] or ""),
+                             "sha1": item.get("sha1"), "md5": item.get("md5"), "size": item.get("size"),
+                             "media_type": item.get("media_type"), "source": item.get("provider")})
+            if len(rows) >= limit:
+                break
+    except Exception as error:
+        raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
+    return rows[:limit]
+
+
+async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+    """Return every recorded copy of one content (by sha1 and/or md5) from the Unity file list.
+
+    Inputs: at least one hash and a cap. Output: rows in the one search shape, score None. Side effects: one
+    Unity lookup and a Delta scan, run in a thread. Pick this over ``search`` when the inspector needs "every
+    copy of this file" rather than a name match.
+    """
+    return await asyncio.to_thread(_copies_sync, sha1, md5, limit)
+
+
 async def search(words: str, kind: str = "both", limit: int = 20) -> list[dict[str, Any]]:
     """Search the index for *words* by meaning, by file name, or both, and return one uniform list of rows.
 
