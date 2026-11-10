@@ -133,8 +133,14 @@ async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
 
 
 def _b2_credentials() -> tuple[str, str]:
-    """Return (account, key) from the b2 key file, which is either two ``account=``/``key=`` lines or an rclone ini."""
+    """Return (account, key) from the b2 key file: a JSON object, two ``account=``/``key=`` lines, or an rclone ini."""
     text = _read_secret(settings.search_b2_key_file, "names side", "search_b2_key_file")
+    if text.lstrip().startswith("{"):
+        try:
+            blob = json.loads(text)
+            return blob["access_key_id"], blob["secret_access_key"]
+        except (ValueError, KeyError) as error:
+            raise RuntimeError(f"names side: search_b2_key_file JSON lacks access_key_id/secret_access_key: {error}") from None
     section = text
     match = re.search(r"^\[b2\]\s*$(.*?)(?=^\[|\Z)", text, re.MULTILINE | re.DOTALL)
     if match:
