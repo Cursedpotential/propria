@@ -1,5 +1,7 @@
 """Only a container a person created is a container: detector output is a candidate and never listed (chunk C1).
 
+_Byline: Claude Code · Sonnet · 2026-11-09_
+
 Runs the real routes on the real embedded engine (skipped when the pinned native engine is not installed).
 The live proof against the Platform API is recorded in docs/receipts/2026-11-09-c1-created-containers-only.md.
 """

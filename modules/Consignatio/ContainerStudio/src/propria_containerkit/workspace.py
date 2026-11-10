@@ -722,7 +722,7 @@ class SurrealWorkspace:
         """List the containers a person created, never what a detector found.
 
         Input: a row limit. Output: the ``cs_container`` rows whose ``record_kind`` is ``working`` (the kind
-        ``MembershipStore.create`` writes), newest ID order. Detector rows (``save_report``) carry no
+        ``MembershipStore.create`` writes), ordered by container ID. Detector rows (``save_report``) carry no
         ``record_kind``, so they are candidates and never appear here. Read-only. Pick it for any screen or
         route that lists containers; ``list_containers`` still returns every row, for scans and tests.
         """

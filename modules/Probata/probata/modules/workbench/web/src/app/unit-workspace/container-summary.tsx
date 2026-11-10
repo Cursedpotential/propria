@@ -7,6 +7,7 @@
  * created containers only (chunk C1), Claude Code · Sonnet · 2026-11-09.
  */
 import type { ReactNode } from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Boxes, FileText, Layers3, TriangleAlert } from "lucide-react";
 import { AppLink } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -17,7 +18,7 @@ import { CreateContainer } from "./create-container";
 import { Pill, StatStrip, SummaryState, Thumbnails } from "./workspace-summary";
 
 const DASH = "—";
-const LIST_ROWS = 4;
+const LIST_ROWS = 2;
 
 function count(value: number | null | undefined): string { return value === undefined ? "…" : value === null ? DASH : value.toLocaleString(); }
 function readable(value: string | null | undefined): string { return value ? value.replaceAll("_", " ").replace(/^\w/, letter => letter.toUpperCase()) : DASH; }
@@ -41,9 +42,10 @@ function sourcesContainersHref(params: URLSearchParams, id?: string): string {
   return intakeWorkspaceHref(params, { view: "units", source_mode: "intake", studio_view: "containers", studio_container: id ?? null }, "/workspace");
 }
 
+type Listing = UseQueryResult<{ containers: StudioListedContainer[] }>;
+
 /** The created containers, newest first, each row binding the Workspace to that container; or the plain statement that there are none. */
-function CreatedContainers({ params }: { params: URLSearchParams }) {
-  const listing = useCreatedContainers();
+function CreatedContainers({ listing, params }: { listing: Listing; params: URLSearchParams }) {
   if (listing.isPending) return <SummaryState title="Reading containers…">Loading the containers you created from Container Studio.</SummaryState>;
   if (listing.isError) return <SummaryState title="Container list unavailable" error>{studioErrorText(listing.error)}</SummaryState>;
   const rows = [...listing.data.containers].sort((a: StudioListedContainer, b: StudioListedContainer) => (b.created_at || "").localeCompare(a.created_at || ""));
@@ -60,19 +62,22 @@ function CreatedContainers({ params }: { params: URLSearchParams }) {
       </li>)}
     </ul> : <p className="pw-summary-description">A container exists only when you create one. Name one below.</p>}
     {rows.length > LIST_ROWS && <AppLink className="pw-container-more" href={sourcesContainersHref(params)}>All {rows.length.toLocaleString()} containers in Sources</AppLink>}
-    <StatStrip label="Container inventory" cells={[
-      { icon: Boxes, value: count(rows.length), label: "Containers" },
-      { icon: FileText, value: count(totalFiles(rows)), label: "Files" },
-    ]} />
   </>;
 }
 
-/** Sources card with nothing selected: the B2 data and its search on top, then the created containers, then the place to create one. */
+/** Sources card with nothing selected: the B2 data and its search on top, then the created containers, then the place to create one,
+ * then the totals (last, so a short card clips the totals before it clips the form). */
 function SourcesHome({ params }: { params: URLSearchParams }) {
+  const listing = useCreatedContainers();
+  const containers = listing.data?.containers;
   return <div className="pw-summary pw-summary--sources">
     <B2Search />
-    <CreatedContainers params={params} />
+    <CreatedContainers listing={listing} params={params} />
     <CreateContainer />
+    {containers && <StatStrip label="Container inventory" cells={[
+      { icon: Boxes, value: count(containers.length), label: "Containers" },
+      { icon: FileText, value: count(totalFiles(containers)), label: "Files" },
+    ]} />}
   </div>;
 }
 
