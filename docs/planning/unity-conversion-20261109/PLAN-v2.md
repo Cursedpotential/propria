@@ -29,7 +29,7 @@
 | Locks | Nothing is permanently locked. Originals may be set read-only as a plain storage setting. No hard-coded move refusals. | 12:44, 12:46 |
 | Moves | Copy, verify, delete the original. No extra copies. | 10-31, 11-04 |
 | Consolidation | Target is each container's folder, `propria-containers/<ctr_id>/`, in the one external containers volume. Source is B2. Only usable, relevant data. | 10:56, 12:53 |
-| Search | **Pre-intake:** vector search plus filename search over all raw files, with no full-text and no derived works. **Platform (after intake):** full-text plus semantic over containers, packages, files and derived works; this is also how a container is found to act on. | 12:58–13:02 |
+| Search | **Pre-intake:** vector search plus filename search over all raw files, with no full-text and no derived works. **Platform (after intake):** hybrid, full-text plus semantic and whatever other search features are ultimately available, over containers, packages, files and derived works; this is also how a container is found to act on. | 12:58–13:02, 19:23 |
 | Derived works | In SurrealDB/SurrealFS, indexed, tagged with their container and package. | 12:40, 12:58 |
 | Embeddings | Reuse existing ones; never re-embed (standing rule). | 13:04 |
 | Superindex cleanup | Move existing vectors into SurrealDB in batches, freeing space as each batch lands. Clear all pre-intake parsed and full-text content, archiving it to B2 first. | 13:30–13:31 |
