@@ -16,7 +16,8 @@ from app.repo.intake_discovery import (
     units_for_roots,
     units_under_prefix,
 )
-from app.service.intake_discovery import capabilities, neighbors, search_index
+from app.service import search_core
+from app.service.intake_discovery import capabilities
 
 router = APIRouter(prefix="/api/intake/discovery", tags=["intake-discovery"])
 
@@ -110,25 +111,43 @@ async def tree_endpoint(parent: str = Query("", max_length=4096), limit: int = Q
         raise HTTPException(error.status, error.message) from None
 
 
+# Old UI modes, mapped onto the Find-5 kinds while the Search screen is rebuilt (Find-7).
+_MODE_TO_KIND = {"filename_prefix": "names", "filename_substring": "names", "contents": "vectors", "hybrid": "both"}
+
+
 @router.get("/search")
-async def search_endpoint(q: str = Query(..., min_length=1, max_length=4096), parent: str = Query("", max_length=4096), mode: Literal["filename_prefix", "filename_substring", "contents", "hybrid"] = "filename_substring", limit: int = Query(100, ge=1, le=100), cursor: str | None = Query(None, max_length=8192), atomic_unit: str | None = None, file_type: str | None = None):
-    try:
-        if not q.strip():
-            raise DiscoveryError("Enter a search term", 422)
-        if atomic_unit is not None or file_type is not None:
-            raise DiscoveryError("Atomic-unit and file-type filters are not supported by the connected index", 422)
-        if mode in {"filename_prefix", "filename_substring"}:
-            return await run_in_threadpool(catalog_page, parent=parent, query=q, limit=limit, cursor=cursor, mode=mode)
-        if parent or cursor:
-            raise DiscoveryError("Contents and hybrid index searches cannot apply folder filters or cursors", 422)
-        return await search_index(q, mode, limit)
-    except DiscoveryError as error:
-        raise HTTPException(error.status, error.message) from None
+async def search_endpoint(
+    q: str = Query(..., min_length=1, max_length=4096),
+    kind: Literal["vectors", "names", "both"] = "both",
+    mode: Literal["filename_prefix", "filename_substring", "contents", "hybrid"] | None = None,
+    parent: str = Query("", max_length=4096),
+    limit: int = Query(20, ge=1, le=100),
+    cursor: str | None = Query(None, max_length=8192),
+    atomic_unit: str | None = None,
+    file_type: str | None = None,
+):
+    """Search the index by meaning, by file name, or both (Find-6: the route calls Find-5).
 
-
-@router.get("/neighbors/{table}/{key}")
-async def neighbors_endpoint(table: str, key: str, limit: int = Query(50, ge=1, le=100)):
+    Inputs: the words, a kind (or a legacy ``mode``, mapped), and a per-side row cap. Output: rows in the one
+    Find-5 shape plus legacy aliases (``id``/``rel``/``name``) so the current screen keeps rendering. Side
+    effects: Find-5's calls (LiteLLM, SurrealDB, Unity, the Delta table on B2). No read of the Superindex
+    service, PostgreSQL ``si`` or Weaviate. Folder, cursor, unit and type filters are not supported yet.
+    """
+    if not q.strip():
+        raise HTTPException(422, "Enter a search term")
+    if atomic_unit is not None or file_type is not None:
+        raise HTTPException(422, "Atomic-unit and file-type filters are not supported yet")
+    if parent or cursor:
+        raise HTTPException(422, "Folder filters and cursors are not supported yet; grep mode will scope by folder")
+    if mode is not None:
+        kind = _MODE_TO_KIND[mode]
     try:
-        return await neighbors(table, key, limit)
-    except DiscoveryError as error:
-        raise HTTPException(error.status, error.message) from None
+        rows = await search_core.search(q, kind, limit)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    except RuntimeError as error:
+        raise HTTPException(502, str(error)) from None
+    items = [{**row, "id": row["path"], "rel": row["path"], "name": row["filename"],
+              "kind": "content_hit" if row["match"] == "vector" else "file", "source_ref": None} for row in rows]
+    return {"backend": "find5_search", "items": items, "coverage": "unknown", "complete": False,
+            "has_more": False, "next_cursor": None, "query_scope": {"kind": kind, "query": q, "parent": None}}

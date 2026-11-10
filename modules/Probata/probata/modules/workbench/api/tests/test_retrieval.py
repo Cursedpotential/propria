@@ -118,18 +118,11 @@ def test_ai_navigation_never_guesses_a_missing_or_invalid_workflow(workflow):
     assert result["items"][0]["navigation"] == {"status": "unresolved", "sources": []}
 
 
-def test_relationships_preserves_snapshot_ambiguity(client, monkeypatch):
-    """The browser receives every verified snapshot; the bridge never picks a latest one."""
-    seen = []
-    result = {"source_id": "synthetic-source", "document_id": "synthetic-document",
-              "ambiguous": True, "overflow": False, "matches": [{"record_id": "occurrence:a"}, {"record_id": "occurrence:b"}]}
-    async def read(path, payload):
-        seen.append((path, payload))
-        return result
-    monkeypatch.setattr(service, "_upstream", read)
+def test_relationships_reports_removed_graph_bridge(client):
+    """The pre-intake graph bridge retired with the Superindex service (Find-6): the route answers 410, not a scan."""
     response = client.post("/api/retrieval/relationships", json={"source_id": "synthetic-source", "document_id": "synthetic-document"})
-    assert response.status_code == 200 and response.json() == result
-    assert seen == [("/filesystem/graph/resolve", {"source_id": "synthetic-source", "document_id": "synthetic-document"})]
+    assert response.status_code == 410
+    assert "Find-6" in response.json()["detail"]
 
 
 def test_relationships_rejects_caller_query_and_endpoint(client, monkeypatch):

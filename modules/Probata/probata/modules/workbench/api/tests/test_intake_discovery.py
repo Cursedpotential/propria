@@ -48,40 +48,33 @@ def test_unsupported_filters_do_not_query_unscoped_backend(client):
         assert client.get("/api/intake/discovery/search", params=params).status_code == 422
 
 
-@pytest.mark.asyncio
-async def test_index_uses_intake_filesystem_endpoint_preserves_coverage(monkeypatch):
+def test_search_calls_find5_and_maps_legacy_modes(client, monkeypatch):
+    """The route hands the words to search_core (Find-6) and keeps the legacy aliases on each row."""
+    from app.runtime import intake_discovery as runtime
     calls = []
-    async def upstream(path, payload):
-        calls.append((path, payload))
-        return {"collection": "IntakeCorpus", "hits": [{"object_id": "one", "source_path": "a.zip/chat.json", "filename": "chat.json", "source_id": "s", "document_id": "d", "chunk_id": "c", "text": "excerpt", "score": 1}]}
-    monkeypatch.setattr(service, "_upstream", upstream)
-    result = await service.search_index("term", "contents", 10)
-    assert calls == [("/filesystem/search", {"query": "term", "mode": "keyword", "limit": 10})]
-    assert result["coverage"] == "unknown" and not result["complete"]
-    assert result["items"][0]["source_ref"] is None
+    async def fake_search(words, kind, limit):
+        calls.append((words, kind, limit))
+        return [{"match": "name", "score": None, "path": "r2:b/k/f.xml", "filename": "f.xml",
+                 "sha1": None, "size": 3, "media_type": "application/xml", "source": "r2"}]
+    monkeypatch.setattr(runtime.search_core, "search", fake_search)
+    response = client.get("/api/intake/discovery/search", params={"q": "f.xml", "mode": "filename_substring"})
+    assert response.status_code == 200
+    assert calls == [("f.xml", "names", 20)]
+    item = response.json()["items"][0]
+    assert item["id"] == item["rel"] == "r2:b/k/f.xml" and item["name"] == "f.xml" and item["kind"] == "file"
+    assert response.json()["backend"] == "find5_search"
+    response = client.get("/api/intake/discovery/search", params={"q": "x", "mode": "contents", "limit": 5})
+    assert calls[-1] == ("x", "vectors", 5)
 
 
-@pytest.mark.asyncio
-async def test_index_preserves_distinct_source_locators_without_inventing_ingest_refs(monkeypatch):
-    """Keep distinct source occurrences even when their retrieved text is identical."""
-    async def upstream(path, payload):
-        return {"collection": "IntakeCorpus", "hits": [
-            {"object_id": suffix, "source_path": "export/chat.json",
-             "filename": "chat.json", "source_id": "source-" + suffix,
-             "document_id": "document-" + suffix, "chunk_id": "chunk-" + suffix,
-             "text": "same excerpt", "score": 1,
-             "vault_key": "originals/" + suffix + "/chat.json",
-             "resolution": resolution}
-            for suffix, resolution in (("one", "resolved"), ("two", "unresolved"))
-        ]}
-    monkeypatch.setattr(service, "_upstream", upstream)
-    result = await service.search_index("term", "hybrid", 10)
-    assert result["collection"] == "IntakeCorpus"
-    assert [item["vault_key"] for item in result["items"]] == [
-        "originals/one/chat.json", "originals/two/chat.json"]
-    assert [item["resolution"] for item in result["items"]] == ["resolved", "unresolved"]
-    assert [item["source_id"] for item in result["items"]] == ["source-one", "source-two"]
-    assert all(item["source_ref"] is None for item in result["items"])
+def test_search_surfaces_find5_failures_as_gateway_errors(client, monkeypatch):
+    from app.runtime import intake_discovery as runtime
+    async def broken(words, kind, limit):
+        raise RuntimeError("vectors side: LiteLLM embeddings unreachable")
+    monkeypatch.setattr(runtime.search_core, "search", broken)
+    response = client.get("/api/intake/discovery/search", params={"q": "term", "kind": "vectors"})
+    assert response.status_code == 502
+    assert "vectors side" in response.json()["detail"]
 
 
 def test_atomic_members_are_historical_not_ingest_refs(monkeypatch):
@@ -193,7 +186,6 @@ def test_invalid_cursor_is_client_error(client, cursor):
 
 def test_configured_but_inaccessible_catalog_is_not_ready(monkeypatch):
     monkeypatch.setattr(service, "configured", lambda: True)
-    monkeypatch.setattr(service, "index_url", lambda: "")
     def fail(*args):
         raise repo.DiscoveryError("unavailable")
     monkeypatch.setattr(service, "_query", fail)

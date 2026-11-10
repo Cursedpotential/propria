@@ -17,6 +17,9 @@ httpx>=0.27.0
 PyJWT[crypto]>=2.10,<3
 psycopg[binary]>=3.2,<4
 duckdb==2.0.0
+# Find-6: the names side of search reads the Unity file list, a Delta table on B2.
+# 0.22.3 is the newest deltalake that writes AND reads on B2 (see docs/receipts/2026-11-09-delta-on-b2-test.md).
+deltalake==0.22.3
 pytz==2026.3.post1
 
 # Dev / quality

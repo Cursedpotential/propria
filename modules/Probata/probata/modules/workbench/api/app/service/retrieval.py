@@ -11,8 +11,8 @@ import re
 from app.repo.spine_client import spine_json
 from app.repo.object_store_client import validate_source_key
 from app.types.source_roots import configured_source_roots
+from app.repo.intake_discovery import DiscoveryError
 from app.service import imported
-from app.service.intake_discovery import _upstream
 from app.types.retrieval import GraphResolveRequest, SearchRequest
 
 
@@ -114,13 +114,14 @@ def capabilities() -> dict:
 
 
 async def resolve_graph(payload: GraphResolveRequest) -> dict:
-    """Resolve a search hit to verified completed Intake graph snapshots.
+    """Report that the pre-intake graph bridge is gone (Find-6 removed the Superindex/Weaviate path).
 
-    Input is exact source identity; output retains all matches and ambiguity.
-    Makes one read-only upstream POST. Use before following graph relationships;
-    neither the browser nor this bridge selects a latest snapshot implicitly.
+    Input is the old graph-resolve request; output never arrives — this raises a DiscoveryError (410) that
+    says what replaced the bridge. Effects: none. The graph of the pre-intake filesystem retired with the
+    Superindex service; discovery search is `/api/intake/discovery/search` over Find-5.
     """
-    return await _upstream("/filesystem/graph/resolve", payload.model_dump(exclude_none=True))
+    raise DiscoveryError("The pre-intake graph bridge was removed with the Superindex service (Find-6); "
+                         "use /api/intake/discovery/search", 410)
 
 
 def _attach_file_locations(result: dict) -> dict:
