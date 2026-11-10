@@ -4,6 +4,14 @@
 
 Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it to [COMPLETED-TODO.md](COMPLETED-TODO.md) with its date and proof in the same turn; never tick it and leave it here. What happened and why goes in [LOG.md](LOG.md). Each item names the log section it came from.
 
+## Refactor queue (owner, 2026-11-10 16:17–16:19)
+
+- [ ] **Geo presentation belongs to Vestigia's Next.js app (owner, 2026-11-10 16:56).** "The geo app is much further along, much more functional, much nicer, much more complete… so we won't be doing a whole lot of changing to [it]." It runs as its own surface beside the Workbench; the Workbench does not rebuild geo screens. Reconcile the Workbench's new Geo Data card (geo-map.tsx + maplibre, `/api/geo`, added 2026-11-10 by a concurrent session) against this ruling — at most a link/embed, not a parallel build. _(from: owner chat 2026-11-10)_
+
+- [ ] **SurrealDB namespace re-layout + Brain promotion (owner: "put that on a list to refactor").** New `tooling` namespace takes Docstore (`probata.docs`, 33 tables/76,485 rows) and agent memory (`probata_memory.memory`, 5/80); the Brain databases (`analysis.brain_system`, `analysis.brain_tenant_propria`) move into the freed `probata` namespace — "that's where it lives. That's its task." The Brain itself gets renamed and moved to a more top-level home in the monorepo ("it needs to be more top level anyways"). Method per standing rules: B2 export verified first, one writer per store (stop Docstore / tool-runtime during their windows), repoint envs, live-verify, then drop old copies. Plan as proposed and acknowledged in chat 2026-11-10 16:16–16:17. _(from: owner chat 2026-11-10)_
+
+- [ ] **Docstore adopts the container document model and exposes docs over SurrealFS (owner, 2026-11-10 16:18).** Today Docstore has its own hand-grown schema and no SurrealFS projection. Align its documents to the CONTAINER-MODEL.md shapes and project them through SurrealFS so local filesystem-capable tools navigate project docs the same way DB-capable tools do. Owner: read the SurrealDB/SurrealFS documentation first and design from it. _(from: owner chat 2026-11-10)_
+
 ## Priority — Unity conversion plan v2 (2026-11-09)
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09. Order follows `../../../docs/planning/unity-conversion-20261109/PLAN-v2.md`; the plan holds the work packages, these are the existing open items that fall under them. Triage: `../../../docs/receipts/2026-11-09-urgent-todo-triage.md`._
