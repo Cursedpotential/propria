@@ -163,7 +163,10 @@ services:
       SEARCH_SURREAL_URL: ${SEARCH_SURREAL_URL:-http://100.91.190.107:8471}
       SEARCH_SURREAL_NS: propria
       SEARCH_SURREAL_DB: index
-      SEARCH_SURREAL_USER: fct
+      # The fct root login was removed from surreal-case on 2026-11-10 (Matt: "fct … period");
+      # propria_admin replaces it. The container's own SURREAL_USER env still says fct but is
+      # inert (bootstrap credentials apply only to an empty datastore).
+      SEARCH_SURREAL_USER: propria_admin
       SEARCH_SURREAL_PASS_FILE: /run/secrets/search-surreal-pass
       SEARCH_UNITY_URL: http://100.91.190.107:8078/api/2.1/unity-catalog
       SEARCH_B2_KEY_FILE: /run/secrets/casebible-b2.json
