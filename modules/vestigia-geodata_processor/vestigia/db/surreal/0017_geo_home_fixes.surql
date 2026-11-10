@@ -28,15 +28,18 @@ DEFINE FUNCTION OVERWRITE fn::geo_home_on($day: string) {
 } COMMENT 'The home base in effect on an Eastern day (YYYY-MM-DD): the dated one, else the default home, with defaulted = true';
 
 DEFINE FUNCTION OVERWRITE fn::geo_apply_home($src: record<geo_source>) {
-    FOR $day IN (SELECT VALUE date_local FROM geo_visit_d WHERE source = $src GROUP BY date_local) {
-        LET $h = fn::geo_home_on($day);
-        LET $p = $h.home.address_location ?? $h.home.location;
-        UPDATE geo_visit_d SET home = $h.home, home_defaulted = $h.defaulted,
-            home_distance_m = IF $p != NONE THEN math::fixed(geo::distance(of.location, $p), 1) ELSE NONE END,
-            at_home = IF $p != NONE THEN fn::geo_same_place(of.location, $p) ELSE NONE END
-            WHERE source = $src AND date_local = $day RETURN NONE;
+    -- Set-based: one UPDATE for the default, one per dated home, one for the distances (a per-day loop in one
+    -- transaction ran past five minutes on 2026-11-10).
+    LET $default = (SELECT VALUE value FROM ONLY geo_parameter:home_default);
+    UPDATE geo_visit_d SET home = $default, home_defaulted = true WHERE source = $src RETURN NONE;
+    FOR $h IN (SELECT id, start_date, end_date FROM geo_home_base ORDER BY start_date) {
+        UPDATE geo_visit_d SET home = $h.id, home_defaulted = false
+            WHERE source = $src AND date_local >= $h.start_date AND ($h.end_date = NONE OR date_local <= $h.end_date) RETURN NONE;
     };
-    UPDATE geo_visit_d SET home_distance_mi = IF home_distance_m != NONE THEN math::fixed(home_distance_m / 1609.344, 2) ELSE NONE END WHERE source = $src RETURN NONE;
+    UPDATE geo_visit_d SET
+        home_distance_m = math::fixed(geo::distance(of.location, home.address_location ?? home.location), 1),
+        at_home = fn::geo_same_place(of.location, home.address_location ?? home.location)
+        WHERE source = $src AND home != NONE RETURN NONE;
     RETURN (SELECT count(at_home = true) AS at_home, count(at_home = false) AS away, count(home = NONE) AS no_home, count(home_defaulted = true) AS on_default_home
             FROM geo_visit_d WHERE source = $src AND level0 = true GROUP ALL)[0];
 } COMMENT 'Recompute home, distance and at_home on every visit of a source (dated home, else the default); then run fn::geo_apply_night_rules';
