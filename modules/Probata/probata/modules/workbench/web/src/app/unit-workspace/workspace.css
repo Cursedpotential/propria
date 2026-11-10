@@ -3,28 +3,8 @@
 /* Workspace-system 1.0.1 (2026-11-05, Claude Code · Fable 5.1). The approved reference image governs every
    surface, proportion and component below; domain content comes from current read-only APIs. */
 .pw-shell {
-  --font-inter: var(--pw-font-ui);
-  --font-geist-mono: var(--pw-font-mono);
   --pw-blue: var(--pw-color-accent);
   --pw-border: var(--pw-color-border-subtle);
-  --background: var(--pw-color-canvas);
-  --foreground: var(--pw-color-text-primary);
-  --card: var(--pw-color-surface);
-  --card-foreground: var(--pw-color-text-primary);
-  --popover: var(--pw-color-surface-raised);
-  --popover-foreground: var(--pw-color-text-primary);
-  --primary: var(--pw-color-accent);
-  --primary-foreground: var(--pw-color-on-accent);
-  --secondary: var(--pw-color-surface-raised);
-  --secondary-foreground: var(--pw-color-text-secondary);
-  --muted: var(--pw-color-surface-raised);
-  --muted-foreground: var(--pw-color-text-muted);
-  --accent: var(--pw-color-surface-selected);
-  --accent-foreground: var(--pw-color-text-primary);
-  --destructive: var(--pw-color-danger);
-  --border: var(--pw-color-border-subtle);
-  --input: var(--pw-color-border-control);
-  --ring: var(--pw-color-accent);
   --ctl: var(--pw-color-border-control);
   --pw-focus-scroll-margin: calc(var(--pw-layout-topbar) + 22px);
   display: grid;

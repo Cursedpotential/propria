@@ -4,6 +4,11 @@
 @import "shadcn/tailwind.css";
 @import "./unit-workspace/workspace-tokens.css";
 
+/* Donor `upstream/` folders hold verbatim third-party source kept as provenance; they are not
+   built, so their class names (including other design systems' tokens) must not generate CSS. */
+@source not "../donors/**/upstream";
+@source not "../platform-ui/donors/**/upstream";
+
 /* Tailwind names for the approved workspace tokens (docs/design/workspace-system/tokens.css).
    These are aliases only: every value comes from --pw-*, set on <html class="propria-workspace-v1">. */
 @theme inline {
