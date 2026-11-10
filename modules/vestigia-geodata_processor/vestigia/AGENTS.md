@@ -16,12 +16,13 @@ New worktrees go under `Propria/_worktrees/`.
 
 - **Plan:** `docs/plans/2026-10-02-continuation-plan.md` (phases, open owner decisions V-1…V-8).
 - **Decisions:** `docs/adr/README.md`.
-- **Database:** `traceiq` on `probata-db` (ovh-files `100.91.190.107:5432`). Shape in
-  `docs/SCHEMA.md`; executable history in `db/migrations/` and `db/transformations/`.
-- **Owner direction 2026-10-02:** PostgreSQL is the source-of-truth data holder only; all analysis
-  moves to SurrealDB on a mirror, once the data is right (see the plan).
-- **Credentials:** never in tracked files. Ops scripts read `TRACEIQ_DSN_KV` (via `ops/db_env.py`),
-  the UI reads `TRACEIQ_DSN`; values in `~/.secrets/traceiq-db.env`, names in `.env.example`.
+- **Database: SurrealDB only.** Geo data lives in surreal-analysis, NS `analysis`, DB `geo` (details
+  under Ops below). PostgreSQL holds no geo data (owner, 2026-11-10: "We don't use PG anymore. Not for
+  that type of data"; PostgreSQL is process journaling only, root `AGENTS.md`). The old PostgreSQL
+  `traceiq` database, `docs/SCHEMA.md`, `db/migrations/`, `db/transformations/`, `TRACEIQ_DSN*` and the
+  Next.js `ui/` that reads it (`ui/src/lib/db.ts`) are the retired PostgreSQL path, kept as reference.
+  _Claude Code · Opus 5.5 · 2026-11-10_
+- **Credentials:** never in tracked files. Geo store: `~/.secrets/vestigia-surreal.env`, user `vestigia_geo`.
 - **Ops:** `ops/` (ingest, validation, providers); validation reports `docs/VALIDATION_REPORT*.md`
   and `ops/*REPORT.md`. `ops/explode_timeline_duckdb.py` (+ `.sql`) is the database-free DuckDB
   explode of a Timeline export into visits / activities / timeline_paths / points / exceptions
