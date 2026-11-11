@@ -118,6 +118,8 @@ services:
       # vault/v1 is the host's read-only rclone mount (deploy/vault-v1-mount.yaml); rslave
       # lets the container see it after a remount. Passwords are read from files, never env.
       - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
+      # consignatio/casevault, read-only, from the same mount app (vault-v1-mount.yaml); scan root "casevault".
+      - /mnt/b2-casevault:/mnt/b2-casevault:rslave
       - /data/probata/secrets/container-studio/password:/run/secrets/container-studio-password:ro
       - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
       # platform_runtime login (the same file proffer-worker mounts): the unit purge receipt
@@ -286,7 +288,7 @@ services:
       # PROPRIA_CONTEXT_SURREAL_* values come from the Coolify env.
       CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
       PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*"}'
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/mnt/b2-vault-v1/*","casevault":"/mnt/b2-casevault/*"}'
       CS_SUPERINDEX_DSN_FILE: /run/secrets/si-reader-dsn
       # Unity Catalog on ovh-files. Fixed here, not taken from the Coolify env, which still held the
       # retired trial address (100.84.202.29:18880) on 2026-11-09; no trial hosts (owner, 2026-11-09).

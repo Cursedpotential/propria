@@ -43,3 +43,40 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+  # Case vault, read-only, so Container Studio can scan what lands there (owner, 2026-11-11 16:56-17:00: "point the
+  # container studio at that folder"; "Case vault should be in consignatio route"). Same pattern as vault-v1.
+  # platform-api uses it with: - /mnt/b2-casevault:/mnt/b2-casevault:rslave and root "casevault" in CS_SCAN_ROOTS_JSON.
+  # _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+  casevault:
+    image: rclone/rclone:1.74
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        k=/run/secrets/b2.json
+        val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
+        export RCLONE_CONFIG_B_TYPE=s3 RCLONE_CONFIG_B_PROVIDER=Other
+        export RCLONE_CONFIG_B_ACCESS_KEY_ID="$$(val access_key_id)" RCLONE_CONFIG_B_SECRET_ACCESS_KEY="$$(val secret_access_key)"
+        export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
+        if grep -q ' /mnt/b2-casevault fuse' /proc/mounts; then fusermount3 -uz /mnt/b2-casevault 2>/dev/null || true; fi
+        mkdir -p /mnt/b2-casevault
+        exec rclone mount "B:salem-data/consignatio/casevault" /mnt/b2-casevault --read-only --allow-other --allow-non-empty \
+          --vfs-cache-mode off --dir-cache-time 10m --log-level NOTICE
+    volumes:
+      - /mnt/b2-casevault:/mnt/b2-casevault:rshared
+      - /data/probata/secrets/casebible-b2.json:/run/secrets/b2.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q ' /mnt/b2-casevault fuse' /proc/mounts"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
