@@ -30,7 +30,7 @@
 - **Inherited from v0.1.0.** All 17 existing relations are kept unchanged (`asserts`, `reports`, `quotes` … `transformed_by`).
 - **Naming.** Local ids are snake_case, so the stored names become `ai_chat__<local>`.
 - **Common fields.** Every new predicate uses `datatype: json`, `semantics: append_only` and `piiClass: sensitive` [Claude, following v0.1.0].
-- **Key scope.** `piiClass: sensitive` hides these facts from any key without `brain:read_pii`. That includes today's agent key; see the deploy receipt.
+- **Key scope.** `piiClass: sensitive` probably hides these facts from any key without `brain:read_pii`, including today's agent key. This is inferred from the observed 404 on `dob` facts and was not tested on `ai_chat` facts; see the deploy receipt.
 
 ### 2.1 Recollection and event
 

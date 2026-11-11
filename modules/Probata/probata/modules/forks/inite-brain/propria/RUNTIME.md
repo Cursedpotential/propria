@@ -43,9 +43,9 @@ No secret value is held in Coolify env or in Git.
 - **Namespace users:** `brain_deployer` (OWNER) and `brain_caller` (EDITOR). They are created by `scripts/brain_runtime_bootstrap.py brain`, which authenticates as surreal-case's `propria_admin`.
 - **Credential bundle:** `/data/probata/secrets/brain-runtime/credentials.json` (0600). The agent key alone is also in `agent-key` beside it, for callers.
 - **Migrations:** the upstream migrations apply at boot (`BRAIN_SCHEMA_BOOTSTRAP_ENABLED=true`).
-- **Domain packs:** the seven packs in `pack-selection.json` are installed in tenant `context`. They were installed with `acceptSources` and `acceptModalities`; no source connection exists. `ai_chat` is v0.1.0, and v0.2.0 is a draft (`AI-CHAT-PACK-v0.2-DRAFT.md`). Install results and eval scores are in `docs/receipts/2026-11-11-brain-deploy.md`.
+- **Domain packs:** the seven packs in `pack-selection.json` are installed in tenant `context`. They were installed with `acceptSources` and `acceptModalities`. The source-connection surface answers 404 (off), so no declared source connects. `ai_chat` is v0.1.0, and v0.2.0 is a draft (`AI-CHAT-PACK-v0.2-DRAFT.md`). Install results and eval scores are in `docs/receipts/2026-11-11-brain-deploy.md`.
 - **Old databases:** `analysis.brain_system` and `analysis.brain_tenant_propria` were removed on 2026-11-11, at the owner's request. Their exports are in `b2:salem-data/db_backups/surrealdb/brain-old-drop-20261111/`. The users `brain_deployer` and `brain_caller` still exist on ns `analysis`.
-- **API keys:** the `agent_key` has `brain:read` and `brain:write` only. Without `brain:read_pii` it cannot read stored text, and facts on `piiClass: sensitive` predicates answer 404 to it. The `admin_key` reads everything.
+- **API keys:** the `agent_key` has `brain:read` and `brain:write` only. Without `brain:read_pii` it cannot read stored text: `includeText` answers 403. Some facts also answer 404 to it; seen for `dob`, and presumably for every `piiClass: sensitive` predicate (inferred, not tested). The `admin_key` reads everything.
 
 ## Models and storage
 

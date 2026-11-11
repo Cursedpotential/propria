@@ -20,7 +20,7 @@
 | Brain base URL | `http://100.91.190.107:8096`, tailnet only, mapped to container port 8091 |
 | Coolify app | `brain`, uuid `gqvp41flx6eri9ltcvdbu32o`, server ovh-files `cn89l8801u8gsginw1rxq5qt`, compose `/deploy/brain.yaml`, base directory `/modules/Probata/probata` |
 | Running commit | `6b6a2e33c4e595240649d6a99e5257a7ce261253` (main HEAD at queue time; contains `3f33b1379`) |
-| Memory | Limit 3 GiB, swap limit 3 GiB (`HostConfig.Memory=3221225472`). Idle at first boot was 1012 MiB. Idle after the second boot was about 2.63 GiB, after the local cross-encoder loaded. |
+| Memory | Limit 3 GiB, swap limit 3 GiB (`HostConfig.Memory=3221225472`). Readings: 1012 MiB idle after the first boot, and about 1.0 GiB through extraction run 1. On the second container, 2.63–2.64 GiB was read at 21:12–21:14 during and around extraction run 2. 1.013 GiB was read at about 21:50, after all 22 pack-eval fixtures, with `RestartCount=0` and `OOMKilled=false`. The cause of the 2.6 GiB peak is not established. |
 | Database | surreal-case namespace `brain`, databases `brain_system` and `brain_tenant_context` |
 | Tenant (companyId) | `context` |
 | API keys | Inside `/data/probata/secrets/brain-runtime/credentials.json` on ovh-files: `admin_key` with scopes read, write, admin, read_pii and read_media, and `agent_key` with read and write. The agent key alone is also in `/data/probata/secrets/brain-runtime/agent-key`, and it matches the bundle. |
@@ -85,7 +85,9 @@
 - **The ovh-app Brain is off.** `curl http://100.72.169.40:8090/brain/ready` returned `{"detail":"Brain runtime is disabled"}` with HTTP 503. The tool-runtime container env has `BRAIN_RUNTIME_ENABLED=false`.
 - **Test data clean-up.**
   - All 5 test facts were retracted with `POST /v1/facts/{id}/retract` (`retractedBy.source=system`), each returning 201.
-  - The Brain API has no delete route for documents or entities. These rows therefore remain in `brain/brain_tenant_context`, findable by `meta.test_run = 'brain_deploy_verify_20261111'`:
+  - **Purge NOT done.** `openapi.json` has no delete route, but `docs/api.md` lists two hard-delete routes. `POST /v1/entities/:id/forget` deletes facts, edges and embeddings, and keeps an HMAC tombstone that entity resolution does not consult. `DELETE /v1/documents/:id/content` purges stored chunks. Both are irreversible, so they were not run without the owner's go.
+  - **Contamination risk.** Until these rows are purged, pilot text naming "Sam", "Grand Rapids", "Dana Whitfield" or "Lee Moreno" may resolve onto the test entities.
+  - These rows remain in `brain/brain_tenant_context`, findable by `meta.test_run = 'brain_deploy_verify_20261111'`:
     - documents `source_document:28ptq7sekb9svupb42cw` and `source_document:16vmhywrphmwk1kw8nm5`;
     - their chunks, episodes, candidates and indexer runs;
     - 6 entities: `knowledge_entity:yi6tkbsbddfvglfw3s0t`, `d08e7p6zpq3gjw5ubl9d`, `bbn67x83fk4tfemeafmk`, `ensjdi1x59681am19bvf`, `34v5fysxrab9cp3hmwib`, `54viyz5k6k0t0bqzmqdb`;
@@ -141,16 +143,21 @@
 
 - **Total: 10 of 22 fixtures pass.**
 - **Malformed JSON during the evals.** The Brain log shows many `Extractor returned non-JSON: Expected ',' or '}' after property value in JSON at position ~3150 (line ~700)` lines. That is about 3,150 characters spread over about 700 lines: degenerate, whitespace-heavy output from `brain-extract` (nemotron-3.5-lightning), cut off mid-object.
-- **The failures look model-bound.** The failed fixtures are missing expected facts, and malformed output is the likeliest cause. Moving `brain-extract` back to Ultra (owner 13:57), or setting a higher `max_tokens` on the route, is the lever. Neither was changed here.
+- **The failures look model-bound.** The failed fixtures are missing expected facts. For the six packs whose evals took 75–143 s, malformed output is the likeliest cause. The `ai_chat` eval took 3.6 s with no extractor warning logged between 21:41:45 and 21:41:52, so its cause is not established. Moving `brain-extract` back to Ultra (owner 13:57), or setting a higher `max_tokens` on the route, is the lever. Neither was changed here.
 - **Full results** are on ovh-files in `/root/brain_pack_eval_20261111.json` and `/root/brain_pack_eval_20261111_b.json`.
 - **v0.2.** `ai_chat` v0.2.0 is **drafted, not installed**: `modules/Probata/probata/modules/forks/inite-brain/propria/AI-CHAT-PACK-v0.2-DRAFT.md`. The owner reviews the predicate list first.
 
 ## Findings for the owner
 
 - **`default` route.** LiteLLM `default` returned empty content after 59.8 s. It was left untouched.
-- **Agent key scope.** The agent key lacks `brain:read_pii`. It cannot read stored text, and facts whose predicate is `piiClass: sensitive` answer 404 to it. That includes every `ai_chat` predicate and the core `dob` predicate. The pilot runner therefore needs the admin key, or the owner adds `brain:read_pii` to the agent key in `BUNDLE_KEYS` in `brain_start.py`.
-- **Memory headroom.** The container sits at about 2.63 of 3 GiB after the local cross-encoder loads, which leaves little room.
+- **Agent key scope.**
+  - Observed: the agent key lacks `brain:read_pii`. `includeText` answered 403, both `dob` facts answered 404, and the `email` fact answered 200.
+  - Inferred, not tested: the 404s come from the predicates' `piiClass: sensitive`, so every `ai_chat` fact would also be hidden from the agent key.
+  - Consequence: the pilot runner needs the admin key, or the owner adds `brain:read_pii` to the agent key in `BUNDLE_KEYS` in `brain_start.py`.
+- **Memory peak.** The container peaked at 2.63–2.64 GiB of its 3 GiB limit around an extraction, then fell back to 1.0 GiB. The cause is not established, and it is an open risk for batch runs.
 - **Truncated JSON and low eval scores.** Two of three extraction passes in the test returned truncated JSON through `brain-extract`. Many eval calls did the same, and the pack evals pass 10 of 22 fixtures.
-- **Pack consent.** The seven packs were installed with `acceptSources` and `acceptModalities` set to true. That was Claude's call, from the brief's "install the domain packs". The declared native `slack` and `telegram` sources run only once a source connection is created, and none was. Any pack can be removed with `DELETE /v1/admin/packs/<id>`.
+- **Pack consent.** The seven packs were installed with `acceptSources` and `acceptModalities` set to true. That was Claude's call, from the brief's "install the domain packs". `GET /v1/admin/source-connections` answers 404 (the source-plane surface is off), so the declared native `slack` and `telegram` sources cannot connect. Any pack can be removed with `DELETE /v1/admin/packs/<id>`.
 - **Auto-deploy did not fire.** It did not trigger on a push to main, although it is enabled.
-- **Test rows.** They stay in the `context` tenant, with their ids listed above.
+- **Test rows.** They stay in the `context` tenant, with their ids listed above. Purging them needs the owner's go on `POST /v1/entities/:id/forget` (6 entities) and `DELETE /v1/documents/:id/content` (2 documents). The pilot should start only after that.
+- **The pack evals ran after the sync proof.** The Step 2 extraction used the core predicates only. The `ai_chat` eval took 3.6 s with no extractor warning in that window, which is not explained by the malformed-JSON pattern; its cause is not established.
+- **Migration 0173.** The two old `schema_migrations` rows for 0173 now exist only in the B2 exports. The new `brain/brain_tenant_context` applied 0173 at first boot, so a database that has applied 0173 exists again.
