@@ -102,6 +102,14 @@ def plain(value: Any) -> Any:
         return value.isoformat()
     if isinstance(value, Decimal):
         return float(value)
+    from surrealdb.data.types.geometry import Geometry
+
+    if isinstance(value, Geometry):
+        # The SDK's str() of a point is the SurrealQL literal "(lng, lat)", which no client can parse; send GeoJSON instead
+        return {
+            "type": value.__class__.__name__.removeprefix("Geometry"),
+            "coordinates": plain(value.get_coordinates()),
+        }
     return str(value)
 
 

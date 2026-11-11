@@ -8,7 +8,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import type { GeoHome, GeoLocationChoice } from "@/lib/geo-client";
-import { addDays, NIGHT_LABELS, spanDays, VISIT_TYPES, WEEKDAYS, type NightLabel, type ScopeState } from "./geo-scope";
+import { NIGHT_LABELS, spanDays, VISIT_TYPES, WEEKDAYS, type NightLabel, type ScopeState } from "./geo-scope";
 
 const HOURS = Array.from({ length: 25 }, (_, h) => h);
 const pad = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -81,8 +81,6 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
         <span className="pw-geo-scope-label">Time</span>
         <div className="pw-geo-scope-row">
           <button type="button" className="pw-button" onClick={() => set({ start: firstDay, end: lastDay })}>Whole record</button>
-          <button type="button" className="pw-button" onClick={() => set({ start: addDays(lastDay, -89), end: lastDay })}>Last 90 days</button>
-          <button type="button" className="pw-button" onClick={() => set({ start: addDays(lastDay, -29), end: lastDay })}>Last 30 days</button>
           <label>Chart by <select value={scope.bucket} onChange={e => set({ bucket: e.target.value as ScopeState["bucket"] })}>
             <option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="year">year</option></select></label>
         </div>
