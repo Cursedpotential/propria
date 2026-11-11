@@ -37,6 +37,9 @@ const UNGUARDED_DATA_LEG_ALLOWLIST: Record<string, string> = {
   '0007_search_haystack.surql':
     'unconditional full-table UPDATE knowledge_fact backfilling searchHaystack; ' +
     'recomputes the same value on a re-run, so it is wasteful rather than wrong',
+  '0173_temporal_content_history.surql':
+    'value-stable (since ?? now), rewrites one meta row per re-run; shipped and ' +
+    'recorded applied on surreal-case (analysis.brain_* 2026-10-30, brain.brain_* 2026-11-11)',
 };
 
 const WRITE_KEYWORDS = new Set(['UPDATE', 'UPSERT', 'DELETE', 'CREATE', 'INSERT', 'RELATE']);
