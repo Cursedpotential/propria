@@ -102,6 +102,13 @@
   copies the item (and what it links to) into an analysis store holding only what was approved;
   full graph work happens there, filtered so it never receives everything pushed through the system.
   Context is where the owner sorts out what is potentially relevant.
+- **The package is the unit at every stage; packages stay whole end to end** (owner, 13:54): approval
+  promotes whole packages, never fragments; context → analysis → evidence carries the whole package
+  (its records, extractions and links), and every stage traces back to its container and the most
+  original file (e.g. the original zip) — "that's what the whole object of the containers really is…
+  traceability, and all in one piece." Bulk approval = selecting many whole packages at once (all of a
+  container's, or the packages the Brain's relevance view surfaces for a person, topic or time window);
+  the relevance view finds packages, approval moves each one complete.
 - **The Brain is the context-stage engine** (owner, 13:51): it searches, parses, relates and sorts
   everything, separates it into the proper stores, and proposes what is relevant so the owner can
   approve it into analysis. Analysis may run different agents, likely more hand-rolled, so the
@@ -109,6 +116,10 @@
   Claude's proposal, not a requirement.) Evidence is a further copy on the second approval.
   Brain processing also builds out the **Knowledge Graph** shown in the Workbench's Graph tab
   (owner, 13:46): the Brain's entities (nodes) and relation edges, each traceable to its source turns.
+- **Parsing follows ELT, then Chonkie, then the Brain** (owner, 13:53): extract with the existing Go /
+  Python extractors (DuckDB handles text, the other extractors handle everything else), load the raw
+  output linked to package and container, transform (normalize, Chonkie chunks; neural chunking only
+  where task-justified), then the Brain extracts from the chunks.
 - **Old Brain databases** (`analysis.brain_system`, `analysis.brain_tenant_propria`, users
   `brain_deployer`/`brain_caller` in `analysis`): nothing to carry over (only migration bookkeeping,
   in the 2026-11-11 B2 export); dropped once the `brain` namespace is up (owner, 13:29).
