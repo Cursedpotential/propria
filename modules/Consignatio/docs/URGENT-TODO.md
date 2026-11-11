@@ -18,6 +18,7 @@ Source: `docs/receipts/2026-11-11-chat-infra-completion-report.md` (evidence), p
 - [ ] **Extraction quality on `brain-extract`** (30B model) is unproven until the Step 13 pilot conversation, reviewed by the owner.
 - [ ] **Analysis-stage design** (owner 13:47–13:57): analysis store with its own stable schema, identity map across copies, chunks to analysis / whole packages to evidence, analysis backed up as precious. Proposed, not yet recorded as the plan.
 - [ ] **Cleanup receipt numbers**: Docker and Coolify figures in `docs/receipts/2026-11-11-ovh-files-cleanup.md` were copied from the brief, not re-checked by the agent that wrote it.
+- [ ] **Normalize human messages** (owner 2026-11-11 14:22: "another task… can wait for tomorrow"): first- and second-party human messages (SMS/MMS, iMessage, Google Voice, Facebook, …) into normalized records in containers, so Brain recollection leads can be matched against them in context. Not part of today's MVP.
 - [ ] **Brain fork pre-existing defects**: migration 0173 fails the fork's own idempotence gate (unguarded `UPSERT`); `test/propria-packs.unit-spec.ts` has typecheck errors.
 
 ## Refactor queue (owner, 2026-11-10 16:17–16:19)
