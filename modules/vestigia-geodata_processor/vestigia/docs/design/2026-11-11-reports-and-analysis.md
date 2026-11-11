@@ -138,6 +138,28 @@ detect anomalies."
 
     No call is made until the owner approves the count, on the test key, at a gentle rate.
 
+**Full resolution (owner 14:19).** Point-to-point distances and times use each fix's full-resolution coordinate and
+timestamp, never the 4-decimal key. Snap-to-road input will also be full resolution. The 4-decimal key is used only
+to cache trip-level Radar answers.
+
+**Radar routing run (approved 14:20).**
+- 5,885 calls, one per trip start, end, mode and hour, on the test key at 5 per second, started 2026-11-11 about 14:30 EST.
+- The first 5 were read back: 200, with duration, route distance and straight-line distance stored whole in `route_estimate`.
+- Script `ops/radar_route.py`, schema `db/graph/010_routing.surql`.
+
+**Snap to road needs another service** (owner 14:20: Radar's route match is not in its free test plan). Options, from
+their documentation read 2026-11-11:
+
+| Option | What it is | Catch |
+|---|---|---|
+| Valhalla `trace_route` / `trace_attributes` | Open source, self-hosted on our server over OpenStreetMap; returns the snapped route, elapsed time per point, road names and speed limits | A new server service (your approval); Michigan map data to build |
+| OSRM `/match` | Open source, self-hosted; returns matched geometry, per-leg duration and a 0–1 confidence | A new server service (your approval) |
+| Hosted OSRM (simplerouting.io free; osrmroute.com daily free quota) | Same OSRM match API, no server to run | Sends her coordinates to a third party |
+| Mapbox Map Matching | Hosted, 100 points per request | Results must be shown on a Mapbox map (their terms), and billed per request beyond a free tier |
+
+All of them want dense traces (one point every 1–10 s). Her paths are about one fix a minute, so matches will be rough
+and the confidence score matters. Default proposal: Valhalla self-hosted on ovh-files, once you approve a new service.
+
 **Flag:** a step whose actual duration is more than the threshold times the expected duration. The threshold is a tick
 option: 125%, 150% (default), 200% or 300%. Each flag gives the expected and actual times, the excess in minutes, the two
 points and their addresses, the hour, and which expected-time source was used. Steps shorter than the GPS noise distance
