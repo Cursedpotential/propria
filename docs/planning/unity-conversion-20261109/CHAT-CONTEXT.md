@@ -109,6 +109,11 @@
   traceability, and all in one piece." Bulk approval = selecting many whole packages at once (all of a
   container's, or the packages the Brain's relevance view surfaces for a person, topic or time window);
   the relevance view finds packages, approval moves each one complete.
+  Refined (owner, 13:57): context → analysis may move **chunks** — a chunk travels as data in the
+  document store, always carrying its package and container links, so analysis can be filtered
+  finely (e.g. the relevant parts of a long conversation); the owner's conversations with Katrina
+  Kinzel essentially all go to analysis whole. **Analysis → evidence brings the whole package over**:
+  evidence always receives the complete package, traced to its container and original file.
 - **The Brain is the context-stage engine** (owner, 13:51): it searches, parses, relates and sorts
   everything, separates it into the proper stores, and proposes what is relevant so the owner can
   approve it into analysis. Analysis may run different agents, likely more hand-rolled, so the

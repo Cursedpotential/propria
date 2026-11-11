@@ -36,6 +36,7 @@ Do not invent a different execution strategy. Once chosen, update this line to t
 | Chunking for the first batch: Brain chunks vs Chonkie topic chunks? | Approach | Owner, 13:53: parsing follows the ELT process with the Go/Python extractors (DuckDB for text, the other extractors for everything else), and Chonkie chunks before the Brain. Step 12 renders Chonkie chunks (sized under the Brain's 12K-char chunk, package/container identity in `meta`) and posts them; the Brain does not chunk whole conversations. |
 | (Owner statement, 11:24) Container storage shape | Data / migration | "Containers will be doc stores in surreal with nested packages exposed both through the db and surrealfs." SurrealFS projection is now in scope (Step 6b). Nesting shape ruled C by the owner at 13:11 ("Go: ovh-files, C"): package records, read back nested through the container (and exposed nested in SurrealFS); Steps 2–6 follow it. |
 | Brain host (confirmed) | Missing prerequisite | Owner, 13:11: ovh-files, as its own Coolify app. |
+| Brain model route while Nemotron Ultra returns garbage through LiteLLM (probed 2026-11-11 ~13:55) | Approach | Owner, 13:57: option B — a dedicated LiteLLM route `brain-extract`, on nemotron-fast (Nemotron 3.5 Lightning 30B; correct strict JSON in ~1 s) now, moved back to Ultra when healthy, without touching `default` or other callers. Launcher accepts `default` and `brain-extract` only. Extraction quality on the smaller model is checked in the Step 13 pilot. |
 
 ## Goal
 
