@@ -1,5 +1,7 @@
 """Container Studio inside the Platform API: the kit mounted at /api/studio and the live channel at /api/live.
 
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (documents and /v1/studio/openapi.json registration)_
+
 Plan: docs/planning/container-studio-20261104/PLAN.html, D9 (mount) and D10 (live queries). One call,
 ``register_studio(app)``, wires both into the Platform API. Nothing here blocks startup on SurrealDB: an
 unreachable database or a missing kit becomes a clear error at /api/studio and on the live channel.
@@ -31,6 +33,10 @@ def register_studio(app: FastAPI) -> None:
     from server.studio.listing import register_listing
 
     register_listing(app, studio)
+    # /v1/studio/documents/... (container and package documents, package turns) and /v1/studio/openapi.json.
+    from server.studio.documents import register_documents
+
+    register_documents(app, studio)
     app.mount("/api/studio", studio.app, name="container-studio")
     register_live_routes(app, hub)
     register_accept(app, accept)

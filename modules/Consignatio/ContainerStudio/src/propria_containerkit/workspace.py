@@ -32,7 +32,7 @@ TABLES = ("cs_container", "cs_package", "cs_occurrence", "cs_edge", "cs_finding"
           "cs_alias", "cs_membership_revision", "cs_membership_entry")
 SELECTIONS = ("keep", "exclude", "review", "priority", "pending")
 # Container/package document DDL (docs/planning/unity-conversion-20261109/CONTAINER-MODEL.md section 1).
-# Byline: Claude Code · Sonnet 5.5 · 2026-11-10.
+# Byline: Claude Code · Sonnet 5.5 · 2026-11-10; document reads (package_summaries, container_document, package_document) Claude Code · Opus 5.5 · 2026-11-11.
 # Kept out of TABLES on purpose: TABLES drives snapshot export/import and the _rid guard for the cs_* tables,
 # and these two document tables are not part of that contract until Doc-2..Doc-6 move data onto them.
 # Tables use IF NOT EXISTS (as the cs_* DEFINEs in connect() do); fields use OVERWRITE so a corrected field
@@ -794,6 +794,99 @@ class SurrealWorkspace:
                             {"ids": stale[start:start + self.DELETE_BATCH]})
         if container:
             self._query("DELETE $r RETURN NONE;", {"r": rid})
+
+    def _require_documents(self) -> None:
+        """Raise WorkspaceUnavailable naming why the document reads are off (embedded store, or counts differ)."""
+        if not self.documents_ready:
+            raise WorkspaceUnavailable("Container and package documents are not readable here: "
+                                       + (self.document_error or "this is not a hosted workspace"))
+
+    @reads
+    def package_summaries(self, *, container_id: str | None = None, kind: str | None = None,
+                          tag: str | None = None, processed: bool | None = None, after: str = "",
+                          limit: int = 100) -> dict:
+        """Select packages from the documents, one page at a time: how processing finds the packages to work.
+
+        Inputs: optional ``container_id``, ``kind`` (``ai_conversation``), ``tag`` slug (``ai-chat``), ``processed``
+        (False: ``brain_processed_at`` is NONE; True: it is set), ``after`` (the previous page's ``next_cursor``,
+        a package ID) and ``limit`` 1-1000. Output: ``{packages: [package_summary], next_cursor}`` ordered by
+        package ID; no member lists. Read-only. Raises WorkspaceUnavailable when documents are not ready.
+        """
+        self._require_documents()
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be 1-1000")
+        tests, variables = [], {"limit": limit + 1}
+        if container_id:
+            # A detector container holds what it found (``container``); a working container holds what it
+            # accepted (``owner``, Doc-5). Either way the package is listed under that container.
+            tests.append("(container = $container OR owner = $container)")
+            variables["container"] = self._doc_rid("container", container_id)
+        if kind:
+            tests.append("kind = $kind")
+            variables["kind"] = kind
+        if tag:
+            tests.append("$tag IN ->tagged->tag.label")
+            variables["tag"] = tag
+        if processed is not None:
+            tests.append("brain_processed_at != NONE" if processed else "brain_processed_at = NONE")
+        if after:
+            tests.append("id > $after")
+            variables["after"] = self._doc_rid("package", after)
+        rows = self._query(f"SELECT {docs.SUMMARY_SELECT} FROM package"
+                           + (" WHERE " + " AND ".join(tests) if tests else "") + " ORDER BY id LIMIT $limit;",
+                           variables) or []
+        items = [docs.package_summary(r) for r in rows[:limit]]
+        return {"packages": items, "next_cursor": items[-1]["package_id"] if len(rows) > limit else None}
+
+    @reads
+    def container_document(self, container_id: str, *, package_limit: int = 5000) -> dict | None:
+        """Read one container document with its packages nested inside it (shape C), in one query.
+
+        Inputs: container ID; ``package_limit`` (at most this many nested package summaries). Output:
+        ``{container: {container_id, label, provider, record_kind, confidence, export_key, where_it_is,
+        membership_revision, tags, package_count}, packages: [package_summary], packages_truncated}``, or None when
+        there is no such container. Works for detector containers and created ones alike: the nested packages are
+        those found in it (``package.container``) and those it accepted (``package.owner``, Doc-5). Read-only.
+        Raises WorkspaceUnavailable when documents are not ready.
+        """
+        self._require_documents()
+        doc = self._query(
+            "SELECT id, label, provider, record_kind, confidence, export_key, where_it_is, membership_revision, "
+            "->tagged->tag.label AS tags, "
+            "count((SELECT VALUE id FROM package WHERE container = $parent.id OR owner = $parent.id)) "
+            "AS package_count, "
+            f"(SELECT {docs.SUMMARY_SELECT} FROM package WHERE container = $parent.id OR owner = $parent.id "
+            "ORDER BY id LIMIT $n) AS nested "
+            "FROM ONLY $r;", {"r": self._doc_rid("container", container_id), "n": package_limit})
+        if not isinstance(doc, dict) or not doc.get("id"):
+            return None
+        nested = [docs.package_summary(p) for p in doc.pop("nested", None) or []]
+        container = {"container_id": docs.record_key(doc.pop("id")), **doc, "tags": sorted(doc.get("tags") or [])}
+        return {"container": container, "packages": nested,
+                "packages_truncated": (container.get("package_count") or 0) > len(nested)}
+
+    @reads
+    def package_document(self, package_id: str, *, member_limit: int = 500) -> dict | None:
+        """One package document: its summary plus identity, stats and at most ``member_limit`` members.
+
+        Output: the summary fields plus ``identity``, ``stats``, ``members`` (record pointers and URIs) and
+        ``members_truncated``; None when unknown. The cap is applied in the database. Read-only; needs documents.
+        """
+        self._require_documents()
+        row = self._query(f"SELECT {docs.SUMMARY_SELECT}, array::slice(members, 0, $n) AS member_head FROM ONLY $r;",
+                          {"r": self._doc_rid("package", package_id), "n": member_limit})
+        if not isinstance(row, dict) or not row.get("id"):
+            return None
+        members = row.get("member_head") or []
+        return {**docs.package_summary(row), "identity": row.get("identity") or {}, "stats": row.get("stats") or {},
+                "members": members, "members_truncated": (row.get("members_total") or 0) > len(members)}
+
+    @reads
+    def package_summary(self, package_id: str) -> dict | None:
+        """One package's summary (no member list), or None when unknown. Read-only; needs documents ready."""
+        self._require_documents()
+        row = self._query(f"SELECT {docs.SUMMARY_SELECT} FROM ONLY $r;", {"r": self._doc_rid("package", package_id)})
+        return docs.package_summary(row) if isinstance(row, dict) and row.get("id") else None
 
     def tags_of(self, table: str, key: str) -> list[str]:
         """The tag slugs on one container or package document, sorted; empty when documents are off. Read-only."""

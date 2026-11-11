@@ -316,13 +316,15 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                scan_roots: Mapping[str, str | Path] | None = None,
                accept: Callable[[dict, str, str, str], Awaitable[dict]] | None = None,
                accept_status: Callable[[str], Awaitable[dict]] | None = None,
-               home_writer=None, volumes=None) -> FastAPI:
+               home_writer=None, volumes=None, package_decoder=None) -> FastAPI:
     """Build the Container Studio Unit API.
 
     Inputs: workspace config, an optional workspace instance, scan roots, and ``accept``: the host platform's
     in-process Accept (bundle, bundle_hash, outbox_id, subject) -> receipt dict. The Probata Platform API passes
     its AcceptService.import_bundle (plan C4, D9); the standalone desktop build passes none and publishes over
     HTTP with PlatformPublisher. Optional accept_status reads the host's durable execution state.
+    ``package_decoder`` is the host's AI-conversation decoder for ``/api/documents/packages/{id}/turns`` (the
+    Platform API passes Probata's ``decode_native_conversations`` wrapper; None answers 501 there).
     Output: the FastAPI app. Side effects: none until the lifespan connects.
     """
     config = config or WorkspaceConfig.load()
@@ -372,6 +374,12 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     from .membership_api import membership_router
     app.include_router(membership_router(available, config, roots, home_writer, volumes))
+
+    # Container and package documents (shape C), read nested; the same builder serves the Platform API's /v1/studio.
+    # Byline: Claude Code · Opus 5.5 · 2026-11-11.
+    from .documents_api import documents_router
+    app.include_router(documents_router(available, operation_prefix="studio", roots=roots,
+                                        prefixes=superindex_prefixes, decoder=package_decoder), prefix="/api")
 
     @app.get("/api/health")
     def health():

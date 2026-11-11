@@ -1,0 +1,174 @@
+"""Request/response models for the container and package document routes (OpenAPI, GUI and agent tools).
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+
+These models describe the routes that read containers and packages as documents: the kit's own routes under
+``/api/studio/api/documents/...`` (behind the Workbench sign-in) and the Platform API's tailnet-open mirrors under
+``/v1/studio/...``, whose OpenAPI is served at ``/v1/studio/openapi.json`` for ContextForge to register as tools.
+Every container and package here is context: AI-chat packages carry ``context_only: true`` (owner, 2026-11-11).
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+TAG = "container-documents"
+
+
+class PackageProcessing(BaseModel):
+    """Processing state kept on the package itself (owner 2026-11-11: the stamp is a field on the row)."""
+
+    extract_scope: dict[str, Any] | None = Field(None, description="Processing's include/exclude decision: "
+                                                 "{decision, reason, at}. Container Studio never sets it.")
+    brain_processed_at: str | None = Field(None, description="When the Brain last processed this package; "
+                                           "null means not processed.")
+    brain_document_ids: list[str] = Field(default_factory=list, description="Brain document IDs it produced.")
+
+
+class PackageSummary(BaseModel):
+    """One package without its member list: identity, locator, tags and processing state."""
+
+    package_id: str = Field(description="Stable package ID (record package:<id>).")
+    container_id: str = Field(description="The container the package was found in (record container:<id>).")
+    owner_container_id: str | None = Field(None, description="The working container that accepted it, if any.")
+    kind: str | None = Field(None, description="Package kind, e.g. ai_conversation, human_conversation.")
+    group_key: str | None = None
+    representation: str | None = Field(None, description="json_record for a conversation inside a shared export.")
+    confidence: str | None = None
+    selection: str | None = Field(None, description="Triage selection: pending, keep, exclude, review, priority.")
+    title: str | None = Field(None, description="Conversation title from the export, when it has one.")
+    platform: str | None = Field(None, description="AI platform: chatgpt, claude, gemini, perplexity, ...")
+    format: str | None = Field(None, description="Detected source format, e.g. chatgpt_native_json.")
+    context_only: bool = Field(False, description="True for AI-chat packages: context, never evidence.")
+    record_pointer: str | None = Field(None, description="Record range inside the export: json:/[i], "
+                                       "zip:/<member>#json:/[i] or lines:a-b; null for a whole-file package.")
+    source_uri: str | None = Field(None, description="The export file the record range points into.")
+    members_total: int = Field(0, description="Number of member files/records in the package.")
+    tags: list[str] = Field(default_factory=list, description="Tag slugs (graph tag nodes), e.g. ai-chat.")
+    processing: PackageProcessing = Field(default_factory=PackageProcessing)
+
+
+class PackagePage(BaseModel):
+    """A page of package summaries ordered by package ID."""
+
+    packages: list[PackageSummary]
+    next_cursor: str | None = Field(None, description="Pass as ``after`` for the next page; null at the end.")
+
+
+class ContainerSummary(BaseModel):
+    """The container document's own fields and tags."""
+
+    model_config = ConfigDict(extra="allow")
+    container_id: str
+    label: str
+    provider: str | None = Field(None, description="Detector provider, e.g. ai_chat; null for a created container.")
+    record_kind: str | None = Field(None, description="'working' for a container a person created; null for a "
+                                    "detector candidate.")
+    confidence: str | None = None
+    export_key: str | None = None
+    where_it_is: dict[str, Any] = Field(description="{volume, bucket, prefix: propria-containers/<id>/, found_at}.")
+    membership_revision: int | None = None
+    tags: list[str] = Field(default_factory=list)
+    package_count: int = 0
+
+
+class ContainerWithPackages(BaseModel):
+    """One container document with its packages read back nested through it (shape C)."""
+
+    container: ContainerSummary
+    packages: list[PackageSummary]
+    packages_truncated: bool = Field(False, description="True when more packages exist than were returned.")
+
+
+class PackageMember(BaseModel):
+    """One member of a package: a file, or a record range inside a file."""
+
+    model_config = ConfigDict(extra="allow")
+    uri: str
+    role: str
+    path: str
+    record_pointer: str | None = None
+
+
+class PackageDocument(PackageSummary):
+    """One package with identity, stats and (capped) members."""
+
+    identity: dict[str, Any] = Field(default_factory=dict, description="Detector identity (title, platform, "
+                                     "format, native_conversation_id, created, context_only, ...).")
+    stats: dict[str, Any] = Field(default_factory=dict)
+    members: list[PackageMember] = Field(default_factory=list, description="Members, at most ``member_limit``.")
+    members_truncated: bool = False
+
+
+class TurnSource(BaseModel):
+    """The original file a conversation was read from, pinned by hash."""
+
+    uri: str = Field(description="The export file, e.g. b2://salem-data/consignatio/vault/v1/.../conversations.json.")
+    zip_member: str | None = Field(None, description="The JSON file inside a ZIP export, when the export is zipped.")
+    record_pointer: str | None = Field(None, description="The package's record range, e.g. json:/[22].")
+    export_json_pointer: str = Field(description="RFC 6901 pointer to the conversation in the export, e.g. /22.")
+    sha256: str = Field(description="SHA-256 of the bytes read (the export file, or the ZIP member).")
+    bytes: int = Field(description="Size of the bytes read.")
+    version_id: str | None = Field(None, description="B2 object version, when the catalog recorded one.")
+    source_version_id: str = Field(description="The decoder's source pin: version_id, else sha256:<hex>.")
+
+
+class PackageTurn(BaseModel):
+    """One text field of one message on the conversation's selected path, with its trace to the original file."""
+
+    turn_id: str = Field(description="Stable UUIDv5 of source_uri + native_json_pointer (the decoder's record_id).")
+    ordinal: int = Field(description="0-based position in this response's turn list.")
+    message_index: int | None = Field(None, description="Message position on the selected path (shared by the "
+                                      "parts of one message).")
+    native_message_id: str | None = Field(None, description="The platform's own message ID (ChatGPT node ID, Claude "
+                                          "message UUID).")
+    role: str | None = Field(None, description="user, assistant, system, tool (ChatGPT) or human/assistant (Claude).")
+    at: str | None = Field(None, description="Message time, ISO 8601 (UTC for ChatGPT epoch seconds).")
+    at_native: Any = Field(None, description="Message time as the export gives it.")
+    text: str
+    native_json_pointer: str = Field(description="RFC 6901 pointer to this text in the export file.")
+    text_sha256: str | None = Field(None, description="SHA-256 of ``text`` (UTF-8).")
+    package_id: str
+    container_id: str
+    owner_container_id: str | None = None
+    source_uri: str
+
+
+class PackageTurns(BaseModel):
+    """A package's conversation as turns, decoded by Probata's native ChatGPT/Claude decoder."""
+
+    package_id: str
+    container_id: str
+    owner_container_id: str | None = None
+    title: str | None = None
+    platform: str | None = None
+    format: str | None = None
+    context_only: bool = True
+    tags: list[str] = Field(default_factory=list)
+    source: TurnSource
+    decoder: str = Field(description="The decoder used, e.g. server.analysis.ai_content.decode_native_conversations.")
+    turn_count: int
+    turns: list[PackageTurn]
+
+
+class ErrorBody(BaseModel):
+    """A typed error: ``code`` is stable, ``message`` says what to fix."""
+
+    code: str
+    message: str
+
+
+class ErrorResponse(BaseModel):
+    """Error envelope used by every document route."""
+
+    error: ErrorBody
+
+
+ERRORS: dict[int | str, dict[str, Any]] = {
+    404: {"model": ErrorResponse, "description": "Unknown container or package."},
+    403: {"model": ErrorResponse, "description": "The package's file is outside the authorized vault roots."},
+    422: {"model": ErrorResponse, "description": "Invalid parameter or unsupported package format."},
+    501: {"model": ErrorResponse, "description": "No conversation decoder in this host (desktop build)."},
+    503: {"model": ErrorResponse, "description": "Documents not readable (workspace not connected or not ready)."},
+}

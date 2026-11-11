@@ -1,6 +1,6 @@
 """Container listing for internal callers (the Go engine) on the Platform API's open /v1 prefix.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-09_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-09; operation IDs and tags 2026-11-11_
 
 The same read as the kit's ``/api/studio/api/listing/...`` routes, which sit behind the Workbench sign-in.
 Internal services trust the private tailnet (owner, 2026-10-31), so these routes add no token. Contract:
@@ -43,7 +43,8 @@ def register_listing(app: FastAPI, studio: Any) -> None:
         except MembershipError as exc:
             return JSONResponse({"error": exc.error}, status_code=exc.status)
 
-    @app.get("/v1/studio/containers")
+    @app.get("/v1/studio/containers", tags=["container-listing"], operation_id="v1_studio_list_containers",
+             summary="List working containers with a committed membership revision")
     async def v1_studio_containers(after: str = "", limit: int = Query(100, ge=1, le=500)) -> Any:
         """List working containers with a committed membership revision (head revision, counts, B2 home).
 
@@ -52,7 +53,9 @@ def register_listing(app: FastAPI, studio: Any) -> None:
         """
         return await run(listing().containers, after, limit)
 
-    @app.get("/v1/studio/containers/{container_id}")
+    @app.get("/v1/studio/containers/{container_id}", tags=["container-listing"],
+             operation_id="v1_studio_get_container_listing",
+             summary="One working container's packages and a page of its files with B2 locators")
     async def v1_studio_container(container_id: str, revision: int | None = Query(None, ge=1), after: str = "",
                                   limit: int = Query(500, ge=1, le=2000)) -> Any:
         """One container's packages and a page of its included files with B2 locators and hashes.

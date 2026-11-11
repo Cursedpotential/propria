@@ -133,6 +133,36 @@ def row_from_package(doc: dict, *, members: list | None = None) -> dict:
     return row
 
 
+# Package fields a summary read selects: everything but the full member list (the first member is the locator).
+SUMMARY_SELECT = ("id, container, owner, kind, group_key, representation, confidence, selection, member_count, "
+                  "indexed_at, payload.identity AS identity, payload.stats AS stats, "
+                  "array::slice(members, 0, 1) AS first_members, array::len(members) AS members_total, "
+                  "extract_scope, brain_processed_at, brain_document_ids, ->tagged->tag.label AS tags")
+
+
+def package_summary(item: dict) -> dict:
+    """Shape one ``SUMMARY_SELECT`` result as the package summary the routes return.
+
+    Output: ``{package_id, container_id, owner_container_id, kind, group_key, representation, confidence, selection,
+    title, platform, format, context_only, record_pointer, source_uri, members_total, tags, processing}``. The
+    record pointer and URI are the first member's: for an AI conversation, the conversation's record range inside
+    its export (``json:/[i]``, ``zip:/<member>#json:/[i]``, ``lines:a-b``) and the export it points into.
+    """
+    identity = item.get("identity") or {}
+    first = (item.get("first_members") or [{}])[0] or {}
+    return {"package_id": record_key(item.get("id")), "container_id": record_key(item.get("container")),
+            "owner_container_id": record_key(item["owner"]) if item.get("owner") else None,
+            "kind": item.get("kind"), "group_key": item.get("group_key"),
+            "representation": item.get("representation"), "confidence": item.get("confidence"),
+            "selection": item.get("selection"), "title": identity.get("title"), "platform": identity.get("platform"),
+            "format": identity.get("format"), "context_only": bool(identity.get("context_only")),
+            "record_pointer": first.get("record_pointer"), "source_uri": first.get("uri"),
+            "members_total": item.get("members_total") or 0, "tags": sorted(item.get("tags") or []),
+            "processing": {"extract_scope": item.get("extract_scope"),
+                           "brain_processed_at": item.get("brain_processed_at"),
+                           "brain_document_ids": item.get("brain_document_ids") or []}}
+
+
 def cs_row(row: dict) -> dict:
     """Return a row fit to write back to a ``cs_*`` table: drops the document-only ``processing`` key."""
     return {key: value for key, value in row.items() if key != "processing"}

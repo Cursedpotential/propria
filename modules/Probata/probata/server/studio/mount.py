@@ -1,5 +1,7 @@
 """Mount Container Studio's Unit API in the Platform API and keep its working database connected.
 
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (package_decoder for the turns route)_
+
 The kit (``propria_containerkit``, modules/Consignatio/ContainerStudio) is imported as a library. Its routes keep
 their own /api/... paths under /api/studio. The backend serves no kit UI: the Workbench Source Package card owns
 those screens (plan C3). Config is the kit's own CS_DB_* and CS_SCAN_ROOTS_JSON environment; the backend
@@ -89,9 +91,11 @@ class StudioMount:
 
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)
+            from server.studio.documents import decode_conversation
+
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
                              accept=accept, accept_status=accept_status, home_writer=home_writer(),
-                             volumes=volume_from_environment(env))
+                             volumes=volume_from_environment(env), package_decoder=decode_conversation)
             from server.studio.placement import register_placement
 
             register_placement(app, workspace, env)
