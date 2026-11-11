@@ -20,7 +20,7 @@ The NVIDIA model card describes a larger model context than the hosted endpoint'
 
 ## Chat configuration
 
-The existing shared chat client already accepts `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL_PREFIX`, and optional `OPENAI_FALLBACK_*` routing. This adaptation does not change it. The Propria runtime wrapper must select `https://openrouter.ai/api/v1`, clear prefix/fallback settings, and explicitly bind chat calls to the approved free model `nvidia/nemotron-3-ultra-550b-a55b:free` or the owner-approved alternative `nvidia/nemotron-3.5-super-vl:free`. The alternative is a deliberate configured selection, not automatic fallback.
+The existing shared chat client already accepts `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL_PREFIX`, and optional `OPENAI_FALLBACK_*` routing. This adaptation does not change it. The Propria launcher requires the LiteLLM proxy (`http://100.72.169.40:4110/v1`, owner 2026-10-31), refuses fallback settings, and accepts only the LiteLLM route names `default` and `brain-extract`; the deployment uses `brain-extract` (owner 2026-11-11 13:57, because `default` returned garbage through LiteLLM that day). The proxy chooses the provider model. _(Updated 2026-11-11, Claude Code · Opus 5.5; the OpenRouter route is gone.)_
 
 All inspected backend chat model overrides:
 

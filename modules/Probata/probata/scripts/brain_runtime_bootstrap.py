@@ -1,7 +1,7 @@
 """Provision Brain namespace identities on the existing hosted SurrealDB.
 
-Run on ovh-files as its authorized operator. Reads the existing container's root
-credential in memory, creates only Brain identities, and saves new credentials in
+Run on ovh-files as its authorized operator. Reads the surreal-case root admin credential (root_login)
+in memory, creates only Brain identities, and saves new credentials in
 a protected host file. Never prints credentials or changes existing identities.
 """
 import base64
@@ -23,6 +23,27 @@ RESERVED_NAMESPACES = frozenset({
 })
 
 
+ADMIN_PASS_FILE = Path('/root/.secrets/surreal-case-propria-admin.pass')
+
+
+def root_login():
+    """Return `user:password` for surreal-case's root admin, in memory only.
+
+    Prefers `propria_admin` with its password file on ovh-files (the root login since the 2026-11-10 fct cleanup);
+    falls back to the container's bootstrap SURREAL_USER/SURREAL_PASS, which still read `fct` on 2026-11-11
+    because the container predates the cleanup (inert bootstrap values; they answer 401).
+    """
+    if ADMIN_PASS_FILE.is_file():
+        return 'propria_admin:' + ADMIN_PASS_FILE.read_text().strip()
+    names = subprocess.check_output(['docker', 'ps', '--format', '{{.Names}}'], text=True).splitlines()
+    candidates = [n for n in names if n.startswith('surreal-case-qkcbapa8ozh4ynda2u69055z-')]
+    if len(candidates) != 1:
+        raise RuntimeError('Expected exactly one existing Surreal service')
+    container = json.loads(subprocess.check_output(['docker', 'inspect', candidates[0]], text=True))[0]
+    env = dict(v.split('=', 1) for v in container['Config']['Env'] if '=' in v)
+    return env['SURREAL_USER'] + ':' + env['SURREAL_PASS']
+
+
 def provision(ns='brain'):
     """Create/reuse the exact Brain credential bundle and verify namespace login.
 
@@ -34,13 +55,7 @@ def provision(ns='brain'):
         raise ValueError('The Brain needs its own safe-identifier namespace, not one holding another store')
     directory = Path('/data/probata/secrets/brain-runtime')
     target = directory / 'credentials.json'
-    names = subprocess.check_output(['docker', 'ps', '--format', '{{.Names}}'], text=True).splitlines()
-    candidates = [n for n in names if n.startswith('surreal-case-qkcbapa8ozh4ynda2u69055z-')]
-    if len(candidates) != 1:
-        raise RuntimeError('Expected exactly one existing Surreal service')
-    container = json.loads(subprocess.check_output(['docker', 'inspect', candidates[0]], text=True))[0]
-    env = dict(v.split('=', 1) for v in container['Config']['Env'] if '=' in v)
-    root = base64.b64encode((env['SURREAL_USER'] + ':' + env['SURREAL_PASS']).encode()).decode()
+    root = base64.b64encode(root_login().encode()).decode()
 
     def query(sql, authorization=root, namespace=None):
         headers = {'Authorization': 'Basic ' + authorization, 'Accept': 'application/json'}

@@ -44,7 +44,8 @@ services:
     environment:
       # Direct/private callers still materialize by locator; the runtime never
       # gets arbitrary host paths and has no host-shell access.
-      # Full backend lives on loopback :8091 behind the existing facade.
+      # The Brain runs as its own app on ovh-files since 2026-11-11 (deploy/brain.yaml, owner 13:11); keep this
+      # copy false so only one Brain runs. The /brain/* facade routes then answer 503.
       BRAIN_RUNTIME_ENABLED: ${BRAIN_RUNTIME_ENABLED:-false}
       BRAIN_RUNTIME_PROFILE: ${BRAIN_RUNTIME_PROFILE:-}
       BRAIN_SCHEMA_BOOTSTRAP_ENABLED: ${BRAIN_SCHEMA_BOOTSTRAP_ENABLED:-false}

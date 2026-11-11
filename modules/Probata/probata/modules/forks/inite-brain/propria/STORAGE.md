@@ -1,4 +1,12 @@
-# Brain blob storage through the existing hosted SurrealFS bridge
+# Brain blob storage
+
+## Current: B2 through the upstream S3 adapter (owner 2026-11-11)
+
+> _Claude Code · Opus 5.5 · 2026-11-11_
+
+The deployed Brain stores every file in B2, not on server disk: `EVIDENCE_STORAGE_SCHEME=s3`, `EVIDENCE_S3_BUCKET=salem-data`, `EVIDENCE_S3_PREFIX=propria-containers/.brain`, endpoint, region and keys from the mounted bucket key file (`BRAIN_B2_CREDENTIALS_FILE`, parsed in memory by the launcher). The upstream `S3EvidenceStorageAdapter` is used unchanged: object key `propria-containers/.brain/<companyId>/<sha256>`, storageRef `s3://<companyId>/<sha256>`, content-addressed and idempotent, listing and multipart sweeps confined to `<prefix>/<companyId>/`. The same AWS SDK version the image ships (`@aws-sdk/client-s3` 3.1157.0) put, read, verified and deleted a probe object under that prefix on 2026-11-11. Files are linked to containers through SurrealFS later (separate work). The SurrealFS bridge below stays available as a scheme but is not the deployed one.
+
+## Retained: the hosted SurrealFS bridge
 
 This adapter uses the existing `/surrealfs-dav` route in Superindex API. It does not create another filesystem, container, database or local payload cache. The bridge stores raw bytes in the existing hosted SurrealDB `intake/context` filesystem (renamed from `intake/workspaces` on 2026-11-04) under `/home`. Brain references are opaque content addresses:
 

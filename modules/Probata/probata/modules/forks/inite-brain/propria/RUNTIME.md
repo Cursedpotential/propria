@@ -1,17 +1,51 @@
-# Brain in the existing Propria tool runtime
+# Brain runtime in Propria
 
-The complete pinned INITE Brain 2.5.1 Nest backend is built inside the existing tool-runtime image. The official Node 24 Bookworm manifest digest 55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 (verified from Docker Hub 2026-10-30) matches the Python final image Debian/glibc family; the, pnpm 10.15 frozen lock, native production dependencies, compiled migration/schema assets and packs are retained. No donor compose/database container is used. Supervisor runs Brain as uid 1001 on 127.0.0.1:8091; the existing facade is its only intended network entrance. SIGTERM stops the process group, with 45 seconds before forced termination.
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rewritten for the standalone ovh-files app; the earlier text described the Brain inside the tool-runtime image on ovh-app, namespace `analysis`, OpenRouter, and is in Git history)._
 
-Brain is disabled by default. When BRAIN_RUNTIME_ENABLED=true, brain_start.py requires BRAIN_RUNTIME_PROFILE=propria-hosted-v1, BRAIN_SCHEMA_BOOTSTRAP_ENABLED=true and explicit TLS hosted database, caller authentication and provider configuration. The bootstrap marker selects upstream migration behavior; it does not apply schemas during image build. No production schema has been applied as part of this implementation.
+## Where it runs
 
-Database routing uses namespace analysis, explicit SURREALDB_SYSTEM_DATABASE (for example brain_system), and explicit SURREALDB_TENANT_PREFIX. Select the real authenticated company identity through BRAIN_API_KEYS. Namespace-scoped owner credentials authenticate the admin/migrator pool, and brain_caller credentials authenticate caller reads. Namespace creation is skipped for namespace auth. All tenant operations, migration callbacks, live subscription database selection and early platform-settings reads honor the configured database names. Upstream defaults remain system/co_/root auth when outside this profile. Migration files are unchanged.
+- **App:** a Coolify app on ovh-files of its own (owner 2026-11-11 13:11). It is defined by `deploy/brain.yaml` and built from `deploy/docker/brain/Dockerfile` on `main`, with base directory `/modules/Probata/probata`.
+- **Address:** `http://100.91.190.107:8096`, tailnet only. It maps to port 8091 inside the container, where node listens on `0.0.0.0` (`BRAIN_LISTEN_HOST`).
+- **Memory:** limited to 3 GiB, with swap held to the same limit. The V8 heap is capped at 2 GiB (`NODE_OPTIONS=--max-old-space-size=2048`).
+- **The tool-runtime copy on ovh-app is off** (`BRAIN_RUNTIME_ENABLED=false`) so that only one Brain runs. Its facade route `/brain/*` therefore answers 503.
+- **Callers:** they use the new address. `server/tools/brain.py` reads `BRAIN_BASE_URL` and defaults to the ovh-files address.
 
-Before bootstrap, verify analysis namespace ownership and especially whether brain_caller already exists: migration 0005 creates it IF NOT EXISTS using a public placeholder, and SurrealService overwrites the configured caller password after migration. The Propria wrapper requires brain_caller to avoid leaving the public placeholder identity behind. Sharing that existing identity without checking credentials would be unsafe. Namespace-level users do not enforce SurrealDB record PERMISSIONS; the retained upstream application policy fence remains effective.
+## Launcher
 
-Chat must explicitly select the OpenRouter endpoint and the approved free Nemotron Ultra or Super model. Dedicated judge/composer/chat model overrides are forced to the selected free model; fallback OpenAI credentials are rejected. Embeddings select the separate NVIDIA endpoint and credential. Propria deployment owns these provider settings; stored platform-setting overrides cannot replace database/provider/model routing. The native NVIDIA adapter is maintained separately.
+`deploy/docker/tool-runtime/brain_start.py` is shared by both images.
 
-Only a model cache volume is attached. Brain evidence blob upload is NOT yet integrated with Propria storage: upstream adapters are filesystem or S3, while Propria requires originals in canonical B2 and derived payloads in hosted Surreal/SurrealFS. No local evidence data volume or EVIDENCE_FS_ROOT is configured. The retained native EvidenceStorageAdapter contract supports adding the governed adapter: put(companyId,byteHash,Buffer), belongsToTenant, get->Readable, head, exists, delete, and optional listBlobs/sweepIncompleteWrites/probe. Until that integration is implemented, blob paths and corresponding readiness must be reported blocked, not production-ready.
+1. **Validate.** It checks every setting and refuses an unsafe one:
+   - a reserved namespace;
+   - the upstream system database or tenant prefix;
+   - root credentials;
+   - a non-LiteLLM model endpoint, or a route other than `default` or `brain-extract`;
+   - local-disk blob storage.
+2. **Read secrets.** It reads the mounted secret files in memory (`load_secret_files`):
+   - `BRAIN_CREDENTIALS_FILE`: the bootstrap bundle. It supplies the database passwords and the forget HMAC. The two API keys are built from it as `sha256:` hashes for tenant `BRAIN_COMPANY_ID`.
+   - `BRAIN_B2_CREDENTIALS_FILE`: the B2 bucket key.
+   - `BRAIN_LITELLM_KEY_FILE`
+   - `BRAIN_NVIDIA_KEY_FILE`
+3. **Force the owner rules:**
+   - `PII_REDACTION_ENABLED=0`
+   - `CANDIDATE_RETENTION_DAYS=0`
+   - `CHAT_ROUTE_NLI_ENABLED=false`
+   - API role with the job workers paused (`WORKER_LOOP_ENABLED=0`, `JOB_WORKER_POOL_SIZE=0`)
+   - namespace auth level
+4. **Drop root.** It switches to uid 1001 (`brain`) and execs node.
 
-Compose health retains existing parser/Poppler checks and additionally calls Brain /ready whenever enabled. Building this source is distinct from verifying the Linux image, hosted database migrations, provider calls, facade authentication, all packs, and owner-facing acceptance. Those runtime checks remain necessary.
+No secret value is held in Coolify env or in Git.
 
-Approved chat models: nvidia/nemotron-3-ultra-550b-a55b:free (primary), nvidia/nemotron-3.5-super-vl:free (alternative). Older Super variants are not allowed.
+## Database
+
+- **Location:** namespace `brain` on surreal-case (`ws://100.91.190.107:8473/rpc`, SurrealDB 3.3.4).
+- **System database:** `brain_system`.
+- **Tenant databases:** `brain_tenant_<companyId>`. The ingest tenant is `context` (owner 2026-11-11 13:47-13:51), so its database is `brain_tenant_context`.
+- **Namespace users:** `brain_deployer` (OWNER) and `brain_caller` (EDITOR). They are created by `scripts/brain_runtime_bootstrap.py brain`, which authenticates as surreal-case's `propria_admin`.
+- **Credential bundle:** `/data/probata/secrets/brain-runtime/credentials.json` (0600). The agent key alone is also in `agent-key` beside it, for callers.
+- **Migrations:** the upstream migrations apply at boot (`BRAIN_SCHEMA_BOOTSTRAP_ENABLED=true`).
+
+## Models and storage
+
+- **Chat and extraction:** LiteLLM `http://100.72.169.40:4110/v1`, route `brain-extract`. It is defined in `deploy/litellm-model-gateway/config.json` and is nemotron-fast today. It moves back to Ultra once Ultra is healthy, with no Brain change (owner 2026-11-11 13:57). Every per-feature model setting is forced to the same route.
+- **Embeddings:** NVIDIA `nvidia/nemotron-3-embed-1b`, direct (see `PROVIDER.md`).
+- **Stored files:** B2 `salem-data`, key `propria-containers/.brain/<companyId>/<sha256>` (`EVIDENCE_STORAGE_SCHEME=s3`, see `STORAGE.md`). The upstream name for this store is "evidence", but what it holds is context.

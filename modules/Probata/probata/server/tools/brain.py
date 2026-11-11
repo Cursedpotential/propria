@@ -1,7 +1,8 @@
 """Atomic on-demand access to Brain backed by hosted SurrealDB; no agent framework.
 
-Transport is fixed to the existing loopback process. Native request/response
-contracts and attribution remain intact; no caller may select a URL or key.
+Transport is the deployment's Brain address: BRAIN_BASE_URL, default the standalone Brain app on ovh-files
+(http://100.91.190.107:8096, owner 2026-11-11). Native request/response contracts and attribution remain
+intact; no caller payload may select a URL or key.
 """
 
 from __future__ import annotations
@@ -10,11 +11,12 @@ import json
 import os
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from server.tools.registry import register
 
-_BASE = "http://127.0.0.1:8091"
+_DEFAULT_BASE = "http://100.91.190.107:8096"
 _METADATA = {"_operation_id", "_execution_mode", "_input_sha256"}
 _SEARCH_FIELDS = {
     "query",
@@ -43,8 +45,21 @@ _PROVENANCE = "INITE Brain native REST contract at pinned upstream 5ee96b159f31d
 
 
 class _NoRedirect(HTTPRedirectHandler):
+    """Refuse every redirect so the Brain credential is never forwarded to another address."""
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise ValueError("Brain loopback redirects are prohibited")
+        """Raise instead of following a redirect."""
+        raise ValueError("Brain redirects are prohibited")
+
+
+def _base_url() -> str:
+    """Return the Brain base URL from BRAIN_BASE_URL (default the ovh-files app); refuse credentials or paths."""
+    base = os.environ.get("BRAIN_BASE_URL", "").strip() or _DEFAULT_BASE
+    parsed = urlparse(base)
+    if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password
+            or parsed.path.strip("/") or parsed.query or parsed.fragment):
+        raise RuntimeError("BRAIN_BASE_URL must be an explicit http(s) origin without credentials or path")
+    return base.rstrip("/")
 
 
 def _native_payload(payload: dict[str, Any], allowed: set[str]) -> dict[str, Any]:
@@ -62,7 +77,7 @@ def _request(method: str, path: str, payload: dict[str, Any] | None = None) -> d
         raise RuntimeError("BRAIN_OPERATOR_API_KEY must configure a scoped Brain operator credential")
     body = None if payload is None else json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
     request = Request(
-        _BASE + path,
+        _base_url() + path,
         data=body,
         method=method,
         headers={
@@ -80,7 +95,7 @@ def _request(method: str, path: str, payload: dict[str, Any] | None = None) -> d
         exc.close()
         raise RuntimeError(f"Brain native request failed with HTTP {exc.code}") from None
     except (URLError, TimeoutError, OSError):
-        raise RuntimeError("Brain loopback backend is unavailable") from None
+        raise RuntimeError("Brain backend is unavailable") from None
     except (json.JSONDecodeError, UnicodeDecodeError):
         raise RuntimeError("Brain backend returned invalid JSON") from None
     if not isinstance(result, dict):
@@ -101,7 +116,7 @@ def _request(method: str, path: str, payload: dict[str, Any] | None = None) -> d
 def brain_status(payload: dict[str, Any]) -> dict[str, Any]:
     """Read Brain's native health response using its scoped server credential with input {}.
 
-    Input is {}. Calls GET /health at fixed loopback and returns the native JSON
+    Input is {}. Calls GET /health on the configured Brain and returns the native JSON
     object unchanged. This is process health, not proof that providers, packs,
     source ingestion or every dependency are ready. No database/model writes.
     """
