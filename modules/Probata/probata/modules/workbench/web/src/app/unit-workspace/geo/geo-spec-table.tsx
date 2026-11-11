@@ -9,7 +9,7 @@ import { useMemo } from "react";
 import { geoErrorText, useGeoEvents, useGeoLocations, useGeoPart, useGeoQuery, useGeoRead, useGeoWindow } from "@/lib/geo-client";
 import { SummaryState } from "../workspace-summary";
 import { GeoGrid, type GeoColumn } from "./geo-grid";
-import { addDays, easternMidnightUtc, spanDays, toApiScope, type ScopeState } from "./geo-scope";
+import { nearRowFilter, addDays, easternMidnightUtc, spanDays, toApiScope, type ScopeState } from "./geo-scope";
 import { columnValue, GEO_TABLE_SPECS, type ColumnSpec, type GeoTableId, type TableSpec } from "./geo-view-specs";
 import type { GeoView } from "./geo-view-state";
 
@@ -52,6 +52,7 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
   const readOptions = useMemo(() => source.kind !== "read" ? {} : { from, to, ...source.options, ...(source.edge && view.edge ? { from_key: view.edge.from, to_key: view.edge.to } : {}) },
     [source, from, to, view.edge]);
   const read = useGeoRead<unknown>(sha, source.kind === "read" ? source.name : "trips", readOptions, source.kind === "read" && (!source.edge || !!view.edge));
+  const near = useMemo(() => nearRowFilter(scope), [scope]);
   const rows = useMemo<SpecRow[]>(() => {
     if (source.kind === "read") {
       const found = (source.rowsKey ? (read.data as Record<string, unknown> | undefined)?.[source.rowsKey] : read.data) as Array<Record<string, unknown>> | undefined;
@@ -60,13 +61,13 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
     if (source.kind === "scope") return (query.data?.rows ?? []) as unknown as SpecRow[];
     if (source.kind === "places") return (query.data?.top_places ?? []).map(place => ({ ...place, id: place.loc_key })) as unknown as SpecRow[];
     if (source.kind === "window") {
-      const all = windowed.data?.rows ?? [];
+      const all = near ? (windowed.data?.rows ?? []).filter(row => near(row as Record<string, unknown>)) : windowed.data?.rows ?? [];
       return source.hideNoise && view.noise ? all.filter(row => !isNoise(row.noise_m as number | null | undefined, row.noise as boolean | undefined, view.radius)) : all;
     }
-    if (source.kind === "events") return ((events.data ?? []) as unknown as SpecRow[]).filter(row => view.kinds[row.kind as keyof GeoView["kinds"]]);
+    if (source.kind === "events") return ((events.data ?? []) as unknown as SpecRow[]).filter(row => view.kinds[row.kind as keyof GeoView["kinds"]] && (!near || near(row as Record<string, unknown>)));
     if (source.kind === "locations") return (locations.data ?? []) as unknown as SpecRow[];
     return part.data ?? [];
-  }, [source, query.data, windowed.data, events.data, locations.data, part.data, read.data, view.noise, view.radius, view.kinds]);
+  }, [source, query.data, windowed.data, events.data, locations.data, part.data, read.data, view.noise, view.radius, view.kinds, near]);
   const error = source.kind === "scope" || source.kind === "places" ? query.error : source.kind === "window" ? windowed.error : source.kind === "events" ? events.error
     : source.kind === "locations" ? locations.error : source.kind === "read" ? read.error : part.error;
   return { rows, error, short };

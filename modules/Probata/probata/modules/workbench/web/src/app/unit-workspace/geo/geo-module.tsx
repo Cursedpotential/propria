@@ -19,7 +19,7 @@ import { SummaryFields, SummaryState } from "../workspace-summary";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
 import { GeoScopeBar } from "./geo-scope-bar";
 import { Hint } from "./geo-hint";
-import { hasFilters, defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
+import { nearRowFilter, hasFilters, defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
 import { GeoSpecTable, isNoise as noiseAt, MAX_TRACK_DAYS } from "./geo-spec-table";
 import { GEO_TABLE_SPECS, GEO_TAB_SPECS, MAP_TABLES, type TableSpec } from "./geo-view-specs";
 import { EVENT_KINDS, useGeoView, type GeoView } from "./geo-view-state";
@@ -87,10 +87,13 @@ function MapTab({ sha, scope, rows, days, error, view, set, onBack }: { sha: str
   // From the query's per-day list, which is not capped like the visit table (2,000 rows).
   const scopedDays = useMemo(() => hasFilters(scope) ? new Set((days ?? []).map(d => d.day.slice(0, 10))) : null, [scope, days]);
   const onScopedDay = useCallback((et: string) => !scopedDays || scopedDays.has(et.slice(0, 10)), [scopedDays]);
-  const allActivities = useMemo(() => (activities.data?.rows ?? []).filter(a => onScopedDay(a.start_et)), [activities.data, onScopedDay]);
+  // A radius filters every recorded data point by its own coordinates (and its own time for weekdays and hours), not by visit days.
+  const near = useMemo(() => nearRowFilter(scope), [scope]);
+  const keepRow = useCallback((row: Record<string, unknown>, et: string) => near ? near(row) : onScopedDay(et), [near, onScopedDay]);
+  const allActivities = useMemo(() => (activities.data?.rows ?? []).filter(a => keepRow(a as unknown as Record<string, unknown>, a.start_et)), [activities.data, keepRow]);
   const events = useGeoEvents(sha, from, to, 20000, short && detail === "events");
-  const allPaths = useMemo(() => (paths.data?.rows ?? []).filter(p => onScopedDay(p.start_et)), [paths.data, onScopedDay]);
-  const allPoints = useMemo(() => (points.data?.rows ?? []).filter(p => onScopedDay(p.time_et)), [points.data, onScopedDay]);
+  const allPaths = useMemo(() => (paths.data?.rows ?? []).filter(p => keepRow(p as unknown as Record<string, unknown>, p.start_et)), [paths.data, keepRow]);
+  const allPoints = useMemo(() => (points.data?.rows ?? []).filter(p => keepRow(p as unknown as Record<string, unknown>, p.time_et)), [points.data, keepRow]);
   // Noise is a switch with an adjustable radius (owner 2026-11-10): a point is noise when its noise_m (the radius at which
   // it joins its stay; 0 for an exact copy) is within the radius. Hidden, never removed; twins and flips are not noise.
   const isNoise = (m: number | null | undefined, flagged: boolean | undefined) => noiseAt(m, flagged, radius);

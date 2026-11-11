@@ -56,6 +56,38 @@ export function hasFilters(state: ScopeState): boolean {
     || state.types.length > 0 || state.minMin !== null || state.maxMin !== null || state.overnightOnly || state.lateOnly || state.night !== "";
 }
 
+const EARTH_M = 6371008.8;
+/** Great-circle metres between two lng/lat points. */
+export function metresBetween(aLng: number, aLat: number, bLng: number, bLat: number): number {
+  const r = (x: number) => (x * Math.PI) / 180, dLat = r(bLat - aLat), dLng = r(bLng - aLng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(aLat)) * Math.cos(r(bLat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_M * Math.asin(Math.sqrt(h));
+}
+/** Every coordinate a row carries: a point's lng/lat, a path's fixes, an activity's start and end, or an event's map link. */
+function coordsOf(row: Record<string, unknown>): Array<[number, number]> {
+  if (typeof row.lng === "number" && typeof row.lat === "number") return [[row.lng, row.lat]];
+  if (Array.isArray(row.points)) return (row.points as number[][]).filter(p => p.length >= 2).map(p => [p[0], p[1]]);
+  const out: Array<[number, number]> = [];
+  for (const k of ["start", "end"]) { const c = row[k]; if (Array.isArray(c) && c.length >= 2) out.push([Number(c[0]), Number(c[1])]); }
+  if (!out.length && typeof row.map_link === "string") { const m = /query=(-?[\d.]+),(-?[\d.]+)/.exec(row.map_link); if (m) out.push([Number(m[2]), Number(m[1])]); }
+  return out;
+}
+/** With a radius set, a test for any recorded row (GPS fix, path, activity, event): it touches the radius, and when weekdays or
+ * arrival hours are set, its own time falls on them. Null when no radius is set (then the day-based rule applies). */
+export function nearRowFilter(state: ScopeState): ((row: Record<string, unknown>) => boolean) | null {
+  if (!state.near) return null;
+  const { lat, lng, miles } = state.near, max = miles * 1609.344;
+  const days = state.weekdays as readonly string[], hf = state.hourFrom, ht = state.hourTo;
+  return row => {
+    const c = coordsOf(row);
+    if (!c.length || !c.some(([x, y]) => metresBetween(x, y, lng, lat) <= max)) return false;
+    const t = String(row.time_et ?? row.start_et ?? "");
+    if (days.length && t.length >= 10) { const wd = WEEKDAYS[(new Date(`${t.slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7]; if (!days.includes(wd)) return false; }
+    if (hf !== null && ht !== null && t.length >= 13) { const h = Number(t.slice(11, 13)); if (hf <= ht ? h < hf || h >= ht : h < hf && h >= ht) return false; }
+    return true;
+  };
+}
+
 /** The scope the API takes: [Eastern start midnight, Eastern midnight after the end day). */
 export function toApiScope(state: ScopeState, extra: Partial<GeoScope> = {}): GeoScope {
   return {

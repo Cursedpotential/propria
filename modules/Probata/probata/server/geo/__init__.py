@@ -428,6 +428,15 @@ def register_geo(app: FastAPI) -> None:
             database=graph_database(),
         )
 
+    @app.get("/api/geo/address-search", tags=["geo"])
+    async def address_search(q: str = Query(min_length=3, max_length=120), limit: int = 15) -> Any:
+        """Addresses and Google places whose text contains `q`: every address any GPS fix, visit spot or trip end resolved
+        to, not only visited places, with its point and how many records resolved there, most-used first. Reads the geo
+        graph database. Pick this for the radius picker; /location-choices lists visited places only."""
+        return await call(
+            "RETURN fn::address_search($q, $l);", {"q": q, "l": max(1, min(limit, 50))}, database=graph_database()
+        )
+
     @app.post("/api/geo/patterns/{name}", tags=["geo"])
     async def patterns(name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
         """One pattern report over the geo graph, optionally bounded by dates.
