@@ -110,3 +110,53 @@ DEFINE FUNCTION OVERWRITE fn::slow_repeats($o: option<object>) {
                            math::fixed((distance_m ?? 0) / 1609.344f, 1) AS miles, a0 AS from_address, a1 AS to_address
                     FROM array::slice($flagged, 0, $o.limit ?? 2000)) };
 } COMMENT "Trips on routes she repeats (min_trips or more, default 5; route = mode + start address + end address) that took more than ratio (default 1.5) times her own median time for that route over the whole record; worst excess first";
+
+-- Point to point INSIDE a trip (owner 17:39: the haversine point-to-point check is the unclassified-stop detector).
+-- The chain is the trip's own start point at its start time, every GPS fix inside the trip span (any path), and the trip's
+-- end point at its end time; each consecutive pair is judged. Why: the flagged May 2024 trips have no fixes for most of
+-- their span (05-07/08: none in 16h 35m), so per-path steps cannot see the hidden time; the start -> first fix pair can.
+-- Expected time for a pair = the larger of (haversine metres / her whole-record median speed for the trip's mode) and her
+-- recording cadence (median seconds between consecutive fixes, whole record, 240 s on 2026-11-11), because no pair can
+-- be expected to be shorter than the recorder's interval. A pair at the same spot for hours scores hours / 4 min.
+-- Fixes are read by record-id range (a WHERE on a parameter inside a function does not use an index on 4.0.1).
+DEFINE FUNCTION OVERWRITE fn::trip_chain($trip: record, $start: datetime, $end: datetime, $a: geometry<point>, $b: geometry<point>) {
+    LET $x = fn::export_sha();
+    LET $fx = SELECT id, time, point FROM track_point:[$x, $start]..=[$x, $end, 2147483647, 2147483647] ORDER BY time;
+    RETURN array::concat(array::concat([{ id: 'start', time: $start, point: $a }], $fx), [{ id: 'end', time: $end, point: $b }]);
+} COMMENT "A trip's point chain: its start point, every GPS fix inside its span in time order, its end point";
+
+-- Options: from, to (trip start, UTC), ratio (default 1.5), limit, trip (one trip id: judge only that trip).
+DEFINE FUNCTION OVERWRITE fn::slow_trip_points($o: option<object>) {
+    LET $from = <datetime> ($o.from ?? d'2000-01-01T00:00:00Z'); LET $to = <datetime> ($o.to ?? d'2100-01-01T00:00:00Z');
+    LET $ratio = $o.ratio ?? 1.5;
+    LET $v = fn::step_speeds(100);
+    LET $cad = (SELECT VALUE math::median(s) FROM track_step WHERE s > 0 GROUP ALL)[0] ?? 240f;
+    LET $sel = |$t: string, $mode: string| (SELECT id, start, end, $mode AS mode, from_point ?? from.point AS a, to_point ?? out.point AS b,
+                    from.labels.address AS from_address, out.labels.address AS to_address
+                FROM type::table($t) WHERE start >= $from AND start < $to AND (from_point ?? from.point) != NONE AND (to_point ?? out.point) != NONE);
+    LET $all = array::concat(array::concat($sel('driving_to', 'car'), $sel('walking_to', 'foot')), array::concat($sel('cycling_to', 'bike'), $sel('travelled_to', 'car')));
+    LET $trips = IF $o.trip != NONE THEN array::filter($all, |$t: any| $t.id = $o.trip) ELSE $all END;
+    LET $pairs = array::flatten(array::map($trips, |$t: any| {
+        LET $sp = IF $t.mode = 'foot' THEN $v.foot ELSE IF $t.mode = 'bike' THEN $v.bike ELSE $v.car END;
+        LET $ch = fn::trip_chain($t.id, $t.start, $t.end, $t.a, $t.b);
+        RETURN array::map(array::windows($ch, 2), |$w: any| {
+            LET $m = geo::distance($w[0].point, $w[1].point);
+            LET $s = duration::millis($w[1].time - $w[0].time) / 1000f;
+            LET $e = math::max([$m / $sp, $cad]);
+            RETURN { trip: $t.id, mode: $t.mode, fixes: array::len($ch) - 2, t0: $w[0].time, t1: $w[1].time,
+                     kind: string::concat(IF $w[0].id = 'start' THEN 'start' ELSE 'fix' END, ' -> ', IF $w[1].id = 'end' THEN 'end' ELSE 'fix' END),
+                     p0: $w[0].point, p1: $w[1].point, m: $m, s: $s, expected_s: $e, ratio: $s / $e, excess_s: $s - $e,
+                     from_address: $t.from_address, to_address: $t.to_address };
+        });
+    }));
+    LET $flagged = SELECT * FROM $pairs WHERE ratio > $ratio ORDER BY excess_s DESC;
+    RETURN { ratio: $ratio, cadence_s: $cad, speeds_mps: { car: $v.car, foot: $v.foot, bike: $v.bike }, trips: array::len($trips),
+             trips_without_fixes: array::len(array::distinct(array::filter($pairs, |$p: any| $p.fixes = 0).trip)),
+             pairs: array::len($pairs), flagged: array::len($flagged),
+             over: { r125: array::len(array::filter($pairs, |$r: any| $r.ratio > 1.25)), r150: array::len(array::filter($pairs, |$r: any| $r.ratio > 1.5)),
+                     r200: array::len(array::filter($pairs, |$r: any| $r.ratio > 2)), r300: array::len(array::filter($pairs, |$r: any| $r.ratio > 3)) },
+             rows: (SELECT trip, mode, kind, fixes, fn::et(t0) AS from_et, fn::et(t1) AS to_et, math::round(m) AS metres, fn::hm(math::round(s)) AS took,
+                           fn::hm(math::round(expected_s)) AS expected, math::fixed(ratio, 2) AS ratio, fn::hm(math::round(excess_s)) AS excess,
+                           math::round(excess_s) AS excess_s, p0.coordinates AS from_lnglat, p1.coordinates AS to_lnglat, from_address, to_address
+                    FROM array::slice($flagged, 0, $o.limit ?? 2000)) };
+} COMMENT "Unclassified stops inside trips: each consecutive pair of the trip's start point, its GPS fixes and its end point, flagged when it took more than ratio (default 1.5) times the larger of haversine metres at her median speed for the mode and her recording cadence; worst excess first";
