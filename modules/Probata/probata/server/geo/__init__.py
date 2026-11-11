@@ -239,6 +239,54 @@ READ_FUNCTIONS = {
 }
 
 
+# Every analysis and detector over the geo graph (analysis/geo2), callable by name through /api/geo/analyses (owner
+# 2026-11-11 18:15-18:17: "an API endpoint for all of the analysis and detections ... we should be able to just run it";
+# "I like the idea of the registry"). name -> (group, SurrealQL call). {o} is the options object with `from` / `to` cast to
+# datetimes; every function takes from, to, limit and its own options. Adding a stored read function to the database needs
+# one line here. Descriptions are not written here: GET /api/geo/analyses reads each function's COMMENT from the database.
+# Only read functions go here; functions that write (fn::build_*, fn::accuracy_mark) never do.
+ANALYSES: dict[str, tuple[str, str]] = {
+    "slow-steps": ("hidden stops", "fn::slow_steps({o})"),
+    "slow-legs": ("hidden stops", "fn::slow_legs({o})"),
+    "slow-trips": ("hidden stops", "fn::slow_trips({o})"),
+    "slow-repeats": ("hidden stops", "fn::slow_repeats({o})"),
+    "slow-trip-points": ("hidden stops", "fn::slow_trip_points({o})"),
+    "off-visit": ("second device", "fn::dd_off_visit({o})"),
+    "stay-and-move": ("second device", "fn::dd_flip_flop({o})"),
+    "aba-flip": ("second device", "fn::dd_aba_flip({o})"),
+    "same-minute-jump": ("second device", "fn::dd_jump({o})"),
+    "two-paths": ("second device", "fn::dd_cross_path({o})"),
+    "impossible-speed": ("second device", "fn::dd_impossible_speed({o})"),
+    "gaps": ("patterns", "fn::gaps({o}.min_hours ?? 12, {o}.limit ?? 2000, {o}.from, {o}.to)"),
+    "rhythm": ("patterns", "fn::place_rhythm({o}.min_visits ?? 3, {o}.from, {o}.to)"),
+    "timeline": ("patterns", "fn::place_timeline({o}.min_visits ?? 3, {o}.from, {o}.to)"),
+    "accuracy": ("accuracy", "fn::accuracy({o})"),
+}
+OPTIONS_SQL = (
+    "object::extend($opts, { from: IF $opts.from != NONE THEN <datetime> $opts.from END,"
+    " to: IF $opts.to != NONE THEN <datetime> $opts.to END })"
+)
+FN_NAME = re.compile(r"fn::(\w+)")
+COMMENT = re.compile(r"COMMENT\s+(['\"])(.*?)(?<!\\)\1", re.DOTALL)
+
+
+def analysis_sql(name: str) -> str:
+    """The single SurrealQL statement that runs one registered analysis with the options in $opts; 404 for an unknown name."""
+    entry = ANALYSES.get(name)
+    if entry is None:
+        raise HTTPException(404, f"unknown analysis {name!r}; known: {', '.join(ANALYSES)}")
+    return f"RETURN {entry[1].format(o=f'({OPTIONS_SQL})')};"
+
+
+def function_comments(info: Any) -> dict[str, str]:
+    """Map each stored function name (without fn::) to its COMMENT text, from an INFO FOR DB result."""
+    out: dict[str, str] = {}
+    for key, definition in ((info or {}).get("functions") or {}).items():
+        found = COMMENT.search(str(definition))
+        out[str(key).removeprefix("fn::")] = found.group(2) if found else ""
+    return out
+
+
 def read_options(options: dict[str, Any]) -> dict[str, Any]:
     """Check the options sent to a stored read function; 400 when `from` or `to` is not an ISO datetime.
 
@@ -471,6 +519,55 @@ def register_geo(app: FastAPI) -> None:
         else:
             raise HTTPException(404, f"unknown pattern {name!r}; known: gaps, rhythm, timeline")
         return await call(sql, {**params, **bounds}, database=graph_database())
+
+    @app.get("/api/geo/analyses", tags=["geo"])
+    async def analyses() -> Any:
+        """List every registered analysis and detector: name, group (hidden stops, second device, patterns, accuracy), the
+        stored function it calls and that function's own description, read from the geo graph database. Read-only. Pick
+        this to see what can be run; POST /api/geo/analyses/run runs them."""
+        comments = function_comments(await call("INFO FOR DB;", {}, database=graph_database()))
+        rows = []
+        for name, (group, expr) in ANALYSES.items():
+            function = FN_NAME.search(expr).group(1)  # type: ignore[union-attr]
+            rows.append(
+                {"name": name, "group": group, "function": f"fn::{function}", "description": comments.get(function, "")}
+            )
+        return rows
+
+    @app.post("/api/geo/analyses/run", tags=["geo"])
+    async def analyses_run(options: dict[str, Any] = Body(default_factory=dict)) -> Any:
+        """Run several analyses (or all of them) over one window and return every result by name.
+
+        Body: analyses (list of names from GET /api/geo/analyses; omitted or empty = all), group (run only one group),
+        from / to (UTC ISO datetimes; omitted = whole record), and any other option the functions take (ratio, limit,
+        min_trips, min_each, min_hours, min_visits, ...). Output: {window, results: {name: {group, seconds, result} or
+        {group, error}}}; one failing analysis is reported by name and never stops the others. Reads the geo graph
+        database, one call per analysis, in registry order. Pick this to run everything for a period; POST
+        /api/geo/analyses/{name} runs one."""
+        wanted = [str(n) for n in options.get("analyses") or []] or list(ANALYSES)
+        unknown = [n for n in wanted if n not in ANALYSES]
+        if unknown:
+            raise HTTPException(404, f"unknown analyses {unknown}; known: {', '.join(ANALYSES)}")
+        if options.get("group"):
+            wanted = [n for n in wanted if ANALYSES[n][0] == options["group"]]
+        opts = read_options({k: v for k, v in options.items() if k not in ("analyses", "group")})
+        results: dict[str, Any] = {}
+        for name in wanted:
+            started = datetime.now(timezone.utc)
+            try:
+                result = await call(analysis_sql(name), {"opts": opts}, database=graph_database())
+                seconds = (datetime.now(timezone.utc) - started).total_seconds()
+                results[name] = {"group": ANALYSES[name][0], "seconds": round(seconds, 2), "result": result}
+            except HTTPException as exc:
+                results[name] = {"group": ANALYSES[name][0], "error": exc.detail}
+        return {"window": {"from": opts.get("from"), "to": opts.get("to")}, "results": results}
+
+    @app.post("/api/geo/analyses/{name}", tags=["geo"])
+    async def analysis_one(name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
+        """Run one registered analysis by name (see GET /api/geo/analyses) with the body as its options: from / to (UTC ISO
+        datetimes, optional), limit, and its own options. Reads the geo graph database. An unknown name answers 404 with
+        the known names."""
+        return await call(analysis_sql(name), {"opts": read_options(options)}, database=graph_database())
 
     @app.post("/api/geo/sources/{sha}/read/{name}", tags=["geo"])
     async def read(sha: str, name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
