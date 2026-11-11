@@ -4,6 +4,22 @@
 
 Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it to [COMPLETED-TODO.md](COMPLETED-TODO.md) with its date and proof in the same turn; never tick it and leave it here. What happened and why goes in [LOG.md](LOG.md). Each item names the log section it came from.
 
+## CHAT-INFRA open concerns, 2026-11-11
+
+Source: `docs/receipts/2026-11-11-chat-infra-completion-report.md` (evidence), plan `make-it-work/CHAT-INFRA-plan.md`, rulings `docs/planning/unity-conversion-20261109/CHAT-CONTEXT.md`. _Claude Code · Opus 5.5 · 2026-11-11_
+
+- [ ] **Brain not deployed** (plan Step 9, in progress with the brain-build agent). Done when the Brain runs from `main` on ovh-files under a memory limit in namespace `brain`, reads back unmasked, stores blobs in `b2:salem-data/propria-containers/.brain/`, and the old `analysis.brain_*` databases and users are dropped.
+- [ ] **`brain-extract` LiteLLM route** (owner option B, 13:57): Nemotron Ultra returned garbage through LiteLLM 2026-11-11 ~13:55; route on nemotron-fast now, back to Ultra when healthy. Done when a strict-JSON probe on `brain-extract` returns correct JSON and the Brain's extraction verify passes on it.
+- [ ] **Container Studio document store** (plan Steps 2–6b, in progress with the studio-docstore agent): Doc-2 migrate, Doc-3/4 writes and nested reads, Doc-5 membership, AI-chat kind/tags, package read route, SurrealFS projection. Nothing verified yet.
+- [ ] **Agent write access to Studio and Brain needs an auth decision (owner).** Every `/api/studio` route and its spec sit behind the Workbench Authentik sign-in; only `/v1/*` is tailnet-open. Read-only `/v1/studio/...` mirrors and a tailnet spec route are being added; agent *writes* (approve, start processing) through ContextForge need an identity (service token, Authentik service account, or similar) — owner's call.
+- [ ] **Register the Brain and Studio OpenAPI specs in ContextForge as MCP** (owner 13:38), once both specs are reachable from the tailnet.
+- [ ] **Wire the Workbench cards to the Brain** (owner 13:40–13:46): Claims & Knowledge, Context workbench, Knowledge workbench, Timeline (with the context → analysis approval step), Graph tab. Mapping report pending from the brain-build agent.
+- [ ] **Package size per source type** must be confirmed before real containers are built (one SMS thread/contact, one Facebook thread, one AI conversation per package); it sets how finely analysis can be filtered.
+- [ ] **Extraction quality on `brain-extract`** (30B model) is unproven until the Step 13 pilot conversation, reviewed by the owner.
+- [ ] **Analysis-stage design** (owner 13:47–13:57): analysis store with its own stable schema, identity map across copies, chunks to analysis / whole packages to evidence, analysis backed up as precious. Proposed, not yet recorded as the plan.
+- [ ] **Cleanup receipt numbers**: Docker and Coolify figures in `docs/receipts/2026-11-11-ovh-files-cleanup.md` were copied from the brief, not re-checked by the agent that wrote it.
+- [ ] **Brain fork pre-existing defects**: migration 0173 fails the fork's own idempotence gate (unguarded `UPSERT`); `test/propria-packs.unit-spec.ts` has typecheck errors.
+
 ## Refactor queue (owner, 2026-11-10 16:17–16:19)
 
 - [ ] **Geo presentation belongs to Vestigia's Next.js app (owner, 2026-11-10 16:56).** "The geo app is much further along, much more functional, much nicer, much more complete… so we won't be doing a whole lot of changing to [it]." It runs as its own surface beside the Workbench; the Workbench does not rebuild geo screens. Reconcile the Workbench's new Geo Data card (geo-map.tsx + maplibre, `/api/geo`, added 2026-11-10 by a concurrent session) against this ruling — at most a link/embed, not a parallel build. _(from: owner chat 2026-11-10)_
