@@ -50,7 +50,7 @@ DEFINE FUNCTION OVERWRITE fn::summary() {
 DEFINE FUNCTION OVERWRITE fn::homes() {
     RETURN (SELECT id, address, time::format(from, '%Y-%m-%d') AS start_date, IF time::year(to) >= 9999 THEN NONE ELSE time::format(to, '%Y-%m-%d') END AS end_date,
                    out.point AS location, 'lived_at' AS address_source, fn::map_link(out.point) AS map_link, confidence, note
-            FROM lived_at WHERE in = person:katrina_kinzel ORDER BY from);
+            FROM lived_at WHERE in = $subject ORDER BY from);
 } COMMENT 'The homes with their date ranges, points and Maps links';
 
 -- ---------------------------------------------------------------- windows (the map layers)
@@ -118,7 +118,7 @@ DEFINE FUNCTION OVERWRITE fn::points_between($from: datetime, $to: datetime, $li
 -- ---------------------------------------------------------------- the location picker
 DEFINE FUNCTION OVERWRITE fn::location_choices() {
     LET $g = SELECT out AS loc, count() AS visits, array::first(array::filter(array::distinct(place_id), |$p: any| $p != NONE)) AS place_id
-             FROM visited WHERE in = person:katrina_kinzel AND level = 0 GROUP BY loc;
+             FROM visited WHERE in = $subject AND level = 0 GROUP BY loc;
     RETURN (SELECT loc.key AS loc_key, l.address AS address, l.google_place_name AS google_place_name, l.place_name AS place_name, l.google_address AS google_address,
                    visits, loc.point.coordinates[1] AS lat, loc.point.coordinates[0] AS lng, l.map_link AS map_link
             FROM (SELECT loc, visits, fn::spot_labels(loc, place_id) AS l FROM $g) ORDER BY visits DESC);

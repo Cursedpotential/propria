@@ -3,15 +3,15 @@
 -- Looked up: statements/select (GROUP BY with count(cond) aggregates, as fn::monthly uses), functions/time (time::format uses
 -- chrono specifiers: %G-W%V = ISO week), functions/array (array::distinct, array::len). On 4.0.1 a parameter inside a
 -- GROUP BY aggregate evaluates to nothing, so every scalar is computed in a first SELECT and grouped in a second.
--- All times are Eastern through fn::local; nothing here is stored.
+-- Eastern date, week, weekday and hour come from derived.local_* (stored by fn::build_local_times, 009).
 
 -- 1. Weekly rhythm per place: how regular each place is, which weekdays and hours carry it.
 DEFINE FUNCTION OVERWRITE fn::place_rhythm($min_visits: option<int>, $from: option<datetime>, $to: option<datetime>) {
     LET $min = $min_visits ?? 3;
     LET $f = $from ?? d'1970-01-01T00:00:00Z'; LET $t = $to ?? d'2100-01-01T00:00:00Z';
-    LET $v = SELECT out AS loc, out.labels.address ?? out.labels.place_name ?? out.key AS place, start, weekday, hour,
-                    time::format(fn::local(start), '%G-W%V') AS week
-             FROM visited WHERE in = person:katrina_kinzel AND level = 0 AND start >= $f AND start < $t;
+    LET $v = SELECT out AS loc, out.labels.address ?? out.labels.place_name ?? out.key AS place, start,
+                    derived.local_weekday AS weekday, derived.local_hour AS hour, derived.local_week AS week
+             FROM visited WHERE in = $subject AND level = 0 AND start >= $f AND start < $t;
     LET $g = SELECT place, array::distinct(array::group([loc])) AS spots, count() AS visits, time::min(start) AS first, time::max(start) AS last,
                     array::len(array::distinct(week)) AS weeks_present,
                     count(weekday = 'Monday') AS mon, count(weekday = 'Tuesday') AS tue, count(weekday = 'Wednesday') AS wed,
@@ -35,8 +35,8 @@ DEFINE FUNCTION OVERWRITE fn::place_rhythm($min_visits: option<int>, $from: opti
 DEFINE FUNCTION OVERWRITE fn::place_timeline($min_visits: option<int>, $from: option<datetime>, $to: option<datetime>) {
     LET $min = $min_visits ?? 3;
     LET $f = $from ?? d'1970-01-01T00:00:00Z'; LET $t = $to ?? d'2100-01-01T00:00:00Z';
-    LET $v = SELECT out AS loc, out.labels.address ?? out.labels.place_name ?? out.key AS place, start, time::format(fn::local(start), '%Y-%m') AS month
-             FROM visited WHERE in = person:katrina_kinzel AND level = 0 AND start >= $f AND start < $t;
+    LET $v = SELECT out AS loc, out.labels.address ?? out.labels.place_name ?? out.key AS place, start, derived.local_month AS month
+             FROM visited WHERE in = $subject AND level = 0 AND start >= $f AND start < $t;
     LET $g = SELECT place, array::distinct(array::group([loc])) AS spots, count() AS visits, time::min(start) AS first, time::max(start) AS last,
                     array::len(array::distinct(month)) AS active_months
              FROM $v GROUP BY place;

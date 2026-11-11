@@ -7,7 +7,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { ApexOptions } from "apexcharts";
 import type { GeoQueryResult } from "@/lib/geo-client";
-import { WEEKDAYS } from "./geo-scope";
+import { addDays, allBuckets, WEEKDAYS } from "./geo-scope";
 
 const Chart = lazy(() => import("react-apexcharts"));
 const A = "#5AA8F7", B = "#FFB86B";
@@ -25,7 +25,10 @@ function Panel({ title, note, children, wide = false }: { title: string; note?: 
 
 /** Per-bucket series of A (and B), aligned on the union of buckets. */
 function aligned(a: GeoQueryResult, b: GeoQueryResult | undefined, pick: (row: GeoQueryResult["series"][number]) => number) {
-  const buckets = [...new Set([...a.series.map(r => r.bucket), ...(b?.series.map(r => r.bucket) ?? [])])].sort();
+  // Every bucket in the window, empty ones included, plus any the server returned outside it.
+  const toDay = a.to_et.slice(11, 16) === "00:00" ? addDays(a.to_et.slice(0, 10), -1) : a.to_et.slice(0, 10);
+  const span = a.from_et && a.to_et ? allBuckets(a.bucket, a.from_et.slice(0, 10), toDay) : [];
+  const buckets = [...new Set([...span, ...a.series.map(r => r.bucket), ...(b?.series.map(r => r.bucket) ?? [])])].sort();
   const val = (q: GeoQueryResult, k: string) => { const r = q.series.find(x => x.bucket === k); return r ? pick(r) : 0; };
   return { buckets, a: buckets.map(k => val(a, k)), b: b ? buckets.map(k => val(b, k)) : [] };
 }

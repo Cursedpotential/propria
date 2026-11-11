@@ -56,6 +56,27 @@ export function hasFilters(state: ScopeState): boolean {
     || state.types.length > 0 || state.minMin !== null || state.maxMin !== null || state.overnightOnly || state.lateOnly || state.night !== "";
 }
 
+/** ISO-8601 week label (YYYY-Www) of a day, matching SurrealQL time::format(…, '%G-W%V'). */
+function isoWeek(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`), wd = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - wd + 3); // the Thursday of this week decides its year
+  const y = d.getUTCFullYear(), jan4 = new Date(Date.UTC(y, 0, 4));
+  const week = 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
+  return `${y}-W${String(week).padStart(2, "0")}`;
+}
+/** Every bucket label from the first day to the last day (inclusive), so charts show empty periods as zero instead of
+ * skipping them (review 2026-11-11, SurrealDB time-buckets guidance). Labels match the server's: day YYYY-MM-DD, week
+ * YYYY-Www, month YYYY-MM, quarter YYYY-Qn, year YYYY. */
+export function allBuckets(bucket: string, first: string, last: string): string[] {
+  const out: string[] = [];
+  for (let day = first, guard = 0; day <= last && guard < 6000; day = addDays(day, 1), guard++) {
+    const label = bucket === "day" ? day : bucket === "week" ? isoWeek(day) : bucket === "year" ? day.slice(0, 4)
+      : bucket === "quarter" ? `${day.slice(0, 4)}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}` : day.slice(0, 7);
+    if (out[out.length - 1] !== label) out.push(label);
+  }
+  return out;
+}
+
 const EARTH_M = 6371008.8;
 /** Great-circle metres between two lng/lat points. */
 export function metresBetween(aLng: number, aLat: number, bLng: number, bLat: number): number {

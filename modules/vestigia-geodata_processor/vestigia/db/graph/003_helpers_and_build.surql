@@ -91,7 +91,7 @@ DEFINE FUNCTION OVERWRITE fn::labels($s: any, $e: any, $at_home: option<bool>, $
 -- ---------------------------------------------------------------- the home in effect
 DEFINE FUNCTION OVERWRITE fn::home_on($t: datetime) {
     LET $d = fn::date_et($t);
-    RETURN (SELECT id, out, address FROM lived_at WHERE in = person:katrina_kinzel AND time::format(from, '%Y-%m-%d') <= $d AND time::format(to, '%Y-%m-%d') > $d ORDER BY from DESC LIMIT 1)[0];
+    RETURN (SELECT id, out, address FROM lived_at WHERE in = $subject AND time::format(from, '%Y-%m-%d') <= $d AND time::format(to, '%Y-%m-%d') > $d ORDER BY from DESC LIMIT 1)[0];
 } COMMENT 'The lived_at edge (home) in effect on the Eastern date of a UTC instant, or NONE (home unknown)';
 
 -- ---------------------------------------------------------------- builders: derived values on visited, the trips, the tracks
@@ -99,24 +99,24 @@ DEFINE FUNCTION OVERWRITE fn::build_visited($from: datetime, $to: datetime) {
     LET $r = fn::rules(NONE);
     UPDATE visited SET derived = {
             home_edge: fn::home_on(start).id, home: fn::home_on(start).out, home_address: fn::home_on(start).address, home_unknown: fn::home_on(start) = NONE }
-        WHERE in = person:katrina_kinzel AND start >= $from AND start < $to RETURN NONE;
+        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
     UPDATE visited SET derived.home_distance_m = IF derived.home != NONE THEN math::fixed(geo::distance(out.point, derived.home.point), 1) ELSE NONE END,
                        derived.home_distance_mi = IF derived.home != NONE THEN math::fixed(geo::distance(out.point, derived.home.point) / 1609.344f, 1) ELSE NONE END,
                        derived.at_home = IF derived.home != NONE THEN fn::same_place(out.point, derived.home.point) ELSE NONE END
-        WHERE in = person:katrina_kinzel AND start >= $from AND start < $to RETURN NONE;
+        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
     UPDATE visited SET derived = object::extend(derived, fn::labels(fn::local(start), fn::local(end), derived.at_home, $r))
-        WHERE in = person:katrina_kinzel AND start >= $from AND start < $to RETURN NONE;
+        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
     RETURN (SELECT count() AS visits, count(derived.at_home = true) AS at_home, count(derived.home_unknown = true) AS home_unknown,
                    count(derived.overnight = true) AS overnights_away, count(derived.overnight_home = true) AS overnights_home, count(derived.late_night = true) AS late_nights
-            FROM visited WHERE in = person:katrina_kinzel AND start >= $from AND start < $to AND level = 0 GROUP ALL)[0];
+            FROM visited WHERE in = $subject AND start >= $from AND start < $to AND level = 0 GROUP ALL)[0];
 } COMMENT 'Rebuild derived{} on every visited edge starting in [from, to): home in effect, distance to it, at_home, and the five night labels at the saved rules. Eastern times are COMPUTED fields, not stored';
 
 DEFINE FUNCTION OVERWRITE fn::build_trips($table: string, $from: datetime, $to: datetime) {
     LET $r = fn::rules(NONE);
     UPDATE type::table($table) SET derived = object::remove(fn::labels(fn::local(start), fn::local(end), NONE, $r), 'overnight_home')
-        WHERE in = person:katrina_kinzel AND start >= $from AND start < $to RETURN NONE;
+        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
     RETURN (SELECT count() AS trips, count(derived.night_event = true) AS night_events, count(derived.late_night = true) AS late_nights FROM type::table($table)
-            WHERE in = person:katrina_kinzel AND start >= $from AND start < $to GROUP ALL)[0];
+            WHERE in = $subject AND start >= $from AND start < $to GROUP ALL)[0];
 } COMMENT 'Rebuild derived{} on one trip table (driving_to | walking_to | cycling_to | travelled_to) for trips starting in [from, to)';
 
 DEFINE FUNCTION OVERWRITE fn::build_tracks($from: datetime, $to: datetime) {
@@ -158,9 +158,10 @@ DEFINE FUNCTION OVERWRITE fn::build_location_labels() {
 -- ---------------------------------------------------------------- the chain of visits and the trip graph
 DEFINE FUNCTION OVERWRITE fn::build_followed_by() {
     DELETE followed_by RETURN NONE;
-    LET $v = SELECT id, start, end, out.point AS p FROM visited WHERE in = person:katrina_kinzel AND level = 0 ORDER BY start;
-    INSERT RELATION INTO followed_by array::map(array::windows($v, 2), |$w: any, $i: any| {
-        id: type::record('followed_by', $i), in: $w[0].id, out: $w[1].id,
+    LET $v = SELECT id, start, end, out.point AS p FROM visited WHERE in = $subject AND level = 0 ORDER BY start;
+    -- id = the earlier visit's own id parts [export, start, segment]: stable across rebuilds (record-id best practices)
+    INSERT RELATION INTO followed_by array::map(array::windows($v, 2), |$w: any| {
+        id: type::record('followed_by', record::id($w[0].id)), in: $w[0].id, out: $w[1].id,
         gap_s: time::unix($w[1].start) - time::unix($w[0].end), distance_m: math::fixed(geo::distance($w[0].p, $w[1].p), 1), same_place: fn::same_place($w[0].p, $w[1].p) }) RETURN NONE;
     RETURN (SELECT count() AS legs, count(same_place = false) AS to_another_place, count(same_place = true) AS same_place, math::max(gap_s) AS longest_gap_s FROM followed_by GROUP ALL)[0];
 } COMMENT 'Rebuild visited->followed_by->visited over the top-level visits in time order: seconds between, metres between the spots, same_place. The one step that orders the whole record';
@@ -177,7 +178,7 @@ DEFINE FUNCTION OVERWRITE fn::build_trips_to() {
 DEFINE FUNCTION OVERWRITE fn::build_all($years: array<int>) {
     LET $out = array::map($years, |$y: any| {
         LET $f = <datetime> string::concat($y, '-01-01T00:00:00Z'); LET $t = <datetime> string::concat($y + 1, '-01-01T00:00:00Z');
-        RETURN { year: $y, visited: fn::build_visited($f, $t), driving: fn::build_trips('driving_to', $f, $t), walking: fn::build_trips('walking_to', $f, $t),
+        RETURN { year: $y, visited: fn::build_visited($f, $t), local_times: fn::build_local_times($f, $t), driving: fn::build_trips('driving_to', $f, $t), walking: fn::build_trips('walking_to', $f, $t),
                  cycling: fn::build_trips('cycling_to', $f, $t), other: fn::build_trips('travelled_to', $f, $t), tracks: fn::build_tracks($f, $t), points: fn::build_track_points($f, $t) };
     });
     RETURN { years: $out, followed_by: fn::build_followed_by(), trips_to: fn::build_trips_to() };

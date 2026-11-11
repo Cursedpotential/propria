@@ -9,6 +9,7 @@ import type { ApexOptions } from "apexcharts";
 import { useQuery } from "@tanstack/react-query";
 import { GeoApiError } from "@/lib/geo-client";
 import { Hint } from "./geo-hint";
+import { addDays, allBuckets } from "./geo-scope";
 
 const Chart = lazy(() => import("react-apexcharts"));
 const base: ApexOptions = {
@@ -49,7 +50,9 @@ export function GeoPatterns({ from, to, label, onDay }: { from: string; to: stri
 
   const top = (rhythm.data ?? []).slice().sort((a, b) => b.visits - a.visits).slice(0, 25);
   const regular = (rhythm.data ?? []).filter(r => r.weeks_span >= 3).sort((a, b) => b.weeks_pct - a.weeks_pct || b.visits - a.visits).slice(0, 25);
-  const months = [...new Set([...(timeline.data?.new_by_month ?? []).map(m => m.month), ...(timeline.data?.ended_by_month ?? []).map(m => m.month)])].sort();
+  // Every month in the window, empty ones included (review 2026-11-11), plus any month the server returned.
+  const months = [...new Set([...allBuckets("month", from.slice(0, 10), addDays(to.slice(0, 10), -1)),
+    ...(timeline.data?.new_by_month ?? []).map(m => m.month), ...(timeline.data?.ended_by_month ?? []).map(m => m.month)])].sort();
   const count = (list: Array<{ month: string; places: number }> | undefined, m: string) => list?.find(x => x.month === m)?.places ?? 0;
   const stamp = (et: string) => Date.parse(et.replace(" ", "T") + "Z");
   const gapRows = gaps.data?.rows ?? [];

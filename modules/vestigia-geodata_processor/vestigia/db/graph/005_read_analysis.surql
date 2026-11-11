@@ -30,20 +30,24 @@ DEFINE FUNCTION OVERWRITE fn::query($scope: object) {
     LET $f = fn::fmt($scope);
     LET $near_m = IF $scope.near != NONE THEN $scope.near.miles * 1609.344f ELSE NONE END;
     LET $near_pt = IF $scope.near != NONE THEN <geometry<point>> [<float> $scope.near.lng, <float> $scope.near.lat] ELSE NONE END;
-    LET $all = SELECT id, start, end, start_et, end_et, duration_s, duration_hm, semantic AS type, weekday, hour,
-                      hour + time::minute(fn::local(start)) / 60f AS arrive_h, time::hour(fn::local(end)) + time::minute(fn::local(end)) / 60f AS leave_h,
+    -- The radius picks spots through the SPATIAL index on location.point (geo::distance in WHERE), then keeps their visits.
+    LET $near_spots = IF $near_pt != NONE THEN (SELECT VALUE id FROM location WHERE geo::distance(point, $near_pt) <= $near_m) ELSE NONE END;
+    LET $all = SELECT id, start, end, start_et, end_et, derived.duration_s ?? duration_s AS duration_s, duration_hm, semantic AS type,
+                      derived.local_weekday ?? weekday AS weekday, derived.local_hour ?? hour AS hour, out AS loc,
+                      derived.local_arrive_h AS arrive_h, derived.local_leave_h AS leave_h, derived.local_date AS day,
                       derived.overnight = true AS overnight, derived.overnight_home = true AS overnight_home, derived.home_unknown = true AS home_unknown,
                       derived.late_night = true AS late, derived.night_event = true AS night_event, derived.late_start = true AS late_start, derived.at_home = true AS at_home,
                       out.key AS loc_key, address, place_name, google_place_name, google_place_url, map_link, derived.home_address AS home_address,
                       derived.home_distance_m AS home_distance_m, (point ?? out.point).coordinates[1] AS lat, (point ?? out.point).coordinates[0] AS lng, point ?? out.point AS location,
-                      fn::bucket(fn::local(start), $bucket) AS bucket
+                      IF $bucket = 'day' THEN derived.local_date ELSE IF $bucket = 'week' THEN derived.local_week ELSE IF $bucket = 'month' THEN derived.local_month
+                         ELSE fn::bucket(fn::local(start), $bucket) END AS bucket
                FROM visited:[$x, $from]..[$x, $to] WHERE level = 0;
     LET $hf = $scope.hour_from; LET $ht = $scope.hour_to;
     LET $rows = array::filter($all, |$r: any| (
         ($scope.loc_keys = NONE OR array::len($scope.loc_keys) = 0 OR $r.loc_key INSIDE $scope.loc_keys)
         AND ($scope.weekdays = NONE OR array::len($scope.weekdays) = 0 OR $r.weekday INSIDE $scope.weekdays)
         AND ($scope.types = NONE OR array::len($scope.types) = 0 OR $r.type INSIDE $scope.types)
-        AND ($near_pt = NONE OR geo::distance($r.location, $near_pt) <= $near_m)
+        AND ($near_spots = NONE OR $r.loc INSIDE $near_spots)
         AND ($scope.home = NONE OR $scope.home = 'any' OR $scope.home = 'only' AND $r.at_home OR $scope.home = 'exclude' AND !$r.at_home)
         AND ($scope.min_s = NONE OR $r.duration_s >= $scope.min_s) AND ($scope.max_s = NONE OR $r.duration_s <= $scope.max_s)
         AND ($scope.overnight_only != true OR $r.overnight) AND ($scope.late_only != true OR $r.late) AND ($scope.night_event_only != true OR $r.night_event)
@@ -53,7 +57,7 @@ DEFINE FUNCTION OVERWRITE fn::query($scope: object) {
     LET $series = SELECT bucket, count() AS visits, math::sum(duration_s) AS total_s, count(overnight_home = true) AS overnight_home, count(overnight = true) AS overnight_away,
                          count(late = true) AS late_nights, count(night_event = true) AS night_events, count(late_start = true) AS late_starts, array::len(array::distinct(loc_key)) AS places
                   FROM $rows GROUP BY bucket ORDER BY bucket;
-    LET $days = SELECT time::format(fn::local(start), '%Y-%m-%d') AS day, weekday, count() AS visits, math::sum(duration_s) AS total_s FROM $rows GROUP BY day, weekday ORDER BY day;
+    LET $days = SELECT day, weekday, count() AS visits, math::sum(duration_s) AS total_s FROM $rows GROUP BY day, weekday ORDER BY day;
     LET $grid = SELECT weekday, hour, count() AS n FROM $rows GROUP BY weekday, hour;
     LET $durations = SELECT (IF duration_s < 900 THEN '<15m' ELSE IF duration_s < 3600 THEN '15m-1h' ELSE IF duration_s < 14400 THEN '1-4h' ELSE IF duration_s < 43200 THEN '4-12h' ELSE '12h+' END) AS bin, count() AS n FROM $rows GROUP BY bin;
     LET $top = SELECT loc_key, count() AS visits, math::sum(duration_s) AS total_s, count(overnight = true) AS overnights, count(late = true) AS late_nights,
@@ -137,26 +141,20 @@ DEFINE FUNCTION OVERWRITE fn::trip_legs($opts: option<object>) {
 DEFINE FUNCTION OVERWRITE fn::overnights($away_only: option<bool>) {
     RETURN (SELECT start_et, end_et, duration_hm, semantic AS type, address, place_name, google_place_name, google_address, google_place_url, map_link,
                    derived.home_address AS home_address, derived.home_distance_mi AS home_distance_mi, derived.at_home AS at_home, id AS of
-            FROM visited WHERE in = person:katrina_kinzel AND level = 0 AND (derived.overnight = true OR derived.overnight_home = true) AND ($away_only != true OR derived.overnight = true) ORDER BY start);
+            FROM visited WHERE in = $subject AND level = 0 AND (derived.overnight = true OR derived.overnight_home = true) AND ($away_only != true OR derived.overnight = true) ORDER BY start);
 } COMMENT 'Visits that span the night, at home or away (away_only = true drops the home nights), in time order';
 
 DEFINE FUNCTION OVERWRITE fn::late_nights() {
     LET $x = fn::export_sha();
-    LET $v = SELECT 'visit' AS kind, start, start_et, end_et, duration_hm AS duration, semantic AS type, address, place_name, google_place_name, map_link, id AS record FROM visited WHERE in = person:katrina_kinzel AND level = 0 AND derived.late_night = true;
-    LET $t = |$tb: string| (SELECT 'activity' AS kind, start, start_et, end_et, duration_hm AS duration, mode AS type, end_address AS address, end_place_name AS place_name, NONE AS google_place_name, end_map_link AS map_link, id AS record FROM type::table($tb) WHERE in = person:katrina_kinzel AND derived.late_night = true);
+    LET $v = SELECT 'visit' AS kind, start, start_et, end_et, duration_hm AS duration, semantic AS type, address, place_name, google_place_name, map_link, id AS record FROM visited WHERE in = $subject AND level = 0 AND derived.late_night = true;
+    LET $t = |$tb: string| (SELECT 'activity' AS kind, start, start_et, end_et, duration_hm AS duration, mode AS type, end_address AS address, end_place_name AS place_name, NONE AS google_place_name, end_map_link AS map_link, id AS record FROM type::table($tb) WHERE in = $subject AND derived.late_night = true);
     RETURN (SELECT * OMIT start FROM array::concat(array::concat($v, $t('driving_to')), array::concat($t('walking_to'), array::concat($t('cycling_to'), $t('travelled_to')))) ORDER BY start);
 } COMMENT 'Visits and trips with late-night time (the late_night rule), in time order';
 
-DEFINE FUNCTION OVERWRITE fn::monthly() {
-    LET $v = SELECT time::format(fn::local(start), '%Y-%m') AS month, semantic AS type, derived.overnight AS overnight, derived.overnight_home AS overnight_home, derived.late_night AS late FROM visited WHERE in = person:katrina_kinzel AND level = 0;
-    RETURN { visits_by_type: (SELECT month, type, count() AS n FROM $v GROUP BY month, type ORDER BY month, type),
-             overnights: (SELECT month, count(overnight_home = true) AS at_home, count(overnight = true) AS away FROM $v GROUP BY month ORDER BY month),
-             late_night: (SELECT month, count() AS n FROM $v WHERE late = true GROUP BY month ORDER BY month),
-             points: (SELECT time::format(fn::local(time), '%Y-%m') AS month, count() AS n FROM track_point GROUP BY month ORDER BY month) };
-} COMMENT 'Monthly counts: visits by semantic type, overnights at home and away, late nights, GPS fixes';
+-- fn::monthly moved to 009_review_fixes.surql (reads the stored visits_by_month view, fills empty months)
 
 DEFINE FUNCTION OVERWRITE fn::hour_grid() {
-    RETURN (SELECT weekday, hour, count() AS n FROM visited WHERE in = person:katrina_kinzel AND level = 0 GROUP BY weekday, hour);
+    RETURN (SELECT weekday, hour, count() AS n FROM visited WHERE in = $subject AND level = 0 GROUP BY weekday, hour);
 } COMMENT 'Visits by weekday and Eastern hour of arrival';
 
 DEFINE FUNCTION OVERWRITE fn::cells($min_points: option<int>) {
