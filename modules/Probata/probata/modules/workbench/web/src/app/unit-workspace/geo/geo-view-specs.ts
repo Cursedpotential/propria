@@ -43,7 +43,7 @@ const VISIT_COLUMNS: ColumnSpec[] = [
 
 export const GEO_TABLE_SPECS = {
   visits: { button: "Visits", label: "visits in scope", file: "visits-{start}-{end}.csv", select: "visit", source: { kind: "scope" }, columns: VISIT_COLUMNS },
-  activities: { button: "Activities", label: "activities in this window", file: "activities-{start}-{end}.csv", select: "activity", source: { kind: "window", part: "activities", limit: 2000 }, columns: [
+  activities: { button: "Activities", label: "activities in this window", file: "activities-{start}-{end}.csv", select: "activity", source: { kind: "window", part: "activities", limit: 10000 }, columns: [
     col("start", "Start (ET)", 160, "start_et"), col("end", "End (ET)", 160, "end_et"), col("dur", "Duration", 90, "duration_hm"),
     { id: "type", title: "Type", width: 150, fields: ["type", "raw_type"] }, col("mi", "Miles", 70, "distance_mi"),
     col("fplace", "From place", 170, "start_place_name"), col("faddr", "From address", 250, "start_address", { grow: 1 }),
@@ -51,18 +51,18 @@ export const GEO_TABLE_SPECS = {
     col("pts", "Route points", 100, "route_points"), yes("night", "Overnight", 85, "overnight"),
     open("fmap", "From map", 95, "start_map_link"), open("tmap", "To map", 95, "end_map_link"),
   ] },
-  paths: { button: "Paths", label: "paths in this window", file: "paths-{start}-{end}.csv", select: "path", source: { kind: "window", part: "paths", limit: 2000 }, columns: [
+  paths: { button: "Paths", label: "paths in this window", file: "paths-{start}-{end}.csv", select: "path", source: { kind: "window", part: "paths", limit: 10000 }, columns: [
     col("code", "ID", 150, "code"), col("start", "Start (ET)", 160, "start_et"), col("end", "End (ET)", 160, "end_et"), col("dur", "Duration", 90, "duration_hm"),
     col("pts", "Points", 70, "point_count"), col("noise", "Noise points", 100, "noise_points"),
     col("mi", "Miles (point to point)", 150, "distance_mi"), col("align", "Alignment with activities", 180, "alignment", { grow: 1 }),
   ] },
   points: { button: "Points", label: "points in this window", labelNoiseHidden: "points in this window (noise hidden)", file: "points-{start}-{end}.csv", select: "point",
-    source: { kind: "window", part: "points", limit: 5000, hideNoise: true }, columns: [
+    source: { kind: "window", part: "points", limit: 50000, hideNoise: true }, columns: [
     col("code", "ID", 170, "code"), col("time", "Time (ET)", 160, "time_et"), col("addr", "Address", 260, "address", { grow: 1 }), col("pname", "Place name", 170, "place_name"),
     col("gap", "Since previous", 110, "gap_prev_hm"), col("step", "Step mi", 80, "step_mi"), col("noise", "Noise", 150, "noise_reason"), col("twin", "Twin m", 75, "twin_m", { dual: true }),
     { ...yes("flip", "Flip", 60, "flip"), dual: true }, col("lat", "Lat", 95, "lat"), col("lng", "Lng", 95, "lng"), open("map", "Maps link", 100, "map_link"),
   ] },
-  events: { button: "All events", label: "events in this window, in time order", file: "events-{start}-{end}.csv", source: { kind: "events", limit: 5000 }, columns: [
+  events: { button: "All events", label: "events in this window, in time order", file: "events-{start}-{end}.csv", source: { kind: "events", limit: 20000 }, columns: [
     { id: "code", title: "ID", width: 150, fields: ["code", "id"] }, col("kind", "Kind", 75, "kind"), col("date", "Date", 100, "date_local"), col("wd", "Weekday", 95, "weekday"),
     col("start", "Start (ET)", 160, "start_et"), col("end", "End (ET)", 160, "end_et"), col("dur", "Duration", 90, "duration_hm"),
     col("fplace", "From place", 170, "from_place"), col("faddr", "From address", 240, "from_address"),

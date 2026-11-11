@@ -76,14 +76,14 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
   const setSelection = (next: GeoSelection) => set({ selection: next });
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
-  const paths = useGeoWindow<GeoPath>(sha, "paths", from, to, 2000, short && (layers.paths || playback));
-  const points = useGeoWindow<GeoPoint>(sha, "points", from, to, 5000, short && (layers.points || layers.heat || detail === "points"));
-  const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 2000, short && (layers.activities || detail === "activities"));
+  const paths = useGeoWindow<GeoPath>(sha, "paths", from, to, 10000, short && (layers.paths || playback));
+  const points = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && (layers.points || layers.heat || detail === "points"));
+  const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 10000, short && (layers.activities || detail === "activities"));
   // With any filter beyond the dates on, the movement layers follow the visits: only days with a visit in scope are drawn.
   const scopedDays = useMemo(() => hasFilters(scope) ? new Set(rows.map(r => r.start_et.slice(0, 10))) : null, [scope, rows]);
   const onScopedDay = useCallback((et: string) => !scopedDays || scopedDays.has(et.slice(0, 10)), [scopedDays]);
   const allActivities = useMemo(() => (activities.data?.rows ?? []).filter(a => onScopedDay(a.start_et)), [activities.data, onScopedDay]);
-  const events = useGeoEvents(sha, from, to, 5000, short && detail === "events");
+  const events = useGeoEvents(sha, from, to, 20000, short && detail === "events");
   const allPaths = useMemo(() => (paths.data?.rows ?? []).filter(p => onScopedDay(p.start_et)), [paths.data, onScopedDay]);
   const allPoints = useMemo(() => (points.data?.rows ?? []).filter(p => onScopedDay(p.time_et)), [points.data, onScopedDay]);
   // Noise is a switch with an adjustable radius (owner 2026-11-10): a point is noise when its noise_m (the radius at which

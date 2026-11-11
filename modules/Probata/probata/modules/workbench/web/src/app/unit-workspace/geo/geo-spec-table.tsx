@@ -13,8 +13,9 @@ import { addDays, easternMidnightUtc, spanDays, toApiScope, type ScopeState } fr
 import { columnValue, GEO_TABLE_SPECS, type ColumnSpec, type GeoTableId, type TableSpec } from "./geo-view-specs";
 import type { GeoView } from "./geo-view-state";
 
-/** Paths, points, activities and events are read only for windows this short. */
-export const MAX_TRACK_DAYS = 92;
+/** Paths, points, activities and events are read only for windows this short. The whole record (2,512 days, 6,545 paths, 39,974
+ * fixes, about 5.5 MB) draws fine, so the cap is the record itself (owner 2026-11-11: "paths are broke" at Whole record). */
+export const MAX_TRACK_DAYS = 4000;
 export type SpecRow = Record<string, unknown> & { id: string };
 
 /** Noise by radius (owner 2026-11-10): a point is noise when its noise_m (the radius at which it joins its stay; 0 for
@@ -44,7 +45,7 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
   const query = useGeoQuery(sha, source.kind === "scope" ? toApiScope(scope, source.extra) : source.kind === "places" ? toApiScope(scope) : null);
-  const windowed = useGeoWindow<SpecRow>(sha, source.kind === "window" ? source.part : "paths", from, to, source.kind === "window" ? source.limit : 2000, source.kind === "window" && short);
+  const windowed = useGeoWindow<SpecRow>(sha, source.kind === "window" ? source.part : "paths", from, to, source.kind === "window" ? source.limit : 10000, source.kind === "window" && short);
   const events = useGeoEvents(sha, from, to, source.kind === "events" ? source.limit : 5000, source.kind === "events" && short);
   const locations = useGeoLocations(sha, "visits");
   const part = useGeoPart<SpecRow[]>(sha, source.kind === "part" ? source.part : "review", source.kind === "part");

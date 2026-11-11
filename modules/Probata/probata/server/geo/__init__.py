@@ -27,7 +27,9 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
 SHA = re.compile(r"^[0-9a-f]{64}$")
-MAX_LIMIT = 5000
+MAX_LIMIT = (
+    50000  # the whole record is 6,545 paths and 39,974 fixes; a window read may return all of it (owner 2026-11-11)
+)
 ORDERS = ("visits", "overnights", "late_nights", "time", "recent")
 
 
