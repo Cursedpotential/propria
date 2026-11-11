@@ -154,7 +154,7 @@ def main() -> None:
     if not api_key:
         sys.exit("RADAR_KEY is not set")
     answered = unanswered = 0
-    log = open(args.log, "a", encoding="utf-8") if args.log else None
+    log = open(args.log, "a", encoding="utf-8") if args.log else None  # noqa: SIM115 - held open for the whole run
     for order in run:
         started = time.time()
         status, body, url = call_radar(order["key"], api_key, args.layers)
