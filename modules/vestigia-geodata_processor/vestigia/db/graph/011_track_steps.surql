@@ -26,8 +26,15 @@ DEFINE INDEX OVERWRITE track_step_t0    ON track_step FIELDS t0;
 DEFINE INDEX OVERWRITE track_step_track ON track_step FIELDS track;
 
 DEFINE FUNCTION OVERWRITE fn::build_track_steps($tr: record<track>) {
-    LET $p = SELECT id, time, point FROM track_point WHERE track = $tr ORDER BY seq;
-    DELETE track_step WHERE track = $tr;
+    -- Read and clear by record-id range, never WHERE track = $tr: inside a function the 4.0.1 planner does not use an index
+    -- on a parameter (EXPLAIN shows a TableScan), so a WHERE lookup scans the whole table and slows as it grows (live
+    -- 2026-11-11: 4 s per path by 2022). Every fix lies inside its path's window (checked: 0 of 39,974 outside), and a
+    -- fix id and a step id are both [sha, time, segment, seq], so the window range holds exactly this path's rows. The upper
+    -- bound is inclusive on the exact end with maximal segment and seq; an exclusive end + 1ms missed a fix at the end
+    -- (live test: 11 of 12), + 1s and the inclusive form found 12.
+    LET $x = record::id($tr)[0]; LET $w0 = $tr.start; LET $w1 = $tr.end;
+    LET $p = SELECT id, time, point, seq FROM track_point:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647] WHERE track = $tr ORDER BY seq;
+    DELETE track_step:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647] WHERE track = $tr;
     IF array::len($p) < 2 { RETURN 0; };
     LET $raw = array::map(array::windows($p, 2), |$w: any| {
         LET $s = duration::millis($w[1].time - $w[0].time) / 1000f;
@@ -53,10 +60,13 @@ DEFINE FUNCTION OVERWRITE fn::build_track_steps_range($from: datetime, $to: date
 -- covers, the path's own median speed decides (over 3 m/s: car, else foot). Unknown-mode trips count as car.
 DEFINE FUNCTION OVERWRITE fn::build_step_modes() {
     UPDATE track_step SET mode = NONE, mode_source = NONE, trip = NONE RETURN NONE;
+    LET $x = fn::export_sha();
     LET $sel = |$t: string, $m: string| (SELECT id, start, end, $m AS mode FROM type::table($t));
     LET $trips = array::concat(array::concat($sel('driving_to', 'car'), $sel('walking_to', 'foot')), array::concat($sel('cycling_to', 'bike'), $sel('travelled_to', 'car')));
     FOR $t IN $trips {
-        UPDATE track_step SET mode = $t.mode, mode_source = 'trip', trip = $t.id
+        -- id range on the later fix's time (t1), for the same planner reason as in fn::build_track_steps
+        LET $a = $t.start; LET $b = $t.end;
+        UPDATE track_step:[$x, $a]..=[$x, $b, 2147483647, 2147483647] SET mode = $t.mode, mode_source = 'trip', trip = $t.id
             WHERE t0 >= $t.start AND t0 <= $t.end AND t1 <= $t.end AND trip = NONE RETURN NONE;
     };
     UPDATE track_step SET mode = IF path_mps > 3 THEN 'car' ELSE 'foot' END, mode_source = 'speed'
