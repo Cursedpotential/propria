@@ -85,3 +85,21 @@ def test_listing_defaults_to_created_and_rejects_unknown_stage():
     assert client.get("/api/documents/packages?stage=all").status_code == 422
     params = {p["name"]: p for p in app.openapi()["paths"]["/api/documents/packages"]["get"]["parameters"]}
     assert params["stage"]["schema"]["default"] == "created" and "processable" in params
+
+
+def test_container_listing_defaults_to_created():
+    class Containers:
+        calls: list = []
+
+        def container_summaries(self, **kwargs):
+            self.calls.append(kwargs)
+            return {"containers": [], "next_cursor": None}
+
+    ws = Containers()
+    app = FastAPI()
+    app.include_router(documents_router(lambda: ws, operation_prefix="t"), prefix="/api")
+    client = TestClient(app)
+    assert client.get("/api/documents/containers").json() == {"containers": [], "next_cursor": None}
+    assert ws.calls[-1]["stage"] == "created"
+    client.get("/api/documents/containers?stage=candidate&provider=ai_chat")
+    assert ws.calls[-1]["stage"] == "candidate" and ws.calls[-1]["provider"] == "ai_chat"

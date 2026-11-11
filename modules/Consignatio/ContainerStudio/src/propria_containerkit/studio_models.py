@@ -79,6 +79,13 @@ class ContainerSummary(BaseModel):
     package_count: int = 0
 
 
+class ContainerPage(BaseModel):
+    """A page of container documents of one stage, ordered by container ID."""
+
+    containers: list[ContainerSummary]
+    next_cursor: str | None = Field(None, description="Pass as ``after`` for the next page; null at the end.")
+
+
 class ContainerWithPackages(BaseModel):
     """One container document with its packages read back nested through it (shape C)."""
 

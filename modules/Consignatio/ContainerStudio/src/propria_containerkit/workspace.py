@@ -865,6 +865,35 @@ class SurrealWorkspace:
         return {"packages": items, "next_cursor": items[-1]["package_id"] if len(rows) > limit else None}
 
     @reads
+    def container_summaries(self, *, stage: str = "created", provider: str | None = None, after: str = "",
+                            limit: int = 100) -> dict:
+        """List container documents of one stage, a page at a time.
+
+        Inputs: ``stage`` ('created', the default: containers Matt created; 'candidate': what detectors found, only
+        when asked for), optional ``provider`` (detector name, e.g. ``ai_chat``), ``after`` (previous
+        ``next_cursor``) and ``limit`` 1-1000. Output: ``{containers: [{container_id, label, provider, record_kind,
+        confidence, export_key, where_it_is, membership_revision, stage, tags}], next_cursor}`` ordered by ID; tags of
+        the same stage. Read-only. Raises WorkspaceUnavailable when documents are not ready.
+        """
+        self._require_documents()
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be 1-1000")
+        tests, variables = ["stage = $stage"], {"stage": self._stage(stage), "limit": limit + 1}
+        if provider:
+            tests.append("provider = $provider")
+            variables["provider"] = provider
+        if after:
+            tests.append("id > $after")
+            variables["after"] = self._doc_rid("container", after)
+        rows = self._query(
+            "SELECT id, label, provider, record_kind, confidence, export_key, where_it_is, membership_revision, stage, "
+            "->tagged[WHERE stage = $stage]->tag.label AS tags FROM container WHERE " + " AND ".join(tests)
+            + " ORDER BY id LIMIT $limit;", variables) or []
+        items = [{**{k: v for k, v in r.items() if k != "id"}, "container_id": docs.record_key(r.get("id")),
+                  "tags": sorted(r.get("tags") or [])} for r in rows[:limit]]
+        return {"containers": items, "next_cursor": items[-1]["container_id"] if len(rows) > limit else None}
+
+    @reads
     def container_document(self, container_id: str, *, package_limit: int = 5000,
                            stage: str = "created") -> dict | None:
         """Read one container document with its packages nested inside it (shape C), in one query.

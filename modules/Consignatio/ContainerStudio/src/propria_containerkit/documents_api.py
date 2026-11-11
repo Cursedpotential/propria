@@ -16,7 +16,8 @@ from typing import Callable, Literal, Mapping
 from fastapi import APIRouter, Path, Query
 from fastapi.responses import JSONResponse
 
-from .studio_models import ERRORS, TAG, ContainerWithPackages, PackageDocument, PackagePage, PackageTurns
+from .studio_models import (ERRORS, TAG, ContainerPage, ContainerWithPackages, PackageDocument, PackagePage,
+                            PackageTurns)
 
 ID_PATTERN = r"^[A-Za-z0-9_.:-]{1,200}$"
 Stage = Literal["created", "candidate"]
@@ -111,6 +112,20 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
         """
         found = await run("package_document", package_id, member_limit=member_limit, stage=stage)
         return error(404, "package_not_found", f"No {stage} package {package_id}") if found is None else found
+
+    @router.get("/documents/containers", response_model=ContainerPage, responses=ERRORS,
+                operation_id=f"{operation_prefix}_list_containers", summary="List containers (created by default)")
+    async def list_containers(stage: Stage = Query("created", description=STAGE_HELP),
+                              provider: str | None = Query(None, max_length=100, description="Detector, e.g. ai_chat."),
+                              after: str = Query("", max_length=200, description="next_cursor of the previous page."),
+                              limit: int = Query(100, ge=1, le=1000)):
+        """Page through container documents of one stage: by default only the containers Matt created.
+
+        ``stage=candidate`` lists what detectors found (candidates, never containers), for the Sources card to show as
+        candidates. Each row carries ``stage`` and its tags of the same stage. Ordered by ID; follow ``next_cursor``.
+        Read-only.
+        """
+        return await run("container_summaries", stage=stage, provider=provider, after=after, limit=limit)
 
     @router.get("/documents/containers/{container_id}", response_model=ContainerWithPackages, responses=ERRORS,
                 operation_id=f"{operation_prefix}_get_container", summary="Get a container with its packages nested")
