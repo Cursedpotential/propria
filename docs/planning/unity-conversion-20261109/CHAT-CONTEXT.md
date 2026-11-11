@@ -38,6 +38,10 @@
   against the message corpus ("my recollection of events which we need to find evidence of
   in the message corpus"). Chats are leads/context; corroborating messages are candidates;
   nothing is evidence until the owner promotes it.
+- **Every process ends up Temporal-wrapped** ("every process we do will be wrapped with
+  temporal in the end", 10:29). The batch pipeline is designed as a Temporal workflow (or
+  trivially wrappable as one): activities for select-batch / chunk-parse-load / Brain-extract
+  / stamp, so retries, resumption and receipts ride on Temporal rather than hand-rolled.
 - **Everything is context until promotion** ("the evidence side isn't built yet — everything
   is context till promotion", 2026-11-11 10:17). The evidence lane does not exist yet and the
   pipeline builds none of it: conversations, created works, facts, entities and claims all
