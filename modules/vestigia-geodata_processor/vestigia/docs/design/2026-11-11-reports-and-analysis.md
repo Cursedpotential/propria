@@ -116,19 +116,27 @@ detect anomalies."
 - the end of one visit to the start of the next;
 - each trip as a whole.
 
-**Expected time for a step comes from one of two sources, chosen per run:**
-- **Radar routing.** `GET /v1/route/distance` with the two points, the mode (`car` or `foot`, matching the trip) and
-  `departureTime` = the step's start. It returns the route distance and duration for that hour using historical traffic.
-  Answers are cached by the pair of 4-decimal keys and the hour, so a repeated step is asked once. Every answer is stored
-  whole, as with geocoding. The rate limit is 50 requests per second. The matrix endpoint (up to 625 routes per call) is
-  not used, because consecutive pairs are not a grid.
-  Source: docs.radar.com/api, Routing, read 2026-11-11.
-- **Haversine (no calls).** Straight-line distance times her own detour factor, at her own pace for that mode, distance
-  band and hour.
-  - The detour factor is measured from her data: Google's trip distance against the straight line between the trip's
-    ends.
-  - Her pace is the median measured above.
-  - This runs at once and is a first pass before any Radar calls.
+**Expected time, by level (owner 14:18: haversine for point to point, Radar for paths and activities):**
+- **Fix to fix, and visit to visit: haversine only, no API calls.** Straight-line distance times her own detour factor,
+  at her own pace for that mode, distance band and hour. The detour factor is measured from her data: Google's trip
+  distance against the straight line between the trip's ends. Her pace is the median measured above.
+- **Whole trips and paths: Radar routing.** One `GET /v1/route/distance` per trip, from its start point to its end point,
+  with `modes` matching the trip (`car` or `foot`) and `departureTime` set to the trip's start, so the duration reflects
+  historical traffic for that hour. A path uses its trip's answer.
+  - Answers are cached by the pair of 4-decimal keys, the mode and the hour, and stored whole.
+  - The rate limit is 50 requests per second.
+  - The matrix endpoint is not used.
+  - Source: docs.radar.com/api, Routing, read 2026-11-11.
+  - Counted on the graph, 2026-11-11:
+
+    | Item | Count |
+    |---|---|
+    | Trips | 6,375 |
+    | Trips of 200 m or more | 6,161 |
+    | Distinct start-end-mode pairs | 5,459 |
+    | Calls needed, by pair and hour | 5,886 |
+
+    No call is made until the owner approves the count, on the test key, at a gentle rate.
 
 **Flag:** a step whose actual duration is more than the threshold times the expected duration. The threshold is a tick
 option: 125%, 150% (default), 200% or 300%. Each flag gives the expected and actual times, the excess in minutes, the two
@@ -143,8 +151,8 @@ ranked by excess minutes. A summary ranks the places where they recur, by weekda
 et al., "Mining user similarity based on location history", ACM SIGSPATIAL 2008, with 20 to 40 minutes tested as
 equivalent in Zheng et al., ACM TWEB 2011) marks long stays. Detection is the ratio above.
 
-**Cost control (standing rule):** a count-only run first gives the number of distinct steps and the Radar calls needed,
-on the test key. No call is made until you approve that count.
+**Cost control (standing rule):** point-to-point checks make no calls. Trip-level calls are counted above and wait for
+your approval.
 
 Gap found while measuring: the per-fix step distance (`derived.step_m` on `track_point`) is empty on all 39,974 fixes,
 so the track-point builder has to be re-run before step 2 works.
@@ -270,7 +278,7 @@ When you run a report you tick what you want; the definition stores your usual c
 |---|---|
 | 1 | Daily rundown (one day and a book); coverage; source data quality; render route with run-time options; "Print this view" |
 | 2 | Weekly summary; movement plausibility and internal consistency; geocode variance report; method appendix; chart and static-map tools |
-| 3 | Hidden stops (per-step expected time: haversine first, Radar routing after your count approval; 125/150% flags); gap anchors, night silences, silences unusual for her, could-she-have-got-there; place dossier, proximity, overnights, period comparison |
+| 3 | Hidden stops (fix to fix and visit to visit by haversine; whole trips by Radar routing, 5,886 calls after approval; 125/150% flags); gap anchors, night silences, silences unusual for her, could-she-have-got-there; place dossier, proximity, overnights, period comparison |
 | 3b | Behaviour measures: radius of gyration, entropy, day types, anchor places, transition anomalies, unusual days |
 | 4 | Court: exhibit packet, plain-language summaries, presentation mode, slides, timeline exhibit |
 | 5 | Report builder, saved templates, GPX/KML/GeoJSON exports, full data package |
