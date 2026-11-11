@@ -32,6 +32,12 @@
   does the Brain's AI-chat domain (or any other domain pack) already extract it, is it
   extracted elsewhere (DuckDB/Python/Go/JS tooling history), or is it missing; record
   contradictions and gaps for the owner's review alongside the fact/entity spec.
+- **Purpose of the extraction** (10:21): the AI chats carry the owner's recollection of
+  events; extraction turns those recollections into leads (event, date, actors, relations,
+  strategy context), each linked to its source conversation, which are then corroborated
+  against the message corpus ("my recollection of events which we need to find evidence of
+  in the message corpus"). Chats are leads/context; corroborating messages are candidates;
+  nothing is evidence until the owner promotes it.
 - **Everything is context until promotion** ("the evidence side isn't built yet — everything
   is context till promotion", 2026-11-11 10:17). The evidence lane does not exist yet and the
   pipeline builds none of it: conversations, created works, facts, entities and claims all
