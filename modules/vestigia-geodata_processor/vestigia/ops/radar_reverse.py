@@ -1,28 +1,29 @@
-"""Reverse-geocode the coordinates fn::geo_radar_missing lists, and store each raw answer in geo_radar.
+"""Reverse-geocode every request key that has not been asked, one Radar call per key, and store each whole response.
 
-Byline: Claude Code · Fable 5.2 · 2026-11-10. Owner 19:14-19:16: matching was too loose; "we will make more api calls for
-missing and more accurate results"; "prepare the calls".
+Byline: Claude Code · Fable 5.2 · 2026-11-10. Ported from the owner's Python (plan approved 2026-11-10 21:57):
+  create_api_orders.py:91-97   one order per 4-decimal key                 -> orders()
+  api_caller.py:234-235        skip a key already cached (at 4 decimals, not his 3)
+  enrich_caches.py:35,38-39    10 calls/s ceiling, 5 tries, 1*2**attempt s on 429/5xx, no retry on other 4xx -> call_radar()
+  enrich_caches.py:67-75       an answer counts only with formattedAddress + latitude + longitude -> valid()
+  enrich_caches.py:337-342     an empty answer is stored as attempted so the key is not asked twice -> store()
+  TL pass4_5_generate_api_orders.py:12   layers ['place','fine']; owner 2026-11-10 21:58: "JUST DO PLACE AND FINE"
 
-What it does: reads the call list from SurrealDB (analysis/geo), and WITHOUT --execute prints only the count and the cost
-at the price you pass. With --execute it calls Radar's reverse geocode once per listed cell centre
-(GET https://api.radar.io/v1/geocode/reverse?coordinates=lat,lng, default layers), stores the whole response in
-geo_radar keyed [lat, lng] (the same shape the earlier answers have) together with the call itself (called_at,
-request_url, http_status, api_key_kind), adds the geo_radar_cell lookup row, and stops on the
-first error it cannot retry. Cells already stored are never requested again, so a stopped run resumes.
-
-Inputs: --kind visits|activities|points, --max-m N (10 = fourth decimal, 45 = the 40-50 m rule), --limit N calls this run,
-  --price-per-1000 USD, --rps N, --execute. Environment: GEO_SURREAL_URL (http://host:port), GEO_SURREAL_USER,
-  GEO_SURREAL_PASS, and with --execute RADAR_KEY (never printed, never written anywhere).
-Outputs: one JSON line: planned calls, cost estimate, and with --execute how many were stored, empty or failed.
-Side effects: with --execute only: billable Radar calls, UPSERTs into geo_radar and geo_radar_cell. It does not relink
-  visits or points: run fn::geo_link afterwards (see vestigia-geo-data skill, "After changing a setting").
+Inputs: --kind visits|activities|points; --limit N calls this run; --layers (default place,fine); --rps (default 5);
+  --execute. Environment: GEO_SURREAL_URL, GEO_SURREAL_USER, GEO_SURREAL_PASS; with --execute RADAR_KEY (never printed).
+Outputs: one JSON line: keys in use, keys already asked, calls needed, calls this run, cost at --price-per-1000, and with
+  --execute how many were answered, unanswered or failed.
+Side effects (only with --execute): billable Radar calls; one geo_radar row and one geo_radar_key row per call. It does
+  not match or relink records: run fn::geo_build_radar_matches afterwards.
+The key is computed by the database (fn::geo_key4, 0024): this script never rounds a coordinate. The coordinate sent
+  is the key text itself ("42.5334,-83.1140"); the record keeps its full coordinate.
 Runs on ovh-files (never the desktop). Usage:
-    python3 radar_reverse.py --kind visits --max-m 10                       # count and cost only
-    RADAR_KEY=... python3 radar_reverse.py --kind visits --max-m 10 --execute
+    python3 radar_reverse.py --kind visits                      # count and cost only
+    RADAR_KEY=... python3 radar_reverse.py --kind visits --execute
 """
 
 import argparse
 import base64
+import collections
 import hashlib
 import json
 import os
@@ -34,6 +35,14 @@ import urllib.request
 
 SOURCE = "6df477c7f0eb951c6b9b6ddd3668d0dfca08aada8c6aed2adcdcbfbb6a5c7374"
 RADAR = "https://api.radar.io/v1/geocode/reverse"
+MAX_RETRIES, RETRY_BASE = 5, 1
+KEYS_SQL = {
+    "visits": "SELECT VALUE fn::geo_key4(location) FROM geo_visit WHERE source = $src AND location != NONE;",
+    "points": "SELECT VALUE fn::geo_key4(location) FROM geo_point WHERE source = $src AND location != NONE;",
+    "activities": "RETURN array::concat("
+                  "(SELECT VALUE fn::geo_key4(start_location) FROM geo_activity WHERE source = $src AND start_location != NONE), "
+                  "(SELECT VALUE fn::geo_key4(end_location) FROM geo_activity WHERE source = $src AND end_location != NONE));",
+}
 
 
 def surreal(sql: str) -> list:
@@ -41,7 +50,7 @@ def surreal(sql: str) -> list:
     token = base64.b64encode(f"{os.environ['GEO_SURREAL_USER']}:{os.environ['GEO_SURREAL_PASS']}".encode()).decode()
     request = urllib.request.Request(os.environ["GEO_SURREAL_URL"].rstrip("/") + "/sql", data=sql.encode("utf-8"), headers={
         "Authorization": f"Basic {token}", "surreal-ns": "analysis", "surreal-db": "geo", "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=300) as response:
+    with urllib.request.urlopen(request, timeout=600) as response:
         results = json.load(response)
     bad = [r for r in results if r.get("status") != "OK"]
     if bad:
@@ -54,90 +63,109 @@ def text(value: object) -> str:
     return "NONE" if value in (None, "") else json.dumps(str(value), ensure_ascii=False)
 
 
-def request_url(lat: float, lng: float) -> str:
-    """The reverse-geocode request for one coordinate (the key travels in a header, never in the URL)."""
-    return f"{RADAR}?{urllib.parse.urlencode({'coordinates': f'{lat},{lng}'})}"
+def orders(kind: str) -> tuple[list[dict], int, int]:
+    """One order per request key in use by this kind of record, most-used first, leaving out keys already asked.
+    Returns (orders, keys in use, keys already asked). The keys come from fn::geo_key4 in the database."""
+    src = f"LET $src = type::record('geo_source', '{SOURCE}'); "
+    keys = surreal(src + KEYS_SQL[kind])[-1]
+    uses = collections.Counter(k for k in keys if k)
+    asked = set(surreal("SELECT VALUE record::id(id) FROM geo_radar_key;")[0])
+    todo = [{"key": k, "uses": n} for k, n in uses.most_common() if k not in asked]
+    return todo, len(uses), len(uses) - len(todo)
 
 
-def reverse(lat: float, lng: float, key: str) -> tuple[int, str]:
-    """One Radar reverse-geocode call; returns (HTTP status, body text). Retries 429 and 5xx three times."""
-    url = request_url(lat, lng)
-    for attempt in range(4):
+def valid(payload: dict | None) -> bool:
+    """The owner's validate_geocode_details: at least one address with formattedAddress, latitude and longitude."""
+    return any(a.get("formattedAddress") and a.get("latitude") is not None and a.get("longitude") is not None
+               for a in ((payload or {}).get("addresses") or []) if isinstance(a, dict))
+
+
+def call_radar(key: str, api_key: str, layers: str) -> tuple[int, str, str]:
+    """One reverse-geocode call for a key; returns (HTTP status, body, URL without the key). Retries 429 and 5xx with
+    1*2**attempt seconds, up to MAX_RETRIES; any other HTTP error is returned at once."""
+    url = f"{RADAR}?{urllib.parse.urlencode({'coordinates': key, 'layers': layers})}"
+    last = "no answer"
+    for attempt in range(MAX_RETRIES):
         try:
-            request = urllib.request.Request(url, headers={"Authorization": key, "User-Agent": "geo-reverse/1.0", "Accept": "application/json"})
+            request = urllib.request.Request(url, headers={"Authorization": api_key, "User-Agent": "vestigia-geo/2.0", "Accept": "application/json"})
             with urllib.request.urlopen(request, timeout=30) as response:
-                return response.status, response.read().decode("utf-8")
+                return response.status, response.read().decode("utf-8"), url
         except urllib.error.HTTPError as error:
-            if error.code in (429, 500, 502, 503, 504) and attempt < 3:
-                time.sleep(2 ** attempt)
+            if error.code == 429 or 500 <= error.code < 600:
+                time.sleep(RETRY_BASE * 2 ** attempt)
                 continue
-            return error.code, error.read().decode("utf-8", "replace")[:500]
+            return error.code, error.read().decode("utf-8", "replace")[:500], url
         except (urllib.error.URLError, TimeoutError) as error:
-            if attempt < 3:
-                time.sleep(2 ** attempt)
-                continue
-            return 0, str(error)
-    return 0, "no answer"
+            time.sleep(RETRY_BASE * 2 ** attempt)
+            last = str(error)
+    return 0, last, url
 
 
-def store(lat: float, lng: float, body: str, status: int, key_kind: str) -> bool:
-    """Store one answer in geo_radar with the call that produced it (time, request, status, key kind) and its cell
-    lookup row; returns True when Radar returned an address."""
+def store(key: str, layers: str, status: int, body: str, url: str, key_kind: str) -> bool:
+    """Store one call as a geo_radar row (whole response, the call itself, and the first address's parts) and its
+    geo_radar_key row, so the key is never asked again. Returns True when the response holds a valid address."""
     data = json.loads(body)
-    first = (data.get("addresses") or [None])[0] or {}
-    point = (first.get("geometry") or {}).get("coordinates")
+    first = next((a for a in (data.get("addresses") or []) if isinstance(a, dict)), {})
+    answered = valid(data)
+    lat, lng = (float(v) for v in key.split(","))
+    point = (first.get("geometry") or {}).get("coordinates") if answered else None
     request_point = f"<geometry<point>> {{ type: 'Point', coordinates: [{lng!r}, {lat!r}] }}"
     result_point = "NONE" if not point else f"<geometry<point>> {{ type: 'Point', coordinates: [{float(point[0])!r}, {float(point[1])!r}] }}"
     distance = "NONE" if not point else f"geo::distance({request_point}, {result_point})"
     record = f"geo_radar:[{lat!r}, {lng!r}]"
+    tz = first.get("timeZone")
     surreal(
-        f"UPSERT {record} CONTENT {{ request: {request_point}, result: {result_point}, result_distance_m: {distance}, "
+        f"UPSERT {record} CONTENT {{ key: {text(key)}, request: {request_point}, request_real: true, layers_sent: {text(layers)}, "
+        f"answered: {'true' if answered else 'false'}, result: {result_point}, result_distance_m: {distance}, "
+        f"provider_distance_m: {first.get('distance') if isinstance(first.get('distance'), (int, float)) else 'NONE'}, "
         f"formatted_address: {text(first.get('formattedAddress'))}, address_label: {text(first.get('addressLabel'))}, "
-        f"place_label: {text(first.get('placeLabel'))}, layer: {text(first.get('layer'))}, street: {text(first.get('street'))}, "
-        f"city: {text(first.get('city'))}, county: {text(first.get('county'))}, state_code: {text(first.get('stateCode'))}, "
-        f"postal_code: {text(first.get('postalCode'))}, raw: {json.dumps(data, ensure_ascii=False)}, "
-        f"called_at: time::now(), request_url: {text(request_url(lat, lng))}, http_status: {status}, api_key_kind: {text(key_kind)}, "
-        f"source_file: {text('radar-api:geocode/reverse:' + time.strftime('%Y-%m-%d'))}, source_sha256: {text(hashlib.sha256(body.encode('utf-8')).hexdigest())} }} RETURN NONE; "
-        f"UPSERT geo_radar_cell:[math::round({lat!r} * 1000), math::round({lng!r} * 1000), {lat!r}, {lng!r}] CONTENT {{ of: {record} }} RETURN NONE;")
-    return bool(point)
+        f"place_label: {text(first.get('placeLabel'))}, layer: {text(first.get('layer'))}, number: {text(first.get('number'))}, "
+        f"street: {text(first.get('street'))}, city: {text(first.get('city'))}, county: {text(first.get('county'))}, "
+        f"state: {text(first.get('state'))}, state_code: {text(first.get('stateCode'))}, postal_code: {text(first.get('postalCode'))}, "
+        f"time_zone: {json.dumps(tz, ensure_ascii=False) if isinstance(tz, dict) else 'NONE'}, raw: {json.dumps(data, ensure_ascii=False)}, "
+        f"called_at: time::now(), request_url: {text(url)}, http_status: {status}, api_key_kind: {text(key_kind)}, "
+        f"source_file: {text('radar-api:geocode/reverse:' + time.strftime('%Y-%m-%d'))}, "
+        f"source_sha256: {text(hashlib.sha256(body.encode('utf-8')).hexdigest())} }} RETURN NONE; "
+        f"UPSERT type::record('geo_radar_key', {text(key)}) SET call = {record} RETURN NONE;")
+    return answered
 
 
 def main() -> None:
+    """Count the calls a kind of record needs and, with --execute, make and store them at a gentle rate."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--kind", choices=("visits", "activities", "points"), default="visits")
-    parser.add_argument("--max-m", type=float, default=None, help="an existing answer counts only within this many metres (default: saved setting)")
     parser.add_argument("--limit", type=int, default=20000, help="most calls to make in this run")
-    parser.add_argument("--price-per-1000", type=float, default=0.50, help="USD per 1,000 calls, for the estimate (Radar's public Core Maps price)")
-    parser.add_argument("--rps", type=float, default=10.0)
+    parser.add_argument("--layers", default="place,fine", help="Radar layers parameter (owner: place and fine)")
+    parser.add_argument("--price-per-1000", type=float, default=0.50, help="USD per 1,000 calls, for the estimate")
+    parser.add_argument("--rps", type=float, default=5.0, help="calls per second ceiling (Radar allows 100)")
     parser.add_argument("--execute", action="store_true", help="make the calls; without it only the count and cost are printed")
     args = parser.parse_args()
 
-    options = f"{{ kind: '{args.kind}', limit: {args.limit}" + (f", max_m: {args.max_m}" if args.max_m is not None else "") + " }"
-    plan = surreal(f"RETURN fn::geo_radar_missing(type::record('geo_source', '{SOURCE}'), {options});")[0]
-    rows = plan["rows"]
-    report = {"kind": plan["kind"], "max_m": plan["max_m"], "cells": plan["cells"], "already_requested": plan["already_requested"],
-              "calls_needed": plan["calls"], "calls_this_run": len(rows), "estimate_usd": round(len(rows) * args.price_per_1000 / 1000, 2),
-              "price_per_1000": args.price_per_1000, "executed": args.execute}
+    todo, in_use, asked = orders(args.kind)
+    run = todo[:args.limit]
+    report = {"kind": args.kind, "layers": args.layers, "keys_in_use": in_use, "keys_already_asked": asked, "calls_needed": len(todo),
+              "records_covered": sum(o["uses"] for o in todo), "calls_this_run": len(run),
+              "estimate_usd": round(len(run) * args.price_per_1000 / 1000, 2), "executed": args.execute}
     if not args.execute:
         print(json.dumps(report))
         return
-    key = os.environ.get("RADAR_KEY", "")
-    if not key:
+    api_key = os.environ.get("RADAR_KEY", "")
+    if not api_key:
         sys.exit("RADAR_KEY is not set")
-    stored = empty = 0
-    for row in rows:
+    answered = unanswered = 0
+    for order in run:
         started = time.time()
-        status, body = reverse(row["lat"], row["lng"], key)
+        status, body, url = call_radar(order["key"], api_key, args.layers)
         if status != 200:
-            report.update({"stored": stored, "empty": empty, "stopped_at": row["cell4"], "error": f"HTTP {status}: {body[:200]}"})
+            report.update({"answered": answered, "unanswered": unanswered, "stopped_at": order["key"], "error": f"HTTP {status}: {body[:200]}"})
             print(json.dumps(report))
             sys.exit(1)
-        if store(row["lat"], row["lng"], body, status, key[:11]):
-            stored += 1
+        if store(order["key"], args.layers, status, body, url, api_key[:11]):
+            answered += 1
         else:
-            empty += 1
+            unanswered += 1
         time.sleep(max(0.0, 1.0 / args.rps - (time.time() - started)))
-    report.update({"stored": stored, "empty": empty})
+    report.update({"answered": answered, "unanswered": unanswered})
     print(json.dumps(report))
 
 
