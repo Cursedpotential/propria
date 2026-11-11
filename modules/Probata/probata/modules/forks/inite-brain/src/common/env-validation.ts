@@ -250,7 +250,8 @@ export function validateEnv(env: NodeJS.ProcessEnv = process.env): void {
   // ── Document ingest knobs (Source → Indexer → Candidates → Brain) ──
   positiveInt(env, 'DOC_MAX_CHARS', errors);
   positiveInt(env, 'DOC_CHUNK_TARGET_CHARS', errors);
-  positiveInt(env, 'CANDIDATE_RETENTION_DAYS', errors);
+  // 0 = keep decided candidates forever (Propria: claims accumulate, never deleted).
+  nonNegativeInt(env, 'CANDIDATE_RETENTION_DAYS', errors);
   positiveInt(env, 'CANDIDATE_PENDING_TTL_DAYS', errors);
   positiveInt(env, 'REINDEX_MAX_DOCS_PER_RUN', errors);
   positiveInt(env, 'INDEXER_RUN_STALE_MINUTES', errors);

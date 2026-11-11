@@ -420,4 +420,13 @@ export const CATALOG_PART_03: ConfigCatalogSpec[] = [
     description:
       'Effective-meta union: a corroborated fact inherits its confirming documents’ meta for DENY evaluation (union = most restrictive).',
   },
+  {
+    key: 'PII_REDACTION_ENABLED',
+    category: 'auth',
+    defaultValue: '0',
+    runtimeMutable: true,
+    isBooleanFlag: true,
+    description:
+      'On = mask emails, phone-shaped runs and 9+-digit runs ([EMAIL]/[PHONE]/[NUM]) in documents, episodes and fact objects before storage. Off by default in the Propria fork (owner rule 2026-11-01, no redaction): people who share first names are told apart by their numbers and addresses, and identity linking by phone number needs the digits.',
+  },
 ];

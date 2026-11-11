@@ -8,6 +8,16 @@
  * unit-testable without a live SurrealDB or an LLM.
  */
 import { SOURCE_TRUST } from './conflict-resolver';
+import { envFlagEnabled } from '../common/env-validation';
+
+/**
+ * PII masking is off unless PII_REDACTION_ENABLED is set (Propria owner rule 2026-11-01: no redaction —
+ * full names, numbers and addresses identify people who share first names). Read per call so a
+ * redeploy with the setting flipped takes effect without code changes.
+ */
+export function piiRedactionEnabled(): boolean {
+  return envFlagEnabled(process.env.PII_REDACTION_ENABLED);
+}
 
 /** Strip the `table:` prefix off a SurrealDB record id, leaving the tail. */
 export function idTailOf(rid: string): string {
@@ -62,6 +72,7 @@ export function redactPiiWithReport(text: string): {
   text: string;
   classes: PiiClass[];
 } {
+  if (!piiRedactionEnabled()) return { text, classes: [] };
   const classes = new Set<PiiClass>();
   const out = text
     .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, () => {

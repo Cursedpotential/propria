@@ -10,13 +10,28 @@ import hmac
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
+import sys
 import urllib.request
 
 
-def provision():
-    """Create/reuse the exact Brain credential bundle and verify namespace login."""
+RESERVED_NAMESPACES = frozenset({
+    'analysis', 'consignatio', 'container_studio', 'court_filing_system', 'evidence', 'intake',
+    'main', 'probata', 'probata_memory', 'propria',
+})
+
+
+def provision(ns='brain'):
+    """Create/reuse the exact Brain credential bundle and verify namespace login.
+
+    Input: the Brain's own namespace (owner 2026-11-11: a clean namespace; placeholder `brain` until the
+    Brain is renamed). Output: one JSON status line. Effects: defines the namespace and its two users if
+    absent; writes the credential bundle 0600 under /data/probata/secrets/brain-runtime.
+    """
+    if not re.fullmatch(r'[a-zA-Z0-9_]+', ns) or ns in RESERVED_NAMESPACES:
+        raise ValueError('The Brain needs its own safe-identifier namespace, not one holding another store')
     directory = Path('/data/probata/secrets/brain-runtime')
     target = directory / 'credentials.json'
     names = subprocess.check_output(['docker', 'ps', '--format', '{{.Names}}'], text=True).splitlines()
@@ -43,8 +58,8 @@ def provision():
         bundle = json.loads(target.read_text())
     else:
         root_info = query('INFO FOR ROOT;')[-1]['result']
-        if 'analysis' in root_info.get('namespaces', {}):
-            users = query('USE NS analysis; INFO FOR NS;')[-1]['result'].get('users', {})
+        if ns in root_info.get('namespaces', {}):
+            users = query(f'USE NS {ns}; INFO FOR NS;')[-1]['result'].get('users', {})
             if any(name in users for name in ('brain_deployer', 'brain_caller')):
                 raise RuntimeError('Existing Brain namespace identity has no matching credential bundle')
         bundle = {key: secrets.token_urlsafe(48) for key in ('deployer_password', 'caller_password', 'admin_key', 'agent_key', 'forget_hmac')}
@@ -56,20 +71,20 @@ def provision():
             stream.flush()
             os.fsync(stream.fileno())
     # IF NOT EXISTS prevents a rerun from rotating another running consumer.
-    query("DEFINE NAMESPACE IF NOT EXISTS analysis; USE NS analysis; "
+    query(f"DEFINE NAMESPACE IF NOT EXISTS {ns}; USE NS {ns}; "
           f"DEFINE USER IF NOT EXISTS brain_deployer ON NAMESPACE PASSWORD '{bundle['deployer_password']}' ROLES OWNER; "
           f"DEFINE USER IF NOT EXISTS brain_caller ON NAMESPACE PASSWORD '{bundle['caller_password']}' ROLES EDITOR;")
     auth = base64.b64encode(('brain_deployer:' + bundle['deployer_password']).encode()).decode()
-    query('RETURN 1;', auth, 'analysis')
+    query('RETURN 1;', auth, ns)
     token = Path('/data/probata/secrets/workspace/service-token').read_text().strip()
     bundle['dav_password'] = hmac.new(token.encode(), b'propria-surrealfs-openlist-read-v1', hashlib.sha256).hexdigest()
     with target.open('w') as stream:
         json.dump(bundle, stream)
         stream.flush()
         os.fsync(stream.fileno())
-    print(json.dumps({'namespace': 'analysis', 'identity': 'brain_deployer', 'login_verified': True,
+    print(json.dumps({'namespace': ns, 'identity': 'brain_deployer', 'login_verified': True,
                       'credential_path': str(target), 'root_credentials_persisted': False}))
 
 
 if __name__ == '__main__':
-    provision()
+    provision(sys.argv[1] if len(sys.argv) > 1 else 'brain')

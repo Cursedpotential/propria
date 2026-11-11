@@ -97,7 +97,7 @@ export class CandidateSweeperService implements OnModuleInit {
            RETURN NONE`,
         params: { days: pendingTtlDays },
       });
-      const deleted = await this.countThen(db, {
+      const deleted = retentionDays === 0 ? 0 : await this.countThen(db, {
         countWhere: `status != 'pending' AND decidedAt != NONE AND decidedAt < time::now() - duration::from_days($days)`,
         mutation: `DELETE candidate
            WHERE status != 'pending'

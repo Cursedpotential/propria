@@ -31,7 +31,28 @@ describe('externalRefKey', () => {
   });
 });
 
+describe('redactPii is off unless PII_REDACTION_ENABLED is set', () => {
+  const saved = process.env.PII_REDACTION_ENABLED;
+  afterAll(() => {
+    if (saved === undefined) delete process.env.PII_REDACTION_ENABLED;
+    else process.env.PII_REDACTION_ENABLED = saved;
+  });
+  it('passes emails, phones and long numbers through unchanged by default', () => {
+    delete process.env.PII_REDACTION_ENABLED;
+    const text = 'Katrina Kinzel, katrina@example.com, +1 (810) 555-2671, account 123456789012';
+    expect(redactPii(text)).toBe(text);
+  });
+});
+
 describe('redactPii', () => {
+  const saved = process.env.PII_REDACTION_ENABLED;
+  beforeAll(() => {
+    process.env.PII_REDACTION_ENABLED = '1';
+  });
+  afterAll(() => {
+    if (saved === undefined) delete process.env.PII_REDACTION_ENABLED;
+    else process.env.PII_REDACTION_ENABLED = saved;
+  });
   it('masks email addresses', () => {
     expect(redactPii('reach me at jane.doe@example.com please')).toBe('reach me at [EMAIL] please');
   });

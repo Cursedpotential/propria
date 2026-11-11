@@ -162,5 +162,12 @@ export const ENTITY_TYPE_VOCABULARY = [
   'project',
   'topic',
   'location',
+  // Propria (migration 0174): personal-history extraction needs people, organizations, events,
+  // documents and accounts as first-class entities rather than customer/staff/other.
+  'person',
+  'organization',
+  'event',
+  'document',
+  'account',
   'other',
 ] as const;

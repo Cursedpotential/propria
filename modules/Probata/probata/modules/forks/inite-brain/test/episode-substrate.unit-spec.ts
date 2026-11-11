@@ -6,6 +6,17 @@ import type { IngestMentionDto } from '../src/ingest/dto/ingest-mention.dto';
 import type { MentionExtractionService } from '../src/ingest/mention-extraction.service';
 import type { MentionPersistService } from '../src/ingest/mention-persist.service';
 
+// These goldens exercise the redactor itself, which the Propria fork ships off by default
+// (PII_REDACTION_ENABLED, owner rule 2026-11-01); turn it on for this file and restore after.
+const savedRedaction = process.env.PII_REDACTION_ENABLED;
+beforeAll(() => {
+  process.env.PII_REDACTION_ENABLED = '1';
+});
+afterAll(() => {
+  if (savedRedaction === undefined) delete process.env.PII_REDACTION_ENABLED;
+  else process.env.PII_REDACTION_ENABLED = savedRedaction;
+});
+
 // ── P0: redactor goldens ────────────────────────────────────────────────
 // The historical phone regex destroyed temporal text — the exact failure
 // class the substrate redesign's P0 exists to stop. Golden pairs pin both

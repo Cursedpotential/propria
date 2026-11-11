@@ -7,6 +7,12 @@ import signal
 import sys
 from urllib.parse import urlparse
 
+# Namespaces that hold other stores on surreal-case (docs/receipts/2026-11-09-surrealdb-layout.md, 2026-11-10 cleanup).
+RESERVED_NAMESPACES = frozenset({
+    "analysis", "consignatio", "container_studio", "court_filing_system", "evidence", "intake",
+    "main", "probata", "probata_memory", "propria",
+})
+
 
 def enabled(env):
     value = env.get("BRAIN_RUNTIME_ENABLED", "false").lower()
@@ -41,8 +47,12 @@ def runtime_env(source):
         raise ValueError("SURREALDB_URL must select a remote host")
     if endpoint.username or endpoint.password:
         raise ValueError("Use separate SurrealDB credential variables")
-    if env["SURREALDB_NAMESPACE"] != "analysis":
-        raise ValueError("Propria Brain requires the analysis namespace")
+    # The Brain owns a clean namespace of its own (owner 2026-11-11 11:07; placeholder name `brain` until the
+    # Brain is renamed). Never share a namespace that holds another store's data.
+    if not re.fullmatch(r"[a-zA-Z0-9_]+", env["SURREALDB_NAMESPACE"]):
+        raise ValueError("SURREALDB_NAMESPACE must be a safe identifier")
+    if env["SURREALDB_NAMESPACE"] in RESERVED_NAMESPACES:
+        raise ValueError("The Brain needs its own namespace, not one that holds another store")
     for key in ("SURREALDB_SYSTEM_DATABASE", "SURREALDB_TENANT_PREFIX"):
         if not re.fullmatch(r"[a-zA-Z0-9_-]+", env[key]):
             raise ValueError(key + " must be a safe identifier")
@@ -52,11 +62,14 @@ def runtime_env(source):
         raise ValueError("System database overlaps tenant prefix")
     if env["SURREALDB_USERNAME"].lower() == "root":
         raise ValueError("Use a namespace-scoped owner, never root credentials")
-    if env["OPENAI_BASE_URL"] != "https://openrouter.ai/api/v1":
-        raise ValueError("Only the explicit OpenRouter chat endpoint is supported")
+    # Model calls go through the LiteLLM proxy (owner 2026-10-31); callers name the route `default`.
+    llm = urlparse(env["OPENAI_BASE_URL"])
+    if (llm.scheme not in {"http", "https"} or not llm.hostname or llm.username or llm.password
+            or llm.query or llm.fragment or llm.path.rstrip("/") != "/v1"):
+        raise ValueError("OPENAI_BASE_URL must be the LiteLLM proxy's explicit http(s) /v1 endpoint")
     model = env["OPENAI_CHAT_MODEL"]
-    if model not in {"nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free"}:
-        raise ValueError("Select the approved free Nemotron Ultra or Super OpenRouter model")
+    if model != "default":
+        raise ValueError("Name the LiteLLM route `default`; the proxy chooses the provider model")
     if any(env.get(key) for key in ("OPENAI_FALLBACK_API_KEY", "OPENAI_FALLBACK_BASE_URL")):
         raise ValueError("Paid/fallback OpenAI provider configuration is prohibited")
     if env["EMBEDDER_PROVIDER"] != "nvidia" or env["NVIDIA_BASE_URL"] != "https://integrate.api.nvidia.com/v1":
@@ -88,6 +101,10 @@ def runtime_env(source):
                PROCESS_ROLE="api", WORKER_LOOP_ENABLED="0",
                JOB_WORKER_POOL_SIZE="0", JOBS_QUEUE_MODE="enqueue",
                EMBEDDING_SPACE_TRACKING="1",
+               # Owner rules: no redaction (2026-11-01); claims accumulate, never deleted (ADR-0052/D-054).
+               PII_REDACTION_ENABLED="0", CANDIDATE_RETENTION_DAYS="0",
+               # No in-process local NLI model on the shared host.
+               CHAT_ROUTE_NLI_ENABLED="false",
                SURREALDB_AUTH_LEVEL="namespace", TRANSFORMERS_CACHE="/opt/brain/.cache",
                HF_HOME="/opt/brain/.cache", XDG_CACHE_HOME="/opt/brain/.cache")
     return env
