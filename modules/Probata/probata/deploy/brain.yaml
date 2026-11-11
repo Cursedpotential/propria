@@ -15,7 +15,7 @@
 #   litellm-key and nvidia-api-key were copied server to server on 2026-11-11 (0600 root).
 # - Address: http://100.91.190.107:8096 (tailnet only) -> container 8091.
 #
-# Byline: Claude Code · Opus 5.5 · 2026-11-11
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (OPENAI_TIMEOUT_MS added the same day after the first live extraction timed out)
 # =============================================================================
 
 services:
@@ -47,6 +47,10 @@ services:
       BRAIN_CREDENTIALS_FILE: /run/secrets/brain/credentials.json
       OPENAI_BASE_URL: http://100.72.169.40:4110/v1
       OPENAI_CHAT_MODEL: brain-extract
+      # The upstream 30 s model-call timeout cut off every extraction pass through brain-extract on 2026-11-11
+      # (3 passes "Request timed out", 0 candidates); 5 minutes per call, 2 retries.
+      OPENAI_TIMEOUT_MS: "300000"
+      OPENAI_MAX_RETRIES: "2"
       BRAIN_LITELLM_KEY_FILE: /run/secrets/brain/litellm-key
       EMBEDDER_PROVIDER: nvidia
       NVIDIA_BASE_URL: https://integrate.api.nvidia.com/v1
