@@ -68,6 +68,53 @@ Each report is built from the reads listed beside it. **New** means the read doe
 | **Unusual days** | Days that differ most from her usual pattern for that weekday: places never seen before, unusual hours, long gaps, nights away. Ranked, each linking to its daily rundown. | **New** `fn::day_scores` |
 | **Trips and routes** | Most frequent routes, trips at unusual hours, longest trips. | `trips`, `trip_legs` |
 
+### C2. Where the data went silent (owner 14:11: "locations in which there was a gap in data after, especially at night")
+
+Every silence has a last place before it and a first place after it. This report is built around those two places.
+
+| Report | What it gives | Reads |
+|---|---|---|
+| **Gap anchors** | Each silence with its last place, its first place after, how long it lasted, the distance between the two places, and whether it ran overnight. Ranked lists: the places where silences most often begin, and the places where she most often reappears. | `fn::gaps` (built) plus **new** `fn::gap_anchors` |
+| **Night silences** | Silences that begin between 22:00 and 07:00, or cover most of a night. Gives the last place before each and the first place after, and whether she reappeared somewhere other than where she went silent. Repeated night silences at the same place are grouped. | **new** `fn::night_gaps` |
+| **Silences unusual for her** | Her own silence pattern by hour and weekday is the baseline. A silence is flagged when it happens at an hour or on a day where she is normally recorded, or when it lasts far longer than usual. | **new** `fn::gap_baseline` |
+| **Could she have got there?** | For each silence that ends somewhere else: the shortest drive time between the two places, compared with the length of the silence. An impossible gap is a finding. A possible gap shows only that the route is unknown. | **new** `fn::gap_feasibility` (straight-line distance first; road time later if a routing service is added) |
+
+Sorting the gaps, from Winkler, Mesaric and Axhausen (ETH Zurich, 2021):
+- About 65% of silences end within 100 m of where they started. Those are most likely an idle phone.
+- Silences that end somewhere else, silences at night, and long silences are the ones worth a person's attention.
+
+### C3. Behaviour measures from the research
+
+| Measure | What it shows | Source |
+|---|---|---|
+| **Radius of gyration** per day and per part of day | How widely she ranged. At night it is normally far smaller than in the day, so a night with a large radius stands out. | Oliveira et al., "On the regularity of human mobility", 2016 |
+| **Location entropy and predictability** | How regular her movement is, by week and by month. A rise means her routine changed. | Song et al., 2010; Qin et al., "Patterns, Entropy, and Predictability of Human Mobility and Life", 2012 |
+| **Day types** | Her days clustered into a few usual kinds (home day, work day, out day). Each day scored by how well it fits one; the worst fits are the unusual days. | Qin et al., 2012 |
+| **Home and anchor places** | The places where she is at night, and during the weekday middle of the day, computed from the data. Compared with Google's labels and with the home periods. | Google Latitude location-history paper; Trackintel (Martin et al.), OSNA method |
+| **Stays and trips as a sequence** | Where she usually goes next from each place, and at what hour. A transition she rarely makes is flagged. | Wen et al., "Uncertainty-aware Human Mobility Modeling and Anomaly Detection" (USTAD), 2024 |
+| **Time at home, unique places, distance, routine index** | The standard daily mobility measures, per day and per week. | Müller et al., "Analyzing GPS Data for Psychological Research: A Tutorial" |
+
+### How the reports state limits (from forensic practice)
+
+- **Absence of data is not absence from a place.** Battery saving, location settings, signal and retention all create
+  gaps. Each gap is reported with its possible causes, not read as behaviour. Sources: the Computer Forensics Lab
+  geolocation guide; AMR Digital Forensics on timeline reconstruction.
+- **The data places the phone, not the person.** Every finding is worded about the device unless something else ties
+  her to it. Source: Casey et al., "Structuring the Evaluation of Location-Related Mobile Device Evidence", DFRWS 2020.
+- **Observation and inference are kept apart.** Each statement says whether it is a recorded fact or a conclusion
+  drawn from facts, and which records support it. Source: AMR Digital Forensics.
+- **Contradictions are findings.** Contradictions between records are listed, never quietly resolved. Source: the
+  forensics timeline guidance above.
+- **Known accuracy of Google Timeline.**
+  - In seven validation studies it captured 32% to 95% of what happened. It is good at where the phone was and weaker
+    at trips; about 1 day in 8 was empty in the largest study (summary in Stanford Tech Review, 2026).
+  - The true position was inside Google's accuracy circle 52% of the time on GPS and 7% on Wi-Fi (Macarulla Rodriguez
+    et al., 2018).
+  - The data-quality appendix says this next to the figures it affects.
+- **Competing explanations for court.** For a key claim, the report sets out the competing explanations (for example,
+  "the phone was at X during the night" against "elsewhere"), and how well the records fit each. This is the
+  evaluation structure in Casey et al., 2020.
+
 ### D. Data quality and variance (the reports that say how far to trust the others)
 
 Two kinds. **Data quality** is about the recording itself: what Google captured, how sure it was, and where it contradicts
@@ -157,7 +204,8 @@ When you run a report you tick what you want; the definition stores your usual c
 |---|---|
 | 1 | Daily rundown (one day and a book); coverage; source data quality; render route with run-time options; "Print this view" |
 | 2 | Weekly summary; movement plausibility and internal consistency; geocode variance report; method appendix; chart and static-map tools |
-| 3 | Place dossier, proximity report, overnights, period comparison, unusual days |
+| 3 | Gap anchors, night silences, silences unusual for her, could-she-have-got-there; place dossier, proximity, overnights, period comparison |
+| 3b | Behaviour measures: radius of gyration, entropy, day types, anchor places, transition anomalies, unusual days |
 | 4 | Court: exhibit packet, plain-language summaries, presentation mode, slides, timeline exhibit |
 | 5 | Report builder, saved templates, GPX/KML/GeoJSON exports, full data package |
 
