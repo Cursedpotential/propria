@@ -48,6 +48,14 @@ DOCUMENT_DDL = (
     "DEFINE FIELD OVERWRITE container ON package TYPE record<container> "
     "REFERENCE ON DELETE REJECT ASSERT $value.exists();",
     "DEFINE FIELD OVERWRITE members ON package TYPE array<object> FLEXIBLE DEFAULT [];",
+    # Tags are graph nodes, not string arrays (owner option B, 2026-11-11 10:58): stable tag:<slug> identities,
+    # applied through first-class `tagged` edges that carry provenance (who applied it, when). Created at container
+    # creation so the Brain and the graph receive the same record IDs, never bare strings.
+    "DEFINE TABLE IF NOT EXISTS tag SCHEMAFULL;",
+    "DEFINE FIELD OVERWRITE label ON tag TYPE string;",
+    "DEFINE TABLE IF NOT EXISTS tagged SCHEMAFULL TYPE RELATION FROM container | package TO tag;",
+    "DEFINE FIELD OVERWRITE source ON tagged TYPE string;",
+    "DEFINE FIELD OVERWRITE at ON tagged TYPE datetime DEFAULT time::now();",
 )
 _ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 

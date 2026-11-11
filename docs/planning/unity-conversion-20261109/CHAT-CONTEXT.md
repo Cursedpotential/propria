@@ -38,6 +38,43 @@
   against the message corpus ("my recollection of events which we need to find evidence of
   in the message corpus"). Chats are leads/context; corroborating messages are candidates;
   nothing is evidence until the owner promotes it.
+- **Extract every personal recollection and every event** ("it needs to extract all personal
+  recollections and events", 11:07). Coverage is total, not filtered to themes: each
+  recollection the owner states and each event mentioned becomes a record (date or date
+  range as stated, actors, place, what happened, source conversation + locator). The
+  behavior themes the owner is looking for — narcissistic abuse, love bombing,
+  deceitfulness, parental blocking, conflict (11:01) — are labels applied ON TOP of that
+  complete set, as episode-level hypotheses per D-22/SD-065 (never a label on a person,
+  same definitions applied to every party, cooperation and repair retrieved too).
+- **Everything personal is extracted — a baseline, not a theme filter** ("can't make comparisons
+  without a baseline so everything is extracted. we just leave coding, programming and
+  non-historical non-personal history behind", 11:09). The only exclusion is at conversation
+  level: coding/programming conversations and conversations with no personal or historical
+  content. Every other conversation is extracted in full. A conversation that mixes the two
+  is extracted; an uncertain one is extracted (exclusion must never drop personal history).
+- **Context is pulled from the containers; Container Studio handles data discovery, packaging
+  and cataloging** (11:16). The pipeline never hunts for exports or reads raw locations on its
+  own: Container Studio discovers the AI-chat exports, packages them and catalogs them; the
+  Brain batch reads conversations out of those containers. (The package unit for an AI-chat
+  export is the owner's earlier ruling, "files/dir as packages, packages into containers";
+  how individual conversations are addressed inside a package is an open design point.)
+  Owner, 11:22: "Packages are discovered and put into containers in the Studio; processing looks
+  in containers for packages to work." The package unit is Container Studio's decision;
+  processing selects packages from containers and never decides or reshapes them.
+- **Containers are document stores in SurrealDB with nested packages, exposed both through the
+  database and through SurrealFS** (owner, 11:24, verbatim: "containers will be doc stores in
+  surreal with nested packages exposed both through the db and surrealfs"). This brings the
+  SurrealFS projection (CONTAINER-MODEL Doc-7) into scope and supersedes the Doc-1 storage
+  shape of packages as a separate linked table, pending the exact nesting shape (A: packages
+  stored inside the container document; C: package records read back nested through the
+  container) — owner to choose.
+- **Infrastructure first** (11:05): the pipeline (container identity, runnable Brain,
+  conversation store, Temporal batch) is built before any analysis runs. The job is a
+  platform over the historical corpus, not ad-hoc review of chats (11:04).
+- **Brain namespace: a clean namespace of its own** (11:07; "the probata functions are getting
+  taken over"; personal project, so cross-namespace permission concerns are moot). Name
+  pending the Brain's rename; placeholder `brain`.
+- **geo2 joins the same graph corpus once done** (11:00).
 - **Every process ends up Temporal-wrapped** ("every process we do will be wrapped with
   temporal in the end", 10:29). The batch pipeline is designed as a Temporal workflow (or
   trivially wrappable as one): activities for select-batch / chunk-parse-load / Brain-extract
