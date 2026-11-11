@@ -8,7 +8,7 @@
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; URL state and view specs Claude Code · Fable 5.2 · 2026-11-10.
  * Owner 09:58 / 10:04: configurable context for the map, tables and charts. Owner 15:39: nothing hard-coded per screen.
  */
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useCallback, useMemo } from "react";
 import { useBrowserSearchParams } from "@/lib/router-compat";
 import {
   geoErrorText, useGeoEvents, useGeoHomes, useGeoLocationChoices, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
@@ -17,7 +17,7 @@ import {
 import { SummaryFields, SummaryState } from "../workspace-summary";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
 import { GeoScopeBar } from "./geo-scope-bar";
-import { defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
+import { hasFilters, defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
 import { GeoSpecTable, isNoise as noiseAt, MAX_TRACK_DAYS } from "./geo-spec-table";
 import { GEO_TABLE_SPECS, GEO_TAB_SPECS, MAP_TABLES, type TableSpec } from "./geo-view-specs";
 import { EVENT_KINDS, useGeoView, type GeoView } from "./geo-view-state";
@@ -79,10 +79,13 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
   const paths = useGeoWindow<GeoPath>(sha, "paths", from, to, 2000, short && (layers.paths || playback));
   const points = useGeoWindow<GeoPoint>(sha, "points", from, to, 5000, short && (layers.points || layers.heat || detail === "points"));
   const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 2000, short && (layers.activities || detail === "activities"));
-  const allActivities = useMemo(() => activities.data?.rows ?? [], [activities.data]);
+  // With any filter beyond the dates on, the movement layers follow the visits: only days with a visit in scope are drawn.
+  const scopedDays = useMemo(() => hasFilters(scope) ? new Set(rows.map(r => r.start_et.slice(0, 10))) : null, [scope, rows]);
+  const onScopedDay = useCallback((et: string) => !scopedDays || scopedDays.has(et.slice(0, 10)), [scopedDays]);
+  const allActivities = useMemo(() => (activities.data?.rows ?? []).filter(a => onScopedDay(a.start_et)), [activities.data, onScopedDay]);
   const events = useGeoEvents(sha, from, to, 5000, short && detail === "events");
-  const allPaths = useMemo(() => paths.data?.rows ?? [], [paths.data]);
-  const allPoints = useMemo(() => points.data?.rows ?? [], [points.data]);
+  const allPaths = useMemo(() => (paths.data?.rows ?? []).filter(p => onScopedDay(p.start_et)), [paths.data, onScopedDay]);
+  const allPoints = useMemo(() => (points.data?.rows ?? []).filter(p => onScopedDay(p.time_et)), [points.data, onScopedDay]);
   // Noise is a switch with an adjustable radius (owner 2026-11-10): a point is noise when its noise_m (the radius at which
   // it joins its stay; 0 for an exact copy) is within the radius. Hidden, never removed; twins and flips are not noise.
   const isNoise = (m: number | null | undefined, flagged: boolean | undefined) => noiseAt(m, flagged, radius);
@@ -105,11 +108,11 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
       <button type="button" className="pw-button" onClick={onBack}>Back to the list</button></p>}
     <div className="pw-geo-controls pw-geo-maprow" role="group" aria-label="Map options">
       <div className="pw-geo-checkline">
-        <label className="pw-geo-check"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label>
-        <label className="pw-geo-check"><input type="checkbox" checked={layers.heat} onChange={() => toggle("heat")} />heatmap</label>
+        <label className="pw-geo-check" title="Pins for each home period (where she lived, and when)"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label>
+        <label className="pw-geo-check" title="Density of GPS fixes in scope, hot where she spent the most time"><input type="checkbox" checked={layers.heat} onChange={() => toggle("heat")} />heatmap</label>
         <label className="pw-geo-check" title="Hide GPS jitter: points within the radius of the place she is staying at, and exact copies"><input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />noise ({noiseCount.toLocaleString()})</label>
         <label className="pw-geo-check" title="Show the two-phone signals: twin and flip columns, the twin chart and the draft tests tab"><input type="checkbox" checked={view.dual} onChange={() => set({ dual: !view.dual })} />two phones</label>
-        <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => set({ play: !playback })} />play</label>
+        <label className="pw-geo-check" title="Replay the scope one day at a time with the time control on the map (windows up to the path limit)"><input type="checkbox" checked={playback} disabled={!short} onChange={() => set({ play: !playback })} />play</label>
       </div>
       <label className="pw-geo-radius" title="Noise radius in metres: a point this close to the place she is staying at is hidden as jitter (your setting is 150)">
         <input type="number" min={0} max={500} step={10} value={radius} disabled={!hideNoise} aria-label="Noise radius in metres" onChange={e => set({ radius: Math.max(0, Math.min(500, Number(e.target.value) || 0)) })} />m</label>

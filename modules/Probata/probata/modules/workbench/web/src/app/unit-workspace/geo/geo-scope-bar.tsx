@@ -6,7 +6,7 @@
  * then the caller's layer checkboxes, overnights, late nights and the picked places) and a "More options" arrow that opens the full panel, grouped under plain headings.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; collapsible layout Claude Code · Fable 5.2 · 2026-11-10.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import type { GeoHome, GeoLocationChoice } from "@/lib/geo-client";
 import { NIGHT_LABELS, spanDays, VISIT_TYPES, WEEKDAYS, type NightLabel, type ScopeState } from "./geo-scope";
 
@@ -37,10 +37,16 @@ function PlaceSearch({ choices, onPick, placeholder }: { choices: GeoLocationCho
   </div>;
 }
 
-export function GeoScopeBar({ scope, onChange, first, last, choices, homes, label, extra, menu }: {
+export function GeoScopeBar({ scope: applied, onChange, first, last, choices, homes, label, extra, menu }: {
   scope: ScopeState; onChange: (next: ScopeState) => void; first: string; last: string; choices: GeoLocationChoice[]; homes: GeoHome[]; label: string; extra?: ReactNode; menu?: ReactNode;
 }) {
-  const set = (patch: Partial<ScopeState>) => onChange({ ...scope, ...patch });
+  // Edits are held here until Apply or Enter (owner 2026-11-11: an apply button, so one change does not refetch everything).
+  const [scope, setDraft] = useState<ScopeState>(applied);
+  const [base, setBase] = useState<ScopeState>(applied);
+  if (applied !== base) { setBase(applied); setDraft(applied); } // a new applied scope (URL change, Clear) resets the draft
+  const set = (patch: Partial<ScopeState>) => setDraft(prev => ({ ...prev, ...patch }));
+  const dirty = JSON.stringify(scope) !== JSON.stringify(applied);
+  const apply = () => { if (dirty) onChange(scope); };
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
   const years = useMemo(() => { const out: number[] = []; for (let y = Number(firstDay.slice(0, 4)); y <= Number(lastDay.slice(0, 4)); y++) out.push(y); return out; }, [firstDay, lastDay]);
   const byKey = useMemo(() => new Map(choices.map(c => [c.loc_key, c])), [choices]);
@@ -49,8 +55,8 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
   const [open, setOpen] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1000px)").matches);
   const active = [scope.hourFrom !== null, scope.weekdays.length > 0, scope.locKeys.length > 0, scope.near !== null, scope.home !== "any",
     scope.types.length > 0, scope.minMin !== null || scope.maxMin !== null, scope.overnightOnly, scope.lateOnly, scope.night !== ""].filter(Boolean).length;
-  const clear = () => onChange({ ...scope, hourFrom: null, hourTo: null, weekdays: [], locKeys: [], near: null, home: "any", types: [], minMin: null, maxMin: null, overnightOnly: false, lateOnly: false, night: "" });
-  return <section className="pw-geo-scope" aria-label={label}>
+  const clear = () => onChange({ ...applied, hourFrom: null, hourTo: null, weekdays: [], locKeys: [], near: null, home: "any", types: [], minMin: null, maxMin: null, overnightOnly: false, lateOnly: false, night: "" });
+  return <section className="pw-geo-scope" aria-label={label} onKeyDown={e => { if (e.key === "Enter" && (e.target as HTMLElement).tagName !== "BUTTON") { e.preventDefault(); apply(); } }}>
     <div className="pw-geo-scope-head">
       <strong className="pw-geo-scope-title">{label}</strong>
       <span className="pw-geo-scope-note">{spanDays(scope).toLocaleString()} days · Eastern</span>
@@ -80,7 +86,7 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
       <div className="pw-geo-scope-group">
         <span className="pw-geo-scope-label">Time</span>
         <div className="pw-geo-scope-row">
-          <button type="button" className="pw-button" onClick={() => set({ start: firstDay, end: lastDay })}>Whole record</button>
+          <button type="button" className="pw-button" title="Every day the export covers" onClick={() => set({ start: firstDay, end: lastDay })}>Whole record</button>
           <label>Chart by <select value={scope.bucket} onChange={e => set({ bucket: e.target.value as ScopeState["bucket"] })}>
             <option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="year">year</option></select></label>
         </div>
@@ -92,15 +98,15 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
             <option value="">any time</option>{HOURS.slice(0, 24).map(h => <option key={h} value={h}>{pad(h)}</option>)}</select></label>
           <label>to <select value={scope.hourTo ?? ""} disabled={scope.hourFrom === null} onChange={e => set({ hourTo: Number(e.target.value) })}>
             {HOURS.slice(1).map(h => <option key={h} value={h}>{pad(h)}</option>)}</select></label>
-          <button type="button" className="pw-button" onClick={() => set({ hourFrom: 22, hourTo: 7 })}>Night 22–07</button>
+          <button type="button" className="pw-button" title="Visits that start between 22:00 and 07:00 Eastern" onClick={() => set({ hourFrom: 22, hourTo: 7 })}>Night 22–07</button>
         </div>
       </div>
       <div className="pw-geo-scope-group">
         <span className="pw-geo-scope-label">Weekdays</span>
-        <span className="pw-geo-chips" role="group" aria-label="Weekdays">{WEEKDAYS.map(d => <button type="button" key={d} aria-pressed={scope.weekdays.includes(d)} onClick={() => set({ weekdays: toggle(scope.weekdays, d) })}>{d.slice(0, 3)}</button>)}</span>
+        <span className="pw-geo-chips" role="group" aria-label="Weekdays" title="Keep only visits that start on these weekdays (none ticked = all)">{WEEKDAYS.map(d => <button type="button" key={d} aria-pressed={scope.weekdays.includes(d)} onClick={() => set({ weekdays: toggle(scope.weekdays, d) })}>{d.slice(0, 3)}</button>)}</span>
       </div>
       <div className="pw-geo-scope-group">
-        <span className="pw-geo-scope-label">Within a radius</span>
+        <span className="pw-geo-scope-label" title="Keep visits within this many miles of one address or home; pick the place first, then edit the miles">Within a radius</span>
         {scope.near ? <span className="pw-geo-chip">within <input type="number" min={0.05} step={0.05} value={scope.near.miles} aria-label="Miles"
             onChange={e => scope.near && set({ near: { ...scope.near, miles: Math.max(0.05, Number(e.target.value) || 0.5) } })} /> mi of {scope.near.label}
             <button type="button" aria-label="Clear radius" onClick={() => set({ near: null })}>×</button></span>
@@ -112,10 +118,10 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
       </div>
       <div className="pw-geo-scope-group">
         <span className="pw-geo-scope-label">Google visit type</span>
-        <span className="pw-geo-chips" role="group" aria-label="Google visit types">{VISIT_TYPES.map(t => <button type="button" key={t} aria-pressed={scope.types.includes(t)} onClick={() => set({ types: toggle(scope.types, t) })}>{t.replace("_", " ").toLowerCase()}</button>)}</span>
+        <span className="pw-geo-chips" role="group" aria-label="Google visit types" title="Google's own label for the visit: home, work, inferred, a searched address, or unknown">{VISIT_TYPES.map(t => <button type="button" key={t} aria-pressed={scope.types.includes(t)} onClick={() => set({ types: toggle(scope.types, t) })}>{t.replace("_", " ").toLowerCase()}</button>)}</span>
       </div>
       <div className="pw-geo-scope-group">
-        <span className="pw-geo-scope-label">Length of stay (minutes)</span>
+        <span className="pw-geo-scope-label" title="Keep visits whose stay is between these lengths">Length of stay (minutes)</span>
         <div className="pw-geo-scope-row">
           <label>From <input type="number" min={0} placeholder="0" value={scope.minMin ?? ""} onChange={e => set({ minMin: e.target.value === "" ? null : Number(e.target.value) })} /></label>
           <label>to <input type="number" min={0} placeholder="any" value={scope.maxMin ?? ""} onChange={e => set({ maxMin: e.target.value === "" ? null : Number(e.target.value) })} /></label>
@@ -123,7 +129,8 @@ export function GeoScopeBar({ scope, onChange, first, last, choices, homes, labe
       </div>
       <div className="pw-geo-scope-group pw-geo-scope-group--end">
         {menu}
-        <button type="button" className="pw-button" disabled={!active} onClick={clear}>Clear filters</button>
+        <button type="button" className="pw-button pw-primary" disabled={!dirty} onClick={apply} title="Apply the changes above (Enter does too)">Apply</button>
+        <button type="button" className="pw-button" disabled={!active && !dirty} onClick={clear}>Clear filters</button>
       </div>
     </div>}
   </section>;

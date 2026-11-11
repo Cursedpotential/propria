@@ -49,6 +49,13 @@ export function spanDays(state: ScopeState): number {
   return Math.round((Date.parse(`${state.end}T00:00:00Z`) - Date.parse(`${state.start}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
+/** True when anything beyond the date window is filtering: the map then limits paths, points and activities to the days
+ * that have a visit in scope (owner 2026-11-11: the radius chip was set but the map drew every path in the window). */
+export function hasFilters(state: ScopeState): boolean {
+  return state.hourFrom !== null || state.weekdays.length > 0 || state.locKeys.length > 0 || state.near !== null || state.home !== "any"
+    || state.types.length > 0 || state.minMin !== null || state.maxMin !== null || state.overnightOnly || state.lateOnly || state.night !== "";
+}
+
 /** The scope the API takes: [Eastern start midnight, Eastern midnight after the end day). */
 export function toApiScope(state: ScopeState, extra: Partial<GeoScope> = {}): GeoScope {
   return {
