@@ -106,33 +106,45 @@ Measured against that pace, of 5,614 drives over 500 m:
 | 200% | 1,348 |
 | 300% | 898 |
 
-Trip time alone flags too many to read. A Google "trip" often includes parking and waiting, so the check runs in three
-steps:
+Trip time alone flags too many to read, because a Google "trip" often includes parking and waiting. The check therefore
+works **step by step**, as the owner set out (14:16): "calculate the expected time from point to point, then flag any
+point-to-point duration that was 125 or 150% greater. A set 20 minutes might be a nice flag, but that's not going to help
+detect anomalies."
 
-1. **Screen.** Expected time is the distance at her own pace for that length, time of day and mode. The threshold is a
-   tick option, default 150%, with 125%, 200% and 300% as presets. The excess (actual minus expected) is reported in
-   minutes.
-2. **Confirm with the trip's own GPS fixes.** Inside each flagged trip, find a cluster: fixes that stay within a small
-   area (default 200 m) for a while (default 10 minutes). That cluster is the likely hidden stop. Its centre is
-   geocoded and named, with first and last fix times. This is the standard stay-point method; the defaults are
-   adjustable. A flagged trip with no cluster stays "slow, no stop found", for example traffic.
-3. **Also between visits.** The time from leaving one visit to arriving at the next, against the trip between them. A
-   silence or an unrecorded stretch in the middle is reported as unexplained time, with where it began and ended.
+**Steps checked:**
+- every pair of consecutive GPS fixes in a path;
+- the end of one visit to the start of the next;
+- each trip as a whole.
 
-Each finding gives:
-- the trip, its expected and actual time, and the excess in minutes;
-- the hidden-stop place, if found, with its time window;
-- a small map of the fixes;
-- a confidence: confirmed by fixes, screened only, or crossed a silence.
+**Expected time for a step comes from one of two sources, chosen per run:**
+- **Radar routing.** `GET /v1/route/distance` with the two points, the mode (`car` or `foot`, matching the trip) and
+  `departureTime` = the step's start. It returns the route distance and duration for that hour using historical traffic.
+  Answers are cached by the pair of 4-decimal keys and the hour, so a repeated step is asked once. Every answer is stored
+  whole, as with geocoding. The rate limit is 50 requests per second. The matrix endpoint (up to 625 routes per call) is
+  not used, because consecutive pairs are not a grid.
+  Source: docs.radar.com/api, Routing, read 2026-11-11.
+- **Haversine (no calls).** Straight-line distance times her own detour factor, at her own pace for that mode, distance
+  band and hour.
+  - The detour factor is measured from her data: Google's trip distance against the straight line between the trip's
+    ends.
+  - Her pace is the median measured above.
+  - This runs at once and is a first pass before any Radar calls.
 
-A summary ranks the places where hidden stops recur, by weekday and hour.
+**Flag:** a step whose actual duration is more than the threshold times the expected duration. The threshold is a tick
+option: 125%, 150% (default), 200% or 300%. Each flag gives the expected and actual times, the excess in minutes, the two
+points and their addresses, the hour, and which expected-time source was used. Steps shorter than the GPS noise distance
+(default 100 m, adjustable) are not judged by speed, since jitter makes their speed meaningless; they count only toward
+dwell time.
 
-Expected time can come from two sources:
-- (a) her own pace, which needs no new service;
-- (b) road routing from a self-hosted routing engine (for example OSRM over OpenStreetMap). That gives the real
-  shortest drive time for each trip, but it is a new server service and needs your approval.
+**Grouping:** consecutive flagged steps in one place are merged into one finding with its time window. Findings are
+ranked by excess minutes. A summary ranks the places where they recur, by weekday and hour.
 
-The design starts with (a); (b) is a later option.
+**The fixed stay rule is only a secondary marker.** The standard stay-point rule (200 m for 30 minutes; Li, Zheng, Xie
+et al., "Mining user similarity based on location history", ACM SIGSPATIAL 2008, with 20 to 40 minutes tested as
+equivalent in Zheng et al., ACM TWEB 2011) marks long stays. Detection is the ratio above.
+
+**Cost control (standing rule):** a count-only run first gives the number of distinct steps and the Radar calls needed,
+on the test key. No call is made until you approve that count.
 
 Gap found while measuring: the per-fix step distance (`derived.step_m` on `track_point`) is empty on all 39,974 fixes,
 so the track-point builder has to be re-run before step 2 works.
@@ -258,7 +270,7 @@ When you run a report you tick what you want; the definition stores your usual c
 |---|---|
 | 1 | Daily rundown (one day and a book); coverage; source data quality; render route with run-time options; "Print this view" |
 | 2 | Weekly summary; movement plausibility and internal consistency; geocode variance report; method appendix; chart and static-map tools |
-| 3 | Hidden stops (screen, confirm with fixes, between visits); gap anchors, night silences, silences unusual for her, could-she-have-got-there; place dossier, proximity, overnights, period comparison |
+| 3 | Hidden stops (per-step expected time: haversine first, Radar routing after your count approval; 125/150% flags); gap anchors, night silences, silences unusual for her, could-she-have-got-there; place dossier, proximity, overnights, period comparison |
 | 3b | Behaviour measures: radius of gyration, entropy, day types, anchor places, transition anomalies, unusual days |
 | 4 | Court: exhibit packet, plain-language summaries, presentation mode, slides, timeline exhibit |
 | 5 | Report builder, saved templates, GPX/KML/GeoJSON exports, full data package |
