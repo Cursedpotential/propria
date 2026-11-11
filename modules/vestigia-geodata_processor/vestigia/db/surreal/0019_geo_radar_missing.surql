@@ -10,7 +10,7 @@
 -- call serves every visit or point in that cell and lands within about 8 m of each.
 --
 --   fn::geo_radar_missing($src, { kind, max_m, limit })
---     kind    'visits' (top-level visits, default) | 'points'
+--     kind    'visits' (top-level visits, default) | 'activities' (both ends of every activity) | 'points'
 --     max_m   an existing answer counts only when it was requested within this many metres (default: the saved
 --             radar_match_max_m). 10 is the fourth-decimal rule; 45 is the 40-50 m rule.
 --     limit   rows returned (default 20000)
@@ -31,13 +31,22 @@ DEFINE FUNCTION OVERWRITE fn::geo_cell4_point($cell4: string) {
 DEFINE FUNCTION OVERWRITE fn::geo_radar_missing($src: record<geo_source>, $opts: option<object>) {
     LET $o = $opts ?? {};
     LET $max = $o.max_m ?? (SELECT VALUE value FROM ONLY geo_parameter:radar_match_max_m);
-    LET $cells = IF ($o.kind ?? 'visits') = 'points'
+    LET $kind = $o.kind ?? 'visits';
+    -- An activity has two ends; each is checked against the answer linked to it (the distance to that answer's request).
+    LET $ends = IF $kind = 'activities' THEN array::concat(
+            (SELECT fn::geo_cell4(of.start_location) AS cell4, IF start_radar != NONE THEN geo::distance(of.start_location, start_radar.request) END AS d
+             FROM geo_activity_d WHERE source = $src AND of.start_location != NONE),
+            (SELECT fn::geo_cell4(of.end_location) AS cell4, IF end_radar != NONE THEN geo::distance(of.end_location, end_radar.request) END AS d
+             FROM geo_activity_d WHERE source = $src AND of.end_location != NONE)) ELSE [] END;
+    LET $cells = IF $kind = 'activities'
+        THEN (SELECT cell4, count() AS uses FROM $ends WHERE d = NONE OR d > $max GROUP BY cell4)
+        ELSE IF $kind = 'points'
         THEN (SELECT cell4, count() AS uses FROM geo_point_d WHERE source = $src AND cell4 != NONE AND radar_match != 'exact'
                 AND (radar_request_m = NONE OR radar_request_m > $max) GROUP BY cell4)
         ELSE (SELECT cell4, count() AS uses FROM geo_visit_d WHERE source = $src AND level0 = true AND cell4 != NONE AND radar_match != 'exact'
                 AND (radar_request_m = NONE OR radar_request_m > $max) GROUP BY cell4) END;
     LET $rows = SELECT cell4, uses, fn::geo_cell4_point(cell4).lat AS lat, fn::geo_cell4_point(cell4).lng AS lng FROM $cells;
     LET $todo = SELECT cell4, uses, lat, lng FROM $rows WHERE type::record('geo_radar', [lat, lng]).request = NONE ORDER BY uses DESC, cell4;
-    RETURN { kind: $o.kind ?? 'visits', max_m: $max, cells: array::len($cells), already_requested: array::len($cells) - array::len($todo),
+    RETURN { kind: $kind, max_m: $max, cells: array::len($cells), already_requested: array::len($cells) - array::len($todo),
              calls: array::len($todo), rows: array::slice($todo, 0, $o.limit ?? 20000) };
-} COMMENT 'Reverse-geocode calls still needed for one source: one per 4-decimal cell whose visits (or points) have no answer requested within max_m. Options: kind (visits | points), max_m, limit. Read-only; cells already requested are left out, so it shrinks as answers are stored';
+} COMMENT 'Reverse-geocode calls still needed for one source: one per 4-decimal cell whose visits (or activity ends, or points) have no answer requested within max_m. Options: kind (visits | activities | points), max_m, limit. Read-only; cells already requested are left out, so it shrinks as answers are stored';

@@ -9,7 +9,7 @@ at the price you pass. With --execute it calls Radar's reverse geocode once per 
 geo_radar keyed [lat, lng] (the same shape the earlier answers have), adds the geo_radar_cell lookup row, and stops on the
 first error it cannot retry. Cells already stored are never requested again, so a stopped run resumes.
 
-Inputs: --kind visits|points, --max-m N (10 = fourth decimal, 45 = the 40-50 m rule), --limit N calls this run,
+Inputs: --kind visits|activities|points, --max-m N (10 = fourth decimal, 45 = the 40-50 m rule), --limit N calls this run,
   --price-per-1000 USD, --rps N, --execute. Environment: GEO_SURREAL_URL (http://host:port), GEO_SURREAL_USER,
   GEO_SURREAL_PASS, and with --execute RADAR_KEY (never printed, never written anywhere).
 Outputs: one JSON line: planned calls, cost estimate, and with --execute how many were stored, empty or failed.
@@ -96,7 +96,7 @@ def store(lat: float, lng: float, body: str) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--kind", choices=("visits", "points"), default="visits")
+    parser.add_argument("--kind", choices=("visits", "activities", "points"), default="visits")
     parser.add_argument("--max-m", type=float, default=None, help="an existing answer counts only within this many metres (default: saved setting)")
     parser.add_argument("--limit", type=int, default=20000, help="most calls to make in this run")
     parser.add_argument("--price-per-1000", type=float, default=0.50, help="USD per 1,000 calls, for the estimate (Radar's public Core Maps price)")
