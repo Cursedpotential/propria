@@ -6,7 +6,7 @@
  * Byline: Claude Code · Fable 5.2 · 2026-11-10.
  */
 import { useMemo } from "react";
-import { geoErrorText, useGeoEvents, useGeoLocations, useGeoPart, useGeoQuery, useGeoWindow } from "@/lib/geo-client";
+import { geoErrorText, useGeoEvents, useGeoLocations, useGeoPart, useGeoQuery, useGeoRead, useGeoWindow } from "@/lib/geo-client";
 import { SummaryState } from "../workspace-summary";
 import { GeoGrid, type GeoColumn } from "./geo-grid";
 import { addDays, easternMidnightUtc, spanDays, toApiScope, type ScopeState } from "./geo-scope";
@@ -22,13 +22,17 @@ export type SpecRow = Record<string, unknown> & { id: string };
 export const isNoise = (m: number | null | undefined, flagged: boolean | undefined, radius: number) => m === undefined ? !!flagged : m !== null && m <= radius;
 
 const built = new Map<ColumnSpec[], GeoColumn<SpecRow>[]>();
-/** The grid's columns for a spec's columns (built once, so the grid sees a stable list). */
-function gridColumns(columns: ColumnSpec[]): GeoColumn<SpecRow>[] {
-  let made = built.get(columns);
+const builtPlain = new Map<ColumnSpec[], GeoColumn<SpecRow>[]>();
+/** The grid's columns for a spec's columns (built once per switch state, so the grid sees a stable list). The two-phone
+ * columns are left out unless that switch is on. */
+function gridColumns(all: ColumnSpec[], dual: boolean): GeoColumn<SpecRow>[] {
+  const cache = dual ? built : builtPlain;
+  const columns = dual ? all : all.filter(column => !column.dual);
+  let made = cache.get(all);
   if (!made) {
     made = columns.map(column => ({ id: column.id, title: column.title, width: column.width, grow: column.grow, value: (row: SpecRow) => columnValue(column, row),
       link: column.link ? (row: SpecRow) => row[column.link as string] as string | null | undefined : undefined }));
-    built.set(columns, made);
+    cache.set(all, made);
   }
   return made;
 }
@@ -44,7 +48,14 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
   const events = useGeoEvents(sha, from, to, source.kind === "events" ? source.limit : 5000, source.kind === "events" && short);
   const locations = useGeoLocations(sha, "visits");
   const part = useGeoPart<SpecRow[]>(sha, source.kind === "part" ? source.part : "review", source.kind === "part");
+  const readOptions = useMemo(() => source.kind !== "read" ? {} : { from, to, ...source.options, ...(source.edge && view.edge ? { from_key: view.edge.from, to_key: view.edge.to } : {}) },
+    [source, from, to, view.edge]);
+  const read = useGeoRead<unknown>(sha, source.kind === "read" ? source.name : "trips", readOptions, source.kind === "read" && (!source.edge || !!view.edge));
   const rows = useMemo<SpecRow[]>(() => {
+    if (source.kind === "read") {
+      const found = (source.rowsKey ? (read.data as Record<string, unknown> | undefined)?.[source.rowsKey] : read.data) as Array<Record<string, unknown>> | undefined;
+      return (found ?? []).map(row => ({ ...row, id: source.id.map(field => String(row[field])).join(" > ") }));
+    }
     if (source.kind === "scope") return (query.data?.rows ?? []) as unknown as SpecRow[];
     if (source.kind === "places") return (query.data?.top_places ?? []).map(place => ({ ...place, id: place.loc_key })) as unknown as SpecRow[];
     if (source.kind === "window") {
@@ -54,9 +65,9 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
     if (source.kind === "events") return ((events.data ?? []) as unknown as SpecRow[]).filter(row => view.kinds[row.kind as keyof GeoView["kinds"]]);
     if (source.kind === "locations") return (locations.data ?? []) as unknown as SpecRow[];
     return part.data ?? [];
-  }, [source, query.data, windowed.data, events.data, locations.data, part.data, view.noise, view.radius, view.kinds]);
+  }, [source, query.data, windowed.data, events.data, locations.data, part.data, read.data, view.noise, view.radius, view.kinds]);
   const error = source.kind === "scope" || source.kind === "places" ? query.error : source.kind === "window" ? windowed.error : source.kind === "events" ? events.error
-    : source.kind === "locations" ? locations.error : part.error;
+    : source.kind === "locations" ? locations.error : source.kind === "read" ? read.error : part.error;
   return { rows, error, short };
 }
 
@@ -69,6 +80,6 @@ export function GeoSpecTable({ table, sha, scope, view, set, selectable = false,
   if ((spec.source.kind === "window" || spec.source.kind === "events") && !short) return null;
   if (error) return showError ? <SummaryState title="Read failed" error>{geoErrorText(error)}</SummaryState> : null;
   return <GeoGrid label={spec.labelNoiseHidden && view.noise ? spec.labelNoiseHidden : spec.label} fileName={spec.file.replace("{start}", scope.start).replace("{end}", scope.end)}
-    rows={rows} columns={gridColumns(spec.columns)} height={height} selectedId={kind && view.selection?.kind === kind ? view.selection.id : null}
+    rows={rows} columns={gridColumns(spec.columns, view.dual)} height={height} selectedId={kind && view.selection?.kind === kind ? view.selection.id : null}
     onSelect={kind || onRow ? row => { if (kind) set({ selection: { kind, id: row.id } }); onRow?.(row); } : undefined} />;
 }

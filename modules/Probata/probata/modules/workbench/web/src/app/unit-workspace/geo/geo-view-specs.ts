@@ -8,18 +8,22 @@
 import type { GeoScope } from "@/lib/geo-client";
 
 /** One column: `field` is the row field shown (`fields` = the first one that has a value); `format: "yes"` shows a
- * true value as "yes"; `format: "json"` shows an object as JSON; a link column shows `text` and opens the URL in `link`. */
-export interface ColumnSpec { id: string; title: string; width: number; grow?: number; field?: string; fields?: string[]; format?: "yes" | "json"; text?: string; link?: string }
+ * true value as "yes"; `format: "json"` shows an object as JSON; a link column shows `text` and opens the URL in `link`;
+ * a `dual` column belongs to the two-phone logic and shows only while that switch is on. */
+export interface ColumnSpec { id: string; title: string; width: number; grow?: number; field?: string; fields?: string[]; format?: "yes" | "json"; text?: string; link?: string; dual?: boolean }
 
 /** Where a table's rows come from. `scope` = visits in the scope (fn::geo_query), with extra scope filters; `places` =
  * that query's top places; `window` = one record type inside the scope's dates; `events` = everything in the dates, flat;
- * `locations` = the whole-record place statistics; `part` = a named read of the source. */
+ * `locations` = the whole-record place statistics; `part` = a named read of the source; `read` = a stored read function
+ * called by name with the scope's dates (`rowsKey` = where its rows are, `id` = the fields that identify a row, `edge` =
+ * narrowed to the trip edge in the view). */
 export type RowSource =
   | { kind: "scope"; extra?: Partial<GeoScope> }
   | { kind: "places" }
   | { kind: "window"; part: "activities" | "paths" | "points"; limit: number; hideNoise?: boolean }
   | { kind: "events"; limit: number }
   | { kind: "locations" }
+  | { kind: "read"; name: string; rowsKey?: string; id: string[]; edge?: boolean; options?: Record<string, unknown> }
   | { kind: "part"; part: string };
 
 /** One table. `file` is its CSV name ({start} and {end} are the scope's dates); `select` is the kind of record a row is. */
@@ -55,8 +59,8 @@ export const GEO_TABLE_SPECS = {
   points: { button: "Points", label: "points in this window", labelNoiseHidden: "points in this window (noise hidden)", file: "points-{start}-{end}.csv", select: "point",
     source: { kind: "window", part: "points", limit: 5000, hideNoise: true }, columns: [
     col("code", "ID", 170, "code"), col("time", "Time (ET)", 160, "time_et"), col("addr", "Address", 260, "address", { grow: 1 }), col("pname", "Place name", 170, "place_name"),
-    col("gap", "Since previous", 110, "gap_prev_hm"), col("step", "Step mi", 80, "step_mi"), col("noise", "Noise", 150, "noise_reason"), col("twin", "Twin m", 75, "twin_m"),
-    yes("flip", "Flip", 60, "flip"), col("lat", "Lat", 95, "lat"), col("lng", "Lng", 95, "lng"), open("map", "Maps link", 100, "map_link"),
+    col("gap", "Since previous", 110, "gap_prev_hm"), col("step", "Step mi", 80, "step_mi"), col("noise", "Noise", 150, "noise_reason"), col("twin", "Twin m", 75, "twin_m", { dual: true }),
+    { ...yes("flip", "Flip", 60, "flip"), dual: true }, col("lat", "Lat", 95, "lat"), col("lng", "Lng", 95, "lng"), open("map", "Maps link", 100, "map_link"),
   ] },
   events: { button: "All events", label: "events in this window, in time order", file: "events-{start}-{end}.csv", source: { kind: "events", limit: 5000 }, columns: [
     { id: "code", title: "ID", width: 150, fields: ["code", "id"] }, col("kind", "Kind", 75, "kind"), col("date", "Date", 100, "date_local"), col("wd", "Weekday", 95, "weekday"),
@@ -66,7 +70,7 @@ export const GEO_TABLE_SPECS = {
     col("gname", "Google place", 190, "google_place"), open("map", "Maps link", 100, "map_link"), col("mi", "Miles", 70, "distance_mi"), col("type", "Type", 130, "type"),
     yes("home", "At home", 75, "at_home"), yes("nevent", "Night event", 95, "night_event"), yes("night", "Overnight", 85, "overnight"), yes("late", "Late night", 85, "late_night"),
     yes("lstart", "Late start", 85, "late_start"), col("gapnext", "Gap to next", 100, "gap_to_next_hm"), col("next", "Next event", 150, "next_event"), yes("moved", "Gap moved", 90, "gap_moved"),
-    col("pts", "Points", 70, "points"), col("twins", "Twin points", 95, "twin_points"), col("flips", "Flip points", 90, "flip_points"), col("noisep", "Noise points", 100, "noise_points"),
+    col("pts", "Points", 70, "points"), col("twins", "Twin points", 95, "twin_points", { dual: true }), col("flips", "Flip points", 90, "flip_points", { dual: true }), col("noisep", "Noise points", 100, "noise_points"),
   ] },
   places: { label: "places in scope (top 50 by visits)", file: "places-{start}-{end}.csv", source: { kind: "places" }, columns: [
     col("addr", "Address", 300, "address", { grow: 1 }), col("gname", "Google place", 220, "google_place_name"), col("visits", "Visits", 80, "visits"), col("time", "Time", 100, "total_hm"),
@@ -81,7 +85,17 @@ export const GEO_TABLE_SPECS = {
     col("shortest", "Shortest", 80, "shortest_hm"), col("on", "Overnights", 90, "overnights"), col("onp", "Overnight %", 95, "overnight_pct"), col("ln", "Late nights", 90, "late_nights"),
     col("lnp", "Late-night %", 100, "late_night_pct"), col("wk", "Weekend %", 90, "weekend_pct"), col("hp", "At home %", 85, "at_home_pct"), col("hmi", "Avg home mi", 95, "avg_home_mi"),
     col("ea", "Earliest arrival", 115, "earliest_arrival"), col("la", "Latest arrival", 105, "latest_arrival"), col("ph", "Peak hour", 80, "peak_hour"), col("tw", "Top weekday", 105, "top_weekday"),
-    col("dd", "DRAFT off-visit points", 150, "dd_off_visit_points"), open("gmap", "Google place link", 130, "google_place_url", "Google place"), open("map", "Maps link", 100, "map_link"),
+    col("dd", "DRAFT off-visit points", 150, "dd_off_visit_points", { dual: true }), open("gmap", "Google place link", 130, "google_place_url", "Google place"), open("map", "Maps link", 100, "map_link"),
+  ] },
+  trips: { label: "trips between places in these dates (most frequent first)", file: "trips-{start}-{end}.csv", source: { kind: "read", name: "trips", rowsKey: "rows", id: ["from_key", "to_key"], options: { limit: 2000 } }, columns: [
+    col("faddr", "From", 250, "from_address", { grow: 1 }), col("fplace", "From place", 180, "from_place"), col("taddr", "To", 250, "to_address", { grow: 1 }), col("tplace", "To place", 180, "to_place"),
+    col("trips", "Trips", 70, "trips"), col("share", "% of departures", 115, "share_pct"), col("median", "Median time", 100, "median_hm"), col("avg", "Average time", 105, "avg_hm"),
+    col("mi", "Miles (straight)", 110, "avg_mi"), col("first", "First (ET)", 160, "first_et"), col("last", "Last (ET)", 160, "last_et"), open("map", "To map", 90, "to_map_link"),
+  ] },
+  legs: { label: "trips on this route, in time order", file: "trips-on-route-{start}-{end}.csv", source: { kind: "read", name: "trip-legs", id: ["seq"], edge: true, options: { limit: 5000 } }, columns: [
+    col("left", "Left (ET)", 160, "depart_et"), col("arrived", "Arrived (ET)", 160, "arrive_et"), col("between", "Time between", 110, "between_hm"), col("mi", "Miles (straight)", 110, "miles"),
+    col("faddr", "From", 250, "from_address", { grow: 1 }), col("fplace", "From place", 180, "from_place"), col("taddr", "To", 250, "to_address", { grow: 1 }), col("tplace", "To place", 180, "to_place"),
+    open("map", "To map", 90, "to_map_link"),
   ] },
   review: { label: "open review findings", file: "review.csv", source: { kind: "part", part: "review" }, columns: [
     col("rule", "Rule", 200, "rule"), col("start", "Start (ET)", 160, "start_et"), col("end", "End (ET)", 160, "end_et"), col("dur", "Duration", 90, "duration_hm"),
@@ -95,19 +109,23 @@ export const MAP_TABLES = ["visits", "activities", "paths", "points", "events"] 
 
 /** One tab: `render` names what draws it; a "table" tab shows `table`, with `note` above it. `rowAction` is what a row
  * click does: "follow" opens the row's day on the map with the record selected; "instances" lists the visits at the
- * row's place (and a click on one of those follows it). */
-export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" }
+ * row's place (and a click on one of those follows it); "legs" lists the individual trips behind a trip-graph row.
+ * A `hidden` tab has no button of its own: it is reached by a row click and shown while it is open. A `dual` tab belongs
+ * to the two-phone logic and shows only while that switch is on. */
+export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean; dual?: boolean }
 export const GEO_TAB_SPECS = [
   { id: "map", label: "Map", render: "map" },
   { id: "visits", label: "Visits", render: "table", table: "visits", rowAction: "follow" },
   { id: "places", label: "Places in scope", render: "table", table: "places", rowAction: "instances", note: "Click a place to list its visits; click a visit to open that day on the map." },
   { id: "overnights", label: "Overnights", render: "table", table: "overnights", rowAction: "follow" },
   { id: "late", label: "Late night", render: "table", table: "late", rowAction: "follow" },
+  { id: "trips", label: "Trips", render: "table", table: "trips", rowAction: "legs", note: "Each row is a route: one place to the next place visited. Uses the dates of the scope only; the other scope filters do not apply. A low % of departures is an unusual trip from that place. Time between includes any gap in the data. Click a route to list its trips." },
+  { id: "legs", label: "Trips on a route", render: "table", table: "legs", rowAction: "follow", hidden: true },
   { id: "charts", label: "Charts", render: "scope-charts" },
   { id: "anomalies", label: "Anomalies", render: "anomaly-charts" },
   { id: "locations", label: "All visited locations", render: "table", table: "locations", note: "Every visited location over the whole record (stored table geo_location_stats); the scope bar does not filter this table." },
   { id: "review", label: "Review", render: "table", table: "review", rowAction: "follow", note: "Click a finding to open that day on the map with the record selected and everything around it listed." },
-  { id: "dual", label: "Dual-device (DRAFT)", render: "dual-device" },
+  { id: "dual", label: "Dual-device (DRAFT)", render: "dual-device", dual: true },
 ] as const satisfies readonly TabSpec[];
 
 /** The one accessor: what a column shows for a row. */

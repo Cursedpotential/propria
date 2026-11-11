@@ -23,7 +23,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
 SHA = re.compile(r"^[0-9a-f]{64}$")
@@ -200,6 +200,33 @@ class GeoScope(BaseModel):
 
 
 GAP_KINDS = ("all", "moved", "same", "after_night_moved", "after_night_same")
+# Stored read functions with the signature (source, options) that /read/{name} may call. Adding a read function to the
+# database needs one line here and no new route. Functions that write (fn::geo_build_*, fn::geo_apply_*) never go here.
+READ_FUNCTIONS = {
+    "trips": "fn::geo_trips",
+    "trip-legs": "fn::geo_trip_legs",
+    "sequences": "fn::geo_sequences",
+    "visits-where": "fn::geo_visits_where",
+}
+
+
+def read_options(options: dict[str, Any]) -> dict[str, Any]:
+    """Check the options sent to a stored read function; 400 when `from` or `to` is not an ISO datetime.
+
+    Inputs: the request body. Output: the same options, with `from` and `to` as UTC ISO text (the route casts them to
+    datetimes in the statement). Side effects: none.
+    """
+    checked = dict(options)
+    for key in ("from", "to"):
+        value = checked.get(key)
+        if value is None:
+            checked.pop(key, None)
+            continue
+        try:
+            checked[key] = plain(datetime.fromisoformat(str(value).replace("Z", "+00:00")))
+        except ValueError as exc:
+            raise HTTPException(400, f"`{key}` must be an ISO datetime (UTC), got {value!r}") from exc
+    return checked
 
 
 def register_geo(app: FastAPI) -> None:
@@ -327,6 +354,23 @@ def register_geo(app: FastAPI) -> None:
         params = scope.as_params()
         sql = f"RETURN fn::geo_query({src}, $scope);"
         return await call(sql, {"sha": source_sha(sha), "scope": params})
+
+    @app.post("/api/geo/sources/{sha}/read/{name}", tags=["geo"])
+    async def read(sha: str, name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
+        """Call one stored read function by name with any options: trips (the place -> place trip graph), trip-legs
+        (the individual trips, optionally of one edge), sequences (runs of consecutive places), visits-where (visits
+        with night labels under any rules). The body is the function's options object; `from` and `to` are UTC ISO
+        datetimes. Read-only: only functions listed in READ_FUNCTIONS can be called. Pick this over a dedicated route
+        for any stored function that takes (source, options); an unknown name answers 404 with the known names."""
+        function = READ_FUNCTIONS.get(name)
+        if function is None:
+            raise HTTPException(404, f"unknown geo read {name!r}; known: {', '.join(sorted(READ_FUNCTIONS))}")
+        sql = (
+            f"RETURN {function}({src}, object::extend($opts, {{"
+            " from: IF $opts.from != NONE THEN <datetime> $opts.from END,"
+            " to: IF $opts.to != NONE THEN <datetime> $opts.to END }));"
+        )
+        return await call(sql, {"sha": source_sha(sha), "opts": read_options(options)})
 
     @app.get("/api/geo/sources/{sha}/events", tags=["geo"])
     async def events(

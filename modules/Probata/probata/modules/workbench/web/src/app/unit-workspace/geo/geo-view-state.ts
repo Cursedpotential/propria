@@ -32,6 +32,10 @@ export interface GeoFollow { title: string; backTab: GeoTab; backStart: string; 
 export interface GeoView {
   scope: ScopeState | null; scopeB: ScopeState | null; tab: GeoTab; table: GeoTable; layers: GeoLayers; noise: boolean; radius: number;
   basemap: Basemap; play: boolean; selection: GeoSelection; kinds: Record<EventKind, boolean>; follow: GeoFollow | null;
+  /** The trip-graph edge whose individual trips are listed (loc_keys of the place left and the place reached). */
+  edge: { from: string; to: string } | null;
+  /** The two-phone logic (twin and flip columns, the twin chart, the draft tests tab): off unless switched on. */
+  dual: boolean;
 }
 
 type Search = Record<string, unknown>;
@@ -86,6 +90,7 @@ export function parseGeoSearch(raw: Search): Search {
   keep("g_map", oneOf(raw.g_map, BASEMAPS));
   keep("g_radius", numberOf(raw.g_radius) === undefined ? undefined : Math.max(0, Math.min(500, numberOf(raw.g_radius) as number)));
   keep("g_noise", flag(raw.g_noise));
+  keep("g_dual", flag(raw.g_dual));
   keep("g_play", flag(raw.g_play));
   if (raw.g_layers !== undefined) keep("g_layers", list(raw.g_layers).filter(l => (LAYER_KEYS as readonly string[]).includes(l)));
   if (raw.g_kinds !== undefined) keep("g_kinds", list(raw.g_kinds).filter(l => EVENT_KINDS.some(e => e[0] === l)));
@@ -104,9 +109,10 @@ export function viewFromSearch(search: Search): GeoView {
     scope: scopeFromSearch(search, "g_"), scopeB: scopeFromSearch(search, "gb_"),
     tab: oneOf(search.g_tab, TAB_IDS) ?? "map", table: oneOf(search.g_table, MAP_TABLES) ?? "visits",
     layers: Object.fromEntries(LAYER_KEYS.map(key => [key, layerList.includes(key)])) as unknown as GeoLayers,
-    noise: flag(search.g_noise) ?? true, radius: numberOf(search.g_radius) ?? 150, basemap: oneOf(search.g_map, BASEMAPS) ?? "carto-dark",
+    noise: flag(search.g_noise) ?? false, dual: flag(search.g_dual) ?? false, radius: numberOf(search.g_radius) ?? 150, basemap: oneOf(search.g_map, BASEMAPS) ?? "carto-dark",
     play: flag(search.g_play) ?? false, selection: sel && selKind ? { kind: selKind, id: sel.slice(cut + 1) } : null,
     kinds: Object.fromEntries(EVENT_KINDS.map(e => [e[0], kindList.includes(e[0])])) as Record<EventKind, boolean>,
+    edge: text(search.g_ef) && text(search.g_et) ? { from: String(search.g_ef), to: String(search.g_et) } : null,
     follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, TAB_IDS) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? ""), backLoc: f.backLoc === undefined ? undefined : list(f.backLoc) } : null,
   };
 }
@@ -122,7 +128,8 @@ export function viewToSearch(patch: Partial<GeoView>): Search {
     const on = LAYER_KEYS.filter(key => patch.layers?.[key]);
     out.g_layers = on.length === DEFAULT_LAYERS.length && DEFAULT_LAYERS.every(key => on.includes(key)) ? undefined : on;
   }
-  if (patch.noise !== undefined) out.g_noise = patch.noise ? undefined : false;
+  if (patch.noise !== undefined) out.g_noise = patch.noise ? true : undefined;
+  if (patch.dual !== undefined) out.g_dual = patch.dual ? true : undefined;
   if (patch.radius !== undefined) out.g_radius = patch.radius === 150 ? undefined : patch.radius;
   if (patch.basemap !== undefined) out.g_map = patch.basemap === "carto-dark" ? undefined : patch.basemap;
   if (patch.play !== undefined) out.g_play = patch.play ? true : undefined;
@@ -132,6 +139,7 @@ export function viewToSearch(patch: Partial<GeoView>): Search {
     out.g_kinds = on.length === EVENT_KINDS.length ? undefined : on;
   }
   if ("follow" in patch) out.g_follow = patch.follow ?? undefined;
+  if ("edge" in patch) { out.g_ef = patch.edge?.from; out.g_et = patch.edge?.to; }
   return out;
 }
 

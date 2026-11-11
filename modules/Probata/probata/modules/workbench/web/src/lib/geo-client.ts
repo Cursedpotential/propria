@@ -163,6 +163,22 @@ export async function geoQuery(sha: string, scope: GeoScope, signal?: AbortSigna
   }
   return response.json() as Promise<GeoQueryResult>;
 }
+/** Call one stored read function by name (POST /read/{name}) with any options; the server allows only read functions. */
+export async function geoRead<T>(sha: string, name: string, options: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${GEO_API_BASE}/sources/${sha}/read/${name}`, { method: "POST", credentials: "same-origin", signal,
+    headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(options) });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { const body = await response.json(); detail = typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body); } catch { /* keep status text */ }
+    throw new GeoApiError(response.status, detail);
+  }
+  return response.json() as Promise<T>;
+}
+/** A stored read function's answer, cached per name and options. */
+export function useGeoRead<T>(sha: string, name: string, options: Record<string, unknown>, enabled = true) {
+  return useQuery({ queryKey: ["geo", sha, "read", name, options], enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoRead<T>(sha, name, options, signal) });
+}
 /** The scoped query, cached per scope. */
 export function useGeoQuery(sha: string, scope: GeoScope | null) {
   return useQuery({ queryKey: ["geo", sha, "query", scope], enabled: !!sha && !!scope, staleTime: 60_000, retry: false,

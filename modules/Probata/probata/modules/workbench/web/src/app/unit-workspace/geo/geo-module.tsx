@@ -31,7 +31,7 @@ const link = (label: string, href?: string | null) => href ? <a href={href} targ
 const has = <T,>(v: T | null | undefined): v is T => v !== null && v !== undefined;
 
 /** Inspector for the selected record: every label, both links, method notes. */
-function Inspector({ selection, visits, activities, paths, points }: { selection: GeoSelection; visits: GeoQueryRow[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[] }) {
+function Inspector({ selection, visits, activities, paths, points, dual }: { selection: GeoSelection; visits: GeoQueryRow[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[]; dual: boolean }) {
   if (!selection) return <p className="pw-summary-description">Select a visit, path or point on the map or in the table.</p>;
   if (selection.kind === "visit") {
     const v = visits.find(row => row.id === selection.id);
@@ -61,7 +61,7 @@ function Inspector({ selection, visits, activities, paths, points }: { selection
     const p = points.find(row => row.id === selection.id);
     if (!p) return <p className="pw-summary-description">That point is outside the loaded window.</p>;
     return <SummaryFields fields={[["Point", `${p.time_et} ET`], ["ID", p.code ?? "—"], ["Noise", p.noise ? p.noise_reason ?? "yes" : "no"],
-      ["Twin (both phones)", has(p.twin_m) ? `${p.twin_m} m from the previous fix` : "no"], ["Flip (other phone)", p.flip ? "yes" : "no"], ["Address", p.address ?? "—"], ["Place name", p.place_name ?? "—"], ["Maps link", link("Open in Google Maps", p.map_link)],
+      ...(dual ? [["Twin (both phones)", has(p.twin_m) ? `${p.twin_m} m from the previous fix` : "no"], ["Flip (other phone)", p.flip ? "yes" : "no"]] as Array<[string, string]> : []), ["Address", p.address ?? "—"], ["Place name", p.place_name ?? "—"], ["Maps link", link("Open in Google Maps", p.map_link)],
       ["Since previous", p.gap_prev_hm ?? "—"], ["Step", has(p.step_mi) ? `${p.step_mi} mi` : "—"], ["Radar match", p.radar_match ?? "—"],
       ["To Radar request", has(p.radar_request_m) ? `${p.radar_request_m} m` : "—"], ["To Radar answer", has(p.radar_answer_m) ? `${p.radar_answer_m} m` : "—"], ["Record", p.id]]} />;
   }
@@ -108,6 +108,7 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
         <label className="pw-geo-check"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label>
         <label className="pw-geo-check"><input type="checkbox" checked={layers.heat} onChange={() => toggle("heat")} />heatmap</label>
         <label className="pw-geo-check" title="Hide GPS jitter: points within the radius of the place she is staying at, and exact copies"><input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />noise ({noiseCount.toLocaleString()})</label>
+        <label className="pw-geo-check" title="Show the two-phone signals: twin and flip columns, the twin chart and the draft tests tab"><input type="checkbox" checked={view.dual} onChange={() => set({ dual: !view.dual })} />two phones</label>
         <label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => set({ play: !playback })} />play</label>
       </div>
       <label className="pw-geo-radius" title="Noise radius in metres: a point this close to the place she is staying at is hidden as jitter (your setting is 150)">
@@ -123,7 +124,7 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
       </Suspense>
       <aside className="pw-geo-inspector" aria-label="Selected record">
         <h3>Selected</h3>
-        <Inspector selection={selection} visits={rows} activities={allActivities} paths={allPaths} points={allPoints} />
+        <Inspector selection={selection} visits={rows} activities={allActivities} paths={allPaths} points={allPoints} dual={view.dual} />
         <h3>Legend</h3>
         <ul className="pw-geo-legend">{Object.entries(TYPE_COLORS).map(([type, color]) => <li key={type}><i style={{ background: color }} />{type}</li>)}
           <li><i className="pw-geo-line" style={{ background: ACTIVITY_COLOR }} />activity (dashed, start to end)</li><li><i className="pw-geo-ring" />overnight visit (white ring)</li><li><i className="pw-geo-home" />home base</li></ul>
@@ -174,9 +175,10 @@ export function GeoModule() {
   /** Follow a row (a finding or a visit): one change of view opens its day on the map with the record selected and every
    * event that day listed. The place filter is lifted for that day so everything around the record shows. */
   const followRow = (r: Record<string, unknown>) => {
-    const start = String(r.start_et ?? ""), end = String(r.end_et || r.start_et || "");
-    const what = r.rule ? String(r.rule).replaceAll("_", " ").toLowerCase() : String(r.address ?? r.google_place_name ?? r.place_name ?? "visit");
-    const picked = "table" in spec && (GEO_TABLE_SPECS[spec.table] as TableSpec).select === "visit" ? { kind: "visit" as const, id: String(r.id) }
+    const start = String(r.start_et ?? r.depart_et ?? ""), end = String(r.end_et || r.arrive_et || r.start_et || "");
+    const what = r.rule ? String(r.rule).replaceAll("_", " ").toLowerCase() : String(r.address ?? r.google_place_name ?? r.place_name ?? (r.to_address ? `trip to ${String(r.to_address)}` : "visit"));
+    const picked = r.to_visit ? { kind: "visit" as const, id: String(r.to_visit) }
+      : "table" in spec && (GEO_TABLE_SPECS[spec.table] as TableSpec).select === "visit" ? { kind: "visit" as const, id: String(r.id) }
       : r.path ? { kind: "path" as const, id: String(r.path) } : r.activity ? { kind: "activity" as const, id: String(r.activity) } : null;
     set({ follow: { title: `${what} · ${start} – ${end} ET`, ...here }, selection: picked, layers: { ...layers, paths: true, activities: true, points: true },
       scope: { ...scopeA, start: start.slice(0, 10), end: end.slice(0, 10), locKeys: [] }, tab: "map", table: "events" }, { push: true });
@@ -184,8 +186,11 @@ export function GeoModule() {
   /** List the visits at a place: the scope narrows to that place and the Visits table shows them. */
   const instancesRow = (r: Record<string, unknown>) => set({ follow: { title: `visits at ${String(r.address ?? r.google_place_name ?? r.loc_key)}`, ...here },
     scope: { ...scopeA, locKeys: [String(r.loc_key)] }, tab: "visits" }, { push: true });
+  /** List the individual trips behind one row of the trip graph. */
+  const legsRow = (r: Record<string, unknown>) => set({ follow: { title: `trips from ${String(r.from_address ?? r.from_place ?? r.from_key)} to ${String(r.to_address ?? r.to_place ?? r.to_key)}`, ...here },
+    edge: { from: String(r.from_key), to: String(r.to_key) }, tab: "legs" }, { push: true });
   const goBack = () => { if (follow) back({ scope: { ...scopeA, start: follow.backStart || scopeA.start, end: follow.backEnd || scopeA.end, locKeys: follow.backLoc ?? scopeA.locKeys },
-    tab: follow.backTab, table: "visits", selection: null, follow: null }); };
+    tab: follow.backTab, table: "visits", selection: null, follow: null, edge: null }); };
   return <div className="pw-module-content pw-geo-module">
     <header className="pw-geo-head">
       <div className="pw-geo-head-title"><strong>{s.subject ?? "Unknown subject"}</strong><span>{s.first_et.slice(0, 10)} to {s.last_et.slice(0, 10)} · Eastern time</span></div>
@@ -210,7 +215,7 @@ export function GeoModule() {
     {scopeB && <GeoScopeBar label="Scope B (compared on the charts)" scope={scopeB} onChange={next => write("gb_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} />}
     {queryA.error ? <SummaryState title="Scope read failed" error>{geoErrorText(queryA.error)}</SummaryState> : null}
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Geo Data view">
-      {GEO_TAB_SPECS.map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })}>{t.label}</button>)}
+      {GEO_TAB_SPECS.filter(t => t.id === tab || (!("hidden" in t) && (view.dual || !("dual" in t)))).map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })}>{t.label}</button>)}
     </div>
     {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} view={view} set={set}
       onBack={goBack} />}
@@ -218,14 +223,14 @@ export function GeoModule() {
         <button type="button" className="pw-button" onClick={goBack}>Back</button></p>
       : "note" in spec ? <p className="pw-summary-description">{spec.note}</p> : null}
       <GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={620}
-        onRow={"rowAction" in spec ? (spec.rowAction === "instances" ? instancesRow : followRow) : undefined} /></>}
+        onRow={"rowAction" in spec ? (spec.rowAction === "instances" ? instancesRow : spec.rowAction === "legs" ? legsRow : followRow) : undefined} /></>}
     {tab === "charts" && (a ? <Suspense fallback={<p className="pw-summary-description">Loading charts…</p>}>
         <GeoScopeCharts a={a} b={scopeB ? queryB.data : undefined} labelA={`Scope A: ${describeScope(scopeA, placeNames)}`} labelB={scopeB ? `Scope B: ${describeScope(scopeB, placeNames)}` : undefined} />
       </Suspense> : <p className="pw-summary-description">Reading the scope…</p>)}
     {tab === "anomalies" && (gaps.error || twins.error ? <SummaryState title="Read failed" error>{geoErrorText(gaps.error || twins.error)}</SummaryState>
       : a && gaps.data && twins.data ? <Suspense fallback={<p className="pw-summary-description">Loading charts…</p>}>
         <GeoAnomalyCharts query={a} gaps={gaps.data.filter(g => g.gap_start_et.slice(0, 10) >= scopeA.start && g.gap_start_et.slice(0, 10) <= scopeA.end)}
-          twins={twins.data.filter(t => t.time_et.slice(0, 10) >= scopeA.start && t.time_et.slice(0, 10) <= scopeA.end)} />
+          twins={!view.dual ? [] : twins.data.filter(t => t.time_et.slice(0, 10) >= scopeA.start && t.time_et.slice(0, 10) <= scopeA.end)} />
       </Suspense> : <p className="pw-summary-description">Reading gaps and twin fixes…</p>)}
     {tab === "dual" && (dual.error ? <SummaryState title="Read failed" error>{geoErrorText(dual.error)}</SummaryState>
       : dual.data ? <div><p className="pw-status">DRAFT — candidate signals, not findings. The dual-device logic is not settled.</p>

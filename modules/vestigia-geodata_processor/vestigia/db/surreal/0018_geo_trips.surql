@@ -22,6 +22,7 @@
 --   max_hours      drop legs with more than this many hours between leaving and arriving (none by default: a long
 --                  stretch is usually a data gap, and it stays visible as a long duration)
 --   include_same   true keeps legs that return to the same place (default false)
+--   from_key, to_key   geo_trip_legs: only the legs of one edge (the trips behind a row of geo_trips)
 --   min_trips      geo_trips / geo_follows: keep edges with at least this many trips
 --   limit          rows returned (geo_trip_legs 2000, geo_trips 500, geo_sequences 200 by default; 0 = all for geo_trips)
 
@@ -60,12 +61,20 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_legs($src: record<geo_source>) {
 
 DEFINE FUNCTION OVERWRITE fn::geo_trip_legs($src: record<geo_source>, $opts: option<object>) {
     LET $o = $opts ?? {};
-    RETURN SELECT seq, from_key, to_key, in AS from_visit, out AS to_visit, depart_utc, arrive_utc, between_s, miles
+    LET $sha = record::id($src);
+    RETURN SELECT seq, from_key, to_key, in AS from_visit, out AS to_visit, depart_utc, arrive_utc, between_s, miles,
+                  fn::geo_et(fn::geo_local(depart_utc)) AS depart_et, fn::geo_et(fn::geo_local(arrive_utc)) AS arrive_et, fn::geo_hm(between_s) AS between_hm,
+                  type::record('geo_location_stats', [$sha, from_key]).address AS from_address,
+                  type::record('geo_location_stats', [$sha, from_key]).google_place_name AS from_place,
+                  type::record('geo_location_stats', [$sha, to_key]).address AS to_address,
+                  type::record('geo_location_stats', [$sha, to_key]).google_place_name AS to_place,
+                  type::record('geo_location_stats', [$sha, to_key]).map_link AS to_map_link
            FROM geo_leg WHERE source = $src AND from_key != NONE AND to_key != NONE
              AND ($o.from = NONE OR depart_utc >= $o.from) AND ($o.to = NONE OR depart_utc < $o.to)
+             AND ($o.from_key = NONE OR from_key = $o.from_key) AND ($o.to_key = NONE OR to_key = $o.to_key)
              AND ($o.include_same = true OR from_key != to_key) AND ($o.max_hours = NONE OR between_s <= $o.max_hours * 3600)
            ORDER BY depart_utc LIMIT ($o.limit ?? 2000);
-} COMMENT 'Legs (visit -> next visit) for one source, in time order: from_key, to_key, both visits, depart/arrive (UTC), seconds between, straight-line miles. Options: from, to, max_hours, include_same, limit. Read-only';
+} COMMENT 'Legs (visit -> next visit) for one source, in time order: both places (key, address, name), both visits, depart/arrive (UTC and Eastern), time between, straight-line miles. Options: from, to, from_key, to_key (one edge), max_hours, include_same, limit. Read-only';
 
 DEFINE FUNCTION OVERWRITE fn::geo_trips($src: record<geo_source>, $opts: option<object>) {
     LET $o = $opts ?? {};
