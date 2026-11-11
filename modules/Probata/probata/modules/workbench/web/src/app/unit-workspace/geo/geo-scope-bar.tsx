@@ -91,17 +91,23 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
   const setNow = (patch: Partial<ScopeState>) => onChange({ ...applied, ...patch });
   const dirty = (Object.keys(pending) as Array<keyof ScopeState>).some(k => JSON.stringify(pending[k]) !== JSON.stringify(applied[k]));
   const apply = () => { if (dirty) onChange(scope); setPending({}); };
-  const [unit, setUnit] = useState<Period>("month");
+  const [unit, setUnit] = useState<Period>("month"); // the arrows' step when the window is the whole record or a custom range
   const [miles, setMiles] = useState(0.5);
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
   const goTo = (start: string, u: Period) => { const end = periodEnd(start, u); setNow({ start: start < firstDay ? firstDay : start, end: end > lastDay ? lastDay : end, bucket: CHART_FOR[u] }); };
   // On a single period the arrows move to its neighbours; on any other window (the whole record, a custom range) ▶ first
   // lands on the period that holds the From date and ◀ on the one before it, and the label says so.
-  const here = periodStart(applied.start, unit);
-  const hereEnd = periodEnd(here, unit);
-  const onPeriod = (applied.start === here || applied.start === firstDay) && (applied.end === hereEnd || applied.end === lastDay) && applied.start <= applied.end && periodStart(applied.end, unit) === here;
-  const prevStart = shiftPeriod(here, unit, -1), nextStart = onPeriod ? shiftPeriod(here, unit, 1) : here;
-  const years = useMemo(() => { const out: number[] = []; for (let y = Number(firstDay.slice(0, 4)); y <= Number(lastDay.slice(0, 4)); y++) out.push(y); return out; }, [firstDay, lastDay]);
+  // What the window is right now: one calendar period (clamped to the record's ends), the whole record, or a custom range.
+  // The box shows this, never a remembered choice that no longer matches (owner 2026-11-11: "on load it's at one month but shows everything").
+  const clampS = (d: string) => (d < firstDay ? firstDay : d), clampE = (d: string) => (d > lastDay ? lastDay : d);
+  const isPeriod = (u: Period) => { const st = periodStart(applied.start, u); return applied.start === clampS(st) && applied.end === clampE(periodEnd(st, u)) && periodStart(applied.end, u) === st; };
+  const current: Period | null = (["day", "week", "month", "quarter", "year"] as Period[]).find(isPeriod) ?? null;
+  const whole = applied.start === firstDay && applied.end === lastDay;
+  const stepUnit = current ?? unit;
+  const here = periodStart(applied.start, stepUnit);
+  const onPeriod = current !== null;
+  const prevStart = shiftPeriod(here, stepUnit, -1), nextStart = onPeriod ? shiftPeriod(here, stepUnit, 1) : here;
+  const years: number[] = []; for (let y = Number(firstDay.slice(0, 4)); y <= Number(lastDay.slice(0, 4)); y++) years.push(y);
   const byKey = useMemo(() => new Map(choices.map(c => [c.loc_key, c])), [choices]);
   const names = useMemo(() => new Map(choices.map(c => [c.loc_key, c.address ?? c.google_place_name ?? c.loc_key])), [choices]);
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter(v => v !== value) : [...list, value];
@@ -121,11 +127,13 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
       <Hint text="Jump to one calendar year."><label className="pw-geo-field"><select aria-label="Year" value="" onChange={e => { const y = e.target.value; if (y) setNow({ start: `${y}-01-01` < firstDay ? firstDay : `${y}-01-01`, end: `${y}-12-31` > lastDay ? lastDay : `${y}-12-31`, bucket: "month" }); }}>
         <option value="">Year…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label></Hint>
       <div className="pw-geo-period" role="group" aria-label="Step through the record">
-        <Hint text="Window size for the arrows. Picking one shows the whole day, week, month, quarter or year that holds the From date."><select aria-label="Period" value={unit} onChange={e => { const u = e.target.value as Period; setUnit(u); goTo(periodStart(applied.start, u), u); }}>
-          {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Hint>
-        <Hint text={`Previous: ${periodLabel(prevStart, unit)}`} wrap><button type="button" className="pw-button" aria-label="Previous period" disabled={periodEnd(prevStart, unit) < firstDay} onClick={() => goTo(prevStart, unit)}>◀</button></Hint>
-        <span className="pw-geo-period-label" aria-live="polite">{onPeriod ? periodLabel(here, unit) : `${spanDays(applied).toLocaleString()} days · use ◀ ▶`}</span>
-        <Hint text={`Next: ${periodLabel(nextStart, unit)}`} wrap><button type="button" className="pw-button" aria-label="Next period" disabled={nextStart > lastDay} onClick={() => goTo(nextStart, unit)}>▶</button></Hint>
+        <Hint text="What the window is. Pick a period to show the whole day, week, month, quarter or year that holds the From date; the arrows then step by it."><select aria-label="Period" value={current ?? (whole ? "all" : "custom")} onChange={e => { const v = e.target.value; if (v === "all") { setNow({ start: firstDay, end: lastDay, bucket: "month" }); return; } if (v === "custom") return; const u = v as Period; setUnit(u); goTo(periodStart(applied.start, u), u); }}>
+          <option value="all">Whole record</option>
+          {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {!current && !whole ? <option value="custom">Custom range</option> : null}</select></Hint>
+        <Hint text={periodEnd(prevStart, stepUnit) < firstDay ? "This is the first period of the record." : `Previous: ${periodLabel(prevStart, stepUnit)}`} wrap><button type="button" className="pw-button" aria-label="Previous period" disabled={periodEnd(prevStart, stepUnit) < firstDay} onClick={() => goTo(prevStart, stepUnit)}>◀</button></Hint>
+        <span className="pw-geo-period-label" aria-live="polite">{onPeriod ? periodLabel(here, stepUnit) : `${spanDays(applied).toLocaleString()} days`}</span>
+        <Hint text={nextStart > lastDay ? "This is the last period of the record." : `${onPeriod ? "Next" : "Go to"}: ${periodLabel(nextStart, stepUnit)}`} wrap><button type="button" className="pw-button" aria-label="Next period" disabled={nextStart > lastDay} onClick={() => goTo(nextStart, stepUnit)}>▶</button></Hint>
       </div>
     </div>
     {(active > 0 || dirty) && <p className="pw-geo-scope-active" role="status">{dirty ? <strong>Not applied yet · </strong> : null}Filters on: {describeScope(scope, names).split(" · ").slice(1).join(" · ") || "none"}</p>}
@@ -178,7 +186,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
             onChange={e => scope.near && set({ near: { ...scope.near, miles: Math.max(0.05, Number(e.target.value) || 0.5) } })} /> mi of {scope.near.label}
             <button type="button" aria-label="Clear radius" onClick={() => set({ near: null })}>×</button></span>
           : <div className="pw-geo-scope-row">
-            <label>Within <input type="number" min={0.05} step={0.05} value={miles} aria-label="Miles" onChange={e => setMiles(Math.max(0.05, Number(e.target.value) || 0.5))} /> mi of</label>
+            <label>Within <input type="number" min={0.05} step={0.05} value={miles} aria-label="Miles" onChange={e => setMiles(Math.max(0.05, Number(e.target.value) || 0.5))} /> mi of the place you pick:</label>
             <PlaceSearch choices={choices} placeholder="an address or place…" onPick={c => c.lat !== null && c.lat !== undefined && c.lng !== null && c.lng !== undefined && set({ near: { lat: c.lat, lng: c.lng, miles, label: c.address ?? c.google_place_name ?? c.loc_key } })} />
             <select aria-label="Radius around a home base" value="" onChange={e => { const h = homes.find(x => x.id === e.target.value); const p = h && homePoint(h); if (h && p) set({ near: { lat: p[1], lng: p[0], miles, label: `${h.address} (home ${h.start_date}–${h.end_date ?? "now"})` } }); }}>
               <option value="">…or a home</option>{homes.map(h => <option key={h.id} value={h.id}>{h.address} ({h.start_date} – {h.end_date ?? "now"})</option>)}</select>
@@ -197,7 +205,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
       </div>
       <div className="pw-geo-scope-group pw-geo-scope-group--end">
         {menu}
-        <Hint text={dirty ? "Apply the filter changes above (Enter does too)." : "Nothing to apply: change a filter first. Dates and the stepper apply at once."} wrap><button type="button" className="pw-button pw-primary" disabled={!dirty} onClick={apply}>Apply{dirty ? " changes" : ""}</button></Hint>
+        <Hint text={dirty ? "Apply the filter changes above (Enter does too)." : "Applies the filters above. Dates, Year, Whole record and the period arrows apply at once, so they need no Apply."}><button type="button" className="pw-button pw-primary" onClick={apply}>Apply{dirty ? " changes" : ""}</button></Hint>
         <Hint text="Remove every filter and keep the dates." wrap><button type="button" className="pw-button" disabled={!active && !dirty} onClick={clear}>Clear filters</button></Hint>
       </div>
     </div>}

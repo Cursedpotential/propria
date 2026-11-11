@@ -28,6 +28,7 @@ import "./geo.css";
 const GeoMap = lazy(() => import("./geo-map").then(m => ({ default: m.GeoMap })));
 const GeoAnomalyCharts = lazy(() => import("./geo-anomaly-charts").then(m => ({ default: m.GeoAnomalyCharts })));
 const GeoScopeCharts = lazy(() => import("./geo-scope-charts").then(m => ({ default: m.GeoScopeCharts })));
+const GeoAccuracy = lazy(() => import("./geo-accuracy").then(m => ({ default: m.GeoAccuracy })));
 
 const link = (label: string, href?: string | null) => href ? <a href={href} target="_blank" rel="noopener noreferrer">{label}</a> : "—";
 const has = <T,>(v: T | null | undefined): v is T => v !== null && v !== undefined;
@@ -238,6 +239,7 @@ export function GeoModule() {
         <GeoAnomalyCharts query={a} gaps={gaps.data.filter(g => g.gap_start_et.slice(0, 10) >= scopeA.start && g.gap_start_et.slice(0, 10) <= scopeA.end)}
           twins={!view.dual ? [] : twins.data.filter(t => t.time_et.slice(0, 10) >= scopeA.start && t.time_et.slice(0, 10) <= scopeA.end)} />
       </Suspense> : <p className="pw-summary-description">Reading gaps and twin fixes…</p>)}
+    {tab === "accuracy" && <Suspense fallback={<p className="pw-summary-description">Loading the accuracy check…</p>}><GeoAccuracy /></Suspense>}
     {tab === "dual" && (dual.error ? <SummaryState title="Read failed" error>{geoErrorText(dual.error)}</SummaryState>
       : dual.data ? <div><p className="pw-status">DRAFT — candidate signals, not findings. The dual-device logic is not settled.</p>
         <SummaryFields fields={Object.entries(dual.data).map(([k, v]) => [k.replaceAll("_", " "), String(v)] as [string, string])} /></div>

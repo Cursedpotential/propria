@@ -151,7 +151,7 @@ DEFINE FUNCTION OVERWRITE fn::build_location_labels() {
     UPDATE location SET labels = {
             address: labels.hit.formattedAddress, place_name: labels.hit.placeLabel ?? labels.hit.addressLabel, layer: labels.hit.layer,
             google_place: labels.place, google_place_name: labels.place.name, google_address: labels.place.address, google_place_url: labels.place.url,
-            visits: labels.visits } RETURN NONE;
+            visits: labels.visits, hit_point: labels.hit.point, hit_id: labels.hit.id, spot_visits: count(<-visited) } RETURN NONE;
     RETURN (SELECT count() AS locations, count(labels.address != NONE) AS with_address, count(labels.google_place_name != NONE) AS with_google_place FROM location GROUP ALL)[0];
 } COMMENT 'Rebuild the label cache on every location from its resolved_to and listed_as edges (run after new calls or a Google cache load)';
 

@@ -112,7 +112,7 @@ export const MAP_TABLES = ["visits", "activities", "paths", "points", "events"] 
  * row's place (and a click on one of those follows it); "legs" lists the individual trips behind a trip-graph row.
  * A `hidden` tab has no button of its own: it is reached by a row click and shown while it is open. A `dual` tab belongs
  * to the two-phone logic and shows only while that switch is on. */
-export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean; dual?: boolean }
+export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device" | "accuracy"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean; dual?: boolean }
 export const GEO_TAB_SPECS = [
   { id: "map", label: "Map", render: "map" },
   { id: "visits", label: "Visits", render: "table", table: "visits", rowAction: "follow" },
@@ -124,6 +124,7 @@ export const GEO_TAB_SPECS = [
   { id: "charts", label: "Charts", render: "scope-charts" },
   { id: "anomalies", label: "Anomalies", render: "anomaly-charts" },
   { id: "locations", label: "All visited locations", render: "table", table: "locations", note: "Every visited location over the whole record (stored table geo_location_stats); the scope bar does not filter this table." },
+  { id: "accuracy", label: "Accuracy", render: "accuracy" },
   { id: "review", label: "Review", render: "table", table: "review", rowAction: "follow", note: "Click a finding to open that day on the map with the record selected and everything around it listed." },
   { id: "dual", label: "Dual-device (DRAFT)", render: "dual-device", dual: true },
 ] as const satisfies readonly TabSpec[];

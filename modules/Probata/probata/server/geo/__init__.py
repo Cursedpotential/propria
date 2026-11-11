@@ -68,14 +68,22 @@ def geo_settings(env: Mapping[str, str]) -> GeoSettings | str:
     return GeoSettings(url, namespace, database, user, password)
 
 
+def graph_database(env: Mapping[str, str] | None = None) -> str:
+    """The geo graph database (analysis/geo2, built 2026-11-10/11) that the Accuracy screen reads before the rest of Geo Data
+    moves to it. PROPRIA_GEO_GRAPH_DATABASE overrides the default."""
+    return ((dict(os.environ) if env is None else env).get("PROPRIA_GEO_GRAPH_DATABASE") or "geo2").strip()
+
+
 @asynccontextmanager
-async def geo_client(env: Mapping[str, str] | None = None) -> AsyncIterator[Any]:
-    """Open one SDK client signed in to analysis/geo as a database user; 503 when not configured."""
+async def geo_client(env: Mapping[str, str] | None = None, database: str | None = None) -> AsyncIterator[Any]:
+    """Open one SDK client signed in to analysis/geo (or the named database) as a database user; 503 when not configured."""
     from surrealdb import AsyncSurreal
 
     settings = geo_settings(dict(os.environ) if env is None else env)
     if isinstance(settings, str):
         raise HTTPException(503, f"Geo database (surreal-analysis) is {settings}")
+    if database:
+        settings = GeoSettings(settings.url, settings.namespace, database, settings.user, settings.password)
     async with AsyncSurreal(settings.url) as db:
         await db.signin(
             {
@@ -115,13 +123,14 @@ def plain(value: Any) -> Any:
     return str(value)
 
 
-async def call(sql: str, params: dict[str, Any]) -> Any:
-    """Run one statement against analysis/geo and return its result as plain JSON values.
+async def call(sql: str, params: dict[str, Any], database: str | None = None) -> Any:
+    """Run one statement against analysis/geo (or the named database) and return its result as plain JSON values.
 
-    Inputs: one SurrealQL statement that calls a stored fn::geo_* function, and its parameters. Output: the
-    statement's result. Effects: one connection, one read. A SurrealDB error answers 502 with its message.
+    Inputs: one SurrealQL statement that calls a stored fn::* function, its parameters, and optionally the database
+    (the Accuracy routes pass the geo graph database). Output: the statement's result. Effects: one connection. A
+    SurrealDB error answers 502 with its message.
     """
-    async with geo_client() as db:
+    async with geo_client(database=database) as db:
         try:
             result = await db.query(sql, params)
         except Exception as exc:  # the SDK raises several error types; all mean the read failed
@@ -129,6 +138,16 @@ async def call(sql: str, params: dict[str, Any]) -> Any:
     if isinstance(result, list) and len(result) == 1:
         result = result[0]
     return plain(result)
+
+
+SPOT_KEY = re.compile(r"^-?\d{1,3}\.\d{4},-?\d{1,3}\.\d{4}$")
+
+
+def spot_key(key: str) -> str:
+    """Validate a spot key (the 4-decimal "lat,lng" text a location is keyed by); 400 otherwise."""
+    if not SPOT_KEY.match(key):
+        raise HTTPException(400, "spot key must be 4-decimal lat,lng text, e.g. 43.0110,-83.6940")
+    return key
 
 
 def source_sha(sha: str) -> str:
@@ -364,6 +383,50 @@ def register_geo(app: FastAPI) -> None:
         params = scope.as_params()
         sql = f"RETURN fn::geo_query({src}, $scope);"
         return await call(sql, {"sha": source_sha(sha), "scope": params})
+
+    @app.post("/api/geo/accuracy", tags=["geo"])
+    async def accuracy(options: dict[str, Any] = Body(default_factory=dict)) -> Any:
+        """The Accuracy worklist: each recorded spot compared with Radar's answer and Google's place, worst first.
+
+        Body (all optional): min_m (acceptable variance in metres, default 30; rows within it are hidden as noise),
+        only ('anomalies', 'disagree', 'unanswered', 'unchecked', 'checked', 'wrong', 'all'), sample (a random sample
+        of N rows instead of worst-first), limit (default 500). Output: summary counts and rows. Reads the geo graph
+        database. Pick this for the Accuracy screen; the visit and window routes serve the map and tables.
+        """
+        opts: dict[str, Any] = {}
+        if "min_m" in options:
+            opts["min_m"] = max(0.0, min(float(options["min_m"]), 100000.0))
+        if options.get("only") in ("anomalies", "disagree", "unanswered", "unchecked", "checked", "wrong", "all"):
+            opts["only"] = options["only"]
+        if options.get("sample"):
+            opts["sample"] = bounded(int(options["sample"]))
+        opts["limit"] = bounded(int(options.get("limit", 500)))
+        return await call("RETURN fn::accuracy($o);", {"o": opts}, database=graph_database())
+
+    @app.get("/api/geo/accuracy/spots/{key}", tags=["geo"])
+    async def accuracy_spot(key: str) -> Any:
+        """One spot in full for the Accuracy close-up: its recorded visit points, every Radar hit of its call, its Google
+        places and the current check. `key` is the spot's 4-decimal "lat,lng" text. Reads the geo graph database."""
+        return await call("RETURN fn::accuracy_spot($k);", {"k": spot_key(key)}, database=graph_database())
+
+    @app.post("/api/geo/accuracy/spots/{key}/check", tags=["geo"])
+    async def accuracy_check(key: str, body: dict[str, Any] = Body(...)) -> Any:
+        """Save the owner's check of one spot's resolved location: verdict 'correct', 'wrong' or 'unsure'; optional
+        provider ('radar', 'google', 'both', 'neither'), use_hit (another Radar hit id) and note. Replaces any earlier
+        check of that spot; provider answers are never changed. Writes the geo graph database; returns the stored check."""
+        verdict = body.get("verdict")
+        if verdict not in ("correct", "wrong", "unsure"):
+            raise HTTPException(400, "verdict must be correct, wrong or unsure")
+        provider = body.get("provider") or "both"
+        if provider not in ("radar", "google", "both", "neither"):
+            raise HTTPException(400, "provider must be radar, google, both or neither")
+        note = (body.get("note") or "").strip()[:2000] or None
+        hit = (body.get("use_hit") or "").strip()[:100] or None
+        return await call(
+            "RETURN fn::accuracy_mark($k, $v, $p, $h, $n);",
+            {"k": spot_key(key), "v": verdict, "p": provider, "h": hit, "n": note},
+            database=graph_database(),
+        )
 
     @app.post("/api/geo/sources/{sha}/read/{name}", tags=["geo"])
     async def read(sha: str, name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
