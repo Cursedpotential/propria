@@ -23,6 +23,15 @@ INSERT IGNORE INTO geo_parameter [
     { id: 'radar_match_max_m', value: 45, description: 'A reverse-geocode answer may be used for a visit or point only when it was requested within this many metres (owner 2026-11-10: 40-50 m max). Not yet applied by fn::geo_radar_for', plausible_range: '10-50' }
 ];
 
+-- Every answer traces back to its call (owner 2026-11-10 19:40: "each record should be able to be traced back to its call").
+-- A visit, activity end or point links to the geo_radar row it uses (radar, start_radar, end_radar); that row holds the
+-- raw response and, for calls made by ops/radar_reverse.py, the call itself. Answers loaded from the earlier databases
+-- carry source_file and source_sha256 instead; these fields are NONE on them.
+DEFINE FIELD IF NOT EXISTS called_at    ON geo_radar TYPE option<datetime> COMMENT 'When the API call was made (UTC)';
+DEFINE FIELD IF NOT EXISTS request_url  ON geo_radar TYPE option<string> COMMENT 'The request sent, without the key';
+DEFINE FIELD IF NOT EXISTS http_status  ON geo_radar TYPE option<int>;
+DEFINE FIELD IF NOT EXISTS api_key_kind ON geo_radar TYPE option<string> COMMENT 'Which key made the call, by its public prefix (e.g. prj_test_pk)';
+
 DEFINE FUNCTION OVERWRITE fn::geo_cell4_point($cell4: string) {
     LET $parts = string::split(string::replace($cell4, 'f', ''), ',');
     RETURN { lat: <float> $parts[0], lng: <float> $parts[1] };

@@ -6,7 +6,8 @@ missing and more accurate results"; "prepare the calls".
 What it does: reads the call list from SurrealDB (analysis/geo), and WITHOUT --execute prints only the count and the cost
 at the price you pass. With --execute it calls Radar's reverse geocode once per listed cell centre
 (GET https://api.radar.io/v1/geocode/reverse?coordinates=lat,lng, default layers), stores the whole response in
-geo_radar keyed [lat, lng] (the same shape the earlier answers have), adds the geo_radar_cell lookup row, and stops on the
+geo_radar keyed [lat, lng] (the same shape the earlier answers have) together with the call itself (called_at,
+request_url, http_status, api_key_kind), adds the geo_radar_cell lookup row, and stops on the
 first error it cannot retry. Cells already stored are never requested again, so a stopped run resumes.
 
 Inputs: --kind visits|activities|points, --max-m N (10 = fourth decimal, 45 = the 40-50 m rule), --limit N calls this run,
@@ -53,9 +54,14 @@ def text(value: object) -> str:
     return "NONE" if value in (None, "") else json.dumps(str(value), ensure_ascii=False)
 
 
+def request_url(lat: float, lng: float) -> str:
+    """The reverse-geocode request for one coordinate (the key travels in a header, never in the URL)."""
+    return f"{RADAR}?{urllib.parse.urlencode({'coordinates': f'{lat},{lng}'})}"
+
+
 def reverse(lat: float, lng: float, key: str) -> tuple[int, str]:
     """One Radar reverse-geocode call; returns (HTTP status, body text). Retries 429 and 5xx three times."""
-    url = f"{RADAR}?{urllib.parse.urlencode({'coordinates': f'{lat},{lng}'})}"
+    url = request_url(lat, lng)
     for attempt in range(4):
         try:
             request = urllib.request.Request(url, headers={"Authorization": key, "User-Agent": "geo-reverse/1.0", "Accept": "application/json"})
@@ -74,8 +80,9 @@ def reverse(lat: float, lng: float, key: str) -> tuple[int, str]:
     return 0, "no answer"
 
 
-def store(lat: float, lng: float, body: str) -> bool:
-    """Store one answer in geo_radar (and its cell lookup row); returns True when Radar returned an address."""
+def store(lat: float, lng: float, body: str, status: int, key_kind: str) -> bool:
+    """Store one answer in geo_radar with the call that produced it (time, request, status, key kind) and its cell
+    lookup row; returns True when Radar returned an address."""
     data = json.loads(body)
     first = (data.get("addresses") or [None])[0] or {}
     point = (first.get("geometry") or {}).get("coordinates")
@@ -89,6 +96,7 @@ def store(lat: float, lng: float, body: str) -> bool:
         f"place_label: {text(first.get('placeLabel'))}, layer: {text(first.get('layer'))}, street: {text(first.get('street'))}, "
         f"city: {text(first.get('city'))}, county: {text(first.get('county'))}, state_code: {text(first.get('stateCode'))}, "
         f"postal_code: {text(first.get('postalCode'))}, raw: {json.dumps(data, ensure_ascii=False)}, "
+        f"called_at: time::now(), request_url: {text(request_url(lat, lng))}, http_status: {status}, api_key_kind: {text(key_kind)}, "
         f"source_file: {text('radar-api:geocode/reverse:' + time.strftime('%Y-%m-%d'))}, source_sha256: {text(hashlib.sha256(body.encode('utf-8')).hexdigest())} }} RETURN NONE; "
         f"UPSERT geo_radar_cell:[math::round({lat!r} * 1000), math::round({lng!r} * 1000), {lat!r}, {lng!r}] CONTENT {{ of: {record} }} RETURN NONE;")
     return bool(point)
@@ -124,7 +132,7 @@ def main() -> None:
             report.update({"stored": stored, "empty": empty, "stopped_at": row["cell4"], "error": f"HTTP {status}: {body[:200]}"})
             print(json.dumps(report))
             sys.exit(1)
-        if store(row["lat"], row["lng"], body):
+        if store(row["lat"], row["lng"], body, status, key[:11]):
             stored += 1
         else:
             empty += 1
