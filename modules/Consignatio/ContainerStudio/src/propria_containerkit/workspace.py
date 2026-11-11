@@ -30,6 +30,25 @@ UNIT_CONTRACT = "container-studio.unit/v1"
 TABLES = ("cs_container", "cs_package", "cs_occurrence", "cs_edge", "cs_finding", "cs_audit", "cs_outbox", "cs_meta",
           "cs_alias", "cs_membership_revision", "cs_membership_entry")
 SELECTIONS = ("keep", "exclude", "review", "priority", "pending")
+# Container/package document DDL (docs/planning/unity-conversion-20261109/CONTAINER-MODEL.md section 1).
+# Byline: Claude Code · Sonnet 5.5 · 2026-11-10.
+# Kept out of TABLES on purpose: TABLES drives snapshot export/import and the _rid guard for the cs_* tables,
+# and these two document tables are not part of that contract until Doc-2..Doc-6 move data onto them.
+# Tables use IF NOT EXISTS (as the cs_* DEFINEs in connect() do); fields use OVERWRITE so a corrected field
+# definition reaches databases that already hold the older one (IF NOT EXISTS would skip it forever). Both are
+# safe to re-run. where_it_is is FLEXIBLE: on a SCHEMAFULL table a plain `object` refuses every nested key
+# (live 2026-11-10: "Found field 'where_it_is.path', but no such field exists for table 'container'").
+# One statement per call because _query returns only the first statement's result.
+DOCUMENT_DDL = (
+    "DEFINE TABLE IF NOT EXISTS container SCHEMAFULL;",
+    "DEFINE FIELD OVERWRITE label ON container TYPE string;",
+    "DEFINE FIELD OVERWRITE where_it_is ON container TYPE object FLEXIBLE;",
+    "DEFINE FIELD OVERWRITE packages ON container COMPUTED <~package;",
+    "DEFINE TABLE IF NOT EXISTS package SCHEMAFULL;",
+    "DEFINE FIELD OVERWRITE container ON package TYPE record<container> "
+    "REFERENCE ON DELETE REJECT ASSERT $value.exists();",
+    "DEFINE FIELD OVERWRITE members ON package TYPE array<object> FLEXIBLE DEFAULT [];",
+)
 _ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -353,6 +372,10 @@ class SurrealWorkspace:
                 kind = " TYPE RELATION" if name == "cs_edge" else ""
                 self._query(f"DEFINE TABLE IF NOT EXISTS {name}{kind};")
             self._ensure_relation_table()
+            # Hosted only: the embedded engine pin (surrealdb==3.0.0b10) is unprobed for REFERENCE and
+            # COMPUTED fields, so the document tables are defined on the hosted engine (3.3.4 proven live) only.
+            if self.config.mode == "hosted":
+                self.define_document_schema()
             for name in ("cs_occurrence", "cs_package", "cs_finding"):
                 self._query(f"DEFINE INDEX IF NOT EXISTS {name}_container ON {name} FIELDS container_id CONCURRENTLY;")
             self._query("DEFINE INDEX IF NOT EXISTS cs_membership_entry_page ON cs_membership_entry "
@@ -516,6 +539,23 @@ class SurrealWorkspace:
                 "'REMOVE TABLE cs_edge;' and restart Container Studio.")
         self._query("REMOVE TABLE cs_edge;")
         self._query("DEFINE TABLE cs_edge TYPE RELATION SCHEMALESS;")
+
+    def define_document_schema(self) -> None:
+        """Define the ``container`` and ``package`` document tables beside the existing cs_* tables.
+
+        Inputs: none (connected workspace). Output: none. Effects: runs ``DOCUMENT_DDL`` once per call in
+        the workspace namespace and database; tables are IF NOT EXISTS and fields OVERWRITE, so re-running on
+        every boot changes no data and a corrected field definition reaches an existing database. The cs_*
+        tables are not touched.
+        A ``package`` must point at an existing ``container`` (ASSERT), a container that still has packages
+        cannot be deleted (ON DELETE REJECT), ``container.packages`` is computed from the back-reference,
+        and both tables refuse undeclared fields (SCHEMAFULL). Needs an engine that supports REFERENCE and
+        COMPUTED fields (SurrealDB 3.3.4 proven), so ``connect`` calls it on hosted workspaces only; call it
+        directly to define the tables on an embedded store you know supports them. Prefer it over editing
+        DOCUMENT_DDL statements one by one.
+        """
+        for statement in DOCUMENT_DDL:
+            self._query(statement)
 
     @reads
     def _query(self, query: str, variables: dict | None = None) -> list:
