@@ -16,9 +16,11 @@ Call a function with `RETURN fn::name(args);`. A source argument is `type::recor
 | `fn::geo_build_events($src: record<geo_source>, $from: datetime, $to: datetime)` | Rebuild geo_event for one source in [from, to) (run year by year); the record id is the readable code (two events of one kind starting the same minute get _<segment>), so |
 | `fn::geo_build_gaps($src: record<geo_source>)` | Rebuild the data gaps (>= gap_min_min) for one source and the next/previous event links on its visits |
 | `fn::geo_build_index($src: record<geo_source>)` | Build the time-keyed lookup tables for one source (points, activities, visits) |
+| `fn::geo_build_legs($src: record<geo_source>)` | Rebuild geo_leg (visit -> next visit) for one source. The only step that orders the whole record; run after visits or loc_keys change, then fn::geo_build_trips |
 | `fn::geo_build_location_stats($src: record<geo_source>)` | Rebuild the visited-location analytics table for one source (one row per visited location) |
 | `fn::geo_build_paths($src: record<geo_source>)` | Build geo_path_d (first/last point times, distance, the activity it rides inside) and geo_path_t for one source |
 | `fn::geo_build_points($src: record<geo_source>)` | Build geo_point_d for one source: local time, gap and step from the previous point of the array, duplicate marks |
+| `fn::geo_build_trips($src: record<geo_source>)` | Rebuild the geo_trip cache for one source from fn::geo_trips over the whole record (run after fn::geo_build_legs or when place statistics change) |
 | `fn::geo_build_visits($src: record<geo_source>)` | Build geo_visit_d for one source |
 | `fn::geo_build_within($src: record<geo_source>)` | Rebuild the nested-visit -> host level-0 visit links for one source |
 | `fn::geo_cell4($p: geometry<point>)` | A point -> its ~11 m cell key "lat,lng" at 4 decimals |
@@ -37,6 +39,7 @@ Call a function with `RETURN fn::name(args);`. A source argument is `type::recor
 | `fn::geo_event_point_flags($src: record<geo_source>, $from: datetime, $to: datetime)` | Count twin, flip and noise points inside each event of one source in [from, to) (after fn::geo_detect_noise; run month by month) |
 | `fn::geo_events($src: record<geo_source>, $from: datetime, $to: datetime, $limit: int)` | Every event of one source in [from, to), flat, in time order |
 | `fn::geo_fid_rank($f: string)` | Copy fidelity -> preference rank (1 best) |
+| `fn::geo_follows($src: record<geo_source>, $loc_key: string, $opts: none ` |  object) / For one place: next = where she goes from it, previous = where she comes to it from; each an edge row of fn::geo_trips, most frequent first. Same options. Read-only |
 | `fn::geo_gaps($src: record<geo_source>, $which: string, $limit: int)` | Data gaps for one source: all, moved, same, after_night_moved or after_night_same; Eastern times, both ends, next event link |
 | `fn::geo_hm($s: int)` | Seconds -> "3h 20m" / "45m" / "-2m" |
 | `fn::geo_home_geocode()` | Set each home base point from the Radar or Google record of its exact street address |
@@ -88,8 +91,11 @@ Call a function with `RETURN fn::name(args);`. A source argument is `type::recor
 | `fn::geo_review_paths($src: record<geo_source>)` | Classify every path of a source against its activities; flag every non-aligned path in geo_review |
 | `fn::geo_rules($over: none ` |  object) / The night-label rules as one object: the saved settings (geo_parameter) with any overrides laid on top. Keys: present_hour (-1 = skip the test), overnight_from/_to/_min_h |
 | `fn::geo_same_place($a: none ` |  geometry<point>, $b: none  /  geometry<point>) / True when two points are within the place radius: used by the noise rules and the at-home flag |
+| `fn::geo_sequences($src: record<geo_source>, $opts: none ` |  object) / Runs of N consecutive places (length 2-5, default 3) and how many times each run happened, with the median time from leaving the first to reaching the last, and its first |
 | `fn::geo_sources()` | Every loaded geo export: subject, files, date range, counts |
 | `fn::geo_summary($src: record<geo_source>)` | Card summary for one export: points, paths, visits (top-level and nested), activities, enrichment and review counts |
+| `fn::geo_trip_legs($src: record<geo_source>, $opts: none ` |  object) / Legs (visit -> next visit) for one source, in time order: from_key, to_key, both visits, depart/arrive (UTC), seconds between, straight-line miles. Options: from, to, max |
+| `fn::geo_trips($src: record<geo_source>, $opts: none ` |  object) / The trip graph for one source in any dates: place -> place edges with trips, share_pct (of all departures from the start place; a low share is an unusual trip), average a |
 | `fn::geo_twins($src: record<geo_source>, $limit: int)` | Twin fixes (both phones on her): time, distance to the earlier fix, address and Maps link |
 | `fn::geo_unique_cells($src: record<geo_source>, $min_points: int)` | Unique ~11 m GPS locations with at least $min_points points, with an address and place name |
 | `fn::geo_unique_places($src: record<geo_source>)` | Every unique Google place visited (level-0 visits): Google label, Radar address and place name, visits, days, times |

@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 RAW = {"geo_source", "geo_visit", "geo_activity", "geo_path", "geo_point", "geo_exception"}
-DERIVED = {"geo_event", "geo_gap", "geo_location_stats", "geo_next", "geo_within", "geo_review"}
+DERIVED = {"geo_event", "geo_gap", "geo_location_stats", "geo_next", "geo_within", "geo_review", "geo_leg", "geo_trip"}
 ENRICH = {"geo_place", "geo_radar", "geo_radar_cell", "geo_radar_copy", "geo_radar_stage", "geo_home_base", "geo_enrichment_source"}
 
 

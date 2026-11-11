@@ -13,6 +13,7 @@
 | `geo_exception` | table | raw (as loaded from the export; never edited) | Timeline segment that did not parse |
 | `geo_gap` | table | derived (a cache rebuilt by functions) | Stretches with no recorded data between two consecutive events (geo_next), with both ends and the next event as links |
 | `geo_home_base` | table | enrichment (kept apart from raw) | Home bases with date ranges (owner: the actual home bases) |
+| `geo_leg` | table | derived (a cache rebuilt by functions) | One leg per pair of consecutive top-level visits (visit -> next visit), in time order; written by fn::geo_build_legs. The stored fact every trip funct |
 | `geo_location_stats` | table | derived (a cache rebuilt by functions) | Visited-location analytics: one row per Google place (or Radar address when no place), per source |
 | `geo_next` | table | derived (a cache rebuilt by functions) | Timeline order over level-0 visits, activities and paths; gap_s = next start - previous end (signed) |
 | `geo_parameter` | table | settings | Named analysis parameters, judge-readable |
@@ -29,6 +30,7 @@
 | `geo_radar_stage` | table | enrichment (kept apart from raw) |  |
 | `geo_review` | table | derived (a cache rebuilt by functions) | One row per finding to review; id [sha, rule, key] so a rebuild rewrites the same row and keeps reviewed/note |
 | `geo_source` | table | raw (as loaded from the export; never edited) | A Google Timeline export file (semanticSegments format), keyed by sha256 |
+| `geo_trip` | table | derived (a cache rebuilt by functions) | Trip graph cache: place -> place edges over the whole record, written by fn::geo_build_trips from fn::geo_trips. Ask fn::geo_trips for other dates or  |
 | `geo_view_events_ordered` | view | view | geo_event in a logical column order: what, when, where it started, where it ended, labels, links; read-only |
 | `geo_view_location_cell` | view | view | Unique ~11 m locations from GPS points: points recorded there, first and last seen (Eastern) |
 | `geo_view_path_alignment` | view | view | Paths per alignment class |

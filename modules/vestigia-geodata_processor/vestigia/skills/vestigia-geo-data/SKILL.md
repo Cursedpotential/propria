@@ -51,6 +51,8 @@ alphabetically, so these views number their columns (`00_code`, `01_kind`, `02_d
 | Point | `geo_point` | `geo_point_d` | One GPS fix (minute resolution) |
 | Gap | | `geo_gap` | An hour or more with no recorded data between two events |
 | Place stats | | `geo_location_stats` | One row per visited location with counts and times |
+| Leg | | `geo_leg` | Graph link visit -> next visit (6,583), with seconds between and straight-line miles |
+| Trip | | `geo_trip` | Graph link place -> place (2,429 edges): a cache of `fn::geo_trips` over the whole record |
 | Home base | `geo_home_base` | | Her home address for a date range (owner-supplied) |
 
 Raw tables are never edited. Derived (`*_d`) rows share the raw row's id: `type::record('geo_visit_d', record::id($visit))`.
@@ -103,6 +105,15 @@ RETURN fn::geo_noise_points($src, d'2024-04-01T04:00:00Z', d'2024-05-01T04:00:00
 -- Data gaps: all | moved | same | after_night_moved | after_night_same
 RETURN fn::geo_gaps($src, 'after_night_moved', 200);
 
+-- The trip graph: place -> place edges in any dates; share_pct = share of departures from the start place (low = unusual)
+RETURN fn::geo_trips($src, { from: d'2024-04-01T04:00:00Z', to: d'2024-05-01T04:00:00Z', min_trips: 2 });
+-- One place: where she goes next (next) and where she comes from (previous)
+RETURN fn::geo_follows($src, 'place:ChIJ...', { min_trips: 5 });
+-- Runs of 2-5 consecutive places and how often each happened (through = a loc_key the run must include)
+RETURN fn::geo_sequences($src, { length: 3, through: 'place:ChIJ...' });
+-- Graph traversal between places (whole record): one hop, two hops
+SELECT ->geo_trip->geo_location_stats.address FROM geo_location_stats:['<sha>', 'place:ChIJ...'];
+
 -- Everything in a window, flat and in order
 RETURN fn::geo_events($src, d'2024-04-14T04:00:00Z', d'2024-04-15T04:00:00Z', 500);
 ```
@@ -117,6 +128,7 @@ Scope dates are UTC instants: an Eastern day starts at 04:00Z in summer and 05:0
 | `noise_stay_radius_m` (also decides `at_home`) | `ops/detect_noise.sh` (month by month, about 6 minutes), then `fn::geo_apply_home($src)` and the night chain above |
 | A home base row | `fn::geo_apply_home($src)`, then the night chain |
 | A gap threshold | `fn::geo_build_gaps($src)`, then `fn::geo_build_events` |
+| Visits or their `loc_key` | `fn::geo_build_legs($src)`, then `fn::geo_build_trips($src)` (about 5 seconds) |
 
 For a one-off look at a different radius or overnight rule, call the `_where` / `_points` functions above instead: they
 read only.
@@ -125,6 +137,8 @@ read only.
 
 - **SurrealDB 4 stalls on long loops.** One transaction with a `FOR` loop doing thousands of `UPDATE`/`CREATE` runs for
   30–60 minutes or times out. Use set-based statements, or run a function per month or per year.
+- **`array::windows`, `array::range`, `array::concat`, `string::join` cap their result** (`SURREAL_GENERATION_ALLOCATION_LIMIT`; this server runs 24 = 16 MiB, the default is 1 MiB). Indexing an array inside a closure over thousands of rows (`$v[$i]`) timed out at 300 s; pair rows with `array::windows` in a one-off build and keep reads as grouped SELECTs.
+- **A trip's time between is not travel time.** `between_s` runs from leaving one visit to arriving at the next and includes any data gap; use the median, or pass `max_hours`.
 - **Killing the client does not stop the server.** Make jobs idempotent and track them with pid files.
 - **`math::min` / `math::max` on datetimes or strings return Infinity.** Sort and take the first or last.
 - **A field's type cannot be narrowed on a table with rows** without `MIGRATE EXISTING ROWS AS <name> USING <expr> FALLBACK <value>`,
