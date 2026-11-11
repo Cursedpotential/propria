@@ -1,6 +1,6 @@
 # Brain runtime in Propria
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rewritten for the standalone ovh-files app; the earlier text described the Brain inside the tool-runtime image on ovh-app, namespace `analysis`, OpenRouter, and is in Git history)._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rewritten for the standalone ovh-files app; the earlier text described the Brain inside the tool-runtime image on ovh-app, namespace `analysis`, OpenRouter, and is in Git history; deployed state, packs and keys added after the live deploy the same day)._
 
 ## Where it runs
 
@@ -43,9 +43,12 @@ No secret value is held in Coolify env or in Git.
 - **Namespace users:** `brain_deployer` (OWNER) and `brain_caller` (EDITOR). They are created by `scripts/brain_runtime_bootstrap.py brain`, which authenticates as surreal-case's `propria_admin`.
 - **Credential bundle:** `/data/probata/secrets/brain-runtime/credentials.json` (0600). The agent key alone is also in `agent-key` beside it, for callers.
 - **Migrations:** the upstream migrations apply at boot (`BRAIN_SCHEMA_BOOTSTRAP_ENABLED=true`).
+- **Domain packs:** the seven packs in `pack-selection.json` are installed in tenant `context`. They were installed with `acceptSources` and `acceptModalities`; no source connection exists. `ai_chat` is v0.1.0, and v0.2.0 is a draft (`AI-CHAT-PACK-v0.2-DRAFT.md`). Install results and eval scores are in `docs/receipts/2026-11-11-brain-deploy.md`.
+- **Old databases:** `analysis.brain_system` and `analysis.brain_tenant_propria` were removed on 2026-11-11, at the owner's request. Their exports are in `b2:salem-data/db_backups/surrealdb/brain-old-drop-20261111/`. The users `brain_deployer` and `brain_caller` still exist on ns `analysis`.
+- **API keys:** the `agent_key` has `brain:read` and `brain:write` only. Without `brain:read_pii` it cannot read stored text, and facts on `piiClass: sensitive` predicates answer 404 to it. The `admin_key` reads everything.
 
 ## Models and storage
 
-- **Chat and extraction:** LiteLLM `http://100.72.169.40:4110/v1`, route `brain-extract`. It is defined in `deploy/litellm-model-gateway/config.json` and is nemotron-fast today. It moves back to Ultra once Ultra is healthy, with no Brain change (owner 2026-11-11 13:57). Every per-feature model setting is forced to the same route.
+- **Chat and extraction:** LiteLLM `http://100.72.169.40:4110/v1`, route `brain-extract`. It is defined in `deploy/litellm-model-gateway/config.json` and is nemotron-fast today. It moves back to Ultra once Ultra is healthy, with no Brain change (owner 2026-11-11 13:57). Every per-feature model setting is forced to the same route. Model calls time out after 5 minutes, with 2 retries (`OPENAI_TIMEOUT_MS=300000`, `OPENAI_MAX_RETRIES=2` in `deploy/brain.yaml`). The upstream 30 s default cut off every extraction pass on 2026-11-11.
 - **Embeddings:** NVIDIA `nvidia/nemotron-3-embed-1b`, direct (see `PROVIDER.md`).
 - **Stored files:** B2 `salem-data`, key `propria-containers/.brain/<companyId>/<sha256>` (`EVIDENCE_STORAGE_SCHEME=s3`, see `STORAGE.md`). The upstream name for this store is "evidence", but what it holds is context.
