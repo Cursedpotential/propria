@@ -83,6 +83,60 @@ Sorting the gaps, from Winkler, Mesaric and Axhausen (ETH Zurich, 2021):
 - About 65% of silences end within 100 m of where they started. Those are most likely an idle phone.
 - Silences that end somewhere else, silences at night, and long silences are the ones worth a person's attention.
 
+### C2b. Hidden stops: trips and stretches that took too long (owner 14:13)
+
+Owner: flag places where the time between two points is far longer than the distance needs ("more than 125%, 150% of the
+time it should have taken to get from point A to point B"), because some of those are really stops.
+
+Measured on the graph, 2026-11-11. Her own median driving pace, by trip length:
+
+| Trip length | Median pace (s per km) |
+|---|---|
+| Under 3 km | 221 |
+| 3–10 km | 143 |
+| 10–30 km | 104 |
+| Over 30 km | 91 |
+
+Measured against that pace, of 5,614 drives over 500 m:
+
+| Took more than | Drives |
+|---|---|
+| 125% of expected | 2,194 |
+| 150% | 1,815 |
+| 200% | 1,348 |
+| 300% | 898 |
+
+Trip time alone flags too many to read. A Google "trip" often includes parking and waiting, so the check runs in three
+steps:
+
+1. **Screen.** Expected time is the distance at her own pace for that length, time of day and mode. The threshold is a
+   tick option, default 150%, with 125%, 200% and 300% as presets. The excess (actual minus expected) is reported in
+   minutes.
+2. **Confirm with the trip's own GPS fixes.** Inside each flagged trip, find a cluster: fixes that stay within a small
+   area (default 200 m) for a while (default 10 minutes). That cluster is the likely hidden stop. Its centre is
+   geocoded and named, with first and last fix times. This is the standard stay-point method; the defaults are
+   adjustable. A flagged trip with no cluster stays "slow, no stop found", for example traffic.
+3. **Also between visits.** The time from leaving one visit to arriving at the next, against the trip between them. A
+   silence or an unrecorded stretch in the middle is reported as unexplained time, with where it began and ended.
+
+Each finding gives:
+- the trip, its expected and actual time, and the excess in minutes;
+- the hidden-stop place, if found, with its time window;
+- a small map of the fixes;
+- a confidence: confirmed by fixes, screened only, or crossed a silence.
+
+A summary ranks the places where hidden stops recur, by weekday and hour.
+
+Expected time can come from two sources:
+- (a) her own pace, which needs no new service;
+- (b) road routing from a self-hosted routing engine (for example OSRM over OpenStreetMap). That gives the real
+  shortest drive time for each trip, but it is a new server service and needs your approval.
+
+The design starts with (a); (b) is a later option.
+
+Gap found while measuring: the per-fix step distance (`derived.step_m` on `track_point`) is empty on all 39,974 fixes,
+so the track-point builder has to be re-run before step 2 works.
+
 ### C3. Behaviour measures from the research
 
 | Measure | What it shows | Source |
@@ -204,7 +258,7 @@ When you run a report you tick what you want; the definition stores your usual c
 |---|---|
 | 1 | Daily rundown (one day and a book); coverage; source data quality; render route with run-time options; "Print this view" |
 | 2 | Weekly summary; movement plausibility and internal consistency; geocode variance report; method appendix; chart and static-map tools |
-| 3 | Gap anchors, night silences, silences unusual for her, could-she-have-got-there; place dossier, proximity, overnights, period comparison |
+| 3 | Hidden stops (screen, confirm with fixes, between visits); gap anchors, night silences, silences unusual for her, could-she-have-got-there; place dossier, proximity, overnights, period comparison |
 | 3b | Behaviour measures: radius of gyration, entropy, day types, anchor places, transition anomalies, unusual days |
 | 4 | Court: exhibit packet, plain-language summaries, presentation mode, slides, timeline exhibit |
 | 5 | Report builder, saved templates, GPX/KML/GeoJSON exports, full data package |
