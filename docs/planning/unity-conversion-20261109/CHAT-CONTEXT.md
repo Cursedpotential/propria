@@ -26,6 +26,12 @@
 - **Pipeline order.** Chunk/parse/load come before the Brain, which only handles small chunks.
 - **Evaluate against good SurrealDB graph design examples**; reconcile existing state vs the
   plan and record contradictions.
+- **Expected extracted data — reconcile against what the Brain actually extracts** (10:19):
+  legal documents (drafts/filings among the created works), events, relations, timelines,
+  strategy, "and so on" — the owner's open-ended target list. Reconciliation = for each,
+  does the Brain's AI-chat domain (or any other domain pack) already extract it, is it
+  extracted elsewhere (DuckDB/Python/Go/JS tooling history), or is it missing; record
+  contradictions and gaps for the owner's review alongside the fact/entity spec.
 - **Everything is context until promotion** ("the evidence side isn't built yet — everything
   is context till promotion", 2026-11-11 10:17). The evidence lane does not exist yet and the
   pipeline builds none of it: conversations, created works, facts, entities and claims all
