@@ -29,7 +29,7 @@ DEFINE INDEX OVERWRITE lived_at_dates ON lived_at FIELDS in, from, to;
 -- person ->visited-> location { start, end, ... }   one edge per Timeline visit segment; id = [export sha, segment]
 DEFINE TABLE OVERWRITE visited TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL
     COMMENT 'One Timeline visit: the person stayed at the location from start to end. id = visited:[export sha, segment]. Google fields kept as exported; derived{} rebuilt by function. Edges: visited->followed_by->visited, visited->flagged->review_flag';
-DEFINE FIELD OVERWRITE export            ON visited TYPE record<export> REFERENCE ON DELETE REJECT;
+DEFINE FIELD OVERWRITE export            ON visited TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE segment           ON visited TYPE int;
 DEFINE FIELD OVERWRITE start             ON visited TYPE datetime;
 DEFINE FIELD OVERWRITE end               ON visited TYPE datetime;
@@ -68,14 +68,14 @@ DEFINE TABLE OVERWRITE driving_to   TYPE RELATION FROM person TO location ENFORC
 DEFINE TABLE OVERWRITE walking_to   TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip on foot (WALKING)';
 DEFINE TABLE OVERWRITE cycling_to   TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip by bicycle (CYCLING)';
 DEFINE TABLE OVERWRITE travelled_to TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip of unknown mode (UNKNOWN_ACTIVITY_TYPE) or a timelineMemory trip';
-DEFINE FIELD OVERWRITE export      ON driving_to   TYPE record<export> REFERENCE ON DELETE REJECT;
-DEFINE FIELD OVERWRITE export      ON walking_to   TYPE record<export> REFERENCE ON DELETE REJECT;
-DEFINE FIELD OVERWRITE export      ON cycling_to   TYPE record<export> REFERENCE ON DELETE REJECT;
-DEFINE FIELD OVERWRITE export      ON travelled_to TYPE record<export> REFERENCE ON DELETE REJECT;
-DEFINE FIELD OVERWRITE from        ON driving_to   TYPE option<record<location>> REFERENCE ON DELETE REJECT COMMENT 'The location the trip started from';
-DEFINE FIELD OVERWRITE from        ON walking_to   TYPE option<record<location>> REFERENCE ON DELETE REJECT;
-DEFINE FIELD OVERWRITE from        ON cycling_to   TYPE option<record<location>> REFERENCE ON DELETE REJECT;
-DEFINE FIELD OVERWRITE from        ON travelled_to TYPE option<record<location>> REFERENCE ON DELETE REJECT;
+DEFINE FIELD OVERWRITE export      ON driving_to   TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
+DEFINE FIELD OVERWRITE export      ON walking_to   TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
+DEFINE FIELD OVERWRITE export      ON cycling_to   TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
+DEFINE FIELD OVERWRITE export      ON travelled_to TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
+DEFINE FIELD OVERWRITE from        ON driving_to   TYPE option<record<location>> REFERENCE ON DELETE REJECT ASSERT $value = NONE OR record::exists($value) COMMENT 'The location the trip started from';
+DEFINE FIELD OVERWRITE from        ON walking_to   TYPE option<record<location>> REFERENCE ON DELETE REJECT ASSERT $value = NONE OR record::exists($value);
+DEFINE FIELD OVERWRITE from        ON cycling_to   TYPE option<record<location>> REFERENCE ON DELETE REJECT ASSERT $value = NONE OR record::exists($value);
+DEFINE FIELD OVERWRITE from        ON travelled_to TYPE option<record<location>> REFERENCE ON DELETE REJECT ASSERT $value = NONE OR record::exists($value);
 DEFINE FIELD OVERWRITE segment     ON driving_to   TYPE int;  DEFINE FIELD OVERWRITE segment ON walking_to TYPE int;
 DEFINE FIELD OVERWRITE segment     ON cycling_to   TYPE int;  DEFINE FIELD OVERWRITE segment ON travelled_to TYPE int;
 DEFINE FIELD OVERWRITE mode        ON driving_to   TYPE movement;  DEFINE FIELD OVERWRITE mode ON walking_to TYPE movement;

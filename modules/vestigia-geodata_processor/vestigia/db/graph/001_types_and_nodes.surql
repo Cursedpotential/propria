@@ -103,7 +103,7 @@ DEFINE FIELD OVERWRITE tag ON semantic_group COMPUTED record::id(id);
 -- ---------------------------------------------------------------- track and track_point: GPS tracks
 DEFINE TABLE OVERWRITE track SCHEMAFULL
     COMMENT 'A Timeline path segment: a GPS track. id = [export sha, segment]. Its fixes are track_point records (track_point.track references this, so points COMPUTED <~track_point lists them)';
-DEFINE FIELD OVERWRITE export      ON track TYPE record<export> REFERENCE ON DELETE REJECT;
+DEFINE FIELD OVERWRITE export      ON track TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE segment     ON track TYPE int;
 DEFINE FIELD OVERWRITE start       ON track TYPE datetime COMMENT 'Google container window start (UTC); the real span is the first and last fix';
 DEFINE FIELD OVERWRITE end         ON track TYPE datetime;
@@ -119,7 +119,7 @@ DEFINE INDEX OVERWRITE track_export_start ON track FIELDS export, start;
 
 DEFINE TABLE OVERWRITE track_point SCHEMAFULL
     COMMENT 'One GPS fix on a track (GPX trkpt). id = [export sha, segment, seq]. Edge out: ->resolved_to->address when its key was asked';
-DEFINE FIELD OVERWRITE track   ON track_point TYPE record<track> REFERENCE ON DELETE REJECT;
+DEFINE FIELD OVERWRITE track   ON track_point TYPE record<track> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE seq     ON track_point TYPE int;
 DEFINE FIELD OVERWRITE time    ON track_point TYPE datetime;
 DEFINE FIELD OVERWRITE point   ON track_point TYPE geometry<point>;
@@ -131,7 +131,7 @@ DEFINE INDEX OVERWRITE track_point_point ON track_point FIELDS point SPATIAL;
 
 -- ---------------------------------------------------------------- parse_error, rule, review_flag
 DEFINE TABLE OVERWRITE parse_error SCHEMAFULL COMMENT 'A segment the loader could not read; kept whole';
-DEFINE FIELD OVERWRITE export  ON parse_error TYPE record<export> REFERENCE ON DELETE REJECT;
+DEFINE FIELD OVERWRITE export  ON parse_error TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE segment ON parse_error TYPE int;
 DEFINE FIELD OVERWRITE reason  ON parse_error TYPE string;
 DEFINE FIELD OVERWRITE raw     ON parse_error TYPE object FLEXIBLE;
@@ -142,7 +142,7 @@ DEFINE FIELD OVERWRITE description     ON rule TYPE string;
 DEFINE FIELD OVERWRITE plausible_range ON rule TYPE option<string>;
 
 DEFINE TABLE OVERWRITE review_flag SCHEMAFULL COMMENT 'One finding a review rule raised about one record. Reached by <record>->flagged->review_flag';
-DEFINE FIELD OVERWRITE rule      ON review_flag TYPE record<rule>;
+DEFINE FIELD OVERWRITE rule      ON review_flag TYPE record<rule> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE about     ON review_flag TYPE record;
 DEFINE FIELD OVERWRITE detail    ON review_flag TYPE object FLEXIBLE;
 DEFINE FIELD OVERWRITE raised_at ON review_flag TYPE datetime DEFAULT time::now();

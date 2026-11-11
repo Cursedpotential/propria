@@ -41,6 +41,9 @@ DEFINE FUNCTION OVERWRITE fn::pct($n: number, $of: number) { RETURN IF $of = 0 T
 DEFINE FUNCTION OVERWRITE fn::mph($a: geometry<point>, $b: geometry<point>, $dt_s: number) {
     RETURN geo::distance($a, $b) / 1609.344f / (math::max([60, $dt_s]) / 3600f);
 } COMMENT 'Miles per hour between two fixes; a step under a minute counts as one minute (minute-resolution export)';
+DEFINE FUNCTION OVERWRITE fn::line_m($line: option<geometry<line>>) {
+    RETURN IF $line = NONE THEN NONE ELSE math::sum(array::map(array::windows($line.coordinates, 2), |$w: any| geo::distance(<geometry<point>> $w[0], <geometry<point>> $w[1]))) ?? 0 END;
+} COMMENT 'Length of a LineString in metres: the sum of geo::distance over consecutive points (geo:: has no length function; functions/database-functions/geo)';
 DEFINE FUNCTION OVERWRITE fn::num4($v: number) {
     LET $n = <int> math::round($v * 10000); LET $a = math::abs($n); LET $f = <string> ($a % 10000);
     RETURN string::concat(IF $n < 0 THEN '-' ELSE '' END, <string> (<int> math::floor($a / 10000)), '.', string::repeat('0', 4 - string::len($f)), $f);
@@ -124,7 +127,7 @@ DEFINE FUNCTION OVERWRITE fn::build_tracks($from: datetime, $to: datetime) {
         WHERE start >= $from AND start < $to RETURN NONE;
     UPDATE track SET derived = object::extend(derived, object::extend({
             duration_s: time::unix(derived.last_fix) - time::unix(derived.first_fix),
-            distance_m: IF line != NONE THEN math::fixed(geo::distance(line), 0) ELSE NONE END },
+            distance_m: IF line != NONE THEN math::round(fn::line_m(line)) ELSE NONE END },
             object::remove(fn::labels(fn::local(derived.first_fix), fn::local(derived.last_fix), NONE, $r), 'overnight_home')))
         WHERE start >= $from AND start < $to AND derived.first_fix != NONE RETURN NONE;
     RETURN (SELECT count() AS tracks, count(derived.first_fix = NONE) AS without_fixes FROM track WHERE start >= $from AND start < $to GROUP ALL)[0];
@@ -165,7 +168,7 @@ DEFINE FUNCTION OVERWRITE fn::build_followed_by() {
 DEFINE FUNCTION OVERWRITE fn::build_trips_to() {
     DELETE trips_to RETURN NONE;
     LET $e = SELECT in.out AS a, out.out AS b, count() AS trips, time::min(in.end) AS first, time::max(in.end) AS last,
-                    math::fixed(math::mean(gap_s), 0) AS mean_s, math::fixed(math::median(gap_s), 0) AS median_s, math::fixed(math::mean(distance_m), 0) AS mean_m
+                    math::round(math::mean(gap_s)) AS mean_s, math::round(math::median(gap_s)) AS median_s, math::round(math::mean(distance_m)) AS mean_m
              FROM followed_by WHERE in.out != out.out GROUP BY a, b;
     INSERT RELATION INTO trips_to (SELECT type::record('trips_to', [record::id(a), record::id(b)]) AS id, a AS in, b AS out, trips, first, last, mean_s, median_s, mean_m FROM $e) RETURN NONE;
     RETURN (SELECT count() AS edges, math::sum(trips) AS trips, math::max(trips) AS most_trips FROM trips_to GROUP ALL)[0];
