@@ -115,7 +115,7 @@ def store(key: str, layers: str, status: int, body: str, url: str, key_kind: str
     record = f"geo_radar:[{lat!r}, {lng!r}]"
     tz = first.get("timeZone")
     surreal(
-        f"UPSERT {record} CONTENT {{ key: {text(key)}, request: {request_point}, request_real: true, layers_sent: {text(layers)}, "
+        f"BEGIN; UPSERT {record} CONTENT {{ key: {text(key)}, request: {request_point}, request_real: true, layers_sent: {text(layers)}, "
         f"answered: {'true' if answered else 'false'}, result: {result_point}, result_distance_m: {distance}, "
         f"provider_distance_m: {first.get('distance') if isinstance(first.get('distance'), (int, float)) else 'NONE'}, "
         f"formatted_address: {text(first.get('formattedAddress'))}, address_label: {text(first.get('addressLabel'))}, "
@@ -126,7 +126,7 @@ def store(key: str, layers: str, status: int, body: str, url: str, key_kind: str
         f"called_at: time::now(), request_url: {text(url)}, http_status: {status}, api_key_kind: {text(key_kind)}, "
         f"source_file: {text('radar-api:geocode/reverse:' + time.strftime('%Y-%m-%d'))}, "
         f"source_sha256: {text(hashlib.sha256(body.encode('utf-8')).hexdigest())} }} RETURN NONE; "
-        f"UPSERT type::record('geo_radar_key', {text(key)}) SET call = {record} RETURN NONE;")
+        f"UPSERT type::record('geo_radar_key', {text(key)}) SET call = {record} RETURN NONE; COMMIT;")
     return answered
 
 
@@ -139,6 +139,7 @@ def main() -> None:
     parser.add_argument("--price-per-1000", type=float, default=0.50, help="USD per 1,000 calls, for the estimate")
     parser.add_argument("--rps", type=float, default=5.0, help="calls per second ceiling (Radar allows 100)")
     parser.add_argument("--execute", action="store_true", help="make the calls; without it only the count and cost are printed")
+    parser.add_argument("--log", default=None, help="append one line per call (key, status, answered) to this file")
     args = parser.parse_args()
 
     todo, in_use, asked = orders(args.kind)
@@ -153,6 +154,7 @@ def main() -> None:
     if not api_key:
         sys.exit("RADAR_KEY is not set")
     answered = unanswered = 0
+    log = open(args.log, "a", encoding="utf-8") if args.log else None
     for order in run:
         started = time.time()
         status, body, url = call_radar(order["key"], api_key, args.layers)
@@ -160,10 +162,12 @@ def main() -> None:
             report.update({"answered": answered, "unanswered": unanswered, "stopped_at": order["key"], "error": f"HTTP {status}: {body[:200]}"})
             print(json.dumps(report))
             sys.exit(1)
-        if store(order["key"], args.layers, status, body, url, api_key[:11]):
-            answered += 1
-        else:
-            unanswered += 1
+        ok = store(order["key"], args.layers, status, body, url, api_key[:11])
+        answered += ok
+        unanswered += not ok
+        if log:
+            log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {order['key']} {status} {'answered' if ok else 'unanswered'} uses={order['uses']}\n")
+            log.flush()
         time.sleep(max(0.0, 1.0 / args.rps - (time.time() - started)))
     report.update({"answered": answered, "unanswered": unanswered})
     print(json.dumps(report))
