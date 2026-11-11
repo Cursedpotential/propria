@@ -13,6 +13,7 @@ import { useBrowserSearchParams } from "@/lib/router-compat";
 import {
   geoErrorText, useGeoEvents, useGeoHomes, useGeoLocationChoices, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
   type GeoActivity, type GeoGap, type GeoTwin, type GeoPath, type GeoPoint, type GeoQueryRow, type GeoVisit, type GeoWindow,
+  type GeoQueryResult,
 } from "@/lib/geo-client";
 import { SummaryFields, SummaryState } from "../workspace-summary";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
@@ -71,7 +72,7 @@ function Inspector({ selection, visits, activities, paths, points, dual }: { sel
 
 /** The map tab: the scope's visits, plus paths and points when the window is short enough to draw them. Everything it
  * shows comes from the view (the URL); it holds no state of its own. */
-function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; error: unknown; view: GeoView;
+function MapTab({ sha, scope, rows, days, error, view, set, onBack }: { sha: string; scope: ScopeState; rows: GeoQueryRow[]; days: GeoQueryResult["days"] | undefined; error: unknown; view: GeoView;
   set: (patch: Partial<GeoView>, options?: { push?: boolean }) => void; onBack: () => void }) {
   const { layers, kinds, basemap, play: playback, selection, noise: hideNoise, radius, table: detail, follow } = view;
   const setSelection = (next: GeoSelection) => set({ selection: next });
@@ -81,7 +82,8 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
   const points = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && (layers.points || layers.heat || detail === "points"));
   const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 10000, short && (layers.activities || detail === "activities"));
   // With any filter beyond the dates on, the movement layers follow the visits: only days with a visit in scope are drawn.
-  const scopedDays = useMemo(() => hasFilters(scope) ? new Set(rows.map(r => r.start_et.slice(0, 10))) : null, [scope, rows]);
+  // From the query's per-day list, which is not capped like the visit table (2,000 rows).
+  const scopedDays = useMemo(() => hasFilters(scope) ? new Set((days ?? []).map(d => d.day.slice(0, 10))) : null, [scope, days]);
   const onScopedDay = useCallback((et: string) => !scopedDays || scopedDays.has(et.slice(0, 10)), [scopedDays]);
   const allActivities = useMemo(() => (activities.data?.rows ?? []).filter(a => onScopedDay(a.start_et)), [activities.data, onScopedDay]);
   const events = useGeoEvents(sha, from, to, 20000, short && detail === "events");
@@ -221,7 +223,7 @@ export function GeoModule() {
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Geo Data view">
       {GEO_TAB_SPECS.filter(t => t.id === tab || (!("hidden" in t) && (view.dual || !("dual" in t)))).map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })}>{t.label}</button>)}
     </div>
-    {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} error={queryA.error} view={view} set={set}
+    {tab === "map" && <MapTab sha={sha} scope={scopeA} rows={a?.rows ?? []} days={a?.days} error={queryA.error} view={view} set={set}
       onBack={goBack} />}
     {spec.render === "table" && <>{follow ? <p className="pw-geo-follow" role="status"><span><strong>Showing</strong> {follow.title}. Click a row to open that day on the map.</span>
         <button type="button" className="pw-button" onClick={goBack}>Back</button></p>
