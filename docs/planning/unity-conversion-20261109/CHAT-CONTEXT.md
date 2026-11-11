@@ -157,7 +157,36 @@
   adding it to a container and classifying it as a package; there is no side path that processes a
   file outside a container.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rulings 16:29–16:37)_
+- **Bucket layout: two new top-level prefixes, one Unity volume each; system data stays where it is**
+  (owner, 18:30–18:45).
+  - `vault/` holds only the new `propria-vault/` and the container area (`propria-containers/`).
+  - `archive/` holds everything else, as it is. That covers `consignatio/` (including
+    `consignatio/casevault/`, which keeps its unorganized data where it is: "Leave that where the
+    fuck it's at") and `propria/`.
+  - The system folders `server-staging/`, `db_backups/`, `server-archives/`, `cleanup-archive/`,
+    `superindex/` and `validation/` stay in place, outside both volumes. They are listed in the
+    catalog but not search-indexed: they are backups and exports of data indexed elsewhere, and live
+    mounts and backup jobs use them.
+  - The bucket is about 2 TB. Moves run through OpenList, folder by folder, each verified before the
+    old copy is removed. The whole move plan (counts, sizes, source → destination) is signed off
+    before anything moves.
+- **Uploaded exports reach the new vault by consolidation** (owner, 18:36): the Claude, TikTok and
+  Perplexity exports placed in `consignatio/casevault/` on 2026-11-11 move into `propria-vault/`
+  through the consolidation process once testing closes out, not by hand.
+- **Consolidate button** (owner, 18:39–18:40):
+  - It sits in the container view, usable at any time while working in a container. It moves every
+    adopted package's files into the container's home.
+  - It never recreates parent folders above a package's own root. Each package lands as one folder
+    with its own internal structure kept.
+  - Each file is verified before its old copy is removed.
+  - A source folder tree that the move empties completely is removed. Anything with files left in
+    it stays.
+- **Container Studio reaches the whole bucket** (owner, 17:34–18:27: "Container Studio is already
+  supposed to have access to the entire fucking bucket"; 11-09 11:03: "the external should really just
+  be the whole fucking B-2 drive"). No per-prefix mount apps. The rclone Docker volume plugin already
+  on ovh-app is the proposed route. It needs a `[b2]` remote, which it doesn't have yet (it has only `[r2]`).
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rulings 16:29–18:36)_
 
 ## Existing machinery (classification in progress)
 
