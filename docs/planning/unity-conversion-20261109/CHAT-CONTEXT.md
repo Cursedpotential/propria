@@ -51,9 +51,11 @@
   never configured" (10:26)** — donor of shapes/vocabulary only, not live infrastructure.
 - `ClaimsWorkspace.tsx` (Legal-desktop): corroboration vocabulary already defined —
   `supports | partial | contradicts | context`.
-- Timesketch fork (modules/Probata/probata/modules/forks/timesketch/): forensic timeline
-  tool + API client. Live-or-dead pending recon.
-- Rust `timeline` module in the xplorer-copilot intake-engine. Live-or-dead pending recon.
+- Timesketch fork (modules/Probata/probata/modules/forks/timesketch/) and the Rust
+  `timeline` module in the xplorer-copilot intake-engine: **owner (10:27): viewer donors —
+  still wanted as a module for analysis, consuming extracted events.** They sit downstream
+  of extraction: the Brain/pipeline produces event records; the timeline module is where
+  they are viewed and analysed. Not extraction machinery.
 - Temporal `entity_event_activities.py` + vendored extractors. Live-or-dead pending recon.
 
 ## Standing constraints (earlier rulings, still in force)
