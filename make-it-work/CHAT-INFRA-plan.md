@@ -334,7 +334,7 @@ Phase 1 alone (Steps 1–3 and 8–9): commit the in-flight work and make the Br
 - **Files:** `modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/` (the cards the brain-build agent's mapping report names), Workbench API client
 - **Depends on:** Steps 9, 10, 13
 
-**What to do:** Per the owner (13:40–13:46): the Brain stores, the cards read. Wire Claims & Knowledge, the Context workbench, the Knowledge workbench, the Timeline (time-scale display; the context → analysis approval step is its one interaction) and the Graph tab to the Brain endpoints named in the brain-build agent's card-mapping report; each domain pack may fill its own card. Interactions call the Brain. No fabricated data; empty cards say so.
+**What to do:** Per the owner (13:40–13:46): the Brain stores, the cards read. Wire Claims & Knowledge, the Context workbench, the Knowledge workbench, the Timeline (time-scale display; the context → analysis approval step is its one interaction) and the Graph tab to the Brain endpoints named in the brain-build agent's card-mapping report; each domain pack may fill its own card. Interactions call the Brain. No fabricated data; empty cards say so. Use the donors `docs/DONORS.md` assigns (anti-knockoff rule: PART with an `UPSTREAM.json` pin, never a reduced imitation): Timeline = Timesketch fork Option B (React vis-timeline over SurrealDB, analyzers as Activities); Claims & Knowledge = INITE Brain whole; chunk viewing in the Context workbench = the RAGFlow panels already in `workbench/web/src/app/datasets`.
 
 **Verify:** each card renders real Brain data for the pilot package, checked on a VPS/CI headless browser (never the owner's desktop); approve from the Timeline changes the item's stage through the Brain.
 
@@ -345,7 +345,7 @@ Phase 1 alone (Steps 1–3 and 8–9): commit the in-flight work and make the Br
 - **Files:** to be designed
 - **Depends on:** Step 13
 
-**What to do:** Build the owner's three-stage model (13:47–13:57): ingest → context (all); owner approval → analysis, a separate filtered store receiving copies — chunks may move, each carrying package/container links — where the full graph, cross-referencing and agent work happen (agents may be hand-rolled, not the Brain); second approval → evidence, which always receives the whole package traced to its container and original file. Design points to settle with the owner first: analysis store's own stable schema, identity map across copies, bulk approval by package selection, analysis backed up as precious.
+**What to do:** Build the owner's three-stage model (13:47–13:57): ingest → context (all); owner approval → analysis, a separate filtered store receiving copies — chunks may move, each carrying package/container links — where the full graph, cross-referencing and agent work happen (agents may be hand-rolled, not the Brain; the donor register assigns investigation to **Synapse**, PART as Activities, and **Taro**, PART as an Investigate action — the natural analysis-stage agents); second approval → evidence, which always receives the whole package traced to its container and original file. Design points to settle with the owner first: analysis store's own stable schema, identity map across copies, bulk approval by package selection, analysis backed up as precious.
 
 **Verify:** defined with the design.
 
