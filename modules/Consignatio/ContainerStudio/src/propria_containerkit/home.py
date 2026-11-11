@@ -2,7 +2,9 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09_
 
-Owner ruling (2026-11-09 11:03-11:45): each container's home is ``s3://salem-data/consignatio/casevault/
+Owner ruling (2026-11-09 17:54-18:12, superseding the 11:03-11:45 casevault location): each container's home is
+``s3://salem-data/propria-containers/<ctr_id>/`` (``listing.HOME_ROOT``); the case vault is the source repository
+containers are built from, not their home. Earlier wording, kept for history: ``s3://salem-data/consignatio/casevault/
 containers/<ctr_id>/`` with ``.propria/`` inside from creation: ``container.yaml``, ``manifest.json``,
 ``inventory.parquet`` and ``packages/<package_id>/package.yaml`` + ``manifest.json``. It is written at
 creation and again after every committed membership revision, never inside a source extraction tree.

@@ -34,7 +34,8 @@ Do not invent a different execution strategy. Once chosen, update this line to t
 | Brain host: ovh-files vs ovh-app? | Missing prerequisite | Not answered; proceeding with the recommended assumption (ovh-files: ~13 GiB available, 8 cores, same host as surreal-case). Owner may veto before Step 9. |
 | Extract route: document vs mention? | Approach | Not answered; proceeding with the recommended assumption (document route, `mode:'sync'`, turn headers). Owner may veto before Step 12. |
 | Chunking for the first batch: Brain chunks vs Chonkie topic chunks? | Approach | Not answered; proceeding with the recommended assumption (Brain chunks ~12K). Owner may veto before Step 12. |
-| (Owner statement, 11:24) Container storage shape | Data / migration | "Containers will be doc stores in surreal with nested packages exposed both through the db and surrealfs." SurrealFS projection is now in scope (Step 6b). Exact nesting shape — A (packages stored inside the container document) or C (package records, read back nested through the container) — awaits the owner; Steps 2–6 follow it. |
+| (Owner statement, 11:24) Container storage shape | Data / migration | "Containers will be doc stores in surreal with nested packages exposed both through the db and surrealfs." SurrealFS projection is now in scope (Step 6b). Nesting shape ruled C by the owner at 13:11 ("Go: ovh-files, C"): package records, read back nested through the container (and exposed nested in SurrealFS); Steps 2–6 follow it. |
+| Brain host (confirmed) | Missing prerequisite | Owner, 13:11: ovh-files, as its own Coolify app. |
 
 ## Goal
 

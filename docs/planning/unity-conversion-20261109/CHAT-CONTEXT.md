@@ -65,9 +65,26 @@
   database and through SurrealFS** (owner, 11:24, verbatim: "containers will be doc stores in
   surreal with nested packages exposed both through the db and surrealfs"). This brings the
   SurrealFS projection (CONTAINER-MODEL Doc-7) into scope and supersedes the Doc-1 storage
-  shape of packages as a separate linked table, pending the exact nesting shape (A: packages
-  stored inside the container document; C: package records read back nested through the
-  container) — owner to choose.
+  shape of packages as a separate linked table. Nesting shape ruled **C** (owner, 13:11): package
+  records stay their own records and are read back nested through the container (and shown
+  nested in SurrealFS), so processing can stamp one package without rewriting the container.
+- **Brain host: ovh-files, as its own Coolify app** (owner, 13:11).
+- **The Brain's code replaces the hand-rolled parsers and knowledge-ingest** (owner, 13:17); it is
+  the extraction engine (with the 11-09 14:43 ruling: custom domain packs, Go engine logic folded in,
+  Temporal-wrapped, UI-guided with a human in the loop).
+- **Context only; nothing is evidence until promoted** (owner, 13:29). AI chats and everything the
+  Brain derives are context; looking for evidence in the messages is itself context analysis.
+  Promotion moves or copies a record into a separate database. The Brain's `EVIDENCE_*` settings are
+  upstream names for its file store; what it stores is context.
+- **One document store, each container a top-level document** (owner question 13:31, Claude's
+  recommendation, owner confirmed `propria-containers` 13:32): packages nested by link (shape C);
+  everything created or extracted (documents, created works, chunks, Brain facts/entities) stored in
+  the store directly, linked to its package and container; SurrealFS overlays the containers as
+  `/containers/<ctr_id>/<package>/…`; file bytes in B2 under `propria-containers/<ctr_id>/`; Unity
+  indexes the B2 volumes. Old vault and `consignatio/casevault` are source material only.
+- **Old Brain databases** (`analysis.brain_system`, `analysis.brain_tenant_propria`, users
+  `brain_deployer`/`brain_caller` in `analysis`): nothing to carry over (only migration bookkeeping,
+  in the 2026-11-11 B2 export); dropped once the `brain` namespace is up (owner, 13:29).
 - **Infrastructure first** (11:05): the pipeline (container identity, runnable Brain,
   conversation store, Temporal batch) is built before any analysis runs. The job is a
   platform over the historical corpus, not ad-hoc review of chats (11:04).
