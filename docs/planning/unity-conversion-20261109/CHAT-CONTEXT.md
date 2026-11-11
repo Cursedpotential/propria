@@ -144,6 +144,20 @@
   pipeline builds none of it: conversations, created works, facts, entities and claims all
   land as context. Evidence comes into being only by explicit owner promotion, later, when
   that side is built — nothing is auto-classified as evidence.
+- **Detector output is candidates only** (owner, 16:29–16:35; restates the 2026-11-09 18:38–18:52
+  ruling in Engram `conv_PYclv8zPlfu5CeiqIwxEr`): Matt has created no containers and selected no
+  packages. The 58 containers, 1,312 packages, 13 tags and 664 tag edges that Doc-2's `migrate_rows`
+  copied into `container`/`package`/`tag`/`tagged` are detector candidates. They stay, connected, as
+  candidates ("They can stay as connected. As candidates."; edges and tags too: "Just candidates").
+  Nothing a detector writes is ever a container, a selected package or a created tag.
+- **What can be processed** (owner, 16:36): a package is processed only when its container has been
+  created by Matt and Matt has adopted the package into it. The container does not have to be
+  sealed, consolidated or moved first. Candidates are never processed.
+- **A one-off file goes through the same door** (owner, 16:37): processing a single file starts by
+  adding it to a container and classifying it as a package; there is no side path that processes a
+  file outside a container.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rulings 16:29–16:37)_
 
 ## Existing machinery (classification in progress)
 
