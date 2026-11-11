@@ -94,6 +94,20 @@ DOCUMENT_DDL = (
     "DEFINE INDEX IF NOT EXISTS package_container ON package FIELDS container;",
     "DEFINE INDEX IF NOT EXISTS package_kind ON package FIELDS kind;",
     "DEFINE INDEX IF NOT EXISTS container_record_kind ON container FIELDS record_kind;",
+    # Stage (owner, 2026-11-11 16:29-16:36): a detector's output and the Doc-2 copy are candidates; only a container
+    # Matt created and the packages he adopted into it are 'created'. Stored on the documents (set by the builders in
+    # documents.py on every write; DEFAULT keeps a forgotten write a candidate). Tags and tag edges derive it, so they
+    # can never disagree with the document they hang on: an edge has its document's stage, a tag is 'created' only
+    # while some created document carries it. Byline: Claude Code · Opus 5.5 · 2026-11-11.
+    "DEFINE FIELD OVERWRITE stage ON container TYPE string DEFAULT 'candidate' "
+    "ASSERT $value IN ['candidate', 'created'];",
+    "DEFINE FIELD OVERWRITE stage ON package TYPE string DEFAULT 'candidate' "
+    "ASSERT $value IN ['candidate', 'created'];",
+    "DEFINE FIELD OVERWRITE stage ON tagged COMPUTED in.stage ?? 'candidate';",
+    "DEFINE FIELD OVERWRITE stage ON tag COMPUTED "
+    "IF 'created' IN (<-tagged.stage ?? []) THEN 'created' ELSE 'candidate' END;",
+    "DEFINE INDEX IF NOT EXISTS container_stage ON container FIELDS stage;",
+    "DEFINE INDEX IF NOT EXISTS package_stage ON package FIELDS stage;",
 )
 DOC_TABLES = ("container", "package", "tag", "tagged")
 DOCUMENT_MIGRATION_KEY = "document_migration"
@@ -801,25 +815,38 @@ class SurrealWorkspace:
             raise WorkspaceUnavailable("Container and package documents are not readable here: "
                                        + (self.document_error or "this is not a hosted workspace"))
 
+    @staticmethod
+    def _stage(stage: str) -> str:
+        """Validate a stage request: 'created' (the default everywhere) or 'candidate' (asked for explicitly)."""
+        if stage not in docs.STAGES:
+            raise ValueError("stage must be 'created' or 'candidate'")
+        return stage
+
     @reads
     def package_summaries(self, *, container_id: str | None = None, kind: str | None = None,
                           tag: str | None = None, processed: bool | None = None, after: str = "",
-                          limit: int = 100) -> dict:
+                          limit: int = 100, stage: str = "created", processable: bool | None = None) -> dict:
         """Select packages from the documents, one page at a time: how processing finds the packages to work.
 
-        Inputs: optional ``container_id``, ``kind`` (``ai_conversation``), ``tag`` slug (``ai-chat``), ``processed``
-        (False: ``brain_processed_at`` is NONE; True: it is set), ``after`` (the previous page's ``next_cursor``,
-        a package ID) and ``limit`` 1-1000. Output: ``{packages: [package_summary], next_cursor}`` ordered by
+        Inputs: ``stage`` ('created', the default: packages Matt adopted into a container he created; 'candidate':
+        detector proposals, only when asked for), ``processable`` (True: the container is created AND Matt adopted the
+        package into it by a committed membership action, owner 2026-11-11 16:36; False: everything else of the
+        stage), optional ``container_id``, ``kind`` (``ai_conversation``), ``tag`` slug (``ai-chat``),
+        ``processed`` (False: ``brain_processed_at`` is NONE; True: it is set), ``after`` (the previous page's
+        ``next_cursor``) and ``limit`` 1-1000. Output: ``{packages: [package_summary], next_cursor}`` ordered by
         package ID; no member lists. Read-only. Raises WorkspaceUnavailable when documents are not ready.
         """
         self._require_documents()
         if not 1 <= limit <= 1000:
             raise ValueError("limit must be 1-1000")
-        tests, variables = [], {"limit": limit + 1}
+        tests, variables = ["stage = $stage"], {"limit": limit + 1, "stage": self._stage(stage)}
+        if processable is not None:
+            tests.append(docs.PROCESSABLE if processable else "!" + docs.PROCESSABLE)
         if container_id:
-            # A detector container holds what it found (``container``); a working container holds what it
-            # accepted (``owner``, Doc-5). Either way the package is listed under that container.
-            tests.append("(container = $container OR owner = $container)")
+            # A detector container holds what it found (``container``); a created container holds what Matt adopted
+            # into it (``owner``, Doc-5). With ``processable=true`` only Matt's created container counts: the package
+            # must be adopted into that container (``owner``), never matched by the detector container it was found in.
+            tests.append("owner = $container" if processable else "(container = $container OR owner = $container)")
             variables["container"] = self._doc_rid("container", container_id)
         if kind:
             tests.append("kind = $kind")
@@ -832,32 +859,34 @@ class SurrealWorkspace:
         if after:
             tests.append("id > $after")
             variables["after"] = self._doc_rid("package", after)
-        rows = self._query(f"SELECT {docs.SUMMARY_SELECT} FROM package"
-                           + (" WHERE " + " AND ".join(tests) if tests else "") + " ORDER BY id LIMIT $limit;",
-                           variables) or []
+        rows = self._query(f"SELECT {docs.SUMMARY_SELECT} FROM package WHERE " + " AND ".join(tests)
+                           + " ORDER BY id LIMIT $limit;", variables) or []
         items = [docs.package_summary(r) for r in rows[:limit]]
         return {"packages": items, "next_cursor": items[-1]["package_id"] if len(rows) > limit else None}
 
     @reads
-    def container_document(self, container_id: str, *, package_limit: int = 5000) -> dict | None:
+    def container_document(self, container_id: str, *, package_limit: int = 5000,
+                           stage: str = "created") -> dict | None:
         """Read one container document with its packages nested inside it (shape C), in one query.
 
-        Inputs: container ID; ``package_limit`` (at most this many nested package summaries). Output:
-        ``{container: {container_id, label, provider, record_kind, confidence, export_key, where_it_is,
-        membership_revision, tags, package_count}, packages: [package_summary], packages_truncated}``, or None when
-        there is no such container. Works for detector containers and created ones alike: the nested packages are
-        those found in it (``package.container``) and those it accepted (``package.owner``, Doc-5). Read-only.
+        Inputs: container ID; ``stage`` ('created' by default: only a container Matt created is answered; 'candidate':
+        a detector's candidate, only when asked for); ``package_limit``. Output: ``{container: {container_id, label,
+        provider, record_kind, confidence, export_key, where_it_is, membership_revision, stage, tags, package_count},
+        packages: [package_summary], packages_truncated}``, or None when there is no such container of that stage.
+        The nested packages and tags are those of the same stage: for a created container, the packages Matt adopted
+        into it (``package.owner``); for a candidate, the candidate packages a detector found in it. Read-only.
         Raises WorkspaceUnavailable when documents are not ready.
         """
         self._require_documents()
         doc = self._query(
-            "SELECT id, label, provider, record_kind, confidence, export_key, where_it_is, membership_revision, "
-            "->tagged->tag.label AS tags, "
-            "count((SELECT VALUE id FROM package WHERE container = $parent.id OR owner = $parent.id)) "
-            "AS package_count, "
-            f"(SELECT {docs.SUMMARY_SELECT} FROM package WHERE container = $parent.id OR owner = $parent.id "
-            "ORDER BY id LIMIT $n) AS nested "
-            "FROM ONLY $r;", {"r": self._doc_rid("container", container_id), "n": package_limit})
+            "SELECT id, label, provider, record_kind, confidence, export_key, where_it_is, membership_revision, stage, "
+            "->tagged[WHERE stage = $stage]->tag.label AS tags, "
+            "count((SELECT VALUE id FROM package WHERE (container = $parent.id OR owner = $parent.id) "
+            "AND stage = $stage)) AS package_count, "
+            f"(SELECT {docs.SUMMARY_SELECT} FROM package WHERE (container = $parent.id OR owner = $parent.id) "
+            "AND stage = $stage ORDER BY id LIMIT $n) AS nested "
+            "FROM ONLY $r WHERE stage = $stage;",
+            {"r": self._doc_rid("container", container_id), "n": package_limit, "stage": self._stage(stage)})
         if not isinstance(doc, dict) or not doc.get("id"):
             return None
         nested = [docs.package_summary(p) for p in doc.pop("nested", None) or []]
@@ -866,15 +895,17 @@ class SurrealWorkspace:
                 "packages_truncated": (container.get("package_count") or 0) > len(nested)}
 
     @reads
-    def package_document(self, package_id: str, *, member_limit: int = 500) -> dict | None:
-        """One package document: its summary plus identity, stats and at most ``member_limit`` members.
+    def package_document(self, package_id: str, *, member_limit: int = 500, stage: str = "created") -> dict | None:
+        """One package document of the given stage: summary, identity, stats and at most ``member_limit`` members.
 
-        Output: the summary fields plus ``identity``, ``stats``, ``members`` (record pointers and URIs) and
-        ``members_truncated``; None when unknown. The cap is applied in the database. Read-only; needs documents.
+        ``stage`` is 'created' by default (adopted by Matt); 'candidate' answers a detector proposal. Output: the
+        summary fields plus ``identity``, ``stats``, ``members`` (record pointers and URIs) and ``members_truncated``;
+        None when there is no package of that stage. The cap is applied in the database. Read-only; needs documents.
         """
         self._require_documents()
-        row = self._query(f"SELECT {docs.SUMMARY_SELECT}, array::slice(members, 0, $n) AS member_head FROM ONLY $r;",
-                          {"r": self._doc_rid("package", package_id), "n": member_limit})
+        row = self._query(f"SELECT {docs.SUMMARY_SELECT}, array::slice(members, 0, $n) AS member_head "
+                          "FROM ONLY $r WHERE stage = $stage;",
+                          {"r": self._doc_rid("package", package_id), "n": member_limit, "stage": self._stage(stage)})
         if not isinstance(row, dict) or not row.get("id"):
             return None
         members = row.get("member_head") or []
@@ -882,21 +913,23 @@ class SurrealWorkspace:
                 "members": members, "members_truncated": (row.get("members_total") or 0) > len(members)}
 
     @reads
-    def package_summary(self, package_id: str) -> dict | None:
-        """One package's summary (no member list), or None when unknown. Read-only; needs documents ready."""
+    def package_summary(self, package_id: str, *, stage: str = "created") -> dict | None:
+        """One package's summary of the given stage (no member list), or None. Read-only; needs documents ready."""
         self._require_documents()
-        row = self._query(f"SELECT {docs.SUMMARY_SELECT} FROM ONLY $r;", {"r": self._doc_rid("package", package_id)})
+        row = self._query(f"SELECT {docs.SUMMARY_SELECT} FROM ONLY $r WHERE stage = $stage;",
+                          {"r": self._doc_rid("package", package_id), "stage": self._stage(stage)})
         return docs.package_summary(row) if isinstance(row, dict) and row.get("id") else None
 
     @writes
     def project_surrealfs(self, container_id: str) -> dict:
-        """Write ``/containers/<ctr_id>/`` in SurrealFS from the container and package documents (plan Step 6b).
+        """Write ``/containers/<ctr_id>/`` in SurrealFS from a created container and its adopted packages (Step 6b).
 
-        Inputs: container ID. Output: ``{state: 'written', path, written, removed, packages}`` or
-        ``{state: 'removed', rows}`` when the container no longer exists. Effects: applies the SurrealFS schema in
-        this database (idempotent) and writes ``container.json`` plus one ``<package_id>/package.json`` per nested
-        package through the ``surrealfs`` library; removes folders of packages that left the container. Needs the
-        hosted store with documents ready; raises WorkspaceUnavailable otherwise.
+        Inputs: container ID. Output: ``{state: 'written', path, written, removed, packages}``; ``{state:
+        'not_projected', reason: 'candidate', rows}`` for a detector candidate (candidates are never projected; any
+        old view of it is removed); ``{state: 'removed', rows}`` when the container no longer exists. Effects: applies
+        the SurrealFS schema in this database (idempotent) and writes ``container.json`` plus one
+        ``<package_id>/package.json`` per adopted package through the ``surrealfs`` library; removes folders of
+        packages no longer adopted. Needs the hosted store with documents ready; raises WorkspaceUnavailable otherwise.
         """
         from . import surrealfs_projection as sfs
         self._require_documents()
@@ -905,7 +938,10 @@ class SurrealWorkspace:
             raise WorkspaceUnavailable("This connection cannot run SurrealFS (no async bridge)")
         doc = self.container_document(container_id)
         if doc is None:
-            return {"state": "removed", "rows": run(lambda db: sfs.remove_projection(db, container_id))}
+            rows = run(lambda db: sfs.remove_projection(db, container_id))
+            if self.container_document(container_id, package_limit=1, stage="candidate") is not None:
+                return {"state": "not_projected", "reason": "candidate", "rows": rows}
+            return {"state": "removed", "rows": rows}
         packages = [self.package_document(p["package_id"], member_limit=5000) for p in doc["packages"]]
         files = sfs.projection_files(doc["container"], [p for p in packages if p])
 

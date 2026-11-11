@@ -1,6 +1,6 @@
 """Read routes over the container and package documents, shared by the kit and the Platform API.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (stage and processable filters 16:40)_
 
 One builder, two mounts: the kit includes it at ``/api/documents`` (GUI, behind the Workbench sign-in when mounted
 in the Platform API at ``/api/studio``); the Platform API includes it at ``/v1/studio`` (tailnet-open internal reads,
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path as FsPath
-from typing import Callable, Mapping
+from typing import Callable, Literal, Mapping
 
 from fastapi import APIRouter, Path, Query
 from fastapi.responses import JSONResponse
@@ -19,6 +19,9 @@ from fastapi.responses import JSONResponse
 from .studio_models import ERRORS, TAG, ContainerWithPackages, PackageDocument, PackagePage, PackageTurns
 
 ID_PATTERN = r"^[A-Za-z0-9_.:-]{1,200}$"
+Stage = Literal["created", "candidate"]
+STAGE_HELP = ("created (default): only what Matt created: containers he created and packages he adopted into them. "
+              "candidate: detector output (candidates, never containers), only when asked for.")
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -51,12 +54,12 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
         except ValueError as exc:
             return error(422, "invalid_parameter", str(exc))
 
-    def read_turns(package_id: str, max_turns: int):
+    def read_turns(package_id: str, max_turns: int, stage: str):
         """Resolve the package's record range on the vault mount and decode it (runs in a worker thread)."""
         from .package_turns import UnsupportedPackage, package_turns, read_conversation
-        package = workspace().package_document(package_id, member_limit=1)
+        package = workspace().package_document(package_id, member_limit=1, stage=stage)
         if package is None:
-            return error(404, "package_not_found", f"No package {package_id}")
+            return error(404, "package_not_found", f"No {stage} package {package_id}")
         try:
             read = read_conversation(package, roots or {}, prefixes() if prefixes else {})
             return package_turns(package, read, decoder, max_turns=max_turns)
@@ -73,50 +76,61 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
                 operation_id=f"{operation_prefix}_list_packages",
                 summary="List packages (select work for processing)")
     async def list_packages(
-            container_id: str | None = Query(None, pattern=ID_PATTERN, description="Only this container's packages."),
+            container_id: str | None = Query(None, pattern=ID_PATTERN, description="Only this container's packages. "
+                                             "With processable=true, Matt's created container: the packages adopted "
+                                             "into it (owner_container_id)."),
             kind: str | None = Query(None, max_length=100, description="Package kind, e.g. ai_conversation."),
             tag: str | None = Query(None, max_length=100, description="Tag slug, e.g. ai-chat, chatgpt, context."),
             processed: bool | None = Query(None, description="false: not yet processed by the Brain; true: processed."),
+            stage: Stage = Query("created", description=STAGE_HELP),
+            processable: bool | None = Query(None, description="true: only packages processing may work: the "
+                                             "container is created AND Matt adopted the package into it by a "
+                                             "committed membership action. Candidates never are."),
             after: str = Query("", max_length=200, description="next_cursor of the previous page."),
             limit: int = Query(100, ge=1, le=1000)):
-        """Page through package summaries, filtered by container, kind, tag and processing state.
+        """Page through package summaries, filtered by stage, processability, container, kind, tag and processing.
 
-        This is how processing looks in containers for packages to work (owner, 2026-11-11 11:22): for example
-        ``kind=ai_conversation&tag=ai-chat&processed=false``. Each summary carries the conversation's record range
-        (``record_pointer``) inside its export (``source_uri``), its tags and its processing stamp. Ordered by
-        package ID; follow ``next_cursor``. Read-only.
+        Default ``stage=created``: only packages Matt adopted into a container he created; detector candidates come
+        back only with ``stage=candidate``. Processing selects work with ``processable=true`` (owner, 2026-11-11
+        16:36: "The container has to be created. Package has to be adopted."), for example
+        ``processable=true&kind=ai_conversation&processed=false``. Each summary carries ``stage``, ``adopted``,
+        ``processable``, the conversation's record range (``record_pointer``) inside its export (``source_uri``), its
+        tags and its processing stamp. Ordered by package ID; follow ``next_cursor``. Read-only.
         """
         return await run("package_summaries", container_id=container_id, kind=kind, tag=tag, processed=processed,
-                         after=after, limit=limit)
+                         after=after, limit=limit, stage=stage, processable=processable)
 
     @router.get("/documents/packages/{package_id}", response_model=PackageDocument, responses=ERRORS,
                 operation_id=f"{operation_prefix}_get_package", summary="Get one package document")
     async def get_package(package_id: str = Path(pattern=ID_PATTERN),
-                          member_limit: int = Query(500, ge=0, le=5000, description="Members to return at most.")):
+                          member_limit: int = Query(500, ge=0, le=5000, description="Members to return at most."),
+                          stage: Stage = Query("created", description=STAGE_HELP)):
         """Return one package: summary, detector identity and stats, and its members (files or record ranges).
 
         Members are capped at ``member_limit`` (``members_truncated`` says when cut). 404 when unknown. Read-only.
         """
-        found = await run("package_document", package_id, member_limit=member_limit)
-        return error(404, "package_not_found", f"No package {package_id}") if found is None else found
+        found = await run("package_document", package_id, member_limit=member_limit, stage=stage)
+        return error(404, "package_not_found", f"No {stage} package {package_id}") if found is None else found
 
     @router.get("/documents/containers/{container_id}", response_model=ContainerWithPackages, responses=ERRORS,
                 operation_id=f"{operation_prefix}_get_container", summary="Get a container with its packages nested")
     async def get_container(container_id: str = Path(pattern=ID_PATTERN),
-                            package_limit: int = Query(5000, ge=1, le=20000)):
+                            package_limit: int = Query(5000, ge=1, le=20000),
+                            stage: Stage = Query("created", description=STAGE_HELP)):
         """Return one container document (label, provider, home in ``propria-containers/<id>/``, tags) with its
         package summaries read back nested through it, in one query.
 
         Detector containers and created (working) containers alike. 404 when unknown. Read-only.
         """
-        found = await run("container_document", container_id, package_limit=package_limit)
-        return error(404, "container_not_found", f"No container {container_id}") if found is None else found
+        found = await run("container_document", container_id, package_limit=package_limit, stage=stage)
+        return error(404, "container_not_found", f"No {stage} container {container_id}") if found is None else found
 
     @router.get("/documents/packages/{package_id}/turns", response_model=PackageTurns, responses=ERRORS,
                 operation_id=f"{operation_prefix}_get_package_turns", summary="Read a package's conversation turns")
     async def get_package_turns(package_id: str = Path(pattern=ID_PATTERN),
                                 max_turns: int = Query(1024, ge=1, le=10000,
-                                                       description="Text fields to decode at most; more is a 422.")):
+                                                       description="Text fields to decode at most; more is a 422."),
+                                stage: Stage = Query("created", description=STAGE_HELP)):
         """Return one AI-conversation package's turns, read from its export and decoded by Probata's native decoder.
 
         The package's record range (``json:/[i]``, ``json:/conversations/[i]``, ``zip:/<member>#json:/[i]``) is
@@ -133,7 +147,7 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
                                             "Platform API (/v1/studio/documents/packages/{id}/turns)")
         from .workspace import WorkspaceUnavailable
         try:
-            return await asyncio.to_thread(read_turns, package_id, max_turns)
+            return await asyncio.to_thread(read_turns, package_id, max_turns, stage)
         except WorkspaceUnavailable as exc:
             return error(503, "documents_unavailable", str(exc))
 

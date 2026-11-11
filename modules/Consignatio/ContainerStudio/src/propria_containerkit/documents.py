@@ -28,18 +28,34 @@ HOME_BUCKET = "salem-data"          # same values as listing.HOME_BUCKET / HOME_
 HOME_ROOT = "propria-containers"
 CONTAINERS_VOLUME = "casevault.placement.containers"
 
+# Stage (owner, 2026-11-11 16:29-16:36): everything a detector or the Doc-2 copy made is a CANDIDATE. A container
+# is 'created' only when Matt creates it (record_kind 'working'); a package is 'created' only when Matt has adopted it
+# into a created container by a committed membership action (``owner`` set). Candidates stay connected and readable
+# on request; every route answers created ones by default. Tags and tag edges derive their stage (DDL, COMPUTED).
+STAGES = ("candidate", "created")
 # Fields of the container document that Container Studio owns (written with SET, one by one, never CONTENT).
 CONTAINER_FIELDS = ("label", "where_it_is", "provider", "record_kind", "confidence", "export_key", "account_id",
                     "source_label", "indexed_at", "member_count", "membership_revision", "membership_revision_id",
-                    "basis_enumeration_id", "payload")
+                    "basis_enumeration_id", "payload", "stage")
 # Fields of the package document that detection and membership own. Processing fields are not in this list, so a
 # rescan or a membership commit never clears a processing stamp.
 PACKAGE_FIELDS = ("container", "members", "kind", "group_key", "representation", "confidence", "selection",
                   "member_count", "message_count", "indexed_at", "payload", "manifest_json", "manifest_yaml", "owner",
-                  "package_revision", "accepted_revision_id")
+                  "package_revision", "accepted_revision_id", "stage")
 PROCESSING_FIELDS = ("extract_scope", "brain_processed_at", "brain_document_ids")
 # Package row keys mapped onto document fields under another name, or derived from the record ID.
 _ROW_ONLY = {"unit_id", "container_id", "owner_container_id", "id", "processing", "_new"}
+
+
+def container_stage(row: dict) -> str:
+    """'created' for a container Matt created (``record_kind`` 'working'); 'candidate' for anything a detector made."""
+    return "created" if row.get("record_kind") == "working" else "candidate"
+
+
+def package_stage(row: dict) -> str:
+    """'created' for a package Matt adopted into a created container (a committed membership action set its owner);
+    'candidate' for every detector proposal, including one that was later released from a container."""
+    return "created" if row.get("owner_container_id") else "candidate"
 
 
 def where_it_is(container_id: str, payload: dict | None) -> dict:
@@ -70,6 +86,7 @@ def container_document(row: dict) -> dict:
     doc = {field: row.get(field) for field in CONTAINER_FIELDS if field not in ("label", "where_it_is")}
     doc["label"] = row.get("label") or row.get("export_key") or payload.get("export_key") or cid
     doc["where_it_is"] = where_it_is(cid, payload)
+    doc["stage"] = container_stage(row)
     return _present(doc)
 
 
@@ -90,7 +107,8 @@ def package_document(row: dict, record_factory) -> dict:
                confidence=row.get("confidence") or payload.get("confidence"),
                selection=row.get("selection") or payload.get("selection"),
                owner=(record_factory("container", row["owner_container_id"])
-                      if row.get("owner_container_id") else None))
+                      if row.get("owner_container_id") else None),
+               stage=package_stage(row))
     return _present(doc)
 
 
@@ -137,16 +155,21 @@ def row_from_package(doc: dict, *, members: list | None = None) -> dict:
 SUMMARY_SELECT = ("id, container, owner, kind, group_key, representation, confidence, selection, member_count, "
                   "indexed_at, payload.identity AS identity, payload.stats AS stats, "
                   "array::slice(members, 0, 1) AS first_members, array::len(members) AS members_total, "
-                  "extract_scope, brain_processed_at, brain_document_ids, ->tagged->tag.label AS tags")
+                  "extract_scope, brain_processed_at, brain_document_ids, ->tagged->tag.label AS tags, "
+                  "stage, owner.stage AS owner_stage, accepted_revision_id")
+# Processable (owner, 2026-11-11 16:36): the package's container is created AND Matt adopted the package into it by a
+# committed membership action. Candidates never are, nor are packages sitting in a created container un-adopted.
+PROCESSABLE = ("(stage = 'created' AND owner != NONE AND owner.stage = 'created' "
+               "AND accepted_revision_id != NONE)")
 
 
 def package_summary(item: dict) -> dict:
     """Shape one ``SUMMARY_SELECT`` result as the package summary the routes return.
 
     Output: ``{package_id, container_id, owner_container_id, kind, group_key, representation, confidence, selection,
-    title, platform, format, context_only, record_pointer, source_uri, members_total, tags, processing}``. The
-    record pointer and URI are the first member's: for an AI conversation, the conversation's record range inside
-    its export (``json:/[i]``, ``zip:/<member>#json:/[i]``, ``lines:a-b``) and the export it points into.
+    title, platform, format, context_only, record_pointer, source_uri, members_total, tags, stage, adopted,
+    processable, processing}``. The record pointer and URI are the first member's: for an AI conversation, the
+    conversation's record range inside its export (``json:/[i]``, ``zip:/<member>#json:/[i]``, ``lines:a-b``) and the export it points into.
     """
     identity = item.get("identity") or {}
     first = (item.get("first_members") or [{}])[0] or {}
@@ -158,14 +181,18 @@ def package_summary(item: dict) -> dict:
             "format": identity.get("format"), "context_only": bool(identity.get("context_only")),
             "record_pointer": first.get("record_pointer"), "source_uri": first.get("uri"),
             "members_total": item.get("members_total") or 0, "tags": sorted(item.get("tags") or []),
+            "stage": item.get("stage") or "candidate",
+            "adopted": bool(item.get("owner") and item.get("accepted_revision_id")),
+            "processable": bool(item.get("stage") == "created" and item.get("owner")
+                                and item.get("owner_stage") == "created" and item.get("accepted_revision_id")),
             "processing": {"extract_scope": item.get("extract_scope"),
                            "brain_processed_at": item.get("brain_processed_at"),
                            "brain_document_ids": item.get("brain_document_ids") or []}}
 
 
 def cs_row(row: dict) -> dict:
-    """Return a row fit to write back to a ``cs_*`` table: drops the document-only ``processing`` key."""
-    return {key: value for key, value in row.items() if key != "processing"}
+    """Return a row fit to write back to a ``cs_*`` table: drops the document-only ``processing`` and ``stage``."""
+    return {key: value for key, value in row.items() if key not in ("processing", "stage")}
 
 
 def slug(text: str) -> str:

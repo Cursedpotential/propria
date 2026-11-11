@@ -60,3 +60,28 @@ def test_turns_route_without_decoder_is_501():
     app.include_router(documents_router(lambda: None, operation_prefix="t"), prefix="/api")
     response = TestClient(app).get("/api/documents/packages/pkg_x/turns")
     assert response.status_code == 501 and response.json()["error"]["code"] == "no_decoder"
+
+
+class _Recorder:
+    """The smallest workspace the router needs: it records the read it was asked for and answers empty."""
+
+    def __init__(self):
+        self.calls = []
+
+    def package_summaries(self, **kwargs):
+        self.calls.append(kwargs)
+        return {"packages": [], "next_cursor": None}
+
+
+def test_listing_defaults_to_created_and_rejects_unknown_stage():
+    recorder = _Recorder()
+    app = FastAPI()
+    app.include_router(documents_router(lambda: recorder, operation_prefix="t"), prefix="/api")
+    client = TestClient(app)
+    assert client.get("/api/documents/packages").status_code == 200
+    assert recorder.calls[-1]["stage"] == "created" and recorder.calls[-1]["processable"] is None
+    client.get("/api/documents/packages?stage=candidate&processable=true&container_id=ctr_w")
+    assert recorder.calls[-1]["stage"] == "candidate" and recorder.calls[-1]["processable"] is True
+    assert client.get("/api/documents/packages?stage=all").status_code == 422
+    params = {p["name"]: p for p in app.openapi()["paths"]["/api/documents/packages"]["get"]["parameters"]}
+    assert params["stage"]["schema"]["default"] == "created" and "processable" in params

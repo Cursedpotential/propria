@@ -31,7 +31,7 @@ class PackageSummary(BaseModel):
 
     package_id: str = Field(description="Stable package ID (record package:<id>).")
     container_id: str = Field(description="The container the package was found in (record container:<id>).")
-    owner_container_id: str | None = Field(None, description="The working container that accepted it, if any.")
+    owner_container_id: str | None = Field(None, description="Matt's created container that adopted it, if any.")
     kind: str | None = Field(None, description="Package kind, e.g. ai_conversation, human_conversation.")
     group_key: str | None = None
     representation: str | None = Field(None, description="json_record for a conversation inside a shared export.")
@@ -46,6 +46,11 @@ class PackageSummary(BaseModel):
     source_uri: str | None = Field(None, description="The export file the record range points into.")
     members_total: int = Field(0, description="Number of member files/records in the package.")
     tags: list[str] = Field(default_factory=list, description="Tag slugs (graph tag nodes), e.g. ai-chat.")
+    stage: str = Field("candidate", description="'created': Matt adopted it into a container he created; "
+                       "'candidate': a detector proposal (owner, 2026-11-11).")
+    adopted: bool = Field(False, description="Matt adopted it into a container by a committed membership action.")
+    processable: bool = Field(False, description="Its container is created AND Matt adopted it there: processing "
+                              "may work it. Candidates never are.")
     processing: PackageProcessing = Field(default_factory=PackageProcessing)
 
 
@@ -69,6 +74,7 @@ class ContainerSummary(BaseModel):
     export_key: str | None = None
     where_it_is: dict[str, Any] = Field(description="{volume, bucket, prefix: propria-containers/<id>/, found_at}.")
     membership_revision: int | None = None
+    stage: str = Field("candidate", description="'created': Matt created it; 'candidate': a detector found it.")
     tags: list[str] = Field(default_factory=list)
     package_count: int = 0
 
