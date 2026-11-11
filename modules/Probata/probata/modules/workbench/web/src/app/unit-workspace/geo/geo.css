@@ -246,3 +246,10 @@
 .pw-geo-pat-scroll { max-height: 420px; overflow: auto; }
 .pw-geo-pat-month { display: grid; gap: 4px; margin-top: 6px; padding: 8px; border: 1px solid var(--pw-color-border-subtle); border-radius: 6px; font-size: 12px; color: var(--pw-color-text-secondary); }
 .pw-geo-pat-month span { color: var(--pw-color-text-muted); font-weight: 600; }
+
+/* Scope top row as a wrapping row (2026-11-11): the period stepper and Apply were clipped by the fixed grid columns. */
+.pw-geo-scope .pw-geo-scope-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.pw-geo-scope .pw-geo-scope-fields > .pw-geo-field { flex: 0 0 150px; width: 150px; }
+.pw-geo-scope .pw-geo-scope-fields > .pw-geo-period { flex: 0 0 auto; }
+.pw-geo-scope .pw-geo-scope-fields > .pw-button { flex: 0 0 auto; }
+@media (max-width: 700px) { .pw-geo-scope .pw-geo-scope-fields > .pw-geo-field { flex: 1 1 140px; width: auto; } }

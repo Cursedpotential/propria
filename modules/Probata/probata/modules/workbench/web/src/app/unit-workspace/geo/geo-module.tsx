@@ -108,7 +108,9 @@ function MapTab({ sha, scope, rows, days, error, view, set, onBack }: { sha: str
     : allPaths.reduce((n, p) => n + p.points.filter((_, i) => isNoise(p.point_noise_m?.[i], p.point_noise?.[i])).length, 0);
   const homes = useGeoHomes();
   const visits: GeoVisit[] = useMemo(() => rows.map(r => ({ ...r, level0: true, visit_probability: null, place_probability: null, google_address: null, radar_match: null, radar_request_m: null, radar_answer_m: null })), [rows]);
-  const counts = (label: string, w?: GeoWindow<unknown>) => !short ? `${label}: off for windows over ${MAX_TRACK_DAYS} days` : w ? `${label}: ${w.rows.length.toLocaleString()}${w.truncated ? ` of ${w.total_in_window.toLocaleString()} (cut at ${w.limit})` : ""}` : `${label}: …`;
+  // Shown counts are after the scope's filters (radius, or days with a visit); the loaded count follows when they differ.
+  const counts = (label: string, w: GeoWindow<unknown> | undefined, shown: number) => !short ? `${label}: off for windows over ${MAX_TRACK_DAYS} days` : w
+    ? `${label}: ${shown.toLocaleString()}${shown !== w.rows.length ? ` of ${w.rows.length.toLocaleString()} loaded` : ""}${w.truncated ? ` (cut at ${w.limit})` : ""}` : `${label}: …`;
   const toggle = (key: keyof GeoLayers) => set({ layers: { ...layers, [key]: !layers[key] } });
   const readError = error || paths.error || points.error || homes.error || events.error || activities.error;
   return <div className="pw-geo-maptab">
@@ -126,7 +128,7 @@ function MapTab({ sha, scope, rows, days, error, view, set, onBack }: { sha: str
       </div>
       <select aria-label="Map style" value={basemap} onChange={e => set({ basemap: e.target.value as Basemap })}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select>
     </div>
-    <p className="pw-geo-counts" role="status">Visits in scope: {rows.length.toLocaleString()} · {counts("Paths", paths.data)} · {layers.points || layers.heat ? counts("Points", points.data) : "Points: off"}</p>
+    <p className="pw-geo-counts" role="status">Visits in scope: {rows.length.toLocaleString()} · {counts("Paths", paths.data, allPaths.length)} · {layers.points || layers.heat ? counts("Points", points.data, allPoints.length) : "Points: off"}{layers.activities ? ` · ${counts("Activities", activities.data, allActivities.length)}` : ""}</p>
     {readError ? <SummaryState title="Geo read failed" error>{geoErrorText(readError)}</SummaryState> : null}
     <div className="pw-geo-split">
       <Suspense fallback={<div className="pw-geo-map"><p className="pw-geo-map-state">Loading map…</p></div>}>
