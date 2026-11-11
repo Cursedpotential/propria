@@ -63,7 +63,8 @@ def joined_turn_ids(turn_ids: list[str]) -> str:
 
 
 def chunk_meta(conv: Conversation, plan: ChunkPlan, chunk: Chunk) -> dict[str, Any]:
-    """The 16-or-fewer provenance keys for one chunk document: container, package, chunk, its turns, the chunker."""
+    """The 16-or-fewer provenance keys for one chunk document: container, package, chunk, its turns, the chunker and
+    the chunking generation. ``pack_chars`` is not a key (it is folded into ``generation_id``) so the bag stays at 16."""
     meta: dict[str, Any] = {
         "container_id": conv.container_id,
         "package_id": conv.package_id,
@@ -76,7 +77,7 @@ def chunk_meta(conv: Conversation, plan: ChunkPlan, chunk: Chunk) -> dict[str, A
         "turn_ids": joined_turn_ids(chunk.turn_ids),
         "chunker": plan.chunker,
         "chunker_version": plan.chunker_version,
-        "pack_chars": plan.pack_chars,
+        "generation_id": plan.generation_id,
         "pipeline": PIPELINE,
         "context_only": True,
     }

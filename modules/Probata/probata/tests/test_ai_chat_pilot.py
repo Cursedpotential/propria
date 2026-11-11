@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from server.ai_chat_pilot.brain_extract import build_document_request, origin_uri
-from server.ai_chat_pilot.chunk_conversation import chunk_conversation, occurred_at
+from server.ai_chat_pilot.chunk_conversation import chunk_conversation, generation_id, occurred_at
 from server.ai_chat_pilot.meta import MAX_VALUE_CHARS, MetaError, chunk_meta, joined_turn_ids, validate_meta
 from server.ai_chat_pilot.models import (
     Chunk,
@@ -38,7 +38,7 @@ from server.ai_chat_pilot.render import (
     turns_for_span,
 )
 from server.ai_chat_pilot.report import collect_fact_ids, document_text
-from server.ai_chat_pilot.select_unprocessed import package_ref
+from server.ai_chat_pilot.select_unprocessed import package_ref, unprocessable_reason
 from server.ai_chat_pilot.stamp_processed import stamp_statement
 
 
@@ -162,7 +162,7 @@ def test_turn_ids_join_or_fall_back_to_a_range():
 
 def plan_with(chunks: list[Chunk]) -> ChunkPlan:
     return ChunkPlan(
-        "pkg_a", "ctr_b", "chunking.chonkie-recursive", "recursive_1000|-|chonkie-1.7.0", 10_000, [], chunks
+        "pkg_a", "ctr_b", "chunking.chonkie-recursive", "recursive_1000|-|chonkie-1.7.0", 10_000, "gen-abc", [], chunks
     )
 
 
@@ -179,7 +179,28 @@ def test_document_request_carries_provenance_and_sync_mode():
     assert meta["container_id"] == "ctr_b" and meta["package_id"] == "pkg_a" and meta["chunk_id"] == chunk.chunk_id
     assert meta["turn_ids"] == "pkg_a#0,pkg_a#1" and meta["turn_first"] == 0 and meta["turn_last"] == 1
     assert len(meta) <= 16
+    assert meta["generation_id"] == "gen-abc" and "pack_chars" not in meta and meta["pipeline"] == "ai_chat_pilot/1"
     assert chunk_meta(conv, plan_with([chunk]), chunk) == meta
+
+
+def test_meta_with_every_optional_key_stays_within_sixteen():
+    conv = conversation([turn(0)])
+    text = chunk_text(segments_for(conv.turns, 10_000), 0, 0)
+    chunk = Chunk(chunk_id("pkg_a", 0, text), 0, text, ["pkg_a#0"], 0, 0, "2024-03-05T14:07:09Z", len(text))
+    meta = chunk_meta(conv, plan_with([chunk]), chunk)
+    assert {"platform", "record_pointer", "generation_id"} <= set(meta)
+    assert len(meta) == 16
+
+
+def test_generation_id_is_deterministic_and_changes_with_construction_or_output():
+    chunks = [Chunk("pkg_a-c0000-aaa", 0, "t", ["x"], 0, 0, "2024-01-01", 1)]
+    base = generation_id("pkg_a", "chunking.chonkie-recursive", "v1", 10_000, 10_000, chunks)
+    assert base.startswith("gen-") and len(base) == 28
+    assert base == generation_id("pkg_a", "chunking.chonkie-recursive", "v1", 10_000, 10_000, chunks)
+    assert base != generation_id("pkg_a", "chunking.chonkie-recursive", "v1", 10_000, 8_000, chunks)
+    assert base != generation_id("pkg_a", "chunking.chonkie-sentence", "v1", 10_000, 10_000, chunks)
+    other = [Chunk("pkg_a-c0000-bbb", 0, "u", ["x"], 0, 0, "2024-01-01", 1)]
+    assert base != generation_id("pkg_a", "chunking.chonkie-recursive", "v1", 10_000, 10_000, other)
 
 
 # ------------------------------------------------------------------------------------------- read-back
@@ -248,6 +269,29 @@ def test_package_ref_reads_processing_stamp():
     )
     assert ref.brain_processed_at == "2026-11-11T20:00:00Z" and ref.kind == "ai_conversation"
     assert package_ref({"package_id": "p", "container_id": "c"}).brain_processed_at is None
+    adopted = package_ref(
+        {"package_id": "p", "container_id": "ctr_det", "stage": "created", "owner_container_id": "ctr_matt"}
+    )
+    assert (adopted.stage, adopted.owner_container_id) == ("created", "ctr_matt")
+
+
+def ref_with(**kw):
+    base = {"package_id": "pkg_a", "container_id": "ctr_det"}
+    return package_ref({**base, **kw})
+
+
+def test_only_created_and_adopted_packages_are_processable():
+    ok = ref_with(stage="created", owner_container_id="ctr_matt")
+    assert unprocessable_reason(ok, "ctr_matt") is None
+    # Detector output (today's 58 containers / 1,312 packages) is a candidate: refused.
+    assert "candidate" in unprocessable_reason(ref_with(), "ctr_det")
+    assert "candidate" in unprocessable_reason(ref_with(stage="candidate", owner_container_id="ctr_matt"), "ctr_matt")
+    # Created but never adopted: refused, even when asked for its detector container.
+    assert "not adopted" in unprocessable_reason(ref_with(stage="created"), "ctr_det")
+    # Adopted into a different created container than the one being worked: refused.
+    assert "adopted into ctr_other" in unprocessable_reason(
+        ref_with(stage="created", owner_container_id="ctr_other"), "ctr_matt"
+    )
 
 
 def test_stamp_statement_binds_ids_as_literals_and_refuses_odd_ids():
@@ -284,6 +328,7 @@ def test_chunk_conversation_against_the_live_chonkie_tool():
     plan = chunk_conversation(conversation(turns), FacadeEndpoint(), pack_chars=6000)
     assert plan.omitted_turns == [{"turn_id": "pkg_a#think", "ordinal": 999, "role": "assistant", "reason": "thinking"}]
     assert plan.chunker_version.startswith("recursive_1000|")
+    assert plan.generation_id.startswith("gen-")
     assert len(plan.chunks) > 1
     assert all(c.char_count <= 6000 for c in plan.chunks)
     covered = [tid for c in plan.chunks for tid in c.turn_ids]

@@ -92,6 +92,7 @@ def run_package(config: dict[str, Any], package_id: str, dry_run: bool, preview_
         package_id=package_id,
         chunker=plan.chunker,
         chunker_version=plan.chunker_version,
+        generation_id=plan.generation_id,
         chunks=len(plan.chunks),
         omitted_turns=len(plan.omitted_turns),
         sizes=[c.char_count for c in plan.chunks],

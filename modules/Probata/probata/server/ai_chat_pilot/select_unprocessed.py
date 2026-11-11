@@ -1,6 +1,10 @@
-"""Unit 1: select the packages in one container that the Brain has not processed.
+"""Unit 1: select the processable packages in one container that the Brain has not processed.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-11
+
+Processable (owner, 2026-11-11 16:29-16:36): detector output is candidates only, so a package may be processed only
+when its container was created by Matt AND Matt has adopted the package into it. This unit asks Studio for
+processable packages only and refuses, client-side, anything that is not, so it can never return a candidate.
 """
 
 from __future__ import annotations
@@ -23,7 +27,24 @@ def package_ref(summary: dict[str, Any]) -> PackageRef:
         record_pointer=summary.get("record_pointer"),
         source_uri=summary.get("source_uri"),
         brain_processed_at=processing.get("brain_processed_at"),
+        stage=summary.get("stage"),
+        owner_container_id=summary.get("owner_container_id"),
     )
+
+
+def unprocessable_reason(ref: PackageRef, container_id: str) -> str | None:
+    """Why ``ref`` may not be processed from ``container_id`` (None when it may).
+
+    A package is processable only at stage ``created`` and only when adopted (``owner_container_id``) into the
+    container being worked, which is the container Matt created. A detector's own container is never enough.
+    """
+    if ref.stage != "created":
+        return f"stage is {ref.stage!r}, not 'created' (detector output is a candidate)"
+    if not ref.owner_container_id:
+        return "not adopted into a created container (no owner container)"
+    if ref.owner_container_id != container_id:
+        return f"adopted into {ref.owner_container_id}, not {container_id}"
+    return None
 
 
 def select_unprocessed(
@@ -32,11 +53,13 @@ def select_unprocessed(
     package_ids: list[str] | None = None,
     limit: int = 0,
 ) -> Selection:
-    """List the packages in ``container_id`` with no ``brain_processed_at``, through Container Studio.
+    """List the processable packages in ``container_id`` with no ``brain_processed_at``, through Container Studio.
 
     Inputs: the Studio endpoint, one container id, optionally the owner-selected package ids, and ``limit`` (0 = all).
     Output: ``Selection`` with the packages to work in package-id order, plus every passed-over package with its
-    reason (already stamped, not in this container, unknown). Side effects: none (read-only HTTP GETs).
+    reason (not processable, already stamped, unknown). Side effects: none (read-only HTTP GETs).
+    Only processable packages are ever returned: the listing asks Studio for them (``<processable_param>=true``)
+    and every row, listed or owner-picked, is checked again with ``unprocessable_reason``.
     Pick it as the first step of a batch; the ONLY batch state is the per-package stamp, so a re-run after a crash
     selects exactly the packages that were not stamped, and re-processing a package means clearing its stamp.
     No content filter here: the conversation-level exclusion (plan Step 11) is deferred from the MVP.
@@ -57,10 +80,9 @@ def select_unprocessed(
                     continue
                 raise
             ref = package_ref(doc)
-            if ref.container_id != container_id:
-                skipped.append(
-                    {"package_id": package_id, "reason": f"in container {ref.container_id}, not {container_id}"}
-                )
+            reason = unprocessable_reason(ref, container_id)
+            if reason:
+                skipped.append({"package_id": package_id, "reason": f"refused: {reason}"})
             elif ref.brain_processed_at:
                 skipped.append({"package_id": package_id, "reason": f"already stamped {ref.brain_processed_at}"})
             else:
@@ -76,6 +98,7 @@ def select_unprocessed(
                     {
                         "container_id": container_id,
                         "processed": False,
+                        studio.processable_param: True,
                         "after": after or None,
                         "limit": studio.page_limit,
                     },
@@ -84,7 +107,10 @@ def select_unprocessed(
             )
             for summary in page.get("packages", []):
                 ref = package_ref(summary)
-                if ref.brain_processed_at:  # the route filtered; a stamped row here is a route defect, never worked
+                reason = unprocessable_reason(ref, container_id)
+                if reason:  # Studio's filter let it through; never worked
+                    skipped.append({"package_id": ref.package_id, "reason": f"refused: {reason}"})
+                elif ref.brain_processed_at:  # the route filtered; a stamped row here is a route defect, never worked
                     skipped.append(
                         {"package_id": ref.package_id, "reason": f"already stamped {ref.brain_processed_at}"}
                     )

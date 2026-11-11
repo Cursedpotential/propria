@@ -5,6 +5,9 @@ Byline: Claude Code · Opus 5.5 · 2026-11-11
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 from server.ai_chat_pilot.models import Chunk, ChunkPlan, Conversation, FacadeEndpoint, Segment
 from server.ai_chat_pilot.render import (
     check_spans,
@@ -43,6 +46,22 @@ def occurred_at(segments: list[Segment], first: int, last: int, fallback: str | 
     raise ValueError(f"package {package_id}: chunk turns {first}..{last} carry no date and the conversation has none")
 
 
+def generation_id(
+    package_id: str, tool_id: str, chunker_version: str, segment_chars: int, pack_chars: int, chunks: list[Chunk]
+) -> str:
+    """The chunking run's id: ``gen-`` + 24 hex of SHA-256 over the exact construction and the chunk ids it produced.
+
+    Deterministic on purpose: the same conversation cut the same way is the same generation, so a retried run (and the
+    Brain's content-hash dedupe) never splits one chunking into two generations; any change of chunker, settings or
+    text gives a new id. It rides on every chunk document's meta for analysis-stage provenance.
+    """
+    basis = json.dumps(
+        [package_id, tool_id, chunker_version, segment_chars, pack_chars, [c.chunk_id for c in chunks]],
+        separators=(",", ":"),
+    )
+    return "gen-" + hashlib.sha256(basis.encode("utf-8")).hexdigest()[:24]
+
+
 def chunk_conversation(
     conv: Conversation,
     facade: FacadeEndpoint,
@@ -68,7 +87,7 @@ def chunk_conversation(
     kept = [t for t in conv.turns if not is_thinking(t)]
     segments = segments_for(kept, segment_chars)
     if not segments:
-        return ChunkPlan(conv.package_id, conv.container_id, tool_id, "", pack_chars, omitted, [])
+        return ChunkPlan(conv.package_id, conv.container_id, tool_id, "", pack_chars, "", omitted, [])
     answer = run_chonkie(facade, tool_id, [s.text for s in segments])
     spans = pack_spans(check_spans(answer["spans"], len(segments)), segments, pack_chars)
     version = str((answer.get("stats") or {}).get("chunker_version", ""))
@@ -91,4 +110,5 @@ def chunk_conversation(
                 char_count=len(text),
             )
         )
-    return ChunkPlan(conv.package_id, conv.container_id, tool_id, version, pack_chars, omitted, chunks)
+    generation = generation_id(conv.package_id, tool_id, version, segment_chars, pack_chars, chunks)
+    return ChunkPlan(conv.package_id, conv.container_id, tool_id, version, pack_chars, generation, omitted, chunks)

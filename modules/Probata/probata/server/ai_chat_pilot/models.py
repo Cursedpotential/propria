@@ -56,6 +56,9 @@ class StudioEndpoint:
     turns_route: str = "/documents/packages/{package_id}/turns"
     timeout_s: float = 60.0
     page_limit: int = 200
+    # Studio's listing filter for packages that may be processed (owner 2026-11-11 16:29-16:36: a container Matt
+    # created AND the package adopted into it). Sent as ``<processable_param>=true``; route/param name from Studio.
+    processable_param: str = "processable"
 
 
 @dataclass(frozen=True)
@@ -111,6 +114,8 @@ class PackageRef:
     record_pointer: str | None = None
     source_uri: str | None = None
     brain_processed_at: str | None = None
+    stage: str | None = None
+    owner_container_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -184,6 +189,7 @@ class ChunkPlan:
     chunker: str
     chunker_version: str
     pack_chars: int
+    generation_id: str
     omitted_turns: list[dict[str, Any]]
     chunks: list[Chunk]
 
