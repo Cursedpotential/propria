@@ -63,6 +63,11 @@ modules/forks/inite-brain/*
 !modules/forks/inite-brain/src/**
 !modules/forks/inite-brain/packs/
 !modules/forks/inite-brain/packs/**
+# The Brain image (deploy/docker/brain/Dockerfile) ships the generated OpenAPI document; only that file from docs/.
+# Byline: Claude Code · Opus 5.5 · 2026-11-11
+!modules/forks/inite-brain/docs/
+modules/forks/inite-brain/docs/*
+!modules/forks/inite-brain/docs/openapi.json
 
 # Local web installs and builds; the image builds the Workbench web app itself (2026-11-04).
 **/node_modules
