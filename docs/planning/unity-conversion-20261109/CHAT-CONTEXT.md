@@ -53,7 +53,8 @@
   `supports | partial | contradicts | context`.
 - Timesketch fork (modules/Probata/probata/modules/forks/timesketch/) and the Rust
   `timeline` module in the xplorer-copilot intake-engine: **owner (10:27): viewer donors —
-  still wanted as a module for analysis, consuming extracted events.** They sit downstream
+  still wanted as a module for analysis, consuming extracted events — "particularly
+  timesketch" (10:28), i.e. Timesketch is the preferred donor.** They sit downstream
   of extraction: the Brain/pipeline produces event records; the timeline module is where
   they are viewed and analysed. Not extraction machinery.
 - Temporal `entity_event_activities.py` + vendored extractors. Live-or-dead pending recon.
