@@ -17,7 +17,8 @@ FOR $t IN [
 ] {
     LET $f = type::record('review_flag', ['owner_flag', $t.trip]);
     UPSERT $f MERGE { rule: rule:owner_flag, about: $t.trip, reviewed: false,
-        detail: { days: $t.days, route: $t.route, found_by: 'fn::slow_trips (Radar ratio)', use: 'example day for building analysis tools' },
+        detail: { days: $t.days, route: $t.route, found_by: 'fn::slow_trips (Radar ratio)', use: 'example day for building analysis tools',
+                  verdict: 'Owner 2026-11-11 17:38: the trip is real; its long duration holds stops Google did not classify as visits (unclassified stops), not a data error' },
         note: 'Owner 2026-11-11: those three days are critical and there is a lot going on in there; she was up to something. Analyse the individual points later.' };
     LET $tr = $t.trip;
     IF array::len(SELECT VALUE id FROM flagged WHERE in = $tr AND out = $f) = 0 { RELATE $tr->flagged->$f; };
