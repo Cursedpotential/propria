@@ -127,7 +127,7 @@ export function useGeoHomes() {
 /* ---------- scope bar (owner 2026-11-10 09:58 / 10:04): one scope for the map, tables and charts ---------- */
 
 export interface GeoScope {
-  from?: string; to?: string; bucket?: "day" | "week" | "month" | "year";
+  from?: string; to?: string; bucket?: "day" | "week" | "month" | "quarter" | "year";
   hour_from?: number; hour_to?: number; weekdays?: string[]; loc_keys?: string[];
   near?: { lat: number; lng: number; miles: number }; home?: "any" | "only" | "exclude"; types?: string[];
   min_s?: number; max_s?: number; overnight_only?: boolean; late_only?: boolean; night_event_only?: boolean; late_start_only?: boolean; overnight_home_only?: boolean; home_unknown_only?: boolean; limit?: number;

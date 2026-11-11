@@ -20,6 +20,7 @@ function shiftDay(day: string, unit: ScopeState["bucket"], dir: 1 | -1): string 
   if (unit === "day") d.setUTCDate(d.getUTCDate() + dir);
   else if (unit === "week") d.setUTCDate(d.getUTCDate() + 7 * dir);
   else if (unit === "month") d.setUTCMonth(d.getUTCMonth() + dir);
+  else if (unit === "quarter") d.setUTCMonth(d.getUTCMonth() + 3 * dir);
   else d.setUTCFullYear(d.getUTCFullYear() + dir);
   return d.toISOString().slice(0, 10);
 }
@@ -84,7 +85,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
       <label className="pw-geo-field"><select aria-label="Year" value="" onChange={e => e.target.value && set({ start: `${e.target.value}-01-01`, end: `${e.target.value}-12-31` })}>
         <option value="">Year…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
       <label className="pw-geo-field"><select aria-label="Step and chart unit" title="The unit the ◀ ▶ buttons step by; the chart buckets by it too" value={scope.bucket} onChange={e => set({ bucket: e.target.value as ScopeState["bucket"] })}>
-        <option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="year">year</option></select></label>
+        <option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="quarter">3 months</option><option value="year">year</option></select></label>
       <button type="button" className="pw-button" aria-label="Previous period" title={`Back one ${scope.bucket}`} onClick={() => step(-1)}>◀</button>
       <button type="button" className="pw-button" aria-label="Next period" title={`Forward one ${scope.bucket}`} onClick={() => step(1)}>▶</button>
     </div>

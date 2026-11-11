@@ -56,7 +56,7 @@ export function scopeFromSearch(search: Search, prefix: string): ScopeState | nu
     ? { lat: Number((rawNear as Search).lat), lng: Number((rawNear as Search).lng), miles: Number((rawNear as Search).miles), label: String((rawNear as Search).label ?? "") }
     : parts && parts.length >= 3 ? { lat: Number(parts[0]), lng: Number(parts[1]), miles: Number(parts[2]), label: decodeURIComponent(parts.slice(3).join(",")) } : null;
   return {
-    start, end, bucket: oneOf(search[`${prefix}bucket`], ["day", "week", "month", "year"] as const) ?? "month",
+    start, end, bucket: oneOf(search[`${prefix}bucket`], ["day", "week", "month", "quarter", "year"] as const) ?? "month",
     hourFrom: numberOf(search[`${prefix}hf`]) ?? null, hourTo: numberOf(search[`${prefix}ht`]) ?? null,
     weekdays: list(search[`${prefix}wd`]), locKeys: list(search[`${prefix}loc`]),
     near: near && [near.lat, near.lng, near.miles].every(Number.isFinite) ? near : null,

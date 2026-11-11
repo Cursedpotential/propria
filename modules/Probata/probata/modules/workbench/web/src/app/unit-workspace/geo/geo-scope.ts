@@ -22,7 +22,7 @@ export const NIGHT_LABELS: Array<[NightLabel, string, string]> = [
 const NIGHT_KEYS: Record<Exclude<NightLabel, "">, keyof GeoScope> = { night_event: "night_event_only", overnight: "overnight_only", overnight_home: "overnight_home_only",
   late_night: "late_only", late_start: "late_start_only", home_unknown: "home_unknown_only" };
 export interface ScopeState {
-  start: string; end: string; bucket: "day" | "week" | "month" | "year";
+  start: string; end: string; bucket: "day" | "week" | "month" | "quarter" | "year";
   hourFrom: number | null; hourTo: number | null; weekdays: string[]; locKeys: string[];
   near: { lat: number; lng: number; miles: number; label: string } | null; home: "any" | "only" | "exclude"; types: string[];
   minMin: number | null; maxMin: number | null; overnightOnly: boolean; lateOnly: boolean; night: NightLabel;

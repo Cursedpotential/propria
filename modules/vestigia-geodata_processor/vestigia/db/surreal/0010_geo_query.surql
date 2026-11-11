@@ -20,8 +20,8 @@ USE NS analysis DB geo;
 
 DEFINE FUNCTION OVERWRITE fn::geo_bucket($t: any, $bucket: string) {
     RETURN IF $bucket = 'day' THEN time::format($t, '%Y-%m-%d') ELSE IF $bucket = 'week' THEN time::format($t, '%G-W%V')
-           ELSE IF $bucket = 'year' THEN time::format($t, '%Y') ELSE time::format($t, '%Y-%m') END;
-} COMMENT 'Eastern timestamp -> bucket label: day YYYY-MM-DD, week ISO YYYY-Www, month YYYY-MM, year YYYY';
+           ELSE IF $bucket = 'quarter' THEN time::format($t, '%Y') + '-Q' + <string> ((time::month($t) + 2) / 3) ELSE IF $bucket = 'year' THEN time::format($t, '%Y') ELSE time::format($t, '%Y-%m') END;
+} COMMENT 'Eastern timestamp -> bucket label: day YYYY-MM-DD, week ISO YYYY-Www, month YYYY-MM, quarter YYYY-Qn, year YYYY';
 
 DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object) {
     LET $sha = record::id($src);

@@ -181,8 +181,8 @@ class GeoScope(BaseModel):
     @field_validator("bucket")
     @classmethod
     def _bucket(cls, value: str) -> str:
-        if value not in ("day", "week", "month", "year"):
-            raise ValueError("bucket must be day, week, month or year")
+        if value not in ("day", "week", "month", "quarter", "year"):
+            raise ValueError("bucket must be day, week, month, quarter or year")
         return value
 
     @field_validator("home")

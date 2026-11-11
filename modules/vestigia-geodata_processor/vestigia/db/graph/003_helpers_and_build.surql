@@ -35,8 +35,8 @@ DEFINE FUNCTION OVERWRITE fn::map_link($p: option<geometry<point>>) {
     RETURN IF $p = NONE THEN NONE ELSE string::concat('https://www.google.com/maps/search/?api=1&query=', fn::num_text($p.coordinates[1]), ',', fn::num_text($p.coordinates[0])) END;
 } COMMENT 'Point -> Google Maps search link';
 DEFINE FUNCTION OVERWRITE fn::bucket($t: any, $bucket: string) {
-    RETURN IF $bucket = 'day' THEN time::format($t, '%Y-%m-%d') ELSE IF $bucket = 'week' THEN time::format($t, '%G-W%V') ELSE IF $bucket = 'year' THEN time::format($t, '%Y') ELSE time::format($t, '%Y-%m') END;
-} COMMENT 'Eastern timestamp -> bucket label: day, week (ISO), month, year';
+    RETURN IF $bucket = 'day' THEN time::format($t, '%Y-%m-%d') ELSE IF $bucket = 'week' THEN time::format($t, '%G-W%V') ELSE IF $bucket = 'quarter' THEN time::format($t, '%Y') + '-Q' + <string> ((time::month($t) + 2) / 3) ELSE IF $bucket = 'year' THEN time::format($t, '%Y') ELSE time::format($t, '%Y-%m') END;
+} COMMENT 'Eastern timestamp -> bucket label: day, week (ISO), month, quarter (YYYY-Qn), year';
 DEFINE FUNCTION OVERWRITE fn::pct($n: number, $of: number) { RETURN IF $of = 0 THEN 0f ELSE math::fixed(<float> $n * 100 / $of, 1) END; } COMMENT 'Percentage to one decimal; 0 when the base is 0';
 DEFINE FUNCTION OVERWRITE fn::mph($a: geometry<point>, $b: geometry<point>, $dt_s: number) {
     RETURN geo::distance($a, $b) / 1609.344f / (math::max([60, $dt_s]) / 3600f);
