@@ -214,6 +214,7 @@ export function GeoModule() {
       </dl>
       <details className="pw-geo-method"><summary>More</summary><p>{s.visits_nested.toLocaleString()} nested visits (visits inside another visit). {s.visit_method}; times {s.timezone}; {s.crs}</p></details>
     </header>
+    {tab !== "accuracy" && <>{/* the Accuracy screen covers the whole record and has its own controls (owner: its own screen and space) */}
     <GeoScopeBar label={scopeB ? "Scope A" : "Scope"} scope={scopeA} onChange={next => write("g_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} extra={layerChecks}
       menu={scopeB ? <button type="button" className="pw-button" onClick={() => write("gb_", null)}>Stop comparing</button>
         : <button type="button" className="pw-button" onClick={() => write("gb_", scopeA)}>Compare with a second scope</button>} />
@@ -221,7 +222,7 @@ export function GeoModule() {
       <span className="pw-geo-counts" role="status">{queryA.isFetching ? "Reading…" : a ? `${a.total_visits.toLocaleString()} visits at ${a.places} places on ${a.days_with_visits} days · ${a.total_time_hm} · ${a.overnights} overnights · ${a.late_nights} late nights${a.truncated ? " · table shows the first 2,000" : ""}` : ""}</span>
     </div>
     {scopeB && <GeoScopeBar label="Scope B (compared on the charts)" scope={scopeB} onChange={next => write("gb_", next)} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []} />}
-    {queryA.error ? <SummaryState title="Scope read failed" error>{geoErrorText(queryA.error)}</SummaryState> : null}
+    {queryA.error ? <SummaryState title="Scope read failed" error>{geoErrorText(queryA.error)}</SummaryState> : null}</>}
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Geo Data view">
       {GEO_TAB_SPECS.filter(t => t.id === tab || (!("hidden" in t) && (view.dual || !("dual" in t)))).map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => set({ tab: t.id })}>{t.label}</button>)}
     </div>
