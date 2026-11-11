@@ -6,11 +6,12 @@
 -- All times are Eastern through fn::local; nothing here is stored.
 
 -- 1. Weekly rhythm per place: how regular each place is, which weekdays and hours carry it.
-DEFINE FUNCTION OVERWRITE fn::place_rhythm($min_visits: option<int>) {
+DEFINE FUNCTION OVERWRITE fn::place_rhythm($min_visits: option<int>, $from: option<datetime>, $to: option<datetime>) {
     LET $min = $min_visits ?? 3;
+    LET $f = $from ?? d'1970-01-01T00:00:00Z'; LET $t = $to ?? d'2100-01-01T00:00:00Z';
     LET $v = SELECT out AS loc, out.labels.address ?? out.labels.place_name ?? out.key AS place, start, weekday, hour,
                     time::format(fn::local(start), '%G-W%V') AS week
-             FROM visited WHERE in = person:katrina_kinzel AND level = 0;
+             FROM visited WHERE in = person:katrina_kinzel AND level = 0 AND start >= $f AND start < $t;
     LET $g = SELECT place, array::distinct(array::group([loc])) AS spots, count() AS visits, time::min(start) AS first, time::max(start) AS last,
                     array::len(array::distinct(week)) AS weeks_present,
                     count(weekday = 'Monday') AS mon, count(weekday = 'Tuesday') AS tue, count(weekday = 'Wednesday') AS wed,
@@ -31,10 +32,11 @@ DEFINE FUNCTION OVERWRITE fn::place_rhythm($min_visits: option<int>) {
 } COMMENT 'Per place (the resolved address; one address may cover several 4-decimal spots), >= min_visits (default 3): visits, first and last visit, weeks present out of weeks spanned (weeks_pct = how regular), visits per weekday and per time of day, top weekday share';
 
 -- 2. When each place begins and ends, and which places are new in each month.
-DEFINE FUNCTION OVERWRITE fn::place_timeline($min_visits: option<int>) {
+DEFINE FUNCTION OVERWRITE fn::place_timeline($min_visits: option<int>, $from: option<datetime>, $to: option<datetime>) {
     LET $min = $min_visits ?? 3;
+    LET $f = $from ?? d'1970-01-01T00:00:00Z'; LET $t = $to ?? d'2100-01-01T00:00:00Z';
     LET $v = SELECT out AS loc, out.labels.address ?? out.labels.place_name ?? out.key AS place, start, time::format(fn::local(start), '%Y-%m') AS month
-             FROM visited WHERE in = person:katrina_kinzel AND level = 0;
+             FROM visited WHERE in = person:katrina_kinzel AND level = 0 AND start >= $f AND start < $t;
     LET $g = SELECT place, array::distinct(array::group([loc])) AS spots, count() AS visits, time::min(start) AS first, time::max(start) AS last,
                     array::len(array::distinct(month)) AS active_months
              FROM $v GROUP BY place;
@@ -48,21 +50,22 @@ DEFINE FUNCTION OVERWRITE fn::place_timeline($min_visits: option<int>) {
              ended_by_month: (SELECT last_month AS month, count() AS places, array::group([place]) AS addresses FROM $p GROUP BY month ORDER BY month) };
 } COMMENT 'Per place (the resolved address), >= min_visits (default 3): first and last visit, active months out of months spanned; plus the places that first appear and last appear in each month';
 
-DEFINE FUNCTION OVERWRITE fn::geo_place_rhythm($src: record, $o: option<object>) { RETURN fn::place_rhythm($o.min_visits); } COMMENT 'API wrapper: fn::place_rhythm';
-DEFINE FUNCTION OVERWRITE fn::geo_place_timeline($src: record, $o: option<object>) { RETURN fn::place_timeline($o.min_visits); } COMMENT 'API wrapper: fn::place_timeline';
+DEFINE FUNCTION OVERWRITE fn::geo_place_rhythm($src: record, $o: option<object>) { RETURN fn::place_rhythm($o.min_visits, $o.from, $o.to); } COMMENT 'API wrapper: fn::place_rhythm';
+DEFINE FUNCTION OVERWRITE fn::geo_place_timeline($src: record, $o: option<object>) { RETURN fn::place_timeline($o.min_visits, $o.from, $o.to); } COMMENT 'API wrapper: fn::place_timeline';
 
 -- 3. Gaps in the record: where she was before and after each silence of at least min_hours (default 12).
-DEFINE FUNCTION OVERWRITE fn::gaps($min_hours: option<number>, $limit: option<int>) {
+DEFINE FUNCTION OVERWRITE fn::gaps($min_hours: option<number>, $limit: option<int>, $from: option<datetime>, $to: option<datetime>) {
     LET $min_s = ($min_hours ?? 12) * 3600;
+    LET $f = $from ?? d'1970-01-01T00:00:00Z'; LET $t = $to ?? d'2100-01-01T00:00:00Z';
     LET $rows = SELECT in.end AS silent_from, out.start AS silent_to, gap_s, distance_m, same_place,
                        in.address AS before_address, in.place_name AS before_place, in.semantic AS before_type, in.map_link AS before_map_link,
                        out.address AS after_address, out.place_name AS after_place, out.semantic AS after_type, out.map_link AS after_map_link,
                        in AS before_id, out AS after_id
-                FROM followed_by WHERE gap_s >= $min_s ORDER BY gap_s DESC LIMIT $limit ?? 200;
+                FROM followed_by WHERE gap_s >= $min_s AND in.end >= $f AND in.end < $t ORDER BY gap_s DESC LIMIT $limit ?? 200;
     RETURN { rows: (SELECT fn::et(silent_from) AS silent_from_et, fn::et(silent_to) AS silent_to_et, fn::hm(gap_s) AS gap_hm, gap_s,
                            math::fixed(distance_m / 1609.344f, 1) AS moved_mi, same_place,
                            before_address, before_place, before_type, before_map_link, after_address, after_place, after_type, after_map_link, before_id, after_id
                     FROM $rows),
              by_month: (SELECT time::format(fn::local(silent_from), '%Y-%m') AS month, count() AS gaps, math::max(gap_s) AS longest_s FROM $rows GROUP BY month ORDER BY month) };
 } COMMENT 'Silences of at least min_hours (default 12) between one top-level visit and the next, longest first: the place before, the place after, how far apart they are, and gaps per month. Reads the followed_by chain';
-DEFINE FUNCTION OVERWRITE fn::geo_gaps($src: record, $o: option<object>) { RETURN fn::gaps($o.min_hours, $o.limit); } COMMENT 'API wrapper: fn::gaps';
+DEFINE FUNCTION OVERWRITE fn::geo_gaps($src: record, $o: option<object>) { RETURN fn::gaps($o.min_hours, $o.limit, $o.from, $o.to); } COMMENT 'API wrapper: fn::gaps';

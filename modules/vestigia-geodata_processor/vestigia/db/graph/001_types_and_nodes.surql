@@ -102,7 +102,7 @@ DEFINE FIELD OVERWRITE tag ON semantic_group COMPUTED record::id(id);
 
 -- ---------------------------------------------------------------- track and track_point: GPS tracks
 DEFINE TABLE OVERWRITE track SCHEMAFULL
-    COMMENT 'A Timeline path segment: a GPS track. id = [export sha, segment]. Its fixes are track_point records (track_point.track references this, so points COMPUTED <~track_point lists them)';
+    COMMENT 'A Timeline path segment: a GPS track. id = [export sha, start, segment]. Its fixes are track_point records (track_point.track references this, so points COMPUTED <~track_point lists them)';
 DEFINE FIELD OVERWRITE export      ON track TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE segment     ON track TYPE int;
 DEFINE FIELD OVERWRITE start       ON track TYPE datetime COMMENT 'Google container window start (UTC); the real span is the first and last fix';
@@ -118,7 +118,7 @@ DEFINE FIELD OVERWRITE date        ON track COMPUTED fn::date_et(derived.first_f
 DEFINE INDEX OVERWRITE track_export_start ON track FIELDS export, start;
 
 DEFINE TABLE OVERWRITE track_point SCHEMAFULL
-    COMMENT 'One GPS fix on a track (GPX trkpt). id = [export sha, segment, seq]. Edge out: ->resolved_to->address when its key was asked';
+    COMMENT 'One GPS fix on a track (GPX trkpt). id = [export sha, time, segment, seq]. Edge out: ->resolved_to->address when its key was asked';
 DEFINE FIELD OVERWRITE track   ON track_point TYPE record<track> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE seq     ON track_point TYPE int;
 DEFINE FIELD OVERWRITE time    ON track_point TYPE datetime;

@@ -112,7 +112,7 @@ export const MAP_TABLES = ["visits", "activities", "paths", "points", "events"] 
  * row's place (and a click on one of those follows it); "legs" lists the individual trips behind a trip-graph row.
  * A `hidden` tab has no button of its own: it is reached by a row click and shown while it is open. A `dual` tab belongs
  * to the two-phone logic and shows only while that switch is on. */
-export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device" | "accuracy"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean; dual?: boolean }
+export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device" | "accuracy" | "patterns"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean; dual?: boolean }
 export const GEO_TAB_SPECS = [
   { id: "map", label: "Map", render: "map" },
   { id: "visits", label: "Visits", render: "table", table: "visits", rowAction: "follow" },
@@ -122,6 +122,7 @@ export const GEO_TAB_SPECS = [
   { id: "trips", label: "Trips", render: "table", table: "trips", rowAction: "legs", note: "Each row is a route: one place to the next place visited. Uses the dates of the scope only; the other scope filters do not apply. A low % of departures is an unusual trip from that place. Time between includes any gap in the data. Click a route to list its trips." },
   { id: "legs", label: "Trips on a route", render: "table", table: "legs", rowAction: "follow", hidden: true },
   { id: "charts", label: "Charts", render: "scope-charts" },
+  { id: "patterns", label: "Patterns", render: "patterns" },
   { id: "anomalies", label: "Anomalies", render: "anomaly-charts" },
   { id: "locations", label: "All visited locations", render: "table", table: "locations", note: "Every visited location over the whole record (stored table geo_location_stats); the scope bar does not filter this table." },
   { id: "accuracy", label: "Accuracy", render: "accuracy" },

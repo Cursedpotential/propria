@@ -227,3 +227,22 @@
 .pw-geo-acc-hit { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0; }
 .pw-geo-acc-visits { max-height: 140px; overflow: auto; }
 @media (max-width: 1000px) { .pw-geo-acc-split { grid-template-columns: minmax(0, 1fr); } .pw-geo-acc-list { max-height: 50vh; } .pw-geo-acc-keys { display: none; } }
+
+/* Patterns tab (Claude Code · Opus 5.5 · 2026-11-11) */
+.pw-geo-pat-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.pw-geo-pat-bar label { display: inline-flex; align-items: center; gap: 6px; color: var(--pw-color-text-secondary); font-size: 12px; }
+.pw-geo-pat-bar input { width: 64px; height: 28px; padding: 0 6px; border: 1px solid var(--pw-color-border-control); border-radius: 6px; background: var(--pw-color-surface); color: var(--pw-color-text-primary); }
+.pw-geo-pat-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pw-geo-pat-table th { position: sticky; top: 0; padding: 5px 6px; background: var(--pw-color-surface-raised); color: var(--pw-color-text-muted); text-align: left; font-weight: 600; text-transform: capitalize; }
+.pw-geo-pat-table td { max-width: 320px; padding: 4px 6px; overflow: hidden; border-top: 1px solid var(--pw-color-border-subtle); color: var(--pw-color-text-secondary); white-space: nowrap; text-overflow: ellipsis; }
+.pw-geo-pat-table td.pw-num { font-variant-numeric: tabular-nums; }
+.pw-geo-pat-table em { color: var(--pw-color-text-muted); font-style: normal; }
+.pw-geo-pat-table a { color: var(--pw-color-accent); }
+.pw-geo-pat-cell { width: 34px; text-align: center; color: var(--pw-color-text-primary) !important; }
+.pw-geo-pat-meter { display: inline-block; width: 70px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); vertical-align: middle; }
+.pw-geo-pat-meter > span { display: block; height: 100%; border-radius: 4px; background: #58D7AF; }
+.pw-geo-pat-click { cursor: pointer; }
+.pw-geo-pat-click:hover td { background: var(--pw-color-surface-hover); }
+.pw-geo-pat-scroll { max-height: 420px; overflow: auto; }
+.pw-geo-pat-month { display: grid; gap: 4px; margin-top: 6px; padding: 8px; border: 1px solid var(--pw-color-border-subtle); border-radius: 6px; font-size: 12px; color: var(--pw-color-text-secondary); }
+.pw-geo-pat-month span { color: var(--pw-color-text-muted); font-weight: 600; }

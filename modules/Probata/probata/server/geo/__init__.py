@@ -428,6 +428,41 @@ def register_geo(app: FastAPI) -> None:
             database=graph_database(),
         )
 
+    @app.post("/api/geo/patterns/{name}", tags=["geo"])
+    async def patterns(name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
+        """One pattern report over the geo graph, optionally bounded by dates.
+
+        name: 'rhythm' (per address: visits, first and last visit, calendar weeks present out of weeks spanned, weekday
+        and time-of-day mix), 'timeline' (first and last seen per address; addresses new and ended per month), or 'gaps'
+        (silences of at least min_hours, default 12, with the place before and after and the distance moved). Body:
+        from / to (UTC ISO datetimes, optional), min_visits (default 3), min_hours, limit. Reads the geo graph database.
+        Pick this for the Patterns tab; the scope query serves the Visits, Charts and Map tabs.
+        """
+        bounds = {
+            "f": plain(datetime.fromisoformat(str(options["from"]).replace("Z", "+00:00")))
+            if options.get("from")
+            else None,
+            "t": plain(datetime.fromisoformat(str(options["to"]).replace("Z", "+00:00")))
+            if options.get("to")
+            else None,
+        }
+        if name == "rhythm":
+            sql, params = (
+                "RETURN fn::place_rhythm($m, IF $f THEN <datetime> $f END, IF $t THEN <datetime> $t END);",
+                {"m": max(1, int(options.get("min_visits", 3)))},
+            )
+        elif name == "timeline":
+            sql, params = (
+                "RETURN fn::place_timeline($m, IF $f THEN <datetime> $f END, IF $t THEN <datetime> $t END);",
+                {"m": max(1, int(options.get("min_visits", 3)))},
+            )
+        elif name == "gaps":
+            sql = "RETURN fn::gaps($h, $l, IF $f THEN <datetime> $f END, IF $t THEN <datetime> $t END);"
+            params = {"h": max(1.0, float(options.get("min_hours", 12))), "l": bounded(int(options.get("limit", 500)))}
+        else:
+            raise HTTPException(404, f"unknown pattern {name!r}; known: gaps, rhythm, timeline")
+        return await call(sql, {**params, **bounds}, database=graph_database())
+
     @app.post("/api/geo/sources/{sha}/read/{name}", tags=["geo"])
     async def read(sha: str, name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
         """Call one stored read function by name with any options: trips (the place -> place trip graph), trip-legs

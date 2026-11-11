@@ -26,9 +26,9 @@ DEFINE FIELD OVERWRITE note       ON lived_at TYPE option<string>;
 DEFINE FIELD OVERWRITE source     ON lived_at TYPE provenance;
 DEFINE INDEX OVERWRITE lived_at_dates ON lived_at FIELDS in, from, to;
 
--- person ->visited-> location { start, end, ... }   one edge per Timeline visit segment; id = [export sha, segment]
+-- person ->visited-> location { start, end, ... }   one edge per Timeline visit segment; id = [export sha, start, segment]
 DEFINE TABLE OVERWRITE visited TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL
-    COMMENT 'One Timeline visit: the person stayed at the location from start to end. id = visited:[export sha, segment]. Google fields kept as exported; derived{} rebuilt by function. Edges: visited->followed_by->visited, visited->flagged->review_flag';
+    COMMENT 'One Timeline visit: the person stayed at the location from start to end. id = visited:[export sha, start, segment] (time second, so a window is a record range). Google fields kept as exported; derived{} rebuilt by function. Edges: visited->followed_by->visited, visited->flagged->review_flag';
 DEFINE FIELD OVERWRITE export            ON visited TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE segment           ON visited TYPE int;
 DEFINE FIELD OVERWRITE start             ON visited TYPE datetime;
@@ -63,8 +63,8 @@ DEFINE INDEX OVERWRITE visited_start   ON visited FIELDS in, start;
 DEFINE INDEX OVERWRITE visited_place   ON visited FIELDS out, start;
 DEFINE INDEX OVERWRITE visited_export  ON visited FIELDS export, segment UNIQUE;
 
--- person ->driving_to | walking_to | cycling_to | travelled_to-> location { from, start, end, ... }  one edge per trip; id = [export sha, segment]
-DEFINE TABLE OVERWRITE driving_to   TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip by car (IN_PASSENGER_VEHICLE). id = [export sha, segment]; from = the location it left';
+-- person ->driving_to | walking_to | cycling_to | travelled_to-> location { from, start, end, ... }  one edge per trip; id = [export sha, start, segment]
+DEFINE TABLE OVERWRITE driving_to   TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip by car (IN_PASSENGER_VEHICLE). id = [export sha, start, segment]; from = the location it left';
 DEFINE TABLE OVERWRITE walking_to   TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip on foot (WALKING)';
 DEFINE TABLE OVERWRITE cycling_to   TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip by bicycle (CYCLING)';
 DEFINE TABLE OVERWRITE travelled_to TYPE RELATION FROM person TO location ENFORCED SCHEMAFULL COMMENT 'A trip of unknown mode (UNKNOWN_ACTIVITY_TYPE) or a timelineMemory trip';
@@ -106,6 +106,17 @@ DEFINE FIELD OVERWRITE distance_mi ON cycling_to COMPUTED IF distance_m != NONE 
 DEFINE FIELD OVERWRITE start_address ON cycling_to COMPUTED from.labels.address; DEFINE FIELD OVERWRITE start_place_name ON cycling_to COMPUTED from.labels.place_name; DEFINE FIELD OVERWRITE start_map_link ON cycling_to COMPUTED fn::map_link(from_point ?? from.point);
 DEFINE FIELD OVERWRITE end_address ON cycling_to COMPUTED out.labels.address; DEFINE FIELD OVERWRITE end_place_name ON cycling_to COMPUTED out.labels.place_name; DEFINE FIELD OVERWRITE end_map_link ON cycling_to COMPUTED fn::map_link(to_point ?? out.point);
 DEFINE FIELD OVERWRITE derived     ON cycling_to   TYPE option<object> FLEXIBLE;  DEFINE FIELD OVERWRITE derived ON travelled_to TYPE option<object> FLEXIBLE;
+-- the same display fields on walking and unknown-mode trips (they were missing: those trips read as blanks)
+DEFINE FIELD OVERWRITE start_et ON walking_to COMPUTED fn::et(start); DEFINE FIELD OVERWRITE end_et ON walking_to COMPUTED fn::et(end); DEFINE FIELD OVERWRITE date ON walking_to COMPUTED fn::date_et(start);
+DEFINE FIELD OVERWRITE duration_s ON walking_to COMPUTED time::unix(end) - time::unix(start); DEFINE FIELD OVERWRITE duration_hm ON walking_to COMPUTED fn::hm(time::unix(end) - time::unix(start));
+DEFINE FIELD OVERWRITE distance_mi ON walking_to COMPUTED IF distance_m != NONE THEN math::fixed(distance_m / 1609.344f, 1) ELSE NONE END;
+DEFINE FIELD OVERWRITE start_address ON walking_to COMPUTED from.labels.address; DEFINE FIELD OVERWRITE start_place_name ON walking_to COMPUTED from.labels.place_name; DEFINE FIELD OVERWRITE start_map_link ON walking_to COMPUTED fn::map_link(from_point ?? from.point);
+DEFINE FIELD OVERWRITE end_address ON walking_to COMPUTED out.labels.address; DEFINE FIELD OVERWRITE end_place_name ON walking_to COMPUTED out.labels.place_name; DEFINE FIELD OVERWRITE end_map_link ON walking_to COMPUTED fn::map_link(to_point ?? out.point);
+DEFINE FIELD OVERWRITE start_et ON travelled_to COMPUTED fn::et(start); DEFINE FIELD OVERWRITE end_et ON travelled_to COMPUTED fn::et(end); DEFINE FIELD OVERWRITE date ON travelled_to COMPUTED fn::date_et(start);
+DEFINE FIELD OVERWRITE duration_s ON travelled_to COMPUTED time::unix(end) - time::unix(start); DEFINE FIELD OVERWRITE duration_hm ON travelled_to COMPUTED fn::hm(time::unix(end) - time::unix(start));
+DEFINE FIELD OVERWRITE distance_mi ON travelled_to COMPUTED IF distance_m != NONE THEN math::fixed(distance_m / 1609.344f, 1) ELSE NONE END;
+DEFINE FIELD OVERWRITE start_address ON travelled_to COMPUTED from.labels.address; DEFINE FIELD OVERWRITE start_place_name ON travelled_to COMPUTED from.labels.place_name; DEFINE FIELD OVERWRITE start_map_link ON travelled_to COMPUTED fn::map_link(from_point ?? from.point);
+DEFINE FIELD OVERWRITE end_address ON travelled_to COMPUTED out.labels.address; DEFINE FIELD OVERWRITE end_place_name ON travelled_to COMPUTED out.labels.place_name; DEFINE FIELD OVERWRITE end_map_link ON travelled_to COMPUTED fn::map_link(to_point ?? out.point);
 DEFINE INDEX OVERWRITE driving_to_start   ON driving_to   FIELDS in, start;
 DEFINE INDEX OVERWRITE walking_to_start   ON walking_to   FIELDS in, start;
 DEFINE INDEX OVERWRITE cycling_to_start   ON cycling_to   FIELDS in, start;
