@@ -589,6 +589,15 @@ Owner, 10:29: "every process we do will be wrapped with temporal in the end." Th
 
 **Owner decisions needed** (defaults are mine)
 
+**Status 2026-11-11 (Claude Code · Opus 5.5, from the owner's rulings in `CHAT-CONTEXT.md`):**
+- O1 — decided: a clean namespace of its own, `brain` (owner 11:07); neither `propria` nor `probata`. Old `analysis.brain_*` dropped once `brain` is up.
+- O2 — done (b): `person`, `organization`, `event`, `document`, `account` added (migration 0174, commit `3a9e23c18`).
+- O3 — (a) extend `ai_chat` to extract every personal recollection and event (owner 11:07/11:09); the v0.2 draft goes to the owner before install.
+- O4 — done (a): LiteLLM `default` route in the launcher (commit `3a9e23c18`); the strict-JSON probe is part of Step 9 verification.
+- O5 — open; recollection-to-message matching is out of the first MVP.
+- O6 — superseded by the stage model (owner 13:47): candidates commit as context; owner approval promotes context → analysis (a separate, filtered copy) → evidence.
+- O7 — document route for the first batch (recommended default, owner did not override); measured in the pilot.
+
 | # | Decision | Options | My default |
 |---|---|---|---|
 | O1 | Namespace for the Brain | (a) `propria`, per the 11-09 layout; (b) `probata`, per the queued refactor, which puts namespace OWNER users beside the Docstore | (a), unless the refactor note supersedes the layout ruling |

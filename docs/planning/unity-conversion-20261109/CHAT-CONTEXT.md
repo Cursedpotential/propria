@@ -82,6 +82,33 @@
   the store directly, linked to its package and container; SurrealFS overlays the containers as
   `/containers/<ctr_id>/<package>/…`; file bytes in B2 under `propria-containers/<ctr_id>/`; Unity
   indexes the B2 volumes. Old vault and `consignatio/casevault` are source material only.
+- **Agent endpoint + GUI, OpenAPI-first** (owner, 13:38): Brain and Container Studio processing each
+  expose an agent-to-agent API described by OpenAPI specs, registered in ContextForge to serve as MCP
+  (where the agent endpoint lives); the same API backs the GUI. Bar for today: a functional MVP that
+  begins processing context; every step validated, nothing skipped, the whole re-evaluated before
+  anything is called done.
+- **The Brain stores; the cards read** (owner, 13:40-13:45). Each domain pack can fill its own card;
+  Brain processing fills Claims & Knowledge, the Context workbench, the Knowledge workbench and the
+  Timeline. Cards mostly display Brain data; interactive actions call the Brain. The Timeline is a
+  time-scale display of Brain-processed events, with a **basic approval step** so the owner controls
+  what goes on it.
+- **Three stages, each step an owner approval** (owner, 13:47): (1) **Ingest → Context**: everything
+  goes in, no gate. (2) Owner approves → **Analysis**: where agents cross-reference, the knowledge graph
+  is built, timelines and all analysis work happen. (3) Owner approves again → **Evidence**: promotion
+  into the separate evidence database. The timeline approval above is this context → analysis
+  promotion; the Knowledge Processing card's Proposed/Completed view, expanded, is the review of
+  context items awaiting promotion against those already in analysis.
+- **Analysis is a separate, filtered copy with full graph capabilities** (owner, 13:49): approval
+  copies the item (and what it links to) into an analysis store holding only what was approved;
+  full graph work happens there, filtered so it never receives everything pushed through the system.
+  Context is where the owner sorts out what is potentially relevant.
+- **The Brain is the context-stage engine** (owner, 13:51): it searches, parses, relates and sorts
+  everything, separates it into the proper stores, and proposes what is relevant so the owner can
+  approve it into analysis. Analysis may run different agents, likely more hand-rolled, so the
+  analysis store need not be a Brain tenant. (A second Brain tenant for analysis remains an option,
+  Claude's proposal, not a requirement.) Evidence is a further copy on the second approval.
+  Brain processing also builds out the **Knowledge Graph** shown in the Workbench's Graph tab
+  (owner, 13:46): the Brain's entities (nodes) and relation edges, each traceable to its source turns.
 - **Old Brain databases** (`analysis.brain_system`, `analysis.brain_tenant_propria`, users
   `brain_deployer`/`brain_caller` in `analysis`): nothing to carry over (only migration bookkeeping,
   in the 2026-11-11 B2 export); dropped once the `brain` namespace is up (owner, 13:29).

@@ -105,7 +105,7 @@ Each one function, checked live before the next **[proposal]**:
 | Doc-4 | reads switch (`container_view`, `list_packages`, roster) | UI reads documents; revisions/placement untouched |
 | Doc-5 | membership commit links revisions to documents | History pinned to the new shape |
 | Doc-6 | retire the old rows | Only after 1–5 verified; quarantined export first |
-| Doc-7 | SurrealFS projection (§5 A) | If Matt picks A |
+| Doc-7 | SurrealFS projection (§5 A) | In scope: Matt chose A, 2026-11-11 11:24 |
 
 ## 7. Who sees what
 
@@ -120,7 +120,8 @@ Each one function, checked live before the next **[proposal]**:
 ## 8. Open for Matt
 
 1. ~~**Order.**~~ **Decided (Matt, 2026-11-10 08:37: "Search first, then this")**: Find-1..7 first; Doc-1..7 after.
-2. **Colocation** (§3-8): move the Studio workspace into `propria.platform` so index+platform share a namespace?
-3. **SurrealFS** §5: A (projection) or B (skip for now)?
+2. **Colocation** (§3-8): move the Studio workspace into `propria.platform` so index+platform share a namespace? **[open]**
+3. **SurrealFS** §5 — **decided A, projection (Matt, 2026-11-11 11:24):** "containers will be doc stores in surreal with nested packages exposed both through the db and surrealfs." Doc-7 is in scope (CHAT-INFRA plan Step 6b).
+6. **Nesting shape — decided C (Matt, 2026-11-11 13:11):** packages stay their own records (the Doc-1 `package` table with the `container` REFERENCE), read back nested through the container; one store, each container a top-level document; everything created or extracted links to its package and container. **Tags — decided B (10:58):** `tag` nodes with `tagged` RELATION edges carrying `source`/`at`, created at container creation (live in `container_studio.workspace`, verified 2026-11-11).
 4. **Embedded desktop engine**: tests/desktop pin `surrealdb==3.0.0b10`; REFERENCE/COMPUTED there is **[open — not yet probed]**. Live 3.3.4 is proven.
 5. Replacement names for the retired `unit_id` field (no terms named yet **[ruling 11-09 12:15]**).
