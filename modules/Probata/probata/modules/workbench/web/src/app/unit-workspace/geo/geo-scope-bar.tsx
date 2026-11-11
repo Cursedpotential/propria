@@ -22,6 +22,8 @@ const pad = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 type Period = "day" | "week" | "month" | "quarter" | "year";
 const PERIODS: Array<[Period, string]> = [["day", "One day"], ["week", "One week"], ["month", "One month"], ["quarter", "3 months"], ["year", "One year"]];
+/** The chart unit that suits each window (owner 2026-11-11 "FIX IT": a week charted by day, not one monthly bar). */
+const CHART_FOR: Record<Period, ScopeState["bucket"]> = { day: "day", week: "day", month: "day", quarter: "week", year: "month" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -92,7 +94,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
   const [unit, setUnit] = useState<Period>("month");
   const [miles, setMiles] = useState(0.5);
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
-  const goTo = (start: string, u: Period) => { const end = periodEnd(start, u); setNow({ start: start < firstDay ? firstDay : start, end: end > lastDay ? lastDay : end }); };
+  const goTo = (start: string, u: Period) => { const end = periodEnd(start, u); setNow({ start: start < firstDay ? firstDay : start, end: end > lastDay ? lastDay : end, bucket: CHART_FOR[u] }); };
   // On a single period the arrows move to its neighbours; on any other window (the whole record, a custom range) ▶ first
   // lands on the period that holds the From date and ◀ on the one before it, and the label says so.
   const here = periodStart(applied.start, unit);
@@ -116,7 +118,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
     <div className="pw-geo-scope-fields">
       <Hint text="First day of the window (Eastern). Changes apply at once."><label className="pw-geo-field"><input type="date" aria-label="From date" value={applied.start} min={firstDay} max={lastDay} onChange={e => e.target.value && setNow({ start: e.target.value })} /></label></Hint>
       <Hint text="Last day of the window (Eastern). Changes apply at once."><label className="pw-geo-field"><input type="date" aria-label="To date" value={applied.end} min={firstDay} max={lastDay} onChange={e => e.target.value && setNow({ end: e.target.value })} /></label></Hint>
-      <Hint text="Jump to one calendar year."><label className="pw-geo-field"><select aria-label="Year" value="" onChange={e => { const y = e.target.value; if (y) setNow({ start: `${y}-01-01` < firstDay ? firstDay : `${y}-01-01`, end: `${y}-12-31` > lastDay ? lastDay : `${y}-12-31` }); }}>
+      <Hint text="Jump to one calendar year."><label className="pw-geo-field"><select aria-label="Year" value="" onChange={e => { const y = e.target.value; if (y) setNow({ start: `${y}-01-01` < firstDay ? firstDay : `${y}-01-01`, end: `${y}-12-31` > lastDay ? lastDay : `${y}-12-31`, bucket: "month" }); }}>
         <option value="">Year…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label></Hint>
       <div className="pw-geo-period" role="group" aria-label="Step through the record">
         <Hint text="Window size for the arrows. Picking one shows the whole day, week, month, quarter or year that holds the From date."><select aria-label="Period" value={unit} onChange={e => { const u = e.target.value as Period; setUnit(u); goTo(periodStart(applied.start, u), u); }}>
@@ -143,8 +145,8 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
       <div className="pw-geo-scope-group">
         <span className="pw-geo-scope-label">Time</span>
         <div className="pw-geo-scope-row">
-          <Hint text="Every day the export covers (applies at once)."><button type="button" className="pw-button" onClick={() => setNow({ start: firstDay, end: lastDay })}>Whole record</button></Hint>
-          <Hint text="How the charts group the window: one bar per day, week, month, quarter or year (applies at once)."><label>Chart by <select value={applied.bucket} onChange={e => setNow({ bucket: e.target.value as ScopeState["bucket"] })}>
+          <Hint text="Every day the export covers (applies at once)."><button type="button" className="pw-button" onClick={() => setNow({ start: firstDay, end: lastDay, bucket: "month" })}>Whole record</button></Hint>
+          <Hint text="How the charts group the window. It follows the period you step through (a week or month by day, 3 months by week, a year by month); change it here to override."><label>Chart by <select value={applied.bucket} onChange={e => setNow({ bucket: e.target.value as ScopeState["bucket"] })}>
             <option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="quarter">3 months</option><option value="year">year</option></select></label></Hint>
         </div>
       </div>
