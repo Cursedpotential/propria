@@ -12,6 +12,7 @@ import json
 from functools import wraps
 from urllib.parse import unquote
 
+from . import documents as docs
 from .workspace import digest_id, utcnow
 
 CONTRACT = "container-studio.membership/v1"
@@ -170,6 +171,10 @@ Effects: metadata only; the basis never automatically adopts its files.
             targets.append(("cs_meta", digest_id(SUMMARY_KIND, rev_id, header["digest"])))
         for table, key in targets:
             self.ws._query("DELETE $record;", {"record": self.ws._rid(table, key)})
+        if self.ws.documents_ready:
+            # Doc-5: the container document goes too (a first-revision container has no package documents).
+            self.ws._query("DELETE $record;", {"record": self.ws._doc_rid("container", cid)})
+            targets.append(("container", cid))
         return [f"{table}:{key}" for table, key in targets]
 
     def snapshot(self, container_id: str, revision: int | None = None) -> tuple[dict, list, dict]:
@@ -411,7 +416,11 @@ Effects: associations and ownership only; source bytes and old snapshots stay in
 
 Inputs are fully resolved snapshots. Preparing rows are invisible; retries reconcile
 their exact digest. Cross-process conflicts cannot expose a partial membership head.
+When the workspace's documents are ready (hosted), the same transaction also writes the
+container documents, the package documents (owner link, revision; processing fields
+untouched) and ``package_refs`` record links on each committed revision header (Doc-5).
 """
+        documents = bool(getattr(self.ws, "documents_ready", False))
         prepared, result_heads = [], []
         for head, entries, packages in changes:
             cid, previous = head["container_id"], head["membership_revision"]
@@ -453,9 +462,16 @@ their exact digest. Cross-process conflicts cannot expose a partial membership h
             header = staged | {"unit_id": rev_id, "entry_revision_id": candidate_id, "state": "committed",
                                "parent_revision_id": head.get("membership_revision_id"), "committed_at": utcnow()}
             updated = head | {"membership_revision": revision, "membership_revision_id": rev_id}
-            prepared.append({"head_id": self.ws._rid("cs_container", cid), "expected": previous,
-                             "header_id": self.ws._rid("cs_membership_revision", rev_id), "header": header,
-                             "head": updated})
+            change = {"head_id": self.ws._rid("cs_container", cid), "expected": previous,
+                      "header_id": self.ws._rid("cs_membership_revision", rev_id), "header": header,
+                      "head": updated}
+            if documents:
+                # Doc-5: the committed revision links to the package documents it holds, and the container document
+                # is written in the same transaction as its cs_container head.
+                header["package_refs"] = [self.ws._doc_rid("package", pid) for pid in sorted(packages)]
+                change.update(doc_id=self.ws._doc_rid("container", cid),
+                              doc=docs.container_document(json.loads(json.dumps(updated, default=str))))
+            prepared.append(change)
             result_heads.append({"container_id": cid, "membership_revision": revision,
                                  "membership_revision_id": rev_id,
                                  "parent_revision_id": head.get("membership_revision_id") or "",
@@ -466,18 +482,29 @@ their exact digest. Cross-process conflicts cannot expose a partial membership h
                                    "source_files_modified": False, "projection": {"state": "not_requested"}}
         owner_rows = []
         for old, owner, revision in owners:
-            document = {key: value for key, value in old.items() if key != "_new"}
+            document = {key: value for key, value in docs.cs_row(old).items() if key != "_new"}
             if owner:
                 document["accepted_revision_id"] = next(
                     item["header"]["unit_id"] for item in prepared if item["head"]["container_id"] == owner)
-            owner_rows.append({"rid": self.ws._rid("cs_package", old["unit_id"]),
-                               "new": old.get("_new", False),
-                               "expected_owner": old.get("owner_container_id") or "",
-                               "expected_revision": old.get("package_revision", 0),
-                               "expected_payload": old["payload"],
-                               "doc": document | {"owner_container_id": owner, "package_revision": revision}})
+            owner_row = {"rid": self.ws._rid("cs_package", old["unit_id"]),
+                         "new": old.get("_new", False),
+                         "expected_owner": old.get("owner_container_id") or "",
+                         "expected_revision": old.get("package_revision", 0),
+                         "expected_payload": old["payload"],
+                         "doc": document | {"owner_container_id": owner, "package_revision": revision}}
+            if documents:
+                owner_row.update(doc_rid=self.ws._doc_rid("package", old["unit_id"]),
+                                 pkg=docs.package_document(json.loads(json.dumps(owner_row["doc"], default=str)),
+                                                           self.ws._record_factory))
+            owner_rows.append(owner_row)
         audit = {"unit_id": receipt_id, "kind": "membership_command", "fingerprint": request_digest,
                  "actor": actor, "at": utcnow(), "result": result}
+        container_doc = package_doc = ""
+        if documents:
+            container_doc = (" UPSERT $change.doc_id SET "
+                             + self.ws._set_clause(docs.CONTAINER_FIELDS, "$change.doc") + ";")
+            package_doc = (" UPSERT $owner.doc_rid SET "
+                           + self.ws._set_clause(docs.PACKAGE_FIELDS, "$owner.pkg") + ";")
         try:
             self.ws._query("""BEGIN TRANSACTION;
                 IF (SELECT * FROM ONLY $receipt) != NONE { THROW 'membership_command_exists'; };
@@ -485,7 +512,7 @@ their exact digest. Cross-process conflicts cannot expose a partial membership h
                     LET $old = SELECT * FROM ONLY $change.head_id;
                     IF ($old.membership_revision ?? 0) != $change.expected { THROW 'stale_membership_revision'; };
                     CREATE $change.header_id CONTENT $change.header;
-                    UPSERT $change.head_id CONTENT $change.head;
+                    UPSERT $change.head_id CONTENT $change.head;""" + container_doc + """
                 };
                 FOR $owner IN $owners {
                     LET $old = SELECT * FROM ONLY $owner.rid;
@@ -496,7 +523,7 @@ their exact digest. Cross-process conflicts cannot expose a partial membership h
                            ($old.package_revision ?? 0) != $owner.expected_revision { THROW 'package_owner_changed'; };
                         IF $old.payload != $owner.expected_payload { THROW 'stale_membership_proposal'; };
                     };
-                    UPSERT $owner.rid CONTENT $owner.doc;
+                    UPSERT $owner.rid CONTENT $owner.doc;""" + package_doc + """
                 };
                 CREATE $receipt CONTENT $audit;
                 COMMIT TRANSACTION;""", {"changes": prepared, "owners": owner_rows,

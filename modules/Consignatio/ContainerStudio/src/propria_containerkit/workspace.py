@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlsplit
 
+from . import documents as docs
 from .models import DiscoveryReport
 from .manifest import validate_report
 from .sessions import DatastoreBusy, ReentrantReadWriteLock, SessionLease, SessionManager, SessionUnavailable
@@ -56,7 +57,46 @@ DOCUMENT_DDL = (
     "DEFINE TABLE IF NOT EXISTS tagged SCHEMAFULL TYPE RELATION FROM container | package TO tag;",
     "DEFINE FIELD OVERWRITE source ON tagged TYPE string;",
     "DEFINE FIELD OVERWRITE at ON tagged TYPE datetime DEFAULT time::now();",
+    # Doc-2 (Claude Code · Opus 5.5 · 2026-11-11): the fields today's cs_container / cs_package rows carry, so the
+    # documents hold everything the readers use (documents.py maps rows both ways). option<...> takes NONE, never
+    # NULL, so the writers drop None values. payload/identity-like objects are FLEXIBLE: their keys vary by detector.
+    "DEFINE FIELD OVERWRITE provider ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE record_kind ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE confidence ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE export_key ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE account_id ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE source_label ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE indexed_at ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE member_count ON container TYPE option<int>;",
+    "DEFINE FIELD OVERWRITE membership_revision ON container TYPE option<int>;",
+    "DEFINE FIELD OVERWRITE membership_revision_id ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE basis_enumeration_id ON container TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE payload ON container TYPE option<object> FLEXIBLE;",
+    "DEFINE FIELD OVERWRITE kind ON package TYPE string;",
+    "DEFINE FIELD OVERWRITE group_key ON package TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE representation ON package TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE confidence ON package TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE selection ON package TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE member_count ON package TYPE option<int>;",
+    "DEFINE FIELD OVERWRITE message_count ON package TYPE option<number>;",
+    "DEFINE FIELD OVERWRITE indexed_at ON package TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE payload ON package TYPE object FLEXIBLE DEFAULT {};",
+    "DEFINE FIELD OVERWRITE manifest_json ON package TYPE option<object> FLEXIBLE;",
+    "DEFINE FIELD OVERWRITE manifest_yaml ON package TYPE option<string>;",
+    "DEFINE FIELD OVERWRITE owner ON package TYPE option<record<container>>;",
+    "DEFINE FIELD OVERWRITE package_revision ON package TYPE option<int>;",
+    "DEFINE FIELD OVERWRITE accepted_revision_id ON package TYPE option<string>;",
+    # Processing state on the package itself (owner 2026-11-11 10:17: the stamp is a field on the row, no cursor).
+    # Container Studio never writes these three; processing does.
+    "DEFINE FIELD OVERWRITE extract_scope ON package TYPE option<object> FLEXIBLE;",
+    "DEFINE FIELD OVERWRITE brain_processed_at ON package TYPE option<datetime>;",
+    "DEFINE FIELD OVERWRITE brain_document_ids ON package TYPE array<string> DEFAULT [];",
+    "DEFINE INDEX IF NOT EXISTS package_container ON package FIELDS container;",
+    "DEFINE INDEX IF NOT EXISTS package_kind ON package FIELDS kind;",
+    "DEFINE INDEX IF NOT EXISTS container_record_kind ON container FIELDS record_kind;",
 )
+DOC_TABLES = ("container", "package", "tag", "tagged")
+DOCUMENT_MIGRATION_KEY = "document_migration"
 _ID = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -265,6 +305,11 @@ class SurrealWorkspace:
         self._connected = False
         self._engine_version: str | None = None
         self._lifecycle = "closed"
+        # Document model (Doc-2..Doc-5). ``documents``: the container/package tables are defined here, so every write
+        # also writes the documents. ``documents_ready``: the one-time copy (migrate_rows) has run, so reads use them.
+        self.documents = False
+        self.documents_ready = False
+        self.document_error: str | None = None
         self._manager: SessionManager | None = None
         self._lease: SessionLease | None = None
         # Only used when a client is injected without a managed session (tests,
@@ -393,6 +438,9 @@ class SurrealWorkspace:
             self._write("cs_meta", "schema", {"schema_version": SCHEMA_VERSION, "unit_contract": UNIT_CONTRACT})
             self._connected = True
             self._lifecycle = "ready"
+            if self.config.mode == "hosted":
+                self.documents = True
+                self._ensure_documents()
         except Exception as exc:
             self._lifecycle = "failed"
             if self._lease is not None:
@@ -461,7 +509,8 @@ class SurrealWorkspace:
                 "embedded_process_lock": bool(owner is not None and owner.held),
                 "sdk_isolated_sessions_available": websocket,
                 "application_uses_isolated_sessions": bool(websocket and self._lease is not None),
-                "automatic_write_replay": False}
+                "automatic_write_replay": False,
+                "documents": {"written": self.documents, "read": self.documents_ready, "error": self.document_error}}
 
     @staticmethod
     def _execute_write(result: Any) -> Any:
@@ -564,6 +613,194 @@ class SurrealWorkspace:
         """
         for statement in DOCUMENT_DDL:
             self._query(statement)
+
+    def _doc_rid(self, table: str, key: str) -> Any:
+        """A typed record ID in one of the document tables (DOC_TABLES); any other table is refused."""
+        if table not in DOC_TABLES:
+            raise ValueError("Invalid document table")
+        return self._record_factory(table, key)
+
+    def _ensure_documents(self) -> None:
+        """Switch reads to the documents once they hold every row; copy the rows the first time.
+
+        Inputs: none (connected hosted workspace). Output: none. Effects: when ``cs_meta:document_migration`` is
+        absent, runs ``migrate_rows`` (which writes it). Sets ``documents_ready``. Never raises: a failure is kept in
+        ``document_error`` (shown by ``runtime_status``) and the reads stay on the ``cs_*`` tables, so Container
+        Studio keeps working while the cause is fixed.
+        """
+        try:
+            counts = self.document_counts()
+            if self._read("cs_meta", DOCUMENT_MIGRATION_KEY) is None or not counts.get("equal"):
+                self.migrate_rows()
+                counts = self.document_counts()
+            if not counts.get("equal"):
+                raise WorkspaceUnavailable(f"Document counts differ from the cs_* tables after migrate_rows: {counts}")
+            self.documents_ready, self.document_error = True, None
+        except Exception as exc:  # reported, never hidden: runtime_status()["documents"]["error"]
+            self.documents_ready, self.document_error = False, f"{type(exc).__name__}: {exc}"
+
+    @reads
+    def document_counts(self) -> dict:
+        """Count containers and packages in the old tables and in the documents; ``equal`` when both pairs match.
+
+        Output: ``{cs_container, container, cs_package, package, equal}``; ``equal`` is False when the engine's
+        answer is not a count (never assumed). Read-only. Reads switch to the documents only while ``equal``.
+        """
+        result = self._query("RETURN {cs_container: count(SELECT VALUE id FROM cs_container), "
+                             "container: count(SELECT VALUE id FROM container), "
+                             "cs_package: count(SELECT VALUE id FROM cs_package), "
+                             "package: count(SELECT VALUE id FROM package)};")
+        if not isinstance(result, dict) or not all(isinstance(result.get(k), int) for k in
+                                                   ("cs_container", "container", "cs_package", "package")):
+            return {"equal": False, "answer": result}
+        return {**result, "equal": result["cs_container"] == result["container"]
+                and result["cs_package"] == result["package"]}
+
+    @staticmethod
+    def _set_clause(fields: tuple[str, ...], var: str) -> str:
+        """``f = <var>.f, ...`` for constant field names; a field the value lacks is set to NONE (absent)."""
+        return ", ".join(f"{name} = {var}.{name}" for name in fields)
+
+    @staticmethod
+    def _chunks(items: list, *, count: int, size: int = 4_000_000) -> list[list]:
+        """Split items into chunks of at most ``count`` items and about ``size`` bytes of JSON each."""
+        out, chunk, used = [], [], 0
+        for item in items:
+            weight = len(json.dumps(item, default=str))
+            if chunk and (len(chunk) >= count or used + weight > size):
+                out.append(chunk)
+                chunk, used = [], 0
+            chunk.append(item)
+            used += weight
+        if chunk:
+            out.append(chunk)
+        return out
+
+    @writes
+    def migrate_rows(self, *, page: int = 200) -> dict:
+        """Doc-2: copy every ``cs_container`` row into ``container`` and every ``cs_package`` row into ``package``.
+
+        Inputs: page size for reading the old tables. Output: ``{containers: {rows, inserted}, packages: {rows,
+        inserted}, tagged, at}``. Effects: ``INSERT IGNORE`` of one document per row, keyed by the row's own ID
+        (``container:<ctr_id>``, ``package:<pkg_id>``), so a re-run inserts nothing and never overwrites a document
+        (or a processing stamp on it); tags and ``tagged`` edges (source ``migration``) for each document; records
+        the result in ``cs_meta:document_migration``. The ``cs_*`` tables are only read. Containers go first, because
+        a package must point at an existing container. Hosted workspaces only (the document tables need REFERENCE
+        and COMPUTED fields). Pick it once per database; ``connect`` runs it when the record is absent.
+        """
+        if not self.documents:
+            raise WorkspaceUnavailable("The document tables are defined on hosted workspaces only")
+        result = {"containers": {"rows": 0, "inserted": 0}, "packages": {"rows": 0, "inserted": 0}, "tagged": 0}
+        for table, target, size in (("cs_container", "container", page), ("cs_package", "package", max(1, page // 4))):
+            after = ""
+            counts = result["containers" if target == "container" else "packages"]
+            while True:
+                rows = [self._strip(r) for r in self._query(
+                    f"SELECT * FROM {table} WHERE unit_id > $after ORDER BY unit_id LIMIT $limit;",
+                    {"after": after, "limit": size})]
+                if not rows:
+                    break
+                after = rows[-1]["unit_id"]
+                counts["rows"] += len(rows)
+                build = (docs.container_document if target == "container"
+                         else lambda r: docs.package_document(r, self._record_factory))
+                items = [{"id": self._doc_rid(target, r["unit_id"]), **build(r)} for r in rows]
+                for chunk in self._chunks(items, count=size):
+                    inserted = self._query(f"INSERT IGNORE INTO {target} $rows RETURN id;", {"rows": chunk})
+                    counts["inserted"] += len(inserted or [])
+                tag = docs.container_tags if target == "container" else docs.package_tags
+                result["tagged"] += self._apply_tags([(target, r["unit_id"], tag(r)) for r in rows], "migration")
+        result["at"] = utcnow()
+        self._write("cs_meta", DOCUMENT_MIGRATION_KEY, {"unit_id": DOCUMENT_MIGRATION_KEY,
+                                                        "kind": "document_migration", "result": result})
+        return result
+
+    @writes
+    def _apply_tags(self, items: list[tuple[str, str, list[str]]], source: str) -> int:
+        """Create ``tag:<slug>`` nodes and one ``tagged`` edge per (document, tag), keeping existing ones.
+
+        Inputs: ``(table, key, slugs)`` per document and the edge's ``source`` (``creation``, ``migration``).
+        Output: the number of edges asked for. Effects: ``INSERT IGNORE`` of tags and of edges whose IDs derive from
+        both ends, so a rescan or re-run neither duplicates an edge nor rewrites its first source and time.
+        """
+        if not self.documents:
+            return 0
+        slugs = sorted({s for _, _, tags in items for s in tags})
+        if not slugs:
+            return 0
+        self._query("INSERT IGNORE INTO tag $rows RETURN NONE;",
+                    {"rows": [{"id": self._doc_rid("tag", s), "label": s} for s in slugs]})
+        edges = [{"id": self._doc_rid("tagged", digest_id("tagged", table, key, s)), "in": self._doc_rid(table, key),
+                  "out": self._doc_rid("tag", s), "source": source}
+                 for table, key, tags in items for s in tags]
+        for start in range(0, len(edges), 500):
+            self._query("INSERT RELATION IGNORE INTO tagged $edges RETURN NONE;", {"edges": edges[start:start + 500]})
+        return len(edges)
+
+    @writes
+    def _mirror_containers(self, rows: list[dict], *, tag_source: str | None = None) -> None:
+        """Write each ``cs_container`` row's container document (Doc-3), field by field; tag new ones.
+
+        Inputs: rows as written to ``cs_container``; ``tag_source`` (``creation``) to tag them. Effects: UPSERT
+        ``container:<id>`` setting CONTAINER_FIELDS only. No-op on an embedded workspace (no document tables).
+        """
+        if not self.documents_ready or not rows:
+            return
+        items = [{"rid": self._doc_rid("container", r["unit_id"]), "d": docs.container_document(r)} for r in rows]
+        self._query("FOR $r IN $rows { UPSERT $r.rid SET " + self._set_clause(docs.CONTAINER_FIELDS, "$r.d")
+                    + " RETURN NONE; };", {"rows": items})
+        if tag_source:
+            self._apply_tags([("container", r["unit_id"], docs.container_tags(r)) for r in rows], tag_source)
+
+    @writes
+    def _mirror_packages(self, rows: list[dict], *, tag_source: str | None = None) -> None:
+        """Write each ``cs_package`` row's package document (Doc-3), detector and membership fields only.
+
+        Inputs: rows as written to ``cs_package`` (their container documents must exist); ``tag_source`` to tag
+        them. Effects: UPSERT ``package:<id>`` setting PACKAGE_FIELDS; ``extract_scope``, ``brain_processed_at`` and
+        ``brain_document_ids`` are never touched, so a rescan keeps processing state. No-op when embedded.
+        """
+        if not self.documents_ready or not rows:
+            return
+        items = [{"rid": self._doc_rid("package", r["unit_id"]),
+                  "d": docs.package_document(r, self._record_factory)} for r in rows]
+        statement = ("FOR $r IN $rows { UPSERT $r.rid SET " + self._set_clause(docs.PACKAGE_FIELDS, "$r.d")
+                     + " RETURN NONE; };")
+        for chunk in self._chunks(items, count=200):
+            self._query(statement, {"rows": chunk})
+        if tag_source:
+            self._apply_tags([("package", r["unit_id"], docs.package_tags(r)) for r in rows], tag_source)
+
+    def _package_doc_ids(self, container_id: str) -> list[str]:
+        """IDs of the package documents linked to one container (empty when documents are off)."""
+        if not self.documents:
+            return []
+        return [docs.record_key(x) for x in self._query("SELECT VALUE id FROM package WHERE container = $c;",
+                                                        {"c": self._doc_rid("container", container_id)}) or []]
+
+    def _delete_documents(self, container_id: str, *, keep: set[str] | None = None, container: bool = False) -> None:
+        """Delete package documents of one container (all, or those not in ``keep`` and not accepted), then
+        optionally the container document. Packages go first: the container refuses deletion while one points at it.
+        A deleted record's ``tagged`` edges go with it (verified live, SurrealDB 3.3.4, 2026-11-11)."""
+        if not self.documents_ready:
+            return
+        rid = self._doc_rid("container", container_id)
+        if keep is None:
+            self._delete_batched("SELECT VALUE id FROM package WHERE container = $c", {"c": rid})
+        else:
+            stale = [self._doc_rid("package", key) for key in self._package_doc_ids(container_id) if key not in keep]
+            for start in range(0, len(stale), self.DELETE_BATCH):
+                self._query("DELETE package WHERE id IN $ids AND (package_revision ?? 0) = 0 RETURN NONE;",
+                            {"ids": stale[start:start + self.DELETE_BATCH]})
+        if container:
+            self._query("DELETE $r RETURN NONE;", {"r": rid})
+
+    def tags_of(self, table: str, key: str) -> list[str]:
+        """The tag slugs on one container or package document, sorted; empty when documents are off. Read-only."""
+        if not self.documents:
+            return []
+        rows = self._query("SELECT VALUE ->tagged->tag.label FROM ONLY $r;", {"r": self._doc_rid(table, key)})
+        return sorted(rows or []) if isinstance(rows, list) else []
 
     @reads
     def _query(self, query: str, variables: dict | None = None) -> list:
@@ -670,15 +907,21 @@ class SurrealWorkspace:
             previous_selection.update(self._clear_container_rows(c.id))
         occurrences: list[tuple[str, dict]] = []
         edges: list[tuple[str, str, str, str, str, dict]] = []
+        container_rows: list[dict] = []
+        package_rows: list[dict] = []
         for c in report.containers:
             current = self.get_container(c.id)
             if current and current.get("record_kind") == "working":
                 continue
-            self._write("cs_container", c.id, {"unit_id": c.id, "container_id": c.id, "provider": c.provider,
+            row = {"unit_id": c.id, "container_id": c.id, "provider": c.provider,
                 "export_key": c.export_key, "account_id": c.account_id, "confidence": c.confidence,
                 "member_count": len(c.members), "source_label": source_label, "indexed_at": stamp,
-                "payload": c.as_dict()})
+                "payload": c.as_dict()}
+            self._write("cs_container", c.id, row)
+            container_rows.append(json_safe(row))
             saved["containers"] += 1
+        # Doc-3: the container documents first (a package must point at an existing container), tagged at creation.
+        self._mirror_containers(container_rows, tag_source="creation")
         for p in report.packages:
             current = self.get_package(p.id)
             if current and current.get("package_revision", 0) > 0:
@@ -700,6 +943,7 @@ class SurrealWorkspace:
                 package_doc["manifest_json"] = manifest
                 package_doc["manifest_yaml"] = yaml.safe_dump(manifest, allow_unicode=True, sort_keys=False)
             self._write("cs_package", p.id, package_doc)
+            package_rows.append(json_safe(package_doc))
             saved["packages"] += 1
             edges.append(("cs_container", p.container_id, "cs_package", p.id, "CONTAINS_PACKAGE", {}))
             for m in p.members:
@@ -732,6 +976,12 @@ class SurrealWorkspace:
         saved["occurrences"] = len(occurrences)
         self._write_edges(edges)
         saved["edges"] = len(edges)
+        # Doc-3: package documents (processing stamps kept), tagged; a package this scan no longer proposes loses its
+        # document, as its cs_package row was cleared above (accepted packages are kept by both).
+        written = {c["unit_id"] for c in container_rows}
+        self._mirror_packages(package_rows, tag_source="creation")
+        for cid in written:
+            self._delete_documents(cid, keep={r["unit_id"] for r in package_rows if r["container_id"] == cid})
         return {"saved": saved, "source_files_modified": False, "namespace": self.config.namespace, "database": self.config.database}
 
     @writes
@@ -758,10 +1008,19 @@ class SurrealWorkspace:
 
     @reads
     def list_containers(self, *, limit: int = 1000) -> list[dict]:
+        """Every container row, detector candidates included (scans, tests). Doc-4: read from the container
+        documents once they are ready, else from ``cs_container``. Read-only."""
+        if self.documents_ready:
+            return [docs.row_from_container(d) for d in
+                    self._query("SELECT * FROM container LIMIT $limit;", {"limit": limit}) or []]
         return [self._strip(r) for r in self._list("cs_container", limit=limit)]
 
     @reads
     def get_container(self, container_id: str) -> dict | None:
+        """One container row by ID, or None. Doc-4: from ``container:<id>`` once documents are ready. Read-only."""
+        if self.documents_ready:
+            doc = self._query("SELECT * FROM ONLY $r;", {"r": self._doc_rid("container", container_id)})
+            return docs.row_from_container(doc) if doc else None
         r = self._read("cs_container", container_id)
         return self._strip(r) if r else None
 
@@ -774,6 +1033,10 @@ class SurrealWorkspace:
         ``record_kind``, so they are candidates and never appear here. Read-only. Pick it for any screen or
         route that lists containers; ``list_containers`` still returns every row, for scans and tests.
         """
+        if self.documents_ready:
+            rows = self._query("SELECT * FROM container WHERE record_kind = 'working' ORDER BY id LIMIT $limit;",
+                               {"limit": limit})
+            return [docs.row_from_container(d) for d in rows or []]
         rows = self._query("SELECT * FROM cs_container WHERE record_kind = 'working' ORDER BY unit_id LIMIT $limit;",
                            {"limit": limit})
         return [self._strip(r) for r in rows]
@@ -790,8 +1053,24 @@ class SurrealWorkspace:
 
     @reads
     def list_packages(self, *, container_id: str | None = None, selection: str | None = None, limit: int = 3000) -> list[dict]:
+        """Package rows, optionally of one container and/or one triage selection, at most ``limit``.
+
+        Doc-4: read from the package documents (``WHERE container = container:<id>``) once they are ready, else from
+        ``cs_package``; either way each row has the ``cs_package`` shape (``payload.members`` included). Read-only.
+        """
         if selection is not None and selection not in SELECTIONS:
             raise ValueError("Unsupported selection")
+        if self.documents_ready:
+            tests, variables = [], {"limit": limit}
+            if container_id:
+                tests.append("container = $container")
+                variables["container"] = self._doc_rid("container", container_id)
+            if selection:
+                tests.append("selection = $selection")
+                variables["selection"] = selection
+            rows = self._query("SELECT * FROM package" + (" WHERE " + " AND ".join(tests) if tests else "")
+                               + " LIMIT $limit;", variables)
+            return [docs.row_from_package(d) for d in rows or []]
         tests, variables = [], {}
         if container_id:
             tests.append("container_id = $container_id")
@@ -804,6 +1083,11 @@ class SurrealWorkspace:
 
     @reads
     def get_package(self, package_id: str) -> dict | None:
+        """One package row by ID, or None. Doc-4: from ``package:<id>`` once documents are ready (the row then also
+        carries ``processing``: extract_scope, brain_processed_at, brain_document_ids). Read-only."""
+        if self.documents_ready:
+            doc = self._query("SELECT * FROM ONLY $r;", {"r": self._doc_rid("package", package_id)})
+            return docs.row_from_package(doc) if doc else None
         r = self._read("cs_package", package_id)
         return self._strip(r) if r else None
 
@@ -875,6 +1159,7 @@ class SurrealWorkspace:
         # DELETE of a large container outlived the 30 s query timeout (live, 2026-11-04 and 2026-11-05).
         self._delete_container_rows(container_id, packages)
         self._query("DELETE $r;", {"r": self._rid("cs_container", container_id)})
+        self._delete_documents(container_id, container=True)  # Doc-3: packages first, then the container
         if merged_into:
             self._write("cs_alias", container_id, {"unit_id": container_id, "to": merged_into,
                                                    "reason": reason, "at": utcnow()})
@@ -931,11 +1216,44 @@ class SurrealWorkspace:
         container = self.get_container(container_id)
         if container is None:
             raise KeyError("This container no longer exists (merged or removed)")
-        packages = [self._cap_members(p) for p in self.list_packages(container_id=container_id, limit=10000)]
+        if self.documents_ready:
+            packages = self.nested_packages(container_id)
+        else:
+            packages = [self._cap_members(p) for p in self.list_packages(container_id=container_id, limit=10000)]
         findings = [self._strip(r) for r in self._list("cs_finding", where="container_id = $container_id",
                                                        variables={"container_id": container_id}, limit=5000)]
         return {"container": container, "packages": packages, "findings": findings,
-                "merged_from": requested if requested != container_id else None}
+                "merged_from": requested if requested != container_id else None,
+                "tags": self.tags_of("container", container_id) if self.documents_ready else []}
+
+    @reads
+    def nested_packages(self, container_id: str, *, member_cap: int | None = None) -> list[dict]:
+        """Read one container document with its packages nested inside it, in one query (shape C, owner 11-11 13:11).
+
+        Inputs: container ID; ``member_cap`` (default VIEW_MEMBERS) caps the members returned per package.
+        Output: ``cs_package``-shaped rows ordered by package ID, each with ``tags`` and, when cut,
+        ``payload.members_total`` and ``payload.members_truncated`` (as ``_cap_members`` does). The cap is applied in
+        the database, so a 53,547-member package never travels whole. Empty list when documents are not ready or the
+        container is unknown. Read-only.
+        """
+        if not self.documents_ready:
+            return []
+        cap = self.VIEW_MEMBERS if member_cap is None else member_cap
+        doc = self._query(
+            "SELECT id, (SELECT *, array::slice(members, 0, $cap) AS member_head, array::len(members) AS members_total, "
+            "->tagged->tag.label AS tag_labels OMIT members FROM package WHERE container = $parent.id ORDER BY id) "
+            "AS nested FROM ONLY $r;", {"r": self._doc_rid("container", container_id), "cap": cap})
+        out = []
+        nested = (doc.get("nested") or []) if isinstance(doc, dict) else []
+        for item in nested:
+            head, total = item.pop("member_head", []) or [], item.pop("members_total", 0) or 0
+            labels = sorted(item.pop("tag_labels", []) or [])
+            row = docs.row_from_package(item, members=head)
+            if total > len(head):
+                row["payload"].update(members_total=total, members_truncated=True)
+            row["tags"] = labels
+            out.append(row)
+        return out
 
     @reads
     def list_findings(self, *, limit: int = 2000) -> list[dict]:
@@ -977,13 +1295,13 @@ class SurrealWorkspace:
         if not ids or not actor.strip():
             raise ValueError("Package IDs and actor required")
         # Validate all IDs first; never silently apply to only the valid subset.
-        docs = [self._read("cs_package", k) for k in ids]
-        if any(x is None for x in docs):
+        current = [self._read("cs_package", k) for k in ids]
+        if any(x is None for x in current):
             raise KeyError("Package selection contains unknown ID")
-        if any(x.get("package_revision", 0) > 0 for x in docs):
+        if any(x.get("package_revision", 0) > 0 for x in current):
             raise ValueError("Accepted packages require revisioned membership commands")
         changed = []
-        for id_, pkg in zip(ids, docs):
+        for id_, pkg in zip(ids, current):
             if pkg["selection"] == action:
                 continue
             old = pkg["selection"]
@@ -998,7 +1316,9 @@ class SurrealWorkspace:
             else:
                 doc.pop("manifest_json", None)
                 doc.pop("manifest_yaml", None)
+            doc = docs.cs_row(doc)
             self._write("cs_package", id_, doc)
+            self._mirror_packages([json_safe({**doc, "unit_id": id_})])
             event = {"package_id": id_, "container_id": pkg["container_id"], "old": old,
                 "new": action, "actor": actor, "reason": reason, "at": utcnow()}
             audit_id = digest_id(id_, event["at"], old, action)
@@ -1125,4 +1445,7 @@ class SurrealWorkspace:
                 self._write_edge(key, row)
             else:
                 self._write(table, key, row)
+        # Doc-3: imported containers and packages get their documents (containers first).
+        self._mirror_containers([json_safe({**r, "unit_id": k}) for t, k, r in records if t == "cs_container"])
+        self._mirror_packages([json_safe({**r, "unit_id": k}) for t, k, r in records if t == "cs_package"])
         return {"imported": len(records), "target": self.config.public(), "source_files_modified": False}

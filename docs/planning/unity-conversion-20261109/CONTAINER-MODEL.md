@@ -1,6 +1,6 @@
 # The container as a SurrealDB document: full workflow vision
 
-> _Byline: Claude Code · Fable 5 · 2026-11-10 ~05:50 EST. Written at Matt's direction (05:19–05:31: "fully flesh out the entire workflow… make sure that it's fully envisioned… ensure that it's fully integrated in Container Studio properly as to not destroy the logic created in there"). **Nothing in here is built.** Every line is tagged: **[ruling]** = Matt's words on the record · **[code]** = how it works today, read in the file named · **[verified]** = run live tonight · **[proposal]** = Claude's design, Matt's to change · **[open]** = not decided._
+> _Byline: Claude Code · Fable 5 · 2026-11-10 ~05:50 EST. Written at Matt's direction (05:19–05:31: "fully flesh out the entire workflow… make sure that it's fully envisioned… ensure that it's fully integrated in Container Studio properly as to not destroy the logic created in there"). Doc-1..Doc-5 are built and verified live (status under §6, 2026-11-11). Every line is tagged: **[ruling]** = Matt's words on the record · **[code]** = how it works today, read in the file named · **[verified]** = run live tonight · **[proposal]** = Claude's design, Matt's to change · **[open]** = not decided._
 
 ## 0. What Matt asked for (the rulings this answers)
 
@@ -106,6 +106,15 @@ Each one function, checked live before the next **[proposal]**:
 | Doc-5 | membership commit links revisions to documents | History pinned to the new shape |
 | Doc-6 | retire the old rows | Only after 1–5 verified; quarantined export first |
 | Doc-7 | SurrealFS projection (§5 A) | In scope: Matt chose A, 2026-11-11 11:24 |
+
+**Status (2026-11-11, Claude Code · Opus 5.5; live on `container_studio.workspace`, SurrealDB 3.3.4):**
+
+- **Doc-1 — done.** `DOCUMENT_DDL` in `workspace.py`, extended for Doc-2 with every field the `cs_*` rows carry, the package processing fields `kind`, `extract_scope` (option<object> FLEXIBLE), `brain_processed_at` (option<datetime>), `brain_document_ids` (array<string> DEFAULT []), and indexes on `package.container`, `package.kind`, `container.record_kind`.
+- **Doc-2 — done.** `migrate_rows()` copied 58 `cs_container` → 58 `container` and 1,312 `cs_package` → 1,312 `package` (IDs unchanged, `INSERT IGNORE`), run as the app's own `container_studio` login; a second run inserted 0; a field-by-field diff of all 58 + 1,312 rows through the readers found 0 differences; `cs_*` counts unchanged. 13 `tag` nodes and 664 `tagged` edges (source `migration`). Row ↔ document mapping: `documents.py`.
+- **Doc-3 — done.** `save_report`, `triage`, `delete_container`, `import_snapshot` and membership commits write the documents too (`cs_*` still written until Doc-6). Detection writes detector fields with `SET`, never `CONTENT`, so a rescan keeps `extract_scope` / `brain_processed_at` / `brain_document_ids` (live: a stamped package survived a rescan). New containers and packages get `tag:<slug>` nodes and `tagged` edges with `source='creation'`.
+- **Doc-4 — done.** `get_container`, `list_containers`, `list_created_containers`, `get_package`, `list_packages`, `container_view` (nested, one query, members capped in the database) and `roster` read the documents once `document_counts()` shows both pairs equal; otherwise (and on the embedded desktop store) they read `cs_*`.
+- **Doc-5 — done.** A committed membership revision header carries `package_refs` (record links to `package:<id>`); in the same transaction the package document gets `owner` (record link to the working container), `package_revision` and `accepted_revision_id`, and the working container its document. `package.container` stays the container the detector found the package in; `owner` names the container that accepted it (a default, not an owner ruling).
+- **Doc-6 — not started** (out of scope).
 
 ## 7. Who sees what
 
