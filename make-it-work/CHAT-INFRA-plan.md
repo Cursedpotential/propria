@@ -3,6 +3,16 @@
 > **Spec:** `docs/planning/unity-conversion-20261109/CHAT-CONTEXT.md` (owner rulings), findings in `BRAIN-DEEP-DIVE.md` and `CHAT-CONTEXT-RECON.md` beside it, container model in `CONTAINER-MODEL.md` · **Target branch:** `main` (owner rule: everything deploys from main) · **For executors:** complete steps in order unless a step is marked **parallel**; do not proceed past a step until its **Verify** passes; do not edit files not listed in Affected Code.
 >
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+>
+> **Amended 2026-11-11 14:05 (owner rulings 13:38–13:57):** MVP goal set; Steps 15–17 added (OpenAPI + ContextForge agent endpoint, Workbench cards fed by the Brain, analysis stage); Step 11 deferred from the MVP; Step 12 runner choice put to the owner.
+
+## MVP goal (today, 2026-11-11)
+
+**Goal:** one real AI-chat package — in one real container Container Studio created from the owner's ChatGPT export — goes extract (existing decoders) → Chonkie chunks → Brain (`brain-extract` route) → stamped, and every resulting fact reads back with provenance to its turn, chunk, package and container. The owner reviews that output (plan Step 13). **Done when** the owner has seen the pilot conversation's extracted recollections and events with their provenance and approved or adjusted the pack.
+
+**Not in today's MVP:** SurrealFS exposure (6b), the exclusion classifier (11), card wiring (16), ContextForge registration (15), the analysis store (17), the extended `ai_chat` v0.2 pack (the pilot runs on v0.1 and will under-extract events; its output and the v0.2 draft go to the owner together), the 10-conversation sizing run (14).
+
+**Fallback:** if Container Studio's document store (Steps 2–6) and the Brain deploy (Steps 9–10) are not both verified by 18:00 EST, today's result is plan Phase 1 alone (a working Brain proven on a test document) and the pilot moves to the next session.
 
 ## What This Changes
 
@@ -12,13 +22,11 @@ After this plan runs, the owner's AI-chat history flows through one durable pipe
 
 _This section is owned by `execute`, not `plan-the-work` — `plan-the-work` writes it once, verbatim, as part of the initial skeleton, and never edits it again. Everything below is written for whichever session runs `execute` against this plan._
 
-**Mode:** Not yet chosen. Before doing anything else — even if you were only handed this file with no memory of it being created — ask the user to choose:
-- **Subagent-Driven** — dispatch a fresh subagent per step (via the Agent tool), reviewed between steps.
-- **Inline** — execute steps in this session, checkpointed after each step's Verify.
+**Mode:** Subagent-Driven — dispatch a fresh subagent per step (via the Agent tool), reviewed between steps. (Owner, 13:36: "have an agent go and make the correction to the container studio while you have another agent build out the brain"; the two lanes run concurrently because their file sets are disjoint.)
 
-Do not invent a different execution strategy. Once chosen, update this line to the chosen mode.
+**Progress:** Step 1 of 18 complete. Update this line immediately after each step's Verify passes.
 
-**Progress:** Step 0 of 15 complete. Update this line immediately after each step's Verify passes.
+**Out-of-order completions:** Step 8 done and verified (commit `3a9e23c18`; launcher 6/6, fork jest 104/104) ahead of Steps 2–7. **In flight:** Steps 2–6b (studio-docstore agent), Steps 9–10 (brain-build agent). Each is validated by the orchestrating session against live state before Progress advances.
 
 ## Open Questions & Blockers
 
@@ -263,7 +271,7 @@ Phase 1 alone (Steps 1–3 and 8–9): commit the in-flight work and make the Br
 
 **Tests:** pack eval (`/v1/admin/packs/ai_chat/eval`); fork `pnpm test` regression.
 
-### Step 11 — Conversation-level exclusion
+### Step 11 — Conversation-level exclusion (deferred from the MVP: the pilot uses owner-selected packages)
 
 - **Files:** `modules/Probata/probata/server/analysis/lane_classifier.py`, Container Studio `workspace.py` (field writes)
 - **Depends on:** Step 7
@@ -279,7 +287,7 @@ Phase 1 alone (Steps 1–3 and 8–9): commit the in-flight work and make the Br
 - **Files:** `modules/engine/aichatbatch/` (new), `modules/engine/profferworker/ai_chat_batch.go` (new), `deploy/proffer-worker.yaml`
 - **Depends on:** Steps 6, 9, 10, 11
 
-**What to do:** `AIChatBrainBatchWorkflow(limit)` with activities: `SelectUnprocessed` (looks in containers for packages to work, per the owner's 11:22 ruling: packages inside AI-chat containers with `kind='ai_conversation'`, `extract_scope.decision='include'`, `brain_processed_at` NONE); `ReadConversation` (Step 6 route); `RenderConversation` (one document per conversation part ≤512,000 chars and ≤1 MiB bytes, a header per turn `[#n · date · role]`, thinking omitted); `BrainIngestDocument` (`mode:'sync'`, `meta {container_id, package_id, source_version, generation_id}`, heartbeat on a timer, timeout sized from Step 13); `StampProcessed` (only after a document ID returns). Concurrency at or below the Brain's 8-call semaphore. Every activity carries a docstring (repo rule).
+**What to do:** `AIChatBrainBatchWorkflow(limit)` with activities: `SelectUnprocessed` (looks in containers for packages to work, per the owner's 11:22 ruling: packages inside AI-chat containers with `kind='ai_conversation'`, `extract_scope.decision='include'`, `brain_processed_at` NONE); `ReadConversation` (Step 6 route, existing decoders); `ChunkConversation` (Chonkie via the registry tools `chunking.chonkie-*`, owner 13:53: each chunk under the Brain's 12,000-character chunk, a header per turn `[#n · date · role]` inside the text, thinking omitted, chunk ordinal kept); `BrainIngestDocument` (`mode:'sync'`, `meta {container_id, package_id, source_version, generation_id}`, heartbeat on a timer, timeout sized from Step 13); `StampProcessed` (only after a document ID returns). Concurrency at or below the Brain's 8-call semaphore. Every activity carries a docstring (repo rule).
 
 **Verify:** `go build ./... && go vet ./...`; worker deploys from `main`; a run over 1 test package stamps it, a second run posts nothing, a forced re-post deduplicates; a mid-request failure retry outcome recorded.
 
@@ -306,6 +314,39 @@ Phase 1 alone (Steps 1–3 and 8–9): commit the in-flight work and make the Br
 **Verify:** the 10 are stamped; numbers recorded in a receipt `docs/receipts/2026-11-<dd>-ai-chat-batch-sizing.md`.
 
 **Tests:** Exempt — operation.
+
+### Step 15 — Agent endpoint: OpenAPI specs registered in ContextForge as MCP
+
+- **Files:** ContextForge gateway registration (no repo file unless its config is tracked — locate first); `modules/Probata/probata/server/studio/` (`/v1/studio/openapi.json`, built in Steps 3–6 by the studio-docstore agent)
+- **Depends on:** Steps 6, 9
+
+**What to do:** Register the Brain's OpenAPI spec (live route reported by the brain-build agent) and Container Studio's tailnet spec (`/v1/studio/openapi.json`) in ContextForge so agents call them as MCP tools (owner 13:38). Read-only Studio routes go first; agent **writes** (approve, start processing) wait on the owner's auth decision (URGENT-TODO item "Agent write access").
+
+**Verify:** a ContextForge MCP call lists and invokes one read tool from each spec (e.g. Brain search, Studio package read) end to end from the tailnet.
+
+**Tests:** Exempt — gateway registration; the live MCP call is the check.
+
+### Step 16 — Workbench cards fed by the Brain
+
+- **Files:** `modules/Probata/probata/modules/workbench/web/src/app/unit-workspace/` (the cards the brain-build agent's mapping report names), Workbench API client
+- **Depends on:** Steps 9, 10, 13
+
+**What to do:** Per the owner (13:40–13:46): the Brain stores, the cards read. Wire Claims & Knowledge, the Context workbench, the Knowledge workbench, the Timeline (time-scale display; the context → analysis approval step is its one interaction) and the Graph tab to the Brain endpoints named in the brain-build agent's card-mapping report; each domain pack may fill its own card. Interactions call the Brain. No fabricated data; empty cards say so.
+
+**Verify:** each card renders real Brain data for the pilot package, checked on a VPS/CI headless browser (never the owner's desktop); approve from the Timeline changes the item's stage through the Brain.
+
+**Tests:** `cd modules/Probata/probata/modules/workbench/web && npm run lint && npm run build && npm run smoke`.
+
+### Step 17 — Analysis stage (after the MVP)
+
+- **Files:** to be designed
+- **Depends on:** Step 13
+
+**What to do:** Build the owner's three-stage model (13:47–13:57): ingest → context (all); owner approval → analysis, a separate filtered store receiving copies — chunks may move, each carrying package/container links — where the full graph, cross-referencing and agent work happen (agents may be hand-rolled, not the Brain); second approval → evidence, which always receives the whole package traced to its container and original file. Design points to settle with the owner first: analysis store's own stable schema, identity map across copies, bulk approval by package selection, analysis backed up as precious.
+
+**Verify:** defined with the design.
+
+**Tests:** defined with the design.
 
 ## Test Plan
 
