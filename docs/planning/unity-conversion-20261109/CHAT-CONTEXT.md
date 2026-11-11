@@ -44,6 +44,18 @@
   land as context. Evidence comes into being only by explicit owner promotion, later, when
   that side is built — nothing is auto-classified as evidence.
 
+## Existing machinery (classification in progress)
+
+- Vendored `semantica` (modules/Probata/probata/server/vendored/semantica/): KG library with
+  relationship provenance, temporal versioning, conflict tracking. **Owner: "mostly dead,
+  never configured" (10:26)** — donor of shapes/vocabulary only, not live infrastructure.
+- `ClaimsWorkspace.tsx` (Legal-desktop): corroboration vocabulary already defined —
+  `supports | partial | contradicts | context`.
+- Timesketch fork (modules/Probata/probata/modules/forks/timesketch/): forensic timeline
+  tool + API client. Live-or-dead pending recon.
+- Rust `timeline` module in the xplorer-copilot intake-engine. Live-or-dead pending recon.
+- Temporal `entity_event_activities.py` + vendored extractors. Live-or-dead pending recon.
+
 ## Standing constraints (earlier rulings, still in force)
 
 - Whole conversations + created works + topic chunks; never individual-message rows.
