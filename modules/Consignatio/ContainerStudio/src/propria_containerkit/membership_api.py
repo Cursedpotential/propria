@@ -1,4 +1,7 @@
-"""Expose revisioned assembly through the existing Studio app without invoking placement."""
+"""Expose revisioned assembly through the existing Studio app without invoking placement.
+
+> _Byline: SurrealFS view on commit and POST /api/containers/{id}/surrealfs: Claude Code · Opus 5.5 · 2026-11-11_
+"""
 from __future__ import annotations
 
 from typing import Literal
@@ -122,8 +125,23 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         except Exception:  # the read route reports Unity errors; a rewrite must not fail because of them
             return None
 
+    def project(container_id: str) -> dict:
+        """Rewrite ``/containers/<ctr_id>/`` in SurrealFS (plan Step 6b); never fails the membership write.
+
+        Output: the projection result, ``{state: 'not_available', error}`` where documents or SurrealFS are not
+        available (embedded desktop store), or ``{state: 'failed', error}``. Byline: Claude Code · Opus 5.5 ·
+        2026-11-11.
+        """
+        from .workspace import WorkspaceUnavailable
+        try:
+            return available().project_surrealfs(container_id)
+        except (WorkspaceUnavailable, ImportError) as exc:
+            return {"state": "not_available", "error": str(exc)}
+        except Exception as exc:  # the documents stay the truth; a failed view is reported, not raised
+            return {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
+
     def with_home(result):
-        """Write ``.propria/`` for each committed head in a membership result; leave error responses alone."""
+        """Write ``.propria/`` and the SurrealFS view for each committed head; leave error responses alone."""
         if not isinstance(result, dict):
             return result
         from .home import write_home
@@ -131,7 +149,9 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         homes = {head["container_id"]: write_home(available(), head["container_id"], home_writer,
                                                   unity_record())
                  for head in heads if head.get("container_id")}
-        return result | {"home": homes.get(result.get("container_id")), "homes": homes}
+        views = {cid: project(cid) for cid in homes}
+        return result | {"home": homes.get(result.get("container_id")), "homes": homes,
+                         "surrealfs": views.get(result.get("container_id")), "surrealfs_views": views}
 
     def actor(request: Request) -> str:
         """Resolve trusted identity without adding service tokens or accepting a body actor."""
@@ -214,7 +234,7 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
                         pass
                 undone.append("b2_home_keys_hidden")
             return fail("b2_home", home.get("error") or "B2 home write failed")
-        return created | {"home": home, "homes": {cid: home}, "unity": volume}
+        return created | {"home": home, "homes": {cid: home}, "unity": volume, "surrealfs": project(cid)}
 
     @router.get("/containers/{container_id}/volume")
     def container_volume(container_id: str):
@@ -295,6 +315,17 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
             return write_home(available(), container_id, home_writer)
         except MembershipError as exc:
             return JSONResponse({"error": exc.error}, status_code=exc.status)
+
+    @router.post("/containers/{container_id}/surrealfs")
+    def rewrite_surrealfs(container_id: str, request: Request):
+        """Rewrite ``/containers/<ctr_id>/`` in SurrealFS from the documents (plan Step 6b); changes no membership.
+
+        Inputs: container ID (detector or working container). Output: ``{state, path, written, removed,
+        packages}``; ``not_available`` on the embedded desktop store. Requires the signed-in Workbench session.
+        Every committed revision already does this; use it to project a container that predates the projection.
+        """
+        actor(request)
+        return project(container_id)
 
     @router.get("/listing/containers")
     def listing_containers(after: str = "", limit: int = Query(100, ge=1, le=500)):

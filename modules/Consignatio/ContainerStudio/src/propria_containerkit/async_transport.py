@@ -146,6 +146,14 @@ class AsyncSurrealBridge:
         self._scope = (namespace, database)
         return result
 
+    def run(self, work: Callable[[Any], Any]) -> Any:
+        """Run ``work(async_client)`` on this connection's loop and return its result.
+
+        For async-only libraries that take an ``AsyncSurreal`` handle (SurrealFS): they share this signed-in
+        session and its namespace/database. Byline: Claude Code · Opus 5.5 · 2026-11-11.
+        """
+        return self._submit(work(self._client))
+
     def signin(self, credentials: dict[str, Any]) -> Any:
         if self.url.split(':', 1)[0].lower() in ('file', 'surrealkv'):
             raise ValueError('Embedded SurrealKV has no server signin; use filesystem permissions')

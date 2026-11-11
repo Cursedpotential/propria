@@ -888,6 +888,33 @@ class SurrealWorkspace:
         row = self._query(f"SELECT {docs.SUMMARY_SELECT} FROM ONLY $r;", {"r": self._doc_rid("package", package_id)})
         return docs.package_summary(row) if isinstance(row, dict) and row.get("id") else None
 
+    @writes
+    def project_surrealfs(self, container_id: str) -> dict:
+        """Write ``/containers/<ctr_id>/`` in SurrealFS from the container and package documents (plan Step 6b).
+
+        Inputs: container ID. Output: ``{state: 'written', path, written, removed, packages}`` or
+        ``{state: 'removed', rows}`` when the container no longer exists. Effects: applies the SurrealFS schema in
+        this database (idempotent) and writes ``container.json`` plus one ``<package_id>/package.json`` per nested
+        package through the ``surrealfs`` library; removes folders of packages that left the container. Needs the
+        hosted store with documents ready; raises WorkspaceUnavailable otherwise.
+        """
+        from . import surrealfs_projection as sfs
+        self._require_documents()
+        run = getattr(self._client, "run", None)
+        if run is None:
+            raise WorkspaceUnavailable("This connection cannot run SurrealFS (no async bridge)")
+        doc = self.container_document(container_id)
+        if doc is None:
+            return {"state": "removed", "rows": run(lambda db: sfs.remove_projection(db, container_id))}
+        packages = [self.package_document(p["package_id"], member_limit=5000) for p in doc["packages"]]
+        files = sfs.projection_files(doc["container"], [p for p in packages if p])
+
+        async def work(db):
+            await sfs.ensure_schema(db)
+            return await sfs.write_projection(db, container_id, files)
+
+        return {"state": "written", "packages": len(files) - 1, **run(work)}
+
     def tags_of(self, table: str, key: str) -> list[str]:
         """The tag slugs on one container or package document, sorted; empty when documents are off. Read-only."""
         if not self.documents:
