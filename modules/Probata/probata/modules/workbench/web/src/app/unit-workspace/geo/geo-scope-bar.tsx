@@ -2,9 +2,10 @@
  * address (multi-select), a radius around an address or home base, home / away, Google visit types, stay length, and
  * overnight or late-night only. Inputs: the scope, the visited-location choices and home bases. Output: the bar; every
  * change calls onChange with a new scope. Effects: none (the parent writes it to the URL).
- * Layout (owner 2026-11-10 11:23): a compact two-line bar with the common settings (dates, shift, year, home/away, place search;
- * then the caller's layer checkboxes, overnights, late nights and the picked places) and a "More options" arrow that opens the full panel, grouped under plain headings.
- * Byline: Claude Code · Opus 5.5 · 2026-11-10; collapsible layout Claude Code · Fable 5.2 · 2026-11-10.
+ * Layout (owner 2026-11-10 11:23; scope-vs-filters 2026-11-11 10:36-10:38): scope is date-based — the compact bar keeps dates,
+ * year and the caller's record-type checkboxes; home/away and the place search are filters and live in the "More options" panel
+ * with the rest. Picked-place chips stay visible on the bar so applied filters are never hidden.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-10; collapsible layout Claude Code · Fable 5.2 · 2026-11-10; date-based scope Claude Code · Fable 5 · 2026-11-11.
  */
 import { type ReactNode, useMemo, useState } from "react";
 import type { GeoHome, GeoLocationChoice } from "@/lib/geo-client";
@@ -12,6 +13,17 @@ import { NIGHT_LABELS, spanDays, VISIT_TYPES, WEEKDAYS, type NightLabel, type Sc
 
 const HOURS = Array.from({ length: 25 }, (_, h) => h);
 const pad = (h: number) => `${String(h).padStart(2, "0")}:00`;
+
+/** Shift an ISO day by one unit (day/week/month/year) in either direction; absolute dates only (owner 2026-11-11: no relative ranges). */
+function shiftDay(day: string, unit: ScopeState["bucket"], dir: 1 | -1): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  if (unit === "day") d.setUTCDate(d.getUTCDate() + dir);
+  else if (unit === "week") d.setUTCDate(d.getUTCDate() + 7 * dir);
+  else if (unit === "month") d.setUTCMonth(d.getUTCMonth() + dir);
+  else d.setUTCFullYear(d.getUTCFullYear() + dir);
+  return d.toISOString().slice(0, 10);
+}
+const clampDay = (day: string, lo: string, hi: string) => (day < lo ? lo : day > hi ? hi : day);
 
 function homePoint(home: GeoHome): [number, number] | null {
   const loc = home.location as unknown;
@@ -47,6 +59,11 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
   const set = (patch: Partial<ScopeState>) => setDraft(prev => ({ ...prev, ...patch }));
   const dirty = JSON.stringify(scope) !== JSON.stringify(applied);
   const apply = () => { if (dirty) onChange(scope); };
+  // ◀ ▶ shift the whole window by one selected unit and apply at once (navigation, not a draft edit).
+  const step = (dir: 1 | -1) => {
+    const next = { ...scope, start: clampDay(shiftDay(scope.start, scope.bucket, dir), firstDay, lastDay), end: clampDay(shiftDay(scope.end, scope.bucket, dir), firstDay, lastDay) };
+    setDraft(next); onChange(next);
+  };
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
   const years = useMemo(() => { const out: number[] = []; for (let y = Number(firstDay.slice(0, 4)); y <= Number(lastDay.slice(0, 4)); y++) out.push(y); return out; }, [firstDay, lastDay]);
   const byKey = useMemo(() => new Map(choices.map(c => [c.loc_key, c])), [choices]);
@@ -66,9 +83,10 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
       <label className="pw-geo-field"><input type="date" aria-label="To date" title="To" value={scope.end} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ end: e.target.value })} /></label>
       <label className="pw-geo-field"><select aria-label="Year" value="" onChange={e => e.target.value && set({ start: `${e.target.value}-01-01`, end: `${e.target.value}-12-31` })}>
         <option value="">Year…</option>{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
-      <label className="pw-geo-field"><select aria-label="Home or away" value={scope.home} onChange={e => set({ home: e.target.value as ScopeState["home"] })}>
-        <option value="any">Home and away</option><option value="exclude">Away only</option><option value="only">Home only</option></select></label>
-      <div className="pw-geo-field pw-geo-field--wide"><PlaceSearch choices={choices} placeholder="Search a place or address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} /></div>
+      <label className="pw-geo-field"><select aria-label="Step and chart unit" title="The unit the ◀ ▶ buttons step by; the chart buckets by it too" value={scope.bucket} onChange={e => set({ bucket: e.target.value as ScopeState["bucket"] })}>
+        <option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="year">year</option></select></label>
+      <button type="button" className="pw-button" aria-label="Previous period" title={`Back one ${scope.bucket}`} onClick={() => step(-1)}>◀</button>
+      <button type="button" className="pw-button" aria-label="Next period" title={`Forward one ${scope.bucket}`} onClick={() => step(1)}>▶</button>
     </div>
     {scope.locKeys.length > 0 && <div className="pw-geo-scope-picked">{scope.locKeys.map(key => { const c = byKey.get(key); return <span className="pw-geo-chip" key={key} title={c?.google_place_name ?? undefined}><span>{c?.address ?? c?.google_place_name ?? key}</span>
       <button type="button" aria-label="Remove place" onClick={() => set({ locKeys: scope.locKeys.filter(k => k !== key) })}>×</button></span>; })}</div>}
@@ -87,8 +105,6 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
         <span className="pw-geo-scope-label">Time</span>
         <div className="pw-geo-scope-row">
           <button type="button" className="pw-button" title="Every day the export covers" onClick={() => set({ start: firstDay, end: lastDay })}>Whole record</button>
-          <label>Chart by <select value={scope.bucket} onChange={e => set({ bucket: e.target.value as ScopeState["bucket"] })}>
-            <option value="day">day</option><option value="week">week</option><option value="month">month</option><option value="year">year</option></select></label>
         </div>
       </div>
       <div className="pw-geo-scope-group">
@@ -99,6 +115,14 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
           <label>to <select value={scope.hourTo ?? ""} disabled={scope.hourFrom === null} onChange={e => set({ hourTo: Number(e.target.value) })}>
             {HOURS.slice(1).map(h => <option key={h} value={h}>{pad(h)}</option>)}</select></label>
           <button type="button" className="pw-button" title="Visits that start between 22:00 and 07:00 Eastern" onClick={() => set({ hourFrom: 22, hourTo: 7 })}>Night 22–07</button>
+        </div>
+      </div>
+      <div className="pw-geo-scope-group">
+        <span className="pw-geo-scope-label">Places</span>
+        <div className="pw-geo-scope-row">
+          <div className="pw-geo-field pw-geo-field--wide"><PlaceSearch choices={choices} placeholder="Search a place or address…" onPick={c => set({ locKeys: scope.locKeys.includes(c.loc_key) ? scope.locKeys : [...scope.locKeys, c.loc_key] })} /></div>
+          <label><select aria-label="Home or away" value={scope.home} onChange={e => set({ home: e.target.value as ScopeState["home"] })}>
+            <option value="any">Home and away</option><option value="exclude">Away only</option><option value="only">Home only</option></select></label>
         </div>
       </div>
       <div className="pw-geo-scope-group">
