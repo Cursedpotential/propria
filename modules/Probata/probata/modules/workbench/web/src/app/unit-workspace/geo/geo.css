@@ -53,6 +53,13 @@
 .pw-geo-field > input, .pw-geo-field > select, .pw-geo-field .pw-geo-search, .pw-geo-field .pw-geo-search input { width: 100%; min-width: 0; }
 .pw-geo-field .pw-geo-search ul { width: min(460px, 92vw); }
 .pw-geo-scope-picked { display: flex; flex-wrap: wrap; gap: 6px; }
+.pw-geo-period { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pw-geo-period select { width: auto; }
+.pw-geo-period .pw-button { min-width: 34px; padding: 0 8px; }
+.pw-geo-period-label { min-width: 150px; color: var(--pw-color-text-primary); font-weight: 600; text-align: center; white-space: nowrap; }
+.pw-geo-hint-wrap { display: inline-flex; }
+.pw-geo-scope-active { margin: 0; color: var(--pw-color-text-secondary); font-size: 12px; }
+.pw-geo-scope-active strong { color: var(--pw-color-accent); }
 .pw-geo-scope-picked .pw-geo-chip > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pw-geo-scope-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; padding-top: 6px; border-top: 1px solid var(--pw-color-border-subtle); }
 .pw-geo-checkgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }

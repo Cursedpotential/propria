@@ -17,6 +17,7 @@ import {
 import { SummaryFields, SummaryState } from "../workspace-summary";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
 import { GeoScopeBar } from "./geo-scope-bar";
+import { Hint } from "./geo-hint";
 import { hasFilters, defaultScope, describeScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
 import { GeoSpecTable, isNoise as noiseAt, MAX_TRACK_DAYS } from "./geo-spec-table";
 import { GEO_TABLE_SPECS, GEO_TAB_SPECS, MAP_TABLES, type TableSpec } from "./geo-view-specs";
@@ -108,14 +109,14 @@ function MapTab({ sha, scope, rows, error, view, set, onBack }: { sha: string; s
       <button type="button" className="pw-button" onClick={onBack}>Back to the list</button></p>}
     <div className="pw-geo-controls pw-geo-maprow" role="group" aria-label="Map options">
       <div className="pw-geo-checkline">
-        <label className="pw-geo-check" title="Pins for each home period (where she lived, and when)"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label>
-        <label className="pw-geo-check" title="Density of GPS fixes in scope, hot where she spent the most time"><input type="checkbox" checked={layers.heat} onChange={() => toggle("heat")} />heatmap</label>
-        <label className="pw-geo-check" title="Hide GPS jitter: points within the radius of the place she is staying at, and exact copies"><input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />noise ({noiseCount.toLocaleString()})</label>
-        <label className="pw-geo-check" title="Show the two-phone signals: twin and flip columns, the twin chart and the draft tests tab"><input type="checkbox" checked={view.dual} onChange={() => set({ dual: !view.dual })} />two phones</label>
-        <label className="pw-geo-check" title="Replay the scope one day at a time with the time control on the map (windows up to the path limit)"><input type="checkbox" checked={playback} disabled={!short} onChange={() => set({ play: !playback })} />play</label>
+        <Hint text="Pins for each home period: where she lived, and when."><label className="pw-geo-check"><input type="checkbox" checked={layers.homes} onChange={() => toggle("homes")} />homes</label></Hint>
+        <Hint text="Density of GPS fixes in the window: hot where she spent the most time."><label className="pw-geo-check"><input type="checkbox" checked={layers.heat} onChange={() => toggle("heat")} />heatmap</label></Hint>
+        <Hint text="Hide GPS jitter: points within the metres set here of the place she is staying at, and exact copies. Hidden, never deleted."><label className="pw-geo-check"><input type="checkbox" checked={hideNoise} onChange={() => set({ noise: !hideNoise })} />hide noise ({noiseCount.toLocaleString()})</label></Hint>
+        <Hint text="Noise radius in metres (used only while Hide noise is on)."><label className="pw-geo-radius">
+          <input type="number" min={0} max={500} step={10} value={radius} disabled={!hideNoise} aria-label="Noise radius in metres" onChange={e => set({ radius: Math.max(0, Math.min(500, Number(e.target.value) || 0)) })} />m</label></Hint>
+        <Hint text="Show the two-phone signals: twin and flip columns, the twin chart and the draft tests tab."><label className="pw-geo-check"><input type="checkbox" checked={view.dual} onChange={() => set({ dual: !view.dual })} />two phones</label></Hint>
+        <Hint text="Replay the window one day at a time: a time control appears on the map and draws each day's visits and paths in turn."><label className="pw-geo-check"><input type="checkbox" checked={playback} disabled={!short} onChange={() => set({ play: !playback })} />replay by day</label></Hint>
       </div>
-      <label className="pw-geo-radius" title="Noise radius in metres: a point this close to the place she is staying at is hidden as jitter (your setting is 150)">
-        <input type="number" min={0} max={500} step={10} value={radius} disabled={!hideNoise} aria-label="Noise radius in metres" onChange={e => set({ radius: Math.max(0, Math.min(500, Number(e.target.value) || 0)) })} />m</label>
       <select aria-label="Map style" value={basemap} onChange={e => set({ basemap: e.target.value as Basemap })}><option value="carto-dark">Dark</option><option value="carto-light">Light</option><option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select>
     </div>
     <p className="pw-geo-counts" role="status">Visits in scope: {rows.length.toLocaleString()} · {counts("Paths", paths.data)} · {layers.points || layers.heat ? counts("Points", points.data) : "Points: off"}</p>
