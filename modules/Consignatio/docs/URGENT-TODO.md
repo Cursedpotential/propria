@@ -60,6 +60,19 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - retire the old workspace copies after a verified backup (Matt signs off each);
   - first real adoption;
   - docs.
+- [ ] **Derived works go to SurrealDB and stay in their container** (owner 2026-11-12 17:54–17:55: "Derived works go to surreal", "And stays in container").
+  - Each derived work is a record in `propria.platform`, linked to its package and container and read through SurrealFS `/containers/<ctr_id>/<package>/…`. Never a loose file on B2.
+  - Writers that still put derived works on B2 and must move:
+    - superindex-worker native-export deltas (`archive/casevault/DerivedKnowledge/ai-chat/native-exports/`);
+    - engine `ai_workproduct_placement` (`…/KnowledgeBase/ai-chats/_derived/misc/`);
+    - `approvedgraphqueryflow` (`…/DerivedKnowledge/analysis/queries/`);
+    - `approvedwalkflow` (`…/DerivedKnowledge/analysis/walks/`);
+    - proffer-worker toolkit validation (`…/DerivedKnowledge/family-court/library-validation`).
+  - What is already on B2 stays as history.
+- [ ] **Retire the Superindex services** (`superindex`, `superindex-worker`, Coolify `f12skzwshwp85b1k4lbgm0pp`). Two live dependents come first:
+  1. the Go engine pins container placement Activities to Temporal queue `superindex` (`superindex/container_placement.go:99-103`), so move them to the engine's own queue;
+  2. the Superindex MCP search tools get replaced by the Unity and SurrealDB search (Workbench `/api/intake/discovery/search`).
+  - Then stop both apps.
 - [ ] **Don't remove the hidden B2 versions under `consignatio/` yet.**
   - Stored refs pin B2 key plus versionId, and some are hash-sealed: library_catalog.toolkit_working_object, casebible_recovery.toolkit_*, AI work-product occurrences, context.source_metadata, and the walk and query results in Temporal.
   - A server-side move gives every object a new versionId at `archive/X`. Until the version-mapped rewrite with resealed hashes (archive-repoint option a) has run, old refs read the hidden versions.
