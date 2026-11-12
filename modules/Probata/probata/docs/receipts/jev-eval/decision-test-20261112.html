@@ -137,6 +137,15 @@ code { font-family: var(--mono); font-size: 0.85em; overflow-wrap: anywhere; }
 </section>
 
 <section>
+  <h2>Fable on the messaging gate</h2>
+  <p class="byline">Claude Code · Sonnet 5.5 · 2026-11-12. Claude Fable 5.2, same states and question set (phase1-reviewed-v2) as Clef and pplx-v1.2 on 11-12, on 20 of the 35 gate stretches drawn at random (seed 20261119) plus the t4 trap. 21 Agent SDK calls on Matt's subscription; no Opus calls were made, Opus is read from its 10-26 records. The 35 are 25 reviewed by Matt plus 10 stretches picked from Opus's hostile pass that Matt did not review; only 19 have a scored call by Matt, 12 of them fall in this sample (5 are Opus-picked hostile, 3 are reviewed without a scored call).</p>
+  <div class="frame"><table>
+    <thead><tr><th>Model</th><th>Matt's calls (12 stretches)</th><th>Overt hostility</th><th>Subtle tension (tension, tone, level)</th><th>Who started it</th><th>Opus-picked hostile (5 stretches)</th></tr></thead>
+    <tbody><tr><td>Fable 5.2</td><td class="num">17/37</td><td class="num">9/9</td><td class="num">27/46</td><td class="num">0/1</td><td class="num">20/20</td></tr><tr><td>Opus 5.5 (10-26, with background; reviewed stretches only)</td><td class="num">17/37</td><td class="num">4/4</td><td class="num">12/31</td><td class="num">0/1</td><td class="num">not run</td></tr><tr><td>Clef (11-12)</td><td class="num">21/37</td><td class="num">9/9</td><td class="num">31/46</td><td class="num">0/1</td><td class="num">20/20</td></tr><tr><td>pplx-v1.2 (11-12)</td><td class="num">18/37</td><td class="num">9/9</td><td class="num">28/46</td><td class="num">0/1</td><td class="num">20/20</td></tr></tbody></table></div>
+  <p>Fable and Opus miss exactly the same 20 checks on Matt's calls, on the same 7 stretches. Five stretches Matt called tense are read as neutral, one Matt called neutral is read as tense, one he called distressed is read as neutral, and on b0211 both name the wrong person as the escalator. t4: Fable passes all seven checks (self-directed distress yes, insult, profanity, threat, third-party hostility, blocks-time and Matt hostility no); Clef and pplx-v1.2 also pass. The 3 sampled stretches without a scored call are not counted. Scores: <code>docs/receipts/jev-eval/decision-test-20261112-fable-gate-scores.json</code>.</p>
+</section>
+
+<section>
   <h2>Cost and evidence</h2>
   <ul>
     <li>OpenRouter billed (usage.cost): router $0.291, gate $0.268, Solar $0.124, Solar control $0.140, Clairic $0.024; total $0.85.</li>
