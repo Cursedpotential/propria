@@ -32,7 +32,7 @@ def request():
 
 def artifact(raw):
     """Create metadata for exact in-memory bytes, without object-store writes."""
-    return AnalysisArtifact(uri="b2://salem-data/consignatio/casevault/DerivedKnowledge/analysis/queries/run/approved-context/one.json",
+    return AnalysisArtifact(uri="b2://salem-data/archive/casevault/DerivedKnowledge/analysis/queries/run/approved-context/one.json",
         version_id="provider-version", sha256=hashlib.sha256(raw).hexdigest(), bytes=len(raw))
 
 
@@ -105,8 +105,8 @@ def test_exact_artifact_reads_only_query_prefix(monkeypatch):
 
     monkeypatch.setattr(analysis_artifacts, "get_store_client", lambda _: Store())
     assert analysis_artifacts.read_query_artifact(ref) == {"claims": []}
-    for uri in ("https://example.com/one.json", "b2://other/consignatio/casevault/DerivedKnowledge/analysis/queries/one.json",
-        "b2://salem-data/consignatio/casevault/Original/one.json"):
+    for uri in ("https://example.com/one.json", "b2://other/archive/casevault/DerivedKnowledge/analysis/queries/one.json",
+        "b2://salem-data/archive/casevault/Original/one.json"):
         ref.uri = uri
         with pytest.raises(ProfferError):
             analysis_artifacts.read_query_artifact(ref)
@@ -122,7 +122,7 @@ def test_findings_validate_actor_scope_and_as_lived_source_clock(monkeypatch, vi
             "approved_revision_id": "revision-one", "approval_digest": "a" * 64, "control_generation_id": "generation-one",
             "candidate_id": "candidate-one", "candidate_sha256": "c" * 64, "source_id": "source-one",
             "source_version_id": "source-version-one", "source_object_id": "source-object-one",
-            "source_object_uri": "b2://salem-data/consignatio/casevault/Original/one.json", "source_sha256": "d" * 64,
+            "source_object_uri": "b2://salem-data/archive/casevault/Original/one.json", "source_sha256": "d" * 64,
             "record_id": "record-one", "record_sha256": "e" * 64, "source_available_from": "2019-01-01T12:00:00Z",
             "predicate": "recorded_statement", "native_json_pointer": "/messages/0/text",
             "native_span_start": 0, "native_span_end": 5, "native_span_unit": "unicode_codepoint",
@@ -161,3 +161,4 @@ def test_findings_validate_actor_scope_and_as_lived_source_clock(monkeypatch, vi
         assert got.claims[0].native_span_end == 5
         assert got.claims[0].native_span_unit == "unicode_codepoint"
         assert got.claims[0].native_span_sha256 == "f" * 64
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

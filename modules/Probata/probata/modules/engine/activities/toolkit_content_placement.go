@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6 · 2026-10-04.
+// Byline: Codex · GPT-6 · 2026-10-04; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -28,7 +28,7 @@ import (
 const (
 	ToolkitContentPlacementWorkflowName = "ToolkitContentPlacementWorkflow"
 	ToolkitContentPlacementActivityName = "toolkit_content_placement_activity"
-	toolkitLegalPrefix                  = "consignatio/casevault/KnowledgeBase/legal/"
+	toolkitLegalPrefix                  = "archive/casevault/KnowledgeBase/legal/"
 )
 
 // ToolkitContentPlacementInput pins a reviewed complete-unit manifest and explicit execution ceilings.

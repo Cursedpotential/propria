@@ -32,7 +32,7 @@ test('unbound personal records capture a distinct complete JSON export in the sa
 }));
 
 test('bound edits capture native full snapshots and refuse a mismatched account', async () => configured(async () => {
-  const binding = { id: 'library_file:' + 'b'.repeat(64), account_scope: account, bucket: 'salem-data', legal_root: 'consignatio/casevault/KnowledgeBase/legal/', pointer_revision: 'pointer-1' };
+  const binding = { id: 'library_file:' + 'b'.repeat(64), account_scope: account, bucket: 'salem-data', legal_root: 'archive/casevault/KnowledgeBase/legal/', pointer_revision: 'pointer-1' };
   const store = { db: { query: async () => [[binding]] } };
   const capture = await prepareLibraryEditCapture(store, 'child:synthetic', '$full', '$version', '$revision');
   assert.match(capture.sql, /typed_snapshot: \$full/);
@@ -79,3 +79,4 @@ test('mismatched incoming bytes refuse before a privileged backend call', async 
   await handleLibrarySyncHttpRequest(req, res, new URL('http://console/api/internal/library-sync/observations/' + 'a'.repeat(64) + '/payload'), async () => { throw new Error('must not dispatch'); }, 'x'.repeat(64));
   assert.equal(res.status, 422);
 });
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

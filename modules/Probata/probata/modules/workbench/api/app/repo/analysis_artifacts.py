@@ -2,6 +2,7 @@
 
 Inputs: a workflow-returned artifact reference. Output: bounded verified JSON.
 Effects: one object read; use for query findings, never arbitrary browser URLs.
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
 import hashlib
 import json
@@ -11,7 +12,7 @@ from app.repo.object_store_client import get_store_client, validate_source_key
 from app.types.proffer_errors import ProfferError
 from app.types.analysis import AnalysisArtifact
 
-QUERY_PREFIX = "consignatio/casevault/DerivedKnowledge/analysis/queries/"
+QUERY_PREFIX = "archive/casevault/DerivedKnowledge/analysis/queries/"
 
 
 def read_query_artifact(ref: AnalysisArtifact) -> dict:

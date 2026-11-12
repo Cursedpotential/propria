@@ -32,6 +32,7 @@
 #
 # Byline: Claude Code · Opus 5 · 2026-09-02.
 # Byline: Claude Code · Fable 5.1 · 2026-09-20 (host networking -> bridge + probata)
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/ in SOURCE_ROOTS_JSON)
 
 services:
   tool-gateway:
@@ -86,7 +87,7 @@ services:
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}', which JSON contains.
       # Byline: Codex · GPT-6-Luna · 2026-10-04 (B2 Casevault only; no R2 source roots).
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
-      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Casevault","url":"b2://salem-data/consignatio/casevault/"}]'
+      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Casevault","url":"b2://salem-data/archive/casevault/"}]'
 
       # D-132: upload:// objects live on the host that runs the Proffer starter; the gateway streams them
       # by digest and keeps no copy (owner 2026-11-04: no seal store on any server).

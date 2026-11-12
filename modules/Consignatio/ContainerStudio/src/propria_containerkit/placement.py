@@ -1,4 +1,4 @@
-# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12
 """Freeze exact membership into copy-only placement plans in the existing workspace.
 
 Inputs are saved membership revisions and a reviewed container directory. Outputs
@@ -52,7 +52,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> 
             raise MembershipError("source_unpinned", "Refresh source metadata: exact B2 version and size required",
                                   409, association_id=association["association_id"])
         key = parsed.path.lstrip("/")
-        if not key or not key.startswith("consignatio/"):
+        if not key or not key.startswith("archive/"):
             raise MembershipError("source_outside_vault", "Source is outside the configured Case Vault", 422)
         path = relative_path(association.get("container_relative_path"))
         if not path or ".propria" in unquote(path).split("/"):

@@ -1,5 +1,5 @@
 // Package approvedgraphqueryflow runs one revision-scoped approved graph read through Temporal.
-// Byline: Codex · GPT-6 · 2026-10-08.
+// Byline: Codex · GPT-6 · 2026-10-08; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package approvedgraphqueryflow
 
 import (
@@ -25,7 +25,7 @@ const (
 	StatusQuery             = "status"
 	WorkflowIDPrefix        = "approved-context-query:"
 	ApprovedQueryBucket     = "salem-data"
-	ApprovedQueryPrefixRoot = "consignatio/casevault/DerivedKnowledge/analysis/queries/"
+	ApprovedQueryPrefixRoot = "archive/casevault/DerivedKnowledge/analysis/queries/"
 	MaxResultBytes          = 8 << 20
 	MaxClaims               = 100
 )

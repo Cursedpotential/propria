@@ -14,7 +14,7 @@ from propria_containerkit.placement import (
 
 def fixture_bundle():
     """Return synthetic accepted associations, including two references to one object."""
-    source = {"source_locator": "b2://salem-data/consignatio/placement-tests/source.json",
+    source = {"source_locator": "b2://salem-data/archive/placement-tests/source.json",
               "provider_version": "fixture-version", "size": 5, "source_occurrence_id": "fixture-source",
               "source_version_id": "fixture-version", "internal_locator": {"kind": "json_pointer", "value": "/0"}}
     associations = [{"association_id": f"a{index}", "package_id": f"p{index}", "source": copy.deepcopy(source),
@@ -71,7 +71,7 @@ def test_changed_registered_destination_is_rejected(field, value):
 @pytest.mark.parametrize("field,value", [("provider_version", None), ("provider_version", "null"), ("provider_version", 1),
                                          ("size", -1), ("size", True), ("size", "5"),
                                          ("source_locator", "b2://other/key"),
-                                         ("source_locator", "b2://salem-data/consignatio/key?version=other")])
+                                         ("source_locator", "b2://salem-data/archive/key?version=other")])
 def test_unpinned_or_out_of_scope_sources_are_rejected(field, value):
     bundle = fixture_bundle()
     bundle["included_associations"][0]["source"][field] = value
@@ -134,3 +134,4 @@ def test_publication_rejects_incomplete_or_changed_member_proof(field, value):
     receipt["members"][0][field] = value
     with pytest.raises(MembershipError, match="Member proof differs"):
         validate_publication(plan, receipt)
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

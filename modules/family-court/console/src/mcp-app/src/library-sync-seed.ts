@@ -1,8 +1,9 @@
 // Byline: Codex · GPT-6 · 2026-10-05. Governed linkage of verified permanent files to existing private records.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 import { createHash } from "node:crypto";
 import { bindLibraryFile, libraryFileBindingId, type SyncPointer, type SyncScope, type SyncStore } from "./library-sync-backend.js";
 
-const ROOT = "consignatio/casevault/KnowledgeBase/legal/";
+const ROOT = "archive/casevault/KnowledgeBase/legal/";
 const PINS = { receipt: "244061ffa2d62568938de8b8ebd0792fa924a94c7aee3b5c4d868e3c47cf9b84", manifest: "3f5a219804149b1e3175ffe048887723c2de233789a50860b7cfbf4d781f1ce4", map: "6801dcf9fc4d11d812b000180066f941b167471a1dd7e5a2bbdd3010d71232e3" };
 interface SeedFile { key: string; pointer: SyncPointer; reference_id?: string; source_id?: string }
 export interface LibrarySeedInput { receipt_sha256: string; manifest_sha256: string; reference_map_sha256: string; files: SeedFile[]; source_ids: string[] }

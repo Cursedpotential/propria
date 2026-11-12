@@ -17,7 +17,7 @@ from propria_containerkit.preview import locate, prefix_base
 from propria_containerkit.takeout_sets import propose_takeout_set, takeout_census
 from test_workspace import config, store
 
-PREFIX = "consignatio/vault/v1/"
+PREFIX = "archive/vault/v1/"
 STAMP = "20250604T201016Z"
 
 
@@ -118,3 +118,4 @@ def test_takeout_routes_list_sets_and_propose_one(tmp_path, monkeypatch):
         assert any(f["code"] == "takeout_set" for f in view["findings"])
         assert client.post("/api/takeout/sets/propose", json={"set": "20990101T000000Z-1"}).status_code == 404
         assert client.post("/api/takeout/sets/propose", json={"set": "../etc"}).status_code == 422
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

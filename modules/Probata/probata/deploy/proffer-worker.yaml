@@ -35,6 +35,7 @@
 # Stored file:// paths are container-visible authority locators, so changing
 # only one side's mount path will fail closed.
 #
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/: SOURCE_ROOTS_JSON, TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT, TOOLKIT_VALIDATION_B2_PREFIX)
 # Byline: Codex · GPT-5 · 2026-08-29 (fixed Case Bible Sorted runtime secret)
 # Byline: Codex · GPT-5.6-Sol · 2026-08-30 (direct-tailnet host networking)
 # Byline: Codex · GPT-5.6-Terra · 2026-08-30 (rotatable n8n runtime-file auth)
@@ -151,7 +152,7 @@ services:
       TOOLKIT_LIBRARY_SYNC_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
       TOOLKIT_LIBRARY_SYNC_B2_BUCKET: salem-data
       TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
-      TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: consignatio/casevault/KnowledgeBase/legal/
+      TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: archive/casevault/KnowledgeBase/legal/
       # Saved-proposal validation uses separate validator credentials and baked parser paths.
       # Inputs: named mounted secrets and explicit derivative subtree. Outputs: opt-in workflow registry.
       # Effects: startup admission only; invocation owns bounded source reads/trusted receipts, never automatic publication.
@@ -171,7 +172,7 @@ services:
       TOOLKIT_CURRENCY_REVIEW_APPROVAL_KEY_FILE: /run/secrets/currency-approval-key
       TOOLKIT_VALIDATION_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
       TOOLKIT_VALIDATION_B2_BUCKET: salem-data
-      TOOLKIT_VALIDATION_B2_PREFIX: consignatio/casevault/DerivedKnowledge/family-court/library-validation
+      TOOLKIT_VALIDATION_B2_PREFIX: archive/casevault/DerivedKnowledge/family-court/library-validation
       # Where a derivation's output goes. UNSET (today) means it is published
       # beside the original exactly as before. Set it to a JSON list of
       # {"source","derived"} locator-prefix pairs to move derived output under
@@ -193,7 +194,7 @@ services:
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}', which JSON contains.
       # Owner, 2026-10-04: R2 is retired for platform use; residual migration data is historical only.
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
-      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/consignatio/casevault/"},{"id":"b2-bucket","label":"B2 / salem-data (whole bucket)","url":"b2://salem-data/"}]'
+      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/archive/casevault/"},{"id":"b2-bucket","label":"B2 / salem-data (whole bucket)","url":"b2://salem-data/"}]'
       # Repair builder (2026-09-26): repair.find_other_version reads the catalog READ-ONLY
       # (role metabase_ro, default_transaction_read_only=on) and HEADs candidates in B2.
       INTAKE_DISCOVERY_PG_HOST: fgz1n7useplhk0t91uk7k1aw

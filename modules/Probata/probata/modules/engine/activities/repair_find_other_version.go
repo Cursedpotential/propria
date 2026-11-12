@@ -73,7 +73,7 @@ type findParams struct {
 }
 
 // inQuarantine reports a key under a folder the owner set aside (a path
-// segment beginning "_quarantine", e.g. consignatio/intake/_quarantine/...).
+// segment beginning "_quarantine", e.g. archive/intake/_quarantine/...).
 // Such copies are eligible only when the step asks for them.
 func inQuarantine(key string) bool {
 	for _, segment := range strings.Split(key, "/") {

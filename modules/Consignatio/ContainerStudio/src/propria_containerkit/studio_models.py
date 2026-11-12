@@ -1,6 +1,6 @@
 """Request/response models for the container and package document routes (OpenAPI, GUI and agent tools).
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidate models 22:56)_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidate models 22:56); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12_
 
 These models describe the routes that read containers and packages as documents: the kit's own routes under
 ``/api/studio/api/documents/...`` (behind the Workbench sign-in) and the Platform API's tailnet-open mirrors under
@@ -186,7 +186,7 @@ class CandidatePackageDocument(CandidatePackageSummary):
 class TurnSource(BaseModel):
     """The original file a conversation was read from, pinned by hash."""
 
-    uri: str = Field(description="The export file, e.g. b2://salem-data/consignatio/vault/v1/.../conversations.json.")
+    uri: str = Field(description="The export file, e.g. b2://salem-data/archive/vault/v1/.../conversations.json.")
     zip_member: str | None = Field(None, description="The JSON file inside a ZIP export, when the export is zipped.")
     record_pointer: str | None = Field(None, description="The package's record range, e.g. json:/[22].")
     export_json_pointer: str = Field(description="RFC 6901 pointer to the conversation in the export, e.g. /22.")

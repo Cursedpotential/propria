@@ -33,7 +33,7 @@ def rows_for(root: Path) -> list:
 
 def test_reassembly_links_what_the_index_expects_and_reports_the_rest(tmp_path):
     root = split_phone_set(tmp_path)
-    elsewhere = {"img_7199.png": [{"key": "consignatio/casevault/SourceCorpus/_Incoming/+19062044529 - Jake/attachments/IMG_7199.PNG",
+    elsewhere = {"img_7199.png": [{"key": "archive/casevault/SourceCorpus/_Incoming/+19062044529 - Jake/attachments/IMG_7199.PNG",
                                    "size": 870080, "object_version_id": "4_zv", "sha1": "c" * 40}]}
     asked: list[str] = []
 
@@ -67,3 +67,4 @@ def test_catalog_storage_lists_from_rows_and_refuses_writes(tmp_path):
         pass
     else:
         raise AssertionError("write must be refused")
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

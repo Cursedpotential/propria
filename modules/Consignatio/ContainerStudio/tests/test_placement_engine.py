@@ -46,7 +46,7 @@ def volume():
 def proposal(store, name, paths):
     """Persist synthetic source observations through the real discovery repository."""
     cid, pid = "scan_" + name, "package_" + name
-    sources = [(path, f"b2://salem-data/consignatio/placement-tests/{name}/{path}") for path in paths]
+    sources = [(path, f"b2://salem-data/archive/placement-tests/{name}/{path}") for path in paths]
     store.ws.save_report(DiscoveryReport(
         containers=[Container(cid, "generic", None, name, "candidate", members=list(paths))],
         packages=[Package(pid, cid, "files", name, "candidate", members=[
@@ -227,3 +227,4 @@ def test_published_members_can_be_reused_by_later_revision(placement):
                                              "destination_version": proof["members"][0]["destination_version"]}
     assert reserve(placement, second)["status"]["state"] == "reserved"
     assert placement.get(first["plan_id"])["status"]["state"] == "published"
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

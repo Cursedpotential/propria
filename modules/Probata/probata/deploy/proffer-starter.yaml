@@ -6,6 +6,7 @@
 # forks/sbv is watched since the engine vendor/ folder was dropped (2026-11-12).
 # The upload ingress and worker share this host-backed source-object root.
 # Prepare it with ownership 10001:10001 and mode 0750 before deployment.
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/: SOURCE_ROOTS_JSON, TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT)
 # Byline: Codex · GPT-5.6-Sol · 2026-08-30 (durable preview and source-context API)
 # Byline: Codex · GPT-5.6-Terra · 2026-08-30 (rotatable n8n runtime-file auth)
 # Byline: Claude Code · Sonnet 5 · 2026-09-02 (BUILD LANE D1: hermetic vendored
@@ -39,7 +40,7 @@ services:
       # values, identical in every Proffer/Workbench service. The first root is the default.
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}', which JSON contains.
       # Byline: Codex, 2026-10-04. Owner retired R2; B2 Case Bible is the active source home.
-      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/consignatio/casevault/"},{"id":"b2-bucket","label":"B2 / salem-data (whole bucket)","url":"b2://salem-data/"}]'
+      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/archive/casevault/"},{"id":"b2-bucket","label":"B2 / salem-data (whole bucket)","url":"b2://salem-data/"}]'
       # Repair builder (2026-09-26): the starter validates repair plans (destination_resolves), so it
       # needs the same object stores and derived roots as the worker - identical values in both.
       # Literal on purpose: Compose ends a ${VAR:-default} at the first '}'. Byline: Claude Code · Opus 5.5 · 2026-09-26
@@ -112,7 +113,7 @@ services:
       TOOLKIT_LIBRARY_SYNC_B2_CONFIG_FILE: /run/secrets/casebible-b2.json
       TOOLKIT_LIBRARY_SYNC_B2_BUCKET: salem-data
       TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
-      TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: consignatio/casevault/KnowledgeBase/legal/
+      TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT: archive/casevault/KnowledgeBase/legal/
       TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS: ${TOOLKIT_LIBRARY_SYNC_SERVICE_CIDRS:-172.25.0.0/16}
       # How many items of one folder batch may run at once. One at a time is
       # the owner's instruction (2026-09-20 23:52) and the fallback for any

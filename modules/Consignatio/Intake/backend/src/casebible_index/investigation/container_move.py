@@ -1,4 +1,7 @@
-"""Move a marked Container Studio bundle into its Case Vault home with versioned proof."""
+"""Move a marked Container Studio bundle into its Case Vault home with versioned proof.
+
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
+"""
 
 from __future__ import annotations
 
@@ -13,7 +16,7 @@ from xml.etree import ElementTree
 from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
 BUCKET = "salem-data"
-SOURCE_PREFIX = "consignatio/vault/v1/"
+SOURCE_PREFIX = "archive/vault/v1/"
 HOME_PREFIX = "vault/propria-containers/"
 
 

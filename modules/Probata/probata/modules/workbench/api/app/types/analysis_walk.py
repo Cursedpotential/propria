@@ -2,6 +2,7 @@
 
 Inputs: existing projection pins and explicit dates. Outputs: bounded contracts.
 Effects: none; pick for analytical walks, never ingestion or evidence promotion.
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
 from typing import Literal
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -10,7 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from app.types.analysis import AnalysisArtifact, AnalysisQuery
 
-WALK_PREFIX = "consignatio/casevault/DerivedKnowledge/analysis/walks/"
+WALK_PREFIX = "archive/casevault/DerivedKnowledge/analysis/walks/"
 
 
 class AnalysisWalk(BaseModel):

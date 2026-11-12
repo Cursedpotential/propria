@@ -167,21 +167,21 @@ func TestToolkitPackagePreservationCreateOnlyRetry(t *testing.T) {
 	store := &toolkitPreservationMemoryStore{objects: map[string][]byte{}}
 	body := []byte("PK\x03\x04synthetic-whole-zip-unit")
 	want := digestBytes(body)
-	if err := createToolkitObjectIfAbsent(ctx, store, "salem-data", "consignatio/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip", bytes.NewReader(body), int64(len(body)), want, "application/zip", nil, "sample.zip"); err != nil {
+	if err := createToolkitObjectIfAbsent(ctx, store, "salem-data", "archive/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip", bytes.NewReader(body), int64(len(body)), want, "application/zip", nil, "sample.zip"); err != nil {
 		t.Fatal(err)
 	}
-	if err := createToolkitObjectIfAbsent(ctx, store, "salem-data", "consignatio/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip", bytes.NewReader(body), int64(len(body)), want, "application/zip", nil, "sample.zip"); err != nil {
+	if err := createToolkitObjectIfAbsent(ctx, store, "salem-data", "archive/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip", bytes.NewReader(body), int64(len(body)), want, "application/zip", nil, "sample.zip"); err != nil {
 		t.Fatalf("matching retry should verify and reuse existing bytes: %v", err)
 	}
 	changed := []byte("different body")
-	err := createToolkitObjectIfAbsent(ctx, store, "salem-data", "consignatio/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip", bytes.NewReader(changed), int64(len(changed)), digestBytes(changed), "application/zip", nil, "sample.zip")
+	err := createToolkitObjectIfAbsent(ctx, store, "salem-data", "archive/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip", bytes.NewReader(changed), int64(len(changed)), digestBytes(changed), "application/zip", nil, "sample.zip")
 	if err == nil || !strings.Contains(err.Error(), "mismatch") {
 		t.Fatalf("mismatched existing object should be refused, got %v", err)
 	}
 	if store.conditionalWrites != 1 || store.plainWrites != 0 {
 		t.Fatalf("expected one conditional create and no plain writes, got conditional=%d plain=%d", store.conditionalWrites, store.plainWrites)
 	}
-	if !bytes.Equal(store.objects["salem-data/consignatio/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip"], body) {
+	if !bytes.Equal(store.objects["salem-data/archive/casevault/recovery/library-sources/run-a/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample.zip"], body) {
 		t.Fatal("existing archive bytes changed after retry or mismatch")
 	}
 }
@@ -258,7 +258,7 @@ func TestToolkitPackagePreservationVersionedModeIsExplicit(t *testing.T) {
 func TestToolkitPackageVersionedWriteUsesExactVersionSeam(t *testing.T) {
 	store := &toolkitPreservationMemoryStore{objects: map[string][]byte{}, versions: map[string]map[string][]byte{}}
 	body := []byte("synthetic recovered unit")
-	key := "consignatio/casevault/recovery/library-sources/fresh-run-20261004/" + strings.Repeat("a", 64) + "/unit.zip"
+	key := "archive/casevault/recovery/library-sources/fresh-run-20261004/" + strings.Repeat("a", 64) + "/unit.zip"
 	versionID, err := putToolkitRecoveredVersion(context.Background(), store, "salem-data", key, bytes.NewReader(body), int64(len(body)), digestBytes(body), "application/zip", nil, "unit.zip")
 	if err != nil || versionID != "version-1" {
 		t.Fatalf("versioned write got VersionId=%q err=%v", versionID, err)
@@ -408,17 +408,17 @@ func TestToolkitPackagePreservationReceiptIsRootBound(t *testing.T) {
 
 // TestToolkitPackagePreservationDestinationIsFixed proves arbitrary bucket and namespace references are rejected.
 // Inputs: one allowed and two out-of-scope object references; outputs: coordinate assertions.
-// Side effects: none. Choose to protect the fixed b2:salem-data/consignatio/casevault recovery boundary.
+// Side effects: none. Choose to protect the fixed b2:salem-data/archive/casevault recovery boundary.
 // Byline: Codex · GPT-6 · 2026-10-04.
 func TestToolkitPackagePreservationDestinationIsFixed(t *testing.T) {
 	allowed, _ := toolkitPreservationRefs("run-20261004", strings.Repeat("a", 64), "sample.zip")
-	if bucket, key, err := toolkitObjectCoordinates(allowed); err != nil || bucket != "salem-data" || !strings.HasPrefix(key, "consignatio/casevault/") {
+	if bucket, key, err := toolkitObjectCoordinates(allowed); err != nil || bucket != "salem-data" || !strings.HasPrefix(key, "archive/casevault/") {
 		t.Fatalf("fixed destination was rejected: bucket=%q key=%q err=%v", bucket, key, err)
 	}
 	for _, ref := range []proffer.Ref{
-		"b2://other-bucket/consignatio/casevault/file.zip",
+		"b2://other-bucket/archive/casevault/file.zip",
 		"b2://salem-data/other-prefix/file.zip",
-		"b2://salem-data/consignatio/casevault/../outside.zip",
+		"b2://salem-data/archive/casevault/../outside.zip",
 	} {
 		if _, _, err := toolkitObjectCoordinates(ref); err == nil {
 			t.Errorf("out-of-scope destination accepted: %s", ref)
@@ -430,3 +430,5 @@ func TestToolkitPackagePreservationDestinationIsFixed(t *testing.T) {
 		t.Fatal("distinct operation namespaces collided")
 	}
 }
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

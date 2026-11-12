@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6 · 2026-10-04.
+// Byline: Codex · GPT-6 · 2026-10-04; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	toolkitPreservationDestination               = "b2://salem-data/consignatio/casevault/recovery/library-sources/"
+	toolkitPreservationDestination               = "b2://salem-data/archive/casevault/recovery/library-sources/"
 	toolkitPreservationMaxPackages               = 15
 	toolkitPreservationMaxArchiveBytes           = int64(8 << 30)
 	toolkitPreservationMaxSinglePut              = int64(5_000_000_000)

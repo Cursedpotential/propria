@@ -11,7 +11,7 @@ from propria_containerkit.catalog import CatalogQuery, MemoryIndex, SuperindexCa
 from propria_containerkit.engine import discover_from_catalog
 from propria_containerkit.inventory import inventory_from_records
 
-PREFIX = "consignatio/vault/v1/"
+PREFIX = "archive/vault/v1/"
 
 
 def si_row(rel: str, size: int = 10, version: str = "4_zabc") -> dict:
@@ -29,9 +29,9 @@ def test_rows_map_to_relative_paths_pinned_versions_and_catalog_hashes():
 
 
 def test_prefix_bound_is_exact_in_byte_order():
-    assert SuperindexCatalog.upper_bound(PREFIX) == "consignatio/vault/v10"
+    assert SuperindexCatalog.upper_bound(PREFIX) == "archive/vault/v10"
     with pytest.raises(ValueError):
-        SuperindexCatalog(dsn="x", key_prefix="consignatio/vault/v1")
+        SuperindexCatalog(dsn="x", key_prefix="archive/vault/v1")
 
 
 def test_catalog_scan_proposes_the_phone_container_without_reading_bytes():
@@ -48,3 +48,4 @@ def test_catalog_scan_proposes_the_phone_container_without_reading_bytes():
     assert {stem + ".zip", stem + ".txt", stem + ".pdf"} <= members
     assert "Phone Records/unrelated-legal.pdf" not in members
     assert report.status == "catalog_only_candidates"
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

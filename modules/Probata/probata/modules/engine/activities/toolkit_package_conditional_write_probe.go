@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6 · 2026-10-04.
+// Byline: Codex · GPT-6 · 2026-10-04; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -18,7 +18,7 @@ import (
 const (
 	ToolkitPackageConditionalWriteProbeActivityName = "toolkit_package_conditional_write_probe_activity"
 	ToolkitPackageConditionalWriteProbeWorkflowName = "ToolkitPackageConditionalWriteProbeWorkflow"
-	toolkitPackageProbeRoot                         = "b2://salem-data/consignatio/casevault/recovery/library-sources/_provider-probes/"
+	toolkitPackageProbeRoot                         = "b2://salem-data/archive/casevault/recovery/library-sources/_provider-probes/"
 	toolkitPackageProbePayloadBytes                 = 16
 	toolkitPackageProbeMaxNamespaceBytes            = 64
 	toolkitPackageProbeMinNamespaceBytes            = 16

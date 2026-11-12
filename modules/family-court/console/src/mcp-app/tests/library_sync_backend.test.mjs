@@ -17,7 +17,7 @@ if (!modulePath) {
   await build({ entryPoints: [join(here, '../src/library-sync-backend.ts')], outfile: modulePath, platform: 'node', format: 'esm', bundle: true, packages: 'external' });
 }
 const lib = await import(pathToFileURL(modulePath).href);
-const scope = { account_scope: 'synthetic-account', bucket: 'salem-data', legal_root: 'consignatio/casevault/KnowledgeBase/legal/' };
+const scope = { account_scope: 'synthetic-account', bucket: 'salem-data', legal_root: 'archive/casevault/KnowledgeBase/legal/' };
 const key = scope.legal_root + 'reference-data/synthetic.md';
 const op = '11111111-1111-4111-8111-111111111111';
 const binding = lib.libraryFileBindingId(scope, key);
@@ -39,7 +39,7 @@ function snapshot(overrides = {}) {
 
 test('stable binding matches independently specified Go encoding/json vector including HTML and line separator escaping', () => {
   const weird = scope.legal_root + 'case-law/a<&>\u2028.md';
-  const goBytes = '["b2","synthetic-account","salem-data","consignatio/casevault/KnowledgeBase/legal/case-law/a\\u003c\\u0026\\u003e\\u2028.md"]';
+  const goBytes = '["b2","synthetic-account","salem-data","archive/casevault/KnowledgeBase/legal/case-law/a\\u003c\\u0026\\u003e\\u2028.md"]';
   assert.equal(lib.libraryFileBindingId(scope, weird), 'library_file:' + digest(goBytes));
   assert.notEqual(lib.libraryFileBindingId(scope, weird), lib.libraryFileBindingId(scope, weird.replace('/a<', '/A<')));
 });
@@ -425,3 +425,4 @@ async function nativeProof(t) {
   }
 }
 test('VPS native Surreal transaction proof', { skip: process.env.LIBRARY_SYNC_NATIVE_PROOF !== '1', timeout: 120000 }, nativeProof);
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

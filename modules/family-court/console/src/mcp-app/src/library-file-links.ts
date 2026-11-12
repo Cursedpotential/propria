@@ -1,4 +1,5 @@
 // Byline: Codex · GPT-6 · 2026-10-05. Read-only shared original links outside record version payloads.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 import type { StoreOk } from "./store.js";
 
 export interface LibraryOriginalLink {
@@ -16,7 +17,7 @@ export async function libraryOriginalLinks(store: Pick<StoreOk, "db">, recordId:
   const result = await store.db.query<unknown[]>(`LET $aliases = (SELECT VALUE binding_id FROM library_file_alias WHERE record_id = $record_id LIMIT 8);
     SELECT <string> id AS binding_id, original_pointer FROM library_file
     WHERE (record_id = $record_id OR <string> id IN $aliases) AND provider = 'b2' AND account_scope = $scope AND bucket = 'salem-data'
-      AND legal_root = 'consignatio/casevault/KnowledgeBase/legal/' LIMIT 8;`, { record_id: recordId, scope });
+      AND legal_root = 'archive/casevault/KnowledgeBase/legal/' LIMIT 8;`, { record_id: recordId, scope });
   const rows = result.at(-1);
   if (!Array.isArray(rows)) throw new Error("Malformed original-file mapping result");
   const links: LibraryOriginalLink[] = [];

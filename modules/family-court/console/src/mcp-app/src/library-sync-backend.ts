@@ -2,7 +2,7 @@
  * Inputs: trusted server mappings, parent transaction variables and authenticated worker evidence.
  * Outputs: frozen toolkit-library-sync/1 JSON envelopes or exact payload bytes; effects: parameterized Surreal transactions.
  * Choose alongside case-library.ts: publication/citation/currency authorization stays in the parent's edit transaction.
- * Byline: Codex · GPT-6.1 Sol · 2026-10-05.
+ * Byline: Codex · GPT-6.1 Sol · 2026-10-05; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
  */
 import { createHash, randomUUID } from "node:crypto";
 import { posix } from "node:path";
@@ -13,7 +13,7 @@ export const LIBRARY_SYNC_API_BASE = "/api/internal/library-sync";
 export const LIBRARY_SYNC_LIMITS = Object.freeze({ metadata: 2 << 20, payload: 8 << 20, original: 20 << 20 });
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const SHA = /^[a-f0-9]{64}$/;
-const ROOT = "consignatio/casevault/KnowledgeBase/legal/";
+const ROOT = "archive/casevault/KnowledgeBase/legal/";
 // Server mapping admission mirrors case-library.ts personalTables plus governed reference records; it does not grant edit authorization.
 const MAPPED_TABLES = new Set(['reference', 'person', 'child', 'order', 'hearing', 'deadline', 'event', 'message', 'exhibit', 'factor', 'source', 'note', 'court', 'court_event', 'filing', 'draft', 'memo', 'evidence_log', 'eval', 'case_status']);
 

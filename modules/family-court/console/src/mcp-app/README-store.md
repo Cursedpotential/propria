@@ -68,7 +68,7 @@ reference; this README intentionally does not maintain a duplicate tool catalog.
 ## Permanent legal files and synchronization status
 
 The permanent legal home is
-`b2://salem-data/consignatio/casevault/KnowledgeBase/legal/`. Preserve complete files as units,
+`b2://salem-data/archive/casevault/KnowledgeBase/legal/`. Preserve complete files as units,
 with their sidecars and working internal links. Keep ZIP recovery originals separately. A
 shared-record version is not the same thing as a file-byte hash. A durable file link must identify
 the provider, bucket, object key, provider version, source-byte SHA-256 and placement receipt;

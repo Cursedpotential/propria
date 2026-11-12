@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6.1 · 2026-10-05.
+// Byline: Codex · GPT-6.1 · 2026-10-05; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -28,7 +28,7 @@ const (
 	AIWorkproductInspectActivityName   = "ai_workproduct_inspect_activity"
 	AIWorkproductCopyActivityName      = "ai_workproduct_copy_activity"
 	AIWorkproductReadbackActivityName  = "ai_workproduct_readback_activity"
-	aiWorkproductPrefix                = "consignatio/casevault/KnowledgeBase/ai-chats/_derived/misc/"
+	aiWorkproductPrefix                = "archive/casevault/KnowledgeBase/ai-chats/_derived/misc/"
 )
 
 // AIWorkproductPlacementInput pins a reviewed Markdown manifest and exclusive receipt base.

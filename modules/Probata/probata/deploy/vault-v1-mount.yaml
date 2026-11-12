@@ -1,4 +1,4 @@
-# vault-v1-mount: read-only rclone mount of b2:salem-data/consignatio/vault/v1 at /mnt/b2-vault-v1 on ovh-app
+# vault-v1-mount: read-only rclone mount of b2:salem-data/archive/vault/v1 at /mnt/b2-vault-v1 on ovh-app
 # (100.72.169.40), for Container Studio mounted in the Platform API at /api/studio (plan D9,
 # docs/planning/container-studio-20261104/PLAN.html). The standalone app's own vault-v1 mount on ovh-files was retired
 # with it (stopped 2026-11-04; files archived 2026-11-10 under ContainerStudio/archive/).
@@ -9,6 +9,9 @@
 # /data/probata/secrets/casebible-b2.json on ovh-app (never the master key).
 # platform-api uses it with: - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
 # and CS_SCAN_ROOTS_JSON='{"vault-v1":"/mnt/b2-vault-v1/*"}'.
+# B2 sources follow the 2026-11-12 rename of consignatio/ to archive/ (owner 10:54 EST: "archive = consignatio");
+# the mount points /mnt/b2-vault-v1 and /mnt/b2-casevault are unchanged, so platform-api's binds and
+# CS_SCAN_ROOTS_JSON need no change. Byline: Claude Code · Opus 5.5 · 2026-11-12
 services:
   vault-v1:
     image: rclone/rclone:1.74
@@ -32,7 +35,7 @@ services:
         export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
         if grep -q ' /mnt/b2-vault-v1 fuse' /proc/mounts; then fusermount3 -uz /mnt/b2-vault-v1 2>/dev/null || true; fi
         mkdir -p /mnt/b2-vault-v1
-        exec rclone mount "B:salem-data/consignatio/vault/v1" /mnt/b2-vault-v1 --read-only --allow-other --allow-non-empty \
+        exec rclone mount "B:salem-data/archive/vault/v1" /mnt/b2-vault-v1 --read-only --allow-other --allow-non-empty \
           --vfs-cache-mode off --dir-cache-time 10m --log-level NOTICE
     volumes:
       - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rshared
@@ -44,7 +47,7 @@ services:
       retries: 3
       start_period: 20s
   # Case vault, READ-WRITE, so Container Studio can scan what lands there and the platform can write there (owner,
-  # 2026-11-11 16:56-17:00: "point the container studio at that folder"; "Case vault should be in consignatio route";
+  # 2026-11-11 16:56-17:00: "point the container studio at that folder"; "Case vault should be in consignatio route", and consignatio/ is archive/ since 2026-11-12;
   # 17:24: "why read only ... a lot ... needs to write there"). vault-v1 above stays read-only.
   # Writes use the VFS write cache (a file is staged in the container until its upload to B2 finishes, then dropped;
   # max age 1h), because rclone cannot write non-sequentially with the cache off.
@@ -75,7 +78,7 @@ services:
         export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
         if grep -q ' /mnt/b2-casevault fuse' /proc/mounts; then fusermount3 -uz /mnt/b2-casevault 2>/dev/null || true; fi
         mkdir -p /mnt/b2-casevault
-        exec rclone mount "B:salem-data/consignatio/casevault" /mnt/b2-casevault --allow-other --allow-non-empty \
+        exec rclone mount "B:salem-data/archive/casevault" /mnt/b2-casevault --allow-other --allow-non-empty \
           --vfs-cache-mode writes --vfs-cache-max-age 1h --dir-cache-time 1m --log-level NOTICE
     volumes:
       - /mnt/b2-casevault:/mnt/b2-casevault:rshared

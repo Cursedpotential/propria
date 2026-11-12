@@ -230,8 +230,8 @@ def test_tree_and_subpath_scan_stay_inside_the_root(phone_files, tmp_path):
 def test_reassemble_route_needs_a_superindex_login(phone_files, tmp_path, monkeypatch):
     """Catalog-first discovery refuses clearly when no si login or prefix is configured."""
     from propria_containerkit.api import superindex_prefixes
-    assert superindex_prefixes({'CS_SUPERINDEX_PREFIXES_JSON': '{"vault":"consignatio/vault/v1"}'}) == {
-        'vault': 'consignatio/vault/v1/'}
+    assert superindex_prefixes({'CS_SUPERINDEX_PREFIXES_JSON': '{"vault":"archive/vault/v1"}'}) == {
+        'vault': 'archive/vault/v1/'}
     monkeypatch.delenv('CS_SUPERINDEX_DSN', raising=False)
     ws, _ = store(tmp_path)
     app = create_app(config=config(tmp_path), workspace=ws, scan_roots={'vault': phone_files})
@@ -291,7 +291,7 @@ def test_catalog_scan_and_folder_scan_share_container_ids(phone_files):
     folder = discover(store_, source_id=ident, root_name='Phone Records')
     rows = [r for r in scan_storage(store_) if r.kind == 'file']
     catalog, _ = reassemble(rows, opener=lambda rel: open(phone_files / rel, 'rb'), lookup=lambda name: [],
-                            scope='consignatio/vault/v1/Evidence/Phone Records/', identity=ident)
+                            scope='archive/vault/v1/Evidence/Phone Records/', identity=ident)
     assert {c.id for c in folder.containers} == {c.id for c in catalog.containers} and folder.containers
     assert {p.id for p in folder.packages} == {p.id for p in catalog.packages}
     assert location_identity('vault-v1', '') == 'vault:vault-v1'
@@ -361,3 +361,4 @@ def test_batched_delete_retries_a_retryable_conflict(tmp_path, monkeypatch):
     monkeypatch.setattr(w.SurrealWorkspace, "_query", broken)
     with pytest.raises(RuntimeError, match="Parse error"):
         ws._delete_batched("SELECT VALUE id FROM cs_finding WHERE container_id = $c", {"c": "x"})
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

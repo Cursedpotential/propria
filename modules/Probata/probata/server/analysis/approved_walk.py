@@ -4,6 +4,7 @@ Inputs: a bounded, exact-version step descriptor produced by Go. Outputs: one
 validated analytical checkpoint. Effects: one configured NIM request and a
 versioned derivative write; use inside the Python Activity scheduled by Go.
 Temporal and Go own all step sequencing, retries and durable state.
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
 
 from __future__ import annotations
@@ -276,7 +277,7 @@ class Artifacts:
     Effects: bounded B2 GET/PUT; choose for the Python reasoning Activity only.
     """
 
-    prefix = "consignatio/casevault/DerivedKnowledge/analysis/walks/"
+    prefix = "archive/casevault/DerivedKnowledge/analysis/walks/"
 
     def __init__(self) -> None:
         """Create the existing S3-compatible B2 client; input environment, output client, effects credential read."""

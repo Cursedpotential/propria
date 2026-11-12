@@ -1,4 +1,5 @@
 // Package approvedwalkflow durably compares bounded as-lived analytical steps with separate hindsight.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 package approvedwalkflow
 
 import (
@@ -26,7 +27,7 @@ const (
 	ReasonActivity   = "reason_approved_walk_step_activity"
 	FinalizeActivity = "finalize_approved_walk_activity"
 	PythonQueue      = "evidence-pipeline"
-	PrefixRoot       = "consignatio/casevault/DerivedKnowledge/analysis/walks/"
+	PrefixRoot       = "archive/casevault/DerivedKnowledge/analysis/walks/"
 	MaxSteps         = 20
 	MaxPromptBytes   = 96 << 10
 )

@@ -1,4 +1,5 @@
 // Byline: Codex · GPT-6 · 2026-10-05. Atomic application-edit integration for Case Bible sync.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 import { createHash, randomUUID } from "node:crypto";
 import { buildLibrarySyncCapture, libraryFileBindingId, type SyncScope, type SyncStore } from "./library-sync-backend.js";
 
@@ -10,8 +11,8 @@ export function configuredLibrarySyncScope(): SyncScope | undefined {
   const account = process.env.TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE?.trim();
   if (!account) return undefined;
   const bucket = process.env.TOOLKIT_LIBRARY_SYNC_B2_BUCKET?.trim() || "salem-data";
-  const root = process.env.TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT?.trim() || "consignatio/casevault/KnowledgeBase/legal/";
-  if (!/^b2-account-sha256:[a-f0-9]{64}$/.test(account) || bucket !== "salem-data" || root !== "consignatio/casevault/KnowledgeBase/legal/")
+  const root = process.env.TOOLKIT_LIBRARY_SYNC_LEGAL_ROOT?.trim() || "archive/casevault/KnowledgeBase/legal/";
+  if (!/^b2-account-sha256:[a-f0-9]{64}$/.test(account) || bucket !== "salem-data" || root !== "archive/casevault/KnowledgeBase/legal/")
     throw new Error("Invalid shared library sync scope");
   return { account_scope: account, bucket, legal_root: root };
 }

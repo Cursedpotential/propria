@@ -23,7 +23,7 @@ func recoveryTestBatch() activities.ToolkitRecoveryCatalogBatch {
 	b := activities.ToolkitRecoveryCatalogBatch{Schema: activities.ToolkitRecoveryCatalogSchema, Request: activities.ToolkitCatalogRegistrationInput{OperationID: "test-recovery", PreservationNamespace: "test-preservation", ResultRef: "file:///synthetic/result.json", ResultSHA256: strings.Repeat("a", 64), MetadataRef: "file:///synthetic/metadata.json"}, InventoryRef: "file:///synthetic/inventory.json", InventorySHA256: strings.Repeat("b", 64)}
 	for i := 0; i < 15; i++ {
 		name := fmt.Sprintf("synthetic-%02d.zip", i)
-		ref := proffer.Ref("b2://salem-data/consignatio/casevault/recovery/library-sources/test-preservation/" + b.InventorySHA256 + "/" + name)
+		ref := proffer.Ref("b2://salem-data/archive/casevault/recovery/library-sources/test-preservation/" + b.InventorySHA256 + "/" + name)
 		b.Packages = append(b.Packages, activities.ToolkitPackagePreservationReceipt{StorageMode: activities.ToolkitPackagePreservationModeVersioned, PackageName: name, OriginalRef: proffer.Ref("file:///synthetic/" + name), PreservedRef: ref, ReceiptRef: ref + ".preservation.json", VerificationRef: ref + ".preservation.json.verified.json", SHA256: strings.Repeat("c", 64), Bytes: 100, ArchiveVersionID: "archive-v1", ReceiptVersionID: "receipt-v1", VerificationVersionID: "verification-v1", ReceiptSHA256: strings.Repeat("d", 64), ReceiptBytes: 100, VerificationReceiptSHA256: strings.Repeat("e", 64), VerificationReceiptBytes: 100})
 	}
 	return b
@@ -335,3 +335,5 @@ func TestToolkitRecoveryMigrationContract(t *testing.T) {
 		}
 	}
 }
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

@@ -55,7 +55,7 @@ def detect(folder, rows, paths=None):
         rows, selected_paths=paths if paths is not None else ["conversations.json"],
         opener=lambda path: (folder / path).open("rb"),
         identity=location_identity("vault-v1", "transcript/mattsalem85"),
-        root_name="mattsalem85", scope="consignatio/vault/v1/transcript/mattsalem85/",
+        root_name="mattsalem85", scope="archive/vault/v1/transcript/mattsalem85/",
     )
 
 
@@ -167,3 +167,4 @@ def test_http_selection_validation_does_not_open_a_workspace(tmp_path, monkeypat
                     {"selected_paths": ["conversations.zip"]}, {"provider": "ai_chat"}):
         assert client.post("/api/reassemble/ai-chat", json={**valid, **changes}).status_code == 422
     assert not config.data_dir.exists()
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

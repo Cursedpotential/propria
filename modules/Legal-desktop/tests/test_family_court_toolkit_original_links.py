@@ -79,7 +79,7 @@ def test_alias_only_source_mapping_uses_scoped_library_file_metadata(monkeypatch
     assert calls[0][1] == {"record_id": "source:primary-authority", "scope": "case-scope"}
     assert "library_file_alias" in calls[0][0]
     assert "account_scope = $scope" in calls[0][0]
-    assert "legal_root = 'consignatio/casevault/KnowledgeBase/legal/'" in calls[0][0]
+    assert "legal_root = 'archive/casevault/KnowledgeBase/legal/'" in calls[0][0]
 
 
 def test_malformed_locator_does_not_change_the_exact_record_version(monkeypatch):
@@ -136,3 +136,4 @@ def test_missing_mapping_returns_empty_links_and_preserves_unknown_body_fields(m
     assert result.version == version_id
     assert result.record == body
     assert result.original_links == []
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

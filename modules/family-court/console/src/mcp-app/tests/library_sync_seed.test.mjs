@@ -8,7 +8,7 @@ import { admitLibrarySeed } from '../dist/library-sync-seed.js';
  */
 function fixture() {
   return { receipt_sha256: '244061ffa2d62568938de8b8ebd0792fa924a94c7aee3b5c4d868e3c47cf9b84', manifest_sha256: '3f5a219804149b1e3175ffe048887723c2de233789a50860b7cfbf4d781f1ce4', reference_map_sha256: '6801dcf9fc4d11d812b000180066f941b167471a1dd7e5a2bbdd3010d71232e3',
-    files: Array.from({ length: 443 }, (_, i) => ({ key: 'consignatio/casevault/KnowledgeBase/legal/reference-data/synthetic-' + i + '.md',
+    files: Array.from({ length: 443 }, (_, i) => ({ key: 'archive/casevault/KnowledgeBase/legal/reference-data/synthetic-' + i + '.md',
       pointer: { version_id: 'exact-' + i, sha256: 'a'.repeat(64), size: 1, content_type: 'text/markdown', observed_at: '2026-10-05T00:00:00Z' },
       ...(i < 321 ? { reference_id: 'reference:synthetic-' + i } : {}) })),
     source_ids: Array.from({ length: 193 }, (_, i) => 'source:synthetic-' + i) };
@@ -25,3 +25,4 @@ test('R2 paths, arbitrary record tables and nonexact provider pins cannot enter 
     x => x.files[0].reference_id = 'person:arbitrary', x => x.files[0].pointer.version_id = 'null',
     x => x.files[0].pointer.size = 20 * 1024 * 1024 + 1]) { const value = fixture(); change(value); assert.throws(() => admitLibrarySeed(value)); }
 });
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

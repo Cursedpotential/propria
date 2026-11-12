@@ -8,7 +8,7 @@ from propria_containerkit.api import configured_roots, create_app, resolve_scope
 from propria_containerkit.workspace import WorkspaceConfig
 
 
-PREFIX = "consignatio/vault/v1/"
+PREFIX = "archive/vault/v1/"
 
 
 def test_expanded_vault_roots_inherit_exact_folder_prefix(tmp_path):
@@ -144,3 +144,4 @@ def test_warmed_folder_cache_keeps_requested_relative_prefix(tmp_path):
     assert list_folder(folder, "")[0]["path"] == "source.txt"
     assert list_folder(folder, "Evidence")[0]["path"] == "Evidence/source.txt"
     assert list_folder(folder, "")[0]["path"] == "source.txt"
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

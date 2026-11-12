@@ -20,7 +20,7 @@ import (
 func workingRepositoryFixture() activities.ToolkitWorkingCatalogBatch {
 	b := activities.ToolkitWorkingCatalogBatch{Schema: activities.ToolkitWorkingCatalogSchema, Request: activities.ToolkitWorkingCatalogInput{OperationID: "synthetic-working", ReceiptRef: "file:///synthetic/receipt.json", ReceiptSHA256: activities.ToolkitWorkingCatalogReceiptSHA256, ManifestRef: "file:///synthetic/manifest.json", ManifestSHA256: activities.ToolkitWorkingCatalogManifestSHA256, ReferenceMapRef: "file:///synthetic/map.json", ReferenceMapSHA256: activities.ToolkitWorkingCatalogReferenceMapSHA256, ExpectedObjects: 443}}
 	for i := 0; i < 443; i++ {
-		key := fmt.Sprintf("consignatio/casevault/KnowledgeBase/legal/reference-data/synthetic/member-%03d.md", i)
+		key := fmt.Sprintf("archive/casevault/KnowledgeBase/legal/reference-data/synthetic/member-%03d.md", i)
 		b.Objects = append(b.Objects, activities.ToolkitWorkingCatalogObject{Placement: activities.ToolkitContentPlacementObject{UnitID: "synthetic-unit", SourceRef: "file:///synthetic/unit.zip", Path: fmt.Sprintf("member-%03d.md", i), ObjectKey: key, ObjectRef: proffer.Ref("b2://salem-data/" + key + "?versionId=synthetic-v1"), VersionID: "synthetic-v1", LatestVersionID: "synthetic-v1", SHA256: strings.Repeat("a", 64), Bytes: 10, BeforeVersions: []string{}, AfterVersions: []string{"synthetic-v1"}, Status: "verified"}, ArchiveSHA256: strings.Repeat("b", 64), ArchiveBytes: 4430, LogicalSourcePath: fmt.Sprintf("member-%03d.md", i), LogicalCategory: "reference-data", ResourceRole: "synthetic-reference", LinkPolicy: "Resolve through pinned private map", ReferenceRecords: []activities.ToolkitWorkingCatalogLink{}, SourceRecords: []activities.ToolkitWorkingCatalogLink{}})
 	}
 	return b
@@ -200,3 +200,5 @@ func TestToolkitWorkingSQLContract(t *testing.T) {
 		}
 	}
 }
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

@@ -1,6 +1,7 @@
 """Mark and move a Container Studio bundle before publishing its Intake catalog rows.
 
 Commands use the Studio outbox's versioned B2 handoff. Only the final Activity opens Intake.
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
 
 from __future__ import annotations
@@ -301,7 +302,7 @@ async def read_import(outbox_id: str, digest: str, container_id: str, version: s
         or not version
     ):
         raise refuse("Accept requires a valid outbox ID, bundle SHA-256 and exact B2 version")
-    key = f"consignatio/.propria/runtime/container-studio/outbox/{outbox_id}/{digest}.json"
+    key = f"archive/.propria/runtime/container-studio/outbox/{outbox_id}/{digest}.json"
     async with httpx.AsyncClient(timeout=90) as client:
         vault = container_move.CaseVaultStore(write_credentials(), container_move.BUCKET, client)
         head = await vault.head_optional(key, version)

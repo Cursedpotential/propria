@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6.1-sol · 2026-10-08.
+// Byline: Codex · GPT-6.1-sol · 2026-10-08; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -16,7 +16,7 @@ import (
 )
 
 const AIContextPackageActivityName = "retain_ai_context_package_activity"
-const aiContextPackagePrefix = "consignatio/casevault/KnowledgeBase/ai-chats/_Incoming/"
+const aiContextPackagePrefix = "archive/casevault/KnowledgeBase/ai-chats/_Incoming/"
 const aiContextPackageMaxFiles = 64
 const aiContextPackageMaxBytes = 128 << 20
 

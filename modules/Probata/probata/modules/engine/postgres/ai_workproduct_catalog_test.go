@@ -19,7 +19,7 @@ import (
 func aiOccurrenceTestBatch() activities.AIWorkproductCatalogBatch {
 	p := strings.Repeat("a", 64)
 	req := activities.AIWorkproductCatalogInput{Operation: "synthetic-db", ReadbackRef: "file:///synthetic/readback.json", ReadbackSHA256: p, MetadataRef: "file:///synthetic/metadata.json"}
-	key := "consignatio/casevault/KnowledgeBase/ai-chats/_derived/misc/synthetic/Fixture.md"
+	key := "archive/casevault/KnowledgeBase/ai-chats/_derived/misc/synthetic/Fixture.md"
 	m := activities.AIWorkproductOccurrenceMetadata{Schema: activities.AIWorkproductCatalogSchema, Operation: req.Operation, OriginalPath: activities.AIWorkproductOccurrenceScope + "/Fixture.md", ObservedMtimeNS: 1759681000123456789, TransportObservedAt: "2026-10-05T12:00:00Z", OriginalUnchangedSizeMtime: true, EventDateStatus: "unknown", Provider: "unknown", SourceUnit: "synthetic", SourceRef: "file:///synthetic/source-01", TransportServerPath: "/synthetic/source-01", ProvenanceRef: "file:///synthetic/transport.json", ProvenanceSHA256: p, PlacementManifestRef: "file:///synthetic/manifest.json", PlacementManifestSHA256: p, ReadbackRef: req.ReadbackRef, ReadbackSHA256: p, ObjectRef: proffer.Ref("b2://salem-data/" + key + "?versionId=fixture-v1"), VersionID: "fixture-v1", SHA256: p}
 	return activities.AIWorkproductCatalogBatch{Schema: activities.AIWorkproductCatalogSchema, Request: req, Rows: []activities.AIWorkproductOccurrence{{Source: activities.AIWorkproductOccurrenceSource, Scope: activities.AIWorkproductOccurrenceScope, Path: "Fixture.md", SourceID: "", Size: 100, Disposition: "copied", B2Key: key, Metadata: m}}}
 }
@@ -197,3 +197,5 @@ func TestAIWorkproductCatalogRepositoryFailures(t *testing.T) {
 		})
 	}
 }
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

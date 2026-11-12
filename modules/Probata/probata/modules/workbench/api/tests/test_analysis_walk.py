@@ -34,7 +34,7 @@ def fixture(monkeypatch, count=1):
     case = dict(matter_id="matter-one", court_case_id="case-one")
     objects = {}
     reads = []
-    root = "b2://salem-data/consignatio/casevault/DerivedKnowledge/analysis/walks/proof/"
+    root = "b2://salem-data/archive/casevault/DerivedKnowledge/analysis/walks/proof/"
 
     def put(name, body):
         """Pin one in-memory JSON body; input name/body, output ref, no remote effects."""
@@ -87,7 +87,7 @@ def test_walk_requires_explicit_ordered_aware_dates(cutoffs):
 
 def test_real_artifact_shape_keeps_version_query_and_prefixed_hash():
     """Normalize only the reader's format; retain actual Go references in response models."""
-    ref = WalkArtifact(uri="b2://salem-data/consignatio/casevault/DerivedKnowledge/analysis/walks/run/a.json?versionId=v%2F1", version_id="v/1", sha256="sha256:" + "a" * 64, bytes=2)
+    ref = WalkArtifact(uri="b2://salem-data/archive/casevault/DerivedKnowledge/analysis/walks/run/a.json?versionId=v%2F1", version_id="v/1", sha256="sha256:" + "a" * 64, bytes=2)
     normalized = ref.reader_reference()
     assert normalized.version_id == "v/1" and normalized.sha256 == "a" * 64
     assert "?" not in normalized.uri and ref.uri.endswith("v%2F1")
@@ -172,7 +172,7 @@ def test_selected_native_citations_keep_exact_spans_and_cutoff(monkeypatch, viol
         approved_revision_id="revision-one", approval_digest="a" * 64, control_generation_id="generation-one",
         candidate_id="candidate-one", candidate_sha256="c" * 64,
         source_id="019c7714-3b77-74d1-9866-e1f484aae2ab", source_version_id="019c6e27-e55b-73d1-87d8-4e01f1f75043",
-        source_object_id="", source_object_uri="b2://salem-data/consignatio/casevault/Original/chat.json",
+        source_object_id="", source_object_uri="b2://salem-data/archive/casevault/Original/chat.json",
         source_sha256="d" * 64, record_id="native-span", record_sha256="e" * 64,
         native_json_pointer="/original/text", native_span_start=0, native_span_end=29,
         native_span_unit="unicode_codepoint", native_span_sha256="f" * 64,
@@ -198,3 +198,4 @@ def test_selected_native_citations_keep_exact_spans_and_cutoff(monkeypatch, viol
         pin = actual["checkpoint"]["findings"][0]["citations"][0]["source_pin"]
         assert pin["source_object_id"] == "" and pin["native_span_start"] == 0
         assert pin["native_span_sha256"] == "f" * 64
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

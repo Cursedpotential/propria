@@ -1,4 +1,5 @@
 <!-- Byline: Codex · 2026-10-04 · Family Court convergence owner decisions. -->
+<!-- Byline: Claude Code · Opus 5.5 · 2026-11-12 · B2 prefix consignatio/ -> archive/ (owner 10:54 EST, "archive = consignatio"). -->
 ## Family Court library convergence — owner decision, 2026-10-04
 
 The validated Family Court library must be imported into the shared working
@@ -10,7 +11,7 @@ database or persist a competing copy in Advocatio's SQLite store.
 
 Preserve the original iterations and their substantive validation corrections.
 Case Bible retains durable source originals under
-`b2:salem-data/consignatio/casevault/`; continuous Case Bible synchronization is a
+`b2:salem-data/archive/casevault/`; continuous Case Bible synchronization is a
 later slice. Every imported claim and reference needs traceable source identity,
 version/hash, applicable pinpoint and validation evidence. Revalidate each library
 update before propagating it. Report specific unresolved items rather than adding

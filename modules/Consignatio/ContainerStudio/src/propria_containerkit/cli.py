@@ -1,4 +1,4 @@
-# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12
 """Container Studio CLI. Read-only by default; explicit sidecar/copy writes only."""
 from __future__ import annotations
 import argparse
@@ -91,11 +91,11 @@ def parser():
     d.add_argument('--jsonl',help='Read existing JSONL inventory')
     d.add_argument('--use-duckdb',action='store_true')
     d.add_argument('--superindex',action='store_true',help='Read the live Superindex (si.si_catalog_current); DSN from CS_SUPERINDEX_DSN')
-    d.add_argument('--prefix',default='consignatio/vault/v1/',help='Superindex key prefix to scan (default: the vault/v1 origin)')
+    d.add_argument('--prefix',default='archive/vault/v1/',help='Superindex key prefix to scan (default: the vault/v1 origin)')
     d.add_argument('--save',action='store_true',help='Save the proposals to the configured workspace database')
     d.add_argument('--provider',default='auto');d.add_argument('--limit',type=int,default=100000)
     ra=sub.add_parser('reassemble',help='Confirm Superindex proposals from their own indexes and look bucket-wide for what they expect')
-    ra.add_argument('--prefix',required=True,help='Superindex key prefix, e.g. consignatio/vault/v1/Evidence/Phone Records/')
+    ra.add_argument('--prefix',required=True,help='Superindex key prefix, e.g. archive/vault/v1/Evidence/Phone Records/')
     ra.add_argument('--provider',default='auto');ra.add_argument('--details',action='store_true')
     ra.add_argument('--save',action='store_true',help='Save the confirmed proposals to the configured workspace')
     p=sub.add_parser('promote-local',help='Explicit COPY-only verified promotion into a new Vault')

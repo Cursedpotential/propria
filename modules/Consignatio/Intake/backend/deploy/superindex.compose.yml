@@ -1,6 +1,6 @@
 # Coco super index on ovh-files (Coolify): the search API and the Temporal worker that runs the index cycle.
 # Byline: Claude Code · Opus 5 · 2026-09-22; worker service, staged-index settings and the shared chunker build
-# context added by Claude Code · Sonnet 5.5 · 2026-10-02
+# context added by Claude Code · Sonnet 5.5 · 2026-10-02; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12
 #
 # Bind-mounts, never named volumes (owner standing preference). The API is published on
 # the tailnet address 100.91.190.107 only: there is no public port and no Traefik label.
@@ -215,7 +215,7 @@ services:
       # immutable Delta generations are written only under the disjoint derived root.
       PROPRIA_NATIVE_CHATGPT_UNITY_URL: ${PROPRIA_NATIVE_CHATGPT_UNITY_URL:-http://100.84.202.29:18880}
       PROPRIA_NATIVE_CHATGPT_UNITY_VOLUME: ${PROPRIA_NATIVE_CHATGPT_UNITY_VOLUME:-casevault.ai_chat_intake.original_mattsalem85}
-      PROPRIA_NATIVE_CHATGPT_DELTA_ROOT: ${PROPRIA_NATIVE_CHATGPT_DELTA_ROOT:-s3://salem-data/consignatio/casevault/DerivedKnowledge/ai-chat/native-exports}
+      PROPRIA_NATIVE_CHATGPT_DELTA_ROOT: ${PROPRIA_NATIVE_CHATGPT_DELTA_ROOT:-s3://salem-data/archive/casevault/DerivedKnowledge/ai-chat/native-exports}
       PROPRIA_NATIVE_CHATGPT_B2_CONFIG: /run/secrets/casebible-b2.json
       INTAKE_SI_MARK_DSN: ${INTAKE_SI_MARK_DSN:-}
       INTAKE_SI_MARK_PASSWORD_FILE: ${INTAKE_SI_MARK_PASSWORD_FILE:-}

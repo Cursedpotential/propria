@@ -1,6 +1,6 @@
 """The ONE place that knows where decoded media lives relative to a source key.
 
-Byline: Claude Code · Sonnet 5 · 2026-09-21.
+Byline: Claude Code · Sonnet 5 · 2026-09-21; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12.
 
 Where this output lives is CONFIGURATION, not code (owner, 2026-09-21 00:05:
 "its not built yet make it configurable"). Corrected 2026-09-21 02:10
@@ -22,17 +22,18 @@ are switched on, this function must apply the same pairs (longest source
 prefix wins, legacy beside-the-original location still found).
 
 Current layout, verified live 2026-09-21 against
-`context.proffer_preview_binding.source_ref` rows:
+`context.proffer_preview_binding.source_ref` rows (keys renamed
+`consignatio/` -> `archive/` on 2026-11-12):
 
     source key (original XML):
-        consignatio/vault/v1/calls-20260912155315.xml
+        archive/vault/v1/calls-20260912155315.xml
     -> media prefix:
-        consignatio/vault/v1/calls-20260912155315.xml.derived/media/
+        archive/vault/v1/calls-20260912155315.xml.derived/media/
 
     source key (a derived thread chunk beside the same original):
-        consignatio/vault/v1/sms-20260110021338.xml.derived/threads/8103533592_8103535467_self.ndjson
+        archive/vault/v1/sms-20260110021338.xml.derived/threads/8103533592_8103535467_self.ndjson
     -> media prefix:
-        consignatio/vault/v1/sms-20260110021338.xml.derived/media/
+        archive/vault/v1/sms-20260110021338.xml.derived/media/
 
 The rule anchors on the LAST "<suffix>/" marker (default suffix ".derived",
 configured below) rather than on a file extension: when the key already

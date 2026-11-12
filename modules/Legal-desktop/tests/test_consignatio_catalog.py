@@ -63,5 +63,6 @@ def test_artifact_url_uses_configured_template_only():
     bindings = catalog.load_bindings()
     assert catalog._artifact_url(bindings, "b", "k") is None
     bindings["artifact_url_template"] = "https://files.example/d/{bucket}/{key}"
-    url = catalog._artifact_url(bindings, "salem-data", "consignatio/vault/a b.pdf")
-    assert url == "https://files.example/d/salem-data/consignatio/vault/a%20b.pdf"
+    url = catalog._artifact_url(bindings, "salem-data", "archive/vault/a b.pdf")
+    assert url == "https://files.example/d/salem-data/archive/vault/a%20b.pdf"
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

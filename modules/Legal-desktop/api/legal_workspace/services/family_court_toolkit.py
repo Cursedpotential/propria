@@ -1,6 +1,6 @@
 """Read-only view of Family Law Toolkit records for the workdesk.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-09-27_
+> _Byline: Claude Code · Opus 5.5 · 2026-09-27; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12_
 > _Updated by: OpenAI Codex · GPT-6-Luna · 2026-10-05 — expose bounded original links separately from exact record versions._
 The toolkit's case store (SurrealDB `surreal-case`, namespace `fct`, database `case`)
 owns these records: legal sources, cheat sheets and other reference rows, and case
@@ -52,7 +52,7 @@ _ORIGINAL_LINKS_SURQL = (
     "SELECT <string> id AS binding_id, original_pointer FROM library_file "
     "WHERE (record_id = $record_id OR <string> id IN $aliases) "
     "AND provider = 'b2' AND account_scope = $scope AND bucket = 'salem-data' "
-    "AND legal_root = 'consignatio/casevault/KnowledgeBase/legal/' LIMIT 8;"
+    "AND legal_root = 'archive/casevault/KnowledgeBase/legal/' LIMIT 8;"
 )
 
 # Keep this allowlist aligned with the toolkit's DATA_TABLES. It deliberately

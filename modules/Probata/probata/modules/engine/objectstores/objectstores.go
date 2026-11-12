@@ -1,4 +1,4 @@
-// Byline: Claude Code · Fable 5.1 · 2026-09-20 (owner: storage providers are configuration, not code)
+// Byline: Claude Code · Fable 5.1 · 2026-09-20 (owner: storage providers are configuration, not code); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12
 
 // Package objectstores is the single place the engine learns which
 // S3-compatible object stores exist and which source roots a run may start
@@ -6,7 +6,7 @@
 // only in an endpoint and a credential file, so neither is named in code:
 //
 //	OBJECT_STORES_JSON = {"b2": "/run/secrets/casebible-b2.json", "r2": "/run/secrets/casebible-r2.json"}
-//	SOURCE_ROOTS_JSON  = [{"id": "b2-vault", "label": "B2 / Vault", "url": "b2://salem-data/consignatio/vault/v1/"}]
+//	SOURCE_ROOTS_JSON  = [{"id": "b2-vault", "label": "B2 / Vault", "url": "b2://salem-data/archive/vault/v1/"}]
 //
 // A store's key is the locator scheme ("b2://bucket/key"). Adding or switching a
 // provider is a credential file plus these two values; no resolver, allowlist

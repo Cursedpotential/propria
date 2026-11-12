@@ -1,7 +1,7 @@
 """Catalog-backed object source for the Intake discovery index.
 
 > Byline: Claude Code · Opus 5 · 2026-09-18 (Build 1 of docs/transcripts/
-> 2026-09-18-codex-route-from-tonight-to-architecture.md; owner go 22:44 EDT)
+> 2026-09-18-codex-route-from-tonight-to-architecture.md; owner go 22:44 EDT); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12
 
 The object list comes straight from the Case Bible catalog (PostgreSQL ``casebible``,
 schema ``si`` on ovh-files) instead of a directory walk, and not through any
@@ -35,7 +35,7 @@ _BATCH_ROWS = 10_000
 @dataclass(frozen=True)
 class CatalogObject:
     key: str
-    """Object key relative to the mounted bucket root (e.g. ``consignatio/vault/v1/...``)."""
+    """Object key relative to the mounted bucket root (e.g. ``archive/vault/v1/...``)."""
     byte_size: int
     sha1: str | None
     """B2 content SHA-1. B2 large files uploaded in parts have none."""

@@ -3,6 +3,8 @@
 Adapters map *existing* PostgreSQL, Parquet, and SuperIndex rows to source-pinned
 InventoryRow objects. This module does not connect to a live Propria deployment unless
 explicitly configured by its operator.
+
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
 from __future__ import annotations
 
@@ -217,7 +219,7 @@ class SuperindexCatalog:
     )
 
     def __init__(self, *, dsn: str, bucket: str = "salem-data",
-                 key_prefix: str = "consignatio/vault/v1/", page: int = 5000):
+                 key_prefix: str = "archive/vault/v1/", page: int = 5000):
         if not key_prefix.endswith("/"):
             raise ValueError("key_prefix must end with /")
         if not 1 <= page <= 50_000:

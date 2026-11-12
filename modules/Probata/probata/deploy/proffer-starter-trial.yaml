@@ -1,4 +1,5 @@
 # Trial adaptation; unavailable Toolkit/catalog siblings explicitly unconfigured.
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 services:
   proffer-starter:
     build:
@@ -8,7 +9,7 @@ services:
     restart: unless-stopped
     network_mode: host
     environment:
-      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/consignatio/casevault/"},{"id":"b2-bucket","label":"B2
+      SOURCE_ROOTS_JSON: '[{"id":"b2-vault","label":"B2 / Case Bible","url":"b2://salem-data/archive/casevault/"},{"id":"b2-bucket","label":"B2
         / salem-data (whole bucket)","url":"b2://salem-data/"}]'
       OBJECT_STORES_JSON: '{"b2":"/run/secrets/casebible-b2.json"}'
       DERIVED_ROOTS_JSON: ''

@@ -6,6 +6,7 @@ description: "Use the shared Family Court SurrealDB case and reference library t
 # Shared Family Court case store
 
 > Byline: Codex, 2026-10-04. Operational guidance for the owner's approved convergence. Check actual deployment before claiming a new operation is live.
+> Byline: Claude Code · Opus 5.5 · 2026-11-12. B2 prefix consignatio/ -> archive/ (owner 2026-11-12, "archive = consignatio").
 
 ## One shared store
 
@@ -37,7 +38,7 @@ Read back publication and retained revisions. File arrival, an HTTP 200, embeddi
 
 ## Case Bible originals
 
-Permanent legal home: b2://salem-data/consignatio/casevault/KnowledgeBase/legal/. Final case law, benchbooks and reference data belong beneath that home as complete units with sidecars and working internal links. ZIP recovery originals are preserved separately. Every local iteration remains unchanged; compare actual content before selecting working versions.
+Permanent legal home: b2://salem-data/archive/casevault/KnowledgeBase/legal/. Final case law, benchbooks and reference data belong beneath that home as complete units with sidecars and working internal links. ZIP recovery originals are preserved separately. Every local iteration remains unchanged; compare actual content before selecting working versions.
 
 Direct links must identify provider, bucket, object key, provider version, source-byte SHA-256 and placement receipt. A physical file hash differs from the complete shared-record version. Legacy source.path and r2_path alone do not prove the B2 original exists or opens.
 

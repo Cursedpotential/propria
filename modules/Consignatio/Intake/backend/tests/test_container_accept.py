@@ -21,7 +21,7 @@ from casebible_index.investigation import container_catalog as catalog
 from casebible_index.investigation import container_move
 
 MATTER = "8c1d3c55-0000-4000-8000-000000000001"
-V1 = "consignatio/vault/v1/Evidence/Phone Records/+19062044529 - Jake/"
+V1 = "archive/vault/v1/Evidence/Phone Records/+19062044529 - Jake/"
 
 
 def bundle(extra_member: bool = False, unpinned: bool = False) -> dict:
@@ -150,7 +150,7 @@ def patch_vault(monkeypatch) -> None:
 async def store_import(store, cmd: dict, b: dict) -> None:
     """Stage bundle ``b`` where the kit puts it (the outbox key in B2, at the command's exact version) and,
     when the bundle can be moved, the verified move: the transfer receipt and each member's Case Vault copy."""
-    key = f"consignatio/.propria/runtime/container-studio/outbox/{cmd['outbox_id']}/{cmd['bundle_hash']}.json"
+    key = f"archive/.propria/runtime/container-studio/outbox/{cmd['outbox_id']}/{cmd['bundle_hash']}.json"
     FakeVault.documents[(key, cmd["bundle_version"])] = json.loads(json.dumps(b, ensure_ascii=False))
     try:
         identity, members = accept.move_plan(b, cmd["matter_id"], cmd["outbox_id"], cmd["bundle_hash"])
@@ -273,3 +273,4 @@ def _session(store):
         yield store, None, None
 
     return session
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

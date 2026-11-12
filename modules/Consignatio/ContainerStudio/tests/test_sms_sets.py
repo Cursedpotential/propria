@@ -10,7 +10,7 @@ from __future__ import annotations
 from propria_containerkit.sms_sets import census, propose_person
 
 PEOPLE = {"Matt Salem": ["+18102594380", "+18103535467"], "Katrina Kinzel": ["+18102689630"]}
-PREFIX = "consignatio/vault/v1/"
+PREFIX = "archive/vault/v1/"
 
 
 def _sms(owner, other, body, date):
@@ -137,3 +137,4 @@ def test_census_reads_each_file_once_with_a_cache(tmp_path):
     second = census(rows, key_prefix=PREFIX, opener=counting, people=PEOPLE, reads=reads)
     assert n and len(opened) == n
     assert first["people"].keys() == second["people"].keys()
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)

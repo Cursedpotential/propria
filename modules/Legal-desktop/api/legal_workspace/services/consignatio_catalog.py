@@ -1,6 +1,6 @@
 """Read-only view of the Consignatio catalog for the evidence desk.
 
-> _Byline: Claude Code · Fable 5.1 · 2026-09-21_
+> _Byline: Claude Code · Fable 5.1 · 2026-09-21; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12_
 The catalog is the authority; this module binds to its existing relations and
 never writes. Bytes stay on B2. Bindings name the catalog's real relations and
 columns (verified live 2026-09-20 against `casebible.catalog_reconcile`) and
@@ -40,7 +40,7 @@ DEFAULT_BINDINGS: dict[str, Any] = {
         "uploaded_at": "uploaded_at",
         "visible": "visible",
         "metadata": "source_metadata",
-        "key_prefix": "consignatio/vault/",
+        "key_prefix": "archive/vault/",
     },
     "occurrences": {
         "relation": "si.si_catalog_reconcile_occurrences",
