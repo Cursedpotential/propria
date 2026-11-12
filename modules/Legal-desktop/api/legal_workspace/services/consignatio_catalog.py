@@ -1,6 +1,6 @@
 """Read-only view of the Consignatio catalog for the evidence desk.
 
-> _Byline: Claude Code · Fable 5.1 · 2026-09-21; B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12_
+> _Byline: Claude Code · Fable 5.1 · 2026-09-21; B2 prefix consignatio/ -> archive/ then catalog key_prefix kept on the si snapshot, Claude Code · Opus 5.5 · 2026-11-12_
 The catalog is the authority; this module binds to its existing relations and
 never writes. Bytes stay on B2. Bindings name the catalog's real relations and
 columns (verified live 2026-09-20 against `casebible.catalog_reconcile`) and
@@ -40,7 +40,10 @@ DEFAULT_BINDINGS: dict[str, Any] = {
         "uploaded_at": "uploaded_at",
         "visible": "visible",
         "metadata": "source_metadata",
-        "key_prefix": "archive/vault/",
+        # Reads the frozen si catalog-reconcile snapshot, whose keys predate the 2026-11-12 rename of consignatio/
+        # to archive/, so the old prefix stays here. It moves to Unity (casevault.index.files) with the Superindex
+        # port. Claude Code · Opus 5.5 · 2026-11-12.
+        "key_prefix": "consignatio/vault/",
     },
     "occurrences": {
         "relation": "si.si_catalog_reconcile_occurrences",
