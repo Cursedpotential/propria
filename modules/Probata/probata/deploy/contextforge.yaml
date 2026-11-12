@@ -32,7 +32,7 @@
 
 services:
   contextforge:
-    image: local/propria-contextforge:1.1.0-plugins-20261101-r2
+    image: local/propria-contextforge:1.1.0-plugins-20261112-r3
     build:
       context: ./deploy/docker/contextforge
       dockerfile: Dockerfile

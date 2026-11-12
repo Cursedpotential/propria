@@ -28,6 +28,12 @@ To change a plugin setting or add a plugin:
 
 `PIIFilterPlugin`, which v1.1.0 ships in `enforce` mode, is set to `disabled` so case text passes unchanged.
 
+## Payload cap
+
+> _Claude Code · Opus 5.5 · 2026-11-12 (owner: "Set that cap at the max")._
+
+v1.1.0's plugin framework checks every tool call's arguments and result against a hard-coded 1 MB cap, which a full Docstore source sync exceeds both ways. `patch_payload_size.py` makes it `PROPRIA_MAX_PAYLOAD_SIZE` (bytes), default 64 MiB, twice the Docstore's 32 MiB manifest budget.
+
 ## Tailnet access
 
 `patch_allow_tailnet.py` removes v1.1.0's hard-coded outbound block on `100.64.0.0/10`, which is every Tailscale address. No setting turns that check off. `SSRF_BLOCKED_NETWORKS` in `deploy/contextforge.yaml` drops the same range from the default deny list. The rest of SSRF protection stays on.
