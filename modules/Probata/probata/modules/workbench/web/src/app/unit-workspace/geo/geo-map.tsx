@@ -332,7 +332,7 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   }, [selected, focus, visits, points, state]);
 
   return <div className="pw-geo-map">
-    <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="Geo Data map" />
+    <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="GPS location map" />
     {state !== "ready" && <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>{state === "loading" ? "Loading map…" : `Map failed: ${message}`}</p>}
   </div>;
 }

@@ -48,7 +48,8 @@ function SourcesView({ onBack, active }: { onBack: () => void; active: boolean }
   </SourcesModule>;
 }
 
-interface WorkspaceCard { id: WorkspaceSection; title: string; icon: LucideIcon; detail: string }
+/** `compact` is the short name used on the overview card and in the menu when the full title is long (owner 2026-11-12: "Compact view can just be GPS"). */
+interface WorkspaceCard { id: WorkspaceSection; title: string; compact?: string; icon: LucideIcon; detail: string }
 const sections: WorkspaceCard[] = [
   { id: "package", title: "Sources", icon: Box, detail: "Inspect sources, organize membership, and keep physical placement separate." },
   { id: "metadata", title: "Metadata", icon: FileText, detail: "Original source fields and shared, attributable annotations." },
@@ -57,7 +58,7 @@ const sections: WorkspaceCard[] = [
   { id: "context", title: "Context", icon: MessagesSquare, detail: "Read AI conversations, created works and reference documents with their origins intact." },
   { id: "chunks", title: "Knowledge Processing", icon: Layers3, detail: "Keep proposed processing separate from completed chunks, created works and retrieval." },
   { id: "timeline", title: "Timeline", icon: Clock3, detail: "Inspect source-linked events, time ranges and unresolved time information." },
-  { id: "geo", title: "Geo Data", icon: MapPinned, detail: "Inspect recorded points, derived paths, visits and their processing." },
+  { id: "geo", title: "GPS Location Data", compact: "GPS", icon: MapPinned, detail: "Inspect recorded points, derived paths, visits and their processing." },
   { id: "graph", title: "Graph Relationships", icon: GitBranch, detail: "Explore source-linked entities, assertions and relationships." },
   { id: "claims", title: "Claims & Knowledge", icon: Lightbulb, detail: "Develop working assertions, source support, conflicts and open questions." },
   { id: "workflow", title: "Activity & Workflow", icon: Activity, detail: "Inspect actual processing runs, results and recoverable failures." },
@@ -171,7 +172,7 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
       <button type="button" className={!expanded ? "pw-nav-active" : ""} aria-current={!expanded ? "page" : undefined} onClick={backToCards}><Home size={20} /><span>Workspace</span></button>
       {sections.filter(section => !["metadata", "provenance"].includes(section.id)).map(section => {
         const Icon = section.icon;
-        return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.title}</span></button>;
+        return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.compact ?? section.title}</span></button>;
       })}
       <button type="button" disabled title="First-class Search is not connected yet. Use Sources for catalog search."><Search size={20} /><span>Search</span></button>
       <div className="pw-sidebar-bottom">
@@ -204,7 +205,7 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
             const Icon = section.icon;
             return <section key={section.id} className={"pw-card pw-" + section.id} aria-labelledby={"pw-title-" + section.id}>
               <header className="pw-card-heading"><h2 id={"pw-title-" + section.id}>
-                <button type="button" className="pw-card-heading-button" id={"pw-open-" + section.id} aria-label={"Open " + section.title} onClick={() => open(section.id)}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{section.title}</span><ChevronRight size={18} aria-hidden="true" /></button></h2></header>
+                <button type="button" className="pw-card-heading-button" id={"pw-open-" + section.id} aria-label={"Open " + section.title} onClick={() => open(section.id)}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{section.compact ?? section.title}</span><ChevronRight size={18} aria-hidden="true" /></button></h2></header>
               <WorkspaceSummary {...summaryProps} section={section.id} />
             </section>;
           })}
