@@ -765,6 +765,20 @@ _Claude Code · Opus 5.5 · 2026-11-12. Each item below was checked live by the 
   - The `container`, `package` and `proposal` tables have 0 rows each.
   - The `container_studio`, `processing` and `platform_reader` logins each signed in.
   - Receipt: `docs/receipts/2026-11-11-platform-store-m1-m3.md`. Commit: `2de70177a`.
+- **Container Studio writes candidates only** [studio-fix]
+  - Detectors no longer copy anything into `container` or `package`, and nothing detects on startup or connect.
+  - Legacy Accept is retired.
+  - Propose/approve routes are in place.
+  - Live (checked by the orchestrator): `/v1/studio/containers` and the document routes return 0, `/v1/studio/candidates/candidate_containers` returns 58, and the deployed `SOURCE_COMMIT` is `ba3d5d9d5`.
+  - Commits `ba3d5d9d5` and `a84f5a34f`; details in `modules/Consignatio/docs/LOG.md`.
+- **Brain test rows purged; `brain-extract` on Ultra** [brain-build]
+  - Pack evals 17/22, against Lightning's 10.
+  - Live (orchestrator): `/ready` returns true, and a `brain-extract` call goes to route `992b69ed…` on the NIM API.
+  - Receipt `docs/receipts/2026-11-12-brain-purge-and-extract-model.md`; commit `a28f748ba`.
+- **Decision-model test** [decision-test]
+  - Covers the router, the messaging gate, Solar on whole days, and Clairic; billed $0.85.
+  - Scorecard `modules/Probata/probata/docs/receipts/jev-eval/decision-test-20261112.html`; commits `8118a4f1f` and `42485cdce`.
+  - Matt's picks are still pending.
 - **LiteLLM** [litellm-load]
   - The gateway lists 803 routes; none are Mistral embedders.
   - `nemotron-3.5-embed-1b` and `llama-nemotron-embed-vl-1b-v2:free` each returned two 2048-dim vectors.

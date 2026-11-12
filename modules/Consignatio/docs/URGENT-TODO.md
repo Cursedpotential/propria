@@ -13,14 +13,16 @@ Source: `docs/receipts/2026-11-11-chat-infra-completion-report.md` (evidence), p
 _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in brackets._
 
 **Running now**
-- [ ] Container Studio never creates containers or packages on its own:
-  - detectors write candidates only;
-  - detection runs only when Matt points it at a root or gives a pattern;
-  - legacy Accept retired;
-  - retired words out of the screens;
-  - propose/approve routes: an agent proposes, Matt approves after reviewing (owner 23:31).
-
-  [studio-fix]
+- [ ] **Needs Matt — who counts as Matt in Studio.**
+  - Live sign-in is still Authentik, and while `CS_OWNER_SUBJECTS` is unset on the Platform API, **any** Authentik user and the tailnet-owner bypass count as Matt. Service accounts are always refused.
+  - The detection POSTs, triage and placement routes accept any signed-in subject, agents included.
+  - Fix: set `CS_OWNER_SUBJECTS` to Matt's subjects, and gate those routes. This is a config change and waits for his yes.
+- [ ] Studio follow-ups from studio-fix (2026-11-12):
+  - the 58 / 1,312 old auto-copies still sit in `container_studio.workspace` `container` / `package` and are filtered out by `record_kind`; deleting them waits for Matt's yes;
+  - remove `ContainerAcceptWorkflow`/`V2` (`engine/superindex/container_accept.go`, `profferworker/worker.go:291`);
+  - retired words left: Tauri `main.rs:27` "unit exports", route `/proposals/.../accept-packages`;
+  - create and adopt are not yet run on the hosted 3.3.4 engine;
+  - Probata tests `test_platform_api_deploy_contract` (2) and `test_studio_mount::test_backend_starts_with_database_unreachable` fail; not checked against the previous commit.
 - [ ] Keycloak cutover:
   - oauth2-proxy forward auth;
   - the Workbench/API identity check accepts Keycloak;
