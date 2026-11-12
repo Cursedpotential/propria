@@ -170,6 +170,9 @@
   - The bucket is about 2 TB. Moves run through OpenList, folder by folder, each verified before the
     old copy is removed. The whole move plan (counts, sizes, source → destination) is signed off
     before anything moves.
+- **Landing area for uploads, inside the vault** (owner, 21:09–21:11): uploaded files land in a folder
+  inside `propria-vault/`, not in a prefix of their own. Container Studio scans it; adopted files move
+  from there into their container's home when consolidated. The folder name is not yet given.
 - **Uploaded exports reach the new vault by consolidation** (owner, 18:36): the Claude, TikTok and
   Perplexity exports placed in `consignatio/casevault/` on 2026-11-11 move into `propria-vault/`
   through the consolidation process once testing closes out, not by hand.
