@@ -31,3 +31,9 @@ Send this index, [SHARED-CONTRACT.md](SHARED-CONTRACT.md), [Foundation and autho
 ## Reassembly
 
 Every original line belongs to one exact heading-bounded section; each section is assigned to one lane. Concatenate in `byte_start` order to reproduce each source hash.
+
+## Section files moved (2026-11-12)
+
+The 163 section files under `sections/` were byte-exact splits of `sources/decision-register.md` and `sources/system-design.md` (recombined SHA-256 verified). They were moved to `to_be_deleted/docs-slim-20261112/docs/planning/custody-analysis-20261007/sections/` so Docstore indexes each text once. The packet links to `../sections/...` no longer resolve; locate a section by the `line_start`/`line_end` or `byte_start` ranges in `sections/manifest.json` against the matching file in `sources/`.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

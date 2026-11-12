@@ -232,3 +232,9 @@ propria/docs/planning/workbench-rebuild-20261018/dispatch/DOCSTORE-CROSS-FORMAT-
 consignatio/receipts/wiki-publication-20261006/bundle-initial-v2/INDEX.md
 consignatio/receipts/wiki-publication-20261006/bundle-initial-v2/plugin-inventory.md
 consignatio/receipts/wiki-publication-20261006/bundle-initial/INDEX.md
+propria/docs/COMPACT-SUMMARY-2026-09-12.md
+propria/docs/COMPACT-SUMMARY-2026-10-03.md
+propria/docs/COMPACT-SUMMARY-2026-10-04.md
+propria/docs/COMPACT-SUMMARY-2026-10-05.md
+propria/docs/COMPACT-SUMMARY-2026-10-06.md
+propria/docs/COMPACT-SUMMARY-2026-10-07.md
