@@ -40,7 +40,8 @@ from deltalake import DeltaTable, write_deltalake
 
 ROOT = "s3://salem-data/propria/unity/"
 UNITY = "http://100.91.190.107:8078/api/2.1/unity-catalog"
-WORK_DB = "/tmp/unity_index_port.duckdb"  # working file, deleted at exit
+WORK_DB = "/tmp/unity_index_port.duckdb"  # working file per subcommand (connect() adds its name), deleted at exit
+LIVE_DB = "/tmp/unity_index_port_live.duckdb"  # live listings, deleted after a successful files write
 PG_CONTAINER = "casebible-pg-oli1nf8wmj5atb9o7oylj4um-131418412167"
 ONEDRIVE_ID = "931D4045BC640ED2"  # OneDrive personal drive id: `od:` remote drive_id and the id prefix in si metadata
 NON_BUCKET = ("local", "gdrive", "onedrive")
@@ -121,7 +122,9 @@ def storage_options():
     }
 
 
-def connect(opts):
+def connect(opts, table):
+    global WORK_DB
+    WORK_DB = f"/tmp/unity_index_port_{table}.duckdb"  # one per subcommand, so runs never share a file
     """DuckDB with PG `si` attached read-only as `pg`, the files table as `f`, and the helper macros."""
     out = subprocess.run(
         [
@@ -482,7 +485,7 @@ def load_live(con, remote, loc_prefix, now):
 
     def flush():
         con.register("live_part", pa.Table.from_pylist(rows, schema=LIVE_SCHEMA))
-        con.execute("INSERT INTO live SELECT * FROM live_part")
+        con.execute("INSERT INTO ld.live SELECT * FROM live_part")
         con.unregister("live_part")
         rows.clear()
 
@@ -520,16 +523,36 @@ def providers(con, opts, dry, version_read):
     if conf["od"].get("drive_id") != ONEDRIVE_ID:
         raise SystemExit("od: drive_id is not the OneDrive id recorded in si; stop")
     now = datetime.now(timezone.utc).isoformat(sep=" ")
-    con.execute(
-        "CREATE OR REPLACE TABLE live (loc VARCHAR, size BIGINT, sha1 VARCHAR, md5 VARCHAR, sha256 VARCHAR, "
-        "quickxor VARCHAR, media_type VARCHAR, object_version_id VARCHAR, modtime VARCHAR, last_seen VARCHAR)"
+    # The live listings are kept in their own small DuckDB file until the files write succeeds, so a failed run can
+    # be re-run with --reuse-live instead of listing OneDrive again (495,582 files took 67 minutes on 2026-11-12).
+    con.execute(f"ATTACH '{LIVE_DB}' AS ld")
+    have = con.execute(
+        "SELECT count(*) FROM duckdb_tables() WHERE database_name = 'ld' AND table_name = 'live'"
+    ).fetchone()[0]
+    if "--reuse-live" in sys.argv and have:
+        log(f"reusing the live listings in {LIVE_DB}")
+    else:
+        con.execute(
+            "CREATE OR REPLACE TABLE ld.live (loc VARCHAR, size BIGINT, sha1 VARCHAR, md5 VARCHAR, sha256 VARCHAR, "
+            "quickxor VARCHAR, media_type VARCHAR, object_version_id VARCHAR, modtime VARCHAR, last_seen VARCHAR)"
+        )
+        # Google Drive: salem85, salemnma and caminstaller85 are listed live (remotes copied from the desktop, owner
+        # 2026-11-12 18:17); salemnet is not (its token is dead everywhere, and the owner will redo that OAuth), so it
+        # comes from si history (si_copy, si_gdrive_gd_net_rw) with its own last_seen. Bucket = the account.
+        for remote, prefix in (("od:", f"onedrive:{ONEDRIVE_ID}/"), ("gd_salem85:", "gdrive:salem85/"),
+                               ("gd_salemnma:", "gdrive:salemnma/"), ("gd_caminstaller85:", "gdrive:caminstaller85/")):
+            t0 = time.time()
+            n = load_live(con, remote, prefix, now)
+            log(f"live {remote} {n} files ({time.time() - t0:.0f}s)")
+    con.execute("CREATE OR REPLACE TABLE live AS SELECT * FROM ld.live")
+    log(
+        "live rows by provider: "
+        + str(
+            con.execute(
+                "SELECT split_part(loc, ':', 1), count(*) FROM live GROUP BY 1"
+            ).fetchall()
+        )
     )
-    t0 = time.time()
-    n_od = load_live(con, "od:", f"onedrive:{ONEDRIVE_ID}/", now)
-    log(f"live od: {n_od} files ({time.time() - t0:.0f}s)")
-    t0 = time.time()
-    n_gd = load_live(con, "gd_salemnet:", "gdrive:salemnet/", now)
-    log(f"live gd_salemnet: {n_gd} files ({time.time() - t0:.0f}s)")
     # Every si observation of a non-bucket place, mapped to the catalog location (choice 2: one row per physical file).
     con.execute("""CREATE OR REPLACE TABLE si_obs AS
       SELECT si_loc(location_id, path, NULL) loc, 2 pri, location_id src, size, lower(nullif(sha1,'')) sha1,
@@ -556,22 +579,27 @@ def providers(con, opts, dry, version_read):
              media_type, object_version_id, modtime, last_seen FROM live
       UNION ALL SELECT * FROM si_obs UNION ALL SELECT * FROM hist_obs""")
     # The chosen observation is the newest source (live, then si_copy newest last_seen, then Aug listings); hashes from
-    # other observations are merged only when their size equals the chosen size.
-    sql = """
-      WITH r AS (SELECT *, row_number() OVER (PARTITION BY loc ORDER BY pri, last_seen DESC NULLS LAST, src) rn FROM allobs),
-      p AS (SELECT * FROM r WHERE rn = 1),
-      h AS (SELECT p.loc, max(a.sha1) sha1, max(a.md5) md5, max(a.sha256) sha256, max(a.quickxor) quickxor,
-                   string_agg(DISTINCT a.src, ',') sources
-            FROM p JOIN allobs a ON a.loc = p.loc AND a.size IS NOT DISTINCT FROM p.size GROUP BY p.loc)
-      SELECT sha256(p.loc) file_id, split_part(p.loc, ':', 1) provider,
-             split_part(substr(p.loc, strlen(split_part(p.loc, ':', 1)) + 2), '/', 1) bucket,
-             substr(p.loc, strlen(split_part(p.loc, ':', 1)) + 2
-                    + strlen(split_part(substr(p.loc, strlen(split_part(p.loc, ':', 1)) + 2), '/', 1)) + 1) key,
-             p.object_version_id, p.size, h.sha1, h.md5, p.media_type, p.loc current_location,
-             p.loc original_location, false read_only, p.modtime, p.last_seen, h.sha256, h.quickxor,
-             p.src chosen_from, h.sources
-      FROM p JOIN h USING (loc)"""
-    con.execute(f"CREATE OR REPLACE TABLE prov AS {sql}")
+    # other observations are merged only when their size equals the chosen size. Plain grouped aggregates (arg_min
+    # over an order number) rather than a window and string_agg(DISTINCT): DuckDB spills these to disk, which keeps
+    # the build inside its 1.5 GB cap (the window version ran out of memory on 2026-11-12).
+    con.execute("""CREATE OR REPLACE TABLE prim AS
+      SELECT loc, arg_min_null({'src': src, 'size': size, 'media_type': media_type,
+                                'object_version_id': object_version_id, 'modtime': modtime, 'last_seen': last_seen},
+                               pri * 10000000000 - coalesce(epoch(TRY_CAST(last_seen AS TIMESTAMPTZ)), 0)) c,
+             bool_or(pri = 1) seen_live, count(*) observations
+      FROM allobs GROUP BY loc""")
+    con.execute("""CREATE OR REPLACE TABLE hsh AS
+      SELECT a.loc, max(a.sha1) sha1, max(a.md5) md5, max(a.sha256) sha256, max(a.quickxor) quickxor
+      FROM allobs a JOIN prim p ON p.loc = a.loc AND a.size IS NOT DISTINCT FROM p.c.size GROUP BY a.loc""")
+    con.execute("""CREATE OR REPLACE TABLE prov AS
+      WITH q AS (SELECT p.loc, split_part(p.loc, ':', 1) provider, substr(p.loc, strlen(split_part(p.loc, ':', 1)) + 2) rest,
+                        p.c, p.observations FROM prim p)
+      SELECT sha256(q.loc) file_id, q.provider, split_part(q.rest, '/', 1) bucket,
+             substr(q.rest, strlen(split_part(q.rest, '/', 1)) + 2) "key",
+             q.c.object_version_id, q.c.size, h.sha1, h.md5, q.c.media_type, q.loc current_location,
+             q.loc original_location, false read_only, q.c.modtime, q.c.last_seen, h.sha256, h.quickxor,
+             q.c.src chosen_from, q.observations
+      FROM q LEFT JOIN hsh h USING (loc)""")
     for q in [
         (
             "SELECT provider, bucket, chosen_from, count(*), count(sha1), count(md5), count(sha256), count(quickxor) "
@@ -582,7 +610,7 @@ def providers(con, opts, dry, version_read):
             "count(*) FILTER (WHERE chosen_from <> 'live') history_only FROM prov GROUP BY 1"
         ),
         "SELECT count(*), count(DISTINCT file_id) FROM prov",
-        "SELECT provider, bucket, key, current_location FROM prov USING SAMPLE 5",
+        "SELECT provider, bucket, \"key\", current_location FROM prov USING SAMPLE 5",
     ]:
         log(q)
         for r in con.execute(q).fetchall():
@@ -605,7 +633,7 @@ def providers(con, opts, dry, version_read):
     ).fetchone()
     reader = con.execute(
         f"SELECT {cols} FROM f WHERE provider NOT IN ({non_bucket}) "
-        f"UNION ALL SELECT {cols} FROM prov"
+        f"UNION ALL SELECT {cols} FROM prov ORDER BY original_location"
     ).fetch_record_batch(100_000)
     version, rows = write(
         "files", reader, FILES_SCHEMA, opts, expect_version=version_read
@@ -615,6 +643,8 @@ def providers(con, opts, dry, version_read):
     )
     if rows != n_keep + n_new:
         raise SystemExit("files: read-back row count differs")
+    con.execute("DETACH ld")
+    os.remove(LIVE_DB)
     log(
         register(
             "files",
@@ -667,7 +697,7 @@ def copies(con, opts, dry):
              CASE WHEN x.sha1 IS NOT NULL THEN 'sha1' WHEN x.linked IS NOT NULL THEN 'md5_linked_sha1'
                   WHEN x.md5 IS NOT NULL THEN 'md5' WHEN x.sha256 IS NOT NULL THEN 'sha256'
                   WHEN x.quickxor IS NOT NULL THEN 'quickxor' END content_basis,
-             x.provider, x.current_location location, s.si_copy_id, coalesce(s.n, 0) si_copy_count, s.si_content_id,
+             x.provider, x.current_location "location", s.si_copy_id, coalesce(s.n, 0) si_copy_count, s.si_content_id,
              '{now}' built_at
       FROM x LEFT JOIN s USING (file_id)
       WHERE cid(coalesce(x.sha1, x.linked), x.md5, x.sha256, x.quickxor) IS NOT NULL OR s.si_copy_id IS NOT NULL"""
@@ -843,16 +873,16 @@ FACES_SCHEMA = pa.schema(
 
 
 def media_faces(con, opts, dry):
-    # source_path is relative to an old desktop root; it resolves when exactly one catalog key ends with it.
+    # source_path is relative to an old desktop root; a catalog key ending with it is the photo (B2 first when several copies match).
     con.execute("""CREATE OR REPLACE TABLE fbase AS
-      SELECT file_id, key, regexp_extract(key, '[^/]+$') base FROM f""")
+      SELECT file_id, "key", provider, current_location, regexp_extract("key", '[^/]+$') base FROM f""")
     con.execute("""CREATE OR REPLACE TABLE fm AS
       WITH p AS (SELECT DISTINCT source_path, regexp_extract(source_path, '[^/]+$') base FROM pg.si.si_media_faces)
-      SELECT p.source_path, count(b.file_id) n, any_value(b.file_id) file_id
-      FROM p LEFT JOIN fbase b ON b.base = p.base AND (b.key = p.source_path OR ends_with(b.key, '/' || p.source_path))
+      SELECT p.source_path, count(b.file_id) n, arg_min(b.file_id, (b.provider <> 'b2', b.current_location)) file_id
+      FROM p LEFT JOIN fbase b ON b.base = p.base AND (b."key" = p.source_path OR ends_with(b."key", '/' || p.source_path))
       GROUP BY p.source_path""")
     sql = """
-      SELECT m.face_uid, CASE WHEN fm.n = 1 THEN fm.file_id END file_id, fm.n match_count, m.source_path,
+      SELECT m.face_uid, fm.file_id, fm.n match_count, m.source_path,
              m.file_id si_file_id, m.face_idx, CAST(m.bbox AS VARCHAR) bbox, m.det_score, m.cluster_id, m.person, m.ts
       FROM pg.si.si_media_faces m JOIN fm USING (source_path)"""
     emit(
@@ -863,7 +893,7 @@ def media_faces(con, opts, dry):
         opts,
         (
             "Detected faces per photo from the retired Superindex (si_media_faces, 2026-06-19), WITHOUT the face "
-            "embedding (vectors are not moved). file_id is set when exactly one catalog key ends with source_path; "
+            "embedding (vectors are not moved). file_id is the catalog file whose key ends with source_path (B2 first, then the smallest location, when several copies match); "
             "match_count says how many did. Writer: unity_index_port.py media_faces."
         ),
         dry,
@@ -895,9 +925,14 @@ def main():
         action="store_true",
         help="providers only: allow replacing Unity's registration of files (new columns)",
     )
+    ap.add_argument(
+        "--reuse-live",
+        action="store_true",
+        help="providers only: use the live listings kept from a failed run instead of listing again",
+    )
     a = ap.parse_args()
     opts = storage_options()
-    con, version = connect(opts)
+    con, version = connect(opts, a.table)
     if a.table == "providers":
         providers(con, opts, a.dry_run, version)
     else:
