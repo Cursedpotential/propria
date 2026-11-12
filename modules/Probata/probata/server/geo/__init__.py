@@ -279,6 +279,10 @@ ANALYSES: dict[str, tuple[str, str]] = {
     "noise-points": ("data quality", "fn::noise_points({o})"),
     "twins": ("data quality", "fn::dd_twins({o})"),
     "method-rules": ("data quality", "fn::method_rules()"),
+    "predictability": ("behaviour", "fn::predictability({o})"),
+    "unusual-days": ("behaviour", "fn::unusual_days({o})"),
+    "rare-transitions": ("behaviour", "fn::rare_transitions({o})"),
+    "distance-mismatch": ("data quality", "fn::distance_mismatch({o})"),
 }
 OPTIONS_SQL = (
     "object::extend($opts, { from: IF $opts.from != NONE THEN <datetime> $opts.from END,"

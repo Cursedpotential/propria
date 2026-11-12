@@ -74,20 +74,22 @@ DEFINE FUNCTION OVERWRITE fn::gyration_mi($pts: option<array>) {
 
 DEFINE FUNCTION OVERWRITE fn::daily_measures($o: option<object>) {
     LET $w = fn::win($o); LET $r = fn::rules(NONE);
-    LET $v = SELECT derived.local_date AS day, derived.local_weekday AS weekday, out AS loc, point ?? out.point AS p, duration_s,
+    LET $v = SELECT <string> id AS vid, derived.local_date AS day, derived.local_weekday AS weekday, out AS loc, point ?? out.point AS p, duration_s,
                     IF semantic IN ['HOME', 'INFERRED_HOME'] THEN duration_s ELSE 0 END AS home_s,
                     derived.local_hour >= 22 OR derived.local_hour < 7 AS at_night
              FROM visited WHERE in = $subject AND level = 0 AND start >= $w.f AND start < $w.t;
+    -- array::group keeps one of each value, so each visit's point is collected as a [visit, point] pair: a place visited
+    -- twice in a day counts twice in the radius.
     LET $g = SELECT day, array::first(array::group([weekday])) AS weekday, count() AS visits, array::len(array::distinct(array::group([loc]))) AS places,
-                    math::sum(duration_s) AS at_places_s, math::sum(home_s) AS home_s, array::group([p]) AS pts,
-                    array::group(IF at_night THEN [p] ELSE [] END) AS night_pts
+                    math::sum(duration_s) AS at_places_s, math::sum(home_s) AS home_s, array::group([[vid, p]]) AS pts,
+                    array::group(IF at_night THEN [[vid, p]] ELSE [] END) AS night_pts
              FROM $v GROUP BY day;
     LET $t = SELECT date AS day, count() AS trips, math::sum(distance_m ?? 0) AS trip_m, math::sum(duration_s) AS trip_s
              FROM driving_to, walking_to, cycling_to, travelled_to WHERE in = $subject AND start >= $w.f AND start < $w.t GROUP BY day;
     LET $rows = SELECT day, weekday, visits, places, math::fixed(at_places_s / 3600f, 1) AS hours_at_places, math::fixed(home_s / 3600f, 1) AS hours_at_home,
                        (SELECT VALUE trips FROM $t WHERE day = $parent.day)[0] ?? 0 AS trips,
                        math::fixed(((SELECT VALUE trip_m FROM $t WHERE day = $parent.day)[0] ?? 0) / 1609.344f, 1) AS trip_miles,
-                       fn::gyration_mi(pts) AS radius_mi, fn::gyration_mi(night_pts) AS night_radius_mi
+                       fn::gyration_mi(array::map(pts, |$e: any| $e[1])) AS radius_mi, fn::gyration_mi(array::map(night_pts, |$e: any| $e[1])) AS night_radius_mi
                 FROM $g ORDER BY day;
     RETURN { days: array::len($rows),
              mean: { visits: math::fixed(math::mean($rows.visits), 1), places: math::fixed(math::mean($rows.places), 1), hours_at_home: math::fixed(math::mean($rows.hours_at_home), 1),
