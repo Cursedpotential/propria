@@ -6,10 +6,12 @@
  * tiles from the chosen basemap; no API fetch of its own.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10. Donor: vestigia/ui MapView (map modes, legend), rebuilt on native
  * MapLibre layers because the plugins act on MapLibre layers, not deck.gl.
+ * Redesign rev 3 (Claude Code · Opus 5.5 · 2026-11-12): opens on Genesee County (owner 2026-11-11 23:26); a second-device
+ * layer marks the GPS fixes that are twins or flips (the two-phone signals) when that layer is drawn.
  */
 import { useEffect, useRef, useState } from "react";
 import type { GeoHome, GeoLocationStat, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
-import { ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection, ACTIVITY_COLOR } from "./geo-colors";
+import { ALIGNMENT_COLORS, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection, ACTIVITY_COLOR, DUAL_COLOR, GENESEE_CENTER, GENESEE_ZOOM } from "./geo-colors";
 
 type MapLib = typeof import("maplibre-gl");
 type MLMap = import("maplibre-gl").Map;
@@ -56,7 +58,7 @@ function pathFeatures(paths: GeoPath[]) {
 }
 function pointFeatures(points: GeoPoint[]) {
   return fc(points.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] },
-    properties: { id: p.id, kind: "point", day: p.time_et.slice(0, 10), time: p.time_et } })));
+    properties: { id: p.id, kind: "point", day: p.time_et.slice(0, 10), time: p.time_et, dd: !!p.flip || (p.twin_m !== null && p.twin_m !== undefined) } })));
 }
 function homeCoords(home: GeoHome): [number, number] | null {
   const loc = home.location as unknown;
@@ -112,6 +114,8 @@ function addData(map: MLMap) {
     paint: { "line-color": ACTIVITY_COLOR, "line-width": 2, "line-opacity": 0.8, "line-dasharray": [2, 2] } });
   map.addLayer({ id: "geo-point-dots", type: "circle", source: "geo-points", layout: { visibility: "none" },
     paint: { "circle-radius": 2.5, "circle-color": "#E8EDF2", "circle-opacity": 0.7 } });
+  map.addLayer({ id: "geo-dd-dots", type: "circle", source: "geo-points", filter: ["==", ["get", "dd"], true], layout: { visibility: "none" },
+    paint: { "circle-radius": 4, "circle-color": DUAL_COLOR, "circle-stroke-color": "#111316", "circle-stroke-width": 1 } });
   map.addLayer({ id: "geo-homes", type: "circle", source: "geo-homes",
     paint: { "circle-radius": 11, "circle-color": "rgba(88,215,175,0.15)", "circle-stroke-color": "#58D7AF", "circle-stroke-width": 2.5 } });
   map.addLayer({ id: "geo-visit-clusters", type: "circle", source: "geo-visits", filter: ["has", "point_count"],
@@ -129,9 +133,9 @@ function addData(map: MLMap) {
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
-export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback }: {
+export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback, dual = false }: {
   visits: GeoVisit[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[]; homes: GeoHome[]; locations: GeoLocationStat[];
-  layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean;
+  layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean; dual?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -158,7 +162,7 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
         await import("maplibre-theme/modern.css");
         if (cancelled || !container.current) return;
         libRef.current = lib;
-        const map = new lib.Map({ container: element, style: BASEMAPS[basemap], center: [-83.68, 43.1], zoom: 10, attributionControl: { compact: true } });
+        const map = new lib.Map({ container: element, style: BASEMAPS[basemap], center: GENESEE_CENTER, zoom: GENESEE_ZOOM, attributionControl: { compact: true } });
         mapRef.current = map;
         map.addControl(new lib.NavigationControl({ visualizePitch: false }), "top-right");
         map.addControl(new lib.ScaleControl({ unit: "imperial" }), "bottom-left");
@@ -188,7 +192,7 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
           addData(map);
           const spiderfy = new Spiderfy(map, { onLeafClick: (feature: GeoJSON.Feature) => onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }), forceSpiderifyMinZoom: 12 });
           spiderfy.applyTo("geo-visit-spider");
-          for (const layer of ["geo-visit-dots", "geo-activity-lines", "geo-path-lines", "geo-point-dots", "geo-homes"]) {
+          for (const layer of ["geo-visit-dots", "geo-activity-lines", "geo-path-lines", "geo-point-dots", "geo-dd-dots", "geo-homes"]) {
             map.on("click", layer, event => { const f = event.features?.[0]; if (f) onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) }); });
             map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });
             map.on("mouseleave", layer, () => { map.getCanvas().style.cursor = ""; });
@@ -257,7 +261,8 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     show(["geo-point-dots"], layers.points);
     show(["geo-homes"], layers.homes);
     show(["geo-heat"], layers.heat);
-  }, [layers, playback, state, styleTick]);
+    show(["geo-dd-dots"], dual);
+  }, [layers, playback, dual, state, styleTick]);
 
   // Day-by-day playback: one visit layer and one path layer per Eastern day, driven by the temporal control.
   useEffect(() => {

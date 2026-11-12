@@ -1,9 +1,9 @@
 /** Draws any Geo Data table from its spec (geo-view-specs.ts): one rows hook reads the spec's source for the current
- * scope and view, one grid shows the spec's columns. Every tab's table and every table under the map is this component.
+ * scope and view, one grid shows the spec's columns. Every table in the Tables and Review views is this component.
  * Inputs: the table id, the source sha, the scope and the view; `selectable` ties row clicks to the view's selection;
  * `onRow` is called with the clicked row. Output: the grid (or the read error). Effects: reads /api/geo; writes the
  * selection to the URL when selectable.
- * Byline: Claude Code · Fable 5.2 · 2026-11-10.
+ * Byline: Claude Code · Fable 5.2 · 2026-11-10; onExport (the view's Export menu takes the CSV) Claude Code · Opus 5.5 · 2026-11-12.
  */
 import { useMemo } from "react";
 import { geoErrorText, useGeoEvents, useGeoLocations, useGeoPart, useGeoQuery, useGeoRead, useGeoWindow } from "@/lib/geo-client";
@@ -39,19 +39,19 @@ function gridColumns(all: ColumnSpec[], dual: boolean): GeoColumn<SpecRow>[] {
 }
 
 /** The rows a table spec asks for, for this scope and view. Reads share the page's cache, so a table and the map that
- * need the same rows fetch them once. */
-export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, view: GeoView): { rows: SpecRow[]; error: unknown; short: boolean } {
+ * need the same rows fetch them once. `enabled` false reads nothing (the record list beside the map before Draw map). */
+export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, view: GeoView, enabled = true): { rows: SpecRow[]; error: unknown; short: boolean; loading: boolean } {
   const source = spec.source;
-  const short = spanDays(scope) <= MAX_TRACK_DAYS;
+  const short = spanDays(scope) <= MAX_TRACK_DAYS && enabled;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
-  const query = useGeoQuery(sha, source.kind === "scope" ? toApiScope(scope, source.extra) : source.kind === "places" ? toApiScope(scope) : null);
+  const query = useGeoQuery(sha, !enabled ? null : source.kind === "scope" ? toApiScope(scope, source.extra) : source.kind === "places" ? toApiScope(scope) : null);
   const windowed = useGeoWindow<SpecRow>(sha, source.kind === "window" ? source.part : "paths", from, to, source.kind === "window" ? source.limit : 10000, source.kind === "window" && short);
   const events = useGeoEvents(sha, from, to, source.kind === "events" ? source.limit : 5000, source.kind === "events" && short);
-  const locations = useGeoLocations(sha, "visits");
-  const part = useGeoPart<SpecRow[]>(sha, source.kind === "part" ? source.part : "review", source.kind === "part");
+  const locations = useGeoLocations(sha, "visits", source.kind === "locations" && enabled);
+  const part = useGeoPart<SpecRow[]>(sha, source.kind === "part" ? source.part : "review", source.kind === "part" && enabled);
   const readOptions = useMemo(() => source.kind !== "read" ? {} : { from, to, ...source.options, ...(source.edge && view.edge ? { from_key: view.edge.from, to_key: view.edge.to } : {}) },
     [source, from, to, view.edge]);
-  const read = useGeoRead<unknown>(sha, source.kind === "read" ? source.name : "trips", readOptions, source.kind === "read" && (!source.edge || !!view.edge));
+  const read = useGeoRead<unknown>(sha, source.kind === "read" ? source.name : "trips", readOptions, enabled && source.kind === "read" && (!source.edge || !!view.edge));
   const near = useMemo(() => nearRowFilter(scope), [scope]);
   const rows = useMemo<SpecRow[]>(() => {
     if (source.kind === "read") {
@@ -70,18 +70,20 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
   }, [source, query.data, windowed.data, events.data, locations.data, part.data, read.data, view.noise, view.radius, view.kinds, near]);
   const error = source.kind === "scope" || source.kind === "places" ? query.error : source.kind === "window" ? windowed.error : source.kind === "events" ? events.error
     : source.kind === "locations" ? locations.error : source.kind === "read" ? read.error : part.error;
-  return { rows, error, short };
+  const loading = source.kind === "scope" || source.kind === "places" ? query.isFetching : source.kind === "window" ? windowed.isFetching : source.kind === "events" ? events.isFetching
+    : source.kind === "locations" ? locations.isFetching : source.kind === "read" ? read.isFetching : part.isFetching;
+  return { rows, error, short, loading };
 }
 
 /** One table, from its spec. */
-export function GeoSpecTable({ table, sha, scope, view, set, selectable = false, onRow, height, showError = true }: { table: GeoTableId; sha: string; scope: ScopeState; view: GeoView;
-  set: (patch: Partial<GeoView>) => void; selectable?: boolean; onRow?: (row: SpecRow) => void; height?: number; showError?: boolean }) {
+export function GeoSpecTable({ table, sha, scope, view, set, selectable = false, onRow, height, showError = true, onExport }: { table: GeoTableId; sha: string; scope: ScopeState; view: GeoView;
+  set: (patch: Partial<GeoView>) => void; selectable?: boolean; onRow?: (row: SpecRow) => void; height?: number; showError?: boolean; onExport?: (download: () => void) => void }) {
   const spec: TableSpec = GEO_TABLE_SPECS[table];
   const { rows, error, short } = useSpecRows(spec, sha, scope, view);
   const kind = selectable ? spec.select : undefined;
   if ((spec.source.kind === "window" || spec.source.kind === "events") && !short) return null;
   if (error) return showError ? <SummaryState title="Read failed" error>{geoErrorText(error)}</SummaryState> : null;
   return <GeoGrid label={spec.labelNoiseHidden && view.noise ? spec.labelNoiseHidden : spec.label} fileName={spec.file.replace("{start}", scope.start).replace("{end}", scope.end)}
-    rows={rows} columns={gridColumns(spec.columns, view.dual)} height={height} selectedId={kind && view.selection?.kind === kind ? view.selection.id : null}
+    rows={rows} columns={gridColumns(spec.columns, view.dual)} height={height} onExport={onExport} selectedId={kind && view.selection?.kind === kind ? view.selection.id : null}
     onSelect={kind || onRow ? row => { if (kind) set({ selection: { kind, id: row.id } }); onRow?.(row); } : undefined} />;
 }

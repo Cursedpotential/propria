@@ -2,7 +2,7 @@
  * the API scope (UTC window). Eastern dates become UTC with the right daylight-saving offset for that date.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10. Owner 09:58 / 10:04: configurable context for the map, tables and charts.
  */
-import type { GeoScope } from "@/lib/geo-client";
+import type { GeoHome, GeoScope } from "@/lib/geo-client";
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
 export const VISIT_TYPES = ["HOME", "INFERRED_HOME", "WORK", "INFERRED_WORK", "SEARCHED_ADDRESS", "ALIASED_LOCATION", "UNKNOWN"] as const;
@@ -57,7 +57,7 @@ export function hasFilters(state: ScopeState): boolean {
 }
 
 /** ISO-8601 week label (YYYY-Www) of a day, matching SurrealQL time::format(…, '%G-W%V'). */
-function isoWeek(day: string): string {
+export function isoWeek(day: string): string {
   const d = new Date(`${day}T00:00:00Z`), wd = (d.getUTCDay() + 6) % 7;
   d.setUTCDate(d.getUTCDate() - wd + 3); // the Thursday of this week decides its year
   const y = d.getUTCFullYear(), jan4 = new Date(Date.UTC(y, 0, 4));
@@ -135,4 +135,12 @@ export function describeScope(state: ScopeState, places: Map<string, string>): s
   if (state.night) parts.push(NIGHT_LABELS.find(n => n[0] === state.night)?.[1].toLowerCase() ?? state.night);
   if (state.overnightOnly) parts.push("overnights"); if (state.lateOnly) parts.push("late nights");
   return parts.join(" · ");
+}
+
+/** A home base's [lng, lat], whichever shape the API sent. */
+export function homePoint(home: GeoHome): [number, number] | null {
+  const loc = home.location as unknown;
+  if (Array.isArray(loc)) return [Number(loc[0]), Number(loc[1])];
+  if (loc && typeof loc === "object" && Array.isArray((loc as { coordinates?: unknown }).coordinates)) { const c = (loc as { coordinates: [number, number] }).coordinates; return [Number(c[0]), Number(c[1])]; }
+  return null;
 }

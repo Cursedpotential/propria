@@ -1,11 +1,14 @@
 /** Geo Data view state, held in the URL by TanStack Router (the /workspace route validates it with parseGeoSearch).
- * Everything that decides what the page shows is here: the scope (and the compare scope), the tab, the table under
- * the map, the map layers, the noise switch and radius, the map style, playback, the selected record, the kinds shown
+ * Everything that decides what the page shows is here: the scope (and the compare scope), the tab, the record kind
+ * listed beside the map, the map layers, the noise switch and radius, the map style, playback, the selected record, the kinds shown
  * in the events table, and the finding being followed. So a view is a link: the same URL gives the same page and the
  * same report, and nothing about a view lives only in a component's memory.
  * Inputs: the route's search. Output: useGeoView() returns the typed view and one `set(patch)` that writes the URL in a
  * single navigation. Effects: navigation (replace) only.
  * Byline: Claude Code · Fable 5.2 · 2026-11-10. Owner 15:39: "isn't this precisely what TanStack… is made for?"
+ * Redesign rev 3 (Claude Code · Opus 5.5 · 2026-11-12): the map opens with only the home bases drawn (owner 2026-11-11 21:54:
+ * nothing loads until Draw map); the export (geo_source), the charts added under Add chart (g_charts) and each chart's own
+ * grouping (g_cb) are part of the view.
  */
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
@@ -13,7 +16,7 @@ import type { Basemap, GeoLayers, GeoSelection } from "./geo-colors";
 import { NIGHT_LABELS, type NightLabel, type ScopeState } from "./geo-scope";
 import { GEO_TAB_SPECS, MAP_TABLES } from "./geo-view-specs";
 
-/** A tab and a table under the map are ids from the spec registry (geo-view-specs.ts); nothing is listed twice. */
+/** A tab and a record kind beside the map are ids from the spec registry (geo-view-specs.ts); nothing is listed twice. */
 export type GeoTab = (typeof GEO_TAB_SPECS)[number]["id"];
 export type GeoTable = (typeof MAP_TABLES)[number];
 const TAB_IDS = GEO_TAB_SPECS.map(t => t.id);
@@ -21,7 +24,10 @@ export const EVENT_KINDS = [["visit", "visits"], ["activity", "activities"], ["p
 export type EventKind = (typeof EVENT_KINDS)[number][0];
 const BASEMAPS: Basemap[] = ["carto-dark", "carto-light", "osm", "esri-streets", "satellite"];
 const LAYER_KEYS = ["visits", "activities", "paths", "points", "homes", "heat"] as const;
-const DEFAULT_LAYERS: Array<keyof GeoLayers> = ["visits", "paths", "homes"];
+const DEFAULT_LAYERS: Array<keyof GeoLayers> = ["homes"];
+const BUCKETS = ["day", "week", "month", "quarter", "year"] as const;
+/** A chart's own grouping. */
+export type ChartBucket = (typeof BUCKETS)[number];
 const SELECTION_KINDS = ["visit", "activity", "path", "point", "home", "location"] as const;
 
 /** A drill-down in progress (a place's visits, or one record's day on the map): what it is, and where "back" returns to
@@ -34,8 +40,14 @@ export interface GeoView {
   basemap: Basemap; play: boolean; selection: GeoSelection; kinds: Record<EventKind, boolean>; follow: GeoFollow | null;
   /** The trip-graph edge whose individual trips are listed (loc_keys of the place left and the place reached). */
   edge: { from: string; to: string } | null;
-  /** The two-phone logic (twin and flip columns, the twin chart, the draft tests tab): off unless switched on. */
+  /** The two-phone logic (twin and flip columns, the twin chart, the second-device map layer): off unless drawn. */
   dual: boolean;
+  /** The loaded export (its sha256) picked in the header; null = the first one listed. */
+  source: string | null;
+  /** Charts added under Add chart, by id (geo-scope-charts.tsx). */
+  charts: string[];
+  /** Each chart's own grouping, by chart id; a chart with none follows the applied range. */
+  chartBy: Record<string, ChartBucket>;
 }
 
 type Search = Record<string, unknown>;
@@ -94,6 +106,7 @@ export function parseGeoSearch(raw: Search): Search {
   keep("g_play", flag(raw.g_play));
   if (raw.g_layers !== undefined) keep("g_layers", list(raw.g_layers).filter(l => (LAYER_KEYS as readonly string[]).includes(l)));
   if (raw.g_kinds !== undefined) keep("g_kinds", list(raw.g_kinds).filter(l => EVENT_KINDS.some(e => e[0] === l)));
+  if (raw.g_charts !== undefined) keep("g_charts", list(raw.g_charts));
   return out;
 }
 
@@ -113,6 +126,9 @@ export function viewFromSearch(search: Search): GeoView {
     play: flag(search.g_play) ?? false, selection: sel && selKind ? { kind: selKind, id: sel.slice(cut + 1) } : null,
     kinds: Object.fromEntries(EVENT_KINDS.map(e => [e[0], kindList.includes(e[0])])) as Record<EventKind, boolean>,
     edge: text(search.g_ef) && text(search.g_et) ? { from: String(search.g_ef), to: String(search.g_et) } : null,
+    source: text(search.geo_source) ?? null, charts: list(search.g_charts),
+    chartBy: search.g_cb && typeof search.g_cb === "object" && !Array.isArray(search.g_cb)
+      ? Object.fromEntries(Object.entries(search.g_cb as Search).filter(([, v]) => (BUCKETS as readonly string[]).includes(String(v)))) as Record<string, ChartBucket> : {},
     follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, TAB_IDS) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? ""), backLoc: f.backLoc === undefined ? undefined : list(f.backLoc) } : null,
   };
 }
@@ -140,6 +156,9 @@ export function viewToSearch(patch: Partial<GeoView>): Search {
   }
   if ("follow" in patch) out.g_follow = patch.follow ?? undefined;
   if ("edge" in patch) { out.g_ef = patch.edge?.from; out.g_et = patch.edge?.to; }
+  if ("source" in patch) out.geo_source = patch.source ?? undefined;
+  if (patch.charts !== undefined) out.g_charts = patch.charts.length ? patch.charts : undefined;
+  if (patch.chartBy !== undefined) out.g_cb = Object.keys(patch.chartBy).length ? patch.chartBy : undefined;
   return out;
 }
 

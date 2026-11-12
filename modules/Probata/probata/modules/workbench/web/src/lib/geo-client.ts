@@ -110,8 +110,8 @@ export function useGeoWindow<T>(sha: string, kind: "visits" | "activities" | "pa
   });
 }
 /** Visited-location analytics rows (stored table geo_location_stats). */
-export function useGeoLocations(sha: string, order: GeoLocationOrder) {
-  return useQuery({ queryKey: geoKeys.locations(sha, order), enabled: !!sha, staleTime: 60_000, retry: false,
+export function useGeoLocations(sha: string, order: GeoLocationOrder, enabled = true) {
+  return useQuery({ queryKey: geoKeys.locations(sha, order), enabled: !!sha && enabled, staleTime: 60_000, retry: false,
     queryFn: ({ signal }) => geoGet<GeoLocationStat[]>(`/sources/${sha}/locations?order=${order}&limit=2000`, signal) });
 }
 /** Any other per-source read (monthly, hour-grid, overnights, late-night, cells, review, dual-device). */
@@ -209,4 +209,37 @@ export function useGeoEvents(sha: string, from: string, to: string, limit: numbe
 export function useGeoLocationChoices(sha: string) {
   return useQuery({ queryKey: ["geo", sha, "location-choices"], enabled: !!sha, staleTime: 300_000, retry: false,
     queryFn: ({ signal }) => geoGet<GeoLocationChoice[]>(`/sources/${sha}/location-choices`, signal) });
+}
+
+/* ---------- redesign rev 3 (Claude Code · Opus 5.5 · 2026-11-12): owner flags and the analysis registry ---------- */
+
+/** One record the owner flagged by hand (GET /api/geo/flags, fn::owner_flags on the geo graph database). */
+export interface GeoFlag {
+  id: string; trip: string; kind: string; start_et?: string | null; end_et?: string | null; duration_hm?: string | null; duration_s?: number | null; miles?: number | null;
+  from_address?: string | null; to_address?: string | null; from_map_link?: string | null; to_map_link?: string | null; radar_estimate?: string | null;
+  days?: string[] | null; route_text?: string | null; found_by?: string | null; verdict?: string | null; note?: string | null; reviewed?: boolean;
+}
+/** The owner's flagged records, oldest first. Read-only; answers 502 until vestigia db/graph/016_flags.surql is applied. */
+export function useGeoFlags() {
+  return useQuery({ queryKey: ["geo", "flags"], staleTime: 60_000, retry: false, queryFn: ({ signal }) => geoGet<GeoFlag[]>("/flags", signal) });
+}
+/** One registered analysis (GET /api/geo/analyses): its name, group, stored function and that function's own description. */
+export interface GeoAnalysis { name: string; group: string; function: string; description: string }
+/** Every registered analysis and detector. Read-only. */
+export function useGeoAnalyses() {
+  return useQuery({ queryKey: ["geo", "analyses"], staleTime: 300_000, retry: false, queryFn: ({ signal }) => geoGet<GeoAnalysis[]>("/analyses", signal) });
+}
+/** The answer of POST /api/geo/analyses/run: each analysis's result (or its error) by name. */
+export interface GeoAnalysisRun { window: { from?: string | null; to?: string | null }; results: Record<string, { group: string; seconds?: number; result?: unknown; error?: string }> }
+/** Run several analyses over one window (POST /api/geo/analyses/run). Inputs: names, UTC from/to and any shared option
+ * (ratio). Output: every result by name. Effects: one request; reads only. */
+export async function runGeoAnalyses(body: { analyses: string[]; from?: string; to?: string; ratio?: number }, signal?: AbortSignal): Promise<GeoAnalysisRun> {
+  const response = await fetch(`${GEO_API_BASE}/analyses/run`, { method: "POST", credentials: "same-origin", signal,
+    headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { const b = await response.json(); detail = typeof b?.detail === "string" ? b.detail : JSON.stringify(b?.detail ?? b); } catch { /* keep status text */ }
+    throw new GeoApiError(response.status, detail);
+  }
+  return response.json() as Promise<GeoAnalysisRun>;
 }

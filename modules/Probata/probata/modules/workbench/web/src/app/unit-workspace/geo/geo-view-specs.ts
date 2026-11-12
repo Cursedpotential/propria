@@ -4,13 +4,15 @@
  * Inputs: none. Output: GEO_TABLE_SPECS, GEO_TAB_SPECS, MAP_TABLES and columnValue (the one accessor). Effects: none.
  * The map and the two chart sets are named renderers that point at their components; they are not spec-driven.
  * Byline: Claude Code · Fable 5.2 · 2026-11-10. Owner 15:39: nothing hard-coded into a single screen or report.
+ * Six views (Map, Tables, Charts, Analysis, Review, Reports) group the tabs: Claude Code · Opus 5.5 · 2026-11-12, owner-approved
+ * redesign rev 3 (vestigia/docs/design/2026-11-11-geo-data-redesign-mockup.html). A tab id is still the URL's g_tab, so old links work.
  */
 import type { GeoScope } from "@/lib/geo-client";
 
 /** One column: `field` is the row field shown (`fields` = the first one that has a value); `format: "yes"` shows a
  * true value as "yes"; `format: "json"` shows an object as JSON; a link column shows `text` and opens the URL in `link`;
  * a `dual` column belongs to the two-phone logic and shows only while that switch is on. */
-export interface ColumnSpec { id: string; title: string; width: number; grow?: number; field?: string; fields?: string[]; format?: "yes" | "json"; text?: string; link?: string; dual?: boolean }
+export interface ColumnSpec { id: string; title: string; width: number; grow?: number; field?: string; fields?: string[]; format?: "yes" | "json" | "latlng"; text?: string; link?: string; dual?: boolean }
 
 /** Where a table's rows come from. `scope` = visits in the scope (fn::geo_query), with extra scope filters; `places` =
  * that query's top places; `window` = one record type inside the scope's dates; `events` = everything in the dates, flat;
@@ -60,7 +62,7 @@ export const GEO_TABLE_SPECS = {
     source: { kind: "window", part: "points", limit: 50000, hideNoise: true }, columns: [
     col("code", "ID", 170, "code"), col("time", "Time (ET)", 160, "time_et"), col("addr", "Address", 260, "address", { grow: 1 }), col("pname", "Place name", 170, "place_name"),
     col("gap", "Since previous", 110, "gap_prev_hm"), col("step", "Step mi", 80, "step_mi"), col("noise", "Noise", 150, "noise_reason"), col("twin", "Twin m", 75, "twin_m", { dual: true }),
-    { ...yes("flip", "Flip", 60, "flip"), dual: true }, col("lat", "Lat", 95, "lat"), col("lng", "Lng", 95, "lng"), open("map", "Maps link", 100, "map_link"),
+    { ...yes("flip", "Flip", 60, "flip"), dual: true }, { id: "coords", title: "Coordinates", width: 190, fields: ["lat", "lng"], format: "latlng" }, open("map", "Maps link", 100, "map_link"),
   ] },
   events: { button: "All events", label: "events in this window, in time order", file: "events-{start}-{end}.csv", source: { kind: "events", limit: 20000 }, columns: [
     { id: "code", title: "ID", width: 150, fields: ["code", "id"] }, col("kind", "Kind", 75, "kind"), col("date", "Date", 100, "date_local"), col("wd", "Weekday", 95, "weekday"),
@@ -104,31 +106,48 @@ export const GEO_TABLE_SPECS = {
 } satisfies Record<string, TableSpec>;
 export type GeoTableId = keyof typeof GEO_TABLE_SPECS;
 
-/** The tables offered under the map, in order. */
+/** The record kinds the list beside the map offers, in order. */
 export const MAP_TABLES = ["visits", "activities", "paths", "points", "events"] as const satisfies readonly GeoTableId[];
 
-/** One tab: `render` names what draws it; a "table" tab shows `table`, with `note` above it. `rowAction` is what a row
- * click does: "follow" opens the row's day on the map with the record selected; "instances" lists the visits at the
- * row's place (and a click on one of those follows it); "legs" lists the individual trips behind a trip-graph row.
- * A `hidden` tab has no button of its own: it is reached by a row click and shown while it is open. A `dual` tab belongs
- * to the two-phone logic and shows only while that switch is on. */
-export interface TabSpec { id: string; label: string; render: "map" | "table" | "scope-charts" | "anomaly-charts" | "dual-device" | "accuracy" | "patterns"; table?: GeoTableId; note?: string; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean; dual?: boolean }
+/** The six views of the page, in order. Each tab belongs to one; the view's button opens its first tab (or the tab last open). */
+export const GEO_VIEWS = [["map", "Map"], ["tables", "Tables"], ["charts", "Charts"], ["analysis", "Analysis"], ["review", "Review"], ["reports", "Reports"]] as const;
+export type GeoViewId = (typeof GEO_VIEWS)[number][0];
+
+/** One tab: `group` is the view it sits in; `render` names what draws it; a "table" tab shows `table`. `rowAction` is what a row
+ * click does: "follow" opens the row's day on the map with the record selected; "instances" lists the visits at the row's
+ * place (and a click on one of those follows it); "legs" lists the individual trips behind a trip-graph row. `badge` names the
+ * one way the tab does not follow the filter bar ("All dates": the whole record; "Filters not applied": the dates only).
+ * A `hidden` tab is not offered in its view's picker: it is reached by a row click and shown while it is open. */
+export interface TabSpec { id: string; label: string; group: GeoViewId; render: "map" | "table" | "charts" | "analysis" | "dual-device" | "accuracy" | "patterns" | "flagged" | "reports";
+  table?: GeoTableId; badge?: "All dates" | "Filters not applied"; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean }
 export const GEO_TAB_SPECS = [
-  { id: "map", label: "Map", render: "map" },
-  { id: "visits", label: "Visits", render: "table", table: "visits", rowAction: "follow" },
-  { id: "places", label: "Places in scope", render: "table", table: "places", rowAction: "instances", note: "Click a place to list its visits; click a visit to open that day on the map." },
-  { id: "overnights", label: "Overnights", render: "table", table: "overnights", rowAction: "follow" },
-  { id: "late", label: "Late night", render: "table", table: "late", rowAction: "follow" },
-  { id: "trips", label: "Trips", render: "table", table: "trips", rowAction: "legs", note: "Each row is a route: one place to the next place visited. Uses the dates of the scope only; the other scope filters do not apply. A low % of departures is an unusual trip from that place. Time between includes any gap in the data. Click a route to list its trips." },
-  { id: "legs", label: "Trips on a route", render: "table", table: "legs", rowAction: "follow", hidden: true },
-  { id: "charts", label: "Charts", render: "scope-charts" },
-  { id: "patterns", label: "Patterns", render: "patterns" },
-  { id: "anomalies", label: "Anomalies", render: "anomaly-charts" },
-  { id: "locations", label: "All visited locations", render: "table", table: "locations", note: "Every visited location over the whole record (stored table geo_location_stats); the scope bar does not filter this table." },
-  { id: "accuracy", label: "Accuracy", render: "accuracy" },
-  { id: "review", label: "Review", render: "table", table: "review", rowAction: "follow", note: "Click a finding to open that day on the map with the record selected and everything around it listed." },
-  { id: "dual", label: "Dual-device (DRAFT)", render: "dual-device", dual: true },
+  { id: "map", label: "Map", group: "map", render: "map" },
+  { id: "visits", label: "Visits", group: "tables", render: "table", table: "visits", rowAction: "follow" },
+  { id: "places", label: "Places", group: "tables", render: "table", table: "places", rowAction: "instances" },
+  { id: "overnights", label: "Overnights", group: "tables", render: "table", table: "overnights", rowAction: "follow" },
+  { id: "late", label: "Late nights", group: "tables", render: "table", table: "late", rowAction: "follow" },
+  { id: "trips", label: "Routes", group: "tables", render: "table", table: "trips", rowAction: "legs", badge: "Filters not applied" },
+  { id: "legs", label: "Trips on a route", group: "tables", render: "table", table: "legs", rowAction: "follow", hidden: true, badge: "Filters not applied" },
+  { id: "activities", label: "Activities", group: "tables", render: "table", table: "activities" },
+  { id: "paths", label: "Paths", group: "tables", render: "table", table: "paths" },
+  { id: "points", label: "GPS points", group: "tables", render: "table", table: "points" },
+  { id: "events", label: "All events", group: "tables", render: "table", table: "events" },
+  { id: "locations", label: "All visited locations", group: "tables", render: "table", table: "locations", badge: "All dates" },
+  { id: "charts", label: "Charts", group: "charts", render: "charts" },
+  { id: "anomalies", label: "Charts", group: "charts", render: "charts", hidden: true },
+  { id: "analysis", label: "Detectors", group: "analysis", render: "analysis", badge: "Filters not applied" },
+  { id: "patterns", label: "Patterns", group: "analysis", render: "patterns", badge: "Filters not applied" },
+  { id: "dual", label: "Second device (draft)", group: "analysis", render: "dual-device", badge: "All dates" },
+  { id: "flagged", label: "Flagged", group: "review", render: "flagged", rowAction: "follow", badge: "All dates" },
+  { id: "accuracy", label: "Place accuracy", group: "review", render: "accuracy", badge: "All dates" },
+  { id: "review", label: "Findings", group: "review", render: "table", table: "review", rowAction: "follow", badge: "All dates" },
+  { id: "reports", label: "Reports", group: "reports", render: "reports" },
 ] as const satisfies readonly TabSpec[];
+export type GeoTabId = (typeof GEO_TAB_SPECS)[number]["id"];
+/** The tab spec for an id (the map when unknown). */
+export const tabSpec = (id: string): TabSpec => GEO_TAB_SPECS.find(t => t.id === id) ?? GEO_TAB_SPECS[0];
+/** The tabs a view offers in its picker, in order. */
+export const tabsOf = (group: GeoViewId): TabSpec[] => GEO_TAB_SPECS.filter(t => t.group === group && !("hidden" in t && t.hidden));
 
 /** The one accessor: what a column shows for a row. */
 export function columnValue(column: ColumnSpec, row: Record<string, unknown>): string | number | null | undefined {
@@ -136,5 +155,6 @@ export function columnValue(column: ColumnSpec, row: Record<string, unknown>): s
   const raw = (column.fields ?? [column.field ?? column.id]).map(field => row[field]).find(value => value !== null && value !== undefined);
   if (column.format === "yes") return raw ? "yes" : "";
   if (column.format === "json") return raw ? JSON.stringify(raw) : "";
+  if (column.format === "latlng") { const [lat, lng] = (column.fields ?? []).map(field => row[field]); return lat === null || lat === undefined || lng === null || lng === undefined ? "" : `${String(lat)}, ${String(lng)}`; }
   return raw as string | number | null | undefined;
 }

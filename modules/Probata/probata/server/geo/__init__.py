@@ -7,7 +7,7 @@ Settings (PROPRIA_GEO_SURREAL_*): URL (ws://...), NAMESPACE (analysis), DATABASE
 PASSWORD_FILE. A missing setting answers 503 naming it. Eastern times come back as text ("YYYY-MM-DD HH:MM:SS");
 the SDK labels SurrealDB 4 local timestamps as UTC, so any datetime left in a result is sent as UTC ISO text.
 
-Byline: Claude Code · Opus 5.5 · 2026-11-10. Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
+Byline: Claude Code · Opus 5.5 · 2026-11-10; flags route Claude Code · Opus 5.5 · 2026-11-12. Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
 location analytics as a table (08:57-08:59), Eastern time in every derived view (09:02).
 """
 
@@ -18,7 +18,7 @@ import re
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -106,8 +106,8 @@ def plain(value: Any) -> Any:
     if isinstance(value, (list, tuple, set)):
         return [plain(v) for v in value]
     if isinstance(value, datetime):
-        moment = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-        return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        moment = value if value.tzinfo else value.replace(tzinfo=UTC)
+        return moment.astimezone(UTC).isoformat().replace("+00:00", "Z")
     if isinstance(value, date):
         return value.isoformat()
     if isinstance(value, Decimal):
@@ -520,6 +520,17 @@ def register_geo(app: FastAPI) -> None:
             raise HTTPException(404, f"unknown pattern {name!r}; known: gaps, rhythm, timeline")
         return await call(sql, {**params, **bounds}, database=graph_database())
 
+    @app.get("/api/geo/flags", tags=["geo"])
+    async def flags() -> Any:
+        """List the owner's flagged records (review_flag with rule:owner_flag), oldest first.
+
+        Output: one row per flag with the trip it is about (Eastern start and end, duration, miles, start and end address
+        and Maps links), the Radar routed time for the same route and hour when that route was asked (radar_estimate),
+        and the flag's days, route text, verdict and note. Reads the geo graph database (fn::owner_flags, vestigia
+        db/graph/016_flags.surql); read-only. Pick this for the Review view's Flagged list; /sources/{sha}/review lists
+        the automatic review findings."""
+        return await call("RETURN fn::owner_flags();", {}, database=graph_database())
+
     @app.get("/api/geo/analyses", tags=["geo"])
     async def analyses() -> Any:
         """List every registered analysis and detector: name, group (hidden stops, second device, patterns, accuracy), the
@@ -553,10 +564,10 @@ def register_geo(app: FastAPI) -> None:
         opts = read_options({k: v for k, v in options.items() if k not in ("analyses", "group")})
         results: dict[str, Any] = {}
         for name in wanted:
-            started = datetime.now(timezone.utc)
+            started = datetime.now(UTC)
             try:
                 result = await call(analysis_sql(name), {"opts": opts}, database=graph_database())
-                seconds = (datetime.now(timezone.utc) - started).total_seconds()
+                seconds = (datetime.now(UTC) - started).total_seconds()
                 results[name] = {"group": ANALYSES[name][0], "seconds": round(seconds, 2), "result": result}
             except HTTPException as exc:
                 results[name] = {"group": ANALYSES[name][0], "error": exc.detail}
