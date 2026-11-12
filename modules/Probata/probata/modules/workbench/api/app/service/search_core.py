@@ -24,9 +24,9 @@ from app.service.search_catalog import (
     _read_secret,
     _required,
     copies_sync,
-    current_locations_sync,
     name_rows_sync,
 )
+from app.service.search_vector_paths import current_locations_sync
 
 _KINDS = ("vectors", "names", "both")
 

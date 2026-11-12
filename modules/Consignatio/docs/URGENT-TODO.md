@@ -107,6 +107,15 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
 
 - [ ] **Docstore adopts the container document model and exposes docs over SurrealFS (owner, 2026-11-10 16:18).** Today Docstore has its own hand-grown schema and no SurrealFS projection. Align its documents to the CONTAINER-MODEL.md shapes and project them through SurrealFS so local filesystem-capable tools navigate project docs the same way DB-capable tools do. Owner: read the SurrealDB/SurrealFS documentation first and design from it. Key doc facts (read 2026-11-10): SurrealFS is one SCHEMAFULL `file` table (parent record links, COMPUTED path, content/bytes, hash, unix-mode permissions, embedding + HNSW + full-text, `fn::sfs_hybrid_search` in the schema); it does not project arbitrary tables — documents must live in its table. References the owner supplied (2026-11-10 18:21–18:25): LangChain's SurrealDB document loader and vector store (python.langchain.com integrations; old URLs now redirect — the integration lives in langchain-community as `SurrealDBStore`/loader), `github.com/dumblepy/nim-allographer` (Nim query builder with SurrealDB support), `github.com/jakin010/surrealdb_extra` (Python query-builder/model helpers over the SDK), `docs.rs/surrealdb-extras` (Rust derive macros for schema structs). _(from: owner chat 2026-11-10)_
 
+## Vector index `propria.index`, open items (2026-11-12)
+
+Source: `docs/receipts/2026-11-12-vector-index-reshape.md`, design `docs/planning/unity-conversion-20261109/VECTOR-INDEX-UPKEEP.md`. _Claude Code · Opus 5.5 · 2026-11-12_
+
+- [ ] **Needs Matt — re-embed or not.** The stored vectors are `nemotron-3-embed-1b`; Matt's primary is `nemotron-3.5-embed-1b`, and the two can't be mixed. Option A keeps the old model. Option B re-embeds about 134M tokens into a versioned table. Decide before Find-8.
+- [ ] Vector search takes 6.4 to 9.5 s because resolving current paths reads the whole `casevault.index.files` Delta table on every call. Fix in the catalog writer: sort or Z-order by `original_location` and `sha1`, or add a lookup table keyed by `original_location` [unity-port / parent].
+- [ ] Before `si.si_chunk_text_20261015` is cleared: change `casebible/tools/vector_index/chunk_file_map.py` to read its input from `propria.index.chunk_file` instead of PostgreSQL. Option B also needs that text, or a fresh parse from B2.
+- [ ] 703 locators (174 chunks) point at four deleted `consignatio/_system/lake/refresh-*` folders; their vectors stay, unresolved.
+
 ## Priority — Unity conversion plan v2 (2026-11-09)
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-09. Order follows `../../../docs/planning/unity-conversion-20261109/PLAN-v2.md`; the plan holds the work packages, these are the existing open items that fall under them. Triage: `../../../docs/receipts/2026-11-09-urgent-todo-triage.md`._

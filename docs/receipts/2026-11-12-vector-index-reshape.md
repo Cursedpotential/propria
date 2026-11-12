@@ -31,7 +31,7 @@
 
 - **Cause:** on SurrealDB 3.3.4, an open-ended record-id range on `chunk` materialises the whole range before `LIMIT` applies. These records are about 30 KB each, mostly the 2048-float embedding. The count index was not the cause: memory was flat during its build and again after the restart.
 - **Impact:** every tenant of surreal-case (Docstore, the shared agent memory, the Brain, Container Studio, the case store, geo) lost its connection for about a minute, twice.
-- **Recovery check (parent orchestrator, after the first restart):**
+- **Recovery check (parent orchestrator, after the first restart only; nobody checked the tenants after the second):**
   - all 10 namespaces present;
   - the Brain ready;
   - the platform, docs and workspace table counts intact.
@@ -84,8 +84,8 @@
 
 | Run | Catalog version | Locators | path_original | path_current | sha1 | none | Chunks with a mapped locator | Time |
 |---|---|---|---|---|---|---|---|---|
-| Full, 20:5x (superseded by the rerun) | 1 | 479,886 | 390,421 | 0 | 0 | 89,465 | 380,537 of 447,730 | 270 s |
-| Full rerun, 21:4x (after the archive move; catalog v2) | 2 | 479,886 | 390,421 | 0 | 88,762 | 703 | 447,556 of 447,730 | 359 s |
+| Full, started about 20:37 right after the 20:35 proof (superseded by the rerun) | 1 | 479,886 | 390,421 | 0 | 0 | 89,465 | 380,537 of 447,730 | 270 s |
+| Full rerun, started 21:35:49 (first row's `mapped_at`; after the archive move; catalog v2) | 2 | 479,886 | 390,421 | 0 | 88,762 | 703 | 447,556 of 447,730 | 359 s |
 
 **Unmapped on version 1 (89,465):**
 - 88,761 sit under `consignatio/casevault/Code/wiki/`. The v1 B2 listing ran while those files were being moved to `archive/`, so the catalog had them at neither key. They exist now: for example `archive/casevault/Code/wiki/assets/damage-report-20261007/damaged-files.jsonl`, sha1 `3d88520488f16c513552176e600f7f81f4437b01`, uploaded 2026-11-12 16:42:49.
@@ -102,10 +102,10 @@
 - **`fn::vector_search` (live, `DEFINE FUNCTION OVERWRITE`):**
   - Additive: `locators`, `model` and `distance` are unchanged; `id` and `files` were added.
   - The `chunk_file` lookup is done per hit with a bound value, `$hits.map(|$h| … WHERE chunk = $h.id)`. The first form, a `$parent.id` subquery inside the KNN SELECT, was planned as a full TableScan of `chunk_file` and took 24.8 s. The bound form uses `chunk_file_chunk`: the whole call took 16 ms warm and 131 ms for K 10.
-- **Workbench:** `search_core._vector_rows` and a new `search_catalog.current_locations_sync`.
+- **Workbench:** `search_core._vector_rows` and a new module `search_vector_paths.py` (`current_locations_sync`).
   - One filtered read of `casevault.index.files`: original_location or current_location in the hit keys, or sha1 in the hit hashes. B2 rows win.
   - Rows keep the one result shape. `path` is the current `b2:salem-data/<key>`, which the Search page already opens. Added fields: `recorded_path`, `file_id`, `resolved`.
-  - Placement agreed with unity-port, which owns the `search_catalog.py` split (8eb5cdf54). I only appended.
+  - At first I appended it to unity-port's `search_catalog.py` (placement agreed with unity-port, split 8eb5cdf54). That pushed the file to 315 lines and failed the Workbench CI size test (`tests/test_structure.py::test_file_size_limits`, max 300) on 15ddd25f8 and d12db4ad0. It was moved into its own module, leaving `search_catalog.py` as unity-port wrote it. The local suite then had 1,095 passed and 1 failed: `test_intake_http_errors_keep_their_status`, `No module named 'casebible_index'`, which also fails in CI on earlier commits that are not mine.
 **Live check (2026-11-12 about 21:55 UTC)**
 
 - **Deployed:** `propria-platform-api` (Coolify `rz41wqhpjfh1rj796ixvjhfs`). Two deployments:
@@ -118,7 +118,8 @@
   - The top hit `archive/_quarantine/scrambled-20261002/consignatio/vault/v1/_backup_import/Takeout/My Activity/Gemini Apps/timeline_visualizer_with_exports-dcff79cfb44d8668.html` exists in B2 (10,069,784 bytes).
   - Its `file_id` `496e13ab…` is the same from the computed hash and from the catalog column.
 - **`kind=both`, q `MyActivity.html`:** the five exact name matches (`exact: true`) come first, then the vector rows. unity-port's ordering is unchanged.
-- **Not exercised live:** the sha1 fallback, which covers the 88,762 wiki locators. No live query hit those files.
+- **Not exercised live:** any hit on a sha1-mapped chunk (the 88,762 wiki locators), and the Workbench's sha1 branch. Sha1-mapped rows also store the matched row's `catalog_original_location`, so they resolve by `original_location` first; the sha1 branch only runs when that misses.
+- **Also not verified:** 'Open file' from a vector row on the Search page.
 - **Latency:**
   - `kind=vectors` takes 6.4 to 9.5 s (it was 14 to 21 s before the five-column trim); `names` 4.4 s; `both` 8.1 s.
   - The KNN plus chunk_file lookup takes about 0.13 s and the embedding about 0.3 s. The rest is the filtered Delta read of the catalog, which reads the whole table: 2.5 s from ovh-files.
@@ -132,6 +133,12 @@
 - identity by content sha1 plus original_location;
 - the model mismatch;
 - the cost of option B (re-embed with `nemotron-3.5-embed-1b`): about 134M tokens, about 3.2 h of calls at the measured rate (rate limit unmeasured), +21 GB disk during the overlap, and an HNSW build plus about 2 h of merge on the shared instance.
+
+## State after both kills (re-read 2026-11-12 about 22:05)
+
+- `SELECT count() FROM chunk GROUP ALL` = 447,730.
+- `chunk_count` and `chunk_hnsw`: `ready`, `initial` 447,730, `compacting` false.
+- `chunk_file`: 479,886 rows.
 
 ## Clean-up
 
