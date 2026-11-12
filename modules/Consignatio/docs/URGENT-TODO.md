@@ -23,11 +23,11 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - retired words left: Tauri `main.rs:27` "unit exports", route `/proposals/.../accept-packages`;
   - create and adopt are not yet run on the hosted 3.3.4 engine;
   - Probata tests `test_platform_api_deploy_contract` (2) and `test_studio_mount::test_backend_starts_with_database_unreachable` fail; not checked against the previous commit.
-- [ ] Keycloak cutover, what is left (forward auth on all 24 public routes, Workbench/FCC/Legal identity, agent client `propria-agents`, Dawarich and OpenList done and verified live 2026-11-12; receipt `docs/receipts/2026-11-11-keycloak-cutover.md`):
-  - redeploy `litellm-model-gateway` once more so `GENERIC_CLIENT_SECRET` (set, never set before) reaches the container; then LiteLLM SSO works;
-  - Coolify OAuth → OIDC base URL to the Keycloak realm and Authentik provider off (Matt's click; no API);
-  - move the devbox machine identity (`deploy/devbox.yaml`, `workbench-audit/audit.mjs`) off Authentik;
-  - after Matt's click-tests and his yes: remove Authentik (Coolify app, `svc:authentik`, Traefik routers/middleware, inert labels, `*.bak` to B2, DNS `auth.int`), then drop the Authentik code paths.
+- [ ] Keycloak cutover, what is left (Authentik stopped, unrouted and backed up 2026-11-12; receipt `docs/receipts/2026-11-11-keycloak-cutover.md`):
+  - Matt: approve deleting the Coolify app `authentik` with its volumes and ovh-app `/data/probata/volumes/authentik`, `/data/probata/secrets/authentik` (verified in `b2:salem-data/server-archives/authentik-final-20261112T155213Z/`; the permission system refused it for the agent);
+  - Coolify OAuth → OIDC base URL to the Keycloak realm, Authentik provider off (Matt's click; no API);
+  - Matt's click-tests;
+  - later: rename the `authentik` header family and the internal `X-authentik-*` hop headers (contract change); Legal's `AUTHENTIK_*` names and `authentik:` prefix (Matt's ruling).
 
   [keycloak-cutover]
 - [ ] Decision-model test: AI-chat router questions, Solar Decide with whole-day context, Span-02/Clef as the messaging gate, scored against Opus and Matt's labels [decision-test].

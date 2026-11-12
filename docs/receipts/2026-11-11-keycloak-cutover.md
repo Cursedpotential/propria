@@ -1,6 +1,6 @@
 # Keycloak cutover: forward-auth, Workbench identity, agent service account, app logins
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (run 2026-11-12 05:00–08:00 UTC). Owner: 2026-11-09 08:56–09:05 EST "Replace it with something that works. Make it work."; 2026-11-11 23:08–23:17 EST agent writes use a Keycloak service-account token; 23:17 "key cloak… have an agent finish that". Plan: `docs/planning/2026-11-09-keycloak-replaces-authentik.md` steps (d), (e). Authentik removal (g) is NOT done and waits on Matt's click-tests._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (run 2026-11-12 05:00–08:00 UTC). Owner: 2026-11-09 08:56–09:05 EST "Replace it with something that works. Make it work."; 2026-11-11 23:08–23:17 EST agent writes use a Keycloak service-account token; 23:17 "key cloak… have an agent finish that". Plan: `docs/planning/2026-11-09-keycloak-replaces-authentik.md` steps (d), (e). Authentik removal (g) followed on 2026-11-12 (owner "kill authentik"): see "Authentik removal" below; only the Coolify app/volume deletion waits on Matt._ _Second byline: Claude Code · Opus 5.5 · 2026-11-12._
 
 ## State at start (checked live, 05:00 UTC)
 
@@ -82,16 +82,69 @@
 
 What "new user" looks like: Keycloak's `sub` differs from Authentik's, so an app keyed on `sub` makes a fresh account on first SSO. Coolify and ContextForge may show an empty, non-admin account (re-grant admin, or sign in with the password and link); Dawarich auto-registers a new user with no points (sign in with the old account's password, or merge later); LiteLLM takes the role from `litellm_role`, so it should land as proxy admin; OpenList needs the re-bind in step 8.
 
-## Rollback (if click-test 1 fails; the tailnet doors keep working either way)
+## Authentik removal, plan step (g) (2026-11-12 15:00–16:10 UTC)
 
-1. Put back the pre-cutover portal file: take `git show fcf73cc46^:modules/Consignatio/docs/receipts/portal/propria-public-portal.yaml` (sha256 `f19ff658…`), copy it to ovh-app `/tmp`, then `mv` it over `/data/coolify/proxy/dynamic/propria-public-portal.yaml`.
-2. Set back `WORKBENCH_TRUSTED_PROXY_IDENTITY=authentik` (propria-platform-api) and `TRUSTED_PROXY_IDENTITY=authentik` (family-court-console), and redeploy both. Legal's BFF would need `fcf73cc46` reverted for its header.
+Owner, 2026-11-12 09:47 EST: "kill authentik" (relayed by the orchestrator, before Matt's click-tests).
+
+**Dependents moved first, each proven live.**
+- `propria-tool-runner` (`/runner` on `mcp.mitechconsult.com`): `OAUTH_ISSUER` = the Keycloak realm; `app.py` reads
+  the authorize/token/userinfo endpoints from OIDC discovery instead of Authentik's `/application/o/` paths; the
+  unrouted `/oauth/*` bridge is off. Deployed `f15390b63`; `/runner/auth/login` → Keycloak login form for the
+  carried-over gateway client (callback `…/runner/auth/callback` allowed). Tests 76 OK.
+- Devbox machine identity: Keycloak client `propria-workbench-api` (client-credentials; browser flow turned off),
+  credentials at ovh-files `/data/probata/secrets/devbox/keycloak-machine.env` (0440 root:1000) mounted as
+  `/run/secrets/devbox-keycloak.env` (`MACHINE_CREDENTIALS_FILE`); desktop copy `~/.secrets/devbox-keycloak.env`.
+  The four `workbench-audit` scripts send `client_secret`. Devbox redeployed after `pre_redeploy_check.py` (3,635
+  files verified, "SAFE TO REDEPLOY: yes"). From inside the new devbox: token 200 (`azp propria-workbench-api`,
+  `sub 5ff3ad29-…`), Workbench `scan-roots` 200.
+- Platform API (`f15390b63`): the Authentik Bearer path, `machine_jwt_*` settings and `MACHINE_JWT_*` env are
+  removed; `KEYCLOAK_JWT_ALLOWED_CLIENTS=propria-agents,propria-workbench-api`. Both clients 200 on the Serve door.
+  Workbench suite 1095 passed.
+
+**Backup to B2, verified** — `b2:salem-data/server-archives/authentik-final-20261112T155213Z/`, streamed (no
+staging) and checked by sha256 and size on read-back:
+
+| Object | Bytes | sha256 |
+|---|---|---|
+| `authentik-postgres.dump` (pg_dump -Fc; `pg_restore -l`: 1,803 entries, 230 table-data) | 17,569,204 | `ada15bea…22d5b` |
+| `authentik-secrets.tar` (secret key, DB password, 4 old client env files) | 10,240 | `38ed20ad…c2097` |
+| `authentik-volumes-data-templates.tar` (both folders empty) | 10,240 | `10075859…f4fb1` |
+| `traefik-dynamic-bak.tar` (14 `*.bak-*` portal files) | 163,840 | `fb6eb0da…fdfd9d` |
+
+**Unrouted and stopped.** Traefik: `authentik-forwardauth`, `authentik-public`, `authentik-outpost-domain`,
+`authentik-internal` removed and `authentik.mitechconsult.com` dropped from the short-names file (both installed,
+hash-checked); Tailscale `svc:authentik` cleared on ovh-app and deleted (API 404 after); Cloudflare A records
+`auth.int.mitechconsult.com` and `authentik.mitechconsult.com` deleted (`id.int` kept); the 14 `*.bak` files removed
+from `/data/coolify/proxy/dynamic/`; Coolify app `authentik` stopped (no containers left). After the stop: all 23
+public hosts still 302 to Keycloak's login, and the tailnet Workbench, Family Court, Legal, n8n, ContextForge and
+`mcp.mitechconsult.com` answer 200.
+
+**Not done — refused by the permission system ("Irreversible Deletion"), needs Matt's approval:** deleting the
+Coolify app `authentik` (`ak206exj3esct2x6h8pdjo4g`) with its volumes, and the host folders
+`/data/probata/volumes/authentik` (219 MB, raw PostgreSQL files) and `/data/probata/secrets/authentik` on ovh-app.
+All of it is in the verified B2 backup above.
+
+**Code.** Removed: the Workbench Authentik Bearer verifier and its tests; inert Authentik labels in `openlist.yaml`,
+`family-court-console.yaml`, `metabase.yaml`; the tool-runner Authentik paths. Kept on purpose (listed):
+- Legal's `AUTHENTIK_*` env names and `authentik:` actor prefix (Matt's ruling).
+- The `authentik` forward-auth header family in the Workbench and Family Court code (`TRUSTED_PROXY_IDENTITY`, live
+  value `oauth2-proxy`) and the internal `X-authentik-uid/-username` hop headers between the Workbench, engine,
+  Intake and studio accept: renaming them is a cross-service contract change and touches about 25 test files.
+- `deploy/authentik.yaml`, `deploy/docker/authentik/`, `deploy/tailscale/authentik-serve.sh`: the stopped Coolify
+  app still points at them until it is deleted.
+- `tool-runner/oauth_bridge.py` (disabled, unrouted), n8n's Authentik allowlist source (inert: the header is blanked),
+  ContextForge's disabled `SSO_GENERIC_*` env, the retired `workbench` app's env.
+
+## Rollback (Keycloak only; the tailnet doors keep working either way)
+
+Authentik is gone, so there is no rollback to it. If the public sign-in fails: check `oauth2-proxy`
+(`aarflwqxkcgvkixy9lfzwsr9`, `http://100.72.169.40:9078/ping` → 200) and Keycloak (`id.int`, realm `propria`,
+client `propria-portal`); the tailnet doors (`*.tilapia-skilift.ts.net`) do not depend on either.
 
 ## Left (not done here)
 
-- **Authentik removal (plan step g): waits on Matt's yes after the click-tests.** Coolify app `authentik` (`ak206exj3esct2x6h8pdjo4g`), Tailscale `svc:authentik`, the `authentik-public` / `authentik-outpost-domain` routers, the `authentik-forwardauth` middleware and `authentik-internal` service, the inert Authentik labels in `deploy/openlist.yaml` and `deploy/family-court-console.yaml`, the `*.bak` files in `/data/coolify/proxy/dynamic/` (to B2 per the archive rule), DNS `auth.int`.
-- `propria-tool-runner` `OAUTH_ISSUER` (the `/oauth/*` MCP shim) points at Authentik's `propria-gateway`: retire it with plan step (c) or repoint it before Authentik goes.
-- Still on Authentik until moved: the devbox machine identity (`deploy/devbox.yaml`, `workbench-audit/audit.mjs` read `AUTHENTIK_*`; the Workbench keeps the Authentik Bearer path until then) and the Intake manual test scripts.
-- After removal: drop the Authentik Bearer path and `TRUSTED_PROXY_IDENTITY=authentik` from the Workbench and FCC code; rename Legal's `AUTHENTIK_*` env names and its `authentik:` actor prefix (owner decision on the prefix).
-- Plan step (c) (MCP path routers on ContextForge) is untouched by this run.
-- `service-port-registry.json` models Tailscale Services only and already fails its validator on `HEAD` (family-court-console has no `svc:`); oauth2-proxy and Keycloak are not registered there.
+- Matt's approval to delete the Authentik Coolify app, its volumes and the two host folders (backup verified in B2).
+- Matt's click-tests (list above); LiteLLM SSO redeploy is the orchestrator's.
+- Renames listed above (Legal names and prefix: Matt's ruling; header family and hop headers: a contract change).
+- Plan step (c) (MCP path routers) beyond the tool-runner change; plan step (f) owner steps.
+- `service-port-registry.json` models Tailscale Services only and already fails its validator on `HEAD`.
