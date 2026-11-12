@@ -4,6 +4,11 @@
 export type GeoSelection = { kind: "visit" | "activity" | "path" | "point" | "home" | "location"; id: string } | null;
 export interface GeoLayers { visits: boolean; activities: boolean; paths: boolean; points: boolean; homes: boolean; heat: boolean }
 export const ACTIVITY_COLOR = "#7FE0D0";
+/** The second-device layer (twin and flip fixes). */
+export const DUAL_COLOR = "#FF8793";
+/** Where the map opens: Genesee County, Michigan, [lng, lat] (owner 2026-11-11 23:26), and its zoom. */
+export const GENESEE_CENTER: [number, number] = [-83.685, 43.105];
+export const GENESEE_ZOOM = 10;
 export type Basemap = "carto-dark" | "carto-light" | "satellite" | "esri-streets" | "osm";
 
 export const TYPE_COLORS: Record<string, string> = {

@@ -57,7 +57,7 @@ export function hasFilters(state: ScopeState): boolean {
 }
 
 /** ISO-8601 week label (YYYY-Www) of a day, matching SurrealQL time::format(…, '%G-W%V'). */
-function isoWeek(day: string): string {
+export function isoWeek(day: string): string {
   const d = new Date(`${day}T00:00:00Z`), wd = (d.getUTCDay() + 6) % 7;
   d.setUTCDate(d.getUTCDate() - wd + 3); // the Thursday of this week decides its year
   const y = d.getUTCFullYear(), jan4 = new Date(Date.UTC(y, 0, 4));

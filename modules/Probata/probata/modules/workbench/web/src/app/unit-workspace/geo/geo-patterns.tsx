@@ -2,13 +2,13 @@
  * stop appearing each month, and the gaps in the record with where she was before and after. Inputs: the scope's from/to
  * (UTC ISO) and a callback that opens one day on the map. Output: charts and tables. Effects: reads /api/geo/patterns/*.
  * When to use: the Patterns tab; per-visit charts are on Charts, gaps by hour and night labels on Anomalies.
- * Byline: Claude Code · Opus 5.5 · 2026-11-11 (owner: "lets get the graphs and reporting views done").
+ * Byline: Claude Code · Opus 5.5 · 2026-11-11 (owner: "lets get the graphs and reporting views done"). Under Analysis > Patterns,
+ * notes as title tooltips, no explaining sentence (redesign rev 3): Claude Code · Opus 5.5 · 2026-11-12.
  */
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { ApexOptions } from "apexcharts";
 import { useQuery } from "@tanstack/react-query";
 import { GeoApiError } from "@/lib/geo-client";
-import { Hint } from "./geo-hint";
 import { addDays, allBuckets } from "./geo-scope";
 
 const Chart = lazy(() => import("react-apexcharts"));
@@ -33,13 +33,14 @@ async function post<T>(name: string, body: Record<string, unknown>, signal?: Abo
   if (!r.ok) { let d = r.statusText; try { const b = await r.json(); d = typeof b?.detail === "string" ? b.detail : JSON.stringify(b); } catch { /* status text */ } throw new GeoApiError(r.status, d); }
   return r.json() as Promise<T>;
 }
+/** One report card; its note is the title's tooltip. */
 function Panel({ title, note, children, wide = false }: { title: string; note?: string; children: ReactNode; wide?: boolean }) {
-  return <section className={"pw-geo-chart" + (wide ? " pw-geo-chart--wide" : "")}><header><h3>{title}</h3>{note && <p>{note}</p>}</header>
+  return <section className={"pw-geo-chart" + (wide ? " pw-geo-chart--wide" : "")}><header><h3 title={note}>{title}</h3></header>
     <Suspense fallback={<p className="pw-summary-description">Loading chart…</p>}>{children}</Suspense></section>;
 }
 const fail = (e: unknown) => <p className="pw-status pw-status--error">Read failed: {e instanceof Error ? e.message : String(e)}</p>;
 
-export function GeoPatterns({ from, to, label, onDay }: { from: string; to: string; label: string; onDay: (row: { start_et: string; end_et: string; address: string }) => void }) {
+export function GeoPatterns({ from, to, onDay }: { from: string; to: string; onDay: (row: { start_et: string; end_et: string; address: string }) => void }) {
   const [minVisits, setMinVisits] = useState(5);
   const [minHours, setMinHours] = useState(12);
   const opts = { from, to };
@@ -60,9 +61,8 @@ export function GeoPatterns({ from, to, label, onDay }: { from: string; to: stri
 
   return <div className="pw-geo-charts">
     <div className="pw-geo-chart--wide pw-geo-pat-bar">
-      <span className="pw-geo-scope-summary">Reports for {label}. They follow the scope's dates; the other scope filters do not apply here.</span>
-      <Hint text="Leave out places with fewer visits than this in the window, so one-off stops do not crowd the reports."><label>Places with at least <input type="number" min={1} value={minVisits} onChange={e => setMinVisits(Math.max(1, Number(e.target.value) || 1))} /> visits</label></Hint>
-      <Hint text="Count a gap only when nothing was recorded for at least this many hours."><label>Gaps of at least <input type="number" min={1} value={minHours} onChange={e => setMinHours(Math.max(1, Number(e.target.value) || 1))} /> hours</label></Hint>
+      <label title="Leave out places with fewer visits than this in the window.">Places with at least <input type="number" min={1} value={minVisits} onChange={e => setMinVisits(Math.max(1, Number(e.target.value) || 1))} /> visits</label>
+      <label title="Count a gap only when nothing was recorded for at least this many hours.">Gaps of at least <input type="number" min={1} value={minHours} onChange={e => setMinHours(Math.max(1, Number(e.target.value) || 1))} /> hours</label>
     </div>
 
     <Panel wide title="Most-visited places: weekday pattern" note="Each row is one address (all map spots that resolve to it). Cells are visits that started on that weekday; darker means more. Bars at right are the share of calendar weeks with a visit, between the first and last visit.">

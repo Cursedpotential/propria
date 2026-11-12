@@ -5,6 +5,8 @@
  * layout is remembered per table in this browser (localStorage). Effects: selection, opening a link, a file download,
  * the saved layout; no fetch.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10. Pattern: components/packages/package-items-grid.tsx; theme from the workspace tokens.
+ * The CSV download is also a helper (downloadCsv), and a grid can hand its download to the view's Export menu (onExport)
+ * instead of showing its own button: Claude Code · Opus 5.5 · 2026-11-12.
  */
 import { CompactSelection, DataEditor, GridCellKind, type GridCell, type GridColumn, type GridSelection, type Item } from "@glideapps/glide-data-grid";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -31,9 +33,19 @@ function csvCell(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 }
 
+/** Download a CSV file of a header row and data rows. Inputs: the file name, the column titles, the rows as text.
+ * Output: none. Effects: one browser download. */
+export function downloadCsv(fileName: string, header: string[], rows: string[][]): void {
+  const lines = [header.map(csvCell).join(","), ...rows.map(row => row.map(csvCell).join(","))];
+  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  const a = document.createElement("a"); a.href = url; a.download = fileName; a.click(); URL.revokeObjectURL(url);
+}
+
 /** Render the rows; clicking a link cell opens it, clicking any other cell selects the row. */
-export function GeoGrid<T extends { id: string }>({ rows, columns: allColumns, selectedId, onSelect, label, fileName, height = 420 }: {
+export function GeoGrid<T extends { id: string }>({ rows, columns: allColumns, selectedId, onSelect, label, fileName, height = 420, onExport }: {
   rows: T[]; columns: GeoColumn<T>[]; selectedId?: string | null; onSelect?: (row: T) => void; label: string; fileName: string; height?: number;
+  /** Given: the grid hands its CSV download (exactly the rows and columns shown) to the caller's Export menu and shows no button of its own. */
+  onExport?: (download: () => void) => void;
 }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const theme = useWorkspaceGridTheme(host);
@@ -83,18 +95,15 @@ export function GeoGrid<T extends { id: string }>({ rows, columns: allColumns, s
     const value = text(column.value(item));
     return { kind: GridCellKind.Text, data: value, displayData: value, allowOverlay: false, readonly: true };
   }, [sorted, columns]);
-  const download = () => {
-    const lines = [columns.map(c => csvCell(c.title)).join(","), ...sorted.map(row => columns.map(c => csvCell(text(c.link?.(row) ?? c.value(row)))).join(","))];
-    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
-    const a = document.createElement("a"); a.href = url; a.download = fileName; a.click(); URL.revokeObjectURL(url);
-  };
+  const download = () => downloadCsv(fileName, columns.map(c => c.title), sorted.map(row => columns.map(c => text(c.link?.(row) ?? c.value(row)))));
+  useEffect(() => { onExport?.(download); });
   return <div className="pw-geo-grid">
-    <div className="pw-geo-grid-bar"><span>{sorted.length.toLocaleString()} rows · {label}</span><span className="pw-geo-grid-tools">
+    <div className="pw-geo-grid-bar"><span>{sorted.length.toLocaleString()} {label}</span><span className="pw-geo-grid-tools">
       <details className="pw-geo-columns"><summary className="pw-button">Columns{layout.hidden.length ? ` (${layout.hidden.length} hidden)` : ""}</summary>
-        <div role="group" aria-label="Columns shown"><p>Tick to show. Drag a column header in the table to move it.</p>
+        <div role="group" aria-label="Columns shown">
           {ordered.map(c => <label key={c.id} className="pw-geo-check"><input type="checkbox" checked={!layout.hidden.includes(c.id)} onChange={() => toggleColumn(c.id)} />{c.title}</label>)}
           <button type="button" className="pw-button" onClick={() => { setSort(null); setLayout(EMPTY); }}>Reset columns</button></div></details>
-      <button type="button" className="pw-button" onClick={download}>Download CSV</button></span></div>
+      {onExport ? null : <button type="button" className="pw-button" onClick={download}>CSV</button>}</span></div>
     <div ref={setHost} style={{ height }} role="region" aria-label={label}>
       {theme && <DataEditor width="100%" height="100%" columns={gridColumns} rows={sorted.length} rowHeight={32} headerHeight={34} theme={theme}
         getCellContent={getCellContent} gridSelection={selection} rowMarkers="number" smoothScrollY smoothScrollX keybindings={{ search: true }}
