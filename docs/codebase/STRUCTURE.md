@@ -13,7 +13,7 @@ Tracked root-level directories: `modules/` (16,331 files), `docs/` (530), `scrip
 | `AGENTS.md`, `AGENT_MEMORY.md`, `SYSTEM-BOUNDARIES.md`, `SURFACE-DESIGN-CONTRACT.md` | Governance and routing (hand-owned) | `AGENTS.md` |
 | `modules/Probata/probata/` (12,432 files) | Evidence/ingestion platform: Go engine, Python server, Workbench, SQL, deploy | `modules/Probata/probata/AGENTS.md` |
 | `modules/Consignatio/Intake/` (1,573) | Intake: CocoIndex backend + Tauri/React client + xplorer fork | `modules/Consignatio/AGENTS.md` |
-| `modules/Consignatio/casebible/` (478), `repair-tool-kit/` (73), `docs/` (260) | Case Bible catalog tooling (Python), Go repair tool, module docs | `git ls-files modules/Consignatio` |
+| `modules/Consignatio/casebible/` (478), `docs/` (260) | Case Bible catalog tooling (Python), module docs (the repair-tool-kit research moved to `modules/Probata/probata/docs/reference/repair/` on 2026-11-12) | `git ls-files modules/Consignatio` |
 | `modules/Legal-desktop/` (1,005) | Advocatio legal workdesk: FastAPI `api/`, Next.js `web/`, `docs/` (716 files) | `modules/Legal-desktop/AGENTS.md` |
 | `modules/vestigia-geodata_processor/` | Vestigia; app in `vestigia/` (121 files: `db/`, `ops/`, `ui/`, `docs/adr/`) | `.../vestigia/AGENTS.md` |
 | `modules/FL-MCP/` (118) | Family Court Workbench: Tauri shell + Node sidecar + React `src/` | `modules/FL-MCP/docs/ARCHITECTURE.md` |

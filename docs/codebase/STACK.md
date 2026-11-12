@@ -21,7 +21,6 @@ There is **no root manifest**: root tracked files are docs/governance only (`git
 | `modules/FL-MCP` | TypeScript, Node sidecar (Fastify ^5.2.0), Rust (Tauri) | Vite ^8.2.2 | npm / cargo | `modules/FL-MCP/package.json`, `.../src-tauri/Cargo.toml` |
 | `modules/tool-runner` | Python (Starlette) + static JS | `python:3.12-slim` | pip | `modules/tool-runner/requirements.txt`, `.../Dockerfile` |
 | `modules/vestigia-geodata_processor/vestigia` | Python ops scripts, SQL, TypeScript UI | Next.js 16.2.11, React 19.2.4 | npm (UI); no Python manifest | `.../vestigia/ui/package.json`, `.../vestigia/ops/*.py` |
-| `modules/Consignatio/repair-tool-kit` | Go | [TODO] version not read | Go modules | `modules/Consignatio/repair-tool-kit/go.mod` |
 
 Language mix from the scan of the Probata module (includes untracked local files, so approximate):
 Python 2250, Go 991, TS/TSX 415 files (`codebase-scan.txt`, CODE METRICS).
