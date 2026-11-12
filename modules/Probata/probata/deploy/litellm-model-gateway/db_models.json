@@ -1,0 +1,814 @@
+{
+ "model_list": [
+  {
+   "model_name": "chat/nvidia/mistralai/mistral-large-4-1t-a52b",
+   "litellm_params": {
+    "model": "nvidia_nim/mistralai/mistral-large-4-1t-a52b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Chat | nvidia | mistralai/mistral-large-4-1t-a52b"
+   }
+  },
+  {
+   "model_name": "chat/nvidia/nvidia/ising-calibration-1.5-31b",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/ising-calibration-1.5-31b",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Chat | nvidia | nvidia/ising-calibration-1.5-31b"
+   }
+  },
+  {
+   "model_name": "chat/openrouter-free/baidu/ernie-5.5-flash-preview:free",
+   "litellm_params": {
+    "model": "openrouter/baidu/ernie-5.5-flash-preview:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / FREE | Chat | baidu/ernie-5.5-flash-preview:free",
+    "catalog_group": "OpenRouter Free",
+    "access_tier": "free",
+    "tags": [
+     "openrouter",
+     "free",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-free/liquid/lfm-3-1.7b:free",
+   "litellm_params": {
+    "model": "openrouter/liquid/lfm-3-1.7b:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / FREE | Chat | liquid/lfm-3-1.7b:free",
+    "catalog_group": "OpenRouter Free",
+    "access_tier": "free",
+    "tags": [
+     "openrouter",
+     "free",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-paid/inclusionai/ling-3.0-tiny",
+   "litellm_params": {
+    "model": "openrouter/inclusionai/ling-3.0-tiny",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / PAID | Chat | inclusionai/ling-3.0-tiny",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-paid/kt/midm-k-3.0-pro",
+   "litellm_params": {
+    "model": "openrouter/kt/midm-k-3.0-pro",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / PAID | Chat | kt/midm-k-3.0-pro",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-paid/liquid/lfm-3-1.7b",
+   "litellm_params": {
+    "model": "openrouter/liquid/lfm-3-1.7b",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / PAID | Chat | liquid/lfm-3-1.7b",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-paid/meta/muse-ember",
+   "litellm_params": {
+    "model": "openrouter/meta/muse-ember",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / PAID | Chat | meta/muse-ember",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-paid/nex-agi/nex-n2.6",
+   "litellm_params": {
+    "model": "openrouter/nex-agi/nex-n2.6",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / PAID | Chat | nex-agi/nex-n2.6",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-paid/particle-ai/particle-1",
+   "litellm_params": {
+    "model": "openrouter/particle-ai/particle-1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / PAID | Chat | particle-ai/particle-1",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/openrouter-paid/ricursiveai/ripple-65b-preview",
+   "litellm_params": {
+    "model": "openrouter/ricursiveai/ripple-65b-preview",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "OpenRouter / PAID | Chat | ricursiveai/ripple-65b-preview",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-free/liquid/lfm-2.5-embedding-350m:free",
+   "litellm_params": {
+    "model": "openrouter/liquid/lfm-2.5-embedding-350m:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / FREE | Embedding | liquid/lfm-2.5-embedding-350m:free",
+    "catalog_group": "OpenRouter Free",
+    "access_tier": "free",
+    "tags": [
+     "openrouter",
+     "free",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-free/nvidia/llama-nemotron-embed-vl-1b-v2:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/llama-nemotron-embed-vl-1b-v2:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / FREE | Embedding | nvidia/llama-nemotron-embed-vl-1b-v2:free",
+    "catalog_group": "OpenRouter Free",
+    "access_tier": "free",
+    "tags": [
+     "openrouter",
+     "free",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-free/nvidia/nemotron-3-embed-1b:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3-embed-1b:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / FREE | Embedding | nvidia/nemotron-3-embed-1b:free",
+    "catalog_group": "OpenRouter Free",
+    "access_tier": "free",
+    "tags": [
+     "openrouter",
+     "free",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-free/nvidia/nemotron-3.5-embed-1b:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3.5-embed-1b:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / FREE | Embedding | nvidia/nemotron-3.5-embed-1b:free",
+    "catalog_group": "OpenRouter Free",
+    "access_tier": "free",
+    "tags": [
+     "openrouter",
+     "free",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-free/nvidia/nemotron-3.5-embed-8b:free",
+   "litellm_params": {
+    "model": "openrouter/nvidia/nemotron-3.5-embed-8b:free",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / FREE | Embedding | nvidia/nemotron-3.5-embed-8b:free",
+    "catalog_group": "OpenRouter Free",
+    "access_tier": "free",
+    "tags": [
+     "openrouter",
+     "free",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/amazon/titan-embed-text-v1",
+   "litellm_params": {
+    "model": "openrouter/amazon/titan-embed-text-v1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | amazon/titan-embed-text-v1",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/amazon/titan-embed-text-v2",
+   "litellm_params": {
+    "model": "openrouter/amazon/titan-embed-text-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | amazon/titan-embed-text-v2",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/baai/bge-base-en-v1.5",
+   "litellm_params": {
+    "model": "openrouter/baai/bge-base-en-v1.5",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | baai/bge-base-en-v1.5",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/baai/bge-large-en-v1.5",
+   "litellm_params": {
+    "model": "openrouter/baai/bge-large-en-v1.5",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | baai/bge-large-en-v1.5",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/baai/bge-m3",
+   "litellm_params": {
+    "model": "openrouter/baai/bge-m3",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | baai/bge-m3",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/cohere/embed-5-fast",
+   "litellm_params": {
+    "model": "openrouter/cohere/embed-5-fast",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | cohere/embed-5-fast",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/cohere/embed-5-pro",
+   "litellm_params": {
+    "model": "openrouter/cohere/embed-5-pro",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | cohere/embed-5-pro",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/intfloat/e5-base-v2",
+   "litellm_params": {
+    "model": "openrouter/intfloat/e5-base-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | intfloat/e5-base-v2",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/intfloat/e5-large-v2",
+   "litellm_params": {
+    "model": "openrouter/intfloat/e5-large-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | intfloat/e5-large-v2",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/intfloat/multilingual-e5-large",
+   "litellm_params": {
+    "model": "openrouter/intfloat/multilingual-e5-large",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | intfloat/multilingual-e5-large",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/mongodb/voyage-4",
+   "litellm_params": {
+    "model": "openrouter/mongodb/voyage-4",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | mongodb/voyage-4",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/mongodb/voyage-4-large",
+   "litellm_params": {
+    "model": "openrouter/mongodb/voyage-4-large",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | mongodb/voyage-4-large",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/mongodb/voyage-4-lite",
+   "litellm_params": {
+    "model": "openrouter/mongodb/voyage-4-lite",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | mongodb/voyage-4-lite",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/mongodb/voyage-code-4",
+   "litellm_params": {
+    "model": "openrouter/mongodb/voyage-code-4",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | mongodb/voyage-code-4",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/mongodb/voyage-multimodal-3.5",
+   "litellm_params": {
+    "model": "openrouter/mongodb/voyage-multimodal-3.5",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | mongodb/voyage-multimodal-3.5",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/openai/text-embedding-3-large",
+   "litellm_params": {
+    "model": "openrouter/openai/text-embedding-3-large",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | openai/text-embedding-3-large",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/openai/text-embedding-3-small",
+   "litellm_params": {
+    "model": "openrouter/openai/text-embedding-3-small",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | openai/text-embedding-3-small",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/openai/text-embedding-ada-002",
+   "litellm_params": {
+    "model": "openrouter/openai/text-embedding-ada-002",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | openai/text-embedding-ada-002",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/perplexity/pplx-embed-v1-0.6b",
+   "litellm_params": {
+    "model": "openrouter/perplexity/pplx-embed-v1-0.6b",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | perplexity/pplx-embed-v1-0.6b",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/perplexity/pplx-embed-v1-4b",
+   "litellm_params": {
+    "model": "openrouter/perplexity/pplx-embed-v1-4b",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | perplexity/pplx-embed-v1-4b",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/qwen/qwen3-embedding-4b",
+   "litellm_params": {
+    "model": "openrouter/qwen/qwen3-embedding-4b",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | qwen/qwen3-embedding-4b",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/qwen/qwen3-embedding-8b",
+   "litellm_params": {
+    "model": "openrouter/qwen/qwen3-embedding-8b",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | qwen/qwen3-embedding-8b",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/sentence-transformers/all-minilm-l12-v2",
+   "litellm_params": {
+    "model": "openrouter/sentence-transformers/all-minilm-l12-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | sentence-transformers/all-minilm-l12-v2",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/sentence-transformers/all-minilm-l6-v2",
+   "litellm_params": {
+    "model": "openrouter/sentence-transformers/all-minilm-l6-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | sentence-transformers/all-minilm-l6-v2",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/sentence-transformers/all-mpnet-base-v2",
+   "litellm_params": {
+    "model": "openrouter/sentence-transformers/all-mpnet-base-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | sentence-transformers/all-mpnet-base-v2",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/sentence-transformers/multi-qa-mpnet-base-dot-v1",
+   "litellm_params": {
+    "model": "openrouter/sentence-transformers/multi-qa-mpnet-base-dot-v1",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | sentence-transformers/multi-qa-mpnet-base-dot-v1",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/sentence-transformers/paraphrase-minilm-l6-v2",
+   "litellm_params": {
+    "model": "openrouter/sentence-transformers/paraphrase-minilm-l6-v2",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | sentence-transformers/paraphrase-minilm-l6-v2",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/thenlper/gte-base",
+   "litellm_params": {
+    "model": "openrouter/thenlper/gte-base",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | thenlper/gte-base",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "embedding/openrouter-paid/thenlper/gte-large",
+   "litellm_params": {
+    "model": "openrouter/thenlper/gte-large",
+    "api_key": "os.environ/OPENROUTER_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "OpenRouter / PAID | Embedding | thenlper/gte-large",
+    "catalog_group": "OpenRouter Paid",
+    "access_tier": "paid",
+    "tags": [
+     "openrouter",
+     "paid",
+     "embedding"
+    ]
+   }
+  },
+  {
+   "model_name": "vision/nvidia/nvidia/nemotron-parse-2.0",
+   "litellm_params": {
+    "model": "nvidia_nim/nvidia/nemotron-parse-2.0",
+    "api_key": "os.environ/NVIDIA_NIM_API_KEY",
+    "use_chat_completions_api": true
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Vision | nvidia | nvidia/nemotron-parse-2.0"
+   }
+  }
+ ]
+}
