@@ -11,6 +11,7 @@
 #
 # Coolify watch paths (module prefix):
 #   modules/Probata/probata/modules/engine/**
+#   modules/Probata/probata/modules/forks/sbv/**
 #   modules/Probata/probata/deploy/docker/proffer-worker/**
 #   modules/Probata/probata/deploy/docker/temporal-worker/requirements-chunking.txt
 #   modules/Probata/probata/deploy/proffer-worker.yaml
@@ -18,10 +19,8 @@
 #   modules/Probata/probata/scripts/**
 #   modules/Probata/probata/sql/**
 #   modules/Probata/probata/requirements*.txt
-# modules/forks/sbv/** is deliberately NOT a watch path: the Go module vendor
-# snapshot under modules/engine/vendor/ is what the build actually reads, and it
-# only changes when someone re-runs `go mod vendor` (which touches
-# modules/engine/vendor/**, already covered above).
+# modules/forks/sbv/** is a watch path: the engine vendor/ folder was dropped (owner 2026-11-12) and the
+# build copies the SBV fork beside the engine for go.mod's `replace => ../forks/sbv` (deploy/WATCH-PATHS.md).
 #
 # Host preparation (once):
 #   install -d -o 10001 -g 10001 -m 0750 \

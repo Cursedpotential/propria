@@ -1,21 +1,20 @@
 # tool-gateway — the locator-addressed front end for tool-runtime (D-132).
 #
-# Hermetic vendored build, same contract as the other engine services:
-# modules/engine/vendor/ snapshots the full module graph (now including
-# tailscale.com for the tsnet identity), so the build needs no network access
-# and no sibling modules/forks/sbv checkout. Build context is the repo root
+# Modules download at build time, pinned by go.sum (engine vendor/ dropped 2026-11-12, owner).
+# github.com/lowcarbdev/sbv resolves through go.mod `replace => ../forks/sbv`, so the fork
+# is copied beside the engine. Build context is the Probata module root
 # (see deploy/tool-gateway.yaml `context: .`).
 #
-# Byline: Claude Code · Opus 5 · 2026-09-02.
+# Byline: Claude Code · Opus 5 · 2026-09-02; vendor removal Claude Code · Opus 5.5 · 2026-11-12.
 # Toolchain pinned to match modules/engine/go.mod (`go 1.26.6`). A 1.25 builder
 # fails the build outright with GOTOOLCHAIN=local; do not bump go.mod without
 # bumping every Go Dockerfile in this directory in the same change.
 FROM golang:1.26-bookworm AS builder
 
 WORKDIR /src/engine
+COPY modules/forks/sbv/ /src/forks/sbv/
 COPY modules/engine/ ./
-RUN CGO_ENABLED=1 go build \
-    -mod=vendor \
+RUN --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go build \
     -tags fts5 \
     -trimpath \
     -ldflags="-s -w" \

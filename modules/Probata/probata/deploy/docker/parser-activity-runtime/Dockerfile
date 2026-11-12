@@ -1,17 +1,14 @@
 # Toolchain pinned to match modules/engine/go.mod (`go 1.26.6`).
 FROM golang:1.26-bookworm AS builder
 
-# Hermetic vendored build (repair post-restructure, 2026-09-02): engine/ moved to
-# modules/engine/ and sbv moved to modules/forks/sbv/ (a private, gitignored-locally
-# submodule Coolify's clone may not have credentials for). modules/engine/vendor/
-# snapshots the full module graph, INCLUDING github.com/lowcarbdev/sbv via the
-# go.mod `replace => ../forks/sbv`, so the build needs neither network access nor
-# a sibling modules/forks/sbv checkout — proven by building with that directory
-# absent. Build context is the repo root (see deploy/*.yaml `context: ..`).
+# Modules download at build time, pinned by go.sum (engine vendor/ dropped 2026-11-12, owner).
+# github.com/lowcarbdev/sbv resolves through go.mod `replace => ../forks/sbv`, so the fork
+# is copied beside the engine. Build context is the Probata module root (`context: .`).
+# Byline: Claude Code · Opus 5.5 · 2026-11-12
 WORKDIR /src/engine
+COPY modules/forks/sbv/ /src/forks/sbv/
 COPY modules/engine/ ./
-RUN CGO_ENABLED=1 go build \
-    -mod=vendor \
+RUN --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go build \
     -tags fts5 \
     -trimpath \
     -ldflags="-s -w" \

@@ -12,7 +12,7 @@ There is **no root manifest**: root tracked files are docs/governance only (`git
 | Module | Primary language(s) | Runtime / version | Package manager | Evidence |
 |---|---|---|---|---|
 | `modules/Probata/probata` server + tools | Python | `>=3.12,<4`; images `python:3.12-slim` / `python:3.13-slim` | uv + pip (`requirements*.txt`) | `modules/Probata/probata/pyproject.toml`, `modules/Probata/probata/Dockerfile` |
-| `.../probata/modules/engine` | Go | `go 1.26.6`; image `golang:1.26-bookworm` | Go modules, vendored (`engine/vendor/`) | `modules/Probata/probata/modules/engine/go.mod` |
+| `.../probata/modules/engine` | Go | `go 1.26.6`; image `golang:1.26-bookworm` | Go modules, downloaded at build time and pinned by `go.sum` (no `vendor/` since 2026-11-12) | `modules/Probata/probata/modules/engine/go.mod` |
 | `.../probata/modules/workbench/api` | Python (FastAPI) | 3.12 in CI | pip | `.../workbench/api/requirements.txt`, `.github/workflows/probata-workbench.yml` |
 | `.../probata/modules/workbench/web` | TypeScript, React 19.2.3 | Node 22 (CI) | npm | `.../workbench/web/package.json` |
 | `modules/Consignatio/Intake/backend` | Python | `>=3.11`; image uv `python3.12-bookworm-slim` | uv (`uv.lock`), hatchling | `.../Intake/backend/pyproject.toml`, `.../backend/Dockerfile` |

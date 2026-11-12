@@ -2,18 +2,16 @@
 FROM golang:1.26-bookworm AS builder
 
 # Bound compiler/test work to one package and two threads on the original server.
-# Inputs: vendored Go source; outputs: tested binaries. Effects: image build only.
+# Inputs: engine and SBV fork source; outputs: tested binaries. Effects: image build only.
 # Byline: Codex · GPT-6.1-sol · 2026-10-08.
 ENV GOMAXPROCS=2 GOMEMLIMIT=2048MiB GOFLAGS=-p=1 AI_WORKPRODUCT_TEST_ROOT=/tmp/to_be_deleted
 
-# Hermetic vendored build (repair post-restructure, 2026-09-02): engine/ moved to
-# modules/engine/ and sbv moved to modules/forks/sbv/ (a private, gitignored-locally
-# submodule Coolify's clone may not have credentials for). modules/engine/vendor/
-# snapshots the full module graph, INCLUDING github.com/lowcarbdev/sbv via the
-# go.mod `replace => ../forks/sbv`, so the build needs neither network access nor
-# a sibling modules/forks/sbv checkout — proven by building with that directory
-# absent. Build context is the repo root (see deploy/*.yaml `context: ..`).
+# Modules download at build time, pinned by go.sum (engine vendor/ dropped 2026-11-12, owner).
+# github.com/lowcarbdev/sbv resolves through go.mod `replace => ../forks/sbv`, so the fork
+# is copied beside the engine. Build context is the repo root (deploy/proffer-worker.yaml `context: ../../..`).
+# Byline: Claude Code · Opus 5.5 · 2026-11-12
 WORKDIR /src/modules/Probata/probata/modules/engine
+COPY modules/Probata/probata/modules/forks/sbv/ /src/modules/Probata/probata/modules/forks/sbv/
 COPY modules/Probata/probata/modules/engine/ ./
 # Preserve repository-relative inputs for the existing focused contract tests.
 # Inputs: tracked deployment, parser, schema and fixture files. Outputs: test-only builder files.
@@ -31,24 +29,23 @@ COPY modules/Probata/probata/server/analysis/native_semantica.py modules/Probata
 COPY modules/Probata/probata/tests/fixtures/probata_mixed_demo/imessage-thread.txt /src/modules/Probata/probata/tests/fixtures/probata_mixed_demo/imessage-thread.txt
 COPY modules/Consignatio/casebible/catalog_reconcile/toolkit_recovery_catalog_20261004.sql /src/modules/Consignatio/casebible/catalog_reconcile/toolkit_recovery_catalog_20261004.sql
 COPY modules/Probata/probata/sql/bootstrap/toolkit_working_catalog_20261005.sql /src/modules/Probata/probata/sql/bootstrap/toolkit_working_catalog_20261005.sql
-# One focused test invocation shares the existing CGO/fts5/vendor build runtime.
-RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go test -mod=vendor -tags fts5 ./superindex ./profferworker
+# One focused test invocation shares the existing CGO/fts5 build runtime.
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go test -tags fts5 ./superindex ./profferworker
 # Check only the existing AI context packaging Activities without broad activity tests.
-RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go test -mod=vendor -tags fts5 ./activities -run '^TestAIContextPackage' -count=1
-RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build \
-    -mod=vendor \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go test -tags fts5 ./activities -run '^TestAIContextPackage' -count=1
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go build \
     -tags fts5 \
     -trimpath \
     -ldflags="-s -w" \
     -o /out/proffer-worker \
     ./cmd/proffer-worker
-RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go build -tags fts5 -trimpath -ldflags="-s -w" \
     -o /out/derive-sms ./cmd/derive-sms
 # Byline: Codex, 2026-10-04. Protected operator CLI shares this image's actual parser runtime.
-RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go build -tags fts5 -trimpath -ldflags="-s -w" \
     -o /out/toolkit-currency-review ./cmd/toolkit-currency-review
 # Canonical graph schema emission and bounded operator operations use the same image.
-RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build CGO_ENABLED=1 go build -mod=vendor -tags fts5 -trimpath -ldflags="-s -w" \
+RUN --mount=type=cache,id=propria-proffer-go,target=/root/.cache/go-build --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go build -tags fts5 -trimpath -ldflags="-s -w" \
     -o /out/context-graph ./cmd/context-graph
 
 # Platform worker (owner 2026-11-05 23:22 EST: one worker container for the platform's Temporal workers;

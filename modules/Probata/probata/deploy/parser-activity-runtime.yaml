@@ -1,10 +1,9 @@
 # Parser Activity Runtime — separate Coolify application on ovh-files.
 # Watch paths — see deploy/WATCH-PATHS.md for the exact value to paste into
-# Coolify. As of the vendored-build repair (2026-09-02):
-#   modules/engine/**, deploy/docker/parser-activity-runtime/**,
+# Coolify (module prefix modules/Probata/probata/ on each):
+#   modules/engine/**, modules/forks/sbv/**, deploy/docker/parser-activity-runtime/**,
 #   deploy/parser-activity-runtime.yaml
-# modules/forks/sbv/** is deliberately NOT a watch path anymore — see
-# deploy/WATCH-PATHS.md for why.
+# forks/sbv is watched since the engine vendor/ folder was dropped (2026-11-12).
 # Host prep (root-owned, before deployment):
 # install -d -m 0700 /data/probata/volumes/proffer/parser-artifacts
 #

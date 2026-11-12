@@ -1,10 +1,9 @@
 # tsnet-front — the tailnet identity for a service that cannot embed one
 # (today: the Python Workbench). See modules/engine/cmd/tsnet-front/main.go.
 #
-# Hermetic vendored build, same contract as every other engine service:
-# modules/engine/vendor/ snapshots the full module graph including
-# tailscale.com, so the build needs no network access and no sibling
-# modules/forks/sbv checkout. Build context is the repo root (`context: .`).
+# Modules download at build time, pinned by go.sum (engine vendor/ dropped 2026-11-12, owner).
+# github.com/lowcarbdev/sbv resolves through go.mod `replace => ../forks/sbv`, so the fork
+# is copied beside the engine. Build context is the Probata module root (`context: .`).
 #
 # This image publishes NO port and declares no EXPOSE: its only listener is the
 # tsnet one, which is the entire point (owner directive 2026-09-07).
@@ -17,12 +16,12 @@
 FROM golang:1.26-bookworm AS builder
 
 WORKDIR /src/engine
+COPY modules/forks/sbv/ /src/forks/sbv/
 COPY modules/engine/ ./
 # CGO stays on and fts5 is set for parity with the other engine images: the
-# vendored module graph is shared, and a divergent build tag set has bitten
+# module graph is shared, and a divergent build tag set has bitten
 # this tree before.
-RUN CGO_ENABLED=1 go build \
-    -mod=vendor \
+RUN --mount=type=cache,id=propria-gomod,target=/go/pkg/mod CGO_ENABLED=1 go build \
     -tags fts5 \
     -trimpath \
     -ldflags="-s -w" \
