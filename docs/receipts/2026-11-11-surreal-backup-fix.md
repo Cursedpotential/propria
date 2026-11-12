@@ -103,13 +103,17 @@ Boundary names were fed into the same `select_expired` function, with `now=20261
   - It holds 20 databases and 20 sidecars: 40 objects, 15,309,156,419 bytes (14.258 GiB), per `rclone size` with the scoped key from the host.
   - Every database `surreal-case` lists (`INFO FOR ROOT` / `INFO FOR NS` as `propria_admin`) is present.
   - The large ones: `propria.index` 13,752,743,900 bytes (`d3a3e703…a4ff4a296`), `probata.docs` 1,108,866,623, `consignatio.intake` 231,441,199, `container_studio.workspace` 140,745,790, `analysis.geo` 48,089,554, `brain.brain_tenant_context` 19,322,250, `intake.context` 5,857,158, `probata_memory.memory` 1,827,994, `brain.brain_system` 193,655, `court_filing_system.documents` 40,489, `propria.platform` 25,162.
-  - The other nine are 95-byte empty `geo` databases.
+  - The other nine are 95-byte empty `geo` databases. They were not there at 04:12, when the failed run listed 11 databases, with no `main` namespace and no `geo` outside `analysis`. About two minutes later they were listed in every namespace.
+  - The only activity in between was `USE NS <ns>; INFO FOR NS`, from the job and from this fix's read-only probes. `INFO FOR ROOT` shows the server default database is `geo`, so the listing query most likely creates them; that is inferred, not tested.
+  - The 11-10 run had the same 95-byte `*.geo` and `*.main` shells, which the 11-10 cleanup had removed.
+  - They were left in place. The job will probably recreate them after any future cleanup.
 - **Independent read-back of `container_studio.workspace`** (host rclone, scoped key):
   `rclone cat …/20261112T041825Z/container_studio.workspace.surql | sha256sum`
   gave `f13f05478c9b2a785e1b5d661b070ac6bb92458697dd97366fa0487aaa5e80f9`. This equals the sidecar and the `exported` event.
 - **No staging.**
-  - During the run `/var/cache/b2-mount` stayed at 156–160 KB, against 13.75 GB in transit.
-  - The job's `/tmp` held 12–20 KB: two FIFOs and three one-line result files.
+  - `/var/cache/b2-mount` read 156 KB during `container_studio.workspace` (04:19) and `probata.docs` (04:40), and 160 KB at 04:50:4x, just as `propria.index` began. No reading was taken in the middle of the 13.75 GB transfer.
+  - The job's `/tmp` held 12–20 KB at those times: two FIFOs and three one-line result files.
+  - `export_one` has no code path that writes export bytes to a file. They only flow through `tee` into the FIFOs and `rclone rcat`.
 - **Retention.**
   - The dry-run listed two folders, `20261110T071555Z` and `20261112T041825Z`, and selected none.
   - The 11-10 run is kept until its name falls 30 days behind, from 2026-12-10 07:15 UTC.
@@ -125,11 +129,25 @@ Boundary names were fed into the same `select_expired` function, with `now=20261
   - `court_filing_system.verification_*`;
   - `analysis.brain_*`, moved to the `brain` namespace.
 - `docs/receipts/2026-11-10-surreal-case-fct-and-junk-cleanup.md` names `fct`, `chatrag_test`, `verification_20261014` and `analysis.brain`. This fix did not trace the `*.main` removals one by one; they are simply absent from the live `INFO FOR NS`.
-- This run's 20 is the full live list.
+- This run's 20 is the full live list: 11 real databases plus the nine `geo` shells.
+
+### Auto-deploy
+
+- The app has no `watch_paths`.
+- `coolify app deployments list` shows only the three deploys above since 2026-11-04, despite 16 pushes to `main` between 04:00 and 05:45 UTC on 11-12. So pushes do not redeploy this app.
+- A redeploy during a run would kill the run, so do not set auto-deploy without watch paths scoped to `deploy/surreal-intake-backup/**`.
+
+### Still open
+
+- The 07:15 scheduled path has not run yet. Retention deletes (`rclone purge`) first fire around 2026-12-10, and a failure there only logs `retention_delete_failed`.
+- The surreal-case container's own bootstrap env still says `SURREAL_USER=fct` (`docker inspect`, 11-12). The job no longer uses it. Its Coolify app env says `propria_admin` (2026-11-10 receipt), so a redeploy of surreal-case would bring the two into line.
+- The six runs deleted by the old retention survive only as hidden B2 versions.
+- Upload throughput can stall on a single TCP connection to B2, as with the `probata.docs` tail part.
+- `events.jsonl` is still written through the `/mnt/b2` mount.
 
 ### Upload speed
 
 - `probata.docs` (1.1 GB) took 25 minutes. Its last 64 MiB part crawled on a single TCP connection to B2 (`149.137.130.10:443`, `cwnd` 1–3, about 12% retransmits).
-- `propria.index` streamed at about 9 MB/s, 13.75 GB in 40 minutes plus 6 minutes of read-back.
+- `propria.index` streamed at about 9 MB/s, measured over 30 seconds. It took 40 minutes in total (04:50:46 to 05:30:37), about 6 of them read-back.
 - A download test from the same host ran at about 28 MB/s.
 - The slow part was the network path on that one connection, not the job.
