@@ -1,9 +1,11 @@
 """The catalog side of search: file names and copies, read from Unity Catalog's Delta tables on B2.
 
-``name_rows_sync`` scans ``casevault.index.files`` for a file-name substring (exact file names first);
-``copies_sync`` resolves a hash through ``casevault.index.content`` and ``casevault.index.copies`` to every copy of the
-same bytes. Both are synchronous and heavy, so ``app.service.search_core`` runs them in threads. Settings are the
-``search_*`` fields in ``app.config.settings``; secret files are re-read on every call.
+``name_rows_sync`` finds file names (exact names first); ``copies_sync`` resolves a hash through
+``casevault.index.content`` and ``casevault.index.copies`` to every copy of the same bytes; ``current_locations_sync``
+maps rename-stable locations to current ones. All three answer from ``app.service.search_cache`` (a local DuckDB copy
+of the tables, rebuilt when their Delta version moves) and read the Delta tables on B2 directly only while that cache
+is cold. They are synchronous, so ``app.service.search_core`` runs them in threads. Settings are the ``search_*``
+fields in ``app.config.settings``; secret files are re-read on every call.
 
 Byline: Claude Code · Sonnet 5.5 · 2026-11-10; split out of search_core.py by Claude Code · Opus 5.5 · 2026-11-12
 """
@@ -19,6 +21,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.service import search_cache
 
 _TIMEOUT = httpx.Timeout(120.0, connect=15.0)
 _B2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"
@@ -90,6 +93,11 @@ def _delta_options() -> dict[str, str]:
             "AWS_ENDPOINT_URL": _B2_ENDPOINT, "AWS_REGION": _B2_REGION}
 
 
+def _locator(unity: str) -> search_cache.Locate:
+    """For the cache's background build: (location or None, Delta options) of a casevault.index table."""
+    return lambda name: (_table_location(unity, name, "search cache"), _delta_options())
+
+
 def _file_row(item: dict[str, Any], exact: bool | None = None) -> dict[str, Any]:
     """One catalog row of casevault.index.files in the one search shape."""
     row = {
@@ -118,6 +126,9 @@ def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
     """
     label = "names side"
     unity = _required(settings.search_unity_url, label, "search_unity_url")
+    cached = search_cache.cursor(_locator(unity))
+    if cached is not None:
+        return [_file_row(item, item["exact"]) for item in search_cache.names(cached, words, limit)]
     try:
         import pyarrow.compute as pc
         from deltalake import DeltaTable  # lazy: the vectors side needs neither deltalake nor pyarrow
@@ -154,67 +165,23 @@ def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
     return (exact + partial)[:limit]
 
 
-def _copies_by_content(
-    unity: str, options: dict[str, str], files_location: str, sha1: str | None, md5: str | None, limit: int
-) -> list[dict[str, Any]] | None:
-    """Resolve a hash through casevault.index.content and .copies; return file rows, or None if those tables are absent.
-
-    This finds every copy of the same bytes whatever hash its place recorded: a B2 object listed with sha1 only and an
-    R2 object listed with md5 only share one content_id.
-    """
-    import pyarrow.dataset as ds
-    from deltalake import DeltaTable
-
-    label = "copies lookup"
-    content_location = _table_location(unity, "content", label)
-    copies_location = _table_location(unity, "copies", label)
-    if content_location is None or copies_location is None:
-        return None
-    ids: set[str] = set()
-    expression = None
-    if sha1:
-        ids.add(f"sha1:{sha1.lower()}")
-        expression = ds.field("sha1") == sha1.lower()
-    if md5:
-        ids.add(f"md5:{md5.lower()}")
-        by_md5 = ds.field("md5") == md5.lower()
-        expression = by_md5 if expression is None else (expression | by_md5)
-    found = DeltaTable(content_location, storage_options=options).to_pyarrow_dataset().to_table(
-        columns=["content_id"], filter=expression
-    )
-    ids.update(value for value in found.column("content_id").to_pylist() if value)
-    links = DeltaTable(copies_location, storage_options=options).to_pyarrow_dataset().to_table(
-        columns=["file_id", "content_id"], filter=ds.field("content_id").isin(sorted(ids))
-    )
-    content_of = dict(zip(links.column("file_id").to_pylist(), links.column("content_id").to_pylist()))
-    if not content_of:
-        return []
-    files = DeltaTable(files_location, storage_options=options).to_pyarrow_dataset().to_table(
-        columns=["file_id", "provider", "bucket", "key", "size", "sha1", "md5", "media_type"],
-        filter=ds.field("file_id").isin(sorted(content_of)),
-    )
-    rows = []
-    for item in files.slice(0, limit).to_pylist():
-        row = _file_row(item)
-        row["md5"] = item.get("md5")
-        row["content_id"] = content_of.get(item["file_id"])
-        rows.append(row)
-    return rows
-
-
 def copies_sync(sha1: str | None, md5: str | None, limit: int) -> list[dict[str, Any]]:
     """Return every copy of one content (by sha1 and/or md5) in the one row shape.
 
     Inputs: a sha1 and/or md5 (at least one required) and a row cap. Output: one row per copy, same shape as
-    name-search rows plus ``md5`` (and ``content_id`` when resolved through the content tables). Resolution goes
-    through casevault.index.content and casevault.index.copies, so copies recorded under a different hash of the same
-    bytes are found too; when those tables are not registered it falls back to a direct hash scan of the file list.
+    name-search rows plus ``md5`` and ``content_id``. From the cache it resolves through casevault.index.content and
+    .copies, so copies recorded under a different hash of the same bytes are found too (a B2 object listed with sha1
+    and an R2 object listed with md5); while the cache is cold it scans the file list for the hash directly.
     A missing hash is never treated as a match. Raises RuntimeError naming the failing step.
     """
     label = "copies lookup"
     if not sha1 and not md5:
         raise RuntimeError(f"{label}: pass sha1 or md5")
     unity = _required(settings.search_unity_url, label, "search_unity_url")
+    cached = search_cache.cursor(_locator(unity))
+    if cached is not None:
+        return [{**_file_row(item), "md5": item["md5"], "content_id": item.get("content_id")}
+                for item in search_cache.copies(cached, sha1, md5, limit)]
     try:
         import pyarrow.compute as pc
         from deltalake import DeltaTable  # lazy, as in name_rows_sync
@@ -224,14 +191,6 @@ def copies_sync(sha1: str | None, md5: str | None, limit: int) -> list[dict[str,
     if location is None:
         raise RuntimeError(f"{label}: Unity table casevault.index.files is not registered at {unity}")
     options = _delta_options()
-    try:
-        by_content = _copies_by_content(unity, options, location, sha1, md5, limit)
-    except RuntimeError:
-        raise
-    except Exception as error:  # deltalake raises its own error types
-        raise RuntimeError(f"{label}: reading the content/copies Delta tables failed: {error}") from error
-    if by_content is not None:
-        return by_content
     columns = ["provider", "bucket", "key", "size", "sha1", "md5", "media_type"]
     rows: list[dict[str, Any]] = []
     try:
@@ -257,54 +216,3 @@ def copies_sync(sha1: str | None, md5: str | None, limit: int) -> list[dict[str,
     except Exception as error:
         raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
     return rows[:limit]
-
-
-def current_locations_sync(originals: list[str], sha1s: list[str]) -> dict[str, dict[str, dict[str, Any]]]:
-    """Resolve the rename-stable keys that ``fn::vector_search`` returns to where each file is now.
-
-    Inputs: ``catalog_original_location`` values and content sha1s from ``propria.index.chunk_file`` (either list may
-    be empty). Output: ``{"original": {original_location: row}, "sha1": {sha1: row}}``, each row in the one search
-    shape (``path`` = ``provider:bucket/key`` today) plus ``file_id``; B2 rows win over other providers, then the
-    smallest key. A key the catalog no longer lists is simply absent. Side effects: one filtered read of
-    casevault.index.files. The catalog's file_id is a hash of the current location, so it is never the join key.
-    Pick this over ``copies_sync`` when many hits need their current path at once. Raises RuntimeError naming the step.
-    Byline: Claude Code · Opus 5.5 · 2026-11-12
-    """
-    label = "vector paths"
-    wanted = sorted({value for value in originals if value})
-    hashes = sorted({value.lower() for value in sha1s if value})
-    found: dict[str, dict[str, dict[str, Any]]] = {"original": {}, "sha1": {}}
-    if not wanted and not hashes:
-        return found
-    unity = _required(settings.search_unity_url, label, "search_unity_url")
-    try:
-        import pyarrow.dataset as ds
-        from deltalake import DeltaTable
-    except ImportError as error:
-        raise RuntimeError(f"{label}: deltalake and pyarrow are required ({error}); install them") from error
-    location = _table_location(unity, "files", label)
-    if location is None:
-        raise RuntimeError(f"{label}: Unity table casevault.index.files is not registered at {unity}")
-    expression = None
-    if wanted:
-        expression = ds.field("original_location").isin(wanted) | ds.field("current_location").isin(wanted)
-    if hashes:
-        by_hash = ds.field("sha1").isin(hashes)
-        expression = by_hash if expression is None else (expression | by_hash)
-    columns = ["file_id", "provider", "bucket", "key", "size", "sha1", "media_type", "original_location",
-               "current_location"]
-    try:
-        table = DeltaTable(location, storage_options=_delta_options()).to_pyarrow_dataset().to_table(
-            columns=columns, filter=expression)
-    except Exception as error:  # deltalake raises its own error types
-        raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
-    wanted_set, hash_set = set(wanted), set(hashes)
-    for item in sorted(table.to_pylist(), key=lambda item: (item["provider"] != "b2", item["key"] or "")):
-        row = _file_row(item)
-        row["file_id"] = item["file_id"]
-        for key in (item["original_location"], item["current_location"]):
-            if key in wanted_set:
-                found["original"].setdefault(key, row)
-        if item["sha1"] and item["sha1"].lower() in hash_set:
-            found["sha1"].setdefault(item["sha1"].lower(), row)
-    return found
