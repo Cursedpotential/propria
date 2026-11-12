@@ -197,7 +197,7 @@ The SSOT is tool-agnostic (`CONVENTIONS.md` § cross-tool), so work can be split
 
 Before building, dispatch a **cheaper read-only agent** to close the last mechanical gaps so Phase A starts on solid ground. Scoped task (it writes findings into the inventory + a reconciliation note, makes NO code/decisions):
 1. Read the ~40 `plugins/*.ts` bodies + 9 `document_intelligence/engines/*.py` bodies + `loaders/`/`pipelines/` + remaining `drizzle/*` → append concise capability notes to `EVIDENCE_MERGE_MAP.md` §7.
-2. ADR sweep: list which of ADR-0001…0022 are superseded/affected by the 2026-06-13 locked decisions (gateway/Agno-not-DIAL, donor reconciliation) → write `docs/ADR_RECONCILIATION.md` (proposals only).
+2. ADR sweep: list which of ADR-0001…0022 are superseded/affected by the 2026-06-13 locked decisions (gateway/Agno-not-DIAL, donor reconciliation) → write `docs/ADR_RECONCILIATION.md` (proposals only). (Written; superseded and moved out of `docs/` to `to_be_deleted/docs-slim-20261112/` on 2026-11-12. ADRs and `DECISION_LOG.md` hold the outcomes.)
 3. Flag any contradiction between `docs/planning/*` and the new SSOT.
 Output is reviewed here before Phase A. **This is the cheap, safe way to de-risk; judgment work stays at this tier.**
 
