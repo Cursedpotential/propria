@@ -60,6 +60,10 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - retire the old workspace copies after a verified backup (Matt signs off each);
   - first real adoption;
   - docs.
+- [ ] **Don't remove the hidden B2 versions under `consignatio/` yet.**
+  - Stored refs pin B2 key plus versionId, and some are hash-sealed: library_catalog.toolkit_working_object, casebible_recovery.toolkit_*, AI work-product occurrences, context.source_metadata, and the walk and query results in Temporal.
+  - A server-side move gives every object a new versionId at `archive/X`. Until the version-mapped rewrite with resealed hashes (archive-repoint option a) has run, old refs read the hidden versions.
+  - Readers accept the legacy prefix for recorded refs only (option c, 2026-11-12).
 - [ ] `archive/` move:
   - the plan is drafted and waiting for Matt's sign-off and answers to questions A–E: `docs/planning/unity-conversion-20261109/ARCHIVE-MOVE-PLAN.md` (839,115 objects, 2,510.9 GB);
   - then move folder by folder, verifying each;
