@@ -265,6 +265,20 @@ ANALYSES: dict[str, tuple[str, str]] = {
     "rhythm": ("patterns", "fn::place_rhythm({o}.min_visits ?? 3, {o}.from, {o}.to)"),
     "timeline": ("patterns", "fn::place_timeline({o}.min_visits ?? 3, {o}.from, {o}.to)"),
     "accuracy": ("accuracy", "fn::accuracy({o})"),
+    "night-silences": ("silences", "fn::night_silences({o})"),
+    "unusual-silences": ("silences", "fn::unusual_silences({o})"),
+    "could-reach": ("silences", "fn::could_reach({o})"),
+    "daily-measures": ("behaviour", "fn::daily_measures({o})"),
+    "anchor-places": ("behaviour", "fn::anchor_places({o})"),
+    "overnights": ("behaviour", "fn::overnights(false)"),
+    "late-nights": ("behaviour", "fn::late_nights()"),
+    "trips": ("behaviour", "fn::trips({o})"),
+    "homes": ("behaviour", "fn::homes()"),
+    "coverage": ("data quality", "fn::coverage({o})"),
+    "source-confidence": ("data quality", "fn::source_confidence({o})"),
+    "noise-points": ("data quality", "fn::noise_points({o})"),
+    "twins": ("data quality", "fn::dd_twins({o})"),
+    "method-rules": ("data quality", "fn::method_rules()"),
 }
 OPTIONS_SQL = (
     "object::extend($opts, { from: IF $opts.from != NONE THEN <datetime> $opts.from END,"
@@ -555,8 +569,9 @@ def register_geo(app: FastAPI) -> None:
         return value
 
     def ready(sections: list[dict[str, Any]] | None) -> bool:
-        """True when a template has sections and every one names a registered analysis, so the report can run."""
-        return bool(sections) and all(x.get("analysis") in ANALYSES for x in sections or [])
+        """True when at least one of a template's sections names a registered analysis, so the report can run. Sections
+        without one are saved as 'Not built' and shown that way in the rendered report."""
+        return any(x.get("analysis") in ANALYSES for x in sections or [])
 
     async def report_template(name: str) -> dict[str, Any]:
         """One report template by name, with `ready`; 404 for an unknown name."""
@@ -574,7 +589,15 @@ def register_geo(app: FastAPI) -> None:
         never stops the others; the run ends 'failed' only when every section failed."""
         failed = 0
         for position, section in enumerate(sections, start=1):
-            name = str(section["analysis"])
+            name = str(section.get("analysis") or "")
+            if name not in ANALYSES:
+                await call(
+                    "RETURN fn::report_section_save($r, $p, $h, 'none', 'none', NONE, 'Not built', NONE);",
+                    {"r": run, "p": position, "h": str(section.get("heading") or "")},
+                    database=graph_database(),
+                )
+                failed += 1
+                continue
             function = "fn::" + FN_NAME.search(ANALYSES[name][1]).group(1)  # type: ignore[union-attr]
             started, value, error = datetime.now(UTC), None, None
             try:
@@ -582,7 +605,13 @@ def register_geo(app: FastAPI) -> None:
             except HTTPException as exc:
                 error, failed = str(exc.detail), failed + 1
             seconds = round((datetime.now(UTC) - started).total_seconds(), 2)
-            saved: dict[str, Any] = {"r": run, "p": position, "h": str(section.get("heading") or name), "a": name, "f": function}
+            saved: dict[str, Any] = {
+                "r": run,
+                "p": position,
+                "h": str(section.get("heading") or name),
+                "a": name,
+                "f": function,
+            }
             try:
                 await call(
                     "RETURN fn::report_section_save($r, $p, $h, $a, $f, $s, $e, $v);",
@@ -602,7 +631,7 @@ def register_geo(app: FastAPI) -> None:
     @app.get("/api/geo/reports", tags=["geo"])
     async def reports() -> Any:
         """List every report template in catalogue order: name, title, group, description, its sections (heading and the
-        registered analysis each runs) and `ready` (true when every section's analysis exists, so the report can run).
+        registered analysis each runs) and `ready` (true when at least one section's analysis exists, so the report can run).
         Reads the geo graph database (fn::report_defs, vestigia db/graph/017_reports.surql). Pick this for the Reports
         tab's catalogue; GET /api/geo/reports/runs lists the saved runs."""
         rows = await call("RETURN fn::report_defs();", {}, database=graph_database()) or []
@@ -616,11 +645,11 @@ def register_geo(app: FastAPI) -> None:
         Eastern dates to print on the report), and any option the analyses take (ratio, limit, min_hours, ...).
         Output: {id, status: 'running'}. Side effects: writes one report_run now, then one report_section per section as
         each analysis finishes (in the background, in this process), then the run's end status. The person's records
-        are only read. A template with a section whose analysis does not exist answers 409. Poll
+        are only read. A template with no section that can run answers 409. Poll
         GET /api/geo/reports/runs for the status; GET /api/geo/reports/runs/{id}/render shows it."""
         template = await report_template(name)
         if not template["ready"]:
-            raise HTTPException(409, f"report {name!r} cannot run yet: not every section has a registered analysis")
+            raise HTTPException(409, f"report {name!r} cannot run yet: none of its sections has a registered analysis")
         sha = source_sha(str(body.get("source") or ""))
         opts = read_options({k: v for k, v in body.items() if k not in ("source", "start", "end")})
         sources = await call("RETURN fn::geo_sources();", {}) or []

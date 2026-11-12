@@ -304,8 +304,8 @@
 .pw-geo-pat-month span { color: var(--pw-color-text-muted); font-weight: 600; }
 /* One type scale for the screen (owner 2026-11-12 11:02: text too large in places, too small in others, no order). The
  * Workbench frame's 28px title and 15px description sat over a 12px page; on this view they come down to the page's scale. */
-body:has(.pw-geo-module) .pw-heading h1 { font-size: 18px; line-height: 24px; letter-spacing: 0; }
-body:has(.pw-geo-module) .pw-heading p { font-size: 13px; line-height: 18px; }
+body:has(.pw-sidebar .pw-nav-active[title="GPS Location Data"]) .pw-heading h1, body:has(.pw-geo-module) .pw-heading h1 { font-size: 18px; line-height: 24px; letter-spacing: 0; }
+body:has(.pw-sidebar .pw-nav-active[title="GPS Location Data"]) .pw-heading p, body:has(.pw-geo-module) .pw-heading p { font-size: 13px; line-height: 18px; }
 .pw-geo-map .maplibregl-ctrl-scale { font-size: 12px; }
 /* Less empty space above the page on this view (owner 2026-11-12 11:22): the frame's heading, back link and top padding. */
 body:has(.pw-geo-module) .pw-heading { min-height: 0; margin-bottom: 4px; }

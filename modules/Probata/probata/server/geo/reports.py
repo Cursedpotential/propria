@@ -20,13 +20,59 @@ from markdown_it import MarkdownIt
 MAX_ROWS = 1000
 MAX_COLUMNS = 14
 DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
-DAY_KEYS = ("day", "date", "start_et", "from_et", "time_et", "before_end_et", "t_et", "month")
 HIDE = re.compile(r"(^|_)(id|ids|key|loc_key)$")
+UNITS = (("_et", " (ET)"), ("_hm", ""), ("_mi", " (mi)"), ("_pct", " %"), ("_s", " (s)"), ("_m", " (m)"))
+FIRST = (
+    "day",
+    "date",
+    "month",
+    "silent_from_et",
+    "silent_to_et",
+    "start_et",
+    "end_et",
+    "at_et",
+    "time_et",
+    "first_et",
+    "last_et",
+    "weekday",
+    "hour",
+)
+NAMES = (
+    "place",
+    "place_name",
+    "address",
+    "before_place",
+    "before_address",
+    "after_place",
+    "after_address",
+    "from_place",
+    "from_address",
+    "to_place",
+    "to_address",
+)
 
 
 def words(key: str) -> str:
-    """A field name as a column heading ("gap_hm" -> "Gap hm")."""
+    """A field name as a column heading, with its unit ("silent_from_et" -> "Silent from (ET)", "gap_hm" -> "Gap")."""
+    for suffix, unit in UNITS:
+        if key.endswith(suffix):
+            return key[: -len(suffix)].replace("_", " ").strip().capitalize() + unit
     return key.replace("_", " ").strip().capitalize()
+
+
+def rank(column: str) -> tuple[int, int, str]:
+    """Where a column sits in reading order: when, then where, then the measures by name, with links last."""
+    if column in FIRST:
+        return (0, FIRST.index(column), column)
+    if column in NAMES:
+        return (1, NAMES.index(column), column)
+    return (3 if column.endswith(("_link", "_url")) else 2, 0, column)
+
+
+def ordered(columns: list[str]) -> list[str]:
+    """Columns in reading order. The database returns an object's fields in name order, which puts "address" before
+    "day"; a seconds column is dropped when the same measure is already shown as hours and minutes."""
+    return sorted((c for c in columns if not (c.endswith("_s") and c[:-2] + "_hm" in columns)), key=rank)
 
 
 def cell(value: Any) -> str:
@@ -67,10 +113,13 @@ def table(rows: list[dict[str, Any]]) -> str:
         for key in row:
             if key not in columns and not HIDE.search(key):
                 columns.append(key)
-    columns = columns[:MAX_COLUMNS]
+    columns = ordered(columns)[:MAX_COLUMNS]
     if not columns:
         return "_No columns._\n"
-    linked = next((k for k in DAY_KEYS if k in columns and k != "month"), None)
+    first = rows[0]
+    linked = next(
+        (c for c in columns if isinstance(first.get(c), str) and len(first[c]) >= 10 and DATE.match(first[c])), None
+    )
     lines = ["| " + " | ".join(words(c) for c in columns) + " |", "|" + "|".join(" --- " for _ in columns) + "|"]
     for row in rows[:MAX_ROWS]:
         cells = []
@@ -128,7 +177,9 @@ def run_markdown(saved: dict[str, Any]) -> str:
     ]
     for section in sections:
         lines += [f"## {section.get('heading')}", ""]
-        if section.get("error"):
+        if section.get("error") == "Not built":
+            lines += ["_Not built._", ""]
+        elif section.get("error"):
             lines += [f"**This section failed:** {section['error']}", ""]
         else:
             lines += [value_markdown(section.get("value")), ""]
@@ -140,13 +191,23 @@ def run_markdown(saved: dict[str, Any]) -> str:
     ]
     lines += ["| Section | Analysis | Function | Seconds |", "| --- | --- | --- | --- |"]
     for section in sections:
-        lines.append(
-            f"| {section.get('heading')} | {section.get('analysis')} | `{section.get('calls')}` | {cell(section.get('seconds'))} |"
-        )
+        if section.get("error") != "Not built":
+            lines.append(
+                f"| {section.get('heading')} | {section.get('analysis')} | `{section.get('calls')}` | {cell(section.get('seconds'))} |"
+            )
     options = {k: v for k, v in params.items() if k not in ("start", "end") and v is not None}
     lines += ["", f"- **Database:** `{run.get('database')}`", f"- **Options sent:** {cell(options) or 'none'}"]
-    if run.get("rules"):
-        lines.append(f"- **Rule thresholds in force:** {cell(run['rules'])}")
+    rules = run.get("rules") or {}
+    night = rules.get("night_rules") if isinstance(rules.get("night_rules"), dict) else None
+    if night:
+        lines.append(
+            "- **Night-label rules in force:** " + "; ".join(f"{words(k)} {cell(v)}" for k, v in night.items())
+        )
+    if isinstance(rules.get("rules"), list):
+        lines += ["", "### Rules and thresholds in force", "", "| Rule | Value |", "| --- | --- |"]
+        lines += [f"| {row.get('rule')} | {cell(row.get('value'))} |" for row in rules["rules"]]
+    elif rules and not night:
+        lines.append(f"- **Rule thresholds in force:** {cell(rules)}")
     return "\n".join(lines) + "\n"
 
 
