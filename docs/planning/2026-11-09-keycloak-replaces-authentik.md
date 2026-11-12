@@ -2,6 +2,8 @@
 
 > _Byline: Claude Code · Fable 5.1 · 2026-11-09. Owner, 08:56–09:05 EST: "Then replace it … Or Keycloak. Fine. Replace it with something that works. Make it work." and "include Muse AI by Meta". Supersedes plan A in `2026-11-09-mcp-one-url-authentik-only.md` (its URL-shape and tool-runner-removal parts carry over; its "pre-registered client in every app" part is dropped)._
 
+> **Status 2026-11-12 (Claude Code · Opus 5.5):** (a), (b) done 11-09; (d) done, all 24 public routes on oauth2-proxy; (e) done for the Workbench, Family Court, Legal, Dawarich, OpenList, ContextForge and the agent client `propria-agents`; LiteLLM needs one more deploy, Coolify needs Matt's OAuth setting; (c) and (f) not touched by this run; (g) waits on Matt's click-tests and yes. Receipt: `docs/receipts/2026-11-11-keycloak-cutover.md`.
+
 ## Clients that must sign in
 
 claude.ai, ChatGPT, **Meta Muse**, Claude Code, Codex. Muse adds a hard requirement: it is added by URL and signs in with OAuth only — there is no field for a client ID ([Meta Muse custom connectors](https://anythingmcp.com/guides/clients/muse)) — so the authorization server **must** accept anonymous dynamic registration (DCR) or Client ID Metadata Documents (CIMD).

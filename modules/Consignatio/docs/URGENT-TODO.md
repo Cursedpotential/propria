@@ -14,7 +14,7 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
 
 **Running now**
 - [ ] **Needs Matt — who counts as Matt in Studio.**
-  - Live sign-in is still Authentik, and while `CS_OWNER_SUBJECTS` is unset on the Platform API, **any** Authentik user and the tailnet-owner bypass count as Matt. Service accounts are always refused.
+  - Public sign-in is Keycloak since 2026-11-12 (`workbench.int` signs in as `keycloak:<sub>`; Matt is `keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620`). While `CS_OWNER_SUBJECTS` is unset on the Platform API, the Authentik and tailnet-owner-bypass paths still count as Matt until Authentik is removed. Service accounts (`keycloak-sa:`) are always refused.
   - The detection POSTs, triage and placement routes accept any signed-in subject, agents included.
   - Fix: set `CS_OWNER_SUBJECTS` to Matt's subjects, and gate those routes. This is a config change and waits for his yes.
 - [ ] Studio follow-ups from studio-fix (2026-11-12):
@@ -23,12 +23,11 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - retired words left: Tauri `main.rs:27` "unit exports", route `/proposals/.../accept-packages`;
   - create and adopt are not yet run on the hosted 3.3.4 engine;
   - Probata tests `test_platform_api_deploy_contract` (2) and `test_studio_mount::test_backend_starts_with_database_unreachable` fail; not checked against the previous commit.
-- [ ] Keycloak cutover:
-  - oauth2-proxy forward auth;
-  - the Workbench/API identity check accepts Keycloak;
-  - an agent service-account client;
-  - apps moved over;
-  - stop before removing Authentik.
+- [ ] Keycloak cutover, what is left (forward auth on all 24 public routes, Workbench/FCC/Legal identity, agent client `propria-agents`, Dawarich and OpenList done and verified live 2026-11-12; receipt `docs/receipts/2026-11-11-keycloak-cutover.md`):
+  - redeploy `litellm-model-gateway` once more so `GENERIC_CLIENT_SECRET` (set, never set before) reaches the container; then LiteLLM SSO works;
+  - Coolify OAuth → OIDC base URL to the Keycloak realm and Authentik provider off (Matt's click; no API);
+  - move the devbox machine identity (`deploy/devbox.yaml`, `workbench-audit/audit.mjs`) off Authentik;
+  - after Matt's click-tests and his yes: remove Authentik (Coolify app, `svc:authentik`, Traefik routers/middleware, inert labels, `*.bak` to B2, DNS `auth.int`), then drop the Authentik code paths.
 
   [keycloak-cutover]
 - [ ] Decision-model test: AI-chat router questions, Solar Decide with whole-day context, Span-02/Clef as the messaging gate, scored against Opus and Matt's labels [decision-test].
@@ -83,7 +82,7 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
 - [ ] **Brain not deployed** (plan Step 9, in progress with the brain-build agent). Done when the Brain runs from `main` on ovh-files under a memory limit in namespace `brain`, reads back unmasked, stores blobs in `b2:salem-data/propria-containers/.brain/`, and the old `analysis.brain_*` databases and users are dropped.
 - [ ] **`brain-extract` LiteLLM route** (owner option B, 13:57): Nemotron Ultra returned garbage through LiteLLM 2026-11-11 ~13:55; route on nemotron-fast now, back to Ultra when healthy. Done when a strict-JSON probe on `brain-extract` returns correct JSON and the Brain's extraction verify passes on it.
 - [ ] **Container Studio document store** (plan Steps 2–6b, in progress with the studio-docstore agent): Doc-2 migrate, Doc-3/4 writes and nested reads, Doc-5 membership, AI-chat kind/tags, package read route, SurrealFS projection. Nothing verified yet.
-- [ ] **Agent write access to Studio and Brain needs an auth decision (owner).** Every `/api/studio` route and its spec sit behind the Workbench Authentik sign-in; only `/v1/*` is tailnet-open. Read-only `/v1/studio/...` mirrors and a tailnet spec route are being added; agent *writes* (approve, start processing) through ContextForge need an identity (service token, Authentik service account, or similar) — owner's call.
+- [ ] **Agent write access to Studio and Brain needs an auth decision (owner).** _Decided (owner 2026-11-11 23:08–23:17: a Keycloak service-account token) and live for Studio 2026-11-12: client `propria-agents` is accepted on the Workbench/Platform API doors as `keycloak-sa:<sub>` (receipt `docs/receipts/2026-11-11-keycloak-cutover.md`); registering it for agents in ContextForge and the Brain remains._ Every `/api/studio` route and its spec sit behind the Workbench sign-in; only `/v1/*` is tailnet-open. Read-only `/v1/studio/...` mirrors and a tailnet spec route are being added; agent *writes* (approve, start processing) through ContextForge need an identity (service token, Authentik service account, or similar) — owner's call.
 - [ ] **Register the Brain and Studio OpenAPI specs in ContextForge as MCP** (owner 13:38), once both specs are reachable from the tailnet.
 - [ ] **Wire the Workbench cards to the Brain** (owner 13:40–13:46): Claims & Knowledge, Context workbench, Knowledge workbench, Timeline (with the context → analysis approval step), Graph tab. Mapping report pending from the brain-build agent.
 - [ ] **Package size per source type** must be confirmed before real containers are built (one SMS thread/contact, one Facebook thread, one AI conversation per package); it sets how finely analysis can be filtered.
