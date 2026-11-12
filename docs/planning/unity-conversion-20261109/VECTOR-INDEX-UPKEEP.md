@@ -57,7 +57,14 @@ The workflow (proposed name `VectorIndexUpkeep`) runs after each catalog refresh
 ### Rules learned the hard way on 2026-11-12
 
 - **Never read `chunk` with an open-ended record range** (`chunk:x..`, even with `LIMIT`). On 3.3.4 it materialises the whole range, and it OOM-killed surreal-case twice on 2026-11-12.
-- Read ids and locators from the source table, or by full-id point lookups.
+- **Scope:** this is about bulk-reading the raw table, not about search.
+  - Search never walks the table. A query by meaning uses the HNSW index (`fn::vector_search`, top-k). Names, paths and hashes go through the catalog.
+- **Walking every record** (maintenance, re-embedding, mapping):
+  - use ranges bounded at both ends (`chunk:\`a\`..\`b\``, small slices), or
+  - use exact-id lookups, or
+  - read the small side table `chunk_file` / the source table.
+- Every statement carries `TIMEOUT`.
+- (Claude Code · Opus 5.5 · 2026-11-12, after Matt asked how search works under this rule.)
 - After a large write, `chunk_hnsw` merges in the background (B4: about 2 hours at 3 to 4.5 cores for 447,730 records). Searches are slow until `compacting` is false.
 - Write in small batches and let the merge finish before the next large batch.
 - A `$parent.id` subquery inside the KNN SELECT is planned as a full TableScan of `chunk_file` (24.8 s). `fn::vector_search` therefore looks up `chunk_file` per hit with a bound value (about 16 ms).
