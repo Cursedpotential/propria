@@ -14,7 +14,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { GeoHome, GeoLocationChoice, GeoMonthly, GeoQueryResult } from "@/lib/geo-client";
-import { allBuckets, NIGHT_LABELS, VISIT_TYPES, WEEKDAYS, type NightLabel, type ScopeState } from "./geo-scope";
+import { allBuckets, homePoint, NIGHT_LABELS, VISIT_TYPES, WEEKDAYS, type NightLabel, type ScopeState } from "./geo-scope";
 
 const HOURS = Array.from({ length: 25 }, (_, h) => h);
 const pad = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -54,14 +54,6 @@ function periodLabel(start: string, unit: Period): string {
   if (unit === "month") return `${MONTHS[m]} ${y}`;
   if (unit === "quarter") return `${MONTHS[m]} – ${MONTHS[m + 2]} ${y}`;
   return String(y);
-}
-
-/** A home base's [lng, lat], whichever shape the API sent. */
-export function homePoint(home: GeoHome): [number, number] | null {
-  const loc = home.location as unknown;
-  if (Array.isArray(loc)) return [Number(loc[0]), Number(loc[1])];
-  if (loc && typeof loc === "object" && Array.isArray((loc as { coordinates?: unknown }).coordinates)) { const c = (loc as { coordinates: [number, number] }).coordinates; return [Number(c[0]), Number(c[1])]; }
-  return null;
 }
 
 /** One searchable picker over the visited locations: real address first, Google name beside it, visit count. */

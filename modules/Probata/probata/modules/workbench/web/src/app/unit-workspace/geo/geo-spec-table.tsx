@@ -1,5 +1,5 @@
 /** Draws any Geo Data table from its spec (geo-view-specs.ts): one rows hook reads the spec's source for the current
- * scope and view, one grid shows the spec's columns. Every tab's table and every table under the map is this component.
+ * scope and view, one grid shows the spec's columns. Every table in the Tables and Review views is this component.
  * Inputs: the table id, the source sha, the scope and the view; `selectable` ties row clicks to the view's selection;
  * `onRow` is called with the clicked row. Output: the grid (or the read error). Effects: reads /api/geo; writes the
  * selection to the URL when selectable.

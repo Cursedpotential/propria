@@ -32,11 +32,9 @@ const BANDS = ["00–03", "03–06", "06–09", "09–12", "12–15", "15–18",
 const EXTRA: Array<[string, string]> = [["overnights", "Overnights, home and away"], ["late", "Late-night starts"], ["stay", "Stay length"], ["weekday-hour", "Weekday by hour"],
   ["calendar", "Calendar of days"], ["top-places", "Top places"], ["arrivals", "Arrival times"], ["departures", "Departure times"],
   ...Object.entries(ANOMALY_CHARTS).map(([id, c]) => [id, c.title] as [string, string])];
-/** The charts an old "Anomalies" tab link opens with. */
-export const ANOMALY_IDS = Object.keys(ANOMALY_CHARTS);
 
 /** The grouping a chart uses when it has none of its own: by day up to two months, by week up to about half a year, else by month. */
-export function autoBucket(scope: ScopeState): ChartBucket { const n = spanDays(scope); return n <= 62 ? "day" : n <= 190 ? "week" : "month"; }
+function autoBucket(scope: ScopeState): ChartBucket { const n = spanDays(scope); return n <= 62 ? "day" : n <= 190 ? "week" : "month"; }
 /** A day's bucket label at a grouping, matching the server's (day YYYY-MM-DD, week YYYY-Www, month YYYY-MM, year YYYY). */
 const bucketOf = (day: string, b: ChartBucket) => b === "day" ? day : b === "week" ? isoWeek(day) : b === "month" ? day.slice(0, 7) : b === "year" ? day.slice(0, 4)
   : `${day.slice(0, 4)}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;

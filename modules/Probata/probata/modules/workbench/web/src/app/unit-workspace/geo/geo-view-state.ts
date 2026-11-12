@@ -1,6 +1,6 @@
 /** Geo Data view state, held in the URL by TanStack Router (the /workspace route validates it with parseGeoSearch).
- * Everything that decides what the page shows is here: the scope (and the compare scope), the tab, the table under
- * the map, the map layers, the noise switch and radius, the map style, playback, the selected record, the kinds shown
+ * Everything that decides what the page shows is here: the scope (and the compare scope), the tab, the record kind
+ * listed beside the map, the map layers, the noise switch and radius, the map style, playback, the selected record, the kinds shown
  * in the events table, and the finding being followed. So a view is a link: the same URL gives the same page and the
  * same report, and nothing about a view lives only in a component's memory.
  * Inputs: the route's search. Output: useGeoView() returns the typed view and one `set(patch)` that writes the URL in a
@@ -16,7 +16,7 @@ import type { Basemap, GeoLayers, GeoSelection } from "./geo-colors";
 import { NIGHT_LABELS, type NightLabel, type ScopeState } from "./geo-scope";
 import { GEO_TAB_SPECS, MAP_TABLES } from "./geo-view-specs";
 
-/** A tab and a table under the map are ids from the spec registry (geo-view-specs.ts); nothing is listed twice. */
+/** A tab and a record kind beside the map are ids from the spec registry (geo-view-specs.ts); nothing is listed twice. */
 export type GeoTab = (typeof GEO_TAB_SPECS)[number]["id"];
 export type GeoTable = (typeof MAP_TABLES)[number];
 const TAB_IDS = GEO_TAB_SPECS.map(t => t.id);

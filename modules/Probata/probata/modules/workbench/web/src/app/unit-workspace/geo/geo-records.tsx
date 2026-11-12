@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GeoActivity, GeoHome, GeoPath, GeoPoint, GeoQueryRow } from "@/lib/geo-client";
 import type { GeoSelection } from "./geo-colors";
-import { homePoint } from "./geo-scope-bar";
+import { homePoint } from "./geo-scope";
 import { columnValue, GEO_TABLE_SPECS, MAP_TABLES } from "./geo-view-specs";
 import { EVENT_KINDS, type EventKind, type GeoTable } from "./geo-view-state";
 
@@ -110,12 +110,14 @@ export function GeoRecords({ drawn, homes, table, onTable, rows, loading, select
   const selectedId = kind && selection?.kind === kind ? selection.id : null;
   const [openEvent, setOpenEvent] = useState<string | null>(null);
   const openId = kind ? selectedId : openEvent;
-  const [page, setPage] = useState(0);
+  const [wanted, setPage] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
-  // A selection made on the map opens the page that holds it.
-  useEffect(() => { const i = selectedId ? rows.findIndex(r => r.id === selectedId) : -1; if (i >= 0) setPage(Math.floor(i / PAGE)); }, [selectedId, rows]);
-  useEffect(() => { if (page >= pages) setPage(0); }, [page, pages]);
+  // A selection made on the map opens the page that holds it (set while rendering, once per selection and row count).
+  const selKey = `${selectedId ?? ""}|${rows.length}`;
+  const [seenKey, setSeenKey] = useState(selKey);
+  if (seenKey !== selKey) { setSeenKey(selKey); const i = selectedId ? rows.findIndex(r => r.id === selectedId) : -1; if (i >= 0) setPage(Math.floor(i / PAGE)); }
+  const page = Math.min(wanted, pages - 1);
   useEffect(() => { listRef.current?.querySelector("[aria-expanded='true']")?.scrollIntoView({ block: "nearest" }); }, [openId, page]);
   const shown = rows.slice(page * PAGE, page * PAGE + PAGE);
   const perDay = useMemo(() => { const m = new Map<string, number>(); for (const r of rows) { const d = startOf(r).slice(0, 10); m.set(d, (m.get(d) ?? 0) + 1); } return m; }, [rows]);

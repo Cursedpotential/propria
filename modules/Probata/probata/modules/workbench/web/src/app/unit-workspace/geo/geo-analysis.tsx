@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { geoErrorText, runGeoAnalyses, useGeoAnalyses, type GeoAnalysisRun } from "@/lib/geo-client";
+import { geoErrorText, runGeoAnalyses, useGeoAnalyses, type GeoAnalysis, type GeoAnalysisRun } from "@/lib/geo-client";
 import { downloadCsv, GeoGrid, type GeoColumn } from "./geo-grid";
 import { addDays, easternMidnightUtc, type ScopeState } from "./geo-scope";
 
@@ -46,7 +46,8 @@ function ResultGrid({ name, rows, onDay }: { name: string; rows: Array<Record<st
 /** The Analysis view. */
 export function GeoAnalysisView({ scope, onDay, registerExport }: { scope: ScopeState; onDay: (row: Record<string, unknown>) => void; registerExport: (items: ExportItem[]) => void }) {
   const list = useGeoAnalyses();
-  const groups = useMemo(() => { const m = new Map<string, NonNullable<typeof list.data>>(); for (const a of list.data ?? []) m.set(a.group, [...(m.get(a.group) ?? []), a]); return [...m.entries()]; }, [list.data]);
+  const listed = list.data;
+  const groups = useMemo(() => { const m = new Map<string, GeoAnalysis[]>(); for (const a of listed ?? []) m.set(a.group, [...(m.get(a.group) ?? []), a]); return [...m.entries()]; }, [listed]);
   const [picked, setPicked] = useState<string[] | null>(null);
   const chosen = picked ?? groups[0]?.[1].map(a => a.name) ?? [];
   const [ratio, setRatio] = useState(1.5);
@@ -56,11 +57,9 @@ export function GeoAnalysisView({ scope, onDay, registerExport }: { scope: Scope
   const results: GeoAnalysisRun["results"] = run.data?.results ?? {};
   const byName = Object.entries(results).map(([name, r]) => ({ name, error: r.error, rows: r.error ? [] : rowsOf(r.result) }));
   const dated = byName.filter(r => r.rows.some(row => dayOf(row)));
-  const days = useMemo(() => {
-    const m = new Map<string, Record<string, number>>();
-    for (const r of dated) for (const row of r.rows) { const d = dayOf(row); if (!d) continue; const e = m.get(d) ?? {}; e[r.name] = (e[r.name] ?? 0) + 1; m.set(d, e); }
-    return [...m.entries()].sort((x, y) => x[0].localeCompare(y[0]));
-  }, [dated]);
+  const perDay = new Map<string, Record<string, number>>();
+  for (const r of dated) for (const row of r.rows) { const d = dayOf(row); if (!d) continue; const e = perDay.get(d) ?? {}; e[r.name] = (e[r.name] ?? 0) + 1; perDay.set(d, e); }
+  const days = [...perDay.entries()].sort((x, y) => x[0].localeCompare(y[0]));
   const toggle = (name: string) => setPicked(chosen.includes(name) ? chosen.filter(n => n !== name) : [...chosen, name]);
   const exportDays = () => downloadCsv(`analysis-by-day-${ran?.from ?? scope.start}-${ran?.to ?? scope.end}.csv`, ["Day", ...dated.map(r => title(r.name)), "Total"],
     days.map(([d, c]) => [d, ...dated.map(r => String(c[r.name] ?? 0)), String(Object.values(c).reduce((s, n) => s + n, 0))]));

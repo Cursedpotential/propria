@@ -106,7 +106,7 @@ export const GEO_TABLE_SPECS = {
 } satisfies Record<string, TableSpec>;
 export type GeoTableId = keyof typeof GEO_TABLE_SPECS;
 
-/** The tables offered under the map, in order. */
+/** The record kinds the list beside the map offers, in order. */
 export const MAP_TABLES = ["visits", "activities", "paths", "points", "events"] as const satisfies readonly GeoTableId[];
 
 /** The six views of the page, in order. Each tab belongs to one; the view's button opens its first tab (or the tab last open). */

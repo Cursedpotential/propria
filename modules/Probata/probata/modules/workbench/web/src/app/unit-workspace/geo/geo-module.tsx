@@ -17,7 +17,7 @@ import {
   type GeoActivity, type GeoMonthly, type GeoPath, type GeoPoint, type GeoQueryResult, type GeoVisit, type GeoWindow,
 } from "@/lib/geo-client";
 import { SummaryFields, SummaryState } from "../workspace-summary";
-import { ACTIVITY_COLOR, ALIGNMENT_COLORS, DUAL_COLOR, TYPE_COLORS, type Basemap, type GeoLayers, type GeoSelection } from "./geo-colors";
+import { ACTIVITY_COLOR, ALIGNMENT_COLORS, DUAL_COLOR, TYPE_COLORS, type Basemap, type GeoSelection } from "./geo-colors";
 import type { ExportItem } from "./geo-analysis";
 import { downloadCsv } from "./geo-grid";
 import { GeoRecords } from "./geo-records";
@@ -50,9 +50,13 @@ const fallback = <p className="pw-geo-empty">Loading…</p>;
  * instant), and the record list beside it. Everything it shows comes from the view (the URL). */
 function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; scope: ScopeState; a: GeoQueryResult | undefined; view: GeoView; set: Set; registerExport: Register }) {
   const { layers, basemap, play: playback, selection, noise: hideNoise, radius, table } = view;
-  const drawnNow = useMemo<Ticks>(() => ({ visits: layers.visits, activities: layers.activities, paths: layers.paths, points: layers.points, heat: layers.heat, dual: view.dual }), [layers, view.dual]);
+  const drawnNow: Ticks = { visits: layers.visits, activities: layers.activities, paths: layers.paths, points: layers.points, heat: layers.heat, dual: view.dual };
+  const drawnKey = JSON.stringify(drawnNow);
   const [ticks, setTicks] = useState<Ticks>(drawnNow);
-  useEffect(() => { setTicks(drawnNow); }, [drawnNow]); // a link, Back or "follow a row" draws without Draw map
+  // A link, Back or "follow a row" changes what is drawn without Draw map: the ticks follow it (set while rendering, the
+  // React pattern for state that tracks a prop).
+  const [syncedKey, setSyncedKey] = useState(drawnKey);
+  if (syncedKey !== drawnKey) { setSyncedKey(drawnKey); setTicks(drawnNow); }
   const changed = (Object.keys(ticks) as Array<keyof Ticks>).some(k => ticks[k] !== drawnNow[k]);
   const draw = () => set({ layers: { ...layers, visits: ticks.visits, activities: ticks.activities, paths: ticks.paths, points: ticks.points, heat: ticks.heat }, dual: ticks.dual });
   const drawn = DRAWN.some(k => layers[k]) || view.dual;
@@ -130,12 +134,12 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
   </div>;
 }
 
-/** The Export menu beside the tabs: whatever the open view registered (nothing registered, no button). */
-function ExportMenu({ items }: { items: ExportItem[] }) {
-  if (!items.length) return null;
+/** The Export menu beside the tabs: the labels the open view registered (nothing registered, no button); a click runs that item. */
+function ExportMenu({ labels, onRun }: { labels: string[]; onRun: (label: string) => void }) {
+  if (!labels.length) return null;
   return <details className="pw-geo-menu"><summary className="pw-geo-btn">Export</summary>
-    <div className="pw-geo-menu-list pw-geo-menu-list--right" role="menu">{items.map(i => <button type="button" role="menuitem" key={i.label}
-      onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); i.run(); }}>{i.label}</button>)}</div></details>;
+    <div className="pw-geo-menu-list pw-geo-menu-list--right" role="menu">{labels.map(label => <button type="button" role="menuitem" key={label}
+      onClick={e => { (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); onRun(label); }}>{label}</button>)}</div></details>;
 }
 
 /** Expanded Geo Data module. */
@@ -159,9 +163,11 @@ export function GeoModule() {
   const dual = useGeoPart<Record<string, number>>(sha, "dual-device", tab === "dual");
   // The open view registers its Export items (stamped with its tab, so a view that registers nothing shows no stale items);
   // the menu re-renders only when the labels change.
-  const exportsRef = useRef<{ tab: string; items: ExportItem[] }>({ tab: "", items: [] });
-  const [exportLabels, setExportLabels] = useState("");
-  const registerExport = useCallback<Register>(items => { exportsRef.current = { tab, items }; const labels = `${tab}:${items.map(i => i.label).join("|")}`; setExportLabels(prev => prev === labels ? prev : labels); }, [tab]);
+  const exportsRef = useRef<ExportItem[]>([]);
+  const [exportLabels, setExportLabels] = useState<{ tab: string; labels: string[] }>({ tab: "", labels: [] });
+  const registerExport = useCallback<Register>(items => { exportsRef.current = items; const labels = items.map(i => i.label);
+    setExportLabels(prev => prev.tab === tab && prev.labels.join("|") === labels.join("|") ? prev : { tab, labels }); }, [tab]);
+  const runExport = useCallback((label: string) => exportsRef.current.find(i => i.label === label)?.run(), []);
   const tableDownload = useRef<(() => void) | null>(null);
   const onTableExport = useCallback((download: () => void) => { tableDownload.current = download; registerExport([{ label: "CSV", run: () => tableDownload.current?.() }]); }, [registerExport]);
 
@@ -219,7 +225,7 @@ export function GeoModule() {
       <div className="pw-geo-tabbar">
         <div className="pw-geo-tabs" role="tablist">{GEO_VIEWS.map(([g, label]) => <button type="button" role="tab" key={g} aria-selected={group === g} onClick={() => openGroup(g)}>{label}
           {g === "review" && flags.data?.length ? <span className="pw-geo-count">{flags.data.length}</span> : null}</button>)}</div>
-        <div className="pw-geo-tabmeta">{spec.badge ? <span className="pw-geo-muted">{spec.badge}</span> : null}<ExportMenu key={exportLabels} items={exportsRef.current.tab === tab ? exportsRef.current.items : []} /></div>
+        <div className="pw-geo-tabmeta">{spec.badge ? <span className="pw-geo-muted">{spec.badge}</span> : null}<ExportMenu labels={exportLabels.tab === tab ? exportLabels.labels : []} onRun={runExport} /></div>
       </div>
       {follow ? <div className="pw-geo-follow" role="status"><span>{follow.title}</span><button type="button" className="pw-geo-btn" onClick={goBack}>Back</button></div> : null}
       {group === "map" && <MapView sha={sha} scope={scopeA} a={a} view={view} set={set} registerExport={registerExport} />}
