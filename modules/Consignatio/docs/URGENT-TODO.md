@@ -111,7 +111,7 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
 
 Source: `docs/receipts/2026-11-12-vector-index-reshape.md`, design `docs/planning/unity-conversion-20261109/VECTOR-INDEX-UPKEEP.md`. _Claude Code · Opus 5.5 · 2026-11-12_
 
-- [ ] **Needs Matt — re-embed or not.** The stored vectors are `nemotron-3-embed-1b`; Matt's primary is `nemotron-3.5-embed-1b`, and the two can't be mixed. Option A keeps the old model. Option B re-embeds about 134M tokens into a versioned table. Decide before Find-8.
+- [ ] Load the chunk text and `short_summary` from `si.si_chunk_text_20261015` (484K rows) into SurrealDB before that table is cleared. **No re-embed is needed:** `nemotron-3.5-embed-1b` returned the stored vectors exactly (cosine 1.000, 30/30, tested 2026-11-12), so new chunks go into the same index.
 - [ ] Vector search takes 6.4 to 9.5 s because resolving current paths reads the whole `casevault.index.files` Delta table on every call. Fix in the catalog writer: sort or Z-order by `original_location` and `sha1`, or add a lookup table keyed by `original_location` [unity-port / parent].
 - [ ] Before `si.si_chunk_text_20261015` is cleared: change `casebible/tools/vector_index/chunk_file_map.py` to read its input from `propria.index.chunk_file` instead of PostgreSQL. Option B also needs that text, or a fresh parse from B2.
 - [ ] 703 locators (174 chunks) point at four deleted `consignatio/_system/lake/refresh-*` folders; their vectors stay, unresolved.

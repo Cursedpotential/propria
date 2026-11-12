@@ -20,8 +20,12 @@
   - 2048-d.
   - It **requires** `input_type`: without it, LiteLLM answers 400 "input_type parameter is required for asymmetric models".
   - It batches: 4 texts in 0.33 s, 32 in 1.02 s, 64 in 1.63 s, with texts of about 1,200 characters.
-- The stored vectors come from a different model, embedded without `input_type`. Vectors from the two models cannot share one index or one query: a query embedded with one model is not comparable with vectors from the other.
-- So new files cannot simply be added with the primary embedder. Either everything stays on `nemotron-3-embed-1b` (option A below), or everything is re-embedded once (option B).
+- The stored vectors are labelled `nvidia/nemotron-3-embed-1b`.
+- **The two models share one space (tested live 2026-11-12, 30 random real chunks from `si_chunk_text_20261015`):**
+  - `nemotron-3.5-embed-1b` with `input_type="passage"` returns vectors with cosine **1.000** (min, mean and max) to the stored vectors of the same text;
+  - every chunk finds its own stored vector first, 30/30;
+  - a `input_type="query"` embedding of the first 200 characters finds its own chunk first in 29/30.
+- So new files are embedded with the primary embedder and written into the same `chunk` table and index. **No re-embed is needed.** (Claude Code · Opus 5.5 · 2026-11-12, after Matt asked "did you try?")
 
 ## The identity rule this design rests on
 
@@ -69,22 +73,11 @@ The workflow (proposed name `VectorIndexUpkeep`) runs after each catalog refresh
 - Write in small batches and let the merge finish before the next large batch.
 - A `$parent.id` subquery inside the KNN SELECT is planned as a full TableScan of `chunk_file` (24.8 s). `fn::vector_search` therefore looks up `chunk_file` per hit with a bound value (about 16 ms).
 
-## The re-embed question (Matt decides)
+## Embedder
 
-| Option | What it means | Cost |
-|---|---|---|
-| **A. Stay on `nemotron-3-embed-1b`** | New files are embedded with the old model, with no `input_type`, the same as the stored vectors. The search keeps using the same model. | No re-embed. The index stays off Matt's primary embedder. The old route still answers: 32 texts in 1.72 s on 2026-11-12. NIM retires endpoints without notice, which is a risk. |
-| **B. Re-embed everything once with `nemotron-3.5-embed-1b`** | Embed all 447,730 chunks into a versioned table (proposed `chunk_v35` with its own HNSW index), then switch `fn::vector_search` and the search's query embedding (`input_type="query"`) in one step. | Detailed below. |
-
-The cost of option B:
-- **Tokens:** about 134M tokens.
-- **Time:** at the measured rate (64 chunks in 1.63 s), about 3.2 hours of calls in one stream. That assumes NIM's sustained rate limit allows it, which was not measured. The original run took about 22 hours.
-- **Money:** not checked. The NIM account's billing or credit terms were not looked up.
-- **Disk:** about +21 GB on ovh-files while both tables exist (rows about 13.4 GB, index about 7.5 GB). `/data` has 157 GB free.
-- **Index build:** an HNSW build of about 14 minutes plus about 2 hours of merge (B4), with surreal-case RSS rising by several GB. That instance is shared with Docstore, the Brain and the case store, so it needs a quiet window and the memory gates above.
-- **Text source:** the chunk text is only in PostgreSQL `si.si_chunk_text_20261015` (the Superindex, retired). Option B must run before that text is cleared (PLAN-v2 WP 3.3), or the files must be parsed again from B2.
-
-**Recommendation (Claude's):** decide A or B before Find-8 (vectors for the other files). Embedding the rest of the corpus with the old model and re-embedding later would double the work.
+- **No re-embed.** New chunks use `nemotron-3.5-embed-1b`: `input_type="passage"` for chunks, `"query"` for search. They go into the same index.
+- See the compatibility test above.
+- **Text source:** the chunk text is still only in PostgreSQL `si.si_chunk_text_20261015`, alongside a `short_summary` per chunk. Load it into SurrealDB before that table is cleared.
 
 ## Not part of this
 
