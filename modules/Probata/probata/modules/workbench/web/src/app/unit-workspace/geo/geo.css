@@ -2,7 +2,7 @@
  * the selectors and everything just seem large"): 13 px body, 12 px control text, 26 px controls, 32 px table rows, 12-13 px tabs.
  * One control type per kind of choice: .pw-geo-seg (pick one of a few), select (one of many), .pw-geo-check (several).
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; redesign rev 3 Claude Code · Opus 5.5 · 2026-11-12. */
-.pw-geo-module { --geo-control: 26px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; color: var(--pw-color-text-primary); font-family: var(--pw-font-ui); font-size: 13px; line-height: 18px; }
+.pw-geo-module { --geo-control: 26px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 0; color: var(--pw-color-text-primary); font-family: var(--pw-font-ui); font-size: 13px; line-height: 18px; }
 .pw-geo-module h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
 .pw-geo-module h3 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
 .pw-geo-module a { color: var(--pw-color-accent); text-decoration: none; }

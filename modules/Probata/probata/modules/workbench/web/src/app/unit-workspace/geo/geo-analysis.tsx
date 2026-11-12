@@ -33,7 +33,7 @@ function dayOf(row: Record<string, unknown>): string | null {
 }
 /** A cell as text: objects as JSON. */
 const cell = (v: unknown): string => v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
-const title = (name: string) => name.replaceAll("-", " ").replace(/^./, c => c.toUpperCase());
+const title = (name: string) => name === "aba-flip" ? "A-B-A flip" : name.replaceAll("-", " ").replace(/^./, c => c.toUpperCase());
 
 /** One analysis's own rows as a grid; a row click opens its day on the map. */
 function ResultGrid({ name, rows, onDay }: { name: string; rows: Array<Record<string, unknown>>; onDay: (row: Record<string, unknown>) => void }) {

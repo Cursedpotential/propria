@@ -206,7 +206,6 @@ export function GeoModule() {
   const tableTabs = tabsOf("tables");
   return <div className="pw-module-content pw-geo-module">
     <header className="pw-geo-top">
-      <h2>Geo Data</h2>
       <select className="pw-geo-who" aria-label="Person and timeline" value={sha} title={`${s.visit_method}; times ${s.timezone}; ${s.crs}`}
         onChange={e => set({ source: e.target.value, scope: null, scopeB: null, selection: null, follow: null })}>
         {(sources.data ?? []).map(x => <option key={x.sha256} value={x.sha256}>{x.subject ?? "Unknown person"} · {x.file_names[0] ?? x.sha256.slice(0, 8)} · {(x.first_start ?? "").slice(0, 10)} – {(x.last_end ?? "").slice(0, 10)}</option>)}
