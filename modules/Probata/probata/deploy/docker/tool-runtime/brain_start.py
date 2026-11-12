@@ -21,7 +21,7 @@ RESERVED_NAMESPACES = frozenset({
     "main", "probata", "probata_memory", "propria",
 })
 # LiteLLM route names the Brain may call (owner 2026-11-11 13:57, option B): `brain-extract` is the Brain's own
-# route alias (nemotron-fast today, Ultra once healthy); `default` stays allowed. Anything else is refused.
+# route alias (Nemotron 3 Ultra since 2026-11-12, a LiteLLM database route); `default` stays allowed. Anything else is refused.
 ALLOWED_MODEL_ROUTES = frozenset({"default", "brain-extract"})
 # The process listens on loopback behind the tool-runtime facade, or on every interface inside its own container.
 ALLOWED_LISTEN_HOSTS = frozenset({"127.0.0.1", "0.0.0.0"})

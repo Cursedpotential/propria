@@ -143,6 +143,7 @@
 
 - **Total: 10 of 22 fixtures pass.**
 - **Malformed JSON during the evals.** The Brain log shows many `Extractor returned non-JSON: Expected ',' or '}' after property value in JSON at position ~3150 (line ~700)` lines. That is about 3,150 characters spread over about 700 lines: degenerate, whitespace-heavy output from `brain-extract` (nemotron-3.5-lightning), cut off mid-object.
+- **Model switch, 2026-11-12.** `brain-extract` now runs Nemotron 3 Ultra with room to reason; evals score 17/22 (`docs/receipts/2026-11-12-brain-purge-and-extract-model.md`).
 - **The failures look model-bound.** The failed fixtures are missing expected facts. For the six packs whose evals took 75–143 s, malformed output is the likeliest cause. The `ai_chat` eval took 3.6 s with no extractor warning logged between 21:41:45 and 21:41:52, so its cause is not established. Moving `brain-extract` back to Ultra (owner 13:57), or setting a higher `max_tokens` on the route, is the lever. Neither was changed here.
 - **Full results** are on ovh-files in `/root/brain_pack_eval_20261111.json` and `/root/brain_pack_eval_20261111_b.json`.
 - **v0.2.** `ai_chat` v0.2.0 is **drafted, not installed**: `modules/Probata/probata/modules/forks/inite-brain/propria/AI-CHAT-PACK-v0.2-DRAFT.md`. The owner reviews the predicate list first.
@@ -158,6 +159,6 @@
 - **Truncated JSON and low eval scores.** Two of three extraction passes in the test returned truncated JSON through `brain-extract`. Many eval calls did the same, and the pack evals pass 10 of 22 fixtures.
 - **Pack consent.** The seven packs were installed with `acceptSources` and `acceptModalities` set to true. That was Claude's call, from the brief's "install the domain packs". `GET /v1/admin/source-connections` answers 404 (the source-plane surface is off), so the declared native `slack` and `telegram` sources cannot connect. Any pack can be removed with `DELETE /v1/admin/packs/<id>`.
 - **Auto-deploy did not fire.** It did not trigger on a push to main, although it is enabled.
-- **Test rows.** They stay in the `context` tenant, with their ids listed above. Purging them needs the owner's go on `POST /v1/entities/:id/forget` (6 entities) and `DELETE /v1/documents/:id/content` (2 documents). The pilot should start only after that.
+- **Test rows.** Purged on 2026-11-12 with the owner's go (23:32): `docs/receipts/2026-11-12-brain-purge-and-extract-model.md`.
 - **The pack evals ran after the sync proof.** The Step 2 extraction used the core predicates only. The `ai_chat` eval took 3.6 s with no extractor warning in that window, which is not explained by the malformed-JSON pattern; its cause is not established.
 - **Migration 0173.** The two old `schema_migrations` rows for 0173 now exist only in the B2 exports. The new `brain/brain_tenant_context` applied 0173 at first boot, so a database that has applied 0173 exists again.

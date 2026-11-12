@@ -14,4 +14,11 @@
 - **Drift check:** `python render_compose.py check`.
 - **Rollback copy of the pre-change compose:** `b2:salem-data/cleanup-archive/ovh-app-20261111/litellm-model-gateway/compose-raw-d7d5b56aba61.yaml`. It is 20,372 bytes, raw sha256 `d7d5b56a…9ff6`.
 - **`store_model_in_db: true`:** routes added in the LiteLLM UI live in its database and are not in this file. Check `/model/info` after a change.
+- **`brain-extract` lives in the database, not in `config.json` (2026-11-12).**
+  - The route is a database model (id `992b69ed-9487-475c-9a0f-163b2d22c765`, tracked in `db_models.json`): `nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b`, `order: 1`, `max_tokens: 16000`, `additional_drop_params: ["max_completion_tokens"]`.
+  - **`order: 1`** sends every call to this deployment.
+  - **The dropped parameter** removes the Brain's own `max_completion_tokens` (at least 1,500), so the route's 16,000 applies and the model has room to reason.
+  - **The old Lightning entry** was removed from `config.json`, but the running config still holds it until the next `render_compose.py apply` and redeploy. Until then it receives no traffic, because it has no `order`.
+  - Results and procedure: `docs/receipts/2026-11-12-brain-purge-and-extract-model.md` at the Propria root.
+  - _Claude Code · Opus 5.5 · 2026-11-12_
 - **`deploy/docker/gateway/litellm-config.yaml`** is an older, unrelated config and is not what this service runs.

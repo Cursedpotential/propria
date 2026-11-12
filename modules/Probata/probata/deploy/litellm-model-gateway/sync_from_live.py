@@ -11,7 +11,7 @@ chosen from the provider prefix of the upstream model, never a value.
 
 The admin key (LITELLM_MASTER_KEY) is read from the running container's environment on ovh-app over
 ssh and is held in memory only. Gateway: http://100.72.169.40:4110.
-Byline: Claude Code · Sonnet · 2026-11-11
+Byline: Claude Code · Sonnet · 2026-11-11; KEPT_PARAMS added by Claude Code · Opus 5.5 · 2026-11-12
 """
 
 import json
@@ -35,6 +35,7 @@ ENV_BY_PROVIDER = {
     "ollama_chat": "OLLAMA_API_KEY",
 }
 INFO_KEYS = ("mode", "display_name", "catalog_group", "access_tier", "tags", "full_api_route", "default_model")
+KEPT_PARAMS = ("order", "max_tokens", "additional_drop_params", "chat_template_kwargs")
 
 
 def master_key():
@@ -72,6 +73,11 @@ def export(rows):
             params["use_chat_completions_api"] = True
         if provider == "ollama_chat":
             params["api_base"] = "https://ollama.com"
+        # Routing and output settings a route depends on (brain-extract, 2026-11-12): priority `order`, the route's
+        # own `max_tokens`, request params it drops, and chat-template switches. None of these is a secret.
+        for key in KEPT_PARAMS:
+            if row["litellm_params"].get(key) not in (None, [], ""):
+                params[key] = row["litellm_params"][key]
         info = {k: row["model_info"][k] for k in INFO_KEYS if row["model_info"].get(k) not in (None, [], "")}
         models.append({"model_name": row["model_name"], "litellm_params": params, "model_info": info})
     return sorted(models, key=lambda m: m["model_name"])

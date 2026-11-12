@@ -20,7 +20,7 @@ The NVIDIA model card describes a larger model context than the hosted endpoint'
 
 ## Chat configuration
 
-The existing shared chat client already accepts `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL_PREFIX`, and optional `OPENAI_FALLBACK_*` routing. This adaptation does not change it. The Propria launcher requires the LiteLLM proxy (`http://100.72.169.40:4110/v1`, owner 2026-10-31), refuses fallback settings, and accepts only the LiteLLM route names `default` and `brain-extract`; the deployment uses `brain-extract` (owner 2026-11-11 13:57, because `default` returned garbage through LiteLLM that day). The proxy chooses the provider model. _(Updated 2026-11-11, Claude Code · Opus 5.5; the OpenRouter route is gone.)_
+The existing shared chat client already accepts `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL_PREFIX`, and optional `OPENAI_FALLBACK_*` routing. This adaptation does not change it. The Propria launcher requires the LiteLLM proxy (`http://100.72.169.40:4110/v1`, owner 2026-10-31), refuses fallback settings, and accepts only the LiteLLM route names `default` and `brain-extract`; the deployment uses `brain-extract` (owner 2026-11-11 13:57, because `default` returned garbage through LiteLLM that day). The proxy chooses the provider model: Nemotron 3 Ultra since 2026-11-12, with the route's 16,000-token output limit replacing the Brain's own cap (see `RUNTIME.md`). _(Updated 2026-11-12, Claude Code · Opus 5.5.)_ _(Updated 2026-11-11, Claude Code · Opus 5.5; the OpenRouter route is gone.)_
 
 All inspected backend chat model overrides:
 

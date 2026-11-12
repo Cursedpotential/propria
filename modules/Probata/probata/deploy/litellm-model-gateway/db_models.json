@@ -14,7 +14,7 @@
    },
    "model_info": {
     "mode": "chat",
-    "display_name": "Brain extraction | NVIDIA | nvidia/nemotron-3.5-super-vl-120b-a12b (owner 2026-11-11 23:32: stronger model, room to reason)",
+    "display_name": "Brain extraction | NVIDIA | nvidia/nemotron-3-ultra-550b-a55b (owner 2026-11-11 23:32; Ultra 17/22 = Super-VL 17/22 > Lightning 10/22, Ultra faster)",
     "catalog_group": "Defaults"
    }
   },
