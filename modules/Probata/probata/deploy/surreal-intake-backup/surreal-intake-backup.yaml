@@ -25,9 +25,10 @@
 #
 # Retention: run folders are selected by the date in their name (YYYYMMDDTHHMMSSZ), never by mtime; a folder whose
 # name is older than BACKUP_RETENTION_DAYS before now is expired. (The old `find -mtime` on the rclone mount saw
-# every B2 folder as 2000-01-01 and deleted the previous day's run each morning.) RETENTION_MODE=dry-run logs
-# retention_would_delete and deletes nothing; RETENTION_MODE=delete purges the expired folders. Retention runs only
-# after a run with failed=0, so failing runs never prune the good ones.
+# every B2 folder as 2000-01-01 and deleted the previous day's run each morning.) RETENTION_MODE=delete (default,
+# enabled 2026-11-12 after the dry-run on run 20261112T041825Z listed nothing to delete) purges the expired folders;
+# RETENTION_MODE=dry-run logs retention_would_delete and deletes nothing. Retention runs only after a run with
+# failed=0, so failing runs never prune the good ones.
 # Schedule: daily at BACKUP_AT_UTC (Coolify sets 07:15). RUN_ON_START=true also runs once when the container starts.
 services:
   surreal-intake-backup:
@@ -36,7 +37,7 @@ services:
     environment:
       BACKUP_AT_UTC: ${BACKUP_AT_UTC:-08:15}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
-      RETENTION_MODE: ${RETENTION_MODE:-dry-run}
+      RETENTION_MODE: ${RETENTION_MODE:-delete}
       RUN_ON_START: ${RUN_ON_START:-false}
       SURREAL_USER: ${SURREAL_BACKUP_USER:-propria_admin}
       B2_BUCKET: salem-data
