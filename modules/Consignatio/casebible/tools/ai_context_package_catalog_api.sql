@@ -1,3 +1,6 @@
+-- SUPERSEDED IN THE LIVE DATABASE (Claude Code · Opus 5.5 · 2026-11-12): the functions below that name the B2 prefix
+-- consignatio/ were replaced by modules/Consignatio/casebible/tools/archive_prefix_db_functions_20261112.sql after the
+-- rename of consignatio/ to archive/. Re-applying this file would revert them; apply that migration's logic instead.
 -- Register and independently read back an intact native AI package in the existing Case Bible catalog.
 -- Inputs: exact bounded metadata JSON text and SHA256; every member already has Go version/hash readback.
 -- Outputs: admitted member count or independently verified original metadata JSON.

@@ -1,3 +1,6 @@
+-- SUPERSEDED IN THE LIVE DATABASE (Claude Code · Opus 5.5 · 2026-11-12): the functions below that name the B2 prefix
+-- consignatio/ were replaced by modules/Consignatio/casebible/tools/archive_prefix_db_functions_20261112.sql after the
+-- rename of consignatio/ to archive/. Re-applying this file would revert them; apply that migration's logic instead.
 -- Byline: Codex · GPT-6.1 · 2026-10-05.
 -- Install narrowly admitted immutable AI-derived source occurrences in the existing Case Bible catalog.
 -- Inputs: DBA-reviewed migration and existing dedicated service role. Outputs: restricted functions.
