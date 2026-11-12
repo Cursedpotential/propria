@@ -1,7 +1,0 @@
-{
-  "exit_code": 0,
-  "stdout": "VPS_TEST_ROOT=/tmp/propria-vip-tests-1792341782976343000\n",
-  "stderr": "............................Executing <Task finished name='Task-293' coro=<DiscoveryTests.test_catalog_resource_is_scoped_and_uses_json_type() done, defined at /tmp/propria-vip-tests-1792341782976343000/test_discovery_metadata.py:57> result=None created at /usr/local/lib/python3.13/asyncio/runners.py:101> took 0.119 seconds\n.Executing <Task finished name='Task-298' coro=<DiscoveryTests.test_skill_and_plugin_metadata_route_to_exact_domain() done, defined at /tmp/propria-vip-tests-1792341782976343000/test_discovery_metadata.py:20> result=None created at /usr/local/lib/python3.13/asyncio/runners.py:101> took 1.164 seconds\n.Executing <Task pending name='starlette.middleware.base.BaseHTTPMiddleware.__call__.<locals>.call_next.<locals>.coro' coro=<TaskHandle._run_coro() running at /usr/local/lib/python3.13/site-packages/anyio/_core/_tasks.py:327> cb=[TaskGroup._spawn.<locals>.task_done() at /usr/local/lib/python3.13/site-packages/anyio/_backends/_asyncio.py:870] created at /usr/local/lib/python3.13/site-packages/anyio/_backends/_asyncio.py:944> took 0.160 seconds\n..................\n----------------------------------------------------------------------\nRan 48 tests in 4.338s\n\nOK\n",
-  "tests_ran_on": "existing VPS gateway container",
-  "local_tests_executed": false
-}
