@@ -3984,3 +3984,10 @@ _Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12._
   - 19 more owner statements the extractor had missed were added to `docs/OWNER-STATEMENTS.md` (`e6217f0ec`, `807ac0c09`, `7a1fb036d`).
   - About 480 candidates stayed. They are receipts, handoffs and decisions, docs referenced by code, tests or deploy files, or still-true references.
   - The Docstore retract list now holds 303 keys; the next sync must name them.
+- **Docstore synced with today's moves (Matt 17:46: "Now").**
+  - Applied: mirror generation `875f42b6…`, verified. 1,454 docs uploaded, 463 mirror docs kept by hash (`retain_existing`), 242 retracted, nothing written back to the desktop.
+  - Retract list fixed: propria keys are `propria/<path>`, not `propria/docs/<path>` (243 keys corrected). 13 more of today's moves added (6 duplicate benchbooks, `probata/AGENT_MEMORY.md`, 6 compact summaries); now 316 keys, 242 of them in the mirror.
+  - Held, not retracted: `consignatio/receipts/user-data-preservation-20261007/archive-pairing-run01/REVIEW.md` (another session's uncommitted delete) and ADR projections 0097–0101 (on the server, not on this desktop).
+  - `docs/OWNER-STATEMENTS.md` (over 1 MiB) is not indexed; the server refuses bodies over 1 MiB.
+  - Index run `12a5f479…` started with the 242 stored paths as `retract_paths`.
+  - Client repairs: propria-plugins `b0fdd57` (propria-docstore 1.0.3). The public gateway answers 413 to a full manifest, so full syncs go to the tailnet control port `http://100.91.190.107:8175/mcp`.
