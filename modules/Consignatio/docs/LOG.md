@@ -3865,3 +3865,16 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 - Proposals (`cs_proposal`): `POST /api/proposals/...` records an agent's create/adopt; `POST /api/proposals/{id}/approve` (Matt's identity, `CS_OWNER_SUBJECTS`) runs it; Matt's direct routes require his identity.
 - Retired legacy Accept: kit `/api/units/{id}/bundle`, `/api/platform/stage|outbox|accept`, Platform API `POST /v1/units/import` (`server/studio/accept.py`), CLI `platform publish`, `publisher.py`, `outbox_reader.py`, the desktop Platform page and the Workbench client's Accept calls. `ContainerAcceptWorkflowV2` (Go) is untouched and now unreachable from Studio.
 - `GET /api/sms/sets` no longer starts reading backups; `POST /api/sms/sets/census` does.
+
+## 2026-11-12 — Geo Data page redesign (rev 3) live
+
+> _Byline: Claude Code · Fable 5.2 · 2026-11-12 02:10 EST. Built by an Implementation subagent (Opus 5.5), reviewed, merged and checked live by the parent session._
+
+- **Live:** merge `df455d052` on `main` (commits `2e44b5593`, `469214077`, `dd876639d`); Platform API app `rz41wqhpjfh1rj796ixvjhfs` deployed 01:58 EST (deployment `ogf9v9awk3u3i7m4rc5furqm`).
+- **Page:** header with a timeline selector, totals tiles, one date and filter bar with Apply and Reset, six views (Map, Tables, Charts, Analysis, Review, Reports), Export beside the tabs.
+- **Graph:** `vestigia/db/graph/016_flags.surql` (`fn::owner_flags`, read-only) validated with `surreal validate` 4.0.1 and applied to `analysis/geo2`; route `GET /api/geo/flags`.
+- **Checked on the live page** (`/workspace?view=geo`, built-in browser pane): the bare URL requests sources, homes, flags, summary, location-choices, monthly and the scope query, and no paths, points or activities; the map opens on the home bases; ticking Visits sends nothing; Draw map draws the visits; Review, Flagged lists the 3 May 2024 trips; Reports and Analysis render; no console errors.
+- **Not checked live:** Apply and Reset, a detector run from the Analysis view, Tables, Charts, the record list and Export on the right side of the page, deep links, follow-a-row.
+- **Not built (shown disabled or left out):** report generation (Generate is disabled, tracked in `URGENT-TODO.md`); Excel, GeoJSON, KML, GPX and print exports; saved views; Kepler; month-strip drag select; replay speed and step; the cluster switch; "Add a person or timeline".
+- **Seen on the live page, not yet corrected:** the label "Aba flip" (should read A-B-A flip); total hours shown as "33236h 41m"; the totals row changes height between views.
+- **Handoff:** `docs/HANDOFF-2026-11-11-geo-data-redesign.md` (`4b55e7c8b`).
