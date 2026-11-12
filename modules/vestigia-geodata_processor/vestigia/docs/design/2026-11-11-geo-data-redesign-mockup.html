@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geo Data Redesign</title>
+<!-- Byline: Claude Code · Opus 5.5 · 2026-11-11. Mockup for owner sign-off (owner 21:54-22:21: Apply that works, map empty
+     until chosen, one control type per job, per-view settings, page "noisy and messy"; full UI/UX review against best
+     practice). Layout only: rows marked "example" are placeholders, counts marked "run 2026-11-11" are real. -->
+<style>
+/* Layout: workspace card shell (summary, scope, five views, inspector) in the approved --pw-* dark tokens. */
+:root {
+  --canvas: #0D0E0F; --surface: #111316; --raised: #15181B; --tile: #1C1F23; --hover: #1B2026; --selected: #1A2432;
+  --border: #1E2126; --control: #697580; --text: #F2F3F5; --text2: #C3C8CE; --muted: #9AA1A9;
+  --accent: #5AA8F7; --accent-fill: #2F7FF0; --positive: #58D7AF; --attention: #C6A0FF; --danger: #FF8793; --note: #E8C27A;
+  --font: Inter, "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "Cascadia Code", monospace;
+  --r-card: 12px; --r-control: 8px; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 14px/1.45 var(--font); padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); -webkit-font-smoothing: antialiased; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 0; } h3 { font-size: 12px; margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+p { margin: 0; }
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; max-width: 1880px; margin: 0 auto; }
+@media (max-width: 1100px) { .page { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 14px 18px; }
+.muted { color: var(--muted); } .small { font-size: 12px; } .ex { color: var(--muted); font-style: italic; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.between { justify-content: space-between; } .grow { flex: 1; }
+.stack { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.tiles { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 10px; }
+.tile dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; } .tile dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+.tile--accent dd { color: var(--accent); } .tile--pos dd { color: var(--positive); } .tile--danger dd { color: var(--danger); }
+select, input[type=date], input[type=number], input[type=search], .btn { height: 34px; border-radius: var(--r-control); border: 1px solid var(--control); background: var(--raised); color: var(--text); font: inherit; padding: 0 10px; }
+input[type=number] { width: 72px; }
+.btn { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn:focus-visible, select:focus-visible, input:focus-visible, .chip:focus-visible, .seg button:focus-visible, .views button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn--primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; background: var(--raised); border-color: var(--border); color: var(--muted); }
+.btn--small { height: 26px; padding: 0 8px; font-size: 12px; }
+.chip { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--control); background: transparent; color: var(--text2); cursor: pointer; font: inherit; font-size: 13px; }
+.chip[aria-pressed=true] { background: var(--selected); border-color: var(--accent); color: var(--text); }
+.chip[aria-pressed=true]::before { content: "\2713\00a0"; color: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--control); border-radius: var(--r-control); overflow: hidden; }
+.seg button { height: 30px; padding: 0 12px; background: transparent; color: var(--text2); border: 0; border-right: 1px solid var(--border); font: inherit; font-size: 13px; cursor: pointer; }
+.seg button:last-child { border-right: 0; } .seg button[aria-pressed=true] { background: var(--selected); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.pending { font-size: 12px; color: var(--note); }
+.showing { margin-top: 10px; padding: 7px 12px; border-radius: var(--r-control); background: var(--raised); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.showing strong { color: var(--text2); }
+.filters { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.fgroup > span { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+.strip { position: relative; margin-top: 10px; }
+.hist { display: flex; align-items: flex-end; gap: 2px; height: 44px; }
+.hist span { flex: 1; background: var(--accent); opacity: .45; border-radius: 2px 2px 0 0; min-width: 2px; }
+.brush { position: absolute; top: 0; bottom: 0; border: 1px solid var(--accent); background: rgb(90 168 247 / 14%); border-radius: 4px; }
+.years { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); margin-top: 2px; }
+.views { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); }
+.views button { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent; }
+.views button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+.views .count { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
+.panel { margin-top: 14px; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.uses { font-size: 12px; color: var(--muted); padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; }
+.uses b { color: var(--text2); font-weight: 600; }
+.settings { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 12px; background: var(--raised); border-radius: var(--r-control); margin-bottom: 10px; }
+.settings .label { font-size: 12px; color: var(--muted); }
+.sep { width: 1px; align-self: stretch; background: var(--border); }
+.map { position: relative; height: 480px; border-radius: var(--r-control); background: radial-gradient(circle at 30% 40%, #16202b 0, transparent 40%), radial-gradient(circle at 70% 60%, #141c24 0, transparent 45%), #0f1317; border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; }
+.map::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 64px 64px; opacity: .3; pointer-events: none; }
+.overlay { position: absolute; z-index: 2; background: rgb(17 19 22 / 92%); border: 1px solid var(--border); border-radius: var(--r-control); padding: 8px 10px; font-size: 12px; }
+.empty { position: relative; z-index: 2; text-align: center; max-width: 420px; display: grid; gap: 10px; justify-items: center; }
+.empty h2 { font-size: 17px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
+.chart-card { background: var(--raised); border-radius: var(--r-control); padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; border-bottom: 1px solid var(--control); }
+.bars span { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .8; }
+.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.heat { display: grid; grid-template-columns: 30px repeat(30, 1fr); gap: 2px; font-size: 10px; color: var(--muted); align-items: center; }
+.heat i { height: 11px; border-radius: 2px; background: var(--accent); }
+.more-charts { display: flex; flex-wrap: wrap; gap: 6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; } td.num { font-variant-numeric: tabular-nums; }
+tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.tablewrap { overflow-x: auto; }
+.detectors { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.det { background: var(--raised); border-radius: var(--r-control); padding: 10px 12px; }
+.det label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 13px; }
+.det label span { color: var(--muted); font-size: 12px; display: block; }
+.inspector dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; margin: 10px 0 0; font-size: 13px; }
+.inspector dt { color: var(--muted); } .inspector dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.copy { font-family: var(--mono); font-size: 12px; }
+.notes { border-color: #3a3424; background: #15140f; }
+.notes h2 { color: var(--note); }
+.notes ol, .notes ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 5px; font-size: 13px; color: var(--text2); }
+.rule { margin-top: 10px; padding: 8px 10px; border-radius: var(--r-control); background: #1b1a12; font-size: 13px; color: var(--text2); }
+.rule b { color: var(--note); }
+.tag { font-size: 11px; color: var(--note); border: 1px solid #3a3424; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.opt { border: 1px dashed #3a3424; border-radius: var(--r-control); padding: 8px 10px; font-size: 12px; color: var(--text2); }
+.opt b { color: var(--note); }
+.moved td:first-child { color: var(--text2); } .moved td:last-child { color: var(--text); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: no-preference) { .btn, .chip, .seg button { transition: background-color .12s ease-out; } }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="stack">
+
+  <!-- 1. Summary: whole record, straight from the database, never changed by the scope -->
+  <section class="card" aria-label="Summary">
+    <div class="row between">
+      <div><h1>Geo Data</h1><p class="muted small">Katrina Kinzel · Google Timeline export · 2017-09-20 to 2024-08-05 · Eastern time</p></div>
+      <div class="row"><span class="uses">Whole record · <b>never changed by the scope</b></span><button class="btn" title="Builds a report from the scope and the checks you pick (reporting work, next)">Build report…</button></div>
+    </div>
+    <dl class="tiles">
+      <div class="tile tile--accent"><dt>Visits</dt><dd>6,584</dd></div>
+      <div class="tile tile--pos"><dt>Activities</dt><dd>6,379</dd></div>
+      <div class="tile"><dt>Paths</dt><dd>6,545</dd></div>
+      <div class="tile"><dt>GPS points</dt><dd>39,974</dd></div>
+      <div class="tile"><dt>Places</dt><dd>573</dd></div>
+      <div class="tile tile--danger"><dt>Nights away</dt><dd>303</dd></div>
+      <div class="tile"><dt>Your flags</dt><dd>3</dd></div>
+    </dl>
+  </section>
+
+  <!-- 2. Scope: shared dates and filters, one Apply -->
+  <section class="card" aria-label="Scope">
+    <div class="row between" style="margin-bottom:10px"><h2>Scope</h2><span class="small muted">Shared by every view below. Nothing changes until you press Apply; only ◀ ▶ move at once.</span></div>
+    <div class="row">
+      <input id="from" type="date" value="2024-05-01" aria-label="From date">
+      <span class="muted">to</span>
+      <input id="to" type="date" value="2024-05-31" aria-label="To date">
+      <select id="period" aria-label="Period">
+        <option>Whole record</option><option>2017</option><option>2018</option><option>2019</option><option>2020</option><option>2021</option><option>2022</option><option>2023</option><option>2024</option>
+        <option selected>One month</option><option>One week</option><option>One day</option><option>Custom range</option>
+      </select>
+      <button class="btn" aria-label="Previous period">◀</button><span class="muted small" style="min-width:64px;text-align:center">May 2024</span><button class="btn" aria-label="Next period">▶</button>
+      <button class="btn" id="filtersBtn" aria-expanded="false">Filters <span class="muted">(1 on)</span> ▾</button>
+      <button class="btn" title="Show a second scope beside this one in Charts and Tables">Compare…</button>
+      <span class="grow"></span>
+      <span class="pending" id="pending" hidden></span>
+      <button class="btn" id="discard" hidden>Discard</button>
+      <button class="btn btn--primary" id="apply" disabled>Apply</button>
+    </div>
+    <div class="filters" id="filters" hidden>
+      <div class="fgroup"><span>Arrival time (Eastern)</span><div class="row"><select aria-label="From hour"><option>any time</option><option>22:00</option></select><span class="muted">to</span><select aria-label="To hour"><option>any time</option><option>07:00</option></select></div></div>
+      <div class="fgroup"><span>Night label</span><select aria-label="Night label" style="width:100%"><option>All visits</option><option>Overnights (away)</option><option>Overnights at home</option><option>Late nights</option><option>Night events</option><option>Late starts</option><option>Home unknown</option></select></div>
+      <div class="fgroup"><span>Home or away</span><div class="seg" role="group" aria-label="Home or away"><button aria-pressed="false">Both</button><button aria-pressed="true">Away</button><button aria-pressed="false">Home</button></div></div>
+      <div class="fgroup"><span>Weekdays (none ticked = every day)</span><div class="row"><button class="chip" aria-pressed="false">Mon</button><button class="chip" aria-pressed="false">Tue</button><button class="chip" aria-pressed="false">Wed</button><button class="chip" aria-pressed="false">Thu</button><button class="chip" aria-pressed="false">Fri</button><button class="chip" aria-pressed="false">Sat</button><button class="chip" aria-pressed="false">Sun</button></div></div>
+      <div class="fgroup"><span>Places</span><input type="search" placeholder="Search a place or address…" style="width:100%" aria-label="Places"></div>
+      <div class="fgroup"><span>Within a radius</span><div class="row"><input type="number" value="0.5" aria-label="Miles"><span class="muted small">mi of</span><input type="search" placeholder="address, place or home" style="flex:1;min-width:140px" aria-label="Radius centre"></div></div>
+      <div class="fgroup"><span>Google visit type (none ticked = all)</span><div class="row"><button class="chip" aria-pressed="false">Home</button><button class="chip" aria-pressed="false">Inferred home</button><button class="chip" aria-pressed="false">Work</button><button class="chip" aria-pressed="false">Inferred work</button><button class="chip" aria-pressed="false">Searched</button><button class="chip" aria-pressed="false">Aliased</button><button class="chip" aria-pressed="false">Unknown</button></div></div>
+      <div class="fgroup"><span>Length of stay (minutes)</span><div class="row"><input type="number" placeholder="0" aria-label="Minimum minutes"><span class="muted">to</span><input type="number" placeholder="any" aria-label="Maximum minutes"><span class="grow"></span><button class="btn btn--small">Clear filters</button></div></div>
+    </div>
+    <div class="showing" aria-live="polite"><strong>Showing</strong><span>2024-05-01 to 2024-05-31 (31 days)</span><span>Away only</span><span class="ex">· N visits at N places</span></div>
+    <div class="strip" aria-label="Visits per week across the whole record; drag to choose dates">
+      <div class="hist" id="hist"></div>
+      <div class="brush" style="left:85.2%;width:1.3%" title="The applied window"></div>
+    </div>
+    <div class="years"><span>2017</span><span>2018</span><span>2019</span><span>2020</span><span>2021</span><span>2022</span><span>2023</span><span>2024</span></div>
+    <p class="muted small" style="margin-top:4px">Visits per week over the whole record. Drag across it to pick dates; that waits for Apply too. Built with ApexCharts' own brush, so no new library. <span class="ex">Bars are example shapes.</span></p>
+  </section>
+
+  <!-- 3. Five views instead of twelve tabs -->
+  <section class="card" aria-label="Views">
+    <div class="views" role="tablist">
+      <button role="tab" aria-selected="true" data-view="map">Map</button>
+      <button role="tab" aria-selected="false" data-view="tables">Tables</button>
+      <button role="tab" aria-selected="false" data-view="charts">Charts</button>
+      <button role="tab" aria-selected="false" data-view="analysis">Analysis</button>
+      <button role="tab" aria-selected="false" data-view="review">Review <span class="count">3 flags</span></button>
+    </div>
+
+    <!-- MAP -->
+    <div data-panel="map" class="panel">
+      <div class="panel-head"><h2>Map</h2><span class="uses">Uses the scope's <b>dates and filters</b></span></div>
+      <div class="settings" aria-label="Map settings">
+        <span class="label">Draw</span>
+        <button class="chip loads" aria-pressed="false">Visits</button><button class="chip loads" aria-pressed="false">Activities</button><button class="chip loads" aria-pressed="false">Paths</button><button class="chip loads" aria-pressed="false">GPS points</button><button class="chip loads" aria-pressed="false">Homes</button><button class="chip loads" aria-pressed="false">Heatmap</button><button class="chip loads" aria-pressed="false">Two-phone marks</button>
+        <span class="pending" id="mapPending" hidden></span>
+        <button class="btn btn--primary" id="draw" disabled>Draw map</button>
+        <span class="sep" aria-hidden="true"></span>
+        <span class="label">Noise</span><div class="seg instant"><button aria-pressed="true">Show</button><button aria-pressed="false">Hide</button></div><input type="number" value="150" aria-label="Noise radius metres"><span class="muted small">m</span>
+        <select aria-label="Map style"><option>Dark</option><option>Light</option><option>Streets</option><option>Satellite</option></select>
+        <button class="btn" title="The desktop app opens this scope in Kepler.gl for heavy mapping (desktop work, later)">Open in Kepler ↗</button>
+      </div>
+      <div class="map">
+        <div class="overlay" style="top:10px;right:10px"><div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">In this scope</div><b>Nothing drawn</b><div class="muted">full record 2017-09-20 → 2024-08-05</div></div>
+        <div class="empty">
+          <h2>Nothing drawn yet</h2>
+          <p class="muted">Pick what to draw above, then press Draw map. The map loads only what you pick, for the scope's dates and filters.</p>
+          <button class="btn btn--primary" id="draw2" disabled>Draw map</button>
+        </div>
+        <div class="overlay legend" style="bottom:58px;left:10px"><div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Legend</div><div><i style="background:var(--accent)"></i>Visit</div><div><i style="background:var(--positive)"></i>Activity</div><div><i style="background:var(--muted)"></i>Path</div><div><i style="background:var(--attention)"></i>Two-phone mark</div></div>
+        <div class="overlay" style="bottom:10px;left:10px;right:10px;display:flex;gap:10px;align-items:center"><button class="btn btn--small" title="Replay the scope one day at a time">▶ Replay by day</button><span class="muted">Day</span><input type="range" min="1" max="31" value="1" style="flex:1" aria-label="Replay day"><span class="copy">2024-05-01</span></div>
+      </div>
+      <p class="muted small" style="margin-top:8px">Under the map: the table of what is drawn, in time order (Visits, Activities, Paths, GPS points, All events). A row or a mark selects the record on the right.</p>
+    </div>
+
+    <!-- TABLES -->
+    <div data-panel="tables" class="panel" hidden>
+      <div class="panel-head"><div class="row"><h2>Table</h2><select id="whichTable" aria-label="Which table"><option>Visits</option><option>Places</option><option>Overnights</option><option>Late nights</option><option>Routes (place to place)</option><option>All events</option><option>All visited locations</option></select></div>
+        <span class="uses" id="tableUses">Uses the scope's <b>dates and filters</b></span></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Arrived (ET)</th><th>Left (ET)</th><th>Stay</th><th>Place</th><th>Address</th><th>Coordinates</th><th></th></tr></thead>
+        <tbody>
+          <tr class="ex"><td>example row</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="copy">lat, lng</td><td><button class="btn btn--small">Open day on map</button></td></tr>
+          <tr class="ex"><td>example row</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="copy">lat, lng</td><td><button class="btn btn--small">Open day on map</button></td></tr>
+        </tbody></table></div>
+      <p class="muted small" style="margin-top:8px">Places → click a place for its visits. Routes → click a route for every trip on it. "All visited locations" switches the badge to <b>whole record · scope not used</b>, so each table says what it uses.</p>
+    </div>
+
+    <!-- CHARTS -->
+    <div data-panel="charts" class="panel" hidden>
+      <div class="panel-head"><h2>Charts</h2><span class="uses">Uses the scope's <b>dates and filters</b></span></div>
+      <div class="charts">
+        <div class="chart-card"><div class="row between"><h2>Visits</h2><div class="seg instant" aria-label="Group visits by"><button aria-pressed="true">Day</button><button aria-pressed="false">Week</button><button aria-pressed="false">Month</button><button aria-pressed="false">Year</button></div></div>
+          <div class="bars" id="b1"></div><div class="axis"><span>May 1</span><span>May 8</span><span>May 15</span><span>May 22</span><span>May 29</span></div>
+          <p class="muted small">Grouping changes this chart only, at once, without a new database query. <span class="ex">Example bars.</span></p></div>
+        <div class="chart-card"><div class="row between"><h2>Hours at places</h2><div class="seg instant" aria-label="Group hours by"><button aria-pressed="true">Day</button><button aria-pressed="false">Week</button><button aria-pressed="false">Month</button><button aria-pressed="false">Year</button></div></div>
+          <div class="bars" id="b2"></div><div class="axis"><span>May 1</span><span>May 8</span><span>May 15</span><span>May 22</span><span>May 29</span></div>
+          <p class="muted small">At whole record by month the axis labels each year, not 84 months. <span class="ex">Example bars.</span></p></div>
+        <div class="chart-card" style="grid-column:1/-1"><div class="row between"><h2>Arrivals by hour of day</h2><div class="seg instant" aria-label="Arrivals or departures"><button aria-pressed="true">Arrivals</button><button aria-pressed="false">Departures</button></div></div>
+          <div class="heat" id="heat"></div>
+          <p class="muted small">Replaces the arrival and departure dot charts, where thousands of dots sit on top of each other. Darker = more visits that hour. <span class="ex">Example cells.</span></p></div>
+      </div>
+      <h3 style="margin-top:14px">More charts (all kept, open one to add it)</h3>
+      <div class="more-charts" style="margin-top:6px"><button class="chip">Overnights, home and away</button><button class="chip">Late-night starts</button><button class="chip">Stay length</button><button class="chip">Weekday × hour</button><button class="chip">Calendar of days</button><button class="chip">Top places</button><button class="chip">Night labels</button><button class="chip">Data gaps</button><button class="chip">Hour the data stops</button><button class="chip">Twin fixes</button></div>
+      <div class="opt" style="margin-top:12px"><b>Option for you (Q1):</b> a view can use its own dates instead of the scope's. It would show here as <span class="uses">Own dates · 2019-01-01 to 2019-12-31</span> in this header, like Kibana's per-panel time. Default: no, every view shares the scope.</div>
+    </div>
+
+    <!-- ANALYSIS -->
+    <div data-panel="analysis" class="panel" hidden>
+      <div class="panel-head"><h2>Analysis</h2><span class="uses">Uses the scope's <b>dates</b></span></div>
+      <div class="settings"><span class="label">Flag when it took more than</span><div class="seg instant"><button aria-pressed="false">125%</button><button aria-pressed="true">150%</button><button aria-pressed="false">200%</button><button aria-pressed="false">300%</button></div>
+        <span class="label">of the expected time</span><span class="grow"></span><button class="btn btn--primary">Run checked</button></div>
+      <div class="detectors">
+        <div class="det"><h3>Hidden stops</h3>
+          <label><input type="checkbox" checked><div>Inside trips<span>start point, GPS points, end point</span></div></label>
+          <label><input type="checkbox" checked><div>Trips vs Radar's route time</div></label>
+          <label><input type="checkbox"><div>Her usual time on a route<span>routes driven 5+ times</span></div></label>
+          <label><input type="checkbox"><div>GPS steps</div></label>
+          <label><input type="checkbox"><div>Visit to visit</div></label></div>
+        <div class="det"><h3>Second device</h3>
+          <label><input type="checkbox" checked><div>Points away from the visit</div></label>
+          <label><input type="checkbox" checked><div>Stays and moves at once</div></label>
+          <label><input type="checkbox"><div>A-B-A flips</div></label>
+          <label><input type="checkbox"><div>Flips · Twins</div></label>
+          <label><input type="checkbox"><div>Same-minute jumps · Two paths · Too fast</div></label></div>
+        <div class="det"><h3>Patterns</h3>
+          <label><input type="checkbox"><div>Gaps in the record<span>with where she was before and after</span></div></label>
+          <label><input type="checkbox"><div>Place rhythm</div></label>
+          <label><input type="checkbox"><div>Places that start and stop</div></label></div>
+        <div class="det"><h3>Data quality</h3>
+          <label><input type="checkbox"><div>GPS noise<span>drift while staying, exact copies</span></div></label></div>
+      </div>
+      <h3 style="margin-top:16px">Results by day</h3>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Day (ET)</th><th>Gaps inside trips</th><th>Trips over Radar time</th><th>Second-device signals</th><th>Longest gap inside a trip</th><th></th></tr></thead>
+        <tbody>
+          <tr class="flag"><td>2024-05-01 <span class="tag">your flag</span></td><td class="num">4</td><td class="num">7</td><td class="num">2</td><td>23:09 → 05-02 16:07 · 16h 58m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
+          <tr class="flag"><td>2024-05-07 <span class="tag">your flag</span></td><td class="num">3</td><td class="num">4</td><td class="num">0</td><td>23:34 → 05-08 16:08 · 16h 34m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
+          <tr><td>2024-05-14</td><td class="num">2</td><td class="num">5</td><td class="num">10</td><td>05:02 → 10:28 · 5h 25m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
+          <tr><td>2024-05-24</td><td class="num">3</td><td class="num">9</td><td class="num">9</td><td>23:38 → 05-25 10:13 · 10h 35m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
+          <tr class="flag"><td>2024-05-27 <span class="tag">your flag</span></td><td class="num">2</td><td class="num">8</td><td class="num">2</td><td>22:50 → 05-28 13:35 · 14h 44m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
+        </tbody></table></div>
+      <p class="muted small" style="margin-top:8px">Real counts from the April–May 2024 run of 2026-11-11, at 150%. Each check's description comes from the database, so new checks appear here by themselves.</p>
+    </div>
+
+    <!-- REVIEW -->
+    <div data-panel="review" class="panel" hidden>
+      <div class="panel-head"><h2>Review</h2><span class="uses">Whole record · <b>things you mark are saved</b></span></div>
+      <div class="seg" style="margin-bottom:10px"><button aria-pressed="true">Your flags (3)</button><button aria-pressed="false">Accuracy of places</button><button aria-pressed="false">Open findings</button></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Trip</th><th>Took</th><th>Radar</th><th>Your note</th><th></th></tr></thead>
+        <tbody>
+          <tr class="flag"><td>2024-05-01 23:01 → 05-02 16:34 · 11057 Kasteel Ct, Clio → 7127 N Dort Hwy, Mount Morris</td><td class="num">17h 32m</td><td class="num">9m</td><td>Real trip, unclassified stops; she was up to something</td><td><button class="btn btn--small">Open on map</button></td></tr>
+          <tr class="flag"><td>2024-05-07 23:33 → 05-08 16:08 · 11081 Varna St, Clio → 3133 W Wilson Rd, Clio</td><td class="num">16h 35m</td><td class="num">1m</td><td>Same</td><td><button class="btn btn--small">Open on map</button></td></tr>
+          <tr class="flag"><td>2024-05-27 22:50 → 05-28 13:42 · 11278 N Jennings Rd, Clio → 11375 Colonial Woods Dr, Clio</td><td class="num">14h 52m</td><td class="num">2m</td><td>Same</td><td><button class="btn btn--small">Open on map</button></td></tr>
+        </tbody></table></div>
+      <p class="muted small" style="margin-top:8px">Accuracy lives here, not in Analysis, because you mark each place correct or wrong and that is saved.</p>
+    </div>
+  </section>
+</div>
+
+<!-- Inspector + notes -->
+<aside class="stack">
+  <section class="card inspector" aria-label="Selected record">
+    <h2>Selected</h2>
+    <p class="muted small">Click anything on the map or in a table.</p>
+    <dl>
+      <dt>What</dt><dd>Last GPS point before the gap</dd>
+      <dt>When</dt><dd>2024-05-01 23:09 ET</dd>
+      <dt>Place</dt><dd>—</dd>
+      <dt>Address</dt><dd>11081 Varna St, Clio, MI 48420</dd>
+      <dt>Coordinates</dt><dd class="copy">43.1649522, -83.7318491 <button class="btn btn--small" type="button">Copy</button></dd>
+      <dt>Maps</dt><dd><a href="https://www.google.com/maps/search/?api=1&amp;query=43.1649522,-83.7318491" style="color:var(--accent)" target="_blank" rel="noopener">Open in Google Maps</a></dd>
+    </dl>
+  </section>
+  <section class="card notes" aria-label="What changes">
+    <h2>What changes</h2>
+    <ol>
+      <li>The summary loads from the database and never changes with the scope.</li>
+      <li>One Scope for every view, with one Apply. Apply is grey until you change something, then counts the changes; Discard drops them. "Showing" always says what is applied.</li>
+      <li>Twelve tabs become five: Map, Tables, Charts, Analysis, Review.</li>
+      <li>Every view has a badge saying what it uses from the scope.</li>
+      <li>Each view keeps its own settings on it: what to draw on the map, grouping on each chart, the threshold in Analysis.</li>
+      <li>The map opens empty and loads nothing until you pick what to draw and press Draw map.</li>
+      <li>One control type per kind of choice: dropdown for long lists, segmented control for 2–5 options, chips for picking several. No duplicate "Whole record" button; years sit in the Period list.</li>
+      <li>The dot charts become an hour-of-day heatmap; whole-record charts label years.</li>
+      <li>Coordinates show "lat, lng" with address and place, and a Copy button.</li>
+    </ol>
+    <div class="rule"><b>One rule for every button:</b> anything that loads data waits for the button beside it: <b>Apply</b> for the scope, <b>Draw map</b> for map layers, <b>Run checked</b> for Analysis. Changing how loaded data looks happens at once: map style, hiding noise, chart grouping.</div>
+  </section>
+  <section class="card notes" aria-label="Where everything went">
+    <h2>Where everything went</h2>
+    <div class="tablewrap"><table class="moved small">
+      <thead><tr><th>Today</th><th>In the redesign</th></tr></thead>
+      <tbody>
+        <tr><td>Map tab, layer ticks</td><td>Map, "Draw" chips + Draw map</td></tr>
+        <tr><td>Homes, Heatmap, Two phones</td><td>Map, Draw chips</td></tr>
+        <tr><td>Hide noise + radius, map style</td><td>Map settings, instant</td></tr>
+        <tr><td>Replay by day</td><td>Map, replay bar on the map</td></tr>
+        <tr><td>Visits, Places, Overnights, Late night tabs</td><td>Tables, "Which table"</td></tr>
+        <tr><td>Trips tab (place to place)</td><td>Tables, "Routes", click for its trips</td></tr>
+        <tr><td>All visited locations</td><td>Tables, badged whole record</td></tr>
+        <tr><td>Map's table (Visits, Activities, Paths, Points, All events)</td><td>Under the map</td></tr>
+        <tr><td>Charts tab (10 charts)</td><td>Charts: 3 shown, 7 under "More charts"</td></tr>
+        <tr><td>Anomalies tab (5 charts)</td><td>Charts, "More charts"; checks in Analysis</td></tr>
+        <tr><td>Patterns tab</td><td>Analysis, Patterns</td></tr>
+        <tr><td>Dual-device (draft) tab</td><td>Analysis, Second device</td></tr>
+        <tr><td>Accuracy tab</td><td>Review, Accuracy of places</td></tr>
+        <tr><td>Review tab, your flags</td><td>Review</td></tr>
+        <tr><td>Compare with a second scope</td><td>Scope, Compare…</td></tr>
+        <tr><td>Clear filters</td><td>Scope, inside Filters</td></tr>
+        <tr><td>Year dropdown, Whole record button</td><td>Scope, Period list</td></tr>
+        <tr><td>Chart by</td><td>Each chart's own grouping</td></tr>
+        <tr><td>Reports</td><td>"Build report…" in the summary (next piece of work)</td></tr>
+      </tbody></table></div>
+  </section>
+</aside>
+</div>
+
+<script>
+// Example shapes for layout only (seeded, not her data).
+let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+const fill = (id, n, h) => { const el = document.getElementById(id); for (let i = 0; i < n; i++) { const b = document.createElement('span'); b.style.height = (10 + rnd() * h) + '%'; el.appendChild(b); } };
+fill('hist', 120, 88); fill('b1', 31, 85); fill('b2', 31, 85);
+const heat = document.getElementById('heat');
+['00', '03', '06', '09', '12', '15', '18', '21'].forEach(h => { const l = document.createElement('span'); l.textContent = h; heat.appendChild(l); for (let i = 0; i < 30; i++) { const c = document.createElement('i'); const v = ['12', '15', '18'].includes(h) ? .3 + rnd() * .7 : rnd() * .35; c.style.opacity = v.toFixed(2); heat.appendChild(c); } });
+// Views
+document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.views button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.view);
+}));
+const fb = document.getElementById('filtersBtn'); fb.addEventListener('click', () => { const f = document.getElementById('filters'); f.hidden = !f.hidden; fb.setAttribute('aria-expanded', String(!f.hidden)); });
+document.getElementById('whichTable').addEventListener('change', e => { document.getElementById('tableUses').innerHTML = e.target.value === 'All visited locations' ? 'Whole record · <b>scope not used</b>' : "Uses the scope's <b>dates and filters</b>"; });
+// Scope: edits wait for Apply
+let n = 0; const apply = document.getElementById('apply'), pend = document.getElementById('pending'), disc = document.getElementById('discard');
+const plural = k => `${k} change${k > 1 ? 's' : ''}`;
+const showScope = () => { apply.disabled = n === 0; apply.textContent = n ? `Apply ${plural(n)}` : 'Apply'; pend.hidden = disc.hidden = n === 0; pend.textContent = `${plural(n)} not applied`; };
+['from', 'to', 'period'].forEach(id => document.getElementById(id).addEventListener('change', () => { n++; showScope(); }));
+document.querySelectorAll('#filters .chip, #filters .seg button, #filters select, #filters input').forEach(el => el.addEventListener(el.tagName === 'BUTTON' ? 'click' : 'change', () => { n++; showScope(); }));
+apply.addEventListener('click', () => { n = 0; showScope(); });
+disc.addEventListener('click', () => { n = 0; showScope(); });
+// Map: picking layers waits for Draw map
+let m = 0; const draw = document.getElementById('draw'), draw2 = document.getElementById('draw2'), mp = document.getElementById('mapPending');
+const showMap = () => { [draw, draw2].forEach(d => { d.disabled = m === 0; }); mp.hidden = m === 0; mp.textContent = `${plural(m)} not drawn`; };
+[draw, draw2].forEach(d => d.addEventListener('click', () => { m = 0; showMap(); }));
+// Toggles
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { if (c.closest('.more-charts')) return; c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true')); if (c.classList.contains('loads')) { m++; showMap(); } }));
+document.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))))));
+document.querySelector('.inspector .btn').addEventListener('click', e => { const t = '43.1649522, -83.7318491'; navigator.clipboard?.writeText(t).then(() => { e.target.textContent = 'Copied'; }, () => {}); });
+</script>
+</body>
+</html>
