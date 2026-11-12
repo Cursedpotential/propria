@@ -1,5 +1,0 @@
---- FAIL: TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce (0.00s)
-    worker_test.go:69: workflow registration count = 20, want 19
-FAIL
-FAIL	github.com/Cursedpotential/probata/engine/profferworker	0.094s
-FAIL

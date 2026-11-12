@@ -1,8 +1,0 @@
---- tested-before-bigint.go
-+++ committed-bigint.go
-@@ -150 +150 @@
--			`INSERT INTO context_review.native_unit_revision(unit_id,revision,expected_revision,request_key,request_sha256,observation) SELECT unit_id,$2,$2-1,'native-read-history',request_sha256,observation FROM context_review.native_unit_revision WHERE unit_id=$1::uuid AND revision=$3`,
-+			`INSERT INTO context_review.native_unit_revision(unit_id,revision,expected_revision,request_key,request_sha256,observation) SELECT unit_id,$2::bigint,$2::bigint-1,'native-read-history',request_sha256,observation FROM context_review.native_unit_revision WHERE unit_id=$1::uuid AND revision=$3`,
-@@ -158 +158 @@
--			`INSERT INTO context_review.collection_revision(collection_id,revision,expected_revision,request_key,request_sha256,title,members) SELECT collection_id,$2,$2-1,'native-read-history',request_sha256,title,members FROM context_review.collection_revision WHERE collection_id=$1::uuid AND revision=$3`,
-+			`INSERT INTO context_review.collection_revision(collection_id,revision,expected_revision,request_key,request_sha256,title,members) SELECT collection_id,$2::bigint,$2::bigint-1,'native-read-history',request_sha256,title,members FROM context_review.collection_revision WHERE collection_id=$1::uuid AND revision=$3`,

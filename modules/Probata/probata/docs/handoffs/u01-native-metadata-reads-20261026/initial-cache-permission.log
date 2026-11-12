@@ -1,7 +1,0 @@
-# ./runtimeapi
-open /home/kasm-user/.cache/go-build/4e/4e432d7cc3a5b5e84177cc74f9bda03615e81e3701f9926f8f2146279a80e987-d: permission denied
-# ./temporal/cmd/starter
-open /home/kasm-user/.cache/go-build/e0/e0a4d8d66e78d8c209b81d07c9041249c346dbf8e2d0a73e2d621b50df6e3b32-d: permission denied
-FAIL	./runtimeapi [setup failed]
-FAIL	./temporal/cmd/starter [setup failed]
-FAIL

@@ -1,8 +1,0 @@
-=== RUN   TestNativeMetadataReadsIsolated
-=== RUN   TestNativeMetadataReadsIsolated/historical_after_current_advances
-=== NAME  TestNativeMetadataReadsIsolated
-    context_native_reads_integration_test.go:287: real PostgreSQL fixture=u01_native_read_1793008051208351007 collection=4022f4a7-365f-59c5-bf04-b0e1e242c5dc revision=1; all 2 store transactions READ ONLY REPEATABLE READ; workflow calls=0
---- PASS: TestNativeMetadataReadsIsolated (0.15s)
-    --- PASS: TestNativeMetadataReadsIsolated/historical_after_current_advances (0.12s)
-PASS
-ok  	github.com/Cursedpotential/probata/engine/runtimeapi	1.243s

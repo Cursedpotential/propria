@@ -1,3 +1,0 @@
-....................                                                     [100%]
-= durable reports: tests/_reports/pytest-20261025T081131449500Z-c3d4f5bc.json | tests/_reports/pytest-20261025T081131449500Z-c3d4f5bc.html (latest.* refreshed) =
-20 passed in 4.39s

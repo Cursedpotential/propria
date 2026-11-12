@@ -1,1 +1,0 @@
-{"at": "2026-10-26T14:14:02.484719+00:00", "root_free": 111666208768, "data_free": 1376219136, "task_allocated": 1417232384, "components": {"cache": 1015046144, "tmp": 4096, "outputs": 56000512, "logs": 6594560, "attempt2": 8192}, "du_enoent_diagnostics": [], "MemAvailable": 10993205248, "SwapFree": 3305472, "phase": "signal", "elapsed_seconds": 0}
