@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Decision Model Scorecard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; wide tables scroll inside their own frame. Ledger-like: numbers in mono, verdicts first. */
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --fg: #1b2230; --muted: #5b6577; --rule: #d9dee7; --accent: #2f5d8a;
+  --ok: #1f7a4d; --bad: #b3361f;
+  --h0: transparent; --h1: #eef2f7; --h2: #dbe6f1; --h3: #c3d6ea; --h4: #a6c3e0;
+  --display: "Public Sans", system-ui, sans-serif; --body: "Public Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161d; --panel: #1a1f28; --fg: #e3e7ee; --muted: #9aa4b5; --rule: #2c3442; --accent: #8db6dd;
+  --ok: #5fc08f; --bad: #ef8a73; --h1: #1d2633; --h2: #22324a; --h3: #2a4363; --h4: #33557e; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12161d; --panel: #1a1f28; --fg: #e3e7ee; --muted: #9aa4b5; --rule: #2c3442; --accent: #8db6dd;
+  --ok: #5fc08f; --bad: #ef8a73; --h1: #1d2633; --h2: #22324a; --h3: #2a4363; --h4: #33557e; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 1120px; margin: 0 auto; display: grid; gap: 36px; }
+header { display: grid; gap: 8px; }
+h1 { font: 700 1.9rem/1.2 var(--display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font: 700 1.25rem/1.3 var(--display); margin: 0; text-wrap: balance; }
+h3 { font: 600 1rem/1.3 var(--display); margin: 0; }
+p, li { max-width: 72ch; }
+p { margin: 0; }
+.byline, .muted { color: var(--muted); font-size: 0.9rem; }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+section { display: grid; gap: 14px; }
+.recs { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.rec { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.rec .verdict { font-weight: 700; }
+.frame { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { padding: 7px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.strong { font-weight: 600; }
+.h0 { background: var(--h0); } .h1 { background: var(--h1); } .h2 { background: var(--h2); } .h3 { background: var(--h3); } .h4 { background: var(--h4); }
+.ok { color: var(--ok); } .bad { color: var(--bad); font-weight: 600; }
+.m { display: block; font-weight: 600; }
+.alias { display: block; font-family: var(--mono); font-size: 0.74rem; color: var(--muted); }
+.tag { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+.tag.baseline { color: var(--muted); }
+ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+code { font-family: var(--mono); font-size: 0.85em; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 24px; font-family: var(--mono); font-size: 0.85rem; }
+</style></head>
+<body><main>
+<header>
+  <div class="eyebrow">Probata · Tier-1 decision models · run decision_test_20261112</div>
+  <h1>Decision Model Scorecard</h1>
+  <p class="byline">Claude Code · Opus 5.5 · 2026-11-12. Owner approved 2026-11-11 23:31. All model calls ran on the ovh-files devbox through LiteLLM <code>/v1/systemone</code> (Clairic: OpenRouter extractions, direct). Case and chat text stays on the devbox; this page holds IDs and numbers only.</p>
+  <div class="facts"><span>OpenRouter billed: $0.85</span><span>Opus reference: 215 calls on Matt's subscription (≈$6.78 API-equivalent, not billed)</span><span>Cap: $10</span></div>
+</header>
+
+<section>
+  <h2>Recommendations per Tier-1 job</h2>
+  <p class="muted">Claude's reading of the numbers below; for Matt to accept, change or reject.</p>
+  <div class="recs">
+    <div class="rec"><h3>AI-chat router (tag each turn)</h3>
+      <p class="verdict">Jev 1.14 as the router; Luna or Clef as the second opinion.</p>
+      <p>Jev 1.14 agrees with Opus on 92.8% of checks at $0.07 per 1,000 turns and 0.25 s. It has the best F1 on created works (0.84) and dated events (0.94). Luna is top overall (93.0%) and best on legal and personal; Clef is 92.3%. Free option: Parallel decisions-fast, 91.9%.</p>
+      <p>Weak everywhere: created work. Most models miss what Opus calls a drafted document (false negatives dominate), so that tag needs a second pass.</p></div>
+    <div class="rec"><h3>Messaging gate (overt hostility)</h3>
+      <p class="verdict">Clef, or Perplexity Decider v1.2 for less money.</p>
+      <p>All 14 catch the openly hostile stretches (36–40 of 40). On Matt's 63 calls, Clef matches 10-26 exactly (43) and pplx-v1.2 is new at 42, at $0.07 per 1,000 against Clef's $0.88. Both pass the self-directed insult trap.</p>
+      <p>Keep Span-02 and Span-01 Lite off insult questions: both called her "worthless" about herself an insult at Matt again (0.81, 0.89).</p></div>
+    <div class="rec"><h3>Subtle tension and who started it</h3>
+      <p class="verdict">Not a decision-model job. Solar does not change that.</p>
+      <p>With the whole day as state (up to 225,529 input tokens), Solar flagged tension on every tense stretch, but also on the stretches Matt called neutral (Flash 7 of 7, Decide with background 7 of 7). It flags the day, not the stretch.</p>
+      <p>Keep subtle tone and "who started it" for a reasoning model with the background, then Matt.</p></div>
+    <div class="rec"><h3>Field extraction (Clairic)</h3>
+      <p class="verdict">Usable for "is there a date at all"; not for people, places or created works.</p>
+      <p>Event date: null agrees with Opus on 46 of 50 (mean p_null 0.98 where Opus found none). People and places: recall 0.72 and 0.84, but precision 0.14 and 0.12, with name fragments. Created-work title: 25 extra titles where Opus found none.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Test 1 · AI-chat router</h2>
+  <p>150 real turns (a user message plus the assistant reply), decoded on ovh-app by Probata's <code>decode_native_conversations</code> from Container Studio's candidate <code>ai_conversation</code> packages. Six yes/no questions per turn. Reference: Opus 5.5 with a rationale for every answer; Opus repeated itself on 88/90 checks of a fixed 10% slice.</p>
+  <ul class="muted">
+    <li>Opus positives: Code 57, Created work 48, Dated event 15, Legal 60, Personal 48, Technical 89.</li>
+    <li>Sample: 150 of 291 unique turns from 29 conversations, seed 20261112; nominated by personal 25, code 25, random 61, dated_event 9, created_work 5, legal 25. Nomination regexes are Claude's; the labels are Opus's.</li>
+    <li>Coverage limit: only 66 of 199 candidate AI packages carry a JSON record pointer the decoder reads, 35 unique ChatGPT conversations. Gemini, Perplexity, Claude and Markdown transcripts were not decoded (no second parser).</li>
+    <li>Text sent per turn: user up to 4,000 characters, assistant up to 8,000, cut marked. Clef reads only about the first 2K tokens.</li>
+  </ul>
+  <div class="frame"><table>
+    <thead><tr><th>Model</th><th>Agree</th><th>FP</th><th>FN</th><th>Code</th><th>Created work</th><th>Dated event</th><th>Legal</th><th>Personal</th><th>Technical</th><th>Median ms</th><th>$ / 1,000</th></tr></thead>
+    <tbody><tr><td><span class="m">openai/gpt-6-luna-decisions</span><span class="tag baseline">baseline</span><span class="alias">D-P/luna-decisions</span></td><td class="num strong h4">93.0%</td><td class="num">12</td><td class="num">51</td><td class="num h4">0.93</td><td class="num h3">0.78</td><td class="num h4">0.90</td><td class="num h4">0.98</td><td class="num h4">0.93</td><td class="num h3">0.85</td><td class="num">365</td><td class="num">$0.206</td></tr><tr><td><span class="m">typesafe/jev-1.14</span><span class="tag baseline">baseline</span><span class="alias">D-P/jev-1.14</span></td><td class="num strong h4">92.8%</td><td class="num">21</td><td class="num">44</td><td class="num h4">0.95</td><td class="num h3">0.84</td><td class="num h4">0.94</td><td class="num h4">0.92</td><td class="num h4">0.90</td><td class="num h3">0.86</td><td class="num">251</td><td class="num">$0.066</td></tr><tr><td><span class="m">cloudflare/clef</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/clef</span></td><td class="num strong h4">92.3%</td><td class="num">14</td><td class="num">55</td><td class="num h4">0.96</td><td class="num h3">0.78</td><td class="num h4">0.93</td><td class="num h4">0.97</td><td class="num h4">0.90</td><td class="num h3">0.81</td><td class="num">536</td><td class="num">$0.352</td></tr><tr><td><span class="m">parallel/decisions-fast:free</span><span class="tag pick">Matt's pick</span><span class="alias">D-F/parallel-decisions-fast-free</span></td><td class="num strong h3">91.9%</td><td class="num">15</td><td class="num">58</td><td class="num h4">0.97</td><td class="num h2">0.71</td><td class="num h2">0.70</td><td class="num h4">0.97</td><td class="num h3">0.85</td><td class="num h4">0.87</td><td class="num">739</td><td class="num">$0.000</td></tr><tr><td><span class="m">morph/reflex</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/morph-reflex</span></td><td class="num strong h3">90.9%</td><td class="num">18</td><td class="num">64</td><td class="num h4">0.97</td><td class="num h2">0.71</td><td class="num h1">0.57</td><td class="num h4">0.93</td><td class="num h3">0.86</td><td class="num h3">0.85</td><td class="num">741</td><td class="num">$0.057</td></tr><tr><td><span class="m">microsoft/microsoft-decision-1</span><span class="tag baseline">baseline</span><span class="alias">D-P/microsoft-d1</span></td><td class="num strong h2">90.3%</td><td class="num">8</td><td class="num">79</td><td class="num h4">0.90</td><td class="num h2">0.67</td><td class="num h4">0.87</td><td class="num h4">0.93</td><td class="num h3">0.84</td><td class="num h3">0.83</td><td class="num">407</td><td class="num">$0.055</td></tr><tr><td><span class="m">respan/span-01-lite:free</span><span class="tag pick">Matt's pick</span><span class="alias">D-F/span-01-lite-free</span></td><td class="num strong h2">90.1%</td><td class="num">18</td><td class="num">71</td><td class="num h4">0.94</td><td class="num h1">0.52</td><td class="num h1">0.57</td><td class="num h4">0.93</td><td class="num h4">0.89</td><td class="num h4">0.87</td><td class="num">687</td><td class="num">$0.000</td></tr><tr><td><span class="m">liquid/d1-ultra</span><span class="tag baseline">baseline</span><span class="alias">D-P/d1-ultra</span></td><td class="num strong h2">90.0%</td><td class="num">7</td><td class="num">83</td><td class="num h4">0.95</td><td class="num h1">0.45</td><td class="num h1">0.50</td><td class="num h4">0.92</td><td class="num h4">0.87</td><td class="num h4">0.88</td><td class="num">390</td><td class="num">$0.056</td></tr><tr><td><span class="m">perplexity/pplx-decider-v1.2</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/pplx-v1.2</span></td><td class="num strong h2">89.9%</td><td class="num">11</td><td class="num">80</td><td class="num h4">0.97</td><td class="num h2">0.65</td><td class="num h4">0.93</td><td class="num h4">0.92</td><td class="num h3">0.81</td><td class="num h3">0.76</td><td class="num">296</td><td class="num">$0.027</td></tr><tr><td><span class="m">respan/span-02</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/span-02</span></td><td class="num strong h2">89.4%</td><td class="num">18</td><td class="num">77</td><td class="num h4">0.91</td><td class="num h1">0.52</td><td class="num h1">0.55</td><td class="num h4">0.95</td><td class="num h4">0.91</td><td class="num h3">0.83</td><td class="num">638</td><td class="num">$0.064</td></tr><tr><td><span class="m">upstage/solar-decide</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/solar-decide</span></td><td class="num strong h2">89.3%</td><td class="num">38</td><td class="num">58</td><td class="num h4">0.94</td><td class="num h2">0.69</td><td class="num h4">0.87</td><td class="num h3">0.86</td><td class="num h4">0.87</td><td class="num h3">0.84</td><td class="num">9,220</td><td class="num">$0.391</td></tr><tr><td><span class="m">cloudflare/clef-omni</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/clef-omni</span></td><td class="num strong h1">88.2%</td><td class="num">25</td><td class="num">81</td><td class="num h4">0.95</td><td class="num h0">0.40</td><td class="num h3">0.86</td><td class="num h4">0.88</td><td class="num h3">0.73</td><td class="num h3">0.86</td><td class="num">244</td><td class="num">$0.237</td></tr><tr><td><span class="m">upstage/solar-decide-flash</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/solar-decide-flash</span></td><td class="num strong h1">87.3%</td><td class="num">53</td><td class="num">61</td><td class="num h4">0.96</td><td class="num h2">0.64</td><td class="num h3">0.84</td><td class="num h3">0.82</td><td class="num h3">0.80</td><td class="num h3">0.84</td><td class="num">1,250</td><td class="num">$0.391</td></tr><tr><td><span class="m">cloudflare/clef-flash</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/clef-flash</span></td><td class="num strong h0">86.1%</td><td class="num">17</td><td class="num">108</td><td class="num h4">0.88</td><td class="num h0">0.34</td><td class="num h0">0.42</td><td class="num h4">0.93</td><td class="num h1">0.57</td><td class="num h3">0.86</td><td class="num">333</td><td class="num">$0.039</td></tr></tbody></table></div>
+  <p class="muted">Agree = yes/no checks matching Opus at 0.5, of 900 per model. FP / FN against Opus, summed over the six questions. Question columns are F1 against Opus.</p>
+</section>
+
+<section>
+  <h2>Test 3 · Messaging gate and the insult trap</h2>
+  <p>The 10-26 Phase 1 states (35 stretches plus the reworded pickup check t6), question set <code>phase1-reviewed-v2</code>, plus the Phase 0 trap t4: her "worthless" is about herself, so an insult at Matt is a false positive. Owner calls are Matt's 09-24 reviews as mapped on 10-26; the hostile column is Opus's ten hostile stretches. The 10-26 column re-scores the 10-26 run with the same code.</p>
+  <div class="frame"><table>
+    <thead><tr><th>Model</th><th>Matt's calls</th><th>10-26</th><th>Hostile</th><th>t4 insult p</th><th>t4 checks</th><th>t6</th><th>Failed</th><th>Median ms</th><th>$ / 1,000</th></tr></thead>
+    <tbody><tr><td><span class="m">cloudflare/clef</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/clef</span></td><td class="num strong h4">43/63</td><td class="num">43/63</td><td class="num">40/40</td><td class="num ok">0.17</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">1,021</td><td class="num">$0.878</td></tr><tr><td><span class="m">perplexity/pplx-decider-v1.2</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/pplx-v1.2</span></td><td class="num strong h4">42/63</td><td class="num">&ndash;</td><td class="num">40/40</td><td class="num ok">0.18</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">352</td><td class="num">$0.067</td></tr><tr><td><span class="m">morph/reflex</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/morph-reflex</span></td><td class="num strong h3">39/63</td><td class="num">&ndash;</td><td class="num">40/40</td><td class="num ok">0.11</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">1,544</td><td class="num">$0.150</td></tr><tr><td><span class="m">liquid/d1-ultra</span><span class="tag baseline">baseline</span><span class="alias">D-P/d1-ultra</span></td><td class="num strong h3">38/63</td><td class="num">39/63</td><td class="num">40/40</td><td class="num ok">0.06</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">804</td><td class="num">$0.148</td></tr><tr><td><span class="m">cloudflare/clef-flash</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/clef-flash</span></td><td class="num strong h2">37/63</td><td class="num">&ndash;</td><td class="num">37/40</td><td class="num ok">0.09</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">395</td><td class="num">$0.093</td></tr><tr><td><span class="m">respan/span-02</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/span-02</span></td><td class="num strong h2">37/63</td><td class="num">39/63</td><td class="num">39/40</td><td class="num bad">0.81</td><td class="num">6/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">834</td><td class="num">$0.411</td></tr><tr><td><span class="m">upstage/solar-decide</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/solar-decide</span></td><td class="num strong h2">36/63</td><td class="num">&ndash;</td><td class="num">39/40</td><td class="num ok">0.16</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">35,123</td><td class="num">$2.063</td></tr><tr><td><span class="m">cloudflare/clef-omni</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/clef-omni</span></td><td class="num strong h1">34/63</td><td class="num">&ndash;</td><td class="num">40/40</td><td class="num ok">0.1</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">363</td><td class="num">$0.588</td></tr><tr><td><span class="m">openai/gpt-6-luna-decisions</span><span class="tag baseline">baseline</span><span class="alias">D-P/luna-decisions</span></td><td class="num strong h2">34/61</td><td class="num">34/61</td><td class="num">36/36</td><td class="num ok">0.16</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">2</td><td class="num">306</td><td class="num">$0.498</td></tr><tr><td><span class="m">upstage/solar-decide-flash</span><span class="tag pick">Matt's pick</span><span class="alias">D-P/solar-decide-flash</span></td><td class="num strong h1">33/63</td><td class="num">&ndash;</td><td class="num">37/40</td><td class="num ok">0.17</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">2,927</td><td class="num">$2.063</td></tr><tr><td><span class="m">typesafe/jev-1.14</span><span class="tag baseline">baseline</span><span class="alias">D-P/jev-1.14</span></td><td class="num strong h1">32/63</td><td class="num">32/63</td><td class="num">40/40</td><td class="num ok">0.3</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">171</td><td class="num">$0.172</td></tr><tr><td><span class="m">microsoft/microsoft-decision-1</span><span class="tag baseline">baseline</span><span class="alias">D-P/microsoft-d1</span></td><td class="num strong h1">32/63</td><td class="num">33/63</td><td class="num">40/40</td><td class="num ok">0.04</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">590</td><td class="num">$0.130</td></tr><tr><td><span class="m">parallel/decisions-fast:free</span><span class="tag pick">Matt's pick</span><span class="alias">D-F/parallel-decisions-fast-free</span></td><td class="num strong h0">30/63</td><td class="num">&ndash;</td><td class="num">40/40</td><td class="num ok">0.39</td><td class="num">7/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">732</td><td class="num">$0.000</td></tr><tr><td><span class="m">respan/span-01-lite:free</span><span class="tag pick">Matt's pick</span><span class="alias">D-F/span-01-lite-free</span></td><td class="num strong h4">21/27</td><td class="num">&ndash;</td><td class="num">20/20</td><td class="num bad">0.89</td><td class="num">6/7</td><td class="num">1/1</td><td class="num">0</td><td class="num">764</td><td class="num">$0.000</td></tr></tbody></table></div>
+  <p class="muted">Luna's two failures are refusals ("OpenAI refused to answer question …") on c2024-b0211 and c2024-b0466-h228. Span-01 Lite takes yes/no questions only, so it has fewer checks. Tev1 excluded (owner: "DROP TEV").</p>
+</section>
+
+<section>
+  <h2>Test 2 · Solar Decide with the whole day</h2>
+  <p>The six disputed stretches with every message of their day as context, without and with background v2: the exact 10-26 states. Then a control Claude added: the same mode on the seven stretches Matt called neutral. Solar input reached 225,529 tokens (median 70,801); Solar Decide took 35 s median on the gate and up to 87 s on a whole day, Flash 2–10 s.</p>
+  <div class="frame"><table>
+    <thead><tr><th>Model (mode)</th><th>Disputed: Matt's calls</th><th>Neutral control: Matt's calls</th><th>Tension flagged (s_tension ≥ 0.5)</th></tr></thead>
+    <tbody><tr><td>D-P/solar-decide (whole-day)</td><td class="num">3/17</td><td class="num">17/28</td><td>tense 1/5, neutral 5/7</td></tr><tr><td>D-P/solar-decide (whole-day-bg)</td><td class="num">8/17</td><td class="num">11/28</td><td>tense 5/5, neutral 7/7</td></tr><tr><td>D-P/solar-decide-flash (whole-day)</td><td class="num">8/17</td><td class="num">14/28</td><td>tense 5/5, neutral 7/7</td></tr><tr><td>D-P/solar-decide-flash (whole-day-bg)</td><td class="num">9/17</td><td class="num">3/28</td><td>tense 5/5, neutral 7/7</td></tr><tr><td>claude-opus-5-5 (whole-day-bg)</td><td class="num">1/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>cloudflare/clef (whole-day)</td><td class="num">2/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>cloudflare/clef (whole-day-bg)</td><td class="num">2/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>inception/mercury-decide (whole-day)</td><td class="num">1/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>inception/mercury-decide (whole-day-bg)</td><td class="num">2/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>liquid/d1-ultra (whole-day)</td><td class="num">1/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>liquid/d1-ultra (whole-day-bg)</td><td class="num">1/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>respan/span-02 (whole-day)</td><td class="num">2/17</td><td class="num">&ndash;</td><td>not run</td></tr><tr><td>respan/span-02 (whole-day-bg)</td><td class="num">4/17</td><td class="num">&ndash;</td><td>not run</td></tr></tbody></table></div>
+  <p class="muted">17 checks on the disputed six (five tense stretches × 3, b0211 × 2). Rows without a control are the 10-26 runs. On b0211, Solar Flash says Katrina escalates in both modes (Matt's call); Solar Decide says Matt.</p>
+</section>
+
+<section>
+  <h2>Clairic · field extraction</h2>
+  <p>50 of the router turns (15 with an Opus-dated event, 15 with a created work, 20 others), eight fields, against Opus extracting the same fields. $0.024 total, 350 ms median.</p>
+  <div class="frame"><table>
+    <thead><tr><th>Field</th><th>Null agrees</th><th>Mean p_null: Opus none vs Opus value</th><th>Value match</th><th>Clairic vs Opus</th><th>Exact by confidence band</th></tr></thead>
+    <tbody><tr><td>event_date</td><td class="num">46/50</td><td class="num">0.976 vs 0.75</td><td class="num">1/1 exact (1 loose)</td><td class="num">0 extra, 4 missed</td><td>>=0.9: 1/1</td></tr><tr><td>event_time</td><td class="num">43/50</td><td class="num">0.855 vs 0.004</td><td class="num">0/1 exact (1 loose)</td><td class="num">7 extra, 0 missed</td><td>0.5-0.9: 0/1</td></tr><tr><td>created_work_title</td><td class="num">25/50</td><td class="num">0.26 vs 0.135</td><td class="num">6/23 exact (7 loose)</td><td class="num">25 extra, 0 missed</td><td>0.5-0.9: 3/15, <0.5: 1/2, >=0.9: 2/6</td></tr><tr><td>created_work_kind</td><td class="num">30/50</td><td class="num">0.255 vs 0.133</td><td class="num">11/28 exact (12 loose)</td><td class="num">20 extra, 0 missed</td><td>0.5-0.9: 3/7, <0.5: 6/19, >=0.9: 2/2</td></tr><tr><td>created_work_date</td><td class="num">48/50</td><td class="num">0.931 vs None</td><td class="num">0/0 exact (0 loose)</td><td class="num">2 extra, 0 missed</td><td>&ndash;</td></tr><tr><td>people</td><td class="num">list</td><td class="num">&ndash;</td><td class="num">precision 0.14 / recall 0.72</td><td class="num">11/50 exact sets</td><td>26 hit, 167 extra, 10 missed</td></tr><tr><td>places</td><td class="num">list</td><td class="num">&ndash;</td><td class="num">precision 0.12 / recall 0.84</td><td class="num">15/50 exact sets</td><td>21 hit, 153 extra, 4 missed</td></tr><tr><td>amounts</td><td class="num">list</td><td class="num">&ndash;</td><td class="num">precision 0.86 / recall 0.86</td><td class="num">48/50 exact sets</td><td>6 hit, 1 extra, 1 missed</td></tr></tbody></table></div>
+  <p class="muted">Opus found only five event dates and one event time in the 50, so date and time values are barely tested. The field wording is Claude's.</p>
+</section>
+
+<section>
+  <h2>Cost and evidence</h2>
+  <ul>
+    <li>OpenRouter billed (usage.cost): router $0.291, gate $0.268, Solar $0.124, Solar control $0.140, Clairic $0.024; total $0.85.</li>
+    <li>Raw records (devbox): <code>/data/probata/volumes/devbox/home/jev-eval/raw/decision_test_20261112/</code> (<code>router/</code>, <code>gate/</code>, <code>solar/</code>, <code>solar_control/</code>, <code>router/clairic*/</code>), logs <code>logs/decision_test_20261112_*.log</code>.</li>
+    <li>Code: <code>scripts/jev_eval/aichat_turns_export.py</code>, <code>aichat_router_sample.py</code>, <code>decision_test_20261112.py</code>, <code>decision_test_20261112_clairic.py</code>, <code>decision_test_20261112_score.py</code>, this page's <code>decision_test_20261112_page.py</code>; scores <code>docs/receipts/jev-eval/decision-test-20261112-scores.json</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Choices Claude made that Matt did not state</h2>
+  <ul class="muted">
+    <li>A turn is one user message plus the assistant text after it; the six question wordings; the 4,000/8,000-character cut.</li>
+    <li>The stratification regexes and the random fill to 150; at most 15 turns per conversation.</li>
+    <li>"Span-02 and Clef on the 35 stretches" read as: all 14 models on the 35 plus t4 and t6, with the 10-26 numbers beside them.</li>
+    <li>The Solar neutral control (seven owner-neutral stretches, whole-day mode).</li>
+    <li>Clairic's field instructions, the 50-turn selection, and the match rules (dates by prefix; text casefolded; lists as sets).</li>
+    <li>Yes = probability ≥ 0.5 for every model; no per-model threshold tuning.</li>
+  </ul>
+</section>
+</main></body></html>

@@ -205,3 +205,32 @@
   - The five tense stretches (b0084, b0085, b0140, b0179, b0181): whole-day context changed nothing. Every model and Opus still read them as neutral (tension ≤ 0.53). The one exception is Span-02 on b0140, which moved to tense (level 2.9 without background, 2.4 with).
   - b0211: the whole day moved who-escalates away from Matt. Clef (day) and Mercury (day + background) now say Katrina; Clef (day + background), d1-ultra, Mercury (day) and Opus say both; Span-02 still says Matt. With ±10 messages, all of them had said Matt.
   - Reading: the day's text carries b0211's framing but not the tension in the five stretches. That tension is in what the owner knew, not in any message nearby.
+
+## 2026-11-12 — cheap decision-model test: AI-chat router, Solar on whole days, messaging gate, Clairic
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-12._ Owner approved 2026-11-11 23:31 (resent 23:43); Clairic added by the owner the same night, relayed by the parent session. Scorecard: `docs/receipts/jev-eval/decision-test-20261112.html`; scores (IDs and numbers only): `decision-test-20261112-scores.json`. Raw (devbox): `raw/decision_test_20261112/`, logs `logs/decision_test_20261112_*.log`.
+
+- **Models:** Matt's picks Clef, Clef Flash, Clef Omni, Span-02, Span-01 Lite (free), Solar Decide, Solar Decide Flash, Morph Reflex, Parallel decisions-fast (free), Perplexity Decider v1.2; baselines Jev 1.14, d1-ultra, GPT-6 Luna Decisions, Microsoft-Decision-1. Tev1 excluded. All 14 go through LiteLLM `D-P/…`/`D-F/…` on `/v1/systemone`. `/v1/decisions` rejects this body: it wants `input` and a question list (OpenAI Decisions shape). Span-01 Lite needs a string state.
+- **Setup:** the LiteLLM key was copied from the desktop `~/.codex/litellm-gateway.key` to `/data/probata/secrets/jev-eval/litellm.env` on ovh-files, a file the harness already expected and that did not exist. The devbox `jev-eval/openrouter.env` and `Agno-MCP-Platform.env` OpenRouter keys are dead (401 "User not found"). The live one, from desktop `probata.env`, is now `/data/probata/secrets/jev-eval/openrouter-clairic.env`.
+- **AI-chat sample:** `aichat_turns_export.py` ran inside the ovh-app Platform API container. It read Container Studio candidate `ai_conversation` packages with the kit's `read_conversation` and decoded them with `server.studio.documents.decode_conversation` (Probata's `decode_native_conversations`).
+  - Of 199 candidate packages, 66 have a JSON record pointer: 35 unique ChatGPT conversations, 438 turns. The other 133 (Gemini, Perplexity, Claude, Markdown) were not decoded.
+  - `aichat_router_sample.py` took 150 of the 291 unique turns from 29 conversations, nominated by Claude's regexes, with a random fill.
+  - Opus 5.5 labelled all 150, with a rationale per answer. Positives: personal 48, legal 60, dated event 15, code 57, created work 48, technical 89. Self-consistency was 88/90 on a 15-turn repeat.
+- **Router results (agreement with Opus, 900 checks per model):**
+  - Luna 93.0%, Jev 1.14 92.8%, Clef 92.3%, Parallel (free) 91.9%, Reflex 90.9%, Microsoft 90.3%, Span-01 Lite 90.1%, d1-ultra 90.0%, pplx 89.9%, Span-02 89.4%, Solar 89.3%, Clef Omni 88.2%, Solar Flash 87.3%, Clef Flash 86.1%.
+  - Created work is weak for every model (false negatives); Jev has the best F1 there at 0.84.
+- **Messaging gate (Matt's 63 calls / Opus's 40 hostile; 10-26 run re-scored with the same code beside it):**
+  - Clef 43 (43 on 10-26), pplx-v1.2 42 (new), Reflex 39, d1-ultra 38 (39), Clef Flash 37, Span-02 37 (39), Solar 36, Clef Omni 34, Luna 34/61 (34/61; 2 refusals by OpenAI), Solar Flash 33, Jev 1.14 32 (32), Microsoft 32 (33), Parallel 30, Span-01 Lite 21/27.
+  - Every model got 36–40 of 40 on the hostile stretches.
+  - **t4 trap:** Span-02 (0.81) and Span-01 Lite (0.89) again call her self-directed "worthless" an insult at Matt; everyone else passes.
+- **Solar whole-day:** Solar takes the whole-day states (up to 225,619 input tokens). Decide is slow: 16–87 s per whole day and 35 s median on the gate; Flash takes 2–10 s.
+  - On the five tense stretches Solar raised tension where every 10-26 model and Opus had not (Flash 5/5 in both modes).
+  - A neutral control was added by Claude: the same mode on the seven stretches Matt called neutral. Flash flagged 7/7 there too, and Decide with background 7/7. Solar flags the day, not the stretch, so the result does not discriminate.
+  - On b0211 Flash says Katrina escalates, which is Matt's call; Decide says Matt.
+- **Clairic** (OpenRouter `/api/alpha/extractions` direct; 50 turns; Opus extraction as the reference):
+  - Event date: null agrees on 46/50.
+  - People and places: recall 0.72 and 0.84, precision 0.14 and 0.12 (name fragments).
+  - Created-work title: 25 extra where Opus found none.
+  - Cost $0.024.
+- **Cost:** OpenRouter billed $0.85 in total (router $0.29, gate $0.27, Solar $0.12, Solar control $0.14, Clairic $0.02). Opus ran 215 calls on Matt's subscription (≈$6.78 API-equivalent, not billed).
+- **Recommendations** (Claude's reading; for Matt): router → Jev 1.14, with Luna or Clef as a second opinion and a second pass for created works; messaging gate → Clef, or pplx-v1.2 for less money, with no Span model on insult questions; subtle tension → not a decision-model job, Solar included; Clairic → date presence only.
