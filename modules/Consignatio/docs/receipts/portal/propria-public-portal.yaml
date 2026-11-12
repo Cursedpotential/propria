@@ -14,10 +14,9 @@
 # survives Coolify redeploys of any individual application (those only
 # regenerate each app's OWN docker-compose.yaml, never this file).
 #
-# Auth: Authentik ProxyProvider pk=3 ("Propria Portal (domain-wide SSO)") is
-# in forward_domain mode with cookie_domain=int.mitechconsult.com, bound to
-# the embedded outpost. One login on any *.int.mitechconsult.com host sets a
-# cookie valid for all of them -- no second Authentik prompt on other hosts.
+# Auth (since 2026-11-12, Keycloak cutover): oauth2-proxy signs in at Keycloak and sets one cookie on
+# .int.mitechconsult.com valid for every host (middlewares oauth2-forwardauth / -token below). The
+# Authentik middleware, routers and service below stay only until Authentik is removed (owner's yes).
 #
 # workbench-public-fixed below intentionally overrides (by higher priority)
 # the existing broken docker-label router "workbench@docker", whose
@@ -113,7 +112,7 @@ http:
           Content-Security-Policy: "frame-ancestors 'self' https://edit.int.mitechconsult.com https://portal-edit.tilapia-skilift.ts.net"
 
   routers:
-    # Portal editor (code-server) -- public route, Authentik-gated same as
+    # Portal editor (code-server) -- public route, forward-auth-gated same as
     # every other *.int.mitechconsult.com host. Added 2026-09-15 (Claude
     # Code · Sonnet 5) for the browser-based portal editor with live
     # preview. Websocket upgrades (code-server's editor protocol) need no
@@ -242,9 +241,9 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # FileFlows (Coolify app `fileflows`, ovh-files:9076) -- public route, Authentik-gated like
+    # FileFlows (Coolify app `fileflows`, ovh-files:9076) -- public route, forward-auth-gated like
     # every other *.int host. Added 2026-09-27 (Claude Code), owner decision 02:46 EDT: fileflows
-    # and family-court-console get public routes behind Authentik. Its own docker-compose label
+    # and family-court-console get public routes behind the forward-auth login. Its own docker-compose label
     # router stays disabled (traefik.enable=false in deploy/fileflows.yaml) -- this file governs,
     # same pattern as openlist/opencode-server.
     fileflows-public:
@@ -257,7 +256,7 @@ http:
 
     # family-court-console (Coolify app sokv65ibdq2y8xdaqmd6p4rq, ovh-files:9077) -- public route,
     # now the Family Law Toolkit web app on / and /api/* (2026-09-28, Claude Code · Opus 5.5): the app
-    # admits only this Traefik peer (100.72.169.40) carrying X-authentik-uid/-username from the
+    # admits only this Traefik peer (100.72.169.40) carrying X-Auth-Request-User/-Preferred-Username (oauth2-proxy, since 2026-11-12) from the
     # forward-auth below; /mcp on the same port keeps its bearer.
     # same owner decision as fileflows-public above. Fixed and moved off host port 8765 the same
     # day (superindex owns 8765; see deploy/family-court-console.yaml). DNS record created BEFORE
@@ -335,10 +334,10 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # Devbox Kasm desktop (Coolify app `devbox`, ovh-files:6901) -- public route, Authentik-gated
+    # Devbox Kasm desktop (Coolify app `devbox`, ovh-files:6901) -- public route, forward-auth-gated
     # like every other *.int host. Added 2026-09-26 (Claude Code · Fable 5.1), owner 23:35 "all yes"
-    # ("the devbox desktop gets a .int public route behind Authentik"). Kasm keeps its own login
-    # (kasm_user / VNC_PW) behind Authentik; its websocket needs no extra Traefik config. The
+    # ("the devbox desktop gets a .int public route behind the forward-auth login"). Kasm keeps its own login
+    # (kasm_user / VNC_PW) behind the forward-auth login; its websocket needs no extra Traefik config. The
     # upstream is self-signed HTTPS, hence serversTransport kasm-selfsigned at the end of this file.
     devbox-public:
       rule: "Host(`devbox.int.mitechconsult.com`)"
@@ -348,9 +347,9 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # Kasm Workspaces CE (installer-managed on ovh-files, proxy :8443) -- public route, Authentik-gated like
+    # Kasm Workspaces CE (installer-managed on ovh-files, proxy :8443) -- public route, forward-auth-gated like
     # every other *.int host. Added 2026-10-02 (Claude Code · Opus 5.5), P-1 step 4 (owner GO 08:39). Kasm keeps
-    # its own login behind Authentik. Its zone's proxy port is 0 (follow the request port), so session
+    # its own login behind the forward-auth login. Its zone's proxy port is 0 (follow the request port), so session
     # websockets come back through this 443 route. Self-signed upstream: serversTransport kasm-selfsigned.
     kasm-public:
       rule: "Host(`kasm.int.mitechconsult.com`)"
@@ -360,9 +359,9 @@ http:
       tls:
         certResolver: letsencrypt
 
-    # LibreChat (Coolify app `librechat`, ovh-files:3080) -- public route, Authentik-gated like every
+    # LibreChat (Coolify app `librechat`, ovh-files:3080) -- public route, forward-auth-gated like every
     # other *.int host. Added 2026-09-26 (Claude Code · Fable 5.1), owner 23:17/23:35/23:43 ("I want
-    # that LibreChat open and functional"). LibreChat keeps its own login behind Authentik. Chat replies
+    # that LibreChat open and functional"). LibreChat keeps its own login behind the forward-auth login. Chat replies
     # stream as SSE; no buffering middleware sits on this router.
     librechat-public:
       rule: "Host(`librechat.int.mitechconsult.com`)"

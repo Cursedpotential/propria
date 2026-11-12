@@ -51,7 +51,7 @@ services:
       OAUTH2_PROXY_COOKIE_SECURE: "true"
       OAUTH2_PROXY_COOKIE_SAMESITE: lax
       OAUTH2_PROXY_COOKIE_EXPIRE: 168h
-      # Keycloak access tokens live 5 minutes; refresh the session before the forwarded token expires.
+      # Refresh the session (and the forwarded access token; the realm issues 1-hour tokens) every 4 minutes.
       OAUTH2_PROXY_COOKIE_REFRESH: 4m
       OAUTH2_PROXY_SILENCE_PING_LOGGING: "true"
     ports:

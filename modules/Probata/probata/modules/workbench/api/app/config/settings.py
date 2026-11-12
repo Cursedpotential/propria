@@ -160,17 +160,8 @@ class Settings(BaseSettings):
     machine_jwt_audience: str = ""
     machine_jwt_jwks_url: str = ""
     machine_jwt_allowed_groups: str = ""
-    # Keycloak replaces Authentik (owner 2026-11-09; cutover 2026-11-11).
-    # Which identity headers the trusted Traefik door carries: "authentik"
-    # (X-authentik-uid/-username) or "oauth2-proxy" (X-Auth-Request-User =
-    # Keycloak `sub`, X-Auth-Request-Preferred-Username). Exactly one family is
-    # honoured, so a client cannot smuggle the other family past forward-auth.
+    # Keycloak cutover: header family authentik|oauth2-proxy (one honoured); SA Bearer needs all four, azp allowlist
     trusted_proxy_identity: str = "authentik"
-    # Keycloak service-account Bearer tokens (agents calling Studio and Platform
-    # API write routes). All four must be set or the path is off. The audience
-    # is Workbench-only (not a realm default scope) and `azp` must be on the
-    # client allowlist, because anonymous dynamic registration is open on the
-    # realm: issuer + signature alone would admit any self-registered client.
     keycloak_jwt_issuer: str = ""
     keycloak_jwt_jwks_url: str = ""
     keycloak_jwt_audience: str = ""
@@ -263,9 +254,7 @@ class Settings(BaseSettings):
             try:
                 cidrs.append(ipaddress.ip_network(part, strict=False))  # host bits (10.1.2.3/8) are masked off
             except ValueError:
-                logger.error(
-                    "TRUSTED_AUTH_PROXY_CIDRS item %r is not an IP network; all protected traffic is denied", part
-                )
+                logger.error("TRUSTED_AUTH_PROXY_CIDRS item %r is not an IP network; all protected traffic is denied", part)
                 return []
         return cidrs
 
