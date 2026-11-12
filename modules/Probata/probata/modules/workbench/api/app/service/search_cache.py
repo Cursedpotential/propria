@@ -7,7 +7,7 @@ not a second store: it is rebuilt from Unity whenever a version changes and can 
 
 Behaviour: ``cursor(locate)`` returns a cursor on the ready cache, or None while there is none yet. Every call at most
 once per ``_CHECK_EVERY`` seconds starts a background thread that reads the three Delta versions and, when they moved,
-builds a new file beside the old one (streamed in 50k-row batches, DuckDB capped at 256 MB) and swaps it in. Callers
+builds a new file beside the old one (streamed in 50k-row batches, DuckDB capped at 512 MB) and swaps it in. Callers
 fall back to reading Delta directly while the cache is cold, so search never waits for a build. Memory: the read
 connection is capped at 256 MB; the file itself is read through the OS page cache.
 
@@ -95,7 +95,7 @@ def _versions(locate: Locate) -> tuple[tuple[str, int | None], ...]:
     return tuple(out)
 
 
-def _copy_table(con: Any, name: str, location: str, options: dict[str, str], columns: list[str]) -> int:
+def _copy_table(con: Any, name: str, location: str, options: dict[str, str], columns: list[str], extra: str = "") -> int:
     """Stream one Delta table into DuckDB table *name* with *columns* (missing ones become NULL)."""
     import pyarrow as pa
     from deltalake import DeltaTable
@@ -114,7 +114,7 @@ def _copy_table(con: Any, name: str, location: str, options: dict[str, str], col
                 part = part.append_column(column, pa.nulls(part.num_rows, pa.string()))
         con.register("part", part.select(columns))
         con.execute(
-            f"INSERT INTO {name} SELECT * FROM part" if created else f"CREATE TABLE {name} AS SELECT * FROM part"
+            f"INSERT INTO {name} SELECT *{extra} FROM part" if created else f"CREATE TABLE {name} AS SELECT *{extra} FROM part"
         )
         con.unregister("part")
         created = True
@@ -141,7 +141,7 @@ def _refresh(locate: Locate) -> None:
         con = duckdb.connect(
             str(building),
             config={
-                "memory_limit": "256MB",
+                "memory_limit": "512MB",
                 "threads": 2,
                 "preserve_insertion_order": False,
                 "temp_directory": str(folder / "spill"),
@@ -149,11 +149,9 @@ def _refresh(locate: Locate) -> None:
         )
         try:
             files_location, options = locate("files")
-            rows = _copy_table(con, "files_raw", files_location, options, _FILES_COLUMNS)
-            # Sorted by file name so the exact-name lookup prunes on DuckDB's min/max zone maps.
-            con.execute("""CREATE TABLE files AS SELECT *, lower(regexp_extract(key, '[^/]+$')) name_lower,
-                           lower(key) key_lower FROM files_raw ORDER BY name_lower""")
-            con.execute("DROP TABLE files_raw")
+            # The lowered name and key are computed per batch, so the build never holds the whole table in memory.
+            rows = _copy_table(con, "files", files_location, options, _FILES_COLUMNS,
+                               ", lower(regexp_extract(key, '[^/]+$')) name_lower, lower(key) key_lower")
             for name, columns in (("content", ["content_id", "sha1", "md5"]), ("copies", ["file_id", "content_id"])):
                 location, options = locate(name)
                 if location:
