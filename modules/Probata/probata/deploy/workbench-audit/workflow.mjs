@@ -1,6 +1,7 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (machine identity: Keycloak client-credentials, Authentik removed)
 // Byline: Codex · GPT-6 · 2026-10-06.
 /** Prove the Sources → Activity → Read workflow through read-only remote browser interactions.
- * Inputs: private output directory; existing audit.sh Chrome/AuthentiK environment.
+ * Inputs: private output directory; existing audit.sh Chrome/Keycloak environment.
  * Outputs: redacted workflow.json/counts and private workflow-*.png screenshots.
  * Effects: remote Chrome/CDP, machine-token exchange, GETs and four exact allowlisted read POSTs.
  * Pick with AUDIT_SCRIPT=workflow.mjs after integration/deploy; never run a desktop browser.
@@ -16,7 +17,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const BASE = (process.env.WORKBENCH_URL || "https://workbench.tilapia-skilift.ts.net").replace(/\/$/, "");
 const CHROME_BIN = process.env.CHROME_BIN || "/opt/google/chrome/chrome";
-const CREDENTIALS_FILE = process.env.AUTHENTIK_MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-authentik.env";
+const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-keycloak.env";
 const WAIT_MS = 30_000;
 const CDP_MS = 20_000;
 const READ_POST_MS = 35_000;
@@ -210,11 +211,11 @@ function readCredentials() {
     const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
     if (match) values[match[1]] = match[2];
   }
-  ensure(["AUTHENTIK_TOKEN_URL", "AUTHENTIK_CLIENT_ID", "AUTHENTIK_USERNAME", "AUTHENTIK_APP_PASSWORD"].every((key) => values[key]), "machine_credentials_incomplete");
+  ensure(["KEYCLOAK_TOKEN_URL", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET"].every((key) => values[key]), "machine_credentials_incomplete");
   return values;
 }
 
-/** Create the existing devbox Authentik token cache, scoped to this audit process.
+/** Create the existing devbox Keycloak token cache, scoped to this audit process.
  * Input: parsed credentials. Output: async token getter; effects: OAuth POST on cache expiry.
  * Pick for request interception; never expose the token through DOM, reports or console.
  */
@@ -226,10 +227,10 @@ function tokenGetter(credentials) {
     if (token && Date.now() < expiresAt - 60_000) return token;
     if (pending) return pending;
     pending = (async () => {
-      const response = await fetch(credentials.AUTHENTIK_TOKEN_URL, {
+      const response = await fetch(credentials.KEYCLOAK_TOKEN_URL, {
         method: "POST", signal: AbortSignal.timeout(CDP_MS),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.AUTHENTIK_CLIENT_ID, username: credentials.AUTHENTIK_USERNAME, password: credentials.AUTHENTIK_APP_PASSWORD, scope: "openid profile" }),
+        body: new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.KEYCLOAK_CLIENT_ID, client_secret: credentials.KEYCLOAK_CLIENT_SECRET }),
       });
       const body = await response.json().catch(() => ({}));
       ensure(response.ok && body.access_token, "machine_auth_failed");

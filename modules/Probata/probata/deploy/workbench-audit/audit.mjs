@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (machine identity: Keycloak client-credentials, Authentik removed)
 // Byline: Claude Code · Opus 5.5 · 2026-09-27
 // Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: the devbox's own Authentik machine identity)
 // The Workbench six-step live audit (PR-24 / PR-27), driven by headless Chrome INSIDE the Probata
@@ -12,10 +13,10 @@
 //   AUDIT_TARGET_NAME    a file in the default Sources root that sits past the first 200 rows
 //   AUDIT_RESOLVER_RULE  optional Chrome --host-resolver-rules value (see audit.sh)
 //   AUDIT_RUN_WAIT_MS    how long to wait for the TEST run to reach a reviewable state
-//   AUTHENTIK_MACHINE_CREDENTIALS_FILE  the devbox's Authentik service-account credentials
-//                        (default /run/secrets/devbox-authentik.env; KEY=value lines
-//                        AUTHENTIK_TOKEN_URL, AUTHENTIK_CLIENT_ID, AUTHENTIK_USERNAME,
-//                        AUTHENTIK_APP_PASSWORD). When present, the audit fetches an access
+//   MACHINE_CREDENTIALS_FILE  the devbox's Keycloak client credentials (client
+//                        `propria-workbench-api`; default /run/secrets/devbox-keycloak.env; KEY=value
+//                        lines KEYCLOAK_TOKEN_URL, KEYCLOAK_CLIENT_ID, KEYCLOAK_CLIENT_SECRET).
+//                        When present, the audit fetches an access
 //                        token by the client-credentials grant and adds it as
 //                        `Authorization: Bearer` to requests for the Workbench origin only
 //                        (DF-30), so no tunnel is needed. Absent, requests carry no token.
@@ -42,7 +43,7 @@ const BASE = (process.env.WORKBENCH_URL || "https://workbench.tilapia-skilift.ts
 const TARGET = process.env.AUDIT_TARGET_NAME || "calls-20250703043408.xml";
 const RUN_WAIT_MS = Number(process.env.AUDIT_RUN_WAIT_MS || 600000);
 const chromeBin = process.env.CHROME_BIN || "/opt/google/chrome/chrome";
-const CREDENTIALS_FILE = process.env.AUTHENTIK_MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-authentik.env";
+const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-keycloak.env";
 const ROW_HEIGHT = 30; // source-rows-grid.tsx rowHeight
 const HEADER_HEIGHT = 32; // source-rows-grid.tsx headerHeight
 const PAGE_SIZE = 200; // sources-screen.tsx pageSize
@@ -119,7 +120,7 @@ function readCredentials() {
     const m = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
     if (m) values[m[1]] = m[2];
   }
-  const need = ["AUTHENTIK_TOKEN_URL", "AUTHENTIK_CLIENT_ID", "AUTHENTIK_USERNAME", "AUTHENTIK_APP_PASSWORD"];
+  const need = ["KEYCLOAK_TOKEN_URL", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET"];
   const missing = need.filter((k) => !values[k]);
   if (missing.length) throw new Error(`${CREDENTIALS_FILE} lacks ${missing.join(", ")}`);
   return values;
@@ -131,15 +132,13 @@ async function machineToken() {
   if (!machine.credentials) return null;
   if (machine.token && Date.now() < machine.expiresAt - 60000) return machine.token;
   const c = machine.credentials;
-  const response = await fetch(c.AUTHENTIK_TOKEN_URL, {
+  const response = await fetch(c.KEYCLOAK_TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "client_credentials",
-      client_id: c.AUTHENTIK_CLIENT_ID,
-      username: c.AUTHENTIK_USERNAME,
-      password: c.AUTHENTIK_APP_PASSWORD,
-      scope: "openid profile",
+      client_id: c.KEYCLOAK_CLIENT_ID,
+      client_secret: c.KEYCLOAK_CLIENT_SECRET,
     }),
   });
   const body = await response.json().catch(() => ({}));
@@ -274,7 +273,7 @@ const record = (step, pass, detail) => {
   console.log(`step ${step}: ${pass ? "PASS" : "FAIL"} ${JSON.stringify(detail)}`);
 };
 
-report.identity = machine.credentials ? `authentik-sa:${machine.credentials.AUTHENTIK_USERNAME}` : "none";
+report.identity = machine.credentials ? `keycloak-sa:${machine.credentials.KEYCLOAK_CLIENT_ID}` : "none";
 if (machine.credentials) await machineToken(); // fail fast on bad credentials
 const { proc, port } = await launchChrome();
 let exitCode = 0;

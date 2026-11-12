@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (machine identity: Keycloak client-credentials)
 # Byline: Claude Code · Opus 5.5 · 2026-09-27
 # Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: direct by default with the devbox's Authentik identity)
 # Byline: Claude Code · Opus 5.5 · 2026-10-01 (AUDIT_SCRIPT runs another committed script, e.g. case-page.mjs; CASE_* passed through)
@@ -7,13 +8,14 @@
 #
 #   deploy/workbench-audit/audit.sh <local-out-dir> [label]
 #
-# Identity (DF-30). The devbox has its own Authentik identity: the service account `devbox`,
-# whose credentials the devbox mounts read-only at /run/secrets/devbox-authentik.env (host file
-# /data/probata/secrets/devbox/authentik-machine.env on ovh-files; see deploy/devbox.yaml).
+# Identity (DF-30; Keycloak since 2026-11-12). The devbox has its own machine identity: the Keycloak
+# client `propria-workbench-api`, whose credentials the devbox mounts read-only at
+# /run/secrets/devbox-keycloak.env (host file /data/probata/secrets/devbox/keycloak-machine.env on
+# ovh-files; see deploy/devbox.yaml).
 # When that file is readable in the devbox, audit.mjs fetches an access token by the
 # client-credentials grant and sends it as `Authorization: Bearer` to the Workbench origin, and
 # the audit runs DIRECT: no tunnel, no calling-machine identity. Requests are then the
-# principal `authentik-sa:devbox`.
+# principal `keycloak-sa:propria-workbench-api`.
 #
 # Fallback (AUDIT_TUNNEL=1, or no credentials file in the devbox). Without a token, a direct
 # request from the devbox answers 403 "Untrusted proxy": ovh-files is a tagged device with no
@@ -60,11 +62,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-creds=/run/secrets/devbox-authentik.env
+creds=/run/secrets/devbox-keycloak.env
 direct=0
 if [ "${AUDIT_TUNNEL:-0}" != 1 ] && vps "docker exec -u 1000 $box test -r $creds"; then
   direct=1
-  echo "direct: the devbox's own Authentik identity ($creds)"
+  echo "direct: the devbox's own Keycloak identity ($creds)"
 fi
 
 rule=""
@@ -80,7 +82,7 @@ if [ "$direct" != 1 ]; then
 fi
 
 status=0
-vps "docker exec -u 1000 -e AUDIT_RESOLVER_RULE='$rule' -e AUTHENTIK_MACHINE_CREDENTIALS_FILE='$([ "$direct" = 1 ] && echo "$creds" || echo /nonexistent)' -e AUDIT_TARGET_NAME='${AUDIT_TARGET_NAME:-calls-20250703043408.xml}' -e CASE_MODE='${CASE_MODE:-REAL}' -e CASE_EDIT_RAW='${CASE_EDIT_RAW:-}' -e CASE_EDIT_PERSON='${CASE_EDIT_PERSON:-}' -e CASE_EDIT_KIND='${CASE_EDIT_KIND:-}' -e CASE_EDIT_STATUS='${CASE_EDIT_STATUS:-}' -e CASE_EDIT_BASIS='${CASE_EDIT_BASIS:-}' -e CASE_EDIT_REASON='${CASE_EDIT_REASON:-}' $box node $work/$script $work/out" || status=$?
+vps "docker exec -u 1000 -e AUDIT_RESOLVER_RULE='$rule' -e MACHINE_CREDENTIALS_FILE='$([ "$direct" = 1 ] && echo "$creds" || echo /nonexistent)' -e AUDIT_TARGET_NAME='${AUDIT_TARGET_NAME:-calls-20250703043408.xml}' -e CASE_MODE='${CASE_MODE:-REAL}' -e CASE_EDIT_RAW='${CASE_EDIT_RAW:-}' -e CASE_EDIT_PERSON='${CASE_EDIT_PERSON:-}' -e CASE_EDIT_KIND='${CASE_EDIT_KIND:-}' -e CASE_EDIT_STATUS='${CASE_EDIT_STATUS:-}' -e CASE_EDIT_BASIS='${CASE_EDIT_BASIS:-}' -e CASE_EDIT_REASON='${CASE_EDIT_REASON:-}' $box node $work/$script $work/out" || status=$?
 mkdir -p "$out"
 vps "docker exec -u 1000 $box tar -c -C $work/out ." | tar -x --force-local -C "$out"
 ls -1 "$out"

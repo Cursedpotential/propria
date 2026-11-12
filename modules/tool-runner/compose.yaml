@@ -5,12 +5,14 @@ services:
     restart: unless-stopped
     environment:
       PUBLIC_URL: https://mcp.mitechconsult.com/runner
-      OAUTH_ISSUER: https://auth.int.mitechconsult.com/application/o/propria-gateway/
+      # Keycloak realm (Authentik removed 2026-11-12). Client: the carried-over Propria MCP Gateway client.
+      OAUTH_ISSUER: https://id.int.mitechconsult.com/realms/propria
       OAUTH_CLIENT_ID: ${OAUTH_CLIENT_ID:?}
       OAUTH_CLIENT_SECRET: ${OAUTH_CLIENT_SECRET:?}
-      OAUTH_BRIDGE_ENABLED: 'true'
-      OAUTH_BRIDGE_SIGNING_KEY: ${OAUTH_BRIDGE_SIGNING_KEY:?}
-      OAUTH_BRIDGE_ENCRYPTION_KEY: ${OAUTH_BRIDGE_ENCRYPTION_KEY:?}
+      # Bridge off (Keycloak cutover 2026-11-12): /oauth/* is not routed; ContextForge serves MCP with Keycloak.
+      OAUTH_BRIDGE_ENABLED: 'false'
+      OAUTH_BRIDGE_SIGNING_KEY: ${OAUTH_BRIDGE_SIGNING_KEY:-}
+      OAUTH_BRIDGE_ENCRYPTION_KEY: ${OAUTH_BRIDGE_ENCRYPTION_KEY:-}
       OAUTH_BRIDGE_STATE_DIR: /data/oauth
       # Native MCP stays on ContextForge; this service supplies OAuth only.
       # Byline: Codex · GPT-6 · 2026-11-05.

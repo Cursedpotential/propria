@@ -1,6 +1,7 @@
 """Keycloak at the Workbench boundary: oauth2-proxy forward-auth headers and service-account Bearer tokens.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak replaces Authentik; owner 2026-11-09, cutover 2026-11-11)
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (Authentik Bearer path removed)
 
 The JWKS fetch is patched with a locally generated key so signatures are real; everything else (PyJWT checks,
 the middleware, the header families) runs unmodified. The live proof against the deployed Keycloak realm and the
@@ -26,7 +27,6 @@ KC_ISSUER = "https://id.example.com/realms/propria"
 KC_AUDIENCE = "propria-platform-api"
 KC_JWKS = "http://keycloak.example:9076/realms/propria/protocol/openid-connect/certs"
 AGENT = "propria-agents"
-AK_ISSUER = "https://authentik.example.ts.net/application/o/workbench-api/"
 SERVE_PEER = "100.72.169.40"
 TRAEFIK_PEER = "10.201.8.1"
 KID = "kc-kid"
@@ -70,7 +70,6 @@ def _client(
     *,
     family: str = "oauth2-proxy",
     keycloak: bool = True,
-    authentik: bool = False,
     tailnet_bypass: bool = False,
 ) -> TestClient:
     configured = Settings(_env_file=None)
@@ -83,10 +82,6 @@ def _client(
         "keycloak_jwt_jwks_url": KC_JWKS,
         "keycloak_jwt_audience": KC_AUDIENCE,
         "keycloak_jwt_allowed_clients": AGENT,
-        "machine_jwt_issuers": AK_ISSUER if authentik else "",
-        "machine_jwt_audience": "propria-workbench-api",
-        "machine_jwt_jwks_url": "http://authentik-server:9000/application/o/workbench-api/jwks/",
-        "machine_jwt_allowed_groups": "propria-machines",
     }
     for name, value in values.items():
         object.__setattr__(configured, name, value)
@@ -232,33 +227,7 @@ def test_keycloak_token_from_untrusted_peer_is_not_accepted() -> None:
 
 
 def test_keycloak_path_off_when_unconfigured() -> None:
-    # With both Bearer paths off, the Bearer is ignored and forward-auth headers decide.
+    # With the Bearer path off, the Bearer is ignored and forward-auth headers decide.
     response = _client(TRAEFIK_PEER, keycloak=False).get("/principal", headers={**OAUTH2_HEADERS, **_bearer(_token())})
     assert response.status_code == 200
     assert response.json()["subject_uid"].startswith("keycloak:0d1f5c3a")
-
-
-def test_keycloak_token_with_only_authentik_enabled_is_refused() -> None:
-    response = _client(SERVE_PEER, keycloak=False, authentik=True).get("/principal", headers=_bearer(_token()))
-    assert response.status_code == 401
-
-
-def test_authentik_issuer_still_routes_to_authentik_verifier() -> None:
-    now = int(time.time())
-    token = jwt.encode(
-        {
-            "iss": AK_ISSUER,
-            "aud": "propria-workbench-api",
-            "sub": "hashed-1",
-            "iat": now,
-            "exp": now + 300,
-            "preferred_username": "devbox",
-            "groups": ["propria-machines"],
-        },
-        _KEY,
-        algorithm="RS256",
-        headers={"kid": KID},
-    )
-    response = _client(SERVE_PEER, authentik=True).get("/principal", headers=_bearer(token))
-    assert response.status_code == 200
-    assert response.json() == {"principal": "authentik-sa:devbox", "subject_uid": "authentik-sa:hashed-1"}

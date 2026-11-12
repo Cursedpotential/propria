@@ -136,14 +136,14 @@ class Settings(BaseSettings):
     # Workbench-owned state in this data-volume file (2026-09-22). ---
     source_unit_marks_path: str = "/data/sources/unit-marks.json"
 
-    # --- Authentication: Traefik+Authentik trusted-proxy ingress ---
+    # --- Authentication: Traefik forward-auth (oauth2-proxy/Keycloak) trusted-proxy ingress ---
     # Comma-separated CIDRs of trusted proxies (e.g., Traefik). Empty/fail-closed.
     # Only socket peers inside these CIDRs are accepted for protected routes.
     # Invalid/empty config denies all protected traffic — no silent trust.
     trusted_auth_proxy_cidrs: str = ""
     # Explicit testing feature flag. When enabled, a request forwarded by the
     # trusted Traefik peer may authenticate from a configured Tailscale CIDR
-    # without Authentik. The flag is off by default in application code.
+    # without the forward-auth login. The flag is off by default in application code.
     tailnet_auth_bypass_enabled: bool = False
     tailnet_auth_bypass_cidrs: str = "100.64.0.0/10"
     # Exact local proxy addresses used by Tailscale Serve's direct loopback
@@ -152,14 +152,7 @@ class Settings(BaseSettings):
     # Explicit Serve app-capability grant for tagged devices. Empty disables
     # device access. Never trust this header outside the exact Serve peer.
     tailscale_device_capability: str = ""
-    # Machine clients (DF-30): Authentik service accounts present an access
-    # token as `Authorization: Bearer <JWT>` on the Serve or Traefik door. All
-    # four must be set or the JWT path is off. Issuers are exact, comma-separated
-    # (Authentik derives `iss` from the host the token was requested through).
-    machine_jwt_issuers: str = ""
-    machine_jwt_audience: str = ""
-    machine_jwt_jwks_url: str = ""
-    machine_jwt_allowed_groups: str = ""
+    # Machine clients and agents (DF-30): Keycloak service-account Bearer tokens on the Serve or Traefik door.
     # Keycloak cutover: header family authentik|oauth2-proxy (one honoured); SA Bearer needs all four, azp allowlist
     trusted_proxy_identity: str = "authentik"
     keycloak_jwt_issuer: str = ""

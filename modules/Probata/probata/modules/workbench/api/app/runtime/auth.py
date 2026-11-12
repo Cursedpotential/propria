@@ -5,6 +5,7 @@ Byline: Codex · GPT-5 · 2026-08-29 (passwordless direct-tailnet owner access)
 Byline: Codex · GPT-5 · 2026-08-29 (strict trusted-proxy + Authentik identity headers)
 Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: Authentik service-account Bearer JWTs for machine clients)
 Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak cutover: oauth2-proxy headers, Keycloak service-account tokens)
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (Authentik Bearer path removed with Authentik)
 """
 
 from __future__ import annotations
@@ -16,13 +17,7 @@ from email.header import decode_header
 from collections.abc import Awaitable, Callable
 
 from app.config import settings
-from app.runtime.machine_jwt import (
-    keycloak_jwt_enabled,
-    machine_jwt_enabled,
-    token_issuer,
-    verify_keycloak_token,
-    verify_machine_token,
-)
+from app.runtime.machine_jwt import keycloak_jwt_enabled, verify_keycloak_token
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 
@@ -131,9 +126,7 @@ async def authentication_middleware(
     1. /health is the only public exception.
     1a. On the Serve or Traefik door, a verified Keycloak service-account Bearer
         token (allowlisted ``azp``, Workbench audience) admits
-        ``keycloak-sa:<client_id>`` with subject ``keycloak-sa:<sub>``; a
-        verified Authentik Bearer JWT from an allowlisted group admits
-        ``authentik-sa:<username>``.
+        ``keycloak-sa:<client_id>`` with subject ``keycloak-sa:<sub>``.
     2. Every other request must have socket peer inside explicitly configured
        trusted proxy CIDRs (fail-closed on empty/invalid config).
     3. Only after trusted peer verification, require the forward-auth identity
@@ -150,33 +143,21 @@ async def authentication_middleware(
 
     client_ip = _client_ip(request)
 
-    # Machine clients: a Keycloak service account's access token (agents), or
-    # an Authentik service account's (DF-30, until Authentik is removed).
-    # Accepted on either door, independent of the tailnet bypass flag, and
-    # verified cryptographically. The unverified `iss` only picks the verifier.
-    # A Bearer that fails verification is refused outright rather than falling
-    # through to a weaker identity path.
+    # Machine clients (the devbox, agents): a Keycloak service account's access
+    # token. Accepted on either door, independent of the tailnet bypass flag,
+    # and verified cryptographically. A Bearer that fails verification is
+    # refused outright rather than falling through to a weaker identity path.
     bearer = _bearer_token(request.headers.get(_AUTHORIZATION_HEADER))
-    keycloak_on = keycloak_jwt_enabled(settings)
-    authentik_on = machine_jwt_enabled(settings)
-    if bearer and (keycloak_on or authentik_on) and _on_machine_door(client_ip):
-        if keycloak_on and token_issuer(bearer) == settings.keycloak_jwt_issuer.strip():
-            machine = await verify_keycloak_token(bearer, settings)
-            prefix = "keycloak-sa"
-        elif authentik_on:
-            machine = await verify_machine_token(bearer, settings)
-            prefix = "authentik-sa"
-        else:
-            machine = None
-            prefix = ""
+    if bearer and keycloak_jwt_enabled(settings) and _on_machine_door(client_ip):
+        machine = await verify_keycloak_token(bearer, settings)
         if machine is None:
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid machine token"},
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        request.state.principal = f"{prefix}:{machine.username}"
-        request.state.subject_uid = f"{prefix}:{machine.subject}"
+        request.state.principal = f"keycloak-sa:{machine.username}"
+        request.state.subject_uid = f"keycloak-sa:{machine.subject}"
         return await call_next(request)
 
     # Tailscale Serve terminates the private svc:workbench HTTPS endpoint and

@@ -29,8 +29,10 @@ ROOT = Path(__file__).parent
 PUBLIC_URL = os.getenv('PUBLIC_URL', 'http://127.0.0.1:8790/runner').rstrip('/')
 PREFIX = urlsplit(PUBLIC_URL).path.rstrip('/')
 ORIGIN = f'{urlsplit(PUBLIC_URL).scheme}://{urlsplit(PUBLIC_URL).netloc}'
-ISSUER = os.getenv('OAUTH_ISSUER', 'https://auth.int.mitechconsult.com/application/o/propria-gateway/').rstrip('/')
-AUTH_BASE = ISSUER.split('/application/o/')[0]
+# Keycloak realm (Authentik removed 2026-11-12, owner "kill authentik"). Endpoints come from OIDC discovery.
+# Byline: Claude Code · Opus 5.5 · 2026-11-12
+ISSUER = os.getenv('OAUTH_ISSUER', 'https://id.int.mitechconsult.com/realms/propria').rstrip('/')
+_OIDC = {}
 CLIENT_ID = os.getenv('OAUTH_CLIENT_ID', '')
 CLIENT_SECRET = os.getenv('OAUTH_CLIENT_SECRET', '')
 MCP_URL = os.getenv('MCP_URL', 'https://mcp.mitechconsult.com/servers/320572d2bdd440f3ac61c8b64418d7b3/mcp')
@@ -66,10 +68,25 @@ def check_csrf(request, value):
         raise HTTPException(403, 'This request did not come from your runner session.')
 
 
+async def oidc_endpoint(name):
+    """Return one endpoint from the issuer's OpenID discovery document (fetched once, then cached).
+
+    Inputs: a discovery key such as ``token_endpoint``. Output: its URL. Effects: one HTTP GET per process.
+    A failed discovery is a 503 naming the issuer, never a guessed URL.
+    """
+    if not _OIDC:
+        async with httpx.AsyncClient(timeout=15) as client:
+            found = await client.get(ISSUER + '/.well-known/openid-configuration')
+        if found.status_code != 200:
+            raise HTTPException(503, 'Sign-in provider discovery failed at ' + ISSUER)
+        _OIDC.update(found.json())
+    return _OIDC[name]
+
+
 async def token_request(data):
     """Exchange an OAuth code or refresh token server-side; never return secrets to UI."""
     async with httpx.AsyncClient(timeout=30) as client:
-        response = await client.post(AUTH_BASE + '/application/o/token/',
+        response = await client.post(await oidc_endpoint('token_endpoint'),
             data={**data, 'client_id': CLIENT_ID, 'client_secret': CLIENT_SECRET})
     if response.status_code != 200:
         raise HTTPException(401, 'Sign-in could not be completed. Please sign in again.')
@@ -187,7 +204,7 @@ def open_runner():
     """Open Propria's searchable tool runner to select a tool, fill inputs and run directly.
 
     Inputs: none. Outputs: the hosted runner URL. Effects: none; opening the URL uses
-    Authentik sign-in and the user's gateway permissions. Choose for manual execution
+    Keycloak sign-in and the user's gateway permissions. Choose for manual execution
     instead of asking the assistant to choose and run a tool.
     """
     return {'content': [{'type': 'text', 'text': f'Open the Propria tool runner: {PUBLIC_URL}/'}],
@@ -235,7 +252,7 @@ async def launcher_mcp(request):
 
 
 async def login(request):
-    """Start Authentik authorization-code login with state, browser binding and PKCE."""
+    """Start the Keycloak authorization-code login with state, browser binding and PKCE."""
     prune()
     if not CLIENT_ID or not CLIENT_SECRET:
         raise HTTPException(503, 'Runner sign-in has not been configured.')
@@ -244,7 +261,7 @@ async def login(request):
     state, binding, verifier = (secrets.token_urlsafe(32) for _ in range(3))
     LOGIN_STATES[state] = {'binding': binding, 'verifier': verifier, 'until': time.time() + 600}
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip('=')
-    url = AUTH_BASE + '/application/o/authorize/?' + urlencode({'client_id': CLIENT_ID,
+    url = await oidc_endpoint('authorization_endpoint') + '?' + urlencode({'client_id': CLIENT_ID,
         'redirect_uri': PUBLIC_URL + '/auth/callback', 'response_type': 'code',
         'scope': 'openid profile email offline_access', 'state': state,
         'code_challenge': challenge, 'code_challenge_method': 'S256'})
@@ -266,10 +283,10 @@ async def callback(request):
     tokens = await token_request({'grant_type': 'authorization_code', 'code': code,
         'redirect_uri': PUBLIC_URL + '/auth/callback', 'code_verifier': state['verifier']})
     async with httpx.AsyncClient(timeout=30) as client:
-        user = await client.get(AUTH_BASE + '/application/o/userinfo/',
+        user = await client.get(await oidc_endpoint('userinfo_endpoint'),
             headers={'Authorization': 'Bearer ' + tokens['access_token']})
     if user.status_code != 200:
-        raise HTTPException(401, 'Could not verify your identity with Authentik.')
+        raise HTTPException(401, 'Could not verify your identity with Keycloak.')
     identity = user.json()
     sid = secrets.token_urlsafe(48)
     SESSIONS.pop(request.cookies.get(COOKIE, ''), None)
@@ -408,7 +425,8 @@ import sys
 import domains
 domains.install(sys.modules[__name__])
 
-# One Authentik client serves automatic registration for each resource audience.
+# The OAuth bridge (Authentik-era automatic registration under /oauth/*) is off since the Keycloak cutover:
+# Keycloak registers MCP clients itself and ContextForge serves the MCP paths; /oauth/* is not routed here.
 OAUTH_BRIDGE = None
 if os.getenv('OAUTH_BRIDGE_ENABLED', '').lower() == 'true':
     from oauth_bridge import GatewayOAuth

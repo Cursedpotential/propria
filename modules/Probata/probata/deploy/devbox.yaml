@@ -15,8 +15,10 @@
 # host path after two failed relative/content: attempts under Coolify — see the dated comment
 # on the tailscale service's volumes: block for the full history).
 #
-# Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: the devbox's own Authentik machine identity,
-# service account `devbox`, mounted read-only from the host; owner option A 2026-09-28 04:22).
+# Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: the devbox's own machine identity, mounted read-only
+# from the host; owner option A 2026-09-28 04:22).
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (machine identity moved to Keycloak client `propria-workbench-api`;
+# Authentik removed, owner 2026-11-12 "kill authentik").
 # Byline: Claude Code · Opus 5.5 · 2026-10-02 (P-1 step 1 of the Kasm Workspaces brief, 2026-09-27-TODO.md #1:
 # xrdp off host port 3389 -> 13389, ttyd web terminal :7681 (P-3), Tailscale sidecar removed, reserved slot for
 # the Claude Code listener the legal desk will call).
@@ -28,9 +30,9 @@
 # HOST-PREP for the machine identity (DF-30), BEFORE deploying this revision — a missing host file
 # would be created by Docker as an empty directory:
 #   install -d -m 0700 /data/probata/secrets/devbox
-#   install -m 0440 -o root -g 1000 <values> /data/probata/secrets/devbox/authentik-machine.env
-# KEY=value lines: AUTHENTIK_TOKEN_URL, AUTHENTIK_CLIENT_ID, AUTHENTIK_USERNAME, AUTHENTIK_APP_PASSWORD.
-# The desktop copy with its provenance header is ~/.secrets/devbox-authentik.env. Never in git.
+#   install -m 0440 -o root -g 1000 <values> /data/probata/secrets/devbox/keycloak-machine.env
+# KEY=value lines: KEYCLOAK_TOKEN_URL, KEYCLOAK_CLIENT_ID, KEYCLOAK_CLIENT_SECRET (client-credentials grant).
+# The desktop copy is ~/.secrets/devbox-keycloak.env. Never in git.
 # HOST-PREP (once, before first deploy of this revision): seed BOTH mapped volumes —
 # /data/probata/volumes/devbox/home from the base image's /home/kasm-user, AND
 # /data/probata/volumes/devbox/linuxbrew from the built image's /home/linuxbrew (Homebrew is
@@ -79,9 +81,9 @@ services:
       KASM_SVC_UPLOADS: "1"
       KASM_SVC_DOWNLOADS: "1"
       TZ: America/Detroit
-      # Authentik service-account credentials for machine clients (DF-30); the file, not env,
-      # holds the app password. deploy/workbench-audit/audit.mjs reads it.
-      AUTHENTIK_MACHINE_CREDENTIALS_FILE: /run/secrets/devbox-authentik.env
+      # Keycloak client-credentials for machine clients (DF-30); the file, not env, holds the client
+      # secret. deploy/workbench-audit/*.mjs read it.
+      MACHINE_CREDENTIALS_FILE: /run/secrets/devbox-keycloak.env
       # START_PULSEAUDIO: "0"   # uncomment + redeploy ONLY if the root session loops on "Creating secure
                                  # connection" (Kasm docs: fix for root sessions that fail to start)
     volumes:
@@ -105,8 +107,8 @@ services:
       # the owner's desktop `the-platform-workspace` over SMB (host automount /mnt/desktop-share, tailnet, encrypted;
       # owner 2026-09-08 10:44-10:55). Read-write. Empty when the desktop is off — nothing here may depend on it at boot.
       - /mnt/desktop-share:/home/kasm-user/desktop:rslave
-      # The devbox's Authentik machine identity (DF-30). Absolute host path; see HOST-PREP above.
-      - /data/probata/secrets/devbox/authentik-machine.env:/run/secrets/devbox-authentik.env:ro
+      # The devbox's Keycloak machine identity (DF-30). Absolute host path; see HOST-PREP above.
+      - /data/probata/secrets/devbox/keycloak-machine.env:/run/secrets/devbox-keycloak.env:ro
       # kasm-user's xrdp password (XRDP_PASSWORD=...), for Kasm's Guacamole RDP workspace (2026-10-02). HOST-PREP: the file
       # must exist before a deploy (install -m 0440 -o root -g 1000), or Docker creates an empty directory in its place.
       - /data/probata/secrets/devbox/xrdp.env:/run/secrets/devbox-xrdp.env:ro

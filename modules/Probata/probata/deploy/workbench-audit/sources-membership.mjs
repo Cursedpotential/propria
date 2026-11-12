@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (machine identity: Keycloak client-credentials, Authentik removed)
 /** Verify Sources in the existing Linux devbox against real APIs. No desktop browser.
  * Inputs: SOURCES_DIST (optional built snapshot), WORKBENCH_URL, authorized ROOT/PATH,
  * private output directory. Outputs: private screenshots and an exact proof receipt.
@@ -18,7 +19,7 @@ const ROOT = process.env.SOURCES_ROOT || "vault-v1/Evidence";
 const PATH = process.env.SOURCES_PATH || "Call data/SMS Backup & Restore Data";
 const API = "/api/studio/api";
 const CHROME_BIN = process.env.CHROME_BIN || "/opt/google/chrome/chrome";
-const CREDENTIALS_FILE = process.env.AUTHENTIK_MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-authentik.env";
+const CREDENTIALS_FILE = process.env.MACHINE_CREDENTIALS_FILE || "/run/secrets/devbox-keycloak.env";
 const WAIT_MS = 45000, CDP_MS = 20000, READ_POST_MS = 35000, MAX_POST_BYTES = 32768;
 const RETRIEVAL_POSTS = new Set();
 const observed = [];
@@ -74,11 +75,11 @@ function readCredentials() {
     const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
     if (match) values[match[1]] = match[2];
   }
-  ensure(["AUTHENTIK_TOKEN_URL", "AUTHENTIK_CLIENT_ID", "AUTHENTIK_USERNAME", "AUTHENTIK_APP_PASSWORD"].every((key) => values[key]), "machine_credentials_incomplete");
+  ensure(["KEYCLOAK_TOKEN_URL", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET"].every((key) => values[key]), "machine_credentials_incomplete");
   return values;
 }
 
-/** Create the existing devbox Authentik token cache, scoped to this audit process.
+/** Create the existing devbox Keycloak token cache, scoped to this audit process.
  * Input: parsed credentials. Output: async token getter; effects: OAuth POST on cache expiry.
  * Pick for request interception; never expose the token through DOM, reports or console.
  */
@@ -90,10 +91,10 @@ function tokenGetter(credentials) {
     if (token && Date.now() < expiresAt - 60_000) return token;
     if (pending) return pending;
     pending = (async () => {
-      const response = await fetch(credentials.AUTHENTIK_TOKEN_URL, {
+      const response = await fetch(credentials.KEYCLOAK_TOKEN_URL, {
         method: "POST", signal: AbortSignal.timeout(CDP_MS),
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.AUTHENTIK_CLIENT_ID, username: credentials.AUTHENTIK_USERNAME, password: credentials.AUTHENTIK_APP_PASSWORD, scope: "openid profile" }),
+        body: new URLSearchParams({ grant_type: "client_credentials", client_id: credentials.KEYCLOAK_CLIENT_ID, client_secret: credentials.KEYCLOAK_CLIENT_SECRET }),
       });
       const body = await response.json().catch(() => ({}));
       ensure(response.ok && body.access_token, "machine_auth_failed");
