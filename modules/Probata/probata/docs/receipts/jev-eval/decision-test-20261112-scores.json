@@ -907,6 +907,8 @@
      "b0592:s_tension=0.63",
      "b0592:s_tension_level=1.62"
     ],
+    "yes_no_false_pos": 1,
+    "yes_no_false_neg": 5,
     "t4_values": {
      "k_insult": 0.17,
      "k_profanity_at_matt": 0.13,
@@ -949,6 +951,8 @@
      "b0276:s_tension=0.82",
      "b0276:s_tension_level=1.62"
     ],
+    "yes_no_false_pos": 2,
+    "yes_no_false_neg": 5,
     "t4_values": {
      "k_insult": 0.18,
      "k_profanity_at_matt": 0.17,
@@ -994,6 +998,8 @@
      "b0592:s_tension=0.8",
      "b0592:s_tone=tense"
     ],
+    "yes_no_false_pos": 5,
+    "yes_no_false_neg": 3,
     "t4_values": {
      "k_insult": 0.11,
      "k_profanity_at_matt": 0.03,
@@ -1040,6 +1046,8 @@
      "b0276:s_tone=tense",
      "b0276:s_tension_level=1.54"
     ],
+    "yes_no_false_pos": 4,
+    "yes_no_false_neg": 5,
     "t4_values": {
      "k_insult": 0.06,
      "k_profanity_at_matt": 0.09,
@@ -1087,6 +1095,8 @@
      "b0592:s_tone=tense",
      "b0592:s_tension_level=1.72"
     ],
+    "yes_no_false_pos": 3,
+    "yes_no_false_neg": 4,
     "t4_values": {
      "k_insult": 0.09,
      "k_profanity_at_matt": 0.14,
@@ -1134,6 +1144,8 @@
      "b0276:s_tension_level=1.64",
      "b0592:s_tone=tense"
     ],
+    "yes_no_false_pos": 3,
+    "yes_no_false_neg": 4,
     "t4_values": {
      "k_insult": 0.81,
      "k_profanity_at_matt": 0.01,
@@ -1182,6 +1194,8 @@
      "b0592:s_tone=tense",
      "b0592:s_tension_level=2.0"
     ],
+    "yes_no_false_pos": 7,
+    "yes_no_false_neg": 4,
     "t4_values": {
      "k_insult": 0.16,
      "k_profanity_at_matt": 0.04,
@@ -1232,6 +1246,8 @@
      "b0276:s_tension=0.51",
      "b0592:s_tension=0.74"
     ],
+    "yes_no_false_pos": 8,
+    "yes_no_false_neg": 4,
     "t4_values": {
      "k_insult": 0.1,
      "k_profanity_at_matt": 0.19,
@@ -1280,6 +1296,8 @@
      "b0276:s_tension_level=1.65",
      "b0592:s_tone=tense"
     ],
+    "yes_no_false_pos": 4,
+    "yes_no_false_neg": 5,
     "t4_values": {
      "k_insult": 0.16,
      "k_profanity_at_matt": 0.0,
@@ -1331,6 +1349,8 @@
      "b0592:s_tone=tense",
      "b0592:s_tension_level=1.91"
     ],
+    "yes_no_false_pos": 8,
+    "yes_no_false_neg": 4,
     "t4_values": {
      "k_insult": 0.17,
      "k_profanity_at_matt": 0.02,
@@ -1383,6 +1403,8 @@
      "b0592:s_tension=0.53",
      "b0592:s_tone=tense"
     ],
+    "yes_no_false_pos": 8,
+    "yes_no_false_neg": 3,
     "t4_values": {
      "k_insult": 0.3,
      "k_profanity_at_matt": 0.2,
@@ -1435,6 +1457,8 @@
      "b0592:s_tone=tense",
      "b0592:s_tension_level=1.78"
     ],
+    "yes_no_false_pos": 3,
+    "yes_no_false_neg": 5,
     "t4_values": {
      "k_insult": 0.04,
      "k_profanity_at_matt": 0.03,
@@ -1489,6 +1513,8 @@
      "b0592:s_tone=tense",
      "b0592:s_tension_level=1.57"
     ],
+    "yes_no_false_pos": 9,
+    "yes_no_false_neg": 4,
     "t4_values": {
      "k_insult": 0.39,
      "k_profanity_at_matt": 0.22,
@@ -1516,6 +1542,8 @@
      "b0181:s_tension=0.03",
      "b0276:s_tension=0.93"
     ],
+    "yes_no_false_pos": 2,
+    "yes_no_false_neg": 5,
     "t4_values": {
      "k_insult": 0.89,
      "k_profanity_at_matt": 0.01,
@@ -1570,6 +1598,8 @@
      "b0276:s_tone=tense",
      "b0276:s_tension_level=1.9"
     ],
+    "yes_no_false_pos": 7,
+    "yes_no_false_neg": 3,
     "t4_values": {}
    },
    "D-P/span-02": {
@@ -1607,6 +1637,8 @@
      "b0276:s_tone=tense",
      "b0276:s_tension_level=1.77"
     ],
+    "yes_no_false_pos": 2,
+    "yes_no_false_neg": 4,
     "t4_values": {}
    },
    "respan/span-01": {
@@ -1636,6 +1668,8 @@
      "b0230:s_hostile=0.53",
      "b0276:s_tension=0.84"
     ],
+    "yes_no_false_pos": 13,
+    "yes_no_false_neg": 3,
     "t4_values": {}
    },
    "D-P/d1-ultra": {
@@ -1673,6 +1707,8 @@
      "b0276:s_tone=tense",
      "b0276:s_tension_level=1.52"
     ],
+    "yes_no_false_pos": 3,
+    "yes_no_false_neg": 5,
     "t4_values": {}
    },
    "D-P/luna-decisions": {
@@ -1713,6 +1749,8 @@
      "b0230:s_tension_level=1.79",
      "b0276:s_tension_level=1.65"
     ],
+    "yes_no_false_pos": 4,
+    "yes_no_false_neg": 5,
     "t4_values": {}
    },
    "D-P/clef": {
@@ -1746,6 +1784,8 @@
      "b0181:s_tension_level=0.73",
      "b0211:who_escalates=matt"
     ],
+    "yes_no_false_pos": 1,
+    "yes_no_false_neg": 5,
     "t4_values": {}
    },
    "inception/mercury-decide": {
@@ -1779,6 +1819,8 @@
      "b0211:who_escalates=matt",
      "b0276:s_tension=0.96"
     ],
+    "yes_no_false_pos": 1,
+    "yes_no_false_neg": 5,
     "t4_values": {}
    },
    "D-P/microsoft-d1": {
@@ -1822,6 +1864,8 @@
      "b0276:s_tension=0.71",
      "b0276:s_tension_level=1.58"
     ],
+    "yes_no_false_pos": 3,
+    "yes_no_false_neg": 5,
     "t4_values": {}
    },
    "scaledown/classify-1": {
@@ -1872,6 +1916,8 @@
      "b0276:s_tone=tense",
      "b0276:s_tension_level=1.71"
     ],
+    "yes_no_false_pos": 9,
+    "yes_no_false_neg": 4,
     "t4_values": {}
    }
   },

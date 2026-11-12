@@ -161,6 +161,8 @@ def score_gate(rows: list, alias=lambda m: m) -> dict:
                 continue
             agg[m][src + "_n"] += 1
             agg[m][src + "_ok"] += ok
+            if not ok and q in exp.get("noul", {}):  # yes/no checks only: model yes vs reference no, and the reverse
+                agg[m]["noul_fp" if val >= 0.5 else "noul_fn"] += 1
             if src == "owner" and not ok:
                 wrong[m].append(
                     f"{r['case'].replace('c2024-', '')}:{q}={round(val, 2) if isinstance(val, float) else val}"
@@ -178,6 +180,8 @@ def score_gate(rows: list, alias=lambda m: m) -> dict:
                 **pct(lat[m]),
                 "usd_per_1000": round(1000 * cost[m] / max(1, len(lat[m])), 4),
                 "owner_misses": wrong[m],
+                "yes_no_false_pos": a["noul_fp"],
+                "yes_no_false_neg": a["noul_fn"],
                 "t4_values": trap_vals[m],
             }
         )
