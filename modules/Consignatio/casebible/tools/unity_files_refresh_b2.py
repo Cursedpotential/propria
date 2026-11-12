@@ -4,7 +4,7 @@ Owner 2026-11-12 11:24 EST: "get b2 index and catalog asap. its supposed to powe
 
 Inputs: none (lists b2:salem-data with the host's rclone remote `b2:`; reads the current table from its Delta location).
 Output: a new version of the Delta table at s3://salem-data/propria/unity/files (registered in Unity as
-  casevault.index.files), with every B2 row replaced by the live listing and the R2 rows kept unchanged.
+  casevault.index.files), with every B2 row replaced by the live listing and every other provider's rows (r2, local, gdrive, onedrive) kept unchanged.
 Side effects: one Delta overwrite commit. The table has exactly one writer (B2 refuses Delta's conditional PUT; two writers
   lose commits), so this must not run concurrently with any other writer of that table.
 Columns follow the 2026-11-10 load: file_id = sha256("b2:salem-data/<key>"), current_location = "b2:salem-data/<key>",
@@ -61,9 +61,10 @@ def main():
     opts = storage_options()
     old = DeltaTable(TABLE, storage_options=opts)
     prev = old.to_pyarrow_table(columns=["provider", "key", "original_location"]).to_pylist()
-    r2 = old.to_pyarrow_table(filters=[("provider", "=", "r2")])
+    # Every non-B2 provider (r2, and local/gdrive/onedrive once loaded) is kept exactly as it is.
+    others = old.to_pyarrow_table(filters=[("provider", "!=", "b2")])
     orig = {r["key"]: r["original_location"] for r in prev if r["provider"] == "b2"}
-    print(f"previous table: version {old.version()}, b2 rows {len(orig)}, r2 rows {r2.num_rows}", flush=True)
+    print(f"previous table: version {old.version()}, b2 rows {len(orig)}, other-provider rows {others.num_rows}", flush=True)
 
     now = datetime.now(timezone.utc).isoformat(sep=" ")
     rows, carried = [], 0
@@ -94,7 +95,7 @@ def main():
     if dry:
         print("dry run: nothing written")
         return
-    merged = pa.concat_tables([b2, r2.select(SCHEMA.names).cast(SCHEMA)])
+    merged = pa.concat_tables([b2, others.select(SCHEMA.names).cast(SCHEMA)])
     write_deltalake(TABLE, merged, mode="overwrite", schema_mode="overwrite", storage_options=opts)
     new = DeltaTable(TABLE, storage_options=opts)
     n = new.to_pyarrow_table(columns=["provider"]).group_by("provider").aggregate([("provider", "count")]).to_pylist()
