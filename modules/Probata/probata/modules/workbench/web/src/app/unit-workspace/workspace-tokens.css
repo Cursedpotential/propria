@@ -52,14 +52,14 @@
   --pw-space-20: 20px;
   --pw-space-24: 24px;
   --pw-space-32: 32px;
-  --pw-layout-sidebar: 182px;
+  --pw-layout-sidebar: 164px;
   --pw-layout-topbar: 54px;
   --pw-layout-main-inset: 22px;
   --pw-layout-card-gap: 14px;
   --pw-layout-card-inset: 20px;
   --pw-layout-control-height: 36px;
   --pw-layout-compact-control-height: 28px;
-  --pw-layout-navigation-height: 47px;
+  --pw-layout-navigation-height: 32px; /* 47px until 2026-11-12: owner asked for a smaller, tighter menu */
   --pw-layout-min-hit-target: 24px;
   --pw-layout-overview-row-source-min: 310px;
   --pw-layout-overview-row-reader-min: 256px;

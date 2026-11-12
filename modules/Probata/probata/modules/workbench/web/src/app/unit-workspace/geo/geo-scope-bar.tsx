@@ -115,6 +115,8 @@ function MonthStrip({ monthly, first, last, applied, onPick }: { monthly: GeoMon
   </div>;
 }
 
+/** A count with its noun, singular for one ("1 overnight", "1,445 late nights"). */
+const count = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 /** The cleared filters (dates and series bucket kept). */
 const NO_FILTERS: Partial<ScopeState> = { hourFrom: null, hourTo: null, weekdays: [], locKeys: [], near: null, home: "any", types: [], minMin: null, maxMin: null, overnightOnly: false, lateOnly: false, night: "" };
 
@@ -222,7 +224,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
     </div>}
     <div className="pw-geo-row pw-geo-applied">
       {pills.map(([text, undo]) => <span className="pw-geo-pill" key={text}><span>{text}</span><button type="button" aria-label={`Remove filter: ${text}`} onClick={() => set(undo)}>×</button></span>)}
-      <span className="pw-geo-muted" role="status">{fetching ? "Reading…" : c ? `${c.total_visits.toLocaleString()} visits · ${c.places.toLocaleString()} places · ${c.days_with_visits.toLocaleString()} days · ${c.total_time_hm.replace(/^\d+/, n => Number(n).toLocaleString())} · ${c.overnights} overnights · ${c.late_nights} late nights${c.truncated ? " · first 2,000 listed" : ""}` : ""}</span>
+      <span className="pw-geo-muted" role="status">{fetching ? "Reading…" : c ? `${count(c.total_visits, "visit")} · ${count(c.places, "place")} · ${count(c.days_with_visits, "day")} · ${c.total_time_hm.replace(/^\d+/, n => Number(n).toLocaleString())} · ${count(c.overnights, "overnight")} · ${count(c.late_nights, "late night")}${c.truncated ? " · first 2,000 listed" : ""}` : ""}</span>
     </div>
     {monthly ? <MonthStrip monthly={monthly} first={firstDay} last={lastDay} applied={applied}
       onPick={m => { const s = `${m}-01`; set({ start: clampS(s), end: clampE(periodEnd(s, "month")), bucket: "day" }); }} /> : null}

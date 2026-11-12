@@ -224,10 +224,10 @@ export function GeoModule() {
         onChange={e => set({ source: e.target.value, scope: null, scopeB: null, selection: null, follow: null })}>
         {(sources.data ?? []).map(x => <option key={x.sha256} value={x.sha256}>{x.subject ?? "Unknown person"} · {x.file_names[0] ?? x.sha256.slice(0, 8)} · {(x.first_start ?? "").slice(0, 10)} – {(x.last_end ?? "").slice(0, 10)}</option>)}
       </select>
-    </header>
     <dl className="pw-geo-tiles" aria-label="Record totals" title={`${s.first_et.slice(0, 10)} – ${s.last_et.slice(0, 10)} · ${s.visit_method}`}>
       {tiles.filter(t => t[2] !== undefined).map(([label, color, n]) => <div key={label} className="pw-geo-tile"><dt>{color ? <i className="pw-geo-dot" style={{ background: color }} /> : null}{label}</dt><dd>{(n ?? 0).toLocaleString()}</dd></div>)}
     </dl>
+    </header>
     <GeoScopeBar scope={scopeA} onChange={next => set({ scope: next })} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []}
       counts={a} fetching={queryA.isFetching} monthly={monthly.data}
       compare={<button type="button" className="pw-geo-btn" aria-pressed={!!scopeB} onClick={() => set({ scopeB: scopeB ? null : scopeA })}>Compare</button>} />
