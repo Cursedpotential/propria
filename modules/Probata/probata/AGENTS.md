@@ -11,11 +11,8 @@
 > `AGENTS.md` files below override this one for their subtree; read the nested map
 > before editing inside that directory.
 
-Repository-local memory follows the same path hierarchy: after reading applicable
-`AGENTS.md` files, read `AGENT_MEMORY.md` root-to-leaf and then an exact target's
-`.agent-memory/<filename>.md` when present. `AGENT_MEMORY.md` is a sourced context router,
-never authority over current canon, ADRs, decisions, or verified handoffs. Format and
-precedence: the front matter of `AGENT_MEMORY.md` (a separate agent-memory README was never written; corrected 2026-10-31).
+Folder notes live in each folder's `AGENTS.md` (section "Notes (from AGENT_MEMORY.md, 2026-11-12)"; the old `AGENT_MEMORY.md` files were folded in and moved under `to_be_deleted/agent-memory-20261112/`). After reading applicable `AGENTS.md` files, read an exact target's
+`.agent-memory/<filename>.md` when present. Notes are never authority over current canon, ADRs, decisions, or verified handoffs.
 
 ## Current intake authority: context first, no gate (owner, 2026-10-08)
 
@@ -322,7 +319,7 @@ artifacts. Configured in `server/observability/pytest_reporter.py`; recorded in
   cite it in product architecture or plans.
 - **Git:** sessions with real shell access run git directly. Desktop Commander
   is only for sandboxed Local-Agent-Mode sessions that cannot unlink `.git`
-  locks or push (see `AGENT_MEMORY.md`).
+  locks or push (see the Notes section at the end of this file).
 
 ## Agent Topology and model calls
 
@@ -475,6 +472,6 @@ implementation plans, TODOs, handoffs, or product-status reporting.
 - Worktrees: `E:/AI_Workspace/Projects/Propria/_worktrees/` (Codex-managed exception: `C:/Users/matts/.codex/worktrees/`). Consignatio is the sibling module `modules/Consignatio/`; its own `AGENTS.md` is its authority.
 - Geo lane (D-121, 2026-08-31): stay_point, gps_track, geocode_*, home_base, waypoint_device_split, vehicle, geofence and geocode_audit are real, owner-ruled tables. The one-file restore is `sql/parked/geo_lane_parked_20260831.sql`; do not recreate them ad hoc. Check the current Vestigia/SurrealDB geo placement in `docs/OWNER-RULES.md` before treating the lane as parked.
 - Git: sessions with real shell access run git directly (owner correction 2026-09-01); Desktop Commander for git applied only to sandboxed Local-Agent-Mode sessions.
-- Folder notes live in each folder's `AGENTS.md`. Format and precedence: `docs/agent-memory/README.md`.
+- Folder notes live in each folder's `AGENTS.md`.
 
 _Byline: Claude Code · Sonnet · 2026-11-12_

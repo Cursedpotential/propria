@@ -237,7 +237,7 @@ Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipe
 5. Never reset, clean, stash, overwrite, or hard-delete concurrent work. Quarantine files under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
 6. Create Propria-owned worktrees under `E:\AI_Workspace\Projects\Propria\_worktrees\` (machine-local, ignored). Move an existing linked worktree only with `git worktree move`, after its owner is paused and its branch, dirty state, `.git` pointer, common directory and representative hashes are captured.
 
-- `AGENT_MEMORY.md`: progressive routing. `docs/monorepo-migration-manifest.json` and the routing table below record the shared root boundary. Dated pre-import boundary maps are historical evidence.
+- Folder notes live in each folder's `AGENTS.md` (the per-folder `AGENT_MEMORY.md` files were folded in on 2026-11-12). `docs/monorepo-migration-manifest.json` and the routing table below record the shared root boundary. Dated pre-import boundary maps are historical evidence.
 
 ### Routing: the monorepo is one repository (2026-09-26)
 
@@ -342,7 +342,6 @@ Every brief carries these, or the agent cannot comply:
 | Doc | Purpose |
 |---|---|
 | [README.md](README.md) | Repository overview |
-| [AGENT_MEMORY.md](AGENT_MEMORY.md) | Progressive routing |
 | [SYSTEM-BOUNDARIES.md](SYSTEM-BOUNDARIES.md) | CCC / Intake / Docstore boundaries, indexing eligibility, duplicate provenance |
 | [Workbench frontend instructions](modules/Probata/probata/modules/workbench/web/AGENTS.md#active-workbench-design-authority) | Current Workbench redesign references and visual acceptance |
 | [SURFACE-DESIGN-CONTRACT.md](SURFACE-DESIGN-CONTRACT.md) | Shared surface history and guidance for its other consumers |

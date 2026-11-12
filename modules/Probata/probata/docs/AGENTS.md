@@ -11,4 +11,3 @@ _Byline: Claude Code · Sonnet · 2026-11-12_
 - Keep historical corrections visible and dated; never silently rewrite history into apparent contemporaneous truth.
 - Complex architecture reports should include a viewable HTML or diagram when it helps; Markdown remains the durable source.
 - Do not treat a stale handoff instruction as current when its header or a later note supersedes it. Do not copy canon into notes; link to the controlling section or decision ID. Do not claim live completion from local or static checks.
-- Format: `docs/agent-memory/README.md`.

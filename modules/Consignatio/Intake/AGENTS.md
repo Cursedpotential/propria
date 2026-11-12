@@ -10,7 +10,7 @@ Recreate the context database, Intake, processing, UI and tools as a fresh integ
 
 See [CCC / Intake / Docstore boundaries](../../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
 
-Inherits `../AGENTS.md`. Read `AGENT_MEMORY.md` for task-specific context.
+Inherits `../AGENTS.md`. Task-specific context is in the notes at the end of this file.
 
 The organizing workflow is find → group → compare → decide → move, with a
 selection-aware agent beside the human. Index readable unique content before

@@ -64,6 +64,6 @@ Private source backup is not a backup of the owner's evidence corpus or credenti
   as part of Git publication. Prior scoped test results remain in the Intake handoff.
 
 The September 11 handoff is historical. Current application routing starts at
-`AGENTS.md` and `AGENT_MEMORY.md`, then the selected Intake lane.
+`AGENTS.md` (including its notes section), then the selected Intake lane.
 
 _Routing reconciliation: ChatGPT · GPT-6 Astra · 2026-10-17._

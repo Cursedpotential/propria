@@ -10,7 +10,7 @@ Tracked root-level directories: `modules/` (16,331 files), `docs/` (530), `scrip
 
 | Path | Purpose | Evidence |
 |---|---|---|
-| `AGENTS.md`, `AGENT_MEMORY.md`, `SYSTEM-BOUNDARIES.md`, `SURFACE-DESIGN-CONTRACT.md` | Governance and routing (hand-owned) | `AGENTS.md` |
+| `AGENTS.md`, `SYSTEM-BOUNDARIES.md`, `SURFACE-DESIGN-CONTRACT.md` | Governance and routing (hand-owned) | `AGENTS.md` |
 | `modules/Probata/probata/` (12,432 files) | Evidence/ingestion platform: Go engine, Python server, Workbench, SQL, deploy | `modules/Probata/probata/AGENTS.md` |
 | `modules/Consignatio/Intake/` (1,573) | Intake: CocoIndex backend + Tauri/React client + xplorer fork | `modules/Consignatio/AGENTS.md` |
 | `modules/Consignatio/casebible/` (478), `docs/` (260) | Case Bible catalog tooling (Python), module docs (the repair-tool-kit research moved to `modules/Probata/probata/docs/reference/repair/` on 2026-11-12) | `git ls-files modules/Consignatio` |

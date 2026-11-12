@@ -43,7 +43,7 @@ moving source bytes or resuming stopped processing.
 
 ## Load order and execution
 
-Read `AGENT_MEMORY.md` next; it routes to the specific application or legacy lane.
+See the notes at the end of this file; they route to the specific application or legacy lane.
 Load applicable installed skills before implementation, especially user-named
 skills. If unavailable, identify that limitation rather than pretending to use them.
 Use the current request as the scope: diagnosis is read-only; authorized builds

@@ -11,8 +11,7 @@ Propria/
 ├── docs/             cross-product decisions, handoffs and receipts
 ├── scripts/          shared source
 ├── plugins/          application integration source
-├── AGENTS.md         current repository and agent contract
-└── AGENT_MEMORY.md   progressive context router
+└── AGENTS.md         current repository and agent contract (folder notes live in each folder's AGENTS.md)
 ```
 
 Read the [product and architecture reference](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md) for what the app is and its implemented features.
