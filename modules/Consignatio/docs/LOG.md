@@ -3956,3 +3956,22 @@ _Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12. Answers from Matt 
   - `E:/AI_Workspace/Projects/propria-plugins-superindex-20261026` is a full clone of propria-plugins from the Superindex work, with two worktrees; nothing in it is unpushed.
   - About 20 untracked scratch files and a 628 KB canary tarball exist only there. Removal awaits Matt.
 - **Server cleanup queued next** in `URGENT-TODO.md` (Matt 12:57).
+
+## 2026-11-12 (late afternoon) — Vestigia archived, owner statements log, hook moved
+
+_Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12._
+
+- **Vestigia's old app is dead (Matt 15:32).**
+  - Archived: tag `archive/vestigia-app-20261112` (on GitHub), and 97 files moved to `modules/vestigia-geodata_processor/to_be_deleted/vestigia-app-20261112/` (`9e11cebaa`): the Next.js UI, `Documentation/`, reports and visit-locations.
+  - The geo app is the Workbench Geo Data card. `modules/vestigia-geodata_processor/README.md` routes it: UI, `/api/geo`, `surreal-analysis` `analysis/geo` and `geo2`, schema, loaders and design docs (`2677bc14b`). Root `AGENTS.md` has one Geo Data row.
+  - The SurrealDB schema, loaders and docs still sit under `vestigia/`, to move in the flatten together with archiving the ~25 PostgreSQL-era files (Matt 15:46: "ok").
+  - The 2026-11-10 "geo belongs to Vestigia's Next.js app" directive is superseded.
+- **Owner statements log (Matt 15:32: "yes"):** `docs/OWNER-STATEMENTS.md` (`5d5be1825`).
+  - 2,668 distinct statements from 696 docs, by topic and date, with sources. Built by `scripts/owner_statements/extract.py` and `curate.py`.
+  - Machine extract, spot-checked only. The supersession marks are hints.
+  - Coverage: `docs/receipts/2026-11-12-owner-statements-coverage.tsv`.
+- **Photo face detection** is wanted, as Matt's tool "to find and identify and classify ppl". The agent-written biometric HOLD gates were dropped (Matt 15:46, `e53e6ec88`).
+- **Plugins clone removed (Matt 15:34):**
+  - `E:/AI_Workspace/Projects/propria-plugins-superindex-20261026` and its two worktrees (147 MB) are removed; all their commits were on origin/main.
+  - 27 scratch files went to `E:/AI_Workspace/plugins/to_be_deleted/superindex-20261027/`.
+- **PostCompact hook** (`~/.claude/hooks/postcompact_summary.py`) now writes to `~/.memsearch/memory/compact-summaries/<project>/` instead of `docs/` (Matt 15:46: "Redirect"). Tested, and the test files purged. The 12 existing summaries moved there.
