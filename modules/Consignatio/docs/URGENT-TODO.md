@@ -63,7 +63,9 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - the plan is drafted and waiting for Matt's sign-off and answers to questions A–E: `docs/planning/unity-conversion-20261109/ARCHIVE-MOVE-PLAN.md` (839,115 objects, 2,510.9 GB);
   - then move folder by folder, verifying each;
   - then create the Unity `archive` volume.
-- [ ] Test Clairic on its extractions API for the event and created-work detail tier.
+- [ ] Test Clairic on its extractions API for the event and created-work detail tier:
+  - the endpoint and request shape work (`docs/receipts/2026-11-12-clairic-extractions-probe.md`; 354 ms, $0.000066 per call, synthetic text);
+  - the real-turn run on the devbox has been handed to decision-test.
 - [ ] Decision-model routes need a decisions-endpoint path through LiteLLM (D-P/D-F answer 400 on chat/completions).
 - [ ] Three NIM routes time out (gpt-oss-20b, glm-5.3-flash, nemoguard-8b): re-test or prune.
 - [ ] Split extraction build, after Matt marks up `SPLIT-EXTRACTION-DESIGN.md`.
