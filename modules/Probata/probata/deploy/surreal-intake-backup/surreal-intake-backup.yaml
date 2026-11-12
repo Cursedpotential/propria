@@ -62,6 +62,8 @@ services:
         export RCLONE_CONFIG_B_TYPE=s3 RCLONE_CONFIG_B_PROVIDER=Other
         export RCLONE_CONFIG_B_ACCESS_KEY_ID="$$(val access_key_id)" RCLONE_CONFIG_B_SECRET_ACCESS_KEY="$$(val secret_access_key)"
         export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
+        # The scoped key may not create buckets; without this, rcat's bucket check fails with 403 "not entitled".
+        export RCLONE_CONFIG_B_NO_CHECK_BUCKET=true
         log() {
           line=$$(printf '{"at":"%s","level":"%s","event":"%s","detail":"%s"}' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" "$$2" "$${3:-}")
           echo "$$line"
