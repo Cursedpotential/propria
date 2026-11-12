@@ -5,6 +5,7 @@ Owner 2026-11-12 11:24 EST: "get b2 index and catalog asap. its supposed to powe
 Inputs: none (lists b2:salem-data with the host's rclone remote `b2:`; reads the current table from its Delta location).
 Output: a new version of the Delta table at s3://salem-data/propria/unity/files (registered in Unity as
   casevault.index.files), with every B2 row replaced by the live listing and every other provider's rows (r2, local, gdrive, onedrive) kept unchanged.
+  Columns sha256 and quickxor (2026-11-12) are empty for B2 rows and kept as they are for the other providers'.
 Side effects: one Delta overwrite commit. The table has exactly one writer (B2 refuses Delta's conditional PUT; two writers
   lose commits), so this must not run concurrently with any other writer of that table.
 Columns follow the 2026-11-10 load: file_id = sha256("b2:salem-data/<key>"), current_location = "b2:salem-data/<key>",
@@ -13,7 +14,7 @@ Columns follow the 2026-11-10 load: file_id = sha256("b2:salem-data/<key>"), cur
   (2026-11-12, consignatio/ -> archive/) it is carried over from the old key, so lineage survives the renames.
 Run: on ovh-files as ubuntu:
   uvx --with deltalake==0.22.3 --with pyarrow==18.1.0 python unity_files_refresh_b2.py [--dry-run]
-Byline: Claude Code · Opus 5.5 · 2026-11-12
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (sha256/quickxor columns: unity-port, same day)
 """
 
 import hashlib
@@ -32,7 +33,8 @@ RENAMES = (("archive/", "consignatio/"), ("vault/propria-vault/", "propria-vault
 SCHEMA = pa.schema([("file_id", pa.string()), ("provider", pa.string()), ("bucket", pa.string()), ("key", pa.string()),
                     ("object_version_id", pa.string()), ("size", pa.int64()), ("sha1", pa.string()), ("md5", pa.string()),
                     ("media_type", pa.string()), ("current_location", pa.string()), ("original_location", pa.string()),
-                    ("read_only", pa.bool_()), ("modtime", pa.string()), ("last_seen", pa.string())])
+                    ("read_only", pa.bool_()), ("modtime", pa.string()), ("last_seen", pa.string()),
+                    ("sha256", pa.string()), ("quickxor", pa.string())])
 
 
 def storage_options():
@@ -83,7 +85,7 @@ def main():
                      "object_version_id": o.get("ID"), "size": o.get("Size"), "sha1": (o.get("Hashes") or {}).get("sha1"),
                      "md5": None, "media_type": o.get("MimeType"), "current_location": loc,
                      "original_location": original or loc, "read_only": False, "modtime": o.get("ModTime"),
-                     "last_seen": now})
+                     "last_seen": now, "sha256": None, "quickxor": None})
     b2 = pa.Table.from_pylist(rows, schema=SCHEMA)
     tops = {}
     for r in rows:
@@ -95,6 +97,11 @@ def main():
     if dry:
         print("dry run: nothing written")
         return
+    # sha256/quickxor (native hashes of local, Drive and OneDrive rows) were added 2026-11-12; a table written before
+    # that has no such columns, so they are added empty instead of failing.
+    for name in ("sha256", "quickxor"):
+        if name not in others.column_names:
+            others = others.append_column(name, pa.nulls(others.num_rows, pa.string()))
     merged = pa.concat_tables([b2, others.select(SCHEMA.names).cast(SCHEMA)])
     write_deltalake(TABLE, merged, mode="overwrite", schema_mode="overwrite", storage_options=opts)
     new = DeltaTable(TABLE, storage_options=opts)
