@@ -13,7 +13,8 @@ import hashlib
 from typing import Any
 
 from app.config import settings
-from app.service.search_catalog import _delta_options, _file_row, _required, _table_location
+from app.service import search_cache
+from app.service.search_catalog import _delta_options, _file_row, _locator, _required, _table_location
 
 
 def current_locations_sync(originals: list[str], sha1s: list[str]) -> dict[str, dict[str, dict[str, Any]]]:
@@ -34,31 +35,35 @@ def current_locations_sync(originals: list[str], sha1s: list[str]) -> dict[str, 
     if not wanted and not hashes:
         return found
     unity = _required(settings.search_unity_url, label, "search_unity_url")
-    try:
-        import pyarrow.dataset as ds
-        from deltalake import DeltaTable
-    except ImportError as error:
-        raise RuntimeError(f"{label}: deltalake and pyarrow are required ({error}); install them") from error
-    location = _table_location(unity, "files", label)
-    if location is None:
-        raise RuntimeError(f"{label}: Unity table casevault.index.files is not registered at {unity}")
-    expression = None
-    if wanted:
-        expression = ds.field("original_location").isin(wanted)
-    if hashes:
-        by_hash = ds.field("sha1").isin(hashes)
-        expression = by_hash if expression is None else (expression | by_hash)
-    # Five columns, not nine: the table is read whole on every call (nothing prunes an isin on these columns), and
-    # provider/bucket/key and file_id (sha256 of the location) all follow from current_location. Measured on
-    # ovh-files 2026-11-12: 2.5 s for these five against 5.3 s for nine.
-    columns = ["original_location", "current_location", "sha1", "size", "media_type"]
-    try:
-        table = DeltaTable(location, storage_options=_delta_options()).to_pyarrow_dataset().to_table(
-            columns=columns, filter=expression)
-    except Exception as error:  # deltalake raises its own error types
-        raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
+    cached = search_cache.cursor(_locator(unity))
+    if cached is not None:  # the local copy of the catalog (search_cache); Delta on B2 only while it is cold
+        items = search_cache.current_locations(cached, wanted, hashes)
+    else:
+        try:
+            import pyarrow.dataset as ds
+            from deltalake import DeltaTable
+        except ImportError as error:
+            raise RuntimeError(f"{label}: deltalake and pyarrow are required ({error}); install them") from error
+        location = _table_location(unity, "files", label)
+        if location is None:
+            raise RuntimeError(f"{label}: Unity table casevault.index.files is not registered at {unity}")
+        expression = None
+        if wanted:
+            expression = ds.field("original_location").isin(wanted)
+        if hashes:
+            by_hash = ds.field("sha1").isin(hashes)
+            expression = by_hash if expression is None else (expression | by_hash)
+        # Five columns, not nine: the table is read whole on every call (nothing prunes an isin on these columns), and
+        # provider/bucket/key and file_id (sha256 of the location) all follow from current_location. Measured on
+        # ovh-files 2026-11-12: 2.5 s for these five against 5.3 s for nine.
+        columns = ["original_location", "current_location", "sha1", "size", "media_type"]
+        try:
+            items = DeltaTable(location, storage_options=_delta_options()).to_pyarrow_dataset().to_table(
+                columns=columns, filter=expression).to_pylist()
+        except Exception as error:  # deltalake raises its own error types
+            raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
     wanted_set, hash_set = set(wanted), set(hashes)
-    for item in sorted(table.to_pylist(), key=lambda item: (not item["current_location"].startswith("b2:"),
+    for item in sorted(items, key=lambda item: (not item["current_location"].startswith("b2:"),
                                                              item["current_location"])):
         provider, _, rest = item["current_location"].partition(":")
         bucket, _, key = rest.partition("/")
