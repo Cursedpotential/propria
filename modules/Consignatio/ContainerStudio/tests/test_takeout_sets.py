@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Google Takeout part sets across the vault: one container per export, wherever its parts sit.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-04_
@@ -109,10 +110,10 @@ def test_takeout_routes_list_sets_and_propose_one(tmp_path, monkeypatch):
         made = client.post("/api/takeout/sets/propose", json={"set": f"{STAMP}-1"})
         assert made.status_code == 200, made.text
         body = made.json()
-        assert body["containers"] == 1 and body["packages"] == 3
+        assert body["candidate_containers"] == 1 and body["candidate_packages"] == 3
         # The proposed set is a candidate, so only the workspace reads it back (the container routes answer 404).
-        assert client.get(f"/api/containers/{body['container_ids'][0]}/view").status_code == 404
-        view = ws.container_view(body["container_ids"][0])
+        assert client.get(f"/api/containers/{body['candidate_container_ids'][0]}/view").status_code == 404
+        view = ws.container_view(body["candidate_container_ids"][0])
         assert view["container"]["member_count"] == 4
         assert any(f["code"] == "takeout_set" for f in view["findings"])
         assert client.post("/api/takeout/sets/propose", json={"set": "20990101T000000Z-1"}).status_code == 404

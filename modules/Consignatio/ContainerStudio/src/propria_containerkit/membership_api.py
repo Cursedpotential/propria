@@ -1,9 +1,18 @@
 """Expose revisioned assembly through the existing Studio app without invoking placement.
 
-> _Byline: SurrealFS view on commit and POST /api/containers/{id}/surrealfs: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: SurrealFS view on commit and POST /api/containers/{id}/surrealfs: Claude Code · Opus 5.5 · 2026-11-11;
+> proposals and Matt's approval (owner, 23:31): Claude Code · Opus 5.5 · 2026-11-11_
+
+Nothing takes effect until Matt approves it (owner, 2026-11-11 23:31). ``POST /api/containers`` and the adopt, edit
+and reassign routes are Matt's own propose-and-approve in one step and require his identity. Anyone else (an agent)
+proposes the same command under ``/api/proposals/...``; it is recorded in ``cs_proposal`` and runs only when Matt calls
+``POST /api/proposals/{id}/approve``. Matt's identity is a signed-in subject named in ``CS_OWNER_SUBJECTS``
+(comma-separated), by default ``DEFAULT_OWNER_SUBJECTS``; a Keycloak service account (``keycloak-sa:``) never is.
 """
 from __future__ import annotations
 
+import json
+import os
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -12,6 +21,18 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from .membership import MembershipError, MembershipStore, fingerprint
 from .workspace import digest_id
+
+# Matt's signed-in subjects (keycloak-cutover, 2026-11-12): his Tailscale login and his Keycloak user. Used when
+# CS_OWNER_SUBJECTS is unset. An agent's service-account subject starts with SERVICE_ACCOUNT_PREFIX and can never
+# create, adopt or approve, whatever the setting says (owner, 2026-11-11 23:31: agents only propose).
+DEFAULT_OWNER_SUBJECTS = ("tailscale:matt.salemnet@gmail.com", "keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620")
+SERVICE_ACCOUNT_PREFIX = "keycloak-sa:"
+
+
+def owner_subjects() -> set[str]:
+    """The subjects that are Matt: ``CS_OWNER_SUBJECTS`` (comma-separated), else ``DEFAULT_OWNER_SUBJECTS``."""
+    configured = {s.strip() for s in os.environ.get("CS_OWNER_SUBJECTS", "").split(",") if s.strip()}
+    return configured or set(DEFAULT_OWNER_SUBJECTS)
 
 
 class Command(BaseModel):
@@ -162,6 +183,20 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
             return "desktop-owner"
         raise HTTPException(403, "Membership writes require the existing signed-in Workbench session")
 
+    def owner(request: Request) -> str:
+        """Matt's identity, or 403: only he creates containers and adopts packages, or approves a proposal to.
+
+        The signed-in subject must be one of ``owner_subjects()`` (``CS_OWNER_SUBJECTS``, else Matt's Tailscale and
+        Keycloak subjects); a service account (``keycloak-sa:``) never is. The desktop's local owner is Matt. Agent
+        identities are set by the host's authentication (keycloak-cutover), not here.
+        """
+        subject = actor(request)
+        desktop = config.mode == "embedded" and subject == "desktop-owner"
+        if subject.startswith(SERVICE_ACCOUNT_PREFIX) or not (desktop or subject in owner_subjects()):
+            raise HTTPException(403, "Only Matt creates containers and adopts packages; propose it through "
+                                     "/api/proposals and he approves it")
+        return subject
+
     def invoke(operation, *args, **kwargs):
         """Map typed membership failures to stable HTTP errors without exposing internal exceptions."""
         try:
@@ -188,20 +223,10 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         from .membership_enumeration import MembershipEnumeration
         return invoke(MembershipEnumeration(available()).page_enumeration, enumeration_id, after, limit)
 
-    @router.post("/containers", status_code=201)
-    def create_container(body: CreateContainer, request: Request):
-        """Create an empty working container inside the one external Unity volume and write its ``.propria/``.
-
-        Steps, in order: (1) ``database``: the container row and first revision; (2) ``unity``: check that the one
-        volume ``casevault.placement.vault`` is registered, EXTERNAL and at ``vault/propria-containers``; (3) ``b2_home``:
-        ``containers/<ctr_id>/.propria/`` (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or
-        3 fails, the response is HTTP 502 with ``error.step`` naming it and (for a first-time create) the container
-        row is discarded, so nothing half-made remains; ``error.rolled_back`` says what was undone. A retry with the
-        same request key replays safely. A host without Unity (``volumes`` None) skips step 2. Adopts no files and
-        moves nothing; no volume is created or changed.
-        """
+    def create_flow(command: dict, subject: str, proposal_id: str | None = None):
+        """Create the container Matt approved: database row, Unity check, ``.propria/`` (see ``create_container``)."""
         store = MembershipStore(available())
-        created = invoke(store.create, body.model_dump(), actor=actor(request))
+        created = invoke(store.create, command, actor=subject, approved_by="matt", proposal_id=proposal_id)
         if not isinstance(created, dict):
             return created
         cid, replay = created["container_id"], bool(created.get("idempotent"))
@@ -235,6 +260,33 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
                 undone.append("b2_home_keys_hidden")
             return fail("b2_home", home.get("error") or "B2 home write failed")
         return created | {"home": home, "homes": {cid: home}, "unity": volume, "surrealfs": project(cid)}
+
+    def run_command(kind: str, target: str, command: dict, subject: str, proposal_id: str | None = None):
+        """Run one approved command through the same code the direct route uses."""
+        approved = {"actor": subject, "approved_by": "matt", "proposal_id": proposal_id}
+        if kind == "create_container":
+            return create_flow(command, subject, proposal_id)
+        if kind == "adopt_packages":
+            return with_home(invoke(MembershipStore(available()).edit, target, command, accept=True, **approved))
+        if kind == "edit_membership":
+            return with_home(invoke(MembershipStore(available()).edit, target, command, **approved))
+        return with_home(invoke(MembershipStore(available()).reassign, target, command, **approved))
+
+    @router.post("/containers", status_code=201)
+    def create_container(body: CreateContainer, request: Request):
+        """Matt creates an empty working container (propose and approve in one step) and its ``.propria/``.
+
+        Requires Matt's identity (403 otherwise; an agent proposes it with ``POST /api/proposals/containers``).
+
+        Steps, in order: (1) ``database``: the container row and first revision; (2) ``unity``: check that the one
+        volume ``casevault.placement.vault`` is registered, EXTERNAL and at ``vault/propria-containers``; (3) ``b2_home``:
+        ``containers/<ctr_id>/.propria/`` (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or
+        3 fails, the response is HTTP 502 with ``error.step`` naming it and (for a first-time create) the container
+        row is discarded, so nothing half-made remains; ``error.rolled_back`` says what was undone. A retry with the
+        same request key replays safely. A host without Unity (``volumes`` None) skips step 2. Adopts no files and
+        moves nothing; no volume is created or changed.
+        """
+        return create_flow(body.model_dump(), owner(request))
 
     @router.get("/containers/{container_id}/volume")
     def container_volume(container_id: str):
@@ -290,21 +342,108 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
 
     @router.post("/containers/{container_id}/accept-packages")
     def accept_packages(container_id: str, body: AcceptPackages, request: Request):
-        """Add proposed packages and explicit exceptions to a container; rewrites ``.propria/``, moves nothing."""
-        return with_home(invoke(MembershipStore(available()).edit, container_id, body.model_dump(),
-                                actor=actor(request), accept=True))
+        """Matt adopts candidate packages (and exceptions) into his container; rewrites ``.propria/``, moves nothing.
+
+        Each adopted candidate is copied into ``package`` with ``owner`` = this container. Requires Matt's identity
+        (an agent proposes it with ``POST /api/proposals/containers/{id}/accept-packages``).
+        """
+        return run_command("adopt_packages", container_id, body.model_dump(), owner(request))
 
     @router.post("/containers/{container_id}/membership")
     def edit_membership(container_id: str, body: EditMembership, request: Request):
-        """Commit revision-checked association changes and rewrite ``.propria/``; excluded files stay at source."""
-        return with_home(invoke(MembershipStore(available()).edit, container_id, body.model_dump(),
-                                actor=actor(request)))
+        """Matt commits revision-checked association changes and rewrites ``.propria/``; excluded files stay put.
+
+        Requires Matt's identity (an agent proposes it with ``POST /api/proposals/containers/{id}/membership``).
+        """
+        return run_command("edit_membership", container_id, body.model_dump(), owner(request))
 
     @router.post("/packages/{package_id}/reassign")
     def reassign(package_id: str, body: ReassignPackage, request: Request):
-        """Transfer one package owner atomically with both revisions checked; rewrites both ``.propria/``."""
-        return with_home(invoke(MembershipStore(available()).reassign, package_id, body.model_dump(),
-                                actor=actor(request)))
+        """Matt moves one adopted package between his containers, both revisions checked; rewrites both ``.propria/``.
+
+        Requires Matt's identity (an agent proposes it with ``POST /api/proposals/packages/{id}/reassign``).
+        """
+        return run_command("reassign_package", package_id, body.model_dump(), owner(request))
+
+    def propose(kind: str, target: str, body: BaseModel, request: Request):
+        """Record one proposal from the signed-in caller (an agent or Matt); nothing else changes."""
+        from .proposals import ProposalStore
+        result = invoke(ProposalStore(available()).propose, kind, target, body.model_dump(),
+                        proposed_by=actor(request))
+        return result if not isinstance(result, dict) else JSONResponse(result, status_code=202)
+
+    @router.post("/proposals/containers", status_code=202, tags=["proposals"])
+    def propose_container(body: CreateContainer, request: Request):
+        """Propose creating a container; it is created only when Matt approves (POST /api/proposals/{id}/approve).
+
+        Input: the same body as ``POST /api/containers``. Output: the proposal (``state`` pending). Effects: one
+        ``cs_proposal`` row; no container is written.
+        """
+        return propose("create_container", "", body, request)
+
+    @router.post("/proposals/containers/{container_id}/accept-packages", status_code=202, tags=["proposals"])
+    def propose_adoption(container_id: str, body: AcceptPackages, request: Request):
+        """Propose adopting candidate packages into one of Matt's containers; nothing changes until he approves."""
+        return propose("adopt_packages", container_id, body, request)
+
+    @router.post("/proposals/containers/{container_id}/membership", status_code=202, tags=["proposals"])
+    def propose_membership(container_id: str, body: EditMembership, request: Request):
+        """Propose a membership edit in one of Matt's containers; nothing changes until he approves."""
+        return propose("edit_membership", container_id, body, request)
+
+    @router.post("/proposals/packages/{package_id}/reassign", status_code=202, tags=["proposals"])
+    def propose_reassign(package_id: str, body: ReassignPackage, request: Request):
+        """Propose moving an adopted package between Matt's containers; nothing changes until he approves."""
+        return propose("reassign_package", package_id, body, request)
+
+    @router.get("/proposals", tags=["proposals"])
+    def proposals(state: str | None = None, after: str = "", limit: int = Query(100, ge=1, le=500)):
+        """List proposals for Matt to review (pending, approved, rejected, failed), ordered by ID. Read-only."""
+        from .proposals import ProposalStore
+        return invoke(ProposalStore(available()).list, state=state, after=after, limit=limit)
+
+    @router.get("/proposals/{proposal_id}", tags=["proposals"])
+    def proposal_detail(proposal_id: str):
+        """One proposal with the command it would run. Read-only."""
+        from .proposals import ProposalStore
+        found = ProposalStore(available()).get(proposal_id)
+        if found is None:
+            raise HTTPException(404, "Unknown proposal")
+        return found
+
+    @router.post("/proposals/{proposal_id}/approve", tags=["proposals"])
+    def approve_proposal(proposal_id: str, request: Request):
+        """Matt approves a proposal: its command runs exactly as his direct route would, and the decision is recorded.
+
+        Requires Matt's identity (403 otherwise). Output: the command's own result (the created container or the
+        committed membership revision) plus ``proposal``. A failed command leaves the proposal ``failed`` with the
+        error, and Matt can approve it again after fixing the cause; an approved or rejected proposal is final (409).
+        """
+        from .proposals import ProposalStore
+        subject = owner(request)
+        store = ProposalStore(available())
+        found = store.get(proposal_id)
+        if found is None:
+            raise HTTPException(404, "Unknown proposal")
+        if found["state"] not in ("pending", "failed"):
+            return JSONResponse({"error": {"code": "proposal_decided",
+                                           "message": f"This proposal is already {found['state']}"}}, status_code=409)
+        outcome = run_command(found["kind"], found["target"], found["request"], subject, proposal_id)
+        if isinstance(outcome, JSONResponse):
+            decided = store.decide(proposal_id, state="failed", decided_by=subject,
+                                   error=json.loads(bytes(outcome.body).decode("utf-8")))
+            return JSONResponse(json.loads(bytes(outcome.body).decode("utf-8")) | {"proposal": decided},
+                                status_code=outcome.status_code)
+        decided = store.decide(proposal_id, state="approved", decided_by=subject,
+                               result={k: outcome.get(k) for k in ("container_id", "membership_revision",
+                                                                   "membership_revision_id", "receipt_id")})
+        return outcome | {"proposal": decided}
+
+    @router.post("/proposals/{proposal_id}/reject", tags=["proposals"])
+    def reject_proposal(proposal_id: str, request: Request):
+        """Matt rejects a proposal; nothing it named is written. Requires Matt's identity."""
+        from .proposals import ProposalStore
+        return invoke(ProposalStore(available()).decide, proposal_id, state="rejected", decided_by=owner(request))
 
     @router.post("/containers/{container_id}/home")
     def rewrite_home(container_id: str, request: Request):

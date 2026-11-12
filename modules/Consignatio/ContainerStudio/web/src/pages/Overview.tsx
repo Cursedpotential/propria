@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Archive, ArrowUpRight, Boxes, ChevronRight, CircleAlert, FolderOpen, PackageCheck, ShieldCheck } from 'lucide-react'
@@ -17,7 +18,7 @@ export function Overview(){
     <div className="page-heading"><div><div className="eyebrow">WORKSPACE OVERVIEW</div><h1>Overview</h1><p>What has been scanned so far.</p></div><Link className="primary-action" to="/discover"><FolderOpen size={17}/> Inspect sources <ArrowUpRight size={16}/></Link></div>
     <div className="stats-row">
       <div className="metric-card"><div className="metric-top"><span>Logical containers</span><Boxes size={19}/></div><strong>{cs.length.toLocaleString()}</strong><small>Across all discovered sources</small></div>
-      <div className="metric-card"><div className="metric-top"><span>Packages identified</span><Archive size={19}/></div><strong>{ps.length.toLocaleString()}</strong><small>Atomic, independently navigable units</small></div>
+      <div className="metric-card"><div className="metric-top"><span>Packages identified</span><Archive size={19}/></div><strong>{ps.length.toLocaleString()}</strong><small>Atomic, independently navigable packages</small></div>
       <div className="metric-card"><div className="metric-top"><span>Selected to keep</span><PackageCheck size={19}/></div><strong>{kept.length.toLocaleString()}</strong><small>Eligible for platform publication</small></div>
       <div className="metric-card"><div className="metric-top"><span>Unresolved references</span><CircleAlert size={19}/></div><strong>{fs.length.toLocaleString()}</strong><small>Evidence-backed reconciliation findings</small></div>
     </div>

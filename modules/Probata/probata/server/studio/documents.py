@@ -1,6 +1,6 @@
 """Container Studio's document reads on the Platform API's tailnet-open /v1/studio prefix, and their OpenAPI.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidate routes, 22:56)_
 
 CHAT-INFRA plan Steps 5-6. The same read routes the kit serves behind the Workbench sign-in at
 ``/api/studio/api/documents/...`` are mounted here under ``/v1/studio/documents/...`` for internal callers (the Go
@@ -109,12 +109,14 @@ def register_documents(app: FastAPI, studio: Any) -> None:
             elif isinstance(node, list):
                 pending.extend(node)
         spec = {"openapi": full.get("openapi", "3.1.0"),
-                "info": {"title": "Container Studio (tailnet reads)", "version": "1.0.0",
-                         "description": "Read-only Container Studio routes on the Platform API: working containers "
-                                        "and their files, container and package documents (packages nested in "
-                                        "their container), and an AI-conversation package's turns traced to the "
-                                        "original file. Tailnet-open; no token. AI chats are context, never "
-                                        "evidence."},
+                "info": {"title": "Container Studio (tailnet reads)", "version": "1.1.0",
+                         "description": "Read-only Container Studio routes on the Platform API: the containers Matt "
+                                        "created and their files, the packages he adopted into them (nested in "
+                                        "their container), an adopted AI-conversation package's turns traced to "
+                                        "the original file, and, separately, the candidate containers and "
+                                        "candidate packages detectors suggested (never containers until Matt "
+                                        "creates one and adopts them). Tailnet-open; no token. AI chats are "
+                                        "context, never evidence."},
                 "paths": paths, "components": {"schemas": {k: schemas[k] for k in sorted(keep)}}}
         spec["servers"] = [{"url": str(request.base_url).rstrip("/")}]
         return spec

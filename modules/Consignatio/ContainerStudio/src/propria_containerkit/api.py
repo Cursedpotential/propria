@@ -1,8 +1,18 @@
-"""Local-first Unit API for the TanStack React workspace and Propria consumers.
+"""Local-first Container Studio API for the TanStack React workspace and Propria consumers.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only from detectors; legacy Accept removed; no detection
+> on startup or on a read)_
 
 The browser NEVER connects to SurrealDB directly or receives DB credentials. The
 backend is bound to loopback by default; remote publication needs an authenticated
-reverse proxy. Actual platform upsert is intentionally staged, not fabricated.
+reverse proxy.
+
+Detection runs only when Matt starts it (owner, 2026-11-11 22:59: "Studio shouldn't be detecting until I point it at
+a root to detect. Or send it on a search for a particular pattern."): a POST naming the root or the pattern he picked
+(``/api/scans``, ``/api/reassemble``, ``/api/reassemble/ai-chat``, ``/api/takeout/sets/propose``,
+``/api/sms/sets/propose``, ``/api/sms/sets/census``). Starting the app and every GET detect, reassemble, propose and
+read source bytes for detection never. What a detection finds is a candidate (owner, 22:52-22:55): it is written to
+the candidate tables only and its results are named candidates.
 """
 from __future__ import annotations
 
@@ -15,7 +25,7 @@ import zipfile
 import yaml
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Awaitable, Callable, Literal, Mapping
+from typing import Literal, Mapping
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
@@ -314,18 +324,14 @@ def _warm(folder: Path) -> None:
 
 def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorkspace | None = None,
                scan_roots: Mapping[str, str | Path] | None = None,
-               accept: Callable[[dict, str, str, str], Awaitable[dict]] | None = None,
-               accept_status: Callable[[str], Awaitable[dict]] | None = None,
                home_writer=None, volumes=None, package_decoder=None) -> FastAPI:
-    """Build the Container Studio Unit API.
+    """Build the Container Studio API.
 
-    Inputs: workspace config, an optional workspace instance, scan roots, and ``accept``: the host platform's
-    in-process Accept (bundle, bundle_hash, outbox_id, subject) -> receipt dict. The Probata Platform API passes
-    its AcceptService.import_bundle (plan C4, D9); the standalone desktop build passes none and publishes over
-    HTTP with PlatformPublisher. Optional accept_status reads the host's durable execution state.
-    ``package_decoder`` is the host's AI-conversation decoder for ``/api/documents/packages/{id}/turns`` (the
-    Platform API passes Probata's ``decode_native_conversations`` wrapper; None answers 501 there).
-    Output: the FastAPI app. Side effects: none until the lifespan connects.
+    Inputs: workspace config, an optional workspace instance and scan roots. ``package_decoder`` is the host's
+    AI-conversation decoder for ``/api/documents/packages/{id}/turns`` (the Platform API passes Probata's
+    ``decode_native_conversations`` wrapper; None answers 501 there). Output: the FastAPI app. Side effects: none
+    until the lifespan connects; connecting detects nothing. The legacy Accept (stage, outbox, platform accept) is
+    retired (owner approved, 2026-11-11): a container comes into being only through ``POST /api/containers``.
     """
     config = config or WorkspaceConfig.load()
     ws = workspace or SurrealWorkspace(config)
@@ -350,15 +356,16 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             else:
                 app.state.database_error = None
             for folder in roots.values():
-                # Warm each root's listing so the Discovery tree opens without waiting on the mount.
+                # Warm each root's top-level folder listing (names and sizes only) so the tree opens without waiting
+                # on the mount. This is a directory listing, not detection: no detector runs and nothing is written.
                 asyncio.get_running_loop().run_in_executor(None, _warm, folder)
             yield
         finally:
             # Close on the owning bridge loop, including after request failures.
             await asyncio.to_thread(ws.close)
 
-    app = FastAPI(title="Container Studio Unit API", version="0.3.2a1", lifespan=lifespan,
-        description="Read-only source scans, local SurrealDB working catalog and explicit platform handoff.")
+    app = FastAPI(title="Container Studio API", version="0.3.2a1", lifespan=lifespan,
+        description="Read-only source scans Matt starts, candidates from them, and the containers he creates.")
 
     from .vault_preview import vault_preview_router
     app.include_router(vault_preview_router(roots))
@@ -404,7 +411,8 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return {"database": config.public(), "runtime": ws.runtime_status(),
             "available": getattr(app.state, "database_error", None) is None,
             "security": {"browser_database_credentials": False, "source_files_read_only": True,
-                "migration": "explicit_snapshot_export_import", "direct_platform_writes": False}}
+                "migration": "explicit_snapshot_export_import", "direct_platform_writes": False,
+                "detection": "only_when_started"}}
 
     @app.get("/api/scan-roots")
     def scan_roots_list():
@@ -434,13 +442,20 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return {"root": root_id, "path": sub, "entries": entries[:limit], "truncated": len(entries) > limit,
                 "count": len(entries)}
 
+    def found(report, outcome, label: str, **extra) -> dict:
+        """The answer of a detection Matt started: what it suggested, always named candidates."""
+        return {"candidate_containers": len(report.containers), "candidate_packages": len(report.packages),
+                "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
+                "source_label": label, "candidate_container_ids": [c.id for c in report.containers], **extra}
+
     @app.post("/api/scans")
     def scan(request: ScanRequest):
-        """Scan one authorized folder read-only, persist the result and return what it found.
+        """Scan one authorized folder Matt picked, read-only, and save what it suggests as candidates.
 
-        Input: ScanRequest. Output: counts, ``container_ids`` (open each with GET /api/containers/{id}/view)
-        and ``scope_findings`` (findings that belong to no container, such as unassigned files).
-        Side effect: writes cs_* rows in the working database; never touches source files.
+        Input: ScanRequest. Output: counts, ``candidate_container_ids`` (open each with GET
+        /api/candidates/candidate_containers/{id}) and ``scope_findings`` (findings that belong to no candidate, such
+        as unassigned files). Side effect: writes the candidate tables (cs_*) only; never a container or a package;
+        never touches source files.
         """
         try:
             root_id, sub, target = resolve_scoped(roots, request.root_id, request.subpath)
@@ -453,11 +468,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                           inspect_zip=request.inspect_zip,
                           source_id=location_identity(root_id, sub, recursive=request.recursive))
         outcome = available().save_report(report, source_label=label)
-        return {"containers": len(report.containers), "packages": len(report.packages),
-            "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
-            "source_label": label, "container_ids": [c.id for c in report.containers],
-            "scope_findings": [{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
-                               if not row.get("container_id")]}
+        return found(report, outcome, label,
+                     scope_findings=[{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
+                                     if not row.get("container_id")])
 
     @app.get("/api/superindex")
     def superindex_status():
@@ -483,10 +496,11 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     @app.get("/api/takeout/sets")
     def takeout_sets(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
-        """Every Google Takeout part set under a root, from the Superindex alone (no bytes read, nothing written).
+        """Search the Superindex for Google Takeout part sets under a root Matt names (no bytes read, nothing written).
 
-        Output: per set (``<stamp>-<job>``): parts present, highest part, missing part names, suspect tiny parts,
-        extra copies, the folders its parts sit in and its size. The owner picks a set to propose next.
+        A catalog search for the ``takeout-<stamp>-<job>-NNN`` name pattern, run only when this is called; no
+        detector runs. Output: per set (``<stamp>-<job>``): parts present, highest part, missing part names, suspect
+        tiny parts, extra copies, the folders its parts sit in and its size. Matt picks a set to propose next.
         """
         from .takeout_sets import takeout_census
         catalog, prefix, _ = takeout_catalog(root_id)
@@ -498,12 +512,12 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     @app.post("/api/takeout/sets/propose")
     def takeout_set_propose(request: TakeoutSetRequest):
-        """Build one Takeout set as one container: every part from every folder, services as packages.
+        """Suggest one Takeout set Matt picked as one candidate container: every part, services as candidate packages.
 
         Runs the owner's grouping and Takeout detector over the set's Superindex rows; only each part's ZIP
-        central directory and export index are read from the read-only vault mount. The container ID is the
-        same whichever time the set is proposed. Side effect: writes cs_* rows; never moves or changes a source.
-        Nothing is accepted: the owner confirms account, parts and gaps first (bulk-intake requirement 7).
+        central directory and export index are read from the read-only vault mount. The candidate's ID is the
+        same whichever time the set is proposed. Side effect: writes the candidate tables only; never moves or
+        changes a source. Matt confirms account, parts and gaps first (bulk-intake requirement 7).
         """
         from .takeout_sets import propose_takeout_set
         catalog, prefix, base = takeout_catalog(request.root_id)
@@ -523,9 +537,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(404, detail=f"No Takeout part named takeout-{request.set}-NNN under {prefix}") from exc
         label = f"si:{request.root_id} Takeout {request.set}"
         outcome = available().save_report(report, source_label=label)
-        return {"containers": len(report.containers), "packages": len(report.packages),
-                "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
-                "source_label": label, "container_ids": [c.id for c in report.containers], "stats": stats}
+        return found(report, outcome, label, stats=stats)
 
     def vault_opener(base: Path):
         """An opener for a path relative to a root's mount folder that refuses to leave it."""
@@ -540,49 +552,74 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     sms_reads: dict[tuple, dict] = {}  # each backup's own fields, read once per process (key, size, sha1, version)
     sms_census_runs: dict[str, dict] = {}
 
-    @app.get("/api/sms/sets")
-    def sms_sets(response: Response, root_id: str = Query("vault-v1", min_length=1, max_length=200)):
-        """Every SMS Backup & Restore file under a root grouped by person, with each file's owner and how it was found.
-
-        The file list comes from the Superindex; each backup's owner is read from its own fields on the read-only
-        vault mount (at most 16 MB of an sms backup, the whole of a calls backup), once per process. When every file
-        is already read the answer is immediate; otherwise the reading runs in the background and this returns 202
-        with ``state: running`` (call again). Nothing is written. Owner decision 2026-11-05 22:21 EST.
-        """
-        import threading
-        from .sms_sets import NAME, census
+    def sms_pending(root_id: str):
+        """The Superindex rows for a root's SMS backups and those whose own fields this process has not read yet."""
+        from .sms_sets import NAME
         catalog, prefix, base = takeout_catalog(root_id)
         rows = catalog.sms_backups()
         pending = [r for r in rows if ".derived/" not in r["key"] and NAME.match(r["key"].rsplit("/", 1)[-1])
                    and (r["key"], r.get("size"), r.get("sha1"), r.get("object_version_id")) not in sms_reads]
+        return rows, pending, prefix, base
+
+    @app.post("/api/sms/sets/census", status_code=202)
+    def sms_sets_census(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
+        """Start reading each SMS Backup & Restore file's owner under a root Matt names (his search for that pattern).
+
+        The file list comes from the Superindex; each backup's owner is read from its own fields on the read-only
+        vault mount (at most 16 MB of an sms backup, the whole of a calls backup), once per process, in the
+        background. Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people.
+        Nothing is written. Detection runs only when Matt starts it (owner, 2026-11-11 22:59), so this POST is the
+        only way the reading starts.
+        """
+        import threading
+        from .sms_sets import census
+        rows, pending, prefix, base = sms_pending(root_id)
         run = sms_census_runs.get(root_id)
+        if not pending:
+            return {"root_id": root_id, "prefix": prefix, "state": "finished", "to_read": 0}
+        if not run or run.get("state") != "running":
+            run = sms_census_runs[root_id] = {"state": "running", "to_read": len(pending)}
+
+            def read_owners():
+                try:
+                    census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
+                    run.update(state="finished")
+                except Exception as exc:  # noqa: BLE001 - reported on the next call
+                    run.update(state="failed", error=f"{type(exc).__name__}: {exc}")
+
+            threading.Thread(target=read_owners, name="sms-census-" + root_id, daemon=True).start()
+        return {"root_id": root_id, "prefix": prefix, "state": run["state"], "to_read": len(pending),
+                "error": run.get("error")}
+
+    @app.get("/api/sms/sets")
+    def sms_sets(response: Response, root_id: str = Query("vault-v1", min_length=1, max_length=200)):
+        """Every SMS Backup & Restore file under a root grouped by person, from what Matt's census has read.
+
+        Reading a GET never starts reading source files (owner, 2026-11-11 22:59). While some backup is not read yet
+        this answers 202 with ``state`` (``not_started``, ``running`` or ``failed``) and ``to_read``; start the reading
+        with POST /api/sms/sets/census. When every file is read the answer lists the people and their backups.
+        Nothing is written. Owner decision 2026-11-05 22:21 EST.
+        """
+        from .sms_sets import census
+        rows, pending, prefix, base = sms_pending(root_id)
         if pending:
-            if not run or run.get("state") != "running":
-                run = sms_census_runs[root_id] = {"state": "running", "to_read": len(pending)}
-
-                def warm():
-                    try:
-                        census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
-                        run.update(state="finished")
-                    except Exception as exc:  # noqa: BLE001 - reported on the next call
-                        run.update(state="failed", error=f"{type(exc).__name__}: {exc}")
-
-                threading.Thread(target=warm, name="sms-census-" + root_id, daemon=True).start()
+            run = sms_census_runs.get(root_id) or {"state": "not_started"}
             response.status_code = 202
             return {"root_id": root_id, "prefix": prefix, "state": run["state"], "to_read": len(pending),
-                    "error": run.get("error")}
+                    "error": run.get("error"), "start": "POST /api/sms/sets/census?root_id=" + root_id}
         result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
         return {"root_id": root_id, "prefix": prefix, "state": "ready", "files": len(result["files"]),
                 "people": sorted(result["people"].values(), key=lambda p: -p["bytes"]), "backups": result["files"]}
 
     @app.post("/api/sms/sets/propose", status_code=202)
     def sms_set_propose(request: SmsSetRequest):
-        """Build one person's SMS Backup & Restore container in the background: every backup of theirs from every folder.
+        """Suggest one person Matt picked as one candidate container, in the background: every backup of theirs.
 
         Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reads the census again, then
         the SMS Backup detector streams each of the person's backups once (tens of GB can take many minutes). One
-        package per backup file, counterparts listed in its stats. Side effect: writes cs_* rows; never moves a source.
-        The container ID is the same each time the person is proposed. Jobs live in this process only.
+        candidate package per backup file, counterparts listed in its stats. Side effect: writes the candidate tables
+        only; never moves a source. The candidate's ID is the same each time the person is proposed. Jobs live in this
+        process only.
         """
         import threading
         import uuid
@@ -602,9 +639,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                                                identity=location_identity(request.root_id, "") + "#sms-sets")
                 label = f"si:{request.root_id} SMS Backup & Restore {request.person}"
                 outcome = available().save_report(report, source_label=label)
-                job.update(state="finished", persisted=outcome, source_label=label, stats=stats,
-                           containers=len(report.containers), packages=len(report.packages),
-                           unresolved=len(report.unresolved), container_ids=[c.id for c in report.containers])
+                job.update(state="finished", **found(report, outcome, label, stats=stats))
             except KeyError:
                 job.update(state="failed", error=f"No SMS Backup & Restore files for {request.person!r} under {prefix}")
             except Exception as exc:  # the job reports every failure; nothing is half-written silently
@@ -615,22 +650,22 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
     @app.get("/api/sms/sets/jobs/{job_id}")
     def sms_set_job(job_id: str):
-        """The state of one SMS set proposal job (running, finished with its container, or failed with the reason)."""
+        """The state of one SMS set proposal job (running, finished with its candidate, or failed with the reason)."""
         if job_id not in sms_jobs:
             raise HTTPException(404, detail="No such SMS set job in this process (jobs end with a restart)")
         return sms_jobs[job_id]
 
     @app.post("/api/reassemble")
     def reassemble_scope(request: ReassembleRequest):
-        """Catalog-first discovery of one folder from the Superindex, with bucket-wide reassembly (plan C2).
+        """Catalog-first detection of one folder Matt picked, from the Superindex, with bucket-wide reassembly (C2).
 
         Input: root ID, subpath and provider. The folder's listing, sizes, pinned B2 versions and SHA-1
         come from si.si_catalog_current; bytes are read only for the indexes a detector opens, from the
-        read-only vault mount. Every file a container's own index expects but the folder lacks is looked
+        read-only vault mount. Every file a candidate's own index expects but the folder lacks is looked
         up across the whole bucket: a hit becomes a found_elsewhere_candidate finding, a miss an
         expected_not_found finding. Output: the same shape as POST /api/scans plus ``stats``.
-        Side effect: writes cs_* rows; never moves or changes a source. Pick it over /api/scans when
-        the folder is in the Superindex and split containers should be reassembled.
+        Side effect: writes the candidate tables only; never moves or changes a source. Pick it over
+        /api/scans when the folder is in the Superindex and split exports should be reassembled.
         """
         from .catalog import CatalogQuery, SuperindexCatalog
         from .reassembly import reassemble
@@ -668,23 +703,20 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                     "name": rel.get("name"), "expected_by": rel.get("expected_by"), "candidates": rel.get("candidates"),
                     "detail": rel.get("basis")})
         outcome = available().save_report(report, source_label="si:" + label)
-        return {"containers": len(report.containers), "packages": len(report.packages),
-            "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
-            "source_label": "si:" + label, "container_ids": [c.id for c in report.containers], "stats": stats,
-            "scope_findings": [{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
-                               if not row.get("container_id")]}
+        return found(report, outcome, "si:" + label, stats=stats,
+                     scope_findings=[{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
+                                     if not row.get("container_id")])
 
     @app.post("/api/reassemble/ai-chat")
     def reassemble_selected_ai_scope(request: SelectedAiChatRequest):
-        """Manually detect selected native ChatGPT JSON exports in one intact catalog folder.
+        """Detect the native ChatGPT JSON exports Matt selected in one intact catalog folder.
 
         Inputs: root_id, nonempty subpath, selected_paths relative to that folder.
-        Output: discovery counts, container IDs, selected paths and record counts.
-        Side effect: save_report writes through this backend's existing workspace only;
-        source files stay untouched. The full folder inventory, original ZIPs and other
-        representations remain in the container, but only selected JSON produces packages.
-        Use normal triage, stage and outbox routes afterward. Automatic detectors are unchanged.
-        Any invalid selection or incomplete detection fails before workspace persistence.
+        Output: candidate counts, candidate container IDs, selected paths and record counts.
+        Side effect: save_report writes the candidate tables only; source files stay untouched. The full folder
+        inventory, original ZIPs and other representations stay with the candidate, but only selected JSON
+        produces candidate packages. Triage them, then create a container and adopt them into it. Any invalid
+        selection or incomplete detection fails before anything is saved.
         """
         from .catalog import CatalogQuery, SuperindexCatalog
         from .manual_ai import reassemble_selected_ai_chat
@@ -734,13 +766,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(422, detail=str(exc)) from exc
         label = "si:" + root_id + "/" + sub
         outcome = workspace.save_report(report, source_label=label)
-        return {
-            "containers": len(report.containers), "packages": len(report.packages),
-            "unresolved": len(report.unresolved), "persisted": outcome,
-            "source_files_modified": False, "source_label": label,
-            "container_ids": [container.id for container in report.containers],
-            "stats": stats, "scope_findings": [],
-        }
+        return found(report, outcome, label, stats=stats, scope_findings=[])
 
     @app.get("/api/containers")
     def containers(limit: int = Query(1000, ge=1, le=5000)):
@@ -780,6 +806,11 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     @app.get("/api/packages")
     def packages(container_id: str | None = None, selection: str | None = None,
                  limit: int = Query(3000, ge=1, le=10000)):
+        """Candidate packages for triage (rows of the candidate table), optionally of one candidate container.
+
+        Read-only. Each row is a candidate until Matt adopts it into a container he created; the adopted copy is read
+        with GET /api/documents/packages. Pick /api/candidates/candidate_packages for paged candidate summaries.
+        """
         try:
             return available().list_packages(container_id=container_id, selection=selection, limit=limit)
         except ValueError as exc:
@@ -980,71 +1011,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         except ValueError as exc:
             raise HTTPException(422, detail=str(exc)) from exc
 
-    @app.get("/api/units/{container_id}/bundle")
-    def unit_bundle(container_id: str, kept_only: bool = True):
-        try:
-            return available().unit_bundle(container_id, kept_only=kept_only)
-        except KeyError as exc:
-            raise HTTPException(404, detail=str(exc)) from exc
-
-    @app.post("/api/platform/stage/{container_id}")
-    def stage(container_id: str):
-        try:
-            return available().stage_for_platform(container_id)
-        except KeyError as exc:
-            raise HTTPException(404, detail=str(exc)) from exc
-
-    @app.get("/api/platform/outbox")
-    def outbox():
-        return available().list_outbox()
-
-    @app.get("/api/platform/outbox/{outbox_id}")
-    async def outbox_status(outbox_id: str):
-        """Read one staged item's status and reconcile a completed platform receipt.
-
-        Input: a Studio outbox ID. Output: staged, submitted, failed with detail, or accepted with receipt.
-        Effects: an idempotent acknowledgement when Temporal returns a verified receipt.
-        Use for the selected item instead of polling every staged item.
-        """
-        row = await asyncio.to_thread(available().get_outbox, outbox_id)
-        if row is None:
-            raise HTTPException(404, detail="Unknown Studio outbox item")
-        if row["state"] == "acknowledged":
-            return {"state": "accepted", "outbox_id": outbox_id, "receipt": row["receipt"]}
-        if accept_status is None:
-            return {"state": "staged", "outbox_id": outbox_id}
-        try:
-            return await accept_status(outbox_id)
-        except Exception as exc:
-            raise HTTPException(getattr(exc, "status", 502), detail=str(exc)) from exc
-
-    @app.post("/api/platform/accept/{container_id}")
-    async def accept_container(container_id: str, request: Request):
-        """Accept a container into the platform: stage its kept packages, then hand the bundle to the host.
-
-        Inputs: container ID and the subject resolved by the host's authentication middleware. Output: the
-        stage result plus the host's answer ({state: accepted|submitted, receipt?}). Side effects: one cs_outbox
-        row (idempotent per bundle hash) and the host's Accept. 501 when no host Accept is wired (desktop: use
-        `container-studio publish`), 404 for an unknown container, the host's status and message otherwise.
-        """
-        if accept is None:
-            raise HTTPException(501, detail="No platform Accept in this build; publish with PlatformPublisher")
-        subject = getattr(request.state, "subject_uid", "").strip()
-        if not subject:
-            raise HTTPException(403, detail="Container Studio Accept requires a signed-in Workbench session")
-        try:
-            staged = await asyncio.to_thread(available().stage_for_platform, container_id)
-            row = await asyncio.to_thread(available().get_outbox, staged["outbox_id"])
-        except KeyError as exc:
-            raise HTTPException(404, detail=str(exc)) from exc
-        if row["state"] == "acknowledged":
-            return {"staged": staged, "state": "accepted", "receipt": row.get("receipt"), "idempotent": True}
-        try:
-            result = await accept(row["payload"], row["bundle_hash"], staged["outbox_id"], subject)
-        except Exception as exc:  # the host's error carries its own status and a message naming the fix
-            status = getattr(exc, "status", None) or getattr(exc, "status_code", None) or 502
-            raise HTTPException(int(status), detail=str(getattr(exc, "detail", None) or exc)) from exc
-        return {"staged": staged, **result}
+    # The legacy Accept (GET /api/units/{id}/bundle, POST /api/platform/stage/{id}, GET /api/platform/outbox[/{id}],
+    # POST /api/platform/accept/{id}) is removed (owner approved retiring it, 2026-11-11): it processed candidates and
+    # moved files. A container comes into being only through POST /api/containers; packages through adoption.
 
     # In dev, use Vite at localhost:5173. In a packaged build, serve built
     # React app if available, with SPA fallback and no arbitrary source paths.
@@ -1054,9 +1023,10 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         from fastapi.responses import FileResponse
         app.mount("/assets", StaticFiles(directory=ui_path / "assets"), name="assets")
 
-        @app.get("/{path:path}")
-        def spa(path: str):
-            if path.startswith("api/"):
+        @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+        def spa(path: str, request: Request):
+            """Serve the UI for GET; any unknown API path, or a non-GET elsewhere, is 404 (a removed route is gone)."""
+            if path.startswith("api/") or request.method != "GET":
                 raise HTTPException(404, detail="Unknown API route")
             return FileResponse(ui_path / "index.html")
     else:

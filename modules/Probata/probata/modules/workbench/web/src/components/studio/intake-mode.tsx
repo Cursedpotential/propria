@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 import "@/donors/dremio/dremio.css";
 import "./studio.css";
 import { useMemo, useState } from "react";
@@ -47,7 +48,7 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
       {showToolbar && <IntakeToolbar />}
       {view === "discover" && (vaultFile && vaultRoot
         ? <StudioVaultFile key={`${vaultRoot}:${vaultFile}`} root={vaultRoot} path={vaultFile} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
-        : <div className="studio-scroll"><AssemblyBrowser root={vaultRoot} path={params.get(INTAKE_PARAMS.path) ?? ""} assembly={assembly} onOpen={(path, file) => go({ [INTAKE_PARAMS.path]: file ? (path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "") : path, [INTAKE_PARAMS.file]: file ? path : null })} /><details className="studio-discovery-tools"><summary>Discover package suggestions in this folder</summary><DiscoverScreen onOpenContainer={openContainer} /></details></div>)}
+        : <div className="studio-scroll"><AssemblyBrowser root={vaultRoot} path={params.get(INTAKE_PARAMS.path) ?? ""} assembly={assembly} onOpen={(path, file) => go({ [INTAKE_PARAMS.path]: file ? (path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "") : path, [INTAKE_PARAMS.file]: file ? path : null })} /><details className="studio-discovery-tools"><summary>Discover package suggestions in this folder</summary><DiscoverScreen /></details></div>)}
       {view === "containers" && (containerId
         ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button>
           {/* Selects this container for the Workspace overview (`container=<id>`): URL state only, nothing is written. Chunk F1, 2026-11-09. */}
@@ -162,7 +163,7 @@ function VaultTreePane({ assembly }: { assembly: StudioAssembly }) {
  * Effects: `GET /scan-roots`, `/superindex`; `POST /reassemble` (Superindex listing, with reassembly across
  * the bucket) or `POST /scans` (vault mount). Both are read-only on the sources and write Container Studio's working tables.
  */
-function DiscoverScreen({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
+function DiscoverScreen() {
   const params = useBrowserSearchParams();
   const client = useQueryClient();
   const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: ({ signal }) => studioApi.roots(signal) });
@@ -220,11 +221,17 @@ function DiscoverScreen({ onOpenContainer }: { onOpenContainer: (id: string) => 
         </form>
         {result && (
           <div className="studio-results" aria-label="Scan results">
-            {result.container_ids.length === 0 && <p className="studio-muted">Nothing was grouped into a container. The findings below list the files that were seen.</p>}
-            {result.container_ids.map((id) => <StudioContainerPanel key={id} id={id} onOpen={onOpenContainer} />)}
+            {result.candidate_container_ids.length === 0 && <p className="studio-muted">Nothing was suggested. The findings below list the files that were seen.</p>}
+            {result.candidate_container_ids.length > 0 && (
+              <section className="studio-panel" aria-label="Candidates suggested">
+                <h4 className="studio-subtitle">Candidates suggested</h4>
+                <p className="studio-muted">Candidates are suggestions, not containers. Create a container and adopt the candidate packages you want into it.</p>
+                <ul>{result.candidate_container_ids.map((id) => <li key={id} className="studio-mono">{id}</li>)}</ul>
+              </section>
+            )}
             {result.scope_findings.length > 0 && (
-              <section className="studio-panel" aria-label="Findings outside any container">
-                <h4 className="studio-subtitle">Findings outside any container</h4>
+              <section className="studio-panel" aria-label="Findings outside any candidate">
+                <h4 className="studio-subtitle">Findings outside any candidate</h4>
                 <StudioFindingList findings={result.scope_findings.map((finding) => ({ code: finding.code, payload: finding }))} />
               </section>
             )}

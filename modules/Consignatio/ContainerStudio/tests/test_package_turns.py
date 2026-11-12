@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Package-turns plumbing: record pointers, reading the conversation from a real export file, the 501 without a decoder.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11_
@@ -73,21 +74,23 @@ class _Recorder:
         return {"packages": [], "next_cursor": None}
 
 
-def test_listing_defaults_to_created_and_rejects_unknown_stage():
+def test_package_listing_has_no_candidate_mode():
+    """Adopted packages only (owner, 2026-11-11 22:52-22:55): no stage parameter; candidates have their own route."""
     recorder = _Recorder()
     app = FastAPI()
     app.include_router(documents_router(lambda: recorder, operation_prefix="t"), prefix="/api")
     client = TestClient(app)
     assert client.get("/api/documents/packages").status_code == 200
-    assert recorder.calls[-1]["stage"] == "created" and recorder.calls[-1]["processable"] is None
+    assert "stage" not in recorder.calls[-1] and recorder.calls[-1]["processable"] is None
     client.get("/api/documents/packages?stage=candidate&processable=true&container_id=ctr_w")
-    assert recorder.calls[-1]["stage"] == "candidate" and recorder.calls[-1]["processable"] is True
-    assert client.get("/api/documents/packages?stage=all").status_code == 422
-    params = {p["name"]: p for p in app.openapi()["paths"]["/api/documents/packages"]["get"]["parameters"]}
-    assert params["stage"]["schema"]["default"] == "created" and "processable" in params
+    assert "stage" not in recorder.calls[-1] and recorder.calls[-1]["processable"] is True
+    paths = app.openapi()["paths"]
+    params = {p["name"]: p for p in paths["/api/documents/packages"]["get"]["parameters"]}
+    assert "stage" not in params and "processable" in params
+    assert "/api/candidates/candidate_packages" in paths and "/api/candidates/candidate_containers" in paths
 
 
-def test_container_listing_defaults_to_created():
+def test_container_listing_answers_created_containers_only():
     class Containers:
         calls: list = []
 
@@ -100,6 +103,6 @@ def test_container_listing_defaults_to_created():
     app.include_router(documents_router(lambda: ws, operation_prefix="t"), prefix="/api")
     client = TestClient(app)
     assert client.get("/api/documents/containers").json() == {"containers": [], "next_cursor": None}
-    assert ws.calls[-1]["stage"] == "created"
+    assert "stage" not in ws.calls[-1] and "provider" not in ws.calls[-1]
     client.get("/api/documents/containers?stage=candidate&provider=ai_chat")
-    assert ws.calls[-1]["stage"] == "candidate" and ws.calls[-1]["provider"] == "ai_chat"
+    assert "stage" not in ws.calls[-1] and "provider" not in ws.calls[-1]

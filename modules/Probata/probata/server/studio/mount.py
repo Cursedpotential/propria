@@ -1,6 +1,6 @@
 """Mount Container Studio's Unit API in the Platform API and keep its working database connected.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (package_decoder for the turns route)_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (package_decoder for the turns route; legacy Accept removed)_
 
 The kit (``propria_containerkit``, modules/Consignatio/ContainerStudio) is imported as a library. Its routes keep
 their own /api/... paths under /api/studio. The backend serves no kit UI: the Workbench Source Package card owns
@@ -57,13 +57,11 @@ class StudioMount:
     _stopping: bool = field(default=False, repr=False)
 
     @classmethod
-    def from_environment(cls, environ: dict[str, str] | None = None, accept: Any = None,
-                         accept_status: Any = None) -> StudioMount:
+    def from_environment(cls, environ: dict[str, str] | None = None) -> StudioMount:
         """Build the mount from CS_* environment, or a 503 stand-in that names what is missing.
 
         Inputs: environment mapping (default ``os.environ``). Output: a StudioMount. Side effects: imports the
-        kit and reads CS_SCAN_ROOTS_JSON folders; never connects to SurrealDB (that runs in ``start``). ``accept`` is
-        the Platform API's in-process Accept (AcceptService.import_bundle), handed to the kit's Accept route (C4).
+        kit and reads CS_SCAN_ROOTS_JSON folders; never connects to SurrealDB (that runs in ``start``).
         """
         from server.studio.live import with_password_file
 
@@ -94,8 +92,8 @@ class StudioMount:
             from server.studio.documents import decode_conversation
 
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
-                             accept=accept, accept_status=accept_status, home_writer=home_writer(),
-                             volumes=volume_from_environment(env), package_decoder=decode_conversation)
+                             home_writer=home_writer(), volumes=volume_from_environment(env),
+                             package_decoder=decode_conversation)
             from server.studio.placement import register_placement
 
             register_placement(app, workspace, env)

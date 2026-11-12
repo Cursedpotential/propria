@@ -1,67 +1,48 @@
-# Platform Unit Interface v1
+# Container Studio API
 
-All units are **source-preserving and provider-neutral**. Container Studio produces data you can navigate in Intake and Probata without re-ingesting the original ZIP or message record. Embedded and hosted modes return the **same Unit API**.
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates, proposals and Matt's approval; legacy Accept removed)_
 
-## Stable entity paths
+Everything is **source-preserving and provider-neutral**. Embedded and hosted modes serve the **same API**.
 
-- `GET /api/containers` — complete logical container summaries, including provider and account-scope evidence.
-- `GET /api/containers/{container_id}` — container record and original member paths.
-- `GET /api/packages?container_id=...` — provider-specific inner packages with stable IDs; a package may point into JSON records.
-- `GET /api/packages/{package_id}` and `/manifest` — exact package members/representation and portable JSON manifest.
-- `GET /api/roster` — deduplicated counterparts for bulk triage, no message bodies.
-- `GET /api/findings` — unresolved expected refs with scoped provenance.
-- `POST /api/triage` — human-approved Keep/Exclude/Review/Priority/Pending changes. Package selection is independent across representations; source files are not modified.
-- `GET /api/units/{container_id}/bundle?kept_only=true` — **versioned platform handoff bundle**: full container, kept package records, source member links and graph relationships, unresolved findings, original source-return pointers.
-- `POST /api/platform/stage/{container_id}` — add a bundle hash + content to a local durable outbox. This **does not** publish to PostgreSQL.
-- `GET /api/platform/outbox` — inspect pending/acknowledged revisions without exposing private bundle payloads.
-- `GET /api/settings` — mode, namespace and safe status; credentials and on-disk paths never leave the API.
-- `GET /api/scan-roots`, `POST /api/scans` — only pre-authorized local folder roots, no arbitrary file path scans from web UI.
+## Detectors suggest; Matt selects (owner, 2026-11-11 22:52-23:31)
 
-The API is suitable for an internal Propria reader/adapter through the trusted platform network and gateway. Start on `127.0.0.1` for standalone; when exposing a remote instance, enforce the platform's access policy at the reverse proxy. Do not expose the unauthenticated API to the public internet.
+- Detection runs only when Matt starts it: a scan of a root he picks or a search for a pattern he gives
+  (`POST /api/scans`, `/api/reassemble`, `/api/reassemble/ai-chat`, `/api/takeout/sets/propose`,
+  `/api/sms/sets/propose`, `/api/sms/sets/census`). Starting the app and every GET detect nothing.
+- What a detection finds is a **candidate**, written only to the candidate tables (`cs_*`) and read as
+  `candidate_container` / `candidate_package`. A candidate is never called a container.
+- The `container` and `package` tables hold only containers Matt created and packages Matt adopted. The database
+  refuses anything else: a container needs `record_kind = 'working'` and `approved_by = 'matt'`; a package needs a
+  created container as both `container` and `owner`, an `accepted_revision_id` and `approved_by = 'matt'`.
+- Nothing takes effect until Matt approves it. His own create or adopt is a proposal and its approval in one step and
+  needs his identity (`CS_OWNER_SUBJECTS`, else his Tailscale and Keycloak subjects; a `keycloak-sa:` service account
+  never counts). Anyone else (an
+  agent) proposes under `/api/proposals/...`, and the command runs only on `POST /api/proposals/{id}/approve`.
 
-## Unit bundle shape
+## Routes
 
-```json
-{
-  "contract": "container-studio.unit/v1",
-  "schema_version": "1.0.0",
-  "namespace": "container_studio",
-  "database": "workspace",
-  "container": {"id": "container_...", "members": ["original.zip", "original.txt"]},
-  "packages": [{"id": "pkg_...", "kind": "human_conversation", "group_key": "counterpart", "members": [{"uri": "...", "record_pointer": null}]}],
-  "occurrences": [{"uri": "...", "role": "container_source", "path": "..."}],
-  "findings": [],
-  "relationships": [],
-  "publication_policy": "selected_packages_only",
-  "source_files_modified": false
-}
-```
+- `POST /api/scans`, `/api/reassemble`, ... — Matt's detection; answers `candidate_containers`, `candidate_packages`,
+  `candidate_container_ids`.
+- `GET /api/candidates/candidate_containers[/{id}]`, `GET /api/candidates/candidate_packages[/{id}]` — what detectors
+  suggested, from the candidate tables (also at `/v1/studio/candidates/...` on the Platform API).
+- `GET /api/documents/containers[/{id}]`, `GET /api/documents/packages[/{id}[/turns]]` — only the containers Matt
+  created and the packages he adopted (also at `/v1/studio/documents/...`). No candidate mode.
+- `POST /api/containers` — Matt creates a container. `POST /api/containers/{id}/accept-packages` — Matt adopts
+  candidate packages into it (each is copied into `package` with `owner` = his container).
+  `POST /api/containers/{id}/membership`, `POST /api/packages/{id}/reassign` — Matt's membership edits.
+- `POST /api/proposals/containers`, `/api/proposals/containers/{id}/accept-packages`,
+  `/api/proposals/containers/{id}/membership`, `/api/proposals/packages/{id}/reassign` — record a proposal (202).
+  `GET /api/proposals[/{id}]` lists them; `POST /api/proposals/{id}/approve` and `/reject` need Matt's identity.
+- `GET /api/packages?container_id=...`, `GET /api/packages/{package_id}` and `/manifest` — candidate package rows for
+  triage. `POST /api/triage` — Matt's Keep/Exclude/Review/Priority/Pending on candidate packages.
+- `GET /api/roster`, `GET /api/findings`, `GET /api/settings`, `GET /api/scan-roots`.
+- `GET /api/sms/sets` reads only what a census already read; `POST /api/sms/sets/census` starts the reading.
 
-All IDs come from local source discovery and **must be preserved when mapping into PG**. A future platform importer should maintain a mapping `(origin, source_container_id, source_package_id) <-> platform_unit_id`, retain original URI/ZIP entry/JSON pointer for source-return, and import package relationships into its navigation model. Do not coalesce HTML and JSON source occurrences simply because they overlap. The container includes unselected source occurrences; package publication filters only the *inner selected packages*.
+The legacy Accept is removed (owner approved retiring it, 2026-11-11): `GET /api/units/{id}/bundle`,
+`POST /api/platform/stage/{id}`, `GET /api/platform/outbox[/{id}]`, `POST /api/platform/accept/{id}`, the Platform
+API's `POST /v1/units/import` and the `container-studio platform publish` command. A container comes into being only
+through `POST /api/containers` (or an approved proposal).
 
-## Platform publication
-
-A transport plugin expects the platform owner to configure a real `CS_PLATFORM_IMPORT_URL`. Container Studio will **not guess an Intake or Probata endpoint or PostgreSQL table schema**. The plugin submits:
-
-- HTTP `POST`, `Content-Type: application/json`
-- Header `X-Unit-Contract: container-studio.unit/v1`
-- Header `Idempotency-Key: <outbox_id>`
-- Header `X-Unit-Bundle-SHA256: <sha256>`
-- JSON body `{ "bundle_hash": "<sha256>", "bundle": <versioned_unit_bundle> }`
-
-The receiving platform must validate provenance, preserve stable source IDs, perform an idempotent upsert against its approved PG catalog API, and return:
-
-```json
-{ "bundle_hash": "<same sha256>", "platform_record_id": "<accepted platform unit key>", "revision": "<platform version>" }
-```
-
-Only then does local state become `acknowledged`. Until the platform importer exists, use explicit JSON export and local staging; **no direct platform writes are claimed**. Example dispatch:
-
-```shell
-export CS_PLATFORM_IMPORT_URL='https://your-approved-platform-ingest-endpoint'
-export CS_PLATFORM_TOKEN='secret-from-runtime'
-container-studio platform publish --outbox-id <id>          # dry-run
-container-studio platform publish --outbox-id <id> --apply   # explicit POST
-```
-
-Changing between embedded and hosted SurrealDB is independent of PG publication. PostgreSQL wire protocol is not a mechanism for automatically copying Surreal graph state into PostgreSQL.
+The API is suitable for an internal Propria reader through the trusted platform network and gateway. Start on
+`127.0.0.1` for standalone; when exposing a remote instance, enforce the platform's access policy at the reverse
+proxy. Do not expose the unauthenticated API to the public internet.

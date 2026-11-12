@@ -1,19 +1,21 @@
 """Map Container Studio rows to the container/package documents and back, and name their tags.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created and adopted only; candidate shapes 22:56)_
 
 Owner rulings (2026-11-11): containers are documents in one SurrealDB store, each container a top-level
 document; packages are their own records linked to the container and read back nested through it (shape C,
-13:11); tags are graph nodes reached by ``tagged`` edges (ruling B, 10:58), created at container creation.
-CONTAINER-MODEL.md section 1 holds the DDL; section 6 Doc-2..Doc-5 the order.
+13:11); tags are graph nodes reached by ``tagged`` edges (ruling B, 10:58). CONTAINER-MODEL.md section 1 holds the DDL.
 
-A document holds the same fields the ``cs_container`` / ``cs_package`` row holds today, so the reads that switch to
-documents (Doc-4) return what the UI and the membership engine already use. Differences, on purpose:
+Detectors suggest; Matt selects (22:52-22:55). The ``container`` and ``package`` documents hold only a container Matt
+created (``record_kind`` 'working') and a package Matt adopted into it (a committed membership action). The builders
+here refuse anything else, and the DDL refuses it again. Detector output stays in the candidate tables (``cs_*``) and
+is shaped here as ``candidate_container`` / ``candidate_package``, always named candidates. Differences between a
+``cs_package`` row and its adopted package document, on purpose:
 
 - ``package.members`` sits at the top of the package document (the package's files, roles and record pointers live
   inside it); ``payload`` keeps every other detector field. The row a reader gets back has ``payload.members`` again.
-- ``package.container`` is a record link to the container document (REFERENCE ON DELETE REJECT); ``owner`` links to
-  the working container that accepted it, when one has.
+- ``package.container`` and ``package.owner`` both link to Matt's created container (REFERENCE ON DELETE REJECT);
+  ``candidate_container_id`` keeps the ID of the candidate container the package was found in.
 - Processing fields (``extract_scope``, ``brain_processed_at``, ``brain_document_ids``) belong to processing, never to
   detection: no writer here sets them, and the row a reader gets back carries them under ``processing``.
 
@@ -28,34 +30,27 @@ HOME_BUCKET = "salem-data"          # same values as listing.HOME_BUCKET / HOME_
 HOME_ROOT = "vault/propria-containers"
 CONTAINERS_VOLUME = "casevault.placement.vault"
 
-# Stage (owner, 2026-11-11 16:29-16:36): everything a detector or the Doc-2 copy made is a CANDIDATE. A container
-# is 'created' only when Matt creates it (record_kind 'working'); a package is 'created' only when Matt has adopted it
-# into a created container by a committed membership action (``owner`` set). Candidates stay connected and readable
-# on request; every route answers created ones by default. Tags and tag edges derive their stage (DDL, COMPUTED).
-STAGES = ("candidate", "created")
+# The only stage these tables hold (owner, 2026-11-11 22:52-22:55): there is no candidate stage in them.
+CREATED_STAGE = "created"
 # Fields of the container document that Container Studio owns (written with SET, one by one, never CONTENT).
 CONTAINER_FIELDS = ("label", "where_it_is", "provider", "record_kind", "confidence", "export_key", "account_id",
                     "source_label", "indexed_at", "member_count", "membership_revision", "membership_revision_id",
-                    "basis_enumeration_id", "payload", "stage")
+                    "basis_enumeration_id", "payload", "stage", "approved_by", "proposal_id")
 # Fields of the package document that detection and membership own. Processing fields are not in this list, so a
 # rescan or a membership commit never clears a processing stamp.
 PACKAGE_FIELDS = ("container", "members", "kind", "group_key", "representation", "confidence", "selection",
                   "member_count", "message_count", "indexed_at", "payload", "manifest_json", "manifest_yaml", "owner",
-                  "package_revision", "accepted_revision_id", "stage")
+                  "package_revision", "accepted_revision_id", "candidate_container_id", "stage", "approved_by",
+                  "proposal_id")
+# The one approver (owner, 2026-11-11 23:31): nothing is written to these tables until Matt approves it.
+APPROVER = "matt"
 PROCESSING_FIELDS = ("extract_scope", "brain_processed_at", "brain_document_ids")
 # Package row keys mapped onto document fields under another name, or derived from the record ID.
 _ROW_ONLY = {"unit_id", "container_id", "owner_container_id", "id", "processing", "_new"}
 
 
-def container_stage(row: dict) -> str:
-    """'created' for a container Matt created (``record_kind`` 'working'); 'candidate' for anything a detector made."""
-    return "created" if row.get("record_kind") == "working" else "candidate"
-
-
-def package_stage(row: dict) -> str:
-    """'created' for a package Matt adopted into a created container (a committed membership action set its owner);
-    'candidate' for every detector proposal, including one that was later released from a container."""
-    return "created" if row.get("owner_container_id") else "candidate"
+class NotCreated(ValueError):
+    """A candidate (detector output) was about to be written as a container or a package; it never is."""
 
 
 def where_it_is(container_id: str, payload: dict | None) -> dict:
@@ -76,39 +71,47 @@ def _present(doc: dict) -> dict:
 
 
 def container_document(row: dict) -> dict:
-    """Build the container document fields from one ``cs_container`` row (detector or working).
+    """Build the container document fields from the membership head of a container Matt created.
 
-    Input: the row (``unit_id`` names the container). Output: ``{field: value}`` for CONTAINER_FIELDS, None values
-    dropped. ``label`` is the working label, else the export key, else the ID (the document requires one).
+    Input: the ``cs_container`` head (``unit_id`` names the container; ``record_kind`` must be 'working'). Output:
+    ``{field: value}`` for CONTAINER_FIELDS, None values dropped. ``label`` is the working label, else the export key,
+    else the ID. Raises NotCreated for a candidate container: a detector's row is never written as a container.
     """
+    if row.get("record_kind") != "working":
+        raise NotCreated(f"{row.get('unit_id')} is a candidate container; only a container Matt created is written")
     cid = row["unit_id"]
     payload = row.get("payload") or {}
     doc = {field: row.get(field) for field in CONTAINER_FIELDS if field not in ("label", "where_it_is")}
     doc["label"] = row.get("label") or row.get("export_key") or payload.get("export_key") or cid
     doc["where_it_is"] = where_it_is(cid, payload)
-    doc["stage"] = container_stage(row)
+    doc["stage"] = CREATED_STAGE
     return _present(doc)
 
 
 def package_document(row: dict, record_factory) -> dict:
-    """Build the package document fields from one ``cs_package`` row.
+    """Build the adopted package's document fields from its ``cs_package`` row as a membership commit leaves it.
 
-    Inputs: the row and the SDK RecordID factory. Output: ``{field: value}`` for PACKAGE_FIELDS: ``container`` and
-    ``owner`` as record links, ``members`` lifted out of the payload, None values dropped. A membership-created
-    package row has no top-level kind or group key, so they are read from its payload.
+    Inputs: the row (``owner_container_id`` and ``accepted_revision_id`` set by the commit) and the SDK RecordID
+    factory. Output: ``{field: value}`` for PACKAGE_FIELDS: ``container`` and ``owner`` both link to Matt's created
+    container, ``candidate_container_id`` names where it was found (when that differs), ``members`` are lifted out of
+    the payload, None values dropped. A package Matt made in his own container has no top-level kind or group key, so
+    they are read from its payload. Raises NotCreated for a package Matt has not adopted (a candidate).
     """
+    owner = row.get("owner_container_id")
+    if not owner or not row.get("accepted_revision_id"):
+        raise NotCreated(f"{row.get('unit_id')} is a candidate package; only a package Matt adopted is written")
     payload = dict(row.get("payload") or {})
     members = payload.pop("members", None) or []
     doc = {field: row.get(field) for field in PACKAGE_FIELDS if field not in _ROW_ONLY}
-    doc.update(container=record_factory("container", row["container_id"]), members=members, payload=payload,
+    found_in = row.get("container_id")
+    doc.update(container=record_factory("container", owner), members=members, payload=payload,
+               candidate_container_id=found_in if found_in and found_in != owner else None,
                kind=row.get("kind") or payload.get("kind") or "unresolved",
                group_key=row.get("group_key") or payload.get("group_key"),
                representation=row.get("representation") or payload.get("representation"),
                confidence=row.get("confidence") or payload.get("confidence"),
                selection=row.get("selection") or payload.get("selection"),
-               owner=(record_factory("container", row["owner_container_id"])
-                      if row.get("owner_container_id") else None),
-               stage=package_stage(row))
+               owner=record_factory("container", owner), stage=CREATED_STAGE)
     return _present(doc)
 
 
@@ -137,9 +140,10 @@ def row_from_package(doc: dict, *, members: list | None = None) -> dict:
     pid = record_key(doc.get("id"))
     payload = dict(doc.get("payload") or {})
     payload["members"] = list(doc.get("members") or []) if members is None else members
-    row = {"unit_id": pid, "container_id": record_key(doc.get("container"))}
+    row = {"unit_id": pid, "container_id": doc.get("candidate_container_id") or record_key(doc.get("container"))}
     for key, value in doc.items():
-        if key in ("id", "container", "members", "payload", "owner") or key in PROCESSING_FIELDS:
+        if (key in ("id", "container", "members", "payload", "owner", "candidate_container_id", "stage")
+                or key in PROCESSING_FIELDS):
             continue
         row[key] = value
     if doc.get("owner"):
@@ -156,38 +160,94 @@ SUMMARY_SELECT = ("id, container, owner, kind, group_key, representation, confid
                   "indexed_at, payload.identity AS identity, payload.stats AS stats, "
                   "array::slice(members, 0, 1) AS first_members, array::len(members) AS members_total, "
                   "extract_scope, brain_processed_at, brain_document_ids, ->tagged->tag.label AS tags, "
-                  "stage, owner.stage AS owner_stage, accepted_revision_id")
-# Processable (owner, 2026-11-11 16:36): the package's container is created AND Matt adopted the package into it by a
-# committed membership action. Candidates never are, nor are packages sitting in a created container un-adopted.
-PROCESSABLE = ("(stage = 'created' AND owner != NONE AND owner.stage = 'created' "
-               "AND accepted_revision_id != NONE)")
+                  "candidate_container_id, owner.record_kind AS owner_kind, accepted_revision_id")
+# A container Matt created. Reads filter on it so the candidate copies an older build left in ``container`` are never
+# answered as containers (owner, 2026-11-11 22:52-22:55).
+CREATED = "(record_kind = 'working')"
+# A package Matt adopted into a container he created, by a committed membership action. Every read of ``package``
+# filters on it, so the old candidate copies there are never answered. Processable (owner, 16:36: "The container has
+# to be created. Package has to be adopted.") is the same test: every adopted package may be processed.
+ADOPTED = ("(owner != NONE AND owner = container AND owner.record_kind = 'working' "
+           "AND accepted_revision_id != NONE)")
+PROCESSABLE = ADOPTED
 
 
 def package_summary(item: dict) -> dict:
     """Shape one ``SUMMARY_SELECT`` result as the package summary the routes return.
 
-    Output: ``{package_id, container_id, owner_container_id, kind, group_key, representation, confidence, selection,
-    title, platform, format, context_only, record_pointer, source_uri, members_total, tags, stage, adopted,
-    processable, processing}``. The record pointer and URI are the first member's: for an AI conversation, the
-    conversation's record range inside its export (``json:/[i]``, ``zip:/<member>#json:/[i]``, ``lines:a-b``) and the export it points into.
+    Output: ``{package_id, container_id, owner_container_id, candidate_container_id, kind, group_key,
+    representation, confidence, selection, title, platform, format, context_only, record_pointer, source_uri,
+    members_total, tags, adopted, processable, processing}``; ``container_id`` is Matt's created container. The record
+    pointer and URI are the first member's: for an AI conversation, the conversation's record range inside its export
+    (``json:/[i]``, ``zip:/<member>#json:/[i]``, ``lines:a-b``) and the export it points into.
     """
     identity = item.get("identity") or {}
     first = (item.get("first_members") or [{}])[0] or {}
+    adopted = bool(item.get("owner") and item.get("owner_kind") == "working" and item.get("accepted_revision_id")
+                   and record_key(item.get("owner")) == record_key(item.get("container")))
     return {"package_id": record_key(item.get("id")), "container_id": record_key(item.get("container")),
             "owner_container_id": record_key(item["owner"]) if item.get("owner") else None,
+            "candidate_container_id": item.get("candidate_container_id"),
             "kind": item.get("kind"), "group_key": item.get("group_key"),
             "representation": item.get("representation"), "confidence": item.get("confidence"),
             "selection": item.get("selection"), "title": identity.get("title"), "platform": identity.get("platform"),
             "format": identity.get("format"), "context_only": bool(identity.get("context_only")),
             "record_pointer": first.get("record_pointer"), "source_uri": first.get("uri"),
             "members_total": item.get("members_total") or 0, "tags": sorted(item.get("tags") or []),
-            "stage": item.get("stage") or "candidate",
-            "adopted": bool(item.get("owner") and item.get("accepted_revision_id")),
-            "processable": bool(item.get("stage") == "created" and item.get("owner")
-                                and item.get("owner_stage") == "created" and item.get("accepted_revision_id")),
+            "adopted": adopted, "processable": adopted,
             "processing": {"extract_scope": item.get("extract_scope"),
                            "brain_processed_at": item.get("brain_processed_at"),
                            "brain_document_ids": item.get("brain_document_ids") or []}}
+
+
+# Candidates (owner, 2026-11-11 22:52-22:55): read from the candidate tables only and always named candidates.
+# A candidate container is a cs_container row a detector wrote (no record_kind; 'working' rows are Matt's heads).
+CANDIDATE_CONTAINER = "((record_kind ?? '') != 'working')"
+CANDIDATE_CONTAINER_SELECT = ("unit_id, provider, export_key, account_id, confidence, member_count, source_label, "
+                              "indexed_at, payload.metadata AS metadata, "
+                              "count((SELECT VALUE id FROM cs_package WHERE container_id = $parent.unit_id)) "
+                              "AS candidate_package_count")
+CANDIDATE_PACKAGE_SELECT = ("unit_id, container_id, kind, group_key, representation, confidence, selection, "
+                            "owner_container_id, payload.kind AS payload_kind, payload.identity AS identity, "
+                            "payload.stats AS stats, array::slice(payload.members ?? [], 0, 1) AS first_members, "
+                            "array::len(payload.members ?? []) AS members_total")
+
+
+def candidate_container_summary(row: dict) -> dict:
+    """Shape one ``CANDIDATE_CONTAINER_SELECT`` row as a candidate container summary.
+
+    Output: ``{candidate_container_id, provider, export_key, account_id, confidence, member_count, source_label,
+    indexed_at, found_at, candidate_package_count, tags}``. ``found_at`` is the scanned folder; ``tags`` are what
+    the detector's output suggests (not tag nodes: candidates carry no graph tags).
+    """
+    metadata = row.get("metadata") or {}
+    return {"candidate_container_id": row.get("unit_id"), "provider": row.get("provider"),
+            "export_key": row.get("export_key"), "account_id": row.get("account_id"),
+            "confidence": row.get("confidence"), "member_count": row.get("member_count") or 0,
+            "source_label": row.get("source_label"), "indexed_at": row.get("indexed_at"),
+            "found_at": metadata.get("source_identity"),
+            "candidate_package_count": row.get("candidate_package_count") or 0,
+            "tags": container_tags({"provider": row.get("provider"), "payload": {"metadata": metadata}})}
+
+
+def candidate_package_summary(item: dict) -> dict:
+    """Shape one ``CANDIDATE_PACKAGE_SELECT`` row as a candidate package summary.
+
+    Output: ``{candidate_package_id, candidate_container_id, kind, group_key, representation, confidence, selection,
+    title, platform, format, context_only, record_pointer, source_uri, members_total, tags, adopted_into}``;
+    ``adopted_into`` names Matt's container when he has adopted it, else null.
+    """
+    identity = item.get("identity") or {}
+    first = (item.get("first_members") or [{}])[0] or {}
+    kind = item.get("kind") or item.get("payload_kind")
+    return {"candidate_package_id": item.get("unit_id"), "candidate_container_id": item.get("container_id"),
+            "kind": kind, "group_key": item.get("group_key"), "representation": item.get("representation"),
+            "confidence": item.get("confidence"), "selection": item.get("selection"),
+            "title": identity.get("title"), "platform": identity.get("platform"), "format": identity.get("format"),
+            "context_only": bool(identity.get("context_only")), "record_pointer": first.get("record_pointer"),
+            "source_uri": first.get("uri"), "members_total": item.get("members_total") or 0,
+            "tags": package_tags({"kind": kind, "payload": {"identity": identity}}),
+            "adopted_into": item.get("owner_container_id")}
 
 
 def cs_row(row: dict) -> dict:

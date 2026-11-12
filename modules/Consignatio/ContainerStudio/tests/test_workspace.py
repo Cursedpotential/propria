@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Local integration contract tests. Fake client is *not* an engine test."""
 from __future__ import annotations
 import json
@@ -103,12 +104,8 @@ def test_same_unit_storage_for_embedded_and_hosted(phone_files,tmp_path):
             pkg=ws.list_packages()[0]
             assert pkg['selection']=='keep'
             assert len([x for x in ws._list('cs_edge') if x.get('relation')=='CONTAINS_PACKAGE'])==1
-            assert ws.unit_bundle(report.containers[0].id)['contract']=='container-studio.unit/v1'
             assert any(x['role']=='archive_html' for x in ws.get_package(pkg['unit_id'])['payload']['members'])
-            out=ws.stage_for_platform(report.containers[0].id)
-            assert out['state']=='pending'
-            assert ws.stage_for_platform(report.containers[0].id)['idempotent']
-            assert ws.list_outbox()[0]['state']=='pending'
+            assert not hasattr(ws,'stage_for_platform') and not hasattr(ws,'unit_bundle')  # legacy Accept retired
 
 
 def test_keep_persists_on_rescan_and_export_is_scoped(phone_files,tmp_path):
@@ -157,8 +154,8 @@ def test_api_contract_and_remote_never_written(phone_files,tmp_path):
         assert client.get('/api/scan-roots').json()[0]['id']=='Phone fixtures'
         r=client.post('/api/scans',json={'root_id':'Phone fixtures','provider':'phone','inspect_zip':True})
         assert r.status_code==200,r.text
-        assert r.json()['containers']==1
-        cid=r.json()['container_ids'][0]
+        assert r.json()['candidate_containers']==1 and 'containers' not in r.json()
+        cid=r.json()['candidate_container_ids'][0]
         # A scan finds candidates. None of them is a container: the container routes know only what a person created.
         assert client.get('/api/containers').json()==[]
         assert client.get(f'/api/containers/{cid}').status_code==404
@@ -171,12 +168,12 @@ def test_api_contract_and_remote_never_written(phone_files,tmp_path):
         c={'unit_id':cid}
         assert pkg['selection']=='pending'
         assert client.post('/api/triage',json={'package_ids':[pkg['unit_id']],'action':'keep'}).json()['changed_count']==1
-        bundle=client.get(f"/api/units/{c['unit_id']}/bundle").json()
-        assert bundle['contract']=='container-studio.unit/v1'
-        assert bundle['packages'][0]['group_key']=='+19062044529'
+        manifest=client.get(f"/api/containers/{c['unit_id']}/manifest").json()
+        assert manifest['package_ids']==[pkg['unit_id']]
         assert client.get(f"/api/packages/{pkg['unit_id']}/manifest").json()['manifest_type']=='package_manifest'
-        assert client.post('/api/platform/stage/'+c['unit_id']).json()['state']=='pending'
-        assert client.get('/api/platform/outbox').json()[0]['state']=='pending'
+        # The legacy Accept routes are gone (2026-11-11).
+        assert client.get(f"/api/units/{c['unit_id']}/bundle").status_code==404
+        assert client.post('/api/platform/stage/'+c['unit_id']).status_code==404
         assert client.post('/api/triage',json={'package_ids':[pkg['unit_id']],'action':'garbage'}).status_code==422
         assert client.get('/api/containers/missing').status_code==404
     assert not (phone_files/'.propria').exists()

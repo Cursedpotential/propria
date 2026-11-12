@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 /** The Sources card shell (plan D11, owner mockup 2026-11-04 "Sources, Intake mode"): the compact card on the workspace grid and the
  * expanded Sources module, a header with the Intake | Catalog tabs over one three-pane frame, in the charcoal and blue/slate tokens.
  * Container Studio (Intake) and the platform catalog (Catalog) fill the panes; there is no iframe and no second app.
@@ -31,7 +32,7 @@ export function SourcesCompactCard({ onOpen }: { onOpen: (mode: SourcesMode) => 
         <div><dt>Containers</dt><dd>{countText(counts.containers)}</dd></div>
         <div><dt>Files</dt><dd>{countText(counts.files)}</dd></div>
       </dl>
-      <p>Find containers and packages in the vault, put split exports back together, triage and accept them. Catalog shows what has been accepted.</p>
+      <p>Find files in the archive, see candidate packages, create containers and adopt packages into them.</p>
       <div className="src-compact__actions">
         <button type="button" className="pw-button pw-primary" onClick={() => onOpen("intake")}><FolderOpen size={16} /> Open Intake</button>
         <button type="button" className="pw-button" onClick={() => onOpen("catalog")}><Database size={16} /> Catalog</button>

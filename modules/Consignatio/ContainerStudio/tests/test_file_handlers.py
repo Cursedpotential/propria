@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Container-level file tree and preview with the file handlers (owner request 2026-11-04 20:04 EST).
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-04_
@@ -78,7 +79,7 @@ def test_container_tree_and_every_handler(tmp_path):
     with TestClient(app) as client:
         scan = client.post("/api/scans", json={"root_id": "vault", "provider": "generic"})
         scan.raise_for_status()
-        cid = scan.json()["container_ids"][0]
+        cid = scan.json()["candidate_container_ids"][0]
         tree = client.get(f"/api/containers/{cid}/tree").json()
         paths = {e["path"]: e for e in tree["entries"]}
         assert "backup.tar.gz/inner/notes.txt" in paths and "log.txt.gz/log.txt" in paths

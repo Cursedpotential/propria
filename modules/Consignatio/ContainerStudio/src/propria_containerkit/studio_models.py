@@ -1,11 +1,13 @@
 """Request/response models for the container and package document routes (OpenAPI, GUI and agent tools).
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidate models 22:56)_
 
 These models describe the routes that read containers and packages as documents: the kit's own routes under
 ``/api/studio/api/documents/...`` (behind the Workbench sign-in) and the Platform API's tailnet-open mirrors under
 ``/v1/studio/...``, whose OpenAPI is served at ``/v1/studio/openapi.json`` for ContextForge to register as tools.
 Every container and package here is context: AI-chat packages carry ``context_only: true`` (owner, 2026-11-11).
+Containers and packages are only what Matt created and adopted; what detectors suggest is a candidate and has its own
+models (``Candidate*``) and routes (owner, 2026-11-11 22:52-22:55).
 """
 from __future__ import annotations
 
@@ -14,6 +16,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 TAG = "container-documents"
+CANDIDATE_TAG = "candidates"
 
 
 class PackageProcessing(BaseModel):
@@ -30,8 +33,10 @@ class PackageSummary(BaseModel):
     """One package without its member list: identity, locator, tags and processing state."""
 
     package_id: str = Field(description="Stable package ID (record package:<id>).")
-    container_id: str = Field(description="The container the package was found in (record container:<id>).")
-    owner_container_id: str | None = Field(None, description="Matt's created container that adopted it, if any.")
+    container_id: str = Field(description="Matt's created container the package was adopted into (record "
+                              "container:<id>).")
+    owner_container_id: str | None = Field(None, description="The same created container (the adoption's owner).")
+    candidate_container_id: str | None = Field(None, description="The candidate container it was found in, if any.")
     kind: str | None = Field(None, description="Package kind, e.g. ai_conversation, human_conversation.")
     group_key: str | None = None
     representation: str | None = Field(None, description="json_record for a conversation inside a shared export.")
@@ -46,11 +51,9 @@ class PackageSummary(BaseModel):
     source_uri: str | None = Field(None, description="The export file the record range points into.")
     members_total: int = Field(0, description="Number of member files/records in the package.")
     tags: list[str] = Field(default_factory=list, description="Tag slugs (graph tag nodes), e.g. ai-chat.")
-    stage: str = Field("candidate", description="'created': Matt adopted it into a container he created; "
-                       "'candidate': a detector proposal (owner, 2026-11-11).")
     adopted: bool = Field(False, description="Matt adopted it into a container by a committed membership action.")
     processable: bool = Field(False, description="Its container is created AND Matt adopted it there: processing "
-                              "may work it. Candidates never are.")
+                              "may work it.")
     processing: PackageProcessing = Field(default_factory=PackageProcessing)
 
 
@@ -67,20 +70,18 @@ class ContainerSummary(BaseModel):
     model_config = ConfigDict(extra="allow")
     container_id: str
     label: str
-    provider: str | None = Field(None, description="Detector provider, e.g. ai_chat; null for a created container.")
-    record_kind: str | None = Field(None, description="'working' for a container a person created; null for a "
-                                    "detector candidate.")
+    provider: str | None = Field(None, description="Null for a container Matt created.")
+    record_kind: str | None = Field(None, description="'working': a container Matt created.")
     confidence: str | None = None
     export_key: str | None = None
     where_it_is: dict[str, Any] = Field(description="{volume, bucket, prefix: vault/propria-containers/<id>/, found_at}.")
     membership_revision: int | None = None
-    stage: str = Field("candidate", description="'created': Matt created it; 'candidate': a detector found it.")
     tags: list[str] = Field(default_factory=list)
     package_count: int = 0
 
 
 class ContainerPage(BaseModel):
-    """A page of container documents of one stage, ordered by container ID."""
+    """A page of the containers Matt created, ordered by container ID."""
 
     containers: list[ContainerSummary]
     next_cursor: str | None = Field(None, description="Pass as ``after`` for the next page; null at the end.")
@@ -111,6 +112,74 @@ class PackageDocument(PackageSummary):
                                      "format, native_conversation_id, created, context_only, ...).")
     stats: dict[str, Any] = Field(default_factory=dict)
     members: list[PackageMember] = Field(default_factory=list, description="Members, at most ``member_limit``.")
+    members_truncated: bool = False
+
+
+class CandidateContainerSummary(BaseModel):
+    """One candidate container: what a detector suggested, from the candidate tables. Not a container."""
+
+    candidate_container_id: str
+    provider: str | None = Field(None, description="The detector that suggested it, e.g. ai_chat, google_takeout.")
+    export_key: str | None = None
+    account_id: str | None = None
+    confidence: str | None = None
+    member_count: int = Field(0, description="Files the detector grouped into it.")
+    source_label: str | None = Field(None, description="The scan Matt ran that suggested it.")
+    indexed_at: str | None = None
+    found_at: str | None = Field(None, description="The scanned folder (vault:<root>/<path>).")
+    candidate_package_count: int = 0
+    tags: list[str] = Field(default_factory=list, description="Tags the detector's output suggests.")
+
+
+class CandidateContainerPage(BaseModel):
+    """A page of candidate containers ordered by ID."""
+
+    candidate_containers: list[CandidateContainerSummary]
+    next_cursor: str | None = Field(None, description="Pass as ``after`` for the next page; null at the end.")
+
+
+class CandidatePackageSummary(BaseModel):
+    """One candidate package: what a detector suggested, for Matt to adopt into a container he created."""
+
+    candidate_package_id: str
+    candidate_container_id: str | None = None
+    kind: str | None = None
+    group_key: str | None = None
+    representation: str | None = None
+    confidence: str | None = None
+    selection: str | None = Field(None, description="Matt's triage choice: pending, keep, exclude, review, priority.")
+    title: str | None = None
+    platform: str | None = None
+    format: str | None = None
+    context_only: bool = False
+    record_pointer: str | None = None
+    source_uri: str | None = None
+    members_total: int = 0
+    tags: list[str] = Field(default_factory=list, description="Tags the detector's output suggests.")
+    adopted_into: str | None = Field(None, description="Matt's container, once he has adopted it; else null.")
+
+
+class CandidatePackagePage(BaseModel):
+    """A page of candidate packages ordered by ID."""
+
+    candidate_packages: list[CandidatePackageSummary]
+    next_cursor: str | None = Field(None, description="Pass as ``after`` for the next page; null at the end.")
+
+
+class CandidateContainerWithPackages(BaseModel):
+    """One candidate container with its candidate packages."""
+
+    candidate_container: CandidateContainerSummary
+    candidate_packages: list[CandidatePackageSummary]
+    candidate_packages_truncated: bool = False
+
+
+class CandidatePackageDocument(CandidatePackageSummary):
+    """One candidate package with identity, stats and (capped) members."""
+
+    identity: dict[str, Any] = Field(default_factory=dict)
+    stats: dict[str, Any] = Field(default_factory=dict)
+    members: list[PackageMember] = Field(default_factory=list)
     members_truncated: bool = False
 
 
@@ -179,7 +248,7 @@ class ErrorResponse(BaseModel):
 
 
 ERRORS: dict[int | str, dict[str, Any]] = {
-    404: {"model": ErrorResponse, "description": "Unknown container or package."},
+    404: {"model": ErrorResponse, "description": "Unknown container, package or candidate."},
     403: {"model": ErrorResponse, "description": "The package's file is outside the authorized vault roots."},
     422: {"model": ErrorResponse, "description": "Invalid parameter or unsupported package format."},
     501: {"model": ErrorResponse, "description": "No conversation decoder in this host (desktop build)."},

@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -29,7 +30,7 @@ export function Packages(){
   if(error)return <ErrorState error={error}/>
   const ids=table.getSelectedRowModel().rows.map(r=>r.original.unit_id)
   return <div className="fade-in">
-    <div className="page-heading"><div><div className="eyebrow">PACKAGE TRIAGE</div><h1>Packages <span className="heading-muted">& selection</span></h1><p>Choose which inner units belong in the working collection. Originals are never deleted.</p></div></div>
+    <div className="page-heading"><div><div className="eyebrow">PACKAGE TRIAGE</div><h1>Packages <span className="heading-muted">& selection</span></h1><p>These are candidates the detectors suggested. Choose which belong in the working collection, then adopt them into a container you created. Originals are never deleted.</p></div></div>
     <div className="toolbar"><div className="search-field"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search threads, representations, IDs…"/></div><div className="select-wrap"><Filter size={16}/><select value={status} onChange={e=>{setStatus(e.target.value);setSelected({})}} aria-label="Filter by selection"><option value="all">All selections</option>{Object.keys(tones).map(v=><option key={v} value={v}>{v}</option>)}</select><ChevronDown size={14}/></div><span className="record-count">{rows.length} packages</span></div>
     {ids.length>0&&<div className="selection-bar"><strong>{ids.length} selected</strong><span>Apply to entire selected set</span><div className="selection-actions">{(['keep','priority','review','exclude'] as const).map(action=><button key={action} disabled={mut.isPending} onClick={()=>mut.mutate({ids,action})} className={'action-'+action}>{action==='keep'?'Keep':action==='exclude'?'Exclude':action==='priority'?'Priority':'Review'}</button>)}</div><button className="icon-button" onClick={()=>setSelected({})} aria-label="Clear selection"><X size={18}/></button></div>}
     {note&&<div className="inline-note"><CheckCheck size={17}/>{note}<button className="icon-button" onClick={()=>setNote('')}><X size={15}/></button></div>}

@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Real-engine workspace contracts against an actual SurrealDB datastore.
 
 Ported from the desktop 0.3.0 copy (E:/AI_Workspace/Projects/ContainerStudio, LOCAL-RUN.md,
@@ -132,8 +133,8 @@ def test_bootstrap_refuses_to_drop_mistyped_edges(tmp_path):
         workspace(tmp_path).connect()
 
 
-def test_triage_and_platform_stage_persist(tmp_path, phone_files):
-    """Triage and platform staging write readable rows on the real engine."""
+def test_triage_persists_in_the_candidate_table(tmp_path, phone_files):
+    """Triage writes readable candidate rows on the real engine; the legacy platform staging is gone (2026-11-11)."""
     report = discover(LocalStorage(phone_files), provider="phone", keep=["+19062044529"])
     with workspace(tmp_path) as ws:
         ws.save_report(report)
@@ -143,17 +144,8 @@ def test_triage_and_platform_stage_persist(tmp_path, phone_files):
         assert ws.get_package(package["unit_id"])["selection"] == "exclude"
         ws.triage([package["unit_id"]], "keep")
 
-        container_id = ws.list_containers()[0]["unit_id"]
-        assert ws.stage_for_platform(container_id)["state"] == "pending"
-        assert ws.stage_for_platform(container_id)["idempotent"] is True
-        row = ws.list_outbox()[0]
-        with pytest.raises(ValueError):
-            ws.acknowledge_outbox(row["outbox_id"], {"platform_record_id": "x"})
-        acked = ws.acknowledge_outbox(
-            row["outbox_id"], {"bundle_hash": row["bundle_hash"], "platform_record_id": "platform-1"}
-        )
-        assert acked["state"] == "acknowledged"
-        assert ws.get_outbox(row["outbox_id"])["state"] == "acknowledged"
+        assert ws.get_package(package["unit_id"])["selection"] == "keep"
+        assert not hasattr(ws, "stage_for_platform") and not hasattr(ws, "list_outbox")
 
 
 def test_merged_container_keeps_old_links_working(tmp_path, phone_files):

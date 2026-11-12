@@ -1,8 +1,12 @@
 """Persist explicit membership revisions in the existing Studio workspace.
 
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (the only writer of the container and package tables)_
+
 Inputs are saved proposal/occurrence references, never client-authored source pins.
-Outputs are immutable snapshots and command receipts. Only Studio metadata changes;
-use this module for assembly, independently of legacy move-first publication.
+Outputs are immutable snapshots and command receipts. Only Studio metadata changes.
+This module is the only writer of the ``container`` and ``package`` tables (owner, 2026-11-11 22:52-22:55):
+``create`` writes the container Matt creates, and a committed membership action writes each package Matt adopts
+(copied in from the candidate package, ``owner`` = his container) and deletes one he releases.
 """
 from __future__ import annotations
 
@@ -84,6 +88,18 @@ missing version remains unpinned and never acquires a fabricated provider versio
     }
 
 
+def approval(approved_by: str, proposal_id: str | None) -> dict:
+    """The approval every container/package write carries; refuses anything but Matt's (owner, 2026-11-11 23:31).
+
+    Callers pass ``approved_by='matt'`` only after checking Matt's identity (membership_api, proposals.py); the
+    database refuses any other value again.
+    """
+    if approved_by != docs.APPROVER:
+        raise MembershipError("approval_required", "Only Matt approves creating a container or adopting a package; "
+                              "propose it through /api/proposals", 403)
+    return {"approved_by": approved_by, "proposal_id": proposal_id}
+
+
 class MembershipStore:
     """Version membership through the existing workspace connection and record families."""
 
@@ -124,12 +140,14 @@ class MembershipStore:
         return rid, digest, (old["result"] | {"idempotent": True} if old else None)
 
     @serialized
-    def create(self, request: dict, *, actor: str) -> dict:
+    def create(self, request: dict, *, actor: str, approved_by: str = docs.APPROVER,
+               proposal_id: str | None = None) -> dict:
         """Create an empty logical container and initial revision, with a replayable receipt.
 
 Input: label/request key and optional saved enumeration basis. Output: committed head.
 Effects: metadata only; the basis never automatically adopts its files.
 """
+        approved = approval(approved_by, proposal_id)
         rid, digest, replay = self._receipt("create", "", request, actor)
         if replay:
             return replay
@@ -145,7 +163,7 @@ Effects: metadata only; the basis never automatically adopts its files.
         head = {"unit_id": cid, "container_id": cid, "record_kind": "working",
                 "membership_revision": 0, "label": label.strip(), "basis_enumeration_id": basis,
                 "payload": {"id": cid, "export_key": label.strip(), "members": []}}
-        return self._commit([(head, [], {})], [], rid, digest, actor, creating=True)
+        return self._commit([(head, [], {})], [], rid, digest, actor, creating=True, approved=approved)
 
     @serialized
     def discard_new(self, created: dict) -> list[str]:
@@ -245,12 +263,14 @@ Effects: metadata only; the basis never automatically adopts its files.
                 "container_relative_path": path}
 
     @serialized
-    def edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False) -> dict:
+    def edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False,
+             approved_by: str = docs.APPROVER, proposal_id: str | None = None) -> dict:
         """Adopt saved package proposals or edit explicit associations in one membership revision.
 
 Inputs: expected head, request key, package fingerprints and member edits. Output:
 committed receipt. No movement, processing, sealing or evidence promotion occurs.
 """
+        approved = approval(approved_by, proposal_id)
         rid, digest, replay = self._receipt("accept" if accept else "edit", container_id, request, actor)
         if replay:
             return replay
@@ -378,15 +398,18 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
             if before != after:
                 packages[pid]["package_revision"] += 1
                 guards.append((self.ws.get_package(pid), container_id, packages[pid]["package_revision"]))
-        return self._commit([(head, list(decisions.values()), packages)], guards, rid, digest, actor)
+        return self._commit([(head, list(decisions.values()), packages)], guards, rid, digest, actor,
+                            approved=approved)
 
     @serialized
-    def reassign(self, package_id: str, request: dict, *, actor: str) -> dict:
+    def reassign(self, package_id: str, request: dict, *, actor: str, approved_by: str = docs.APPROVER,
+                 proposal_id: str | None = None) -> dict:
         """Atomically reassign one package between two revision-checked logical containers.
 
 Inputs: both owners/heads and package revision. Output: one receipt with both new heads.
 Effects: associations and ownership only; source bytes and old snapshots stay intact.
 """
+        approved = approval(approved_by, proposal_id)
         rid, digest, replay = self._receipt("reassign", package_id, request, actor)
         if replay:
             return replay
@@ -409,9 +432,10 @@ Effects: associations and ownership only; source bytes and old snapshots stay in
         target_entries.extend(item for item in source_entries if item["package_id"] == package_id)
         source_entries = [item for item in source_entries if item["package_id"] != package_id]
         return self._commit([(source, source_entries, source_packages), (target, target_entries, target_packages)],
-                            [(row, target_id, package["package_revision"])], rid, digest, actor)
+                            [(row, target_id, package["package_revision"])], rid, digest, actor,
+                            approved=approved)
 
-    def _commit(self, changes, owners, receipt_id, request_digest, actor, *, creating=False):
+    def _commit(self, changes, owners, receipt_id, request_digest, actor, *, creating=False, approved=None):
         """Stage immutable pages, then CAS all heads/owners and the receipt in one transaction.
 
 Inputs are fully resolved snapshots. Preparing rows are invisible; retries reconcile
@@ -421,6 +445,9 @@ container documents, the package documents (owner link, revision; processing fie
 untouched) and ``package_refs`` record links on each committed revision header (Doc-5).
 """
         documents = bool(getattr(self.ws, "documents_ready", False))
+        if approved is None:
+            raise MembershipError("approval_required", "No container or package is written without Matt's approval",
+                                  403)
         prepared, result_heads = [], []
         for head, entries, packages in changes:
             cid, previous = head["container_id"], head["membership_revision"]
@@ -470,7 +497,7 @@ untouched) and ``package_refs`` record links on each committed revision header (
                 # is written in the same transaction as its cs_container head.
                 header["package_refs"] = [self.ws._doc_rid("package", pid) for pid in sorted(packages)]
                 change.update(doc_id=self.ws._doc_rid("container", cid),
-                              doc=docs.container_document(json.loads(json.dumps(updated, default=str))))
+                              doc=docs.container_document(json.loads(json.dumps(updated, default=str))) | approved)
             prepared.append(change)
             result_heads.append({"container_id": cid, "membership_revision": revision,
                                  "membership_revision_id": rev_id,
@@ -493,9 +520,11 @@ untouched) and ``package_refs`` record links on each committed revision header (
                          "expected_payload": old["payload"],
                          "doc": document | {"owner_container_id": owner, "package_revision": revision}}
             if documents:
-                owner_row.update(doc_rid=self.ws._doc_rid("package", old["unit_id"]),
-                                 pkg=docs.package_document(json.loads(json.dumps(owner_row["doc"], default=str)),
-                                                           self.ws._record_factory))
+                # Adopted (owner set): the package document is copied in from the candidate row. Released (owner
+                # None): it is deleted, because a package row without Matt's adoption is refused by the database.
+                owner_row.update(doc_rid=self.ws._doc_rid("package", old["unit_id"]), adopted=bool(owner),
+                                 pkg=(docs.package_document(json.loads(json.dumps(owner_row["doc"], default=str)),
+                                                            self.ws._record_factory) | approved if owner else {}))
             owner_rows.append(owner_row)
         audit = {"unit_id": receipt_id, "kind": "membership_command", "fingerprint": request_digest,
                  "actor": actor, "at": utcnow(), "result": result}
@@ -503,8 +532,9 @@ untouched) and ``package_refs`` record links on each committed revision header (
         if documents:
             container_doc = (" UPSERT $change.doc_id SET "
                              + self.ws._set_clause(docs.CONTAINER_FIELDS, "$change.doc") + ";")
-            package_doc = (" UPSERT $owner.doc_rid SET "
-                           + self.ws._set_clause(docs.PACKAGE_FIELDS, "$owner.pkg") + ";")
+            package_doc = (" IF $owner.adopted { UPSERT $owner.doc_rid SET "
+                           + self.ws._set_clause(docs.PACKAGE_FIELDS, "$owner.pkg")
+                           + "; } ELSE { DELETE $owner.doc_rid; };")
         try:
             self.ws._query("""BEGIN TRANSACTION;
                 IF (SELECT * FROM ONLY $receipt) != NONE { THROW 'membership_command_exists'; };
@@ -551,6 +581,10 @@ untouched) and ``package_refs`` record links on each committed revision header (
         saved = self.ws._read("cs_audit", receipt_id)
         if not saved:
             raise MembershipError("commit_unconfirmed", "Membership commit has no readback receipt", 503)
+        if documents:
+            # Tags on each adopted package (tag graph nodes, source 'adoption'); a re-run keeps existing edges.
+            self.ws._apply_tags([("package", row["doc"]["unit_id"], docs.package_tags(row["doc"]))
+                                 for row in owner_rows if row.get("adopted")], "adoption")
         return saved["result"]
 
     def bundle(self, container_id: str, revision: int) -> dict:

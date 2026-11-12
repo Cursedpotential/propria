@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 /** Pure mapping from Container Studio's Unit API onto the Dremio donor node shapes and the Intake mode's text (plan C3).
  * The vault tree, a container's member tree and the container listing all render through the ported Dremio components
  * (`src/donors/dremio`); this file is the adapter that stands where Dremio's catalog normalizer stood. Wording follows the
@@ -161,7 +162,7 @@ export function findingTitle(code: string): string { return code.replace(/_/g, "
 
 /** The result banner of a scan: counts, then the reassembly statistics when the Superindex listing was used. */
 export function scanSummary(result: StudioScanResult): string {
-  const parts = [`${result.containers} containers`, `${result.packages} packages`, `${result.unresolved} unresolved findings`];
+  const parts = [`${result.candidate_containers} candidate containers`, `${result.candidate_packages} candidate packages`, `${result.unresolved} unresolved findings`];
   const stats = result.stats;
   if (stats) {
     const stat = (key: string, label: string) => { if (stats[key] !== undefined && stats[key] !== null) parts.push(`${String(stats[key])} ${label}`); };

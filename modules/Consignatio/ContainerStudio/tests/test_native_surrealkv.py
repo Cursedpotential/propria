@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Real native release gates. Skipping these NEVER establishes deployment readiness."""
 from __future__ import annotations
 
@@ -39,7 +40,6 @@ def test_real_persistence_graph_and_reopen_in_new_process(scheme, tmp_path, phon
         container = ws.list_containers()[0]
         package = ws.list_packages()[0]
         ws.triage([package['unit_id']], 'keep')
-        queued = ws.stage_for_platform(container['unit_id'])
         # A relation row alone does not prove a traversable graph edge.
         graph = ws._query('SELECT VALUE ->cs_edge->cs_package.unit_id FROM ONLY $record;',
                           {'record':ws._rid('cs_container',container['unit_id'])})
@@ -54,7 +54,7 @@ from propria_containerkit.workspace import WorkspaceConfig, SurrealWorkspace
 p=json.loads(sys.argv[1]); p['data_dir']=Path(p['data_dir'])
 with SurrealWorkspace(WorkspaceConfig(**p)) as ws:
     print(json.dumps({'runtime':ws.runtime_status(),'packages':ws.list_packages(),
-                      'outbox':ws.list_outbox(),'snapshot':ws.snapshot()}))
+                      'snapshot':ws.snapshot()}))
 '''
     result = subprocess.run([sys.executable,'-c',child,json.dumps(payload)],
         env={**os.environ,'PYTHONPATH':str(ROOT/'src')},capture_output=True,text=True,timeout=90)
@@ -62,5 +62,5 @@ with SurrealWorkspace(WorkspaceConfig(**p)) as ws:
     reopened=json.loads(result.stdout)
     assert reopened['packages'][0]['unit_id']==package['unit_id']
     assert reopened['packages'][0]['selection']=='keep'
-    assert reopened['outbox'] and reopened['snapshot']['tables']['cs_edge']
+    assert reopened['snapshot']['tables']['cs_edge']
     print(json.dumps({'scheme':scheme, 'native_runtime':reopened['runtime'], 'new_process_reopen':'passed'}))

@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Freeze exact membership into copy-only placement plans in the existing workspace.
 
 Inputs are saved membership revisions and a reviewed container directory. Outputs
@@ -71,7 +72,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> 
         member["association_ids"].append(association["association_id"])
         destinations[destination] = physical
     if not objects:
-        raise MembershipError("empty_membership", "Accept at least one package or supporting file before placement", 422)
+        raise MembershipError("empty_membership", "Adopt at least one package or supporting file before placement", 422)
     members = sorted(objects.values(), key=lambda row: (row["destination"], row["key"], row["b2_version"]))
     result = {"contract": CONTRACT, "container_id": bundle["container_id"],
         "membership_revision": bundle["membership_revision"], "membership_revision_id": bundle["membership_revision_id"],

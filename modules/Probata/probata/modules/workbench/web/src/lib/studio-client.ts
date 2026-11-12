@@ -81,10 +81,11 @@ export interface StudioTreeListing { root: string; path: string; entries: Studio
 export interface StudioSuperindexStatus { configured: boolean; prefixes: Record<string, string> }
 /** A finding that belongs to no container, returned with a scan. */
 export interface StudioScopeFinding { code: string; count?: number; paths?: string[]; [key: string]: unknown }
-/** What a scan or a reassembly found (`POST /scans`, `POST /reassemble`). */
+/** What a scan or a reassembly Matt started suggested (`POST /scans`, `POST /reassemble`): candidates only, never
+ * containers (owner, 2026-11-11 22:52). Byline: Claude Code · Opus 5.5 · 2026-11-11. */
 export interface StudioScanResult {
-  containers: number; packages: number; unresolved: number; source_label: string;
-  container_ids: string[]; scope_findings: StudioScopeFinding[];
+  candidate_containers: number; candidate_packages: number; unresolved: number; source_label: string;
+  candidate_container_ids: string[]; scope_findings: StudioScopeFinding[];
   stats?: Record<string, unknown>;
 }
 /** How a folder is listed for a scan: from the Superindex catalog with reassembly, or from the read-only vault mount. */
@@ -102,20 +103,6 @@ export interface StudioPackageFile { path: string; member: string; entry: string
 export interface StudioPackageTree { entries: StudioPackageFile[]; truncated: boolean; unreadable: Array<{ member: string; detail: string }> }
 /** One page of a file's text preview (`GET /packages/{id}/preview`). */
 export interface StudioTextPreview { kind: StudioPreviewKind; text: string; page: number; pages: number; size: number; name?: string }
-/** One staged bundle waiting for or acknowledged by the platform (`GET /platform/outbox`, `cs_outbox`). */
-export interface StudioOutboxItem { outbox_id: string; container_id: string; state: string; created_at: string; contract: string; bundle_hash: string }
-/** The result of staging a container's kept packages (`POST /platform/stage/{id}`); idempotent per bundle hash. */
-export interface StudioStageResult { outbox_id: string; state: string; idempotent: boolean }
-/** The result of Accept (`POST /platform/accept/{id}`): the stage result plus the platform's answer. */
-export interface StudioAcceptResult { staged: StudioStageResult; state: "accepted" | "submitted" | string; receipt?: unknown; idempotent?: boolean; [key: string]: unknown }
-/** Durable Accept status for one Studio outbox item. */
-export interface StudioAcceptStatus {
-  state: "staged" | "submitted" | "failed" | "accepted";
-  outbox_id: string;
-  workflow_id?: string;
-  detail?: string;
-  receipt?: { destination?: string; si_marked?: number; member_count?: number; catalog_revision?: number; transfer_version?: string };
-}
 
 /** A failed Container Studio call with the server's status and its own detail text. */
 export class StudioApiError extends Error {
@@ -195,14 +182,6 @@ export const studioApi = {
     }
     return response.blob();
   },
-  /** List staged bundles and their platform state (the Accept tray). */
-  outbox: (signal?: AbortSignal) => studioRequest<StudioOutboxItem[]>("/platform/outbox", { signal }),
-  acceptStatus: (id: string, signal?: AbortSignal) => studioRequest<StudioAcceptStatus>(`/platform/outbox/${encodeURIComponent(id)}`, { signal }),
-  /** Stage a container's kept packages as one bundle. Writes one cs_outbox row; idempotent per bundle hash. */
-  stage: (containerId: string) => studioRequest<StudioStageResult>(`/platform/stage/${encodeURIComponent(containerId)}`, { method: "POST" }),
-  /** Accept a container into the platform: stage it, then hand the bundle to the platform. Idempotent once acknowledged.
-   * 501 when the build has no platform Accept wired; the kit's detail names the fix. */
-  accept: (containerId: string) => studioRequest<StudioAcceptResult>(`/platform/accept/${encodeURIComponent(containerId)}`, { method: "POST" }),
 };
 
 /** The same-origin URL of a member file's raw bytes, for `<img>`, `<video>` and `<audio>` (range reads). */
@@ -225,12 +204,11 @@ export const studioKeys = {
   package: (id: string) => [...STUDIO_KEY, "package", id] as const,
   packageTree: (id: string) => [...STUDIO_KEY, "package-tree", id] as const,
   packagePreview: (id: string, path: string, entry: string, page: number) => [...STUDIO_KEY, "package-preview", id, path, entry, page] as const,
-  outbox: () => [...STUDIO_KEY, "outbox"] as const,
 };
 
 /** Container Studio working tables whose changes make an open Intake view stale. Occurrences and edges are left out: a scan
  * writes thousands of them, and the container, package and finding rows written with them already carry the change. */
-export const STUDIO_LIVE_TABLES: ReadonlySet<string> = new Set(["cs_container", "cs_package", "cs_finding", "cs_outbox"]);
+export const STUDIO_LIVE_TABLES: ReadonlySet<string> = new Set(["cs_container", "cs_package", "cs_finding"]);
 
 /** One change pushed by `/api/live` (plan D10): `{source, table, action, id, record, at}`. */
 export interface StudioLiveEvent { source?: string; table?: string; action?: string; id?: string; record?: Record<string, unknown>; [key: string]: unknown }
@@ -243,7 +221,6 @@ export interface StudioLiveEvent { source?: string; table?: string; action?: str
 export function applyStudioLiveEvent(client: Pick<QueryClient, "invalidateQueries">, event: StudioLiveEvent): boolean {
   if (!event || typeof event.table !== "string" || !STUDIO_LIVE_TABLES.has(event.table)) return false;
   for (const key of [studioKeys.containers(), studioKeys.listing(), studioKeys.packages(), studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
-  if (event.table === "cs_outbox") void client.invalidateQueries({ queryKey: studioKeys.outbox() });
   if (event.table === "cs_package") void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "package"] });
   const record = event.record ?? {};
   const containerId = typeof record.container_id === "string" ? record.container_id : event.table === "cs_container" && typeof record.unit_id === "string" ? record.unit_id : "";

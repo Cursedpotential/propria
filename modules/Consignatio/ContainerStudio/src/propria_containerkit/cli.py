@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Container Studio CLI. Read-only by default; explicit sidecar/copy writes only."""
 from __future__ import annotations
 import argparse
@@ -117,11 +118,6 @@ def parser():
     imp.add_argument('--input',required=True)
     imp.add_argument('--apply',action='store_true',help='Actually write to configured backend (default dry-run)')
     imp.add_argument('--allow-replace',action='store_true',help='Allow replacement of IDs existing in destination')
-    platform=sub.add_parser('platform',help='Explicit Unit v1 publication to a configured platform gateway')
-    plat=platform.add_subparsers(dest='platform_cmd',required=True)
-    pub=plat.add_parser('publish',help='Dispatch a staged outbox entry; requires configured endpoint and --apply')
-    pub.add_argument('--outbox-id',required=True)
-    pub.add_argument('--apply',action='store_true')
     serve=sub.add_parser('serve',help='Run local Unit API and compiled TanStack React UI')
     serve.add_argument('--host',default='127.0.0.1')
     serve.add_argument('--port',type=int,default=8765)
@@ -165,19 +161,6 @@ def main(argv=None):
                 else:
                     with SurrealWorkspace(cfg) as ws:
                         _dump(ws.import_snapshot(snapshot,explicit=True,allow_replace=args.allow_replace))
-        elif args.cmd=='platform':
-            from .workspace import WorkspaceConfig, SurrealWorkspace
-            from .publisher import PlatformTarget, PlatformPublisher
-            import os
-            if not args.apply:
-                _dump({'status':'dry_run','outbox_id':args.outbox_id,'will_dispatch':False,
-                       'instruction':'Configure CS_PLATFORM_IMPORT_URL and use --apply to publish explicitly'})
-            else:
-                url=os.environ.get('CS_PLATFORM_IMPORT_URL')
-                if not url:raise ValueError('CS_PLATFORM_IMPORT_URL is required for explicit publication')
-                target=PlatformTarget(url=url,token=os.environ.get('CS_PLATFORM_TOKEN'))
-                with SurrealWorkspace(WorkspaceConfig.load()) as ws:
-                    _dump(PlatformPublisher(target).publish(ws,args.outbox_id,explicit=True))
         elif args.cmd=='serve':
             if args.host not in ('127.0.0.1','localhost','::1') and not args.allow_remote:
                 raise PermissionError('Non-loopback listen requires --allow-remote and a trusted gateway')

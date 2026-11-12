@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Exercise membership persistence, retries and ownership against the real pinned engine."""
 from __future__ import annotations
 
@@ -66,8 +67,7 @@ def test_saved_membership_same_names_exclusion_and_legacy_guard(membership):
     assert changed["findings"][0]["code"] == "required_member_excluded"
     assert len(membership.bundle(cid, 3)["included_associations"]) == 1
     assert membership.bundle(cid, 2) == original
-    with pytest.raises(ValueError, match="legacy Accept"):
-        membership.ws.stage_for_platform(cid)
+    assert not hasattr(membership.ws, "stage_for_platform")  # the legacy Accept is retired (2026-11-11)
 
 
 def test_retry_conflict_and_restart_readback(membership):
@@ -216,7 +216,8 @@ def test_database_cas_rejects_a_prepared_stale_writer(membership):
     stale_head = membership._head(cid)
     membership.edit(cid, {"request_key": "winner", "expected_membership_revision": 1}, actor="owner")
     with pytest.raises(MembershipError, match="new head"):
-        membership._commit([(stale_head, [], {})], [], "loser-receipt", "loser-digest", "owner")
+        membership._commit([(stale_head, [], {})], [], "loser-receipt", "loser-digest", "owner",
+                           approved={"approved_by": "matt", "proposal_id": None})
     assert membership.page(cid)["membership_revision"] == 2
     assert membership.ws._read("cs_audit", "loser-receipt") is None
 

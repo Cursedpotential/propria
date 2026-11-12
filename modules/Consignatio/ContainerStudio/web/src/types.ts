@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 export interface WorkspaceDb {
   mode: 'embedded' | 'hosted'
   engine: string
@@ -69,12 +70,12 @@ export interface Finding {
   payload: Record<string, unknown>
 }
 export interface ScanRoot { id: string; name: string; exists: boolean }
-export interface OutboxItem { outbox_id: string; container_id: string; state: string; created_at: string; contract: string; bundle_hash: string }
 export interface ContainerView { container: ContainerUnit; packages: PackageUnit[]; findings: Finding[]; merged_from?: string | null }
 export interface ScanFinding { code: string; count?: number; paths?: string[]; [key: string]: unknown }
+/** What a scan Matt started suggested: candidates only, never containers (owner, 2026-11-11). */
 export interface ScanResult {
-  containers: number; packages: number; unresolved: number; source_label: string
-  container_ids: string[]; scope_findings: ScanFinding[]
+  candidate_containers: number; candidate_packages: number; unresolved: number; source_label: string
+  candidate_container_ids: string[]; scope_findings: ScanFinding[]
   stats?: Record<string, unknown>
 }
 export interface TreeEntry { name: string; path: string; kind: 'dir' | 'file'; size: number | null }

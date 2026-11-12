@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 // Contract checks for the Intake mode of the Source Package card (plan D9 to D11, phase C3): the /api/studio client (routes,
 // bodies, error detail), live-event invalidation, the adapter (vault tree nodes, member tree, findings, scan summary, triage
 // filter, URL views) and the page wiring. No browser, no network, no live services.
@@ -52,7 +53,7 @@ test("scan goes to /reassemble for the Superindex listing and /scans for the mou
   ]);
 });
 
-test("package tree, preview, raw, roster and the Accept tray call the kit's own routes", async () => {
+test("package tree, preview, raw and roster call the kit's own routes; the retired Accept tray is gone", async () => {
   const seen = [];
   const fetch = async (url, init) => { seen.push({ url, method: init.method ?? "GET" }); return { ...ok([]), blob: async () => "bytes" }; };
   const { studioApi, studioPackageRawUrl } = load("../src/lib/studio-client.ts", { fetch });
@@ -61,18 +62,15 @@ test("package tree, preview, raw, roster and the Accept tray call the kit's own 
   await studioApi.packageTree("p1");
   await studioApi.packagePreview("p1", "a b/x.zip/c.txt", "c.txt", 2);
   await studioApi.packageRaw("p1", "img.jpg");
-  await studioApi.outbox();
-  await studioApi.stage("c1");
-  await studioApi.accept("c1");
+  assert.equal(studioApi.outbox, undefined);
+  assert.equal(studioApi.stage, undefined);
+  assert.equal(studioApi.accept, undefined);
   assert.deepEqual(plain(seen), [
     { url: "/api/studio/api/roster", method: "GET" },
     { url: "/api/studio/api/packages/p%201", method: "GET" },
     { url: "/api/studio/api/packages/p1/tree", method: "GET" },
     { url: "/api/studio/api/packages/p1/preview?path=a+b%2Fx.zip%2Fc.txt&entry=c.txt&page=2", method: "GET" },
     { url: "/api/studio/api/packages/p1/raw?path=img.jpg&entry=", method: "GET" },
-    { url: "/api/studio/api/platform/outbox", method: "GET" },
-    { url: "/api/studio/api/platform/stage/c1", method: "POST" },
-    { url: "/api/studio/api/platform/accept/c1", method: "POST" },
   ]);
   assert.equal(studioPackageRawUrl("p1", "v.mp4"), "/api/studio/api/packages/p1/raw?path=v.mp4&entry=");
 });
@@ -93,8 +91,7 @@ test("a pushed working-table change invalidates the Intake reads; occurrences an
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_package", record: { container_id: "c1" } }), true);
   assert.deepEqual(calls, [["studio", "containers"], ["studio", "container-listing"], ["studio", "packages"], ["studio", "findings"], ["studio", "roster"], ["studio", "package"], ["studio", "container-view", "c1"]]);
   calls.length = 0;
-  assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_outbox", record: { container_id: "c1" } }), true);
-  assert.ok(calls.some((key) => key.join("/") === "studio/outbox"), "an outbox change refreshes the Accept tray");
+  assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_outbox", record: { container_id: "c1" } }), false);
   const live = text("../src/components/studio/use-sources-live.ts");
   assert.match(live, /applyCatalogLiveEvent/, "one stream serves the Catalog mode too");
 });
@@ -155,8 +152,8 @@ test("findings and scan summaries keep the kit's wording; missing parts list can
   assert.equal(adapter.findingText({ detail: "gap", unresolved_count: 2, expected_count: 5, expected_by: "index.txt" }), "gap · 2 missing of 5 · expected by index.txt");
   assert.deepEqual(plain(adapter.missingParts({ candidates: [{ key: "v1/a.jpg", size: 3, sha1: "ab" }] })), ["v1/a.jpg  (3 bytes, sha1 ab)"]);
   assert.deepEqual(plain(adapter.missingParts({ references: ["r1"] })), ["r1"]);
-  assert.equal(adapter.scanSummary({ containers: 1, packages: 2, unresolved: 3, stats: { rows: 10, objects_read: 1, expected_found_elsewhere: 0, expected_not_found: 4 } }),
-    "1 containers · 2 packages · 3 unresolved findings · 10 catalog rows · 1 files read · 0 found elsewhere · 4 not found");
+  assert.equal(adapter.scanSummary({ candidate_containers: 1, candidate_packages: 2, unresolved: 3, stats: { rows: 10, objects_read: 1, expected_found_elsewhere: 0, expected_not_found: 4 } }),
+    "1 candidate containers · 2 candidate packages · 3 unresolved findings · 10 catalog rows · 1 files read · 0 found elsewhere · 4 not found");
   assert.equal(adapter.evidenceText({ payload: { identity_basis: "matching_phone_stem", evidence: [{ rule: "stem", strength: 0.9 }] } }), "Files share one +number stem · stem · strength 0.9");
 });
 

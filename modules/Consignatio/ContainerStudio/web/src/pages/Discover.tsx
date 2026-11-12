@@ -1,9 +1,10 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Check, FolderOpen, ScanLine } from 'lucide-react'
 import { api } from '../api'
 import { EmptyState, ErrorState, Loading } from '../components/State'
-import { ContainerCard, FindingList } from '../components/ContainerCard'
+import { FindingList } from '../components/ContainerCard'
 import { FolderTree } from '../components/FolderTree'
 
 export function Discover(){
@@ -30,13 +31,13 @@ export function Discover(){
    {source==='mount'&&<label className="toggle-row"><input type="checkbox" checked={zip} onChange={e=>setZip(e.target.checked)}/><div><strong>Inspect archive directories</strong><small>List ZIP members without extracting the archive</small></div></label>}
    <button className="primary-action" type="submit" disabled={mutation.isPending||subpath===null}>{mutation.isPending?'Scanning…':'Scan this folder'}<ArrowRight size={17}/></button>
    {mutation.error&&<div className="error-banner">{mutation.error instanceof Error?mutation.error.message:'Scan failed'}</div>}
-   {mutation.data&&<div className="success-banner"><Check size={21}/><div><strong>Scanned {mutation.data.source_label}</strong><span>{mutation.data.containers} containers · {mutation.data.packages} packages · {mutation.data.unresolved} unresolved findings{mutation.data.stats?` · ${String(mutation.data.stats.rows)} catalog rows · ${String(mutation.data.stats.objects_read)} files read · ${String(mutation.data.stats.expected_found_elsewhere)} found elsewhere · ${String(mutation.data.stats.expected_not_found)} not found`:''}</span></div></div>}
+   {mutation.data&&<div className="success-banner"><Check size={21}/><div><strong>Scanned {mutation.data.source_label}</strong><span>{mutation.data.candidate_containers} candidate containers · {mutation.data.candidate_packages} candidate packages · {mutation.data.unresolved} unresolved findings{mutation.data.stats?` · ${String(mutation.data.stats.rows)} catalog rows · ${String(mutation.data.stats.objects_read)} files read · ${String(mutation.data.stats.expected_found_elsewhere)} found elsewhere · ${String(mutation.data.stats.expected_not_found)} not found`:''}</span></div></div>}
   </form>
  </section>}
  {mutation.data&&<div className="scan-results">
-  {mutation.data.container_ids.length===0&&<EmptyState title="Nothing grouped into a container" subtitle="See the findings below for the files that were seen."/>}
-  {mutation.data.container_ids.map(id=><ContainerCard key={id} id={id}/>)}
-  {mutation.data.scope_findings.length>0&&<section className="surface pad"><h3 className="section-subtitle">Findings outside any container</h3><FindingList findings={mutation.data.scope_findings.map(f=>({code:f.code,payload:f}))}/></section>}
+  {mutation.data.candidate_container_ids.length===0&&<EmptyState title="Nothing was suggested" subtitle="See the findings below for the files that were seen."/>}
+  {mutation.data.candidate_container_ids.length>0&&<section className="surface pad"><h3 className="section-subtitle">Candidates suggested</h3><p>Candidates are suggestions, not containers. Create a container and adopt the candidate packages you want into it.</p><ul className="mono">{mutation.data.candidate_container_ids.map(id=><li key={id}>{id}</li>)}</ul></section>}
+  {mutation.data.scope_findings.length>0&&<section className="surface pad"><h3 className="section-subtitle">Findings outside any candidate</h3><FindingList findings={mutation.data.scope_findings.map(f=>({code:f.code,payload:f}))}/></section>}
  </div>}
  </div>
 }

@@ -1,0 +1,139 @@
+"""Proposals: what an agent asks to create or adopt, held until Matt approves or rejects it.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+
+Owner, 2026-11-11 23:31: agents may PROPOSE creating a container or adopting a package through a route; nothing takes
+effect until Matt approves it, after reviewing the containers, packages and contents. His own create or adopt in the
+UI is a proposal and its approval in one step (``membership_api`` calls the store directly, with ``approved_by``
+'matt', after checking his identity). Proposals live in ``cs_proposal`` in the Studio working database; their shape
+(``kind``, ``target``, ``request``, ``proposed_by``, ``state``, ``approved_by``) matches the platform store's
+``proposal`` table so they can move there with the store. Recording or listing a proposal writes nothing to the
+``container`` and ``package`` tables; approving one runs the same code a direct create or adopt runs.
+"""
+
+from __future__ import annotations
+
+import json
+
+from .membership import MembershipError, fingerprint
+from .workspace import digest_id, utcnow
+
+KINDS = ("create_container", "adopt_packages", "edit_membership", "reassign_package")
+STATES = ("pending", "approved", "rejected", "failed")
+TABLE = "cs_proposal"
+
+
+class ProposalStore:
+    """Record, list, approve and reject proposals in ``cs_proposal`` on the workspace connection."""
+
+    def __init__(self, workspace):
+        self.ws = workspace
+
+    def propose(self, kind: str, target: str, request: dict, *, proposed_by: str) -> dict:
+        """Record one proposal; the same proposer, kind, target and request key give the same proposal back.
+
+        Inputs: ``kind`` (one of KINDS), ``target`` (container or package ID; empty for create_container), the
+        request body the direct route takes (with its ``request_key``) and the proposer's identity. Output: the
+        proposal row (``state`` 'pending'). Effects: one ``cs_proposal`` row; nothing else changes. A request key
+        reused for a different body is refused (409).
+        """
+        if kind not in KINDS:
+            raise MembershipError(
+                "invalid_proposal", f"Proposal kind must be one of {', '.join(KINDS)}", 422
+            )
+        key = request.get("request_key")
+        if not isinstance(key, str) or not key.strip() or not proposed_by.strip():
+            raise MembershipError(
+                "invalid_proposal", "A request key and the proposer's identity are required", 422
+            )
+        pid = "prop_" + digest_id("proposal", kind, target, key, proposed_by)
+        digest = fingerprint({"kind": kind, "target": target, "request": request})
+        old = self.ws._read(TABLE, pid)
+        if old:
+            if old.get("fingerprint") != digest:
+                raise MembershipError(
+                    "idempotency_key_reused", "Request key already names a different proposal"
+                )
+            return self.ws._strip(old) | {"idempotent": True}
+        row = {
+            "unit_id": pid,
+            "proposal_id": pid,
+            "kind": kind,
+            "target": target,
+            "request_json": json.dumps(request, sort_keys=True, ensure_ascii=False),
+            "fingerprint": digest,
+            "proposed_by": proposed_by,
+            "proposed_at": utcnow(),
+            "state": "pending",
+        }
+        self.ws._query("CREATE $r CONTENT $doc;", {"r": self.ws._rid(TABLE, pid), "doc": row})
+        return row | {"idempotent": False}
+
+    def get(self, proposal_id: str) -> dict | None:
+        """One proposal with its request decoded, or None. Read-only."""
+        row = self.ws._read(TABLE, proposal_id)
+        if not row:
+            return None
+        row = self.ws._strip(row)
+        return row | {"request": json.loads(row.get("request_json") or "{}")}
+
+    def list(self, *, state: str | None = None, after: str = "", limit: int = 100) -> dict:
+        """A page of proposals ordered by ID, optionally of one state. Read-only."""
+        if state is not None and state not in STATES:
+            raise MembershipError("invalid_state", f"State must be one of {', '.join(STATES)}", 422)
+        if not 1 <= limit <= 500:
+            raise MembershipError("invalid_page_size", "Page size must be 1-500", 422)
+        tests, variables = ["unit_id > $after"], {"after": after, "limit": limit + 1}
+        if state:
+            tests.append("state = $state")
+            variables["state"] = state
+        rows = (
+            self.ws._query(
+                f"SELECT * FROM {TABLE} WHERE "
+                + " AND ".join(tests)
+                + " ORDER BY unit_id LIMIT $limit;",
+                variables,
+            )
+            or []
+        )
+        items = [
+            self.ws._strip(r) | {"request": json.loads(r.get("request_json") or "{}")}
+            for r in rows[:limit]
+        ]
+        return {
+            "proposals": items,
+            "next_cursor": items[-1]["proposal_id"] if len(rows) > limit else None,
+        }
+
+    def decide(
+        self,
+        proposal_id: str,
+        *,
+        state: str,
+        decided_by: str,
+        result: dict | None = None,
+        error: dict | None = None,
+    ) -> dict:
+        """Record Matt's decision on a proposal: approved (with the result), rejected, or failed (with the error).
+
+        Only a pending or failed proposal can be decided; an approved or rejected one is final (409). Effects: the
+        ``cs_proposal`` row only. ``approved_by`` is 'matt' for an approval, as the platform store requires.
+        """
+        row = self.get(proposal_id)
+        if row is None:
+            raise MembershipError("proposal_not_found", "Unknown proposal", 404)
+        if row["state"] not in ("pending", "failed"):
+            raise MembershipError("proposal_decided", f"This proposal is already {row['state']}")
+        update = {
+            "state": state,
+            "decided_by": decided_by,
+            "decided_at": utcnow(),
+            "approved_by": "matt" if state == "approved" else None,
+            "result": result,
+            "error": error,
+        }
+        stored = {k: v for k, v in row.items() if k != "request"} | update
+        self.ws._query(
+            "UPSERT $r CONTENT $doc;", {"r": self.ws._rid(TABLE, proposal_id), "doc": stored}
+        )
+        return stored

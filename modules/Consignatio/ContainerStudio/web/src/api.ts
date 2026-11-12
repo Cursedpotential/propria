@@ -1,4 +1,5 @@
-import type { PackageTree, TextPreview, ContainerUnit, ContainerView, ScanResult, TreeListing, Finding, OutboxItem, PackageUnit, RosterEntry, ScanRoot, Settings } from './types'
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (legacy Accept calls removed; scans return candidates)
+import type { PackageTree, TextPreview, ContainerUnit, ContainerView, ScanResult, TreeListing, Finding, PackageUnit, RosterEntry, ScanRoot, Settings } from './types'
 
 import { apiFetch } from './transport'
 
@@ -26,9 +27,6 @@ export const api = {
   reassemble: (root_id: string, subpath: string, provider: string) => request<ScanResult>('/reassemble', { method: 'POST', body: JSON.stringify({root_id,subpath,provider}) }),
   scan: (root_id: string, subpath: string, provider: string, inspect_zip: boolean, recursive = true) => request<ScanResult>('/scans', { method: 'POST', body: JSON.stringify({root_id,subpath,provider,inspect_zip,recursive}) }),
   triage: (package_ids: string[], action: PackageUnit['selection']) => request<{changed_count: number}>('/triage', { method: 'POST', body: JSON.stringify({package_ids,action,actor:'container-studio-ui'}) }),
-  outbox: () => request<OutboxItem[]>('/platform/outbox'),
-  stage: (id: string) => request<{outbox_id:string;state:string;idempotent:boolean}>(`/platform/stage/${encodeURIComponent(id)}`, { method:'POST' }),
-  bundle: (id: string) => request<Record<string,unknown>>(`/units/${encodeURIComponent(id)}/bundle?kept_only=true`),
   package: (id: string) => request<PackageUnit>(`/packages/${encodeURIComponent(id)}`),
   packageTree: (id: string) => request<PackageTree>(`/packages/${encodeURIComponent(id)}/tree`),
   packagePreview: (id: string, path: string, entry: string, page: number) =>

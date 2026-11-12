@@ -1,3 +1,4 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -11,7 +12,6 @@ import { PackageDetail } from './pages/PackageDetail'
 import { Roster } from './pages/Roster'
 import { Findings } from './pages/Findings'
 import { Discover } from './pages/Discover'
-import { Platform } from './pages/Platform'
 import { Settings } from './pages/Settings'
 import './styles/index.css'
 import { inDesktop } from './transport'
@@ -21,7 +21,7 @@ const page = <const P extends string>(path: P, component: () => React.JSX.Elemen
 const routeTree = rootRoute.addChildren([
   page('/', Overview), page('/containers',Containers), page('/containers/$containerId',ContainerDetail), page('/packages',Packages), page('/packages/$packageId',PackageDetail),
   page('/roster',Roster), page('/findings',Findings),page('/discover',Discover),
-  page('/platform',Platform),page('/settings',Settings)
+  page('/settings',Settings)
 ])
 const router = createRouter({ routeTree, ...(inDesktop() ? {history: createHashHistory()} : {}) })
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
