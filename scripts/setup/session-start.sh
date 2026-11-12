@@ -112,7 +112,7 @@ fi
 if command -v npm >/dev/null 2>&1; then
   npm_step workbench-web modules/Probata/probata/modules/workbench/web
   npm_step intake-ui     modules/Consignatio/Intake
-  npm_step fl-mcp        modules/FL-MCP
+  npm_step fl-mcp        modules/family-court/workbench
 else
   failed+=("npm-missing")
 fi

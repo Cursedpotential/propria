@@ -33,7 +33,7 @@ conversation before searching. Select the relevant module and descend through it
 | Case Vault / Case Bible / Intake | `modules/Consignatio/` | Propria root |
 | Advocatio legal workdesk | `modules/Legal-desktop/` | Propria root |
 | Vestigia / former TraceIQ Rebuild | `modules/vestigia-geodata_processor/vestigia/` | Propria root |
-| Mobile Family Court / shared toolkit | `modules/FL-MCP/`, Probata console and Advocatio contracts | Propria root |
+| Mobile Family Court / shared toolkit | `modules/family-court/workbench/`, Probata console and Advocatio contracts | Propria root |
 | Active chat owners and status | `docs/DOCUMENTATION-RECONCILIATION-2026-10-11.md` | Documentation snapshot |
 
 Run `git rev-parse --show-toplevel` from the actual target before staging; linked worktrees
@@ -83,7 +83,7 @@ and the source-only build crew.
 | Advocatio legal workdesk | `modules/Legal-desktop/` | Propria root repository |
 | Vestigia | `modules/vestigia-geodata_processor/` | Propria root repository |
 | Vestigia app (formerly TraceIQ Rebuild) | `modules/vestigia-geodata_processor/vestigia/` | Propria root repository |
-| Family Court Workbench | `modules/FL-MCP/` | Propria root repository |
+| Family Court Workbench | `modules/family-court/workbench/` | Propria root repository |
 
 Read the selected module's local instructions and verify its Git root before
 staging. The existing `docs/` junctions and source registry remain the Docstore

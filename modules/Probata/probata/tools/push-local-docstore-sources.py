@@ -52,7 +52,7 @@ ROOTS = {
     "consignatio-intake": "modules/Consignatio/Intake/docs",
     "advocatio": "modules/Legal-desktop/docs",
     "vestigia": "modules/vestigia-geodata_processor/vestigia/docs",
-    "family-court": "modules/FL-MCP/docs",
+    "family-court": "modules/family-court/workbench/docs",
 }
 
 # Propria/docs holds a junction per project into that module's docs directory, and rglob follows

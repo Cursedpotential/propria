@@ -26,7 +26,7 @@ No root manifest. Run every command from the module directory shown. Coverage: n
 | `cd modules/Probata/probata/modules/engine && go build ./...` | Build Go engine |
 | `cd modules/Probata/probata/modules/workbench/web && npm run build` | Workbench web: `tsc --noEmit && vite build` |
 | `cd modules/Consignatio/Intake && npm run build` | Intake UI: `tsc -b && vite build` |
-| `cd modules/FL-MCP && npm run build` | FL-MCP: `vite build && tsc -b` |
+| `cd modules/family-court/workbench && npm run build` | FL-MCP: `vite build && tsc -b` |
 | `npm run build-storybook` | Build Storybook (module with Storybook) |
 
 ### Test
@@ -43,7 +43,7 @@ No root manifest. Run every command from the module directory shown. Coverage: n
 | `cd modules/Consignatio/Intake && npm run backend:test` | Intake backend tests |
 | `cd modules/Consignatio/ContainerStudio && pytest -q` | Container Studio (install `.[embedded,ui,test]`; the real-engine tests need `surrealdb[embedded]==3.0.0b10`) |
 | `cd modules/Consignatio/ContainerStudio/web && npm run typecheck && npm run build` | Container Studio web UI |
-| `cd modules/FL-MCP && npm test` | `npm run test:sidecar && npm run test:ui` |
+| `cd modules/family-court/workbench && npm test` | `npm run test:sidecar && npm run test:ui` |
 | `cd modules/tool-runner && python -m unittest test_app.py test_domains.py test_projection.py test_docstore_operations.py test_operation_routes.py -q` | tool-runner tests |
 | `python -m pytest -q modules/Probata/probata/tests/test_knowledge_reconcile_routes.py` | Knowledge reconciler (Python) |
 | `node modules/Probata/probata/workers/knowledge-reconciler/src/index.test.mjs` | Knowledge reconciler (Node) |
@@ -58,7 +58,7 @@ No root manifest. Run every command from the module directory shown. Coverage: n
 | `uv run mypy server` | Type check |
 | `cd modules/Probata/probata/modules/engine && go vet ./...` | Go vet |
 | `cd modules/Probata/probata/modules/workbench/web && npm run lint` | `eslint src .storybook vite.config.ts` |
-| `cd modules/FL-MCP && npm run lint` | FL-MCP eslint |
+| `cd modules/family-court/workbench && npm run lint` | FL-MCP eslint |
 | `cd modules/Consignatio/Intake && npm run backend:lint` | Intake backend lint |
 
 ### CI
@@ -85,7 +85,7 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 | Advocatio Python: ruff 100, py312 | `modules/Legal-desktop` ruff config |
 | Intake backend Python: ruff 100, py311 | `modules/Consignatio/Intake/backend` ruff config |
 | Workbench web TypeScript: eslint | `modules/Probata/probata/modules/workbench/web/eslint.config.mjs` |
-| FL-MCP TypeScript: eslint | `modules/FL-MCP/eslint.config.js` |
+| FL-MCP TypeScript: eslint | `modules/family-court/workbench/eslint.config.js` |
 | Probata whitespace and encoding | `modules/Probata/probata/.editorconfig` |
 | Naming | `scripts/check_naming.py` |
 | Go: `go vet` | engine `go.mod` (Go 1.26.6) |
@@ -269,7 +269,7 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 | Advocatio legal workdesk | `modules/Legal-desktop/` | its `AGENTS.md` |
 | Vestigia | `modules/vestigia-geodata_processor/` | its `AGENTS.md` |
 | Vestigia app (formerly TraceIQ Rebuild) | `modules/vestigia-geodata_processor/vestigia/` | its `AGENTS.md` |
-| Family Court Workbench | `modules/FL-MCP/` | its `README.md` and `docs/ARCHITECTURE.md` (no module `AGENTS.md`) |
+| Family Court Workbench | `modules/family-court/workbench/` | its `README.md` and `docs/ARCHITECTURE.md` (no module `AGENTS.md`) |
 | SBV forensic fork | `modules/Probata/probata/modules/forks/sbv/` | application fork |
 | Timesketch fork | `modules/Probata/probata/modules/forks/timesketch/` | application fork |
 | Probata custom | `modules/Probata/probata/modules/custom/` | holds `llm_probe`, `llm_probe_ui`, `pilot`, `tool-skills` |

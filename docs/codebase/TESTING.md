@@ -13,7 +13,7 @@
 | Workbench web | `node --test` smoke contracts, ESLint, Storybook build | `workbench/web/package.json` |
 | Intake | pytest `>=8.4` + pytest-asyncio; vitest 4.1.11 for UI | `Intake/backend/pyproject.toml`, `Intake/package.json` |
 | Advocatio | pytest `>=8,<9` + pytest-asyncio | `Legal-desktop/pyproject.toml` |
-| FL-MCP | `node --test` sidecar tests + vitest ^5.0.0 | `FL-MCP/package.json` |
+| FL-MCP | `node --test` sidecar tests + vitest ^5.0.0 | `modules/family-court/workbench/package.json` |
 | tool-runner | Node/Python checks run by CI workflows | `.github/workflows/docstore-helper-checks.yml`, `domain-mcp-runner-checks.yml` |
 | Vestigia | validation scripts, one test file | `vestigia/ops/validate*.py`, `ops/test_load_raw.py` |
 
@@ -24,7 +24,7 @@ cd modules/Probata/probata/modules/engine && go test ./...
 cd modules/Probata/probata/modules/workbench/api && python -m pytest -q -o addopts="" tests
 cd modules/Probata/probata/modules/workbench/web && npm run smoke
 cd modules/Consignatio/Intake && npm run backend:test && npm run test
-cd modules/FL-MCP && npm test
+cd modules/family-court/workbench && npm test
 ```
 
 ## 2) Test Layout
@@ -73,5 +73,5 @@ Probata `norecursedirs` skips `server/tools`, `server/vendored`, `modules/engine
 
 - `modules/Probata/probata/pyproject.toml` (`[tool.pytest.ini_options]`), `modules/Probata/probata/.github/workflows/validate.yml`
 - `.github/workflows/probata-workbench.yml`, `docstore-helper-checks.yml`, `domain-mcp-runner-checks.yml`, `knowledge-reconciler-checks.yml`
-- `modules/Consignatio/Intake/backend/pyproject.toml`, `modules/Legal-desktop/pyproject.toml`, `modules/FL-MCP/package.json`
+- `modules/Consignatio/Intake/backend/pyproject.toml`, `modules/Legal-desktop/pyproject.toml`, `modules/family-court/workbench/package.json`
 - `git grep` counts for `httptest`, `monkeypatch|unittest.mock` (2026-10-30)

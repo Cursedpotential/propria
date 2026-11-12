@@ -26,7 +26,7 @@
 | Store | Role | Access layer | Key risk | Evidence |
 |---|---|---|---|---|
 | PostgreSQL 18 (`probata-db`, ovh-files) | AS IS canonical tables, `working.cdc_*` outbox spine, Vestigia `traceiq`, catalog DSN; TARGET journaling only | Go `engine/postgres` (pgx); Python psycopg in server/workbench | Still canonical today, contradicts TARGET | `sql/bootstrap/schema_snapshot_20260907.sql`, `Intake/backend/.env.example` (`INTAKE_CATALOG_DSN`) |
-| SurrealDB | AS IS context graph, approved graph, Intake context, FL-MCP case store; TARGET actual + normalized data | Go `engine/surrealsink` over HTTP; Python `surrealdb` SDK | Two SDK pins and two server image versions | `engine/surrealsink/client.go`, `Intake/.../context/runtime.py`, `FL-MCP/docs/ARCHITECTURE.md` |
+| SurrealDB | AS IS context graph, approved graph, Intake context, FL-MCP case store; TARGET actual + normalized data | Go `engine/surrealsink` over HTTP; Python `surrealdb` SDK | Two SDK pins and two server image versions | `engine/surrealsink/client.go`, `Intake/.../context/runtime.py`, `modules/family-court/workbench/docs/ARCHITECTURE.md` |
 | Weaviate | AS IS chunk/object search; TARGET retired | Go REST client (`engine/weaviate`), Python client | Retirement not started in code | `engine/weaviate/store.go`, `Intake/.../weaviate_target.py` |
 | DuckDB | AS IS `pg_duckdb` + in-process; TARGET separate server | `Intake/.../duckdb_api.py`, `/filesystem/duckdb` | `POST /filesystem/duckdb` takes caller SQL (bounded views) | `Intake/backend/src/casebible_index/api.py` |
 | Neo4j | Sidelined, still deployed | `server/analysis/retained_graph.py` | Idle service cost | `deploy/data-neo4j.yaml` |

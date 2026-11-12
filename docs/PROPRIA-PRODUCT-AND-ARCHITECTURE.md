@@ -59,6 +59,6 @@ These Activity contracts have [parser](../modules/Probata/probata/modules/engine
 
 - Case summary, search, graph, timeline and factor-map views.
 - Docket, memos, status, sources, references, evidence log and evaluations.
-- Case exports and a Claude chat pane. [Implemented surface](../modules/FL-MCP/sidecar/server.mjs) and [sidecar tests](../modules/FL-MCP/sidecar/tests/server.test.mjs).
+- Case exports and a Claude chat pane. [Implemented surface](../modules/family-court/workbench/sidecar/server.mjs) and [sidecar tests](../modules/family-court/workbench/sidecar/tests/server.test.mjs).
 
 _Byline: Codex · GPT-6 · 2026-10-11. Product reference distilled from owner contracts, implementation and verification sources; operational histories remain in their linked receipts._

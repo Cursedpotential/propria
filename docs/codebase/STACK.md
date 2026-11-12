@@ -18,7 +18,7 @@ There is **no root manifest**: root tracked files are docs/governance only (`git
 | `modules/Consignatio/Intake/backend` | Python | `>=3.11`; image uv `python3.12-bookworm-slim` | uv (`uv.lock`), hatchling | `.../Intake/backend/pyproject.toml`, `.../backend/Dockerfile` |
 | `modules/Consignatio/Intake` (desktop UI) | TypeScript 7.0.2, React 18.3.1, Rust (Tauri 2) | Vite 8.2.2 | npm / cargo | `.../Intake/package.json`, `.../Intake/src-tauri/Cargo.toml` |
 | `modules/Legal-desktop` (Advocatio) | Python API + TypeScript web | Python `>=3.12,<4`; Next.js ^16.3.1, React 19.2.3 | setuptools; npm | `modules/Legal-desktop/pyproject.toml`, `.../web/package.json` |
-| `modules/FL-MCP` | TypeScript, Node sidecar (Fastify ^5.2.0), Rust (Tauri) | Vite ^8.2.2 | npm / cargo | `modules/FL-MCP/package.json`, `.../src-tauri/Cargo.toml` |
+| `modules/family-court/workbench` | TypeScript, Node sidecar (Fastify ^5.2.0), Rust (Tauri) | Vite ^8.2.2 | npm / cargo | `modules/family-court/workbench/package.json`, `.../src-tauri/Cargo.toml` |
 | `modules/tool-runner` | Python (Starlette) + static JS | `python:3.12-slim` | pip | `modules/tool-runner/requirements.txt`, `.../Dockerfile` |
 | `modules/vestigia-geodata_processor/vestigia` | Python ops scripts, SQL, TypeScript UI | Next.js 16.2.11, React 19.2.4 | npm (UI); no Python manifest | `.../vestigia/ui/package.json`, `.../vestigia/ops/*.py` |
 
@@ -44,7 +44,7 @@ Python 2250, Go 991, TS/TSX 415 files (`codebase-scan.txt`, CODE METRICS).
 | temporalio (py) | `>=1.7,<2` (optional extra in Probata; base in Intake) | Python Activity workers | both `pyproject.toml` files |
 | agno | unpinned; "bounded atomic-agent adapter only" | Retained library; AgentOS retired | `probata/pyproject.toml` (comments) |
 | fastmcp | `>=4,<5` (Advocatio); `3.2.4` (tool-runner) | MCP servers/clients | `Legal-desktop/pyproject.toml`, `tool-runner/requirements.txt` |
-| TanStack Router/Query | `@tanstack/react-router ^1.170.32` | Workbench and FL-MCP routing | `workbench/web/package.json`, `FL-MCP/package.json` |
+| TanStack Router/Query | `@tanstack/react-router ^1.170.32` | Workbench and FL-MCP routing | `workbench/web/package.json`, `modules/family-court/workbench/package.json` |
 | Next.js | `^16.3.1` (Advocatio), `16.2.11` (Vestigia UI) | Web UIs | `Legal-desktop/web/package.json`, `vestigia/ui/package.json` |
 
 ### Store roles: AS IS vs TARGET (owner 2026-10-30)
@@ -65,7 +65,7 @@ Python 2250, Go 991, TS/TSX 415 files (`codebase-scan.txt`, CODE METRICS).
 | mypy 2.1.0 | Python types (Probata dev extra) | `probata/pyproject.toml` |
 | `go vet`, `go test` | Go checks | `modules/Probata/probata/.github/workflows/validate.yml` (nested; see TESTING.md) |
 | ESLint ^9, TypeScript ^5, Vite 8.2.2, Storybook ^10.5.10, Tailwind ^4 | Workbench web | `workbench/web/package.json` |
-| vitest 4.1.11 (Intake), ^5.0.0 (FL-MCP) | TypeScript unit tests | `Intake/package.json`, `FL-MCP/package.json` |
+| vitest 4.1.11 (Intake), ^5.0.0 (FL-MCP) | TypeScript unit tests | `Intake/package.json`, `modules/family-court/workbench/package.json` |
 | `scripts/check_naming.py`, `scripts/validate.sh` | Retired-name gate, lint wrapper | `modules/Probata/probata/scripts/` |
 
 ## 4) Key Commands (per module; no root command; none were run for this document)
@@ -75,7 +75,7 @@ cd modules/Probata/probata && uv run pytest -q          # addopts skip the integ
 cd modules/Probata/probata/modules/engine && go build ./... && go vet ./... && go test ./...
 cd modules/Probata/probata/modules/workbench/web && npm run lint && npm run smoke
 cd modules/Consignatio/Intake && npm run backend:test && npm run test
-cd modules/FL-MCP && npm test
+cd modules/family-court/workbench && npm test
 ```
 
 Advocatio lint/test commands: [TODO] no script found; `pyproject.toml` sets `testpaths=["tests"]`, `pythonpath=["api"]`.
@@ -84,7 +84,7 @@ Advocatio lint/test commands: [TODO] no script found; `pyproject.toml` sets `tes
 
 - Templates (names only): `modules/Probata/probata/example.env`, `.../workbench/api/.env.example`,
   `modules/Consignatio/Intake/backend/.env.example`, `modules/Legal-desktop/.env.example`,
-  `modules/FL-MCP/.env.example`, `modules/vestigia-geodata_processor/vestigia/.env.example`,
+  `modules/family-court/workbench/.env.example`, `modules/vestigia-geodata_processor/vestigia/.env.example`,
   `modules/Probata/probata_build_crew/.env.example`.
 - Selected variable names: `NVIDIA_API_KEY`, `EMBED_BASE_URL`, `R2_ENDPOINT_URL`, `NEO4J_URI` (Probata);
   `PLATFORM_API_URL`, `PLATFORM_API_BEARER_SECRET_FILE` (Workbench API); `INTAKE_WEAVIATE_URL`,
@@ -101,6 +101,6 @@ Advocatio lint/test commands: [TODO] no script found; `pyproject.toml` sets `tes
 
 - `modules/Probata/probata/pyproject.toml`, `modules/Probata/probata/modules/engine/go.mod`, `modules/Probata/probata/modules/workbench/web/package.json`
 - `modules/Consignatio/Intake/backend/pyproject.toml`, `modules/Consignatio/Intake/package.json`
-- `modules/Legal-desktop/pyproject.toml`, `modules/Legal-desktop/web/package.json`, `modules/FL-MCP/package.json`, `modules/tool-runner/requirements.txt`
+- `modules/Legal-desktop/pyproject.toml`, `modules/Legal-desktop/web/package.json`, `modules/family-court/workbench/package.json`, `modules/tool-runner/requirements.txt`
 - `modules/Probata/probata/deploy/data-pg.yaml`, `deploy/data-weaviate-native-v1.yaml`, `deploy/surreal-case.yaml`, `deploy/compose.data-surreal.yaml`, `deploy/data-neo4j.yaml`
 - `.github/workflows/*.yml`

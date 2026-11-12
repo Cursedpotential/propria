@@ -4,7 +4,7 @@
 
 Eight files that used to sit in this folder were byte-identical to copies that a live app serves, so they were removed from here (repo cleanup, 2026-11-12). The kept copies are in:
 
-`modules/Probata/probata/deploy/docker/family-court-console/src/content/custody-guide/sources/primary/`
+`modules/family-court/console/src/content/custody-guide/sources/primary/`
 
 Removed from here (same git blob hash as the kept copy):
 

@@ -17,7 +17,7 @@ test("Toolkit records exposes every backend-supported table", async () => {
     readFile(path.join(root, "src/app/toolkit/page.tsx"), "utf8"),
     readFile(path.resolve(root, "../api/legal_workspace/services/family_court_toolkit.py"), "utf8"),
   ]);
-  const toolkitStore = await readFile(path.resolve(root, "../../Probata/probata/deploy/docker/family-court-console/src/mcp-app/src/store.ts"), "utf8");
+  const toolkitStore = await readFile(path.resolve(root, "../../family-court/console/src/mcp-app/src/store.ts"), "utf8");
   const pageTables = page.match(/const TABLES = \[([\s\S]*?)\] as const;/)?.[1];
   const backendTables = service.match(/TOOLKIT_TABLES = \(([^)]*)\)/)?.[1];
   const sourceTables = toolkitStore.match(/export const DATA_TABLES = \[([\s\S]*?)\] as const;/)?.[1];

@@ -4,8 +4,8 @@
 # Copies the family-court-toolkit MCP console's runtime subset out of the
 # desktop plugin checkout — which lives OUTSIDE this repo, at
 # E:/AI_Workspace/plugins/plugins/family-court-toolkit/ — into
-# deploy/docker/family-court-console/src/, which IS committed to this repo so
-# Coolify's git-based "Docker Compose" build (deploy/family-court-console.yaml)
+# modules/family-court/console/src/, which IS committed to this repo so
+# Coolify's git-based "Docker Compose" build (modules/family-court/console/compose.yaml)
 # can see it. The plugin root itself is never reachable as a Coolify build
 # source.
 #
@@ -15,11 +15,11 @@
 #
 # Owner rulings 2026-09-07 16:16-17:12: the console runs in the cloud as its
 # own Coolify app, federated by ContextForge — no client downloads anything.
-# See deploy/docker/family-court-console/README.md and
-# deploy/family-court-console.yaml.
+# See modules/family-court/console/README.md and
+# modules/family-court/console/compose.yaml.
 #
 # This script never deletes (owner hard rule): an existing src/ is quarantined
-# under deploy/docker/family-court-console/_stale/ before a fresh copy lands.
+# under modules/family-court/console/_stale/ before a fresh copy lands.
 #
 # Usage: scripts/sync_family_court_console.sh [PLUGIN_ROOT]
 #   PLUGIN_ROOT defaults to E:/AI_Workspace/plugins/plugins/family-court-toolkit
@@ -28,8 +28,8 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLUGIN_ROOT="${1:-E:/AI_Workspace/plugins/plugins/family-court-toolkit}"
-DEST_DIR="$REPO_ROOT/deploy/docker/family-court-console/src"
-STALE_DIR="$REPO_ROOT/deploy/docker/family-court-console/_stale"
+DEST_DIR="$REPO_ROOT/modules/family-court/console/src"
+STALE_DIR="$REPO_ROOT/modules/family-court/console/_stale"
 
 if [ ! -d "$PLUGIN_ROOT" ]; then
   echo "sync_family_court_console.sh: plugin root not found: $PLUGIN_ROOT" >&2
@@ -72,5 +72,5 @@ if [ -f "$PLUGIN_ROOT/.dockerignore" ]; then
   cp "$PLUGIN_ROOT/.dockerignore" "$DEST_DIR/.dockerignore"
 fi
 
-echo "sync_family_court_console.sh: done. Review deploy/docker/family-court-console/src/ and commit it."
+echo "sync_family_court_console.sh: done. Review modules/family-court/console/src/ and commit it."
 du -sh "$DEST_DIR" 2>/dev/null || true

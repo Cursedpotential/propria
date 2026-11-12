@@ -22,7 +22,7 @@
 | Consignatio Intake (`modules/Consignatio/Intake`) | Tauri/React UI + `casebible_index` backend |
 | Advocatio (`modules/Legal-desktop`) | Legal workdesk; consumes `LegalSourcePackage` refs |
 | Vestigia (`modules/vestigia-geodata_processor`) | Location/timeline processing |
-| FL-MCP (`modules/FL-MCP`) | Family Court Workbench, Tauri + Node sidecar |
+| FL-MCP (`modules/family-court/workbench`) | Family Court Workbench, Tauri + Node sidecar |
 | tool-runner (`modules/tool-runner`) | Domain MCP + Docstore operation routing |
 | Docstore | Documentation index; `docs/decisions/2026-09-12-universal-propria-docstore.md` |
 

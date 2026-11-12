@@ -175,8 +175,8 @@ vendor/
 # Two vendored source trees that ship with their apps: the design
 # contract FL-MCP builds against, and the progress board's browser libraries.
 # Claude Code · Opus 5.5 · 2026-10-02.
-!modules/FL-MCP/vendor/
-!modules/FL-MCP/vendor/propria-design-contract/**/tokens.json
+!modules/family-court/workbench/vendor/
+!modules/family-court/workbench/vendor/propria-design-contract/**/tokens.json
 !modules/Probata/probata/deploy/docker/progress-board/public/vendor/
 # Recall plugin auto-generated context
 .claude/recall-context.md

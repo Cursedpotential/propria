@@ -23,7 +23,7 @@
 │   ├── Consignatio/Intake/  # Tauri+React UI; backend/ = casebible_index (Python)
 │   ├── Legal-desktop/       # Advocatio: api/legal_workspace, web/, sql/
 │   ├── vestigia-geodata_processor/
-│   ├── FL-MCP/              # Tauri + Node sidecar
+│   ├── modules/family-court/workbench/              # Tauri + Node sidecar
 │   └── tool-runner/         # Starlette + fastmcp
 ├── design-contract/, docs/, scripts/, plugins/, .github/workflows/
 └── _worktrees/, to_be_deleted/, .reconciliation/   # machine-local

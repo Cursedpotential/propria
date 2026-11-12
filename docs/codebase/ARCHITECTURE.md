@@ -40,7 +40,7 @@ Workbench web --> Workbench API (8020) --> platform Go runtimeapi (/reference-im
 | `Intake/backend` | Corpus index, search, placement relay | Local rename/move (forwarded to engine) | `shared_placement.py` docstring |
 | `Legal-desktop` | Drafting, authority, private strategy | Evidence store | `api/legal_workspace/api/main.py` |
 | `tool-runner` | OAuth browser runner for gateway MCP tools | Tool logic | `tool-runner/app.py` docstring |
-| `FL-MCP` | Tauri shell + Node sidecar to SurrealDB case store and `claude` subprocess | Local file DB (rejects `rocksdb://`) | `FL-MCP/docs/ARCHITECTURE.md` |
+| `FL-MCP` | Tauri shell + Node sidecar to SurrealDB case store and `claude` subprocess | Local file DB (rejects `rocksdb://`) | `modules/family-court/workbench/docs/ARCHITECTURE.md` |
 | `vestigia` | Location-data ELT in PostgreSQL (`traceiq`), Next.js UI | n/a | `vestigia/AGENTS.md`, `db/migrations/0001..0009` |
 
 ### Store roles: AS IS vs TARGET
@@ -78,4 +78,4 @@ Evidence promotion is a separate, owner-directed process (root `AGENTS.md`); old
 - `modules/Probata/probata/modules/engine/proffer/context_first.go`, `proffer/context_chunks.go`, `runtimeapi/*.go`, `surrealsink/`, `weaviate/store.go`
 - `modules/Probata/probata/server/context_chunks/`, `server/temporal/`, `modules/workbench/api/main.py`
 - `modules/Consignatio/Intake/backend/src/casebible_index/{api.py,shared_placement.py,context/store.py}`
-- `modules/Legal-desktop/compose.yaml`, `modules/FL-MCP/docs/ARCHITECTURE.md`, `modules/vestigia-geodata_processor/vestigia/AGENTS.md`
+- `modules/Legal-desktop/compose.yaml`, `modules/family-court/workbench/docs/ARCHITECTURE.md`, `modules/vestigia-geodata_processor/vestigia/AGENTS.md`

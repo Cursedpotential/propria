@@ -16,10 +16,10 @@ Tracked root-level directories: `modules/` (16,331 files), `docs/` (530), `scrip
 | `modules/Consignatio/casebible/` (478), `docs/` (260) | Case Bible catalog tooling (Python), module docs (the repair-tool-kit research moved to `modules/Probata/probata/docs/reference/repair/` on 2026-11-12) | `git ls-files modules/Consignatio` |
 | `modules/Legal-desktop/` (1,005) | Advocatio legal workdesk: FastAPI `api/`, Next.js `web/`, `docs/` (716 files) | `modules/Legal-desktop/AGENTS.md` |
 | `modules/vestigia-geodata_processor/` | Vestigia; app in `vestigia/` (121 files: `db/`, `ops/`, `ui/`, `docs/adr/`) | `.../vestigia/AGENTS.md` |
-| `modules/FL-MCP/` (118) | Family Court Workbench: Tauri shell + Node sidecar + React `src/` | `modules/FL-MCP/docs/ARCHITECTURE.md` |
+| `modules/family-court/workbench/` (118) | Family Court Workbench: Tauri shell + Node sidecar + React `src/` | `modules/family-court/workbench/docs/ARCHITECTURE.md` |
 | `modules/tool-runner/` (253) | OAuth browser runner for gateway tools; `think-library/`, `family-library/` content | `modules/tool-runner/OPERATIONS.md` |
 | `docs/` | `planning/` (276), `receipts/` (189), `decisions/` (13), `agents/` (8, generated), migration manifests | `docs/monorepo-migration-manifest.json` |
-| `design-contract/` | Shared design tokens/adapters (vendored copies in FL-MCP and Advocatio) | `design-contract/package.json`, `modules/FL-MCP/vendor/propria-design-contract/` |
+| `design-contract/` | Shared design tokens/adapters (vendored copies in FL-MCP and Advocatio) | `design-contract/package.json`, `modules/family-court/workbench/vendor/propria-design-contract/` |
 | `scripts/` | Root tooling; `scripts/docstore` (45), `scripts/preserved` (28) | `git ls-files scripts` |
 | `.github/workflows/` | 4 root workflows (only ones GitHub runs, see TESTING.md) | `.github/workflows/*.yml` |
 
@@ -51,7 +51,7 @@ Untracked or ignored at root (present on disk, not source): `_worktrees/`, `_db-
 | Intake API | `casebible_index.api:app`, port 8765; worker `python -m casebible_index.temporal_worker`; CLI `casebible-corpus` | `Intake/backend/Dockerfile`, `pyproject.toml` `[project.scripts]` |
 | Advocatio API | `legal_workspace.api.main:app`, port 8010 | `Legal-desktop/deploy/Dockerfile.api` |
 | tool-runner | `helper_bootstrap:app`, port 8790 | `modules/tool-runner/Dockerfile` |
-| FL-MCP | Tauri spawns `sidecar/server.mjs` | `modules/FL-MCP/docs/ARCHITECTURE.md` |
+| FL-MCP | Tauri spawns `sidecar/server.mjs` | `modules/family-court/workbench/docs/ARCHITECTURE.md` |
 | Vestigia | `ops/*.py` scripts; Next.js `ui/` | `vestigia/AGENTS.md`, `ui/package.json` |
 
 ## 3) Module Boundaries
@@ -76,5 +76,5 @@ Untracked or ignored at root (present on disk, not source): `_worktrees/`, `_db-
 
 - `git ls-files` counts (this session); `modules/Probata/probata/modules/engine/AGENTS.md` (package map)
 - `modules/Probata/probata/Dockerfile`, `modules/Probata/probata/deploy/docker/*/Dockerfile`, `modules/Legal-desktop/deploy/Dockerfile.api`, `modules/tool-runner/Dockerfile`
-- `modules/Consignatio/Intake/backend/pyproject.toml`, `modules/FL-MCP/docs/ARCHITECTURE.md`
+- `modules/Consignatio/Intake/backend/pyproject.toml`, `modules/family-court/workbench/docs/ARCHITECTURE.md`
 - `docs/monorepo-migration-manifest.json`
