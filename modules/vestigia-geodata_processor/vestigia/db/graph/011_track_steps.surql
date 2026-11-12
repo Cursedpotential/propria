@@ -1,5 +1,5 @@
 -- Vestigia geo graph (analysis/geo2): stored GPS steps, one row per consecutive pair of fixes inside one path.
--- Byline: Claude Code · Opus 5.5 · 2026-11-11. Owner 14:18-14:19: haversine for point to point, no API calls, full
+-- Byline: Claude Code · Opus 5.5 · 2026-11-11 (next link added 2026-11-11). Owner 14:18-14:19: haversine for point to point, no API calls, full
 -- resolution. Replaces recomputing steps on every read (whole record hit the 16 MiB array limit, then a 900 s timeout).
 -- Built per path (ORDER BY seq), so no step crosses two paths and no window boundary can drop one.
 -- Looked up: functions/geo (geo::distance is haversine metres), functions/array (array::windows), statements/insert.
@@ -20,6 +20,7 @@ DEFINE FIELD OVERWRITE path_mps    ON track_step TYPE option<float> COMMENT "Med
 DEFINE FIELD OVERWRITE mode        ON track_step TYPE option<string> COMMENT "car | foot | bike";
 DEFINE FIELD OVERWRITE mode_source ON track_step TYPE option<string> COMMENT "trip: the covering trip's mode; speed: path_mps over 3 m/s is car, else foot";
 DEFINE FIELD OVERWRITE trip        ON track_step TYPE option<record<driving_to | walking_to | cycling_to | travelled_to>> COMMENT "The trip whose start-end span contains the step";
+DEFINE FIELD OVERWRITE next        ON track_step TYPE option<record<track_step>> COMMENT "The next step of the same path (the step leaving this one's later fix), in seq order; NONE on a path's last step. Set by fn::build_track_steps";
 DEFINE FIELD OVERWRITE t0_et       ON track_step COMPUTED fn::et(t0);
 DEFINE FIELD OVERWRITE t1_et       ON track_step COMPUTED fn::et(t1);
 DEFINE INDEX OVERWRITE track_step_t0    ON track_step FIELDS t0;
@@ -46,9 +47,11 @@ DEFINE FUNCTION OVERWRITE fn::build_track_steps($tr: record<track>) {
     LET $long = array::filter($raw, |$r: any| $r.m >= 100 AND $r.mps != NONE).mps;
     LET $ok = array::filter($raw.mps, |$v: any| $v != NONE);
     LET $path_mps = IF array::len($long) > 0 THEN math::median($long) ELSE IF array::len($ok) > 0 THEN math::median($ok) ELSE NONE END;
-    INSERT INTO track_step array::map($raw, |$r: any| object::extend($r, { path_mps: $path_mps })) RETURN NONE;
+    -- next: the following step of this path in seq order ($raw is in seq order; past the end the index gives NONE).
+    -- Lets readers pair a step with the one leaving its later fix by a record link instead of a whole-window array.
+    INSERT INTO track_step array::map($raw, |$r: any, $i: int| object::extend($r, { path_mps: $path_mps, next: $raw[$i + 1].id })) RETURN NONE;
     RETURN array::len($raw);
-} COMMENT "Rebuild the stored steps of one path from its fixes in seq order: full-resolution haversine metres, seconds, speed, path median speed; returns the step count";
+} COMMENT "Rebuild the stored steps of one path from its fixes in seq order: full-resolution haversine metres, seconds, speed, path median speed, link to the next step; returns the step count";
 
 DEFINE FUNCTION OVERWRITE fn::build_track_steps_range($from: datetime, $to: datetime) {
     LET $x = fn::export_sha();

@@ -34,6 +34,19 @@ DEFINE FUNCTION OVERWRITE fn::num_text($x: number) { RETURN string::replace(<str
 DEFINE FUNCTION OVERWRITE fn::map_link($p: option<geometry<point>>) {
     RETURN IF $p = NONE THEN NONE ELSE string::concat('https://www.google.com/maps/search/?api=1&query=', fn::num_text($p.coordinates[1]), ',', fn::num_text($p.coordinates[0])) END;
 } COMMENT 'Point -> Google Maps search link';
+-- Claude Code · Opus 5.5 · 2026-11-11: owner rule, every coordinate shown to people is "lat, lng" text (Google order) he
+-- can paste into Google; storage geometry stays [lng, lat].
+DEFINE FUNCTION OVERWRITE fn::latlng($p: option<geometry<point>>) -> option<string> {
+    RETURN IF $p = NONE THEN NONE ELSE string::concat(fn::num_text($p.coordinates[1]), ', ', fn::num_text($p.coordinates[0])) END;
+} COMMENT 'Point -> "lat, lng" text at full precision, latitude first, e.g. "43.1649522, -83.7318491" (Google order, for copying into Google); NONE stays NONE';
+-- Owner 2026-11-11 21:49: beside every coordinate shown to people, the address and business/place name when known. The
+-- spot is looked up by its key (location id = fn::key4, 4-decimal "lat,lng"), never by a spatial search; a spot with no
+-- location row (most raw GPS fixes) gets address and place NONE. Labels come from fn::build_location_labels.
+DEFINE FUNCTION OVERWRITE fn::spot_text($p: option<geometry<point>>) -> option<object> {
+    IF $p = NONE { RETURN NONE; };
+    LET $l = type::record('location', fn::key4($p)).labels;
+    RETURN { latlng: fn::latlng($p), address: $l.address ?? $l.google_address, place: $l.place_name ?? $l.google_place_name };
+} COMMENT 'Point -> { latlng: "lat, lng" text, address, place } for people: the label cache of the location at the same 4-decimal key (Radar address, else Google address; Radar place label, else Google place name), NONE when unknown';
 DEFINE FUNCTION OVERWRITE fn::bucket($t: any, $bucket: string) {
     RETURN IF $bucket = 'day' THEN time::format($t, '%Y-%m-%d') ELSE IF $bucket = 'week' THEN time::format($t, '%G-W%V') ELSE IF $bucket = 'quarter' THEN time::format($t, '%Y') + '-Q' + <string> ((time::month($t) + 2) / 3) ELSE IF $bucket = 'year' THEN time::format($t, '%Y') ELSE time::format($t, '%Y-%m') END;
 } COMMENT 'Eastern timestamp -> bucket label: day, week (ISO), month, quarter (YYYY-Qn), year';

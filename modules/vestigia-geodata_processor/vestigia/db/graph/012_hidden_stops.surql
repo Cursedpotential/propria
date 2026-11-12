@@ -1,5 +1,5 @@
 -- Vestigia geo graph (analysis/geo2): hidden stops — steps, legs and trips that took much longer than they should have.
--- Byline: Claude Code · Opus 5.5 · 2026-11-11. Owner 14:13-14:20: the ratio is the detector (flag durations over 125% /
+-- Byline: Claude Code · Opus 5.5 · 2026-11-11 (spots as "lat, lng" text with address and place, owner 21:49). Owner 14:13-14:20: the ratio is the detector (flag durations over 125% /
 -- 150% of expected); haversine for point to point (no API calls), Radar routing for whole trips; full resolution.
 -- Needs 010 (route_estimate) and 011 (track_step, built by fn::build_track_steps_range and fn::build_step_modes).
 -- Expected time for a GPS step = straight-line metres / her own median speed for the mode, taken over the WHOLE record,
@@ -35,7 +35,7 @@ DEFINE FUNCTION OVERWRITE fn::slow_steps($o: option<object>) {
                 r200: array::len(array::filter($rated2, |$r: any| $r.ratio > 2)), r300: array::len(array::filter($rated2, |$r: any| $r.ratio > 3)) },
         rows: (SELECT id, track, trip, mode, mode_source, fn::et(t0) AS from_et, fn::et(t1) AS to_et, math::round(m) AS metres, s AS seconds,
                       math::round(expected_s) AS expected_s, math::fixed(ratio, 2) AS ratio, math::round(excess_s) AS excess_s, fn::hm(math::round(excess_s)) AS excess,
-                      p0.coordinates AS from_lnglat, p1.coordinates AS to_lnglat
+                      fn::spot_text(p0) AS from_spot, fn::spot_text(p1) AS to_spot
                FROM array::slice($flagged, 0, $o.limit ?? 2000))
     };
 } COMMENT "GPS steps (stored, full resolution) that took more than ratio (default 1.5) times the expected time at her whole-record median speed for the mode; steps under min_m (default 100 m) are jitter; worst excess first; counts over 125/150/200/300%";
@@ -157,6 +157,6 @@ DEFINE FUNCTION OVERWRITE fn::slow_trip_points($o: option<object>) {
                      r200: array::len(array::filter($pairs, |$r: any| $r.ratio > 2)), r300: array::len(array::filter($pairs, |$r: any| $r.ratio > 3)) },
              rows: (SELECT trip, mode, kind, fixes, fn::et(t0) AS from_et, fn::et(t1) AS to_et, math::round(m) AS metres, fn::hm(math::round(s)) AS took,
                            fn::hm(math::round(expected_s)) AS expected, math::fixed(ratio, 2) AS ratio, fn::hm(math::round(excess_s)) AS excess,
-                           math::round(excess_s) AS excess_s, p0.coordinates AS from_lnglat, p1.coordinates AS to_lnglat, from_address, to_address
+                           math::round(excess_s) AS excess_s, fn::spot_text(p0) AS from_spot, fn::spot_text(p1) AS to_spot, from_address, to_address
                     FROM array::slice($flagged, 0, $o.limit ?? 2000)) };
 } COMMENT "Unclassified stops inside trips: each consecutive pair of the trip's start point, its GPS fixes and its end point, flagged when it took more than ratio (default 1.5) times the larger of haversine metres at her median speed for the mode and her recording cadence; worst excess first";
