@@ -106,7 +106,24 @@
   - One filtered read of `casevault.index.files`: original_location or current_location in the hit keys, or sha1 in the hit hashes. B2 rows win.
   - Rows keep the one result shape. `path` is the current `b2:salem-data/<key>`, which the Search page already opens. Added fields: `recorded_path`, `file_id`, `resolved`.
   - Placement agreed with unity-port, which owns the `search_catalog.py` split (8eb5cdf54). I only appended.
-- LIVE_CHECK
+**Live check (2026-11-12 about 21:55 UTC)**
+
+- **Deployed:** `propria-platform-api` (Coolify `rz41wqhpjfh1rj796ixvjhfs`). Two deployments:
+  - `tvknxmt7…` at 15ddd25f8, the main change, picked up by Coolify after the push;
+  - `bvjpowln…` at d12db4ad0, which trims the catalog read, run with `coolify deploy uuid`.
+- **Container state:** the container shows `SOURCE_COMMIT=d12db4ad0dbd61e2f3f67f564c6df3e95c52743e` with 0 restarts. `/health` returns 200 `{"status":"ok"}`.
+- **`GET /api/intake/discovery/search?kind=vectors&limit=10&q=Katrina Kinzel Facebook messenger conversation`:**
+  - All 10 paths are under `b2:salem-data/archive/…`, all resolved by `original_location`.
+  - `recorded_path` keeps the old `consignatio/…` key.
+  - The top hit `archive/_quarantine/scrambled-20261002/consignatio/vault/v1/_backup_import/Takeout/My Activity/Gemini Apps/timeline_visualizer_with_exports-dcff79cfb44d8668.html` exists in B2 (10,069,784 bytes).
+  - Its `file_id` `496e13ab…` is the same from the computed hash and from the catalog column.
+- **`kind=both`, q `MyActivity.html`:** the five exact name matches (`exact: true`) come first, then the vector rows. unity-port's ordering is unchanged.
+- **Not exercised live:** the sha1 fallback, which covers the 88,762 wiki locators. No live query hit those files.
+- **Latency:**
+  - `kind=vectors` takes 6.4 to 9.5 s (it was 14 to 21 s before the five-column trim); `names` 4.4 s; `both` 8.1 s.
+  - The KNN plus chunk_file lookup takes about 0.13 s and the embedding about 0.3 s. The rest is the filtered Delta read of the catalog, which reads the whole table: 2.5 s from ovh-files.
+  - The old vector-only latency was not measured before the deploy.
+  - Structural fix, not done: the catalog writer sorts or Z-orders `casevault.index.files` by `original_location` and `sha1` so the filter prunes row groups, or a small lookup table keyed by `original_location` is added.
 
 ## 4. Upkeep design
 
@@ -118,7 +135,11 @@
 
 ## Clean-up
 
-CLEANUP
+- Scratch table `vr_probe` was created and removed twice.
+- The 3,000 proof rows of `chunk_file` were overwritten in place by the full runs, so no proof rows remain.
+- `~/vector-reshape` on ovh-files has been removed: scripts, logs, `state.json`, `summary.json` and the watcher log. Its numbers are quoted in this receipt.
+- `/tmp` probe files on ovh-files and ovh-app have been removed.
+- The worktree `_worktrees/vector-reshape` is to be removed once the branch is merged; it is pushed to main.
 
 ## Choices the brief did not specify
 
@@ -128,4 +149,6 @@ CLEANUP
 - The memory gate reads the cgroup (`memory.current` minus `inactive_file`, the figure `docker stats` shows) rather than calling `docker stats` before each of 480 batches.
 - `fn::vector_search` returns `id` as the bare hash.
 - When resolution fails, the Workbench raises a clear error rather than silently falling back. A hit the catalog no longer lists keeps its recorded path with `resolved: "unresolved"`.
+- The Workbench recomputes `file_id` as sha256 of `current_location`, using the catalog's own formula, and derives provider, bucket and key from `current_location`. This lets the catalog read take five columns instead of nine.
+- Resolution matches `original_location` exactly; `current_location` is not matched. `chunk_file` stores a catalog row's `original_location` by construction.
 - The schema file and the script live in `modules/Consignatio/casebible/tools/vector_index/`, beside `unity_files_refresh_b2.py`.
