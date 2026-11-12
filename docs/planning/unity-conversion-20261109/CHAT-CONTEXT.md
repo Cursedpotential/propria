@@ -160,6 +160,20 @@
   - Adoption copies the package in from the candidates. The 58 candidate copies now sitting in
     `container_studio.workspace` `container`/`package` do not move to the new store. They go with the
     old workspace after a verified B2 backup.
+- **Detection only when Matt starts it** (owner, 22:59): "Studio shouldn't be detecting until I point it
+  at a root to detect. Or send it on a search for a particular pattern." Nothing detects, rescans or
+  proposes on startup, on a schedule, or as a side effect of opening a view.
+- **Store spec approved** (owner, 22:55 / 23:07): `PLATFORM-STORE-SPEC.md` in this folder. The decisions
+  it records:
+  - the move to `propria.platform`;
+  - Brain facts stay in `brain`, linked by `brain_link` rows;
+  - legacy Accept and the duplicate container flows are retired;
+  - only Matt creates and adopts.
+
+  Agent access to Studio writes goes through an Authentik service token (option A; owner 23:08 "IDC").
+- **Models** (owner, 22:35–23:10): every usable decision, free and low-cost model goes into LiteLLM,
+  added live through its admin API rather than by redeploying. The dead NIM routes are pruned. Ollama
+  Cloud is added with all available models; the never-glm rule covers glm-5.1 only.
 - **What can be processed** (owner, 16:36): a package is processed only when its container has been
   created by Matt and Matt has adopted the package into it. The container does not have to be
   sealed, consolidated or moved first. Candidates are never processed.
