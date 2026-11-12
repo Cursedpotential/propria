@@ -1,17 +1,34 @@
 # surreal-intake-backup: daily export of every real SurrealDB database in surreal-case into B2.
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (credentials, streaming and retention rewritten; see
+# docs/receipts/2026-11-11-surreal-backup-fix.md).
 # Owner, 2026-11-04: moved into Coolify from the host units consignatio-surreal-intake-backup.{service,timer}
 # (/opt/consignatio/surreal-intake-backup/backup.sh). The Intake database (ns consignatio, db intake) now lives in
 # surreal-case, the consolidated SurrealDB, so this job exports from there. It exports every namespace and database
 # it finds (INFO FOR ROOT / INFO FOR NS), so new databases are covered without editing this file. The
 # restore_drill_* namespaces are test leftovers and are skipped.
-# Credentials: `docker exec` into the running surreal-case container, whose own SURREAL_USER/SURREAL_PASS the CLI
-# reads, so no database credential is copied here. Each export streams straight into the bucket mount; nothing is
-# staged on server disk:
-#   /mnt/b2/backups/surrealdb/surreal-case/<UTC>/<ns>.<db>.surql + .sha256, and events.jsonl beside the runs.
-# Verification: the export must exit 0, and the sha256 taken while streaming must match a re-read of the stored file.
-# Retention: runs older than BACKUP_RETENTION_DAYS are deleted (owner rule: delete means delete; no quarantine).
-# Schedule: daily at BACKUP_AT_UTC (default 08:15 UTC = 03:15 New York in winter, 04:15 in summer).
-# Requires: b2-mount on this host (the job refuses to write if /mnt/b2 is not the bucket mount).
+#
+# Credentials: the root login is SURREAL_USER (default propria_admin) with the password read from the host file
+# /root/.secrets/surreal-case-propria-admin.pass, bind-mounted read-only at /run/secrets/surreal_pass. The password
+# is read on every call and handed to `docker exec -e SURREAL_PASS` by name only, so it never appears in argv,
+# in this file or in Coolify. The database container's own bootstrap env (SURREAL_USER=fct, removed 2026-11-10) is
+# not used: relying on it is what made the 2026-11-11 run fail with "There was a problem with authentication".
+#
+# Streaming: each export is piped through `tee` into two FIFOs (sha256sum and wc -c, in flight) and into
+# `rclone rcat` straight to B2 (the scoped key /data/probata/secrets/casebible-b2.json, the same one b2-mount uses).
+# Nothing is staged on server disk: the old job tee'd into the /mnt/b2 FUSE mount, whose VFS write cache
+# (/var/cache/b2-mount) held each file locally before upload, 13.75 GB for propria.index alone.
+#   b2:salem-data/server-staging/ovh-files/backups/surrealdb/surreal-case/<UTC>/<ns>.<db>.surql + .sha256
+# Verification: a file counts as exported only when the export exits 0, the upload exits 0, the stored size equals
+# the bytes counted in flight, and a read-back of the stored object (`rclone cat | sha256sum`) equals the sha256
+# taken in flight. Only then is the .sha256 sidecar written.
+# Events: events.jsonl beside the runs, appended through the /mnt/b2 mount (one small file; S3 has no append).
+#
+# Retention: run folders are selected by the date in their name (YYYYMMDDTHHMMSSZ), never by mtime; a folder whose
+# name is older than BACKUP_RETENTION_DAYS before now is expired. (The old `find -mtime` on the rclone mount saw
+# every B2 folder as 2000-01-01 and deleted the previous day's run each morning.) RETENTION_MODE=dry-run logs
+# retention_would_delete and deletes nothing; RETENTION_MODE=delete purges the expired folders. Retention runs only
+# after a run with failed=0, so failing runs never prune the good ones.
+# Schedule: daily at BACKUP_AT_UTC (Coolify sets 07:15). RUN_ON_START=true also runs once when the container starts.
 services:
   surreal-intake-backup:
     image: docker:29-cli
@@ -19,52 +36,97 @@ services:
     environment:
       BACKUP_AT_UTC: ${BACKUP_AT_UTC:-08:15}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      RETENTION_MODE: ${RETENTION_MODE:-dry-run}
       RUN_ON_START: ${RUN_ON_START:-false}
+      SURREAL_USER: ${SURREAL_BACKUP_USER:-propria_admin}
+      B2_BUCKET: salem-data
+      B2_PREFIX: ${B2_PREFIX:-server-staging/ovh-files/backups/surrealdb/surreal-case}
+      B2_CHUNK_SIZE: ${B2_CHUNK_SIZE:-64M}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /mnt/b2:/mnt/b2:rslave
+      - /usr/bin/rclone:/usr/local/bin/rclone:ro
+      - /data/probata/secrets/casebible-b2.json:/run/secrets/b2.json:ro
+      - /root/.secrets/surreal-case-propria-admin.pass:/run/secrets/surreal_pass:ro
     entrypoint:
       - sh
       - -c
       - |
         set -u
-        ROOT=/mnt/b2/backups/surrealdb/surreal-case
+        EVENTS_DIR=/mnt/b2/backups/surrealdb/surreal-case
+        DEST="B:$$B2_BUCKET/$$B2_PREFIX"
         LABEL=com.docker.compose.service=surreal-case
         EP=http://127.0.0.1:8000
-        log() { mkdir -p "$$ROOT"; printf '{"at":"%s","level":"%s","event":"%s","detail":"%s"}\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" "$$2" "$${3:-}" | tee -a "$$ROOT/events.jsonl"; }
-        q() { echo "$$2" | docker exec -i "$$1" /surreal sql --endpoint "$$EP" --auth-level root --json --hide-welcome; }
+        k=/run/secrets/b2.json
+        val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
+        export RCLONE_CONFIG_B_TYPE=s3 RCLONE_CONFIG_B_PROVIDER=Other
+        export RCLONE_CONFIG_B_ACCESS_KEY_ID="$$(val access_key_id)" RCLONE_CONFIG_B_SECRET_ACCESS_KEY="$$(val secret_access_key)"
+        export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
+        log() {
+          line=$$(printf '{"at":"%s","level":"%s","event":"%s","detail":"%s"}' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$1" "$$2" "$${3:-}")
+          echo "$$line"
+          if grep -q ' /mnt/b2 fuse' /proc/mounts; then mkdir -p "$$EVENTS_DIR" && echo "$$line" >> "$$EVENTS_DIR/events.jsonl"
+          else echo "events.jsonl not written: /mnt/b2 is not the bucket mount"; fi
+        }
+        # docker exec with the root login; the password goes by env name only (never in argv).
+        dx() ( SURREAL_PASS=$$(tr -d '\r\n' < /run/secrets/surreal_pass); export SURREAL_PASS; exec docker exec -i -e SURREAL_USER -e SURREAL_PASS "$$@" )
+        q() { echo "$$2" | dx "$$1" /surreal sql --endpoint "$$EP" --auth-level root --json --hide-welcome; }
+        # stdin: folder names; $$1: cutoff name. Prints the strictly dated names older than the cutoff.
+        select_expired() {
+          awk -v c="$$1" '$$0 ~ /^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z$$/ && $$0 < c'
+        }
+        retention() {
+          now=$$(date -u +%s)
+          cutoff=$$(date -u -d "@$$((now - BACKUP_RETENTION_DAYS * 86400))" +%Y%m%dT%H%M%SZ)
+          list=$$(rclone lsf --dirs-only "$$DEST" | sed 's#/$$##') || { log error retention_list_failed ""; return 1; }
+          old=$$(echo "$$list" | select_expired "$$cutoff")
+          log info retention_checked "mode=$$RETENTION_MODE cutoff=$$cutoff folders=$$(echo "$$list" | grep -c .) expired=$$(echo "$$old" | grep -c .)"
+          for d in $$old; do
+            if [ "$$RETENTION_MODE" = delete ]; then
+              if rclone purge "$$DEST/$$d"; then log info retention_deleted "$$d"; else log error retention_delete_failed "$$d"; fi
+            else
+              log info retention_would_delete "$$d"
+            fi
+          done
+        }
+        export_one() {
+          c=$$1; ns=$$2; db=$$3; f="$$ns.$$db.surql"; obj="$$DEST/$$run_at/$$f"
+          # /tmp holds two FIFOs and three one-line results; the export bytes only pass through.
+          w=$$(mktemp -d); mkfifo "$$w/sum.fifo" "$$w/len.fifo"; echo 1 > "$$w/rc"
+          sha256sum < "$$w/sum.fifo" | cut -d' ' -f1 > "$$w/sum" &
+          wc -c < "$$w/len.fifo" | tr -d ' ' > "$$w/len" &
+          { dx "$$c" /surreal export --log none --endpoint "$$EP" --auth-level root --namespace "$$ns" --database "$$db" -; echo $$? > "$$w/rc"; } \
+            | tee "$$w/sum.fifo" "$$w/len.fifo" | rclone rcat --s3-chunk-size "$$B2_CHUNK_SIZE" "$$obj"
+          up=$$?
+          wait
+          rc=$$(cat "$$w/rc"); sum=$$(cat "$$w/sum"); bytes=$$(cat "$$w/len"); rm -rf "$$w"
+          stored=$$(rclone size --json "$$obj" 2>/dev/null | grep -o '"bytes":[0-9]*' | cut -d: -f2)
+          back=$$(rclone cat "$$obj" 2>/dev/null | sha256sum | cut -d' ' -f1)
+          if [ "$$rc" = 0 ] && [ "$$up" = 0 ] && [ "$${bytes:-0}" -gt 0 ] && [ "$${stored:-x}" = "$$bytes" ] && [ "$$back" = "$$sum" ] \
+             && printf '%s  %s\n' "$$sum" "$$f" | rclone rcat "$$obj.sha256"; then
+            log info exported "$$run_at/$$f bytes=$$bytes sha256=$$sum"; return 0
+          fi
+          log error export_failed "$$run_at/$$f exit=$$rc upload=$$up bytes=$$bytes stored=$${stored:-none} sha256=$$sum readback=$$back"
+          return 1
+        }
         run() {
-          grep -q ' /mnt/b2 fuse' /proc/mounts || { echo "refusing: /mnt/b2 is not the bucket mount"; return 1; }
           c=$$(docker ps --filter "label=$$LABEL" --filter status=running --format '{{.ID}}')
           [ "$$(echo "$$c" | grep -c .)" = 1 ] || { log error container_selection_failed "matches=$$(echo "$$c" | grep -c .)"; return 1; }
           docker exec "$$c" /surreal is-ready --endpoint "$$EP" >/dev/null || { log error not_ready ""; return 1; }
-          run_at=$$(date -u +%Y%m%dT%H%M%SZ); dir="$$ROOT/$$run_at"; mkdir -p "$$dir"
+          run_at=$$(date -u +%Y%m%dT%H%M%SZ)
+          log info run_started "$$run_at user=$$SURREAL_USER dest=$$DEST"
           nss=$$(q "$$c" 'INFO FOR ROOT;' | grep -o '"[A-Za-z0-9_]*":"DEFINE NAMESPACE' | cut -d'"' -f2 | grep -v '^restore_drill_')
           [ -n "$$nss" ] || { log error no_namespaces "$$run_at"; return 1; }
           ok=0; bad=0
           for ns in $$nss; do
             dbs=$$(q "$$c" "USE NS $$ns; INFO FOR NS;" | grep -o '"[A-Za-z0-9_]*":"DEFINE DATABASE' | cut -d'"' -f2)
             for db in $$dbs; do
-              f="$$ns.$$db.surql"
-              rcf=/tmp/export.rc; echo 1 > "$$rcf"
-              sum=$$( { docker exec -i "$$c" /surreal export --log none --endpoint "$$EP" --auth-level root \
-                  --namespace "$$ns" --database "$$db" -; echo $$? > "$$rcf"; } | tee "$$dir/$$f" | sha256sum | cut -d' ' -f1)
-              rc=$$(cat "$$rcf"); bytes=$$(stat -c %s "$$dir/$$f" 2>/dev/null || echo 0)
-              if [ "$$rc" = 0 ] && [ "$$bytes" -gt 0 ] && [ "$$(sha256sum "$$dir/$$f" | cut -d' ' -f1)" = "$$sum" ]; then
-                printf '%s  %s\n' "$$sum" "$$f" > "$$dir/$$f.sha256"; ok=$$((ok + 1))
-                log info exported "$$run_at/$$f bytes=$$bytes sha256=$$sum"
-              else
-                bad=$$((bad + 1)); log error export_failed "$$run_at/$$f exit=$$rc bytes=$$bytes"
-              fi
+              if export_one "$$c" "$$ns" "$$db"; then ok=$$((ok + 1)); else bad=$$((bad + 1)); fi
             done
           done
           log info run_completed "$$run_at exported=$$ok failed=$$bad"
-          # Only dated run folders directly under ROOT are ever deleted.
-          find /mnt/b2/backups/surrealdb/surreal-case -mindepth 1 -maxdepth 1 -type d -name '20*Z' \
-            -mtime +"$$BACKUP_RETENTION_DAYS" -print -exec rm -r {} + | while read -r old; do
-            log info retention_deleted "$$old"
-          done
-          [ "$$bad" = 0 ]
+          [ "$$bad" = 0 ] || return 1
+          retention
         }
         [ "$$RUN_ON_START" = true ] && { run || echo "first run had failures"; }
         while :; do
@@ -75,7 +137,11 @@ services:
           run || echo "backup run had failures; next attempt tomorrow"
         done
     healthcheck:
-      test: ["CMD-SHELL", "grep -q ' /mnt/b2 fuse' /proc/mounts"]
+      test:
+        [
+          "CMD-SHELL",
+          "test -r /run/secrets/surreal_pass && test -r /run/secrets/b2.json && command -v rclone >/dev/null",
+        ]
       interval: 5m
       timeout: 5s
       retries: 2
