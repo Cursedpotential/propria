@@ -3,7 +3,7 @@
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11 23:10 EST._
 >
 > - **Source:** the `docstore-review` (surreal-orchestrator) read-only review, revised to Matt's ruling "The detectors suggest. THEM I select them." (22:52–22:55).
-> - **Approved by Matt at 22:55 and 23:07:** "The rest of the suggestions are good. GO"; "YES". Approved: the move to `propria.platform`, Brain facts staying in `brain` with link rows, retiring legacy Accept and the duplicate flows, and the defaults below. Agent access to Studio writes: Authentik service token (option A, Matt 23:08 "IDC").
+> - **Approved by Matt at 22:55 and 23:07:** "The rest of the suggestions are good. GO"; "YES". Approved: the move to `propria.platform`, Brain facts staying in `brain` with link rows, retiring legacy Accept and the duplicate flows, and the defaults below. Agent access to Studio writes: a Keycloak service-account token (option A, Matt 23:08 "IDC"; Keycloak, not Authentik, 23:17).
 > - **Rulings it rests on:** `CHAT-CONTEXT.md` in this folder.
 > - **Labels:** **[DOC]** = SurrealDB docs syntax, not yet run on 3.3.4; **[LIVE]** = observed 2026-11-11; **[UNVERIFIED]**.
 

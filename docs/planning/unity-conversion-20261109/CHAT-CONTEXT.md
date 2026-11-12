@@ -170,7 +170,7 @@
   - legacy Accept and the duplicate container flows are retired;
   - only Matt creates and adopts.
 
-  Agent access to Studio writes goes through an Authentik service token (option A; owner 23:08 "IDC").
+  Agent access to Studio writes goes through a Keycloak service-account token (client credentials; option A, owner 23:08 "IDC"; Keycloak, not Authentik, owner 23:17: "key cloak, that's fine. That's what it was" — Keycloak replaces Authentik, `docs/planning/2026-11-09-keycloak-replaces-authentik.md`). The Workbench identity check must accept Keycloak tokens, which is part of finishing that cutover.
 - **Models** (owner, 22:35–23:10): every usable decision, free and low-cost model goes into LiteLLM,
   added live through its admin API rather than by redeploying. The dead NIM routes are pruned. Ollama
   Cloud is added with all available models; the never-glm rule covers glm-5.1 only.
