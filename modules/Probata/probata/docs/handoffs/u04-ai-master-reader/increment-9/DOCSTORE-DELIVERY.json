@@ -1,9 +1,0 @@
-{
-  "date": "2026-10-24",
-  "operation": "docstore_handoff_write",
-  "mode": "write",
-  "submitted_commit": "eb70bf75b2b4fbdb6d13569ca4d81647541677ad",
-  "result": "Native Docstore unavailable: HTTPStatusError",
-  "verified_record": null,
-  "indexing_confirmed": false
-}
