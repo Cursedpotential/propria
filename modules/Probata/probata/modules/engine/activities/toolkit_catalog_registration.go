@@ -1,4 +1,5 @@
 // Byline: Codex · GPT-6 · 2026-10-04. Separate Case Bible metadata registration; originals never change.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (recorded consignatio/ preservation refs still validate after the rename to archive/).
 package activities
 
 import (
@@ -170,7 +171,10 @@ func ToolkitRecoveryCatalogCanonical(batch ToolkitRecoveryCatalogBatch) ([]byte,
 			return nil, "", errors.New("invalid or duplicate catalog occurrence")
 		}
 		archive, receipt := toolkitPreservationRefs(batch.Request.PreservationNamespace, batch.InventorySHA256, p.PackageName)
-		if p.PreservedRef != archive || p.ReceiptRef != receipt || p.VerificationRef != proffer.Ref(string(receipt)+".verified.json") {
+		current := p.PreservedRef == archive && p.ReceiptRef == receipt && p.VerificationRef == proffer.Ref(string(receipt)+".verified.json")
+		legacyReceipt := legacyArchiveKey(string(receipt))
+		legacy := string(p.PreservedRef) == legacyArchiveKey(string(archive)) && string(p.ReceiptRef) == legacyReceipt && string(p.VerificationRef) == legacyReceipt+".verified.json"
+		if !current && !legacy {
 			return nil, "", errors.New("catalog references differ from pinned preservation namespace")
 		}
 		seenNames[p.PackageName] = true

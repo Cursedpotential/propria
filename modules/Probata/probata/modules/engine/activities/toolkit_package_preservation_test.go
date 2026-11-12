@@ -432,3 +432,20 @@ func TestToolkitPackagePreservationDestinationIsFixed(t *testing.T) {
 }
 
 // Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)
+
+// TestToolkitObjectCoordinatesAcceptRecordedLegacyRefs proves refs recorded before the 2026-11-12 rename of
+// consignatio/ to archive/ still parse, while other prefixes stay refused.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12.
+func TestToolkitObjectCoordinatesAcceptRecordedLegacyRefs(t *testing.T) {
+	allowed, _ := toolkitPreservationRefs("run-20261004", strings.Repeat("a", 64), "sample.zip")
+	legacy := proffer.Ref(legacyArchiveKey(string(allowed)))
+	if !strings.HasPrefix(string(legacy), "b2://salem-data/consignatio/casevault/recovery/library-sources/") {
+		t.Fatalf("legacy mapping wrong: %s", legacy)
+	}
+	if _, key, err := toolkitObjectCoordinates(legacy); err != nil || !strings.HasPrefix(key, "consignatio/casevault/") {
+		t.Fatalf("recorded legacy ref refused: key=%q err=%v", key, err)
+	}
+	if _, _, err := toolkitObjectCoordinates("b2://salem-data/consignatio/vault/v1/file.zip"); err == nil {
+		t.Fatal("legacy ref outside the recovery namespace accepted")
+	}
+}

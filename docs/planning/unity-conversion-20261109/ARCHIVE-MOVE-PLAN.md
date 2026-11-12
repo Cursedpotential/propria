@@ -55,7 +55,7 @@ Counts are from the 2026-11-11 listing. The script takes its own before-manifest
 2. **Unity:** volume `b2_consignatio` (`s3://salem-data/consignatio`) names the old prefix and has to point at `s3://salem-data/archive`. The `propria` volumes are unchanged.
 3. **The catalog rows:** `casevault.index.files` paths under `consignatio/` become `archive/` paths. `propria/` paths are unchanged.
 4. **Candidate records** in `container_studio.workspace`: 1,015 packages have a first member at `b2://salem-data/consignatio/vault/v1/…` and 297 at `file:///mnt/b2-vault-v1/…` (question D).
-5. **Live code and deploy files** (branch `archive-repoint`; it is pushed and deployed only after the move finishes):
+5. **Live code and deploy files** (pushed and deployed 2026-11-12 while the vault folder was still moving, on Matt's 12:48 EST "finish the re-point"; commits 856a60a18, 7af7b1f6b, b37a4bff1, dc9a6bb84):
    - the Go engine's `casevault` prefixes (AI context packages, AI work product, toolkit legal files, toolkit preservation and probes, approved walks and queries);
    - the platform API's walk and query readers and `server/analysis/approved_walk.py`;
    - Container Studio's placement guard and Superindex default prefix;
@@ -64,7 +64,8 @@ Counts are from the 2026-11-11 listing. The script takes its own before-manifest
    - the family-court console's legal root;
    - the env in `proffer-starter`, `proffer-worker`, `tool-gateway`, the console's `compose.yaml` and the mount app.
    - About 200 dated one-off tools under `casebible/tools/` name the old paths too. They are history and stay as they are.
-6. **Stored references:** platform rows and Temporal results that pin an old key and version ID (see "Version IDs" in section 2).
+6. **Casebible catalog API functions** (`modules/Consignatio/casebible/tools/archive_prefix_db_functions_20261112.sql`, applied 2026-11-12 with a rollback file beside it): registration admits `archive/` keys only; reads accept a stored package's `consignatio/` root.
+7. **Stored references:** platform rows and Temporal results that pin an old key and version ID (see "Version IDs" in section 2). Readers accept the recorded `consignatio/` refs (option c, Matt's go via the orchestrator). A version-mapped rewrite with resealed hashes (option a) is still to be built and run; hidden versions under `consignatio/` stay until it has run.
 
 ## 4. Questions for Matt
 

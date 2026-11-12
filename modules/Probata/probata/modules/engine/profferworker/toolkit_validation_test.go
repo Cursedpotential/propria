@@ -226,7 +226,7 @@ func TestToolkitValidationDeploymentContract(t *testing.T) {
 	if !ok {
 		t.Fatal("existing worker missing")
 	}
-	expected := map[string]string{libraryvalidation.EnvCaseMCPURL: "http://100.91.190.107:9077/mcp", libraryvalidation.EnvB2Bucket: "salem-data", libraryvalidation.EnvB2Prefix: "consignatio/casevault/DerivedKnowledge/family-court/library-validation", libraryvalidation.EnvB2ConfigFile: "/run/secrets/casebible-b2.json", libraryvalidation.EnvCaseTokenFile: "/run/secrets/case-mcp-token", libraryvalidation.EnvSigningKeyFile: "/run/secrets/validation-signing-key", libraryvalidation.EnvCurrencyKeyFile: "/run/secrets/currency-signing-key", libraryvalidation.EnvDBUserFile: "/run/secrets/validator-user", libraryvalidation.EnvDBPasswordFile: "/run/secrets/validator-password", "CASEBIBLE_RECOVERY_DATABASE_URL_FILE": "/run/secrets/casebible-recovery-database-url", libraryvalidation.EnvDBAccess: libraryvalidation.ValidatorAccess, "TOOLKIT_CURRENCY_DB_ACCESS": libraryvalidation.CurrencyAccess}
+	expected := map[string]string{libraryvalidation.EnvCaseMCPURL: "http://100.91.190.107:9077/mcp", libraryvalidation.EnvB2Bucket: "salem-data", libraryvalidation.EnvB2Prefix: "archive/casevault/DerivedKnowledge/family-court/library-validation", libraryvalidation.EnvB2ConfigFile: "/run/secrets/casebible-b2.json", libraryvalidation.EnvCaseTokenFile: "/run/secrets/case-mcp-token", libraryvalidation.EnvSigningKeyFile: "/run/secrets/validation-signing-key", libraryvalidation.EnvCurrencyKeyFile: "/run/secrets/currency-signing-key", libraryvalidation.EnvDBUserFile: "/run/secrets/validator-user", libraryvalidation.EnvDBPasswordFile: "/run/secrets/validator-password", "CASEBIBLE_RECOVERY_DATABASE_URL_FILE": "/run/secrets/casebible-recovery-database-url", libraryvalidation.EnvDBAccess: libraryvalidation.ValidatorAccess, "TOOLKIT_CURRENCY_DB_ACCESS": libraryvalidation.CurrencyAccess}
 	for key, value := range expected {
 		if cfg.Environment[key] != value {
 			t.Fatalf("deployment mismatch for %s", key)
@@ -290,3 +290,5 @@ func TestToolkitValidationDeploymentContract(t *testing.T) {
 		}
 	}
 }
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (deploy contract follows the B2 prefix rename consignatio/ -> archive/)
