@@ -82,7 +82,7 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
 }
 /* Display the authentic supplied mark at native scale; never redraw an approximate logo. */
 .pw-brand-mark { display: block; width: 30px; height: 32px; flex-shrink: 0; object-fit: none; object-position: -21px -9px; }
-.pw-brand span { font-size: 18px; line-height: 24px; letter-spacing: 6px; font-weight: 500; }
+.pw-brand span { font-size: 15px; line-height: 20px; letter-spacing: 4px; font-weight: 500; }
 .pw-breadcrumb {
   display: flex;
   align-items: center;
@@ -163,6 +163,8 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
   font-weight: 450;
   transition: background-color var(--pw-motion-hover);
 }
+/* Stated with a class and an element so it outranks `.pw-shell button { font: inherit }` (the rule above is :where, weight 0). */
+.pw-sidebar > a, .pw-sidebar > button, .pw-sidebar-bottom > a, .pw-sidebar-bottom > button { font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); }
 .pw-sidebar :where(a, button) svg { width: 16px; height: 16px; flex-shrink: 0; stroke-width: 1.75; color: var(--pw-color-text-secondary); }
 .pw-sidebar .pw-nav-active { border-left-color: var(--pw-color-accent); color: var(--pw-color-accent-hover); background: var(--pw-color-surface-selected); font-weight: 500; }
 .pw-sidebar .pw-nav-active svg { color: var(--pw-color-accent); }
