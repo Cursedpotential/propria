@@ -12,7 +12,7 @@
 - **[owner]** marks the owner's own words or rulings, with the time from `docs/planning/unity-conversion-20261109/CHAT-CONTEXT.md` (2026-11-11).
 - **[plan]** marks text taken from `docs/planning/unity-conversion-20261109/CHAT-INFRA-plan.md`, Step 10.
 - **[Claude]** marks my additions: names, fields, definitions and the extra behaviour labels. Each one is a proposal to keep, rename or strike.
-- **Sources I could not read.** SD-064 (the 20-row behaviour table) and SD-065 (its restrictions) are cited by the plan but are not in the repository. They are probably in the Docstore, which was not reachable from this session. The behaviour rows below therefore come from the plan's paraphrase and from the vocabulary in `modules/Probata/probata/docs/planning/forensic-db-reconciliation/behavior-seed/MERGED_behavior_seed.md`. Check them against SD-064 before install.
+- **Sources I could not read.** SD-064 (the 20-row behaviour table) and SD-065 (its restrictions) are cited by the plan but are not in the repository. They are probably in the Docstore, which was not reachable from this session. The behaviour rows below therefore come from the plan's paraphrase and from the vocabulary in `modules/Probata/probata/docs/planning/forensic-db-reconciliation/behavior-seed/MERGED_behavior_seed.md`. Check them against SD-064 before install. (2026-11-12: the pack was installed on the owner's approval without that check; SD-064 is still unread.)
 
 ## 1. Scope: which conversations are extracted
 
@@ -26,7 +26,7 @@
 | Exclusion happens at the conversation level, before the Brain (plan Step 11, deferred). Inside a conversation that is extracted, nothing is filtered. | [plan] Step 11 / [Claude]                                                                        |
 | Everything is context. Nothing becomes evidence until the owner promotes it.                                                                          | [owner] 10:17, 13:29                                                                             |
 
-## 2. Proposed predicates (new in v0.2.0)
+## 2. Predicates new in v0.2.0 (approved and installed)
 
 - **Inherited from v0.1.0.** All 17 existing relations are kept unchanged (`asserts`, `reports`, `quotes` … `transformed_by`).
 - **Naming.** Local ids are snake_case, so the stored names become `ai_chat__<local>`.
@@ -99,7 +99,7 @@
 The predicates, the guidance text (section 3) and the fixtures (section 4) were approved as written.
 
 1. **Narcissistic abuse.** A grouping view only, over the specific episode labels (DARVO-like, reality destabilisation, commitment/withdrawal cycle, love bombing). It is never assigned directly.
-   - The pack format has no grouping construct, so the view is the pack's `memoryModel.attentionHints` entry with the literal cue `narcissis`, preferring those four predicates at answer time (the `FOVEA_ATTENTION_HINTS` read side).
+   - The pack format has no grouping construct, so the view is the pack's `memoryModel.attentionHints` entry with the literal cue `narcissis`, preferring those four predicates at answer time (the `FOVEA_ATTENTION_HINTS` read side). That flag is not set on the live Brain (2026-11-12), so the hint is stored but inert until the owner turns it on.
    - It is also recorded as a non-assignable grouping view under `packNative.groupingViews` in `pack-mapping.json`.
    - The term appears in no predicate card and not in the extraction guidance, so the extractor never sees it.
 2. **`ep_triangulation` and `ep_threat`.** Both kept.

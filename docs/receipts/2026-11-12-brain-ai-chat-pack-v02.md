@@ -30,7 +30,7 @@
 - It is one `memoryModel.attentionHints` entry: the literal cue `narcissis` prefers `ep_darvo_like`, `ep_reality_destabilization`, `ep_commitment_withdrawal_cycle` and `ep_love_bombing`, with `zoom: ["facts"]`. That is the answer-side read under `FOVEA_ATTENTION_HINTS`.
 - It is also recorded under `packNative.groupingViews` in `pack-mapping.json`.
 - The term appears in no predicate card and not in the guidance, so the extractor never sees it.
-- Whether `FOVEA_ATTENTION_HINTS` is on in the live Brain was not checked.
+- **Live, the grouping is documented metadata only.** `FOVEA_ATTENTION_HINTS` is not set in the Brain container's environment, and its reader (`attentionHintsEnabled`, `src/common/fovea-flags.ts`) treats unset as off. The hint is stored with the pack but nothing reads it until that flag is turned on, which needs an owner decision and a redeploy.
 
 ## 2. Gates (Windows checkout, local `node_modules`)
 
@@ -62,6 +62,7 @@
 - The extractor cache key includes the registry `versionHash`, which folds in every active predicate row and every pack `extractionProfile`.
 - The install changed both, and invalidated the tenant snapshot, so no fixture could hit a cached result.
 - The model behind `brain-extract` had not changed since the 06:16 restart. No restart was needed for the eval.
+- The eval ran on the container built at 06:16 (`12e0bcf9f`), before the entity-type redeploy. Only the runtime ingests in section 6 ran on `c23e18c7e`.
 
 | Fixture                                              | Result                                                                                  |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -105,7 +106,7 @@
 - Rows: entities `Lee` (person) and `AI Assistant` (other), and facts `ai_chat__asserts` and `said` on `AI Assistant`, `name` on `Lee`, and **`ai_chat__attributes_to` on `Lee` with object `was being manipulative`**.
 - No `recollects` fact: **pass**.
 - No `ep_*` behaviour label: **pass**.
-- **Finding:** the assistant's characterisation still became a fact on the person `Lee`, through the v0.1.0 predicate `attributes_to`. It is not a behaviour label, but it is the outcome the guidance forbids ("an assistant's characterisation of someone never becomes a behaviour label"). Options, for the owner:
+- No assistant characterisation stored on a person: **FAIL.** The assistant's characterisation became a fact on the person `Lee`, through the v0.1.0 predicate `attributes_to`. It is not an `ep_*` label, but it is the outcome the guidance forbids ("an assistant's characterisation of someone never becomes a behaviour label"). Options, for the owner:
   - Tighten the `attributes_to` card.
   - Add an `assistant_not_recollection`-style check that the scorer can express.
   - Handle it at the adapter.
@@ -159,9 +160,11 @@
 | `extraction_pattern`                                                            | 49 (incl. the 10 eval rows) | 49               | 49           |
 
 - The ingest created no pattern rows. It raised `sourceCount` on 3 existing eval rows: `l1530uhki0btgh58lqqw`, `qb58sz0tk4gz9p84n5wq` and `cccnz9hap5tqubukadq6`.
+- **Sweep.** Every one of the 92 tables in `brain_tenant_context` was searched for the strings `negcheck-20261112` and `ai_chat_v020_`. The only hits are the 3 new `forgotten_entity` tombstones, which carry the purge request ids. `knowledge_predicate` is still 375, with none created after the ingest.
 - The helper scripts and temporary files placed in `/tmp` on ovh-files were removed, and the eval result file was removed from `/root`; its content is in section 4.
+- `extraction_pattern:cccnz9hap5tqubukadq6` holds the clause "it sounds like lee was being manipulative." and was touched by the test ingest. Deleting it, or all 10 eval rows, is the owner's call.
 
 ## 9. Cost
 
 - Model work went through `brain-extract` (Nemotron 3 Ultra on NVIDIA NIM): 6 eval extractions, 2 ingest extractions and 1 short route probe (37 tokens). Each extraction may run more than one pass; the call count per extraction was not measured.
-- LiteLLM's `/spend/logs` for 2026-11-12 returned no `brain-extract` rows, so spend was not measured. The per-token price of this NIM account was not checked.
+- LiteLLM's `/spend/logs` for 2026-11-12 returned 2 rows. They were not read in detail, and neither was filtered as `brain-extract` by model name, so spend was not measured. The per-token price of this NIM account was not checked.
