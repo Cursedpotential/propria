@@ -1,6 +1,0 @@
-{"ImportPath":"github.com/Cursedpotential/probata/engine/approvedgraph","Action":"build-output","Output":"# github.com/Cursedpotential/probata/engine/extraction/portabletransport\n"}
-{"ImportPath":"github.com/Cursedpotential/probata/engine/approvedgraph","Action":"build-output","Output":"surrealsink/approved_graph_cursor.go:12:2: cannot find module providing package github.com/Cursedpotential/probata/engine/approvedgraph: import lookup disabled by -mod=vendor\n"}
-{"ImportPath":"github.com/Cursedpotential/probata/engine/approvedgraph","Action":"build-fail"}
-{"Time":"2026-10-23T19:04:01.256942483-04:00","Action":"start","Package":"github.com/Cursedpotential/probata/engine/extraction/portabletransport"}
-{"Time":"2026-10-23T19:04:01.257926267-04:00","Action":"output","Package":"github.com/Cursedpotential/probata/engine/extraction/portabletransport","Output":"FAIL\tgithub.com/Cursedpotential/probata/engine/extraction/portabletransport [setup failed]\n","OutputType":"frame"}
-{"Time":"2026-10-23T19:04:01.258180919-04:00","Action":"fail","Package":"github.com/Cursedpotential/probata/engine/extraction/portabletransport","Elapsed":0.001,"FailedBuild":"github.com/Cursedpotential/probata/engine/approvedgraph"}
