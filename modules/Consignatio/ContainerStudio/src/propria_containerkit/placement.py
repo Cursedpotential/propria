@@ -14,10 +14,10 @@ from .membership import MembershipError, MembershipStore, fingerprint, relative_
 from .workspace import digest_id, utcnow
 
 CONTRACT = "container-studio.placement/v1"
-VOLUME_NAME = "casevault.placement.containers"
-VOLUME_ROOT = "s3://salem-data/propria-containers"
+VOLUME_NAME = "casevault.placement.vault"
+VOLUME_ROOT = "s3://salem-data/vault"  # one Unity volume over vault/ (owner, 2026-11-11 18:30-21:29)
 BUCKET = "salem-data"
-HOME_PREFIX = "propria-containers/"
+HOME_PREFIX = "vault/propria-containers/"
 
 
 def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> dict:

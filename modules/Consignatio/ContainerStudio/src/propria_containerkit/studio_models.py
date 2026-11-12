@@ -72,7 +72,7 @@ class ContainerSummary(BaseModel):
                                     "detector candidate.")
     confidence: str | None = None
     export_key: str | None = None
-    where_it_is: dict[str, Any] = Field(description="{volume, bucket, prefix: propria-containers/<id>/, found_at}.")
+    where_it_is: dict[str, Any] = Field(description="{volume, bucket, prefix: vault/propria-containers/<id>/, found_at}.")
     membership_revision: int | None = None
     stage: str = Field("candidate", description="'created': Matt created it; 'candidate': a detector found it.")
     tags: list[str] = Field(default_factory=list)

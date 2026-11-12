@@ -9,7 +9,7 @@
 #   brain_system, tenant databases brain_tenant_<companyId>; ingest tenant companyId `context` (owner 13:47-13:51).
 # - Model calls: LiteLLM tailnet door, route `brain-extract` (owner 13:57, option B).
 # - Embeddings: NVIDIA nemotron-3-embed-1b, direct.
-# - Stored files: B2 salem-data under propria-containers/.brain/<companyId>/<sha256>; nothing on server disk.
+# - Stored files: B2 salem-data under vault/propria-containers/.brain/<companyId>/<sha256>; nothing on server disk.
 # - Secrets: host files mounted read-only and read in memory by brain_start.py; no secret values in Coolify env.
 #   credentials.json comes from scripts/brain_runtime_bootstrap.py; casebible-b2.json is the bucket key;
 #   litellm-key and nvidia-api-key were copied server to server on 2026-11-11 (0600 root).
@@ -57,7 +57,7 @@ services:
       BRAIN_NVIDIA_KEY_FILE: /run/secrets/brain/nvidia-api-key
       EVIDENCE_STORAGE_SCHEME: s3
       EVIDENCE_S3_BUCKET: salem-data
-      EVIDENCE_S3_PREFIX: propria-containers/.brain
+      EVIDENCE_S3_PREFIX: vault/propria-containers/.brain
       BRAIN_B2_CREDENTIALS_FILE: /run/secrets/brain/b2.json
     ports:
       - "100.91.190.107:8096:8091"   # tailnet only

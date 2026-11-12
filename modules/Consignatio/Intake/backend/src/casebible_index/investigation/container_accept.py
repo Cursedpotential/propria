@@ -27,7 +27,7 @@ from .unit_catalog import SCOPE
 UNIT_CONTRACT = "container-studio.unit/v1"
 REFUSED = "ContainerAcceptRefused"
 BATCH = catalog.BATCH
-VAULT_PREFIX = "propria-containers"
+VAULT_PREFIX = "vault/propria-containers"
 ARCHIVE = re.compile(r"\.(zip|7z|tar|tgz|gz|bz2|xz|rar)$", re.I)
 
 # Provider name fragments → Case Vault type folder (plan §4). First match wins; order matters
@@ -145,7 +145,7 @@ def destination(container: dict, packages: list[dict] | None = None) -> str:
     """Return the planned Case Vault folder of a container, or refuse when it has no type yet.
 
     Inputs: bundle container payload and kept packages for content-confirmed AI platform metadata.
-    Output: ``propria-containers/<type>/<name>/``.
+    Output: ``vault/propria-containers/<type>/<name>/``.
     Effects: none. Raises the non-retryable refusal naming what to fix for an unclassified
     container.
     """

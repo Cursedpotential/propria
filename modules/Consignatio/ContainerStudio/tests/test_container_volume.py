@@ -70,7 +70,7 @@ def test_create_checks_volume_and_writes_propria(workspace):
         body = response.json()
         cid = body["container_id"]
         assert body["home"]["state"] == "written"
-        prefix = f"propria-containers/{cid}/.propria/"
+        prefix = f"vault/propria-containers/{cid}/.propria/"
         assert {prefix + "container.yaml", prefix + "manifest.json"} <= set(b2.objects)
         assert b"in_external_volume" in b2.objects[prefix + "container.yaml"]
         shown = c.get(f"/api/containers/{cid}/volume").json()

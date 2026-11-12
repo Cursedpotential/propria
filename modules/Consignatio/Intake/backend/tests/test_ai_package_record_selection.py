@@ -209,7 +209,7 @@ async def test_accept_to_registered_source_to_selected_native_rows(monkeypatch):
         monkeypatch.setenv(
             "SOURCE_ROOTS_JSON",
             '[{"id":"vault","label":"Originals","url":"b2://salem-data/consignatio/vault/v1/"},'
-            ' {"id":"casevault","label":"Case Vault","url":"b2://salem-data/propria-containers/"}]',
+            ' {"id":"casevault","label":"Case Vault","url":"b2://salem-data/vault/propria-containers/"}]',
         )
         await store._query(CONTEXT_SCHEMA)
         patch_vault(monkeypatch)
@@ -234,7 +234,7 @@ async def test_accept_to_registered_source_to_selected_native_rows(monkeypatch):
             member = resolved["members"][0]
             # After Accept the member is its verified Case Vault copy (9ed1456f), not the vault/v1 original.
             moved = member["source_ref"]
-            assert moved.startswith("b2://salem-data/propria-containers/ai-chats/")
+            assert moved.startswith("b2://salem-data/vault/propria-containers/ai-chats/")
             assert moved.endswith("/uncompressed/conversations.json")
             registered = await package_process.register_member_source(
                 {

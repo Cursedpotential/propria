@@ -17,7 +17,7 @@ from .workspace import digest_id
 
 CONTRACT = "container-studio.listing/v1"
 HOME_BUCKET = "salem-data"
-HOME_ROOT = "propria-containers"
+HOME_ROOT = "vault/propria-containers"
 SUMMARY_KIND = "listing_summary"
 
 

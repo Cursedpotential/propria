@@ -132,7 +132,7 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
     async def get_container(container_id: str = Path(pattern=ID_PATTERN),
                             package_limit: int = Query(5000, ge=1, le=20000),
                             stage: Stage = Query("created", description=STAGE_HELP)):
-        """Return one container document (label, provider, home in ``propria-containers/<id>/``, tags) with its
+        """Return one container document (label, provider, home in ``vault/propria-containers/<id>/``, tags) with its
         package summaries read back nested through it, in one query.
 
         Detector containers and created (working) containers alike. 404 when unknown. Read-only.

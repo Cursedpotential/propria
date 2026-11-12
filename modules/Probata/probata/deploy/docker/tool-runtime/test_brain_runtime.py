@@ -24,7 +24,7 @@ class RuntimeConfigTests(unittest.TestCase):
         for key in ("EVIDENCE_SURREALFS_DAV_URL", "EVIDENCE_SURREALFS_DAV_PASSWORD"):
             env.pop(key)
         env.update(EVIDENCE_STORAGE_SCHEME="s3", EVIDENCE_S3_BUCKET="salem-data",
-                   EVIDENCE_S3_PREFIX="propria-containers/.brain", EVIDENCE_S3_ENDPOINT="https://s3.example.test",
+                   EVIDENCE_S3_PREFIX="vault/propria-containers/.brain", EVIDENCE_S3_ENDPOINT="https://s3.example.test",
                    EVIDENCE_S3_REGION="us-west-004", EVIDENCE_S3_ACCESS_KEY_ID="id", EVIDENCE_S3_SECRET_ACCESS_KEY="secret")
         return env
 
@@ -70,11 +70,11 @@ class RuntimeConfigTests(unittest.TestCase):
 
     def test_s3_storage_accepted_without_dav(self):
         result=runtime_env(self.valid_s3())
-        self.assertEqual((result["EVIDENCE_STORAGE_SCHEME"], result["EVIDENCE_S3_PREFIX"]), ("s3", "propria-containers/.brain"))
+        self.assertEqual((result["EVIDENCE_STORAGE_SCHEME"], result["EVIDENCE_S3_PREFIX"]), ("s3", "vault/propria-containers/.brain"))
 
     def test_s3_storage_refuses_unsafe_or_incomplete(self):
         for key,value in [("EVIDENCE_S3_BUCKET",""),("EVIDENCE_S3_PREFIX",""),("EVIDENCE_S3_PREFIX","/propria-containers"),
-                          ("EVIDENCE_S3_PREFIX","propria-containers/../x"),("EVIDENCE_S3_PREFIX","a//b"),
+                          ("EVIDENCE_S3_PREFIX","vault/propria-containers/../x"),("EVIDENCE_S3_PREFIX","a//b"),
                           ("EVIDENCE_S3_ENDPOINT","http://s3.example.test"),("EVIDENCE_S3_SECRET_ACCESS_KEY",""),
                           ("EVIDENCE_STORAGE_SCHEME","fs")]:
             with self.subTest(key=key, value=value):

@@ -15,11 +15,11 @@ import asyncio
 
 import httpx
 
-HOME_PREFIX = "propria-containers/"
+HOME_PREFIX = "vault/propria-containers/"
 
 
 class B2HomeWriter:
-    """Put/delete objects under ``propria-containers/`` in ``salem-data`` and confirm each put."""
+    """Put/delete objects under ``vault/propria-containers/`` in ``salem-data`` and confirm each put."""
 
     def __init__(self) -> None:
         from casebible_index.investigation.container_move import BUCKET

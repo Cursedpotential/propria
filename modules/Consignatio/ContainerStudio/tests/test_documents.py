@@ -56,7 +56,7 @@ def test_container_round_trip_and_tags():
            "confidence": "probable", "member_count": 1, "source_label": "manual_scan", "indexed_at": "t",
            "payload": {"metadata": {"ai_chat_platforms": ["chatgpt", "gemini"], "source_identity": "vault:x"}}}
     doc = docs.container_document(row)
-    assert doc["label"] == "k" and doc["where_it_is"]["prefix"] == "propria-containers/ctr_a/"
+    assert doc["label"] == "k" and doc["where_it_is"]["prefix"] == "vault/propria-containers/ctr_a/"
     assert doc["where_it_is"]["found_at"] == "vault:x" and "account_id" not in doc
     back = docs.row_from_container(as_doc({**doc, "packages": []}, "container", "ctr_a"))
     assert {k: v for k, v in back.items() if k not in ("label", "stage")} == {k: v for k, v in row.items()

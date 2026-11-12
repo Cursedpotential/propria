@@ -97,7 +97,7 @@ def _storage_env(env):
     """Validate the Brain's blob-store settings: S3-compatible (B2) or the SurrealFS DAV bridge; never local disk."""
     scheme = env.get("EVIDENCE_STORAGE_SCHEME", "")
     if scheme == "s3":
-        # Owner 2026-11-11: files the Brain stores go to B2 under propria-containers/.brain, not server disk.
+        # Owner 2026-11-11: files the Brain stores go to B2 under vault/propria-containers/.brain, not server disk.
         missing = [key for key in ("EVIDENCE_S3_BUCKET", "EVIDENCE_S3_PREFIX", "EVIDENCE_S3_ENDPOINT", "EVIDENCE_S3_REGION",
                                    "EVIDENCE_S3_ACCESS_KEY_ID", "EVIDENCE_S3_SECRET_ACCESS_KEY")
                    if not env.get(key, "").strip()]
@@ -106,7 +106,7 @@ def _storage_env(env):
         prefix = env["EVIDENCE_S3_PREFIX"]
         if (not re.fullmatch(r"[A-Za-z0-9._/-]+", prefix) or prefix.startswith("/") or prefix.endswith("/")
                 or ".." in prefix.split("/") or "" in prefix.split("/")):
-            raise ValueError("EVIDENCE_S3_PREFIX must be a relative key prefix such as propria-containers/.brain")
+            raise ValueError("EVIDENCE_S3_PREFIX must be a relative key prefix such as vault/propria-containers/.brain")
         endpoint = urlparse(env["EVIDENCE_S3_ENDPOINT"])
         if endpoint.scheme != "https" or not endpoint.hostname or endpoint.username or endpoint.password:
             raise ValueError("EVIDENCE_S3_ENDPOINT must be an explicit https endpoint without credentials")

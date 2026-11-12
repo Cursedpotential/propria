@@ -193,7 +193,7 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         """Create an empty working container inside the one external Unity volume and write its ``.propria/``.
 
         Steps, in order: (1) ``database``: the container row and first revision; (2) ``unity``: check that the one
-        volume ``casevault.placement.containers`` is registered, EXTERNAL and at ``propria-containers``; (3) ``b2_home``:
+        volume ``casevault.placement.vault`` is registered, EXTERNAL and at ``vault/propria-containers``; (3) ``b2_home``:
         ``containers/<ctr_id>/.propria/`` (``container.yaml``, ``manifest.json``, ``inventory.parquet``). If step 2 or
         3 fails, the response is HTTP 502 with ``error.step`` naming it and (for a first-time create) the container
         row is discarded, so nothing half-made remains; ``error.rolled_back`` says what was undone. A retry with the
