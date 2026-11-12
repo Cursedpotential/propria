@@ -1,6 +1,6 @@
 # Brain deploy on ovh-files: CHAT-INFRA Steps 9–10
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11; pointers to the ai_chat v0.2.0 receipt 2026-11-12_
 >
 > **Plan.** `make-it-work/CHAT-INFRA-plan.md`, Steps 9–10.
 >
@@ -146,15 +146,15 @@
 - **Model switch, 2026-11-12.** `brain-extract` now runs Nemotron 3 Ultra with room to reason; evals score 17/22 (`docs/receipts/2026-11-12-brain-purge-and-extract-model.md`).
 - **The failures look model-bound.** The failed fixtures are missing expected facts. For the six packs whose evals took 75–143 s, malformed output is the likeliest cause. The `ai_chat` eval took 3.6 s with no extractor warning logged between 21:41:45 and 21:41:52, so its cause is not established. Moving `brain-extract` back to Ultra (owner 13:57), or setting a higher `max_tokens` on the route, is the lever. Neither was changed here.
 - **Full results** are on ovh-files in `/root/brain_pack_eval_20261111.json` and `/root/brain_pack_eval_20261111_b.json`.
-- **v0.2.** `ai_chat` v0.2.0 is **drafted, not installed**: `modules/Probata/probata/modules/forks/inite-brain/propria/AI-CHAT-PACK-v0.2-DRAFT.md`. The owner reviews the predicate list first.
+- **v0.2.** `ai_chat` v0.2.0 was approved by the owner (2026-11-12 13:37) and installed the same day: `docs/receipts/2026-11-12-brain-ai-chat-pack-v02.md`.
 
 ## Findings for the owner
 
 - **`default` route.** LiteLLM `default` returned empty content after 59.8 s. It was left untouched.
 - **Agent key scope.**
   - Observed: the agent key lacks `brain:read_pii`. `includeText` answered 403, both `dob` facts answered 404, and the `email` fact answered 200.
-  - Inferred, not tested: the 404s come from the predicates' `piiClass: sensitive`, so every `ai_chat` fact would also be hidden from the agent key.
-  - Consequence: the pilot runner needs the admin key, or the owner adds `brain:read_pii` to the agent key in `BUNDLE_KEYS` in `brain_start.py`.
+  - The `dob` 404s come from that core predicate's `requiresScope: brain:read_pii`; `piiClass: sensitive` alone gates no fact read, so `ai_chat` facts were never hidden by it (code read, 2026-11-12).
+  - Resolved 2026-11-12 (owner ruling 13:37): a pilot key with `brain:read_pii` was minted and stored as `agent_key_pii`; see `docs/receipts/2026-11-12-brain-ai-chat-pack-v02.md`.
 - **Memory peak.** The container peaked at 2.63–2.64 GiB of its 3 GiB limit around an extraction, then fell back to 1.0 GiB. The cause is not established, and it is an open risk for batch runs.
 - **Truncated JSON and low eval scores.** Two of three extraction passes in the test returned truncated JSON through `brain-extract`. Many eval calls did the same, and the pack evals pass 10 of 22 fixtures.
 - **Pack consent.** The seven packs were installed with `acceptSources` and `acceptModalities` set to true. That was Claude's call, from the brief's "install the domain packs". `GET /v1/admin/source-connections` answers 404 (the source-plane surface is off), so the declared native `slack` and `telegram` sources cannot connect. Any pack can be removed with `DELETE /v1/admin/packs/<id>`.

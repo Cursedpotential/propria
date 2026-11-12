@@ -1,6 +1,6 @@
 # Brain runtime in Propria
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rewritten for the standalone ovh-files app; the earlier text described the Brain inside the tool-runtime image on ovh-app, namespace `analysis`, OpenRouter, and is in Git history; deployed state, packs and keys added after the live deploy the same day)._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (rewritten for the standalone ovh-files app; the earlier text described the Brain inside the tool-runtime image on ovh-app, namespace `analysis`, OpenRouter, and is in Git history; deployed state, packs and keys added after the live deploy the same day); ai_chat v0.2.0, entity types and the read_pii pilot key: Claude Code · Opus 5.5 · 2026-11-12_
 
 ## Where it runs
 
@@ -41,11 +41,11 @@ No secret value is held in Coolify env or in Git.
 - **System database:** `brain_system`.
 - **Tenant databases:** `brain_tenant_<companyId>`. The ingest tenant is `context` (owner 2026-11-11 13:47-13:51), so its database is `brain_tenant_context`.
 - **Namespace users:** `brain_deployer` (OWNER) and `brain_caller` (EDITOR). They are created by `scripts/brain_runtime_bootstrap.py brain`, which authenticates as surreal-case's `propria_admin`.
-- **Credential bundle:** `/data/probata/secrets/brain-runtime/credentials.json` (0600). The agent key alone is also in `agent-key` beside it, for callers.
+- **Credential bundle:** `/data/probata/secrets/brain-runtime/credentials.json` (0600). The agent key alone is also in `agent-key` beside it, for callers. Since 2026-11-12 the bundle also holds `agent_key_pii`, the pilot agent key minted through `POST /v1/keys` (see API keys).
 - **Migrations:** the upstream migrations apply at boot (`BRAIN_SCHEMA_BOOTSTRAP_ENABLED=true`).
-- **Domain packs:** the seven packs in `pack-selection.json` are installed in tenant `context`. They were installed with `acceptSources` and `acceptModalities`. The source-connection surface answers 404 (off), so no declared source connects. `ai_chat` is v0.1.0, and v0.2.0 is a draft (`AI-CHAT-PACK-v0.2-DRAFT.md`). Install results and eval scores are in `docs/receipts/2026-11-11-brain-deploy.md`.
+- **Domain packs:** the seven packs in `pack-selection.json` are installed in tenant `context`. They were installed with `acceptSources` and `acceptModalities`. The source-connection surface answers 404 (off), so no declared source connects. `ai_chat` is v0.2.0 since 2026-11-12 (owner approval 13:37; `AI-CHAT-PACK-v0.2-DRAFT.md`), eval 3/6 (`docs/receipts/2026-11-12-brain-ai-chat-pack-v02.md`). Earlier install results and eval scores are in `docs/receipts/2026-11-11-brain-deploy.md`.
 - **Old databases:** `analysis.brain_system` and `analysis.brain_tenant_propria` were removed on 2026-11-11, at the owner's request. Their exports are in `b2:salem-data/db_backups/surrealdb/brain-old-drop-20261111/`. The users `brain_deployer` and `brain_caller` still exist on ns `analysis`.
-- **API keys:** the `agent_key` has `brain:read` and `brain:write` only. Without `brain:read_pii` it cannot read stored text: `includeText` answers 403. Some facts also answer 404 to it; seen for `dob`, and presumably for every `piiClass: sensitive` predicate (inferred, not tested). The `admin_key` reads everything.
+- **API keys:** the bundle `agent_key` has `brain:read` and `brain:write` only (a static `BRAIN_API_KEYS` entry from `BUNDLE_KEYS` in `brain_start.py`). Without `brain:read_pii` it cannot read stored text (`includeText` answers 403) or facts on predicates whose `requiresScope` is `brain:read_pii` (such as `dob`: 404). `piiClass: sensitive` alone gates no fact read, so `ai_chat` facts are visible to it. The pilot key `agent_key_pii` (minted 2026-11-12, owner ruling 13:37; prefix `brain_b6bb25`, id `303e95a1-6ceb-4996-95fb-3a52d24cc3c1`) has `brain:read`, `brain:write` and `brain:read_pii`, and reads the `dob` fact the plain agent key cannot. The `admin_key` reads everything.
 
 ## Models and storage
 
