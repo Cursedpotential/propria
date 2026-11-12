@@ -13,7 +13,6 @@ Source: `docs/receipts/2026-11-11-chat-infra-completion-report.md` (evidence), p
 _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in brackets._
 
 **Running now**
-- [ ] SurrealDB daily backup fixed: credentials, retention by folder date, streaming, one run now [backup-fix].
 - [ ] Container Studio never creates containers or packages on its own:
   - detectors write candidates only;
   - detection runs only when Matt points it at a root or gives a pattern;
@@ -22,13 +21,6 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - propose/approve routes: an agent proposes, Matt approves after reviewing (owner 23:31).
 
   [studio-fix]
-- [ ] Platform store M1–M3 on `propria.platform` (spec `docs/planning/unity-conversion-20261109/PLATFORM-STORE-SPEC.md`), plus the `proposal` table [store-build].
-- [ ] LiteLLM:
-  - the new OpenRouter key goes into the service, one restart;
-  - embedders: `nvidia/nemotron-3.5-embed-1b` is the primary text embedder, `nvidia/llama-nemotron-embed-vl-1b-v2:free` the primary multimodal one, with Voyage and Jina as alternatives;
-  - no Mistral embeddings (owner 23:38–23:41).
-
-  [litellm-load]
 - [ ] Keycloak cutover:
   - oauth2-proxy forward auth;
   - the Workbench/API identity check accepts Keycloak;

@@ -752,6 +752,24 @@ Items moved off [URGENT-TODO.md](URGENT-TODO.md) (owner 2026-10-02 19:18 EDT: "c
 - Same for `raw_duck.vault_objects` (pre-dedupe 09-16 08:10): `catalog_reconcile/run.py` and today's `scrambled_survey_20261002_candidates.sql` / `_classify.sql` read it; `scrambled_objects_20261002` was keyed against it (its keys were existence-checked on B2, but review before reuse).
   - _Proof (2026-10-02 20:35 EDT, Claude Code · Opus 5.5):_ Probata engine `postgres/catalog_versions.go` and `tools/contacts_manifest.py` read `raw_duck.bucket_objects` (newest B2 salem-data listing); `catalog_reconcile/run.py` reads the renamed dated inputs. `go test ./postgres ./activities` pass; live timing as metabase_ro: by name 0.83 s, by key 1 ms (a casevault key the old table lacked is found). Commit `3c76c260` (in `58c55d15`), proffer-worker deployment `bsz6uyyujegbncao8judw0ll` finished, worker log `universal import worker started`. Then `casebible/tools/catalog_rename_20261002.sql`: b2_objects -> raw_duck_superseded.b2_intake_objects_20260914 (530,070 rows), vault_objects -> raw_duck_superseded.vault_objects_20260916_0810_prededupe, vault_content_v0 -> raw_duck_superseded; registry rows updated. The scrambled-survey scripts' dependency is a new open item.
 
+### 2026-11-12
+
+_Claude Code · Opus 5.5 · 2026-11-12. Each item below was checked live by the orchestrator, not only taken from the agent's report._
+
+- **SurrealDB daily backup fixed** [backup-fix]
+  - Run `20261112T041825Z` reports `exported=20 failed=0`. Its B2 folder `server-staging/ovh-files/backups/surrealdb/surreal-case/20261112T041825Z/` holds 20 `.surql` files (checked by `rclone lsf`), and the 11-10 run is kept.
+  - It covers 20 databases, against 31 on 11-10. The 11 missing are databases dropped since 11-10 (`fct`, `chatrag_test`, `analysis.brain_*` and others).
+  - Receipt: `docs/receipts/2026-11-11-surreal-backup-fix.md`. Commits: `cb435970a`, `48c3fa53a`.
+- **Platform store M1–M3 on `propria.platform`, with the `proposal` table** [store-build]
+  - A live `INFO FOR DB` lists 15 tables, the same 15 as the DEFINE TABLE statements in `platform_store.surql`, and `proposal` is among them.
+  - The `container`, `package` and `proposal` tables have 0 rows each.
+  - The `container_studio`, `processing` and `platform_reader` logins each signed in.
+  - Receipt: `docs/receipts/2026-11-11-platform-store-m1-m3.md`. Commit: `2de70177a`.
+- **LiteLLM** [litellm-load]
+  - The gateway lists 803 routes; none are Mistral embedders.
+  - `nemotron-3.5-embed-1b` and `llama-nemotron-embed-vl-1b-v2:free` each returned two 2048-dim vectors.
+  - Commit: `cb0ff3702`.
+
 ## Superseded or cancelled
 
 Replaced by a later owner decision; not done as written.
