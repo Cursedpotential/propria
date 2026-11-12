@@ -292,3 +292,12 @@ probata/planning/2026-09-06-docs-reconciliation-plan.md
 probata/planning/2026-09-06-sftpgo-file-surface.md
 probata/planning/2026-09-08-cloud-services-phase-2-plan.md
 probata/registers/RENAME-BLAST-RADIUS-2026-09-05.md
+propria/docs/2026-10-02-Propria-current-state.md
+propria/docs/WORKSPACE-ROUTER-RECONCILIATION-2026-09-13.md
+propria/docs/planning/workbench-rebuild-20261018/dispatch/U02-H06-UNIT-WORKSPACE-SCOPE-20261028.md
+propria/docs/planning/unity-duckdb-surreal-buildkit-20261104/SOURCES-PORTAL-DESIGN-RESEARCH-2026-11-05.md
+propria/docs/planning/unity-duckdb-surreal-buildkit-20261104/SOURCES-UI-IMPLEMENTATION-2026-11-05.md
+propria/docs/planning/unity-duckdb-surreal-buildkit-20261104/SOURCES-DESIGN-RECONCILIATION-2026-11-05.md
+consignatio-intake/SEARCH-SURFACE-DIRECTIVE-2026-09-14.md
+consignatio-intake/PROPOSAL-2026-09-21-SMART-SUGGESTIONS-AGENT.md
+consignatio/CODEX-REVIEW-PACKET-2026-09-18-chat-index.md
