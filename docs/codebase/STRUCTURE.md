@@ -23,7 +23,7 @@ Tracked root-level directories: `modules/` (16,331 files), `docs/` (530), `scrip
 | `scripts/` | Root tooling; `scripts/docstore` (45), `scripts/preserved` (28) | `git ls-files scripts` |
 | `.github/workflows/` | 4 root workflows (only ones GitHub runs, see TESTING.md) | `.github/workflows/*.yml` |
 
-Untracked or ignored at root (present on disk, not source): `_worktrees/`, `_db-snapshots/`, `to_be_deleted/`, `video-sweep/`, `twelvelabs-search/`, `*.ssdb`, `*.patch`. Constraint: not inspected.
+Untracked or ignored at root (present on disk, not source): `_worktrees/`, `_db-snapshots/`, `to_be_deleted/`, `*.ssdb`, `*.patch`. Constraint: not inspected.
 
 ### Inside `modules/Probata/probata/`
 
@@ -32,7 +32,7 @@ Untracked or ignored at root (present on disk, not source): `_worktrees/`, `_db-
 | `modules/engine/` | 5,754 incl. vendor | Go module `github.com/Cursedpotential/probata/engine`; packages `proffer`, `profferworker`, `activities`, `runtimeapi`, `postgres` (175), `extraction` (112), `surrealsink`, `weaviate`, `humancontext`, `stagegraph`, `temporal` | `modules/engine/AGENTS.md` package map, `go.mod` |
 | `modules/workbench/` | 862 | `api/` FastAPI (`app/runtime/*.py`, 51 router modules), `web/` React/Vite (405 files in `src/`) | `workbench/api/main.py`, `workbench/web/package.json` |
 | `modules/forks/` | 1,158 | `sbv` and `timesketch` forks (go.mod `replace ../forks/sbv`) | `engine/go.mod` |
-| `modules/custom/` | 144 | `llm_probe`, `llm_probe_ui` | root `AGENTS.md` routing table |
+| `modules/custom/` | 144 | `llm_probe`, `llm_probe_ui`, `media-tools` (moved from root `twelvelabs-search/`, `video-sweep/` 2026-11-12) | root `AGENTS.md` routing table |
 | `server/` | 967 | Python: `api/`, `agents/`, `analysis/`, `context_chunks/`, `temporal/`, `tools/` (93), `evidence/`, `vendored/` (650, third-party) | `server/AGENTS.md` |
 | `deploy/` | 757 | 48 Coolify/compose YAMLs + `docker/<service>/Dockerfile` (31 dirs) | `deploy/*.yaml` |
 | `sql/` | 109 | `bootstrap/schema_snapshot_20260907.sql` (source), `surreal/*.surql`, `_stale/` retired migrations | `sql/README.md` |

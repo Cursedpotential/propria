@@ -9,7 +9,7 @@
 ## How to read this draft
 
 - **[owner]** marks the owner's own words or rulings, with the time from `docs/planning/unity-conversion-20261109/CHAT-CONTEXT.md` (2026-11-11).
-- **[plan]** marks text taken from `make-it-work/CHAT-INFRA-plan.md`, Step 10.
+- **[plan]** marks text taken from `docs/planning/unity-conversion-20261109/CHAT-INFRA-plan.md`, Step 10.
 - **[Claude]** marks my additions: names, fields, definitions and the extra behaviour labels. Each one is a proposal to keep, rename or strike.
 - **Sources I could not read.** SD-064 (the 20-row behaviour table) and SD-065 (its restrictions) are cited by the plan but are not in the repository. They are probably in the Docstore, which was not reachable from this session. The behaviour rows below therefore come from the plan's paraphrase and from the vocabulary in `modules/Probata/probata/docs/planning/forensic-db-reconciliation/behavior-seed/MERGED_behavior_seed.md`. Check them against SD-064 before install.
 

@@ -256,7 +256,7 @@ with their original locations recorded in the dated handoffs and Git history.
 | `modules/engine/` | The Go engine (own `go.mod`; ~~UIW~~ **proffer** (D-140) custody writer, parsers, chunkers, stagegraph) — **moved from root `engine/` in the 2026-09-01 owner restructure** | — |
 | `modules/workbench/` | Operator Workbench — `api` (FastAPI) + `web`. Moved from root `workbench/` 2026-09-01. | — |
 | `modules/forks/` | Imported application source: `timesketch` and `sbv`, both tracked in the Propria root since 2026-09-26. SBV's donor provenance remains D-131 (MIT, Copyright (c) 2025 lowcarbdev); the import does not change that provenance. | each project's README; SBV `UPSTREAM.md` |
-| `modules/custom/` | Imported owner-authored modules: `llm_probe`, `llm_probe_ui`, `pilot`, `tool-skills`; tracked in the Propria root. | each module's local instructions |
+| `modules/custom/` | Imported owner-authored modules: `llm_probe`, `llm_probe_ui`, `media-tools` (run output from the 2026-10 surveillance-video work), `pilot`, `tool-skills`; tracked in the Propria root. | each module's local instructions |
 | Monorepo root: `modules/Legal-desktop/` (**advocatio**, D-138) | Sibling product, sharing the Propria Git boundary. Consumes accepted `LegalSourcePackage` read-only; never a second writable evidence store. | its own `AGENTS.md` / `AGENT_MEMORY.md` |
 | Monorepo root: `modules/vestigia-geodata_processor/` (**vestigia**, D-140) | Sibling product; the application is its `vestigia/` folder (renamed 2026-10-02). | its own `AGENTS.md` |
 | `modules/apps/` | Owner's transient staging area during reorganizations — gitignored, contents move on; never reference it in code or docs | — |
