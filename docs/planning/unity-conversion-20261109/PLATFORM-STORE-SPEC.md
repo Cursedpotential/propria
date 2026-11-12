@@ -1,6 +1,6 @@
 # Platform store spec: containers in `propria.platform`, candidates in Container Studio
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 23:10 EST._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 23:10 EST; proposal route (Matt 23:31) and the 3.3.4 changes from M1 added the same night._
 >
 > - **Source:** the `docstore-review` (surreal-orchestrator) read-only review, revised to Matt's ruling "The detectors suggest. THEM I select them." (22:52–22:55).
 > - **Approved by Matt at 22:55 and 23:07:** "The rest of the suggestions are good. GO"; "YES". Approved: the move to `propria.platform`, Brain facts staying in `brain` with link rows, retiring legacy Accept and the duplicate flows, and the defaults below. Agent access to Studio writes: a Keycloak service-account token (option A, Matt 23:08 "IDC"; Keycloak, not Authentik, 23:17).
@@ -13,7 +13,7 @@
 |---|---|
 | D1 | The store moves to `propria.platform` before the first real container (0 exist today [LIVE]). |
 | D2 | Candidates live in Container Studio's own database (`container_studio.workspace`), renamed `candidate_container` / `candidate_package`. They are never in `propria.platform`. |
-| D3 | Only Matt creates and adopts. The database requires `created_by = 'matt'`, `adopted_by = 'matt'` and `actor = 'matt'`. No agent can adopt. |
+| D3 | Only Matt's approval creates and adopts. An agent may propose a create or an adopt (Matt 23:31). It takes effect only when Matt approves the snapshot he read. The database requires an approved `proposal`, `approved_by = 'matt'`, the reviewed fingerprint and `actor = 'matt'`. No agent can approve. |
 | D4 | An adopted package keeps its candidate's key (`candidate_package:pkg_x` → `package:pkg_x`). |
 | D5 | Release deletes the `package` row. History stays in the immutable membership revisions. |
 | D6 | Candidate tags are text (`suggested_tags`). Real `tag`/`tagged` edges exist only on adoption. |
@@ -38,18 +38,58 @@
 
 ## 2. DDL: `propria.platform`
 
-```surql
--- logins (system users; the ASSERT/REFERENCE/EVENT rules below are the enforcement)
-DEFINE USER IF NOT EXISTS container_studio ON DATABASE PASSWORD $cs_pw ROLES EDITOR;
-DEFINE USER IF NOT EXISTS processing       ON DATABASE PASSWORD $pr_pw ROLES EDITOR;
-DEFINE USER IF NOT EXISTS platform_reader  ON DATABASE PASSWORD $rd_pw ROLES VIEWER;
+The tracked file `modules/Consignatio/ContainerStudio/schema/platform_store.surql` holds this DDL and is what M2 applied; the block below is a copy of it. M1 probed it on 3.3.4 in rolled-back transactions (receipt `docs/receipts/2026-11-11-platform-store-m1-m3.md`).
 
--- container: created by Matt, never by a detector
-DEFINE TABLE IF NOT EXISTS container SCHEMAFULL COMMENT 'A container Matt created (owner 2026-11-11 22:52)';
+**Changes from the 22:55 draft:**
+
+- **Proposal route (Matt 23:31):** an agent may propose a create or an adopt. A `proposal` row holds the snapshot, `proposed_by`, `proposed_at`, `state` (`proposed` / `approved` / `rejected`) and the fingerprint Matt reviewed. A `container` or `package` row needs an approved proposal of the right kind for that exact record, `approved_by = 'matt'` and the reviewed fingerprint. `created_by` (container) and `adopted_by` / `adopted_at` (package) are replaced by `proposal`, `proposed_by`, `proposed_at`, `approved_by`, `approved_at` and `approved_fingerprint`. A decided proposal is final, and an approved one can't be deleted.
+- **Logins:** 3.3.4 parses `PASSWORD` only as a string literal (`Unexpected token `a parameter`, expected a strand`), so the three `DEFINE USER` lines are a template. The M3 runner fills in each password from its 0600 file, in memory.
+- **`member`:** the fields that the draft listed as "the same as `members.*`" are written out.
+
+```surql
+-- proposal: the agent route with Matt in the loop (owner 2026-11-11 23:31). An agent (or Matt)
+-- proposes a create or an adopt; it takes effect only when Matt approves the exact snapshot he read.
+-- Approving runs the create or adopt transaction; rejecting creates nothing.
+-- The database can check only the strings: who may write decided_by = 'matt' is enforced by the
+-- approval route (Matt's own session), because system users are not bound by PERMISSIONS.
+DEFINE TABLE IF NOT EXISTS proposal SCHEMAFULL COMMENT 'A proposed container create or package adopt; nothing exists until Matt approves it';
+DEFINE FIELD OVERWRITE kind ON proposal TYPE string READONLY ASSERT $value IN ['create','adopt'];
+DEFINE FIELD OVERWRITE subject ON proposal TYPE string READONLY
+    ASSERT ($this.kind = 'create' AND string::starts_with($value, 'container:'))
+        OR ($this.kind = 'adopt' AND string::starts_with($value, 'candidate_package:'));
+DEFINE FIELD OVERWRITE target_container ON proposal TYPE option<record<container>> READONLY
+    ASSERT ($this.kind = 'create' AND $value = NONE) OR ($this.kind = 'adopt' AND $value != NONE);  -- may name a container still proposed
+DEFINE FIELD OVERWRITE proposed_by ON proposal TYPE string READONLY ASSERT string::len($value) > 0;
+DEFINE FIELD OVERWRITE proposed_at ON proposal TYPE datetime DEFAULT time::now() READONLY;
+DEFINE FIELD OVERWRITE payload ON proposal TYPE object FLEXIBLE READONLY;   -- the snapshot Matt reads
+DEFINE FIELD OVERWRITE payload_fingerprint ON proposal TYPE string VALUE crypto::sha256(<string>$this.payload);
+DEFINE FIELD OVERWRITE state ON proposal TYPE string DEFAULT 'proposed' ASSERT $value IN ['proposed','approved','rejected'];
+DEFINE FIELD OVERWRITE reviewed_fingerprint ON proposal TYPE option<string>
+    ASSERT ($this.state = 'proposed' AND $value = NONE)
+        OR ($this.state = 'rejected')
+        OR ($this.state = 'approved' AND $value = $this.payload_fingerprint);
+DEFINE FIELD OVERWRITE decided_by ON proposal TYPE option<string>
+    ASSERT ($this.state = 'proposed' AND $value = NONE) OR ($this.state != 'proposed' AND $value = 'matt');
+DEFINE FIELD OVERWRITE decided_at ON proposal TYPE option<datetime>
+    ASSERT ($this.state = 'proposed' AND $value = NONE) OR ($this.state != 'proposed' AND $value != NONE);
+DEFINE FIELD OVERWRITE note ON proposal TYPE option<string>;
+DEFINE INDEX IF NOT EXISTS proposal_state ON proposal FIELDS state, kind;
+DEFINE EVENT OVERWRITE proposal_decided_final ON proposal
+    WHEN ($event = 'UPDATE' AND $before.state != 'proposed') OR ($event = 'DELETE' AND $before.state = 'approved')
+    THEN { THROW 'a decided proposal is final'; };
+
+-- container: exists only once Matt approved its create proposal; never written by a detector
+DEFINE TABLE IF NOT EXISTS container SCHEMAFULL COMMENT 'A container Matt approved (owner 2026-11-11 22:52, 23:31)';
 DEFINE FIELD OVERWRITE schema_version ON container TYPE int DEFAULT 1;
 DEFINE FIELD OVERWRITE label       ON container TYPE string ASSERT string::len($value) > 0;
 DEFINE FIELD OVERWRITE provider    ON container TYPE option<string>;
-DEFINE FIELD OVERWRITE created_by  ON container TYPE string ASSERT $value = 'matt';
+DEFINE FIELD OVERWRITE proposal    ON container TYPE record<proposal> READONLY REFERENCE ON DELETE REJECT
+    ASSERT $value.kind = 'create' AND $value.state = 'approved' AND $value.subject = <string>$this.id;
+DEFINE FIELD OVERWRITE proposed_by ON container TYPE string READONLY ASSERT $value = $this.proposal.proposed_by;
+DEFINE FIELD OVERWRITE proposed_at ON container TYPE datetime READONLY ASSERT $value = $this.proposal.proposed_at;
+DEFINE FIELD OVERWRITE approved_by ON container TYPE string READONLY ASSERT $value = 'matt' AND $value = $this.proposal.decided_by;
+DEFINE FIELD OVERWRITE approved_at ON container TYPE datetime READONLY;
+DEFINE FIELD OVERWRITE approved_fingerprint ON container TYPE string READONLY ASSERT $value = $this.proposal.reviewed_fingerprint;
 DEFINE FIELD OVERWRITE created_at  ON container TYPE datetime DEFAULT time::now() READONLY;
 DEFINE FIELD OVERWRITE updated_at  ON container TYPE datetime VALUE time::now();
 DEFINE FIELD OVERWRITE from_candidate ON container TYPE option<string>
@@ -62,14 +102,20 @@ DEFINE FIELD OVERWRITE where_it_is.prefix ON container TYPE string
 DEFINE FIELD OVERWRITE membership_revision ON container TYPE option<record<membership_revision>>;
 DEFINE FIELD OVERWRITE packages    ON container COMPUTED <~(package FIELD owner);
 
--- package: exists only as Matt's adoption into a created container
-DEFINE TABLE IF NOT EXISTS package SCHEMAFULL COMMENT 'A package Matt adopted; copied from a candidate_package at adoption';
+-- package: exists only once Matt approved its adopt proposal into an approved container
+DEFINE TABLE IF NOT EXISTS package SCHEMAFULL COMMENT 'A package Matt approved for adoption; copied from a candidate_package';
 DEFINE FIELD OVERWRITE schema_version ON package TYPE int DEFAULT 1;
 DEFINE FIELD OVERWRITE owner ON package TYPE record<container> REFERENCE ON DELETE REJECT ASSERT $value.exists();
 DEFINE FIELD OVERWRITE accepted_revision ON package TYPE record<membership_revision> REFERENCE ON DELETE REJECT
     ASSERT $value.exists() AND $value.state = 'committed' AND $value.container = $this.owner;
-DEFINE FIELD OVERWRITE adopted_by   ON package TYPE string ASSERT $value = 'matt';
-DEFINE FIELD OVERWRITE adopted_at   ON package TYPE datetime DEFAULT time::now() READONLY;
+DEFINE FIELD OVERWRITE proposal     ON package TYPE record<proposal> REFERENCE ON DELETE REJECT
+    ASSERT $value.kind = 'adopt' AND $value.state = 'approved' AND $value.target_container = $this.owner
+       AND $value.subject = 'candidate_package:' + record::id($this.id);
+DEFINE FIELD OVERWRITE proposed_by  ON package TYPE string ASSERT $value = $this.proposal.proposed_by;
+DEFINE FIELD OVERWRITE proposed_at  ON package TYPE datetime ASSERT $value = $this.proposal.proposed_at;
+DEFINE FIELD OVERWRITE approved_by  ON package TYPE string ASSERT $value = 'matt' AND $value = $this.proposal.decided_by;
+DEFINE FIELD OVERWRITE approved_at  ON package TYPE datetime;
+DEFINE FIELD OVERWRITE approved_fingerprint ON package TYPE string ASSERT $value = $this.proposal.reviewed_fingerprint;
 DEFINE FIELD OVERWRITE adopted_from ON package TYPE string ASSERT string::starts_with($value, 'candidate_package:');
 DEFINE FIELD OVERWRITE candidate_fingerprint ON package TYPE string;
 DEFINE FIELD OVERWRITE package_revision ON package TYPE int DEFAULT 1;
@@ -111,7 +157,18 @@ DEFINE INDEX IF NOT EXISTS package_unprocessed ON package COUNT WHERE brain_proc
 DEFINE TABLE IF NOT EXISTS member SCHEMAFULL;
 DEFINE FIELD OVERWRITE package ON member TYPE record<package> REFERENCE ON DELETE CASCADE ASSERT $value.exists();
 DEFINE FIELD OVERWRITE ordinal ON member TYPE int;
--- plus the same role/path/uri/record_pointer/file.*/metadata fields as members.*
+DEFINE FIELD OVERWRITE role ON member TYPE string;
+DEFINE FIELD OVERWRITE path ON member TYPE option<string>;
+DEFINE FIELD OVERWRITE uri  ON member TYPE string;                            -- as observed, never rewritten
+DEFINE FIELD OVERWRITE record_pointer ON member TYPE option<string>;
+DEFINE FIELD OVERWRITE file ON member TYPE option<object>;
+DEFINE FIELD OVERWRITE file.bucket ON member TYPE string;
+DEFINE FIELD OVERWRITE file.key    ON member TYPE string;
+DEFINE FIELD OVERWRITE file.version_id ON member TYPE option<string>;
+DEFINE FIELD OVERWRITE file.size   ON member TYPE option<int>;
+DEFINE FIELD OVERWRITE file.sha1   ON member TYPE option<string>;
+DEFINE FIELD OVERWRITE file.unity_file ON member TYPE option<string>;
+DEFINE FIELD OVERWRITE metadata ON member TYPE object FLEXIBLE DEFAULT {};
 DEFINE INDEX IF NOT EXISTS member_uri ON member FIELDS uri;
 
 -- tags: only on Matt's containers and packages
@@ -123,7 +180,7 @@ DEFINE FIELD OVERWRITE source ON tagged TYPE string ASSERT $value IN ['creation'
 DEFINE FIELD OVERWRITE at     ON tagged TYPE datetime DEFAULT time::now();
 DEFINE INDEX IF NOT EXISTS tagged_pair ON tagged FIELDS in, out UNIQUE;
 
--- membership: immutable history (0 rows today [LIVE])
+-- membership: immutable history
 DEFINE TABLE IF NOT EXISTS membership_revision SCHEMAFULL;
 DEFINE FIELD OVERWRITE container ON membership_revision TYPE record<container> REFERENCE ON DELETE REJECT ASSERT $value.exists();
 DEFINE FIELD OVERWRITE revision  ON membership_revision TYPE int;
@@ -152,6 +209,7 @@ DEFINE FIELD OVERWRITE decision_json ON membership_entry TYPE string;
 DEFINE FIELD OVERWRITE source   ON membership_entry TYPE object FLEXIBLE;
 DEFINE TABLE IF NOT EXISTS command_receipt SCHEMAFULL;         -- idempotent replay of create/adopt/release/reassign
 DEFINE FIELD OVERWRITE kind ON command_receipt TYPE string ASSERT $value IN ['create','adopt','release','reassign'];
+DEFINE FIELD OVERWRITE proposal ON command_receipt TYPE option<record<proposal>>;
 DEFINE FIELD OVERWRITE fingerprint ON command_receipt TYPE string;
 DEFINE FIELD OVERWRITE result ON command_receipt TYPE object FLEXIBLE;
 DEFINE FIELD OVERWRITE at ON command_receipt TYPE datetime DEFAULT time::now() READONLY;
@@ -231,7 +289,17 @@ DEFINE FIELD OVERWRITE brain_document_id ON brain_link TYPE string;
 DEFINE FIELD OVERWRITE brain_fact_ids ON brain_link TYPE array<string> DEFAULT [];
 DEFINE FIELD OVERWRITE pack_version ON brain_link TYPE string;
 DEFINE FIELD OVERWRITE at ON brain_link TYPE datetime DEFAULT time::now() READONLY;
+
+-- @@ M3 logins (system users; the ASSERT/REFERENCE/EVENT rules above are the enforcement)
+-- 3.3.4 parses PASSWORD only as a string literal ("Unexpected token `a parameter`, expected a
+-- strand"), so these lines are a template: the M3 runner reads each <login>.pass file, puts the
+-- value in place of {password} in memory and runs the statement. No password is ever written here.
+--@ DEFINE USER IF NOT EXISTS container_studio ON DATABASE PASSWORD '{password}' ROLES EDITOR;
+--@ DEFINE USER IF NOT EXISTS processing       ON DATABASE PASSWORD '{password}' ROLES EDITOR;
+--@ DEFINE USER IF NOT EXISTS platform_reader  ON DATABASE PASSWORD '{password}' ROLES VIEWER;
 ```
+
+**What the database can't check:** it sees only the string `'matt'`. Any EDITOR login can write `decided_by = 'matt'`, so the approval route has to make sure the approval really came from Matt's own session, through the Authentik service token split (agents propose; only Matt's session approves).
 
 ## 3. DDL: candidates (`container_studio.workspace`)
 
@@ -270,33 +338,48 @@ DEFINE INDEX IF NOT EXISTS candidate_package_adopted  ON candidate_package FIELD
 
 The detector machinery stays in Studio's database: `cs_occurrence`, `cs_edge`, `cs_finding`, `cs_alias`, `cs_audit`, `cs_outbox`, `cs_meta`. Detection runs only when Matt points Studio at a root or gives it a pattern to search for (Matt 22:59).
 
-## 4. The adopt transaction
+## 4. Proposals and the adopt transaction
+
+**0. Propose** (an agent, or Matt saying "do it"). Write `proposal` with `kind` (`create` / `adopt`), `subject` (`container:<ctr>` or `candidate_package:<pkg>`), `target_container` for an adopt, `proposed_by` (the agent subject) and `payload`: the snapshot Matt will read (label and placement for a create; for an adopt, the candidate's fingerprint, kind, member count, embedded members, overflow members and suggested tags). `payload` is read-only and `payload_fingerprint` is computed from it. Nothing else is written.
+
+**Review.** Matt reads the proposal: the container, the packages and their contents. He approves it with the `payload_fingerprint` he saw, or rejects it.
+
+- **Reject:** set `state='rejected'`, `decided_by='matt'` and `decided_at`. No container, package, revision, member, tag or receipt row is written. The rejected proposal stays as a record. It can be deleted, and it can never be approved.
+- **Approve create:** one transaction sets the proposal to `approved` (with `reviewed_fingerprint` equal to `payload_fingerprint`), then creates `container:<ctr>` with `proposal` and the copied `proposed_*` / `approved_*` fields.
+- **Approve adopt:** runs steps 1 to 5.
 
 **1. Read the candidate** (Studio database). Load `candidate_package:<pkg>`.
-- Refuse `stale_proposal` if its fingerprint isn't the one Matt reviewed.
+- Refuse `stale_proposal` if its fingerprint is not the one in the proposal snapshot.
 - Refuse `package_adopted_elsewhere` if `adopted_into` names another container.
 - Resolve the members by exact URI, as `membership.edit` does today.
 
-**2. Stage the revision** (platform). Write `membership_revision` with `state='preparing'` and its entry pages in batches of 500. Read them back and re-check the digest.
+**2. Stage the revision** (platform). Write `membership_revision` with `state='preparing'` and its entry pages in batches of 500. Skip this if the revision is already staged. Read the entries back and re-check the digest.
 
-**3. Commit** (platform, one transaction):
-- check the container's head revision;
-- on a replay, compare fingerprints;
+**3. Approve and commit** (platform, one transaction, keyed by the request key `adopt|<proposal>|<reviewed fingerprint>`):
+- if a `command_receipt` for that key exists, compare fingerprints and return the receipt, writing nothing;
+- otherwise check the container's head revision;
+- set the proposal to `approved` (`decided_by='matt'` and the reviewed fingerprint);
 - commit the revision;
-- `CREATE package:<pkg>` with `owner`, `accepted_revision`, `adopted_by:'matt'`, `adopted_from`, `candidate_fingerprint`;
+- `CREATE package:<pkg>` with `owner`, `accepted_revision`, `proposal`, `proposed_*`, `approved_by:'matt'`, `approved_at`, `approved_fingerprint`, `adopted_from` and `candidate_fingerprint`;
 - write the overflow `member` rows and the `tagged` edges (`source:'adoption'`);
 - set the container head;
-- write the `command_receipt`.
+- write the `command_receipt` (with `proposal`).
 
 If any ASSERT fails, nothing commits.
 
-**4. Mark the candidate** (Studio database). Set `adopted_into` and `adopted_at`. If this step fails, retrying the same request key replays step 3 from its receipt.
+**4. Mark the candidate** (Studio database). Set `adopted_into` and `adopted_at`. If this step fails, retrying the same request key replays steps 1 to 3 from the receipt, writing nothing.
 
 **5. Rebuild the copies** (outside the transaction): `.propria/` in B2 and the SurrealFS projection.
 
+**3.3.4 notes from M1:**
+- Write step 3 as an `IF … ELSE` block that ends in a value. A `RETURN` inside a nested block stopped the whole surrounding transaction.
+- Parameterised ID ranges work as `member:[$pkg, 0]..=[$pkg, 9223372036854775807]` and `membership_entry:[$rev, '']..[$rev, {}]`.
+
 **Release** is a new revision followed by deleting `package:<pkg>`. The delete is refused while derived works point at the package.
 
-**Reassign** is one transaction that commits both containers' revisions and changes `owner` and `accepted_revision` together.
+**Reassign** is one transaction that commits both containers' revisions and changes `owner`, `accepted_revision` and `proposal` (a new approved adopt proposal into the new container) together.
+
+**A container can't be deleted once it has a revision.** `membership_revision.container` is `REFERENCE ON DELETE REJECT` and committed revisions are immutable (M1, refusal r05b).
 
 ## 5. SurrealFS
 
@@ -318,7 +401,7 @@ If any ASSERT fails, nothing commits.
 | Step | Action | Verify |
 |---|---|---|
 | M0 | Fix the backup and take a fresh streamed export of `container_studio.workspace` and `propria.platform` (in progress, the `backup-fix` agent) | sha256 in flight = B2; `failed=0`; the previous run survives |
-| M1 | Probe sections 2 and 3 inside a transaction that is cancelled. Required refusals: package without `owner`; a foreign or `preparing` revision; `adopted_by ≠ 'matt'`; deleting a container that has packages; the immutability THROW. Required working: `<~(… FIELD …)`, ENFORCED, the array-ID range scan, COUNT WHERE, EXPLAIN on `members.*.uri`, the full adopt transaction plus a replay and the step-4 retry | Every refusal quoted; nothing persists |
+| M1 | Probe sections 2 and 3 inside a transaction that is cancelled. Required refusals: package without `owner`; a foreign or `preparing` revision; `approved_by ≠ 'matt'`; deleting a container that has packages; the immutability THROW; the proposal checks (no or unapproved proposal, wrong fingerprint, approval by an agent, re-approving a rejected proposal, a changed snapshot). Required working: `<~(… FIELD …)`, ENFORCED, the array-ID range scan, COUNT WHERE, EXPLAIN on `members.*.uri`, the full propose → approve → adopt transaction plus a replay and the step-4 retry; a reject leaves nothing | Every refusal quoted; nothing persists |
 | M2 | Apply section 2 to `propria.platform` from one tracked `.surql` file | `INFO FOR DB` matches the file |
 | M3 | Create the platform logins | Each signs in; a VIEWER write is refused |
 | M4 | Copy nothing. The platform starts empty. The 58 / 1,312 candidate copies are not copied | count = 0 on every table |
@@ -326,7 +409,7 @@ If any ASSERT fails, nothing commits.
 | M6 | Code switch: detectors write candidates; create and adopt write the platform; Studio holds two connections. Redeploy from `main` | candidate routes 58 / 1,312; containers 0; no "container" label on any candidate |
 | M7 | SurrealFS schema in the platform | `ls /containers` = 0 |
 | M8 | Retire the old copies in the workspace (`container`, `package`, `tag`, `tagged`, then `cs_container`/`cs_package`) after a verified B2 export. Matt signs off each one | sha256 re-checked |
-| M9 | First real adoption (Matt creates a container and adopts one candidate) | `package` row with `owner`, a committed revision, `adopted_by='matt'`; candidate marked; SurrealFS lists it; a second adoption elsewhere is refused |
+| M9 | First real adoption (an agent or Matt proposes a container and one candidate; Matt approves both) | `package` row with `owner`, a committed revision, an approved proposal, `approved_by='matt'`; candidate marked; SurrealFS lists it; a second adoption elsewhere is refused |
 | M10 | Docs in the same turn: CONTAINER-MODEL, AGENTS layout, docstrings | the grep is clean |
 
 M1 uses a cancelled transaction rather than a throwaway namespace (global rule: apply in a transaction, check, roll back).
