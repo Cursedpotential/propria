@@ -1,7 +1,8 @@
 # Geo Data redesign: notes for the mockup (rev 3)
 
-> _Byline: Claude Code · Fable 5.2 · 2026-11-11 23:55 EST. Mockup: `2026-11-11-geo-data-redesign-mockup.html`. Status:
-> **proposal, nothing built**; the live page is unchanged until the owner signs off._
+> _Byline: Claude Code · Fable 5.2 · 2026-11-11 23:55 EST, updated 2026-11-12. Mockup: `2026-11-11-geo-data-redesign-mockup.html`.
+> Status: **built and live since 2026-11-12 01:58 EST**; the record list was rebuilt the same day (section 7). What is
+> live and what was checked is in `modules/Consignatio/docs/LOG.md`, 2026-11-12._
 
 ## 1. Owner requests and where each one is
 
@@ -18,7 +19,7 @@
 | 23:14 A small Export on every view, plus a Reports tab | Export beside the tabs on every view (report of that view, plus data or image). Reports is the sixth tab. |
 | 23:20 The reports we researched go on the new tab | All 31 from `2026-11-11-reports-and-analysis.md`, in seven groups, each with its sections and the run-time options. |
 | 23:21 How do I pick a day, a week, a month, a year or everything? | Day / Week / Month / 3 months / Year / All buttons, arrows to step, and the dates beside them. |
-| 23:21 The map with the detailed points beside it | Map on the left, record list on the right; a row opens its address, place, coordinates (lat, lng, copy) and links. |
+| 23:21 The map with the detailed points beside it | Record list on the left, map on the right (section 7); a row opens its address, place, coordinates (lat, lng, copy) and links. |
 | 23:26 Do not hard-code her name | The person and timeline are a selector at the top, with "Add a person or timeline". |
 | 23:26 Court preparation got dropped; a switch for court presentation | A "Court presentation" switch on every report (see section 4). |
 | 23:37 Sources, API call dates and source file metadata with the evidence presentation | Three tick-boxes in the court options, on by default. |
@@ -88,6 +89,29 @@ recorded fact and inference marked separately, competing explanations, timeline 
 
 Anything that loads data waits for the button beside it: Apply (dates and filters), Draw map (layers), Run analysis,
 Generate report. Anything that only changes how loaded data looks happens at once.
+
+## 7. Record list, rebuilt 2026-11-12
+
+Owner, 2026-11-12 09:56–10:24: "three different layer selectors all on screen at one time", "the list is sloppy and the text
+too large", path rows "show empty even though they should show the first and last point and their alignment", "it doesn't
+need tabs and boxes, just the boxes for the layers"; then, of Reitti's main view: copy its layout into our page.
+
+- **One layer selector:** the Layers panel on the map. The record list has no tabs and no tick-boxes; it lists what is drawn.
+  The first build broke this document's own rule (one control type per kind of choice): the mockup carried a five-button
+  strip on the list and the build added a row of event tick-boxes.
+- **One list in time order**, by day: a place, the move after it, the next place. Sources: Reitti's main view (screenshot
+  read 2026-11-12: timeline left, map right, alternating place and "Trip" entries) and guides to Google Timeline's day view.
+  The 2026-11-11 research read no application's record list; Google Timeline's layout, Reitti and Dawarich's day views
+  were listed there as not verified.
+- **One line per row:** time, a dot in the map layer's colour, name, length. Visit: street, then Google's place name or the
+  city. Activity: type and miles, then from → to. Path: point count, miles and alignment, opening to its first and last
+  point and every point in it. Gap: "No data".
+- **Basemap picker** (Reitti has one): OpenFreeMap dark and streets (no key), Stadia dark and Stadia detailed (owner's key,
+  set on the service). Only Stadia detailed (OSM Bright) has a house-number layer; no dark style checked has one.
+- **Not adopted from Dawarich:** opening a day shows its visits even with the layer off. It breaks the owner's load rule.
+- **Reitti itself** (AGPL-3.0, Java, PostGIS and Redis) is not deployed; the owner may run it on his desktop later.
+- Claude's additions for the owner to veto: gap rows in the list; loose GPS point rows when GPS points is ticked without
+  Paths; the list on the left.
 
 ## 6. Open questions for the owner
 

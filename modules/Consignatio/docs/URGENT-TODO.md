@@ -602,4 +602,5 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 
 ### From: 2026-11-12 — Geo Data redesign rev 3 (Claude Code · Opus 5.5)
 
+- [ ] **Reitti on the owner's desktop, maybe later (owner 2026-11-12 10:24).** Reitti (github.com/dedicatedcode/reitti, AGPL-3.0, Java with PostGIS and Redis, imports Google Timeline exports) is not deployed; its layout was copied into the Geo Data page instead. If he wants it: it needs his ruling on PostGIS for geo data (his 2026-11-10 rule is SurrealDB only) and on where it runs.
 - [ ] **Geo Data Reports: report generation is not built.** The Reports view lists the 31-report catalogue with its options, but Generate is disabled ("Report generation is not built yet") and nothing is stored or produced. Needs a generator, the place reports are kept (open question 2 in `modules/vestigia-geodata_processor/vestigia/docs/design/2026-11-11-geo-data-redesign-notes.md`) and the Generated reports list to read it.

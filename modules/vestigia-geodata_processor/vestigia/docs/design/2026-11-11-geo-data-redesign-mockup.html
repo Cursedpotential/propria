@@ -705,7 +705,7 @@ const sideHomes = () => {
 const sideRecords = () => {
   const seg = el('div', { className: 'seg' }); ['Visits', 'Activities', 'Paths', 'Points', 'All'].forEach((t, i) => { const b = el('button', {}, t); b.setAttribute('aria-pressed', String(i === 0)); b.addEventListener('click', () => pressOne(seg, b)); seg.appendChild(b); });
   const head = el('div', { className: 'row' }); head.append(el('h2', {}, 'Records'), el('span', { className: 'grow' }), el('span', { className: 'muted small' }, '1 – 14 of 213'));
-  $('sideHead').replaceChildren(head, seg);
+  $('sideHead').replaceChildren(head); // the tab strip was removed 2026-11-12: the Layers panel is the only layer selector (notes, section 7)
   const list = [el('div', { className: 'day' }, 'Wednesday, May 1, 2024 · 14 visits')];
   ROWS.forEach((r, i) => {
     const b = el('button', { className: 'rec' }); b.setAttribute('aria-expanded', String(i === 0));
