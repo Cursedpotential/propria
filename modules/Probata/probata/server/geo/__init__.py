@@ -531,6 +531,15 @@ def register_geo(app: FastAPI) -> None:
         the automatic review findings."""
         return await call("RETURN fn::owner_flags();", {}, database=graph_database())
 
+    @app.get("/api/geo/basemap-keys", tags=["geo"])
+    async def basemap_keys() -> dict[str, str | None]:
+        """Give the map the keys its optional basemap providers need.
+
+        Output: {"stadia": key or null}, read from the STADIA_API_KEY setting of this service (owner's Stadia Maps
+        key, 2026-11-12; never in git). A missing setting returns null and the map shows the Stadia choices disabled.
+        Reads no database; no side effects. Pick this for the basemap picker only."""
+        return {"stadia": (os.environ.get("STADIA_API_KEY") or "").strip() or None}
+
     @app.get("/api/geo/analyses", tags=["geo"])
     async def analyses() -> Any:
         """List every registered analysis and detector: name, group (hidden stops, second device, patterns, accuracy), the

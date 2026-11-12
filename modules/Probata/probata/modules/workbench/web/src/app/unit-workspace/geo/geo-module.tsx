@@ -13,19 +13,19 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  geoErrorText, useGeoFlags, useGeoHomes, useGeoLocationChoices, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
+  geoErrorText, useGeoBasemapKeys, useGeoFlags, useGeoHomes, useGeoLocationChoices, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
   type GeoActivity, type GeoMonthly, type GeoPath, type GeoPoint, type GeoQueryResult, type GeoVisit, type GeoWindow,
 } from "@/lib/geo-client";
 import { SummaryFields, SummaryState } from "../workspace-summary";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, DUAL_COLOR, TYPE_COLORS, type Basemap, type GeoSelection } from "./geo-colors";
 import type { ExportItem } from "./geo-analysis";
 import { downloadCsv } from "./geo-grid";
-import { GeoRecords } from "./geo-records";
+import { GeoRecords, type GeoListRow } from "./geo-records";
 import { GeoScopeBar } from "./geo-scope-bar";
 import { nearRowFilter, hasFilters, defaultScope, spanDays, toApiScope, easternMidnightUtc, addDays, type ScopeState } from "./geo-scope";
 import { GeoSpecTable, isNoise as noiseAt, MAX_TRACK_DAYS, useSpecRows } from "./geo-spec-table";
 import { columnValue, GEO_TABLE_SPECS, GEO_VIEWS, tabsOf, tabSpec, type GeoViewId, type TableSpec } from "./geo-view-specs";
-import { useGeoView, type GeoTable, type GeoView } from "./geo-view-state";
+import { useGeoView, type GeoView } from "./geo-view-state";
 import "./geo.css";
 
 const GeoMap = lazy(() => import("./geo-map").then(m => ({ default: m.GeoMap })));
@@ -41,7 +41,6 @@ type Register = (items: ExportItem[]) => void;
 /** The layers that wait for Draw map (the record layers and the second-device layer). */
 const DRAWN = ["visits", "activities", "paths", "points", "heat"] as const;
 type Ticks = Record<(typeof DRAWN)[number] | "dual", boolean>;
-const TABLE_FOR: Partial<Record<Exclude<GeoSelection, null>["kind"], GeoTable>> = { visit: "visits", activity: "activities", path: "paths", point: "points" };
 const LAYER_DOTS: Record<keyof Ticks, [string, string]> = { visits: ["Visits", "#5AA8F7"], activities: ["Activities", ACTIVITY_COLOR], paths: ["Paths", "#9AA1A9"],
   points: ["GPS points", "#E8EDF2"], dual: ["Second device", DUAL_COLOR], heat: ["Heatmap", ""] };
 const fallback = <p className="pw-geo-empty">Loading…</p>;
@@ -49,7 +48,7 @@ const fallback = <p className="pw-geo-empty">Loading…</p>;
 /** The Map view: the map with its Layers panel (record layers wait for Draw map; home bases, noise, replay and basemap are
  * instant), and the record list beside it. Everything it shows comes from the view (the URL). */
 function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; scope: ScopeState; a: GeoQueryResult | undefined; view: GeoView; set: Set; registerExport: Register }) {
-  const { layers, basemap, play: playback, selection, noise: hideNoise, radius, table } = view;
+  const { layers, basemap, play: playback, selection, noise: hideNoise, radius } = view;
   const drawnNow: Ticks = { visits: layers.visits, activities: layers.activities, paths: layers.paths, points: layers.points, heat: layers.heat, dual: view.dual };
   const drawnKey = JSON.stringify(drawnNow);
   const [ticks, setTicks] = useState<Ticks>(drawnNow);
@@ -83,10 +82,23 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
   const noiseCount = allPoints.length ? allPoints.filter(p => isNoise(p.noise_m, p.noise)).length
     : allPaths.reduce((n, p) => n + p.points.filter((_, i) => isNoise(p.point_noise_m?.[i], p.point_noise?.[i])).length, 0);
   const homes = useGeoHomes();
+  const stadiaKey = useGeoBasemapKeys().data?.stadia ?? null;
   const visits: GeoVisit[] = useMemo(() => !layers.visits ? [] : (a?.rows ?? []).map(r => ({ ...r, level0: true, visit_probability: null, place_probability: null, google_address: null, radar_match: null, radar_request_m: null, radar_answer_m: null })), [a, layers.visits]);
-  const spec: TableSpec = GEO_TABLE_SPECS[table];
-  const records = useSpecRows(spec, sha, scope, view, drawn);
-  const onSelect = (next: GeoSelection) => { const t = next ? TABLE_FOR[next.kind] : undefined; set(t && t !== table ? { selection: next, table: t } : { selection: next }); };
+  // The record list follows the Layers panel: in a window of 92 days or less it is the events table (visits, activities,
+  // paths and the gaps between them) cut to the drawn layers; over a longer window only visits load, so it lists those.
+  const spec: TableSpec = short ? GEO_TABLE_SPECS.events : GEO_TABLE_SPECS.visits;
+  const listView = useMemo(() => ({ ...view, kinds: { visit: layers.visits, activity: layers.activities, path: layers.paths, gap: layers.visits || layers.activities || layers.paths } }),
+    [view, layers.visits, layers.activities, layers.paths]);
+  const records = useSpecRows(spec, sha, scope, listView, drawn && (short || layers.visits));
+  const listRows = useMemo<GeoListRow[]>(() => {
+    const out: GeoListRow[] = records.rows.map(r => short
+      ? { key: r.id, kind: r.kind as GeoListRow["kind"], ref: r.kind === "gap" || !r.ref ? null : String(r.ref), start_et: String(r.start_et ?? ""), row: r }
+      : { key: r.id, kind: "visit" as const, ref: r.id, start_et: String(r.start_et ?? ""), row: r });
+    // GPS points sit under their path; with Paths off and GPS points on, they are listed on their own.
+    if (short && layers.points && !layers.paths) for (const p of shownPoints) out.push({ key: p.id, kind: "point", ref: p.id, start_et: p.time_et, row: p as unknown as Record<string, unknown> });
+    return out.sort((x, y) => x.start_et.localeCompare(y.start_et));
+  }, [records.rows, short, layers.points, layers.paths, shownPoints]);
+  const onSelect = (next: GeoSelection) => set({ selection: next });
   const readError = paths.error || points.error || homes.error || activities.error || records.error;
   const count = (label: string, w: GeoWindow<unknown> | undefined, shown: number) => w ? <div>{shown.toLocaleString()} <span>{label}</span>{w.truncated ? <span> (cut at {w.limit.toLocaleString()})</span> : null}</div> : null;
   useEffect(() => { registerExport([
@@ -98,7 +110,7 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
     <div className="pw-geo-mapbox">
       <Suspense fallback={<div className="pw-geo-map"><p className="pw-geo-map-state">Loading map…</p></div>}>
         <GeoMap visits={visits} activities={short && layers.activities ? allActivities : []} paths={short ? shownPaths : []} points={short ? shownPoints : []} homes={homes.data ?? []} locations={[]}
-          layers={layers} basemap={basemap} selected={selection} focus={focus} onSelect={onSelect} playback={playback && short} dual={view.dual} />
+          layers={layers} basemap={basemap} selected={selection} focus={focus} onSelect={onSelect} playback={playback && short} dual={view.dual} stadiaKey={stadiaKey} />
       </Suspense>
       <div className="pw-geo-overlay pw-geo-layers" role="group" aria-label="Layers">
         <h3>Layers</h3>
@@ -119,7 +131,9 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
       </div>
       <div className="pw-geo-overlay pw-geo-maptools">
         <select aria-label="Basemap" value={basemap} onChange={e => set({ basemap: e.target.value as Basemap })}><option value="carto-dark">Dark</option><option value="carto-light">Light</option>
-          <option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option></select>
+          <option value="osm">Streets</option><option value="esri-streets">Streets (Esri)</option><option value="satellite">Satellite</option>
+          <option value="ofm-dark">Dark (OpenFreeMap)</option><option value="ofm-liberty">Streets (OpenFreeMap)</option>
+          <option value="stadia-dark" disabled={!stadiaKey}>Dark (Stadia)</option><option value="stadia-bright" disabled={!stadiaKey}>Detailed (Stadia)</option></select>
       </div>
       {drawn ? <div className="pw-geo-overlay pw-geo-mapcount" role="status">
         {layers.visits ? <div>{visits.length.toLocaleString()} <span>visits</span>{a?.truncated ? <span> (first {visits.length.toLocaleString()})</span> : null}</div> : null}
@@ -129,8 +143,8 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
       </div> : null}
       {readError ? <p className="pw-geo-overlay pw-geo-maperror" role="alert">{geoErrorText(readError)}</p> : null}
     </div>
-    <GeoRecords drawn={drawn} homes={homes.data ?? []} table={table} onTable={t => set({ table: t })} rows={records.rows} loading={records.loading}
-      selection={selection} onSelect={onSelect} onFocus={setFocus} dual={view.dual} kinds={view.kinds} onKinds={kinds => set({ kinds })} />
+    <GeoRecords drawn={drawn} homes={homes.data ?? []} rows={listRows} paths={allPaths} points={shownPoints} loading={records.loading}
+      selection={selection} onSelect={onSelect} onFocus={setFocus} dual={view.dual} />
   </div>;
 }
 

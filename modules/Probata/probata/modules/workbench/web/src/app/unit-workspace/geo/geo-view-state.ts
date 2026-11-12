@@ -22,7 +22,7 @@ export type GeoTable = (typeof MAP_TABLES)[number];
 const TAB_IDS = GEO_TAB_SPECS.map(t => t.id);
 export const EVENT_KINDS = [["visit", "visits"], ["activity", "activities"], ["path", "paths"], ["gap", "gaps"]] as const;
 export type EventKind = (typeof EVENT_KINDS)[number][0];
-const BASEMAPS: Basemap[] = ["carto-dark", "carto-light", "osm", "esri-streets", "satellite"];
+const BASEMAPS: Basemap[] = ["carto-dark", "carto-light", "osm", "esri-streets", "satellite", "ofm-dark", "ofm-liberty", "stadia-dark", "stadia-bright"];
 const LAYER_KEYS = ["visits", "activities", "paths", "points", "homes", "heat"] as const;
 const DEFAULT_LAYERS: Array<keyof GeoLayers> = ["homes"];
 const BUCKETS = ["day", "week", "month", "quarter", "year"] as const;

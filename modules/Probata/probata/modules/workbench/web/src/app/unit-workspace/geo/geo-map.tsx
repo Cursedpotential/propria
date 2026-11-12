@@ -37,7 +37,27 @@ const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecificatio
     layers: [{ id: "imagery", type: "raster", source: "imagery" }, { id: "roads", type: "raster", source: "roads" }, { id: "names", type: "raster", source: "names" }] },
   "esri-streets": one("streets", raster("World_Street_Map")),
   osm: one("osm", { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap contributors" }),
+  // Owner 2026-11-12: OpenFreeMap (free, no key) and Stadia (his key, served by /api/geo/basemap-keys) as further choices,
+  // the picker Reitti has. Stadia "detailed" is its OSM Bright style, the one with a house-number layer.
+  "ofm-dark": "https://tiles.openfreemap.org/styles/dark",
+  "ofm-liberty": "https://tiles.openfreemap.org/styles/liberty",
+  "stadia-dark": "https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json",
+  "stadia-bright": "https://tiles.stadiamaps.com/styles/osm_bright.json",
 };
+/** The style for a basemap choice; a Stadia style carries the key (Stadia then puts it on its own tile addresses). */
+const styleOf = (basemap: Basemap, stadiaKey?: string | null) => {
+  const style = BASEMAPS[basemap];
+  return typeof style === "string" && basemap.startsWith("stadia-") && stadiaKey ? `${style}?api_key=${encodeURIComponent(stadiaKey)}` : style;
+};
+/** The font our own labels use: the basemap style's own label font when it names one (each provider serves only its own
+ * fonts), otherwise MapLibre's default, which the Carto font server has. */
+function labelFont(map: MLMap): { "text-font"?: string[] } {
+  for (const layer of map.getStyle().layers ?? []) {
+    const font = layer.type === "symbol" && !layer.id.startsWith("geo-") ? layer.layout?.["text-font"] : undefined;
+    if (Array.isArray(font) && font.every(f => typeof f === "string")) return { "text-font": font as string[] };
+  }
+  return {};
+}
 
 const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
 
@@ -121,11 +141,11 @@ function addData(map: MLMap) {
   map.addLayer({ id: "geo-visit-clusters", type: "circle", source: "geo-visits", filter: ["has", "point_count"],
     paint: { "circle-radius": ["step", ["get", "point_count"], 12, 10, 16, 50, 22], "circle-color": "rgba(90,168,247,0.35)", "circle-stroke-color": "#5AA8F7", "circle-stroke-width": 1.5 } });
   map.addLayer({ id: "geo-visit-count", type: "symbol", source: "geo-visits", filter: ["has", "point_count"],
-    layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11 }, paint: { "text-color": "#F2F3F5" } });
+    layout: { "text-field": ["get", "point_count_abbreviated"], "text-size": 11, ...labelFont(map) }, paint: { "text-color": "#F2F3F5" } });
   // Spiderfy works only on a symbol layer with a clustered source: this one carries the cluster counts and is what
   // spiderfy fans out; its leaves draw as dots coloured like the visit layer.
   map.addLayer({ id: "geo-visit-spider", type: "symbol", source: "geo-visits",
-    layout: { "text-field": ["case", ["has", "point_count"], "", "●"], "text-size": 18, "text-allow-overlap": true, "text-ignore-placement": true },
+    layout: { "text-field": ["case", ["has", "point_count"], "", "●"], "text-size": 18, "text-allow-overlap": true, "text-ignore-placement": true, ...labelFont(map) },
     paint: { "text-color": matchColor("type", TYPE_COLORS, "#5AA8F7"), "text-opacity": ["case", ["has", "point_count"], 0, 1] } });
   map.addLayer({ id: "geo-visit-dots", type: "circle", source: "geo-visits", filter: ["!", ["has", "point_count"]],
     paint: { "circle-radius": 6, "circle-color": matchColor("type", TYPE_COLORS, "#5AA8F7"),
@@ -133,9 +153,9 @@ function addData(map: MLMap) {
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
-export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback, dual = false }: {
+export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback, dual = false, stadiaKey = null }: {
   visits: GeoVisit[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[]; homes: GeoHome[]; locations: GeoLocationStat[];
-  layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean; dual?: boolean;
+  layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean; dual?: boolean; stadiaKey?: string | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -145,6 +165,7 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   const [message, setMessage] = useState("");
   const [styleTick, setStyleTick] = useState(0);
   const appliedBasemap = useRef(basemap);
+  const appliedKey = useRef(stadiaKey);
   const onSelectRef = useRef(onSelect);
   const locationsRef = useRef(locations);
   // Plugins call back long after mount; keep them on the latest props without recreating the map.
@@ -162,7 +183,7 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
         await import("maplibre-theme/modern.css");
         if (cancelled || !container.current) return;
         libRef.current = lib;
-        const map = new lib.Map({ container: element, style: BASEMAPS[basemap], center: GENESEE_CENTER, zoom: GENESEE_ZOOM, attributionControl: { compact: true } });
+        const map = new lib.Map({ container: element, style: styleOf(basemap, stadiaKey), center: GENESEE_CENTER, zoom: GENESEE_ZOOM, attributionControl: { compact: true } });
         mapRef.current = map;
         map.addControl(new lib.NavigationControl({ visualizePitch: false }), "top-right");
         map.addControl(new lib.ScaleControl({ unit: "imperial" }), "bottom-left");
@@ -214,8 +235,9 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
   // Switch basemap: re-add the data layers once the new style loads.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || state !== "ready" || appliedBasemap.current === basemap) return;
-    appliedBasemap.current = basemap;
+    // A Stadia style is applied again when its key arrives after the map was made.
+    if (!map || state !== "ready" || (appliedBasemap.current === basemap && (appliedKey.current === stadiaKey || !basemap.startsWith("stadia-")))) return;
+    appliedBasemap.current = basemap; appliedKey.current = stadiaKey;
     // The data layers go back once the replaced style is in. style.load is the signal; idle and a short timer are
     // fallbacks, because a listener cleanup or a missed event left the map with a new basemap and no data (2026-11-10).
     let restored = false;
@@ -232,8 +254,8 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     map.on("style.load", restore); map.on("idle", restore);
     for (const ms of [800, 2000, 5000]) window.setTimeout(restore, ms);
     // A full replace, not a diff: a diff between a vector style and a raster one left the old basemap on screen.
-    map.setStyle(BASEMAPS[basemap], { diff: false });
-  }, [basemap, state]);
+    map.setStyle(styleOf(basemap, stadiaKey), { diff: false });
+  }, [basemap, state, stadiaKey]);
 
   // Push data into the sources.
   useEffect(() => {

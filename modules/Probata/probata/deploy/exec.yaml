@@ -306,6 +306,8 @@ services:
       PROPRIA_GEO_SURREAL_DATABASE: geo
       PROPRIA_GEO_SURREAL_USER: vestigia_geo
       PROPRIA_GEO_SURREAL_PASSWORD_FILE: /run/secrets/vestigia-geo-password
+      # Owner's Stadia Maps key for the Geo Data basemap picker (GET /api/geo/basemap-keys). Set in Coolify, never in git.
+      STADIA_API_KEY: ${STADIA_API_KEY:-}
       # Intake routes (server/intake, CP step 3): the same intake/context database and login as
       # PROPRIA_CONTEXT_SURREAL_*, under the names casebible_index reads; values as on the Superindex.
       PROPRIA_WORKSPACE_ENDPOINT: ${PROPRIA_WORKSPACE_ENDPOINT:-ws://100.91.190.107:8473/rpc}

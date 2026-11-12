@@ -223,6 +223,10 @@ export interface GeoFlag {
 export function useGeoFlags() {
   return useQuery({ queryKey: ["geo", "flags"], staleTime: 60_000, retry: false, queryFn: ({ signal }) => geoGet<GeoFlag[]>("/flags", signal) });
 }
+/** Keys for the optional basemap providers (GET /api/geo/basemap-keys): Stadia's key, or null when the service has none. Read-only. */
+export function useGeoBasemapKeys() {
+  return useQuery({ queryKey: ["geo", "basemap-keys"], staleTime: 3_600_000, retry: false, queryFn: ({ signal }) => geoGet<{ stadia: string | null }>("/basemap-keys", signal) });
+}
 /** One registered analysis (GET /api/geo/analyses): its name, group, stored function and that function's own description. */
 export interface GeoAnalysis { name: string; group: string; function: string; description: string }
 /** Every registered analysis and detector. Read-only. */
