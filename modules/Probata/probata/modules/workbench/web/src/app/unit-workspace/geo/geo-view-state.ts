@@ -22,6 +22,8 @@ export type GeoTable = (typeof MAP_TABLES)[number];
 const TAB_IDS = GEO_TAB_SPECS.map(t => t.id);
 export const EVENT_KINDS = [["visit", "visits"], ["activity", "activities"], ["path", "paths"], ["gap", "gaps"]] as const;
 export type EventKind = (typeof EVENT_KINDS)[number][0];
+/** The basemap the page opens on (owner 2026-11-12 13:00: "Stadia dark"). Without a Stadia key the map draws CARTO Dark. */
+const DEFAULT_BASEMAP: Basemap = "stadia-dark";
 const BASEMAPS: Basemap[] = ["carto-dark", "carto-light", "osm", "esri-streets", "satellite", "ofm-dark", "ofm-liberty", "stadia-dark", "stadia-bright"];
 const LAYER_KEYS = ["visits", "activities", "paths", "points", "homes", "heat"] as const;
 const DEFAULT_LAYERS: Array<keyof GeoLayers> = ["homes"];
@@ -122,7 +124,7 @@ export function viewFromSearch(search: Search): GeoView {
     scope: scopeFromSearch(search, "g_"), scopeB: scopeFromSearch(search, "gb_"),
     tab: oneOf(search.g_tab, TAB_IDS) ?? "map", table: oneOf(search.g_table, MAP_TABLES) ?? "visits",
     layers: Object.fromEntries(LAYER_KEYS.map(key => [key, layerList.includes(key)])) as unknown as GeoLayers,
-    noise: flag(search.g_noise) ?? false, dual: flag(search.g_dual) ?? false, radius: numberOf(search.g_radius) ?? 150, basemap: oneOf(search.g_map, BASEMAPS) ?? "carto-dark",
+    noise: flag(search.g_noise) ?? false, dual: flag(search.g_dual) ?? false, radius: numberOf(search.g_radius) ?? 150, basemap: oneOf(search.g_map, BASEMAPS) ?? DEFAULT_BASEMAP,
     play: flag(search.g_play) ?? false, selection: sel && selKind ? { kind: selKind, id: sel.slice(cut + 1) } : null,
     kinds: Object.fromEntries(EVENT_KINDS.map(e => [e[0], kindList.includes(e[0])])) as Record<EventKind, boolean>,
     edge: text(search.g_ef) && text(search.g_et) ? { from: String(search.g_ef), to: String(search.g_et) } : null,
@@ -147,7 +149,7 @@ export function viewToSearch(patch: Partial<GeoView>): Search {
   if (patch.noise !== undefined) out.g_noise = patch.noise ? true : undefined;
   if (patch.dual !== undefined) out.g_dual = patch.dual ? true : undefined;
   if (patch.radius !== undefined) out.g_radius = patch.radius === 150 ? undefined : patch.radius;
-  if (patch.basemap !== undefined) out.g_map = patch.basemap === "carto-dark" ? undefined : patch.basemap;
+  if (patch.basemap !== undefined) out.g_map = patch.basemap === DEFAULT_BASEMAP ? undefined : patch.basemap;
   if (patch.play !== undefined) out.g_play = patch.play ? true : undefined;
   if ("selection" in patch) out.g_sel = patch.selection ? `${patch.selection.kind}:${patch.selection.id}` : undefined;
   if (patch.kinds !== undefined) {

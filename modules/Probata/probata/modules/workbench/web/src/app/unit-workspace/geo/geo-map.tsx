@@ -47,7 +47,9 @@ const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecificatio
 /** The style for a basemap choice; a Stadia style carries the key (Stadia then puts it on its own tile addresses). */
 const styleOf = (basemap: Basemap, stadiaKey?: string | null) => {
   const style = BASEMAPS[basemap];
-  return typeof style === "string" && basemap.startsWith("stadia-") && stadiaKey ? `${style}?api_key=${encodeURIComponent(stadiaKey)}` : style;
+  if (!basemap.startsWith("stadia-") || typeof style !== "string") return style;
+  // A Stadia style needs the key; until it arrives (or when the service has none) the map draws CARTO Dark.
+  return stadiaKey ? `${style}?api_key=${encodeURIComponent(stadiaKey)}` : BASEMAPS["carto-dark"];
 };
 /** The font our own labels use: the basemap style's own label font when it names one (each provider serves only its own
  * fonts), otherwise MapLibre's default, which the Carto font server has. */

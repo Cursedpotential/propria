@@ -113,10 +113,11 @@ need tabs and boxes, just the boxes for the layers"; then, of Reitti's main view
 - Claude's additions for the owner to veto: gap rows in the list; loose GPS point rows when GPS points is ticked without
   Paths; the list on the left.
 
-## 6. Open questions for the owner
+## 6. Owner's answers, 2026-11-12 13:00
 
-1. **Q1.** Can a single view take its own dates (Kibana does this and labels the panel)? Default: no.
-2. Where generated reports are kept (from the reports design; default: a record in SurrealDB and files in B2 under
-   `propria-vault/reports/geo/<date>/`).
-3. Whether the court switch holds the right things.
-4. Saved views: wanted, or leave out?
+1. A single view does not take its own dates ("No").
+2. Generated reports are kept in SurrealDB, after SurrealFS is deployed properly so the documents show in the same folders, viewable like a file system by anybody.
+3. The court switch contents: he will check later. Still open.
+4. Saved views: yes. Not built.
+5. The page opens on Dark (Stadia). No dark style has house numbers; Dark and Detailed both stay as choices.
+6. Reitti: later.

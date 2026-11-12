@@ -86,15 +86,19 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
     ...(at ? [[item.kind === "activity" ? "To coordinates" : "Coordinates", <Coords lat={at[0]} lng={at[1]} />]] as Fields : []),
     ["Maps link", link("Google Maps", row.map_link as string | null)], ...(item.ref ? [["Record", item.ref]] as Fields : [])];
 }
-/** One line for a row: time, name, the muted text beside it, and its length. */
-function summary(item: GeoListRow, path: GeoPath | undefined): { time: string; name: string; sub: string; length: string } {
+/** One line for a row: time, name, the muted text beside it, and its length. `betweenVisits` is true when the list also
+ * shows visits: an activity then sits between the place it left and the place it reached, so its row gives only the type
+ * and miles (the from → to text did not fit the list and repeated the rows around it; owner 2026-11-12 "figure out best
+ * fix"). With visits not drawn, the activity row leads with from → to. The whole text is the row's hover title. */
+function summary(item: GeoListRow, path: GeoPath | undefined, betweenVisits: boolean): { time: string; name: string; sub: string; length: string; full?: string } {
   const row = item.row, s = item.start_et, e = String(row.end_et ?? "");
   const time = e && e.slice(11, 16) !== s.slice(11, 16) ? `${s.slice(11, 16)} – ${e.slice(11, 16)}` : s.slice(11, 16);
   const length = String(row.duration_hm ?? "");
   const miles = has(row.distance_mi) ? `${String(row.distance_mi)} mi` : "";
   if (item.kind === "activity") {
     const a = street(row.from_address ?? row.from_place ?? row.start_address ?? row.start_place_name), b = street(row.address ?? row.place_name ?? row.end_address ?? row.end_place_name);
-    return { time, name: [words(row.type ?? row.raw_type) || "activity", miles].filter(Boolean).join(" · "), sub: a || b ? `${a || "?"} → ${b || "?"}` : "", length };
+    const how = [words(row.type ?? row.raw_type).replace(/^in /, "") || "activity", miles].filter(Boolean).join(" · "), route = a || b ? `${a || "?"} → ${b || "?"}` : "";
+    return betweenVisits || !route ? { time, name: how, sub: "", length, full: route ? `${how} · ${route}` : how } : { time, name: route, sub: how, length };
   }
   if (item.kind === "path") {
     const n = path?.point_count ?? Number(row.points ?? row.point_count ?? 0);
@@ -152,12 +156,13 @@ export function GeoRecords({ drawn, homes, rows, paths, points, loading, selecti
   const pathByKey = useMemo(() => new Map(paths.flatMap(p => [[p.id, p], ...(p.code ? [[p.code, p]] : [])] as Array<[string, GeoPath]>)), [paths]);
   if (!drawn) return <aside className="pw-geo-side" aria-label="Home bases"><HomeList homes={homes} onFocus={onFocus} /></aside>;
   const items: ReactNode[] = [];
+  const hasVisits = rows.some(r => r.kind === "visit");
   let day = "";
   for (const item of shown) {
     const d = item.start_et.slice(0, 10);
     if (d !== day) { day = d; items.push(<div key={`d-${d}`} className="pw-geo-day">{d ? DAY_NAME.format(new Date(`${d}T12:00:00Z`)) : "—"} · {(perDay.get(d) ?? 0).toLocaleString()}</div>); }
     const path = item.kind === "path" ? pathByKey.get(item.ref ?? "") ?? pathByKey.get(String(item.row.code ?? "")) : undefined;
-    const s = summary(item, path), open = openKey === item.key;
+    const s = summary(item, path, hasVisits), open = openKey === item.key;
     const dot = item.kind === "path" ? ALIGNMENT_COLORS[String(path?.alignment ?? "")] ?? DOT.path : DOT[item.kind];
     const toggle = () => {
       if (item.ref && item.kind !== "gap") { setOpenLocal(null); onSelect(open ? null : { kind: item.kind, id: item.ref }); }
@@ -166,7 +171,7 @@ export function GeoRecords({ drawn, homes, rows, paths, points, loading, selecti
     items.push(<div key={item.key} role="button" tabIndex={0} className={`pw-geo-rec pw-geo-rec--${item.kind}`} aria-expanded={open} onClick={toggle}
       onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) toggle(); }}>
       <span className="pw-geo-rec-time">{s.time}</span><i className="pw-geo-dot" style={{ background: dot }} aria-hidden="true" />
-      <span className="pw-geo-rec-name">{s.name}{s.sub ? <span className="pw-geo-rec-sub">{s.sub}</span> : null}</span><span className="pw-geo-rec-len">{s.length}</span></div>);
+      <span className="pw-geo-rec-name" title={s.full ?? [s.name, s.sub].filter(Boolean).join(" · ")}>{s.name}{s.sub ? <span className="pw-geo-rec-sub">{s.sub}</span> : null}</span><span className="pw-geo-rec-len">{s.length}</span></div>);
     if (open) {
       items.push(<dl key={`x-${item.key}`} className="pw-geo-detail">{recordFields(item, path, dual).map(([k, v]) => <div key={k} className={WRAPS.has(k) ? "pw-geo-wrap" : undefined}><dt>{k}</dt><dd title={typeof v === "string" ? v : undefined}>{v}</dd></div>)}</dl>);
       if (path) items.push(<PathPoints key={`p-${item.key}`} path={path} points={points} onFocus={onFocus} />);
