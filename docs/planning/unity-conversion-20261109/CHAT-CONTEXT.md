@@ -163,10 +163,22 @@
   - `archive/` holds everything else, as it is. That covers `consignatio/` (including
     `consignatio/casevault/`, which keeps its unorganized data where it is: "Leave that where the
     fuck it's at") and `propria/`.
-  - The system folders `server-staging/`, `db_backups/`, `server-archives/`, `cleanup-archive/`,
-    `superindex/` and `validation/` stay in place, outside both volumes. They are listed in the
-    catalog but not search-indexed: they are backups and exports of data indexed elsewhere, and live
-    mounts and backup jobs use them.
+  - Three areas: vault, archive and system (owner, 21:40-21:42).
+    - The system folders `server-staging/`, `db_backups/`, `server-archives/`, `cleanup-archive/`,
+      `superindex/` and `validation/` stay where they are. Their existing Unity registrations stay as
+      they are. Nothing that system data or the services using it depend on is changed ("leave them
+      the fuck alone").
+    - System data is not search-indexed.
+  - Two Unity volumes for working data: `vault` (new) and `archive` (old), both external.
+  - The archive is cataloged and searchable, because that is how old files are found to build
+    containers (owner, 21:40). The files catalog `casevault.index.files` (at `propria/unity/files`)
+    moves with `propria/` and is re-registered at its new path.
+  - Search uses both volumes. Container Studio searches the archive (old) for files and creates
+    containers in the vault (new) (owner, 21:42).
+  - Done 2026-11-11 21:37: `vault/` created. `propria-vault/` (136 objects) and `propria-containers/`
+    (2) moved server-side, with SHA-1 manifests identical before and after. Landing folder:
+    `vault/propria-vault/landing/`. Unity: `casevault.placement.containers` and `.vault` were replaced
+    by one `casevault.placement.vault` at `s3://salem-data/vault`. Code was re-pointed in `192f0b51f`.
   - The bucket is about 2 TB. Moves run through OpenList, folder by folder, each verified before the
     old copy is removed. The whole move plan (counts, sizes, source → destination) is signed off
     before anything moves.
