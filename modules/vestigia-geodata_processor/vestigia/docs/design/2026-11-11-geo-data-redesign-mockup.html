@@ -4,375 +4,738 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Geo Data Redesign</title>
-<!-- Byline: Claude Code · Opus 5.5 · 2026-11-11. Mockup for owner sign-off (owner 21:54-22:21: Apply that works, map empty
-     until chosen, one control type per job, per-view settings, page "noisy and messy"; full UI/UX review against best
-     practice). Layout only: rows marked "example" are placeholders, counts marked "run 2026-11-11" are real. -->
+<!-- Byline: Claude Code · Fable 5.2 · 2026-11-11 (rev 3, 23:55 EST). Mockup for owner sign-off.
+     Owner 21:54-23:26: Apply that works; day / week / month / year / all selection in plain sight; one control type per
+     job; per-view settings; plain labels; smaller type; the map opens on Genesee County with the home bases pinned and
+     the record list beside it; person is a selector, not a fixed name; an Export button on every view; a Reports tab
+     with the full catalogue and a court presentation switch. Figures are real: record totals, home bases, May 2024
+     away-only range (213 visits, 72 places), the 2026-11-11 analysis run and the three flags.
+     Notes and checklists: 2026-11-11-geo-data-redesign-notes.md. -->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.21.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
-/* Layout: workspace card shell (summary, scope, five views, inspector) in the approved --pw-* dark tokens. */
+@font-face { font-family: "Inter"; font-weight: 100 900; font-display: swap; src: url("../../../../Probata/probata/modules/workbench/web/public/fonts/inter/InterVariable.woff2") format("woff2"); }
 :root {
   --canvas: #0D0E0F; --surface: #111316; --raised: #15181B; --tile: #1C1F23; --hover: #1B2026; --selected: #1A2432;
-  --border: #1E2126; --control: #697580; --text: #F2F3F5; --text2: #C3C8CE; --muted: #9AA1A9;
-  --accent: #5AA8F7; --accent-fill: #2F7FF0; --positive: #58D7AF; --attention: #C6A0FF; --danger: #FF8793; --note: #E8C27A;
-  --font: Inter, "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "Cascadia Code", monospace;
-  --r-card: 12px; --r-control: 8px; color-scheme: dark;
+  --border: #1E2126; --control: #343B44; --text: #F2F3F5; --text2: #C3C8CE; --muted: #9AA1A9;
+  --accent: #5AA8F7; --accent-fill: #2F7FF0; --positive: #58D7AF; --attention: #C6A0FF; --danger: #FF8793;
+  --font: Inter, "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--text); font: 14px/1.45 var(--font); padding: 20px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); -webkit-font-smoothing: antialiased; }
-h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 0; } h3 { font-size: 12px; margin: 0; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+html { -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--canvas); color: var(--text); font: 400 13px/18px var(--font); padding: 18px max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px)); }
+h1 { font: 600 20px/26px var(--font); margin: 0; }
+h2 { font: 600 14px/20px var(--font); margin: 0; }
+h3 { font: 600 13px/18px var(--font); margin: 0; }
 p { margin: 0; }
-.page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; max-width: 1880px; margin: 0 auto; }
-@media (max-width: 1100px) { .page { grid-template-columns: minmax(0, 1fr); } }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); padding: 14px 18px; }
-.muted { color: var(--muted); } .small { font-size: 12px; } .ex { color: var(--muted); font-style: italic; }
+button, select, input { font: inherit; color: inherit; }
+.wrap { max-width: 1880px; margin: 0 auto; display: grid; gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.between { justify-content: space-between; } .grow { flex: 1; }
-.stack { display: grid; gap: 14px; min-width: 0; align-content: start; }
-.tiles { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 10px; }
-.tile dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; } .tile dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
-.tile--accent dd { color: var(--accent); } .tile--pos dd { color: var(--positive); } .tile--danger dd { color: var(--danger); }
-select, input[type=date], input[type=number], input[type=search], .btn { height: 34px; border-radius: var(--r-control); border: 1px solid var(--control); background: var(--raised); color: var(--text); font: inherit; padding: 0 10px; }
-input[type=number] { width: 72px; }
-.btn { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.grow { flex: 1; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; line-height: 16px; }
+.ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ic.fill { fill: currentColor; stroke: none; }
+
+/* controls */
+select, input[type=date], input[type=number], input[type=search], input[type=text], .btn { height: 30px; border-radius: 8px; border: 1px solid var(--control); background: var(--raised); padding: 0 10px; }
+input[type=number] { width: 64px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; font-weight: 500; }
 .btn:hover { background: var(--hover); }
-.btn:focus-visible, select:focus-visible, input:focus-visible, .chip:focus-visible, .seg button:focus-visible, .views button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn--primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
-.btn[disabled] { opacity: .5; cursor: not-allowed; background: var(--raised); border-color: var(--border); color: var(--muted); }
-.btn--small { height: 26px; padding: 0 8px; font-size: 12px; }
-.chip { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--control); background: transparent; color: var(--text2); cursor: pointer; font: inherit; font-size: 13px; }
-.chip[aria-pressed=true] { background: var(--selected); border-color: var(--accent); color: var(--text); }
-.chip[aria-pressed=true]::before { content: "\2713\00a0"; color: var(--accent); }
-.seg { display: inline-flex; border: 1px solid var(--control); border-radius: var(--r-control); overflow: hidden; }
-.seg button { height: 30px; padding: 0 12px; background: transparent; color: var(--text2); border: 0; border-right: 1px solid var(--border); font: inherit; font-size: 13px; cursor: pointer; }
-.seg button:last-child { border-right: 0; } .seg button[aria-pressed=true] { background: var(--selected); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-.pending { font-size: 12px; color: var(--note); }
-.showing { margin-top: 10px; padding: 7px 12px; border-radius: var(--r-control); background: var(--raised); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.showing strong { color: var(--text2); }
-.filters { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
-.fgroup > span { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
-.strip { position: relative; margin-top: 10px; }
-.hist { display: flex; align-items: flex-end; gap: 2px; height: 44px; }
-.hist span { flex: 1; background: var(--accent); opacity: .45; border-radius: 2px 2px 0 0; min-width: 2px; }
-.brush { position: absolute; top: 0; bottom: 0; border: 1px solid var(--accent); background: rgb(90 168 247 / 14%); border-radius: 4px; }
-.years { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); margin-top: 2px; }
-.views { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); }
-.views button { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 16px; cursor: pointer; border-bottom: 2px solid transparent; }
-.views button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
-.views .count { font-weight: 400; color: var(--muted); margin-left: 6px; font-size: 12px; }
-.panel { margin-top: 14px; }
-.panel-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.uses { font-size: 12px; color: var(--muted); padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px; }
-.uses b { color: var(--text2); font-weight: 600; }
-.settings { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 12px; background: var(--raised); border-radius: var(--r-control); margin-bottom: 10px; }
-.settings .label { font-size: 12px; color: var(--muted); }
-.sep { width: 1px; align-self: stretch; background: var(--border); }
-.map { position: relative; height: 480px; border-radius: var(--r-control); background: radial-gradient(circle at 30% 40%, #16202b 0, transparent 40%), radial-gradient(circle at 70% 60%, #141c24 0, transparent 45%), #0f1317; border: 1px solid var(--border); display: grid; place-items: center; overflow: hidden; }
-.map::after { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 64px 64px; opacity: .3; pointer-events: none; }
-.overlay { position: absolute; z-index: 2; background: rgb(17 19 22 / 92%); border: 1px solid var(--border); border-radius: var(--r-control); padding: 8px 10px; font-size: 12px; }
-.empty { position: relative; z-index: 2; text-align: center; max-width: 420px; display: grid; gap: 10px; justify-items: center; }
-.empty h2 { font-size: 17px; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
-.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; }
-.chart-card { background: var(--raised); border-radius: var(--r-control); padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
-.bars { display: flex; align-items: flex-end; gap: 6px; height: 110px; border-bottom: 1px solid var(--control); }
-.bars span { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; opacity: .8; }
-.axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-family: var(--mono); }
-.heat { display: grid; grid-template-columns: 30px repeat(30, 1fr); gap: 2px; font-size: 10px; color: var(--muted); align-items: center; }
-.heat i { height: 11px; border-radius: 2px; background: var(--accent); }
-.more-charts { display: flex; flex-wrap: wrap; gap: 6px; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { color: var(--muted); font-weight: 600; font-size: 12px; } td.num { font-variant-numeric: tabular-nums; }
-tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+.btn--primary:hover { background: #3b8af5; }
+.btn[disabled] { background: transparent; border-color: var(--border); color: var(--muted); cursor: default; }
+.btn--icon { width: 30px; padding: 0; justify-content: center; }
+.btn--quiet { border-color: transparent; background: transparent; color: var(--text2); }
+:is(.btn, select, input, .seg button, .tabs button, .rtype, .rec, .who):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--tile); color: var(--text2); font-size: 11px; font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--control); border-radius: 8px; overflow: hidden; }
+.seg button { height: 28px; padding: 0 10px; background: transparent; color: var(--text2); border: 0; border-right: 1px solid var(--control); cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: var(--hover); }
+.seg button[aria-pressed=true] { background: var(--selected); color: var(--text); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent); }
+.label { color: var(--muted); font-size: 12px; }
+.divider { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+label.check { display: inline-flex; gap: 8px; align-items: center; min-height: 26px; color: var(--text2); cursor: pointer; }
+input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--accent-fill); margin: 0; flex: none; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.menu { position: relative; display: inline-block; }
+.menu-list { position: absolute; right: 0; top: 34px; z-index: 20; min-width: 200px; background: var(--raised); border: 1px solid var(--control); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / 30%); display: grid; }
+.menu-list.left { left: 0; right: auto; }
+.menu-list button { display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 0; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--text); }
+.menu-list button:hover { background: var(--hover); }
+.menu-list hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; width: 100%; }
+
+/* header and person */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.who { display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--control); background: var(--raised); cursor: pointer; }
+.who:hover { background: var(--hover); }
+.who b { font-weight: 600; }
+.avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--selected); color: var(--accent); display: grid; place-items: center; }
+
+/* record totals */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 0; }
+.tile { background: var(--raised); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column-reverse; }
+.tile dd { margin: 0; font: 600 18px/24px var(--font); }
+.tile dt { color: var(--muted); font-size: 12px; line-height: 16px; display: flex; align-items: center; gap: 6px; }
+
+/* filter bar */
+.pill { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 10px; border-radius: 999px; background: var(--selected); font-size: 12px; }
+.pill button { width: 18px; height: 18px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; padding: 0; line-height: 1; }
+.pill button:hover { background: var(--hover); color: var(--text); }
+.filters { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px 20px; }
+.filters .label { display: block; margin-bottom: 4px; }
+.timeline { margin-top: 12px; }
+.tl-wrap { position: relative; }
+.tl-bars { display: flex; align-items: flex-end; gap: 2px; height: 40px; }
+.tl-bars span { flex: 1; min-width: 2px; background: var(--muted); opacity: .35; border-radius: 2px 2px 0 0; }
+.tl-bars span.on { background: var(--accent); opacity: 1; }
+.brush { position: absolute; top: -3px; bottom: -3px; border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); background: rgb(90 168 247 / 10%); border-radius: 3px; cursor: ew-resize; min-width: 8px; }
+.tl-years { position: relative; height: 16px; margin-top: 3px; font-size: 11px; color: var(--muted); }
+.tl-years span { position: absolute; top: 0; }
+
+/* views */
+.tabbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-bottom: 1px solid var(--border); margin: -4px 0 12px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px; }
+.tabs button { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; padding: 9px 12px; cursor: pointer; }
+.tabs button:hover { color: var(--text2); }
+.tabs button[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+.tab-meta { margin-left: auto; display: flex; align-items: center; gap: 10px; padding-bottom: 4px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+
+/* map + records */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; }
+@media (max-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.map { position: relative; height: 560px; border-radius: 10px; border: 1px solid var(--border); background: #0f1317; overflow: hidden; }
+#mapgl, #fallback { position: absolute; inset: 0; }
+#fallback { background-image: linear-gradient(#171b20 1px, transparent 1px), linear-gradient(90deg, #171b20 1px, transparent 1px); background-size: 72px 72px; }
+#fallback .pts { position: absolute; inset: 30px 60px 80px 250px; }
+.pt { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent); opacity: .8; box-shadow: 0 0 0 2px #0f1317; }
+.home-pin { width: 26px; height: 26px; border-radius: 50%; background: var(--attention); color: #1b1230; display: grid; place-items: center; box-shadow: 0 0 0 3px rgb(198 160 255 / 25%); cursor: pointer; }
+#fallback .home-pin { position: absolute; margin: -13px 0 0 -13px; }
+.overlay { position: absolute; z-index: 5; background: rgb(21 24 27 / 95%); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.layers { top: 10px; left: 10px; width: 216px; display: grid; gap: 2px; }
+.layers hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; width: 100%; }
+.map-tools { top: 10px; right: 10px; padding: 6px; display: flex; gap: 6px; }
+.map-count { top: 58px; right: 10px; text-align: right; }
+.map-count strong { font-size: 15px; font-weight: 600; }
+.replay { left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.replay input[type=range] { flex: 1; accent-color: var(--accent); }
+.side { height: 560px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; background: var(--raised); min-width: 0; }
+.side-head { padding: 10px 12px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
+.side-list { overflow-y: auto; flex: 1; }
+.day { padding: 8px 12px 4px; color: var(--muted); font-size: 12px; position: sticky; top: 0; background: var(--raised); }
+.rec { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 8px 12px; cursor: pointer; }
+.rec:hover { background: var(--hover); }
+.rec[aria-expanded=true] { background: var(--selected); }
+.rec .t { color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rec .n { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec .s { grid-column: 2; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec .d { color: var(--text2); font-variant-numeric: tabular-nums; }
+.detail { padding: 10px 12px 12px; border-bottom: 1px solid var(--border); background: #131a24; display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 6px 10px; }
+.detail dt { color: var(--muted); } .detail dd { margin: 0; overflow-wrap: anywhere; }
+.detail a { color: var(--accent); text-decoration: none; } .detail a:hover { text-decoration: underline; }
+.mono { font-family: var(--mono); font-size: 12px; }
+
+/* tables */
 .tablewrap { overflow-x: auto; }
-.detectors { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.det { background: var(--raised); border-radius: var(--r-control); padding: 10px 12px; }
-.det label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 13px; }
-.det label span { color: var(--muted); font-size: 12px; display: block; }
-.inspector dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; margin: 10px 0 0; font-size: 13px; }
-.inspector dt { color: var(--muted); } .inspector dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.copy { font-family: var(--mono); font-size: 12px; }
-.notes { border-color: #3a3424; background: #15140f; }
-.notes h2 { color: var(--note); }
-.notes ol, .notes ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 5px; font-size: 13px; color: var(--text2); }
-.rule { margin-top: 10px; padding: 8px 10px; border-radius: var(--r-control); background: #1b1a12; font-size: 13px; color: var(--text2); }
-.rule b { color: var(--note); }
-.tag { font-size: 11px; color: var(--note); border: 1px solid #3a3424; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
-.opt { border: 1px dashed #3a3424; border-radius: var(--r-control); padding: 8px 10px; font-size: 12px; color: var(--text2); }
-.opt b { color: var(--note); }
-.moved td:first-child { color: var(--text2); } .moved td:last-child { color: var(--text); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 0 10px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 0 10px; height: 34px; border-bottom: 1px solid var(--border); color: var(--text2); }
+td.lead { color: var(--text); font-weight: 500; white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.strong { color: var(--text); font-weight: 600; }
+td.zero { color: var(--muted); }
+tbody tr { cursor: pointer; } tbody tr:hover td { background: var(--hover); }
+td.go { width: 28px; color: var(--muted); text-align: right; }
+.flag { color: var(--attention); margin-right: 6px; vertical-align: -2px; }
+.table-foot { display: flex; align-items: center; gap: 10px; padding-top: 10px; color: var(--muted); font-size: 12px; }
+table.fit { width: auto; } table.fit td, table.fit th { padding-right: 28px; }
+.empty-row td { height: 72px; text-align: center; color: var(--muted); cursor: default; } .empty-row:hover td { background: none; }
+
+/* charts */
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1000px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.chart { background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.chart.wide { grid-column: 1 / -1; }
+.chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.plot { display: grid; grid-template-columns: 24px 1fr; gap: 0 8px; }
+.yax { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 11px; color: var(--muted); height: 130px; }
+.bars { display: grid; grid-template-columns: repeat(31, 1fr); gap: 3px; align-items: end; height: 130px; border-bottom: 1px solid var(--control); }
+.bars span { background: var(--accent); border-radius: 3px 3px 0 0; cursor: pointer; }
+.bars span:hover, .bars span.picked { background: #9fd0ff; }
+.xax { grid-column: 2; display: grid; grid-template-columns: repeat(31, 1fr); gap: 3px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.xax span { text-align: center; white-space: nowrap; }
+.picked-line { margin-top: 8px; min-height: 30px; display: flex; align-items: center; gap: 8px; color: var(--text2); }
+.heat { display: grid; grid-template-columns: 40px repeat(31, 1fr); gap: 3px; align-items: center; }
+.heat b { font-weight: 400; font-size: 11px; color: var(--muted); }
+.heat i { height: 14px; border-radius: 3px; background: var(--accent); }
+.heat i.z { background: var(--tile); opacity: 1 !important; }
+.scale { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.scale i { width: 14px; height: 9px; border-radius: 2px; background: var(--accent); display: inline-block; }
+.datatable { max-height: 150px; overflow-y: auto; }
+
+/* analysis + reports */
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.group { background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: grid; align-content: start; }
+.group h3 { margin-bottom: 4px; }
+.section-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.reports { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; }
+@media (max-width: 1000px) { .reports { grid-template-columns: minmax(0, 1fr); } }
+.rlist { background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 6px; max-height: 640px; overflow-y: auto; }
+.rlist h3 { color: var(--muted); font-size: 12px; font-weight: 500; padding: 8px 8px 2px; }
+.rtype { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 5px 8px; cursor: pointer; color: var(--text2); }
+.rtype:hover { background: var(--hover); }
+.rtype[aria-pressed=true] { background: var(--selected); color: var(--text); font-weight: 500; }
+.rform { background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: grid; gap: 14px; align-content: start; }
+.rgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 24px; }
+.rgrid .label { display: block; margin-bottom: 4px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 14px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; background: none; border: 0; padding: 0; font-weight: 500; }
+.switch i { width: 34px; height: 20px; border-radius: 999px; background: var(--control); position: relative; transition: background-color .12s ease-out; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .12s ease-out; }
+.switch[aria-checked=true] i { background: var(--accent-fill); } .switch[aria-checked=true] i::after { transform: translateX(14px); }
+.court { border: 1px solid var(--control); border-radius: 8px; padding: 12px 14px; display: grid; gap: 12px; }
 [hidden] { display: none !important; }
-@media (prefers-reduced-motion: no-preference) { .btn, .chip, .seg button { transition: background-color .12s ease-out; } }
+@media (prefers-reduced-motion: no-preference) { .btn, .seg button, .tabs button, .rec { transition: background-color .12s ease-out, color .12s ease-out; } }
 </style>
 </head>
 <body>
-<div class="page">
-<div class="stack">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+</svg>
 
-  <!-- 1. Summary: whole record, straight from the database, never changed by the scope -->
-  <section class="card" aria-label="Summary">
-    <div class="row between">
-      <div><h1>Geo Data</h1><p class="muted small">Katrina Kinzel · Google Timeline export · 2017-09-20 to 2024-08-05 · Eastern time</p></div>
-      <div class="row"><span class="uses">Whole record · <b>never changed by the scope</b></span><button class="btn" title="Builds a report from the scope and the checks you pick (reporting work, next)">Build report…</button></div>
+<div class="wrap">
+  <header class="top">
+    <h1>Geo Data</h1>
+    <div class="menu">
+      <button class="who" id="whoBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Person and timeline">
+        <span class="avatar"><svg class="ic"><use href="#i-user"/></svg></span>
+        <span><b>Katrina Kinzel</b> <span class="muted">· Google Timeline · Sep 20, 2017 – Aug 5, 2024</span></span>
+        <svg class="ic"><use href="#i-down"/></svg>
+      </button>
+      <div class="menu-list left" id="whoMenu" role="menu" hidden style="top:42px;min-width:340px">
+        <button role="menuitem"><svg class="ic" style="color:var(--accent)"><use href="#i-check"/></svg>Katrina Kinzel · Google Timeline · 2017 – 2024</button>
+        <hr>
+        <button role="menuitem"><svg class="ic"><use href="#i-plus"/></svg>Add a person or timeline</button>
+      </div>
     </div>
+  </header>
+
+  <!-- Record totals -->
+  <section class="card" aria-label="Record totals">
     <dl class="tiles">
-      <div class="tile tile--accent"><dt>Visits</dt><dd>6,584</dd></div>
-      <div class="tile tile--pos"><dt>Activities</dt><dd>6,379</dd></div>
-      <div class="tile"><dt>Paths</dt><dd>6,545</dd></div>
+      <div class="tile"><dt><i class="dot" style="background:var(--accent)"></i>Visits</dt><dd>6,584</dd></div>
+      <div class="tile"><dt><i class="dot" style="background:var(--positive)"></i>Activities</dt><dd>6,379</dd></div>
+      <div class="tile"><dt><i class="dot" style="background:var(--muted)"></i>Paths</dt><dd>6,545</dd></div>
       <div class="tile"><dt>GPS points</dt><dd>39,974</dd></div>
       <div class="tile"><dt>Places</dt><dd>573</dd></div>
-      <div class="tile tile--danger"><dt>Nights away</dt><dd>303</dd></div>
-      <div class="tile"><dt>Your flags</dt><dd>3</dd></div>
+      <div class="tile"><dt><i class="dot" style="background:var(--attention)"></i>Home bases</dt><dd>4</dd></div>
+      <div class="tile"><dt>Nights away</dt><dd>303</dd></div>
+      <div class="tile"><dt>Days covered</dt><dd>2,512</dd></div>
+      <div class="tile"><dt>Flagged</dt><dd>3</dd></div>
     </dl>
   </section>
 
-  <!-- 2. Scope: shared dates and filters, one Apply -->
-  <section class="card" aria-label="Scope">
-    <div class="row between" style="margin-bottom:10px"><h2>Scope</h2><span class="small muted">Shared by every view below. Nothing changes until you press Apply; only ◀ ▶ move at once.</span></div>
+  <!-- Date range and filters -->
+  <section class="card" aria-label="Date range and filters">
     <div class="row">
-      <input id="from" type="date" value="2024-05-01" aria-label="From date">
-      <span class="muted">to</span>
-      <input id="to" type="date" value="2024-05-31" aria-label="To date">
-      <select id="period" aria-label="Period">
-        <option>Whole record</option><option>2017</option><option>2018</option><option>2019</option><option>2020</option><option>2021</option><option>2022</option><option>2023</option><option>2024</option>
-        <option selected>One month</option><option>One week</option><option>One day</option><option>Custom range</option>
-      </select>
-      <button class="btn" aria-label="Previous period">◀</button><span class="muted small" style="min-width:64px;text-align:center">May 2024</span><button class="btn" aria-label="Next period">▶</button>
-      <button class="btn" id="filtersBtn" aria-expanded="false">Filters <span class="muted">(1 on)</span> ▾</button>
-      <button class="btn" title="Show a second scope beside this one in Charts and Tables">Compare…</button>
+      <div class="seg" role="group" aria-label="Period" id="period">
+        <button aria-pressed="false">Day</button><button aria-pressed="false">Week</button><button aria-pressed="true">Month</button><button aria-pressed="false">3 months</button><button aria-pressed="false">Year</button><button aria-pressed="false">All</button>
+      </div>
+      <button class="btn btn--icon" id="prev" aria-label="Previous period"><svg class="ic"><use href="#i-left"/></svg></button>
+      <span id="periodLabel" style="min-width:150px;text-align:center;font-weight:600">May 2024</span>
+      <button class="btn btn--icon" id="next" aria-label="Next period"><svg class="ic"><use href="#i-right"/></svg></button>
+      <span class="divider" aria-hidden="true"></span>
+      <input id="from" type="date" value="2024-05-01" min="2017-09-20" max="2024-08-05" aria-label="From">
+      <span class="muted">–</span>
+      <input id="to" type="date" value="2024-05-31" min="2017-09-20" max="2024-08-05" aria-label="To">
+      <span class="divider" aria-hidden="true"></span>
+      <button class="btn" id="filtersBtn" aria-expanded="false"><svg class="ic"><use href="#i-filter"/></svg>Filters <span class="count">1</span></button>
+      <button class="btn"><svg class="ic"><use href="#i-bookmark"/></svg>Saved views</button>
+      <button class="btn">Compare</button>
       <span class="grow"></span>
-      <span class="pending" id="pending" hidden></span>
-      <button class="btn" id="discard" hidden>Discard</button>
-      <button class="btn btn--primary" id="apply" disabled>Apply</button>
+      <button class="btn btn--quiet" id="reset" hidden>Reset</button>
+      <button class="btn" id="apply" disabled>Apply</button>
     </div>
+
     <div class="filters" id="filters" hidden>
-      <div class="fgroup"><span>Arrival time (Eastern)</span><div class="row"><select aria-label="From hour"><option>any time</option><option>22:00</option></select><span class="muted">to</span><select aria-label="To hour"><option>any time</option><option>07:00</option></select></div></div>
-      <div class="fgroup"><span>Night label</span><select aria-label="Night label" style="width:100%"><option>All visits</option><option>Overnights (away)</option><option>Overnights at home</option><option>Late nights</option><option>Night events</option><option>Late starts</option><option>Home unknown</option></select></div>
-      <div class="fgroup"><span>Home or away</span><div class="seg" role="group" aria-label="Home or away"><button aria-pressed="false">Both</button><button aria-pressed="true">Away</button><button aria-pressed="false">Home</button></div></div>
-      <div class="fgroup"><span>Weekdays (none ticked = every day)</span><div class="row"><button class="chip" aria-pressed="false">Mon</button><button class="chip" aria-pressed="false">Tue</button><button class="chip" aria-pressed="false">Wed</button><button class="chip" aria-pressed="false">Thu</button><button class="chip" aria-pressed="false">Fri</button><button class="chip" aria-pressed="false">Sat</button><button class="chip" aria-pressed="false">Sun</button></div></div>
-      <div class="fgroup"><span>Places</span><input type="search" placeholder="Search a place or address…" style="width:100%" aria-label="Places"></div>
-      <div class="fgroup"><span>Within a radius</span><div class="row"><input type="number" value="0.5" aria-label="Miles"><span class="muted small">mi of</span><input type="search" placeholder="address, place or home" style="flex:1;min-width:140px" aria-label="Radius centre"></div></div>
-      <div class="fgroup"><span>Google visit type (none ticked = all)</span><div class="row"><button class="chip" aria-pressed="false">Home</button><button class="chip" aria-pressed="false">Inferred home</button><button class="chip" aria-pressed="false">Work</button><button class="chip" aria-pressed="false">Inferred work</button><button class="chip" aria-pressed="false">Searched</button><button class="chip" aria-pressed="false">Aliased</button><button class="chip" aria-pressed="false">Unknown</button></div></div>
-      <div class="fgroup"><span>Length of stay (minutes)</span><div class="row"><input type="number" placeholder="0" aria-label="Minimum minutes"><span class="muted">to</span><input type="number" placeholder="any" aria-label="Maximum minutes"><span class="grow"></span><button class="btn btn--small">Clear filters</button></div></div>
+      <div><span class="label">Arrival time</span><select class="dirty" aria-label="Arrival time" style="width:100%"><option>Any time</option><option>Night, 22:00 – 07:00</option><option>Custom hours</option></select></div>
+      <div><span class="label">Night type</span><select class="dirty" aria-label="Night type" style="width:100%"><option>Any</option><option>Overnight away</option><option>Overnight at home</option><option>Late night</option><option>Night event</option><option>Late start</option><option>Home unknown</option></select></div>
+      <div><span class="label">Location</span><div class="seg" role="group" aria-label="Home or away"><button class="dirty" aria-pressed="false">Any</button><button class="dirty" aria-pressed="true">Away</button><button class="dirty" aria-pressed="false">Home</button></div></div>
+      <div><span class="label">Length of stay, minutes</span><div class="row"><input class="dirty" type="number" placeholder="Min" aria-label="Minimum minutes"><span class="muted">–</span><input class="dirty" type="number" placeholder="Max" aria-label="Maximum minutes"></div></div>
+      <div><span class="label">Places</span><input class="dirty" type="search" placeholder="Search place or address" style="width:100%" aria-label="Places"></div>
+      <div><span class="label">Within radius</span><div class="row"><input class="dirty" type="number" value="0.5" aria-label="Miles"><span class="muted">mi of</span><input class="dirty" type="search" placeholder="Address, place or home base" style="flex:1;min-width:120px" aria-label="Radius centre"></div></div>
+      <div><span class="label">Weekdays</span><div class="row" style="gap:2px 12px"><label class="check"><input class="dirty" type="checkbox">Mon</label><label class="check"><input class="dirty" type="checkbox">Tue</label><label class="check"><input class="dirty" type="checkbox">Wed</label><label class="check"><input class="dirty" type="checkbox">Thu</label><label class="check"><input class="dirty" type="checkbox">Fri</label><label class="check"><input class="dirty" type="checkbox">Sat</label><label class="check"><input class="dirty" type="checkbox">Sun</label></div></div>
+      <div><span class="label">Google visit type</span><div class="row" style="gap:2px 12px"><label class="check"><input class="dirty" type="checkbox">Home</label><label class="check"><input class="dirty" type="checkbox">Inferred home</label><label class="check"><input class="dirty" type="checkbox">Work</label><label class="check"><input class="dirty" type="checkbox">Inferred work</label><label class="check"><input class="dirty" type="checkbox">Searched address</label><label class="check"><input class="dirty" type="checkbox">Aliased location</label><label class="check"><input class="dirty" type="checkbox">Unknown</label></div></div>
+      <div style="grid-column:1/-1"><button class="btn btn--quiet dirty">Clear all filters</button></div>
     </div>
-    <div class="showing" aria-live="polite"><strong>Showing</strong><span>2024-05-01 to 2024-05-31 (31 days)</span><span>Away only</span><span class="ex">· N visits at N places</span></div>
-    <div class="strip" aria-label="Visits per week across the whole record; drag to choose dates">
-      <div class="hist" id="hist"></div>
-      <div class="brush" style="left:85.2%;width:1.3%" title="The applied window"></div>
+
+    <div class="row" style="margin-top:10px">
+      <span class="pill">Away <button class="dirty" aria-label="Remove filter: Away">×</button></span>
+      <span class="muted small" id="applied">213 visits · 72 places · 29 days</span>
     </div>
-    <div class="years"><span>2017</span><span>2018</span><span>2019</span><span>2020</span><span>2021</span><span>2022</span><span>2023</span><span>2024</span></div>
-    <p class="muted small" style="margin-top:4px">Visits per week over the whole record. Drag across it to pick dates; that waits for Apply too. Built with ApexCharts' own brush, so no new library. <span class="ex">Bars are example shapes.</span></p>
+
+    <div class="timeline" aria-label="Visits per month, Sep 2017 to Aug 2024. Drag the selection to change the date range.">
+      <div class="tl-wrap"><div class="tl-bars" id="tl"></div><div class="brush" id="brush" title="Selected range"></div></div>
+      <div class="tl-years" id="tly"></div>
+    </div>
   </section>
 
-  <!-- 3. Five views instead of twelve tabs -->
+  <!-- Views -->
   <section class="card" aria-label="Views">
-    <div class="views" role="tablist">
-      <button role="tab" aria-selected="true" data-view="map">Map</button>
-      <button role="tab" aria-selected="false" data-view="tables">Tables</button>
-      <button role="tab" aria-selected="false" data-view="charts">Charts</button>
-      <button role="tab" aria-selected="false" data-view="analysis">Analysis</button>
-      <button role="tab" aria-selected="false" data-view="review">Review <span class="count">3 flags</span></button>
+    <div class="tabbar">
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-view="map">Map</button>
+        <button role="tab" aria-selected="false" data-view="tables">Tables</button>
+        <button role="tab" aria-selected="false" data-view="charts">Charts</button>
+        <button role="tab" aria-selected="false" data-view="analysis">Analysis</button>
+        <button role="tab" aria-selected="false" data-view="review">Review <span class="count">3</span></button>
+        <button role="tab" aria-selected="false" data-view="reports">Reports</button>
+      </div>
+      <div class="tab-meta" id="tabMeta">
+        <span class="muted small" id="viewNote"></span>
+        <div class="menu"><button class="btn" id="exportBtn" aria-haspopup="menu" aria-expanded="false"><svg class="ic"><use href="#i-download"/></svg>Export</button><div class="menu-list" id="exportMenu" role="menu" hidden></div></div>
+      </div>
     </div>
 
     <!-- MAP -->
-    <div data-panel="map" class="panel">
-      <div class="panel-head"><h2>Map</h2><span class="uses">Uses the scope's <b>dates and filters</b></span></div>
-      <div class="settings" aria-label="Map settings">
-        <span class="label">Draw</span>
-        <button class="chip loads" aria-pressed="false">Visits</button><button class="chip loads" aria-pressed="false">Activities</button><button class="chip loads" aria-pressed="false">Paths</button><button class="chip loads" aria-pressed="false">GPS points</button><button class="chip loads" aria-pressed="false">Homes</button><button class="chip loads" aria-pressed="false">Heatmap</button><button class="chip loads" aria-pressed="false">Two-phone marks</button>
-        <span class="pending" id="mapPending" hidden></span>
-        <button class="btn btn--primary" id="draw" disabled>Draw map</button>
-        <span class="sep" aria-hidden="true"></span>
-        <span class="label">Noise</span><div class="seg instant"><button aria-pressed="true">Show</button><button aria-pressed="false">Hide</button></div><input type="number" value="150" aria-label="Noise radius metres"><span class="muted small">m</span>
-        <select aria-label="Map style"><option>Dark</option><option>Light</option><option>Streets</option><option>Satellite</option></select>
-        <button class="btn" title="The desktop app opens this scope in Kepler.gl for heavy mapping (desktop work, later)">Open in Kepler ↗</button>
-      </div>
-      <div class="map">
-        <div class="overlay" style="top:10px;right:10px"><div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em">In this scope</div><b>Nothing drawn</b><div class="muted">full record 2017-09-20 → 2024-08-05</div></div>
-        <div class="empty">
-          <h2>Nothing drawn yet</h2>
-          <p class="muted">Pick what to draw above, then press Draw map. The map loads only what you pick, for the scope's dates and filters.</p>
-          <button class="btn btn--primary" id="draw2" disabled>Draw map</button>
+    <div data-panel="map">
+      <div class="split">
+        <div class="map">
+          <div id="mapgl"></div>
+          <div id="fallback"><div class="pts" id="fbHomes"></div><div class="pts" id="fbVisits" hidden></div></div>
+          <div class="overlay layers" aria-label="Layers">
+            <h3 style="margin-bottom:4px">Layers</h3>
+            <label class="check"><input type="checkbox" class="layer" data-layer="visits"><i class="dot" style="background:var(--accent)"></i>Visits</label>
+            <label class="check"><input type="checkbox" class="layer"><i class="dot" style="background:var(--positive)"></i>Activities</label>
+            <label class="check"><input type="checkbox" class="layer"><i class="dot" style="background:var(--muted)"></i>Paths</label>
+            <label class="check"><input type="checkbox" class="layer"><i class="dot" style="background:#fff"></i>GPS points</label>
+            <label class="check"><input type="checkbox" class="layer"><i class="dot" style="background:var(--danger)"></i>Second device</label>
+            <label class="check"><input type="checkbox" class="layer">Heatmap</label>
+            <button class="btn" id="draw" disabled style="justify-content:center;margin-top:6px">Draw map</button>
+            <hr>
+            <label class="check"><input type="checkbox" checked id="homesOn"><i class="dot" style="background:var(--attention)"></i>Home bases</label>
+            <label class="check"><input type="checkbox">Cluster points</label>
+            <label class="check"><input type="checkbox">Hide GPS noise</label>
+            <div class="row" style="padding-left:22px"><input type="number" value="150" aria-label="Noise radius, metres" style="height:26px;width:60px"><span class="muted">m</span></div>
+          </div>
+          <div class="overlay map-tools">
+            <select aria-label="Basemap"><option>Dark</option><option>Light</option><option>Streets</option><option>Satellite</option></select>
+            <button class="btn">Kepler <svg class="ic"><use href="#i-ext"/></svg></button>
+          </div>
+          <div class="overlay map-count" id="mapCount" hidden><strong>213</strong> visits<div class="muted small">of 6,584</div></div>
+          <div class="overlay replay" id="replay" hidden>
+            <button class="btn btn--icon" aria-label="Play"><svg class="ic fill"><use href="#i-play"/></svg></button>
+            <select aria-label="Playback speed"><option>1×</option><option>10×</option><option>50×</option><option>200×</option></select>
+            <select aria-label="Step"><option>By day</option><option>By hour</option></select>
+            <input type="range" min="1" max="31" value="1" aria-label="Position">
+            <span style="font-variant-numeric:tabular-nums;min-width:86px;text-align:right">May 1, 2024</span>
+          </div>
         </div>
-        <div class="overlay legend" style="bottom:58px;left:10px"><div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Legend</div><div><i style="background:var(--accent)"></i>Visit</div><div><i style="background:var(--positive)"></i>Activity</div><div><i style="background:var(--muted)"></i>Path</div><div><i style="background:var(--attention)"></i>Two-phone mark</div></div>
-        <div class="overlay" style="bottom:10px;left:10px;right:10px;display:flex;gap:10px;align-items:center"><button class="btn btn--small" title="Replay the scope one day at a time">▶ Replay by day</button><span class="muted">Day</span><input type="range" min="1" max="31" value="1" style="flex:1" aria-label="Replay day"><span class="copy">2024-05-01</span></div>
+        <aside class="side" aria-label="Records">
+          <div class="side-head" id="sideHead"></div>
+          <div class="side-list" id="sideList"></div>
+        </aside>
       </div>
-      <p class="muted small" style="margin-top:8px">Under the map: the table of what is drawn, in time order (Visits, Activities, Paths, GPS points, All events). A row or a mark selects the record on the right.</p>
     </div>
 
     <!-- TABLES -->
-    <div data-panel="tables" class="panel" hidden>
-      <div class="panel-head"><div class="row"><h2>Table</h2><select id="whichTable" aria-label="Which table"><option>Visits</option><option>Places</option><option>Overnights</option><option>Late nights</option><option>Routes (place to place)</option><option>All events</option><option>All visited locations</option></select></div>
-        <span class="uses" id="tableUses">Uses the scope's <b>dates and filters</b></span></div>
-      <div class="tablewrap"><table>
-        <thead><tr><th>Arrived (ET)</th><th>Left (ET)</th><th>Stay</th><th>Place</th><th>Address</th><th>Coordinates</th><th></th></tr></thead>
-        <tbody>
-          <tr class="ex"><td>example row</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="copy">lat, lng</td><td><button class="btn btn--small">Open day on map</button></td></tr>
-          <tr class="ex"><td>example row</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="copy">lat, lng</td><td><button class="btn btn--small">Open day on map</button></td></tr>
-        </tbody></table></div>
-      <p class="muted small" style="margin-top:8px">Places → click a place for its visits. Routes → click a route for every trip on it. "All visited locations" switches the badge to <b>whole record · scope not used</b>, so each table says what it uses.</p>
+    <div data-panel="tables" hidden>
+      <div class="toolbar">
+        <select id="whichTable" aria-label="Table"><option>Visits</option><option>Places</option><option>Overnights</option><option>Late nights</option><option>Routes</option><option>Activities</option><option>Paths</option><option>GPS points</option><option>All events</option><option>All visited locations</option></select>
+        <input type="search" placeholder="Search place or address" style="width:260px" aria-label="Search this table">
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Arrived</th><th>Left</th><th class="num">Stay</th><th>Place</th><th>Address</th><th>Coordinates</th><th></th></tr></thead><tbody id="rowsTable"></tbody></table></div>
+      <div class="table-foot"><span>1 – 14 of 213</span><span class="grow"></span><button class="btn btn--icon" aria-label="Previous page" disabled><svg class="ic"><use href="#i-left"/></svg></button><button class="btn btn--icon" aria-label="Next page"><svg class="ic"><use href="#i-right"/></svg></button></div>
     </div>
 
     <!-- CHARTS -->
-    <div data-panel="charts" class="panel" hidden>
-      <div class="panel-head"><h2>Charts</h2><span class="uses">Uses the scope's <b>dates and filters</b></span></div>
+    <div data-panel="charts" hidden>
       <div class="charts">
-        <div class="chart-card"><div class="row between"><h2>Visits</h2><div class="seg instant" aria-label="Group visits by"><button aria-pressed="true">Day</button><button aria-pressed="false">Week</button><button aria-pressed="false">Month</button><button aria-pressed="false">Year</button></div></div>
-          <div class="bars" id="b1"></div><div class="axis"><span>May 1</span><span>May 8</span><span>May 15</span><span>May 22</span><span>May 29</span></div>
-          <p class="muted small">Grouping changes this chart only, at once, without a new database query. <span class="ex">Example bars.</span></p></div>
-        <div class="chart-card"><div class="row between"><h2>Hours at places</h2><div class="seg instant" aria-label="Group hours by"><button aria-pressed="true">Day</button><button aria-pressed="false">Week</button><button aria-pressed="false">Month</button><button aria-pressed="false">Year</button></div></div>
-          <div class="bars" id="b2"></div><div class="axis"><span>May 1</span><span>May 8</span><span>May 15</span><span>May 22</span><span>May 29</span></div>
-          <p class="muted small">At whole record by month the axis labels each year, not 84 months. <span class="ex">Example bars.</span></p></div>
-        <div class="chart-card" style="grid-column:1/-1"><div class="row between"><h2>Arrivals by hour of day</h2><div class="seg instant" aria-label="Arrivals or departures"><button aria-pressed="true">Arrivals</button><button aria-pressed="false">Departures</button></div></div>
+        <div class="chart" data-chart="visits">
+          <div class="chart-head"><h3>Visits</h3><div class="row"><div class="seg" role="group" aria-label="Group visits by"><button aria-pressed="true">Day</button><button aria-pressed="false">Week</button><button aria-pressed="false">Month</button><button aria-pressed="false">Year</button></div><button class="btn btn--icon tbl" aria-label="Show as table" aria-pressed="false"><svg class="ic"><use href="#i-table"/></svg></button></div></div>
+          <div class="plot"><div class="yax"><span>14</span><span>7</span><span>0</span></div><div class="bars" id="cVisits"></div><div class="xax" id="xVisits"></div></div>
+          <div class="datatable" hidden></div>
+          <div class="picked-line" id="pVisits"></div>
+        </div>
+        <div class="chart" data-chart="hours">
+          <div class="chart-head"><h3>Hours at places</h3><div class="row"><div class="seg" role="group" aria-label="Group hours by"><button aria-pressed="true">Day</button><button aria-pressed="false">Week</button><button aria-pressed="false">Month</button><button aria-pressed="false">Year</button></div><button class="btn btn--icon tbl" aria-label="Show as table" aria-pressed="false"><svg class="ic"><use href="#i-table"/></svg></button></div></div>
+          <div class="plot"><div class="yax"><span>56</span><span>28</span><span>0</span></div><div class="bars" id="cHours"></div><div class="xax" id="xHours"></div></div>
+          <div class="datatable" hidden></div>
+          <div class="picked-line" id="pHours"></div>
+        </div>
+        <div class="chart wide">
+          <div class="chart-head"><h3>Arrivals by time of day</h3><div class="row"><span class="scale">0 <i style="opacity:.25"></i><i style="opacity:.5"></i><i style="opacity:.75"></i><i></i> 6</span><div class="seg" role="group" aria-label="Arrivals or departures"><button aria-pressed="true">Arrivals</button><button aria-pressed="false">Departures</button></div></div></div>
           <div class="heat" id="heat"></div>
-          <p class="muted small">Replaces the arrival and departure dot charts, where thousands of dots sit on top of each other. Darker = more visits that hour. <span class="ex">Example cells.</span></p></div>
+          <div class="heat" id="xHeat" style="margin-top:4px"></div>
+        </div>
       </div>
-      <h3 style="margin-top:14px">More charts (all kept, open one to add it)</h3>
-      <div class="more-charts" style="margin-top:6px"><button class="chip">Overnights, home and away</button><button class="chip">Late-night starts</button><button class="chip">Stay length</button><button class="chip">Weekday × hour</button><button class="chip">Calendar of days</button><button class="chip">Top places</button><button class="chip">Night labels</button><button class="chip">Data gaps</button><button class="chip">Hour the data stops</button><button class="chip">Twin fixes</button></div>
-      <div class="opt" style="margin-top:12px"><b>Option for you (Q1):</b> a view can use its own dates instead of the scope's. It would show here as <span class="uses">Own dates · 2019-01-01 to 2019-12-31</span> in this header, like Kibana's per-panel time. Default: no, every view shares the scope.</div>
+      <div class="menu" style="margin-top:12px">
+        <button class="btn" id="addChartBtn" aria-haspopup="menu" aria-expanded="false"><svg class="ic"><use href="#i-plus"/></svg>Add chart</button>
+        <div class="menu-list left" id="addChartMenu" role="menu" hidden style="top:auto;bottom:34px">
+          <button>Overnights, home and away</button><button>Late-night starts</button><button>Stay length</button><button>Weekday by hour</button><button>Calendar of days</button><button>Top places</button><button>Night types</button><button>Data gaps over time</button><button>Data gaps per month</button><button>Hour the data stops</button><button>Twin fixes per month</button>
+        </div>
+      </div>
     </div>
 
     <!-- ANALYSIS -->
-    <div data-panel="analysis" class="panel" hidden>
-      <div class="panel-head"><h2>Analysis</h2><span class="uses">Uses the scope's <b>dates</b></span></div>
-      <div class="settings"><span class="label">Flag when it took more than</span><div class="seg instant"><button aria-pressed="false">125%</button><button aria-pressed="true">150%</button><button aria-pressed="false">200%</button><button aria-pressed="false">300%</button></div>
-        <span class="label">of the expected time</span><span class="grow"></span><button class="btn btn--primary">Run checked</button></div>
-      <div class="detectors">
-        <div class="det"><h3>Hidden stops</h3>
-          <label><input type="checkbox" checked><div>Inside trips<span>start point, GPS points, end point</span></div></label>
-          <label><input type="checkbox" checked><div>Trips vs Radar's route time</div></label>
-          <label><input type="checkbox"><div>Her usual time on a route<span>routes driven 5+ times</span></div></label>
-          <label><input type="checkbox"><div>GPS steps</div></label>
-          <label><input type="checkbox"><div>Visit to visit</div></label></div>
-        <div class="det"><h3>Second device</h3>
-          <label><input type="checkbox" checked><div>Points away from the visit</div></label>
-          <label><input type="checkbox" checked><div>Stays and moves at once</div></label>
-          <label><input type="checkbox"><div>A-B-A flips</div></label>
-          <label><input type="checkbox"><div>Flips · Twins</div></label>
-          <label><input type="checkbox"><div>Same-minute jumps · Two paths · Too fast</div></label></div>
-        <div class="det"><h3>Patterns</h3>
-          <label><input type="checkbox"><div>Gaps in the record<span>with where she was before and after</span></div></label>
-          <label><input type="checkbox"><div>Place rhythm</div></label>
-          <label><input type="checkbox"><div>Places that start and stop</div></label></div>
-        <div class="det"><h3>Data quality</h3>
-          <label><input type="checkbox"><div>GPS noise<span>drift while staying, exact copies</span></div></label></div>
+    <div data-panel="analysis" hidden>
+      <div class="toolbar">
+        <span class="label">Threshold</span>
+        <div class="seg" role="group" aria-label="Threshold, percent of expected time"><button aria-pressed="false">125%</button><button aria-pressed="true">150%</button><button aria-pressed="false">200%</button><button aria-pressed="false">300%</button></div>
+        <span class="muted">of expected time</span>
+        <span class="grow"></span>
+        <button class="btn btn--primary">Run analysis</button>
       </div>
-      <h3 style="margin-top:16px">Results by day</h3>
-      <div class="tablewrap"><table>
-        <thead><tr><th>Day (ET)</th><th>Gaps inside trips</th><th>Trips over Radar time</th><th>Second-device signals</th><th>Longest gap inside a trip</th><th></th></tr></thead>
-        <tbody>
-          <tr class="flag"><td>2024-05-01 <span class="tag">your flag</span></td><td class="num">4</td><td class="num">7</td><td class="num">2</td><td>23:09 → 05-02 16:07 · 16h 58m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
-          <tr class="flag"><td>2024-05-07 <span class="tag">your flag</span></td><td class="num">3</td><td class="num">4</td><td class="num">0</td><td>23:34 → 05-08 16:08 · 16h 34m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
-          <tr><td>2024-05-14</td><td class="num">2</td><td class="num">5</td><td class="num">10</td><td>05:02 → 10:28 · 5h 25m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
-          <tr><td>2024-05-24</td><td class="num">3</td><td class="num">9</td><td class="num">9</td><td>23:38 → 05-25 10:13 · 10h 35m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
-          <tr class="flag"><td>2024-05-27 <span class="tag">your flag</span></td><td class="num">2</td><td class="num">8</td><td class="num">2</td><td>22:50 → 05-28 13:35 · 14h 44m</td><td><button class="btn btn--small">Open day on map</button></td></tr>
-        </tbody></table></div>
-      <p class="muted small" style="margin-top:8px">Real counts from the April–May 2024 run of 2026-11-11, at 150%. Each check's description comes from the database, so new checks appear here by themselves.</p>
+      <div class="checks">
+        <div class="group"><h3>Hidden stops</h3>
+          <label class="check"><input type="checkbox" checked>Stops inside trips</label>
+          <label class="check"><input type="checkbox" checked>Slow trips, Radar estimate</label>
+          <label class="check"><input type="checkbox">Slow trips, her usual time</label>
+          <label class="check"><input type="checkbox">Slow GPS steps</label>
+          <label class="check"><input type="checkbox">Slow visit-to-visit legs</label></div>
+        <div class="group"><h3>Second device</h3>
+          <label class="check"><input type="checkbox" checked>Points away from a visit</label>
+          <label class="check"><input type="checkbox" checked>Stationary and moving at once</label>
+          <label class="check"><input type="checkbox">Back-and-forth jumps</label>
+          <label class="check"><input type="checkbox">Flips</label>
+          <label class="check"><input type="checkbox">Twin fixes</label>
+          <label class="check"><input type="checkbox">Same-minute jumps</label>
+          <label class="check"><input type="checkbox">Two paths at once</label>
+          <label class="check"><input type="checkbox">Impossible speed</label></div>
+        <div class="group"><h3>Patterns</h3>
+          <label class="check"><input type="checkbox">Gaps in the record</label>
+          <label class="check"><input type="checkbox">Weekly rhythm by place</label>
+          <label class="check"><input type="checkbox">Places first and last seen</label></div>
+        <div class="group"><h3>Data quality</h3>
+          <label class="check"><input type="checkbox">GPS noise and duplicates</label></div>
+      </div>
+      <div class="section-head"><h2>Results by day</h2><span class="muted small">Top 5 of 31 days · 150% · run Nov 11, 2026</span></div>
+      <div class="tablewrap"><table class="fit">
+        <thead><tr><th>Day</th><th class="num">Longest gap</th><th>Gap start</th><th>Gap end</th><th class="num">Stops inside trips</th><th class="num">Slow trips</th><th class="num">Second device</th><th></th></tr></thead>
+        <tbody id="rowsAnalysis"></tbody>
+      </table></div>
     </div>
 
     <!-- REVIEW -->
-    <div data-panel="review" class="panel" hidden>
-      <div class="panel-head"><h2>Review</h2><span class="uses">Whole record · <b>things you mark are saved</b></span></div>
-      <div class="seg" style="margin-bottom:10px"><button aria-pressed="true">Your flags (3)</button><button aria-pressed="false">Accuracy of places</button><button aria-pressed="false">Open findings</button></div>
+    <div data-panel="review" hidden>
+      <div class="toolbar"><div class="seg" role="group" aria-label="Review list"><button aria-pressed="true">Flagged</button><button aria-pressed="false">Place accuracy</button><button aria-pressed="false">Findings</button></div></div>
       <div class="tablewrap"><table>
-        <thead><tr><th>Trip</th><th>Took</th><th>Radar</th><th>Your note</th><th></th></tr></thead>
-        <tbody>
-          <tr class="flag"><td>2024-05-01 23:01 → 05-02 16:34 · 11057 Kasteel Ct, Clio → 7127 N Dort Hwy, Mount Morris</td><td class="num">17h 32m</td><td class="num">9m</td><td>Real trip, unclassified stops; she was up to something</td><td><button class="btn btn--small">Open on map</button></td></tr>
-          <tr class="flag"><td>2024-05-07 23:33 → 05-08 16:08 · 11081 Varna St, Clio → 3133 W Wilson Rd, Clio</td><td class="num">16h 35m</td><td class="num">1m</td><td>Same</td><td><button class="btn btn--small">Open on map</button></td></tr>
-          <tr class="flag"><td>2024-05-27 22:50 → 05-28 13:42 · 11278 N Jennings Rd, Clio → 11375 Colonial Woods Dr, Clio</td><td class="num">14h 52m</td><td class="num">2m</td><td>Same</td><td><button class="btn btn--small">Open on map</button></td></tr>
-        </tbody></table></div>
-      <p class="muted small" style="margin-top:8px">Accuracy lives here, not in Analysis, because you mark each place correct or wrong and that is saved.</p>
+        <thead><tr><th>Start</th><th>End</th><th>From</th><th>To</th><th class="num">Duration</th><th class="num">Radar estimate</th><th>Note</th><th></th></tr></thead>
+        <tbody id="rowsReview"></tbody>
+      </table></div>
+    </div>
+
+    <!-- REPORTS -->
+    <div data-panel="reports" hidden>
+      <div class="reports">
+        <div class="rlist" role="group" aria-label="Report" id="rlist"></div>
+        <div class="rform">
+          <div class="row" style="align-items:flex-start">
+            <div style="flex:1;min-width:240px"><h2 id="rTitle"></h2><p class="muted" id="rDesc" style="margin-top:2px"></p></div>
+            <button class="switch" id="court" role="switch" aria-checked="false"><i></i>Court presentation</button>
+          </div>
+          <div class="rgrid">
+            <div><span class="label">Date range</span><div class="row"><input type="date" value="2024-05-01" aria-label="Report from"><span class="muted">–</span><input type="date" value="2024-05-02" aria-label="Report to"><button class="btn btn--quiet">Use current range</button></div></div>
+            <div><span class="label">Output</span><div class="seg" role="group" aria-label="Output"><button aria-pressed="true">One PDF</button><button aria-pressed="false">One per day</button><button aria-pressed="false">Both</button></div></div>
+            <div><span class="label">Page label</span><select id="pageLabel" aria-label="Page label" style="width:100%"><option>Context analysis — not evidence</option><option>Exhibit label</option><option>None</option></select></div>
+            <div><span class="label">Layout</span><div class="row"><div class="seg" role="group" aria-label="Orientation"><button aria-pressed="true">Portrait</button><button aria-pressed="false">Landscape</button></div><label class="check"><input type="checkbox" checked>Page numbers</label><label class="check"><input type="checkbox" checked>Cover page</label></div></div>
+          </div>
+          <div><span class="label">Sections</span><div class="cols" id="rSections"></div></div>
+          <div><span class="label">Include</span><div class="cols">
+            <label class="check"><input type="checkbox" checked>Method and source appendix</label>
+            <label class="check"><input type="checkbox" checked>Data-quality summary</label>
+            <label class="check"><input type="checkbox">Geocode-variance summary</label>
+            <label class="check"><input type="checkbox" checked>Limits of the data</label>
+            <label class="check"><input type="checkbox" checked>Maps</label>
+            <label class="check"><input type="checkbox" checked>Charts</label>
+            <label class="check"><input type="checkbox">Attached data files</label>
+            <label class="check"><input type="checkbox">Flagged items only</label>
+          </div></div>
+          <div><span class="label">Thresholds</span><div class="row" style="gap:8px 18px">
+            <span class="row">Expected time <select aria-label="Threshold"><option>125%</option><option selected>150%</option><option>200%</option><option>300%</option></select></span>
+            <span class="row">Geocode variance <input type="number" value="30" aria-label="Acceptable variance, metres"><span class="muted">m</span></span>
+            <span class="row">Noise radius <input type="number" value="150" aria-label="Noise radius, metres"><span class="muted">m</span></span>
+            <span class="row">Minimum gap <input type="number" value="12" aria-label="Minimum gap, hours"><span class="muted">h</span></span>
+          </div></div>
+          <div class="court" id="courtBox" hidden>
+            <h3>Court presentation</h3>
+            <div class="rgrid">
+              <div><span class="label">Case caption</span><input type="text" value="Salem v. Kinzel, 2025-53985-DC" style="width:100%" aria-label="Case caption"></div>
+              <div><span class="label">Exhibit numbering</span><div class="row"><div class="seg" role="group" aria-label="Exhibit numbering"><button aria-pressed="true">A, B, C</button><button aria-pressed="false">1, 2, 3</button></div><span class="muted">starting at</span><input type="text" value="A" style="width:54px" aria-label="First exhibit"></div></div>
+            </div>
+            <div class="cols">
+              <label class="check"><input type="checkbox" checked>Cover with case caption</label>
+              <label class="check"><input type="checkbox" checked>Exhibit index</label>
+              <label class="check"><input type="checkbox" checked>Exhibit stamp on every page</label>
+              <label class="check"><input type="checkbox" checked>Source cited for every figure</label>
+              <label class="check"><input type="checkbox" checked>Source file metadata and checksum</label>
+              <label class="check"><input type="checkbox" checked>Provider call dates (Radar, Google)</label>
+              <label class="check"><input type="checkbox" checked>Plain-language summary per exhibit</label>
+              <label class="check"><input type="checkbox" checked>Recorded fact and inference marked separately</label>
+              <label class="check"><input type="checkbox">Competing explanations for key claims</label>
+              <label class="check"><input type="checkbox">Timeline exhibit, one day per page</label>
+            </div>
+            <div><span class="label">Also produce</span><div class="row" style="gap:2px 18px"><label class="check"><input type="checkbox">Slides</label><label class="check"><input type="checkbox">Presentation mode, full screen</label></div></div>
+          </div>
+          <div class="row">
+            <span class="label">Format</span>
+            <div class="seg" role="group" aria-label="Format"><button aria-pressed="true">PDF</button><button aria-pressed="false">Markdown</button><button aria-pressed="false">Word</button></div>
+            <span class="grow"></span>
+            <button class="btn">Save as template</button>
+            <button class="btn">Preview</button>
+            <button class="btn btn--primary">Generate report</button>
+          </div>
+        </div>
+      </div>
+      <div class="section-head" style="margin-top:18px"><h2>Generated reports</h2></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Report</th><th>Type</th><th>Date range</th><th>Created</th><th>Format</th><th></th></tr></thead>
+        <tbody><tr class="empty-row"><td colspan="6">No reports generated</td></tr></tbody>
+      </table></div>
     </div>
   </section>
 </div>
 
-<!-- Inspector + notes -->
-<aside class="stack">
-  <section class="card inspector" aria-label="Selected record">
-    <h2>Selected</h2>
-    <p class="muted small">Click anything on the map or in a table.</p>
-    <dl>
-      <dt>What</dt><dd>Last GPS point before the gap</dd>
-      <dt>When</dt><dd>2024-05-01 23:09 ET</dd>
-      <dt>Place</dt><dd>—</dd>
-      <dt>Address</dt><dd>11081 Varna St, Clio, MI 48420</dd>
-      <dt>Coordinates</dt><dd class="copy">43.1649522, -83.7318491 <button class="btn btn--small" type="button">Copy</button></dd>
-      <dt>Maps</dt><dd><a href="https://www.google.com/maps/search/?api=1&amp;query=43.1649522,-83.7318491" style="color:var(--accent)" target="_blank" rel="noopener">Open in Google Maps</a></dd>
-    </dl>
-  </section>
-  <section class="card notes" aria-label="What changes">
-    <h2>What changes</h2>
-    <ol>
-      <li>The summary loads from the database and never changes with the scope.</li>
-      <li>One Scope for every view, with one Apply. Apply is grey until you change something, then counts the changes; Discard drops them. "Showing" always says what is applied.</li>
-      <li>Twelve tabs become five: Map, Tables, Charts, Analysis, Review.</li>
-      <li>Every view has a badge saying what it uses from the scope.</li>
-      <li>Each view keeps its own settings on it: what to draw on the map, grouping on each chart, the threshold in Analysis.</li>
-      <li>The map opens empty and loads nothing until you pick what to draw and press Draw map.</li>
-      <li>One control type per kind of choice: dropdown for long lists, segmented control for 2–5 options, chips for picking several. No duplicate "Whole record" button; years sit in the Period list.</li>
-      <li>The dot charts become an hour-of-day heatmap; whole-record charts label years.</li>
-      <li>Coordinates show "lat, lng" with address and place, and a Copy button.</li>
-    </ol>
-    <div class="rule"><b>One rule for every button:</b> anything that loads data waits for the button beside it: <b>Apply</b> for the scope, <b>Draw map</b> for map layers, <b>Run checked</b> for Analysis. Changing how loaded data looks happens at once: map style, hiding noise, chart grouping.</div>
-  </section>
-  <section class="card notes" aria-label="Where everything went">
-    <h2>Where everything went</h2>
-    <div class="tablewrap"><table class="moved small">
-      <thead><tr><th>Today</th><th>In the redesign</th></tr></thead>
-      <tbody>
-        <tr><td>Map tab, layer ticks</td><td>Map, "Draw" chips + Draw map</td></tr>
-        <tr><td>Homes, Heatmap, Two phones</td><td>Map, Draw chips</td></tr>
-        <tr><td>Hide noise + radius, map style</td><td>Map settings, instant</td></tr>
-        <tr><td>Replay by day</td><td>Map, replay bar on the map</td></tr>
-        <tr><td>Visits, Places, Overnights, Late night tabs</td><td>Tables, "Which table"</td></tr>
-        <tr><td>Trips tab (place to place)</td><td>Tables, "Routes", click for its trips</td></tr>
-        <tr><td>All visited locations</td><td>Tables, badged whole record</td></tr>
-        <tr><td>Map's table (Visits, Activities, Paths, Points, All events)</td><td>Under the map</td></tr>
-        <tr><td>Charts tab (10 charts)</td><td>Charts: 3 shown, 7 under "More charts"</td></tr>
-        <tr><td>Anomalies tab (5 charts)</td><td>Charts, "More charts"; checks in Analysis</td></tr>
-        <tr><td>Patterns tab</td><td>Analysis, Patterns</td></tr>
-        <tr><td>Dual-device (draft) tab</td><td>Analysis, Second device</td></tr>
-        <tr><td>Accuracy tab</td><td>Review, Accuracy of places</td></tr>
-        <tr><td>Review tab, your flags</td><td>Review</td></tr>
-        <tr><td>Compare with a second scope</td><td>Scope, Compare…</td></tr>
-        <tr><td>Clear filters</td><td>Scope, inside Filters</td></tr>
-        <tr><td>Year dropdown, Whole record button</td><td>Scope, Period list</td></tr>
-        <tr><td>Chart by</td><td>Each chart's own grouping</td></tr>
-        <tr><td>Reports</td><td>"Build report…" in the summary (next piece of work)</td></tr>
-      </tbody></table></div>
-  </section>
-</aside>
-</div>
-
+<script src="https://unpkg.com/maplibre-gl@5.21.1/dist/maplibre-gl.js"></script>
 <script>
-// Example shapes for layout only (seeded, not her data).
-let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-const fill = (id, n, h) => { const el = document.getElementById(id); for (let i = 0; i < n; i++) { const b = document.createElement('span'); b.style.height = (10 + rnd() * h) + '%'; el.appendChild(b); } };
-fill('hist', 120, 88); fill('b1', 31, 85); fill('b2', 31, 85);
-const heat = document.getElementById('heat');
-['00', '03', '06', '09', '12', '15', '18', '21'].forEach(h => { const l = document.createElement('span'); l.textContent = h; heat.appendChild(l); for (let i = 0; i < 30; i++) { const c = document.createElement('i'); const v = ['12', '15', '18'].includes(h) ? .3 + rnd() * .7 : rnd() * .35; c.style.opacity = v.toFixed(2); heat.appendChild(c); } });
-// Views
-document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.views button').forEach(x => x.setAttribute('aria-selected', x === b));
-  document.querySelectorAll('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== b.dataset.view);
-}));
-const fb = document.getElementById('filtersBtn'); fb.addEventListener('click', () => { const f = document.getElementById('filters'); f.hidden = !f.hidden; fb.setAttribute('aria-expanded', String(!f.hidden)); });
-document.getElementById('whichTable').addEventListener('change', e => { document.getElementById('tableUses').innerHTML = e.target.value === 'All visited locations' ? 'Whole record · <b>scope not used</b>' : "Uses the scope's <b>dates and filters</b>"; });
-// Scope: edits wait for Apply
-let n = 0; const apply = document.getElementById('apply'), pend = document.getElementById('pending'), disc = document.getElementById('discard');
-const plural = k => `${k} change${k > 1 ? 's' : ''}`;
-const showScope = () => { apply.disabled = n === 0; apply.textContent = n ? `Apply ${plural(n)}` : 'Apply'; pend.hidden = disc.hidden = n === 0; pend.textContent = `${plural(n)} not applied`; };
-['from', 'to', 'period'].forEach(id => document.getElementById(id).addEventListener('change', () => { n++; showScope(); }));
-document.querySelectorAll('#filters .chip, #filters .seg button, #filters select, #filters input').forEach(el => el.addEventListener(el.tagName === 'BUTTON' ? 'click' : 'change', () => { n++; showScope(); }));
-apply.addEventListener('click', () => { n = 0; showScope(); });
-disc.addEventListener('click', () => { n = 0; showScope(); });
-// Map: picking layers waits for Draw map
-let m = 0; const draw = document.getElementById('draw'), draw2 = document.getElementById('draw2'), mp = document.getElementById('mapPending');
-const showMap = () => { [draw, draw2].forEach(d => { d.disabled = m === 0; }); mp.hidden = m === 0; mp.textContent = `${plural(m)} not drawn`; };
-[draw, draw2].forEach(d => d.addEventListener('click', () => { m = 0; showMap(); }));
-// Toggles
-document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { if (c.closest('.more-charts')) return; c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true')); if (c.classList.contains('loads')) { m++; showMap(); } }));
-document.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))))));
-document.querySelector('.inspector .btn').addEventListener('click', e => { const t = '43.1649522, -83.7318491'; navigator.clipboard?.writeText(t).then(() => { e.target.textContent = 'Copied'; }, () => {}); });
+// Real figures. Monthly visits Sep 2017 - Aug 2024 (visits_by_month, sum 6,584).
+const MONTHLY = [8,25,0,0,0,13,36,40,17,33,22,18,6,10,16,11,2,11,102,102,104,114,129,164,350,172,155,168,126,72,55,0,0,0,0,0,0,0,0,0,0,38,99,84,123,148,140,144,91,106,19,90,92,60,85,125,69,133,136,148,126,80,27,26,68,56,24,21,84,102,139,156,154,109,112,165,116,116,195,142,213,191,135,16];
+// Home bases (fn::homes): address, lat, lng, dates.
+const HOMES = [
+  ['7416 Roger Thomas Dr, Mount Morris, MI 48458', 43.1173, -83.6206, 'Aug 18, 2018 – Mar 15, 2020'],
+  ['7127 N Dort Hwy, Mount Morris, MI 48458', 43.1087, -83.6762, 'Oct 1, 2020 – Mar 27, 2023'],
+  ['11090 Varna St, Clio, MI 48420', 43.1652, -83.7311, 'Apr 1, 2023 – Feb 18, 2024 · Feb 20, 2025 – now'],
+  ['3901 N Averill Ave, Flint, MI 48506', 43.0495, -83.6464, 'Jul 7, 2024 – Feb 19, 2025']];
+// May 2024, away only (fn::query): visits and hours per day (by arrival day), arrivals per 3-hour band per day.
+const DAY_VISITS = [14,3,7,7,4,8,7,2,6,9,9,4,6,5,7,5,0,3,6,14,11,6,13,11,5,7,10,6,9,0,9];
+const DAY_HOURS = [10.1,18.8,3.9,28.6,21.9,8.8,6.9,16.4,29.6,6.6,36.8,8.7,23.6,22.4,19.5,54.9,0,16.8,13.5,21.8,19.9,11.2,22.8,13.0,21.8,24.7,6.2,5.4,55.1,0,11.3];
+const HEAT = [[0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0],[1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,2,0,0,0,1,0,0,0,0,0,0,0],[1,0,0,1,0,0,0,0,1,0,1,0,0,2,0,1,0,0,0,1,2,1,4,1,3,1,0,0,0,0,2],[4,0,4,3,1,3,1,0,0,0,1,0,1,2,1,2,0,0,1,5,2,0,3,2,1,2,3,1,0,0,5],[3,2,2,0,0,2,3,2,2,2,2,1,1,1,3,2,0,0,3,3,3,2,4,2,0,1,2,1,4,0,1],[3,1,0,1,1,2,3,0,2,6,2,2,3,0,3,0,0,2,2,1,3,3,1,2,1,3,1,2,3,0,0],[2,0,1,1,2,1,0,0,0,1,2,1,0,0,0,0,0,1,0,2,1,0,0,3,0,0,4,2,1,0,1]];
+const BANDS = ['00–03','03–06','06–09','09–12','12–15','15–18','18–21','21–24'];
+// Visits on May 1, 2024 (first 14 of 213 rows): arrived, left, stay, place, address, lat, lng.
+const ROWS = [
+  ['05:02','10:37','5h 35m','','11081 Varna St, Clio, MI 48420',43.1649065,-83.7317428],
+  ['11:39','11:45','6m','','4398 E Vienna Rd, Clio, MI 48420',43.1792302,-83.6250117],
+  ['12:06','12:52','46m','Secretary of State Office','4256 W Vienna Rd, Clio, MI 48420',43.1794577,-83.7638519],
+  ['13:00','13:19','18m','McDonald’s','4313 W Vienna Rd, Clio, MI 48420',43.1769322,-83.7657173],
+  ['13:32','13:59','27m','Beacon & Bridge Market','5015 E Vienna Rd, Clio, MI 48420',43.1801387,-83.6196426],
+  ['14:15','14:21','6m','Marathon Gas','3500 N State Rd, Davison, MI 48423',43.0629261,-83.5174408],
+  ['15:13','15:46','32m','Grace Centers of Hope Thrift Store','5925 Highland Rd, Waterford, MI 48327',42.6592639,-83.4037569],
+  ['15:50','15:56','6m','','1255 N Oakland Blvd, Waterford, MI 48327',42.6553523,-83.4339127],
+  ['16:20','16:39','19m','','1255 N Oakland Blvd, Waterford, MI 48327',42.6553523,-83.4339127],
+  ['19:51','19:59','7m','Everclean Dry Cleaners and Laundry','2247 S Center Rd, Burton, MI 48519',42.9973156,-83.6332783],
+  ['20:07','20:13','6m','Burger King','4024 Davison Rd, Burton, MI 48509',43.0327058,-83.6343268],
+  ['20:21','21:27','1h 6m','Everclean Dry Cleaners and Laundry','2247 S Center Rd, Burton, MI 48519',42.9973156,-83.6332783],
+  ['22:11','22:13','2m','','6041 Surrey Ln, Burton, MI 48519',43.0042428,-83.5931585],
+  ['22:36','23:01','24m','','11081 Varna St, Clio, MI 48420',43.1649065,-83.7317428]];
+// The 213 visit coordinates in range (lat, lng, 4 decimals).
+const PTS = [[43.1649,-83.7317],[43.1792,-83.625],[43.1795,-83.7639],[43.1769,-83.7657],[43.1801,-83.6196],[43.0629,-83.5174],[42.6593,-83.4038],[42.6554,-83.4339],[42.6554,-83.4339],[42.9973,-83.6333],[43.0327,-83.6343],[42.9973,-83.6333],[43.0042,-83.5932],[43.1649,-83.7317],[43.1204,-83.6579],[43.1086,-83.6763],[43.1649,-83.7317],[43.1795,-83.7639],[43.177,-83.7652],[43.1184,-83.6186],[43.1649,-83.7317],[43.1184,-83.6186],[43.1732,-83.7503],[43.1732,-83.7503],[43.1649,-83.7317],[43.1649,-83.7317],[43.1732,-83.7503],[43.1649,-83.7317],[43.1184,-83.6186],[43.1211,-83.6174],[43.1649,-83.7317],[43.1184,-83.6186],[43.1653,-83.7318],[43.0934,-83.6071],[43.0491,-83.6529],[43.1649,-83.7317],[43.1795,-83.7639],[43.1649,-83.7317],[43.1732,-83.7503],[43.1184,-83.6186],[43.1735,-83.7508],[43.1649,-83.7317],[43.1653,-83.7318],[43.1792,-83.625],[43.1754,-83.775],[43.1765,-83.8978],[43.1799,-83.6248],[43.1787,-83.7562],[43.0204,-83.7178],[43.1653,-83.7318],[43.1629,-83.7393],[43.1653,-83.7318],[43.1649,-83.7317],[43.1649,-83.7317],[43.1714,-83.736],[43.085,-83.7727],[43.1211,-83.6174],[43.1653,-83.7318],[43.1708,-83.7343],[43.1184,-83.6186],[43.1061,-83.6949],[43.1118,-83.6937],[43.1184,-83.6186],[43.121,-83.6186],[43.0506,-83.6501],[43.0911,-83.6166],[43.1653,-83.7318],[43.1649,-83.7317],[43.1649,-83.7317],[43.0051,-83.7698],[43.1653,-83.7318],[43.1747,-83.778],[43.177,-83.7669],[43.1649,-83.7317],[43.1541,-83.7347],[43.1653,-83.7318],[43.1529,-83.6951],[43.0042,-83.5932],[42.9938,-83.6305],[43.1653,-83.7318],[43.1649,-83.7317],[43.085,-83.7727],[43.1541,-83.7347],[43.1732,-83.7503],[43.1769,-83.7657],[43.1649,-83.7317],[43.0333,-83.6529],[43.0241,-83.5948],[43.0959,-83.6165],[43.0973,-83.6083],[43.1649,-83.7317],[43.085,-83.7727],[43.1651,-83.7324],[43.1086,-83.6763],[43.0959,-83.6165],[43.1203,-83.6758],[43.1626,-83.7255],[43.1649,-83.7317],[43.0959,-83.6165],[43.0327,-83.6343],[43.0959,-83.6165],[43.1653,-83.7318],[43.1732,-83.7503],[43.1653,-83.7318],[43.0042,-83.5932],[42.9003,-83.6317],[42.9003,-83.6317],[43.0227,-83.6012],[42.9313,-83.5964],[42.9003,-83.6317],[43.1732,-83.7503],[42.9003,-83.6317],[43.1203,-83.6758],[43.1211,-83.6174],[43.0959,-83.6165],[43.0602,-83.7668],[43.1155,-83.6946],[43.0934,-83.6071],[43.0973,-83.6083],[43.0934,-83.6071],[43.1089,-83.6762],[43.1203,-83.6758],[43.1182,-83.6188],[43.1089,-83.6762],[43.1089,-83.6762],[43.1653,-83.7318],[43.1298,-83.6391],[43.1211,-83.6174],[43.1298,-83.6391],[43.1513,-83.7337],[43.177,-83.7632],[43.1779,-83.7514],[43.1732,-83.7503],[43.1732,-83.7503],[43.177,-83.7652],[43.1653,-83.7318],[43.1732,-83.7503],[43.1732,-83.7503],[43.1563,-83.7357],[43.1732,-83.7503],[43.1763,-83.7215],[43.1541,-83.7347],[43.1732,-83.7503],[43.1732,-83.7503],[43.1714,-83.736],[43.0934,-83.6071],[43.0959,-83.6165],[43.1184,-83.6186],[43.0973,-83.6083],[43.0934,-83.6071],[43.0491,-83.6529],[43.1123,-83.6171],[43.0959,-83.6165],[43.1123,-83.6171],[43.1732,-83.7503],[43.1732,-83.7503],[43.178,-83.7522],[43.1732,-83.7503],[43.1775,-83.7594],[43.1732,-83.7503],[43.1647,-83.7322],[43.1184,-83.6186],[43.1163,-83.6171],[43.1184,-83.6186],[43.0934,-83.6071],[43.1732,-83.7503],[43.1649,-83.7317],[43.1732,-83.7503],[43.1184,-83.6186],[43.1732,-83.7503],[43.1184,-83.6186],[43.1653,-83.7318],[43.1653,-83.7318],[43.1769,-83.7657],[43.1653,-83.7318],[43.1653,-83.7318],[43.1714,-83.736],[43.1732,-83.7503],[43.1653,-83.7318],[43.1732,-83.7503],[43.116,-83.618],[43.0042,-83.5932],[43.0072,-83.516],[43.1184,-83.6186],[43.0042,-83.5932],[43.1732,-83.7503],[43.1769,-83.7657],[43.177,-83.7625],[43.1653,-83.7318],[43.1732,-83.7503],[43.1732,-83.7503],[43.1626,-83.7255],[43.1211,-83.6174],[43.1769,-83.7657],[43.0934,-83.6071],[43.1649,-83.7317],[43.1732,-83.7503],[43.0934,-83.6071],[43.1184,-83.6186],[43.1732,-83.7503],[43.1184,-83.6186],[43.1732,-83.7503],[43.1203,-83.6758],[43.1653,-83.7318],[43.1298,-83.6391],[43.18,-83.7337],[43.1647,-83.7322],[42.9746,-83.7708],[42.9754,-83.7726],[43.1647,-83.7322],[43.1732,-83.7503],[43.1184,-83.6186],[43.1732,-83.7503]];
+// Analysis run of 2026-11-11 (April-May 2024, 150%): top 5 days of May by longest gap inside a trip.
+const ANALYSIS = [
+  ['May 1', true, '16h 58m', 'May 1, 23:09', 'May 2, 16:07', 4, 7, 2],
+  ['May 7', true, '16h 34m', 'May 7, 23:34', 'May 8, 16:08', 3, 4, 0],
+  ['May 27', true, '14h 44m', 'May 27, 22:50', 'May 28, 13:35', 2, 8, 2],
+  ['May 24', false, '10h 35m', 'May 24, 23:38', 'May 25, 10:13', 3, 9, 9],
+  ['May 14', false, '5h 25m', 'May 14, 05:02', 'May 14, 10:28', 2, 5, 10]];
+const FLAGGED = [
+  ['May 1, 2024, 23:01', 'May 2, 16:34', '11057 Kasteel Ct, Clio', '7127 N Dort Hwy, Mount Morris', '17h 32m', '9m'],
+  ['May 7, 2024, 23:33', 'May 8, 16:08', '11081 Varna St, Clio', '3133 W Wilson Rd, Clio', '16h 35m', '1m'],
+  ['May 27, 2024, 22:50', 'May 28, 13:42', '11278 N Jennings Rd, Clio', '11375 Colonial Woods Dr, Clio', '14h 52m', '2m']];
+// Report catalogue (docs/design/2026-11-11-reports-and-analysis.md): group, name, description, sections.
+const CATALOGUE = [
+  ['Time', [
+    ['Daily rundown', 'One day in time order: where she woke, each trip, arrival and stay, and where she slept.', ['Narrative of the day', 'Map of the day', 'Visits and trips', 'Hidden stops', 'Second-device signals']],
+    ['Daily book', 'A daily rundown for every day in the range, one section per day with bookmarks.', ['Narrative per day', 'Map per day', 'Visits and trips', 'Hidden stops']],
+    ['Weekly summary', 'One line per day: nights home or away, late nights, new places, longest trip.', ['Week table', 'Compared with her usual week', 'Top places', 'New places']],
+    ['Monthly summary', 'Monthly totals, top places, routine changes, places new and gone that month.', ['Monthly totals', 'Top places', 'Routine changes', 'Places new and gone']],
+    ['Period comparison', 'Two date ranges side by side with the differences highlighted.', ['Measures side by side', 'Places only in one period', 'Charts']]]],
+  ['Place', [
+    ['Place dossier', 'One address: every visit, its weekday and hour pattern, where she came from and went next.', ['Every visit', 'Weekday and hour pattern', 'Before and after', 'Overnights there', 'Map']],
+    ['Proximity report', 'Every recorded point within a distance of an address, grouped by day.', ['Days near the address', 'First and last time each day', 'Visits, points, paths and trips', 'Map']],
+    ['Homes and nights', 'Each home period: nights at home, nights away and where.', ['Home periods', 'Nights at home', 'Nights away and where']]]],
+  ['Behaviour', [
+    ['Overnights and late nights', 'Every night away and every late night, with place, arrival and departure.', ['Nights away', 'Late nights', 'Places by count']],
+    ['Routine', 'Her most regular places and weekly rhythm, and when a routine starts or stops.', ['Regular places', 'Weekly rhythm', 'Starts and stops']],
+    ['Unusual days', 'Days that differ most from her usual pattern for that weekday, ranked.', ['Ranked days', 'Why each day stands out', 'Links to daily rundowns']],
+    ['Trips and routes', 'Most frequent routes, trips at unusual hours, longest trips.', ['Frequent routes', 'Unusual hours', 'Longest trips']],
+    ['Behaviour measures', 'Range of movement, predictability, day types, anchor places and unusual transitions.', ['Radius of gyration', 'Predictability', 'Day types', 'Home and anchor places', 'Unusual transitions']]]],
+  ['Gaps and hidden stops', [
+    ['Gap anchors', 'Each gap in the record with the last place before it and the first place after.', ['Gaps with both anchors', 'Distance between anchors', 'Overnight gaps']],
+    ['Night silences', 'Gaps that begin between 22:00 and 07:00 or cover most of a night.', ['Night gaps', 'Place before and after', 'Home or away']],
+    ['Silences unusual for her', 'Gaps at an hour or weekday when she normally records.', ['Her usual recording pattern', 'Gaps outside it']],
+    ['Could she have got there?', 'For each gap that ends somewhere else: drive time against the length of the gap.', ['Gap and drive time', 'Time left over']],
+    ['Hidden stops', 'Trips and stretches that took longer than expected, with the unrecorded time inside them.', ['Stops inside trips', 'Slow trips', 'Slow steps and legs', 'Map']],
+    ['Second device', 'Signals that two devices recorded to this timeline.', ['Points away from a visit', 'Jumps and flips', 'Twin fixes', 'Days ranked']]]],
+  ['Data quality', [
+    ['Coverage', 'Per day: hours with data, the longest silence, number of GPS points, days with none.', ['Calendar of coverage', 'Empty days', 'Longest silences']],
+    ['Source data quality', 'Google’s own confidence scores for visits, places and activity types.', ['Visit probability', 'Place probability', 'Activity-type probability']],
+    ['Movement plausibility', 'Impossible speeds, teleports, and trips whose distance disagrees with their ends.', ['Impossible speeds', 'Teleports', 'Distance mismatches']],
+    ['Internal consistency', 'Records that contradict each other: visits against places, activities against visits.', ['Visit and place far apart', 'Activity ends against visits', 'Paths against activities']],
+    ['Geocode accuracy', 'How closely Radar and Google agree on each place, for the range.', ['Within variance', 'Disagreements', 'Unanswered']],
+    ['Noise and duplicates', 'GPS drift, exact copies and twin fixes, and how much each changes the totals.', ['Noise by reason', 'Duplicates', 'Twins', 'Effect on totals']]]],
+  ['Court', [
+    ['Exhibit packet', 'One PDF per exhibit set: case caption cover, exhibit index, numbered and stamped exhibits.', ['Cover', 'Exhibit index', 'Exhibits', 'Method and source appendix']],
+    ['Plain-language summary', 'One page per exhibit: what it shows and what it does not.', ['Summary per exhibit', 'Limits beside each claim']],
+    ['Timeline exhibit', 'A chronology of chosen days or events, one page each, with map thumbnails.', ['Chosen days', 'Map thumbnails']],
+    ['Slides', 'The same exhibits as a slide deck.', ['One exhibit per slide']],
+    ['Presentation mode', 'Full screen, large type, one point per screen, stepped with the arrow keys.', ['Day replay', 'Place calendar', 'Charts']]]],
+  ['Data', [
+    ['Full data package', 'Every table for the range with a manifest of counts and checksums, zipped.', ['Visits', 'Activities', 'Paths', 'GPS points', 'Manifest']]]]];
+
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, text) => { const n = document.createElement(tag); Object.assign(n, props); if (text !== undefined) n.textContent = text; return n; };
+const ic = (name, cls = '') => '<svg class="ic ' + cls + '"><use href="#i-' + name + '"/></svg>';
+const pressOne = (group, b) => group.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+const menu = (btn, list) => $(btn).addEventListener('click', () => { $(list).hidden = !$(list).hidden; $(btn).setAttribute('aria-expanded', String(!$(list).hidden)); });
+
+// Timeline strip: 84 months with a brush over the selected range; a label at each January.
+MONTHLY.forEach(v => { const b = el('span', { title: v + ' visits' }); b.style.height = Math.max(v / 350 * 100, v ? 4 : 0) + '%'; $('tl').appendChild(b); });
+[[2018, 4], [2019, 16], [2020, 28], [2021, 40], [2022, 52], [2023, 64], [2024, 76]].forEach(([y, i]) => { const s = el('span', {}, String(y)); s.style.left = (i / 84 * 100) + '%'; $('tly').appendChild(s); });
+const brushTo = (a, b) => { $('brush').style.left = (a / 84 * 100) + '%'; $('brush').style.width = ((b - a + 1) / 84 * 100) + '%'; [...$('tl').children].forEach((n, i) => n.classList.toggle('on', i >= a && i <= b)); };
+
+// Period: Day / Week / Month / 3 months / Year / All set the dates; the change waits for Apply.
+const PERIODS = { 'Day': ['2024-05-01', '2024-05-01', 'May 1, 2024', 80, 80], 'Week': ['2024-04-29', '2024-05-05', 'Apr 29 – May 5, 2024', 79, 80], 'Month': ['2024-05-01', '2024-05-31', 'May 2024', 80, 80],
+  '3 months': ['2024-04-01', '2024-06-30', 'Apr – Jun 2024', 79, 81], 'Year': ['2024-01-01', '2024-08-05', '2024', 76, 83], 'All': ['2017-09-20', '2024-08-05', 'All dates', 0, 83] };
+const dirty = on => { $('apply').disabled = !on; $('apply').classList.toggle('btn--primary', on); $('reset').hidden = !on; };
+const setPeriod = (name, mark) => { const p = PERIODS[name]; $('from').value = p[0]; $('to').value = p[1]; $('periodLabel').textContent = p[2]; brushTo(p[3], p[4]); $('prev').disabled = $('next').disabled = name === 'All'; if (mark) dirty(true); };
+$('period').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { pressOne($('period'), b); setPeriod(b.textContent, true); }));
+setPeriod('Month', false);
+['from', 'to'].forEach(id => $(id).addEventListener('change', () => { pressOne($('period'), null); $('periodLabel').textContent = 'Custom range'; dirty(true); }));
+document.querySelectorAll('.dirty').forEach(n => n.addEventListener(n.tagName === 'BUTTON' ? 'click' : 'change', () => dirty(true)));
+$('apply').addEventListener('click', () => dirty(false));
+$('reset').addEventListener('click', () => { pressOne($('period'), $('period').children[2]); setPeriod('Month', false); dirty(false); });
+$('filtersBtn').addEventListener('click', () => { $('filters').hidden = !$('filters').hidden; $('filtersBtn').setAttribute('aria-expanded', String(!$('filters').hidden)); });
+menu('whoBtn', 'whoMenu');
+
+// Charts: bars are clickable (pick a day, then set it as the range or show it on the map); each chart has a table view.
+const barChart = (id, xid, pid, data, max, unit) => {
+  data.forEach((v, i) => { const b = el('span', { title: 'May ' + (i + 1) + ': ' + v + ' ' + unit }); b.style.height = (v / max * 100) + '%';
+    b.addEventListener('click', () => { [...$(id).children].forEach(x => x.classList.toggle('picked', x === b));
+      $(pid).replaceChildren(el('span', {}, 'May ' + (i + 1) + ', 2024 · ' + v + ' ' + unit), el('button', { className: 'btn' }, 'Set as date range'), el('button', { className: 'btn' }, 'Show on map')); });
+    $(id).appendChild(b); });
+  for (let d = 1; d <= 31; d++) $(xid).appendChild(el('span', {}, [1, 8, 15, 22, 29].includes(d) ? 'May ' + d : ''));
+  const card = $(id).closest('.chart'), box = card.querySelector('.datatable'), t = el('table'), tb = el('tbody');
+  data.forEach((v, i) => { const tr = el('tr'); tr.append(el('td', { className: 'lead' }, 'May ' + (i + 1)), el('td', { className: 'num' }, String(v))); tb.appendChild(tr); }); t.appendChild(tb); box.appendChild(t);
+  card.querySelector('.tbl').addEventListener('click', e => { const on = box.hidden; box.hidden = !on; card.querySelector('.plot').hidden = on; e.currentTarget.setAttribute('aria-pressed', String(on)); });
+};
+barChart('cVisits', 'xVisits', 'pVisits', DAY_VISITS, 14, 'visits'); barChart('cHours', 'xHours', 'pHours', DAY_HOURS, 56, 'hours');
+HEAT.forEach((row, r) => { $('heat').appendChild(el('b', {}, BANDS[r])); row.forEach((v, d) => { const c = el('i', { title: 'May ' + (d + 1) + ', ' + BANDS[r] + ': ' + v + (v === 1 ? ' visit' : ' visits') }); if (v === 0) c.className = 'z'; else c.style.opacity = String(Math.min(1, .25 + v / 6 * .75)); $('heat').appendChild(c); }); });
+$('xHeat').appendChild(el('b')); for (let d = 1; d <= 31; d++) $('xHeat').appendChild(el('b', { style: 'text-align:center' }, [1, 8, 15, 22, 29].includes(d) ? String(d) : ''));
+menu('addChartBtn', 'addChartMenu');
+
+// Tables
+const cell = (cls, text) => el('td', { className: cls }, text);
+const goCell = () => { const td = el('td', { className: 'go' }); td.innerHTML = ic('right'); return td; };
+ROWS.forEach(r => { const tr = el('tr'); tr.append(cell('lead', 'May 1'), cell('', r[0]), cell('', r[1]), cell('num', r[2]), cell(r[3] ? '' : 'zero', r[3] || 'None'), cell('', r[4])); const c = cell('', r[5] + ', ' + r[6]); c.classList.add('mono'); tr.append(c, goCell()); $('rowsTable').appendChild(tr); });
+const flagged = text => { const td = el('td', { className: 'lead' }); td.innerHTML = ic('flag', 'flag'); td.appendChild(document.createTextNode(text)); return td; };
+ANALYSIS.forEach(a => { const tr = el('tr'); tr.appendChild(a[1] ? flagged(a[0]) : cell('lead', a[0])); tr.append(cell('num strong', a[2]), cell('', a[3]), cell('', a[4]));
+  [a[5], a[6], a[7]].forEach(v => tr.appendChild(cell('num' + (v === 0 ? ' zero' : ''), String(v)))); tr.appendChild(goCell()); $('rowsAnalysis').appendChild(tr); });
+FLAGGED.forEach(f => { const tr = el('tr'); tr.append(flagged(f[0]), cell('', f[1]), cell('', f[2]), cell('', f[3]), cell('num strong', f[4]), cell('num', f[5]), cell('', 'Real trip. Stops not recorded as visits.'), goCell()); $('rowsReview').appendChild(tr); });
+
+// Views: each has an Export; the note names the exception when a view does not follow the filters.
+const VIEW = { map: ['', ['Report (PDF)', 'Image (PNG)', 'GeoJSON', 'KML', 'GPX']], tables: ['', ['Report (PDF)', 'CSV', 'Excel']], charts: ['', ['Report (PDF)', 'Images (PNG)', 'CSV']],
+  analysis: ['Filters not applied', ['Report (PDF)', 'CSV', 'JSON']], review: ['All dates', ['Report (PDF)', 'CSV']], reports: null };
+const setView = v => {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  document.querySelectorAll('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== v; });
+  $('tabMeta').hidden = VIEW[v] === null; $('exportMenu').hidden = true;
+  if (VIEW[v]) { $('viewNote').textContent = VIEW[v][0]; $('exportMenu').replaceChildren(...VIEW[v][1].map(t => el('button', { role: 'menuitem' }, t))); }
+  if (v === 'map' && map) map.resize();
+};
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+$('whichTable').addEventListener('change', e => { $('viewNote').textContent = e.target.value === 'All visited locations' ? 'All dates' : ''; });
+menu('exportBtn', 'exportMenu');
+document.querySelectorAll('.seg').forEach(g => { if (g.id !== 'period') g.querySelectorAll('button').forEach(b => b.addEventListener('click', () => pressOne(g, b))); });
+
+// Map: opens on Genesee County with the home bases pinned; other layers load on Draw map.
+const BOX = { la0: 42.63, la1: 43.21, lo0: -83.92, lo1: -83.38 };
+const place = (node, lat, lng) => { node.style.left = ((lng - BOX.lo0) / (BOX.lo1 - BOX.lo0) * 100) + '%'; node.style.top = ((BOX.la1 - lat) / (BOX.la1 - BOX.la0) * 100) + '%'; };
+const homePin = h => { const e = el('div', { className: 'home-pin', title: h[0] + ' · ' + h[3] }); e.innerHTML = ic('home'); return e; };
+HOMES.forEach(h => { const e = homePin(h); place(e, h[1], h[2]); $('fbHomes').appendChild(e); });
+PTS.forEach(p => { const d = el('i', { className: 'pt' }); place(d, p[0], p[1]); $('fbVisits').appendChild(d); });
+let map = null, mapReady = false; const homeMarkers = [];
+try {
+  if (window.maplibregl) {
+    map = new maplibregl.Map({ container: 'mapgl', center: [-83.685, 43.105], zoom: 10.2, attributionControl: { compact: true },
+      style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json' }); // the live page's Dark basemap
+    HOMES.forEach(h => homeMarkers.push(new maplibregl.Marker({ element: homePin(h) }).setLngLat([h[2], h[1]]).addTo(map)));
+    map.on('load', () => { mapReady = true; });
+    $('fallback').hidden = true;
+  }
+} catch (err) { map = null; $('fallback').hidden = false; }
+const showVisits = on => {
+  $('fbVisits').hidden = !on;
+  if (!map) return;
+  const run = () => {
+    if (!map.getSource('visits')) {
+      map.addSource('visits', { type: 'geojson', data: { type: 'FeatureCollection', features: PTS.map(p => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p[1], p[0]] } })) } });
+      map.addLayer({ id: 'visits', type: 'circle', source: 'visits', paint: { 'circle-radius': 5, 'circle-color': '#5AA8F7', 'circle-opacity': 0.8, 'circle-stroke-width': 2, 'circle-stroke-color': '#0f1317' } });
+    }
+    map.setLayoutProperty('visits', 'visibility', on ? 'visible' : 'none');
+    if (on) map.fitBounds([[-83.90, 42.65], [-83.40, 43.19]], { padding: { top: 40, bottom: 70, left: 250, right: 40 } });
+  };
+  if (mapReady) run(); else map.once('load', run);
+};
+$('homesOn').addEventListener('change', e => { $('fbHomes').hidden = !e.target.checked; homeMarkers.forEach(m => { m.getElement().style.display = e.target.checked ? '' : 'none'; }); });
+
+// Records beside the map: home bases first; after Draw map, the records in range with details inline.
+const sideHomes = () => {
+  $('sideHead').replaceChildren(el('h2', {}, 'Home bases'));
+  $('sideList').replaceChildren(...HOMES.map(h => { const b = el('button', { className: 'rec' }); b.style.gridTemplateColumns = '26px minmax(0, 1fr)';
+    const pin = el('span', { className: 'home-pin' }); pin.style.cssText = 'width:22px;height:22px;box-shadow:none'; pin.innerHTML = ic('home');
+    b.append(pin, el('span', { className: 'n' }, h[0]), el('span', { className: 's' }, h[3])); return b; }));
+};
+const sideRecords = () => {
+  const seg = el('div', { className: 'seg' }); ['Visits', 'Activities', 'Paths', 'Points', 'All'].forEach((t, i) => { const b = el('button', {}, t); b.setAttribute('aria-pressed', String(i === 0)); b.addEventListener('click', () => pressOne(seg, b)); seg.appendChild(b); });
+  const head = el('div', { className: 'row' }); head.append(el('h2', {}, 'Records'), el('span', { className: 'grow' }), el('span', { className: 'muted small' }, '1 – 14 of 213'));
+  $('sideHead').replaceChildren(head, seg);
+  const list = [el('div', { className: 'day' }, 'Wednesday, May 1, 2024 · 14 visits')];
+  ROWS.forEach((r, i) => {
+    const b = el('button', { className: 'rec' }); b.setAttribute('aria-expanded', String(i === 0));
+    b.append(el('span', { className: 't' }, r[0] + ' – ' + r[1]), el('span', { className: 'n' }, r[3] || r[4].split(',')[0]), el('span', { className: 'd' }, r[2]), el('span', { className: 's' }, r[3] ? r[4] : r[4].split(', ').slice(1).join(', ')));
+    const d = el('dl', { className: 'detail', hidden: i !== 0 }), coords = r[5] + ', ' + r[6];
+    const add = (k, node) => { const dd = el('dd'); dd.append(node); d.append(el('dt', {}, k), dd); };
+    add('Address', r[4]); add('Place', r[3] || 'None');
+    const c = el('span', { className: 'row' }); const copy = el('button', { className: 'btn btn--icon', title: 'Copy coordinates' }); copy.innerHTML = ic('copy'); copy.style.cssText = 'height:24px;width:24px';
+    copy.addEventListener('click', ev => { ev.stopPropagation(); if (navigator.clipboard) navigator.clipboard.writeText(coords).catch(() => {}); });
+    c.append(el('span', { className: 'mono' }, coords), copy); add('Coordinates', c);
+    const links = el('span', { className: 'row' }); links.append(el('a', { href: 'https://www.google.com/maps/search/?api=1&query=' + r[5] + ',' + r[6], target: '_blank', rel: 'noopener' }, 'Google Maps'), el('a', { href: '#' }, 'Open day')); add('Open', links);
+    b.addEventListener('click', () => { const open = d.hidden; $('sideList').querySelectorAll('.detail').forEach(x => { x.hidden = true; }); $('sideList').querySelectorAll('.rec').forEach(x => x.setAttribute('aria-expanded', 'false')); d.hidden = !open; b.setAttribute('aria-expanded', String(open)); });
+    list.push(b, d);
+  });
+  $('sideList').replaceChildren(...list);
+};
+sideHomes();
+const drawBtn = on => { $('draw').disabled = !on; $('draw').classList.toggle('btn--primary', on); };
+document.querySelectorAll('.layer').forEach(c => c.addEventListener('change', () => drawBtn(true)));
+$('draw').addEventListener('click', () => { // this mockup holds real data for the Visits layer only
+  const on = document.querySelector('.layer[data-layer=visits]').checked;
+  showVisits(on); $('mapCount').hidden = !on; $('replay').hidden = !on; if (on) sideRecords(); else sideHomes(); drawBtn(false); });
+
+// Reports: catalogue on the left, options on the right, a switch for court presentation.
+const pick = (name, desc, sections, btn) => { document.querySelectorAll('.rtype').forEach(x => x.setAttribute('aria-pressed', String(x === btn))); $('rTitle').textContent = name; $('rDesc').textContent = desc;
+  $('rSections').replaceChildren(...sections.map(s => { const l = el('label', { className: 'check' }); const i = el('input', { type: 'checkbox', checked: true }); l.append(i, document.createTextNode(s)); return l; })); };
+CATALOGUE.forEach(([group, items]) => { $('rlist').appendChild(el('h3', {}, group)); items.forEach(([name, desc, sections]) => { const b = el('button', { className: 'rtype' }, name); b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => pick(name, desc, sections, b)); $('rlist').appendChild(b); }); });
+$('rlist').querySelector('.rtype').click();
+$('court').addEventListener('click', () => { const on = $('court').getAttribute('aria-checked') !== 'true'; $('court').setAttribute('aria-checked', String(on)); $('courtBox').hidden = !on; $('pageLabel').selectedIndex = on ? 1 : 0; });
+setView('map');
 </script>
 </body>
 </html>
