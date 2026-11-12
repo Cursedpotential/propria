@@ -4,12 +4,15 @@
  * a check of the one Unity containers volume, and the container's `.propria/` folder in B2. It adopts no files and moves nothing; a
  * failed step undoes the row and names the step. Packages (made from files picked in the data above) are a later step.
  * Byline: Claude Code · Sonnet · 2026-11-09 (chunk C1).
+ * The Proposals link under the form (agents propose containers; Matt approves them on /proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Inbox, Plus } from "lucide-react";
+import { AppLink } from "@/lib/router-compat";
 import { STUDIO_KEY } from "@/lib/studio-client";
-import { membershipApi } from "@/lib/studio-membership-client";
+import { membershipApi, proposalApi } from "@/lib/studio-membership-client";
+import { waitingCount } from "@/lib/studio-proposals";
 import { SummaryState } from "./workspace-summary";
 
 /** Name-and-create form for one empty container. */
@@ -30,5 +33,13 @@ export function CreateContainer() {
     </form>
     {create.isError && <SummaryState title="Container not created" error>{create.error instanceof Error ? create.error.message : "Container Studio did not create it."}</SummaryState>}
     {created && !create.isPending && <p className="pw-summary-description" role="status">Created “{created}”. Open it from the list to make it the Workspace's subject.</p>}
+    <ProposalsLink />
   </div>;
+}
+
+/** Link to the Proposals screen with how many proposals wait on Matt; agents propose containers and adoptions there. Read-only. */
+function ProposalsLink() {
+  const proposals = useQuery({ queryKey: ["studio", "proposals", "all"], queryFn: ({ signal }) => proposalApi.all(signal), retry: false, staleTime: 10_000 });
+  const waiting = proposals.data ? waitingCount(proposals.data) : null;
+  return <AppLink className="pw-container-more" href="/proposals"><Inbox size={14} aria-hidden="true" /> {waiting === null ? "Proposals" : waiting ? `Proposals: ${waiting} waiting for you` : "Proposals: nothing waiting"}</AppLink>;
 }

@@ -4,7 +4,8 @@
 // Byline: Claude Code · Opus 5.5 · 2026-10-01 (Case: people and identifiers over registry, step 6)
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-02 (Conversations: Extract and Send to Surreal on the desktop)
 // Byline: Codex · GPT-6 · 2026-10-06 — the ratified Sources → Activity → Read workflow.
-import { Activity, BookOpen, FolderTree, Home, Search, Users } from "lucide-react";
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (Proposals: Matt approves what agents propose in Container Studio).
+import { Activity, BookOpen, FolderTree, Home, Inbox, Search, Users } from "lucide-react";
 import type { WorkbenchNavigationItem } from "@/platform-ui/navigation";
 
 export const primaryNavigationItems = [
@@ -27,6 +28,13 @@ export const primaryNavigationItems = [
     pageTitle: "Sources",
     href: "/sources",
     icon: FolderTree,
+    surface: "primary",
+  },
+  {
+    title: "Proposals",
+    pageTitle: "Proposals",
+    href: "/proposals",
+    icon: Inbox,
     surface: "primary",
   },
   {

@@ -1,0 +1,154 @@
+/** Proposals: where Matt reviews what agents asked Container Studio to do, and approves or rejects it.
+ * Routes: `/proposals` (the list, waiting first) and `/proposals/<id>` (one proposal, resolved from its target).
+ * Inputs: the Studio proposal and read routes under `/api/studio/api` (same origin, Matt's sign-in).
+ * Effects: reads only, until Matt taps Approve or Reject and confirms; those call `POST /proposals/{id}/approve|reject`,
+ * which the server allows for Matt alone (403 for anyone else, agents included).
+ * Byline: Claude Code · Opus 5.5 · 2026-11-12 (owner 2026-11-11 23:31: agents propose, Matt approves).
+ */
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { AppLink, useCurrentPath } from "@/lib/router-compat";
+import { queryClient } from "@/lib/query-client";
+import {
+  proposalApi,
+  type StudioProposal,
+} from "@/lib/studio-membership-client";
+import { KIND_LABELS, STATE_LABELS, proposalHref, proposalIdFromPath, proposalSummary, proposerLabel, sortProposals, waitingCount, PROPOSALS_KEY, formatWhen } from "@/lib/studio-proposals";
+import { ProposalDetail } from "./proposal-detail";
+import { ReadError, StatePill } from "./proposal-parts";
+import "@/app/unit-workspace/workspace.css";
+import "./proposals.css";
+
+export default function ProposalsPage() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ProposalsScreen />
+    </QueryClientProvider>
+  );
+}
+
+function ProposalsScreen() {
+  const id = proposalIdFromPath(useCurrentPath());
+  return (
+    <div className="pp-shell propria-workspace-v1">
+      <header className="pp-topbar">
+        <AppLink
+          href="/workspace"
+          className="pp-brand"
+          aria-label="Back to the Workspace"
+        >
+          <img
+            src="/brand/approved-workspace.png"
+            width={24}
+            height={26}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+          />
+          <span>PROPRIA</span>
+        </AppLink>
+        <nav className="pp-crumbs" aria-label="Breadcrumb">
+          <AppLink href="/proposals" aria-current={id ? undefined : "page"}>
+            Proposals
+          </AppLink>
+          {id && (
+            <>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page" className="pp-crumb-id" title={id}>
+                {id}
+              </span>
+            </>
+          )}
+        </nav>
+      </header>
+      <main className="pp-main">
+        {id ? (
+          <>
+            <AppLink href="/proposals" className="pp-back">
+              <ChevronLeft size={18} aria-hidden="true" />
+              All proposals
+            </AppLink>
+            <ProposalDetail id={id} />
+          </>
+        ) : (
+          <ProposalList />
+        )}
+      </main>
+    </div>
+  );
+}
+
+function ProposalList() {
+  const proposals = useQuery({
+    queryKey: [...PROPOSALS_KEY, "all"],
+    queryFn: ({ signal }) => proposalApi.all(signal),
+    retry: false,
+    staleTime: 10_000,
+  });
+  const rows = proposals.data ? sortProposals(proposals.data) : [];
+  const waiting = proposals.data ? waitingCount(proposals.data) : 0;
+  return (
+    <>
+      <div className="pp-heading">
+        <h1>
+          <Inbox size={22} aria-hidden="true" />
+          Proposals
+        </h1>
+        <p>
+          Agents propose; nothing they propose happens until you approve it.
+          Open one to see exactly what it would do.
+        </p>
+      </div>
+      {proposals.isPending && (
+        <p className="pp-note" role="status">
+          Reading proposals…
+        </p>
+      )}
+      {proposals.isError && (
+        <ReadError what="the proposal list" error={proposals.error} />
+      )}
+      {proposals.data && (
+        <p className="pp-note" role="status">
+          {waiting ? `${waiting} waiting for you` : "Nothing waiting for you"} ·{" "}
+          {rows.length} in all
+        </p>
+      )}
+      {proposals.data && rows.length === 0 && (
+        <p className="pp-empty">No proposals yet.</p>
+      )}
+      <ul className="pp-list">
+        {rows.map((proposal) => (
+          <li key={proposal.proposal_id}>
+            <ProposalRow proposal={proposal} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ProposalRow({ proposal }: { proposal: StudioProposal }) {
+  return (
+    <AppLink
+      href={proposalHref(proposal.proposal_id)}
+      className={
+        "pp-row" + (proposal.state === "pending" ? " pp-row--waiting" : "")
+      }
+    >
+      <span className="pp-row-top">
+        <span className="pw-pill pw-pill--neutral">
+          {KIND_LABELS[proposal.kind] ?? proposal.kind}
+        </span>
+        <StatePill state={proposal.state} />
+      </span>
+      <span className="pp-row-summary">{proposalSummary(proposal)}</span>
+      <span className="pp-row-meta">
+        {proposerLabel(proposal.proposed_by)} · {formatWhen(proposal.proposed_at)}
+      </span>
+      <span className="pp-row-go" aria-hidden="true">
+        <ChevronRight size={20} />
+      </span>
+      <span className="sr-only">{STATE_LABELS[proposal.state]}</span>
+    </AppLink>
+  );
+}

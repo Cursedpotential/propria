@@ -1,6 +1,7 @@
 /** Revisioned Studio membership commands and complete saved-selection reads.
  * Inputs are server-owned proposal/observation IDs and caller-owned request keys. Reads and explicit metadata
  * writes use the existing same-origin Studio mount; nothing here dispatches processing or moves source bytes.
+ * Agent proposals and Matt's approve/reject (`proposalApi`, the reads it resolves targets with): Claude Code · Opus 5.5 · 2026-11-12.
  */
 import { STUDIO_API_BASE, StudioApiError, type StudioPackage } from "./studio-client";
 
@@ -313,4 +314,109 @@ export const membershipApi = {
   reassign: (id: string, body: MembershipReassignCommand, signal?: AbortSignal) => request<MembershipWriteResult>(`/packages/${pathId(id)}/reassign`, body, signal),
   /** Read one frozen revision's complete manifest; does not dispatch processing or placement. */
   bundle: (id: string, revision: number, signal?: AbortSignal) => request<MembershipBundle>(`/containers/${pathId(id)}/membership/${revision}/bundle`, undefined, signal),
+};
+
+/** What an agent (or Matt) asked Container Studio to do; it runs only when Matt approves it (`cs_proposal`). */
+export type StudioProposalKind = "create_container" | "adopt_packages" | "edit_membership" | "reassign_package";
+export type StudioProposalState = "pending" | "approved" | "rejected" | "failed";
+export interface StudioProposal {
+  proposal_id: string;
+  kind: StudioProposalKind;
+  /** Container ID (adopt, edit), package ID (reassign), or empty (create). */
+  target: string;
+  /** The body the direct route would take, with its `request_key`. */
+  request: Record<string, unknown>;
+  fingerprint: string;
+  proposed_by: string;
+  proposed_at: string;
+  state: StudioProposalState;
+  decided_by?: string | null;
+  decided_at?: string | null;
+  approved_by?: string | null;
+  result?: Record<string, unknown> | null;
+  error?: Record<string, unknown> | null;
+}
+export interface StudioProposalPage { proposals: StudioProposal[]; next_cursor: string | null }
+/** Approve's answer: the command's own result (the created container or the committed revision) plus the decided proposal. */
+export interface StudioProposalApproval {
+  proposal: StudioProposal;
+  container_id?: string;
+  membership_revision?: number;
+  membership_revision_id?: string;
+  receipt_id?: string;
+  [key: string]: unknown;
+}
+/** A member file or record range of a package (`/candidates/...` and `/documents/...` reads). */
+export interface StudioDocumentMember { uri: string; role: string; path: string; record_pointer?: string | null }
+/** A detector's suggested package (`GET /candidates/candidate_packages/{id}`). */
+export interface StudioCandidatePackage {
+  candidate_package_id: string;
+  candidate_container_id: string | null;
+  kind: string | null;
+  group_key: string | null;
+  title: string | null;
+  platform: string | null;
+  format: string | null;
+  context_only: boolean;
+  record_pointer: string | null;
+  source_uri: string | null;
+  members_total: number;
+  tags: string[];
+  adopted_into: string | null;
+  identity: Record<string, unknown>;
+  stats: Record<string, unknown>;
+  members: StudioDocumentMember[];
+  members_truncated: boolean;
+}
+/** A package Matt adopted (`GET /documents/packages/{id}`). */
+export interface StudioAdoptedPackage extends Omit<StudioCandidatePackage, "candidate_package_id" | "adopted_into"> {
+  package_id: string;
+  container_id: string;
+}
+/** A container Matt created (`GET /documents/containers/{id}`), packages cut to what was asked for. */
+export interface StudioCreatedContainer {
+  container: { container_id: string; label: string; membership_revision: number | null; package_count: number; tags: string[] };
+  packages_truncated: boolean;
+}
+
+/** Proposal review: list, read, and Matt's approve/reject; plus the reads that show what a proposal would touch.
+ * Approve and reject require Matt's identity on the server (403 for anyone else, agents included); nothing here
+ * approves on its own, and a failed approve leaves the proposal `failed` for another try.
+ */
+export const proposalApi = {
+  /** One page of proposals, ordered by ID; optionally one state. */
+  page: (options: { state?: StudioProposalState; after?: string; limit?: number } = {}, signal?: AbortSignal) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(options)) if (value !== undefined && value !== "") params.set(key, String(value));
+    return request<StudioProposalPage>(`/proposals${params.size ? `?${params}` : ""}`, undefined, signal);
+  },
+  /** Every proposal, following cursors; stops on a repeated cursor instead of looping. */
+  all: async (signal?: AbortSignal): Promise<StudioProposal[]> => {
+    const items: StudioProposal[] = [], seen = new Set<string>();
+    let after: string | null = "";
+    while (after !== null) {
+      const page: StudioProposalPage = await proposalApi.page({ after, limit: 500 }, signal);
+      if (!Array.isArray(page.proposals)) throw invalid("Proposal list did not return proposals.");
+      items.push(...page.proposals);
+      after = page.next_cursor;
+      if (after !== null && (!after || seen.has(after))) throw invalid("Proposal paging cursor repeated; the list is incomplete.");
+      if (after !== null) seen.add(after);
+    }
+    return items;
+  },
+  /** One proposal with the command it would run. */
+  get: (id: string, signal?: AbortSignal) => request<StudioProposal>(`/proposals/${pathId(id)}`, undefined, signal),
+  /** Matt approves: the command runs as his direct route would. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts). */
+  approve: (id: string) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, {}),
+  /** Matt rejects: nothing the proposal named is written. */
+  reject: (id: string) => request<StudioProposal>(`/proposals/${pathId(id)}/reject`, {}),
+  /** A detector's suggested package with up to `memberLimit` members. */
+  candidatePackage: (id: string, memberLimit = 50, signal?: AbortSignal) =>
+    request<StudioCandidatePackage>(`/candidates/candidate_packages/${pathId(id)}?member_limit=${memberLimit}`, undefined, signal),
+  /** A package Matt adopted, with up to `memberLimit` members. */
+  adoptedPackage: (id: string, memberLimit = 50, signal?: AbortSignal) =>
+    request<StudioAdoptedPackage>(`/documents/packages/${pathId(id)}?member_limit=${memberLimit}`, undefined, signal),
+  /** A container Matt created: label and head revision (one package row at most). */
+  container: (id: string, signal?: AbortSignal) =>
+    request<StudioCreatedContainer>(`/documents/containers/${pathId(id)}?package_limit=1`, undefined, signal),
 };

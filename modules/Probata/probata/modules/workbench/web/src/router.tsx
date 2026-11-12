@@ -2,6 +2,7 @@
 // Byline: Claude Code · Sonnet · 2026-10-02 (desktop and /m mobile shells as sibling layouts)
 // Byline: Claude Code · Sonnet 5.5 · 2026-10-02 (desktop /conversations route)
 // Byline: Claude Code · Fable 5.2 · 2026-11-10 (/workspace validates the Geo Data view keys in its search)
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (/proposals and /proposals/$proposalId: Matt approves agents' Studio proposals)
 import {
   createRootRoute,
   createRoute,
@@ -123,7 +124,11 @@ const unitWorkspaceRoute = createRoute({
   validateSearch: parseGeoSearch,
   component: lazyRouteComponent(() => import("@/app/unit-workspace/page")),
 });
-const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute]);
+// Proposals review (list and one proposal), full-screen like /workspace so it works on a phone without the desktop chrome.
+const proposalsPage = lazyRouteComponent(() => import("@/app/proposals/page"));
+const proposalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals", component: proposalsPage });
+const proposalRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals/$proposalId", component: proposalsPage });
+const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute]);
 
 export const router = createRouter({
   routeTree,

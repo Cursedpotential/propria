@@ -2,10 +2,11 @@
  * Inputs: exact source pins and workspace navigation. Output: the approved domain overview.
  * Effects: authorized reads and navigation; mutations remain in existing expanded working modules.
  * Container binding (`container=<id>`, Container Studio listing → packages → files): Claude Code · Opus 5.5 · 2026-11-09.
+ * Proposals link in the navigation (Matt approves agents' Studio proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
 import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Activity, Box, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Download, FileText, FolderOpen, GitBranch, HelpCircle, Home, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
+import { Activity, Box, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Download, FileText, FolderOpen, GitBranch, HelpCircle, Home, Inbox, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -175,6 +176,7 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
         return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.compact ?? section.title}</span></button>;
       })}
       <button type="button" disabled title="First-class Search is not connected yet. Use Sources for catalog search."><Search size={20} /><span>Search</span></button>
+      <AppLink href="/proposals" title="Review and approve what agents propose"><Inbox size={20} /><span>Proposals</span></AppLink>
       <div className="pw-sidebar-bottom">
         <AppLink href="/tools"><Settings2 size={20} /><span>Settings</span></AppLink>
         <button type="button" disabled title="Help is not connected yet."><HelpCircle size={20} /><span>Help</span></button>

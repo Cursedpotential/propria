@@ -1,0 +1,286 @@
+// Proposals review screen: the pure reading of proposals (summary, order, error wording) and its routes.
+// Pure-function and source checks only; they prove no live behaviour. The live list and detail are checked on the deployed Workbench.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+
+function load(relative) {
+  const source = readFileSync(new URL(relative, import.meta.url), "utf8");
+  const code = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const module = { exports: {} };
+  runInNewContext(code, {
+    module,
+    exports: module.exports,
+    require: (id) => {
+      throw new Error(`Unexpected runtime dependency: ${id}`);
+    },
+    Date,
+    Number,
+  });
+  return module.exports;
+}
+const p = load("../src/lib/studio-proposals.ts");
+
+// The shape of the real pending proposal on 2026-11-12 (create container "chatgpt", proposed by an agent).
+const created = {
+  proposal_id: "prop_9ac67e6e206dad5b2c1648b80a7ccb2b",
+  kind: "create_container",
+  target: "",
+  state: "pending",
+  fingerprint:
+    "c501adbaa4b68aacd6c8059864749a6d6bbde0962c8c4c26c267eb656f0113a6",
+  proposed_by: "keycloak-sa:052b7b25-85e4-4112-a247-0302a3160c93",
+  proposed_at: "2026-11-12T22:27:25.604468+00:00",
+  request: {
+    basis_enumeration_id: null,
+    label: "chatgpt",
+    request_key: "propose-container-chatgpt-20261112",
+  },
+};
+const adopt = {
+  ...created,
+  proposal_id: "prop_b",
+  kind: "adopt_packages",
+  target: "ctr_1",
+  state: "approved",
+  proposed_at: "2026-11-12T23:00:00Z",
+  request: {
+    request_key: "k",
+    expected_membership_revision: 1,
+    packages: [
+      { proposal_id: "pkg_1", proposal_revision: "f1" },
+      { proposal_id: "pkg_2", proposal_revision: "f2" },
+    ],
+    member_decisions: [{ entry_id: "e1", decision: "exclude" }],
+    edits: [],
+  },
+};
+const failed = {
+  ...created,
+  proposal_id: "prop_c",
+  state: "failed",
+  proposed_at: "2026-11-11T00:00:00Z",
+};
+const rejected = {
+  ...created,
+  proposal_id: "prop_d",
+  state: "rejected",
+  proposed_at: "2026-11-13T00:00:00Z",
+};
+const newerPending = {
+  ...created,
+  proposal_id: "prop_e",
+  proposed_at: "2026-11-12T23:59:00Z",
+};
+
+test("pending first (newest first), then failed, approved, rejected; input untouched", () => {
+  const input = [rejected, adopt, failed, created, newerPending];
+  assert.deepEqual(
+    [...p.sortProposals(input).map((x) => x.proposal_id)],
+    ["prop_e", created.proposal_id, "prop_c", "prop_b", "prop_d"],
+  );
+  assert.equal(input[0], rejected);
+  assert.equal(p.waitingCount(input), 3);
+});
+
+test("each kind reads in plain words from its own request", () => {
+  assert.match(
+    p.proposalSummary(created),
+    /Create a new, empty container named “chatgpt”\. No files are adopted or moved\./,
+  );
+  assert.match(
+    p.proposalSummary(adopt),
+    /Adopt 2 packages into container ctr_1, with 1 file decision\./,
+  );
+  assert.match(
+    p.proposalSummary({
+      ...created,
+      kind: "edit_membership",
+      target: "ctr_2",
+      request: {
+        edits: [{ operation: "remove_package", package_id: "pkg_9" }],
+      },
+    }),
+    /container ctr_2 holds: 1 layout edit/,
+  );
+  assert.match(
+    p.proposalSummary({
+      ...created,
+      kind: "reassign_package",
+      target: "pkg_3",
+      request: {
+        source_container_id: "ctr_a",
+        target_container_id: "ctr_b",
+        reason: "wrong case",
+      },
+    }),
+    /Move package pkg_3 from container ctr_a to container ctr_b \(“wrong case”\)/,
+  );
+  assert.equal(
+    p.editText({
+      operation: "set_relative_path",
+      association_id: "a1",
+      path: null,
+    }),
+    "Clear the folder path of association a1",
+  );
+  assert.equal(
+    p.editText({
+      operation: "create_package",
+      label: "Texts",
+      member_entry_ids: ["x", "y"],
+    }),
+    "Make a new package “Texts” from 2 listed files",
+  );
+  assert.equal(
+    p.decisionText({ association_id: "a2", decision: "include" }),
+    "Include association a2",
+  );
+});
+
+test("an agent's service account is named as an agent", () => {
+  assert.equal(p.proposerLabel(created.proposed_by), "Agent (service account)");
+  assert.equal(
+    p.proposerLabel("keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620"),
+    "Keycloak sign-in",
+  );
+});
+
+test("refusals are worded by code first: 403 is Matt-only, proposal_decided is already decided, other 409s are conflicts", () => {
+  assert.match(
+    p.proposalErrorText({
+      status: 403,
+      code: "http_error",
+      message: "Only Matt creates containers…",
+    }),
+    /^Only Matt can approve or reject/,
+  );
+  assert.match(
+    p.proposalErrorText({
+      status: 409,
+      code: "proposal_decided",
+      message: "This proposal is already approved",
+    }),
+    /^Already decided: This proposal is already approved/,
+  );
+  assert.match(
+    p.proposalErrorText({
+      status: 409,
+      code: "membership_revision_conflict",
+      message: "Head moved",
+    }),
+    /changed since it was proposed: Head moved\. The proposal is marked failed/,
+  );
+  assert.match(
+    p.proposalErrorText({
+      status: 502,
+      code: "create_step_failed",
+      message: "B2 down",
+      details: { step: "b2_home", rolled_back: ["container_row"] },
+    }),
+    /“b2_home” step failed: B2 down\. Undone: container_row\./,
+  );
+  assert.equal(
+    p.proposalErrorText({
+      status: 404,
+      code: "http_error",
+      message: "Unknown proposal",
+    }),
+    "This proposal no longer exists.",
+  );
+});
+
+test("message counts use the detector's own stat and say what they count", () => {
+  assert.deepEqual(
+    { ...p.messageCount({ message_count: 84 }) },
+    { label: "Messages", value: 84 },
+  );
+  assert.deepEqual(
+    { ...p.messageCount({ mapping_nodes: 12, record_index: 3 }) },
+    { label: "Message nodes", value: 12 },
+  );
+  assert.equal(p.messageCount({ record_index: 3 }), null);
+  assert.equal(p.messageCount(undefined), null);
+});
+
+test("the proposal URL round-trips, and approval results are spelled out", () => {
+  assert.equal(
+    p.proposalHref(created.proposal_id),
+    "/proposals/prop_9ac67e6e206dad5b2c1648b80a7ccb2b",
+  );
+  assert.equal(
+    p.proposalIdFromPath("/proposals/prop_9ac67e6e206dad5b2c1648b80a7ccb2b"),
+    created.proposal_id,
+  );
+  assert.equal(p.proposalIdFromPath("/proposals"), "");
+  assert.equal(p.proposalIdFromPath("/proposals/a/b"), "");
+  assert.equal(
+    p.approvalResultText({ container_id: "ctr_9", membership_revision: 1 }),
+    "container ctr_9, membership revision 1",
+  );
+  assert.equal(
+    p.readErrorText({ status: 503, message: "documents_unavailable" }),
+    "Container Studio returned 503: documents_unavailable",
+  );
+});
+
+test("routes, navigation and the Sources card reach the screen; only the decision panel writes", () => {
+  const router = readFileSync(
+    new URL("../src/router.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(router, /path: "proposals", component: proposalsPage/);
+  assert.match(
+    router,
+    /path: "proposals\/\$proposalId", component: proposalsPage/,
+  );
+  assert.match(
+    readFileSync(
+      new URL("../src/surfaces/primary/navigation.ts", import.meta.url),
+      "utf8",
+    ),
+    /href: "\/proposals"/,
+  );
+  assert.match(
+    readFileSync(
+      new URL("../src/app/unit-workspace/page.tsx", import.meta.url),
+      "utf8",
+    ),
+    /<AppLink href="\/proposals"/,
+  );
+  assert.match(
+    readFileSync(
+      new URL(
+        "../src/app/unit-workspace/create-container.tsx",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+    /href="\/proposals"/,
+  );
+  const detail = readFileSync(
+    new URL("../src/app/proposals/proposal-detail.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.equal(
+    (detail.match(/proposalApi\.(approve|reject)\(/g) ?? []).length,
+    2,
+  );
+  for (const file of ["page.tsx", "proposal-parts.tsx"]) {
+    assert.doesNotMatch(
+      readFileSync(
+        new URL(`../src/app/proposals/${file}`, import.meta.url),
+        "utf8",
+      ),
+      /proposalApi\.(approve|reject)/,
+    );
+  }
+});
