@@ -68,7 +68,7 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - first real adoption;
   - docs.
 - [ ] `archive/` move:
-  - a full source → destination plan with every path to re-point, for Matt's sign-off: the vault-v1 and casevault mounts, scan roots, Unity `b2_consignatio` / `b2_propria`, `casevault.index.files` at `propria/unity/files`, the `temporal-archive-sync` target, and the Go engine's `consignatio/casevault/...` prefixes;
+  - the plan is drafted and waiting for Matt's sign-off and answers to questions A–E: `docs/planning/unity-conversion-20261109/ARCHIVE-MOVE-PLAN.md` (839,115 objects, 2,510.9 GB);
   - then move folder by folder, verifying each;
   - then create the Unity `archive` volume.
 - [ ] Test Clairic on its extractions API for the event and created-work detail tier.
