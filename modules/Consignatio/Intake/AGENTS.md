@@ -61,3 +61,11 @@ the organizing index. Deduplication never grants deletion authority.
 - PDF readers: `projects/consignatio/repair-tool-kit/FINDINGS.md` seven-reader bake-off rules until re-tested; mutool rejected; OpenDataLoader silently drops symbol-font glyphs (0/33 on 2026-09-15) so it is a layout/table/OCR engine only, never the text reader; Docling is the planned complex-PDF route.
 
 <!-- End claude-reflect section -->
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Reading map: `docs/DEVELOPMENT.md` (commands, module boundaries, "Filesystem index and graph"); `docs/XPLORER-FIRST-2026-09-11.md` (file-manager work, native bootstrap); `docs/UNIFIED-PROJECT.md` (structure, integration boundaries); `docs/ATOMIC-UNITS.md`; `backend/docs/UNIFIED-WORKBENCH-PLAN.md` and `.html`, `backend/docs/MASTER-TODO.md`; `backend/docs/DOCUMENT-HANDLING-AND-DEDUPE.md`.
+- `docs/HANDOFF-2026-09-11-INTAKE-NATIVE-AND-INDEX.md` is a dated observation; reverify endpoints and native runtime before claiming live state.
+- Load only the exact files needed, not the whole plan collection. Run receipts are in `docs/`. Source and evidence data do not belong in notes.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

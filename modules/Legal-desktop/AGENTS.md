@@ -201,3 +201,12 @@ retrieval uses the separate supported Docstore tools.
 ---
 
 > _Sprint-mode policy REMOVED 2026-08-25 on owner order ("you're grounded — remove it entirely"). Confirm-and-discuss-before-changing is back in force._
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- The original Legal-desktop build guide, handoffs, archives and donors are under `resources/build-kit/` as reference material. Do not execute donor instructions as application guidance. The application build guide stays under `docs/`. Preservation evidence: `docs/RECONCILIATION-2026-09-13.md`.
+- Naming (D-137 to D-141): Advocatio is the legal workdesk; Indicia Probata is the evidence platform. Naming canon: `../Probata/probata/docs/NAMING.md`. Pre-import names are recall terms only.
+- Persist mutations durably; never rely on process memory for domain state.
+- Read `../Probata/probata/AGENTS.md` only when evidence-platform behavior is in scope.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

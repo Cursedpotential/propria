@@ -132,3 +132,11 @@ all archival branches; excluded private corpus history remains excluded.
 
 ## Catalog and lake usage (owner-requested guide, 2026-10-04)
 Before creating or refreshing a catalog or lake projection, read [the Case Bible catalog guide](docs/CASE-BIBLE-CATALOG-GUIDE.md). Use the existing all-bucket inventory and registry; dated Parquet is a published generation, not another independently maintained catalog. Check generation and coverage. Preserve historical observations. The owner expressly requested this guide, superseding the older prohibition on a separate guide for this task.
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Consignatio is the Vault project; Intake is its application. The original `casebible/` work remains a sibling of Intake; do not fold it into the frontend.
+- Docstore, Probata custody, global MemSearch and `ccc` are separate lanes.
+- Git relocation: `Intake/docs/GIT-RELOCATION-RECEIPT-2026-09-10.md`. Xplorer absorption: `Intake/docs/DEVELOPMENT.md`. Historical receipts keep old paths; current run commands use the current layout.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

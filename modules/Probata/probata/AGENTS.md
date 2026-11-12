@@ -463,3 +463,18 @@ implementation plans, TODOs, handoffs, or product-status reporting.
 ---
 
 > _Sprint-mode policy REMOVED 2026-08-25 on owner order ("you're grounded — remove it entirely"). Confirm-and-discuss-before-changing is back in force._
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Owner directive, 2026-09-24 (corrected 07:20, "a bit strong for what I said"): don't throw away work we'd have to do again. Carry usable work products from one task into the next and look ahead to what later stages need. Ad-hoc SQL over the catalog is often exactly that work (extraction, normalization, sender/direction fixes, dedup, chunking, labels): build it into the catalog and fill the platform tables from there later. Record the target beside each staged result. Register: `docs/handoffs/JEV-EVAL-OPTIONS-2026-09-23.md` section "Propagation register".
+- Owner directive: lead with the result, use labeled sections and plain English; use an HTML, diagram or table when complex relationships benefit.
+- Owner directive: finish one functional vertical slice before adding another feature; never substitute an unapproved surface or disconnected stub without explicit disclosure.
+- Owner directive: persist material findings, decisions, implementation and verification in project documentation; chat-only results are not a handoff.
+- Owner directive: preserve concurrent work, use bounded ownership, never hard-delete.
+- Owner directive: edit and validate source in this checkout, commit and push; Coolify builds and deploys on the VPS. Create no duplicate local infrastructure stack.
+- Worktrees: `E:/AI_Workspace/Projects/Propria/_worktrees/` (Codex-managed exception: `C:/Users/matts/.codex/worktrees/`). Consignatio is the sibling module `modules/Consignatio/`; its own `AGENTS.md` is its authority.
+- Geo lane (D-121, 2026-08-31): stay_point, gps_track, geocode_*, home_base, waypoint_device_split, vehicle, geofence and geocode_audit are real, owner-ruled tables. The one-file restore is `sql/parked/geo_lane_parked_20260831.sql`; do not recreate them ad hoc. Check the current Vestigia/SurrealDB geo placement in `docs/OWNER-RULES.md` before treating the lane as parked.
+- Git: sessions with real shell access run git directly (owner correction 2026-09-01); Desktop Commander for git applied only to sandboxed Local-Agent-Mode sessions.
+- Folder notes live in each folder's `AGENTS.md`. Format and precedence: `docs/agent-memory/README.md`.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_
