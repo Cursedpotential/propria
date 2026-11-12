@@ -1262,3 +1262,12 @@ _Done items as stated in the source (Claude Code · Fable 5.1 · 2026-09-09); th
 - [x] Owner 02:05–02:08: commit + push parent-router edits (workspace `75a55355` → `origin/master`; stale 29h `index.lock` removed on owner's "fix all the errors"); commit the whole `casebible/` tree LOCALLY (no remote, stays local): `core.longpaths=true`, HANDOFF.md DSN password redacted, two `_intake` exports with private keys gitignored, staged set secret-scanned clean before commit.
 - [x] Owner 03:17: `Projects/mitech-consult-site` must be untracked in the workspace (own repo + remote). Gitlink removed from parent index, path gitignored, router docs updated; workspace commit `187f1a2a` pushed. Child untouched.
 - [x] Owner 03:20–03:21: "push the moves and changes", "leave the deletes" → workspace commit `34c8896b` (12 modified files, explicit paths, secret-scanned) pushed to `origin/master`. 1,415 deletions left in the working tree on purpose; probata gitlink bump and traceIQ gitlink deletion left unstaged (boundary decisions); 50 untracked untouched.
+
+### 2026-11-12 — MASTER-TODO triage (Claude Code · Sonnet)
+
+Items from `Intake/backend/docs/MASTER-TODO.md` proven done by code in the repo (existence checked, nothing re-run). Full classification: [`docs/receipts/2026-11-12-master-todo-triage.md`](receipts/2026-11-12-master-todo-triage.md).
+
+- [x] **CBX-P2-006** recognizer registry for atomic units. Proof: `modules/Consignatio/Intake/backend/src/casebible_index/atomic_units.py`, `tests/test_atomic_units.py`.
+- [x] **CBX-P2-016** streaming block hashing of originals. Proof: `src/casebible_index/fingerprints.py`, `tests/test_fingerprints.py` (same backend folder).
+- [x] **CBX-P8-003** screenshot OCR matched to existing messages, never equated to native text. Proof: `src/casebible_index/screenshot_match.py` (cites CBX-P8-003), `image_ocr.py`, `tests/test_screenshot_match.py`.
+- [x] **CBX-P3-008** ChatGPT session reconstruction. Proof: `src/casebible_index/conversation_chunks.py`, `investigation/native_chatgpt_*.py`, `tests/test_conversation_pipeline.py`. Whole-session expansion in search not verified.
