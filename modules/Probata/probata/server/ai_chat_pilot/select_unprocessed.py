@@ -29,16 +29,22 @@ def package_ref(summary: dict[str, Any]) -> PackageRef:
         brain_processed_at=processing.get("brain_processed_at"),
         stage=summary.get("stage"),
         owner_container_id=summary.get("owner_container_id"),
+        processable=summary.get("processable"),
     )
 
 
 def unprocessable_reason(ref: PackageRef, container_id: str) -> str | None:
     """Why ``ref`` may not be processed from ``container_id`` (None when it may).
 
-    A package is processable only at stage ``created`` and only when adopted (``owner_container_id``) into the
-    container being worked, which is the container Matt created. A detector's own container is never enough.
+    A package is processable only when Studio says so (``processable``: Matt adopted it into a container he created)
+    and only when it is adopted (``owner_container_id``) into the container being worked. A detector's own container
+    is never enough. Since the candidates-only change (``ba3d5d9d5``, 2026-11-12) Studio's package documents carry
+    ``processable`` and no ``stage``; a ``stage`` that is present must still be ``created``.
+    Byline: Claude Code · Opus 5.5 · 2026-11-12 (processable flag replaces the stage check)
     """
-    if ref.stage != "created":
+    if ref.processable is not True:
+        return f"Studio does not mark it processable ({ref.processable!r}); detector output is a candidate"
+    if ref.stage is not None and ref.stage != "created":
         return f"stage is {ref.stage!r}, not 'created' (detector output is a candidate)"
     if not ref.owner_container_id:
         return "not adopted into a created container (no owner container)"

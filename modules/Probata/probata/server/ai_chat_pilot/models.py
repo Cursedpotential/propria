@@ -116,6 +116,7 @@ class PackageRef:
     brain_processed_at: str | None = None
     stage: str | None = None
     owner_container_id: str | None = None
+    processable: bool | None = None
 
 
 @dataclass(frozen=True)

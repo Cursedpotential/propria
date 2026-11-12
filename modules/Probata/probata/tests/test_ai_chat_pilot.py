@@ -270,9 +270,9 @@ def test_package_ref_reads_processing_stamp():
     assert ref.brain_processed_at == "2026-11-11T20:00:00Z" and ref.kind == "ai_conversation"
     assert package_ref({"package_id": "p", "container_id": "c"}).brain_processed_at is None
     adopted = package_ref(
-        {"package_id": "p", "container_id": "ctr_det", "stage": "created", "owner_container_id": "ctr_matt"}
+        {"package_id": "p", "container_id": "ctr_matt", "processable": True, "owner_container_id": "ctr_matt"}
     )
-    assert (adopted.stage, adopted.owner_container_id) == ("created", "ctr_matt")
+    assert (adopted.processable, adopted.owner_container_id, adopted.stage) == (True, "ctr_matt", None)
 
 
 def ref_with(**kw):
@@ -280,17 +280,22 @@ def ref_with(**kw):
     return package_ref({**base, **kw})
 
 
-def test_only_created_and_adopted_packages_are_processable():
-    ok = ref_with(stage="created", owner_container_id="ctr_matt")
+def test_only_adopted_packages_studio_marks_processable_are_processed():
+    # Studio's package documents since ba3d5d9d5 (2026-11-12): `processable` + `owner_container_id`, no `stage`.
+    ok = ref_with(processable=True, owner_container_id="ctr_matt")
     assert unprocessable_reason(ok, "ctr_matt") is None
-    # Detector output (today's 58 containers / 1,312 packages) is a candidate: refused.
+    # Detector output (the 58 candidate containers / 1,312 candidate packages) is never processable: refused.
     assert "candidate" in unprocessable_reason(ref_with(), "ctr_det")
-    assert "candidate" in unprocessable_reason(ref_with(stage="candidate", owner_container_id="ctr_matt"), "ctr_matt")
-    # Created but never adopted: refused, even when asked for its detector container.
-    assert "not adopted" in unprocessable_reason(ref_with(stage="created"), "ctr_det")
+    assert "candidate" in unprocessable_reason(ref_with(processable=False, owner_container_id="ctr_matt"), "ctr_matt")
+    # A stage that is present must still be 'created'.
+    assert "candidate" in unprocessable_reason(
+        ref_with(processable=True, stage="candidate", owner_container_id="ctr_matt"), "ctr_matt"
+    )
+    # Processable but with no owner container: refused.
+    assert "not adopted" in unprocessable_reason(ref_with(processable=True), "ctr_det")
     # Adopted into a different created container than the one being worked: refused.
     assert "adopted into ctr_other" in unprocessable_reason(
-        ref_with(stage="created", owner_container_id="ctr_other"), "ctr_matt"
+        ref_with(processable=True, owner_container_id="ctr_other"), "ctr_matt"
     )
 
 
