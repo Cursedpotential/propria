@@ -3975,3 +3975,8 @@ _Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12._
   - `E:/AI_Workspace/Projects/propria-plugins-superindex-20261026` and its two worktrees (147 MB) are removed; all their commits were on origin/main.
   - 27 scratch files went to `E:/AI_Workspace/plugins/to_be_deleted/superindex-20261027/`.
 - **PostCompact hook** (`~/.claude/hooks/postcompact_summary.py`) now writes to `~/.memsearch/memory/compact-summaries/<project>/` instead of `docs/` (Matt 15:46: "Redirect"). Tested, and the test files purged. The 12 existing summaries moved there.
+- **Docs retired against the owner statements log (Matt 15:51):** 25 docs (about 409 KB) moved to `to_be_deleted/docs-retired-20261112/`.
+  - Probata: 15 (`7a1fb036d`). Rest of the repo: 10 (`d4d109292`).
+  - 19 more owner statements the extractor had missed were added to `docs/OWNER-STATEMENTS.md` (`e6217f0ec`, `807ac0c09`, `7a1fb036d`).
+  - About 480 candidates stayed. They are receipts, handoffs and decisions, docs referenced by code, tests or deploy files, or still-true references.
+  - The Docstore retract list now holds 303 keys; the next sync must name them.
