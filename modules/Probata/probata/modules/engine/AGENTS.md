@@ -102,3 +102,14 @@ The test before adding or editing anything here: *could this be scheduled on its
 retried, wrapped as an n8n node, and reasoned about in isolation?* If not, it is not
 finished.
 
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- The main orchestration runtime is Go (parallelism, speed, memory safety). Temporal owns durable sequencing, retries, timers, workflow identity and human approval waits.
+- Every stage is an atomic Activity. Acquisition, parsing, raw persistence, normalization, lineage, comparison and verification remain separate responsibilities.
+- Parsers only parse. All parsers obey the same versioned contract, destination, workflow and accounting rules regardless of implementation language.
+- Workflow and Activity payloads carry durable references, not evidence bodies or large parser output. PostgreSQL receipts reconcile each boundary.
+- Safe fan-out is goal-based and bounded; deterministic fan-in occurs before governed transitions.
+- D-140 rename (2026-09-06): `uiw` package became `proffer`, `uiwworker` became `profferworker`, `UniversalImportWorkflow` became `ProfferWorkflow`; module path `github.com/Cursedpotential/probata/engine`; n8n webhook segments and `N8N_PROFFER_*` env names were renamed together with the deploy lane.
+- Go unit/build success does not prove Temporal, n8n, PostgreSQL, object storage or Coolify integration. Link a dated live receipt before calling an integrated path complete.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_
