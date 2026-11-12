@@ -113,3 +113,13 @@ Rules, in force everywhere:
 The test before adding or editing anything here: *could this be scheduled on its own,
 retried, wrapped as an n8n node, and reasoned about in isolation?* If not, it is not
 finished.
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Keep dependency flow inward as mapped above; contracts stay import-light.
+- Python modules use purpose docstrings, future annotations, typed boundaries, Pydantic for governed schemas, descriptive names, and comments that explain why.
+- Tools are atomic, capability-resolved and transport-neutral. A parser parses; it does not hash, persist, normalize, analyze or govern promotion.
+- Every public capability ultimately needs an internal API and MCP exposure.
+- Closest nested `AGENTS.md` remains mandatory for contracts, evidence, tools, agents, timeline and repair work.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

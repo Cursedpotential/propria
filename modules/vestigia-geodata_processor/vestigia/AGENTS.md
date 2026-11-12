@@ -63,3 +63,12 @@ never authority over source, ADRs, data custody or git state.
   reports.
 - Every verification claim says whether it is static, local, integration or live.
 - Nothing runs on the owner's desktop: services and long jobs belong on the VPSs via Coolify.
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Next work and open decisions: `docs/plans/2026-10-02-continuation-plan.md`. Architecture: `docs/adr/README.md`, then the linked ADR.
+- Schema and transformations: `docs/SCHEMA.md`, `db/migrations/`, `db/transformations/`, `docs/transformations/`.
+- Validation: `docs/VALIDATION_REPORT.md`, `docs/VALIDATION_REPORT_data.md`, `ops/*REPORT.md` (2026-07-24/26; the live database was re-read 2026-10-02, see the plan). UI: `ui/README.md`, `ui/BUILD_BRIEF.md`, `ui/BUILD_BRIEF_PHASE2.md`. Reports: `reports/README.md`.
+- Local `.claude/`, `.remember/`, `.memsearch/` and `.serena/` state may be stale; verify every material claim against tracked files and live git state. Never store secrets or evidence here.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

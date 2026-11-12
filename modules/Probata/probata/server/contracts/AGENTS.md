@@ -94,3 +94,12 @@ Rules, in force everywhere:
 The test before adding or editing anything here: *could this be scheduled on its own,
 retried, wrapped as an n8n node, and reasoned about in isolation?* If not, it is not
 finished.
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- This package stays import-light and framework-neutral because parsers and facade containers import it without the full application dependency graph.
+- `NormalizedRecord` remains the canonical Python record contract for its governed lane. Do not add database sessions or runtime side effects here.
+- Use typed Pydantic schemas with explicit validators/default factories. Preserve versioned wire semantics when bridging to root cross-language contracts.
+- Horizon meaning is derived above normalized source data; do not casually turn access labels or write-audit time into knowledge-horizon predicates.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

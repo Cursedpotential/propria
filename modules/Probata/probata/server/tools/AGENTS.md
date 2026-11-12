@@ -143,3 +143,13 @@ Rules, in force everywhere:
 The test before adding or editing anything here: *could this be scheduled on its own,
 retried, wrapped as an n8n node, and reasoned about in isolation?* If not, it is not
 finished.
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- One tool performs one atomic capability and registers by stable capability, not implementation language or function name.
+- Parsers parse only. Engine routing is decoder-coverage based, never file-size based.
+- Every parser emits the same contract and accounting shape. No parser receives a private destination or special promotion path.
+- Prefer off-the-shelf tools when observed output proves they work; otherwise implement a compatible wrapper without changing downstream contracts.
+- Keep exact donor provenance and never expose secrets or evidence bodies through logs or tool catalogs.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

@@ -93,3 +93,11 @@ The test before adding or editing anything here: *could this be scheduled on its
 retried, wrapped as an n8n node, and reasoned about in isolation?* If not, it is not
 finished.
 
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Raw extraction preserves every available byte and extractable source metadata, including file timestamps and media metadata. Normalized records link back to the raw records used.
+- Legal-document, filing, brief, strategy, concern and observation candidates extracted from chats remain governed candidates until reviewed.
+- Redaction is on-demand during court-document preparation, not a default ingestion transform (full names stay until Matt says in writing that something is for court).
+- `custody.py` remains the sole evidence-schema writer. Exact-file note: `.agent-memory/custody.py.md`.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

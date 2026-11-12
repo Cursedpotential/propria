@@ -32,3 +32,11 @@ contents unless the owner places them in scope. `00_Documentation/Secrets_Work_A
 - No secrets, credentials or evidence content in instructions, memory routers, commits or reports.
 - Never hard-delete owner data; approved removals go to `to_be_deleted/`, and only the owner
   deletes there.
+
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Entry: this `AGENTS.md`, then `vestigia/AGENTS.md` for the application. Next work: `vestigia/docs/plans/2026-10-02-continuation-plan.md`.
+- Decisions: `vestigia/docs/adr/README.md`; naming in Probata `docs/NAMING.md` (D-140 to D-142).
+- Local `.claude/`, `.remember/` and `.memsearch/` state is supporting context only, not authority. Never copy evidence content into notes.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_

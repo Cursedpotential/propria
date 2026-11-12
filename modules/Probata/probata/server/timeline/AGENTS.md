@@ -95,3 +95,11 @@ The test before adding or editing anything here: *could this be scheduled on its
 retried, wrapped as an n8n node, and reasoned about in isolation?* If not, it is not
 finished.
 
+## Notes (from AGENT_MEMORY.md, 2026-11-12)
+
+- Timeline packets and projectors are governed projections of platform records.
+- Preserve event time, source availability time, record identity and raw lineage.
+- Changes returning from Timesketch are provenance-bearing candidates that must be reconciled and re-reviewed; annotation does not directly mutate canonical evidence.
+- Keep first-party and acquired-third-party source clocks and participant semantics distinct.
+
+_Byline: Claude Code · Sonnet · 2026-11-12_
