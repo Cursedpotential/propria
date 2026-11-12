@@ -12,6 +12,10 @@
 - **4b stays at its default:** forks remain in the tree.
 - **The root `deploy/` folder stays where it is.** The Coolify apps dragonfly, dwarich and superset build from it (found 2026-11-12). It moves with the 4a flatten.
 - **Weaviate deploy files stay.** `data-weaviate-native-v1` is still running in Coolify.
+- **3b is held for the flatten session.** `deploy/docker/family-court-console/src` is the committed deployment mirror of the plugin `E:/AI_Workspace/plugins/plugins/family-court-toolkit`, per its README. `modules/FL-MCP` is a different product, the Vite/Tauri workbench. The proposed default (move it into FL-MCP) rested on a wrong premise.
+  - Options for tonight: leave it as is, or move it to its own module (`modules/family-court-console/`) as part of the flatten.
+- **3a done** (`a1090aec3`): `data-neo4j.yaml`, the Graphiti MCP image build and the Agno `agent-ui` Dockerfile moved to `deploy/_retired/`.
+  - Still to rule on: `deploy/compose.yaml` (the legacy bundle with neo4j, graphiti and agno services; no Coolify app found), and `gateway.yaml` / `sandbox.yaml` (no `exec-gateway` or `exec-sandbox` app appears in Coolify's list).
 
 Counts come from `git ls-files` on `main` at `9be191d7b` (2026-11-12). There are 21,848 tracked files and the pack is 578 MB.
 
