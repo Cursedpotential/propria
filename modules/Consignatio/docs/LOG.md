@@ -3936,3 +3936,23 @@ _Claude Code · Opus 5.5 (Sonnet subagents for the moves) · 2026-11-12. Plan an
 - **The three root `*.ssdb` files were deleted on Matt's order (11:58).**
 - **AGENTS.md** (root, `6bafae25c`) and the global `~/.claude/AGENTS.md` now name Unity `casevault.index.files` as the catalog, with the Superindex retired.
 - **Docstore:** checked healthy (sync 2026-11-11, 1,225 docs, CDC verified). Its mirror changes only on a pushed sync, and no markdown file inside its source roots was moved or removed, so no retraction is due. The 48 eligible doc moves in `docs/planning/2026-11-12-docs-move-map.csv` are held.
+
+## 2026-11-12 (afternoon) — Repository cleanup, second pass
+
+_Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12. Answers from Matt 12:55._
+
+- **Deploy files retired:** `deploy/compose.yaml`, `gateway.yaml` and `sandbox.yaml` moved to `deploy/_retired/` (`828749777`). The Coolify API showed no app building from them.
+- **MASTER-TODO triaged:** `Intake/backend/docs/MASTER-TODO.md` had 223 items: 41 done, 78 obsolete, 13 duplicate, 91 open (`60fb87e9c`).
+  - The open items are in `URGENT-TODO.md` as clusters A–U; receipt `modules/Consignatio/docs/receipts/2026-11-12-master-todo-triage.md`.
+  - That commit also swept in another session's uncommitted removal of the 2026-11-10 16:56 directive "Geo presentation belongs to Vestigia's Next.js app" (still in Git at `828749777`); the question is open with Matt.
+- **Owner rules moved:** root `AGENTS.md`'s Product ownership section moved verbatim to `docs/OWNER-RULES.md`, with 9 one-line essentials kept (`531a3cb45`). `AGENTS.md` went from 54.5 to 39.7 KB.
+- **AGENT_MEMORY folded:** all 30 `AGENT_MEMORY.md` files went into their folders' `AGENTS.md` (16 new), and the originals moved to `to_be_deleted/agent-memory-20261112/` (`e22d55150`, `a228ec081`, `3d7d4d6a6`, `0a6ba85f8`).
+- **Docs slimmed:**
+  - Root and Consignatio: 234 docs moved out (8.29 → 7.12 MB of markdown; exact duplicates, hash-checked splits, old snapshots) (`43f27dd4f`).
+  - Probata: 39 docs moved (hook dumps, duplicates, retired-topic plans) (`28b2963c5`).
+  - Moved docs are in `to_be_deleted/docs-slim-20261112/`. The next Docstore sync must retract the 279 keys in `docs/receipts/2026-11-12-docstore-retract-list.txt`. `scripts/docstore/mapping/docs-ingest-mapping.csv` still names some moved paths.
+  - Deeper slimming is blocked: most older docs hold owner statements found nowhere else.
+- **Plugins clone triaged** (read-only; receipt `docs/receipts/2026-11-12-propria-plugins-superindex-folder-triage.md`).
+  - `E:/AI_Workspace/Projects/propria-plugins-superindex-20261026` is a full clone of propria-plugins from the Superindex work, with two worktrees; nothing in it is unpushed.
+  - About 20 untracked scratch files and a 628 KB canary tarball exist only there. Removal awaits Matt.
+- **Server cleanup queued next** in `URGENT-TODO.md` (Matt 12:57).
