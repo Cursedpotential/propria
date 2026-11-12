@@ -1,6 +1,17 @@
 # Propria repository cleanup and structure: proposal
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-12_ · Status: **proposal, nothing moved.** Each item needs Matt's sign-off before it runs.
+> _Byline: Claude Code · Opus 5.5 · 2026-11-12_ · Status: **approved and in progress** (Matt, 2026-11-12 11:19).
+
+## Decisions (Matt, 2026-11-12)
+
+- **Tiers 0–3 approved at their defaults.**
+- **4c: drop the Go `vendor/` folder.**
+  - Done: the deletions landed in `890c06954` and the Dockerfiles in `50643b27d`.
+  - The vendored SBV copy turned out stale. It was missing the fork's `sms_xml_importer.go` fix, which the builds now pick up.
+- **4a: flatten the paths.** To be done with Matt when he is back from work, not before.
+- **4b stays at its default:** forks remain in the tree.
+- **The root `deploy/` folder stays where it is.** The Coolify apps dragonfly, dwarich and superset build from it (found 2026-11-12). It moves with the 4a flatten.
+- **Weaviate deploy files stay.** `data-weaviate-native-v1` is still running in Coolify.
 
 Counts come from `git ls-files` on `main` at `9be191d7b` (2026-11-12). There are 21,848 tracked files and the pack is 578 MB.
 
