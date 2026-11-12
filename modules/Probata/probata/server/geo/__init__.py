@@ -13,6 +13,7 @@ location analytics as a table (08:57-08:59), Eastern time in every derived view 
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 from collections.abc import AsyncIterator, Mapping
@@ -24,7 +25,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field, field_validator
+
+from server.geo.reports import run_html, run_markdown
 
 SHA = re.compile(r"^[0-9a-f]{64}$")
 MAX_LIMIT = (
@@ -267,6 +271,10 @@ OPTIONS_SQL = (
     " to: IF $opts.to != NONE THEN <datetime> $opts.to END })"
 )
 FN_NAME = re.compile(r"fn::(\w+)")
+RUN_ID = re.compile(r"^[a-z0-9]{8,40}$")
+REPORT_NAME = re.compile(r"^[a-z0-9-]{2,60}$")
+#: Report runs in progress; held here so the tasks are not collected before they finish.
+REPORT_TASKS: set[asyncio.Task[None]] = set()
 COMMENT = re.compile(r"COMMENT\s+(['\"])(.*?)(?<!\\)\1", re.DOTALL)
 
 
@@ -539,6 +547,138 @@ def register_geo(app: FastAPI) -> None:
         key, 2026-11-12; never in git). A missing setting returns null and the map shows the Stadia choices disabled.
         Reads no database; no side effects. Pick this for the basemap picker only."""
         return {"stadia": (os.environ.get("STADIA_API_KEY") or "").strip() or None}
+
+    def run_id(value: str) -> str:
+        """Validate a report run id; 400 otherwise."""
+        if not RUN_ID.match(value):
+            raise HTTPException(400, "run id must be the id text returned when the report was started")
+        return value
+
+    def ready(sections: list[dict[str, Any]] | None) -> bool:
+        """True when a template has sections and every one names a registered analysis, so the report can run."""
+        return bool(sections) and all(x.get("analysis") in ANALYSES for x in sections or [])
+
+    async def report_template(name: str) -> dict[str, Any]:
+        """One report template by name, with `ready`; 404 for an unknown name."""
+        if REPORT_NAME.match(name):
+            for row in await call("RETURN fn::report_defs();", {}, database=graph_database()) or []:
+                if row.get("name") == name:
+                    return {**row, "ready": ready(row.get("sections"))}
+        raise HTTPException(404, f"unknown report {name!r}")
+
+    async def report_work(run: str, sections: list[dict[str, Any]], opts: dict[str, Any]) -> None:
+        """Run a report's sections in order and save each result as it finishes, then close the run.
+
+        Inputs: the run id, the template's sections and the checked options. Side effects: one report_section per
+        section and the run's end status, in the geo graph database. One failing section is saved with its error and
+        never stops the others; the run ends 'failed' only when every section failed."""
+        failed = 0
+        for position, section in enumerate(sections, start=1):
+            name = str(section["analysis"])
+            function = "fn::" + FN_NAME.search(ANALYSES[name][1]).group(1)  # type: ignore[union-attr]
+            started, value, error = datetime.now(UTC), None, None
+            try:
+                value = await call(analysis_sql(name), {"opts": opts}, database=graph_database())
+            except HTTPException as exc:
+                error, failed = str(exc.detail), failed + 1
+            seconds = round((datetime.now(UTC) - started).total_seconds(), 2)
+            saved: dict[str, Any] = {"r": run, "p": position, "h": str(section.get("heading") or name), "a": name, "f": function}
+            try:
+                await call(
+                    "RETURN fn::report_section_save($r, $p, $h, $a, $f, $s, $e, $v);",
+                    {**saved, "s": seconds, "e": error, "v": value},
+                    database=graph_database(),
+                )
+            except HTTPException as exc:
+                failed += 0 if error else 1
+                await call(
+                    "RETURN fn::report_section_save($r, $p, $h, $a, $f, $s, $e, NONE);",
+                    {**saved, "s": seconds, "e": error or f"The result could not be saved: {exc.detail}"},
+                    database=graph_database(),
+                )
+        status = "failed" if sections and failed == len(sections) else "done"
+        await call("RETURN fn::report_run_finish($r, $s);", {"r": run, "s": status}, database=graph_database())
+
+    @app.get("/api/geo/reports", tags=["geo"])
+    async def reports() -> Any:
+        """List every report template in catalogue order: name, title, group, description, its sections (heading and the
+        registered analysis each runs) and `ready` (true when every section's analysis exists, so the report can run).
+        Reads the geo graph database (fn::report_defs, vestigia db/graph/017_reports.surql). Pick this for the Reports
+        tab's catalogue; GET /api/geo/reports/runs lists the saved runs."""
+        rows = await call("RETURN fn::report_defs();", {}, database=graph_database()) or []
+        return [{**r, "ready": ready(r.get("sections"))} for r in rows]
+
+    @app.post("/api/geo/reports/{name}/run", tags=["geo"])
+    async def report_run(name: str, body: dict[str, Any] = Body(default_factory=dict)) -> Any:
+        """Start a saved run of one report template and return at once with its id.
+
+        Body: source (the export's sha256), from / to (UTC ISO datetimes; omitted = whole record), start / end (the
+        Eastern dates to print on the report), and any option the analyses take (ratio, limit, min_hours, ...).
+        Output: {id, status: 'running'}. Side effects: writes one report_run now, then one report_section per section as
+        each analysis finishes (in the background, in this process), then the run's end status. The person's records
+        are only read. A template with a section whose analysis does not exist answers 409. Poll
+        GET /api/geo/reports/runs for the status; GET /api/geo/reports/runs/{id}/render shows it."""
+        template = await report_template(name)
+        if not template["ready"]:
+            raise HTTPException(409, f"report {name!r} cannot run yet: not every section has a registered analysis")
+        sha = source_sha(str(body.get("source") or ""))
+        opts = read_options({k: v for k, v in body.items() if k not in ("source", "start", "end")})
+        sources = await call("RETURN fn::geo_sources();", {}) or []
+        subject = next((s.get("subject") for s in sources if s.get("sha256") == sha), None)
+        run = await call(
+            "RETURN fn::report_run_start($d, $s, $who, $db, $p);",
+            {
+                "d": name,
+                "s": sha,
+                "who": subject,
+                "db": graph_database(),
+                "p": {**opts, "start": body.get("start"), "end": body.get("end")},
+            },
+            database=graph_database(),
+        )
+        task = asyncio.create_task(report_work(str(run), template["sections"], opts))
+        REPORT_TASKS.add(task)
+        task.add_done_callback(REPORT_TASKS.discard)
+        return {"id": run, "status": "running"}
+
+    @app.get("/api/geo/reports/runs", tags=["geo"])
+    async def report_runs(limit: int = 200) -> Any:
+        """List the saved report runs, newest first: id, template, title, person, parameters, status, when made (Eastern)
+        and how many sections are stored and how many failed. Results are not included. A run still 'running' fifteen
+        minutes after it started is reported as 'interrupted' (the service restarted under it). Reads the geo graph
+        database. Pick this for the Reports tab's saved list and to poll a run that was just started."""
+        rows = await call("RETURN fn::report_runs($l);", {"l": bounded(limit)}, database=graph_database()) or []
+        now = datetime.now(UTC)
+        for row in rows:
+            try:
+                age = (now - datetime.fromisoformat(str(row.get("made_at") or "")[:19] + "+00:00")).total_seconds()
+            except ValueError:
+                age = 0.0
+            if row.get("status") == "running" and age > 900:
+                row["status"] = "interrupted"
+        return rows
+
+    @app.get("/api/geo/reports/runs/{run}/render", tags=["geo"], response_model=None)
+    async def report_render(run: str, format: str = Query("html", pattern="^(html|md|json)$")) -> Any:
+        """Render one saved run from what it stored: format html (a self-contained page with sortable, filterable tables,
+        day links to the GPS page and a print layout), md (Markdown) or json (the stored run as saved). Nothing is run
+        again: the same run renders the same at any time. Reads the geo graph database (fn::report_run). 404 for an
+        unknown run."""
+        saved = await call("RETURN fn::report_run($r);", {"r": run_id(run)}, database=graph_database())
+        if not saved or not saved.get("run"):
+            raise HTTPException(404, "no saved report run with that id")
+        if format == "json":
+            return saved
+        if format == "md":
+            return PlainTextResponse(run_markdown(saved), media_type="text/markdown; charset=utf-8")
+        return HTMLResponse(run_html(saved))
+
+    @app.delete("/api/geo/reports/runs/{run}", tags=["geo"])
+    async def report_delete(run: str) -> Any:
+        """Delete one saved report run and its stored sections. Templates and the person's records are not touched.
+        Writes the geo graph database; returns {deleted: true}."""
+        await call("RETURN fn::report_run_delete($r);", {"r": run_id(run)}, database=graph_database())
+        return {"deleted": True}
 
     @app.get("/api/geo/analyses", tags=["geo"])
     async def analyses() -> Any:

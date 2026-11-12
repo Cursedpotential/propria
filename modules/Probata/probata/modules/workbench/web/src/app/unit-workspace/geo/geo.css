@@ -311,3 +311,7 @@ body:has(.pw-geo-module) .pw-heading p { font-size: 13px; line-height: 18px; }
 body:has(.pw-geo-module) .pw-heading { min-height: 0; margin-bottom: 4px; }
 body:has(.pw-geo-module) .pw-back { min-height: 22px; margin-bottom: 4px; padding: 0; }
 body:has(.pw-geo-module) .pw-main { padding-top: 10px; }
+/* Reports: a template that can run reads at full strength, one that cannot is dimmed; options the run does not use are disabled. */
+.pw-geo-rlist button:not(.pw-geo-ready) { color: var(--pw-color-text-muted); }
+.pw-geo-fold-head:disabled, .pw-geo-switch:disabled { opacity: 0.45; cursor: default; }
+.pw-geo-generated td a { white-space: nowrap; }

@@ -269,7 +269,7 @@ export function GeoModule() {
           {tab === "accuracy" && <GeoAccuracy />}
           {tab === "review" && <GeoSpecTable table="review" sha={sha} scope={scopeA} view={view} set={set} height={620} onExport={onTableExport} onRow={followRow} />}
         </Suspense></>}
-      {group === "reports" && <Suspense fallback={fallback}><GeoReports scope={scopeA} /></Suspense>}
+      {group === "reports" && <Suspense fallback={fallback}><GeoReports scope={scopeA} sha={sha} /></Suspense>}
     </section>
   </div>;
 }

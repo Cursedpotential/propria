@@ -116,7 +116,7 @@ need tabs and boxes, just the boxes for the layers"; then, of Reitti's main view
 ## 6. Owner's answers, 2026-11-12 13:00
 
 1. A single view does not take its own dates ("No").
-2. Generated reports are kept in SurrealDB, after SurrealFS is deployed properly so the documents show in the same folders, viewable like a file system by anybody.
+2. Generated reports are kept in SurrealDB. At 15:47 he set the order: templates run and are saved to SurrealDB now and rendered at any time (database, then Markdown, then HTML or PDF), "somewhat interactive"; SurrealFS, so the documents show in folders like a file system, is a separate task that no longer comes first.
 3. The court switch contents: he will check later. Still open.
 4. Saved views: yes. Not built.
 5. The page opens on Dark (Stadia). No dark style has house numbers; Dark and Detailed both stay as choices.

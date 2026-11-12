@@ -1,6 +1,9 @@
 # Geo reports, analysis and exports — design proposal
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11. Status: proposal for the owner's sign-off. Nothing here is built yet._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11; status updated 2026-11-12 (Claude Code · Fable 5.2). Status: the owner's 2026-11-12 15:47 order built the core:
+> templates (`report_def`) and saved runs (`report_run`, `report_section`) in `db/graph/017_reports.surql`, rendered as Markdown and an HTML page by
+> the Platform API (`/api/geo/reports…`). Five templates run (Hidden stops, Second device, Routine, Gap anchors, Geocode accuracy); the other 26
+> wait for their reads. The Typst PDF, charts, maps, the builder and the B2 copies are not built. What follows is the proposal as written._
 
 Owner, 2026-11-11 14:06–14:07: "Reports including daily reports, weekly reports, whatever kind of report. Variance and
 quality reports. And exports — both what's on screen, as well as one-offs. Maybe even a report builder." And: "Additional

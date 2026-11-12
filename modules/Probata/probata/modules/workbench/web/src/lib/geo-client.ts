@@ -227,6 +227,42 @@ export function useGeoFlags() {
 export function useGeoBasemapKeys() {
   return useQuery({ queryKey: ["geo", "basemap-keys"], staleTime: 3_600_000, retry: false, queryFn: ({ signal }) => geoGet<{ stadia: string | null }>("/basemap-keys", signal) });
 }
+/** One report template (GET /api/geo/reports): its sections name the registered analysis each runs, or null when that read
+ * does not exist yet; `ready` is true when every section can run. */
+export interface GeoReportDef { name: string; title: string; group: string; description: string; sections: Array<{ heading: string; analysis: string | null }>; ready: boolean }
+/** One saved run of a report (GET /api/geo/reports/runs); its results stay on the server and are rendered from there. */
+export interface GeoReportRun {
+  id: string; def: string; title: string; subject?: string | null; params: { start?: string | null; end?: string | null } & Record<string, unknown>;
+  status: "running" | "done" | "failed" | "interrupted"; made_et: string; sections: number; failed: number;
+}
+/** Send JSON to one /api/geo route (POST or DELETE) and return its JSON; a non-2xx answer becomes GeoApiError. */
+async function geoSend<T>(path: string, method: "POST" | "DELETE", body?: unknown): Promise<T> {
+  const response = await fetch(`${GEO_API_BASE}${path}`, { method, credentials: "same-origin", headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { const answer = await response.json(); detail = typeof answer?.detail === "string" ? answer.detail : JSON.stringify(answer?.detail ?? answer); } catch { /* keep status text */ }
+    throw new GeoApiError(response.status, detail);
+  }
+  return response.json() as Promise<T>;
+}
+/** Every report template in catalogue order. Read-only. */
+export function useGeoReportDefs() {
+  return useQuery({ queryKey: ["geo", "report-defs"], staleTime: 300_000, retry: false, queryFn: ({ signal }) => geoGet<GeoReportDef[]>("/reports", signal) });
+}
+/** The saved report runs, newest first; read again every three seconds while one is still running. */
+export function useGeoReportRuns() {
+  return useQuery({ queryKey: ["geo", "report-runs"], retry: false, queryFn: ({ signal }) => geoGet<GeoReportRun[]>("/reports/runs", signal),
+    refetchInterval: query => (query.state.data ?? []).some(r => r.status === "running") ? 3000 : false });
+}
+/** Start a saved run of one report (POST /api/geo/reports/{name}/run). Inputs: the export, UTC from/to, the Eastern dates to
+ * print, and analysis options. Output: the new run's id. Effects: the server saves the run and its sections. */
+export const startGeoReport = (name: string, body: { source: string; from?: string; to?: string; start?: string; end?: string } & Record<string, unknown>) =>
+  geoSend<{ id: string; status: string }>(`/reports/${name}/run`, "POST", body);
+/** Delete one saved run and its stored sections (DELETE /api/geo/reports/runs/{id}). */
+export const deleteGeoReportRun = (id: string) => geoSend<{ deleted: boolean }>(`/reports/runs/${id}`, "DELETE");
+/** The address that renders one saved run as an HTML page or as Markdown. */
+export const geoReportUrl = (id: string, format: "html" | "md") => `${GEO_API_BASE}/reports/runs/${id}/render?format=${format}`;
 /** One registered analysis (GET /api/geo/analyses): its name, group, stored function and that function's own description. */
 export interface GeoAnalysis { name: string; group: string; function: string; description: string }
 /** Every registered analysis and detector. Read-only. */
