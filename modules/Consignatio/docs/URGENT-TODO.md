@@ -680,3 +680,15 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 - [ ] **S. Dependency and parser-isolation review** for untrusted inputs. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P12-012).
 - [ ] **T. Xplorer cut-clipboard bug.** A mixed-result cut must retain failed and skipped entries (existing clearing does not delete files). Fix in our app. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (L86).
 - [ ] **U. Validate published Parquet snapshots.** DuckDB-validate each `inventory.parquet` and dated snapshot before treating it as current. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P4-007).
+
+## Server cleanup — next after the repo cleanup (Matt, 2026-11-12 12:57)
+
+- [ ] **Coolify and server cleanup.** Found during the 2026-11-12 repo cleanup (`docs/planning/2026-11-12-repo-cleanup-proposal.md`):
+  - `workbench` still builds from `deploy/workbench.yaml`, which was moved to `deploy/_retired/`; the app is exited/unhealthy.
+  - The `superindex` app still runs although the Superindex is retired.
+  - `family-court-console` is parked and unmaintained (`modules/family-court/`) and breaks on its next deploy.
+  - `parser-activity-runtime` is exited/unhealthy.
+  - `proffer-starter` still sets `PLATFORM_DEV_AUTH_BYPASS` although Dev mode was removed on 2026-10-31.
+  - `librechat` is described as running behind Authentik and via Portkey (both being retired).
+  - Also: server disks, stale volumes and anything kept on a server instead of B2.
+  - Plan with counts and sizes before anything is stopped or removed.
