@@ -3927,3 +3927,10 @@ _Claude Code · Opus 5.5 (Sonnet subagents for the moves) · 2026-11-12. Plan an
   - The README records Matt's account and the intended design.
   - The Coolify app `family-court-console` is not maintained and breaks on its next deploy (Matt: "just break it").
 - **Corrected:** `codebase_analysis.md`, another session's untracked root note, was committed by a subagent and untracked again (`94118461a`).
+- **Run output out of Git (Tier 2a, Matt 11:58):** 2,079 non-markdown files (85,553,265 bytes) from handoff, evidence, dispatch, receipts and review folders were copied to `b2:salem-data/propria/repo-archive/run-output-20261112/`, verified (`rclone check`: 0 differences), then removed from Git (`14d2c2fea`…`a71edfcef`).
+  - Manifest: `docs/receipts/2026-11-12-run-output-to-b2.tsv`.
+  - The html-tool-bench scripts and `ranks.json` were restored as tooling (`88d399aa2`).
+  - Registered in Unity as `casevault.placement.repo_archive_manifest` (Delta, 2,079 rows read back; loader `casebible/tools/unity_repo_archive_manifest.py`, `37fc99d32`). Nothing was written to `si` (retired, Matt 12:05).
+- **The three root `*.ssdb` files were deleted on Matt's order (11:58).**
+- **AGENTS.md** (root, `6bafae25c`) and the global `~/.claude/AGENTS.md` now name Unity `casevault.index.files` as the catalog, with the Superindex retired.
+- **Docstore:** checked healthy (sync 2026-11-11, 1,225 docs, CDC verified). Its mirror changes only on a pushed sync, and no markdown file inside its source roots was moved or removed, so no retraction is due. The 48 eligible doc moves in `docs/planning/2026-11-12-docs-move-map.csv` are held.
