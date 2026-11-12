@@ -161,7 +161,16 @@ def connect(opts):
     )
     dt = DeltaTable(ROOT + "files", storage_options=opts)
     created = False
-    for batch in dt.to_pyarrow_dataset().scanner(batch_size=100_000, batch_readahead=1, fragment_readahead=1, use_threads=False).to_batches():
+    for batch in (
+        dt.to_pyarrow_dataset()
+        .scanner(
+            batch_size=100_000,
+            batch_readahead=1,
+            fragment_readahead=1,
+            use_threads=False,
+        )
+        .to_batches()
+    ):
         part = pa.Table.from_batches([batch])
         for name in ("sha256", "quickxor"):
             if name not in part.column_names:
@@ -423,16 +432,32 @@ def content(con, opts, dry):
 
 
 # -------------------------------------------------------------------------------------------------------------- providers
+LIST_ERRORS = []  # (remote, rclone error line) for folders the provider refused to list; reported, not fatal
+
+
 def rclone_list(remote):
-    """Stream `rclone lsjson -R --hash` of *remote* (metadata only) and yield one dict per file."""
+    """Stream `rclone lsjson -R --hash` of *remote* (metadata only) and yield one dict per file.
+
+    A folder the provider refuses to list (OneDrive's locked "Personal Vault" answers invalidResourceId) makes rclone
+    exit non-zero after listing everything else. Its error lines are kept in LIST_ERRORS and printed; the paths in it
+    are then covered only by si history rows, which the load keeps (no known path is dropped).
+    """
     cmd = ["rclone", "lsjson", "-R", "--files-only", "--hash", "--fast-list", remote]
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as p:
+    with subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    ) as p:
         for line in p.stdout:
             line = line.strip().rstrip(",")
             if line.startswith("{"):
                 yield json.loads(line)
-    if p.returncode != 0:
-        raise RuntimeError(f"rclone lsjson {remote} exited {p.returncode}")
+        errors = [e.strip() for e in p.stderr.read().splitlines() if e.strip()]
+    for e in errors:
+        LIST_ERRORS.append((remote, e))
+        log(f"rclone {remote}: {e[:300]}")
+    if p.returncode != 0 and not errors:
+        raise RuntimeError(
+            f"rclone lsjson {remote} exited {p.returncode} without an error line"
+        )
 
 
 LIVE_SCHEMA = pa.schema(
