@@ -1,5 +1,6 @@
 // Same-origin browser/server adapter for the private advocatio API.
 // Byline: Codex · GPT-5 · 2026-09-12
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak cutover: oauth2-proxy X-Auth-Request-Access-Token)
 
 import { signBffRequest } from "@/lib/auth/bff-signature";
 
@@ -48,9 +49,11 @@ async function forward(request: Request, context: RouteContext): Promise<Respons
     ? new Uint8Array()
     : new Uint8Array(await request.arrayBuffer());
 
-  const authentikJwt = request.headers.get("x-authentik-jwt")?.trim() ?? "";
-  if (isPublicIngress(request) && !authentikJwt) {
-    return Response.json({ detail: "Authentik identity required" }, { status: 401 });
+  // oauth2-proxy (Keycloak) forward-auth sets the signed-in user's access token on the request; Traefik
+  // deletes any client-sent copy of this header before setting it.
+  const identityJwt = request.headers.get("x-auth-request-access-token")?.trim() ?? "";
+  if (isPublicIngress(request) && !identityJwt) {
+    return Response.json({ detail: "Keycloak identity required" }, { status: 401 });
   }
 
   const headers = new Headers();
@@ -58,10 +61,10 @@ async function forward(request: Request, context: RouteContext): Promise<Respons
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  if (authentikJwt) {
+  if (identityJwt) {
     // The private API performs cryptographic OIDC validation. This bearer never
     // appears in browser code, storage or a response.
-    headers.set("authorization", `Bearer ${authentikJwt}`);
+    headers.set("authorization", `Bearer ${identityJwt}`);
   } else {
     const signature = signBffRequest(request.method, target, body);
     for (const [name, value] of Object.entries(signature)) headers.set(name, value);

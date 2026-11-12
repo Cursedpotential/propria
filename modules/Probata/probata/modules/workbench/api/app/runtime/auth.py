@@ -1,9 +1,10 @@
-"""Inbound authentication for the Traefik+Authentik-protected operator Workbench.
+"""Inbound authentication for the operator Workbench behind Traefik forward-auth and Tailscale Serve.
 
 Byline: Codex · GPT-5 · 2026-08-15
 Byline: Codex · GPT-5 · 2026-08-29 (passwordless direct-tailnet owner access)
 Byline: Codex · GPT-5 · 2026-08-29 (strict trusted-proxy + Authentik identity headers)
 Byline: Claude Code · Opus 5.5 · 2026-09-28 (DF-30: Authentik service-account Bearer JWTs for machine clients)
+Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak cutover: oauth2-proxy headers, Keycloak service-account tokens)
 """
 
 from __future__ import annotations
@@ -15,12 +16,22 @@ from email.header import decode_header
 from collections.abc import Awaitable, Callable
 
 from app.config import settings
-from app.runtime.machine_jwt import machine_jwt_enabled, verify_machine_token
+from app.runtime.machine_jwt import (
+    keycloak_jwt_enabled,
+    machine_jwt_enabled,
+    token_issuer,
+    verify_keycloak_token,
+    verify_machine_token,
+)
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 
 _AUTHENTIK_UID_HEADER = "x-authentik-uid"
 _AUTHENTIK_USERNAME_HEADER = "x-authentik-username"
+# oauth2-proxy (keycloak-oidc) forward-auth response headers that Traefik copies onto the request. Traefik deletes
+# any client-sent copy of each listed authResponseHeader before setting it, so these are the proxy's values.
+_OAUTH2_PROXY_USER_HEADER = "x-auth-request-user"  # the Keycloak `sub` (oauth2-proxy's default user claim)
+_OAUTH2_PROXY_USERNAME_HEADER = "x-auth-request-preferred-username"
 _TRAEFIK_CLIENT_IP_HEADER = "x-real-ip"
 _TAILSCALE_LOGIN_HEADER = "tailscale-user-login"
 _TAILSCALE_CAPABILITIES_HEADER = "tailscale-app-capabilities"
@@ -118,12 +129,18 @@ async def authentication_middleware(
     """Authenticate every Workbench surface except the exact health path.
 
     1. /health is the only public exception.
-    1a. On the Serve or Traefik door, a verified Authentik Bearer JWT from an
-        allowlisted group admits a machine principal ``authentik-sa:<username>``.
+    1a. On the Serve or Traefik door, a verified Keycloak service-account Bearer
+        token (allowlisted ``azp``, Workbench audience) admits
+        ``keycloak-sa:<client_id>`` with subject ``keycloak-sa:<sub>``; a
+        verified Authentik Bearer JWT from an allowlisted group admits
+        ``authentik-sa:<username>``.
     2. Every other request must have socket peer inside explicitly configured
        trusted proxy CIDRs (fail-closed on empty/invalid config).
-    3. Only after trusted peer verification, require Authentik identity headers
-       (X-authentik-uid, X-authentik-username). Both non-blank, no control chars.
+    3. Only after trusted peer verification, require the forward-auth identity
+       headers of the configured family: oauth2-proxy's X-Auth-Request-User
+       (Keycloak ``sub``, stored as ``keycloak:<sub>``) and
+       X-Auth-Request-Preferred-Username, or Authentik's X-authentik-uid and
+       X-authentik-username. Both non-blank, no control chars.
     4. Store principal (username) and immutable subject UID in request.state.
     5. Reject direct tailnet clients, untrusted peers, missing identity, blank
        identity, spoofed identity from untrusted peers. Ignore X-Forwarded-For.
@@ -133,21 +150,33 @@ async def authentication_middleware(
 
     client_ip = _client_ip(request)
 
-    # Machine clients (DF-30): an Authentik service account's access token.
+    # Machine clients: a Keycloak service account's access token (agents), or
+    # an Authentik service account's (DF-30, until Authentik is removed).
     # Accepted on either door, independent of the tailnet bypass flag, and
-    # verified cryptographically. A Bearer that fails verification is refused
-    # outright rather than falling through to a weaker identity path.
+    # verified cryptographically. The unverified `iss` only picks the verifier.
+    # A Bearer that fails verification is refused outright rather than falling
+    # through to a weaker identity path.
     bearer = _bearer_token(request.headers.get(_AUTHORIZATION_HEADER))
-    if bearer and machine_jwt_enabled(settings) and _on_machine_door(client_ip):
-        machine = await verify_machine_token(bearer, settings)
+    keycloak_on = keycloak_jwt_enabled(settings)
+    authentik_on = machine_jwt_enabled(settings)
+    if bearer and (keycloak_on or authentik_on) and _on_machine_door(client_ip):
+        if keycloak_on and token_issuer(bearer) == settings.keycloak_jwt_issuer.strip():
+            machine = await verify_keycloak_token(bearer, settings)
+            prefix = "keycloak-sa"
+        elif authentik_on:
+            machine = await verify_machine_token(bearer, settings)
+            prefix = "authentik-sa"
+        else:
+            machine = None
+            prefix = ""
         if machine is None:
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid machine token"},
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        request.state.principal = f"authentik-sa:{machine.username}"
-        request.state.subject_uid = f"authentik-sa:{machine.subject}"
+        request.state.principal = f"{prefix}:{machine.username}"
+        request.state.subject_uid = f"{prefix}:{machine.subject}"
         return await call_next(request)
 
     # Tailscale Serve terminates the private svc:workbench HTTPS endpoint and
@@ -195,12 +224,28 @@ async def authentication_middleware(
             request.state.subject_uid = f"tailscale:{forwarded_ip}"
             return await call_next(request)
 
-    # Authentik identity headers (case-insensitive via Starlette Headers)
-    uid_raw = request.headers.get(_AUTHENTIK_UID_HEADER)
-    username_raw = request.headers.get(_AUTHENTIK_USERNAME_HEADER)
+    # Forward-auth identity headers (case-insensitive via Starlette Headers).
+    # Exactly one family is honoured, chosen by TRUSTED_PROXY_IDENTITY.
+    family = settings.trusted_proxy_identity.strip().lower()
+    if family == "oauth2-proxy":
+        sub = _validate_identity_header(request.headers.get(_OAUTH2_PROXY_USER_HEADER))
+        name = _validate_identity_header(request.headers.get(_OAUTH2_PROXY_USERNAME_HEADER))
+        if not sub or not name:
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "Missing or invalid Keycloak identity"},
+            )
+        request.state.principal = name
+        request.state.subject_uid = f"keycloak:{sub}"
+        return await call_next(request)
+    if family != "authentik":
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "TRUSTED_PROXY_IDENTITY must be 'oauth2-proxy' or 'authentik'"},
+        )
 
-    uid = _validate_identity_header(uid_raw)
-    username = _validate_identity_header(username_raw)
+    uid = _validate_identity_header(request.headers.get(_AUTHENTIK_UID_HEADER))
+    username = _validate_identity_header(request.headers.get(_AUTHENTIK_USERNAME_HEADER))
 
     if not uid or not username:
         return JSONResponse(

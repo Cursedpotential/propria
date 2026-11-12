@@ -1,5 +1,6 @@
-// Defense-in-depth for the public Authentik/Traefik ingress only.
-// Tailnet hosts remain direct and are deliberately not redirected to Authentik.
+// Defense-in-depth for the public Keycloak (oauth2-proxy)/Traefik ingress only.
+// Tailnet hosts remain direct and are deliberately not redirected to the sign-in.
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak cutover: X-Auth-Request-Access-Token)
 // Byline: Codex · GPT-5 · 2026-09-12
 
 import { NextRequest, NextResponse } from "next/server";
@@ -13,7 +14,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const requestHost = normalizedHost(request.headers.get("host"));
 
   if (publicHost && requestHost === publicHost) {
-    const token = request.headers.get("x-authentik-jwt")?.trim();
+    const token = request.headers.get("x-auth-request-access-token")?.trim();
     if (!token) {
       return NextResponse.json(
         { detail: "Authenticated public UI session required" },

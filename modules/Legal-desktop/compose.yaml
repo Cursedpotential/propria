@@ -4,7 +4,8 @@
 # Target host: ovh-app (100.72.169.40). Service names only inside containers.
 # Auth boundary revised by Codex · GPT-5 · 2026-09-12: the existing tailnet
 # bindings below stay direct for the enrolled owner. A separately configured
-# public HTTPS Traefik router protects legal-web with Authentik forward-auth.
+# public HTTPS Traefik router protects legal-web with forward-auth (oauth2-proxy on Keycloak since
+# the 2026-11-11 cutover, Claude Code · Opus 5.5; Authentik before).
 # legal-api is never attached to that public router.
 # Volumes: bind-mount host dirs, never named volumes (owner backup rule).
 #
@@ -55,8 +56,11 @@ services:
       OFFICE_HOST_ORIGIN: https://legal.tilapia-skilift.ts.net
       LEGAL_WORKSPACE_BYPASS_AUTH: "false"
       LEGAL_TAILNET_OWNER_ACCESS: "true"
-      # Authentik's signing key remains in Authentik. legal-api fetches only the
-      # public JWKS and validates issuer, audience, signature and token lifetime.
+      # The identity provider's signing key stays in the provider. legal-api fetches only the
+      # public JWKS and validates issuer, audience, signature and token lifetime. Since the
+      # Keycloak cutover (2026-11-11) these AUTHENTIK_* names carry Keycloak's realm `propria`
+      # values (issuer, audience `propria-portal`, JWKS); the BFF forwards oauth2-proxy's
+      # X-Auth-Request-Access-Token. Renaming the variables is a follow-up, not done here.
       AUTHENTIK_ISSUER: ${AUTHENTIK_ISSUER}
       AUTHENTIK_AUDIENCE: ${AUTHENTIK_AUDIENCE}
       AUTHENTIK_JWKS_URL: ${AUTHENTIK_JWKS_URL}

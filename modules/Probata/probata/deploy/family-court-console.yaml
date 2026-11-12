@@ -99,6 +99,9 @@ services:
       TRUSTED_AUTH_PROXY_CIDRS: ${TRUSTED_AUTH_PROXY_CIDRS:-100.72.169.40/32}
       TRUSTED_TAILSCALE_LOGINS: ${TRUSTED_TAILSCALE_LOGINS:-matt.salemnet@gmail.com}
       TAILSCALE_DEVICE_CAPABILITY: ${TAILSCALE_DEVICE_CAPABILITY:-}
+      # Keycloak cutover 2026-11-11 (Claude Code · Opus 5.5): forward-auth header family on the Traefik
+      # door, authentik | oauth2-proxy. Set to oauth2-proxy when family-court.int moves to oauth2-proxy.
+      TRUSTED_PROXY_IDENTITY: ${TRUSTED_PROXY_IDENTITY:-authentik}
     volumes:
       - /data/probata/secrets/family-court/library-sync-console-token:/run/secrets/toolkit-library-sync-token:ro
       # Dedicated validation-only token, created on the host before deployment; personal data stays in surreal-case.

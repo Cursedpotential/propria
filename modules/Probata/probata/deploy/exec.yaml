@@ -1,6 +1,7 @@
 # =============================================================================
 # Byline: Claude Code · Kimi K3 (drift-fix) · 2026-08-12 — Milvus env block
 #         annotated superseded/down (ADR-0040, D-042, data-vector off since 2026-08-10).
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 — Keycloak cutover env (TRUSTED_PROXY_IDENTITY, KEYCLOAK_JWT_*).
 # Byline: Codex · GPT-5 · 2026-08-13 — restore the former public API route.
 # Byline: Codex · GPT-5 · 2026-08-18 — native-evidence blue/green activation
 #         inputs; secrets remain Coolify-managed and are never committed.
@@ -259,6 +260,14 @@ services:
       MACHINE_JWT_AUDIENCE: ${WORKBENCH_MACHINE_JWT_AUDIENCE:-}
       MACHINE_JWT_JWKS_URL: ${WORKBENCH_MACHINE_JWT_JWKS_URL:-}
       MACHINE_JWT_ALLOWED_GROUPS: ${WORKBENCH_MACHINE_JWT_ALLOWED_GROUPS:-}
+      # Keycloak cutover (2026-11-11; plan docs/planning/2026-11-09-keycloak-replaces-authentik.md). Which
+      # forward-auth header family the Traefik door carries: authentik | oauth2-proxy (exactly one is honoured).
+      TRUSTED_PROXY_IDENTITY: ${WORKBENCH_TRUSTED_PROXY_IDENTITY:-authentik}
+      # Keycloak service-account Bearer tokens for agents (Studio and Platform API writes). All four or off.
+      KEYCLOAK_JWT_ISSUER: ${WORKBENCH_KEYCLOAK_JWT_ISSUER:-}
+      KEYCLOAK_JWT_JWKS_URL: ${WORKBENCH_KEYCLOAK_JWT_JWKS_URL:-}
+      KEYCLOAK_JWT_AUDIENCE: ${WORKBENCH_KEYCLOAK_JWT_AUDIENCE:-}
+      KEYCLOAK_JWT_ALLOWED_CLIENTS: ${WORKBENCH_KEYCLOAK_JWT_ALLOWED_CLIENTS:-}
       # The Workbench routes run in this process; their remaining platform calls are in-process HTTP.
       PLATFORM_API_URL: http://127.0.0.1:8000
       PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}

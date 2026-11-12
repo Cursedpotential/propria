@@ -1,4 +1,5 @@
 // Byline: Claude Code · Opus 5.5 · 2026-09-28
+// Byline: Claude Code · Opus 5.5 · 2026-11-11 (Keycloak cutover: oauth2-proxy header family, TRUSTED_PROXY_IDENTITY)
 //
 // Inbound authentication for the Family Law Toolkit web app (web.ts). A port of the Probata
 // Workbench's trusted-proxy model (modules/Probata/probata/modules/workbench/api/app/runtime/
@@ -9,8 +10,12 @@
 //      TRUSTED_TAILSCALE_SERVE_PROXY_CIDRS): trust `Tailscale-User-Login`, which Serve strips
 //      from the client and sets itself, if it is in TRUSTED_TAILSCALE_LOGINS; or an explicit
 //      app-capability device grant (TAILSCALE_DEVICE_CAPABILITY). No login page on the tailnet.
-//   3. Socket peer is the Traefik proxy for family-court.int (TRUSTED_AUTH_PROXY_CIDRS): require
-//      Authentik's `X-authentik-uid` and `X-authentik-username`, which forward-auth sets.
+//   3. Socket peer is the Traefik proxy for family-court.int (TRUSTED_AUTH_PROXY_CIDRS): require the
+//      forward-auth identity headers of TRUSTED_PROXY_IDENTITY, exactly one family:
+//      "oauth2-proxy" (Keycloak): `X-Auth-Request-User` (the Keycloak `sub`, subject `keycloak:<sub>`)
+//      and `X-Auth-Request-Preferred-Username`; "authentik" (default until the route is switched):
+//      `X-authentik-uid` and `X-authentik-username`. Traefik deletes a client's copy of each
+//      authResponseHeader before setting it; the other family is never read, so it cannot be smuggled.
 //   4. Anything else, including identity headers from any other peer, is rejected (403).
 // Only the socket peer address counts; X-Forwarded-For and X-Real-IP are never consulted.
 // Empty or malformed configuration fails closed. /mcp keeps its own bearer (server.ts).
@@ -20,7 +25,7 @@ import { BlockList, isIP } from "node:net";
 export interface Principal {
   principal: string;
   subject: string;
-  via: "tailscale" | "tailscale-device" | "authentik";
+  via: "tailscale" | "tailscale-device" | "authentik" | "keycloak";
 }
 
 export interface AuthConfig {
@@ -28,6 +33,8 @@ export interface AuthConfig {
   authProxies: BlockList | null;
   tailscaleLogins: Set<string>;
   deviceCapability: string;
+  /** "authentik" | "oauth2-proxy"; anything else denies the Traefik door. */
+  proxyIdentity: string;
 }
 
 const MAX_HEADER_VALUE_LEN = 256;
@@ -59,6 +66,7 @@ export function loadAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig
     authProxies: parseCidrs(env.TRUSTED_AUTH_PROXY_CIDRS, false),
     tailscaleLogins: new Set((env.TRUSTED_TAILSCALE_LOGINS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)),
     deviceCapability: (env.TAILSCALE_DEVICE_CAPABILITY ?? "").trim(),
+    proxyIdentity: (env.TRUSTED_PROXY_IDENTITY ?? "authentik").trim().toLowerCase(),
   };
 }
 
@@ -110,6 +118,13 @@ export function authenticate(
     return null;
   }
   if (peerIn(config.authProxies, peer)) {
+    if (config.proxyIdentity === "oauth2-proxy") {
+      const sub = identity(headers["x-auth-request-user"]);
+      const username = identity(headers["x-auth-request-preferred-username"]);
+      if (sub && username) return { principal: username, subject: `keycloak:${sub}`, via: "keycloak" };
+      return null;
+    }
+    if (config.proxyIdentity !== "authentik") return null;
     const uid = identity(headers["x-authentik-uid"]);
     const username = identity(headers["x-authentik-username"]);
     if (uid && username) return { principal: username, subject: uid, via: "authentik" };
