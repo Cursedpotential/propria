@@ -1,4 +1,0 @@
-lint=0
-build=2
-storybook=0
-browser=0

@@ -1,2 +1,0 @@
-# Payloads (hash ledgers) stay out of Git; the README records their sha256.
-*.ndjson

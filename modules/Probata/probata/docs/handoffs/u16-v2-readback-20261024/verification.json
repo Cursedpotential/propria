@@ -1,7 +1,0 @@
-{
-  "tested_tree": "c1d154da60bc969ebf022d5713eda450655f09a9",
-  "raw_sources_before": 618,
-  "raw_sources_after": 618,
-  "exit_code": 0,
-  "probe": "v2-only synthetic persistence and cold process readback"
-}
