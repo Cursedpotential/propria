@@ -124,6 +124,19 @@ code { font-family: var(--mono); font-size: 0.85em; overflow-wrap: anywhere; }
 </section>
 
 <section>
+  <h2>Fable spot check of the Opus labels</h2>
+  <p class="byline">Claude Code · Sonnet 5.5 · 2026-11-12. Claude Fable 5.2 answered the same six questions, with the same prompt and parsing, on 30 router turns drawn at random (seed 20261117, no stratification) and the same eight fields on 15 of the 50 Clairic turns (all 5 where Opus found an event date plus 10 random, seed 20261118). Agent SDK on Matt's subscription, 45 calls.</p>
+  <div class="frame"><table>
+    <thead><tr><th>Question</th><th>Fable agrees with Opus</th><th>Opus yes / Fable yes</th><th>Opus repeat agreement (15 turns)</th></tr></thead>
+    <tbody><tr><td>q_personal</td><td class="num">30/30</td><td class="num">10 / 10</td><td class="num">15/15</td></tr><tr><td>q_legal</td><td class="num">30/30</td><td class="num">12 / 12</td><td class="num">15/15</td></tr><tr><td>q_dated_event</td><td class="num">29/30</td><td class="num">4 / 3</td><td class="num">15/15</td></tr><tr><td>q_code</td><td class="num">30/30</td><td class="num">13 / 13</td><td class="num">14/15</td></tr><tr><td>q_created_work</td><td class="num">30/30</td><td class="num">12 / 12</td><td class="num">15/15</td></tr><tr><td>q_technical</td><td class="num">29/30</td><td class="num">17 / 18</td><td class="num">14/15</td></tr><tr><td><strong>All six</strong></td><td class="num"><strong>178/180 (98.9%)</strong></td><td class="num">&ndash;</td><td class="num"><strong>88/90 (97.8%)</strong></td></tr></tbody></table></div>
+  <p>Fable's agreement with Opus is as high as Opus's agreement with itself. Two disagreements: one q_dated_event (Opus yes, Fable no: a timestamp in the interface, not a described event) and one q_technical (Opus no, Fable yes: a prompt-engineering turn that is also about the user's own documentation work). Fable also counts prompts and a handoff summary as created work: 12 of 30 yes, about 5 of them prompt text, a system prompt or a handoff summary; no research matrix in this sample. The definition is still Matt's call.</p>
+  <div class="frame"><table>
+    <thead><tr><th>Field</th><th>Exact match</th><th>Both filled</th><th>Opus only</th><th>Fable only</th></tr></thead>
+    <tbody><tr><td>event_date</td><td class="num">13/15</td><td class="num">3</td><td class="num">2</td><td class="num">0</td></tr><tr><td>event_time</td><td class="num">14/15</td><td class="num">1</td><td class="num">0</td><td class="num">0</td></tr><tr><td>people</td><td class="num">14/15</td><td class="num">6</td><td class="num">0</td><td class="num">0</td></tr><tr><td>places</td><td class="num">14/15</td><td class="num">7</td><td class="num">0</td><td class="num">0</td></tr><tr><td>amounts</td><td class="num">15/15</td><td class="num">2</td><td class="num">0</td><td class="num">0</td></tr><tr><td>created_work_title</td><td class="num">15/15</td><td class="num">8</td><td class="num">0</td><td class="num">0</td></tr><tr><td>created_work_kind</td><td class="num">15/15</td><td class="num">9</td><td class="num">0</td><td class="num">0</td></tr><tr><td>created_work_date</td><td class="num">15/15</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr></tbody></table></div>
+  <p class="muted">Five extraction differences in 120 field checks: two event dates where Opus gave a year from a stated date range and Fable gave null; one time where Fable gave the full range; one people list where Opus counted litigant names inside case citations; one places list where Fable was more complete. Scores: <code>docs/receipts/jev-eval/decision-test-20261112-fable-scores.json</code>. The Opus labels are still not owner-reviewed.</p>
+</section>
+
+<section>
   <h2>Cost and evidence</h2>
   <ul>
     <li>OpenRouter billed (usage.cost): router $0.291, gate $0.268, Solar $0.124, Solar control $0.140, Clairic $0.024; total $0.85.</li>
