@@ -1,5 +1,7 @@
 # Byline: Claude Code . Sonnet 5 . 2026-09-14
 # Byline amendment: Claude Code . Opus 5.5 . 2026-09-27 (Authentik hop via svc:authentik)
+# Byline amendment: Claude Code . Opus 5.5 . 2026-11-11 (Keycloak cutover: oauth2-proxy forward-auth,
+# routes moved off authentik-forwardauth; plan docs/planning/2026-11-09-keycloak-replaces-authentik.md)
 # Byline amendment: Claude Code . Sonnet 5 . 2026-09-27 (fileflows-public router; force a reload
 # so Traefik re-attempts the ACME cert now that DNS exists -- the first attempt raced ahead of it)
 # Deployed copy: ovh-app /data/coolify/proxy/dynamic/propria-public-portal.yaml. Tracked copy:
@@ -26,6 +28,46 @@
 
 http:
   middlewares:
+    # Keycloak cutover (2026-11-11). oauth2-proxy (Coolify app oauth2-proxy on ovh-app, Probata
+    # deploy/oauth2-proxy.yaml, tailnet 100.72.169.40:9078) signs in at Keycloak realm `propria`
+    # (https://id.int.mitechconsult.com) with client `propria-portal`; one session cookie on
+    # .int.mitechconsult.com covers every host. No session: browsers get a 302 to Keycloak, JSON/XHR
+    # requests a 401. With a session it answers 202 and the headers below, which Traefik copies onto
+    # the request after deleting any client-sent copy of each. X-Auth-Request-User is the Keycloak `sub`.
+    oauth2-forwardauth:
+      forwardAuth:
+        address: "http://100.72.169.40:9078/"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+          - X-Auth-Request-Preferred-Username
+          - X-Auth-Request-Groups
+    # Same, plus the signed-in user's Keycloak access token, for the one backend that verifies a JWT
+    # itself (Advocatio's BFF forwards it to legal-api). Other backends never receive the token.
+    oauth2-forwardauth-token:
+      forwardAuth:
+        address: "http://100.72.169.40:9078/"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - X-Auth-Request-User
+          - X-Auth-Request-Email
+          - X-Auth-Request-Preferred-Username
+          - X-Auth-Request-Groups
+          - X-Auth-Request-Access-Token
+    # Blank Authentik's identity headers on routes that left Authentik, so a client cannot send its own
+    # to a backend that still knows the old family (Traefik removes a header set to "").
+    strip-legacy-identity:
+      headers:
+        customRequestHeaders:
+          X-authentik-uid: ""
+          X-authentik-username: ""
+          X-authentik-email: ""
+          X-authentik-name: ""
+          X-authentik-groups: ""
+          X-authentik-entitlements: ""
+          X-authentik-jwt: ""
+
     # Traefik reaches Authentik at the Tailscale Service svc:authentik
     # (authentik.tilapia-skilift.ts.net, VIP 100.66.241.25) on tcp:9075, a raw TCP
     # forwarder run by tailscaled on the service host to Authentik's tailnet-only port
@@ -81,7 +123,7 @@ http:
       rule: "Host(`edit.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: portal-editor-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -108,11 +150,20 @@ http:
       tls:
         certResolver: letsencrypt
 
+    # oauth2-proxy's own paths (sign-in callback, sign-out) on the host its Keycloak client redirects to.
+    oauth2-proxy-paths:
+      rule: "Host(`homepage.int.mitechconsult.com`) && PathPrefix(`/oauth2/`)"
+      entryPoints: ["https"]
+      service: oauth2-proxy-svc
+      priority: 100
+      tls:
+        certResolver: letsencrypt
+
     homepage-progress-path:
       rule: "Host(`homepage.int.mitechconsult.com`) && PathPrefix(`/progress`)"
       entryPoints: ["https"]
       service: progress-board-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       priority: 20
       tls:
         certResolver: letsencrypt
@@ -121,7 +172,7 @@ http:
       rule: "Host(`homepage.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: homepage-public-svc
-      middlewares: ["authentik-forwardauth", "portal-editor-frame-ancestors"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth", "portal-editor-frame-ancestors"]
       priority: 5
       tls:
         certResolver: letsencrypt
@@ -130,7 +181,7 @@ http:
       rule: "Host(`progress.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: progress-board-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -138,7 +189,7 @@ http:
       rule: "Host(`workbench.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: workbench-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       priority: 50
       tls:
         certResolver: letsencrypt
@@ -147,7 +198,7 @@ http:
       rule: "Host(`legal.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: legal-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth-token"]
       tls:
         certResolver: letsencrypt
 
@@ -155,7 +206,7 @@ http:
       rule: "Host(`metabase.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: metabase-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -163,7 +214,7 @@ http:
       rule: "Host(`attu.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: attu-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -171,7 +222,7 @@ http:
       rule: "Host(`neo4j.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: neo4j-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -179,7 +230,7 @@ http:
       rule: "Host(`filestash.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: filestash-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -187,7 +238,7 @@ http:
       rule: "Host(`files.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: openlist-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -200,7 +251,7 @@ http:
       rule: "Host(`fileflows.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: fileflows-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -216,7 +267,7 @@ http:
       rule: "Host(`family-court.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: family-court-console-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -224,7 +275,7 @@ http:
       rule: "Host(`n8n.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: n8n-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -232,7 +283,7 @@ http:
       rule: "Host(`temporal.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: temporal-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -240,7 +291,7 @@ http:
       rule: "Host(`contextforge.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: contextforge-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -248,7 +299,7 @@ http:
       rule: "Host(`portkey.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: portkey-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -256,7 +307,7 @@ http:
       rule: "Host(`llmprobe.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: llmprobe-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -264,7 +315,7 @@ http:
       rule: "Host(`opencode.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: opencode-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -272,7 +323,7 @@ http:
       rule: "Host(`infisical.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: infisical-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -280,7 +331,7 @@ http:
       rule: "Host(`databasement.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: databasement-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -293,7 +344,7 @@ http:
       rule: "Host(`devbox.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: devbox-kasm-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -305,7 +356,7 @@ http:
       rule: "Host(`kasm.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: kasm-workspaces-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
@@ -317,11 +368,15 @@ http:
       rule: "Host(`librechat.int.mitechconsult.com`)"
       entryPoints: ["https"]
       service: librechat-svc
-      middlewares: ["authentik-forwardauth"]
+      middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
       tls:
         certResolver: letsencrypt
 
   services:
+    oauth2-proxy-svc:
+      loadBalancer:
+        servers:
+          - url: "http://100.72.169.40:9078"
     authentik-internal:
       loadBalancer:
         servers:
