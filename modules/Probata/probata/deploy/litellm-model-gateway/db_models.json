@@ -605,6 +605,50 @@
    }
   },
   {
+   "model_name": "embedding/jina/jina-code-embeddings-0.5b",
+   "litellm_params": {
+    "model": "jina_ai/jina-code-embeddings-0.5b",
+    "api_key": "os.environ/JINA_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | jina | jina-code-embeddings-0.5b"
+   }
+  },
+  {
+   "model_name": "embedding/jina/jina-code-embeddings-1.5b",
+   "litellm_params": {
+    "model": "jina_ai/jina-code-embeddings-1.5b",
+    "api_key": "os.environ/JINA_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | jina | jina-code-embeddings-1.5b"
+   }
+  },
+  {
+   "model_name": "embedding/jina/jina-embeddings-v2-base-code",
+   "litellm_params": {
+    "model": "jina_ai/jina-embeddings-v2-base-code",
+    "api_key": "os.environ/JINA_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | jina | jina-embeddings-v2-base-code"
+   }
+  },
+  {
+   "model_name": "embedding/jina/jina-embeddings-v2-base-en",
+   "litellm_params": {
+    "model": "jina_ai/jina-embeddings-v2-base-en",
+    "api_key": "os.environ/JINA_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | jina | jina-embeddings-v2-base-en"
+   }
+  },
+  {
    "model_name": "embedding/openrouter-free/liquid/lfm-2.5-embedding-350m:free",
    "litellm_params": {
     "model": "openrouter/liquid/lfm-2.5-embedding-350m:free",
@@ -630,13 +674,15 @@
    },
    "model_info": {
     "mode": "embedding",
-    "display_name": "OpenRouter / FREE | Embedding | nvidia/llama-nemotron-embed-vl-1b-v2:free",
-    "catalog_group": "OpenRouter Free",
+    "display_name": "PRIMARY MULTIMODAL EMBEDDER | OpenRouter free | nvidia/llama-nemotron-embed-vl-1b-v2:free",
+    "catalog_group": "Primary Embedders",
     "access_tier": "free",
     "tags": [
+     "embedding",
+     "primary",
+     "primary-multimodal-embedder",
      "openrouter",
-     "free",
-     "embedding"
+     "free"
     ]
    }
   },
@@ -1214,6 +1260,72 @@
      "paid",
      "embedding"
     ]
+   }
+  },
+  {
+   "model_name": "embedding/voyage/voyage-3-large",
+   "litellm_params": {
+    "model": "voyage/voyage-3-large",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | voyage | voyage-3-large"
+   }
+  },
+  {
+   "model_name": "embedding/voyage/voyage-3-lite",
+   "litellm_params": {
+    "model": "voyage/voyage-3-lite",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | voyage | voyage-3-lite"
+   }
+  },
+  {
+   "model_name": "embedding/voyage/voyage-3.5-lite",
+   "litellm_params": {
+    "model": "voyage/voyage-3.5-lite",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | voyage | voyage-3.5-lite"
+   }
+  },
+  {
+   "model_name": "embedding/voyage/voyage-code-2",
+   "litellm_params": {
+    "model": "voyage/voyage-code-2",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | voyage | voyage-code-2"
+   }
+  },
+  {
+   "model_name": "embedding/voyage/voyage-large-2",
+   "litellm_params": {
+    "model": "voyage/voyage-large-2",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | voyage | voyage-large-2"
+   }
+  },
+  {
+   "model_name": "embedding/voyage/voyage-multilingual-2",
+   "litellm_params": {
+    "model": "voyage/voyage-multilingual-2",
+    "api_key": "os.environ/VOYAGE_API_KEY"
+   },
+   "model_info": {
+    "mode": "embedding",
+    "display_name": "Embedding | voyage | voyage-multilingual-2"
    }
   },
   {
