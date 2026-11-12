@@ -254,6 +254,52 @@ def test_old_candidate_copies_stay_readable_and_are_never_answered(tmp_path):
         ws.close()
 
 
+def test_adopting_over_an_old_candidate_copy_with_the_same_id(tmp_path, phone_files):
+    """Live holds old candidate copies at package:<id> pointing at container:<candidate id> (the retired
+    migrate_rows). Adopting that candidate overwrites its copy into Matt's package; moving it to another of his
+    containers repoints it; releasing it deletes the row (that copy is then gone from the old workspace)."""
+    ws = connected(tmp_path)
+    try:
+        report = scan(ws, phone_files)
+        candidate = report.packages[0]
+        for statement in ("DEFINE FIELD OVERWRITE record_kind ON container TYPE option<string>;",
+                          "DEFINE FIELD OVERWRITE stage ON container TYPE string DEFAULT 'candidate';",
+                          "DEFINE FIELD OVERWRITE approved_by ON container TYPE option<string>;",
+                          "DEFINE FIELD OVERWRITE container ON package TYPE record<container> REFERENCE ON DELETE REJECT;",
+                          "DEFINE FIELD OVERWRITE owner ON package TYPE option<record<container>>;",
+                          "DEFINE FIELD OVERWRITE accepted_revision_id ON package TYPE option<string>;",
+                          "DEFINE FIELD OVERWRITE approved_by ON package TYPE option<string>;",
+                          "DEFINE FIELD OVERWRITE stage ON package TYPE string DEFAULT 'candidate';"):
+            ws._query(statement)
+        ws._query("CREATE $c CONTENT {label: 'old', provider: 'phone', stage: 'candidate', where_it_is: {}};",
+                  {"c": ws._doc_rid("container", candidate.container_id)})
+        ws._query("CREATE $p CONTENT {kind: 'human_conversation', container: $c, stage: 'candidate'};",
+                  {"p": ws._doc_rid("package", candidate.id), "c": ws._doc_rid("container", candidate.container_id)})
+        ws.define_document_schema()
+        store = MembershipStore(ws)
+        first = store.create({"request_key": "a", "label": "A"}, actor="owner")["container_id"]
+        second = store.create({"request_key": "b", "label": "B"}, actor="owner")["container_id"]
+        adopt(ws, first, candidate.id)
+        doc = ws._query("SELECT * FROM ONLY $r;", {"r": ws._doc_rid("package", candidate.id)})
+        assert str(doc["container"]) == str(doc["owner"]) == f"container:{first}" and doc["stage"] == "created"
+        assert doc["approved_by"] == "matt" and doc["candidate_container_id"] == candidate.container_id
+        assert [p["package_id"] for p in ws.package_summaries()["packages"]] == [candidate.id]
+        row = ws.get_package(candidate.id)
+        store.reassign(candidate.id, {"request_key": "move", "source_container_id": first,
+                                      "target_container_id": second, "expected_source_revision": 2,
+                                      "expected_target_revision": 1,
+                                      "expected_package_revision": row["package_revision"]}, actor="owner")
+        doc = ws._query("SELECT * FROM ONLY $r;", {"r": ws._doc_rid("package", candidate.id)})
+        assert str(doc["container"]) == str(doc["owner"]) == f"container:{second}"
+        assert ws.package_summaries(container_id=second)["packages"][0]["package_id"] == candidate.id
+        store.edit(second, {"request_key": "release", "expected_membership_revision": 2,
+                            "edits": [{"operation": "remove_package", "package_id": candidate.id}]}, actor="owner")
+        assert ws._query("SELECT * FROM ONLY $r;", {"r": ws._doc_rid("package", candidate.id)}) in (None, [])
+        assert count(ws, "container") == 3  # the old candidate copy and Matt's two containers
+    finally:
+        ws.close()
+
+
 DETECTORS = (
     "discover",
     "reassemble",
@@ -392,7 +438,7 @@ def test_a_service_account_is_never_matt_even_when_listed(tmp_path, phone_files,
     app, ws, _ = _app(tmp_path, phone_files, monkeypatch)
     with TestClient(app) as client:
         body = {"request_key": "k1", "label": "x"}
-        for subject in ("keycloak-sa:agent", "someone-else"):
+        for subject in ("keycloak-sa:agent", "authentik-sa:agent", "tailscale-device:tag-server", "tailscale:other"):
             assert client.post("/api/containers", json=body, headers={"X-Test-Subject": subject}).status_code == 403
         made = client.post("/api/containers", json=body,
                            headers={"X-Test-Subject": "keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620"})

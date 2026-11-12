@@ -122,7 +122,7 @@ def test_rescan_preserves_owned_packages_and_explicit_exclusions(membership):
     assert membership.bundle(cid, 3) == saved
     assert membership.ws.get_package("p1")["owner_container_id"] == cid
     assert membership.ws.get_package("p1")["payload"]["group_key"] == "first"
-    with pytest.raises(ValueError, match="revisioned"):
+    with pytest.raises(ValueError, match="membership commands"):
         membership.ws.triage(["p1"], "keep")
 
 

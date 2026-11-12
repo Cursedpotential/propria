@@ -124,7 +124,7 @@ class MembershipStore:
         if not row:
             raise MembershipError("container_not_found", "Unknown container", 404)
         if row.get("record_kind") != "working":
-            raise MembershipError("proposal_only", "Create a working container before accepting packages")
+            raise MembershipError("proposal_only", "Create a container before adopting packages into it")
         return row
 
     def _receipt(self, kind: str, target: str, request: dict, actor: str):
@@ -297,7 +297,7 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
             if row.get("accepted_revision_id"):
                 prior = self.ws._read("cs_membership_revision", row["accepted_revision_id"])
                 if not prior or prior.get("state") != "committed":
-                    raise MembershipError("incomplete_revision", "Accepted package revision is unavailable", 503)
+                    raise MembershipError("incomplete_revision", "Adopted package revision is unavailable", 503)
                 _, previous, _ = self.snapshot(prior["container_id"], prior["revision"])
                 for item in previous:
                     if item["package_id"] == pid:

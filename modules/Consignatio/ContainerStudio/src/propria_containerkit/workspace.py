@@ -1315,7 +1315,7 @@ class SurrealWorkspace:
         if self._query("SELECT VALUE unit_id FROM cs_package WHERE container_id = $container "
                        "AND (package_revision ?? 0) > 0 LIMIT 1;",
                        {"container": container_id}):
-            raise ValueError("Discovery has accepted packages; preserve its original source observations")
+            raise ValueError("Matt adopted packages from this candidate; its source observations are kept")
         packages = [r["unit_id"] for r in self._query(
             "SELECT unit_id FROM cs_package WHERE container_id = $c;", {"c": container_id}) or []]
         counted = self._query("SELECT count() AS n FROM cs_occurrence WHERE container_id = $c GROUP ALL;",
@@ -1471,7 +1471,7 @@ class SurrealWorkspace:
         if any(x is None for x in current):
             raise KeyError("Package selection contains unknown ID")
         if any(x.get("package_revision", 0) > 0 for x in current):
-            raise ValueError("Accepted packages require revisioned membership commands")
+            raise ValueError("Adopted packages change only through membership commands")
         changed = []
         for id_, pkg in zip(ids, current):
             if pkg["selection"] == action:
@@ -1523,7 +1523,7 @@ class SurrealWorkspace:
                 raise ValueError("Snapshot table exceeds safety bound")
             for row in rows:
                 if not isinstance(row, dict) or not isinstance(row.get("unit_id") or row.get("outbox_id"), str):
-                    raise ValueError("Snapshot record missing stable unit/outbox ID")
+                    raise ValueError("Snapshot record is missing its stable record ID")
                 key = row.get("unit_id") or row.get("outbox_id")
                 if not allow_replace and self._read(table, key) is not None:
                     raise FileExistsError("Existing record requires explicit --allow-replace: " + table)

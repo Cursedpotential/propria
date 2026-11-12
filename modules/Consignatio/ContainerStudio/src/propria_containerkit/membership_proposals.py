@@ -1,3 +1,4 @@
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (retired words out of error texts)
 """Read retained detector proposals without changing accepted membership or source files."""
 from __future__ import annotations
 
@@ -67,10 +68,10 @@ class MembershipProposals(MembershipStore):
             return reference, row["payload"]
         header = self.ws._read("cs_membership_revision", accepted_id)
         if not header or header.get("state") != "committed":
-            raise MembershipError("incomplete_revision", "Accepted package revision is unavailable", 503)
+            raise MembershipError("incomplete_revision", "Adopted package revision is unavailable", 503)
         package = json.loads(header["packages_json"]).get(row["unit_id"])
         if package is None:
-            raise MembershipError("incomplete_revision", "Accepted revision does not contain this package", 503)
+            raise MembershipError("incomplete_revision", "Adopting revision does not contain this package", 503)
         reference.update(kind="accepted_revision", container_id=header["container_id"],
                          membership_revision=header["revision"],
                          accepted_package_revision=package["package_revision"])

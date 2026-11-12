@@ -15,8 +15,9 @@ Everything is **source-preserving and provider-neutral**. Embedded and hosted mo
   refuses anything else: a container needs `record_kind = 'working'` and `approved_by = 'matt'`; a package needs a
   created container as both `container` and `owner`, an `accepted_revision_id` and `approved_by = 'matt'`.
 - Nothing takes effect until Matt approves it. His own create or adopt is a proposal and its approval in one step and
-  needs his identity (`CS_OWNER_SUBJECTS`, else his Tailscale and Keycloak subjects; a `keycloak-sa:` service account
-  never counts). Anyone else (an
+  needs his identity (`CS_OWNER_SUBJECTS`; while unset, his Tailscale and Keycloak subjects and, until the Keycloak
+  cutover ends, an Authentik user or the tailnet-owner bypass; `keycloak-sa:`, `authentik-sa:` and
+  `tailscale-device:` subjects never count). Anyone else (an
   agent) proposes under `/api/proposals/...`, and the command runs only on `POST /api/proposals/{id}/approve`.
 
 ## Routes

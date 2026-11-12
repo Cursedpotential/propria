@@ -22,17 +22,34 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 from .membership import MembershipError, MembershipStore, fingerprint
 from .workspace import digest_id
 
-# Matt's signed-in subjects (keycloak-cutover, 2026-11-12): his Tailscale login and his Keycloak user. Used when
-# CS_OWNER_SUBJECTS is unset. An agent's service-account subject starts with SERVICE_ACCOUNT_PREFIX and can never
-# create, adopt or approve, whatever the setting says (owner, 2026-11-11 23:31: agents only propose).
+# Matt's signed-in subjects (keycloak-cutover, 2026-11-12): his Tailscale login and his Keycloak user. Machine and
+# device subjects (an agent's service account, a tailnet device) can never create, adopt or approve, whatever the
+# setting says (owner, 2026-11-11 23:31: agents only propose). The prefixes are the Workbench identity middleware's
+# (modules/Probata/probata/modules/workbench/api/app/runtime/auth.py).
 DEFAULT_OWNER_SUBJECTS = ("tailscale:matt.salemnet@gmail.com", "keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620")
-SERVICE_ACCOUNT_PREFIX = "keycloak-sa:"
+NEVER_OWNER_PREFIXES = ("keycloak-sa:", "authentik-sa:", "tailscale-device:")
+SERVICE_ACCOUNT_PREFIX = NEVER_OWNER_PREFIXES[0]
 
 
 def owner_subjects() -> set[str]:
-    """The subjects that are Matt: ``CS_OWNER_SUBJECTS`` (comma-separated), else ``DEFAULT_OWNER_SUBJECTS``."""
-    configured = {s.strip() for s in os.environ.get("CS_OWNER_SUBJECTS", "").split(",") if s.strip()}
-    return configured or set(DEFAULT_OWNER_SUBJECTS)
+    """The subjects named in ``CS_OWNER_SUBJECTS`` (comma-separated); empty when it is unset."""
+    return {s.strip() for s in os.environ.get("CS_OWNER_SUBJECTS", "").split(",") if s.strip()}
+
+
+def is_owner(subject: str, principal: str = "") -> bool:
+    """Whether a signed-in subject is Matt.
+
+    A machine or device subject (NEVER_OWNER_PREFIXES) never is. With ``CS_OWNER_SUBJECTS`` set, only the subjects it
+    names are. While it is unset, Matt's two known subjects are, and so are the human sign-in paths the Workbench
+    still serves until the Keycloak cutover finishes: an Authentik user (its subject carries no prefix) and the
+    owner-testing tailnet bypass (principal ``tailnet-owner``). Set ``CS_OWNER_SUBJECTS`` to close those.
+    """
+    if not subject or subject.startswith(NEVER_OWNER_PREFIXES):
+        return False
+    configured = owner_subjects()
+    if configured:
+        return subject in configured
+    return subject in DEFAULT_OWNER_SUBJECTS or ":" not in subject or principal == "tailnet-owner"
 
 
 class Command(BaseModel):
@@ -186,13 +203,12 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
     def owner(request: Request) -> str:
         """Matt's identity, or 403: only he creates containers and adopts packages, or approves a proposal to.
 
-        The signed-in subject must be one of ``owner_subjects()`` (``CS_OWNER_SUBJECTS``, else Matt's Tailscale and
-        Keycloak subjects); a service account (``keycloak-sa:``) never is. The desktop's local owner is Matt. Agent
-        identities are set by the host's authentication (keycloak-cutover), not here.
+        See ``is_owner``: a service account or device never is Matt; ``CS_OWNER_SUBJECTS`` names him when set. The
+        desktop's local owner is Matt. Identities are set by the host's authentication (keycloak-cutover), not here.
         """
         subject = actor(request)
         desktop = config.mode == "embedded" and subject == "desktop-owner"
-        if subject.startswith(SERVICE_ACCOUNT_PREFIX) or not (desktop or subject in owner_subjects()):
+        if not (desktop or is_owner(subject, str(getattr(request.state, "principal", "") or ""))):
             raise HTTPException(403, "Only Matt creates containers and adopts packages; propose it through "
                                      "/api/proposals and he approves it")
         return subject

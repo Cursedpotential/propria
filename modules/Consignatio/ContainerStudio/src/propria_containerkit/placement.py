@@ -34,7 +34,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> 
     if not directory or ".propria" in unquote(directory).split("/"):
         raise MembershipError("invalid_directory", "Choose a container directory below Containers", 422)
     if bundle.get("contract") != "container-studio.membership/v1":
-        raise MembershipError("invalid_membership", "Placement requires revisioned accepted membership", 422)
+        raise MembershipError("invalid_membership", "Placement requires a committed membership revision", 422)
     source_digest = bundle.get("manifest_digest")
     if fingerprint({k: v for k, v in bundle.items() if k != "manifest_digest"}) != source_digest:
         raise MembershipError("manifest_changed", "Membership manifest digest differs", 409)
