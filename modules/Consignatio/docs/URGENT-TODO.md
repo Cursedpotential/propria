@@ -8,6 +8,80 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 
 Source: `docs/receipts/2026-11-11-chat-infra-completion-report.md` (evidence), plan `make-it-work/CHAT-INFRA-plan.md`, rulings `docs/planning/unity-conversion-20261109/CHAT-CONTEXT.md`. _Claude Code · Opus 5.5 · 2026-11-11_
 
+### Master list, 2026-11-11 23:45 (owner 23:29: "a task list so that we don't miss anything"; 23:32: "the rest is approved")
+
+_Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in brackets._
+
+**Running now**
+- [ ] SurrealDB daily backup fixed: credentials, retention by folder date, streaming, one run now [backup-fix].
+- [ ] Container Studio never creates containers or packages on its own:
+  - detectors write candidates only;
+  - detection runs only when Matt points it at a root or gives a pattern;
+  - legacy Accept retired;
+  - retired words out of the screens;
+  - propose/approve routes: an agent proposes, Matt approves after reviewing (owner 23:31).
+
+  [studio-fix]
+- [ ] Platform store M1–M3 on `propria.platform` (spec `docs/planning/unity-conversion-20261109/PLATFORM-STORE-SPEC.md`), plus the `proposal` table [store-build].
+- [ ] LiteLLM:
+  - the new OpenRouter key goes into the service, one restart;
+  - embedders: `nvidia/nemotron-3.5-embed-1b` is the primary text embedder, `nvidia/llama-nemotron-embed-vl-1b-v2:free` the primary multimodal one, with Voyage and Jina as alternatives;
+  - no Mistral embeddings (owner 23:38–23:41).
+
+  [litellm-load]
+- [ ] Keycloak cutover:
+  - oauth2-proxy forward auth;
+  - the Workbench/API identity check accepts Keycloak;
+  - an agent service-account client;
+  - apps moved over;
+  - stop before removing Authentik.
+
+  [keycloak-cutover]
+- [ ] Decision-model test: AI-chat router questions, Solar Decide with whole-day context, Span-02/Clef as the messaging gate, scored against Opus and Matt's labels [decision-test].
+- [ ] Brain: purge the test rows; move `brain-extract` to Super 3.5 VL or Ultra with room to reason; rerun the pack evals (10/22 on Lightning) [brain-build].
+
+**Approved, starts once what it depends on is done**
+- [ ] Doc drift to today's rulings:
+  - root `AGENTS.md` (volumes, Superindex retired, Keycloak);
+  - CONTAINER-MODEL;
+  - Studio README / UNIT_API;
+  - ADR-0101 superseded markers;
+  - CHAT-INFRA plan progress.
+- [ ] Save the graph adviser's analysis-stage design as `docs/planning/unity-conversion-20261109/ANALYSIS-STAGE-GRAPH-DESIGN.md`.
+- [ ] Studio reaches the whole bucket through the rclone Docker volume plugin (add a `[b2]` remote on ovh-app). Retire `vault-v1-mount-ovh-app` and its two per-prefix mounts. After studio-fix.
+- [ ] Consolidation done right:
+  - copy, verify, then a plain delete (never by version ID);
+  - prune fully emptied source trees;
+  - paths relative to the package root, with no chains of empty parent folders;
+  - sources from anywhere except the system folders;
+  - pin versions with a HEAD at plan time;
+  - the Consolidate button in the container view;
+  - placement Activities off the `superindex` queue;
+  - the Activity route on `/v1`.
+- [ ] Replace Studio's Superindex catalog reader with a Unity `casevault.index.files` reader. Remove `CS_SUPERINDEX_*` and `/api/superindex`. Decide whether the Unity table gets a version column.
+- [ ] Retire the remaining duplicate container flows: CLI vault copy, Proffer placement, Intake select-and-mark. Move `CaseVaultStore` out of Intake first.
+- [ ] Store migration M5–M10:
+  - candidate tables;
+  - the code switch to two connections;
+  - SurrealFS in the platform;
+  - retire the old workspace copies after a verified backup (Matt signs off each);
+  - first real adoption;
+  - docs.
+- [ ] `archive/` move:
+  - a full source → destination plan with every path to re-point, for Matt's sign-off: the vault-v1 and casevault mounts, scan roots, Unity `b2_consignatio` / `b2_propria`, `casevault.index.files` at `propria/unity/files`, the `temporal-archive-sync` target, and the Go engine's `consignatio/casevault/...` prefixes;
+  - then move folder by folder, verifying each;
+  - then create the Unity `archive` volume.
+- [ ] Test Clairic on its extractions API for the event and created-work detail tier.
+- [ ] Decision-model routes need a decisions-endpoint path through LiteLLM (D-P/D-F answer 400 on chat/completions).
+- [ ] Three NIM routes time out (gpt-oss-20b, glm-5.3-flash, nemoguard-8b): re-test or prune.
+- [ ] Split extraction build, after Matt marks up `SPLIT-EXTRACTION-DESIGN.md`.
+- [ ] AI-chat pilot (CHAT-INFRA Steps 12–13), once a container exists and a package is adopted, either by Matt directly or by Matt approving an agent proposal.
+
+**Needs Matt**
+- [ ] Click-test the logins on the keycloak-cutover agent's list, then say yes to removing Authentik.
+- [ ] Mark up `docs/planning/unity-conversion-20261109/SPLIT-EXTRACTION-DESIGN.md`.
+- [ ] Turn `thinking` text in AI chats: store it (never extracted) or not.
+
 - [ ] **Unapproved compression and packaging: find it and stop it** (owner, 16:41: "we have to come back and stop it from all that extra compression and packaging and shit that's not OK. Especially not without approval"). Seen in B2 `consignatio/vault/v1/transcript/mattsalem85/` and `.../salenma/`: a `conversations.zip` (577,939 B / 173,892 B) holding only `conversations.json`, written at the same second as the JSON (2026-04-14 20:36:53 / 20:48:44). The original ChatGPT export ZIP these came from (with `chat.html`, `user.json`, attachments) was stripped apart and is not in those folders. The detector then counts each conversation twice, once from the JSON and once from the ZIP. Done when the process that made these ZIPs is named, it can no longer compress or repackage anything without Matt's approval, and the original export is found or recorded as lost. For now the pilot uses `mattsalem85/conversations.json` as one package (owner, 16:41: "go with it for now").
 
 - [ ] **Brain not deployed** (plan Step 9, in progress with the brain-build agent). Done when the Brain runs from `main` on ovh-files under a memory limit in namespace `brain`, reads back unmasked, stores blobs in `b2:salem-data/propria-containers/.brain/`, and the old `analysis.brain_*` databases and users are dropped.
