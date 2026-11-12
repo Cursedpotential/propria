@@ -781,6 +781,21 @@ func toolkitPreservationRefs(namespace, inventorySHA, name string) (proffer.Ref,
 	return archive, proffer.Ref(prefix + ".preservation.json")
 }
 
+// legacyArchiveKey maps a key or b2://salem-data/ ref under archive/ to its pre-2026-11-12 consignatio/ form.
+// Inputs: an archive/ key or ref; outputs: the same text under consignatio/ (unchanged if not under archive/).
+// Side effects: none. Choose only to accept refs recorded before the rename, never to build new ones.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12.
+func legacyArchiveKey(s string) string {
+	const b2 = "b2://salem-data/"
+	if strings.HasPrefix(s, b2+"archive/") {
+		return b2 + "consignatio/" + strings.TrimPrefix(s, b2+"archive/")
+	}
+	if strings.HasPrefix(s, "archive/") {
+		return "consignatio/" + strings.TrimPrefix(s, "archive/")
+	}
+	return s
+}
+
 // toolkitFileRef encodes a canonical local path as a file URI without losing spaces or Unicode.
 // Inputs: canonical host path; outputs: opaque file reference used only in compact receipts.
 // Side effects: none. Choose instead of joining raw paths onto a URI prefix.
@@ -797,6 +812,10 @@ func toolkitFileRef(path string) proffer.Ref {
 // Inputs: an opaque object reference; outputs: bucket/key after strict scheme, bucket, and prefix checks.
 // Side effects: none. Choose instead of letting request data select a destination bucket or namespace.
 // Byline: Codex · GPT-6 · 2026-10-04.
+//
+// Refs recorded before the 2026-11-12 rename of consignatio/ to archive/ keep their old key and version id,
+// so the legacy recovery namespace is accepted too; new references are built from
+// toolkitPreservationDestination (archive/) only.
 func toolkitObjectCoordinates(ref proffer.Ref) (string, string, error) {
 	parsed, err := url.Parse(string(ref))
 	if err != nil || parsed.Scheme != "b2" || parsed.Host != "salem-data" || parsed.RawQuery != "" || parsed.Fragment != "" {
@@ -804,7 +823,7 @@ func toolkitObjectCoordinates(ref proffer.Ref) (string, string, error) {
 	}
 	key := strings.TrimPrefix(parsed.Path, "/")
 	prefix := strings.TrimPrefix(strings.TrimSuffix(toolkitPreservationDestination, "/"), "b2://salem-data/") + "/"
-	if !strings.HasPrefix(key, prefix) || strings.Contains(key, "..") || strings.Contains(key, "\\") {
+	if !(strings.HasPrefix(key, prefix) || strings.HasPrefix(key, legacyArchiveKey(prefix))) || strings.Contains(key, "..") || strings.Contains(key, "\\") {
 		return "", "", errors.New("object reference escaped the fixed Casevault recovery/source namespace")
 	}
 	return parsed.Host, key, nil

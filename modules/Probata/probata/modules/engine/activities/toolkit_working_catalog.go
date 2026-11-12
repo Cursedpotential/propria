@@ -1,4 +1,5 @@
 // Byline: Codex · GPT-6 · 2026-10-05. Additive working-file metadata; no source bodies or inventory generations.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12 (recorded consignatio/ working objects still validate after the rename to archive/).
 package activities
 
 import (
@@ -150,7 +151,7 @@ func ToolkitWorkingCatalogCanonical(batch ToolkitWorkingCatalogBatch) ([]byte, s
 			return nil, "", errors.New("working identity exceeds SQL admission bounds")
 		}
 		u, e := url.Parse(string(p.ObjectRef))
-		if e != nil || u.Scheme != "b2" || u.Host != "salem-data" || u.Path != "/"+p.ObjectKey || u.Fragment != "" || u.RawQuery != "versionId="+url.QueryEscape(p.VersionID) || !validToolkitVersionID(p.VersionID) || p.LatestVersionID != p.VersionID || p.Status != "verified" || p.Error != "" || !strings.HasPrefix(p.ObjectKey, toolkitLegalPrefix+"reference-data/") || !toolkitPlacementPath(p.Path) || !validSHA256(p.SHA256) || p.Bytes < 0 || p.Bytes > 256<<20 || !validSHA256(row.ArchiveSHA256) || row.ArchiveBytes <= 0 || row.ArchiveBytes > 8<<30 || p.UnitID == "" || p.SourceRef == "" || row.LogicalSourcePath == "" || row.LinkPolicy == "" || seen[p.ObjectKey] {
+		if e != nil || u.Scheme != "b2" || u.Host != "salem-data" || u.Path != "/"+p.ObjectKey || u.Fragment != "" || u.RawQuery != "versionId="+url.QueryEscape(p.VersionID) || !validToolkitVersionID(p.VersionID) || p.LatestVersionID != p.VersionID || p.Status != "verified" || p.Error != "" || !(strings.HasPrefix(p.ObjectKey, toolkitLegalPrefix+"reference-data/") || strings.HasPrefix(p.ObjectKey, legacyArchiveKey(toolkitLegalPrefix)+"reference-data/")) || !toolkitPlacementPath(p.Path) || !validSHA256(p.SHA256) || p.Bytes < 0 || p.Bytes > 256<<20 || !validSHA256(row.ArchiveSHA256) || row.ArchiveBytes <= 0 || row.ArchiveBytes > 8<<30 || p.UnitID == "" || p.SourceRef == "" || row.LogicalSourcePath == "" || row.LinkPolicy == "" || seen[p.ObjectKey] {
 			return nil, "", errors.New("working catalog object identity/version/provenance invalid")
 		}
 		found := false

@@ -1,4 +1,4 @@
-// Byline: Codex · GPT-6.1 · 2026-10-05.
+// Byline: Codex · GPT-6.1 · 2026-10-05; recorded consignatio/ keys still validate after the rename to archive/, Claude Code · Opus 5.5 · 2026-11-12.
 package activities
 
 import (
@@ -161,7 +161,7 @@ func AIWorkproductCatalogCanonical(batch AIWorkproductCatalogBatch) ([]byte, str
 	var total int64
 	for _, r := range batch.Rows {
 		m := r.Metadata
-		if r.Source != AIWorkproductOccurrenceSource || r.Scope != AIWorkproductOccurrenceScope || r.SourceID != "" || !toolkitPlacementPath(r.Path) || strings.Contains(r.Path, "/") || len(r.Path) > 255 || !strings.EqualFold(filepath.Ext(r.Path), ".md") || seen[r.Path] || r.Size < 1 || r.Size > 1<<20 || r.Disposition != "copied" || m.Schema != AIWorkproductCatalogSchema || m.Operation != batch.Request.Operation || !toolkitPlacementPath(m.SourceUnit) || strings.Contains(m.SourceUnit, "/") || len(m.SourceUnit) > 128 || r.B2Key != aiWorkproductPrefix+m.SourceUnit+"/"+r.Path || strings.ReplaceAll(m.OriginalPath, "\\", "/") != r.Scope+"/"+r.Path || m.ObservedMtimeNS < 0 || !m.OriginalUnchangedSizeMtime || m.EventDateStatus != "unknown" || len(m.Provider) < 1 || len(m.Provider) > 64 || m.CatalogBatchSHA256 != "" || m.ReadbackRef != batch.Request.ReadbackRef || m.ReadbackSHA256 != batch.Request.ReadbackSHA256 || !validSHA256(m.SHA256) || !validSHA256(m.ProvenanceSHA256) || !validSHA256(m.PlacementManifestSHA256) || !validToolkitVersionID(m.VersionID) {
+		if r.Source != AIWorkproductOccurrenceSource || r.Scope != AIWorkproductOccurrenceScope || r.SourceID != "" || !toolkitPlacementPath(r.Path) || strings.Contains(r.Path, "/") || len(r.Path) > 255 || !strings.EqualFold(filepath.Ext(r.Path), ".md") || seen[r.Path] || r.Size < 1 || r.Size > 1<<20 || r.Disposition != "copied" || m.Schema != AIWorkproductCatalogSchema || m.Operation != batch.Request.Operation || !toolkitPlacementPath(m.SourceUnit) || strings.Contains(m.SourceUnit, "/") || len(m.SourceUnit) > 128 || (r.B2Key != aiWorkproductPrefix+m.SourceUnit+"/"+r.Path && r.B2Key != legacyArchiveKey(aiWorkproductPrefix)+m.SourceUnit+"/"+r.Path) || strings.ReplaceAll(m.OriginalPath, "\\", "/") != r.Scope+"/"+r.Path || m.ObservedMtimeNS < 0 || !m.OriginalUnchangedSizeMtime || m.EventDateStatus != "unknown" || len(m.Provider) < 1 || len(m.Provider) > 64 || m.CatalogBatchSHA256 != "" || m.ReadbackRef != batch.Request.ReadbackRef || m.ReadbackSHA256 != batch.Request.ReadbackSHA256 || !validSHA256(m.SHA256) || !validSHA256(m.ProvenanceSHA256) || !validSHA256(m.PlacementManifestSHA256) || !validToolkitVersionID(m.VersionID) {
 			return nil, "", errors.New("occurrence identity, chronology or provenance collision")
 		}
 		if !aiCatalogNamespace(m.SourceUnit, 128) || strings.IndexFunc(r.Path, unicode.IsControl) >= 0 || strings.IndexFunc(m.VersionID, unicode.IsControl) >= 0 {
