@@ -31,8 +31,9 @@
 # Port registry: product code 74, portal family, canonical_backend_port 9074.
 # See deploy/service-port-registry.json. Tailscale Service svc:metabase serves
 # http://100.72.169.40:9074 -> https://metabase.tilapia-skilift.ts.net (tailnet
-# only for now; public metabase.int.mitechconsult.com comes later via Authentik —
-# traefik labels below are pre-wired but traefik.enable=false, route NOT opened).
+# only for now; public metabase.int.mitechconsult.com is served by the Traefik file provider behind
+# oauth2-proxy/Keycloak; traefik labels below are pre-wired but traefik.enable=false, route NOT opened).
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (inert Authentik labels removed with Authentik)
 #
 # Owner explicitly does NOT want the admin account created by an agent: the
 # Coolify app is created/deployed/verified up through the setup page only.
@@ -104,12 +105,9 @@ services:
       - traefik.http.routers.metabase.tls=true
       - traefik.http.routers.metabase.tls.certresolver=letsencrypt
       - traefik.http.routers.metabase.service=metabase
-      - traefik.http.routers.metabase.middlewares=metabase-authentik
+      # Public route and its forward-auth (oauth2-proxy/Keycloak) live in the Traefik file provider:
+      # modules/Consignatio/docs/receipts/portal/propria-public-portal.yaml. Authentik was removed 2026-11-12.
       - traefik.http.services.metabase.loadbalancer.server.port=3000
-      - 'traefik.http.middlewares.metabase-authentik.forwardauth.address=http://authentik-server:9000/outpost.goauthentik.io/auth/traefik'
-      - traefik.http.middlewares.metabase-authentik.forwardauth.trustForwardHeader=true
-      - 'traefik.http.middlewares.metabase-authentik.forwardauth.authResponseHeaders=X-authentik-username,X-authentik-groups,X-authentik-entitlements,X-authentik-email,X-authentik-name,X-authentik-uid,X-authentik-jwt,X-authentik-meta-jwks,X-authentik-meta-outpost,X-authentik-meta-provider,X-authentik-meta-app,X-authentik-meta-version'
-      - coolify.traefik.middlewares=metabase-authentik
 
   # Tailnet hostname: served by ovh-app's own tailscaled as a Tailscale Service
   # (`tailscale serve --service=svc:metabase`), like svc:workbench / svc:opencode-server.

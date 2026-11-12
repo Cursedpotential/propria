@@ -15,7 +15,8 @@
 # WebDAV/SMB share or Syncthing. Coolify env: BIND_IP=100.91.190.107.
 # Coolify Watch Paths: deploy/openlist.yaml
 # HOST-PREP (once): sudo install -d /data/probata/volumes/openlist /data/probata/exchange
-# Traefik/Authentik labels pre-wired but DISABLED (traefik.enable=false) — same rule as opencode-server.
+# Traefik labels pre-wired but DISABLED (traefik.enable=false) — same rule as opencode-server.
+# Byline: Claude Code · Opus 5.5 · 2026-11-12 (inert Authentik labels removed with Authentik)
 # =============================================================================
 
 services:
@@ -59,20 +60,9 @@ services:
       - traefik.http.routers.openlist.tls=true
       - traefik.http.routers.openlist.tls.certresolver=letsencrypt
       - traefik.http.routers.openlist.service=openlist
-      - traefik.http.routers.openlist.middlewares=openlist-authentik
       - traefik.http.services.openlist.loadbalancer.server.port=5244
-      # Address fixed 2026-09-27 (was http://authentik-server:9000/..., a Docker DNS alias
-      # Authentik does not trust): dial Authentik through the Tailscale Service svc:authentik
-      # (raw TCP forwarder, VIP 100.66.241.25:9075) so the socket peer Authentik sees is always
-      # the trusted proxy 100.72.169.40 (TRAEFIK_PROXY_CIDR=100.72.169.40/32). Same address the
-      # file-provider's shared `authentik-forwardauth` middleware uses
-      # (modules/Consignatio/docs/receipts/portal/propria-public-portal.yaml), whose own
-      # `files-public` router — not this disabled label — is what actually serves
-      # files.int.mitechconsult.com live today. This label stays inert while
-      # traefik.enable=false above; fixed now for correctness/future-proofing.
-      - 'traefik.http.middlewares.openlist-authentik.forwardauth.address=http://100.66.241.25:9075/outpost.goauthentik.io/auth/traefik'
-      - traefik.http.middlewares.openlist-authentik.forwardauth.trustForwardHeader=true
-      - coolify.traefik.middlewares=openlist-authentik
+      # Public route and its forward-auth (oauth2-proxy/Keycloak) live in the Traefik file provider:
+      # modules/Consignatio/docs/receipts/portal/propria-public-portal.yaml. Authentik was removed 2026-11-12.
 
   # Tailnet hostname: served by the HOST's tailscaled as a Tailscale Service (`tailscale serve --service=svc:<name>`),
   # like svc:workbench / svc:llm-probe. The tailscale/tailscale sidecar + serve.json that lived here was RETIRED

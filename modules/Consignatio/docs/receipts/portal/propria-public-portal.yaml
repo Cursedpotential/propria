@@ -1,5 +1,6 @@
 # Byline: Claude Code . Sonnet 5 . 2026-09-14
 # Byline amendment: Claude Code . Opus 5.5 . 2026-09-27 (Authentik hop via svc:authentik)
+# Byline amendment: Claude Code . Opus 5.5 . 2026-11-12 (Authentik middleware/routers/service removed)
 # Byline amendment: Claude Code . Opus 5.5 . 2026-11-11 (Keycloak cutover: oauth2-proxy forward-auth,
 # routes moved off authentik-forwardauth; plan docs/planning/2026-11-09-keycloak-replaces-authentik.md)
 # Byline amendment: Claude Code . Sonnet 5 . 2026-09-27 (fileflows-public router; force a reload
@@ -16,7 +17,7 @@
 #
 # Auth (since 2026-11-12, Keycloak cutover): oauth2-proxy signs in at Keycloak and sets one cookie on
 # .int.mitechconsult.com valid for every host (middlewares oauth2-forwardauth / -token below). The
-# Authentik middleware, routers and service below stay only until Authentik is removed (owner's yes).
+# Authentik was removed on 2026-11-12 (owner "kill authentik"); its middleware, routers and service are gone.
 #
 # workbench-public-fixed below intentionally overrides (by higher priority)
 # the existing broken docker-label router "workbench@docker", whose
@@ -67,34 +68,6 @@ http:
           X-authentik-entitlements: ""
           X-authentik-jwt: ""
 
-    # Traefik reaches Authentik at the Tailscale Service svc:authentik
-    # (authentik.tilapia-skilift.ts.net, VIP 100.66.241.25) on tcp:9075, a raw TCP
-    # forwarder run by tailscaled on the service host to Authentik's tailnet-only port
-    # 100.72.169.40:9075. Raw TCP keeps Traefik's X-Forwarded-* headers intact (Serve's
-    # HTTP proxy rewrites X-Forwarded-Host, measured: forward-auth then 404s), and
-    # Authentik always sees the socket peer 100.72.169.40, which is its exact trusted
-    # proxy (TRAEFIK_PROXY_CIDR=100.72.169.40/32). No container IP, Docker network or
-    # proxy restart can move either address. The VIP is used instead of the name so
-    # DNS is not on the hot path; if svc:authentik is ever re-registered, update the
-    # two addresses below (Probata deploy/tailscale/authentik-serve.sh has the VIP).
-    authentik-forwardauth:
-      forwardAuth:
-        address: "http://100.66.241.25:9075/outpost.goauthentik.io/auth/traefik"
-        trustForwardHeader: true
-        authResponseHeaders:
-          - X-authentik-username
-          - X-authentik-groups
-          - X-authentik-entitlements
-          - X-authentik-email
-          - X-authentik-name
-          - X-authentik-uid
-          - X-authentik-jwt
-          - X-authentik-meta-jwks
-          - X-authentik-meta-outpost
-          - X-authentik-meta-provider
-          - X-authentik-meta-app
-          - X-authentik-meta-version
-
     # Added 2026-09-15 (Claude Code · Sonnet 5) for the portal editor's
     # side-by-side live preview: the editor's Simple Browser frames
     # homepage-public inside code-server's webview. Neither Homepage
@@ -123,29 +96,6 @@ http:
       entryPoints: ["https"]
       service: portal-editor-svc
       middlewares: ["strip-legacy-identity", "oauth2-forwardauth"]
-      tls:
-        certResolver: letsencrypt
-
-    # Authentik's own public host. Routed here, through svc:authentik like the
-    # forward-auth checks, since 2026-09-27 (previously Authentik's docker labels over
-    # the hand-made propria-edge network). Priority 100 keeps it ahead of any leftover
-    # docker-label router for the same host.
-    authentik-public:
-      rule: "Host(`auth.int.mitechconsult.com`)"
-      entryPoints: ["https"]
-      service: authentik-internal
-      priority: 100
-      tls:
-        certResolver: letsencrypt
-
-    # Outpost login/callback/logout flow for the shared domain provider.
-    # external_host is homepage.int.mitechconsult.com, so this is the only
-    # host that ever needs to serve /outpost.goauthentik.io/* to a browser.
-    authentik-outpost-domain:
-      rule: "Host(`homepage.int.mitechconsult.com`) && PathPrefix(`/outpost.goauthentik.io/`)"
-      entryPoints: ["https"]
-      service: authentik-internal
-      priority: 100
       tls:
         certResolver: letsencrypt
 
@@ -376,10 +326,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://100.72.169.40:9078"
-    authentik-internal:
-      loadBalancer:
-        servers:
-          - url: "http://100.66.241.25:9075"
     homepage-public-svc:
       loadBalancer:
         servers:
