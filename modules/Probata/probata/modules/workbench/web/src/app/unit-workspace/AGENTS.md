@@ -8,7 +8,7 @@ APPROVAL.md supersedes pending wording retained in the original reviewed files.
 Use the exact assets/approved-workspace.png and the package foundations, component,
 interaction and acceptance contracts. The old theme and rejected preview are history.
 Compact cards are read-only. Knowledge Processing has Proposed/Completed in one card.
-Messages, Context, Geo Data and Audio & Video have distinct roles; Photos is deferred.
+Messages, Context, GPS Location Data ("Geo Data" until 2026-11-12; "GPS" in the menu) and Audio & Video have distinct roles; Photos is deferred.
 Product Search excludes Docstore; derived SurrealFS work is cataloged separately from
 its content-index status. Preserve all source/version/record links and return state.
 
