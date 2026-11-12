@@ -9,3 +9,5 @@ Moved here, never deleted. No running Coolify app uses these files (checked 2026
 - `compose.surreal-phase1.yaml`, `unified-operator-surface.yaml`, `workbench.yaml`: moved here earlier by another session; not described by this session.
 
 _Byline: Claude Code · Sonnet · 2026-11-12_
+- `compose.yaml`: legacy all-in-one bundle (neo4j, graphiti-mcp, agno-sandbox, agno-gateway); no Coolify app builds from it (checked 2026-11-12). Matt, 2026-11-12 12:55.
+- `gateway.yaml` (image `agno-gateway`, an OpenCode server) and `sandbox.yaml` (image `agno-sandbox`): no Coolify app builds from them (checked 2026-11-12). Matt, 2026-11-12 12:55.
