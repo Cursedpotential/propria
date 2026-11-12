@@ -19,7 +19,14 @@ from typing import Any
 import httpx
 
 from app.config import settings
-from app.service.search_catalog import _TIMEOUT, _read_secret, _required, copies_sync, name_rows_sync
+from app.service.search_catalog import (
+    _TIMEOUT,
+    _read_secret,
+    _required,
+    copies_sync,
+    current_locations_sync,
+    name_rows_sync,
+)
 
 _KINDS = ("vectors", "names", "both")
 
@@ -28,8 +35,12 @@ async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
     """Embed *words* via LiteLLM, run ``fn::vector_search`` in SurrealDB and return rows in the one result shape.
 
     Inputs: the query words and a row cap. Output: rows with match="vector" and score=distance, built from each hit's
-    first locator. Side effects: one embeddings call and one SurrealDB SQL call. No ``input_type`` is sent, because
-    the stored vectors were embedded without it. Raises RuntimeError naming the failing step.
+    first locator; ``path`` is where the file is now (resolved through the catalog by the rename-stable keys
+    ``fn::vector_search`` returns), ``recorded_path`` is the key recorded at embed time, ``resolved`` says how
+    (original_location, sha1, or unresolved, which keeps the recorded path). Side effects: one embeddings call, one
+    SurrealDB SQL call and one filtered catalog read. No ``input_type`` is sent, because the stored vectors were
+    embedded without it. Raises RuntimeError naming the failing step.
+    Byline: Claude Code · Sonnet 5.5 · 2026-11-10; current paths via chunk_file: Claude Code · Opus 5.5 · 2026-11-12
     """
     label = "vectors side"
     base = _required(settings.litellm_base_url, label, "litellm_base_url")
@@ -89,23 +100,45 @@ async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
     if statement.get("status") != "OK":
         raise RuntimeError(f"{label}: fn::vector_search failed: {str(statement.get('result'))[:300]}")
 
-    rows: list[dict[str, Any]] = []
-    for hit in statement.get("result") or []:
+    # Each hit's first locator is the path recorded at embed time; files have moved since. `files` (from
+    # propria.index.chunk_file) carries rename-stable catalog keys, resolved here to where the file is now.
+    picks: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
+    for hit in (statement.get("result") or [])[:limit]:
         locators = hit.get("locators") or []
         first = locators[0] if locators else {}
+        files = hit.get("files") or []
+        file = next((f for f in files if f.get("locator_path") == first.get("path")), files[0] if files else {})
+        picks.append((hit, first, file))
+    found = await asyncio.to_thread(
+        current_locations_sync,
+        [file.get("catalog_original_location") for _, _, file in picks],
+        [file.get("sha1") or first.get("sha1") for _, first, file in picks],
+    )
+    rows: list[dict[str, Any]] = []
+    for hit, first, file in picks:
+        recorded = first.get("path") or file.get("locator_path") or ""
+        sha1 = file.get("sha1") or first.get("sha1")
+        now, resolved = found["original"].get(file.get("catalog_original_location") or ""), "original_location"
+        if now is None and sha1:
+            now, resolved = found["sha1"].get(sha1.lower()), "sha1"
+        if now is None:
+            resolved = "unresolved"
         rows.append(
             {
                 "match": "vector",
                 "score": hit.get("distance"),
-                "path": first.get("path") or "",
-                "filename": first.get("filename") or posixpath.basename(first.get("path") or ""),
-                "sha1": first.get("sha1"),
-                "size": first.get("size"),
-                "media_type": first.get("media_type"),
-                "source": first.get("source_id"),
+                "path": now["path"] if now else recorded,
+                "filename": first.get("filename") or posixpath.basename(recorded),
+                "sha1": sha1,
+                "size": now.get("size") if now else first.get("size"),
+                "media_type": now.get("media_type") if now else first.get("media_type"),
+                "source": now.get("source") if now else first.get("source_id"),
+                "recorded_path": recorded,
+                "file_id": now.get("file_id") if now else None,
+                "resolved": resolved,
             }
         )
-    return rows[:limit]
+    return rows
 
 
 async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
