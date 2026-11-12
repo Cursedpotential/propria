@@ -1,6 +1,7 @@
 import { knownEntityId, supersededFactIds, type MemoryContext } from './memory-context';
 import {
   parseCardinality,
+  toEntityType,
   type ExtractedEntity,
   type ExtractedFact,
   type RawExtractedFact,
@@ -146,21 +147,9 @@ export function groundEntities(
   });
 }
 
-const ALLOWED_ENTITY_TYPES = new Set([
-  'customer',
-  'staff',
-  'asset',
-  'project',
-  'topic',
-  'location',
-  'other',
-]);
-
+/** Closed-enum entity type (ENTITY_TYPE_VOCABULARY, migration 0174); anything else is `other`. */
 export function normalizeEntityType(t: unknown): ExtractedEntity['type'] {
-  if (typeof t === 'string' && ALLOWED_ENTITY_TYPES.has(t)) {
-    return t as ExtractedEntity['type'];
-  }
-  return 'other';
+  return toEntityType(t);
 }
 
 /** Parse the entities[] array from the raw LLM JSON. */

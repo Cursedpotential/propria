@@ -9,6 +9,7 @@ import {
 } from '../db/surreal.service';
 import { EntityResolverService } from './entity-resolver.service';
 import { EmbedderService } from '../ai/embedder.service';
+import { toEntityType } from '../ai/extractor-internals/types';
 import { EntityRef, IngestFactDto } from './dto/ingest-fact.dto';
 import { externalRefKey, idTailOf, scopedRefKey } from './ingest-utils';
 import { isUserEntityRef } from './user-entity';
@@ -813,9 +814,9 @@ export class EntityUpsertService {
     });
   }
 
+  /** The shared closed enum (ENTITY_TYPE_VOCABULARY, migration 0174), so a `person` stays a person. */
   private normalizeEntityType(t: string): string {
-    const allowed = ['customer', 'staff', 'asset', 'project', 'topic', 'location', 'other'];
-    return allowed.includes(t) ? t : 'other';
+    return toEntityType(t);
   }
 
   /**

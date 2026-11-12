@@ -5,7 +5,8 @@
 
 export interface ExtractedEntity {
   name: string;
-  type: 'customer' | 'staff' | 'asset' | 'project' | 'topic' | 'location' | 'other';
+  /** One of ENTITY_TYPE_VOCABULARY (below), the closed enum migration 0174 asserts. */
+  type: EntityType;
   /** Optional canonical clue ("Apple Inc.", "Acme Corp"). */
   canonical?: string | undefined;
   /**
@@ -171,3 +172,17 @@ export const ENTITY_TYPE_VOCABULARY = [
   'account',
   'other',
 ] as const;
+
+/**
+ * An entity type the extractor may emit and knowledge_entity.type accepts. Before 2026-11-12 the
+ * ExtractedEntity union and both normalizers still held the pre-0174 seven values, so a person the
+ * model typed `person` (the prompt offers it) was stored as `other`. Propria, Claude Code · Opus 5.5.
+ */
+export type EntityType = (typeof ENTITY_TYPE_VOCABULARY)[number];
+
+const ENTITY_TYPES: ReadonlySet<string> = new Set(ENTITY_TYPE_VOCABULARY);
+
+/** Pure: `t` if it is in ENTITY_TYPE_VOCABULARY, else `other`. The one normalizer every writer uses. */
+export function toEntityType(t: unknown): EntityType {
+  return typeof t === 'string' && ENTITY_TYPES.has(t) ? (t as EntityType) : 'other';
+}

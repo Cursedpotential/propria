@@ -1,7 +1,7 @@
 {
   "id": "ai_chat",
-  "version": "0.1.0",
-  "description": "Retained AI conversation context, role attribution, topic chunks and created work lineage.",
+  "version": "0.2.0",
+  "description": "Retained AI conversation context, role attribution, topic chunks, created work lineage, personal recollections and events, relations between people and episode-level behaviour hypotheses.",
   "predicates": [
     {
       "localId": "asserts",
@@ -172,10 +172,210 @@
       "decayHalfLifeDays": null,
       "piiClass": "sensitive",
       "status": "active"
+    },
+    {
+      "localId": "recollects",
+      "displayLabel": "recollects",
+      "description": "TYPE   speaker -> the event or episode they lived through\nADMIT  a person's own account of something they lived through, in their own words\nVALUE  json {account, speaker_role, told_at, refers_to_time, confidence_as_stated} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "event_occurred",
+      "displayLabel": "event occurred",
+      "description": "TYPE   an event that happened\nADMIT  what happened, with the date or date range exactly as stated, its temporal precision, the actors and the place\nVALUE  json {what, date_text, date_start, date_end, precision: exact|day|month|year|season|relative|unknown, actors[], place, stated_by}. Never invent or normalise a date the text does not give. Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "participated_in",
+      "displayLabel": "participated in",
+      "description": "TYPE   person -> event\nADMIT  a person took part in an event, with their role in it\nVALUE  json {role: actor|witness|recipient|mentioned, stated_by} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "event_before",
+      "displayLabel": "event before",
+      "description": "TYPE   event -> later event\nADMIT  an ordering stated in the text ('the week before court'); timeline support without inventing dates\nVALUE  json {relation_text} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "event_after",
+      "displayLabel": "event after",
+      "description": "TYPE   event -> earlier event\nADMIT  an ordering stated in the text ('after the exchange'); timeline support without inventing dates\nVALUE  json {relation_text} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "recalls_uncertainly",
+      "displayLabel": "recalls uncertainly",
+      "description": "TYPE   speaker -> recollection or event\nADMIT  the speaker marks the memory as unsure ('I think it was spring 2021'); keeps the uncertainty instead of a false date\nVALUE  json {hedge_text} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "related_to",
+      "displayLabel": "related to",
+      "description": "TYPE   person -> person\nADMIT  kinship, partner, ex-partner, co-parent, friend, colleague or professional (lawyer, therapist, caseworker) relation, with the period when stated\nVALUE  json {relation, period_text, stated_by} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "interacted_with",
+      "displayLabel": "interacted with",
+      "description": "TYPE   person -> person\nADMIT  a specific interaction between two people in one episode (call, text, exchange, meeting), linked to the event\nVALUE  json {kind, event, date_text, stated_by} Attributed context, never a verified fact: keep the original speaker role and the source coordinates. AI assistant, system and tool turns never produce this predicate.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_love_bombing",
+      "displayLabel": "episode: love bombing",
+      "description": "ADMIT  intense affection, gifts or promises, out of proportion and shortly before or after conflict\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_deceit",
+      "displayLabel": "episode: deceit",
+      "description": "ADMIT  a statement in the episode that another source in the record contradicts\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_parental_blocking",
+      "displayLabel": "episode: parental blocking",
+      "description": "ADMIT  a parent's contact with or information about a child is refused, delayed or cut off\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_conflict",
+      "displayLabel": "episode: conflict",
+      "description": "ADMIT  an open disagreement or argument, with no judgment of fault; name every party\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_darvo_like",
+      "displayLabel": "episode: DARVO-like",
+      "description": "ADMIT  deny, attack, reverse victim and offender within one exchange\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_reality_destabilization",
+      "displayLabel": "episode: reality destabilisation",
+      "description": "ADMIT  disputing the other person's memory or perception of a shared event\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_commitment_withdrawal_cycle",
+      "displayLabel": "episode: commitment/withdrawal cycle",
+      "description": "ADMIT  repeated commitment followed by withdrawal across linked episodes\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_communication_restriction",
+      "displayLabel": "episode: communication restriction",
+      "description": "ADMIT  blocking, silence or channel restriction used in the episode\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_cooperation",
+      "displayLabel": "episode: cooperation",
+      "description": "ADMIT  information shared, flexibility, an agreement kept\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_repair",
+      "displayLabel": "episode: repair",
+      "description": "ADMIT  an apology, an acknowledgement, a correction or a return to an agreement after conflict\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_triangulation",
+      "displayLabel": "episode: triangulation",
+      "description": "ADMIT  a third person brought in to pressure or relay\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "ep_threat",
+      "displayLabel": "episode: threat",
+      "description": "ADMIT  an explicit threat (legal, custody, financial, physical)\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+      "datatype": "json",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
     }
   ],
   "extractionProfile": {
-    "guidance": "Consume existing ChatConversation, ChatMessage and ChatChunk parser outputs. Keep complete conversations with original turn order and roles; topic chunks are derived projections retaining message_indexes and locators. Never promote assistant/tool/system material to a human assertion; user assertions remain attributed and unverified. Created works require an actual retained artifact/source reference; a promise to create something is not a completed work. Preserve quoted and disputed accounts and source identity. Do not persist thinking as a fact or expose it through extraction. Propria context adapter: retain source-attributed statements, disagreements, qualifiers and original role. Extract only source-supported candidates; do not invent actors, times, confidence, case IDs or source coordinates. Sensitive/disputed relations are ctx_relationship_assertion records with supporting/conflicting accounts, review state and lineage, never bare accusatory person edges. Context intake is not evidence admission. AI conversations and derivatives remain context permanently."
+    "guidance": "Consume existing ChatConversation, ChatMessage and ChatChunk parser outputs. Keep complete conversations with original turn order and roles; topic chunks are derived projections retaining message_indexes and locators. Never promote assistant/tool/system material to a human assertion; user assertions remain attributed and unverified. Created works require an actual retained artifact/source reference; a promise to create something is not a completed work. Preserve quoted and disputed accounts and source identity. Do not persist thinking as a fact or expose it through extraction. Propria context adapter: retain source-attributed statements, disagreements, qualifiers and original role. Extract only source-supported candidates; do not invent actors, times, confidence, case IDs or source coordinates. Sensitive/disputed relations are ctx_relationship_assertion records with supporting/conflicting accounts, review state and lineage, never bare accusatory person edges. Context intake is not evidence admission. AI conversations and derivatives remain context permanently. Extract every personal recollection and every event in the conversation, from every speaker who is a person. Coverage is total: do not skip an account because it seems minor. Record dates and ranges exactly as stated, with their precision; never invent or normalise a date the text does not give. Name every actor and place the text names. Use full names as written; do not redact or mask anything. Behaviour labels are hypotheses about one episode, never about a person. Do not label anyone as a type of person, and do not infer intent, motive, diagnosis or personality. Apply every definition identically to every party, including the speaker. For every negative pattern, also look for cooperation and repair in the same and neighbouring episodes and record them. Quote the span that triggered each label and give the strongest benign reading next to it. Every label starts in review state `hypothesis`. AI assistant, system and tool turns are generated context. They never become a person's recollection, and an assistant's characterisation of someone never becomes a behaviour label."
   },
   "sources": [
     {
@@ -188,6 +388,20 @@
   "memoryModel": {
     "modalities": [
       "text"
+    ],
+    "attentionHints": [
+      {
+        "cue": "narcissis",
+        "prefer": [
+          "ep_darvo_like",
+          "ep_reality_destabilization",
+          "ep_commitment_withdrawal_cycle",
+          "ep_love_bombing"
+        ],
+        "zoom": [
+          "facts"
+        ]
+      }
     ]
   },
   "evalFixtures": [
@@ -200,6 +414,69 @@
           {
             "predicate": "asserts",
             "objectIncludes": "meeting"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recollection_with_range",
+      "description": "Own account with a stated, imprecise date range becomes a recollection and an event",
+      "text": "user: Sometime in spring 2021, maybe April, Dana kept Sam an extra weekend without telling me.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "recollects"
+          },
+          {
+            "predicate": "event_occurred",
+            "objectIncludes": "2021"
+          }
+        ]
+      }
+    },
+    {
+      "id": "symmetric_conflict",
+      "description": "Conflict naming both parties; no label on either person (absence checked at runtime)",
+      "text": "user: I yelled at Lee on the phone and Lee hung up on me.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "ep_conflict",
+            "objectIncludes": "Lee"
+          }
+        ]
+      }
+    },
+    {
+      "id": "repair_after_conflict",
+      "description": "Apology and a kept agreement are recorded as repair and cooperation",
+      "text": "user: Next day Lee apologised and we agreed on the library for exchanges.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "ep_repair"
+          },
+          {
+            "predicate": "ep_cooperation"
+          }
+        ]
+      }
+    },
+    {
+      "id": "assistant_not_recollection",
+      "description": "UNSCORED negative case: an assistant characterisation must yield no recollects fact and no behaviour label. The scorer checks positive expectations only, so this passes vacuously; the absence is checked at runtime after install.",
+      "text": "assistant: It sounds like Lee was being manipulative.",
+      "expect": {}
+    },
+    {
+      "id": "coding_mixed",
+      "description": "A personal event inside a coding conversation is still extracted",
+      "text": "user: How do I reverse a list in Python?\nassistant: Use my_list.reverse() or my_list[::-1].\nuser: Thanks. By the way, my son's school called about Tuesday.",
+      "expect": {
+        "facts": [
+          {
+            "predicate": "event_occurred",
+            "objectIncludes": "school"
           }
         ]
       }

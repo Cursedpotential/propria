@@ -319,7 +319,8 @@ export function bindStateHolder(
 ): number | null {
   const sentenceLower = sentenceText.toLowerCase();
   for (const [i, e] of entities.entries()) {
-    if (e.type !== 'customer' && e.type !== 'staff') continue;
+    // `person` (0174) is the personal-history type for the same holders customer/staff name.
+    if (e.type !== 'customer' && e.type !== 'staff' && e.type !== 'person') continue;
     const name = e.name.trim().toLowerCase();
     if (name && sentenceLower.includes(name)) return i;
   }

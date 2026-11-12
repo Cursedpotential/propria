@@ -2880,5 +2880,123 @@
         "Preserve source-time, valid-time, known-time separately; no universal truth score."
       ]
     }
+  },
+  "packNative": {
+    "comment": "Pack-native predicates with no edge in the 37-family graphCatalog. ai_chat v0.2.0 (owner approval 2026-11-12 13:37) adds personal recollection/event, person-relation and episode-level behaviour-hypothesis predicates that the coverage-sourced catalog does not name. They are declared here instead of being forced onto a catalog edge or added to the catalog: they project to no graph edge, still require the assertion envelope, and test/propria-packs.unit-spec.ts accepts either a catalog mapping or an entry here for every non-donor predicate.",
+    "predicates": [
+      {
+        "predicate": "ai_chat__recollects",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__event_occurred",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__participated_in",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__event_before",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__event_after",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__recalls_uncertainly",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__related_to",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__interacted_with",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_love_bombing",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_deceit",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_parental_blocking",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_conflict",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_darvo_like",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_reality_destabilization",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_commitment_withdrawal_cycle",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_communication_restriction",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_cooperation",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_repair",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_triangulation",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      },
+      {
+        "predicate": "ai_chat__ep_threat",
+        "projection": "none_context_only",
+        "requiresAssertionEnvelope": true
+      }
+    ],
+    "groupingViews": [
+      {
+        "id": "ai_chat__narcissistic_abuse_pattern",
+        "comment": "Owner ruling 2026-11-12 13:37: a grouping view only, never assigned directly and never a predicate. Served as the ai_chat memoryModel attentionHint with cue 'narcissis'; the extractor never sees the term.",
+        "assignable": false,
+        "members": [
+          "ai_chat__ep_darvo_like",
+          "ai_chat__ep_reality_destabilization",
+          "ai_chat__ep_commitment_withdrawal_cycle",
+          "ai_chat__ep_love_bombing"
+        ]
+      }
+    ]
   }
 }
