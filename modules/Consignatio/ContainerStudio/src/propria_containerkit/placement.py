@@ -19,6 +19,8 @@ VOLUME_NAME = "casevault.placement.vault"
 VOLUME_ROOT = "s3://salem-data/vault"  # one Unity volume over vault/ (owner, 2026-11-11 18:30-21:29)
 BUCKET = "salem-data"
 HOME_PREFIX = "vault/propria-containers/"
+# Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
+SOURCE_PREFIXES = ("archive/", "consignatio/")
 
 
 def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> dict:
@@ -52,7 +54,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> 
             raise MembershipError("source_unpinned", "Refresh source metadata: exact B2 version and size required",
                                   409, association_id=association["association_id"])
         key = parsed.path.lstrip("/")
-        if not key or not key.startswith("archive/"):
+        if not key or not key.startswith(SOURCE_PREFIXES):
             raise MembershipError("source_outside_vault", "Source is outside the configured Case Vault", 422)
         path = relative_path(association.get("container_relative_path"))
         if not path or ".propria" in unquote(path).split("/"):

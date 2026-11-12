@@ -13,6 +13,9 @@ from app.types.proffer_errors import ProfferError
 from app.types.analysis import AnalysisArtifact
 
 QUERY_PREFIX = "archive/casevault/DerivedKnowledge/analysis/queries/"
+# Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
+LEGACY_QUERY_PREFIX = "consignatio/casevault/DerivedKnowledge/analysis/queries/"
+QUERY_PREFIXES = (QUERY_PREFIX, LEGACY_QUERY_PREFIX)
 
 
 def read_query_artifact(ref: AnalysisArtifact) -> dict:
@@ -21,10 +24,10 @@ def read_query_artifact(ref: AnalysisArtifact) -> dict:
     Input: trusted workflow reference. Output: JSON dict. Effects: read/close one
     stream; choose over a presigned/latest URL which would discard version pins.
     """
-    return read_verified_artifact(ref, QUERY_PREFIX)
+    return read_verified_artifact(ref, QUERY_PREFIXES)
 
 
-def read_verified_artifact(ref: AnalysisArtifact, prefix: str) -> dict:
+def read_verified_artifact(ref: AnalysisArtifact, prefix: str | tuple[str, ...]) -> dict:
     """Read an exact derivative under a server-selected prefix using the existing client.
 
     Inputs: validated reference and fixed caller-owned prefix. Output: verified JSON.

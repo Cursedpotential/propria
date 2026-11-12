@@ -17,6 +17,8 @@ from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
 BUCKET = "salem-data"
 SOURCE_PREFIX = "archive/vault/v1/"
+# Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
+LEGACY_SOURCE_PREFIX = "consignatio/vault/v1/"
 HOME_PREFIX = "vault/propria-containers/"
 
 
@@ -50,7 +52,7 @@ def validate_plan(home: str, members: list[dict]) -> None:
             or type(member["size"]) is not int
             or member["size"] < 0
             or not target.startswith((home + "compressed/", home + "uncompressed/"))
-            or not (key.startswith(SOURCE_PREFIX) or key == target)
+            or not (key.startswith((SOURCE_PREFIX, LEGACY_SOURCE_PREFIX)) or key == target)
         ):
             raise ValueError(
                 "Move requires pinned B2 members from the vault or their exact canonical home"

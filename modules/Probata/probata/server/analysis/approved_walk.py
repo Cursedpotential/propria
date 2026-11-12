@@ -278,6 +278,8 @@ class Artifacts:
     """
 
     prefix = "archive/casevault/DerivedKnowledge/analysis/walks/"
+    # Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
+    legacy_prefix = "consignatio/casevault/DerivedKnowledge/analysis/walks/"
 
     def __init__(self) -> None:
         """Create the existing S3-compatible B2 client; input environment, output client, effects credential read."""
@@ -304,7 +306,7 @@ class Artifacts:
             or uri.netloc != "salem-data"
             or uri.fragment
             or uri.username
-            or not key.startswith(self.prefix)
+            or not key.startswith((self.prefix, self.legacy_prefix))
             or ".." in key
             or query != {"versionId": [ref["version_id"]]}
             or ref["version_id"] in {"", "null"}

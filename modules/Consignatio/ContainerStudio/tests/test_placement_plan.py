@@ -79,6 +79,20 @@ def test_unpinned_or_out_of_scope_sources_are_rejected(field, value):
         build_plan(rehash(bundle), "fixture", volume(), [])
 
 
+@pytest.mark.parametrize("locator,accepted", [("b2://salem-data/consignatio/placement-tests/source.json", True),
+                                              ("b2://salem-data/vault/placement-tests/source.json", False)])
+def test_recorded_legacy_consignatio_sources_still_place(locator, accepted):
+    """Candidates recorded before the 2026-11-12 rename keep their consignatio/ key and old version id."""
+    bundle = fixture_bundle()
+    for association in bundle["included_associations"]:
+        association["source"]["source_locator"] = locator
+    if accepted:
+        build_plan(rehash(bundle), "fixture", volume(), [])
+    else:
+        with pytest.raises(MembershipError, match="outside the configured Case Vault"):
+            build_plan(rehash(bundle), "fixture", volume(), [])
+
+
 def test_distinct_same_name_objects_require_explicit_layout():
     bundle = fixture_bundle()
     bundle["included_associations"][1]["source"]["source_locator"] += ".other"

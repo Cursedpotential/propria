@@ -2,6 +2,7 @@
 
 Inputs: workflow-owned exact references, actor and personal case. Outputs: cited
 checkpoint documents. Effects: bounded B2 reads only; reuse for Read, not ingestion.
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (reads accept the legacy consignatio/ walk prefix for recorded refs).
 """
 import hashlib
 import json
@@ -11,7 +12,7 @@ from pydantic import AwareDatetime, TypeAdapter, ValidationError
 from app.repo.analysis_artifacts import read_verified_artifact
 from app.types.proffer_errors import ProfferError
 from app.types.analysis import AnalysisClaim
-from app.types.analysis_walk import AnalysisWalk, WALK_PREFIX, WalkArtifact, WalkResult
+from app.types.analysis_walk import AnalysisWalk, WALK_PREFIXES, WalkArtifact, WalkResult
 
 MAX_TOTAL_BYTES = 12 * 1024 * 1024
 CHECKPOINT_FIELDS = {"input_artifact", "schema", "perspective", "horizon", "scope_digest", "step_index",
@@ -95,7 +96,7 @@ def read_walk_content(workflow_id: str, result: WalkResult, actor: str, case: di
         if identity not in cached:
             total += ref.bytes
             _require(total <= MAX_TOTAL_BYTES, "Walk display exceeds its combined result byte budget")
-            cached[identity] = read_verified_artifact(ref.reader_reference(), WALK_PREFIX)
+            cached[identity] = read_verified_artifact(ref.reader_reference(), WALK_PREFIXES)
         return cached[identity]
 
     try:

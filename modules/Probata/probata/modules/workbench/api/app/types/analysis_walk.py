@@ -12,6 +12,9 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from app.types.analysis import AnalysisArtifact, AnalysisQuery
 
 WALK_PREFIX = "archive/casevault/DerivedKnowledge/analysis/walks/"
+# Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
+LEGACY_WALK_PREFIX = "consignatio/casevault/DerivedKnowledge/analysis/walks/"
+WALK_PREFIXES = (WALK_PREFIX, LEGACY_WALK_PREFIX)
 
 
 class AnalysisWalk(BaseModel):
@@ -51,7 +54,7 @@ class WalkArtifact(AnalysisArtifact):
         uri = urlsplit(self.uri)
         key = unquote(uri.path.lstrip("/"))
         if (uri.scheme != "b2" or uri.netloc != "salem-data" or uri.fragment
-                or not key.startswith(WALK_PREFIX) or ".." in key
+                or not key.startswith(WALK_PREFIXES) or ".." in key
                 or parse_qs(uri.query, strict_parsing=True) != {"versionId": [self.version_id]}
                 or self.version_id == "null"):
             raise ValueError("Walk artifact is outside its exact-version location")

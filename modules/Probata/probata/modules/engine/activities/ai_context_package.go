@@ -17,6 +17,11 @@ import (
 
 const AIContextPackageActivityName = "retain_ai_context_package_activity"
 const aiContextPackagePrefix = "archive/casevault/KnowledgeBase/ai-chats/_Incoming/"
+
+// aiContextPackageLegacyPrefix is where packages lived before the 2026-11-12 rename of consignatio/ to
+// archive/. Receipts written before it keep that key and its old version id (the server-side move gave the
+// archive/ copy a new one), so verification accepts it; new placements use aiContextPackagePrefix only.
+const aiContextPackageLegacyPrefix = "consignatio/casevault/KnowledgeBase/ai-chats/_Incoming/"
 const aiContextPackageMaxFiles = 64
 const aiContextPackageMaxBytes = 128 << 20
 
@@ -204,7 +209,7 @@ func inspectAIContextPackage(ctx context.Context, root string, in proffer.Contex
 // Inputs: existing placement store and pinned mapping. Outputs: error or verified mapping. Effects: remote reads only.
 // Choose for native JSON/text packages because the Markdown sibling fixes a different destination prefix.
 func verifyAIContextObject(ctx context.Context, store toolkitPlacementStore, obj *ToolkitContentPlacementObject) error {
-	if !strings.HasPrefix(obj.ObjectKey, aiContextPackagePrefix) || !validToolkitVersionID(obj.VersionID) || !validSHA256(obj.SHA256) || obj.Bytes <= 0 || obj.Bytes > 32<<20 {
+	if !(strings.HasPrefix(obj.ObjectKey, aiContextPackagePrefix) || strings.HasPrefix(obj.ObjectKey, aiContextPackageLegacyPrefix)) || !validToolkitVersionID(obj.VersionID) || !validSHA256(obj.SHA256) || obj.Bytes <= 0 || obj.Bytes > 32<<20 {
 		return errors.New("invalid or over-budget native package object pin")
 	}
 	r, err := store.OpenVersion(ctx, "salem-data", obj.ObjectKey, obj.VersionID)

@@ -46,7 +46,7 @@ def fixture(monkeypatch, count=1):
     def read(ref, prefix):
         """Serve one exact fake object and record lazy-read coverage; no remote effects."""
         assert ref.version_id == "v1"
-        assert prefix == analysis_walks.WALK_PREFIX
+        assert prefix == analysis_walks.WALK_PREFIXES
         reads.append(ref.uri)
         return copy.deepcopy(objects[ref.uri])
 
@@ -92,6 +92,15 @@ def test_real_artifact_shape_keeps_version_query_and_prefixed_hash():
     assert normalized.version_id == "v/1" and normalized.sha256 == "a" * 64
     assert "?" not in normalized.uri and ref.uri.endswith("v%2F1")
     for uri in (ref.uri.replace("walks/", "queries/"), ref.uri.replace("v%2F1", "other"), ref.uri.replace("salem-data", "other")):
+        with pytest.raises(ValueError):
+            ref.model_copy(update={"uri": uri}).reader_reference()
+
+
+def test_recorded_legacy_walk_prefix_still_reads_but_other_prefixes_do_not():
+    """A walk recorded before the 2026-11-12 consignatio/ -> archive/ rename keeps its old key and version id."""
+    ref = WalkArtifact(uri="b2://salem-data/consignatio/casevault/DerivedKnowledge/analysis/walks/run/a.json?versionId=v1", version_id="v1", sha256="sha256:" + "a" * 64, bytes=2)
+    assert ref.reader_reference().uri == "b2://salem-data/consignatio/casevault/DerivedKnowledge/analysis/walks/run/a.json"
+    for uri in (ref.uri.replace("consignatio/", "other/"), ref.uri.replace("consignatio/", "")):
         with pytest.raises(ValueError):
             ref.model_copy(update={"uri": uri}).reader_reference()
 

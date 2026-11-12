@@ -306,6 +306,10 @@ async def read_import(outbox_id: str, digest: str, container_id: str, version: s
     async with httpx.AsyncClient(timeout=90) as client:
         vault = container_move.CaseVaultStore(write_credentials(), container_move.BUCKET, client)
         head = await vault.head_optional(key, version)
+        # Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
+        if not head:
+            key = "consignatio/" + key.removeprefix("archive/")
+            head = await vault.head_optional(key, version)
         if not head or not 0 < head["size"] <= 256 * 1024 * 1024:
             raise refuse("Staged B2 bundle is missing or exceeds the metadata limit")
         bundle = await vault.read_document(key, version)

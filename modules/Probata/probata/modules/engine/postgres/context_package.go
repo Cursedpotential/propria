@@ -37,9 +37,12 @@ func (s *ContextSourceRegistrationStore) RecordContextPackageCatalog(ctx context
 // recordContextPackageMetadata appends one exact metadata phase using the existing lifecycle transaction.
 // Inputs: phase identity and verified package pins. Outputs: idempotent registration or specific mismatch.
 // Effects: existing context rows only; choose to preserve both physical and catalog receipt history.
+//
+// A ManifestRef under consignatio/ is a receipt recorded before the 2026-11-12 rename to archive/; it keeps
+// its old key and version id, so it is accepted here. New packages are placed under archive/ only.
 func (s *ContextSourceRegistrationStore) recordContextPackageMetadata(ctx context.Context, in proffer.ContextPackageRequest, result proffer.ContextPackageResult, activityName, extractor, status string) error {
 	versionID, err := uuid.Parse(in.SourceVersionRef)
-	if err != nil || s == nil || s.db == nil || !result.Complete || result.Files < 4 || result.Files > 65 || result.Bytes <= 0 || result.Bytes > 129<<20 || result.CatalogStatus != status || len(result.ManifestSHA256) != 64 || len(result.ReceiptSHA256) != 64 || !strings.HasPrefix(result.ManifestRef, "b2://salem-data/archive/casevault/KnowledgeBase/ai-chats/_Incoming/") {
+	if err != nil || s == nil || s.db == nil || !result.Complete || result.Files < 4 || result.Files > 65 || result.Bytes <= 0 || result.Bytes > 129<<20 || result.CatalogStatus != status || len(result.ManifestSHA256) != 64 || len(result.ReceiptSHA256) != 64 || !(strings.HasPrefix(result.ManifestRef, "b2://salem-data/archive/casevault/KnowledgeBase/ai-chats/_Incoming/") || strings.HasPrefix(result.ManifestRef, "b2://salem-data/consignatio/casevault/KnowledgeBase/ai-chats/_Incoming/")) {
 		return errors.New("native package metadata requires a registered source and complete exact readback pins")
 	}
 	metadata, err := json.Marshal(struct {
