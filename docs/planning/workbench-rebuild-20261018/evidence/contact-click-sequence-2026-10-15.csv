@@ -1,8 +1,0 @@
-step,screen,action,observed_result,mutation,evidence
-C-B01,Read,Open existing authorized private /read route,Read page rendered,None,contact diagnosis
-C-B02,Unnamed numbers,Navigate to /unknown-numbers,First row Seen 2191 Messages 0 Calls 0 No person yet,None,contact-a-api-2026-10-15.json
-C-B03,Unnamed numbers,Click first data row at x660 y373,Who is this number sheet opened,None,screenshots/35-contact-a-unmapped-sheet.png
-C-B04,Identity sheet,Inspect fields and candidate region,Blank name; no candidate suggestions; Save disabled,None,screenshots/35-contact-a-unmapped-sheet.png
-C-B05,Identity sheet,Mask private phone text and blur background grid then capture,Redacted evidence screenshot saved,DOM-only privacy masking,screenshots/35-contact-a-unmapped-sheet.png
-C-B06,Identity sheet,Click See where this number appears,Existing communication references and source-message links; Load more,None,contact diagnosis
-C-B07,Audit browser,Close session,Browser closed; no canonical action submitted,None,contact diagnosis

@@ -1,6 +1,0 @@
-{
-  "ok": false,
-  "category": "operation",
-  "error_type": "ToolError",
-  "detail": "The requested operation failed; service availability has not been inferred from this error."
-}

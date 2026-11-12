@@ -1,6 +1,0 @@
-{
-  "ok": false,
-  "category": "remote_service",
-  "http_status": 413,
-  "detail": "Hosted MCP returned an HTTP error."
-}
