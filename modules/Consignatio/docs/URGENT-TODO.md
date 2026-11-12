@@ -604,3 +604,46 @@ Basis: design documents on `origin/main` `35140b6ed` and `origin/claude/charming
 
 - [ ] **Reitti on the owner's desktop, maybe later (owner 2026-11-12 10:24).** Reitti (github.com/dedicatedcode/reitti, AGPL-3.0, Java with PostGIS and Redis, imports Google Timeline exports) is not deployed; its layout was copied into the Geo Data page instead. If he wants it: it needs his ruling on PostGIS for geo data (his 2026-11-10 rule is SurrealDB only) and on where it runs.
 - [ ] **Geo Data Reports: report generation is not built.** The Reports view lists the 31-report catalogue with its options, but Generate is disabled ("Report generation is not built yet") and nothing is stored or produced. Needs a generator, the place reports are kept (open question 2 in `modules/vestigia-geodata_processor/vestigia/docs/design/2026-11-11-geo-data-redesign-notes.md`) and the Generated reports list to read it.
+
+## Merged 2026-11-12 from memory/TODO-propria-5c.md
+
+_Source: `memory/TODO-propria-5c.md`, dated 2026-11-04 by Matt's propria-5c lane list; items kept as written, not re-verified on 2026-11-12. The devbox rebuild item was skipped as a duplicate of the earlier devbox entry; other overlaps with the Studio, Keycloak and Unity sections above may remain. Lane session IDs and the PLAN.html reference are from the source: `docs/planning/container-studio-20261104/PLAN.html`._
+
+**Building now (2026-11-04; verify live before calling done)**
+- [ ] CS: Discovery shows scan results in place (containers, members tree, packages, findings); remove promo text.
+- [ ] CS: detection: Facebook gave 0 packages and a wrong anchor; .claude was labelled Snapchat. Test real phone/FB/Snapchat/Takeout/AI_Chats.
+- [ ] CS: file tree instead of dropdown; scan any folder; drop the slow /* startup.
+- [ ] CS: remove Settings safety panel and the wrong "PostgreSQL canonical" wording.
+- [ ] CS: C2 (si catalog-first proposals, reassembly), C4 (Accept).
+- [ ] BE: CP, one Probata backend (Platform API absorbs Workbench API + intake/context routers, SDK 3.0, repo-root build, SBV + /surrealfs-dav repoints).
+- [ ] D9: /api/studio mount + D10 live-query channel (+ read-only vault mount on ovh-app).
+- [ ] CC: Catalog (Dremio) mode in the Sources card.
+- [ ] After D9: retire standalone container-studio app (ftymihy3tthduonpwxsfere7) and tailscale serve :8767.
+- [ ] Then C5 (copy -> hash verify -> delete original; NO extra copy), C6, C7, C8.
+
+**propria-5c operations**
+- [ ] Verify /sources redirect + Sources card = Container Studio after owner hard-reload (deploy y7opfrlczqrbyt0it9xri1qf).
+- [ ] After the devbox rebuild (tracked above): delete the old 24 GB image and ~/.cache.
+- [ ] ovh-app: verify devbox-rescued 19 GB upload done, delete local copy + /root/propria/to_be_deleted.
+- [ ] Remove 3 glances services (approved).
+- [ ] LiteLLM errors; probata-tool-runtime unhealthy; temporal-workers-consolidated exited; delete surreal-docs.
+- [ ] Superindex search "doesn't work": verify and fix.
+- [ ] Workbench 403 "Untrusted proxy" from servers.
+- [ ] Stale tailscale serve entries on ovh-files (attu, fileflows...).
+- [ ] Host services into Coolify: rclone-openlist, coolify-tailnet-forward, KASM rclone mount.
+- [ ] Check OpenObserve stack dashboards in the UI.
+- [ ] SuperIndex chat: confirm it got the casebible-pg go-ahead (in HANDOVER file).
+
+**Waiting on owner (2026-11-04)**
+- [ ] Memsearch: one shared store everyone writes to (plan given; "let me think").
+- [ ] Code-search usage skill for existing CCC indexes.
+- [ ] Restore drill target for surreal-case backups.
+- [ ] b2native-full key on ovh-files; probata-db/casebible-pg merge; si snapshot tables.
+- [ ] Later: red/green test; home page stack tiles; retire worktrees.
+
+## Merged 2026-11-12 from modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot-buildkit/docs/planning/2026-09-09-TODO.md
+
+_Source dated 2026-09-09 (Claude Code · Fable 5.1); the done items of that file went to COMPLETED-TODO. Not re-verified on 2026-11-12._
+
+- [ ] Next (not yet ordered): merge kit into the fork per README quick start, then run Phase 0 preflight (`pnpm install`, `pnpm run dev`, build gate).
+- [ ] Owner 03:17 note: `xplorer-copilot` "will have its own repo and own remote" — already true as a GitHub fork (`origin` Cursedpotential/xplorer, public). If a standalone private repo is wanted instead of a fork, that is a separate order.

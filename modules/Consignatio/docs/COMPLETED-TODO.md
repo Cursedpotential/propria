@@ -1249,3 +1249,16 @@ _Byline: Codex · GPT-6 · 2026-10-06._
 
 - [x] **Make catalog search fast (owner asked 2026-11-01; recommendation sent to the owner, not yet approved).** It lives on the cloud agent's branch `claude/charming-keller-5cs88s` (`container_tree.py`, `catalog_search`). Its `lower(key) LIKE '%text%'` scan reads every row, and the cloud agent reports about 60 seconds. Recommended: a trigram GIN index on `lower(key)` with the search run in Postgres, `match=exact|prefix|contains|regex`, and bucket, root, prefix, extension, size and date filters. Add a result cache only if measurements call for it.
   - _Proof (2026-11-09 triage):_ e0863fe58 trigram indexes applied on casebible-pg; b992fe1f1 si_catalog_current _(was under: From: 2026-11-01 — Superindex search (Claude Code · Opus 5.5))_
+
+## Merged 2026-11-12 from xplorer-copilot-buildkit docs/planning/2026-09-09-TODO.md
+
+_Done items as stated in the source (Claude Code · Fable 5.1 · 2026-09-09); the source records commits and checks inline._
+
+- [x] `init`: create a kit-level `CLAUDE.md`; existing fork-facing file renamed to `CLAUDE.copilot.md`; README updated to match.
+- [x] Record policy: personal tool, never push to upstream `kimlimjustin/xplorer`, upstream fetch-only, push only to own fork and own repo.
+- [x] Create a remote for this kit: private GitHub repo `Cursedpotential/xplorer-copilot-buildkit` (origin), `git init` here, initial import pushed to `main`.
+- [x] Fork `kimlimjustin/xplorer` → `Cursedpotential/xplorer` (public; GitHub forks of public repos cannot be private without detaching). Cloned to `../xplorer-copilot`, `upstream` push URL DISABLED, branch `feat/acp-copilot` off `next` at f59e6202.
+- [x] Parent routers updated (owner order 01:57): `casebible/.gitignore` ignores `xplorer-copilot-buildkit/` (both children); `casebible/AGENTS.md` child-repositories table; workspace `Projects/AGENTS.md`, `Projects/REPOSITORY_BOUNDARIES.md`, `AGENT_MEMORY.md`, `.gitignore` annotated. Parent edits left uncommitted in the owner's checkout (explicit-path staging only).
+- [x] Owner 02:05–02:08: commit + push parent-router edits (workspace `75a55355` → `origin/master`; stale 29h `index.lock` removed on owner's "fix all the errors"); commit the whole `casebible/` tree LOCALLY (no remote, stays local): `core.longpaths=true`, HANDOFF.md DSN password redacted, two `_intake` exports with private keys gitignored, staged set secret-scanned clean before commit.
+- [x] Owner 03:17: `Projects/mitech-consult-site` must be untracked in the workspace (own repo + remote). Gitlink removed from parent index, path gitignored, router docs updated; workspace commit `187f1a2a` pushed. Child untouched.
+- [x] Owner 03:20–03:21: "push the moves and changes", "leave the deletes" → workspace commit `34c8896b` (12 modified files, explicit paths, secret-scanned) pushed to `origin/master`. 1,415 deletions left in the working tree on purpose; probata gitlink bump and traceIQ gitlink deletion left unstaged (boundary decisions); 50 untracked untouched.
