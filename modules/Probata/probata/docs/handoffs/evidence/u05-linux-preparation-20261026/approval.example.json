@@ -1,9 +1,0 @@
-{
-  "execution_authorized": false,
-  "heavy_slot_released": false,
-  "parent_thread": "01a13a49-2627-7e40-809e-7d71d43177b6",
-  "run_id": "u05-834584c-20261026-r1",
-  "approved_plan_sha256": "PARENT_MUST_SUPPLY_REVIEWED_PLAN_SEAL_SHA256",
-  "valid_until_utc": "PARENT_MUST_SUPPLY_UTC_EXPIRY_WITHIN_TWO_HOURS",
-  "slot_receipt": "PARENT_MUST_SUPPLY_EXPLICIT_U01_NONOVERLAP_RELEASE_RECEIPT"
-}

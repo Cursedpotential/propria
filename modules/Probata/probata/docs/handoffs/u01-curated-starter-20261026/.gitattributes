@@ -1,2 +1,0 @@
-# Preserve exact evidence bytes, including remote logs and generated JSON.
-* -text -whitespace

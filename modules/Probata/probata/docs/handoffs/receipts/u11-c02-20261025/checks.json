@@ -1,8 +1,0 @@
-{
-  "api": 0,
-  "npm-install": 0,
-  "lint": 0,
-  "build": 0,
-  "smoke": 1,
-  "storybook": 0
-}

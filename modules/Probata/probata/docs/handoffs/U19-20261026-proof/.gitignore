@@ -1,4 +1,0 @@
-# Retain binary archives and synthetic browser screenshots locally.
-*.tar
-*.png
-to_be_deleted/

@@ -1,5 +1,0 @@
-{
-  "passed": false,
-  "exception": "ModuleNotFoundError",
-  "reason": "No module named 'lancedb'"
-}
