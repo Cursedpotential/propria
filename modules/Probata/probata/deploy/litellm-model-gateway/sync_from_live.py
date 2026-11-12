@@ -32,6 +32,7 @@ ENV_BY_PROVIDER = {
     "mistral": "MISTRAL_API_KEY",
     "jina_ai": "JINA_API_KEY",
     "voyage": "VOYAGE_API_KEY",
+    "ollama_chat": "OLLAMA_API_KEY",
 }
 INFO_KEYS = ("mode", "display_name", "catalog_group", "access_tier", "tags", "full_api_route", "default_model")
 
@@ -69,6 +70,8 @@ def export(rows):
         params = {"model": upstream, "api_key": "os.environ/" + ENV_BY_PROVIDER[provider]}
         if provider == "nvidia_nim":
             params["use_chat_completions_api"] = True
+        if provider == "ollama_chat":
+            params["api_base"] = "https://ollama.com"
         info = {k: row["model_info"][k] for k in INFO_KEYS if row["model_info"].get(k) not in (None, [], "")}
         models.append({"model_name": row["model_name"], "litellm_params": params, "model_info": info})
     return sorted(models, key=lambda m: m["model_name"])

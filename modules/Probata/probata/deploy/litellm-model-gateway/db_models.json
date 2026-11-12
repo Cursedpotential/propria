@@ -25,6 +25,424 @@
    }
   },
   {
+   "model_name": "chat/ollama-cloud/beam",
+   "litellm_params": {
+    "model": "ollama_chat/beam",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | beam",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/deepseek-v4-pro:0813",
+   "litellm_params": {
+    "model": "ollama_chat/deepseek-v4-pro:0813",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | deepseek-v4-pro:0813",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/deepseek-v4.1-flash",
+   "litellm_params": {
+    "model": "ollama_chat/deepseek-v4.1-flash",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | deepseek-v4.1-flash",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/deepseek-v4.1-flash:1017",
+   "litellm_params": {
+    "model": "ollama_chat/deepseek-v4.1-flash:1017",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | deepseek-v4.1-flash:1017",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/gemma4:31b",
+   "litellm_params": {
+    "model": "ollama_chat/gemma4:31b",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | gemma4:31b",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/glm-5.2",
+   "litellm_params": {
+    "model": "ollama_chat/glm-5.2",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | glm-5.2",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/glm-5.3",
+   "litellm_params": {
+    "model": "ollama_chat/glm-5.3",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | glm-5.3",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/glm-5.3-flash",
+   "litellm_params": {
+    "model": "ollama_chat/glm-5.3-flash",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | glm-5.3-flash",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/gpt-oss:120b",
+   "litellm_params": {
+    "model": "ollama_chat/gpt-oss:120b",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | gpt-oss:120b",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/gpt-oss:20b",
+   "litellm_params": {
+    "model": "ollama_chat/gpt-oss:20b",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | gpt-oss:20b",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/kimi-k2.6",
+   "litellm_params": {
+    "model": "ollama_chat/kimi-k2.6",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | kimi-k2.6",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/kimi-k2.7-code",
+   "litellm_params": {
+    "model": "ollama_chat/kimi-k2.7-code",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | kimi-k2.7-code",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/kimi-k3",
+   "litellm_params": {
+    "model": "ollama_chat/kimi-k3",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | kimi-k3",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/kimi-k3.1-pro",
+   "litellm_params": {
+    "model": "ollama_chat/kimi-k3.1-pro",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | kimi-k3.1-pro",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/mimo-v2.6-flash",
+   "litellm_params": {
+    "model": "ollama_chat/mimo-v2.6-flash",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | mimo-v2.6-flash",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/mimo-v2.6-pro",
+   "litellm_params": {
+    "model": "ollama_chat/mimo-v2.6-pro",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | mimo-v2.6-pro",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/minimax-m3",
+   "litellm_params": {
+    "model": "ollama_chat/minimax-m3",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | minimax-m3",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/minimax-m3.1-flash",
+   "litellm_params": {
+    "model": "ollama_chat/minimax-m3.1-flash",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | minimax-m3.1-flash",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/mistral-large-4",
+   "litellm_params": {
+    "model": "ollama_chat/mistral-large-4",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | mistral-large-4",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/muse-spark-open",
+   "litellm_params": {
+    "model": "ollama_chat/muse-spark-open",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | muse-spark-open",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/nemotron-3-super",
+   "litellm_params": {
+    "model": "ollama_chat/nemotron-3-super",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | nemotron-3-super",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
+   "model_name": "chat/ollama-cloud/nemotron-3-ultra",
+   "litellm_params": {
+    "model": "ollama_chat/nemotron-3-ultra",
+    "api_key": "os.environ/OLLAMA_API_KEY",
+    "api_base": "https://ollama.com"
+   },
+   "model_info": {
+    "mode": "chat",
+    "display_name": "Ollama Cloud | Chat | nemotron-3-ultra",
+    "catalog_group": "Ollama Cloud",
+    "access_tier": "paid",
+    "tags": [
+     "ollama",
+     "ollama-cloud",
+     "chat"
+    ]
+   }
+  },
+  {
    "model_name": "chat/openrouter-free/baidu/ernie-5.5-flash-preview:free",
    "litellm_params": {
     "model": "openrouter/baidu/ernie-5.5-flash-preview:free",
