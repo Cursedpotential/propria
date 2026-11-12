@@ -1,20 +1,22 @@
 # Workspace restoration design QA — 2026-11-05
 
+> _Byline: Claude Code · Sonnet · 2026-11-12 (moved from the repo root; content by the 2026-11-05 workspace restoration session)_
+
 **Final result: blocked**
 
 The **S01 workspace shell and compact-card visual review passes for the bounded states below**. The **S02 native Context journey passes its behavioral checks but remains visually blocked** by two reader-host presentation defects. These are source-preview results, not deployment or final owner acceptance. Full processing, Search, Geo, Media, retained-result publication and evidence workflows are outside this acceptance.
 
 ## Open findings
 
-- **[P1] Standalone /read mode labels are unreadable.** In the actual dark native reader, inactive Original and Readable buttons render as pale rectangles with pale labels. Twin remains readable. Apply approved dark control tokens and verify normal, selected and keyboard-focused states. Evidence: [standalone reader controls](.local/workspace-source-preview-20261105/final-b20546862/capture/native-read-header-controls-1672.png). This route also retains the earlier Probata shell; the owner is moving the native entry into the approved workspace shell while preserving its complete source tuple and origin return.
-- **[P2] Expanded native Context lacks panel inset and control rhythm.** Its Back to Sources link, heading, conversation selector, mode group, download link and branch row begin flush against the panel edge at X≈205. Conversation/branch controls retain utility-style presentation and rows are crowded. Add a scoped panel inset and spacing/token adapter, preserving the viewer, pins and source values. Evidence: [embedded Context controls](.local/workspace-source-preview-20261105/final-b20546862/capture/native-context-header-controls-1672.png).
+- **[P1] Standalone /read mode labels are unreadable.** In the actual dark native reader, inactive Original and Readable buttons render as pale rectangles with pale labels. Twin remains readable. Apply approved dark control tokens and verify normal, selected and keyboard-focused states. Evidence: [standalone reader controls](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/native-read-header-controls-1672.png). This route also retains the earlier Probata shell; the owner is moving the native entry into the approved workspace shell while preserving its complete source tuple and origin return.
+- **[P2] Expanded native Context lacks panel inset and control rhythm.** Its Back to Sources link, heading, conversation selector, mode group, download link and branch row begin flush against the panel edge at X≈205. Conversation/branch controls retain utility-style presentation and rows are crowded. Add a scoped panel inset and spacing/token adapter, preserving the viewer, pins and source values. Evidence: [embedded Context controls](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/native-context-header-controls-1672.png).
 
 The native and workspace owners are preparing bounded corrections. Their next combined revision requires a fresh native-route check and visual inspection of both entry paths. The 77 passing assertions below do not clear either visual finding.
 
 ## Comparison target and state
 
-- Visual truth: [approved-workspace.png](docs/design/workspace-system/assets/approved-workspace.png), SHA-256 `03c8f30f95204e5da105ad038305e9e7d68348a7d30b753ac536062f3a296241`.
-- Reviewed candidate: commit `b2054686295603350c27b694140a69ef1e892ed8`, [selected overview](.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-selected-1672x941.png).
+- Visual truth: [approved-workspace.png](assets/approved-workspace.png), SHA-256 `03c8f30f95204e5da105ad038305e9e7d68348a7d30b753ac536062f3a296241`.
+- Reviewed candidate: commit `b2054686295603350c27b694140a69ef1e892ed8`, [selected overview](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-selected-1672x941.png).
 - Reference/candidate: 1672 × 941 pixels, browser device scale factor 1, dark theme, no device frame/browser chrome.
 - **State mismatch declared before comparison:** the reference is a populated phone investigation. S01 uses the bounded catalog AI-conversation selection, whose context reports `generation_id: null`, draft declaration and `registered_before_extraction`. S02 separately opens an already retained native generation of the same source. The catalog state must not be generalized to “this source has no processed data.” No phone images, messages, metrics, charts or evidence were fabricated.
 - Approved PNG and final selected candidate were displayed in one combined image input at native dimensions using in-memory JPEG75 transport after image-loading tools stalled. Original PNG files were unchanged. Compression precludes exact antialiasing/pixel-color claims; computed CSS and original PNGs support geometry/token statements.
@@ -36,22 +38,22 @@ The twelve-card revision intentionally increases document height compared with t
 
 | Prior finding | Observed correction |
 |---|---|
-| Focused skip invisible | Actual Tab gives a visible blue-outlined link at X=8/Y=8, about 148 × 38 pixels; clipping reset, opacity 1, unobscured, no shell shift. [Capture](.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-keyboard-skip-focus-1672x941.png). |
-| Generic source titles | Sources and Context show actual available `conversations.json`. [Capture](.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-selected-1672x941.png). |
-| Raw compact enums/long version | Readable labels and two-line clamp; exact values retained in expanded summary/disclosure. [Capture](.local/workspace-source-preview-20261105/final-b20546862/capture/source-expanded-metadata-disclosure-1672x941.png). |
+| Focused skip invisible | Actual Tab gives a visible blue-outlined link at X=8/Y=8, about 148 × 38 pixels; clipping reset, opacity 1, unobscured, no shell shift. [Capture](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-keyboard-skip-focus-1672x941.png). |
+| Generic source titles | Sources and Context show actual available `conversations.json`. [Capture](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-selected-1672x941.png). |
+| Raw compact enums/long version | Readable labels and two-line clamp; exact values retained in expanded summary/disclosure. [Capture](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-expanded-metadata-disclosure-1672x941.png). |
 | Approximate brand | Authentic approved-image region rendered at 30 × 32; identity verified. |
-| Sources input lacks border | All four borders 1-pixel solid `rgb(105,117,128)`, visibly distinct. [Capture](.local/workspace-source-preview-20261105/final-b20546862/capture/source-expanded-package-1672x941.png). |
+| Sources input lacks border | All four borders 1-pixel solid `rgb(105,117,128)`, visibly distinct. [Capture](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-expanded-package-1672x941.png). |
 | Ambiguous version labels | Catalog UUID is Catalog version; preserved provider pin is Original version. |
 
 ## Runtime, identity and authorization
 
-The [b205 receipt](.local/workspace-source-preview-20261105/final-b20546862/capture/final-preview-receipt.json), captured from `2026-11-05T21:04:50.524Z`, reports **77/77 assertions passed**, 25 captures, 231 HTTP 200 responses, and zero blocked application requests, runtime exceptions, auth failures, interception failures or CDP event failures. Passing requires actual focus/scroll restoration, pin preservation, no overflow and no browser errors, not merely completed screenshots.
+The [b205 receipt](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/final-preview-receipt.json), captured from `2026-11-05T21:04:50.524Z`, reports **77/77 assertions passed**, 25 captures, 231 HTTP 200 responses, and zero blocked application requests, runtime exceptions, auth failures, interception failures or CDP event failures. Passing requires actual focus/scroll restoration, pin preservation, no overflow and no browser errors, not merely completed screenshots.
 
 Existing Linux devbox `devbox-pd3xc78ahqkfswq12bpfqgy1-20261104T061320` ran Chrome 157.0.8103.38. No host browser ran. This lane owned Chrome PID 66964, CDP 35989 and its unique profile, then closed only that process. CDP served compiled document/static bytes while authenticated live GET APIs remained at `https://workbench.tilapia-skilift.ts.net`. No API fixture/new proxy was used.
 
 Candidate dist already existed at `/home/kasm-user/workbench-audit/sources-membership-build-20261105-7c1c5cb3c6be53d1/web/dist`. This lane uploaded its bounded helper and wrote evidence under `/home/kasm-user/work/workspace-final-b20546862-20261105`. No deploy, restart, new container/database, broad scan, processing, acceptance, placement or case-data write occurred.
 
-The [dist manifest](.local/workspace-source-preview-20261105/final-b20546862/dist-manifest.json) contains **164 files, 12,989,379 bytes**, SHA-256 `0e0baf622f38b965e9f358b323c6be22ca27be3e6ae3618eb02750c384b5a787`. Every size/hash and absence of extras/symlinks was verified before launch. [Source verification](.local/workspace-source-preview-20261105/final-b20546862/source-commit-verification.json) compares 649 snapshot files to exact Git b205: 208 byte-exact, 440 LF-normalized equivalents, one retained untracked noncompiled `COMPACT-SUMMARY-2026-10-02.md`, zero semantic failures. All 309 compiled source-map `src` contents match the snapshot. Source-manifest SHA-256: `7c1c5cb3c6be53d1fb42d25625aaa3313d9036e11310c1c4b081a281f6b41a73`. Earlier apparent `context-original-preview.tsx` divergence was mixed CRLF/LF; normalized source matched Git.
+The [dist manifest](../../../.local/workspace-source-preview-20261105/final-b20546862/dist-manifest.json) contains **164 files, 12,989,379 bytes**, SHA-256 `0e0baf622f38b965e9f358b323c6be22ca27be3e6ae3618eb02750c384b5a787`. Every size/hash and absence of extras/symlinks was verified before launch. [Source verification](../../../.local/workspace-source-preview-20261105/final-b20546862/source-commit-verification.json) compares 649 snapshot files to exact Git b205: 208 byte-exact, 440 LF-normalized equivalents, one retained untracked noncompiled `COMPACT-SUMMARY-2026-10-02.md`, zero semantic failures. All 309 compiled source-map `src` contents match the snapshot. Source-manifest SHA-256: `7c1c5cb3c6be53d1fb42d25625aaa3313d9036e11310c1c4b081a281f6b41a73`. Earlier apparent `context-original-preview.tsx` divergence was mixed CRLF/LF; normalized source matched Git.
 
 **There is no current transfer-approval hold.** The owner approved scoped VPS verification at 15:35 EST (“Approve this scoped VPS verification”), covering subsequent source/test/compiled assets on this devbox, excluding environment files, logs, dependencies and Git internals. This superseded the earlier hold. No rejected source payload was relayed by this lane. Current waits concern the two code corrections and their combined build identity.
 
@@ -61,7 +63,7 @@ Observed Coolify deployment history for app `rz41wqhpjfh1rj796ixvjhfs` separatel
 
 - Sources, Metadata, Provenance and Knowledge Processing open to a focused heading. Back to all cards restores the origin button/scroll and exact unit/occurrence/catalog-version pins.
 - Proposed/Completed accurately report unavailable preview and the existing unbound Completed panel, which awaits ADR-0101 canonical-unit-path wiring and loads/saves no completed results.
-- All widths have zero document horizontal overflow, corroborated by inspected [1440](.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-final-1440x941.png), [1280](.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-final-1280x941.png), and [960](.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-final-960x941.png) captures.
+- All widths have zero document horizontal overflow, corroborated by inspected [1440](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-final-1440x941.png), [1280](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-final-1280x941.png), and [960](../../../.local/workspace-source-preview-20261105/final-b20546862/capture/source-overview-final-960x941.png) captures.
 - Catalog unit `206f286e-73be-5f6b-ab8f-81635e1b0f7d`, occurrence `4a5d2fe5-96ca-568e-8582-2212686cb256`, catalog version `fd09411a-1b08-5535-bce8-ef7b8a76fd01`. Its context has no generation selected, distinct from the retained generation below.
 
 ## S02 exact-native proof
@@ -78,9 +80,9 @@ Native tuple: same unit, member `conversations`, generation `7699a2fe1b80a8a3157
 
 ## History and next verification
 
-1. [Live baseline](.local/workspace-ui-baseline-20261105/live-overview-1672x941.png): nine old cards, centered placeholders, blue-gray gradient, first row Y=165.
+1. [Live baseline](../../../.local/workspace-ui-baseline-20261105/live-overview-1672x941.png): nine old cards, centered placeholders, blue-gray gradient, first row Y=165.
 2. Build-1958 restored neutral tokens, Y=140, twelve domains and navigation; Metadata disclosure and focus/layout issues remained.
-3. QA2 improved Metadata/navigation, but actual screenshots revealed the invisible skip, generic titles, raw compact labels/long IDs and brand mismatch. First QA2 receipt preserves two interception/two fallback-CDP failures; identical-build diagnostic repeat passed. Cause remains unproven. Both receipts remain. [Pre-b205 report](.local/workspace-source-preview-20261105/final-b20546862/design-qa-before-b205.md).
+3. QA2 improved Metadata/navigation, but actual screenshots revealed the invisible skip, generic titles, raw compact labels/long IDs and brand mismatch. First QA2 receipt preserves two interception/two fallback-CDP failures; identical-build diagnostic repeat passed. Cause remains unproven. Both receipts remain. [Pre-b205 report](../../../.local/workspace-source-preview-20261105/final-b20546862/design-qa-before-b205.md).
 4. b205 closes all prior S01 findings and passes 77 behavioral gates. Exact native source-mode/return proof passes against the existing backend, but reader contrast/spacing remain open.
 5. Next combined revision: verify identity, capture direct native entry and expanded Context in the approved shell; inspect normal/selected/focused mode contrast, 20-pixel inset and un-clipped controls. Rerun the native journey because /read routing changes; retain an overview/control screenshot to check S01 stability. No broader workflow/normalized-backend claim follows.
 
