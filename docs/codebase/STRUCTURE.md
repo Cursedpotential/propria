@@ -15,7 +15,7 @@ Tracked root-level directories: `modules/` (16,331 files), `docs/` (530), `scrip
 | `modules/Consignatio/Intake/` (1,573) | Intake: CocoIndex backend + Tauri/React client + xplorer fork | `modules/Consignatio/AGENTS.md` |
 | `modules/Consignatio/casebible/` (478), `docs/` (260) | Case Bible catalog tooling (Python), module docs (the repair-tool-kit research moved to `modules/Probata/probata/docs/reference/repair/` on 2026-11-12) | `git ls-files modules/Consignatio` |
 | `modules/Legal-desktop/` (1,005) | Advocatio legal workdesk: FastAPI `api/`, Next.js `web/`, `docs/` (716 files) | `modules/Legal-desktop/AGENTS.md` |
-| `modules/vestigia-geodata_processor/` | Vestigia; app in `vestigia/` (121 files: `db/`, `ops/`, `ui/`, `docs/adr/`) | `.../vestigia/AGENTS.md` |
+| `modules/vestigia-geodata_processor/` | Geo Data schema, loaders and docs (`vestigia/`: `db/`, `ops/`, `docs/`); old Vestigia app archived 2026-11-12 | `.../README.md` |
 | `modules/family-court/workbench/` (118) | Family Court Workbench: Tauri shell + Node sidecar + React `src/` | `modules/family-court/workbench/docs/ARCHITECTURE.md` |
 | `modules/tool-runner/` (253) | OAuth browser runner for gateway tools; `think-library/`, `family-library/` content | `modules/tool-runner/OPERATIONS.md` |
 | `docs/` | `planning/` (276), `receipts/` (189), `decisions/` (13), `agents/` (8, generated), migration manifests | `docs/monorepo-migration-manifest.json` |
@@ -52,7 +52,7 @@ Untracked or ignored at root (present on disk, not source): `_worktrees/`, `_db-
 | Advocatio API | `legal_workspace.api.main:app`, port 8010 | `Legal-desktop/deploy/Dockerfile.api` |
 | tool-runner | `helper_bootstrap:app`, port 8790 | `modules/tool-runner/Dockerfile` |
 | FL-MCP | Tauri spawns `sidecar/server.mjs` | `modules/family-court/workbench/docs/ARCHITECTURE.md` |
-| Vestigia | `ops/*.py` scripts; Next.js `ui/` | `vestigia/AGENTS.md`, `ui/package.json` |
+| Geo Data | `ops/*.py` loaders (SurrealDB); UI is the Workbench Geo Data card | `modules/vestigia-geodata_processor/README.md` |
 
 ## 3) Module Boundaries
 

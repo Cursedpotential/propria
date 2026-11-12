@@ -11,7 +11,7 @@ Propria is the umbrella for the owner's source vault, case knowledge, evidence r
 | **Indicia Probata** | The evidence record: custody, parsing, normalization, provenance and export. Workbench is its operator surface. |
 | **Indagatio Veri** | Downstream analysis, including the difference between what was knowable then and what is known now. |
 | **Advocatio** | Legal research, claims, working drafts and owner review. |
-| **Vestigia** (formerly TraceIQ) | Geodata investigation. |
+| **Geo Data** (Workbench card; formerly Vestigia/TraceIQ, old app archived 2026-11-12) | Geodata investigation. Locations: `modules/vestigia-geodata_processor/README.md`. |
 | **Family Court Workbench** | A local desktop surface for case records and the Family Court toolkit. |
 | **Docstore** | Shared project documentation, decisions and agent recall. |
 

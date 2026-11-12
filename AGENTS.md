@@ -249,8 +249,7 @@ Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipe
 | Consignatio / Intake | `modules/Consignatio/` | its `AGENTS.md` |
 | Container Studio (scan, reassemble, triage, create, move; desktop Tauri shell and the Workbench version share it) | `modules/Consignatio/ContainerStudio/` | its `README.md`, `UPSTREAM.json`; plan `docs/planning/container-studio-20261104/PLAN.html` |
 | Advocatio legal workdesk | `modules/Legal-desktop/` | its `AGENTS.md` |
-| Vestigia | `modules/vestigia-geodata_processor/` | its `AGENTS.md` |
-| Vestigia app (formerly TraceIQ Rebuild) | `modules/vestigia-geodata_processor/vestigia/` | its `AGENTS.md` |
+| Geo Data (Workbench card; formerly Vestigia, old app archived 2026-11-12) | UI/API in Probata workbench and `server/geo`; schema and loaders in `modules/vestigia-geodata_processor/` | its `README.md` |
 | Family Court Workbench | `modules/family-court/workbench/` | its `README.md` and `docs/ARCHITECTURE.md` (no module `AGENTS.md`) |
 | SBV forensic fork | `modules/Probata/probata/modules/forks/sbv/` | application fork |
 | Timesketch fork | `modules/Probata/probata/modules/forks/timesketch/` | application fork |
