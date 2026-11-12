@@ -170,6 +170,10 @@
   - The bucket is about 2 TB. Moves run through OpenList, folder by folder, each verified before the
     old copy is removed. The whole move plan (counts, sizes, source → destination) is signed off
     before anything moves.
+- **Deletes in B2 need no copy first; Matt clears hidden versions** (owner, 21:16): `salem-data` keeps
+  every old version (no lifecycle rule, read 2026-11-11), so a deleted or moved file stays recoverable as
+  a hidden version. Nothing is copied to another bucket before a delete. After the move, Matt removes
+  the hidden versions himself. Until he does, the moved data is stored twice.
 - **Landing area for uploads, inside the vault** (owner, 21:09–21:11): uploaded files land in a folder
   inside `propria-vault/`, not in a prefix of their own. Container Studio scans it; adopted files move
   from there into their container's home when consolidated. The folder name is not yet given.
