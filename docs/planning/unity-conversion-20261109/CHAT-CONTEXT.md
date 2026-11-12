@@ -150,6 +150,16 @@
   copied into `container`/`package`/`tag`/`tagged` are detector candidates. They stay, connected, as
   candidates ("They can stay as connected. As candidates."; edges and tags too: "Just candidates").
   Nothing a detector writes is ever a container, a selected package or a created tag.
+- **Detectors suggest; Matt selects** (owner, 22:52–22:55): "The detectors suggest. THEM I select them."
+  "WE. HAVE. NO. FUCKING. CONTAINERS YET". Candidates "wouldn't come along until they're accepted".
+  - Candidates live only in Container Studio's candidate tables (`candidate_container`,
+    `candidate_package`) and are always called candidates, never containers.
+  - The platform store (`propria.platform`) `container` and `package` tables hold only containers Matt
+    created and packages Matt adopted. There is no candidate stage in them. The database refuses a
+    package row without a created container and Matt's adoption.
+  - Adoption copies the package in from the candidates. The 58 candidate copies now sitting in
+    `container_studio.workspace` `container`/`package` do not move to the new store. They go with the
+    old workspace after a verified B2 backup.
 - **What can be processed** (owner, 16:36): a package is processed only when its container has been
   created by Matt and Matt has adopted the package into it. The container does not have to be
   sealed, consolidated or moved first. Candidates are never processed.
