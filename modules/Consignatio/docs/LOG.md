@@ -3901,3 +3901,29 @@ Owner 2026-11-03 23:31–23:42 EST: rollback and archive copies belong in the bu
 - **Not built (shown disabled or left out):** report generation (Generate is disabled, tracked in `URGENT-TODO.md`); Excel, GeoJSON, KML, GPX and print exports; saved views; Kepler; month-strip drag select; replay speed and step; the cluster switch; "Add a person or timeline".
 - **Corrected and checked live 05:20 EST (`a333906da`, deployed 04:50):** the detector label reads "A-B-A flip"; total hours read "33,236h 41m"; the totals row is 50px high on Analysis and Review alike; the page has one title (the module's own second "Geo Data" heading is removed).
 - **Handoff:** `docs/HANDOFF-2026-11-11-geo-data-redesign.md` (`4b55e7c8b`).
+
+## 2026-11-12 — Repository cleanup: vendor dropped, root tidied, Family Court parked
+
+_Claude Code · Opus 5.5 (Sonnet subagents for the moves) · 2026-11-12. Plan and Matt's decisions: `docs/planning/2026-11-12-repo-cleanup-proposal.md`._
+
+- **Go `vendor/` dropped (owner 4c).** 4,789 files (~61 MB). The deletions landed inside another session's commit `890c06954`, swept in from the shared index; the build changes are in `50643b27d`.
+  - The five Go Dockerfiles copy `modules/forks/sbv` for go.mod's `replace` and download modules with a BuildKit cache. `.dockerignore` re-includes `forks/sbv`, and the watch paths add it.
+  - The vendored SBV copy was stale: it was missing the fork's `sms_xml_importer.go` fix, which the worker now runs.
+  - Checked live: proffer-worker redeployed, Go tests passed in the image, and both workers are RUNNING and connected to Temporal (16:51 UTC).
+- **Tier 0/1 root tidy** (`0e49a2dc8`…`fc2c97eff`):
+  - `node_modules` untracked from a design mockup.
+  - 8 duplicate benchbook files removed from the Legal-desktop planning copy; the console copy kept.
+  - Root strays filed into `docs/` and `scripts/`.
+  - `twelvelabs-search` and `video-sweep` moved to `modules/Probata/probata/modules/custom/media-tools/`.
+  - `memory/`, `session/`, `_handoffs/`, `reviews/`, `tests/` and `make-it-work/` filed by content.
+  - The root `deploy/` stays: the dragonfly, dwarich and superset apps build from it.
+- **Tier 3a** (`a1090aec3`): `data-neo4j.yaml`, the Graphiti MCP build and the Agno agent-ui Dockerfile moved to `deploy/_retired/`. Weaviate files stay, because `data-weaviate-native-v1` still runs.
+- **Tier 2c/2d** (`02c914c2a`, `606b98acc`):
+  - The propria-5c and xplorer to-dos were merged into `URGENT-TODO.md` and `COMPLETED-TODO.md`.
+  - Dated history moved out of root `AGENTS.md` into `docs/decisions/2026-11-12-agents-md-history.md` (58.6 → 54.3 KB).
+- **Family Court parked (Matt, 11:44–11:48)** (`8c310d7ce`, `f8ef8fc7a`):
+  - `modules/FL-MCP` moved to `modules/family-court/workbench`.
+  - The console mirror and its compose moved to `modules/family-court/console`.
+  - The README records Matt's account and the intended design.
+  - The Coolify app `family-court-console` is not maintained and breaks on its next deploy (Matt: "just break it").
+- **Corrected:** `codebase_analysis.md`, another session's untracked root note, was committed by a subagent and untracked again (`94118461a`).
