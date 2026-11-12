@@ -23,7 +23,7 @@
 > [Reconciliation sources and validation boundary](../../../../docs/ARCHITECTURE-REFERENCE-RECONCILIATION-2026-10-17.md).
 >
 > **Stores, catalog and models updated 2026-11-09** (Claude Code · Opus 5.5) to the owner's rulings of
-> 2026-10-30 to 2026-11-09: the Propria root `AGENTS.md` (Product ownership: Stores, Catalog and index,
+> 2026-10-30 to 2026-11-09: the Propria `docs/OWNER-RULES.md` ( Stores, Catalog and index,
 > Data boundary) and the Engram decision records of 2026-11-09. Weaviate is retired for the platform,
 > Neo4j is dead, the vector home is SurrealDB, all catalogs and searching move to Unity Catalog, and
 > model calls go through LiteLLM. Where this file and the root disagree, the root wins.

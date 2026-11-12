@@ -208,7 +208,7 @@ finished.
 
 ## Stack
 
-Store roles are the Propria root `AGENTS.md`'s (Product ownership: Stores, Catalog
+Store roles are the Propria root `docs/OWNER-RULES.md`'s ( Stores, Catalog
 and index, Data boundary). In short (owner, 2026-10-30 to 2026-11-09): SurrealDB
 holds the data, vectors, graph and evidence; PostgreSQL holds process journaling;
 Weaviate is retired for the platform and Neo4j is dead; all catalogs and searching
