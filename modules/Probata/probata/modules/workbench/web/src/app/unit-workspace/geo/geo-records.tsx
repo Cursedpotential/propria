@@ -47,10 +47,14 @@ const cityOf = (address: unknown) => String(address ?? "").split(", ").slice(1).
 const words = (v: unknown) => String(v ?? "").replaceAll("_", " ").toLowerCase();
 
 type Fields = Array<[string, ReactNode]>;
+/** A start and end as one line: the date once when both fall on the same day ("2024-05-01 11:28:00 – 11:59:00 ET"). */
+const span = (a: string, b: string) => `${a} – ${a.slice(0, 10) === b.slice(0, 10) ? b.slice(11) : b} ET`;
+/** The fields whose values may run onto more lines; every other value stays on one line. */
+const WRAPS = new Set(["Note", "Address", "At home", "Method", "From", "To"]);
 /** Every field of a path, with its first and last point and its alignment with activities. */
 function pathFields(p: GeoPath): Fields {
-  return [["Path", `${p.start_et} – ${p.end_et} ET`], ["Duration", p.duration_hm], ["Points", String(p.point_count)], ["Miles (point to point)", String(p.distance_mi)],
-    ["First point", lngLat(p.points[0])], ["Last point", lngLat(p.points[p.points.length - 1])], ["Alignment with activities", words(p.alignment) || "—"],
+  return [["Path", span(p.start_et, p.end_et)], ["Duration", p.duration_hm], ["Points", String(p.point_count)], ["Miles", String(p.distance_mi)],
+    ["First point", lngLat(p.points[0])], ["Last point", lngLat(p.points[p.points.length - 1])], ["Alignment", words(p.alignment) || "—"],
     ["Noise points", String(p.noise_points ?? 0)], ["ID", p.code ?? "—"], ["Note", "One Google array; no travel is implied between sparse points."], ["Record", p.id]];
 }
 /** Every field of one record, by kind (the old inspector's fields, plus coordinates). An event row (the list in a window of
@@ -68,7 +72,7 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
   }
   if (item.kind === "visit" && !("kind" in row)) {
     const v = row as unknown as GeoQueryRow;
-    return [["Visit", `${v.start_et} – ${v.end_et} ET`], ["Stay", v.duration_hm], ["Type (Google)", v.type], ["Address", v.address ?? "—"], ["Place name", v.place_name ?? "—"],
+    return [["Visit", span(v.start_et, v.end_et)], ["Stay", v.duration_hm], ["Type (Google)", v.type], ["Address", v.address ?? "—"], ["Place name", v.place_name ?? "—"],
       ["Google place", v.google_place_name ?? "—"], ["Coordinates", <Coords lat={v.lat} lng={v.lng} />], ["Google place link", link("Open Google place", v.google_place_url)],
       ["Maps link", link("Google Maps", v.map_link)], ["Overnight", v.overnight ? "yes" : "no"], ["Late night", v.late ? "yes" : "no"],
       ["At home", v.at_home ? `yes (${v.home_address})` : v.home_address ? `no, ${v.home_distance_mi} mi from ${v.home_address}` : "no home in effect"],
@@ -164,7 +168,7 @@ export function GeoRecords({ drawn, homes, rows, paths, points, loading, selecti
       <span className="pw-geo-rec-time">{s.time}</span><i className="pw-geo-dot" style={{ background: dot }} aria-hidden="true" />
       <span className="pw-geo-rec-name">{s.name}{s.sub ? <span className="pw-geo-rec-sub">{s.sub}</span> : null}</span><span className="pw-geo-rec-len">{s.length}</span></div>);
     if (open) {
-      items.push(<dl key={`x-${item.key}`} className="pw-geo-detail">{recordFields(item, path, dual).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>);
+      items.push(<dl key={`x-${item.key}`} className="pw-geo-detail">{recordFields(item, path, dual).map(([k, v]) => <div key={k} className={WRAPS.has(k) ? "pw-geo-wrap" : undefined}><dt>{k}</dt><dd title={typeof v === "string" ? v : undefined}>{v}</dd></div>)}</dl>);
       if (path) items.push(<PathPoints key={`p-${item.key}`} path={path} points={points} onFocus={onFocus} />);
     }
   }
