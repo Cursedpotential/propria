@@ -89,3 +89,45 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+  # OpenList, the platform's one storage layer, mounted at its top level on ovh-app the same way ovh-files mounts it
+  # (systemd rclone-openlist.service there: `rclone mount openlist: /srv/openlist --allow-other --vfs-cache-mode writes
+  # --dir-cache-time 5m --attr-timeout 1m --umask 022`). Owner, 2026-11-13 10:00-10:07 EST: "go up to the top level
+  # that you can", "mimic the same mount that the rest of the platform has", "why aren't we using open list", "Do the
+  # mount". The vault-v1 and casevault mounts above are the owner's to remove.
+  # Login: /data/probata/secrets/openlist/webdav.json on ovh-app (url, user, pass copied from ovh-files' rclone.conf).
+  # platform-api uses it with: - /srv/openlist:/srv/openlist:rslave and root "openlist" in CS_SCAN_ROOTS_JSON.
+  # _Byline: Claude Code · Opus 5.5 · 2026-11-13_
+  openlist:
+    image: rclone/rclone:1.74
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/fuse:/dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        k=/run/secrets/openlist.json
+        val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
+        p="$$(val pass)"
+        rclone reveal "$$p" >/dev/null 2>&1 || p="$$(rclone obscure "$$p")"
+        export RCLONE_CONFIG_OPENLIST_TYPE=webdav RCLONE_CONFIG_OPENLIST_VENDOR=other
+        export RCLONE_CONFIG_OPENLIST_URL="$$(val url)" RCLONE_CONFIG_OPENLIST_USER="$$(val user)" RCLONE_CONFIG_OPENLIST_PASS="$$p"
+        if grep -q ' /srv/openlist fuse' /proc/mounts; then fusermount3 -uz /srv/openlist 2>/dev/null || true; fi
+        mkdir -p /srv/openlist
+        exec rclone mount openlist: /srv/openlist --allow-other --allow-non-empty --vfs-cache-mode writes \
+          --dir-cache-time 5m --attr-timeout 1m --umask 022 --log-level NOTICE
+    volumes:
+      - /srv/openlist:/srv/openlist:rshared
+      - /data/probata/secrets/openlist/webdav.json:/run/secrets/openlist.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q ' /srv/openlist fuse' /proc/mounts"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
