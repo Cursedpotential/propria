@@ -1,106 +1,33 @@
-# vault-v1-mount: read-only rclone mount of b2:salem-data/archive/vault/v1 at /mnt/b2-vault-v1 on ovh-app
-# (100.72.169.40), for Container Studio mounted in the Platform API at /api/studio (plan D9,
-# docs/planning/container-studio-20261104/PLAN.html). The standalone app's own vault-v1 mount on ovh-files was retired
-# with it (stopped 2026-11-04; files archived 2026-11-10 under ContainerStudio/archive/).
+# OpenList mount on ovh-app (100.72.169.40): the platform's one storage layer, mounted at its top level at
+# /srv/openlist, the same way ovh-files mounts it (systemd rclone-openlist.service there:
+# `rclone mount openlist: /srv/openlist --allow-other --vfs-cache-mode writes --dir-cache-time 5m --attr-timeout 1m
+# --umask 022`). Container Studio, mounted in the Platform API at /api/studio, reads every root through it.
+# Owner, 2026-11-13 10:00-10:07 EST: "go up to the top level that you can", "mimic the same mount that the rest of the
+# platform has", "why aren't we using open list", "Do the mount"; 12:04 EST: remove the old mounts, fix the redeploy.
 #
-# Coolify "Docker Compose" app on ovh-app, repository Cursedpotential/propria @ main, base directory
-# /modules/Probata/probata, compose file /deploy/vault-v1-mount.yaml.
-# Read-only: Container Studio never changes or deletes originals. Credentials: the scoped key
-# /data/probata/secrets/casebible-b2.json on ovh-app (never the master key).
-# platform-api uses it with: - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rslave
-# and CS_SCAN_ROOTS_JSON='{"vault-v1":"/mnt/b2-vault-v1/*"}'.
-# B2 sources follow the 2026-11-12 rename of consignatio/ to archive/ (owner 10:54 EST: "archive = consignatio");
-# the mount points /mnt/b2-vault-v1 and /mnt/b2-casevault are unchanged, so platform-api's binds and
-# CS_SCAN_ROOTS_JSON need no change. Byline: Claude Code · Opus 5.5 · 2026-11-12
+# Coolify "Docker Compose" app vault-v1-mount-ovh-app (bw29n3jnopmtwosz7iqcduzm) on ovh-app, repository
+# Cursedpotential/propria @ main, base directory /modules/Probata/probata, compose file /deploy/vault-v1-mount.yaml.
+# The file keeps its old name so the Coolify app needs no repoint.
+#
+# The separate read-only mount of archive/vault/v1 (/mnt/b2-vault-v1) and the read-write mount of archive/casevault
+# (/mnt/b2-casevault) are gone. Studio's roots vault-v1 and casevault are now paths under /srv/openlist
+# (deploy/exec.yaml CS_SCAN_ROOTS_JSON).
+#
+# Redeploy fix: the old services bound the mount point itself (/mnt/b2-x:/mnt/b2-x:rshared). When Coolify removed
+# the old container first, the host kept a dead FUSE mount there, and the next bind failed with "transport endpoint
+# is not connected" (2026-11-11 22:03Z, 2026-11-13 15:16Z and 15:51Z). This service binds the PARENT folder /srv
+# instead, so Docker never stats the dead mount point, and the entrypoint clears any dead mount at /srv/openlist
+# (lazy unmount, propagated to the host through rshared) before mounting again. On stop it unmounts cleanly.
+#
+# Login: /data/probata/secrets/openlist/webdav.json on ovh-app (url, user, pass copied from ovh-files' rclone.conf;
+# pass is rclone-obscured). platform-api uses it with: - /srv/openlist:/srv/openlist:rslave
+# _Byline: Claude Code · Opus 5.5 · 2026-11-13 (was vault-v1 + casevault, Claude Code · Opus 5.5 · 2026-11-11/12)_
 services:
-  vault-v1:
-    image: rclone/rclone:1.74
-    restart: unless-stopped
-    privileged: true
-    devices:
-      - /dev/fuse:/dev/fuse
-    cap_add:
-      - SYS_ADMIN
-    security_opt:
-      - apparmor:unconfined
-    entrypoint:
-      - sh
-      - -c
-      - |
-        set -e
-        k=/run/secrets/b2.json
-        val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
-        export RCLONE_CONFIG_B_TYPE=s3 RCLONE_CONFIG_B_PROVIDER=Other
-        export RCLONE_CONFIG_B_ACCESS_KEY_ID="$$(val access_key_id)" RCLONE_CONFIG_B_SECRET_ACCESS_KEY="$$(val secret_access_key)"
-        export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
-        if grep -q ' /mnt/b2-vault-v1 fuse' /proc/mounts; then fusermount3 -uz /mnt/b2-vault-v1 2>/dev/null || true; fi
-        mkdir -p /mnt/b2-vault-v1
-        exec rclone mount "B:salem-data/archive/vault/v1" /mnt/b2-vault-v1 --read-only --allow-other --allow-non-empty \
-          --vfs-cache-mode off --dir-cache-time 10m --log-level NOTICE
-    volumes:
-      - /mnt/b2-vault-v1:/mnt/b2-vault-v1:rshared
-      - /data/probata/secrets/casebible-b2.json:/run/secrets/b2.json:ro
-    healthcheck:
-      test: ["CMD-SHELL", "grep -q ' /mnt/b2-vault-v1 fuse' /proc/mounts"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-  # Case vault, READ-WRITE, so Container Studio can scan what lands there and the platform can write there (owner,
-  # 2026-11-11 16:56-17:00: "point the container studio at that folder"; "Case vault should be in consignatio route", and consignatio/ is archive/ since 2026-11-12;
-  # 17:24: "why read only ... a lot ... needs to write there"). vault-v1 above stays read-only.
-  # Writes use the VFS write cache (a file is staged in the container until its upload to B2 finishes, then dropped;
-  # max age 1h), because rclone cannot write non-sequentially with the cache off.
-  # platform-api uses it with: - /mnt/b2-casevault:/mnt/b2-casevault:rslave and root "casevault" in CS_SCAN_ROOTS_JSON.
-  # Redeploy hazard (seen 2026-11-11 22:03Z): Coolify removes the old mount container first, leaving a dead FUSE mount
-  # whose bind then fails ("transport endpoint is not connected"). Run `umount -l /mnt/b2-vault-v1 /mnt/b2-casevault` on
-  # ovh-app right before redeploying this app.
-  # _Byline: Claude Code · Opus 5.5 · 2026-11-11_
-  casevault:
-    image: rclone/rclone:1.74
-    restart: unless-stopped
-    privileged: true
-    devices:
-      - /dev/fuse:/dev/fuse
-    cap_add:
-      - SYS_ADMIN
-    security_opt:
-      - apparmor:unconfined
-    entrypoint:
-      - sh
-      - -c
-      - |
-        set -e
-        k=/run/secrets/b2.json
-        val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
-        export RCLONE_CONFIG_B_TYPE=s3 RCLONE_CONFIG_B_PROVIDER=Other
-        export RCLONE_CONFIG_B_ACCESS_KEY_ID="$$(val access_key_id)" RCLONE_CONFIG_B_SECRET_ACCESS_KEY="$$(val secret_access_key)"
-        export RCLONE_CONFIG_B_ENDPOINT="$$(val endpoint_url)" RCLONE_CONFIG_B_REGION="$$(val region)"
-        if grep -q ' /mnt/b2-casevault fuse' /proc/mounts; then fusermount3 -uz /mnt/b2-casevault 2>/dev/null || true; fi
-        mkdir -p /mnt/b2-casevault
-        exec rclone mount "B:salem-data/archive/casevault" /mnt/b2-casevault --allow-other --allow-non-empty \
-          --vfs-cache-mode writes --vfs-cache-max-age 1h --dir-cache-time 1m --log-level NOTICE
-    volumes:
-      - /mnt/b2-casevault:/mnt/b2-casevault:rshared
-      - /data/probata/secrets/casebible-b2.json:/run/secrets/b2.json:ro
-    healthcheck:
-      test: ["CMD-SHELL", "grep -q ' /mnt/b2-casevault fuse' /proc/mounts"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-  # OpenList, the platform's one storage layer, mounted at its top level on ovh-app the same way ovh-files mounts it
-  # (systemd rclone-openlist.service there: `rclone mount openlist: /srv/openlist --allow-other --vfs-cache-mode writes
-  # --dir-cache-time 5m --attr-timeout 1m --umask 022`). Owner, 2026-11-13 10:00-10:07 EST: "go up to the top level
-  # that you can", "mimic the same mount that the rest of the platform has", "why aren't we using open list", "Do the
-  # mount". The vault-v1 and casevault mounts above are the owner's to remove.
-  # Login: /data/probata/secrets/openlist/webdav.json on ovh-app (url, user, pass copied from ovh-files' rclone.conf).
-  # platform-api uses it with: - /srv/openlist:/srv/openlist:rslave and root "openlist" in CS_SCAN_ROOTS_JSON.
-  # _Byline: Claude Code · Opus 5.5 · 2026-11-13_
   openlist:
     image: rclone/rclone:1.74
     restart: unless-stopped
     privileged: true
+    stop_grace_period: 30s
     devices:
       - /dev/fuse:/dev/fuse
     cap_add:
@@ -118,16 +45,19 @@ services:
         rclone reveal "$$p" >/dev/null 2>&1 || p="$$(rclone obscure "$$p")"
         export RCLONE_CONFIG_OPENLIST_TYPE=webdav RCLONE_CONFIG_OPENLIST_VENDOR=other
         export RCLONE_CONFIG_OPENLIST_URL="$$(val url)" RCLONE_CONFIG_OPENLIST_USER="$$(val user)" RCLONE_CONFIG_OPENLIST_PASS="$$p"
-        if grep -q ' /srv/openlist fuse' /proc/mounts; then fusermount3 -uz /srv/openlist 2>/dev/null || true; fi
+        if grep -q ' /srv/openlist fuse' /proc/mounts; then fusermount3 -uz /srv/openlist 2>/dev/null || umount -l /srv/openlist || true; fi
         mkdir -p /srv/openlist
-        exec rclone mount openlist: /srv/openlist --allow-other --allow-non-empty --vfs-cache-mode writes \
-          --dir-cache-time 5m --attr-timeout 1m --umask 022 --log-level NOTICE
+        rclone mount openlist: /srv/openlist --allow-other --allow-non-empty --vfs-cache-mode writes \
+          --dir-cache-time 5m --attr-timeout 1m --umask 022 --log-level NOTICE &
+        pid=$$!
+        trap 'fusermount3 -uz /srv/openlist 2>/dev/null || true; kill -TERM $$pid 2>/dev/null; wait $$pid' TERM INT
+        wait $$pid
     volumes:
-      - /srv/openlist:/srv/openlist:rshared
+      - /srv:/srv:rshared
       - /data/probata/secrets/openlist/webdav.json:/run/secrets/openlist.json:ro
     healthcheck:
-      test: ["CMD-SHELL", "grep -q ' /srv/openlist fuse' /proc/mounts"]
+      test: ["CMD-SHELL", "grep -q ' /srv/openlist fuse' /proc/mounts && ls /srv/openlist >/dev/null"]
       interval: 30s
-      timeout: 5s
+      timeout: 10s
       retries: 3
       start_period: 20s

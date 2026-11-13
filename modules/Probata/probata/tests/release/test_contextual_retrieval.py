@@ -249,6 +249,13 @@ class SourceContracts(unittest.TestCase):
         self.assertNotEqual(before[0], after[0])
         self.assertEqual(before[1:], after[1:])
 
+    def test_star_selects_every_canonical_doc_path(self):
+        env = dict(self.env, DOCSTORE_CONTEXT_SOURCES='["*"]')
+        self.assertIsNotNone(selected_policy("docs/a.md", env))
+        self.assertIsNotNone(selected_policy("advocatio/docs/a.md", env))
+        self.assertIsNone(selected_policy("scripts/x.md", env))
+        self.assertIsNone(selected_policy("docs/a.md", dict(env, DOCSTORE_CONTEXT_ENABLED="0")))
+
     def test_canonical_other_root_selection(self):
         env = dict(self.env, DOCSTORE_CONTEXT_SOURCES='["advocatio/docs/a.md"]')
         self.assertIsNotNone(selected_policy("advocatio/docs/a.md", env))

@@ -582,8 +582,23 @@ async def contextual_description(cache_key: str, request: ContextRequest, policy
     """
     if cache_key != cache_identity(request, policy):
         raise ValueError("Context cache identity does not match its inputs")
+    import httpx  # existing dependency; only needed when contextual retrieval is enabled
+
+    # 2026-11-13 (Claude Code · Opus 5.5): a full-corpus run makes about 23k calls one at a time, near the NIM
+    # free-tier request rate, so a 429, 5xx or timeout is retried with backoff instead of failing the document.
     async with _CONTEXT_GATE:
-        return await describe_context(request, policy, api_key=os.environ.get("DOCSTORE_LLM_API_KEY", ""))
+        for attempt in range(8):
+            try:
+                return await describe_context(request, policy, api_key=os.environ.get("DOCSTORE_LLM_API_KEY", ""))
+            except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", 0)
+                if isinstance(exc, httpx.HTTPStatusError) and status != 429 and status < 500:
+                    raise
+                if attempt == 7:
+                    raise
+                retry_after = getattr(getattr(exc, "response", None), "headers", {}).get("retry-after", "")
+                await asyncio.sleep(float(retry_after) if retry_after.replace(".", "", 1).isdigit()
+                                    else min(60.0, 2.0 * 2 ** attempt))
 
 
 # ---------------------------------------------------------------------------

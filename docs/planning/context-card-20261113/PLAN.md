@@ -2,13 +2,35 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-13. Plan only; nothing is built yet. Matt asked at 10:54 EST: "Pick an unfinished card and create a plan."_
 
+## What the Context card is (Matt, 2026-11-13 11:5x–12:08 EST)
+
+- **The processing station.** Containers are made and packages adopted. Here a package is processed, previewed, checked, corrected, and its workflows verified.
+- **What it derives fills the other cards:** Timeline, Derived knowledge and Knowledge base.
+- **Packages get processed, not files.** A package may be just one file. A run, a trigger, a status and a stamp all belong to a package.
+- **A run is started by an agent or a Process button.**
+- **The order is ETL first:**
+  1. extract and normalize;
+  2. chunk;
+  3. ingest;
+  4. then extract through the Brain, which only takes small chunks.
+
+### Rulings of 12:15–12:34 EST (not yet worked into the phases below)
+
+- **LangChain in front,** for its document loaders: "make the Go engine into a LangChain agent."
+- **Neural chunking:** "I want to stick with neural." Semantic chunks let the Brain's domain packs point at the type of content being processed.
+- **AI chats still process as a batch.**
+- **Validate first:** check the plan against the Brain's official documentation, the past extractor tests (LangExtract and others) and the decision-model tests, and consult the advisor, the other sessions and Codex before the phases are final.
+
+**Status:** research and consults are running. The phases below predate these rulings and will be rewritten when they report.
+
 ## Goal
 
-Open the Context card on the `chatgpt` container (`ctr_b13dad3e16caf1f2af7e7d6d6632b8f1`) and see:
-- every conversation in the ChatGPT export ZIP, with title, date and turn count;
-- each conversation's turns, readable in the card;
-- what the Brain extracted from it (recollections and events), each linked to its turn, chunk, package and container;
-- the processing state per conversation: waiting, processed or failed.
+Open the Context card on the `chatgpt` container (`ctr_b13dad3e16caf1f2af7e7d6d6632b8f1`), pick its ZIP package, start processing, and see each stage's output, so you can check and correct it:
+- the normalized conversations and turns, with title, date and turn count;
+- the chunks, linked to their turns;
+- the ingest state (stored and embedded, so it is searchable);
+- the Brain's extractions (recollections and events), each linked to its chunk, turn, package and container;
+- the package's state at each stage: waiting, done, failed.
 
 **Created works** come later (phase 6). The pipeline for them does not exist yet.
 
@@ -29,25 +51,37 @@ Open the Context card on the `chatgpt` container (`ctr_b13dad3e16caf1f2af7e7d6d6
 
 ## Phases
 
-### 0. Matt's calls (before any build)
-- **0a. The ZIP swap.** Approve `prop_7489948e…`, so the container holds the ZIP as one package and the 4 per-conversation packages go.
-- **0b. What starts processing.** Recommended: (A) a "Process" button on the card for a chosen package. It only queues work; Matt presses it. (B) A nightly batch over every adopted AI-chat package. (C) Both.
-- **0c. First run size.** Recommended: one conversation, then the whole ZIP once Matt has reviewed it (plan Step 13).
+### 0. Decided by Matt (12:08 EST)
+- **0a. The ZIP swap:** Matt approves `prop_7489948e…` himself. The container then holds the ZIP as one package.
+- **0b. The trigger:** an agent or a Process button, per package.
+- **0c. The first run:** one package, the ChatGPT ZIP.
 
-### 1. Pilot reads one package with many conversations
-- `server/ai_chat_pilot`: loop over the package's conversation members and pass `record_pointer`. Put the pointer into chunk ids and source URLs.
-- **Done when:** the pilot lists the ZIP's conversations, with the right count, from the live turns route.
+### 1. Extract and normalize (the ETL)
+- Decode the package with the existing decoders: the Studio turns route, called for every conversation member with its `record_pointer`.
+- Write the normalized conversations and turns into SurrealDB, inside the container, with provenance: package, record pointer and turn id.
+- This fixes the pilot's 422 on one-package-per-ZIP.
+- **Done when:** the package's conversations and turns are stored, the count matches the ZIP, and the card can preview them.
 
-### 2. Pilot run on one conversation (Step 13)
-- Chonkie chunks (under 12,000 characters, a header per turn), then the Brain (`mode:'sync'`), then the stamp.
-- **Matt reviews** the extracted recollections and events with their provenance. He approves or adjusts the pack.
-- **Done when:** Matt has seen and judged that output. Checks: no assistant turn credited to Matt; every fact points back to its turn.
+### 2. Chunk
+- Chonkie chunks of the normalized turns: under the Brain's 12,000-character limit, a header per turn (`[#n · date · role]`), thinking left out.
+- Each chunk is stored and linked to its turns.
+- **Done when:** every chunk of the package is stored and readable back to its turns.
 
-### 3. Real trigger and stamp (Step 12)
-- A Temporal workflow `AIChatBrainBatchWorkflow` with one Activity per pilot step, replacing the hand-run driver.
-- The stamp goes through a Container Studio route, not a direct database write.
-- Whatever Matt picks in 0b starts it.
-- **Done when:** a run starts from the trigger, shows in Activity & Workflow, and stamps the package.
+### 3. Ingest
+- Embed the chunks (`nemotron-3.5-embed-1b`, `input_type="passage"`) into SurrealDB `propria.index`, so the package is searchable.
+- **Done when:** a search by meaning finds the package's chunks with working provenance.
+
+### 4. Extract through the Brain, then stamp
+- Send the stored chunks to the Brain (`brain-extract`, `mode:'sync'`), at most 8 calls at a time.
+- Store the recollections and events with provenance back to chunk, turn, package and container.
+- Stamp the package through a Container Studio route, not a direct database write.
+- **Matt reviews** the extractions on the card, approves or corrects them, and adjusts the pack if needed (plan Step 13). Checks: no assistant turn credited to Matt, and every extraction points back to its chunk and turn.
+- **Done when:** Matt has reviewed the package's extractions.
+
+### 5. Wire the trigger (Step 12)
+- A Temporal workflow with one Activity per stage (normalize, chunk, ingest, Brain, stamp), started from the Process button or by an agent.
+- Each stage's state shows on the Context card and in Activity & Workflow.
+- **Done when:** a run starts from the button, every stage shows its state, and a failed stage can be rerun alone.
 
 ### 4. Read API for the card
 New Platform API routes, keyed by container and package:
