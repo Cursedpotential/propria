@@ -1,7 +1,8 @@
 """Load the Timeline graph (NS analysis, DB geo2) from the old geo database: nodes, then edges, then read-back counts.
 
 Byline: Claude Code · Fable 5.1 · 2026-11-10. Design: docs/design/2026-11-10-timeline-graph.md. Schema: db/graph/001, 002.
-Claude Code · Opus · 2026-11-13 (geo merge plan): track ids are keyed on the first point's time (step C).
+Claude Code · Opus · 2026-11-13 (geo merge plan): track ids are keyed on the first point's time (step C); every activity is
+one `trip` edge with Google's activity type in mode (step D).
 
 Inputs: SURREAL_URL (default http://100.91.190.107:8479/sql), SURREAL_USER, SURREAL_PASS; --only <phase,...> to run a subset;
   --reset to DELETE the geo2 tables first (nothing in the old geo database is ever written).
@@ -16,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import collections
 import json
 import os
 import sys
@@ -29,8 +29,6 @@ AUTH = base64.b64encode(f"{os.environ['SURREAL_USER']}:{os.environ['SURREAL_PASS
 OLD_SRC = "6df477c7f0eb951c6b9b6ddd3668d0dfca08aada8c6aed2adcdcbfbb6a5c7374"
 PERSON = "person:katrina_kinzel"
 EXPORT = f"export:`{OLD_SRC}`"
-MODE_TABLE = {"IN_PASSENGER_VEHICLE": "driving_to", "WALKING": "walking_to", "CYCLING": "cycling_to",
-              "UNKNOWN_ACTIVITY_TYPE": "travelled_to", None: "travelled_to"}
 FAR_FUTURE = "9999-12-31T00:00:00Z"
 
 
@@ -126,8 +124,8 @@ def relate_many(table: str, rows: list[str], n: int = 300) -> int:
 # ---------------------------------------------------------------- phases
 def phase_reset():
     """Empty every table of geo2 so a reload starts clean (edges first; nothing in the old geo database is touched)."""
-    for t in ("flagged", "followed_by", "trips_to", "resolved_to", "grouped_as", "listed_as", "lived_at", "recorded", "visited", "driving_to", "walking_to", "cycling_to",
-              "travelled_to", "track_point", "track", "parse_error", "review_flag", "address", "place", "semantic_group", "location", "rule", "export", "person"):
+    for t in ("flagged", "followed_by", "trips_to", "resolved_to", "grouped_as", "listed_as", "lived_at", "recorded", "visited", "trip",
+              "track_point", "track", "parse_error", "review_flag", "address", "place", "semantic_group", "location", "rule", "export", "person"):
         new(f"DELETE {t} RETURN NONE;")
     print("reset: every geo2 table emptied")
 
@@ -192,20 +190,20 @@ def phase_visited():
 
 
 def phase_trips():
-    by_table = collections.defaultdict(list)
+    """Every activity with an end spot as one person ->trip-> location edge; mode is Google's activity type as written (step D).
+    An activity with no end spot (Google timelineMemory) is a trip_memory record instead (db/graph/022)."""
+    rows = []
     for a in _activity_rows():
         if not a.get("to_key"):
             continue
-        table = MODE_TABLE.get(a.get("activity_type"), "travelled_to")
         mode = a.get("activity_type") or "TIMELINE_MEMORY"
         seg = a["segment_index"]
-        by_table[table].append(obj({"id": (f"{table}:[{json.dumps(OLD_SRC)}, d'{a['start_utc']}', {seg}]", "rec"), "in": (PERSON, "rec"), "out": (f"location:`{a['to_key']}`", "rec"),
+        rows.append(obj({"id": (f"trip:[{json.dumps(OLD_SRC)}, d'{a['start_utc']}', {seg}]", "rec"), "in": (PERSON, "rec"), "out": (f"location:`{a['to_key']}`", "rec"),
                                     "from": (f"location:`{a['from_key']}`" if a.get("from_key") else None, "rec"), "export": (EXPORT, "rec"),
                                     "segment": seg, "mode": mode, "start": (a["start_utc"], "dt"), "end": (a["end_utc"], "dt"),
                                     "distance_m": a.get("distance_meters"), "probability": a.get("activity_probability"),
                                     "from_point": (a.get("start_location"), "geo"), "to_point": (a.get("end_location"), "geo"), "raw": a["raw"]}))
-    for table, rows in by_table.items():
-        print(f"{table}:", relate_many(table, rows))
+    print("trip:", relate_many("trip", rows))
 
 
 def phase_homes():
@@ -365,7 +363,7 @@ def phase_points():
 
 
 def phase_exact():
-    """Back-fill the full-resolution coordinates (visited.point, *_to.from_point/to_point) on edges loaded before the fields existed."""
+    """Back-fill the full-resolution coordinates (visited.point, trip.from_point/to_point) on edges loaded before the fields existed."""
     rows = [f"UPDATE visited:[{json.dumps(OLD_SRC)}, d'{v['start_utc']}', {v['segment_index']}] SET point = <geometry> {json.dumps(v['location'])} RETURN NONE;" for v in _visit_rows()]
     for b in batches(rows, 400):
         new("BEGIN; " + " ".join(b) + " COMMIT;")
@@ -373,8 +371,7 @@ def phase_exact():
     for a in _activity_rows():
         if not a.get("to_key"):
             continue
-        table = MODE_TABLE.get(a.get("activity_type"), "travelled_to")
-        rows.append(f"UPDATE {table}:[{json.dumps(OLD_SRC)}, d'{a['start_utc']}', {a['segment_index']}] SET "
+        rows.append(f"UPDATE trip:[{json.dumps(OLD_SRC)}, d'{a['start_utc']}', {a['segment_index']}] SET "
                     + (f"from_point = <geometry> {json.dumps(a['start_location'])}, " if a.get("start_location") else "")
                     + f"to_point = <geometry> {json.dumps(a['end_location'])} RETURN NONE;")
     for b in batches(rows[n:], 400):
@@ -383,7 +380,7 @@ def phase_exact():
 
 
 def phase_verify():
-    pairs = [("geo_visit", "visited"), ("geo_activity", "driving_to + walking_to + cycling_to + travelled_to"), ("geo_path", "track"), ("geo_point", "track_point"),
+    pairs = [("geo_visit", "visited"), ("geo_activity", "trip"), ("geo_path", "track"), ("geo_point", "track_point"),
              ("geo_radar", "address"), ("geo_place", "place"), ("geo_home_base", "lived_at"), ("geo_parameter", "rule")]
     for o, n in pairs:
         oc = old(f"SELECT count() AS n FROM {o} GROUP ALL;")[0]["n"]

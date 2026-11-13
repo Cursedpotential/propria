@@ -1,5 +1,5 @@
 -- Timeline graph, fresh build: named types and the nodes. NS analysis, DB geo2 (beside the old geo).
--- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step C: track ids keyed on the first point's time)
+-- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step C: track ids keyed on the first point's time; step D: semantic and movement open)
 -- Design: docs/design/2026-11-10-timeline-graph.md (owner rulings 22:51-23:10). SurrealDB 4.0.1.
 -- Every construct below names the doc page it rests on (surrealdb.com/docs/reference/query-language/..., read 2026-11-10):
 --   DEFINE TYPE (named union / object types, since 4.0)      statements/define/type
@@ -15,16 +15,19 @@ USE NS analysis DB geo2;
 -- ---------------------------------------------------------------- named types (values read from the export, not invented)
 DEFINE TYPE OVERWRITE layer AS 'address' | 'place' | 'postalCode'
     COMMENT 'Radar reverse-geocode layer of one hit (docs: api.radar.com reverse geocode; postalCode only from older calls without layers)';
-DEFINE TYPE OVERWRITE semantic AS 'HOME' | 'INFERRED_HOME' | 'WORK' | 'INFERRED_WORK' | 'SEARCHED_ADDRESS' | 'UNKNOWN'
-    COMMENT 'Google Timeline semanticType of a visit, as found in the export (counts 2026-11-10: 1118, 1057, 74, 217, 190, 4580)';
-DEFINE TYPE OVERWRITE movement AS 'IN_PASSENGER_VEHICLE' | 'WALKING' | 'CYCLING' | 'UNKNOWN_ACTIVITY_TYPE' | 'TIMELINE_MEMORY'
-    COMMENT 'Google activity type of a trip as found in the export (6218, 111, 8, 38) plus the 4 timelineMemory trips';
+-- Step D (Claude Code · Opus · 2026-11-13): semantic and movement are open text, so a value her export does not hold (another
+-- person's IN_BUS or FLYING, a new semanticType) loads as written instead of being rejected. Reads show it as written;
+-- fn::mode_class puts an activity type it does not know with car for the speed detectors.
+DEFINE TYPE OVERWRITE semantic AS string
+    COMMENT 'Google Timeline semanticType of a visit, as written in the export. Seen in her export (2026-11-10): HOME 1118, INFERRED_HOME 1057, WORK 74, INFERRED_WORK 217, SEARCHED_ADDRESS 190, UNKNOWN 4580; any other value is kept as written';
+DEFINE TYPE OVERWRITE movement AS string
+    COMMENT 'Google activity type of a trip, as written in the export. Seen in her export: IN_PASSENGER_VEHICLE 6218, WALKING 111, CYCLING 8, UNKNOWN_ACTIVITY_TYPE 38; any other value (IN_BUS, FLYING, ...) is kept as written';
 DEFINE TYPE OVERWRITE provenance AS { file: string, sha256: option<string> }
     COMMENT 'Where a loaded record came from';
 
 -- ---------------------------------------------------------------- person: the subject of the timeline
 DEFINE TABLE OVERWRITE person SCHEMAFULL
-    COMMENT 'The subject. person:katrina_kinzel. Edges: person->recorded->export, ->visited->location, ->driving_to|walking_to|cycling_to|travelled_to->location, ->lived_at->location';
+    COMMENT 'The subject. person:katrina_kinzel. Edges: person->recorded->export, ->visited->location, ->trip->location, ->lived_at->location';
 DEFINE FIELD OVERWRITE name ON person TYPE string;
 
 -- ---------------------------------------------------------------- export: one Google Timeline export file
@@ -43,7 +46,7 @@ DEFINE FIELD OVERWRITE loader        ON export TYPE string;
 
 -- ---------------------------------------------------------------- location: one 4-decimal spot on the map
 DEFINE TABLE OVERWRITE location SCHEMAFULL
-    COMMENT 'One spot, id = the 4-decimal key text "lat,lng" (what is sent to a geocoder). Edges in: person->visited, ->*_to, ->lived_at. Edges out: ->resolved_to->address, ->listed_as->place, ->grouped_as->semantic_group, ->trips_to->location';
+    COMMENT 'One spot, id = the 4-decimal key text "lat,lng" (what is sent to a geocoder). Edges in: person->visited, ->trip, ->lived_at. Edges out: ->resolved_to->address, ->listed_as->place, ->grouped_as->semantic_group, ->trips_to->location';
 DEFINE FIELD OVERWRITE key   ON location COMPUTED record::id(id) COMMENT 'The id as text';
 DEFINE FIELD OVERWRITE point ON location TYPE geometry<point> COMMENT 'Centre of the spot, [lng, lat]';
 DEFINE FIELD OVERWRITE labels ON location TYPE option<object> FLEXIBLE COMMENT 'Cache rebuilt by fn::build_location_labels: the Radar hit this spot resolved to (address, place_name, layer) and its Google place (name, address, url), visits. Read by fn::spot_labels';

@@ -1,5 +1,6 @@
 -- Vestigia geo graph (analysis/geo2): overnights, late nights and homes for a date window.
 -- Byline: Claude Code · Fable 5.2 · 2026-11-12. Owner 2026-11-12 18:31: "Overnights, late nights, trips and homes ignore
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- the report's dates ... Fix". fn::overnights, fn::late_nights and fn::homes (004, 005) take no dates and stay as they
 -- are for their other callers; a report section calls these instead. fn::trips already takes from and to.
 -- Read-only. Options for each: from (inclusive), to (exclusive), UTC datetimes; whole record when missing.
@@ -18,10 +19,10 @@ DEFINE FUNCTION OVERWRITE fn::late_nights_in($o: option<object>) {
     LET $w = fn::win($o); LET $xs = fn::scope($o).exports;
     LET $v = SELECT 'visit' AS kind, start, start_et, end_et, duration_hm AS duration, semantic AS type, address, place_name, google_place_name, map_link, id AS record
              FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND derived.late_night = true AND end > $w.f AND start < $w.t;
-    LET $t = |$tb: string| (SELECT 'activity' AS kind, start, start_et, end_et, duration_hm AS duration, mode AS type, end_address AS address, end_place_name AS place_name,
-                                   NONE AS google_place_name, end_map_link AS map_link, id AS record
-                            FROM type::table($tb) WHERE record::id(id)[0] INSIDE $xs AND derived.late_night = true AND end > $w.f AND start < $w.t);
-    RETURN (SELECT * OMIT start FROM array::concat(array::concat($v, $t('driving_to')), array::concat($t('walking_to'), array::concat($t('cycling_to'), $t('travelled_to')))) ORDER BY start);
+    LET $t = SELECT 'activity' AS kind, start, start_et, end_et, duration_hm AS duration, mode AS type, end_address AS address, end_place_name AS place_name,
+                    NONE AS google_place_name, end_map_link AS map_link, id AS record
+             FROM trip WHERE record::id(id)[0] INSIDE $xs AND derived.late_night = true AND end > $w.f AND start < $w.t;
+    RETURN (SELECT * OMIT start FROM array::concat($v, $t) ORDER BY start);
 } COMMENT 'Visits and trips with late-night time (the late_night rule) that overlap the window [from, to), in time order';
 
 DEFINE FUNCTION OVERWRITE fn::homes_in($o: option<object>) {

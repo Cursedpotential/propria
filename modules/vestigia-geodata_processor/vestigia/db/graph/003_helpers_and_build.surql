@@ -1,5 +1,6 @@
 -- Timeline graph, fresh build: helper functions and the derived-value builders. NS analysis, DB geo2. Needs 001, 002 and the loader.
 -- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step B: every builder takes the export and rebuilds only its rows; per-spot aggregates carry export and person)
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- Ported from the old geo database functions (fn::geo_local, geo_et, geo_hm, geo_rules, geo_labels, geo_overlap_s,
 -- geo_same_place, geo_build_legs, geo_build_trips, geo_apply_home, geo_apply_night_rules), read 2026-11-10 23:20 from INFO FOR DB.
 -- Settings come from the `rule` table (was geo_parameter). Every builder is set-based and takes a time window where the
@@ -127,13 +128,20 @@ DEFINE FUNCTION OVERWRITE fn::build_visited($x: string, $from: datetime, $to: da
             FROM visited:[$x, $from]..[$x, $to] WHERE level = 0 GROUP ALL)[0];
 } COMMENT 'Rebuild derived{} on every visit of export x (sha256 text) starting in [from, to), read as one id range: home in effect for the person who recorded it, distance to it, at_home, and the five night labels at the saved rules. Run fn::build_local_times after it (this replaces derived{} whole). Eastern times are COMPUTED fields, not stored';
 
-DEFINE FUNCTION OVERWRITE fn::build_trips($x: string, $table: string, $from: datetime, $to: datetime) {
+DEFINE FUNCTION OVERWRITE fn::build_trips($x: string, $from: datetime, $to: datetime) {
     LET $r = fn::rules(NONE);
-    UPDATE type::table($table) SET derived = object::remove(fn::labels(fn::local(start), fn::local(end), NONE, $r), 'overnight_home')
-        WHERE record::id(id)[0] = $x AND start >= $from AND start < $to RETURN NONE;
-    RETURN (SELECT count() AS trips, count(derived.night_event = true) AS night_events, count(derived.late_night = true) AS late_nights FROM type::table($table)
-            WHERE record::id(id)[0] = $x AND start >= $from AND start < $to GROUP ALL)[0];
-} COMMENT 'Rebuild derived{} on the trips of export x (sha256 text) in one trip table (driving_to | walking_to | cycling_to | travelled_to) starting in [from, to)';
+    UPDATE trip:[$x, $from]..[$x, $to] SET derived = object::remove(fn::labels(fn::local(start), fn::local(end), NONE, $r), 'overnight_home') RETURN NONE;
+    RETURN (SELECT count() AS trips, count(derived.night_event = true) AS night_events, count(derived.late_night = true) AS late_nights FROM trip:[$x, $from]..[$x, $to] GROUP ALL)[0];
+} COMMENT 'Rebuild derived{} (night labels) on every trip of export x (sha256 text) starting in [from, to), read as one id range';
+
+-- Step D: the activity type decides the speed class where the four trip tables used to (driving and unknown -> car,
+-- walking -> foot, cycling -> bike). An activity type her export does not hold is car, as the unknown type always was.
+DEFINE FUNCTION OVERWRITE fn::mode_class($mode: option<string>) -> string {
+    RETURN IF $mode = 'WALKING' THEN 'foot' ELSE IF $mode = 'CYCLING' THEN 'bike' ELSE 'car' END;
+} COMMENT 'Google activity type -> speed class for the detectors: WALKING foot, CYCLING bike, anything else (IN_PASSENGER_VEHICLE, UNKNOWN_ACTIVITY_TYPE, a type not seen yet) car';
+DEFINE FUNCTION OVERWRITE fn::mode_rank($mode: option<string>) -> int {
+    RETURN IF $mode = 'IN_PASSENGER_VEHICLE' THEN 0 ELSE IF $mode = 'WALKING' THEN 1 ELSE IF $mode = 'CYCLING' THEN 2 ELSE 3 END;
+} COMMENT 'The order the four trip tables were read in before step D (driving 0, walking 1, cycling 2, every other type 3): reads that keep the first of several matches sort by it so they pick what they picked before';
 
 DEFINE FUNCTION OVERWRITE fn::build_tracks($x: string, $from: datetime, $to: datetime) {
     LET $r = fn::rules(NONE);
@@ -200,10 +208,7 @@ DEFINE FUNCTION OVERWRITE fn::build_location_labels($x: string) {
     -- the spots this export reaches: its visits, both ends of its trips, and the homes of its person
     LET $locs = array::distinct(array::filter(array::flatten([
         (SELECT VALUE out FROM visited:[$x, $a]..[$x, $z]),
-        (SELECT VALUE out FROM driving_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM driving_to:[$x, $a]..[$x, $z]),
-        (SELECT VALUE out FROM walking_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM walking_to:[$x, $a]..[$x, $z]),
-        (SELECT VALUE out FROM cycling_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM cycling_to:[$x, $a]..[$x, $z]),
-        (SELECT VALUE out FROM travelled_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM travelled_to:[$x, $a]..[$x, $z]),
+        (SELECT VALUE out FROM trip:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM trip:[$x, $a]..[$x, $z]),
         (SELECT VALUE out FROM lived_at WHERE in INSIDE fn::export_people($x))]), |$l: any| $l != NONE));
     UPDATE $locs SET labels = {
             hit: (SELECT VALUE out.radar.hits[0] FROM resolved_to WHERE in = $parent.id AND provider = 'radar' AND hit_id != NONE LIMIT 1)[0],
@@ -245,8 +250,8 @@ DEFINE FUNCTION OVERWRITE fn::build_all($x: string, $years: option<array<int>>) 
     LET $ys = $years ?? array::range(time::year($e.first_start), time::year($e.last_end) + 1);
     LET $out = array::map($ys, |$y: any| {
         LET $f = <datetime> string::concat($y, '-01-01T00:00:00Z'); LET $t = <datetime> string::concat($y + 1, '-01-01T00:00:00Z');
-        RETURN { year: $y, visited: fn::build_visited($x, $f, $t), local_times: fn::build_local_times($x, $f, $t), driving: fn::build_trips($x, 'driving_to', $f, $t), walking: fn::build_trips($x, 'walking_to', $f, $t),
-                 cycling: fn::build_trips($x, 'cycling_to', $f, $t), other: fn::build_trips($x, 'travelled_to', $f, $t), tracks: fn::build_tracks($x, $f, $t), points: fn::build_track_points($x, $f, $t),
+        RETURN { year: $y, visited: fn::build_visited($x, $f, $t), local_times: fn::build_local_times($x, $f, $t), trips: fn::build_trips($x, $f, $t),
+                 tracks: fn::build_tracks($x, $f, $t), points: fn::build_track_points($x, $f, $t),
                  steps: fn::build_track_steps_range($x, $f, $t) };
     });
     RETURN { years: $out, step_modes: fn::build_step_modes($x), followed_by: fn::build_followed_by($x), trips_to: fn::build_trips_to($x),
