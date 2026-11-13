@@ -17,7 +17,8 @@ All targets are in catalog `casevault`, schema `index`. Each is an external Delt
 
 | Unity table | One row is | Writer (the only one) |
 |---|---|---|
-| `files` (exists) | one object or file at one place: b2, r2, local, gdrive, onedrive | b2 rows: `casebible/tools/unity_files_refresh_b2.py`; local/gdrive/onedrive rows: `casebible/tools/unity_files_load_providers.py`. The two never run at the same time: the provider load runs only on the parent's go, after a refresh has committed. |
+| `files` (exists) | one object or file at one place: b2, local, gdrive, onedrive | b2 rows: `casebible/tools/unity_files_refresh_b2.py`; local/gdrive/onedrive rows: `casebible/tools/unity_index_port.py providers`. The two never run at the same time. |
+| `files_r2` | one R2 object, split out of `files` (owner 2026-11-13 02:27) | `unity_index_port.py split_r2` |
 | `content` | one set of distinct bytes, with every hash known for it | `unity_index_port.py content` |
 | `copies` | one `files` row → its content | `unity_index_port.py copies` |
 | `classification` | one earlier decision about one file, with who decided and when | `unity_index_port.py classification` |
@@ -89,7 +90,9 @@ The parent decided the first four on 2026-11-12 after I reported that the brief'
 | `si_gdrive_gd_net_rw` | 125,719 | `files` (gdrive salemnet, history rows) | Only paths absent from both the live listing and `si_copy`. |
 | `si_catalog_current` | 2,454,452 | already `files` (2026-11-10 load) | The bucket rows. B2 has been replaced by the live listing (refresh); R2 is unchanged. |
 
-### Kept as history (not ported; stay in PG `si` until it is archived)
+### Not ported
+
+Every relation in `si` was archived to Parquet on B2 and verified (see the receipt). The relations below were then dropped, except the ones read by code on main (class `live`) and the chunk text and its vectors (class `keep`). The receipt lists each class and the code that reads each live table.
 
 **Superseded listings and older generations:**
 - `si_bucket_objects` (~42M; every bucket listing generation), with views `si_bucket_objects_current`, `si_superindex_source_current`, `si_casevault_objects_current`, `si_drive_objects_current`

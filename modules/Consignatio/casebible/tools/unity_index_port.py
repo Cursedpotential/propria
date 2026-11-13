@@ -42,8 +42,8 @@ import delta_stream_write
 
 ROOT = "s3://salem-data/propria/unity/"
 UNITY = "http://100.91.190.107:8078/api/2.1/unity-catalog"
-WORK_DB = "/tmp/unity_index_port.duckdb"  # working file per subcommand (connect() adds its name), deleted at exit
-LIVE_DB = "/tmp/unity_index_port_live.duckdb"  # live listings, deleted after a successful files write
+WORK_DB = os.path.expanduser("~/unity-port/work/unity_index_port.duckdb")  # working file per subcommand (connect() adds its name), deleted at exit
+LIVE_DB = os.path.expanduser("~/unity-port/work/unity_index_port_live.duckdb")  # live listings, deleted after a successful files write
 PG_CONTAINER = "casebible-pg-oli1nf8wmj5atb9o7oylj4um-131418412167"
 ONEDRIVE_ID = "931D4045BC640ED2"  # OneDrive personal drive id: `od:` remote drive_id and the id prefix in si metadata
 NON_BUCKET = ("local", "gdrive", "onedrive")
@@ -126,7 +126,9 @@ def storage_options():
 
 def connect(opts, table):
     global WORK_DB
-    WORK_DB = f"/tmp/unity_index_port_{table}.duckdb"  # one per subcommand, so runs never share a file
+    WORK_DB = os.path.expanduser(f"~/unity-port/work/unity_index_port_{table}.duckdb")  # one per subcommand, so runs never share a file
+    # On the root disk: /tmp on ovh-files is a RAM-backed tmpfs (it filled on 2026-11-13: "Disk quota exceeded").
+    os.makedirs(os.path.dirname(WORK_DB), exist_ok=True)
     """DuckDB with PG `si` attached read-only as `pg`, the files table as `f`, and the helper macros."""
     out = subprocess.run(
         [
@@ -906,6 +908,45 @@ def media_faces(con, opts, dry):
     )
 
 
+# ---------------------------------------------------------------------------------------------------------------- split_r2
+def split_r2(opts, dry):
+    """Move every provider='r2' row of casevault.index.files into casevault.index.files_r2 (owner 2026-11-13 02:27 EST).
+
+    Same 16 columns, external Delta at ROOT + "files_r2", registered in Unity. Steps: read files at version v; write
+    files_r2 from its r2 rows (one file at a time) and check the count; register it; then rewrite files without the
+    r2 rows, refusing if files moved past v, and check the count and that the version moved by one. Both writes stream
+    from the Delta table, so nothing is staged on the server.
+    """
+    import pyarrow.dataset as ds
+
+    dt = DeltaTable(ROOT + "files", storage_options=opts)
+    v = dt.version()
+    dataset = dt.to_pyarrow_dataset()
+    total = dataset.count_rows()
+    n_r2 = dataset.count_rows(filter=ds.field("provider") == "r2")
+    log(f"files version {v}: {total} rows, r2 rows {n_r2}, other rows {total - n_r2}")
+    if dry or n_r2 == 0:
+        log("split_r2: dry run or nothing to move; nothing written")
+        return
+
+    def scan(expression):
+        return dataset.scanner(columns=FILES_SCHEMA.names, filter=expression, batch_size=100_000, batch_readahead=1,
+                               fragment_readahead=1, use_threads=False).to_batches()
+
+    version_r2, rows_r2 = write("files_r2", scan(ds.field("provider") == "r2"), FILES_SCHEMA, opts)
+    log(f"files_r2: written version {version_r2}, read back {rows_r2} rows")
+    if rows_r2 != n_r2:
+        raise SystemExit(f"files_r2 read back {rows_r2} rows, expected {n_r2}; files left unchanged")
+    log(register("files_r2", FILES_SCHEMA,
+                 "The R2 rows split out of casevault.index.files (owner 2026-11-13 02:27 EST): every object of the R2 "
+                 "buckets as loaded 2026-11-10, same columns, file_id = sha256(current_location). "
+                 "Writer: unity_index_port.py split_r2."))
+    version, rows = write("files", scan(ds.field("provider") != "r2"), FILES_SCHEMA, opts, expect_version=v)
+    log(f"files: written version {version}, read back {rows} rows")
+    if rows != total - n_r2:
+        raise SystemExit(f"files read back {rows} rows, expected {total - n_r2}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
@@ -917,6 +958,7 @@ def main():
             "classification",
             "integrity",
             "media_faces",
+            "split_r2",
         ],
     )
     ap.add_argument("--dry-run", action="store_true")
@@ -932,6 +974,9 @@ def main():
     )
     a = ap.parse_args()
     opts = storage_options()
+    if a.table == "split_r2":
+        split_r2(opts, a.dry_run)
+        return
     con, version = connect(opts, a.table)
     if a.table == "providers":
         providers(con, opts, a.dry_run, version)

@@ -4,50 +4,117 @@ Owner 2026-11-12 11:24 EST: "get b2 index and catalog asap. its supposed to powe
 
 Inputs: none (lists b2:salem-data with the host's rclone remote `b2:`; reads the current table from its Delta location).
 Output: a new version of the Delta table at s3://salem-data/propria/unity/files (registered in Unity as
-  casevault.index.files), with every B2 row replaced by the live listing and every other provider's rows (r2, local, gdrive, onedrive) kept unchanged.
-  Columns sha256 and quickxor (2026-11-12) are empty for B2 rows and kept as they are for the other providers'.
+  casevault.index.files), with every B2 row replaced by the live listing and every other provider's rows (r2, local,
+  gdrive, onedrive) kept unchanged. Columns sha256 and quickxor (2026-11-12) are empty for B2 rows and kept as they are
+  for the other providers'.
 Side effects: one Delta overwrite commit. The table has exactly one writer (B2 refuses Delta's conditional PUT; two writers
-  lose commits), so this must not run concurrently with any other writer of that table.
+  lose commits), so this must not run concurrently with any other writer of that table; the write is refused when the
+  table's version changed while the listing ran, and the version must move by exactly one.
+Memory: streams. The listing and the old table go into a DuckDB working file (~/unity-port/work/unity_files_refresh_b2.duckdb, on the root disk because /tmp is a RAM-backed tmpfs;
+  1.5 GB memory cap, spills to disk, deleted at exit) and the new table is written from DuckDB in batches, so the
+  process stays under ~3 GB (ovh-files' RAM is shared; the in-memory version peaked at 7.4 GB on 2026-11-12).
 Columns follow the 2026-11-10 load: file_id = sha256("b2:salem-data/<key>"), current_location = "b2:salem-data/<key>",
   original_location kept from the previous table for unchanged keys; for keys moved by the vault move (2026-11-11,
   propria-vault/ -> vault/propria-vault/, propria-containers/ -> vault/propria-containers/) and the archive move
   (2026-11-12, consignatio/ -> archive/) it is carried over from the old key, so lineage survives the renames.
 Run: on ovh-files as ubuntu:
-  uvx --with deltalake==0.22.3 --with pyarrow==18.1.0 python unity_files_refresh_b2.py [--dry-run]
-Byline: Claude Code · Opus 5.5 · 2026-11-12 (sha256/quickxor columns: unity-port, same day)
+  ARROW_DEFAULT_MEMORY_POOL=system uvx --with deltalake==0.22.3 --with pyarrow==18.1.0 --with duckdb==1.1.3 \
+      python unity_files_refresh_b2.py [--dry-run]
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (streaming rewrite and sha256/quickxor columns: unity-port, same day)
 """
 
-import hashlib
+import atexit
 import json
+import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
 
+import duckdb
 import pyarrow as pa
-from deltalake import DeltaTable, write_deltalake
+from deltalake import DeltaTable
+
+import delta_stream_write
 
 TABLE = "s3://salem-data/propria/unity/files"
 BUCKET = "salem-data"
-RENAMES = (("archive/", "consignatio/"), ("vault/propria-vault/", "propria-vault/"),
-           ("vault/propria-containers/", "propria-containers/"))
-SCHEMA = pa.schema([("file_id", pa.string()), ("provider", pa.string()), ("bucket", pa.string()), ("key", pa.string()),
-                    ("object_version_id", pa.string()), ("size", pa.int64()), ("sha1", pa.string()), ("md5", pa.string()),
-                    ("media_type", pa.string()), ("current_location", pa.string()), ("original_location", pa.string()),
-                    ("read_only", pa.bool_()), ("modtime", pa.string()), ("last_seen", pa.string()),
-                    ("sha256", pa.string()), ("quickxor", pa.string())])
+WORK_DB = os.path.expanduser("~/unity-port/work/unity_files_refresh_b2.duckdb")
+# (new prefix, old prefix): a key under the new prefix takes the original_location of the same key under the old one.
+RENAMES = (
+    ("archive/", "consignatio/"),
+    ("vault/propria-vault/", "propria-vault/"),
+    ("vault/propria-containers/", "propria-containers/"),
+)
+SCHEMA = pa.schema(
+    [
+        ("file_id", pa.string()),
+        ("provider", pa.string()),
+        ("bucket", pa.string()),
+        ("key", pa.string()),
+        ("object_version_id", pa.string()),
+        ("size", pa.int64()),
+        ("sha1", pa.string()),
+        ("md5", pa.string()),
+        ("media_type", pa.string()),
+        ("current_location", pa.string()),
+        ("original_location", pa.string()),
+        ("read_only", pa.bool_()),
+        ("modtime", pa.string()),
+        ("last_seen", pa.string()),
+        ("sha256", pa.string()),
+        ("quickxor", pa.string()),
+    ]
+)
+LIVE = pa.schema(
+    [
+        ("key", pa.string()),
+        ("object_version_id", pa.string()),
+        ("size", pa.int64()),
+        ("sha1", pa.string()),
+        ("media_type", pa.string()),
+        ("modtime", pa.string()),
+    ]
+)
+
+
+def cleanup():
+    """Delete the DuckDB working file and its spill folder."""
+    for path in (WORK_DB, WORK_DB + ".wal"):
+        if os.path.exists(path):
+            os.remove(path)
+    shutil.rmtree(WORK_DB + ".tmp", ignore_errors=True)
 
 
 def storage_options():
     """Return S3 options for B2 from the host rclone remote `b2:`; values are never printed."""
-    conf = json.loads(subprocess.run(["rclone", "config", "dump"], capture_output=True, text=True, check=True).stdout)["b2"]
-    return {"AWS_ACCESS_KEY_ID": conf["account"], "AWS_SECRET_ACCESS_KEY": conf["key"],
-            "AWS_ENDPOINT_URL": "https://s3.us-west-004.backblazeb2.com", "AWS_REGION": "us-west-004",
-            "AWS_S3_ALLOW_UNSAFE_RENAME": "true"}
+    conf = json.loads(
+        subprocess.run(
+            ["rclone", "config", "dump"], capture_output=True, text=True, check=True
+        ).stdout
+    )["b2"]
+    return {
+        "AWS_ACCESS_KEY_ID": conf["account"],
+        "AWS_SECRET_ACCESS_KEY": conf["key"],
+        "AWS_ENDPOINT_URL": "https://s3.us-west-004.backblazeb2.com",
+        "AWS_REGION": "us-west-004",
+        "AWS_S3_ALLOW_UNSAFE_RENAME": "true",
+    }
 
 
 def list_b2():
     """Stream `rclone lsjson -R --hash` of the whole bucket and yield one dict per object."""
-    cmd = ["rclone", "lsjson", "-R", "--files-only", "--hash", "--hash-type", "sha1", "--fast-list", "b2:" + BUCKET]
+    cmd = [
+        "rclone",
+        "lsjson",
+        "-R",
+        "--files-only",
+        "--hash",
+        "--hash-type",
+        "sha1",
+        "--fast-list",
+        "b2:" + BUCKET,
+    ]
     # rclone prints one object per line between "[" and "]"; parse line by line so 1.5M objects never sit in one string.
     with subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True) as p:
         for line in p.stdout:
@@ -58,55 +125,151 @@ def list_b2():
         raise RuntimeError(f"rclone lsjson exited {p.returncode}")
 
 
+def insert(con, name, rows, schema):
+    """Append *rows* (a list of dicts, or a pyarrow Table) to DuckDB table *name* (created on first use)."""
+    con.register("part", rows if isinstance(rows, pa.Table) else pa.Table.from_pylist(rows, schema=schema))
+    exists = con.execute(
+        "SELECT count(*) FROM information_schema.tables WHERE table_name = ?", [name]
+    ).fetchone()[0]
+    con.execute(
+        f"INSERT INTO {name} SELECT * FROM part"
+        if exists
+        else f"CREATE TABLE {name} AS SELECT * FROM part"
+    )
+    con.unregister("part")
+
+
 def main():
     dry = "--dry-run" in sys.argv
     opts = storage_options()
+    os.makedirs(os.path.dirname(WORK_DB), exist_ok=True)
+    cleanup()
+    atexit.register(cleanup)
+    con = duckdb.connect(
+        WORK_DB,
+        config={
+            "memory_limit": "1500MB",
+            "threads": 1,
+            "preserve_insertion_order": False,
+            "temp_directory": WORK_DB + ".tmp",
+        },
+    )
     old = DeltaTable(TABLE, storage_options=opts)
-    prev = old.to_pyarrow_table(columns=["provider", "key", "original_location"]).to_pylist()
-    # Every non-B2 provider (r2, and local/gdrive/onedrive once loaded) is kept exactly as it is.
-    others = old.to_pyarrow_table(filters=[("provider", "!=", "b2")])
-    orig = {r["key"]: r["original_location"] for r in prev if r["provider"] == "b2"}
-    print(f"previous table: version {old.version()}, b2 rows {len(orig)}, other-provider rows {others.num_rows}", flush=True)
+    version_read = old.version()
+    for batch in (
+        old.to_pyarrow_dataset()
+        .scanner(
+            batch_size=100_000,
+            batch_readahead=1,
+            fragment_readahead=1,
+            use_threads=False,
+        )
+        .to_batches()
+    ):
+        part = pa.Table.from_batches([batch])
+        for name in (
+            "sha256",
+            "quickxor",
+        ):  # a table written before 2026-11-12 has no such columns
+            if name not in part.column_names:
+                part = part.append_column(name, pa.nulls(part.num_rows, pa.string()))
+        insert(con, "old", part.select(SCHEMA.names).cast(SCHEMA), SCHEMA)
+    b2_old, others = con.execute(
+        "SELECT count(*) FILTER (WHERE provider = 'b2'), "
+        "count(*) FILTER (WHERE provider <> 'b2') FROM old"
+    ).fetchone()
+    print(
+        f"previous table: version {version_read}, b2 rows {b2_old}, other-provider rows {others}",
+        flush=True,
+    )
+
+    rows = []
+    for o in list_b2():
+        rows.append(
+            {
+                "key": o["Path"],
+                "object_version_id": o.get("ID"),
+                "size": o.get("Size"),
+                "sha1": (o.get("Hashes") or {}).get("sha1"),
+                "media_type": o.get("MimeType"),
+                "modtime": o.get("ModTime"),
+            }
+        )
+        if len(rows) >= 50_000:
+            insert(con, "live", rows, LIVE)
+            rows = []
+    if rows:
+        insert(con, "live", rows, LIVE)
 
     now = datetime.now(timezone.utc).isoformat(sep=" ")
-    rows, carried = [], 0
-    for o in list_b2():
-        key = o["Path"]
-        loc = f"b2:{BUCKET}/{key}"
-        original = orig.get(key)
-        if original is None:
-            for new, old_prefix in RENAMES:
-                if key.startswith(new):
-                    original = orig.get(old_prefix + key[len(new):])
-                    if original:
-                        carried += 1
-                    break
-        rows.append({"file_id": hashlib.sha256(loc.encode()).hexdigest(), "provider": "b2", "bucket": BUCKET, "key": key,
-                     "object_version_id": o.get("ID"), "size": o.get("Size"), "sha1": (o.get("Hashes") or {}).get("sha1"),
-                     "md5": None, "media_type": o.get("MimeType"), "current_location": loc,
-                     "original_location": original or loc, "read_only": False, "modtime": o.get("ModTime"),
-                     "last_seen": now, "sha256": None, "quickxor": None})
-    b2 = pa.Table.from_pylist(rows, schema=SCHEMA)
-    tops = {}
-    for r in rows:
-        t = r["key"].split("/", 1)[0]
-        tops[t] = tops.get(t, 0) + 1
-    print(f"live b2 objects {b2.num_rows}, sha1 present {sum(1 for r in rows if r['sha1'])}, "
-          f"original_location carried across renames {carried}", flush=True)
-    print("by top folder:", json.dumps(dict(sorted(tops.items(), key=lambda kv: -kv[1]))), flush=True)
+    old_key = (
+        "CASE "
+        + " ".join(
+            f"WHEN starts_with(l.key, '{new}') THEN '{prev}' || substr(l.key, {len(new) + 1})"
+            for new, prev in RENAMES
+        )
+        + " END"
+    )
+    # Three separate steps (lineage map, renamed-from key, join) keep each DuckDB operator small; one combined
+    # statement ran out of DuckDB's 1.5 GB on 2026-11-13.
+    con.execute('CREATE TABLE o AS SELECT "key", any_value(original_location) original_location '
+                "FROM old WHERE provider = 'b2' GROUP BY \"key\"")
+    con.execute(f"CREATE TABLE live2 AS SELECT l.*, {old_key} old_key FROM live l")
+    con.execute("DROP TABLE live")
+    con.execute(f"""CREATE TABLE b2 AS
+      SELECT sha256('b2:{BUCKET}/' || l."key") file_id, 'b2' provider, '{BUCKET}' bucket, l."key", l.object_version_id,
+             l.size, l.sha1, CAST(NULL AS VARCHAR) md5, l.media_type, 'b2:{BUCKET}/' || l."key" current_location,
+             coalesce(nullif(o1.original_location, ''), nullif(o2.original_location, ''), 'b2:{BUCKET}/' || l."key")
+               original_location,
+             false read_only, l.modtime, '{now}' last_seen, CAST(NULL AS VARCHAR) sha256, CAST(NULL AS VARCHAR) quickxor,
+             o1."key" IS NULL AND nullif(o2.original_location, '') IS NOT NULL carried
+      FROM live2 l LEFT JOIN o o1 ON o1."key" = l."key" LEFT JOIN o o2 ON o2."key" = l.old_key""")
+    n, sha1s, carried = con.execute(
+        "SELECT count(*), count(sha1), count(*) FILTER (WHERE carried) FROM b2"
+    ).fetchone()
+    tops = dict(
+        con.execute(
+            "SELECT split_part(\"key\", '/', 1), count(*) FROM b2 GROUP BY 1 ORDER BY 2 DESC"
+        ).fetchall()
+    )
+    print(
+        f"live b2 objects {n}, sha1 present {sha1s}, original_location carried across renames {carried}",
+        flush=True,
+    )
+    print("by top folder:", json.dumps(tops), flush=True)
     if dry:
         print("dry run: nothing written")
         return
-    # sha256/quickxor (native hashes of local, Drive and OneDrive rows) were added 2026-11-12; a table written before
-    # that has no such columns, so they are added empty instead of failing.
-    for name in ("sha256", "quickxor"):
-        if name not in others.column_names:
-            others = others.append_column(name, pa.nulls(others.num_rows, pa.string()))
-    merged = pa.concat_tables([b2, others.select(SCHEMA.names).cast(SCHEMA)])
-    write_deltalake(TABLE, merged, mode="overwrite", schema_mode="overwrite", storage_options=opts)
+
+    if DeltaTable(TABLE, storage_options=opts).version() != version_read:
+        raise SystemExit(
+            "the table changed while the listing ran (another writer); nothing written"
+        )
+    cols = ", ".join(SCHEMA.names)
+    reader = con.execute(
+        f"SELECT {cols} FROM b2 UNION ALL SELECT {cols} FROM old WHERE provider <> 'b2' "
+    ).fetch_record_batch(100_000)
+
+    # One Parquet file at a time (delta_stream_write.py): both deltalake engines held far more than the data.
+    delta_stream_write.overwrite(TABLE, reader, SCHEMA, opts)
     new = DeltaTable(TABLE, storage_options=opts)
-    n = new.to_pyarrow_table(columns=["provider"]).group_by("provider").aggregate([("provider", "count")]).to_pylist()
-    print(f"written: version {new.version()}, rows by provider {n}", flush=True)
+    if new.version() != version_read + 1:
+        raise SystemExit(
+            f"version after write is {new.version()}, expected {version_read + 1}: a commit was lost"
+        )
+    counts = {}
+    for batch in (
+        new.to_pyarrow_dataset()
+        .scanner(columns=["provider"], batch_size=500_000)
+        .to_batches()
+    ):
+        for provider in batch.column("provider").to_pylist():
+            counts[provider] = counts.get(provider, 0) + 1
+    print(f"written: version {new.version()}, rows by provider {counts}", flush=True)
+    if sum(counts.values()) != n + others:
+        raise SystemExit(
+            f"read back {sum(counts.values())} rows, expected {n + others}"
+        )
 
 
 if __name__ == "__main__":
