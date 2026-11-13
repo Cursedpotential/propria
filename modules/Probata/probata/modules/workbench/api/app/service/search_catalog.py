@@ -120,8 +120,9 @@ def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
 
     Synchronous and heavy: it reads the Delta table's key column in batches, so callers run it in a thread. A row is
     an exact match when its file name (the last key segment) equals *words*, ignoring case; those rows carry
-    ``exact: True`` and come first. Exact matches are collected over the whole table (an exact name can sit past the
-    first *limit* substring hits); substring rows stop at *limit*. At most *limit* rows are returned. Raises
+    ``exact: True`` and come first. From the cache, exact matches are searched over the whole table; without it the
+    Delta scan stops at the first *limit* hits (exact first among those), because a full scan took 22-43 s
+    (2026-11-13). At most *limit* rows are returned. Raises
     RuntimeError naming the failing step (Unity lookup, credentials, Delta read).
     """
     label = "names side"
@@ -158,7 +159,7 @@ def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
                     exact.append(_file_row(item, True))
                 elif not flag and len(partial) < limit:
                     partial.append(_file_row(item, False))
-            if len(exact) >= limit:
+            if len(exact) + len(partial) >= limit:  # uncached: stop at the first *limit* hits, as before the cache
                 break
     except Exception as error:  # deltalake raises its own error types; name the table in the message
         raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
