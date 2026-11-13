@@ -157,14 +157,15 @@ def classify(pg):
 
 
 def select_list(pg, name):
+    """Column list for SELECT, casting types DuckDB cannot read to text (pg_attribute, so materialized views work)."""
     cols = pg.execute(
-        """SELECT column_name, data_type FROM information_schema.columns
-                         WHERE table_schema = 'si' AND table_name = %s ORDER BY ordinal_position""",
+        """SELECT a.attname, CASE WHEN t.typcategory = 'A' THEN 'ARRAY' ELSE format_type(a.atttypid, NULL) END
+           FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid
+           WHERE a.attrelid = ('si."' || %s || '"')::regclass AND a.attnum > 0 AND NOT a.attisdropped
+           ORDER BY a.attnum""",
         (name,),
     ).fetchall()
-    return ", ".join(
-        f'"{c}"' if t in OK_TYPES else f'"{c}"::text AS "{c}"' for c, t in cols
-    )
+    return ", ".join(f'"{c}"' if t in OK_TYPES else f'"{c}"::text AS "{c}"' for c, t in cols)
 
 
 def archive_one(pg, con, rel, dry):
