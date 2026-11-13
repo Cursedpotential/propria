@@ -1,6 +1,7 @@
 """Switchable embedded/hosted SurrealDB workspace for Container Studio.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (detectors write candidates only; legacy Accept and its outbox retired)_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (detectors write candidates only; legacy Accept and its outbox retired);
+> engine series 3 or 4 (SurrealDB 4 cutover), 2026-11-13_
 
 Both connection modes use precisely the same schema, record IDs and API.
 No SQLite fallback. No surprise changes to an existing platform catalog. The
@@ -184,8 +185,10 @@ class WorkspaceConfig:
             raise ValueError("CS_DB_AUTH_LEVEL must be database, namespace or root")
         if not _ID.fullmatch(self.namespace) or not _ID.fullmatch(self.database):
             raise ValueError("SurrealDB namespace and database must use safe identifiers")
-        if not re.fullmatch(r"3(?:\.\d+)?", self.engine_series):
-            raise ValueError("CS_DB_ENGINE_SERIES must be 3 or a minor series such as 3.0")
+        # SurrealDB 4 cutover (owner-approved, 2026-11-13): the hosted server is 4.0.1; 3 stays allowed for the
+        # embedded desktop engine and for rollback.
+        if not re.fullmatch(r"[34](?:\.\d+)?", self.engine_series):
+            raise ValueError("CS_DB_ENGINE_SERIES must be 3 or 4, or a minor series such as 3.0 or 4.0")
         if not self.url and self.mode == "embedded":
             object.__setattr__(self, "url", "surrealkv://" + (self.data_dir / "surrealkv").resolve().as_posix())
         scheme = urlsplit(self.url).scheme.lower()

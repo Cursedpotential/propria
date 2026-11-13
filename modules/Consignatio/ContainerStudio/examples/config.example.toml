@@ -12,4 +12,5 @@ database = "workspace"
 # url = "wss://surreal.internal.example/rpc"
 # namespace = "container_studio"
 # database = "workspace"
+# engine_series = "4"  # the hosted server is SurrealDB 4 since 2026-11-13 (Claude Code · Opus 5.5)
 # Provide CS_DB_USERNAME and CS_DB_PASSWORD through runtime secrets only.

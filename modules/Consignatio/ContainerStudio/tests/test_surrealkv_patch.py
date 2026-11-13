@@ -1,4 +1,7 @@
-"""Transport/configuration regressions. These are simulated, NOT native DB tests."""
+"""Transport/configuration regressions. These are simulated, NOT native DB tests.
+
+> _Byline: engine series 3 or 4 (SurrealDB 4 cutover): Claude Code · Opus 5.5 · 2026-11-13_
+"""
 from __future__ import annotations
 
 import asyncio
@@ -129,7 +132,8 @@ def test_relative_scan_roots_are_rejected_before_resolving():
         configured_roots({'CS_SCAN_ROOTS_JSON': '{"unsafe":"relative/path"}'})
 
 
-@pytest.mark.parametrize('actual,required', [('surrealdb-2.3.10', '3'), ('surrealdb-3.3.0', '3.0'), ('unknown', '3')])
+@pytest.mark.parametrize('actual,required', [('surrealdb-2.3.10', '3'), ('surrealdb-3.3.0', '3.0'), ('unknown', '3'),
+                                             ('surrealdb-4.0.1', '3'), ('surrealdb-3.3.4', '4')])
 def test_version_check_precedes_schema_writes(actual, required, tmp_path):
     fake = FakeSurreal()
     fake.version = lambda: actual
@@ -146,7 +150,7 @@ def test_minor_engine_policy_and_public_status(tmp_path):
     with SurrealWorkspace(cfg, client=FakeSurreal(), record_factory=lambda t, k: t+':'+k) as ws:
         assert ws.runtime_status()['engine_version'] == 'surrealdb-3.0.0'
         assert cfg.public()['required_engine_series'] == '3.0'
-    for bad in ('2', '4', 'latest', '3.x'):
+    for bad in ('2', '5', '34', 'latest', '3.x', '4.x'):
         with pytest.raises(ValueError, match='ENGINE_SERIES'):
             WorkspaceConfig.load({'CS_DATA_DIR':str(tmp_path), 'CS_DB_ENGINE_SERIES':bad})
 
@@ -201,3 +205,14 @@ def test_graph_edge_cannot_change_endpoints(phone_files, tmp_path):
         with pytest.raises(ValueError, match='endpoints'):
             ws._write_edge(edge['unit_id'], changed)
         assert ws._read('cs_edge',edge['unit_id'])['out'] == edge['out']
+
+
+def test_engine_series_4_accepts_a_4_server(tmp_path):
+    """SurrealDB 4 cutover (2026-11-13): series 4 (or 4.0) connects to a 4.0.1 server; 3 is still accepted."""
+    for series in ('4', '4.0'):
+        fake = FakeSurreal()
+        fake.version = lambda: 'surrealdb-4.0.1'
+        cfg = WorkspaceConfig.load({'CS_DATA_DIR': str(tmp_path), 'CS_DB_ENGINE_SERIES': series})
+        with SurrealWorkspace(cfg, client=fake, record_factory=lambda t, k: t+':'+k) as ws:
+            assert ws.runtime_status()['engine_version'] == 'surrealdb-4.0.1'
+            assert cfg.public()['required_engine_series'] == series

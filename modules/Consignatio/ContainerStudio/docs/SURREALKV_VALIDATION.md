@@ -1,5 +1,7 @@
 # SurrealKV connection correction — 0.3.1a1 validation candidate
 
+> _Byline: engine series 3 or 4 (SurrealDB 4 cutover): Claude Code · Opus 5.5 · 2026-11-13_
+
 **Status: source patch, not a production-validated release.** This corrects the
 connection implementation and test gaps identified in the 0.3.0 source bundle.
 The older release's readiness claims must not be used as evidence for this patch.
@@ -7,8 +9,10 @@ No source exports, platform database, Git repository, or deployment was changed.
 
 ## Selected architecture
 
-- Database: SurrealDB, with required engine series configurable as `3` (3.x)
-  or `3.0` (specifically 3.0.x). No downgrade or silent fallback.
+- Database: SurrealDB, with required engine series configurable as `3` (3.x), `3.0`
+  (specifically 3.0.x), `4` (4.x) or `4.0`. No downgrade or silent fallback. The hosted
+  server is SurrealDB 4.0.1 since the 2026-11-13 cutover, so hosted apps set
+  `CS_DB_ENGINE_SERIES=4`; the embedded desktop engine stays on series 3.
 - Local persistence: **SURREALKV**, running in the Python process. Both `file://`
   and `surrealkv://` select the persistent engine. `mem://` is rejected for the
   working catalog.
@@ -87,14 +91,14 @@ bundled engine will be rejected; do not remove the guard to make installation pa
 On Windows, omit CS_DB_URL and set CS_DATA_DIR to a writable dedicated directory,
 or provide a supported native absolute file path. No Windows runtime test ran here.
 
-Hosted configuration instead:
+Hosted configuration instead (the hosted server is SurrealDB 4 since 2026-11-13):
 
 ```ini
 CS_DB_MODE=hosted
 CS_DB_URL=wss://your-configured-host/rpc
 CS_DB_NAMESPACE=container_studio
 CS_DB_DATABASE=workspace
-CS_DB_ENGINE_SERIES=3
+CS_DB_ENGINE_SERIES=4
 # CS_DB_USERNAME / CS_DB_PASSWORD: inject via runtime secrets, never frontend env.
 ```
 
