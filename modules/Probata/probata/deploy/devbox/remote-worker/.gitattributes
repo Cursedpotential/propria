@@ -1,0 +1,3 @@
+host/* text eol=lf
+kasm/* text eol=lf
+opencode/serve text eol=lf

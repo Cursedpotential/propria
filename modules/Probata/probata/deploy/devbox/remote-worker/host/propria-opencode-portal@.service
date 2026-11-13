@@ -1,0 +1,12 @@
+[Unit]
+Description=Forward authenticated OpenCode connection to the devbox
+[Service]
+User=ubuntu
+SupplementaryGroups=docker
+ExecStart=/usr/local/libexec/propria-opencode-stream
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true

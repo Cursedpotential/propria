@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenCode worker in the managed Kasm devbox
+After=docker.service
+Wants=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/propria-kasm-opencode start
+ExecStop=-/usr/local/sbin/propria-kasm-opencode stop
+Restart=always
+RestartSec=12
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

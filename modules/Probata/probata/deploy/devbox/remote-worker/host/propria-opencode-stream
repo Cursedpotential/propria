@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+box=$(/usr/bin/docker ps -q --filter label=com.docker.compose.project=pd3xc78ahqkfswq12bpfqgy1 --filter label=com.docker.compose.service=devbox)
+[ "$(printf '%s\n' "$box" | grep -c .)" = 1 ] || exit 1
+exec /usr/bin/docker exec -i -u kasm-user "$box" /usr/bin/socat STDIO TCP4:127.0.0.1:4096

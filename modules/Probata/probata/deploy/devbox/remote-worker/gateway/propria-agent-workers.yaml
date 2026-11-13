@@ -1,0 +1,70 @@
+{
+  "http": {
+    "routers": {
+      "mcp-path-agent-workers": {
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/agent-workers/mcp`) || Path(`/agent-workers/mcp/`) || Path(`/.well-known/oauth-protected-resource/agent-workers/mcp`) || Path(`/.well-known/oauth-protected-resource/agent-workers/mcp/`))",
+        "entryPoints": [
+          "https"
+        ],
+        "priority": 200,
+        "service": "contextforge@docker",
+        "middlewares": [
+          "mcp-path-agent-workers-rewrite",
+          "mcp-path-agent-workers-metadata",
+          "mcp-path-agent-workers-resource"
+        ],
+        "tls": {
+          "certResolver": "letsencrypt"
+        }
+      },
+      "mcp-path-agent-workers-canonical-discovery": {
+        "rule": "Host(`mcp.mitechconsult.com`) && (Path(`/.well-known/oauth-protected-resource/servers/f990cae48500447d8e7339782ced64a2/mcp`) || Path(`/.well-known/oauth-protected-resource/servers/f990cae48500447d8e7339782ced64a2/mcp/`))",
+        "entryPoints": [
+          "https"
+        ],
+        "priority": 200,
+        "service": "contextforge@docker",
+        "middlewares": [
+          "mcp-path-agent-workers-canonical-discovery-rewrite",
+          "mcp-path-agent-workers-canonical-discovery-resource"
+        ],
+        "tls": {
+          "certResolver": "letsencrypt"
+        }
+      }
+    },
+    "middlewares": {
+      "mcp-path-agent-workers-rewrite": {
+        "replacePathRegex": {
+          "regex": "^/agent-workers/mcp/?$",
+          "replacement": "/servers/f990cae48500447d8e7339782ced64a2/mcp"
+        }
+      },
+      "mcp-path-agent-workers-metadata": {
+        "replacePathRegex": {
+          "regex": "^/\\.well-known/oauth-protected-resource/agent-workers/mcp/?$",
+          "replacement": "/.well-known/oauth-protected-resource/servers/184bba45ab93427696fea7f62d578ade/mcp"
+        }
+      },
+      "mcp-path-agent-workers-resource": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/agent-workers/mcp"
+          }
+        }
+      },
+      "mcp-path-agent-workers-canonical-discovery-rewrite": {
+        "replacePath": {
+          "path": "/.well-known/oauth-protected-resource/servers/184bba45ab93427696fea7f62d578ade/mcp"
+        }
+      },
+      "mcp-path-agent-workers-canonical-discovery-resource": {
+        "headers": {
+          "customRequestHeaders": {
+            "X-MCP-Resource": "https://mcp.mitechconsult.com/agent-workers/mcp"
+          }
+        }
+      }
+    }
+  }
+}

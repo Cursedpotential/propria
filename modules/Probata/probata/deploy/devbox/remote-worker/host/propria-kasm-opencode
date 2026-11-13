@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+ids=$(docker ps --no-trunc -q --filter label=com.docker.compose.project=pd3xc78ahqkfswq12bpfqgy1 --filter label=com.docker.compose.service=devbox --filter label=coolify.managed=true)
+set -- "$@" $ids
+test "$#" -eq 2 || { echo "Expected one running Kasm devbox" >&2; exit 1; }
+case "$1" in
+    start) exec docker exec --user kasm-user "$2" /home/kasm-user/.local/share/opencode-worker/serve ;;
+    stop) exec docker exec --user kasm-user "$2" sh -c '
+      pfile=/home/kasm-user/.local/share/opencode-worker/server.pid
+      test -s "$pfile" || exit 0
+      pid=$(cat "$pfile")
+      case "$pid" in ""|*[!0-9]*) exit 1;; esac
+      test -r "/proc/$pid/cmdline" || exit 0
+      tr "\000" "\n" <"/proc/$pid/cmdline" | grep -q opencode || exit 1
+      kill -TERM "$pid"
+      ' ;;
+    *) exit 2 ;;
+esac

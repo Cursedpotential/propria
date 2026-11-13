@@ -1,0 +1,174 @@
+#!/usr/bin/python3 -I
+"""Trusted outer sandbox for one Codex job in the existing Kasm container."""
+import contextlib
+import ctypes
+import fcntl
+import json
+import os
+import re
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+BIN = Path("/root/.local/libexec")
+STORE = Path("/root/.local/state/propria-worker")
+HOME = Path("/home/kasm-user")
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+MODELS = {
+    "ultra": "reasoning/openrouter-free/nvidia/nemotron-3-ultra-550b-a55b:free",
+    "super": "reasoning/openrouter-free/nvidia/nemotron-3.5-super-vl:free",
+    "gptoss": "openai/gpt-oss-20b",
+    "nemotron": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "minimax": "minimaxai/minimax-m3.1-flash",
+}
+
+def die_with_parent():
+    ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGKILL, 0, 0, 0)
+    if os.getppid() == 1:
+        os._exit(125)
+
+def start(args, **kwargs):
+    return subprocess.Popen(args, start_new_session=True, preexec_fn=die_with_parent, **kwargs)
+
+def stop(proc):
+    if proc.poll() is None:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGTERM)
+        try:
+            proc.wait(1)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+
+def wait_for(path, proc):
+    for _ in range(150):
+        if path.exists():
+            return
+        if proc.poll() is not None:
+            break
+        time.sleep(0.025)
+    raise RuntimeError("Failed to initialize private worker namespace or model socket")
+
+def open_workspace(arg):
+    # Open each component without symlink traversal. Never mount the whole home,
+    # credential/config paths, desktop share root, or the entire work repository collection.
+    path = Path(arg)
+    parent = HOME
+    rel = path.relative_to(parent)
+    if not path.is_absolute() or not rel.parts or any(x.startswith(".") and x != ".worktrees" for x in rel.parts):
+        raise ValueError("Choose a scoped devbox work directory")
+    if rel.parts[0] in {"work", "desktop", "Desktop"} and len(rel.parts) < 2:
+        raise ValueError("Choose one specific worktree")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open(parent, flags)
+    try:
+        for element in rel.parts:
+            nxt = os.open(element, flags, dir_fd=fd)
+            os.close(fd)
+            fd = nxt
+        return fd, str(path)
+    except BaseException:
+        os.close(fd)
+        raise
+
+def main():
+    if os.getuid() or len(sys.argv) not in (4, 5):
+        raise ValueError("usage: propria-worker read-only|workspace-write /home/kasm-user/workspace new|UUID")
+    mode, work, thread = sys.argv[1:4]
+    choice = sys.argv[4] if len(sys.argv) == 5 else "ultra"
+    operation = "selftest" if choice == "--selftest" else "worker"
+    model = MODELS["ultra" if operation == "selftest" else choice]
+    if mode not in ("read-only", "workspace-write") or thread != "new" and not UUID.fullmatch(thread):
+        raise ValueError("invalid mode or session UUID")
+    fd, path = open_workspace(work)
+    if fd != 3:
+        os.dup2(fd, 3)
+        os.close(fd)
+    identity = (os.fstat(3).st_dev, os.fstat(3).st_ino)
+    objects = STORE / "objects"
+    index = STORE / "sessions"
+    for part in [STORE, objects, index]:
+        part.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if thread == "new":
+        if operation == "selftest":
+            with tempfile.TemporaryDirectory(prefix="propria-check-", dir="/run") as check:
+                obj = Path(check)
+                (obj / "data").mkdir(mode=0o700)
+                os.chown(obj / "data", 1000, 1000)
+                return run_session(obj, mode, thread, operation, index, model)
+        obj = objects / uuid.uuid4().hex
+        obj.mkdir(mode=0o700)
+        marker = json.dumps([path, *identity])
+        (obj / "workspace").write_text(marker)
+        (obj / "data").mkdir(mode=0o700)
+        os.chown(obj / "data", 1000, 1000)
+    else:
+        name = (index / thread).read_text().strip()
+        if not re.fullmatch(r"[0-9a-f]{32}", name):
+            raise ValueError("invalid stored session")
+        obj = objects / name
+        if json.loads((obj / "workspace").read_text()) != [path, *identity]:
+            raise ValueError("Session belongs to a different workspace")
+    return run_session(obj, mode, thread, operation, index, model)
+
+def run_session(obj, mode, thread, operation, index, model):
+    with (obj / "lock").open("a+") as lock, tempfile.TemporaryDirectory(prefix="propria-worker-",dir="/run") as tmp:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        job = Path(tmp)
+        (job / "fs").mkdir()
+        ready = job / "net"
+        proxy_socket = job / "model.sock"
+        with contextlib.ExitStack() as stack:
+            net = start(["/usr/bin/unshare","--user","--map-root-user","--net","--fork","--kill-child",
+                         "/bin/sh","-ec",'ip link set lo up; touch "$1"; exec sleep 620',"sh",str(ready)],
+                        stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
+            stack.callback(stop,net)
+            wait_for(ready,net)
+            inside = ["/usr/bin/nsenter","-n","-t",str(net.pid),"--"]
+            if operation != "selftest":
+                proxy = start(["/usr/bin/python3","-I",str(BIN / "propria-model-proxy.py"),str(proxy_socket),model],
+                              stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
+                stack.callback(stop,proxy)
+                wait_for(proxy_socket,proxy)
+                forward = start(inside + ["/usr/bin/socat","TCP4-LISTEN:17891,bind=127.0.0.1,reuseaddr,fork",
+                                          "UNIX-CONNECT:"+str(proxy_socket)],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL)
+                stack.callback(stop,forward)
+                for _ in range(80):
+                    if subprocess.run(inside + ["/bin/bash","-c","exec 3<>/dev/tcp/127.0.0.1/17891"],stderr=subprocess.DEVNULL).returncode == 0:
+                        break
+                    time.sleep(0.025)
+                else:
+                    raise RuntimeError("Private model forwarder did not start")
+            child = start(inside + ["/usr/bin/unshare","--mount","--pid","--ipc","--uts","--fork",
+                                    "--kill-child","--propagation","private",str(BIN / "propria-isolate"),
+                                    str(job/"fs"),str(obj/"data"),"ro" if mode=="read-only" else "rw",thread,operation,model],
+                          stdout=subprocess.PIPE,pass_fds=(3,),env={"PATH":"/usr/sbin:/usr/bin:/sbin:/bin","LANG":"C.UTF-8"})
+            stack.callback(stop,child)
+            for line in child.stdout:
+                if operation != "selftest" and thread == "new" and b'"thread.started"' in line:
+                    message = json.loads(line)
+                    tid = message.get("thread_id","")
+                    if message.get("type") == "thread.started" and UUID.fullmatch(tid):
+                        with (index / tid).open("x") as entry:
+                            entry.write(obj.name)
+                sys.stdout.buffer.write(line)
+                sys.stdout.buffer.flush()
+            return child.wait()
+
+def interrupt(signum, frame):
+    raise TimeoutError("Worker was interrupted or reached its 600-second limit")
+
+for sig in (signal.SIGALRM, signal.SIGTERM, signal.SIGHUP):
+    signal.signal(sig, interrupt)
+signal.alarm(600)
+try:
+    sys.exit(main())
+except (OSError,ValueError,KeyError,RuntimeError) as err:
+    print(f"worker: {err}", file=sys.stderr)
+    sys.exit(1)

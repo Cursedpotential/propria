@@ -1,0 +1,69 @@
+#!/bin/bash
+set -euo pipefail
+# Invoked only by propria-worker inside private namespaces.
+root=$1 state=$2 mode=$3 thread=$4 operation=$5 model=$6
+mount -t tmpfs -o mode=0755,nosuid,nodev,size=256M tmpfs "$root"
+mkdir -p "$root"/{usr,etc,dev,proc,tmp,work,home/worker,state}
+chmod 1777 "$root/tmp"
+ln -s usr/bin "$root/bin"
+ln -s usr/sbin "$root/sbin"
+ln -s usr/lib "$root/lib"
+ln -s usr/lib64 "$root/lib64"
+mount --bind /usr "$root/usr"
+mount -o remount,bind,ro,nosuid,nodev "$root/usr"
+mount -t proc -o nosuid,nodev,noexec,hidepid=2 proc "$root/proc"
+for dev in null zero urandom random; do
+    touch "$root/dev/$dev"
+    mount --bind "/dev/$dev" "$root/dev/$dev"
+done
+ln -s /proc/self/fd "$root/dev/fd"
+ln -s /proc/self/fd/0 "$root/dev/stdin"
+ln -s /proc/self/fd/1 "$root/dev/stdout"
+ln -s /proc/self/fd/2 "$root/dev/stderr"
+printf 'root:x:0:0:root:/root:/bin/false\nworker:x:1000:1000:worker:/home/worker:/bin/bash\n' > "$root/etc/passwd"
+printf 'root:x:0:\nworker:x:1000:\n' > "$root/etc/group"
+printf '127.0.0.1 localhost\n' > "$root/etc/hosts"
+printf 'hosts: files\npasswd: files\ngroup: files\n' > "$root/etc/nsswitch.conf"
+ln -s /proc/mounts "$root/etc/mtab"
+# The parent opened the verified workspace directory, pinning its inode.
+mount --bind "/proc/self/fd/3" "$root/work"
+mount -o "remount,bind,$mode,nosuid,nodev" "$root/work"
+exec 3<&-
+mount --bind "$state" "$root/state"
+mount -o remount,bind,rw,nosuid,nodev,noexec "$root/state"
+chown 1000:1000 "$root/home/worker"
+run=(/usr/sbin/chroot "$root" /usr/bin/setpriv --reuid=1000 --regid=1000 --clear-groups
+     --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs
+     /usr/bin/env -i HOME=/home/worker USER=worker LOGNAME=worker PATH=/usr/bin:/bin
+     CODEX_HOME=/state TMPDIR=/tmp LANG=C.UTF-8 SHELL=/bin/bash TERM=dumb)
+if [[ $operation == selftest ]]; then
+    exec "${run[@]}" /bin/bash -eu -c '
+        cd /work
+        echo "uid=$(id -u) net=$(cat /proc/net/route | wc -l) workspace=$(findmnt -no OPTIONS -T /work)"
+        grep -E "Cap(Eff|Bnd)|NoNewPrivs|Seccomp:" /proc/self/status
+        test ! -e /root && test ! -e /home/kasm-user && test ! -e /run/secrets
+        test ! -e /var/run/docker.sock && test ! -e /run/propria-worker
+        if touch /usr/worker.no 2>/dev/null; then exit 4; fi
+        if [ "$1" = ro ]; then
+          if touch /work/worker.denied 2>/dev/null; then exit 4; fi
+        else
+          echo worker-write > /work/worker.ok
+        fi
+        echo isolation-check-passed' -- "$mode"
+fi
+args=(/usr/bin/codex -c 'approval_policy="never"' -c 'sandbox_mode="danger-full-access"'
+      -c 'model_provider="worker"' -c "model=\"$model\""
+      -c 'model_providers.worker.name="Free worker"' -c 'model_providers.worker.base_url="http://127.0.0.1:17891/v1"'
+      -c 'model_providers.worker.wire_api="responses"' -c 'model_providers.worker.request_max_retries=0'
+      -c 'model_providers.worker.stream_max_retries=0' -c 'web_search="disabled"'
+      -c 'features.plugins=false' -c 'features.apps=false' -c 'features.memories=false'
+      -c 'features.multi_agent=false' --cd /work exec --ignore-user-config --json --skip-git-repo-check)
+if [[ $model = openai/gpt-oss-20b ]]; then
+    args+=(-c 'model_reasoning_effort="low"')
+fi
+if [[ $thread = new ]]; then
+    args+=(-)
+else
+    args+=(resume "$thread" -)
+fi
+exec "${run[@]}" "${args[@]}"

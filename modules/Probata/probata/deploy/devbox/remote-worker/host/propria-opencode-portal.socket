@@ -1,0 +1,9 @@
+[Unit]
+Description=OpenCode devbox tailnet portal
+After=tailscaled.service
+[Socket]
+ListenStream=100.91.190.107:4096
+FreeBind=true
+Accept=yes
+[Install]
+WantedBy=sockets.target

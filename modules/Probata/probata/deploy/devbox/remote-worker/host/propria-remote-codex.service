@@ -1,0 +1,23 @@
+[Unit]
+Description=Propria Remote Codex MCP Bridge (Kasm Devbox)
+After=network-online.target tailscaled.service docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+SupplementaryGroups=docker
+WorkingDirectory=/opt/remote-codex-mcp
+ExecStart=/opt/remote-codex-mcp/venv/bin/python /opt/remote-codex-mcp/server.py
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/remote-codex-mcp/state
+PrivateTmp=true
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
