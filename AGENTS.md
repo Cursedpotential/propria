@@ -213,6 +213,7 @@ Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipe
 - Unity Catalog `casevault.index.files` is the catalog; the Superindex `si` is retired.
 - Original and derived file content lives in B2; every process streams without server-disk staging. SurrealDB's own database/index files are the documented server-disk exception, backed up to B2. SurrealFS unifies the post-intake container view; it does not imply running database files on an object-storage mount.
 - Container Studio is the one container implementation; a container's packages move whole; nothing is locked or sealed.
+- **Consolidation starts at container creation (owner, 2026-11-13 14:32):** member packages can move into the new container-vault prefix `propria-containers/<ctr_id>/`, still in B2, to sort and clean storage while the container is assembled. Consolidation and processing are independent; neither waits for the other or for closing.
 - Stage order is context → analysis → evidence, with an owner approval at each step; AI chats are never evidence.
 - Model calls go through the LiteLLM proxy.
 - The Probata Platform API is the one backend.
