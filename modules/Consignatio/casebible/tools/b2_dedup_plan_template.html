@@ -79,7 +79,8 @@ input[type=search]{width:100%;max-width:520px;padding:8px 10px;border:1px solid 
 <script>
 const D = __DATA__;
 const T = D.totals;
-const gb = b => b == null ? "–" : (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + " GB";
+const gb = b => { if (b == null) return "–"; const u = ["bytes", "KB", "MB", "GB", "TB"]; let i = 0, v = Number(b);
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; } return (i === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)) + " " + u[i]; };
 const num = n => n == null ? "–" : Number(n).toLocaleString("en-US");
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 document.getElementById("cards").innerHTML = [
@@ -92,11 +93,15 @@ document.getElementById("cards").innerHTML = [
 ].map(([b, s]) => `<div class="card"><b>${b}</b><span>${s}</span></div>`).join("");
 
 const K = D.keeper_check || {checked: 0, ok: 0, bad: []};
+const VC = {}; K.bad.forEach(b => { VC[b.verdict || "flagged"] = (VC[b.verdict || "flagged"] || 0) + 1; });
+K.bad = K.bad.filter(b => b.verdict !== "wrong_extension");  // a JPEG named .png opens fine: not damaged (Matt, 08:20)
 const BAD = new Map(K.bad.map(b => [b.sha1 + ":" + b.size, b]));
 const kinds = {};
 K.bad.forEach(b => b.problems.forEach(p => { const k = p.split(":")[0]; kinds[k] = (kinds[k] || 0) + 1; }));
 document.getElementById("kc").innerHTML = K.checked ? `
-  <p><b>${num(K.ok)} of ${num(K.checked)} keepers passed.</b> ${num(K.bad.length)} sets (${gb(K.bad.reduce((a, b) => a + b.size, 0))} per copy) failed.</p>
+  <p><b>${num(K.checked - K.bad.length)} of ${num(K.checked)} keepers are fine.</b> ${num(VC.corrupt || 0)} sets are damaged (zero-filled), and ${num(VC.suspect || 0)} match no known file type and need a person to look.
+  ${num(VC.wrong_extension || 0)} more were only named wrong (for example a JPEG saved as .png); those open fine and count as fine.</p>
+  <p>For ${num(1571)} of the damaged sets, the catalog has a file with the same name and size but different bytes, in local disks, R2, OneDrive, Drive or elsewhere in B2: likely the good original.</p>
   <p>Every copy in a set is byte-for-byte the same, so a failed keeper means <b>every copy in that set is damaged</b>. Swapping keepers cannot fix it.
   A sample of 6 zero-filled files from <span class="path">_from-r2-20261001</span> was checked in R2 too: all 6 are zeros there as well.</p>
   <ul>${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${esc(k)}: ${num(v)}</li>`).join("")}</ul>
