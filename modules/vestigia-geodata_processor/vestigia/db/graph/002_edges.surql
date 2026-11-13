@@ -1,5 +1,5 @@
 -- Timeline graph, fresh build: the edges (verbs). NS analysis, DB geo2. Needs 001.
--- Byline: Claude Code · Fable 5.1 · 2026-11-10
+-- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step B: listed_as, grouped_as and trips_to are kept per export, with export and person)
 -- Doc pages (read 2026-11-10):
 --   TYPE RELATION FROM a TO b|c, ENFORCED (endpoints must exist)      statements/define/table#using-enforced-to-ensure-that-related-records-exist
 --   an edge record can be the endpoint of another edge                 statements/relate ("An edge is a record, so it can be the in or out of another edge";
@@ -137,7 +137,9 @@ DEFINE TABLE OVERWRITE listed_as TYPE RELATION FROM location TO place ENFORCED S
     COMMENT 'Google listed this spot as this place (from the visits there that carried the place id)';
 DEFINE FIELD OVERWRITE visits      ON listed_as TYPE int COMMENT 'Visits at the spot that named this place';
 DEFINE FIELD OVERWRITE probability ON listed_as TYPE option<float> COMMENT 'Mean Google place probability over those visits';
-DEFINE INDEX OVERWRITE listed_as_unique ON listed_as FIELDS in, out UNIQUE;
+DEFINE FIELD OVERWRITE export      ON listed_as TYPE record<export> COMMENT 'The export whose visits are counted (step B, 2026-11-13: one row per export, id [export sha, spot key, place id])';
+DEFINE FIELD OVERWRITE person      ON listed_as TYPE option<record<person>> COMMENT 'The person who recorded that export';
+DEFINE INDEX OVERWRITE listed_as_unique ON listed_as FIELDS in, out, export UNIQUE;
 
 -- location ->grouped_as-> semantic_group { visits, first, last }
 DEFINE TABLE OVERWRITE grouped_as TYPE RELATION FROM location TO semantic_group ENFORCED SCHEMAFULL
@@ -145,7 +147,9 @@ DEFINE TABLE OVERWRITE grouped_as TYPE RELATION FROM location TO semantic_group 
 DEFINE FIELD OVERWRITE visits ON grouped_as TYPE int;
 DEFINE FIELD OVERWRITE first  ON grouped_as TYPE datetime;
 DEFINE FIELD OVERWRITE last   ON grouped_as TYPE datetime;
-DEFINE INDEX OVERWRITE grouped_as_unique ON grouped_as FIELDS in, out UNIQUE;
+DEFINE FIELD OVERWRITE export ON grouped_as TYPE record<export> COMMENT 'The export whose visits are counted (step B, 2026-11-13: one row per export, id [export sha, spot key, type])';
+DEFINE FIELD OVERWRITE person ON grouped_as TYPE option<record<person>> COMMENT 'The person who recorded that export';
+DEFINE INDEX OVERWRITE grouped_as_unique ON grouped_as FIELDS in, out, export UNIQUE;
 
 -- visited ->followed_by-> visited { gap_s, distance_m, same_place }   the chain of top-level visits in time order
 DEFINE TABLE OVERWRITE followed_by TYPE RELATION FROM visited TO visited ENFORCED SCHEMAFULL
@@ -163,8 +167,10 @@ DEFINE FIELD OVERWRITE first     ON trips_to TYPE datetime;
 DEFINE FIELD OVERWRITE last      ON trips_to TYPE datetime;
 DEFINE FIELD OVERWRITE mean_s    ON trips_to TYPE option<float>;
 DEFINE FIELD OVERWRITE median_s  ON trips_to TYPE option<float>;
-DEFINE FIELD OVERWRITE mean_m    ON trips_to TYPE option<float> COMMENT 'Mean Google distance of the trips, metres';
-DEFINE INDEX OVERWRITE trips_to_unique ON trips_to FIELDS in, out UNIQUE;
+DEFINE FIELD OVERWRITE mean_m    ON trips_to TYPE option<float> COMMENT 'Mean metres between the two spots over those legs';
+DEFINE FIELD OVERWRITE export    ON trips_to TYPE record<export> COMMENT 'The export whose followed_by legs are counted (step B, 2026-11-13: one row per export, id [export sha, from key, to key])';
+DEFINE FIELD OVERWRITE person    ON trips_to TYPE option<record<person>> COMMENT 'The person who recorded that export';
+DEFINE INDEX OVERWRITE trips_to_unique ON trips_to FIELDS in, out, export UNIQUE;
 
 -- <record> ->flagged-> review_flag
 DEFINE TABLE OVERWRITE flagged TYPE RELATION FROM visited | driving_to | walking_to | cycling_to | travelled_to | track TO review_flag ENFORCED SCHEMAFULL

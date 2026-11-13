@@ -1,5 +1,6 @@
 -- Vestigia geo graph (analysis/geo2): stored GPS steps, one row per consecutive pair of fixes inside one path.
--- Byline: Claude Code · Opus 5.5 · 2026-11-11 (next link added 2026-11-11). Owner 14:18-14:19: haversine for point to point, no API calls, full
+-- Byline: Claude Code · Opus 5.5 · 2026-11-11 (next link added 2026-11-11); Claude Code · Opus · 2026-11-13 (step B: the
+-- range builder and fn::build_step_modes take the export and touch only its steps). Owner 14:18-14:19: haversine for point to point, no API calls, full
 -- resolution. Replaces recomputing steps on every read (whole record hit the 16 MiB array limit, then a 900 s timeout).
 -- Built per path (ORDER BY seq), so no step crosses two paths and no window boundary can drop one.
 -- Looked up: functions/geo (geo::distance is haversine metres), functions/array (array::windows), statements/insert.
@@ -53,18 +54,17 @@ DEFINE FUNCTION OVERWRITE fn::build_track_steps($tr: record<track>) {
     RETURN array::len($raw);
 } COMMENT "Rebuild the stored steps of one path from its fixes in seq order: full-resolution haversine metres, seconds, speed, path median speed, link to the next step; returns the step count";
 
-DEFINE FUNCTION OVERWRITE fn::build_track_steps_range($from: datetime, $to: datetime) {
-    LET $x = fn::export_sha();
+DEFINE FUNCTION OVERWRITE fn::build_track_steps_range($x: string, $from: datetime, $to: datetime) {
     LET $ids = SELECT VALUE id FROM track:[$x, $from]..[$x, $to];
     RETURN { tracks: array::len($ids), steps: math::sum(array::map($ids, |$t: record<track>| fn::build_track_steps($t))) };
-} COMMENT "fn::build_track_steps for every path whose Google window starts in [from, to)";
+} COMMENT "fn::build_track_steps for every path of export x (sha256 text) whose id time falls in [from, to)";
 
 -- Mode: the trip (any of the four trip tables) whose span contains the step; first match kept. Then, for steps no trip
 -- covers, the path's own median speed decides (over 3 m/s: car, else foot). Unknown-mode trips count as car.
-DEFINE FUNCTION OVERWRITE fn::build_step_modes() {
-    UPDATE track_step SET mode = NONE, mode_source = NONE, trip = NONE RETURN NONE;
-    LET $x = fn::export_sha();
-    LET $sel = |$t: string, $m: string| (SELECT id, start, end, $m AS mode FROM type::table($t));
+DEFINE FUNCTION OVERWRITE fn::build_step_modes($x: string) {
+    LET $a = d'1900-01-01T00:00:00Z'; LET $z = d'9999-01-01T00:00:00Z';
+    UPDATE track_step:[$x, $a]..[$x, $z] SET mode = NONE, mode_source = NONE, trip = NONE RETURN NONE;
+    LET $sel = |$t: string, $m: string| (SELECT id, start, end, $m AS mode FROM type::table($t) WHERE record::id(id)[0] = $x);
     LET $trips = array::concat(array::concat($sel('driving_to', 'car'), $sel('walking_to', 'foot')), array::concat($sel('cycling_to', 'bike'), $sel('travelled_to', 'car')));
     FOR $t IN $trips {
         -- id range on the later fix's time (t1), for the same planner reason as in fn::build_track_steps
@@ -72,7 +72,7 @@ DEFINE FUNCTION OVERWRITE fn::build_step_modes() {
         UPDATE track_step:[$x, $a]..=[$x, $b, 2147483647, 2147483647] SET mode = $t.mode, mode_source = 'trip', trip = $t.id
             WHERE t0 >= $t.start AND t0 <= $t.end AND t1 <= $t.end AND trip = NONE RETURN NONE;
     };
-    UPDATE track_step SET mode = IF path_mps > 3 THEN 'car' ELSE 'foot' END, mode_source = 'speed'
+    UPDATE track_step:[$x, $a]..[$x, $z] SET mode = IF path_mps > 3 THEN 'car' ELSE 'foot' END, mode_source = 'speed'
         WHERE trip = NONE AND path_mps != NONE RETURN NONE;
-    RETURN SELECT mode, mode_source, count() AS steps FROM track_step GROUP BY mode, mode_source;
-} COMMENT "Set mode on every stored step: the covering trip's mode, else the path's median speed (over 3 m/s car, else foot)";
+    RETURN SELECT mode, mode_source, count() AS steps FROM track_step:[$x, $a]..[$x, $z] GROUP BY mode, mode_source;
+} COMMENT "Set mode on every stored step of export x (sha256 text): the covering trip's mode (trips of the same export), else the path's median speed (over 3 m/s car, else foot)";
