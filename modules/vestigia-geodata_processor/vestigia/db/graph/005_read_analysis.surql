@@ -1,5 +1,6 @@
 -- Timeline graph, fresh build: the analysis reads (scope query, events, trips, overnights, late nights, monthly, hour grid, cells).
 -- Byline: Claude Code · Fable 5.1 · 2026-11-11; Claude Code · Opus · 2026-11-13
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- Reads now take their scope from fn::scope (023): options export / person / format, never $subject or fn::export_sha().
 -- NS analysis, DB geo2. Needs 001-004 and the builders (derived{}, followed_by, trips_to, location labels).
 -- Ported from the old fn::geo_query, geo_events, geo_trips, geo_trip_legs, geo_overnights, geo_late_night, geo_monthly,
@@ -88,11 +89,8 @@ DEFINE FUNCTION OVERWRITE fn::events_between($from: datetime, $to: datetime, $li
                     derived.at_home AS at_home, derived.home_address AS home_address, derived.home_distance_m AS home_distance_m, derived.home_unknown AS home_unknown,
                     derived.night_event AS night_event, derived.overnight AS overnight, derived.late_night AS late_night, derived.late_start AS late_start
              FROM visited:[$x, $from]..[$x, $to])));
-    -- Trips: one literal record-id range per trip table and export (4.0.1's type::range takes one argument, so the
-    -- old type::range($t, a, b) form failed on every call), then one read of those ids.
-    LET $trip_ids = array::flatten(array::map($xs, |$x: string| array::concat(
-        array::concat((SELECT VALUE id FROM driving_to:[$x, $from]..[$x, $to]), (SELECT VALUE id FROM walking_to:[$x, $from]..[$x, $to])),
-        array::concat((SELECT VALUE id FROM cycling_to:[$x, $from]..[$x, $to]), (SELECT VALUE id FROM travelled_to:[$x, $from]..[$x, $to])))));
+    -- Trips: one record-id range per export over the one trip table (step D), then one read of those ids.
+    LET $trip_ids = array::flatten(array::map($xs, |$x: string| (SELECT VALUE id FROM trip:[$x, $from]..[$x, $to])));
     LET $trips = (SELECT id, string::concat(time::format(fn::local(start), '%Y%m%d_%H%M'), '_A') AS code, 'activity' AS kind, 0 AS level, start, end, start_et, end_et, date AS date_local, time::format(fn::local(start), '%A') AS weekday,
                     duration_s, duration_hm, mode AS type, end_place_name AS place_name, end_address AS address, end_map_link AS map_link, NONE AS google_place, NONE AS google_address, NONE AS google_place_url,
                     (to_point ?? out.point).coordinates[1] AS lat, (to_point ?? out.point).coordinates[0] AS lng, start_place_name AS from_place, start_address AS from_address, distance_m, NONE AS points,
@@ -157,8 +155,8 @@ DEFINE FUNCTION OVERWRITE fn::overnights($away_only: option<bool>, $o: option<ob
 DEFINE FUNCTION OVERWRITE fn::late_nights($o: option<object>) {
     LET $xs = fn::scope($o).exports;
     LET $v = SELECT 'visit' AS kind, start, start_et, end_et, duration_hm AS duration, semantic AS type, address, place_name, google_place_name, map_link, id AS record FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND derived.late_night = true;
-    LET $t = |$tb: string| (SELECT 'activity' AS kind, start, start_et, end_et, duration_hm AS duration, mode AS type, end_address AS address, end_place_name AS place_name, NONE AS google_place_name, end_map_link AS map_link, id AS record FROM type::table($tb) WHERE record::id(id)[0] INSIDE $xs AND derived.late_night = true);
-    RETURN (SELECT * OMIT start FROM array::concat(array::concat($v, $t('driving_to')), array::concat($t('walking_to'), array::concat($t('cycling_to'), $t('travelled_to')))) ORDER BY start);
+    LET $t = SELECT 'activity' AS kind, start, start_et, end_et, duration_hm AS duration, mode AS type, end_address AS address, end_place_name AS place_name, NONE AS google_place_name, end_map_link AS map_link, id AS record FROM trip WHERE record::id(id)[0] INSIDE $xs AND derived.late_night = true;
+    RETURN (SELECT * OMIT start FROM array::concat($v, $t) ORDER BY start);
 } COMMENT 'Visits and trips of the exports in scope ($o: export / person / format) with late-night time (the late_night rule), in time order';
 
 -- fn::monthly moved to 009_review_fixes.surql (reads the stored visits_by_month view, fills empty months)

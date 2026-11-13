@@ -1,5 +1,6 @@
 -- Vestigia geo graph (analysis/geo2): hidden stops — steps, legs and trips that took much longer than they should have.
 -- Byline: Claude Code · Opus 5.5 · 2026-11-11 (spots as "lat, lng" text with address and place, owner 21:49); Claude Code · Opus · 2026-11-13
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- (reads now take their scope from fn::scope: options export / person / format; her speeds and routes are those of the exports in scope). Owner 14:13-14:20: the ratio is the detector (flag durations over 125% /
 -- 150% of expected); haversine for point to point (no API calls), Radar routing for whole trips; full resolution.
 -- Needs 010 (route_estimate) and 011 (track_step, built by fn::build_track_steps_range and fn::build_step_modes).
@@ -71,10 +72,10 @@ DEFINE FUNCTION OVERWRITE fn::slow_legs($o: option<object>) {
 DEFINE FUNCTION OVERWRITE fn::slow_trips($o: option<object>) {
     LET $from = <datetime> ($o.from ?? d'2000-01-01T00:00:00Z'); LET $to = <datetime> ($o.to ?? d'2100-01-01T00:00:00Z');
     LET $ratio = $o.ratio ?? 1.5; LET $xs = fn::scope($o).exports;
-    LET $sel = |$t: string, $mode: string| (SELECT id, start, end, distance_m, start_address, end_address, $mode AS mode,
-                    type::record('route_estimate', [fn::key4(from_point ?? from.point), fn::key4(to_point ?? out.point), $mode, time::hour(fn::local(start))]) AS route
-                FROM type::table($t) WHERE record::id(id)[0] INSIDE $xs AND start >= $from AND start < $to AND (from_point ?? from.point) != NONE AND (to_point ?? out.point) != NONE AND (distance_m ?? 0) >= 200);
-    LET $trips = array::concat(array::concat($sel('driving_to', 'car'), $sel('walking_to', 'foot')), array::concat($sel('cycling_to', 'bike'), $sel('travelled_to', 'car')));
+    LET $t0 = SELECT id, start, end, distance_m, start_address, end_address, fn::mode_class(mode) AS mode, from_point ?? from.point AS a, to_point ?? out.point AS b, fn::mode_rank(mode) AS rank
+              FROM trip WHERE record::id(id)[0] INSIDE $xs AND start >= $from AND start < $to AND (from_point ?? from.point) != NONE AND (to_point ?? out.point) != NONE AND (distance_m ?? 0) >= 200 ORDER BY rank, id;
+    LET $trips = SELECT id, start, end, distance_m, start_address, end_address, mode,
+                        type::record('route_estimate', [fn::key4(a), fn::key4(b), mode, time::hour(fn::local(start))]) AS route FROM $t0;
     LET $timed = SELECT *, duration::millis(end - start) / 1000f AS took_s, route.duration_s AS expected_s, route.distance_m AS route_m FROM $trips;
     LET $rated = SELECT *, took_s / expected_s AS ratio, took_s - expected_s AS excess_s FROM $timed WHERE expected_s > 0;
     LET $flagged = SELECT * FROM $rated WHERE ratio > $ratio ORDER BY excess_s DESC;
@@ -96,11 +97,10 @@ DEFINE FUNCTION OVERWRITE fn::slow_trips($o: option<object>) {
 DEFINE FUNCTION OVERWRITE fn::slow_repeats($o: option<object>) {
     LET $from = <datetime> ($o.from ?? d'2000-01-01T00:00:00Z'); LET $to = <datetime> ($o.to ?? d'2100-01-01T00:00:00Z');
     LET $ratio = $o.ratio ?? 1.5; LET $min_trips = $o.min_trips ?? 5; LET $xs = fn::scope($o).exports;
-    LET $sel = |$t: string, $mode: string| (SELECT id, start, end, distance_m, $mode AS mode,
-                    from.labels.address ?? record::id(from) AS a0, out.labels.address ?? record::id(out) AS a1,
-                    duration::millis(end - start) / 1000f AS took_s
-                FROM type::table($t) WHERE record::id(id)[0] INSIDE $xs AND from != NONE AND out != NONE AND (distance_m ?? 0) >= 200);
-    LET $all = array::concat(array::concat($sel('driving_to', 'car'), $sel('walking_to', 'foot')), array::concat($sel('cycling_to', 'bike'), $sel('travelled_to', 'car')));
+    LET $all = SELECT id, start, end, distance_m, fn::mode_class(mode) AS mode,
+                      from.labels.address ?? record::id(from) AS a0, out.labels.address ?? record::id(out) AS a1,
+                      duration::millis(end - start) / 1000f AS took_s, fn::mode_rank(mode) AS rank
+               FROM trip WHERE record::id(id)[0] INSIDE $xs AND from != NONE AND out != NONE AND (distance_m ?? 0) >= 200 ORDER BY rank, id;
     LET $routes = SELECT mode, a0, a1, count() AS n, math::median(took_s) AS usual_s FROM $all GROUP BY mode, a0, a1;
     LET $rep = SELECT * FROM $routes WHERE n >= $min_trips AND usual_s > 0;
     LET $m = object::from_entries(array::map($rep, |$r: any| [string::concat($r.mode, '|', $r.a0, '|', $r.a1), { n: $r.n, usual_s: $r.usual_s }]));
@@ -138,10 +138,9 @@ DEFINE FUNCTION OVERWRITE fn::slow_trip_points($o: option<object>) {
     LET $sc = fn::scope($o); LET $xs = $sc.exports;
     LET $v = fn::step_speeds(100, $sc);
     LET $cad = (SELECT VALUE math::median(s) FROM track_step WHERE record::id(id)[0] INSIDE $xs AND s > 0 GROUP ALL)[0] ?? 240f;
-    LET $sel = |$t: string, $mode: string| (SELECT id, start, end, $mode AS mode, from_point ?? from.point AS a, to_point ?? out.point AS b,
-                    from.labels.address AS from_address, out.labels.address AS to_address
-                FROM type::table($t) WHERE record::id(id)[0] INSIDE $xs AND start >= $from AND start < $to AND (from_point ?? from.point) != NONE AND (to_point ?? out.point) != NONE);
-    LET $all = array::concat(array::concat($sel('driving_to', 'car'), $sel('walking_to', 'foot')), array::concat($sel('cycling_to', 'bike'), $sel('travelled_to', 'car')));
+    LET $all = SELECT id, start, end, fn::mode_class(mode) AS mode, from_point ?? from.point AS a, to_point ?? out.point AS b,
+                      from.labels.address AS from_address, out.labels.address AS to_address, fn::mode_rank(mode) AS rank
+               FROM trip WHERE record::id(id)[0] INSIDE $xs AND start >= $from AND start < $to AND (from_point ?? from.point) != NONE AND (to_point ?? out.point) != NONE ORDER BY rank, id;
     LET $trips = IF $o.trip != NONE THEN array::filter($all, |$t: any| $t.id = $o.trip) ELSE $all END;
     LET $pairs = array::flatten(array::map($trips, |$t: any| {
         LET $sp = IF $t.mode = 'foot' THEN $v.foot ELSE IF $t.mode = 'bike' THEN $v.bike ELSE $v.car END;

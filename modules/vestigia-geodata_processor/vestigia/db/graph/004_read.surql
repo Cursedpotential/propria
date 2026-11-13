@@ -1,5 +1,6 @@
 -- Timeline graph, fresh build: read functions. NS analysis, DB geo2. Needs 001-003 and the builders run.
 -- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- Reads now take their scope from fn::scope (023): a trailing optional $o with export / person / format, never $subject.
 -- One function per question (design §1), each taking options; nothing stored. Eastern text, miles and h/m are computed
 -- here or by COMPUTED fields, never stored (owner 23:29-23:30).
@@ -47,8 +48,7 @@ DEFINE FUNCTION OVERWRITE fn::summary($o: option<object>) {
              paths: $sum(|$x: string| (SELECT count() AS n FROM track:[$x, $a]..[$x, $z] GROUP ALL)[0].n ?? 0),
              visits_top_level: $sum(|$x: string| (SELECT count() AS n FROM visited:[$x, $a]..[$x, $z] WHERE level = 0 GROUP ALL)[0].n ?? 0),
              visits_nested: $sum(|$x: string| (SELECT count() AS n FROM visited:[$x, $a]..[$x, $z] WHERE level > 0 GROUP ALL)[0].n ?? 0),
-             activities: $sum(|$x: string| ((SELECT count() AS n FROM driving_to:[$x, $a]..[$x, $z] GROUP ALL)[0].n ?? 0) + ((SELECT count() AS n FROM walking_to:[$x, $a]..[$x, $z] GROUP ALL)[0].n ?? 0)
-                       + ((SELECT count() AS n FROM cycling_to:[$x, $a]..[$x, $z] GROUP ALL)[0].n ?? 0) + ((SELECT count() AS n FROM travelled_to:[$x, $a]..[$x, $z] GROUP ALL)[0].n ?? 0)),
+             activities: $sum(|$x: string| (SELECT count() AS n FROM trip:[$x, $a]..[$x, $z] GROUP ALL)[0].n ?? 0),
              visits_with_address: $sum(|$x: string| (SELECT count() AS n FROM visited:[$x, $a]..[$x, $z] WHERE array::len(out->resolved_to[WHERE hit_id != NONE]) > 0 GROUP ALL)[0].n ?? 0),
              visits_with_google_place: $sum(|$x: string| (SELECT count() AS n FROM visited:[$x, $a]..[$x, $z] WHERE place_id != NONE AND type::record('place', place_id).name != NONE GROUP ALL)[0].n ?? 0),
              points_with_address: (SELECT count() AS n FROM resolved_to WHERE hit_id != NONE AND (IF meta::tb(in) = 'track_point' THEN record::id(in)[0] INSIDE $xs ELSE false END) GROUP ALL)[0].n ?? 0,
@@ -82,11 +82,8 @@ DEFINE FUNCTION OVERWRITE fn::visits_between($from: datetime, $to: datetime, $li
 
 DEFINE FUNCTION OVERWRITE fn::trips_between($from: datetime, $to: datetime, $limit: int, $o: option<object>) {
     LET $xs = fn::scope($o).exports;
-    -- One literal record-id range per trip table and export (4.0.1's type::range takes one argument, so the old
-    -- type::range($t, a, b) form failed on every call); the ids are then read once with the shared projection.
-    LET $ids = array::flatten(array::map($xs, |$x: string| array::concat(
-        array::concat((SELECT VALUE id FROM driving_to:[$x, $from]..[$x, $to]), (SELECT VALUE id FROM walking_to:[$x, $from]..[$x, $to])),
-        array::concat((SELECT VALUE id FROM cycling_to:[$x, $from]..[$x, $to]), (SELECT VALUE id FROM travelled_to:[$x, $from]..[$x, $to])))));
+    -- One record-id range per export over the one trip table (step D); the ids are then read once with the shared projection.
+    LET $ids = array::flatten(array::map($xs, |$x: string| (SELECT VALUE id FROM trip:[$x, $from]..[$x, $to])));
     LET $all = SELECT id, start_et, end_et, duration_hm, mode AS type, IF mode = 'TIMELINE_MEMORY' THEN 'timelineMemory' ELSE 'activity' END AS raw_type,
                       distance_mi, (from_point ?? from.point).coordinates AS start, (to_point ?? out.point).coordinates AS end,
                       start_address, start_place_name, start_map_link, end_address, end_place_name, end_map_link,
@@ -95,7 +92,7 @@ DEFINE FUNCTION OVERWRITE fn::trips_between($from: datetime, $to: datetime, $lim
     LET $sorted = array::slice((SELECT * FROM $all ORDER BY s), 0, $limit);
     RETURN { rows: (SELECT * OMIT s FROM $sorted),
              total_in_window: array::len($all), truncated: array::len($all) > array::len($sorted), limit: $limit, from: $from, to: $to };
-} COMMENT 'Trips (all four modes) of the exports in scope ($o: export / person / format) starting in [from, to), in time order: mode, both ends with labels, distance, night flags';
+} COMMENT 'Trips (every mode) of the exports in scope ($o: export / person / format) starting in [from, to), in time order: mode, both ends with labels, distance, night flags';
 
 DEFINE FUNCTION OVERWRITE fn::tracks_between($from: datetime, $to: datetime, $limit: int, $o: option<object>) {
     LET $xs = fn::scope($o).exports;

@@ -2,6 +2,7 @@
 -- Each is one read-only function over a date window; a report section is "this function, shown this way". None changes a
 -- record. Every threshold is an option with its default stated in the COMMENT, and is echoed in the result.
 -- Byline: Claude Code · Fable 5.2 · 2026-11-12; Claude Code · Opus · 2026-11-13: reads now take their scope from fn::scope
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- (export / person / format in the options; every export when none), never $subject. Owner 2026-11-12 16:11: "Start this" (behaviour measures, silence analysis,
 -- place dossier, proximity, period comparison, data quality, court).
 -- Design and sources: docs/design/2026-11-11-reports-and-analysis.md (C2 silences, C3 behaviour measures, D data quality).
@@ -86,7 +87,7 @@ DEFINE FUNCTION OVERWRITE fn::daily_measures($o: option<object>) {
                     array::group(IF at_night THEN [[vid, p]] ELSE [] END) AS night_pts
              FROM $v GROUP BY day;
     LET $t = SELECT date AS day, count() AS trips, math::sum(distance_m ?? 0) AS trip_m, math::sum(duration_s) AS trip_s
-             FROM driving_to, walking_to, cycling_to, travelled_to WHERE record::id(id)[0] INSIDE $xs AND start >= $w.f AND start < $w.t GROUP BY day;
+             FROM trip WHERE record::id(id)[0] INSIDE $xs AND start >= $w.f AND start < $w.t GROUP BY day;
     LET $rows = SELECT day, weekday, visits, places, math::fixed(at_places_s / 3600f, 1) AS hours_at_places, math::fixed(home_s / 3600f, 1) AS hours_at_home,
                        (SELECT VALUE trips FROM $t WHERE day = $parent.day)[0] ?? 0 AS trips,
                        math::fixed(((SELECT VALUE trip_m FROM $t WHERE day = $parent.day)[0] ?? 0) / 1609.344f, 1) AS trip_miles,
@@ -156,7 +157,7 @@ DEFINE FUNCTION OVERWRITE fn::source_confidence($o: option<object>) {
              FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND start >= $w.f AND start < $w.t;
     LET $t = SELECT <string> mode AS mode, probability,
                     fn::band(probability) AS band
-             FROM driving_to, walking_to, cycling_to, travelled_to WHERE record::id(id)[0] INSIDE $xs AND start >= $w.f AND start < $w.t;
+             FROM trip WHERE record::id(id)[0] INSIDE $xs AND start >= $w.f AND start < $w.t;
     RETURN { low: $low, visits: array::len($v), trips: array::len($t),
              visit_probability: (SELECT visit_band AS band, count() AS visits FROM $v GROUP BY band ORDER BY band),
              place_probability: (SELECT place_band AS band, count() AS visits FROM $v GROUP BY band ORDER BY band),

@@ -1,5 +1,6 @@
 -- Vestigia geo graph (analysis/geo2): stored GPS steps, one row per consecutive pair of fixes inside one path.
 -- Byline: Claude Code · Opus 5.5 · 2026-11-11 (next link added 2026-11-11); Claude Code · Opus · 2026-11-13 (step B: the
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- range builder and fn::build_step_modes take the export and touch only its steps). Owner 14:18-14:19: haversine for point to point, no API calls, full
 -- resolution. Replaces recomputing steps on every read (whole record hit the 16 MiB array limit, then a 900 s timeout).
 -- Built per path (ORDER BY seq), so no step crosses two paths and no window boundary can drop one.
@@ -20,7 +21,7 @@ DEFINE FIELD OVERWRITE mps         ON track_step TYPE option<float> COMMENT "m /
 DEFINE FIELD OVERWRITE path_mps    ON track_step TYPE option<float> COMMENT "Median speed of this path's steps of 100 m or more (all its steps if none), used for the mode when no trip covers the step";
 DEFINE FIELD OVERWRITE mode        ON track_step TYPE option<string> COMMENT "car | foot | bike";
 DEFINE FIELD OVERWRITE mode_source ON track_step TYPE option<string> COMMENT "trip: the covering trip's mode; speed: path_mps over 3 m/s is car, else foot";
-DEFINE FIELD OVERWRITE trip        ON track_step TYPE option<record<driving_to | walking_to | cycling_to | travelled_to>> COMMENT "The trip whose start-end span contains the step";
+DEFINE FIELD OVERWRITE trip        ON track_step TYPE option<record<trip>> COMMENT "The trip whose start-end span contains the step";
 DEFINE FIELD OVERWRITE next        ON track_step TYPE option<record<track_step>> COMMENT "The next step of the same path (the step leaving this one's later fix), in seq order; NONE on a path's last step. Set by fn::build_track_steps";
 DEFINE FIELD OVERWRITE t0_et       ON track_step COMPUTED fn::et(t0);
 DEFINE FIELD OVERWRITE t1_et       ON track_step COMPUTED fn::et(t1);
@@ -60,13 +61,13 @@ DEFINE FUNCTION OVERWRITE fn::build_track_steps_range($x: string, $from: datetim
     RETURN { tracks: array::len($ids), steps: math::sum(array::map($ids, |$t: record<track>| fn::build_track_steps($t))) };
 } COMMENT "fn::build_track_steps for every path of export x (sha256 text) whose first fix (the time in its id) falls in [from, to)";
 
--- Mode: the trip (any of the four trip tables) whose span contains the step; first match kept. Then, for steps no trip
--- covers, the path's own median speed decides (over 3 m/s: car, else foot). Unknown-mode trips count as car.
+-- Mode: the trip whose span contains the step; first match kept, trips taken in the order the four trip tables were
+-- read before step D (car, foot, bike, other; then by id), so a step two trips cover keeps the trip it had. Then, for steps
+-- no trip covers, the path's own median speed decides (over 3 m/s: car, else foot). fn::mode_class: unknown modes are car.
 DEFINE FUNCTION OVERWRITE fn::build_step_modes($x: string) {
     LET $a = d'1900-01-01T00:00:00Z'; LET $z = d'9999-01-01T00:00:00Z';
     UPDATE track_step:[$x, $a]..[$x, $z] SET mode = NONE, mode_source = NONE, trip = NONE RETURN NONE;
-    LET $sel = |$t: string, $m: string| (SELECT id, start, end, $m AS mode FROM type::table($t) WHERE record::id(id)[0] = $x);
-    LET $trips = array::concat(array::concat($sel('driving_to', 'car'), $sel('walking_to', 'foot')), array::concat($sel('cycling_to', 'bike'), $sel('travelled_to', 'car')));
+    LET $trips = SELECT id, start, end, fn::mode_class(mode) AS mode, fn::mode_rank(mode) AS rank FROM trip:[$x, $a]..[$x, $z] ORDER BY rank, id;
     FOR $t IN $trips {
         -- id range on the later fix's time (t1), for the same planner reason as in fn::build_track_steps
         LET $a = $t.start; LET $b = $t.end;

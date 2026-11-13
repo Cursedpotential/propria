@@ -1,5 +1,6 @@
 -- Vestigia geo graph (analysis/geo2): the owner's flagged records as one read, for the Workbench Geo Data "Review · Flagged" list.
 -- Byline: Claude Code · Opus 5.5 · 2026-11-12; Claude Code · Opus · 2026-11-13 (reads now take their scope from fn::scope:
+-- Claude Code · Opus · 2026-11-13 (step D): trips are read from the one trip relation (fn::mode_class for car, foot, bike).
 -- fn::owner_flags takes an optional $o with export / person / format). Read-only. Needs 001-003 (review_flag, rule, fn::et/fn::hm/fn::key4/fn::local),
 -- 010 (route_estimate, the Radar routed time) and 013 (the rule:owner_flag flags). Served by GET /api/geo/flags.
 -- The Radar estimate is looked up, never called: the same route_estimate key fn::slow_trips uses (start spot, end spot, mode,
@@ -7,12 +8,11 @@
 
 DEFINE FUNCTION OVERWRITE fn::owner_flags($o: option<object>) {
     LET $recs = array::map(fn::scope($o).exports, |$x: string| type::record('export', $x));
-    LET $mode = |$t: string| IF $t = 'walking_to' THEN 'foot' ELSE IF $t = 'cycling_to' THEN 'bike' ELSE 'car' END;
-    LET $f = SELECT id, about, detail, note, reviewed, raised_at, meta::tb(about) AS tb, about.start AS start,
+    LET $f = SELECT id, about, detail, note, reviewed, raised_at, meta::tb(about) AS tb, fn::mode_class(about.mode) AS mode, about.start AS start,
                     (about.from_point ?? about.from.point) AS a, (about.to_point ?? about.out.point) AS b
              FROM review_flag WHERE rule = rule:owner_flag AND (about.export = NONE OR about.export INSIDE $recs);
     LET $g = SELECT *, IF a != NONE AND b != NONE AND start != NONE
-                    THEN type::record('route_estimate', [fn::key4(a), fn::key4(b), $mode(tb), time::hour(fn::local(start))]) END AS route
+                    THEN type::record('route_estimate', [fn::key4(a), fn::key4(b), mode, time::hour(fn::local(start))]) END AS route
              FROM $f;
     RETURN SELECT id, about AS trip, tb AS kind, about.start_et AS start_et, about.end_et AS end_et,
                   about.duration_hm AS duration_hm, about.duration_s AS duration_s, about.distance_mi AS miles,
