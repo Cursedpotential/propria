@@ -250,3 +250,53 @@ def test_removed_package_readopts_frozen_sources_after_rescan(membership):
     target = create(membership, "readopt-target")
     accept(membership, target, "p1")
     assert membership.page(target["container_id"])["entries"] == prior
+
+
+def test_one_request_adopts_a_whole_zip_package_and_removes_its_per_conversation_packages(membership, tmp_path):
+    """Owner rule 2026-11-13: a ChatGPT ZIP is one package. One accept-packages request (the shape an agent proposes
+    for Matt) adopts the new ZIP package and removes the four per-conversation packages an older detector gave.
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-13
+    """
+    import json
+    import zipfile
+
+    from propria_containerkit.detectors.ai_chat import AiChatDetector
+    from propria_containerkit.reader import SourceReader
+    from propria_containerkit.storage import LocalStorage
+
+    root = tmp_path / "vault"
+    root.mkdir()
+    conversations = [{"title": f"C{i}", "create_time": 1.0, "mapping": {"n": {"id": "n"}}} for i in range(4)]
+    with zipfile.ZipFile(root / "export.zip", "w") as z:
+        z.writestr("conversations.json", json.dumps(conversations))
+        z.writestr("user.json", "{}")
+    reader = SourceReader(LocalStorage(root))
+    container = Container("discovered", "ai_chat", None, "Export", "candidate", members=["export.zip"])
+    detector = AiChatDetector()
+    (whole,), issues = detector.detect(container, reader)
+    assert not issues and len(whole.members) == 5
+    source = whole.members[0].uri
+    old = [detector._package(container, reader, "export.zip", fmt="chatgpt_native_zip", platform="chatgpt",
+                             basis="content", why="x", title=f"C{i}",
+                             pointer=f"zip:/conversations.json#json:/[{i}]", representation="json_record")
+           for i in range(4)]
+    membership.ws.save_report(DiscoveryReport(
+        containers=[container], packages=old + [whole],
+        inventory=[InventoryRow(source, "export.zip", (root / "export.zip").stat().st_size, version_id="v1")]))
+    target = accept(membership, create(membership), *[p.id for p in old])
+    cid = target["container_id"]
+    assert len(membership.page(cid)["entries"]) == 4
+    result = membership.edit(cid, {
+        "request_key": "replace", "expected_membership_revision": 2,
+        "packages": [{"proposal_id": whole.id,
+                      "proposal_revision": fingerprint(membership.ws.get_package(whole.id)["payload"])}],
+        "edits": [{"operation": "remove_package", "package_id": p.id} for p in old]}, actor="owner", accept=True)
+    assert result["membership_revision"] == 3 and result["counts"]["packages"] == 1
+    entries = membership.page(cid)["entries"]
+    assert {e["package_id"] for e in entries} == {whole.id}
+    assert len(entries) == 5 and all(e["decision"] == "include" for e in entries)
+    pointers = sorted((e["source"].get("internal_locator") or {}).get("value") or "" for e in entries)
+    assert pointers == [""] + [f"zip:/conversations.json#json:/[{i}]" for i in range(4)]
+    assert all(not membership.ws.get_package(p.id).get("owner_container_id") for p in old)
+    assert membership.ws.get_package(whole.id)["owner_container_id"] == cid

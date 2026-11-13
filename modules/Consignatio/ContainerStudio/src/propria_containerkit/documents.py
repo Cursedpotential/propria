@@ -1,6 +1,7 @@
 """Map Container Studio rows to the container/package documents and back, and name their tags.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created and adopted only; candidate shapes 22:56)_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created and adopted only; candidate shapes 22:56); shared export
+> summary, 2026-11-13_
 
 Owner rulings (2026-11-11): containers are documents in one SurrealDB store, each container a top-level
 document; packages are their own records linked to the container and read back nested through it (shape C,
@@ -178,8 +179,9 @@ def package_summary(item: dict) -> dict:
     Output: ``{package_id, container_id, owner_container_id, candidate_container_id, kind, group_key,
     representation, confidence, selection, title, platform, format, context_only, record_pointer, source_uri,
     members_total, tags, adopted, processable, processing}``; ``container_id`` is Matt's created container. The record
-    pointer and URI are the first member's: for an AI conversation, the conversation's record range inside its export
-    (``json:/[i]``, ``zip:/<member>#json:/[i]``, ``lines:a-b``) and the export it points into.
+    pointer and URI are the first member's: for a shared AI-chat export (one package, owner 2026-11-13) the pointer is
+    null and the URI is the export; for an older one-conversation package, its record range (``json:/[i]``,
+    ``zip:/<member>#json:/[i]``, ``lines:a-b``) and the export it points into.
     """
     identity = item.get("identity") or {}
     first = (item.get("first_members") or [{}])[0] or {}

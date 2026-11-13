@@ -1,6 +1,7 @@
 """Request/response models for the container and package document routes (OpenAPI, GUI and agent tools).
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidate models 22:56); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidate models 22:56); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12; shared
+> export = one package, 2026-11-13_
 
 These models describe the routes that read containers and packages as documents: the kit's own routes under
 ``/api/studio/api/documents/...`` (behind the Workbench sign-in) and the Platform API's tailnet-open mirrors under
@@ -39,15 +40,17 @@ class PackageSummary(BaseModel):
     candidate_container_id: str | None = Field(None, description="The candidate container it was found in, if any.")
     kind: str | None = Field(None, description="Package kind, e.g. ai_conversation, human_conversation.")
     group_key: str | None = None
-    representation: str | None = Field(None, description="json_record for a conversation inside a shared export.")
+    representation: str | None = Field(None, description="json_records for a shared export (one member per "
+                                          "conversation); json_record for an older one-conversation package.")
     confidence: str | None = None
     selection: str | None = Field(None, description="Triage selection: pending, keep, exclude, review, priority.")
-    title: str | None = Field(None, description="Conversation title from the export, when it has one.")
+    title: str | None = Field(None, description="Conversation title, or the export file name for a shared export.")
     platform: str | None = Field(None, description="AI platform: chatgpt, claude, gemini, perplexity, ...")
     format: str | None = Field(None, description="Detected source format, e.g. chatgpt_native_json.")
     context_only: bool = Field(False, description="True for AI-chat packages: context, never evidence.")
     record_pointer: str | None = Field(None, description="Record range inside the export: json:/[i], "
-                                       "zip:/<member>#json:/[i] or lines:a-b; null for a whole-file package.")
+                                       "zip:/<member>#json:/[i] or lines:a-b; null for a whole-file package, including "
+                                       "a shared export (its members carry the pointers).")
     source_uri: str | None = Field(None, description="The export file the record range points into.")
     members_total: int = Field(0, description="Number of member files/records in the package.")
     tags: list[str] = Field(default_factory=list, description="Tag slugs (graph tag nodes), e.g. ai-chat.")
