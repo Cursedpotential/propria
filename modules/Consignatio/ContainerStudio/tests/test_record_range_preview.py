@@ -46,3 +46,23 @@ def test_record_entry_previews_only_that_record(export):
     assert json.loads(whole["text"])[2]["title"] == "Conversation 2"
     with pytest.raises(KeyError):
         preview_text(unit, "chats/export.zip", "conversations.json#json:/[7]", 1, roots, {})
+
+
+def test_rows_found_under_a_retired_mount_open_through_its_alias(export, monkeypatch, tmp_path):
+    """A saved file:///mnt/b2-vault-v1/... row opens from the folder that now holds the same files (2026-11-13).
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-13
+    """
+    from propria_containerkit.preview import locate
+    _unit, roots = export
+    root = roots["vault-v1"]
+    monkeypatch.setenv("CS_MOUNT_ALIASES_JSON", '{"/mnt/b2-vault-v1": "%s"}' % root.as_posix())
+    unit = {"payload": {"members": [{"uri": "file:///mnt/b2-vault-v1/chats/export.zip", "path": "chats/export.zip",
+                                     "role": "ai_chat_transcript",
+                                     "record_pointer": "zip:/conversations.json#json:/[2]"}]}}
+    assert locate("file:///mnt/b2-vault-v1/chats/export.zip", roots, {}) == (root / "chats" / "export.zip").resolve()
+    page = preview_text(unit, "chats/export.zip", "conversations.json#json:/[2]", 1, roots, {})
+    assert json.loads(page["text"])["title"] == "Conversation 2"
+    monkeypatch.delenv("CS_MOUNT_ALIASES_JSON")
+    with pytest.raises(PermissionError):
+        locate("file:///mnt/b2-vault-v1/chats/export.zip", roots, {})
