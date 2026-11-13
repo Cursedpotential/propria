@@ -6,6 +6,8 @@ directory and streamed one entry at a time; the archive is never extracted.
 
 > _Byline: record-range entries (``conversations.json#json:/[3]``) previewed as that record, and
 > ``list_archives`` on the tree so a record-range package shows its whole ZIP: Claude Code · Opus 5.5 · 2026-11-12_
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-13 (conversation titles on record entries)_
 """
 from __future__ import annotations
 
@@ -129,8 +131,9 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
     when a file is previewed. Read-only: stats, ZIP central directories and TAR headers only.
 
     A record range inside a ZIP (``zip:/conversations.json#json:/[3]``) is listed as a ``text`` entry that /preview
-    opens as that one record. With ``list_archives`` the archive it sits in is also listed with every entry, so a
-    reviewer sees the whole ZIP (Matt's adoption review, 2026-11-12); without it, the tree is the package's own members.
+    opens as that one record, with the conversation's ``title`` when the detector recorded one. A ChatGPT export ZIP
+    is one package with one such entry per conversation (owner, 2026-11-13). With ``list_archives`` the archive it
+    sits in is also listed with every entry, so a reviewer sees the whole ZIP (Matt's adoption review, 2026-11-12); without it, the tree is the package's own members.
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -147,9 +150,12 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
             entry = pointer[len("zip:/"):]
             if (member, entry) not in seen:
                 seen.add((member, entry))
-                entries.append({"path": record_path(member, entry), "member": member, "entry": entry,
-                                "kind": "text" if record_entry(entry) else kind_of(entry),
-                                "size": meta.get("size"), "version": None})
+                row = {"path": record_path(member, entry), "member": member, "entry": entry,
+                       "kind": "text" if record_entry(entry) else kind_of(entry),
+                       "size": meta.get("size"), "version": None}
+                if record_entry(entry) and meta.get("title"):
+                    row["title"] = meta["title"]  # the conversation's own title (2026-11-13)
+                entries.append(row)
             if not (list_archives and record_entry(entry)):
                 continue
         if (member, "") in seen:

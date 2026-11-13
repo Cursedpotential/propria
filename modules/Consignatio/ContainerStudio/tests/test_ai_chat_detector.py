@@ -1,4 +1,7 @@
-"""AiChatDetector called directly on hand-built containers; one fixture per format family."""
+"""AiChatDetector called directly on hand-built containers; one fixture per format family.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04; one package per shared export 2026-11-13_
+"""
 from __future__ import annotations
 import json
 import zipfile
@@ -41,21 +44,74 @@ CLAUDE_EXPORT = [
 ]
 
 
-def test_chatgpt_conversations_json_is_one_file_with_record_packages(tmp_path):
+def test_chatgpt_conversations_json_is_one_package_with_conversation_entries(tmp_path):
+    """Owner rule 2026-11-13: one shared export is one package; its conversations are entries, not packages."""
     key = _write(tmp_path, 'export/conversations.json', json.dumps(CHATGPT_EXPORT))
     container, packages, issues = _run(tmp_path, [key])
-    assert [p.members[0].record_pointer for p in packages] == ['json:/[0]', 'json:/[1]']
-    assert all(p.kind == 'ai_conversation' and p.identity['context_only'] is True for p in packages)
-    assert all(len(p.members) == 1 and p.members[0].path == key for p in packages)
-    assert [p.identity['title'] for p in packages] == ['House question', 'Court date']
-    assert {p.identity['platform'] for p in packages} == {'chatgpt'}
-    assert packages[0].identity['format'] == 'chatgpt_native_json'
-    assert packages[0].identity['native_conversation_id'] == 'c-1'
+    assert len(packages) == 1
+    p = packages[0]
+    assert p.kind == 'ai_conversation' and p.identity['context_only'] is True
+    assert p.identity['evidence_eligible'] is False and p.identity['shared_export'] is True
+    assert [(m.role, m.record_pointer) for m in p.members] == [
+        ('ai_chat_export', None), ('ai_chat_transcript', 'json:/[0]'), ('ai_chat_transcript', 'json:/[1]')]
+    assert all(m.path == key for m in p.members)
+    assert [m.metadata['title'] for m in p.members[1:]] == ['House question', 'Court date']
+    assert p.members[1].metadata['native_conversation_id'] == 'c-1'
+    assert p.identity['platform'] == 'chatgpt' and p.identity['format'] == 'chatgpt_native_json'
+    assert p.identity['conversation_count'] == 2 and p.stats['conversation_count'] == 2
     assert container.metadata['home'] == 'containers/ai-chats/chatgpt/'
     assert not issues
 
 
-def test_claude_export_inside_zip_uses_member_record_pointers(tmp_path):
+def test_chatgpt_export_zip_is_one_package_with_n_conversation_entries(tmp_path):
+    """A ChatGPT export ZIP (conversations.json, chat.html, user.json, images) is ONE package (owner, 2026-11-13)."""
+    conversations = [{'title': f'Conversation {i}', 'create_time': 1700000000.0 + i, 'conversation_id': f'c-{i}',
+                      'mapping': {'a': {'message': {'author': {'role': 'user'}}}}} for i in range(4)]
+    with zipfile.ZipFile(tmp_path / 'export_2025-12-20_hash.zip', 'w') as z:
+        z.writestr('conversations.json', json.dumps(conversations))
+        z.writestr('chat.html', '<html>jsonData "mapping"</html>')
+        z.writestr('user.json', '{}')
+        z.writestr('file-abc.png', b'PNG')
+    container, packages, issues = _run(tmp_path, ['export_2025-12-20_hash.zip'])
+    assert not issues and len(packages) == 1
+    p = packages[0]
+    assert p.group_key == 'export_2025-12-20_hash.zip' and p.representation == 'json_records'
+    assert p.identity['format'] == 'chatgpt_native_zip' and p.identity['platform'] == 'chatgpt'
+    assert p.identity['context_only'] is True and p.identity['conversation_count'] == 4
+    assert p.identity['export_members'] == ['conversations.json']
+    assert p.members[0].role == 'ai_chat_export' and p.members[0].record_pointer is None
+    assert [m.record_pointer for m in p.members[1:]] == [f'zip:/conversations.json#json:/[{i}]' for i in range(4)]
+    assert [m.metadata['title'] for m in p.members[1:]] == [f'Conversation {i}' for i in range(4)]
+    again = _run(tmp_path, ['export_2025-12-20_hash.zip'])[1]
+    assert [x.id for x in again] == [p.id]  # stable ID across rescans
+
+
+def test_chatgpt_zip_package_tree_lists_and_previews_each_conversation(tmp_path):
+    """The adoption page's /tree lists every conversation of the one ZIP package and /preview opens each one."""
+    from propria_containerkit.preview import preview_text, unit_tree
+    conversations = [{'title': f'Conversation {i}', 'create_time': 1700000000.0, 'mapping': {'n': {'id': 'n'}}}
+                     for i in range(4)]
+    root = tmp_path / 'vault'
+    (root / 'chats').mkdir(parents=True)
+    with zipfile.ZipFile(root / 'chats' / 'export.zip', 'w') as z:
+        z.writestr('conversations.json', json.dumps(conversations))
+        z.writestr('user.json', '{}')
+    _, packages, _ = _run(root, ['chats/export.zip'])
+    unit = {'payload': packages[0].as_dict()}
+    roots = {'vault-v1': root}
+    tree = unit_tree(unit, roots, {})['entries']
+    records = [e for e in tree if '#json:/' in e['entry']]
+    assert [e['entry'] for e in records] == [f'conversations.json#json:/[{i}]' for i in range(4)]
+    assert [e['title'] for e in records] == [f'Conversation {i}' for i in range(4)]
+    assert any(e['entry'] == '' and e['kind'] == 'archive' for e in tree)
+    for i in range(4):
+        page = preview_text(unit, 'chats/export.zip', f'conversations.json#json:/[{i}]', 1, roots, {})
+        assert json.loads(page['text'])['title'] == f'Conversation {i}'
+    whole = unit_tree(unit, roots, {}, list_archives=True)['entries']
+    assert {'conversations.json', 'user.json'} <= {e['entry'] for e in whole}
+
+
+def test_claude_export_inside_zip_is_one_package(tmp_path):
     zpath = tmp_path / 'conversations.zip'
     with zipfile.ZipFile(zpath, 'w') as z:
         z.writestr('conversations.json', json.dumps(CLAUDE_EXPORT))
@@ -63,9 +119,9 @@ def test_claude_export_inside_zip_uses_member_record_pointers(tmp_path):
     container, packages, issues = _run(tmp_path, ['conversations.zip'])
     assert len(packages) == 1
     p = packages[0]
-    assert p.members[0].record_pointer == 'zip:/conversations.json#json:/[0]'
+    assert [m.record_pointer for m in p.members] == [None, 'zip:/conversations.json#json:/[0]']
     assert p.identity['platform'] == 'claude' and p.identity['format'] == 'claude_conversations_zip'
-    assert p.identity['title'] == 'Timeline help' and p.stats['message_count'] == 2
+    assert p.members[1].metadata['title'] == 'Timeline help' and p.members[1].metadata['message_count'] == 2
     assert container.metadata['home'] == 'containers/ai-chats/claude/'
 
 
@@ -81,8 +137,10 @@ def test_perplexity_gdpr_records(tmp_path):
     body = {'conversations': [{'uuid': 'p1', 'title': 'Q1', 'answers': [{}, {}]}, {'uuid': 'p2', 'answers': []}]}
     key = _write(tmp_path, 'pplx.json', json.dumps(body))
     _, packages, _ = _run(tmp_path, [key])
-    assert [p.members[0].record_pointer for p in packages] == ['json:/conversations/[0]', 'json:/conversations/[1]']
-    assert packages[0].identity['platform'] == 'perplexity' and packages[0].stats['answer_count'] == 2
+    assert len(packages) == 1  # one GDPR file is one package (owner, 2026-11-13)
+    p = packages[0]
+    assert [m.record_pointer for m in p.members[1:]] == ['json:/conversations/[0]', 'json:/conversations/[1]']
+    assert p.identity['platform'] == 'perplexity' and p.members[1].metadata['answer_count'] == 2
 
 
 def test_large_export_is_not_enumerated_and_reads_only_head(tmp_path):

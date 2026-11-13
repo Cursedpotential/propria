@@ -1,4 +1,7 @@
-"""Manual AI export contracts using real files and HTTP validation, without a second DB."""
+"""Manual AI export contracts using real files and HTTP validation, without a second DB.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-13 (one package per selected export)_
+"""
 from __future__ import annotations
 
 import hashlib
@@ -64,7 +67,7 @@ def test_selected_json_keeps_zip_and_companions_without_duplicate_packages(tmp_p
     before = {path.name: path.read_bytes() for path in folder.iterdir()}
     report, stats = detect(folder, rows)
     container = report.containers[0]
-    assert len(report.packages) == 2
+    assert len(report.packages) == 1  # one selected export is one package (owner, 2026-11-13)
     assert container.members == sorted(before)
     assert container.archives == ["conversations.zip"]
     assert report.inventory == rows
@@ -73,15 +76,16 @@ def test_selected_json_keeps_zip_and_companions_without_duplicate_packages(tmp_p
     assert {member.path for package in report.packages for member in package.members} == {
         "conversations.json"
     }
-    assert [package.members[0].record_pointer for package in report.packages] == [
-        "json:/[0]", "json:/[1]"
+    assert [member.record_pointer for member in report.packages[0].members] == [
+        None, "json:/[0]", "json:/[1]"
     ]
     for package in report.packages:
         assert package.kind == "ai_conversation"
         assert package.selection == "pending"
         assert package.identity["context_only"] is True
         assert package.identity["evidence_eligible"] is False
-        assert package.members[0].metadata["version_id"] == "version-conversations.json"
+        assert package.identity["conversation_count"] == 2
+        assert {m.metadata["version_id"] for m in package.members} == {"version-conversations.json"}
     assert {path.name: path.read_bytes() for path in folder.iterdir()} == before
     again, _ = detect(folder, rows)
     assert [p.id for p in again.packages] == [p.id for p in report.packages]
@@ -147,7 +151,7 @@ def test_corrupt_json_fails_closed(tmp_path):
 def test_missing_optional_hash_does_not_block_context(tmp_path):
     folder, rows = export_folder(tmp_path)
     report, _ = detect(folder, [replace(row, metadata={}) for row in rows])
-    assert len(report.packages) == 2
+    assert len(report.packages) == 1 and report.packages[0].identity["conversation_count"] == 2
 
 
 def test_http_selection_validation_does_not_open_a_workspace(tmp_path, monkeypatch):

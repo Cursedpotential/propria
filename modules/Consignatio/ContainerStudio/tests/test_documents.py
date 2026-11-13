@@ -1,6 +1,7 @@
 """Row <-> document mapping, candidate shapes and tag naming (documents.py). Pure functions.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidates never written, 22:56)_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidates never written, 22:56); export
+> member first, 2026-11-13_
 """
 
 from __future__ import annotations
@@ -81,7 +82,8 @@ def test_adopted_package_round_trip_links_matts_container_and_keeps_where_it_was
         and doc["candidate_container_id"] == "ctr_x"
     )
     assert doc["stage"] == "created" and "members" not in doc["payload"]
-    assert doc["members"][0]["record_pointer"] == "json:/[0]"
+    # One shared export is one package: the export file, then one member per conversation (owner, 2026-11-13).
+    assert [m["record_pointer"] for m in doc["members"]] == [None, "json:/[0]"]
     back = docs.row_from_package(as_doc(doc, "package", package.id))
     assert back["container_id"] == "ctr_x" and back["owner_container_id"] == "ctr_w"
     assert {

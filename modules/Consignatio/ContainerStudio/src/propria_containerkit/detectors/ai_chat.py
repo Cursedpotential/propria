@@ -1,10 +1,18 @@
-"""AI-chat exports and transcripts as context-only conversation packages (ADR-0101).
+"""AI-chat exports and transcripts as context-only packages (ADR-0101; package rule 2026-11-13).
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04; one package per shared export 2026-11-13_
 
 AI chats are the owner's conversations with AI. They are context, never evidence: every
-package carries ``identity['context_only'] = True``. Each conversation is one package of kind
-``ai_conversation``. A shared export (``conversations.json``, a ZIP holding one, a Perplexity
-GDPR export, a Chat Memo text file) stays one file; its conversations are record ranges
-(``json:/[i]``, ``zip:/<member>#json:/[i]``, ``lines:<a>-<b>``), never split files.
+package carries ``identity['context_only'] = True``. Packages have kind ``ai_conversation``.
+
+Package rule (owner, 2026-11-13, ``modules/Consignatio/docs/decisions/2026-11-13-packages-originals-dedup.md``):
+a package is a unit of dependency. A shared JSON export whose conversations live in one file
+(ChatGPT or Claude ``conversations.json``, a ZIP holding one, a Perplexity GDPR export) is ONE
+package: the export file plus one entry per conversation, each a record pointer
+(``json:/[i]``, ``json:/conversations/[i]``, ``zip:/<member>#json:/[i]``). Conversations are
+split later in processing (decoders, Chonkie), never at packaging. A loose transcript file
+(Markdown, text, HTML, a one-conversation JSON) is its own package. A Chat Memo text export is
+still split into ``lines:<a>-<b>`` packages, one per conversation (not yet brought under the rule).
 
 The format is decided by content, never by folder or file name (owner, 2026-09-18). Every
 candidate is sniffed from its first 16 KiB through the SourceReader. A file name only
@@ -339,10 +347,14 @@ class AiChatDetector:
     name = 'ai_chat'
     version = '1.0.0'
     capabilities = {'package_kinds': ['ai_conversation'], 'context_only': True, 'head_bytes': HEAD_BYTES,
-                    'shared_export_record_pointers': True, 'platforms': list(PLATFORMS), 'auto_rules': False}
+                    'shared_export_record_pointers': True, 'one_package_per_shared_export': True,
+                    'platforms': list(PLATFORMS), 'auto_rules': False}
 
     def detect(self, container, reader):
-        """Propose one ``ai_conversation`` package per conversation in ``container``.
+        """Propose the AI-chat packages in ``container``: one per transcript file, one per shared export.
+
+        A shared export (``conversations.json``, a ZIP holding one, a Perplexity GDPR file) is one package whose
+        conversations are entries (members with record pointers); see the module docstring.
 
         Inputs: a Container and a SourceReader. Outputs: (packages, findings). Side effects:
         sets ``container.metadata['home']`` (``containers/ai-chats/<platform>/`` or ``.../mixed/``)
@@ -440,7 +452,7 @@ class AiChatDetector:
                 # chat.html renders every conversation of a ChatGPT export: one file, not one chat.
                 return [], [{'code': 'ai_export_html_rendering_not_split', 'path': path, 'format': hit[0],
                              'detail': 'ChatGPT chat.html holds every conversation; its conversations.json '
-                                       'sibling carries the per-conversation packages'}]
+                                       'sibling is the package, with one entry per conversation'}]
             if hit:
                 return [self._package(container, reader, path, fmt=hit[0], platform=hit[1], basis='content',
                                       why=hit[2], title=PurePosixPath(path).stem, representation='html',
@@ -466,22 +478,27 @@ class AiChatDetector:
             return (data.get('conversations') if isinstance(data, dict) else None), 'json:/conversations/'
         return (data if isinstance(data, list) else None), 'json:/'
 
-    def _json_export(self, container, reader, path, fmt, platform, why, *, member=None, data=None):
-        """Enumerate one shared export into one package per conversation record.
+    def _export_entries(self, reader, path, fmt, *, member=None, data=None):
+        """Enumerate a shared export's conversations as entries: members that point at one record each.
 
-        The whole export is parsed only within the reader's bounded limit (the same limit the
-        Snapchat and Facebook detectors use); a larger export gets a finding and no packages.
+        Inputs: the export file (or the ZIP holding it, with ``member`` the JSON inside), its format and optionally
+        the parsed JSON. Output: (entries, issues); ``entries`` is None when the records could not be enumerated.
+        Each entry is a ``PackageMember`` with the record pointer (``json:/[i]``, ``json:/conversations/[i]``,
+        ``zip:/<member>#json:/[i]``) and the conversation's title, native ID, creation time and size in its metadata.
+        The whole export is parsed only within the reader's bounded limit (the same limit the Snapchat and Facebook
+        detectors use); a larger export gets a finding and no entries.
         """
         try:
             if data is None:
                 data = reader.json(path)
         except ReadLimit as exc:
-            return [], [{'code': 'ai_export_records_not_enumerated', 'path': path, 'format': fmt,
-                         'detail': str(exc), 'needs_streaming': True}]
+            return None, [{'code': 'ai_export_records_not_enumerated', 'path': path, 'member': member, 'format': fmt,
+                           'detail': str(exc), 'needs_streaming': True}]
         records, prefix = self._records(data, fmt)
         if records is None:
-            return [], [{'code': 'ai_export_unexpected_shape', 'path': path, 'member': member, 'format': fmt}]
-        packages, issues = [], []
+            return None, [{'code': 'ai_export_unexpected_shape', 'path': path, 'member': member, 'format': fmt}]
+        source = uri(reader, path)
+        entries, issues = [], []
         for i, rec in enumerate(records):
             pointer = ('zip:/' + member + '#' if member else '') + prefix + '[' + str(i) + ']'
             if not isinstance(rec, dict):
@@ -496,21 +513,54 @@ class AiChatDetector:
             else:
                 title, cid, created = rec.get('title'), rec.get('uuid'), rec.get('created_at') or rec.get('created')
                 stats = {'answer_count': len(rec.get('answers') or [])}
-            out_fmt = fmt
-            if member:
-                out_fmt = 'chatgpt_native_zip' if fmt == 'chatgpt_native_json' else fmt.replace('_json', '_zip')
-            packages.append(self._package(container, reader, path, fmt=out_fmt, platform=platform, basis='content',
-                                          why=why, title=title, pointer=pointer, representation='json_record',
-                                          stats={**stats, 'record_index': i},
-                                          extra={'native_conversation_id': cid, 'created': created,
-                                                 'shared_export': True, 'export_member': member}))
+            entries.append(PackageMember(source, 'ai_chat_transcript', path, record_pointer=pointer,
+                                         metadata={'title': title, 'native_conversation_id': cid, 'created': created,
+                                                   'record_index': i, 'export_member': member, **stats}))
         if not records:
             issues.append({'code': 'ai_export_empty', 'path': path, 'member': member, 'format': fmt})
-        return packages, issues
+        return entries, issues
+
+    def _export_package(self, container, reader, path, *, fmt, platform, why, entries, export_members=None):
+        """Build the ONE package of a shared export: the export file itself plus one entry per conversation.
+
+        Package rule (owner, 2026-11-13, ``docs/decisions/2026-11-13-packages-originals-dedup.md``): a package is a
+        unit of dependency, and an export whose conversations share one file (``conversations.json``, or the ZIP
+        holding it) is one package with its conversations as entries inside it. Conversations are split later in
+        processing (decoders, Chonkie), never at packaging. The first member is the export file (role
+        ``ai_chat_export``, no record pointer); each conversation follows as an ``ai_chat_transcript`` member with its
+        record pointer, so ``/tree`` lists every conversation, ``/preview`` opens each one and the turns route reads
+        one conversation by its pointer. Context only, never evidence.
+        """
+        out_fmt = fmt
+        if export_members:
+            out_fmt = 'chatgpt_native_zip' if fmt == 'chatgpt_native_json' else fmt.replace('_json', '_zip')
+        identity = {'platform': platform or 'unknown', 'platform_basis': 'content',
+                    'title': normalized_name(path), 'format': out_fmt, 'context_only': True,
+                    'evidence_eligible': False, 'shared_export': True, 'export_members': export_members,
+                    'conversation_count': len(entries)}
+        members = [PackageMember(uri(reader, path), 'ai_chat_export', path)] + list(entries)
+        return Package(id=stable_id('pkg', container.id, 'ai_chat_export', path), container_id=container.id,
+                       kind='ai_conversation', group_key=path, confidence='probable', members=members,
+                       representation='json_records', identity=identity,
+                       stats={'conversation_count': len(entries)},
+                       evidence=[Evidence('ai_chat_signature:' + out_fmt, path, why, .9)])
+
+    def _json_export(self, container, reader, path, fmt, platform, why):
+        """A loose shared JSON export (``conversations.json``, a Perplexity GDPR file) as one package with entries."""
+        entries, issues = self._export_entries(reader, path, fmt)
+        if not entries:
+            return [], issues
+        return [self._export_package(container, reader, path, fmt=fmt, platform=platform, why=why,
+                                     entries=entries)], issues
 
     def _zip(self, container, reader, path):
-        """List a ZIP's central directory and enumerate any ``conversations.json`` member it holds."""
-        packages, issues = [], []
+        """One package for a ZIP export: list its central directory and enumerate each ``conversations.json`` in it.
+
+        Every conversation of every ``conversations.json`` member becomes an entry of the ZIP's one package; the ZIP
+        is never split (owner, 2026-11-13). A member that cannot be read or enumerated gets a finding.
+        """
+        entries, issues, used = [], [], []
+        fmt = platform = why = None
         members = [m for m, _, _ in reader.zip_members(path) if PurePosixPath(m).name.lower() == 'conversations.json']
         if not members:
             return [], [{'code': 'ai_zip_no_conversation_export', 'path': path,
@@ -520,17 +570,26 @@ class AiChatDetector:
             if not hit or not hit[3]:
                 issues.append({'code': 'ai_chat_no_signature', 'path': path, 'member': member})
                 continue
-            fmt, platform, why, _ = hit
+            if fmt and hit[0] != fmt:
+                issues.append({'code': 'ai_zip_mixed_export_formats', 'path': path, 'member': member,
+                               'format': hit[0], 'package_format': fmt})
+                continue
             try:
                 data = json.loads(reader.zip_member_text(path, member))
             except ReadLimit as exc:
                 issues.append({'code': 'ai_export_records_not_enumerated', 'path': path, 'member': member,
-                               'format': fmt, 'detail': str(exc), 'needs_streaming': True})
+                               'format': hit[0], 'detail': str(exc), 'needs_streaming': True})
                 continue
-            found, notes = self._json_export(container, reader, path, fmt, platform, why, member=member, data=data)
-            packages += found
+            found, notes = self._export_entries(reader, path, hit[0], member=member, data=data)
             issues += notes
-        return packages, issues
+            if found:
+                fmt, platform, why, _ = hit
+                entries += found
+                used.append(member)
+        if not entries:
+            return [], issues
+        return [self._export_package(container, reader, path, fmt=fmt, platform=platform, why=why, entries=entries,
+                                     export_members=used)], issues
 
     def _chat_memo(self, container, reader, path, why):
         """Split a Chat Memo text export into line-range packages, one per ``Title:`` block.

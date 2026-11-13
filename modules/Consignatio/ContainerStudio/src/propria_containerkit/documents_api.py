@@ -1,6 +1,7 @@
 """Read routes over the container and package documents, shared by the kit and the Platform API.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidate routes 22:56)_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (created/adopted only; candidate routes 22:56); turns record_pointer
+> 2026-11-13_
 
 One builder, two mounts: the kit includes it at ``/api/documents`` and ``/api/candidates`` (GUI, behind the
 Workbench sign-in when mounted in the Platform API at ``/api/studio``); the Platform API includes it at
@@ -27,6 +28,7 @@ from .studio_models import (CANDIDATE_TAG, ERRORS, TAG, CandidateContainerPage, 
                             PackageDocument, PackagePage, PackageTurns)
 
 ID_PATTERN = r"^[A-Za-z0-9_.:-]{1,200}$"
+MAX_MEMBERS = 20000  # members read for the turns route: a shared export carries one per conversation
 
 
 def error(status: int, code: str, message: str) -> JSONResponse:
@@ -59,15 +61,22 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
         except ValueError as exc:
             return error(422, "invalid_parameter", str(exc))
 
-    def read_turns(package_id: str, max_turns: int):
-        """Resolve the adopted package's record range on the vault mount and decode it (runs in a worker thread)."""
-        from .package_turns import UnsupportedPackage, package_turns, read_conversation
-        package = workspace().package_document(package_id, member_limit=1)
+    def read_turns(package_id: str, max_turns: int, record_pointer: str | None = None):
+        """Resolve one conversation of the adopted package on the vault mount and decode it (runs in a worker thread).
+
+        A shared export is one package with one member per conversation (owner, 2026-11-13), so every member is read
+        and ``record_pointer`` picks the conversation; a package with one conversation needs none.
+        """
+        from .package_turns import (RecordPointerRequired, UnsupportedPackage, package_turns, read_conversation)
+        package = workspace().package_document(package_id, member_limit=MAX_MEMBERS)
         if package is None:
             return error(404, "package_not_found", f"No adopted package {package_id}")
         try:
-            read = read_conversation(package, roots or {}, prefixes() if prefixes else {})
+            read = read_conversation(package, roots or {}, prefixes() if prefixes else {},
+                                     record_pointer=record_pointer)
             return package_turns(package, read, decoder, max_turns=max_turns)
+        except RecordPointerRequired as exc:
+            return error(422, "record_pointer_required", str(exc))
         except UnsupportedPackage as exc:
             return error(422, "unsupported_package", str(exc))
         except PermissionError as exc:
@@ -203,10 +212,18 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
                 operation_id=f"{operation_prefix}_get_package_turns", summary="Read a package's conversation turns")
     async def get_package_turns(package_id: str = Path(pattern=ID_PATTERN),
                                 max_turns: int = Query(1024, ge=1, le=10000,
-                                                       description="Text fields to decode at most; more is a 422.")):
-        """Return one adopted AI-conversation package's turns, read from its export and decoded by Probata's decoder.
+                                                       description="Text fields to decode at most; more is a 422."),
+                                record_pointer: str | None = Query(
+                                    None, max_length=1000,
+                                    description="The conversation to read, e.g. zip:/conversations.json#json:/[2]. "
+                                                "Required when the package is a shared export holding several "
+                                                "conversations (its members list them).")):
+        """Return the turns of one conversation of an adopted AI-conversation package, decoded by Probata's decoder.
 
-        The package's record range (``json:/[i]``, ``json:/conversations/[i]``, ``zip:/<member>#json:/[i]``) is
+        A shared export (a ChatGPT ZIP, a ``conversations.json``) is one package with one member per conversation
+        (owner, 2026-11-13): pass that member's ``record_pointer`` to pick the conversation; without it such a
+        package answers 422 ``record_pointer_required`` listing the pointers. A package with one conversation needs
+        none. The conversation's record range (``json:/[i]``, ``json:/conversations/[i]``, ``zip:/<member>#json:/[i]``) is
         resolved in the export on the read-only vault mount (read once, hashed, never copied); the conversation is
         decoded by ``server.analysis.ai_content.decode_native_conversations`` (ChatGPT selected path, Claude
         messages): one turn per non-empty text field, thinking and tool payloads without text left out. Each turn
@@ -220,7 +237,7 @@ def documents_router(workspace: Callable[[], object], *, operation_prefix: str,
                                             "Platform API (/v1/studio/documents/packages/{id}/turns)")
         from .workspace import WorkspaceUnavailable
         try:
-            return await asyncio.to_thread(read_turns, package_id, max_turns)
+            return await asyncio.to_thread(read_turns, package_id, max_turns, record_pointer)
         except WorkspaceUnavailable as exc:
             return error(503, "documents_unavailable", str(exc))
 

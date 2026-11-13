@@ -1,6 +1,6 @@
 """The registered ai_chat provider in auto and explicit scans (owner 2026-11-04: "Both").
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-04_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04; one package per export 2026-11-13_
 """
 from __future__ import annotations
 
@@ -24,7 +24,8 @@ def test_auto_scan_of_an_all_chat_folder_becomes_an_ai_chat_container(tmp_path):
     assert [c.provider for c in report.containers] == ["ai_chat"]
     container = report.containers[0]
     assert container.metadata["home"] == "containers/ai-chats/chatgpt/"
-    assert len(report.packages) == 2
+    assert len(report.packages) == 1  # one export, its conversations as entries (owner, 2026-11-13)
+    assert report.packages[0].identity["conversation_count"] == 2
     assert all(p.kind == "ai_conversation" and p.identity["context_only"] for p in report.packages)
     assert not any(u.get("code") == "unclassified_source" for u in report.unresolved)
 
@@ -68,7 +69,7 @@ def test_explicit_ai_chat_scan_is_one_scope(tmp_path):
     report = discover(LocalStorage(root), provider="ai_chat")
     assert [c.provider for c in report.containers] == ["ai_chat"]
     assert sorted(report.containers[0].members) == ["conversations.json", "notes.docx"]
-    assert len(report.packages) == 2
+    assert len(report.packages) == 1 and report.packages[0].identity["conversation_count"] == 2
 
 
 def test_known_providers_are_not_resniffed(phone_files):

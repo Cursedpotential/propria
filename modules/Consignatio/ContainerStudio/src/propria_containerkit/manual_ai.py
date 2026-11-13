@@ -2,6 +2,8 @@
 
 Auto scans also sniff AI chats through the registered ai_chat provider (owner 2026-11-04); this route is the
 explicit path for chosen exports, not a restriction on auto-detection.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-13 (one package per selected export, conversations as entries)_
 """
 from __future__ import annotations
 
@@ -62,7 +64,8 @@ def reassemble_selected_ai_chat(
 
     Inputs: all catalog rows for one explicitly selected export folder, exact relative
     JSON paths, and a read-only byte opener. Output: a complete container inventory and
-    context-only per-conversation packages with native record pointers. Other files,
+    one context-only package per selected export, its conversations as entries with native record
+    pointers (owner, 2026-11-13: an export is one package; conversations are split in processing). Other files,
     including original ZIPs and rendered companions, remain container members and are
     never probed for duplicate packages. No persistence, source writes or registry changes.
     Malformed, unavailable, stale or partially detected inputs fail before any report is saved.
@@ -130,7 +133,8 @@ def reassemble_selected_ai_chat(
     # The detector may update metadata, but cannot shrink the durable container inventory.
     view = replace(container, members=selected, metadata=dict(container.metadata))
     packages, issues = AiChatDetector().detect(view, SourceReader(storage))
-    if issues or len(packages) != sum(counts.values()):
+    entries = sum(int(p.identity.get("conversation_count") or 0) for p in packages)
+    if issues or len(packages) != len(selected) or entries != sum(counts.values()):
         raise ValueError("Selected export detection was incomplete; no report was saved")
     for package in packages:
         if (package.kind != "ai_conversation" or not package.identity.get("context_only")

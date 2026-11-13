@@ -1,6 +1,6 @@
 """Read one AI-conversation package's conversation from its export and shape its turns, tracing each to its source.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11; record_pointer selection 2026-11-13_
 
 CHAT-INFRA plan Step 6: given a ``package`` ID, return the conversation's turns by resolving the package's record
 range (``json:/[i]``, ``json:/conversations/[i]``, ``zip:/<member>#json:/[i]``) inside its export. Container Studio
@@ -35,6 +35,45 @@ class UnsupportedPackage(ValueError):
     """The package is not a JSON record range a decoder can read (HTTP 422)."""
 
 
+class RecordPointerRequired(UnsupportedPackage):
+    """The package holds several conversations (one shared export); the caller must name one (HTTP 422)."""
+
+    def __init__(self, pointers: list[str]):
+        self.pointers = pointers
+        shown = ", ".join(pointers[:5]) + (", ..." if len(pointers) > 5 else "")
+        super().__init__(f"Package holds {len(pointers)} conversations; pass record_pointer (one of: {shown})")
+
+
+def conversation_members(package: Mapping[str, Any]) -> list[dict]:
+    """The members of a package that point at one conversation a decoder can read (a JSON record pointer)."""
+    return [m for m in package.get("members") or [] if POINTER.match(m.get("record_pointer") or "")]
+
+
+def select_member(package: Mapping[str, Any], record_pointer: str | None = None) -> dict:
+    """Pick the member holding the conversation to read.
+
+    A shared export is one package with one member per conversation (owner, 2026-11-13). With ``record_pointer`` the
+    member with that exact pointer is returned (UnsupportedPackage when the package has none). Without it, a package
+    with exactly one conversation member returns it; one with several raises RecordPointerRequired; one with none
+    raises UnsupportedPackage naming the first member's pointer.
+    """
+    members = package.get("members") or []
+    if not members:
+        raise UnsupportedPackage("Package has no members")
+    if record_pointer:
+        for member in members:
+            if member.get("record_pointer") == record_pointer:
+                return member
+        raise UnsupportedPackage(f"Package has no conversation at record_pointer={record_pointer!r}")
+    found = conversation_members(package)
+    if len(found) == 1:
+        return found[0]
+    if found:
+        raise RecordPointerRequired([m["record_pointer"] for m in found])
+    parse_pointer(members[0].get("record_pointer"))  # raises UnsupportedPackage with the pointer it found
+    raise UnsupportedPackage("Package has no JSON record range a decoder can read")
+
+
 def parse_pointer(pointer: str | None) -> tuple[str | None, list[str]]:
     """Split a record pointer into its ZIP member (or None) and JSON Pointer tokens to the conversation.
 
@@ -58,19 +97,17 @@ def _bounded(handle, limit: int) -> bytes:
 
 
 def read_conversation(package: Mapping[str, Any], roots: Mapping[str, Path], prefixes: Mapping[str, str],
-                      *, max_bytes: int = MAX_SOURCE_BYTES) -> dict:
-    """Read the export a package points into and return its one conversation object plus the source pin.
+                      *, max_bytes: int = MAX_SOURCE_BYTES, record_pointer: str | None = None) -> dict:
+    """Read the export a package points into and return one conversation object plus the source pin.
 
-    Input: a package document (``package_document`` output: ``members[0]`` carries ``uri`` and
-    ``record_pointer``), the host's authorized roots and Superindex prefixes. Output: ``{conversation,
+    Input: a package document (``package_document`` output: its members carry ``uri`` and ``record_pointer``), the
+    host's authorized roots and Superindex prefixes, and optionally the ``record_pointer`` of the conversation to read
+    (required when the package is a shared export with several conversations; see ``select_member``). Output: ``{conversation,
     export_json_pointer, source: {uri, zip_member, sha256, bytes, version_id}}``; ``sha256`` and ``bytes`` are of the
     export file, or of the ZIP member when the export sits in a ZIP. Raises UnsupportedPackage, PermissionError
     (outside the roots), FileNotFoundError, ValueError (too large, bad JSON, pointer does not resolve).
     """
-    members = package.get("members") or []
-    if not members:
-        raise UnsupportedPackage("Package has no members")
-    first = members[0]
+    first = select_member(package, record_pointer)
     zip_member, tokens = parse_pointer(first.get("record_pointer"))
     uri = first.get("uri") or ""
     local = locate(uri, roots, prefixes)
@@ -93,7 +130,7 @@ def read_conversation(package: Mapping[str, Any], roots: Mapping[str, Path], pre
     if not isinstance(node, dict):
         raise ValueError("Record pointer does not point at a conversation object")
     meta = first.get("metadata") or {}
-    return {"conversation": node, "export_json_pointer": "/" + "/".join(tokens),
+    return {"conversation": node, "export_json_pointer": "/" + "/".join(tokens), "title": meta.get("title"),
             "source": {"uri": uri, "zip_member": zip_member, "sha256": hashlib.sha256(raw).hexdigest(),
                        "bytes": len(raw), "version_id": meta.get("version_id"),
                        "record_pointer": first.get("record_pointer")}}
@@ -133,7 +170,7 @@ def package_turns(package: Mapping[str, Any], read: Mapping[str, Any], decode: D
               "owner_container_id": owner, "source_uri": source["uri"]}
              for n, r in enumerate(records)]
     return {"package_id": package.get("package_id"), "container_id": package.get("container_id"),
-            "owner_container_id": owner, "title": package.get("title"), "platform": package.get("platform"),
+            "owner_container_id": owner, "title": read.get("title") or package.get("title"), "platform": package.get("platform"),
             "format": package.get("format"), "context_only": True, "tags": package.get("tags") or [],
             "source": {**source, "export_json_pointer": read["export_json_pointer"],
                        "source_version_id": pin["source_version_id"]},

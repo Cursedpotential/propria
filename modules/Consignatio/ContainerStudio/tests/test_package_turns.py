@@ -1,7 +1,7 @@
 # Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
 """Package-turns plumbing: record pointers, reading the conversation from a real export file, the 501 without a decoder.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11; shared-export record_pointer 2026-11-13_
 
 The decoding itself is Probata's ``decode_native_conversations`` and is proven live through the Platform API route
 (``/v1/studio/documents/packages/{id}/turns``); these tests cover what Container Studio owns.
@@ -54,6 +54,27 @@ def test_read_conversation_from_json_and_zip(tmp_path):
     with pytest.raises(PermissionError):
         read_conversation(_package((tmp_path / "conversations.json").as_uri(), "json:/[0]"),
                           {"other": (tmp_path / "elsewhere").resolve()}, {})
+
+
+def test_read_conversation_picks_one_conversation_of_a_shared_export(tmp_path):
+    """A ChatGPT ZIP is one package with one member per conversation (owner, 2026-11-13); record_pointer picks one."""
+    from propria_containerkit.package_turns import RecordPointerRequired
+    export = [{"id": f"c{i}", "title": f"t{i}", "mapping": {}} for i in range(3)]
+    with zipfile.ZipFile(tmp_path / "export.zip", "w") as archive:
+        archive.writestr("conversations.json", json.dumps(export))
+    uri = (tmp_path / "export.zip").as_uri()
+    package = {"package_id": "pkg_zip", "container_id": "ctr_t", "title": "export.zip",
+               "members": [{"uri": uri, "record_pointer": None, "path": "export.zip", "role": "ai_chat_export"}]
+               + [{"uri": uri, "record_pointer": f"zip:/conversations.json#json:/[{i}]", "path": "export.zip",
+                   "role": "ai_chat_transcript", "metadata": {"title": f"t{i}"}} for i in range(3)]}
+    roots = {"vault": tmp_path.resolve()}
+    with pytest.raises(RecordPointerRequired) as exc:
+        read_conversation(package, roots, {})
+    assert exc.value.pointers == [f"zip:/conversations.json#json:/[{i}]" for i in range(3)]
+    got = read_conversation(package, roots, {}, record_pointer="zip:/conversations.json#json:/[2]")
+    assert got["conversation"]["id"] == "c2" and got["export_json_pointer"] == "/2" and got["title"] == "t2"
+    with pytest.raises(UnsupportedPackage):
+        read_conversation(package, roots, {}, record_pointer="zip:/conversations.json#json:/[9]")
 
 
 def test_turns_route_without_decoder_is_501():
