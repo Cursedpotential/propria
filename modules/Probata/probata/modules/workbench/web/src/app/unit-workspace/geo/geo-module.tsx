@@ -196,7 +196,7 @@ export function GeoModule() {
       <span>{saved.operation === "undo" ? "Undid" : "Saved"} corrections for {saved.affectedCount} records. Original data is retained.</span>
       {saved.operation === "assign" && saved.destination ? <button type="button" className="pw-geo-btn" disabled={!targetScope} onClick={() => {
         if (!targetScope) return;
-        set({ locationBasis: "verified", tab: "locations", locationAll: false, detailDay: null, selection: null, follow: null,
+        set({ locationBasis: "verified", tab: "visits", locationAll: false, detailDay: null, selection: null, follow: null,
           scope: { ...targetScope, locKeys: [saved.destination!.placeId] } }, { push: true });
       }}>View all visits at {saved.destination.label}</button> : null}
       <button type="button" className="pw-geo-btn" onClick={() => setSaved(null)}>Dismiss</button>

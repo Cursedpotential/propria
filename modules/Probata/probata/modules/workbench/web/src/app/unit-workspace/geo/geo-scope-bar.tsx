@@ -162,7 +162,8 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
   const active = [scope.hourFrom !== null, scope.weekdays.length > 0, scope.locKeys.length > 0, scope.near !== null, scope.home !== "any",
     scope.types.length > 0, scope.minMin !== null || scope.maxMin !== null, scope.overnightOnly, scope.lateOnly, scope.night !== ""].filter(Boolean).length;
   const arrival = scope.hourFrom === null ? "any" : scope.hourFrom === 22 && scope.hourTo === 7 ? "night" : "custom";
-  // The filters as pills (the edited state); × removes one, and the change waits for Apply like any other edit.
+  // Pills are keyed by their distinct removal patches: different places can have the same displayed address.
+  // × edits the draft; the change waits for Apply like any other edit.
   const pills: Array<[string, Partial<ScopeState>]> = [
     ...(scope.hourFrom !== null && scope.hourTo !== null ? [[arrival === "night" ? "Night arrivals" : `Arrivals ${pad(scope.hourFrom)}–${pad(scope.hourTo)}`, { hourFrom: null, hourTo: null }] as [string, Partial<ScopeState>]] : []),
     ...(scope.night ? [[NIGHT_LABELS.find(n => n[0] === scope.night)?.[1] ?? scope.night, { night: "" as NightLabel }] as [string, Partial<ScopeState>]] : []),
@@ -246,7 +247,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
     {dirty ? <p className="pw-geo-draft" role="status">Unapplied changes. Results still show {applied.start} to {applied.end}; press Apply to update.</p> : null}
     <div className={"pw-geo-row pw-geo-applied" + (dirty ? " is-draft" : "")}>
       {dirty && pills.length ? <strong>Draft filters:</strong> : null}
-      {pills.map(([text, undo]) => <span className="pw-geo-pill" key={text}><span>{text}</span><button type="button" aria-label={`Remove filter: ${text}`} onClick={() => set(undo)}>×</button></span>)}
+      {pills.map(([text, undo]) => <span className="pw-geo-pill" key={JSON.stringify(undo)}><span>{text}</span><button type="button" aria-label={`Remove filter: ${text}`} onClick={() => set(undo)}>×</button></span>)}
       <span className="pw-geo-muted" role="status">{fetching ? "Reading…" : c ? `${count(c.total_visits, "visit")} · ${count(c.places, "place")} · ${count(c.days_with_visits, "day")} · ${c.total_time_hm.replace(/^\d+/, n => Number(n).toLocaleString())} · ${count(c.overnights, "overnight")} · ${count(c.late_nights, "late night")}${c.truncated ? " · first 2,000 listed" : ""}` : ""}</span>
     </div>
     {monthly ? <MonthStrip monthly={monthly} first={firstDay} last={lastDay} applied={applied}

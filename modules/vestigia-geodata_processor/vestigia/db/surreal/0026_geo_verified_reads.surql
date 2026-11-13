@@ -434,36 +434,14 @@ DEFINE FUNCTION OVERWRITE fn::geo_effective_locations($src: record<geo_source>, 
         ELSE (SELECT * OMIT source FROM $rows ORDER BY visits DESC LIMIT $limit) END;
 } COMMENT 'Read-only whole-source catalog: validate cached counts/time, retain untouched groups, and project only all members of touched original/destination groups before exact metrics. Falls back to full computation when cache conservation fails; preserves actual first_record references';
 DEFINE FUNCTION OVERWRITE fn::geo_effective_choices($src: record<geo_source>, $o: object) {
-    -- The picker needs labels/counts/reference identities, not every location statistic or dual-device analysis.
-    LET $raw = SELECT of, loc_key, address, place_name, google_place_name, google_address,
-        place.location AS provider_point, of.location AS recorded_point, of.start_utc AS started, of.end_utc AS finished
-        FROM geo_visit_d WHERE source = $src AND level0 = true;
-    LET $assignments = $o.verified_assignments[record::id($src)] ?? {};
-    LET $origins = $o.verified_place_origins[record::id($src)].loc_keys ?? {};
-    LET $rows = array::map($raw, |$v| {
-        LET $a = IF $o.location_basis = 'recorded' THEN NONE ELSE $assignments['visit:' + <string> record::id($v.of)[1]].location ?? NONE END;
-        LET $origin = IF $o.location_basis = 'recorded' THEN NONE ELSE $origins[$v.loc_key] ?? NONE END;
-        LET $place = $a ?? $origin;
-        RETURN object::extend($v, {
-            loc_key: IF $place = NONE THEN $v.loc_key ELSE <string> $place.place_id END,
-            address: $place.address ?? $place.label ?? $v.address,
-            place_name: $place.label ?? $v.place_name, effective_place: $place, verified_location: $a,
-            group_point: IF $place = NONE THEN $v.provider_point ?? $v.recorded_point ELSE <geometry<point>> $place.point END
-        });
-    });
-    LET $groups = SELECT loc_key, count() AS visits, count(verified_location != NONE) AS verified_visits FROM $rows GROUP BY loc_key;
-    LET $choices = array::map($groups, |$g| {
-        LET $rep = (SELECT * FROM $rows WHERE loc_key = $g.loc_key ORDER BY started, of LIMIT 1)[0];
-        LET $last = (SELECT VALUE of FROM $rows WHERE loc_key = $g.loc_key ORDER BY finished DESC, of DESC LIMIT 1)[0];
-        RETURN { loc_key: $g.loc_key, visits: $g.visits, verified_visits: $g.verified_visits,
-            address: $rep.address, place_name: $rep.place_name, google_place_name: $rep.google_place_name, google_address: $rep.google_address,
-            lat: $rep.group_point.coordinates[1], lng: $rep.group_point.coordinates[0], map_link: fn::geo_map_link($rep.group_point),
-            effective_place: $rep.effective_place, verified_location: $rep.verified_location,
-            first_record: $rep.of, last_record: $last,
-            location_basis: $o.location_basis ?? 'verified', verification_revision: $o.verification_revision ?? 0 };
-    });
-    RETURN SELECT * FROM $choices ORDER BY visits DESC;
-} COMMENT 'Complete basis-aware picker over actual top-level visits, without recomputing detailed metrics or noise findings. Includes actual first_record for an explicitly chosen recorded destination; preserves all groups and original Google claims';
+    -- Reuse the exact sparse catalog projection; retain the actual earliest/latest
+    -- visit references and original Google claims without scanning all rows per group.
+    LET $locations = fn::geo_effective_locations($src, 'visits', 100000, $o);
+    RETURN SELECT loc_key, visits, verified_visits, address, place_name,
+        google_place_name, google_address, lat, lng, map_link, effective_place,
+        verified_location, first_record, last_record, location_basis, verification_revision
+        FROM $locations ORDER BY visits DESC;
+} COMMENT 'Complete read-only basis-aware picker projected from the validated sparse catalog. Preserves all location groups, actual first/last source visits, exact verified counts and original Google claims without full-source per-group closure scans';
 
 DEFINE FUNCTION OVERWRITE fn::geo_basis_event_ends($src: record<geo_source>, $e: record, $o: object) {
     LET $kind = record::tb($e);
