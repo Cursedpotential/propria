@@ -30,12 +30,12 @@ def _ai_chats_in_generic(container,reader,packages,issues):
     rest=[m for m in container.members if m not in covered]
     if not rest:
         container.provider='ai_chat'
-        container.identity_basis='ai_chat_content_signature'
+        container.identity_basis='ai_chat_indexed_name_candidate'
         return packages+ai_packages,[i for i in issues if i.get('code')!='unclassified_source']+ai_issues
     container.metadata.pop('home',None)  # a mixed folder is not filed under ai-chats
     return packages+ai_packages,issues+ai_issues+[{'code':'ai_chats_in_mixed_folder','container_id':container.id,
         'conversations':len(ai_packages),'other_files':len(rest),'paths':rest[:200],
-        'detail':f'{len(ai_packages)} AI conversation(s) found by content beside {len(rest)} other file(s); '
+        'detail':f'{len(ai_packages)} candidate AI source file(s) found by name beside {len(rest)} other file(s); '
                  'AI chats are context, never evidence, and file under containers/ai-chats/<platform>/. '
                  'Split the folder or scan the chats with provider ai_chat.'}]
 

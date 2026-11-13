@@ -396,6 +396,8 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
             row = self.ws.get_package(pid)
             if not row:
                 raise MembershipError("package_not_found", "Unknown saved package proposal", 404)
+            if any(m.get("record_pointer") for m in row["payload"].get("members", [])):
+                raise MembershipError("whole_files_required", "Rescan this proposal: packages contain whole files, not internal records", 409)
             if selected.get("proposal_revision") != fingerprint(row["payload"]):
                 raise MembershipError("stale_proposal", "Package proposal changed; review it again")
             owner = row.get("owner_container_id")
@@ -468,7 +470,25 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
                 item = self._decision(row, None, action)
                 decisions[item["association_id"]] = item
         for index, edit in enumerate(request.get("edits", [])):
-            if edit.get("operation") == "create_package":
+            if edit.get("operation") == "whole_files":
+                pid = edit.get("package_id")
+                if pid not in packages:
+                    raise MembershipError("package_not_found", "Unknown adopted package", 404)
+                current = [i for i in decisions.values() if i["package_id"] == pid]
+                whole = [i for i in current if not i["source"].get("internal_locator")]
+                whole_ids = {i["source"]["observation_id"] for i in whole}
+                if not whole or any(i["source"]["observation_id"] not in whole_ids for i in current):
+                    raise MembershipError("whole_source_missing", "Every internal reference needs its saved whole-file source", 409)
+                decisions = {key: item for key, item in decisions.items()
+                             if item["package_id"] != pid or not item["source"].get("internal_locator")}
+                definition = packages[pid]["definition"]
+                definition["members"] = [m for m in definition["members"] if not m.get("record_pointer")]
+                definition["representation"] = "file"
+                definition["stats"] = {}
+                definition["identity"] = {k: v for k, v in definition.get("identity", {}).items()
+                                          if k not in ("conversation_count", "export_members")}
+                definition["identity"]["packaging_scope"] = "whole_files"
+            elif edit.get("operation") == "create_package":
                 observations = edit.get("member_entry_ids") or []
                 label = (edit.get("label") or "").strip()
                 if not observations or len(observations) != len(set(observations)) or not label:
@@ -479,6 +499,8 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
                     observation = self.ws._read("cs_occurrence", oid)
                     if not observation:
                         raise MembershipError("observation_not_found", "Unknown saved source observation", 404)
+                    if observation.get("record_pointer"):
+                        raise MembershipError("whole_files_required", "Choose the whole source file, not an internal record", 409)
                     rows.append(observation)
                 package_paths = [observation.get("path") for observation in rows]
                 for observation in rows:
@@ -625,6 +647,11 @@ untouched) and ``package_refs`` record links on each committed revision header (
         owner_rows = []
         for old, owner, revision in owners:
             document = {key: value for key, value in docs.cs_row(old).items() if key != "_new"}
+            if owner:
+                definition = next(packages[old["unit_id"]]["definition"] for head, _, packages in changes
+                                  if head["container_id"] == owner and old["unit_id"] in packages)
+                document["payload"] = copy.deepcopy(definition)
+                document["representation"] = definition.get("representation")
             if owner:
                 document["accepted_revision_id"] = next(
                     item["header"]["unit_id"] for item in prepared if item["head"]["container_id"] == owner)

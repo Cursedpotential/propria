@@ -30,9 +30,9 @@ def seed(store):
         containers=[Container("discovered", "ai_chat", None, "Export", "candidate",
                               members=["chat.json", "note.txt"])],
         packages=[Package("p1", "discovered", "ai_conversation", "first", "candidate",
-                          members=[PackageMember(first, "primary", "chat.json", "/0")]),
+                          members=[PackageMember(first, "primary", "chat.json")]),
                   Package("p2", "discovered", "ai_conversation", "second", "candidate",
-                          members=[PackageMember(second, "primary", "chat.json", "/1")])],
+                          members=[PackageMember(second, "primary", "chat.json")])],
         inventory=[InventoryRow(first, "chat.json", 100, version_id="v1"),
                    InventoryRow(second, "chat.json", 200, version_id="v2"),
                    InventoryRow("b2://bucket/note.txt", "note.txt", 12, version_id="v3")])
@@ -194,7 +194,7 @@ def test_complete_membership_pages_and_revision_bound_cursor(membership):
     report = seed(membership)
     uri = "b2://bucket/large.json"
     report.packages = [Package("large", "discovered", "ai_conversation", "large", "candidate",
-                               members=[PackageMember(uri, "primary", "large.json", f"/{i}")
+                               members=[PackageMember(f"b2://bucket/large/{i}.json", "primary", f"{i}.json")
                                         for i in range(601)])]
     report.containers[0].members = ["large.json"]
     report.inventory = [InventoryRow(uri, "large.json", 10000, version_id="large-v1")]
@@ -228,11 +228,11 @@ def test_retained_rescan_rows_do_not_expand_current_proposal(membership):
     """Accepting a changed unowned proposal uses only its latest explicit member definition."""
     report = seed(membership)
     target = accept(membership, create(membership), "p1")
-    report.packages[1].members = [PackageMember("b2://bucket/second/chat.json", "primary", "chat.json", "/new")]
+    report.packages[1].members = [PackageMember("b2://bucket/second/new.json", "primary", "new.json")]
     membership.ws.save_report(report)
     target = accept(membership, create(membership, "rescan-target"), "p2")
     entries = membership.page(target["container_id"])["entries"]
-    assert len(entries) == 1 and entries[0]["source"]["internal_locator"]["value"] == "/new"
+    assert len(entries) == 1 and entries[0]["source"]["source_locator"] == "b2://bucket/second/new.json"
 
 
 def test_removed_package_readopts_frozen_sources_after_rescan(membership):
@@ -254,59 +254,44 @@ def test_removed_package_readopts_frozen_sources_after_rescan(membership):
     assert membership.page(target["container_id"])["entries"] == prior
 
 
-def test_one_request_adopts_a_whole_zip_package_and_removes_its_per_conversation_packages(membership, tmp_path):
-    """Owner rule 2026-11-13: a ChatGPT ZIP is one package. One accept-packages request (the shape an agent proposes
-    for Matt) adopts the new ZIP package and removes the four per-conversation packages an older detector gave.
+def test_internal_record_proposals_cannot_be_adopted(membership):
+    report = seed(membership)
+    report.packages[0].members[0] = replace(report.packages[0].members[0], record_pointer="json:/[0]")
+    membership.ws.save_report(report)
+    with pytest.raises(MembershipError, match="whole files"):
+        accept(membership, create(membership), "p1")
 
-    Byline: Claude Code · Opus 5.5 · 2026-11-13
-    """
-    import json
-    import zipfile
 
-    from propria_containerkit.detectors.ai_chat import AiChatDetector
-    from propria_containerkit.reader import SourceReader
-    from propria_containerkit.storage import LocalStorage
-
-    root = tmp_path / "vault"
-    root.mkdir()
-    conversations = [{"title": f"C{i}", "create_time": 1.0, "mapping": {"n": {"id": "n"}}} for i in range(4)]
-    with zipfile.ZipFile(root / "export.zip", "w") as z:
-        z.writestr("conversations.json", json.dumps(conversations))
-        z.writestr("user.json", "{}")
-    reader = SourceReader(LocalStorage(root))
-    container = Container("discovered", "ai_chat", None, "Export", "candidate", members=["export.zip"])
-    detector = AiChatDetector()
-    (whole,), issues = detector.detect(container, reader)
-    assert not issues and len(whole.members) == 5
-    source = whole.members[0].uri
-    old = [detector._package(container, reader, "export.zip", fmt="chatgpt_native_zip", platform="chatgpt",
-                             basis="content", why="x", title=f"C{i}",
-                             pointer=f"zip:/conversations.json#json:/[{i}]", representation="json_record")
-           for i in range(4)]
-    membership.ws.save_report(DiscoveryReport(
-        containers=[container], packages=old + [whole],
-        inventory=[InventoryRow(source, "export.zip", (root / "export.zip").stat().st_size, version_id="v1")]))
-    target = accept(membership, create(membership), *[p.id for p in old])
+def test_whole_file_correction_preserves_prior_revision(membership):
+    report = seed(membership)
+    target = accept(membership, create(membership), "p1")
     cid = target["container_id"]
-    assert len(membership.page(cid)["entries"]) == 4
-    result = membership.edit(cid, {
-        "request_key": "replace", "expected_membership_revision": 2,
-        "packages": [{"proposal_id": whole.id,
-                      "proposal_revision": fingerprint(membership.ws.get_package(whole.id)["payload"])}],
-        "edits": [{"operation": "remove_package", "package_id": p.id} for p in old]}, actor="owner", accept=True)
-    assert result["membership_revision"] == 3 and result["counts"]["packages"] == 1
-    entries = membership.page(cid)["entries"]
-    assert {e["package_id"] for e in entries} == {whole.id}
-    assert len(entries) == 5 and all(e["decision"] == "include" for e in entries)
-    pointers = sorted((e["source"].get("internal_locator") or {}).get("value") or "" for e in entries)
-    assert pointers == [""] + [f"zip:/conversations.json#json:/[{i}]" for i in range(4)]
-    assert all(not membership.ws.get_package(p.id).get("owner_container_id") for p in old)
-    assert membership.ws.get_package(whole.id)["owner_container_id"] == cid
+    # Reconstruct an old saved revision with internal members. This is a
+    # persisted migration fixture, not an allowed new adoption path.
+    head = membership._head(cid)
+    _, entries, packages = membership.snapshot(cid)
+    old = membership.ws.get_package("p1")
+    for i in range(4):
+        item = copy.deepcopy(entries[0])
+        item["association_id"] = f"legacy-{i}"
+        item["source"]["internal_locator"] = {"kind": "json_pointer", "value": f"/{i}"}
+        entries.append(item)
+        member = copy.deepcopy(packages["p1"]["definition"]["members"][0])
+        member["record_pointer"] = f"/{i}"
+        packages["p1"]["definition"]["members"].append(member)
+    packages["p1"]["package_revision"] = 2
+    membership._commit([(head, entries, packages)], [(old, cid, 2)], "legacy-fixture", "legacy-digest", "fixture",
+                       approved={"approved_by": "matt", "proposal_id": None})
+    prior = copy.deepcopy(membership.bundle(cid, 3))
+    result = membership.edit(cid, {"request_key": "whole-file-correction", "expected_membership_revision": 3,
+                                  "edits": [{"operation": "whole_files", "package_id": "p1"}]}, actor="owner")
+    assert result["counts"]["included_associations"] == 1
+    assert membership.bundle(cid, 3) == prior and len(prior["included_associations"]) == 5
+    row = membership.ws.get_package("p1")
+    assert len(row["payload"]["members"]) == 1
+    assert row["payload"]["members"][0].get("record_pointer") is None
+    assert row["representation"] == "file"
 
-
-# Container paths without scan folders (owner, 2026-11-13 08:22: "You're supposed to just extract the package. No
-# subfolders."; design record MEMBERSHIP-API-CONTRACT-2026-11-05 lines 90 and 275). Byline: Claude Code · Opus 5.5 ·
-# 2026-11-13.
 
 def _report(packages, files):
     """A one-container candidate report with a pinned inventory row per physical file."""
@@ -319,13 +304,12 @@ def _report(packages, files):
 def test_zip_package_lands_at_its_basename_not_the_scan_folders(membership):
     """A ChatGPT ZIP found at chatgpt/_TO_SORT/ lands at the container root as the ZIP's own name."""
     path, uri = "chatgpt/_TO_SORT/export_2025-12-20_hash.zip", "b2://salem-data/archive/chats/export.zip"
-    members = [PackageMember(uri, "ai_chat_export", path)] + [
-        PackageMember(uri, "ai_chat_transcript", path, f"zip:/conversations.json#json:/[{i}]") for i in range(4)]
+    members = [PackageMember(uri, "ai_chat_export", path)]
     membership.ws.save_report(_report([Package("zip", "discovered", "ai_conversation", path, "probable",
                                                members=members)], {path: uri}))
     cid = accept(membership, create(membership), "zip")["container_id"]
     entries = membership.page(cid)["entries"]
-    assert len(entries) == 5
+    assert len(entries) == 1
     assert {e["container_relative_path"] for e in entries} == {"export_2025-12-20_hash.zip"}
     files = ContainerListing(membership.ws).container(cid)["files"]
     assert {f["relative_path"] for f in files} == {"export_2025-12-20_hash.zip"}

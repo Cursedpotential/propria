@@ -99,7 +99,7 @@ class Decision(BaseModel):
 class Edit(BaseModel):
     """Describe one association removal or logical layout edit without moving source bytes."""
     model_config = ConfigDict(extra="forbid")
-    operation: Literal["remove_package", "set_relative_path", "create_package"]
+    operation: Literal["remove_package", "set_relative_path", "create_package", "whole_files"]
     package_id: str | None = None
     association_id: str | None = None
     path: str | None = None
@@ -109,8 +109,8 @@ class Edit(BaseModel):
     @model_validator(mode="after")
     def operation_fields(self):
         """Require the fields for the chosen edit so malformed requests return HTTP 422."""
-        if self.operation == "remove_package" and not self.package_id:
-            raise ValueError("remove_package requires package_id")
+        if self.operation in ("remove_package", "whole_files") and not self.package_id:
+            raise ValueError("Package edit requires package_id")
         if self.operation == "set_relative_path" and (
             not self.association_id or "path" not in self.model_fields_set
         ):

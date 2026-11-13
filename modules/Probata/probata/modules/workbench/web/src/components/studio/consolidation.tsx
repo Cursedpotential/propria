@@ -3,7 +3,7 @@
  * Codex · GPT-6 · 2026-11-13.
  */
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { STUDIO_API_BASE } from "@/lib/studio-client";
 
 type Plan = { plan_id: string; plan_digest: string; home: string; counts: { objects: number; bytes: number }; members: { key: string; destination: string }[]; status: { state: string; error?: string }; workflow?: { state: string } };
@@ -18,11 +18,27 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export function StudioConsolidation({ containerId }: { containerId: string }) {
+  const client = useQueryClient();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const membership = useQuery({ queryKey: ["studio", "whole-file-membership", containerId],
+    queryFn: () => call<{ membership_revision: number; entries: { package_id: string; source: { internal_locator?: unknown } }[] }>(`/containers/${containerId}/membership?limit=1000`), retry: false });
+  const internalPackages = [...new Set((membership.data?.entries || []).filter(e => e.source.internal_locator && e.package_id).map(e => e.package_id))];
+  const repair = async () => {
+    if (!membership.data) return;
+    setBusy(true); setError("");
+    try {
+      await call(`/containers/${containerId}/membership`, { request_key: crypto.randomUUID(),
+        expected_membership_revision: membership.data.membership_revision,
+        edits: internalPackages.map(package_id => ({ operation: "whole_files", package_id })) });
+      setPlan(null); setSavedId(null); sessionStorage.removeItem(`studio-placement:${containerId}`);
+      await client.invalidateQueries({ queryKey: ["studio"] });
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not correct package membership"); }
+    finally { setBusy(false); }
+  };
   const tree = useQuery({ queryKey: ["studio", "filesystem", containerId],
     queryFn: () => call<Tree>(`/containers/${encodeURIComponent(containerId)}/filesystem`), enabled: showFiles, retry: false });
   const planId = plan?.plan_id || savedId;
@@ -52,7 +68,8 @@ export function StudioConsolidation({ containerId }: { containerId: string }) {
   return <section className="studio-panel" aria-label="Container vault">
     <h3>Container vault</h3>
     <p className="studio-muted">Bring the selected packages into this container’s clean B2 home. Processing and closing are not required.</p>
-    <button type="button" className="pw-button" disabled={busy} onClick={() => void review()}>{busy ? "Working…" : "Review consolidation"}</button>
+    {internalPackages.length > 0 && <div><p>Older discovery added internal records to {internalPackages.length} packages. Keep only their whole source files before consolidation.</p><button type="button" className="pw-button" disabled={busy} onClick={() => void repair()}>Keep whole files only</button></div>}
+    <button type="button" className="pw-button" disabled={busy || internalPackages.length > 0} onClick={() => void review()}>{busy ? "Working…" : "Review consolidation"}</button>
     <button type="button" className="pw-button" onClick={() => { setShowFiles(true); if (showFiles) void tree.refetch(); }}>Browse container files</button>
     {error && <p role="alert">{error}</p>}
     {progress.error && <p role="alert">{progress.error.message}</p>}

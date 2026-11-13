@@ -82,8 +82,8 @@ def test_adopted_package_round_trip_links_matts_container_and_keeps_where_it_was
         and doc["candidate_container_id"] == "ctr_x"
     )
     assert doc["stage"] == "created" and "members" not in doc["payload"]
-    # One shared export is one package: the export file, then one member per conversation (owner, 2026-11-13).
-    assert [m["record_pointer"] for m in doc["members"]] == [None, "json:/[0]"]
+    # A shared export is one whole file; internal conversations belong to processing.
+    assert [m["record_pointer"] for m in doc["members"]] == [None]
     back = docs.row_from_package(as_doc(doc, "package", package.id))
     assert back["container_id"] == "ctr_x" and back["owner_container_id"] == "ctr_w"
     assert {
@@ -96,7 +96,7 @@ def test_adopted_package_round_trip_links_matts_container_and_keeps_where_it_was
         "brain_processed_at": None,
         "brain_document_ids": [],
     }
-    assert docs.package_tags(row) == ["ai-chat", "chatgpt", "context"]
+    assert docs.package_tags(row) == ["ai-chat", "unknown", "context"]
     assert {"approved_by", "proposal_id", "candidate_container_id"} <= set(docs.PACKAGE_FIELDS)
 
 
