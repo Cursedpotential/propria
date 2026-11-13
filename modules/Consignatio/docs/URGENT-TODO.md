@@ -735,11 +735,6 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 - Repoint `surreal-intake-backup` (Coolify `uxi5cmgxztxwq3gfbse4drgv`, stopped) from the old `surreal-case` container to `surreal-analysis`, then start it.
 - Bring the SurrealDB routing docs in line: the `surrealdb` plugin's `surrealdb-deployments` skill, `deploy/exec.yaml` and other deploy comments, `docs/agents/data_model.md`.
 
-## Queued from Matt, 2026-11-13 06:32-06:33 (links, no instruction yet)
+## Reference leads (2026-11-13)
 
-- https://github.com/freelawproject/doctor
-- https://github.com/freelawproject/inception/
-- https://github.com/freelawproject/centralia (https://freelawproject.github.io/centralia/): court-opinion PDF to typed document (caption, docket, each opinion with its author and footnotes; nothing dropped silently). Michigan Supreme Court (`mich`) and Court of Appeals (`michctapp`) are released. Pure Python 3.12+, BSD-2.
-- https://github.com/freelawproject/juriscraper: scrapes court websites for opinion and docket metadata (657 stars, BSD-2, pushed 2026-11-13); has Michigan Supreme Court and Court of Appeals opinion scrapers. Pairs with centralia (scrape, then parse).
-- https://wiki.free.law/c/courtlistener/help/api/rest/v4: CourtListener REST API v4 (search, opinions, dockets, citations, alerts). A CourtListener MCP server is already attached to Claude sessions (tools: search, read_document, extract_citations, analyze_citations, docket alerts, wiki).
-- https://github.com/freelawproject/dots.mocr: Free Law Project's fork (unchanged since 2026-03-20) of rednote-hilab's dots.mocr, a vision-language OCR model for document parsing (layout, tables, formulas; MIT). Needs a GPU host or an API that serves it; compare with Docling (cluster M) on scanned court PDFs.
+- Matt's links and files (Free Law Project tools, Jureeka citation regexes) are in `docs/references/README.md`; each row is a lead to evaluate.

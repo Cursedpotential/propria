@@ -373,5 +373,6 @@ Every brief carries these, or the agent cannot comply:
 | [docs/agents/dependencies.md](docs/agents/dependencies.md) | Dependencies and package managers |
 | [docs/agents/domain_rules.md](docs/agents/domain_rules.md) | Domain and business rules |
 | [docs/DONORS.md](docs/DONORS.md) | Donor decision per Workbench surface; anti-knockoff rule (mandatory before UI work) |
+| [docs/references/README.md](docs/references/README.md) | Outside projects and files Matt points at (leads, not decisions) |
 
 _End of AGENTS.md_
