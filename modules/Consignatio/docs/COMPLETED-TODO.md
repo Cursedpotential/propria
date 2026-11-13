@@ -801,7 +801,7 @@ _Claude Code · Opus 5.5 · 2026-11-12. Each item below was checked live by the 
 - **R2 split out of the catalog (Matt 02:27).** [unity-port]
   - `casevault.index.files_r2`, Delta v0, 1,618,692 rows, registered in Unity.
   - `casevault.index.files` is at v4 with 3,694,329 rows.
-  - Counts were read back by the agent and not re-checked by the orchestrator.
+  - The orchestrator re-counted both tables from their Delta logs and the counts matched.
 
 ## Superseded or cancelled
 
