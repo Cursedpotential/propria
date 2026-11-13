@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B2 Dedup Plan</title>
+<!-- Byline: Claude Code · Opus 5.5 · 2026-11-13. Read-only plan. Nothing in it has been deleted. -->
+<style>
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#1d1d1b;--muted:#6b6b66;--line:#e2e1dc;--accent:#2f5d8a;--keep:#1f7a4d;--keepbg:#e6f4ec;--warn:#9a5b00;--warnbg:#fff3df;--bad:#a3312a;--badbg:#fbe9e7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--panel:#1e1e1c;--ink:#ecebe6;--muted:#a3a29b;--line:#34332f;--accent:#7fb0e0;--keep:#6fd19c;--keepbg:#173326;--warn:#f0b35a;--warnbg:#3a2a12;--bad:#f08a80;--badbg:#3b1d1a}}
+:root[data-theme="dark"]{--bg:#151514;--panel:#1e1e1c;--ink:#ecebe6;--muted:#a3a29b;--line:#34332f;--accent:#7fb0e0;--keep:#6fd19c;--keepbg:#173326;--warn:#f0b35a;--warnbg:#3a2a12;--bad:#f08a80;--badbg:#3b1d1a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}p{margin:6px 0}
+.sub{color:var(--muted)}.banner{background:var(--warnbg);color:var(--warn);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:14px 0;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}.card b{display:block;font-size:22px}.card span{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin:10px 0}
+ol li,ul li{margin:4px 0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 8px}.tabs button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{cursor:pointer;color:var(--muted);font-weight:600;white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.path{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;word-break:break-all}
+.tag{display:inline-block;font-size:11.5px;padding:1px 6px;border-radius:4px;margin-right:4px;white-space:nowrap}
+.keep{background:var(--keepbg);color:var(--keep)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+tr.set{cursor:pointer}tr.set:hover{background:var(--bg)}tr.detail td{background:var(--bg)}
+input[type=search]{width:100%;max-width:520px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}label{font-size:13.5px}
+</style>
+</head>
+<body>
+<main>
+<h1>B2 dedup plan</h1>
+<p class="sub">Built 2026-11-13 from the Unity catalog (B2 rows only). Applies your duplicate rules of 02:17–02:51 EST (<span class="path">modules/Consignatio/docs/decisions/2026-11-13-packages-originals-dedup.md</span>).</p>
+<div class="banner">Plan only. Nothing has been deleted. Each step below waits for your go.</div>
+
+<div class="cards" id="cards"></div>
+
+<h2>Step 1 result: keeper check</h2>
+<div class="panel" id="kc"></div>
+
+<h2>The plan (your cleanup order)</h2>
+<div class="panel"><ol>
+<li><b>Validate every proposed keeper.</b> Read each keeper and confirm it is complete and not corrupted (not zero-filled; zips and media open). A keeper that fails is replaced by the next copy in its set, and that copy is checked too.</li>
+<li><b>Separate your personal files and move them back to OneDrive.</b> This needs your definition of "personal" first. Not started.</li>
+<li><b>Remove byte-for-byte duplicates, one batch at a time.</b> Each batch shows counts and sizes before it runs. The suggested order starts with sets whose copies all come from the same folder of origin (the safest), then the others.</li>
+<li><b>You delete the hidden B2 versions.</b> Until steps 1 and 2 are done, those versions are the safety net.</li>
+</ol></div>
+
+<h2>How a keeper is picked</h2>
+<div class="panel"><ul>
+<li><b>Your rule:</b> the most complete, most original copy with the best metadata. It must not be corrupted. Among good copies, the oldest wins. Bogus dates like 1970 are ignored.</li>
+<li><b>As applied here:</b> a "valid date" is a modified date in 1990 or later. Oldest valid date first, then richest catalog metadata (original location, media type), then the shortest path.</li>
+<li><b>Only byte-for-byte copies count:</b> same SHA-1 and same size. The same data in another form or another export is never in a set.</li>
+<li><b>Left out:</b> Takeout zips (handled by the Takeout move), tonight's deleted software, empty files, and files with no SHA-1 (large B2 uploads).</li>
+</ul></div>
+
+<h2>Flags that need your eye</h2>
+<div class="panel"><ul>
+<li><span class="tag warn">different origins</span> The copies sit under different top folders (for example <span class="path">archive/vault/v1</span> and <span class="path">archive/casevault/SourceCorpus</span>). Your rule says copies from two devices are case by case, and a different top folder can mean a different source.</li>
+<li><span class="tag bad">no valid date</span> No copy has a believable date, so the keeper fell back to metadata and path.</li>
+<li><span class="tag warn">before 2018</span> The keeper's date is before 2018. You called that "mostly irrelevant". It is flagged, not deleted.</li>
+</ul></div>
+
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+
+<h2>My interpretations (veto any)</h2>
+<div class="panel"><ul>
+<li>"Valid date" means a modified date from 1990 onward.</li>
+<li>"Richest metadata" means the catalog has an original location and a media type.</li>
+<li>"Origin" means the first three folders of the B2 path. It is a stand-in for "device", not proof of one.</li>
+<li>Batches start with same-origin sets.</li>
+<li>The set browser shows the 1,500 sets that free the most space. The full plan (every copy, keeper marked) is <span class="path">~/cleanup-20261113/dedup_plan_all.parquet</span> on ovh-files.</li>
+</ul></div>
+</main>
+<script>
+const D = __DATA__;
+const T = D.totals;
+const gb = b => { if (b == null) return "–"; const u = ["bytes", "KB", "MB", "GB", "TB"]; let i = 0, v = Number(b);
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; } return (i === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)) + " " + u[i]; };
+const num = n => n == null ? "–" : Number(n).toLocaleString("en-US");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+document.getElementById("cards").innerHTML = [
+  [gb(T.reclaim_bytes), "space freed if every extra copy goes"],
+  [num(T.extra), "extra copies (" + num(T.sets) + " duplicate sets)"],
+  [gb(T.reclaim_same_origin), num(T.sets_same_origin) + " sets, all copies from one origin"],
+  [gb(T.reclaim_multi_origin), num(T.sets_multi_origin) + " sets across different origins"],
+  [num(T.sets_no_valid_date), "sets with no valid date"],
+  [num(T.sets_pre2018), "sets dated before 2018 (" + gb(T.reclaim_pre2018) + ")"],
+].map(([b, s]) => `<div class="card"><b>${b}</b><span>${s}</span></div>`).join("");
+
+const K = D.keeper_check || {checked: 0, ok: 0, bad: []};
+const VC = {}; K.bad.forEach(b => { VC[b.verdict || "flagged"] = (VC[b.verdict || "flagged"] || 0) + 1; });
+K.bad = K.bad.filter(b => b.verdict !== "wrong_extension");  // a JPEG named .png opens fine: not damaged (Matt, 08:20)
+const BAD = new Map(K.bad.map(b => [b.sha1 + ":" + b.size, b]));
+const kinds = {};
+K.bad.forEach(b => b.problems.forEach(p => { const k = p.split(":")[0]; kinds[k] = (kinds[k] || 0) + 1; }));
+document.getElementById("kc").innerHTML = K.checked ? `
+  <p><b>${num(K.checked - K.bad.length)} of ${num(K.checked)} keepers are fine.</b> ${num(VC.corrupt || 0)} sets are damaged (zero-filled), and ${num(VC.suspect || 0)} match no known file type and need a person to look.
+  ${num(VC.wrong_extension || 0)} more were only named wrong (for example a JPEG saved as .png); those open fine and count as fine.</p>
+  <p>For ${num(1571)} of the damaged sets, the catalog has a file with the same name and size but different bytes, in local disks, R2, OneDrive, Drive or elsewhere in B2: likely the good original.</p>
+  <p>Every copy in a set is byte-for-byte the same, so a failed keeper means <b>every copy in that set is damaged</b>. Swapping keepers cannot fix it.
+  A sample of 6 zero-filled files from <span class="path">_from-r2-20261001</span> was checked in R2 too: all 6 are zeros there as well.</p>
+  <ul>${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${esc(k)}: ${num(v)}</li>`).join("")}</ul>
+  <p class="sub">A set can have more than one problem. The "Corrupt sets" tab lists every one.</p>` : "<p>Not run yet.</p>";
+
+function table(cols, rows) {
+  let sortKey = null, dir = 1;
+  const host = document.createElement("div"); host.className = "wrap";
+  function draw() {
+    const r = sortKey ? [...rows].sort((a, b) => ((a[sortKey] ?? -1) > (b[sortKey] ?? -1) ? 1 : -1) * dir) : rows;
+    host.innerHTML = `<table><thead><tr>${cols.map(c => `<th data-k="${c[0]}">${c[1]}</th>`).join("")}</tr></thead><tbody>${
+      r.map(x => `<tr>${cols.map(c => `<td class="${c[2] ? "n" : "path"}">${c[2] ? c[2](x[c[0]]) : esc(x[c[0]])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    host.querySelectorAll("th").forEach(th => th.onclick = () => { const k = th.dataset.k; dir = sortKey === k ? -dir : -1; sortKey = k; draw(); });
+  }
+  draw(); return host;
+}
+
+function setBrowser() {
+  const box = document.createElement("div");
+  box.innerHTML = `<div class="row"><input type="search" id="q" placeholder="Filter by any path, file type or origin">
+    <label><input type="checkbox" id="multi"> different origins only</label>
+    <label><input type="checkbox" id="nodate"> no valid date only</label></div>
+    <p class="sub" id="count"></p><div class="wrap"><table><thead><tr><th>Freed</th><th>Copies</th><th>Type</th><th>Keeper</th><th>Flags</th></tr></thead><tbody id="sets"></tbody></table></div>`;
+  const draw = () => {
+    const q = box.querySelector("#q").value.toLowerCase(), m = box.querySelector("#multi").checked, nd = box.querySelector("#nodate").checked;
+    const rows = D.top_sets.filter(s => (!m || s.origins > 1) && (!nd || !s.keeper_date_ok) &&
+      (!q || s.ext.includes(q) || s.copies.some(c => c.key.toLowerCase().includes(q) || c.origin.toLowerCase().includes(q))));
+    box.querySelector("#count").textContent = `${num(rows.length)} of ${num(D.top_sets.length)} sets shown. Click a set to see every copy.`;
+    box.querySelector("#sets").innerHTML = rows.slice(0, 400).map((s, i) => {
+      const k = s.copies.find(c => c.keep) || {};
+      const flags = (BAD.has(s.sha1 + ":" + s.size) ? '<span class="tag bad">all copies corrupt</span>' : "") + (s.origins > 1 ? '<span class="tag warn">different origins</span>' : "") +
+        (!s.keeper_date_ok ? '<span class="tag bad">no valid date</span>' : "") +
+        (s.keeper_date_ok && s.keeper_date < "2018" ? '<span class="tag warn">before 2018</span>' : "");
+      const detail = s.copies.map(c => `<tr><td>${c.keep ? '<span class="tag keep">keep</span>' : '<span class="tag">extra</span>'}</td>
+        <td class="path">${esc(c.key)}</td><td class="n">${c.date ? esc(c.date.slice(0, 10)) : "–"}${c.date_ok ? "" : ' <span class="tag bad">bad date</span>'}</td><td class="n">${c.meta}/2</td></tr>`).join("");
+      return `<tr class="set" data-i="${i}"><td class="n">${gb(s.reclaim)}</td><td class="n">${s.n}</td><td>${esc(s.ext)}</td>
+        <td class="path">${esc(k.key)}</td><td>${flags}</td></tr>
+        <tr class="detail" hidden><td colspan="5"><table><thead><tr><th></th><th>Copy</th><th>Date</th><th>Metadata</th></tr></thead><tbody>${detail}</tbody></table>
+        <p class="sub">${num(s.size)} bytes each · SHA-1 ${esc(s.sha1)}</p></td></tr>`;
+    }).join("");
+    box.querySelectorAll("tr.set").forEach(tr => tr.onclick = () => { const d = tr.nextElementSibling; d.hidden = !d.hidden; });
+  };
+  box.querySelectorAll("input").forEach(el => el.oninput = draw); draw(); return box;
+}
+
+const TABS = {
+  "Set browser": setBrowser,
+  "Corrupt sets": () => {
+    const box = document.createElement("div");
+    box.innerHTML = `<div class="row"><input type="search" placeholder="Filter by path or problem"></div><div class="host"></div>`;
+    const host = box.querySelector(".host"), q = box.querySelector("input");
+    const rows = K.bad.map(b => ({key: b.key, size: b.size, problems: b.problems.join("; ")}));
+    const draw = () => { const t = q.value.toLowerCase();
+      host.replaceChildren(table([["key", "Keeper (every copy is the same)"], ["size", "Bytes", num], ["problems", "Problems"]],
+        rows.filter(r => !t || r.key.toLowerCase().includes(t) || r.problems.toLowerCase().includes(t)).slice(0, 2000))); };
+    q.oninput = draw; draw(); return box;
+  },
+  "By origin": () => table([["origin", "Origin (first 3 folders)"], ["copies", "Copies", num], ["keepers", "Keepers here", num], ["would_remove", "Extra copies here", num], ["remove_bytes", "Space freed here", gb]], D.by_origin),
+  "Keeper vs removed origin": () => table([["keeper_origin", "Keeper's origin"], ["removed_origin", "Removed copy's origin"], ["copies", "Copies", num], ["bytes", "Space", gb]], D.origin_pairs),
+  "By file type": () => table([["ext", "Type"], ["sets", "Sets", num], ["extra", "Extra copies", num], ["reclaim", "Space freed", gb]], D.by_ext),
+  "By keeper year": () => table([["yr", "Keeper year"], ["sets", "Sets", num], ["extra", "Extra copies", num], ["reclaim", "Space freed", gb]], D.by_year),
+  "By copy count": () => table([["n", "Copies in set (10 = 10+)", num], ["sets", "Sets", num], ["reclaim", "Space freed", gb]], D.by_copies),
+};
+const tabs = document.getElementById("tabs"), view = document.getElementById("view");
+Object.keys(TABS).forEach((name, i) => {
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { tabs.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); view.replaceChildren(TABS[name]()); };
+  tabs.appendChild(b); if (i === 0) b.click();
+});
+</script>
+</body>
+</html>

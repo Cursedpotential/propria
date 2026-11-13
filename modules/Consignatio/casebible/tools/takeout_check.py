@@ -27,8 +27,11 @@ def check_one(key, size, mode):
             rec["services"] = dict(svc.most_common(12))
             sample = next((i for i in sorted(files, key=lambda i: i.file_size) if i.file_size > 0), None)
             if sample is not None:
-                data = z.read(sample)
-                rec["sample"] = {"name": sample.filename, "bytes": len(data), "head": data[:80].decode("utf-8", "replace")}
+                # Decompress only the first 64 KiB: a part can hold one multi-GB member (2026-11-13 false "no good copy").
+                with z.open(sample) as m:
+                    data = m.read(65536)
+                rec["sample"] = {"name": sample.filename, "bytes_read": len(data), "member_bytes": sample.file_size,
+                                 "head": data[:80].decode("utf-8", "replace")}
             if mode == "full":
                 bad = z.testzip()
                 rec["crc_bad_member"] = bad
