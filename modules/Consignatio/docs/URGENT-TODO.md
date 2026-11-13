@@ -4,6 +4,11 @@
 
 Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it to [COMPLETED-TODO.md](COMPLETED-TODO.md) with its date and proof in the same turn; never tick it and leave it here. What happened and why goes in [LOG.md](LOG.md). Each item names the log section it came from.
 
+## Packages by dependency (owner 2026-11-13; docs/decisions/2026-11-13-packages-originals-dedup.md)
+- [ ] AI-chat detector: a ChatGPT export ZIP becomes ONE package with its conversations as entries (it currently emits one package per conversation). Rebuild the candidates, then send a new 1-package adoption proposal. Matt rejects prop_66dca399316dc961b108993f6d88fee4 (4 packages).
+- [ ] Check the Gemini, Perplexity and Facebook detectors against the dependency rule; change nothing without evidence.
+- [ ] Duplicate cleanup in order: validate keepers, separate personal files back to OneDrive, remove byte-for-byte duplicates (counts and sizes first), then Matt purges hidden B2 versions.
+
 ## CHAT-INFRA open concerns, 2026-11-11
 
 Source: `docs/receipts/2026-11-11-chat-infra-completion-report.md` (evidence), plan `make-it-work/CHAT-INFRA-plan.md`, rulings `docs/planning/unity-conversion-20261109/CHAT-CONTEXT.md`. _Claude Code · Opus 5.5 · 2026-11-11_
