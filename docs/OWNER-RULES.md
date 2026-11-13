@@ -2,6 +2,30 @@
 
 Matt's current product and data rules, newest wins. Read before any store, catalog, container, storage or pipeline work.
 
+## Intake is the boundary: discovery first, container document store after intake
+
+_Clarified at Matt's direction, 2026-11-13 14:27–14:29 EST. Codex · GPT-6 · 2026-11-13. This section makes the existing rules explicit; it is an architecture contract, not a claim of deployed behavior._
+
+**Before intake, find source files. After intake, process packages in containers and expose their documents and derived works together through SurrealFS. Do not apply the post-intake document-store model to the pre-intake corpus.**
+
+| Boundary | Before intake: source discovery | After intake: container document store |
+|---|---|---|
+| Membership | Catalog entries, search hits and detector candidates are not adopted container members. | Matt creates a working container and adopts packages through Container Studio. Processing operates on those packages. |
+| Original files | B2 source objects remain at their source locations; local-source discovery does not authorize copying originals onto a server. Unity catalogs file occurrences and locations. | Originals remain in B2. Membership can reference their current locations; consolidation into the container's B2 folder is a separate placement action, not a processing prerequisite. |
+| Parsing and retained text | No normalization of the corpus, retained parsed text, readable extracted chunks or summaries in the pre-intake index or in a parallel B2 extraction store. Detector metadata, statistics and fingerprints for package assembly remain permitted. | Normalize, extract and chunk the selected package. Retain results as container/package-linked data, with exact source version and processing generation. |
+| Search | Shared vectors and locators in `propria.index`, plus filename/path discovery. No pre-intake full-text search; exclude derived works from this scope. A legacy table named `chunk` does not authorize retaining its text. | Hybrid full-text and semantic search over containers, packages, documents and derived works. Reuse the shared vector index with membership/scope links; intake does not require copying or re-embedding existing vectors. |
+| Document-store view | An indexed file is not thereby a processed document in a container. A mount or filesystem listing does not change its intake status. | The container is a top-level SurrealDB document; packages are their own records read back nested through it. SurrealFS exposes the same container contents at `/containers/<ctr_id>/<package>/…`. Originals, extracted chunks and derived works are accessible in that one logical view. |
+
+**Logical document store and physical bytes are separate responsibilities.** SurrealDB holds the native records, relationships, membership links, normalized data and searchable representations. B2 holds file content under the existing placement rules, including derived file payloads under `propria-containers/<ctr_id>/`. Post-intake chunk text may have a B2-backed payload, but it must remain registered, linked and readable through its container/package document store and SurrealFS. A loose B2 chunk file is not a substitute for that document record; a locator-only database is not the full post-intake document store. This clarification does not order a migration of existing native records to B2.
+
+**SurrealFS is the unified access view, not permission to process everything before intake and not a requirement to mount live database files on B2.** File content streams from/to B2 without server-disk staging copies. The database engine's own files and indexes are the explicit server-disk exception already recorded below, with backups in B2; that exception does not authorize server-local originals or extracted-file copies. Physical mounts, engine versions and runtime compliance require their own live verification.
+
+**Required sequence:** discover files → create a working container and adopt packages → process those packages → read originals and results together through the container/SurrealFS view. Creation or adoption alone does not mean processing completed. Closing, consolidating or moving originals is not required to begin processing. Context → analysis → evidence is a separate downstream stage distinction; discovery is not evidence promotion.
+
+This boundary governs the broad “SurrealDB holds chunks and derived works” and “everything is visible through SurrealFS” statements below: retained processed content belongs to the post-intake container scope. Existing vectors can support discovery without carrying parsed source text into that scope.
+
+## Recorded owner rules and dated status
+
 
 - **Containers and packages (owner, 2026-11-09 12:48-12:50; supersedes ADR-0101 §1 "one export as arrived"):** a container holds all of its packages (container → packages → files). It is often one export, but it can be a collection, such as surveillance videos or phone-call audio. Packages exist to keep dependent files together (an HTML export and its attachments folder, message JSON and its media), to label and classify files, to sort out what is relevant, and to reassemble packages that were torn apart in the past.
 - **Move to the case vault (owner, 2026-10-31; 2026-11-09 12:44-12:47):** the owner can select a package or container and move it to its home in the case vault. Each file is copied, the copy is verified, and only then is the old copy deleted; a failed verify stops the move and keeps the old copy, with a visible error. Packages move as whole packages and containers as whole containers, never a lone file split off from its package. Nothing is permanently locked: a container is workable from creation, and the move only cleans up and consolidates storage; it is not a lock, a seal, an approval gate or a processing prerequisite. Originals selected as canonical may be set read-only as a plain storage setting, with no hard-coded code that refuses moves. This supersedes ADR-0101 §5 (immutable archives) and the refusal parts of §3.

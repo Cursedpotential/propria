@@ -207,10 +207,11 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 
 Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipeline work. Essentials:
 
+- **Intake boundary (owner clarified 2026-11-13):** before intake, discover source files using vectors plus filename/path search; retain no parsed text, extracted chunks or summaries for that scope. After Matt creates a working container and adopts packages, process those packages into the container's SurrealDB document store and expose originals and results together through SurrealFS. Catalog/index presence or detector candidacy is not container membership or processing. Read the before/after table in [OWNER-RULES.md](docs/OWNER-RULES.md#intake-is-the-boundary-discovery-first-container-document-store-after-intake).
 - SurrealDB holds data, vectors, graph and derived works; PostgreSQL holds process journaling only.
 - Weaviate is retired for the platform, Neo4j is dead and Agno is retired.
 - Unity Catalog `casevault.index.files` is the catalog; the Superindex `si` is retired.
-- Originals stay in B2; servers hold nothing; every process streams.
+- Original and derived file content lives in B2; every process streams without server-disk staging. SurrealDB's own database/index files are the documented server-disk exception, backed up to B2. SurrealFS unifies the post-intake container view; it does not imply running database files on an object-storage mount.
 - Container Studio is the one container implementation; a container's packages move whole; nothing is locked or sealed.
 - Stage order is context → analysis → evidence, with an owner approval at each step; AI chats are never evidence.
 - Model calls go through the LiteLLM proxy.

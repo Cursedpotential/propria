@@ -4,6 +4,8 @@
 
 ## 0. What Matt asked for (the rulings this answers)
 
+> **Intake boundary clarified by Matt, 2026-11-13:** this document's working document store, processing and unified SurrealFS view apply after container creation and package adoption. Pre-intake discovery retains vectors and file locators, not parsed text, extracted chunks or summaries. Detector candidates are not adopted members. B2-backed post-intake file payloads remain part of the container document store; B2 does not become a separate pre-intake chunk repository. See the authoritative [before/after-intake contract](../../OWNER-RULES.md#intake-is-the-boundary-discovery-first-container-document-store-after-intake). _Codex · GPT-6 · 2026-11-13._
+
 - **[ruling 11-11 16:29-16:36] Candidates, not containers.** Everything a detector found, and everything the Doc-2 copy wrote, is a **candidate**: "can stay as connected. As candidates." A container exists only when Matt creates it (`record_kind` 'working'); a package is selected only by Matt's membership action. Edges and tags too: "they have to be candidates. That's it. Just candidates." Processing: "The container has to be created. Package has to be adopted." (no seal, consolidation or move needed). Recorded as the `stage` field, §1 and §6.
 
 - **[ruling 11-10 05:21]** "Fully utilize. Surreal document store. Model… Create the containers in the document… Write the relationship… embedded either into the file or next to the file in the database. So that there's no confusion about what the container is, where it's at, and what members it has."
