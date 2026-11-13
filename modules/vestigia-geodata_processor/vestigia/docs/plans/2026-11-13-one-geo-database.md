@@ -74,6 +74,28 @@ Owner, 03:32: "Do we have to reconsider the database design? Don't go by my rule
 
 **Choices that are the adviser's or Claude's, for the owner to accept or change:** person kept out of ids; a device record only when the source names one; one `trip` table; tracks re-keyed on first point; optional track on points; the paging cursor; the name `geo`; the step order.
 
+## The position table (owner, 2026-11-13 03:59-04:00)
+
+Owner: "should we have a table that's not only path points, but all of the points, in time order, regardless of whether it was a visit or an activity or a path point ... every single point in time order?" "You would need to split the activities." "Visits will always be the same, but you would have the same point at two different times." "So that's the flat table."
+
+One derived table, `position`: every moment a record puts the person at a coordinate, one row each, in time order.
+
+| Source record | Rows | Time | Coordinate |
+|---|---|---|---|
+| Path point | 1 | the point's time | the point |
+| Visit | 2: arrived, left | start, end | the visit's spot, the same on both rows |
+| Activity | 2: started, ended | start, end | start pair, end pair |
+| Bare point from another source | 1 | its time | the point |
+
+- Each row carries its export, its person, its kind, and a link to the record it came from; both rows of a split visit or activity link to the same record.
+- For her export: 39,974 + 2 x 7,236 + 2 x 6,375 = 67,198 rows.
+- Built from the records and rebuildable at any time; the visits, activities, paths and their verbatim JSON are not changed or replaced.
+- Trip memories have no coordinate and are not in it; they stay in the record list.
+- Id `[export, time, kind, source segment, seq]`, so it is read by id range per export and paged by cursor.
+- It is the time-order flat view, the "near this address across every record type" read, and the same-place-same-time comparison between people or devices.
+- The second flat view, export order, is a read of the original records in the file's own order with each path followed by its points. Same screen, one switch.
+- Built after the reads are scoped (step A), with a count check: rows = points + 2 x visits + 2 x activities, per export.
+
 ## Steps
 
 ### A. Make `geo2` hold more than one export (before anything else)
