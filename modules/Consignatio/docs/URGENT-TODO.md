@@ -732,7 +732,6 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 
 ## SurrealDB 4 cutover follow-ups (2026-11-13)
 
-- `propria/index` vector search is slow (KNN 143-201 s) after the import; check once HNSW compaction ends, and raise the 4 GiB block cache if it stays slow. Receipt `docs/receipts/2026-11-13-surreal-v4-cutover/`.
 - Repoint `surreal-intake-backup` (Coolify `uxi5cmgxztxwq3gfbse4drgv`, stopped) from the old `surreal-case` container to `surreal-analysis`, then start it.
 - Owner sign-off, then remove `surreal-case` (Coolify `qkcbapa8ozh4ynda2u69055z`, stopped; 22 GB RocksDB at `/data/probata/volumes/surreal-consolidated`); its exports are in B2.
 - Bring the SurrealDB routing docs in line: the `surrealdb` plugin's `surrealdb-deployments` skill, `deploy/exec.yaml` and other deploy comments, `docs/agents/data_model.md`.

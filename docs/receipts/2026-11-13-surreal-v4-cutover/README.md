@@ -40,12 +40,13 @@
 - `/version` on `https://surreal.tilapia-skilift.ts.net` answers `surrealdb-4.0.1`; ports 8471/8472/8473/8479 healthy.
 - Docstore health `ok`, store up, CDC verified 1,484/1,484; a search returns tonight's content.
 - Every HNSW and full-text index on probata/docs, probata_memory/memory and propria/index reports `ready`.
-- KNN on `propria/index` as `propria_admin` through port 8471 returns results, but took 143–201 s while its HNSW index was still compacting after the import; being watched.
+- KNN on `propria/index` as `propria_admin` through port 8471: 143–201 s while its HNSW index compacted after the import; compaction ended 11:03Z, after which three queries took 0.18, 0.55 and 0.57 s.
 - Healthy: propria-docstore, brain, proffer-worker, proffer-starter, platform-api, legal-workspace, tool-runtime, superindex.
 
 ## Not done / known
 
 - `surreal-intake-backup` stays stopped: it backs up the old `surreal-case` container and must be pointed at `surreal-analysis`.
 - `family-court-console` stays stopped (parked). The legal workdesk's toolkit store login (`advocatio_workdesk` on `fct/case`) was already gone before the cutover (`fct` removed 2026-11-10); the owner says leave both.
-- Exports: rehearsal set in `b2:salem-data/cleanup-archive/ovh-files-20261112/surreal-case-export-20261112/`; freeze-time set uploading to `b2:salem-data/cleanup-archive/ovh-files-20261113/surreal-case-final-export/`.
+- Exports: rehearsal set in `b2:salem-data/cleanup-archive/ovh-files-20261112/surreal-case-export-20261112/`; freeze-time set (10 exports, counts, checksums, logs) in `b2:salem-data/cleanup-archive/ovh-files-20261113/surreal-case-final-export/`, byte-verified by download compare. Both folders were moved off the server; the derived patched and split files (19 files, 19.8 GB) were deleted. The temporary credential files on the server were removed.
+- Scripts used: `scripts/` beside this receipt.
 - Removing `surreal-case` (its 22 GB RocksDB data and the Coolify app) waits for the owner's sign-off.
