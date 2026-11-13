@@ -1,5 +1,8 @@
 """Opt-in local Vault COPY + SHA-256 verification and transfer receipts.
 
+> _Byline: no compressed/uncompressed folders, no scan folders in the destination (owner 2026-11-13 08:22,
+> "No subfolders"): Claude Code · Opus 5.5 · 2026-11-13_
+
 Never deletes source. Fails closed on changed existing targets. S3/B2 remote
 promotions remain separately authorized by their own source/destination profile.
 """
@@ -9,6 +12,7 @@ import hashlib
 import json
 import shutil
 from datetime import datetime,timezone
+from .membership import container_path
 from .models import Container
 from .paths import safe_key,sha256_stream
 
@@ -27,7 +31,10 @@ def copy_verified_container(container:Container,source_root:str|Path,vault_root:
         original=src.joinpath(*key.split('/'))
         if original.is_symlink() or not original.resolve().is_relative_to(src):raise ValueError('Symlink or traversal source: '+key)
         if not original.is_file():raise FileNotFoundError(original)
-        target=base/('compressed' if key.lower().endswith(('.zip','.7z','.rar','.tar','.tar.gz','.tgz')) else 'uncompressed')/key
+        # The container's own name, never the scan folders above it (same rule as adoption, membership.container_path).
+        relative=container_path(key,container.members)
+        if not relative:raise ValueError('No safe container path for '+key)
+        target=base.joinpath(*relative.split('/'))
         target.parent.mkdir(parents=True,exist_ok=True)
         with original.open('rb') as source:sha=sha256_stream(source)
         status='copied'

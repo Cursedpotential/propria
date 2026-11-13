@@ -4,6 +4,7 @@
  * Matt confirms; the server checks that it is Matt (403 otherwise).
  * Byline: Claude Code · Opus 5.5 · 2026-11-12. Adoption review with file previews and ZIP-level checkboxes (owner 2026-11-12 23:25), same day.
  * Approve sends the ticked packages and the server approves that part (owner 2026-11-13 02:17): 2026-11-13.
+ * The adoption review gets the proposal's `placement` ("Lands at"): Claude Code · Opus 5.5 · 2026-11-13.
  */
 import { useCallback, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -308,7 +309,8 @@ function Target({ proposal, onUnticked }: { proposal: StudioProposal; onUnticked
           title="Into this container"
           expectedRevision={r.expected_membership_revision}
         />
-        <AdoptionReview packageIds={arr(r.packages).map(pin => str((pin as Record<string, unknown> | null)?.proposal_id))} onUnticked={onUnticked} />
+        <AdoptionReview packageIds={arr(r.packages).map(pin => str((pin as Record<string, unknown> | null)?.proposal_id))} onUnticked={onUnticked}
+          containerId={proposal.target} placement={proposal.placement} placementError={proposal.placement_error} />
         <details className="pp-raw">
           <summary>Package details and fingerprints</summary>
           <PackageList pins={arr(r.packages)} />

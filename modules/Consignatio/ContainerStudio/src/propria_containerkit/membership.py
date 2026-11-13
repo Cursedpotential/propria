@@ -1,6 +1,7 @@
 """Persist explicit membership revisions in the existing Studio workspace.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (the only writer of the container and package tables)_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11 (the only writer of the container and package tables); container paths
+> without scan folders (``container_path``), 2026-11-13_
 
 Inputs are saved proposal/occurrence references, never client-authored source pins.
 Outputs are immutable snapshots and command receipts. Only Studio metadata changes.
@@ -57,6 +58,65 @@ def relative_path(value: str | None) -> str | None:
             any(ord(char) < 32 for char in decoded) or decoded.split("/")[0] == ".propria"):
         raise MembershipError("invalid_relative_path", "Use a safe container-relative path", 422)
     return value
+
+
+def container_path(source_path: str | None, package_paths: list[str] | None = None) -> str | None:
+    """Where one source file lands inside its container: the package's own name, never the scan folders above it.
+
+    Owner, 2026-11-13 08:22: "You're supposed to just extract the package. No subfolders." Design record
+    (MEMBERSHIP-API-CONTRACT-2026-11-05): source ancestors are not destination structure.
+
+    Inputs: the file's path relative to the scan root, and the paths of every member of its package (None for a
+    supporting file that belongs to no package). Output: the container-relative path, or None when the path is
+    empty or unsafe. Rules: a package whose members all sit in one physical file (one file, or a ZIP plus record
+    pointers into it), and a supporting file, land as that file's basename. A package of several files keeps its own
+    folder, the members' common directory, and drops every ancestor above it (``fb/messages/inbox/jane_123/x.jpg``
+    with ``fb/messages/inbox/jane_123/message_1.json`` becomes ``jane_123/x.jpg``). Pure; the same function feeds
+    adoption (``MembershipStore._decision``) and the proposal's placement preview (``placement_preview``).
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-13
+    """
+    if not source_path:
+        return None
+    parts = [p for p in source_path.split("/") if p]
+    files = sorted({p for p in (package_paths or []) if p})
+    if len(files) <= 1 or source_path not in files:
+        result = parts[-1] if parts else None
+    else:
+        split = [[p for p in f.split("/") if p][:-1] for f in files]
+        common = []
+        for level in zip(*split):
+            if len(set(level)) != 1:
+                break
+            common.append(level[0])
+        keep_from = max(len(common) - 1, 0)  # the package's own folder is the last common directory
+        result = "/".join(parts[keep_from:]) if common else "/".join(parts)
+    try:
+        return relative_path(result)
+    except MembershipError:
+        return None
+
+
+def placement_preview(definition: dict) -> list[dict]:
+    """Where each physical file of a saved package definition would land in the container (read-only).
+
+    Input: a package definition (``cs_package.payload``). Output: one row per physical file,
+    ``{package_id, container_relative_path, source_path, source_uri}``, in member order; record pointers into the
+    same file collapse to that file. Uses ``container_path``, the function adoption uses. Pure.
+    Byline: Claude Code · Opus 5.5 · 2026-11-13
+    """
+    members = definition.get("members") or []
+    paths = [m.get("path") for m in members]
+    rows, seen = [], set()
+    for member in members:
+        key = (member.get("uri"), member.get("path"))
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({"package_id": definition.get("id"), "source_path": member.get("path"),
+                     "source_uri": member.get("uri"),
+                     "container_relative_path": container_path(member.get("path"), paths)})
+    return rows
 
 
 def source_reference(row: dict) -> dict:
@@ -195,6 +255,54 @@ Effects: metadata only; the basis never automatically adopts its files.
             targets.append(("container", cid))
         return [f"{table}:{key}" for table, key in targets]
 
+    def adoption_placement(self, container_id: str, request: dict) -> list[dict]:
+        """Where each file of an adoption request would land, with the collisions it would cause (read-only).
+
+        Inputs: the target container and the adopt request (``packages`` pins, ``edits``). Output: one row per
+        physical file of each pinned package, from its saved definition through ``container_path`` (the function
+        adoption uses): ``{package_id, container_id, container_relative_path, source_path, source_uri, collisions}``.
+        ``collisions`` names every other source that would sit at the same container path: another proposed file,
+        or an included file already in the container (packages the request removes are left out). Adoption keeps
+        colliding files; placement refuses them (``placement.build_plan``, destination_collision), so the review
+        page warns (owner choice B, 2026-11-13; design record MEMBERSHIP-API-CONTRACT line 275). Writes nothing.
+        Byline: Claude Code · Opus 5.5 · 2026-11-13
+        """
+        rows = []
+        for pin in request.get("packages") or []:
+            package = self.ws.get_package(pin.get("proposal_id") or "")
+            if not package:
+                rows.append({"package_id": pin.get("proposal_id"), "container_id": container_id,
+                             "container_relative_path": None, "source_path": None, "source_uri": None,
+                             "collisions": [], "error": "package_not_found"})
+                continue
+            definition = dict(package.get("payload") or {})
+            definition["id"] = definition.get("id") or pin.get("proposal_id")
+            rows += [row | {"container_id": container_id, "collisions": []} for row in placement_preview(definition)]
+        removed = {e.get("package_id") for e in request.get("edits") or [] if e.get("operation") == "remove_package"}
+        proposed = {r["package_id"] for r in rows}
+        existing = []
+        try:
+            _, entries, _ = self.snapshot(container_id)
+        except MembershipError:
+            entries = []
+        for entry in entries:
+            if (entry.get("decision") == "include" and entry.get("package_id") not in removed
+                    and entry.get("package_id") not in proposed and entry.get("container_relative_path")):
+                existing.append({"package_id": entry.get("package_id"),
+                                 "container_relative_path": entry["container_relative_path"],
+                                 "source_uri": (entry.get("source") or {}).get("source_locator"),
+                                 "source_path": None, "already_in_container": True})
+        everyone = rows + existing
+        for row in rows:
+            if not row["container_relative_path"]:
+                continue
+            row["collisions"] = [{k: other.get(k) for k in ("package_id", "source_path", "source_uri",
+                                                              "already_in_container")}
+                                 for other in everyone
+                                 if other is not row and other["container_relative_path"] == row["container_relative_path"]
+                                 and other.get("source_uri") != row.get("source_uri")]
+        return rows
+
     def snapshot(self, container_id: str, revision: int | None = None) -> tuple[dict, list, dict]:
         """Read one complete immutable revision, retaining exclusions and exact package definitions."""
         header = self._revision(container_id, revision)
@@ -246,18 +354,20 @@ Effects: metadata only; the basis never automatically adopts its files.
                                   container_id=head["container_id"], expected_revision=expected,
                                   current_revision=head["membership_revision"])
 
-    def _decision(self, row: dict, package: str | None, decision: str = "include") -> dict:
-        """Construct an association from a server-owned observation, preserving identity beyond paths."""
+    def _decision(self, row: dict, package: str | None, decision: str = "include", *,
+                  package_paths: list[str] | None = None) -> dict:
+        """Construct an association from a server-owned observation, preserving identity beyond paths.
+
+        ``package_paths`` are the paths of every member of the package (its saved definition); the container path is
+        ``container_path(row path, package_paths)``: the package's own name, never the scan folders above it
+        (owner, 2026-11-13). A supporting file (no package) lands as its basename.
+        """
         source = source_reference(row)
         if not source["source_locator"] or row.get("kind") in ("directory", "symlink"):
             raise MembershipError("not_selectable", "Select concrete file/member observations", 422)
         role = row.get("role") or "support"
         aid = digest_id(package or "support", fingerprint(source), role)
-        path = row.get("path")
-        try:
-            path = relative_path(path)
-        except MembershipError:
-            path = None
+        path = container_path(row.get("path"), package_paths if package else None)
         return {"association_id": aid, "package_id": package, "source": source, "role": role,
                 "required": bool(package), "decision": decision, "decision_origin": "owner",
                 "container_relative_path": path}
@@ -322,6 +432,8 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
             by_uri = {}
             for physical_row in physical:
                 by_uri.setdefault(physical_row["uri"], []).append(physical_row)
+            # The package root comes from the saved definition, read here at approve time (owner, 2026-11-13).
+            package_paths = [item.get("path") for item in row["payload"].get("members", [])]
             for member in members:
                 candidates = by_uri.get(member["uri"], [])
                 if len(candidates) == 1:
@@ -332,7 +444,7 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
                                                       **member["payload"].get("metadata", {})}
                     member["payload"]["version_id"] = pin.get("version_id")
                     member["unit_id"] = candidates[0]["unit_id"]
-                item = self._decision(member, pid)
+                item = self._decision(member, pid, package_paths=package_paths)
                 # Existing explicit exclusion is not overwritten by adoption.
                 decisions.setdefault(item["association_id"], item)
             packages[pid] = {"package_id": pid, "package_revision": row.get("package_revision", 0) + 1,
@@ -362,12 +474,15 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
                 if not observations or len(observations) != len(set(observations)) or not label:
                     raise MembershipError("invalid_package", "Name a package and select unique saved members", 422)
                 pid = "pkg_" + digest_id(rid, str(index))
-                members = []
+                members, rows = [], []
                 for oid in observations:
                     observation = self.ws._read("cs_occurrence", oid)
                     if not observation:
                         raise MembershipError("observation_not_found", "Unknown saved source observation", 404)
-                    item = self._decision(observation, pid)
+                    rows.append(observation)
+                package_paths = [observation.get("path") for observation in rows]
+                for observation in rows:
+                    item = self._decision(observation, pid, package_paths=package_paths)
                     decisions[item["association_id"]] = item
                     members.append({"uri": observation["uri"], "path": observation["path"],
                                     "role": item["role"], "record_pointer": observation.get("record_pointer")})

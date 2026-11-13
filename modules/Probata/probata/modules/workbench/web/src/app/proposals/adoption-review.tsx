@@ -4,7 +4,10 @@
  * Built on TanStack Table (row selection, sub-rows, expansion) and the Studio file viewer (`StudioFileViewer`), not hand-rolled.
  * Reads: each candidate package, the package tree with the whole ZIP (`/packages/{id}/tree?archives=true`), previews.
  * Writes: none. The checkboxes report which rows Matt has unticked; the approve route itself takes no selection yet.
- * Byline: Claude Code · Opus 5.5 · 2026-11-12.
+ * Each top-level row says where it lands ("Lands at: <container>/<path>", from the proposal's `placement`, the same rule
+ * adoption uses: the package's own name, no scan folders; owner 2026-11-13 08:22 "No subfolders"), with a warning when
+ * another source would land at the same path.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-12; placement line 2026-11-13.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
@@ -29,7 +32,7 @@ import {
   StudioFileViewer,
   packageSource,
 } from "@/components/studio/package-view";
-import { proposalApi } from "@/lib/studio-membership-client";
+import { proposalApi, type ProposalPlacement } from "@/lib/studio-membership-client";
 import {
   adoptionRows,
   messageCount,
@@ -46,9 +49,15 @@ const ICONS = {
 export function AdoptionReview({
   packageIds,
   onUnticked,
+  containerId,
+  placement,
+  placementError,
 }: {
   packageIds: string[];
   onUnticked: (packageIds: string[]) => void;
+  containerId?: string;
+  placement?: ProposalPlacement[];
+  placementError?: string;
 }) {
   const candidates = useQueries({
     queries: packageIds.map((id) => ({
@@ -142,6 +151,19 @@ export function AdoptionReview({
               <span className="pp-adopt-text">
                 <strong>{row.original.label}</strong>
                 {detail && <small>{detail}</small>}
+                {row.depth === 0 &&
+                  landsAt(placement, row.original.packageIds).map((p) => (
+                    <small key={p.path} className="pp-lands-at">
+                      Lands at: {containerId}/{p.path ?? "(no safe path)"}
+                      {p.collisions.map((c, i) => (
+                        <span key={i} className="pp-error" role="alert">
+                          {" "}Warning: {c.source_path ?? c.source_uri} ({c.package_id}
+                          {c.already_in_container ? ", already in the container" : ""}) would land at the same
+                          path; placement refuses it until one is renamed.
+                        </span>
+                      ))}
+                    </small>
+                  ))}
               </span>
             </div>
           );
@@ -164,7 +186,7 @@ export function AdoptionReview({
         ),
       },
     ],
-    [preview],
+    [preview, placement, containerId],
   );
 
   const table = useReactTable({
@@ -196,6 +218,11 @@ export function AdoptionReview({
         <p className="pp-note" role="status">
           Reading {packageIds.length - loaded - failed} of {packageIds.length}{" "}
           packages…
+        </p>
+      )}
+      {placementError && (
+        <p className="pp-error" role="alert">
+          Where these files would land could not be worked out: {placementError}
         </p>
       )}
       {failed > 0 && (
@@ -234,6 +261,21 @@ export function AdoptionReview({
       )}
     </section>
   );
+}
+
+/** Where a row's packages land: one entry per distinct container path, with every collision named. Pure. */
+function landsAt(placement: ProposalPlacement[] | undefined, packageIds: string[]) {
+  const out = new Map<string, { path: string | null; collisions: ProposalPlacement["collisions"] }>();
+  for (const p of placement ?? []) {
+    if (!packageIds.includes(p.package_id)) continue;
+    const key = p.container_relative_path ?? "";
+    const seen = out.get(key) ?? { path: p.container_relative_path, collisions: [] };
+    for (const c of p.collisions) {
+      if (!seen.collisions.some((x) => x.source_uri === c.source_uri && x.package_id === c.package_id)) seen.collisions.push(c);
+    }
+    out.set(key, seen);
+  }
+  return [...out.values()];
 }
 
 /** The Studio file viewer on one row: a ZIP opens with every file it holds; a conversation opens on its own record. */

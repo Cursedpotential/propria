@@ -1,4 +1,7 @@
-"""Exercise placement manifest safety with explicit synthetic metadata, without mocks."""
+"""Exercise placement manifest safety with explicit synthetic metadata, without mocks.
+
+> _Byline: layout fixture without uncompressed/ (owner 2026-11-13 "No subfolders"): Claude Code · Opus 5.5 · 2026-11-13_
+"""
 import copy
 
 import pytest
@@ -18,7 +21,7 @@ def fixture_bundle():
               "provider_version": "fixture-version", "size": 5, "source_occurrence_id": "fixture-source",
               "source_version_id": "fixture-version", "internal_locator": {"kind": "json_pointer", "value": "/0"}}
     associations = [{"association_id": f"a{index}", "package_id": f"p{index}", "source": copy.deepcopy(source),
-                     "decision": "include", "container_relative_path": "uncompressed/source.json"}
+                     "decision": "include", "container_relative_path": "source.json"}
                     for index in range(2)]
     bundle = {"contract": "container-studio.membership/v1", "container_id": "fixture-container",
               "membership_revision": 2, "membership_revision_id": "fixture-revision",
@@ -47,7 +50,7 @@ def test_shared_object_copies_once_and_preserves_identity_and_exclusions():
     assert plan["counts"] == {"objects": 1, "bytes": 5, "associations": 2, "excluded": 1}
     assert plan["members"][0]["association_ids"] == ["a0", "a1"]
     assert plan["members"][0]["source_refs"][0]["internal_locator"]["value"] == "/0"
-    assert plan["members"][0]["destination"].endswith("tests/fixture-container/uncompressed/source.json")
+    assert plan["members"][0]["destination"].endswith("tests/fixture-container/source.json")
     assert plan["exclusions"] == excluded and plan["source_files_modified"] is False
     assert plan["source_removal"] == "separate_owner_action"
     assert bundle == before

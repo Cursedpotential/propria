@@ -2,7 +2,8 @@
 
 > _Byline: SurrealFS view on commit and POST /api/containers/{id}/surrealfs: Claude Code · Opus 5.5 · 2026-11-11;
 > proposals and Matt's approval (owner, 23:31): Claude Code · Opus 5.5 · 2026-11-11;
-> approving part of an adoption (``ApproveSelection``; owner 2026-11-13 02:17): Claude Code · Opus 5.5 · 2026-11-13_
+> approving part of an adoption (``ApproveSelection``; owner 2026-11-13 02:17): Claude Code · Opus 5.5 · 2026-11-13;
+> ``placement`` on the proposal detail: Claude Code · Opus 5.5 · 2026-11-13_
 
 Nothing takes effect until Matt approves it (owner, 2026-11-11 23:31). ``POST /api/containers`` and the adopt, edit
 and reassign routes are Matt's own propose-and-approve in one step and require his identity. Anyone else (an agent)
@@ -429,7 +430,12 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
 
     @router.get("/proposals/{proposal_id}", tags=["proposals"])
     def proposal_detail(proposal_id: str):
-        """One proposal with the command it would run. Read-only."""
+        """One proposal with the command it would run. Read-only.
+
+        An adoption proposal also carries ``placement``: per file of each package, ``container_relative_path`` (where
+        it lands: the package's own name, no scan folders), ``source_path``, ``source_uri`` and ``collisions``
+        (another source at the same path; placement would refuse it). Byline: Claude Code · Opus 5.5 · 2026-11-13.
+        """
         from .proposals import ProposalStore
         found = ProposalStore(available()).get(proposal_id)
         if found is None:

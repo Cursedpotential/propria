@@ -1,5 +1,7 @@
 # Architecture — Container Studio 0.1
 
+> _Byline: Vault layout without compressed/uncompressed or scan folders (owner 2026-11-13 08:22): Claude Code · Opus 5.5 · 2026-11-13_
+
 ## The central difference
 
 A **logical container** contains *all associated files/representations*, not a physical archive alone. One container can be assembled from multiple ZIP volumes, directories, TXT/PDF renderings, exported HTML and attached media. SourceOriginal/ArchiveVolume and ExtractedCopy are separately provenance-linked objects. A **package** is an identifiable content unit within that container, potentially referencing one or more files, ZIP members, or only a subset of records in a shared JSON.
@@ -31,7 +33,7 @@ Do not invert that relationship by registering the ZIP as the container and the 
 4. Build a human-friendly roster. Bulk KEEP selects package(s) inside the original container; EXCLUDE changes only the working view; group participant selection requires a separate thread-level review/override.
 5. Create package YAML/JSON manifests only for KEEP selections, container manifest for every recognized container, and Parquet/JSONL inventory of every physical occurrence including non-kept files.
 6. Reconcile expected references against observed files/ZIP members, annotate found-elsewhere *candidates* with scope, and compare export generations without treating newer as canonical truth.
-7. After explicit approval, source bytes can be **copied** into vault/containers/id/compressed or uncompressed and verified by SHA-256 receipts; no automatic deletion or restructuring of originals.
+7. After explicit approval, source bytes can be **copied** into the container and verified by SHA-256 receipts; no automatic deletion or restructuring of originals. Each package lands under its own name at the container root (see Vault layout).
 
 ## Portable data model
 
@@ -60,8 +62,10 @@ The current detector uses explicit `code`/`scoped` findings and `verification.js
 
 ```text
 vault/containers/{container_id}/
-    compressed/          # byte-identical source archives (after approved COPY)
-    uncompressed/        # untouched source extraction or other original nonarchives
+    export_2025-12-20_hash.zip   # a one-file package (a ZIP with its record entries): the file's own name
+    jane_123/                    # a package of several files: its own folder, nothing above it
+        message_1.json
+        photos/x.jpg
     .propria/            # generated metadata, no source files here
         container.yaml
         manifest.json
@@ -70,6 +74,13 @@ vault/containers/{container_id}/
         transfer-receipt.json  # only after COPY
         packages/{package_id}/{package.yaml,manifest.json}
 ```
+
+Owner, 2026-11-13 08:22: "You're supposed to just extract the package. No subfolders." The scan folders a package
+was found in (`chatgpt/_TO_SORT/`, `fb/messages/inbox/`) are never reproduced, and there are no `compressed/` or
+`uncompressed/` folders. One function decides every container path: `membership.container_path`, used by adoption,
+the proposal's placement preview and the local copy (`vault.py`). Two different sources with one container path are
+kept at adoption, flagged on the proposal, and refused by placement (`destination_collision`) until one is renamed
+with `set_relative_path` (design record `MEMBERSHIP-API-CONTRACT-2026-11-05.md`, line 275).
 
 Use a separately scoped external output for sidecar-only discovery. Do not create `.propria` inside a source extraction tree.
 

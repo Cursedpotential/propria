@@ -1,3 +1,4 @@
+# Byline: local Vault copy without compressed/uncompressed folders, Claude Code · Opus 5.5 · 2026-11-13
 from __future__ import annotations
 import io
 import json
@@ -51,8 +52,8 @@ def test_source_copy_verified(phone_files,tmp_path):
     with pytest.raises(PermissionError):copy_verified_container(report.containers[0],phone_files,vault)
     r=copy_verified_container(report.containers[0],phone_files,vault,explicit=True)
     assert len(r['files'])==len(report.containers[0].members)
-    assert (vault/'containers'/report.containers[0].id/'compressed'/'+19062044529.zip').exists()
-    assert (vault/'containers'/report.containers[0].id/'uncompressed'/'+19062044529.txt').exists()
+    assert (vault/'containers'/report.containers[0].id/'+19062044529.zip').exists()  # no subfolders (owner 2026-11-13)
+    assert (vault/'containers'/report.containers[0].id/'+19062044529.txt').exists()
     assert all(x['status']=='already_verified' for x in copy_verified_container(report.containers[0],phone_files,vault,explicit=True)['files'])
 
 

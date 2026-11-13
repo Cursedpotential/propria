@@ -2,6 +2,7 @@
  * Inputs are server-owned proposal/observation IDs and caller-owned request keys. Reads and explicit metadata
  * writes use the existing same-origin Studio mount; nothing here dispatches processing or moves source bytes.
  * Agent proposals and Matt's approve/reject (`proposalApi`, the reads it resolves targets with): Claude Code · Opus 5.5 · 2026-11-12.
+ * Proposal `placement` (where an adoption's files land): Claude Code · Opus 5.5 · 2026-11-13.
  */
 import { STUDIO_API_BASE, StudioApiError, type StudioPackage } from "./studio-client";
 
@@ -337,6 +338,21 @@ export interface StudioProposal {
   error?: Record<string, unknown> | null;
   /** What Matt approved when he approved it in part; `request` stays the original. */
   approved_request?: Record<string, unknown>;
+  /** Adoption only: where each file of each package would land in the container, and collisions (2026-11-13). */
+  placement?: ProposalPlacement[];
+  placement_error?: string;
+}
+/** One file of an adoption proposal: its container path (the package's own name, no scan folders) and its source.
+ * `collisions` names every other source that would sit at the same path; placement refuses those until one is renamed.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-13. */
+export interface ProposalPlacement {
+  package_id: string;
+  container_id: string;
+  container_relative_path: string | null;
+  source_path: string | null;
+  source_uri: string | null;
+  collisions: Array<{ package_id: string | null; source_path: string | null; source_uri: string | null; already_in_container: boolean | null }>;
+  error?: string;
 }
 export interface StudioProposalPage { proposals: StudioProposal[]; next_cursor: string | null }
 /** Approve's answer: the command's own result (the created container or the committed revision) plus the decided proposal. */
