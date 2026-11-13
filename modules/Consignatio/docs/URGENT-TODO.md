@@ -732,7 +732,6 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 
 ## SurrealDB 4 cutover follow-ups (2026-11-13)
 
-- Repoint `surreal-intake-backup` (Coolify `uxi5cmgxztxwq3gfbse4drgv`, stopped) from the old `surreal-case` container to `surreal-analysis`, then start it.
 - Bring the SurrealDB routing docs in line: the `surrealdb` plugin's `surrealdb-deployments` skill, `deploy/exec.yaml` and other deploy comments, `docs/agents/data_model.md`.
 
 ## Reference leads (2026-11-13)

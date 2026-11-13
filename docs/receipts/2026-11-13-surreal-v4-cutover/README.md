@@ -45,7 +45,7 @@
 
 ## Not done / known
 
-- `surreal-intake-backup` stays stopped: it backs up the old `surreal-case` container and must be pointed at `surreal-analysis`.
+- `surreal-intake-backup` now backs up `surreal-analysis` (`ddb352370`); first run 20261113T160038Z exported 13 databases, all read back and sha256-matched, to `.../backups/surrealdb/surreal-analysis/`.
 - `family-court-console` stays stopped (parked). The legal workdesk's toolkit store login (`advocatio_workdesk` on `fct/case`) was already gone before the cutover (`fct` removed 2026-11-10); the owner says leave both.
 - Exports: rehearsal set in `b2:salem-data/cleanup-archive/ovh-files-20261112/surreal-case-export-20261112/`; freeze-time set (10 exports, counts, checksums, logs) in `b2:salem-data/cleanup-archive/ovh-files-20261113/surreal-case-final-export/`, byte-verified by download compare. Both folders were moved off the server; the derived patched and split files (19 files, 19.8 GB) were deleted. The temporary credential files on the server were removed.
 - Scripts used: `scripts/` beside this receipt.
