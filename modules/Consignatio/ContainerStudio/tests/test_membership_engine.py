@@ -1,4 +1,5 @@
-# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired)
+# Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired); container
+# paths without scan folders, 2026-11-13
 """Exercise membership persistence, retries and ownership against the real pinned engine."""
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from dataclasses import replace
 
 import pytest
 
+from propria_containerkit.listing import ContainerListing
 from propria_containerkit.membership import MembershipError, MembershipStore, fingerprint
 from propria_containerkit.models import Container, DiscoveryReport, InventoryRow, Package, PackageMember
 from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
@@ -300,3 +302,89 @@ def test_one_request_adopts_a_whole_zip_package_and_removes_its_per_conversation
     assert pointers == [""] + [f"zip:/conversations.json#json:/[{i}]" for i in range(4)]
     assert all(not membership.ws.get_package(p.id).get("owner_container_id") for p in old)
     assert membership.ws.get_package(whole.id)["owner_container_id"] == cid
+
+
+# Container paths without scan folders (owner, 2026-11-13 08:22: "You're supposed to just extract the package. No
+# subfolders."; design record MEMBERSHIP-API-CONTRACT-2026-11-05 lines 90 and 275). Byline: Claude Code · Opus 5.5 ·
+# 2026-11-13.
+
+def _report(packages, files):
+    """A one-container candidate report with a pinned inventory row per physical file."""
+    return DiscoveryReport(
+        containers=[Container("discovered", "generic", None, "Export", "candidate", members=sorted(files))],
+        packages=packages,
+        inventory=[InventoryRow(uri, path, 10, version_id="v-" + path) for path, uri in sorted(files.items())])
+
+
+def test_zip_package_lands_at_its_basename_not_the_scan_folders(membership):
+    """A ChatGPT ZIP found at chatgpt/_TO_SORT/ lands at the container root as the ZIP's own name."""
+    path, uri = "chatgpt/_TO_SORT/export_2025-12-20_hash.zip", "b2://salem-data/archive/chats/export.zip"
+    members = [PackageMember(uri, "ai_chat_export", path)] + [
+        PackageMember(uri, "ai_chat_transcript", path, f"zip:/conversations.json#json:/[{i}]") for i in range(4)]
+    membership.ws.save_report(_report([Package("zip", "discovered", "ai_conversation", path, "probable",
+                                               members=members)], {path: uri}))
+    cid = accept(membership, create(membership), "zip")["container_id"]
+    entries = membership.page(cid)["entries"]
+    assert len(entries) == 5
+    assert {e["container_relative_path"] for e in entries} == {"export_2025-12-20_hash.zip"}
+    files = ContainerListing(membership.ws).container(cid)["files"]
+    assert {f["relative_path"] for f in files} == {"export_2025-12-20_hash.zip"}
+    assert not any("_TO_SORT" in (f["relative_path"] or "") for f in files)  # the source key keeps it; layout never
+
+
+def test_folder_package_keeps_its_own_folder_and_drops_the_ancestors(membership):
+    """A thread folder stays whole under its own name; fb/messages/inbox/ above it is not reproduced."""
+    files = {f"fb/messages/inbox/jane_123/{rel}": f"b2://salem-data/archive/fb/{rel}"
+             for rel in ("message_1.json", "photos/x.jpg")}
+    members = [PackageMember(uri, "member", path) for path, uri in sorted(files.items())]
+    membership.ws.save_report(_report([Package("thread", "discovered", "human_conversation", "jane_123",
+                                               "probable", members=members)], files))
+    cid = accept(membership, create(membership), "thread")["container_id"]
+    assert sorted(e["container_relative_path"] for e in membership.page(cid)["entries"]) == [
+        "jane_123/message_1.json", "jane_123/photos/x.jpg"]
+
+
+def test_placement_preview_flags_a_collision_and_adoption_keeps_both(membership):
+    """Two sources with one name: the preview names both; adoption keeps both; placement refuses later."""
+    seed(membership)  # p1 first/chat.json and p2 second/chat.json, both relative path chat.json
+    target = create(membership)
+    request = {"packages": [{"proposal_id": pid, "proposal_revision": "x"} for pid in ("p1", "p2")]}
+    rows = membership.adoption_placement(target["container_id"], request)
+    assert [r["container_relative_path"] for r in rows] == ["chat.json", "chat.json"]
+    assert rows[0]["collisions"] == [{"package_id": "p2", "source_path": "chat.json",
+                                      "source_uri": "b2://bucket/second/chat.json", "already_in_container": None}]
+    assert rows[1]["collisions"][0]["package_id"] == "p1"
+    adopted = accept(membership, target, "p1", "p2")
+    assert len(membership.page(adopted["container_id"])["entries"]) == 2
+
+
+def test_listing_shows_null_when_no_layout_is_set(membership):
+    """Clearing an association's layout leaves relative_path null; the scan path is never filled back in."""
+    seed(membership)
+    target = accept(membership, create(membership), "p1")
+    cid = target["container_id"]
+    aid = membership.page(cid)["entries"][0]["association_id"]
+    membership.edit(cid, {"request_key": "clear", "expected_membership_revision": 2,
+                          "edits": [{"operation": "set_relative_path", "association_id": aid, "path": None}]},
+                    actor="owner")
+    files = ContainerListing(membership.ws).container(cid)["files"]
+    assert [f["relative_path"] for f in files] == [None]
+
+
+def test_adoption_proposal_detail_carries_the_placement(membership):
+    """GET /api/proposals/{id} data: an adoption proposal names where each file lands, with the scan folders gone."""
+    from propria_containerkit.proposals import ProposalStore
+    path, uri = "chatgpt/_TO_SORT/export_2025-12-20_hash.zip", "b2://salem-data/archive/chats/export.zip"
+    members = [PackageMember(uri, "ai_chat_export", path),
+               PackageMember(uri, "ai_chat_transcript", path, "zip:/conversations.json#json:/[0]")]
+    membership.ws.save_report(_report([Package("zip", "discovered", "ai_conversation", path, "probable",
+                                               members=members)], {path: uri}))
+    target = create(membership)
+    store = ProposalStore(membership.ws)
+    pin = {"proposal_id": "zip", "proposal_revision": fingerprint(membership.ws.get_package("zip")["payload"])}
+    made = store.propose("adopt_packages", target["container_id"],
+                         {"request_key": "k", "expected_membership_revision": 1, "packages": [pin]}, proposed_by="agent")
+    found = store.get(made["proposal_id"])
+    assert [(p["package_id"], p["container_relative_path"], p["source_path"]) for p in found["placement"]] == [
+        ("zip", "export_2025-12-20_hash.zip", path)]
+    assert found["placement"][0]["collisions"] == [] and "placement_error" not in found

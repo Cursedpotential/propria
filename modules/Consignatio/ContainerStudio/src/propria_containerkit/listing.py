@@ -1,6 +1,6 @@
 """Container listing: containers -> packages -> member files with B2 locators, from committed membership.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-09_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-09; relative_path null when no layout is set, 2026-11-13_
 
 This is the read contract the Go engine and the Studio UI share (``container-studio.listing/v1``). It reads
 only committed membership revisions of working containers: discovery proposals and excluded members are never
@@ -191,7 +191,8 @@ class ContainerListing:
             files.append({
                 "association_id": entry["association_id"], "package_id": entry["package_id"],
                 "role": entry["role"], "required": entry["required"],
-                "relative_path": entry.get("container_relative_path") or (occurrence or {}).get("path"),
+                # Null means no layout is set; the scan path is never offered as a destination (owner, 2026-11-13).
+                "relative_path": entry.get("container_relative_path"),
                 "record_pointer": internal.get("value"),
                 "uri": source.get("source_locator"),
                 "b2": (locator | {"version_id": source.get("source_version_id"), "size": source.get("size"),

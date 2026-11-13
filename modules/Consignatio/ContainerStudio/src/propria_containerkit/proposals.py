@@ -1,7 +1,8 @@
 """Proposals: what an agent asks to create or adopt, held until Matt approves or rejects it.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11; narrowing approve (``narrow_request``, ``approved_request`` on the
-> row; owner 2026-11-13 02:17: "the point in the check boxes is to be able to modify and approve"): 2026-11-13_
+> row; owner 2026-11-13 02:17: "the point in the check boxes is to be able to modify and approve"): 2026-11-13;
+> ``placement`` on an adoption proposal (where its files land, collisions flagged), 2026-11-13_
 
 Owner, 2026-11-11 23:31: agents may PROPOSE creating a container or adopting a package through a route; nothing takes
 effect until Matt approves it, after reviewing the containers, packages and contents. His own create or adopt in the
@@ -120,12 +121,27 @@ class ProposalStore:
         return row | {"idempotent": False}
 
     def get(self, proposal_id: str) -> dict | None:
-        """One proposal with its request decoded, or None. Read-only."""
+        """One proposal with its request decoded, or None. Read-only.
+
+        An ``adopt_packages`` proposal also carries ``placement``: where each file of each package would land in the
+        container (``MembershipStore.adoption_placement``, the same path rule adoption uses) and any collisions, so
+        Matt sees the layout before he approves (owner, 2026-11-13 08:22: "No subfolders"). If it cannot be computed,
+        ``placement_error`` says why and the proposal is still returned.
+        """
         row = self.ws._read(TABLE, proposal_id)
         if not row:
             return None
         row = self.ws._strip(row)
-        return row | _decoded(row)
+        out = row | _decoded(row)
+        if out.get("kind") == "adopt_packages":
+            from .membership import MembershipStore
+            try:
+                out["placement"] = MembershipStore(self.ws).adoption_placement(out.get("target") or "",
+                                                                               out.get("request") or {})
+            except Exception as exc:  # the proposal stays readable; the reason is shown instead of the layout
+                out["placement"] = []
+                out["placement_error"] = f"{type(exc).__name__}: {exc}"
+        return out
 
     def list(self, *, state: str | None = None, after: str = "", limit: int = 100) -> dict:
         """A page of proposals ordered by ID, optionally of one state. Read-only."""

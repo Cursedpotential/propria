@@ -1,5 +1,7 @@
 # Container Studio — standalone buildkit
 
+> _Byline: Vault copy layout without compressed/uncompressed (owner 2026-11-13): Claude Code · Opus 5.5 · 2026-11-13_
+
 **Version 0.3.2a1 · Optional Tauri desktop + single-owner workspace · Python 3.11+**
 
 > **Source validation candidate, not a desktop installer or production release.**
@@ -101,7 +103,7 @@ container-studio promote-local --root /path/to/export --provider phone \
   --destination /separate/vault --approve-copy
 ```
 
-Copies every source member of the recognized logical container under `containers/{id}/compressed/` or `uncompressed/`, hashes both source and destination, and writes `.propria/transfer-receipt.json`. **No original is deleted.** The current CLI does not support remote B2 promotion; S3/B2/R2 can be read as storage inputs, and remote promotion remains an integration seam.
+Copies every source member of the recognized logical container under `containers/{id}/` by its own name, without the scan folders above it (no `compressed/` or `uncompressed/`; owner 2026-11-13), hashes both source and destination, and writes `.propria/transfer-receipt.json`. **No original is deleted.** The current CLI does not support remote B2 promotion; S3/B2/R2 can be read as storage inputs, and remote promotion remains an integration seam.
 
 ## Buildkit CLI
 
@@ -136,7 +138,7 @@ external-output/
           manifest.json
 ```
 
-Original archives and unmodified extracted trees live separately in `compressed/` and `uncompressed/` **only if explicitly copied to a Vault**. A source occurrence can also remain at a remote Drive/B2 path and be referenced by URI in a sidecar without local materialization.
+Original archives and unmodified extracted trees are copied into a Vault **only when explicitly requested**, each under its own name at the container root. A source occurrence can also remain at a remote Drive/B2 path and be referenced by URI in a sidecar without local materialization.
 
 ## Provider plugins included
 
