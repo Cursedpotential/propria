@@ -2,6 +2,7 @@
 // (modules/Consignatio/ContainerStudio/web/src, 2ae900a1) into the Workbench Intake mode; the browser path only (no Tauri).
 // The same viewer serves a package and a whole container (owner request 2026-11-04 20:04 EST), with views for tables,
 // email, SQLite and documents from the kit's file handlers (handlers.py, 82a2634c).
+// Exported package source with the whole-ZIP option, and `initialEntry`, for the Proposals review: Claude Code · Opus 5.5 · 2026-11-12.
 import { memo, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -33,11 +34,12 @@ export interface ViewerSource {
   window?: (path: string, entry: string, view: "head" | "tail", signal?: AbortSignal) => Promise<ViewerPreview>;
 }
 
-/** A package's files through the shared Workbench client (studio-client.ts, 828daa35). */
-function packageSource(id: string): ViewerSource {
+/** A package's files through the shared Workbench client (studio-client.ts, 828daa35). With `archives`, a package that names
+ * one record inside a ZIP also lists that whole ZIP, so a reviewer can see everything the archive holds. */
+export function packageSource(id: string, options: { archives?: boolean } = {}): ViewerSource {
   return {
-    key: studioKeys.packageTree(id),
-    tree: (signal) => studioApi.packageTree(id, signal),
+    key: options.archives ? [...studioKeys.packageTree(id), "archives"] : studioKeys.packageTree(id),
+    tree: (signal) => studioApi.packageTree(id, signal, options),
     preview: (path, entry, page, signal) => studioApi.packagePreview(id, path, entry, page, signal) as Promise<ViewerPreview>,
     raw: (path, entry, signal) => studioApi.packageRaw(id, path, entry, signal),
     rawUrl: (path, entry) => studioPackageRawUrl(id, path, entry),
@@ -354,12 +356,12 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
 /** File viewer: the files of a package or container as they sit, and a read-only preview of the selected one.
  * Inputs: a ViewerSource, a title and subtitle, the expected file count before the tree loads, and an optional close
  * callback. Effects: the source's tree, preview and raw reads only; nothing is copied or written. */
-export function StudioFileViewer({ source, title, subtitle, expected, onClose, initialPath }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void; initialPath?: string }) {
+export function StudioFileViewer({ source, title, subtitle, expected, onClose, initialPath, initialEntry }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void; initialPath?: string; initialEntry?: string }) {
   const tree = useQuery({ queryKey: [...source.key, "tree"], queryFn: ({ signal }) => source.tree(signal), staleTime: 60_000 });
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<ViewerFile | null>(null);
   const entries = useMemo(() => (tree.data?.entries ?? []) as ViewerFile[], [tree.data]);
-  const activeFile = selected ?? entries.find((entry) => entry.member === initialPath && !entry.entry) ?? null;
+  const activeFile = selected ?? entries.find((entry) => initialEntry ? entry.entry === initialEntry : entry.member === initialPath && !entry.entry) ?? null;
   const totals = useMemo(() => {
     const listed = new Set(entries.filter((entry) => entry.entry).map((entry) => entry.member));
     let files = 0, bytes = 0;

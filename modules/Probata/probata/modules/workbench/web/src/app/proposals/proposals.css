@@ -374,3 +374,32 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Adoption review (Claude Code · Opus 5.5 · 2026-11-12): TanStack Table rows as a phone-friendly list; Studio file viewer below. */
+.pp-adopt { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pp-adopt-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 56px; padding: 6px 10px 6px 4px;
+  border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-card); background: var(--pw-color-surface); }
+.pp-adopt-row--zip { border-color: color-mix(in srgb, var(--pw-color-accent) 40%, var(--pw-color-border-subtle)); }
+.pp-adopt-row--child { margin-left: 22px; background: var(--pw-color-surface-raised); }
+.pp-adopt-cell--select { display: flex; justify-content: center; }
+.pp-check { width: 24px; height: 24px; accent-color: var(--pw-color-accent-fill); cursor: pointer; }
+.pp-check-spacer { display: block; width: 24px; }
+.pp-adopt-what { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pp-adopt-icon { flex-shrink: 0; color: var(--pw-color-text-secondary); }
+.pp-adopt-text { display: grid; gap: 2px; min-width: 0; }
+.pp-adopt-text strong { font-weight: 600; overflow-wrap: anywhere; }
+.pp-adopt-text small { color: var(--pw-color-text-muted); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.pp-expand { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 44px; flex-shrink: 0; border: 0; border-radius: var(--pw-radius-control);
+  color: var(--pw-color-text-secondary); background: transparent; }
+.pp-preview-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--pw-color-border-subtle);
+  border-radius: var(--pw-radius-control); color: var(--pw-color-accent); background: var(--pw-color-surface-tile); font-weight: 600; }
+.pp-preview-button[aria-pressed="true"] { background: var(--pw-color-surface-selected); border-color: var(--pw-color-accent); }
+.pp-viewer { margin-top: 10px; min-width: 0; }
+.pp-shell .pv-page { margin-top: 0; }
+.pp-shell .pv-preview-head { flex-wrap: wrap; }
+.pp-shell .pv-pager { flex-wrap: wrap; }
+.pp-shell .pv-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.pp-shell .pv-panel { min-width: 0; }
+@media (max-width: 900px) {
+  .pp-shell .pv-panel { grid-template-columns: minmax(0, 1fr); }
+}

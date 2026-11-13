@@ -210,3 +210,48 @@ export function readErrorText(error: unknown): string {
   if (typeof e.status === "number" && e.status > 0) return `Container Studio returned ${e.status}: ${text(e.message) || "no reason given"}`;
   return text(e.message) ? `Container Studio could not be reached: ${text(e.message)}` : "Container Studio could not be reached.";
 }
+
+/** One line of the adoption review: a ZIP (one checkbox for the whole archive, its conversations listed under it), a
+ * loose package (its own checkbox), or a conversation inside a ZIP (listed and previewable, no checkbox of its own).
+ * Owner, 2026-11-12 23:25: "zip would be a zip level checkbox". */
+export interface AdoptionRow {
+  id: string;
+  kind: "zip" | "package" | "conversation";
+  label: string;
+  /** The packages this row adopts: every package from the ZIP, or the one package. */
+  packageIds: string[];
+  /** The package and ZIP entry the preview opens; for a ZIP, the first package with the whole archive listed. */
+  previewPackageId: string;
+  previewEntry?: string;
+  candidate?: { title: string | null; kind: string | null; platform: string | null; source_uri: string | null; record_pointer: string | null; members?: Array<{ path: string }>; stats?: Record<string, unknown> };
+  subRows?: AdoptionRow[];
+}
+
+/** Group an adoption's pinned packages: packages naming a record inside the same ZIP share one ZIP row; others stand alone.
+ * Inputs: pinned package IDs in proposal order and the candidates read so far (missing ones become plain package rows).
+ * Output: rows in proposal order of first appearance. Pure. */
+export function adoptionRows(packageIds: readonly string[], candidates: ReadonlyMap<string, AdoptionRow["candidate"] | undefined>): AdoptionRow[] {
+  const rows: AdoptionRow[] = [];
+  const zips = new Map<string, AdoptionRow>();
+  for (const id of packageIds) {
+    const c = candidates.get(id);
+    const pointer = c?.record_pointer ?? "";
+    const archive = pointer.startsWith("zip:/") ? c?.source_uri ?? c?.members?.[0]?.path ?? "" : "";
+    const label = c?.title || id;
+    if (!archive) {
+      rows.push({ id: `package:${id}`, kind: "package", label, packageIds: [id], previewPackageId: id, candidate: c });
+      continue;
+    }
+    let zip = zips.get(archive);
+    if (!zip) {
+      const name = decodeURIComponent(archive.split("/").at(-1) || archive);
+      zip = { id: `zip:${archive}`, kind: "zip", label: name, packageIds: [], previewPackageId: id, subRows: [] };
+      zips.set(archive, zip);
+      rows.push(zip);
+    }
+    zip.packageIds.push(id);
+    zip.subRows!.push({ id: `conversation:${id}`, kind: "conversation", label, packageIds: [id], previewPackageId: id,
+      previewEntry: pointer.slice("zip:/".length), candidate: c });
+  }
+  return rows;
+}

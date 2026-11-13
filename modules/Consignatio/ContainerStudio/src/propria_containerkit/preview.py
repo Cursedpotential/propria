@@ -3,6 +3,9 @@
 Every path is checked twice: it must be a member of the package (or an entry inside a member ZIP),
 and its location must resolve under an authorized scan root. ZIP entries are read from the central
 directory and streamed one entry at a time; the archive is never extracted.
+
+> _Byline: record-range entries (``conversations.json#json:/[3]``) previewed as that record, and
+> ``list_archives`` on the tree so a record-range package shows its whole ZIP: Claude Code · Opus 5.5 · 2026-11-12_
 """
 from __future__ import annotations
 
@@ -97,7 +100,15 @@ def _members(unit: dict) -> list[dict]:
     return list((unit.get("payload") or {}).get("members") or [])
 
 
-def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> dict:
+def record_entry(entry: str) -> tuple[str, str] | None:
+    """Split a record-range entry ``conversations.json#json:/[3]`` into (ZIP entry, ``json:/[3]``); None otherwise."""
+    if "#json:/" not in entry:
+        return None
+    name, pointer = entry.split("#", 1)
+    return name, pointer
+
+
+def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str], *, list_archives: bool = False) -> dict:
     """List a package's or container's files as they sit, archive entries included, with kind and size.
 
     ``unit`` is a package, or a container shaped the same way (``payload.members``). Output:
@@ -106,6 +117,10 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
     Sizes come from the catalog when it has them; only files without one are statted, and archives are opened to
     list their entries, both in parallel because every mount call is a B2 round trip. Containment is enforced
     when a file is previewed. Read-only: stats, ZIP central directories and TAR headers only.
+
+    A record range inside a ZIP (``zip:/conversations.json#json:/[3]``) is listed as a ``text`` entry that /preview
+    opens as that one record. With ``list_archives`` the archive it sits in is also listed with every entry, so a
+    reviewer sees the whole ZIP (Matt's adoption review, 2026-11-12); without it, the tree is the package's own members.
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -122,9 +137,11 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
             entry = pointer[len("zip:/"):]
             if (member, entry) not in seen:
                 seen.add((member, entry))
-                entries.append({"path": f"{member}/{entry}", "member": member, "entry": entry, "kind": kind_of(entry),
+                entries.append({"path": f"{member}/{entry}", "member": member, "entry": entry,
+                                "kind": "text" if record_entry(entry) else kind_of(entry),
                                 "size": meta.get("size"), "version": None})
-            continue
+            if not (list_archives and record_entry(entry)):
+                continue
         if (member, "") in seen:
             continue
         seen.add((member, ""))
@@ -133,7 +150,7 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
         entries.append(row)
         if row["size"] is None or row["kind"] == "archive":
             need_local.append((m, row))
-    named = {e["member"] for e in entries if e["entry"]}
+    named = {e["member"] for e in entries if e["entry"] and not (list_archives and record_entry(e["entry"]))}
 
     def visit(item: tuple[dict, dict]):
         m, row = item
@@ -160,6 +177,8 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
             found, cut = listed
             truncated = truncated or cut
             for entry, size in found:
+                if (row["member"], entry) in seen:
+                    continue
                 entries.append({"path": f"{row['member']}/{entry}", "member": row["member"], "entry": entry,
                                 "kind": kind_of(entry), "size": size, "version": None})
     entries.sort(key=lambda e: e["path"].lower())
@@ -201,6 +220,9 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
     Read-only; no source writes or whole-file buffering for text windows.
     """
     _m, local = _check(unit, member, entry, roots, prefixes)
+    record = record_entry(entry)
+    if record:
+        return _record_preview(local, member, entry, record, page)
     name = entry or member
     kind = kind_of(name)
     if view is not None and view not in ("head", "tail"):
@@ -268,6 +290,43 @@ def preview_text(unit: dict, member: str, entry: str, page: int, roots, prefixes
                boundary_note="Byte windows may split lines or multibyte characters. "
                "Invalid or split UTF-8 sequences are displayed as replacement characters.")
     return out
+
+
+def _record_preview(local: Path, member: str, entry: str, record: tuple[str, str], page: int) -> dict:
+    """One JSON record of a ZIP entry (``conversations.json#json:/[3]``), pretty-printed and paged like text.
+
+    Reads the entry up to MAX_ZIP_ENTRY (ValueError past it), walks the pointer the way the turns route does
+    (``package_turns.parse_pointer``) and returns ``{kind: text, name, size, page, pages, text, record_pointer}``.
+    KeyError when the pointer does not resolve. Read-only.
+    """
+    import json
+
+    from .package_turns import UnsupportedPackage, parse_pointer
+
+    name, pointer = record
+    try:
+        _none, tokens = parse_pointer(pointer)
+    except UnsupportedPackage as exc:
+        raise KeyError(str(exc)) from exc
+    size = entry_size(local, member, name)
+    if size is not None and size > MAX_ZIP_ENTRY:
+        raise ValueError(f"Too large to preview, {size / 1024 ** 2:.0f} MB")
+    with open_entry(local, member, name) as stream:
+        data = stream.read(MAX_ZIP_ENTRY + 1)
+    if len(data) > MAX_ZIP_ENTRY:
+        raise ValueError("Too large to preview")
+    node = json.loads(data.decode("utf-8-sig"))
+    for token in tokens:
+        try:
+            node = node[int(token)] if isinstance(node, list) else node[token]
+        except (KeyError, IndexError, ValueError, TypeError) as exc:
+            raise KeyError(f"Record {pointer} is not in {name}") from exc
+    encoded = json.dumps(node, indent=2, ensure_ascii=False).encode("utf-8")
+    pages = max(1, -(-len(encoded) // TEXT_PAGE))
+    page = min(max(1, page), pages)
+    text = encoded[(page - 1) * TEXT_PAGE:page * TEXT_PAGE].decode("utf-8", errors="replace")
+    return {"kind": "text", "name": entry, "size": len(encoded), "page": page, "pages": pages, "text": text,
+            "record_pointer": pointer}
 
 
 def preview_raw(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[Path | None, Iterator[bytes] | None, str, int | None]:

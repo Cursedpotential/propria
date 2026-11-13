@@ -2,9 +2,9 @@
  * Reads: the proposal, the containers and packages it names (candidate packages for an adoption, the adopted package for
  * a move), each package's current fingerprint, and a create's saved folder listing. Writes: only Approve or Reject after
  * Matt confirms; the server checks that it is Matt (403 otherwise).
- * Byline: Claude Code · Opus 5.5 · 2026-11-12.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-12. Adoption review with file previews and ZIP-level checkboxes (owner 2026-11-12 23:25), same day.
  */
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { AppLink } from "@/lib/router-compat";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/studio-membership-client";
 import { KIND_LABELS, approvalResultText, decisionText, editText, messageCount, proposalErrorText, proposalSummary, proposerLabel, PROPOSALS_KEY, formatWhen } from "@/lib/studio-proposals";
 import { ContainerCard, Fields, ReadError, StatePill } from "./proposal-parts";
+import { AdoptionReview } from "./adoption-review";
 
 const PACKAGES_PER_STEP = 20;
 const MEMBERS_SHOWN = 25;
@@ -26,6 +27,8 @@ const str = (value: unknown): string =>
 const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 export function ProposalDetail({ id }: { id: string }) {
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const onUnticked = useCallback((ids: string[]) => setUnticked(current => current.join() === ids.join() ? current : ids), []);
   const proposal = useQuery({
     queryKey: [...PROPOSALS_KEY, "one", id],
     queryFn: ({ signal }) => proposalApi.get(id, signal),
@@ -52,9 +55,9 @@ export function ProposalDetail({ id }: { id: string }) {
         </div>
         <h1 id="pp-detail-title">{proposalSummary(p)}</h1>
       </div>
-      <Decision proposal={p} />
+      <Decision proposal={p} unticked={unticked} />
       <h2 className="pp-section-title">What you are approving</h2>
-      <Target proposal={p} />
+      <Target proposal={p} onUnticked={onUnticked} />
       <h2 className="pp-section-title">The proposal</h2>
       <section className="pp-card" aria-label="Proposal record">
         <Fields
@@ -123,7 +126,7 @@ export function ProposalDetail({ id }: { id: string }) {
 }
 
 /** Approve and Reject, each confirmed with a second tap; the result or the refusal is shown in plain words. */
-function Decision({ proposal }: { proposal: StudioProposal }) {
+function Decision({ proposal, unticked }: { proposal: StudioProposal; unticked: string[] }) {
   const client = useQueryClient();
   const [confirming, setConfirming] = useState<"approve" | "reject" | null>(
     null,
@@ -161,14 +164,22 @@ function Decision({ proposal }: { proposal: StudioProposal }) {
     },
   });
   const open = proposal.state === "pending" || proposal.state === "failed";
+  const partial = unticked.length > 0;
   return (
     <section className="pp-decision" aria-label="Decision">
+      {open && partial && (
+        <p className="pp-warn" role="status">
+          You unticked {unticked.length} {unticked.length === 1 ? "package" : "packages"}. Approving only part of a proposal is not
+          possible yet: the approve route runs the proposal exactly as proposed. Tick everything to approve it, or reject it and
+          ask the agent for a proposal without those packages.
+        </p>
+      )}
       {open && !confirming && (
         <div className="pp-actions">
           <button
             type="button"
             className="pp-approve"
-            disabled={decide.isPending}
+            disabled={decide.isPending || partial}
             onClick={() => {
               setOutcome(null);
               setConfirming("approve");
@@ -258,7 +269,7 @@ function Decision({ proposal }: { proposal: StudioProposal }) {
   );
 }
 
-function Target({ proposal }: { proposal: StudioProposal }) {
+function Target({ proposal, onUnticked }: { proposal: StudioProposal; onUnticked: (packageIds: string[]) => void }) {
   const r = proposal.request;
   if (proposal.kind === "create_container")
     return (
@@ -272,7 +283,11 @@ function Target({ proposal }: { proposal: StudioProposal }) {
           title="Into this container"
           expectedRevision={r.expected_membership_revision}
         />
-        <PackageList pins={arr(r.packages)} />
+        <AdoptionReview packageIds={arr(r.packages).map(pin => str((pin as Record<string, unknown> | null)?.proposal_id))} onUnticked={onUnticked} />
+        <details className="pp-raw">
+          <summary>Package details and fingerprints</summary>
+          <PackageList pins={arr(r.packages)} />
+        </details>
         <Changes request={r} />
       </>
     );

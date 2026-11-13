@@ -284,3 +284,23 @@ test("routes, navigation and the Sources card reach the screen; only the decisio
     );
   }
 });
+
+test("an adoption's packages from one ZIP share one ZIP row; a loose package stands alone (owner 2026-11-12: ZIP-level checkbox)", () => {
+  const zip = "file:///mnt/b2-vault-v1/chats/chatgpt/_TO_SORT/export_2025-12-20_hash.zip";
+  const ids = ["pkg_78ec1470ca6a6a9263fbf047", "pkg_2a23b573004c471d557da55f", "pkg_loose"];
+  const candidates = new Map([
+    [ids[0], { title: "Court response options", source_uri: zip, record_pointer: "zip:/conversations.json#json:/[0]" }],
+    [ids[1], { title: null, source_uri: zip, record_pointer: "zip:/conversations.json#json:/[1]" }],
+    [ids[2], { title: "Notes", source_uri: "file:///mnt/b2-vault-v1/notes.md", record_pointer: null }],
+  ]);
+  const rows = p.adoptionRows(ids, candidates);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].kind, "zip");
+  assert.equal(rows[0].label, "export_2025-12-20_hash.zip");
+  assert.deepEqual([...rows[0].packageIds], ids.slice(0, 2));
+  assert.deepEqual([...rows[0].subRows.map((r) => [r.kind, r.label, r.previewEntry])],
+    [["conversation", "Court response options", "conversations.json#json:/[0]"], ["conversation", ids[1], "conversations.json#json:/[1]"]]);
+  assert.equal(rows[1].kind, "package");
+  assert.deepEqual([...rows[1].packageIds], [ids[2]]);
+  assert.equal(p.adoptionRows(["pkg_unread"], new Map())[0].kind, "package");
+});

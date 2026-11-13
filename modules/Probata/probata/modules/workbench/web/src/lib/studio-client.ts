@@ -3,6 +3,7 @@
  * same origin, no token (root AGENTS.md: internal calls trust the tailnet). The routes and shapes are the standalone app's
  * (`modules/Consignatio/ContainerStudio/web/src/api.ts`); only the base path differs. Writes here are scan, reassemble and triage:
  * all change Container Studio's working tables only, never a source file.
+ * `packageTree(..., { archives })` (whole ZIP of a record-range package, for proposal review): Claude Code · Opus 5.5 · 2026-11-12.
  */
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -169,7 +170,8 @@ export const studioApi = {
   /** Read one package; 404 when it was removed. */
   package: (id: string, signal?: AbortSignal) => studioRequest<StudioPackage>(`/packages/${encodeURIComponent(id)}`, { signal }),
   /** List a package's member files for the file tree. Read-only. */
-  packageTree: (id: string, signal?: AbortSignal) => studioRequest<StudioPackageTree>(`/packages/${encodeURIComponent(id)}/tree`, { signal }),
+  packageTree: (id: string, signal?: AbortSignal, options: { archives?: boolean } = {}) =>
+    studioRequest<StudioPackageTree>(`/packages/${encodeURIComponent(id)}/tree${options.archives ? "?archives=true" : ""}`, { signal }),
   /** Read one page of a member file's text preview. `entry` names the ZIP entry when the file is inside an archive. */
   packagePreview: (id: string, path: string, entry = "", page = 1, signal?: AbortSignal) =>
     studioRequest<StudioTextPreview>(`/packages/${encodeURIComponent(id)}/preview?${new URLSearchParams({ path, entry, page: String(page) })}`, { signal }),

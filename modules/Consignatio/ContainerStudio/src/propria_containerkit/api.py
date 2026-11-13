@@ -830,14 +830,17 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return item
 
     @app.get("/api/packages/{package_id}/tree")
-    def package_tree_route(package_id: str):
+    def package_tree_route(package_id: str, archives: bool = False):
         """List a package's files as they sit in its container, ZIP entries included (kind, size, B2 version).
 
         Read-only: stats and ZIP central-directory reads through the vault mount; nothing is copied.
         Pick it to show the package view's file tree; /preview and /raw take its member and entry.
+        ``archives=true`` also lists every entry of a ZIP the package only names a record inside (one conversation
+        of ``conversations.json``), so the whole ZIP can be reviewed before adoption (Claude Code · Opus 5.5 ·
+        2026-11-12).
         """
         from .preview import package_tree
-        return package_tree(_package_or_404(package_id), roots, superindex_prefixes())
+        return package_tree(_package_or_404(package_id), roots, superindex_prefixes(), list_archives=archives)
 
     @app.get("/api/packages/{package_id}/preview")
     def package_preview(package_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
