@@ -1,0 +1,75 @@
+"""Read-only dedup PLAN for B2 (no deletes). Applies Matt's 2026-11-13 duplicate rules
+(modules/Consignatio/docs/decisions/2026-11-13-packages-originals-dedup.md) to the catalog and writes JSON for the HTML report.
+Byline: Claude Code · Opus 5.5 · 2026-11-13"""
+import json, subprocess, duckdb
+
+conf = json.loads(subprocess.run(["rclone", "config", "dump"], capture_output=True, text=True, check=True).stdout)["b2"]
+con = duckdb.connect("/home/ubuntu/cleanup-20261113/dedup.duckdb")  # not /tmp: /tmp on ovh-files is RAM
+con.execute("SET memory_limit='4GB'; SET threads=4; SET temp_directory='/home/ubuntu/cleanup-20261113/duck_tmp'; INSTALL delta; LOAD delta;")
+con.execute(f"""CREATE OR REPLACE SECRET b2 (TYPE s3, KEY_ID '{conf["account"]}', SECRET '{conf["key"]}',
+  ENDPOINT 's3.us-west-004.backblazeb2.com', REGION 'us-west-004', URL_STYLE 'path')""")
+con.execute("""CREATE OR REPLACE TABLE f AS SELECT key, size, sha1, media_type, modtime, original_location
+  FROM delta_scan('s3://salem-data/propria/unity/files') WHERE provider='b2' AND bucket='salem-data'""")
+# drop what is already gone: tonight's software deletes, and Takeout zips (handled by the Takeout move)
+gone = [l.rstrip("\n") for l in open("/home/ubuntu/cleanup-20261113/delete_keys.txt", encoding="utf-8") if l.strip()]
+con.execute("CREATE OR REPLACE TABLE gone AS SELECT unnest(?::VARCHAR[]) AS key", [gone])
+con.execute("DELETE FROM f WHERE key IN (SELECT key FROM gone) OR regexp_matches(lower(key), '(^|/)takeout-[^/]*[.](zip|tgz)$')")
+con.execute(r"""CREATE OR REPLACE TABLE c AS SELECT *,
+  try_strptime(substr(modtime,1,19), '%Y-%m-%dT%H:%M:%S') AS mt,
+  array_to_string(list_slice(string_split(key,'/'),1,3),'/') AS origin,
+  lower(coalesce(nullif(regexp_extract(key,'[.]([^./]+)$',1),''),'(none)')) AS ext
+  FROM f WHERE sha1 IS NOT NULL AND size > 0""")
+con.execute("""CREATE OR REPLACE TABLE dup AS SELECT * FROM c WHERE (sha1,size) IN
+  (SELECT sha1,size FROM c GROUP BY 1,2 HAVING count(*)>1)""")
+# keeper per Matt's rule: valid date (>=1990, so 1970 is ignored), oldest wins; ties: richest metadata, then shortest key
+con.execute("""CREATE OR REPLACE TABLE ranked AS SELECT *,
+  (mt IS NOT NULL AND year(mt) >= 1990) AS date_ok,
+  (original_location IS NOT NULL)::INT + (media_type IS NOT NULL)::INT AS meta,
+  row_number() OVER (PARTITION BY sha1,size ORDER BY (mt IS NOT NULL AND year(mt)>=1990) DESC, mt ASC,
+     (original_location IS NOT NULL)::INT + (media_type IS NOT NULL)::INT DESC, length(key), key) AS rnk,
+  count(*) OVER (PARTITION BY sha1,size) AS n,
+  count(DISTINCT origin) OVER (PARTITION BY sha1,size) AS origins
+  FROM dup""")
+con.execute("""CREATE OR REPLACE TABLE sets AS SELECT sha1, size, any_value(n) n, any_value(origins) origins,
+  max(CASE WHEN rnk=1 THEN key END) keeper, max(CASE WHEN rnk=1 THEN mt END) keeper_date,
+  max(CASE WHEN rnk=1 THEN date_ok::INT END) keeper_date_ok, any_value(ext) ext,
+  (any_value(n)-1)*size reclaim FROM ranked GROUP BY 1,2""")
+
+def rows(sql):
+    cur = con.execute(sql); cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, [v.isoformat() if hasattr(v, "isoformat") else v for v in r])) for r in cur.fetchall()]
+
+out = {
+  "totals": rows("""SELECT count(*) sets, sum(n) copies, sum(n-1) extra, sum(reclaim) reclaim_bytes,
+     count(*) FILTER (WHERE origins>1) sets_multi_origin, sum(reclaim) FILTER (WHERE origins>1) reclaim_multi_origin,
+     count(*) FILTER (WHERE origins=1) sets_same_origin, sum(reclaim) FILTER (WHERE origins=1) reclaim_same_origin,
+     count(*) FILTER (WHERE keeper_date_ok=0) sets_no_valid_date,
+     count(*) FILTER (WHERE keeper_date_ok=1 AND year(keeper_date)<2018) sets_pre2018,
+     sum(reclaim) FILTER (WHERE keeper_date_ok=1 AND year(keeper_date)<2018) reclaim_pre2018 FROM sets""")[0],
+  "catalog_b2_rows": con.execute("SELECT count(*) FROM f").fetchone()[0],
+  "by_origin": rows("""SELECT origin, count(*) copies, sum((rnk>1)::INT) would_remove, sum(CASE WHEN rnk>1 THEN size END) remove_bytes,
+     sum((rnk=1)::INT) keepers FROM ranked GROUP BY 1 ORDER BY remove_bytes DESC NULLS LAST"""),
+  "by_ext": rows("""SELECT ext, count(*) sets, sum(n-1) extra, sum(reclaim) reclaim FROM sets GROUP BY 1 ORDER BY reclaim DESC LIMIT 40"""),
+  "by_year": rows("""SELECT CASE WHEN keeper_date_ok=0 THEN 'no valid date' ELSE year(keeper_date)::VARCHAR END yr,
+     count(*) sets, sum(n-1) extra, sum(reclaim) reclaim FROM sets GROUP BY 1 ORDER BY 1"""),
+  "by_copies": rows("SELECT least(n,10) n, count(*) sets, sum(reclaim) reclaim FROM sets GROUP BY 1 ORDER BY 1"),
+  "origin_pairs": rows("""WITH k AS (SELECT sha1,size,origin FROM ranked WHERE rnk=1), r AS (SELECT sha1,size,origin FROM ranked WHERE rnk>1)
+     SELECT k.origin keeper_origin, r.origin removed_origin, count(*) copies, sum(r.size) bytes FROM k JOIN r USING (sha1,size)
+     GROUP BY 1,2 ORDER BY bytes DESC LIMIT 60"""),
+}
+top = rows("SELECT sha1, size, n, origins, ext, keeper_date, keeper_date_ok, reclaim FROM sets ORDER BY reclaim DESC LIMIT 1500")
+ids = {(t["sha1"], t["size"]) for t in top}
+con.execute("CREATE OR REPLACE TEMP TABLE topk AS SELECT sha1, size FROM sets ORDER BY reclaim DESC LIMIT 1500")
+copies = rows("""SELECT r.sha1, r.size, r.key, r.origin, r.mt, r.date_ok, r.meta, r.rnk, r.original_location
+  FROM ranked r JOIN topk USING (sha1,size) ORDER BY r.sha1, r.rnk""")
+by = {}
+for cp in copies:
+    by.setdefault(cp["sha1"] + ":" + str(cp["size"]), []).append(
+        {"key": cp["key"], "origin": cp["origin"], "date": cp["mt"], "date_ok": cp["date_ok"], "meta": cp["meta"],
+         "keep": cp["rnk"] == 1, "orig": cp["original_location"]})
+for t in top:
+    t["copies"] = by.get(t["sha1"] + ":" + str(t["size"]), [])
+out["top_sets"] = top
+con.execute("COPY (SELECT sha1,size,key,origin,mt,date_ok,meta,rnk,n,origins FROM ranked ORDER BY sha1,size,rnk) TO '/home/ubuntu/cleanup-20261113/dedup_plan_all.parquet' (FORMAT parquet)")
+json.dump(out, open("/home/ubuntu/cleanup-20261113/dedup_plan.json", "w"), default=str)
+print(json.dumps(out["totals"], default=str), out["catalog_b2_rows"])
