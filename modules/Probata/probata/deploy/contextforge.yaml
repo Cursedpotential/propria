@@ -32,7 +32,7 @@
 
 services:
   contextforge:
-    image: local/propria-contextforge:1.1.0-plugins-20261112-r3
+    image: local/propria-contextforge:1.1.0-plugins-20261113-r4
     build:
       context: ./deploy/docker/contextforge
       dockerfile: Dockerfile
@@ -102,6 +102,15 @@ services:
       # RATE_LIMIT_MEDIUM_BURST is not set: v1.0.4 reads only the tier's rpm and ignores burst.
       RATE_LIMIT_LOCKOUT_ENABLED: "false"
       RATE_LIMIT_MEDIUM_RPM: "6000"
+      # Request `_meta` limits (v1.1.0 validate_meta_data, mcpgateway/common/validators.py). The default depth 2
+      # rejected every Codex tool call with -32602 "meta_data exceeds maximum nesting depth (2)" on every
+      # virtual server (Docstore, memsearch, Coolify); a depth-3 `_meta` probe reproduced it 2026-11-13. Bytes
+      # raised with it because Codex can send its sandbox state twice. Owner 2026-11-13 13:00 "Yes, apply both".
+      META_MAX_DEPTH: "8"
+      META_MAX_BYTES: "65536"
+      # One size limit for tool calls, in bytes: the plugin payload cap (patch_payload_size.py) and the
+      # Streamable HTTP request-body limit (patch_body_limit.py; the MCP SDK default 413'd anything over 4 MiB).
+      PROPRIA_MAX_PAYLOAD_SIZE: "67108864"
       # Secure cookie flags: the admin UI is reached over HTTPS (mcp.mitechconsult.com); the plain-HTTP
       # tailnet port 4444 can no longer hold a UI login (owner-approved plan, 2026-11-04).
       SECURE_COOKIES: "true"
@@ -681,3 +690,4 @@ networks:
 # Byline: Claude Code · Sonnet · 2026-10-03 (rate limit sized from measured load: MEDIUM 6000/min; ignored BURST setting removed; comment corrected to the v1.0.4 behaviour)
 # Byline: Claude Code · Opus 5.5 · 2026-11-01 (v1.1.0 startup settings: password minimum, default-user password, SSRF list)
 # Byline: Claude Code · Fable 5.1 · 2026-11-04 (per-server HTTPS hosts via Traefik labels; production settings; metrics; docs Basic auth; catalog file; result-shaping plugins)
+# Byline: Claude Code · Opus 5.5 · 2026-11-13 (META_MAX_DEPTH 8 / META_MAX_BYTES 64 KiB for Codex _meta; PROPRIA_MAX_PAYLOAD_SIZE explicit; body-limit patch, image r4)
