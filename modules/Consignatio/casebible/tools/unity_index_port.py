@@ -36,7 +36,9 @@ from datetime import datetime, timezone
 
 import duckdb
 import pyarrow as pa
-from deltalake import DeltaTable, write_deltalake
+from deltalake import DeltaTable
+
+import delta_stream_write
 
 ROOT = "s3://salem-data/propria/unity/"
 UNITY = "http://100.91.190.107:8078/api/2.1/unity-catalog"
@@ -216,7 +218,10 @@ def unity(method, path, body=None):
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             raw = r.read()
-            return r.status, json.loads(raw) if raw else {}
+            try:
+                return r.status, json.loads(raw) if raw else {}
+            except ValueError:  # Unity answers a DELETE with a non-JSON body
+                return r.status, {"raw": raw.decode(errors="replace")[:200]}
     except urllib.error.HTTPError as e:
         return e.code, {"error": e.read().decode(errors="replace")[:300]}
 
@@ -296,18 +301,8 @@ def write(name, reader, schema, opts, expect_version=None):
             f"{loc}: version is {prev}, expected {expect_version}: another writer committed; nothing written"
         )
 
-    def batches():
-        for batch in reader:
-            yield from pa.Table.from_batches([batch]).cast(schema).to_batches()
-
-    write_deltalake(
-        loc,
-        pa.RecordBatchReader.from_batches(schema, batches()),
-        schema=schema,
-        mode="overwrite" if prev is not None else "error",
-        schema_mode="overwrite" if prev is not None else None,
-        storage_options=opts,
-    )
+    # One Parquet file at a time (delta_stream_write.py): both deltalake engines held far more than the data.
+    delta_stream_write.overwrite(loc, reader, schema, opts)
     dt = DeltaTable(loc, storage_options=opts)
     want = 0 if prev is None else prev + 1
     if dt.version() != want:
@@ -627,14 +622,20 @@ def providers(con, opts, dry, version_read):
         )
     cols = ", ".join(FILES_SCHEMA.names)
     non_bucket = ", ".join(f"'{p}'" for p in NON_BUCKET)
+    # Reopen the working file with a small cache before streaming: the build's 1.5 GB of DuckDB buffers plus the Delta
+    # writer's went past the 3.2 GB watchdog (2026-11-13). The tables are on disk, so nothing is lost.
+    con.execute("CHECKPOINT")
+    con.close()
+    con = duckdb.connect(WORK_DB, config={"memory_limit": "512MB", "threads": 1, "preserve_insertion_order": False,
+                                          "temp_directory": WORK_DB + ".tmp"})
     n_keep, n_new = con.execute(
         f"SELECT (SELECT count(*) FROM f WHERE provider NOT IN ({non_bucket})), "
         "(SELECT count(*) FROM prov)"
     ).fetchone()
-    reader = con.execute(
-        f"SELECT {cols} FROM f WHERE provider NOT IN ({non_bucket}) "
-        f"UNION ALL SELECT {cols} FROM prov ORDER BY original_location"
-    ).fetch_record_batch(100_000)
+    # Not sorted by original_location: DuckDB's sort of these 5.3M wide rows jumped past 4 GB RSS despite its 1 GB cap
+    # (2026-11-13), and lookups by original_location are served by the Workbench's local cache (search_cache.py).
+    reader = con.execute(f"SELECT {cols} FROM f WHERE provider NOT IN ({non_bucket}) "
+                         f"UNION ALL SELECT {cols} FROM prov").fetch_record_batch(100_000)
     version, rows = write(
         "files", reader, FILES_SCHEMA, opts, expect_version=version_read
     )
@@ -643,7 +644,6 @@ def providers(con, opts, dry, version_read):
     )
     if rows != n_keep + n_new:
         raise SystemExit("files: read-back row count differs")
-    con.execute("DETACH ld")
     os.remove(LIVE_DB)
     log(
         register(
