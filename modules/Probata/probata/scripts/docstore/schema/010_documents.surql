@@ -57,7 +57,9 @@ DEFINE FIELD OVERWRITE age_days      ON document
   COMPUTED (IF (authored_at OR observed_at) = NONE OR (authored_at OR observed_at) > time::now() { 0s } ELSE { time::now() - (authored_at OR observed_at) });
 
 -- Indexes ---------------------------------------------------------------
-DEFINE INDEX OVERWRITE document_hash    ON document FIELDS content_hash UNIQUE;
+-- Not UNIQUE: content equality is not document identity (100_release_080.surql keeps copies and their
+-- provenance). Re-applying UNIQUE here fails on a populated store. Claude Code · Opus 5.5 · 2026-11-12.
+DEFINE INDEX OVERWRITE document_hash    ON document FIELDS content_hash;
 DEFINE INDEX OVERWRITE document_path    ON document FIELDS source_path;
 DEFINE INDEX OVERWRITE document_type    ON document FIELDS doc_type;
 DEFINE INDEX OVERWRITE document_project ON document FIELDS project;
