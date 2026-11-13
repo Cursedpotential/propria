@@ -93,6 +93,23 @@ def build_edges(docs: list[dict], csv_rows: list[dict]) -> dict[str, list[dict]]
     return {"links_to": list(links.values()), "cites": list(cites.values()), "supersedes": list(supers.values())}
 
 
+async def _retry(db, query: str, params: dict | None = None, attempts: int = 8):
+    """Run one statement, retrying SurrealDB's retryable "Transaction conflict" with backoff.
+
+    2026-11-12 (Claude Code · Opus 5.5): inside a worker run the whole-table DELETE conflicted with concurrent
+    writes ("Resource busy. This transaction can be retried") and failed two full runs, while the same script
+    run alone succeeded. Inputs: connection, statement, optional bind params. Output: the query result.
+    Side effects: the statement's own writes; any other error is raised at once.
+    """
+    for attempt in range(attempts):
+        try:
+            return await (db.query(query, params) if params is not None else db.query(query))
+        except Exception as exc:
+            if "transaction conflict" not in str(exc).lower() or attempt == attempts - 1:
+                raise
+            await asyncio.sleep(min(30.0, 0.5 * 2 ** attempt))
+
+
 async def main() -> int:
     ap = argparse.ArgumentParser(description="Rebuild the derived document graph.")
     ap.add_argument("--dry-run", action="store_true")
@@ -111,10 +128,10 @@ async def main() -> int:
 
     from upgrade import verify_required
     await verify_required()
-    await db.query("DELETE links_to; DELETE cites; DELETE supersedes WHERE reason = 'mapping' OR kind = 'mapping';")
+    await _retry(db, "DELETE links_to; DELETE cites; DELETE supersedes WHERE reason = 'mapping' OR kind = 'mapping';")
     for table, rows in edges.items():
         for i in range(0, len(rows), BATCH):
-            await db.query(f"INSERT RELATION INTO {table} $rows;", {"rows": rows[i:i + BATCH]})
+            await _retry(db, f"INSERT RELATION INTO {table} $rows;", {"rows": rows[i:i + BATCH]})
     counts = {}
     for table in ("links_to", "cites", "supersedes"):
         r = _rows(await db.query(f"SELECT count() AS n FROM {table} GROUP ALL;"))
