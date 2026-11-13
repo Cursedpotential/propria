@@ -46,9 +46,18 @@
 6. **Two lanes on one page.** A Codex lane fixed the same screens in parallel while I planned a rebuild of them. I did not check what it had changed.
 7. **Slow to show evidence.** On the Residence question I described the data three times before showing the raw response he asked for.
 
+8. **The code itself was poor** (Matt, 16:05: "piss poor coding, lack of planning, poor execution"). Examples from this work:
+   - Patch scripts that string-replaced source and stopped halfway, leaving files half changed.
+   - Library calls written from memory: a grid with its selection pinned so nothing could be selected; a SurrealDB `type::range` call with the wrong number of arguments that failed on every run and was never run.
+   - Builders never checked for completeness: night labels only for 2017-19, step and gap empty on every point, half the point addresses missing.
+   - Limits that silently cut rows (50,000) with no flag.
+   - State copied inside React effects, which the linter flagged and I worked around instead of designing it properly.
+
 ## What changes now
 
 - This ledger is the list. Every new ask from Matt goes in as a row in his words, with its state. A row closes only when it has been walked live on the page as a user, with a screenshot path.
 - Finish open rows before starting new work, unless Matt reorders them.
 - One owner per screen: agree with the Codex lane who builds which screen before either touches it.
 - Report "built, not checked" in those words, never "works".
+- A new task that arrives mid-work is recorded at once and put in the order it would logically be done; the current task is finished first (Matt, 16:08).
+- These rules, and the code-quality rules from the causes above, are written into `~/.claude/AGENTS.md` so every session follows them.
