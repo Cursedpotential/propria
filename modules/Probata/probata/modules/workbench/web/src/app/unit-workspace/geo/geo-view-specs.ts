@@ -64,7 +64,7 @@ export const GEO_TABLE_SPECS = {
     col("gap", "Since previous", 110, "gap_prev_hm"), col("step", "Step mi", 80, "step_mi"), col("noise", "Noise", 150, "noise_reason"), col("twin", "Twin m", 75, "twin_m", { dual: true }),
     { ...yes("flip", "Flip", 60, "flip"), dual: true }, { id: "coords", title: "Coordinates", width: 190, fields: ["lat", "lng"], format: "latlng" }, open("map", "Maps link", 100, "map_link"),
   ] },
-  events: { button: "All events", label: "events in this window, in time order", file: "events-{start}-{end}.csv", source: { kind: "events", limit: 20000 }, columns: [
+  events: { button: "All records", label: "records in these dates, in time order", file: "events-{start}-{end}.csv", source: { kind: "events", limit: 20000 }, columns: [
     { id: "code", title: "ID", width: 150, fields: ["code", "id"] }, col("kind", "Kind", 75, "kind"), col("date", "Date", 100, "date_local"), col("wd", "Weekday", 95, "weekday"),
     col("start", "Start (ET)", 160, "start_et"), col("end", "End (ET)", 160, "end_et"), col("dur", "Duration", 90, "duration_hm"),
     col("fplace", "From place", 170, "from_place"), col("faddr", "From address", 240, "from_address"),
@@ -122,6 +122,7 @@ export interface TabSpec { id: string; label: string; group: GeoViewId; render: 
   table?: GeoTableId; badge?: "All dates" | "Filters not applied"; rowAction?: "follow" | "instances" | "legs"; hidden?: boolean }
 export const GEO_TAB_SPECS = [
   { id: "map", label: "Map", group: "map", render: "map" },
+  { id: "events", label: "All records", group: "tables", render: "table", table: "events" },
   { id: "visits", label: "Visits", group: "tables", render: "table", table: "visits", rowAction: "follow" },
   { id: "places", label: "Places", group: "tables", render: "table", table: "places", rowAction: "instances" },
   { id: "overnights", label: "Overnights", group: "tables", render: "table", table: "overnights", rowAction: "follow" },
@@ -131,7 +132,6 @@ export const GEO_TAB_SPECS = [
   { id: "activities", label: "Activities", group: "tables", render: "table", table: "activities" },
   { id: "paths", label: "Paths", group: "tables", render: "table", table: "paths" },
   { id: "points", label: "GPS points", group: "tables", render: "table", table: "points" },
-  { id: "events", label: "All events", group: "tables", render: "table", table: "events" },
   { id: "locations", label: "All visited locations", group: "tables", render: "table", table: "locations", badge: "All dates" },
   { id: "charts", label: "Charts", group: "charts", render: "charts" },
   { id: "anomalies", label: "Charts", group: "charts", render: "charts", hidden: true },

@@ -249,7 +249,7 @@ export function GeoModule() {
           {tab === "events" && <div className="pw-geo-checks" role="group" aria-label="Kinds of event shown">{(Object.keys(view.kinds) as Array<keyof GeoView["kinds"]>).map(k =>
             <label key={k} className="pw-geo-check"><input type="checkbox" checked={view.kinds[k]} onChange={() => set({ kinds: { ...view.kinds, [k]: !view.kinds[k] } })} />{k}</label>)}</div>}
         </div>
-        <GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={620} onExport={onTableExport}
+        <GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={620} onExport={onTableExport} anySpan
           onRow={spec.rowAction === "instances" ? instancesRow : spec.rowAction === "legs" ? legsRow : spec.rowAction === "follow" ? followRow : undefined} /></>}
       {group === "charts" && (a ? <Suspense fallback={fallback}><GeoCharts sha={sha} a={a} b={scopeB ? queryB.data : undefined} scope={scopeA} scopeB={scopeB} view={view} set={set}
           charts={view.charts.length ? view.charts : tab === "anomalies" ? ["night-types", "gaps-time", "gaps-month", "gap-hour", "twins"] : []} /></Suspense> : <p className="pw-geo-empty">Reading…</p>)}

@@ -38,15 +38,18 @@ function gridColumns(all: ColumnSpec[], dual: boolean): GeoColumn<SpecRow>[] {
   return made;
 }
 
+/** Row limit for a table that reads any date range: the server's own cap, above every table's whole-record count (39,974 points). */
+const ALL_ROWS = 50000;
+
 /** The rows a table spec asks for, for this scope and view. Reads share the page's cache, so a table and the map that
  * need the same rows fetch them once. `enabled` false reads nothing (the record list beside the map before Draw map). */
-export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, view: GeoView, enabled = true): { rows: SpecRow[]; error: unknown; short: boolean; loading: boolean } {
+export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, view: GeoView, enabled = true, anySpan = false): { rows: SpecRow[]; error: unknown; short: boolean; loading: boolean } {
   const source = spec.source;
-  const short = spanDays(scope) <= MAX_TRACK_DAYS && enabled;
+  const short = (anySpan || spanDays(scope) <= MAX_TRACK_DAYS) && enabled;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
   const query = useGeoQuery(sha, !enabled ? null : source.kind === "scope" ? toApiScope(scope, source.extra) : source.kind === "places" ? toApiScope(scope) : null);
-  const windowed = useGeoWindow<SpecRow>(sha, source.kind === "window" ? source.part : "paths", from, to, source.kind === "window" ? source.limit : 10000, source.kind === "window" && short);
-  const events = useGeoEvents(sha, from, to, source.kind === "events" ? source.limit : 5000, source.kind === "events" && short);
+  const windowed = useGeoWindow<SpecRow>(sha, source.kind === "window" ? source.part : "paths", from, to, source.kind === "window" ? (anySpan ? ALL_ROWS : source.limit) : 10000, source.kind === "window" && short);
+  const events = useGeoEvents(sha, from, to, source.kind === "events" ? (anySpan ? ALL_ROWS : source.limit) : 5000, source.kind === "events" && short);
   const locations = useGeoLocations(sha, "visits", source.kind === "locations" && enabled);
   const part = useGeoPart<SpecRow[]>(sha, source.kind === "part" ? source.part : "review", source.kind === "part" && enabled);
   const readOptions = useMemo(() => source.kind !== "read" ? {} : { from, to, ...source.options, ...(source.edge && view.edge ? { from_key: view.edge.from, to_key: view.edge.to } : {}) },
@@ -76,12 +79,15 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
 }
 
 /** One table, from its spec. */
-export function GeoSpecTable({ table, sha, scope, view, set, selectable = false, onRow, height, showError = true, onExport }: { table: GeoTableId; sha: string; scope: ScopeState; view: GeoView;
-  set: (patch: Partial<GeoView>) => void; selectable?: boolean; onRow?: (row: SpecRow) => void; height?: number; showError?: boolean; onExport?: (download: () => void) => void }) {
+export function GeoSpecTable({ table, sha, scope, view, set, selectable = false, onRow, height, showError = true, onExport, anySpan = false }: { table: GeoTableId; sha: string; scope: ScopeState; view: GeoView;
+  set: (patch: Partial<GeoView>) => void; selectable?: boolean; onRow?: (row: SpecRow) => void; height?: number; showError?: boolean; onExport?: (download: () => void) => void;
+  /** True on the Tables tab: the table reads any date range, the whole record included (owner 2026-11-12 23:38). */
+  anySpan?: boolean }) {
   const spec: TableSpec = GEO_TABLE_SPECS[table];
-  const { rows, error, short } = useSpecRows(spec, sha, scope, view);
+  const { rows, error, short, loading } = useSpecRows(spec, sha, scope, view, true, anySpan);
   const kind = selectable ? spec.select : undefined;
   if ((spec.source.kind === "window" || spec.source.kind === "events") && !short) return null;
+  if (loading && !rows.length) return <SummaryState title="Reading…">{null}</SummaryState>;
   if (error) return showError ? <SummaryState title="Read failed" error>{geoErrorText(error)}</SummaryState> : null;
   return <GeoGrid label={spec.labelNoiseHidden && view.noise ? spec.labelNoiseHidden : spec.label} fileName={spec.file.replace("{start}", scope.start).replace("{end}", scope.end)}
     rows={rows} columns={gridColumns(spec.columns, view.dual)} height={height} onExport={onExport} selectedId={kind && view.selection?.kind === kind ? view.selection.id : null}
