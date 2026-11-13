@@ -174,6 +174,18 @@ All of these are in `casevault.index`. Each is an external Delta table at `s3://
 - **Refresh, also in a72386bd7:** `unity_files_refresh_b2.py` carries lineage across non-prefix moves (Google Takeout zips going to `vault/google-takeout/<export id>/`). A key new to the table takes the original_location of a vanished B2 key when sha1+size match uniquely. This was checked on sample rows, not yet on a live refresh. The copy on ovh-files has sha256 94d8c4e9c9659d146aa26ed76aad132d0d62db290f6325b901f57e10ce571fc0.
 - **R2 and search:** R2 stays out of search for now (owner, option B, 2026-11-13 03:16 EST).
 
+### Uncached name search (2026-11-13 ~08:55Z)
+
+- **Two fixes:**
+  - fc7e9351d: the Delta scan stops at the first *limit* hits again, exact matches first among them.
+  - `files` rewritten as version 5 with 250k-row Parquet row groups instead of 50k: same 3,694,329 rows, version moved by one. On B2, each column chunk costs one ranged GET, so the smaller groups had made a full scan take 32 s.
+- **Live after the fixes:**
+  - /health: 0.20 s
+  - names `IMG_0105.HEIC`, a rare term that scans the whole table: 9.5 s
+  - names `kinzel`: 3.7 s
+- **`both` returns 502:** the vector side fails with "The table 'chunk_file' does not exist" in SurrealDB `propria.index`. That is other work in progress, not the catalog.
+- **platform-api was stopped and removed twice, at ~08:15Z and 08:47:27Z.** dockerd logged "stopping restart-manager", which is an explicit stop, not an OOM kill. The cause is unknown. Each time it was redeployed from main.
+
 ## Memory and process notes
 
 - **The deltalake writers:** both engines in deltalake 0.22.3 held far more memory than the data (writes peaked at 3.3–4.4 GB). `delta_stream_write.py` writes one Parquet file of at most 500k rows at a time, then makes one commit.

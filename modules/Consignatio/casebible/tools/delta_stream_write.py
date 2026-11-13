@@ -5,6 +5,8 @@ the rust engine collects the whole reader, and the pyarrow engine's dataset writ
 applies backpressure; a 5.3M-row write of casevault.index.files passed 3.2-4.4 GB RSS (2026-11-13). This does what the
 pyarrow engine does (Parquet files through DeltaStorageHandler, file statistics, one overwrite commit) but writes one
 file of at most ``rows_per_file`` rows at a time, so memory is one file's worth of rows.
+Row groups are large (250k rows): readers on B2 pay one ranged GET per column chunk, and 50k-row groups made an
+unfiltered scan of casevault.index.files take 32 s instead of about 7 s (2026-11-13).
 
 Inputs: table URI, an iterable of pyarrow RecordBatches, the pyarrow schema, storage options.
 Output: one Delta commit (overwrite, or creation when the table does not exist yet); returns the new version.
@@ -37,7 +39,7 @@ from deltalake.writer import (
 
 
 def overwrite(
-    uri, batches, schema, storage_options, rows_per_file=500_000, rows_per_group=50_000
+    uri, batches, schema, storage_options, rows_per_file=500_000, rows_per_group=250_000
 ):
     """Write *batches* (cast to *schema*) as the whole new content of the Delta table at *uri*; return the version."""
     try:
