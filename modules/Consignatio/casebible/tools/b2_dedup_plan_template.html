@@ -38,6 +38,9 @@ input[type=search]{width:100%;max-width:520px;padding:8px 10px;border:1px solid 
 
 <div class="cards" id="cards"></div>
 
+<h2>Step 1 result: keeper check</h2>
+<div class="panel" id="kc"></div>
+
 <h2>The plan (your cleanup order)</h2>
 <div class="panel"><ol>
 <li><b>Validate every proposed keeper.</b> Read each keeper and confirm it is complete and not corrupted (not zero-filled; zips and media open). A keeper that fails is replaced by the next copy in its set, and that copy is checked too.</li>
@@ -88,6 +91,17 @@ document.getElementById("cards").innerHTML = [
   [num(T.sets_pre2018), "sets dated before 2018 (" + gb(T.reclaim_pre2018) + ")"],
 ].map(([b, s]) => `<div class="card"><b>${b}</b><span>${s}</span></div>`).join("");
 
+const K = D.keeper_check || {checked: 0, ok: 0, bad: []};
+const BAD = new Map(K.bad.map(b => [b.sha1 + ":" + b.size, b]));
+const kinds = {};
+K.bad.forEach(b => b.problems.forEach(p => { const k = p.split(":")[0]; kinds[k] = (kinds[k] || 0) + 1; }));
+document.getElementById("kc").innerHTML = K.checked ? `
+  <p><b>${num(K.ok)} of ${num(K.checked)} keepers passed.</b> ${num(K.bad.length)} sets (${gb(K.bad.reduce((a, b) => a + b.size, 0))} per copy) failed.</p>
+  <p>Every copy in a set is byte-for-byte the same, so a failed keeper means <b>every copy in that set is damaged</b>. Swapping keepers cannot fix it.
+  A sample of 6 zero-filled files from <span class="path">_from-r2-20261001</span> was checked in R2 too: all 6 are zeros there as well.</p>
+  <ul>${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li>${esc(k)}: ${num(v)}</li>`).join("")}</ul>
+  <p class="sub">A set can have more than one problem. The "Corrupt sets" tab lists every one.</p>` : "<p>Not run yet.</p>";
+
 function table(cols, rows) {
   let sortKey = null, dir = 1;
   const host = document.createElement("div"); host.className = "wrap";
@@ -113,7 +127,7 @@ function setBrowser() {
     box.querySelector("#count").textContent = `${num(rows.length)} of ${num(D.top_sets.length)} sets shown. Click a set to see every copy.`;
     box.querySelector("#sets").innerHTML = rows.slice(0, 400).map((s, i) => {
       const k = s.copies.find(c => c.keep) || {};
-      const flags = (s.origins > 1 ? '<span class="tag warn">different origins</span>' : "") +
+      const flags = (BAD.has(s.sha1 + ":" + s.size) ? '<span class="tag bad">all copies corrupt</span>' : "") + (s.origins > 1 ? '<span class="tag warn">different origins</span>' : "") +
         (!s.keeper_date_ok ? '<span class="tag bad">no valid date</span>' : "") +
         (s.keeper_date_ok && s.keeper_date < "2018" ? '<span class="tag warn">before 2018</span>' : "");
       const detail = s.copies.map(c => `<tr><td>${c.keep ? '<span class="tag keep">keep</span>' : '<span class="tag">extra</span>'}</td>
@@ -130,6 +144,16 @@ function setBrowser() {
 
 const TABS = {
   "Set browser": setBrowser,
+  "Corrupt sets": () => {
+    const box = document.createElement("div");
+    box.innerHTML = `<div class="row"><input type="search" placeholder="Filter by path or problem"></div><div class="host"></div>`;
+    const host = box.querySelector(".host"), q = box.querySelector("input");
+    const rows = K.bad.map(b => ({key: b.key, size: b.size, problems: b.problems.join("; ")}));
+    const draw = () => { const t = q.value.toLowerCase();
+      host.replaceChildren(table([["key", "Keeper (every copy is the same)"], ["size", "Bytes", num], ["problems", "Problems"]],
+        rows.filter(r => !t || r.key.toLowerCase().includes(t) || r.problems.toLowerCase().includes(t)).slice(0, 2000))); };
+    q.oninput = draw; draw(); return box;
+  },
   "By origin": () => table([["origin", "Origin (first 3 folders)"], ["copies", "Copies", num], ["keepers", "Keepers here", num], ["would_remove", "Extra copies here", num], ["remove_bytes", "Space freed here", gb]], D.by_origin),
   "Keeper vs removed origin": () => table([["keeper_origin", "Keeper's origin"], ["removed_origin", "Removed copy's origin"], ["copies", "Copies", num], ["bytes", "Space", gb]], D.origin_pairs),
   "By file type": () => table([["ext", "Type"], ["sets", "Sets", num], ["extra", "Extra copies", num], ["reclaim", "Space freed", gb]], D.by_ext),
