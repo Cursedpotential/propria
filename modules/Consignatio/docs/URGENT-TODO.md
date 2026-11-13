@@ -18,7 +18,7 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
   - The detection POSTs, triage and placement routes accept any signed-in subject, agents included.
   - Fix: set `CS_OWNER_SUBJECTS` to Matt's subjects, and gate those routes. This is a config change and waits for his yes.
 - [ ] Studio follow-ups from studio-fix (2026-11-12):
-  - the 58 / 1,312 old auto-copies still sit in `container_studio.workspace` `container` / `package` and are filtered out by `record_kind`; deleting them waits for Matt's yes;
+  - DONE 2026-11-12 23:25 EST: the 58 / 1,312 old auto-copies were deleted from `container_studio.workspace` `container` / `package` (and 664 tag edges), in one transaction (backup `b2:salem-data/db_backups/surrealdb/container-studio-workspace-pre-cleanup-20261113T0425Z.surql`, sha256 `5ac31474…`). Left: `container` = 1 (chatgpt, approved by Matt), `package` = 0; candidates `cs_container` 59 / `cs_package` 1,312 untouched;
   - remove `ContainerAcceptWorkflow`/`V2` (`engine/superindex/container_accept.go`, `profferworker/worker.go:291`);
   - retired words left: Tauri `main.rs:27` "unit exports", route `/proposals/.../accept-packages`;
   - create and adopt are not yet run on the hosted 3.3.4 engine;
