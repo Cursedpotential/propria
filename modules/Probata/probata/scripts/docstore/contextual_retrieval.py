@@ -162,6 +162,12 @@ def selected_policy(source_path: str, env: Mapping[str, str]) -> ContextPolicy |
     if env.get("DOCSTORE_CONTEXT_ENABLED", "") != "1":
         return None
     paths = json.loads(env.get("DOCSTORE_CONTEXT_SOURCES", "[]"))
+    # 2026-11-13 (Claude Code · Opus 5.5; owner "populate the empty contextual fields"): ["*"] selects every
+    # canonical documentation path, after a 52-chunk pilot on five explicit paths (run 569e3dc3).
+    if paths == ["*"]:
+        if not (source_path.startswith("docs/") or "/docs/" in source_path):
+            return None
+        paths = [source_path]
     if not isinstance(paths, list) or not 1 <= len(paths) <= 20 or any(
         not isinstance(p, str) or not (p.startswith("docs/") or "/docs/" in p)
         or p.startswith("/") or ":" in p or "\\" in p or ".." in p.split("/") for p in paths

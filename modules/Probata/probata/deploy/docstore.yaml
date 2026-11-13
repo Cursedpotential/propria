@@ -68,6 +68,8 @@ services:
       DOCSTORE_CONTEXT_ENABLED: ${DOCSTORE_CONTEXT_ENABLED:-0}
       DOCSTORE_CONTEXT_SOURCES: ${DOCSTORE_CONTEXT_SOURCES:-[]}
       DOCSTORE_CONTEXT_KEYWORDS: ${DOCSTORE_CONTEXT_KEYWORDS:-0}
+      # Ingest child timeout in seconds (worker_sync.py; default 1 hour). A first full contextual run takes ~9 hours.
+      DOCSTORE_INGEST_TIMEOUT_S: ${DOCSTORE_INGEST_TIMEOUT_S:-3600}
       # --- staged sources: writable for ADR and governed source sync --------
       DOCSTORE_PROJECT_REGISTRY: /app/docs/docstore-source-registry.json
       DOCSTORE_MULTI_ROOT_ENABLED: '1'
