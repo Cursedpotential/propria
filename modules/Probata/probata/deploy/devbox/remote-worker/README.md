@@ -13,7 +13,7 @@ On an authorized workstation with the existing ContextForge credential, run:
 
 For a direct SSH-backed Codex task, `devbox-nim.ps1` defaults to the free Nemotron Ultra route and a read-only `/home/kasm-user/agent-sandbox` workspace. Specify one scoped directory with `-WorkDir`. Use `-AllowShell` for workspace writes. Read-only mode also supports shell commands that inspect files. `-Json` streams the worker events. The optional `super` model uses the explicit free gateway alias. `gptoss`, `nemotron`, and `minimax` use the separate local NVIDIA relay.
 
-The public client entry is `https://mcp.mitechconsult.com/agent-workers/mcp`. OpenCode serves supplied-material tasks with tools disabled. Send jobs requiring workspace reads, tests, or edits to Codex.
+The public client entry is `https://mcp.mitechconsult.com/agent-workers/mcp`. The OpenCode delegate serves supplied-material tasks with tools disabled. The human portal defaults to its separate interactive build agent with permission prompts. Send jobs requiring workspace reads, tests, or edits to Codex.
 
 ## Restore the managed installation
 
@@ -42,3 +42,23 @@ The trusted bridge resolves the running container by its Coolify labels and invo
 The helper pins the workspace directory, bind-mounts it read-only or writable, and mounts only that job's session state. It creates private mount, PID, IPC, UTS, and network namespaces, drops all capabilities, sets no-new-privileges and runs the CLI as UID 1000. The only reachable TCP endpoint forwards allowlisted Responses requests for the selected model. A supervisor outside the sandbox reads the gateway credential. Native nested Bubblewrap cannot run under this devbox's Docker seccomp policy, so the worker relies on the outer kernel isolation. The existing Kasm container requires its configured namespace/mount capabilities; the unprivileged task does not inherit those capabilities.
 
 For a smoke test, create a temporary directory under `/home/kasm-user/agent-sandbox` and run the helper with `new --selftest` in both modes. Write mode creates `worker.ok` in that directory. For end-to-end verification, ask the read-only worker to read a unique value from a test file, then resume its UUID in write mode to copy that value to a second file. Verify the new file from the devbox and remove the test directory.
+
+## Connection addresses
+
+| Client | Address |
+| --- | --- |
+| ContextForge MCP for Codex and Claude Code | `https://mcp.mitechconsult.com/agent-workers/mcp` |
+| ContextForge A2A JSON-RPC | `https://mcp.mitechconsult.com/v1/a2a/devbox-worker/jsonrpc` |
+| LiteLLM native A2A | `https://litellm.tilapia-skilift.ts.net/a2a/devbox-worker` |
+| LiteLLM agent card | `https://litellm.tilapia-skilift.ts.net/a2a/devbox-worker/.well-known/agent-card.json` |
+| Interactive OpenCode, behind portal sign-in | `https://opencode.int.mitechconsult.com` |
+
+The MCP tools are `worker_submit`, `worker_result`, and `worker_reply` (qualified names may include the gateway prefix). Submit a brief with a scoped workspace. Poll the task ID. If the worker requests input, reply to the same task so the conversation and workspace association continue. The authenticated LiteLLM A2A endpoint carries caller identity. Ordinary LiteLLM chat completions do not forward the required identity for these worker tasks; use native A2A or the MCP entry.
+
+The foreground Windows launcher can submit and resume tasks independently of a premium Codex or Claude session. Workspace arguments for this launcher are relative to the Kasm user's home. The following example mounts only the selected Probata project:
+
+```powershell
+& "$env:USERPROFILE\.codex\devbox-agent.ps1" -Harness codex -Workspace 'desktop/modules/Probata/probata' -Prompt 'Read deploy/devbox.yaml and report whether it exists.'
+```
+
+When rotating the OpenCode native server password, regenerate the Traefik `opencode-native-auth` header middleware on the proxy host from the current OpenCode username and server-password file. Read the credential into a local privileged process, write the generated file atomically with mode 0600, and reference the middleware after the existing Authentik forward-auth middleware. Keep the generated header outside Git and process output. Verify portal sign-in and native OpenCode access after rotation.

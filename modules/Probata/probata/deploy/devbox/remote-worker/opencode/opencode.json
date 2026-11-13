@@ -25,12 +25,34 @@
   "permission": {
     "*": "deny"
   },
-  "default_agent": "delegate",
+  "default_agent": "build",
   "agent": {
     "delegate": {
       "description": "Analyze supplied material for the requesting agent",
       "mode": "primary",
-      "prompt": "Work from the supplied material. If required details are missing, ask the requester a specific question."
+      "prompt": "Work from the supplied material. If required details are missing, ask the requester a specific question.",
+      "permission": {
+        "*": "deny",
+        "StructuredOutput": "allow"
+      }
+    },
+    "build": {
+      "permission": {
+        "read": {
+          "*": "allow",
+          "*.env": "deny",
+          "*.env.*": "deny",
+          "*.env.example": "allow"
+        },
+        "glob": "allow",
+        "grep": "allow",
+        "edit": "ask",
+        "bash": "ask",
+        "external_directory": "ask",
+        "question": "allow",
+        "todowrite": "allow",
+        "StructuredOutput": "allow"
+      }
     }
   },
   "autoupdate": false,

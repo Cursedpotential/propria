@@ -102,7 +102,10 @@ def delegation_result(answer):
     except ValueError:
         obj = None
     if isinstance(obj,dict) and obj.get("state") in ("input-required","completed") and isinstance(obj.get("text"),str):
-        return obj["state"], obj["text"]
+        if obj["state"] == "input-required":
+            return "input-required", obj["text"]
+        candidate = obj["text"].strip()
+        answer = obj["text"]
     if candidate.startswith("INPUT_REQUIRED:"):
         return "input-required", candidate.removeprefix("INPUT_REQUIRED:").strip()
     # Some models omit the response envelope and return only the clarifying question.
@@ -120,7 +123,7 @@ def execute(task_id, prompt, workspace, access, resume_session=None, harness="co
                       "Return a JSON object as the final response, with exactly two string fields: "
                       "state (input-required if you need a reply before continuing; otherwise completed) "
                       "and text (your question or result). The caller only sees text. "
-                      "If the task requires a question as its final deliverable, use completed.\nRequest:\n" + prompt)
+                      "A request for the caller to supply a missing value ALWAYS has state input-required. A standalone question you address to the caller pauses the task.\nRequest:\n" + prompt)
         if harness == "opencode":
             session, answer = opencode_run(box, workspace, prompt, resume_session)
         else:
