@@ -1,4 +1,9 @@
-# surreal-intake-backup: daily export of every real SurrealDB database in surreal-case into B2.
+# surreal-intake-backup: daily export of every real SurrealDB database in surreal-analysis into B2.
+# Repointed 2026-11-13 (Claude Code · Opus 5.5; owner "Yes, repoint it"): surreal-case's databases moved to
+# surreal-analysis (SurrealDB 4.0.1) and surreal-case was removed. The container is now found by the compose label
+# service=surreal-analysis and runs go under .../surrealdb/surreal-analysis/; the surreal-case runs stay in their
+# old prefix (receipt docs/receipts/2026-11-13-surreal-v4-cutover/). propria_admin was recreated on surreal-analysis
+# with the same password, so the host password file below is unchanged.
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (credentials, streaming and retention rewritten; see
 # docs/receipts/2026-11-11-surreal-backup-fix.md).
 # Owner, 2026-11-04: moved into Coolify from the host units consignatio-surreal-intake-backup.{service,timer}
@@ -17,7 +22,7 @@
 # `rclone rcat` straight to B2 (the scoped key /data/probata/secrets/casebible-b2.json, the same one b2-mount uses).
 # Nothing is staged on server disk: the old job tee'd into the /mnt/b2 FUSE mount, whose VFS write cache
 # (/var/cache/b2-mount) held each file locally before upload, 13.75 GB for propria.index alone.
-#   b2:salem-data/server-staging/ovh-files/backups/surrealdb/surreal-case/<UTC>/<ns>.<db>.surql + .sha256
+#   b2:salem-data/server-staging/ovh-files/backups/surrealdb/surreal-analysis/<UTC>/<ns>.<db>.surql + .sha256
 # Verification: a file counts as exported only when the export exits 0, the upload exits 0, the stored size equals
 # the bytes counted in flight, and a read-back of the stored object (`rclone cat | sha256sum`) equals the sha256
 # taken in flight. Only then is the .sha256 sidecar written.
@@ -41,7 +46,7 @@ services:
       RUN_ON_START: ${RUN_ON_START:-false}
       SURREAL_USER: ${SURREAL_BACKUP_USER:-propria_admin}
       B2_BUCKET: salem-data
-      B2_PREFIX: ${B2_PREFIX:-server-staging/ovh-files/backups/surrealdb/surreal-case}
+      B2_PREFIX: ${B2_PREFIX:-server-staging/ovh-files/backups/surrealdb/surreal-analysis}
       B2_CHUNK_SIZE: ${B2_CHUNK_SIZE:-64M}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
@@ -54,9 +59,9 @@ services:
       - -c
       - |
         set -u
-        EVENTS_DIR=/mnt/b2/backups/surrealdb/surreal-case
+        EVENTS_DIR=/mnt/b2/backups/surrealdb/surreal-analysis
         DEST="B:$$B2_BUCKET/$$B2_PREFIX"
-        LABEL=com.docker.compose.service=surreal-case
+        LABEL=com.docker.compose.service=surreal-analysis
         EP=http://127.0.0.1:8000
         k=/run/secrets/b2.json
         val() { sed -n "s/.*\"$$1\": *\"\([^\"]*\)\".*/\1/p" "$$k"; }
