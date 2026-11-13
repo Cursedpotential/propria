@@ -44,7 +44,7 @@ export function StudioConsolidation({ containerId }: { containerId: string }) {
   const planId = plan?.plan_id || savedId;
   const progress = useQuery({ queryKey: ["studio", "placement", planId],
     queryFn: () => call<Plan>(`/placement/plans/${planId}`), enabled: !!planId,
-    refetchInterval: q => ["published", "planned"].includes(q.state.data?.status.state || "planned") || ["failed", "terminated", "canceled"].includes(q.state.data?.workflow?.state || "") ? false : 3000 });
+    refetchInterval: q => q.state.data?.status.state === "planned" || (q.state.data?.status.state === "published" && q.state.data?.workflow?.state !== "running") || ["failed", "terminated", "canceled"].includes(q.state.data?.workflow?.state || "") ? false : 3000 });
   useEffect(() => { setPlan(null); setError(""); setShowFiles(false); setSavedId(sessionStorage.getItem(`studio-placement:${containerId}`)); }, [containerId]);
   const current = progress.data || plan;
   const review = async () => {
@@ -69,7 +69,8 @@ export function StudioConsolidation({ containerId }: { containerId: string }) {
     <h3>Container vault</h3>
     <p className="studio-muted">Bring the selected packages into this container’s clean B2 home. Processing and closing are not required.</p>
     {internalPackages.length > 0 && <div><p>Older discovery added internal records to {internalPackages.length} packages. Keep only their whole source files before consolidation.</p><button type="button" className="pw-button" disabled={busy} onClick={() => void repair()}>Keep whole files only</button></div>}
-    <button type="button" className="pw-button" disabled={busy || internalPackages.length > 0} onClick={() => void review()}>{busy ? "Working…" : "Review consolidation"}</button>
+    {membership.error && <p role="alert">{membership.error.message}</p>}
+    <button type="button" className="pw-button" disabled={busy || !membership.isSuccess || internalPackages.length > 0} onClick={() => void review()}>{busy ? "Working…" : "Review consolidation"}</button>
     <button type="button" className="pw-button" onClick={() => { setShowFiles(true); if (showFiles) void tree.refetch(); }}>Browse container files</button>
     {error && <p role="alert">{error}</p>}
     {progress.error && <p role="alert">{progress.error.message}</p>}

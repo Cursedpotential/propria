@@ -532,7 +532,8 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
         for pid in packages.keys() & original_packages.keys():
             before = [item for item in original_entries if item["package_id"] == pid]
             after = [item for item in decisions.values() if item["package_id"] == pid]
-            if before != after:
+            if before != after or any(e.get("operation") == "whole_files" and e.get("package_id") == pid
+                                      for e in request.get("edits", [])):
                 packages[pid]["package_revision"] += 1
                 guards.append((self.ws.get_package(pid), container_id, packages[pid]["package_revision"]))
         return self._commit([(head, list(decisions.values()), packages)], guards, rid, digest, actor,
@@ -652,6 +653,7 @@ untouched) and ``package_refs`` record links on each committed revision header (
                                   if head["container_id"] == owner and old["unit_id"] in packages)
                 document["payload"] = copy.deepcopy(definition)
                 document["representation"] = definition.get("representation")
+                document["member_count"] = len(definition.get("members", []))
             if owner:
                 document["accepted_revision_id"] = next(
                     item["header"]["unit_id"] for item in prepared if item["head"]["container_id"] == owner)

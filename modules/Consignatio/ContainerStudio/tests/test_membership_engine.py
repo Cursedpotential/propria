@@ -291,6 +291,11 @@ def test_whole_file_correction_preserves_prior_revision(membership):
     assert len(row["payload"]["members"]) == 1
     assert row["payload"]["members"][0].get("record_pointer") is None
     assert row["representation"] == "file"
+    assert row["member_count"] == 1
+    again = membership.edit(cid, {"request_key": "whole-file-refresh", "expected_membership_revision": 4,
+                                  "edits": [{"operation": "whole_files", "package_id": "p1"}]}, actor="owner")
+    assert again["counts"]["included_associations"] == 1
+    assert membership.ws.get_package("p1")["member_count"] == 1
 
 
 def _report(packages, files):

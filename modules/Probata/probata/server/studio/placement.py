@@ -142,6 +142,8 @@ class PlacementService:
         """
         store = self.store()
         bundle = await asyncio.to_thread(store.membership.bundle, container_id, request["membership_revision"])
+        if any(item["source"].get("internal_locator") for item in bundle["included_associations"]):
+            raise HTTPException(409, "Correct legacy internal membership to whole files before consolidation")
         resolved = await self.resolve_sources(bundle)
         async with self.object_store() as objects:
             for row in resolved.values():

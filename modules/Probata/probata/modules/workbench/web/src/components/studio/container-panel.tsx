@@ -52,16 +52,16 @@ export function StudioContainerPanel({ id, full = false, onOpen, packageViewHref
       </header>
       <dl className="studio-facts">
         <dt>Evidence rule</dt><dd>{evidenceText(container)}</dd>
-        <dt>Members</dt><dd>{(container.member_count ?? (payload.members ?? []).length).toLocaleString("en-US")} files{archives.length ? ` · ${archives.length} archives` : ""}{payload.completeness ? ` · ${String(payload.completeness)}` : ""}</dd>
+        {container.record_kind !== "working" && <><dt>Members</dt><dd>{(container.member_count ?? (payload.members ?? []).length).toLocaleString("en-US")} files{archives.length ? ` · ${archives.length} archives` : ""}{payload.completeness ? ` · ${String(payload.completeness)}` : ""}</dd></>}
         <dt>Packages</dt><dd>{packages.length}</dd>
         <dt>Findings</dt><dd>{findings.length}</dd>
       </dl>
       {container.record_kind === "working" && <StudioConsolidation containerId={container.unit_id} />}
-      {showFiles
+      {container.record_kind !== "working" && (showFiles
         ? <StudioContainerFiles containerId={container.unit_id} expected={container.member_count} />
-        : <button type="button" className="pw-button studio-view-files" onClick={() => setShowFiles(true)}><FolderOpen size={14} /> View files</button>}
+        : <button type="button" className="pw-button studio-view-files" onClick={() => setShowFiles(true)}><FolderOpen size={14} /> View files</button>)}
       <div className={showFiles ? "studio-panel__grid studio-panel__grid--single" : "studio-panel__grid"}>
-        {!showFiles && <section aria-label="Members"><StudioMemberTree heading={`Members (${(payload.members ?? []).length.toLocaleString("en-US")})`} idPrefix={`container:${container.unit_id}`} paths={payload.members ?? []} max={3000} /></section>}
+        {!showFiles && container.record_kind !== "working" && <section aria-label="Members"><StudioMemberTree heading={`Members (${(payload.members ?? []).length.toLocaleString("en-US")})`} idPrefix={`container:${container.unit_id}`} paths={payload.members ?? []} max={3000} /></section>}
         <section aria-label="Packages and findings">
           <h4 className="studio-subtitle">Packages ({packages.length})</h4>
           <PackageTriageTable packages={packages} packageViewHref={packageViewHref} />
