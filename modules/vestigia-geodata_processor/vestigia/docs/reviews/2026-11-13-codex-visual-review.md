@@ -3,15 +3,16 @@
 > _Byline: review by Codex (codex-Propria-aa4f73a1905c), read-only, at Matt's request; copied verbatim below by Claude Code · Opus 5.5 · 2026-11-13. Screenshots stay in the reviewer's folder `C:/Users/matts/.codex/visualizations/2026/11/13/01a1d5a0-dc18-7733-a997-22c4863d74d2/` (they show her data, not committed)._
 
 **Triage by the GPS session (owner rulings win):**
-- "Fresh page opens with every layer off; Draw disabled": by design (owner 2026-11-11: nothing loads until layers are ticked and Draw map is pressed). Keep; only the empty state's wording is in question, and the owner bans self-explaining sentences, so no guidance text.
+- "Fresh page opens with every layer off; Draw disabled": withdrawn by the reviewer after reading the owner history (manual Draw map and home bases first are the owner's 2026-11-11 decision; no guidance prose).
 - "Header says No source selected while her Timeline is loaded": real bug; the header's source card does not know the GPS page's export.
 - "Record shows no original timeline-entry locator": real gap; fixed by the merge (every record keeps its segment number and verbatim JSON) and the new record detail.
-- "Home-base circles in dates with no visits": the homes overlay is all-dates by design; the reviewer's point that it is unlabelled stands.
+- "Home-base circles in dates with no visits": the reviewer narrowed it to a missing label only; the all-dates overlay is intended.
 - "Row detail opens below the table": already known; fixed in the new tables screen (beside, not below).
 - "Count scopes unclear (6,584 vs 7,200 vs 6,869; 652 nested)": real; label top-level against nested and whole record against filtered.
 - "Reports opens on a report that cannot run": real; open on the first report that can run.
 - Chart labels colliding at 1280 wide, one heading-order issue: real, small.
 
+- The reviewer's follow-up audit of owner history and deliverables: `C:/Users/matts/.codex/visualizations/2026/11/13/01a1d5a0-dc18-7733-a997-22c4863d74d2/GEO-HISTORY-AND-DELIVERABLES.md`. Main points: the owner promoted the researched analytics and reports to work (2026-11-12 16:11 "Start this"; daily, book, weekly, monthly and charts next at 18:26); of 31 report templates 18 run, 4 of those only in part (Trips and routes, Behaviour measures, Internal consistency, Noise and duplicates), 13 cannot run; a run with a "Not built" section is saved as done with one failed and needs a partial state; saved views were approved (2026-11-12 13:00) and are not built.
 ---
 
 # Geo visual workflow and usability review — 2026-11-13
