@@ -344,14 +344,14 @@ DEFINE FUNCTION OVERWRITE fn::todo_open(
 } COMMENT "Opens a todo. No domains column on todo (gotcha): folded into detail. $source resolved to source_doc when it matches a document." PERMISSIONS FULL;
 
 DEFINE FUNCTION OVERWRITE fn::todo_close($id: record<todo>, $evidence: string) {
-  LET $before = (SELECT * FROM ONLY $id);
+  LET $prev_row = (SELECT * FROM ONLY $id);
 
   -- GOTCHA: closed_at is set by the todo_close_stamp EVENT
   -- (050_events.surql) on the done/dropped transition. Do not set it
   -- here too — that would just be an immediate second write.
   UPDATE $id SET
     status = "done",
-    detail = ($before.detail OR "") + " | closed_evidence:" + $evidence;
+    detail = ($prev_row.detail OR "") + " | closed_evidence:" + $evidence;
 
   RETURN (SELECT * FROM ONLY $id);
 } COMMENT "Closes a todo as done with evidence appended to detail; closed_at comes from the todo_close_stamp EVENT." PERMISSIONS FULL;

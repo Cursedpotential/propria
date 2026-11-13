@@ -34,12 +34,15 @@ DEFINE FUNCTION OVERWRITE fn::remember($payload: object) {
 
   -- The distance is computed explicitly: vector::distance::knn() read through a subquery is NONE,
   -- and NONE <= x is true, which would readmit every neighbour.
+  -- SurrealDB 4.0 refuses a KNN operand that is a field access on a parameter ("IR verification failed:
+  -- StoredClause"), so the query vector is bound first. Claude Code · Opus 5.5 · 2026-11-13.
+  LET $qvec = $payload.embedding;
   LET $neighbours = IF $payload.embedding != NONE {
     (SELECT id, claim, confidence, status,
             1 - vector::similarity::cosine(embedding, $payload.embedding) AS dist
      FROM memory
      WHERE scope = $scope AND status = "active"
-       AND embedding <|5,40|> $payload.embedding)
+       AND embedding <|5,40|> $qvec)
   } ELSE {
     []
   };
