@@ -11,7 +11,7 @@
  * parent writes the scope to the URL).
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; redesign rev 3 (owner-approved mockup 2026-11-11) Claude Code · Opus 5.5 · 2026-11-12.
  */
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { GeoHome, GeoLocationChoice, GeoMonthly, GeoQueryResult } from "@/lib/geo-client";
 import { allBuckets, homePoint, NIGHT_LABELS, VISIT_TYPES, WEEKDAYS, type NightLabel, type ScopeState } from "./geo-scope";
@@ -59,17 +59,25 @@ function periodLabel(start: string, unit: Period): string {
 /** One searchable picker over the visited locations: real address first, Google name beside it, visit count. */
 function PlaceSearch({ choices, onPick }: { choices: GeoLocationChoice[]; onPick: (choice: GeoLocationChoice) => void }) {
   const [q, setQ] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const listId = useId();
   const matches = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
     return choices.filter(c => [c.address, c.google_place_name, c.place_name, c.google_address].some(t => t?.toLowerCase().includes(needle))).slice(0, 12);
   }, [q, choices]);
   return <div className="pw-geo-search">
-    <input type="search" value={q} placeholder="Search place or address" onChange={e => setQ(e.target.value)} aria-label="Places" />
-    {matches.length > 0 && <ul role="listbox">{matches.map(c => <li key={c.loc_key}><button type="button" onClick={() => { onPick(c); setQ(""); }}>
+    <input type="search" value={q} placeholder="Search place or address" role="combobox" aria-expanded={matches.length > 0} aria-controls={listId}
+      aria-activedescendant={matches.length ? listId + "-" + Math.min(activeIndex, matches.length - 1) : undefined}
+      onChange={e => { setQ(e.target.value); setActiveIndex(0); }} aria-label="Places"
+      onKeyDown={e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); setActiveIndex(i => Math.max(0, Math.min(matches.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))); }
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); const match = matches[Math.min(activeIndex, matches.length - 1)]; if (match) { onPick(match); setQ(""); } }
+        if (e.key === "Escape") { e.stopPropagation(); setQ(""); } }} />
+    {matches.length > 0 && <ul role="listbox" id={listId}>{matches.map((c, i) => <li role="option" aria-selected={i === activeIndex} id={listId + "-" + i} key={c.loc_key}><button type="button" onClick={() => { onPick(c); setQ(""); }}>
       <strong>{c.address ?? c.google_address ?? c.place_name ?? c.loc_key}</strong>
       <span>{c.google_place_name && c.google_place_name !== c.address ? `${c.google_place_name} · ` : ""}{c.visits} visits</span>
     </button></li>)}</ul>}
+    {q.trim() && !matches.length ? <span role="status" className="pw-geo-muted">No matching visited places</span> : null}
   </div>;
 }
 
@@ -82,13 +90,14 @@ function AddressSearch({ choices, onPick }: { choices: GeoLocationChoice[]; onPi
   const search = useQuery({
     queryKey: ["geo", "address-search", needle], enabled: needle.length >= 3, staleTime: 300_000, retry: false,
     queryFn: async ({ signal }) => { const r = await fetch(`/api/geo/address-search?q=${encodeURIComponent(needle)}&limit=12`, { credentials: "same-origin", signal, headers: { Accept: "application/json" } });
-      return r.ok ? ((await r.json()) as AddressHit[]) : []; },
+      if (!r.ok) throw new Error("Address search failed (" + r.status + "). Try again."); return (await r.json()) as AddressHit[]; },
   });
   const local = needle.length >= 2 ? choices.filter(c => [c.address, c.google_place_name, c.place_name, c.google_address].some(t => t?.toLowerCase().includes(needle))).slice(0, 6) : [];
   const seen = new Set(local.map(c => (c.address ?? "").toLowerCase()));
   const remote = needle.length >= 3 ? (search.data ?? []).filter(h => h.point && !seen.has(h.address.toLowerCase())) : [];
   return <div className="pw-geo-search pw-geo-grow">
     <input type="search" value={q} placeholder="Address, place or home base" onChange={e => setQ(e.target.value)} aria-label="Radius centre" />
+    {search.error ? <p role="alert" className="pw-geo-error">{String(search.error.message)}</p> : null}
     {(local.length > 0 || remote.length > 0 || search.isFetching) && <ul role="listbox">
       {local.map(c => <li key={c.loc_key}><button type="button" onClick={() => { if (c.lat !== null && c.lat !== undefined && c.lng !== null && c.lng !== undefined) { onPick(c.lat, c.lng, c.address ?? c.google_place_name ?? c.loc_key); setQ(""); } }}>
         <strong>{c.address ?? c.google_address ?? c.place_name ?? c.loc_key}</strong><span>visited place · {c.visits} visits</span></button></li>)}
@@ -125,24 +134,29 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
   counts?: GeoQueryResult; fetching?: boolean; monthly?: GeoMonthly; label?: string; compare?: ReactNode;
 }) {
   const [pending, setPending] = useState<Partial<ScopeState>>({});
+  const appliedKey = JSON.stringify(applied);
+  const [previousApplied, setPreviousApplied] = useState(appliedKey);
+  if (previousApplied !== appliedKey) { setPreviousApplied(appliedKey); setPending({}); }
   const scope: ScopeState = { ...applied, ...pending };
+  const validation = scope.start > scope.end ? "Start date must be on or before end date."
+    : (scope.minMin !== null && scope.minMin < 0) || (scope.maxMin !== null && scope.maxMin < 0) ? "Stay length cannot be negative."
+    : scope.minMin !== null && scope.maxMin !== null && scope.minMin > scope.maxMin ? "Minimum stay must not exceed maximum stay." : "";
   const set = (patch: Partial<ScopeState>) => setPending(prev => ({ ...prev, ...patch }));
   const dirty = (Object.keys(pending) as Array<keyof ScopeState>).some(k => JSON.stringify(pending[k]) !== JSON.stringify(applied[k]));
-  const apply = () => { if (dirty) onChange(scope); setPending({}); };
-  const stepTo = (patch: Partial<ScopeState>) => { onChange({ ...scope, ...patch }); setPending({}); };
+  const apply = () => { if (validation) return; if (dirty) onChange(scope); setPending({}); };
   const [unit, setUnit] = useState<Period>("month"); // the arrows' step on a custom range
   const [miles, setMiles] = useState(0.5);
   const [open, setOpen] = useState(false);
   const firstDay = first.slice(0, 10), lastDay = last.slice(0, 10);
   const clampS = (d: string) => (d < firstDay ? firstDay : d), clampE = (d: string) => (d > lastDay ? lastDay : d);
-  const goTo = (start: string, u: Period, now = false) => (now ? stepTo : set)({ start: clampS(start), end: clampE(periodEnd(start, u)), bucket: CHART_FOR[u] });
+  const goTo = (start: string, u: Period) => set({ start: clampS(start), end: clampE(periodEnd(start, u)), bucket: CHART_FOR[u] });
   // What the window is right now: one calendar period (clamped to the record's ends), the whole record, or a custom range.
   const isPeriod = (u: Period) => { const st = periodStart(scope.start, u); return scope.start === clampS(st) && scope.end === clampE(periodEnd(st, u)) && periodStart(scope.end, u) === st; };
   const whole = scope.start === firstDay && scope.end === lastDay;
   const current: Period | null = whole ? null : (["day", "week", "month", "quarter", "year"] as Period[]).find(isPeriod) ?? null;
   const stepUnit = current ?? unit;
   const here = periodStart(scope.start, stepUnit);
-  const prevStart = shiftPeriod(here, stepUnit, -1), nextStart = current ? shiftPeriod(here, stepUnit, 1) : here;
+  const prevStart = shiftPeriod(here, stepUnit, -1), nextStart = shiftPeriod(here, stepUnit, 1);
   const byKey = useMemo(() => new Map(choices.map(c => [c.loc_key, c])), [choices]);
   const toggle = (list: string[], value: string) => list.includes(value) ? list.filter(v => v !== value) : [...list, value];
   const active = [scope.hourFrom !== null, scope.weekdays.length > 0, scope.locKeys.length > 0, scope.near !== null, scope.home !== "any",
@@ -152,7 +166,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
   const pills: Array<[string, Partial<ScopeState>]> = [
     ...(scope.hourFrom !== null && scope.hourTo !== null ? [[arrival === "night" ? "Night arrivals" : `Arrivals ${pad(scope.hourFrom)}–${pad(scope.hourTo)}`, { hourFrom: null, hourTo: null }] as [string, Partial<ScopeState>]] : []),
     ...(scope.night ? [[NIGHT_LABELS.find(n => n[0] === scope.night)?.[1] ?? scope.night, { night: "" as NightLabel }] as [string, Partial<ScopeState>]] : []),
-    ...(scope.home !== "any" ? [[scope.home === "only" ? "Home" : "Away", { home: "any" as const }] as [string, Partial<ScopeState>]] : []),
+    ...(scope.home !== "any" ? [[scope.home === "only" ? "Home" : scope.home === "unknown" ? "Home unknown" : "Away", { home: "any" as const }] as [string, Partial<ScopeState>]] : []),
     ...(scope.minMin !== null || scope.maxMin !== null ? [[`Stay ${scope.minMin ?? 0}–${scope.maxMin ?? "∞"} min`, { minMin: null, maxMin: null }] as [string, Partial<ScopeState>]] : []),
     ...scope.locKeys.map(key => [byKey.get(key)?.address ?? byKey.get(key)?.google_place_name ?? key, { locKeys: scope.locKeys.filter(k => k !== key) }] as [string, Partial<ScopeState>]),
     ...(scope.near ? [[`Within ${scope.near.miles} mi of ${scope.near.label}`, { near: null }] as [string, Partial<ScopeState>]] : []),
@@ -162,14 +176,14 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
     ...(scope.lateOnly ? [["Late nights", { lateOnly: false }] as [string, Partial<ScopeState>]] : []),
   ];
   const c = counts;
-  return <section className="pw-geo-card pw-geo-bar" aria-label={label ?? "Date range and filters"} onKeyDown={e => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); apply(); } }}>
+  return <section className="pw-geo-card pw-geo-bar" aria-label={label ?? "Date range and filters"} onKeyDown={e => { if (e.key === "Escape") { setOpen(false); return; } if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); apply(); } }}>
     <div className="pw-geo-row">
       {label ? <strong className="pw-geo-bar-label">{label}</strong> : null}
       <div className="pw-geo-seg" role="group" aria-label="Period">{PERIODS.map(([p, text]) => <button type="button" key={p} aria-pressed={p === "all" ? whole : current === p}
         onClick={() => { if (p === "all") { set({ start: firstDay, end: lastDay, bucket: "month" }); return; } setUnit(p); goTo(periodStart(scope.start, p), p); }}>{text}</button>)}</div>
-      <button type="button" className="pw-geo-btn pw-geo-icon" aria-label="Previous period" disabled={whole || periodEnd(prevStart, stepUnit) < firstDay} onClick={() => goTo(prevStart, stepUnit, true)}>‹</button>
+      <button type="button" className="pw-geo-btn pw-geo-icon" aria-label="Previous period" disabled={whole || periodEnd(prevStart, stepUnit) < firstDay} onClick={() => goTo(prevStart, stepUnit)}>‹</button>
       <span className="pw-geo-period-label" aria-live="polite">{whole ? "All dates" : current ? periodLabel(here, current) : "Custom range"}</span>
-      <button type="button" className="pw-geo-btn pw-geo-icon" aria-label="Next period" disabled={whole || nextStart > lastDay} onClick={() => goTo(nextStart, stepUnit, true)}>›</button>
+      <button type="button" className="pw-geo-btn pw-geo-icon" aria-label="Next period" disabled={whole || nextStart > lastDay} onClick={() => goTo(nextStart, stepUnit)}>›</button>
       <span className="pw-geo-divider" aria-hidden="true" />
       <input type="date" aria-label="From" value={scope.start} min={firstDay} max={lastDay} onChange={e => e.target.value && set({ start: e.target.value })} />
       <span className="pw-geo-muted">–</span>
@@ -178,10 +192,14 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
       <button type="button" className="pw-geo-btn" aria-expanded={open} onClick={() => setOpen(!open)}>Filters{active ? <span className="pw-geo-count">{active}</span> : null}</button>
       {compare}
       <span className="pw-geo-grow" />
-      {dirty ? <button type="button" className="pw-geo-btn pw-geo-quiet" onClick={() => setPending({})}>Reset</button> : null}
-      <button type="button" className={"pw-geo-btn" + (dirty ? " pw-geo-primary" : "")} disabled={!dirty} onClick={apply}>Apply</button>
+      {dirty ? <button type="button" className="pw-geo-btn pw-geo-quiet" onClick={() => setPending({})}>Discard changes</button> : null}
+      <button type="button" className={"pw-geo-btn" + (dirty ? " pw-geo-primary" : "")} disabled={!dirty || !!validation} onClick={apply}>Apply</button>
     </div>
-    {open && <div className="pw-geo-filters">
+    {open && <div className="pw-geo-filter-popover" role="region" aria-label="Advanced filters">
+      <div className="pw-geo-row pw-geo-filter-heading"><strong>Advanced filters</strong><span className="pw-geo-grow" />
+      <button type="button" className="pw-geo-btn" onClick={() => setOpen(false)}>Close filters</button></div>
+      <p className="pw-geo-muted">Changes wait for Apply. Closing keeps your draft.</p>
+      <div className="pw-geo-filters">
       <div><span className="pw-geo-label">Arrival time</span>
         <div className="pw-geo-row">
           <select aria-label="Arrival time" value={arrival} onChange={e => { const v = e.target.value; set(v === "any" ? { hourFrom: null, hourTo: null } : v === "night" ? { hourFrom: 22, hourTo: 7 } : { hourFrom: scope.hourFrom ?? 0, hourTo: scope.hourTo ?? 24 }); }}>
@@ -195,7 +213,7 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
         <select aria-label="Night type" className="pw-geo-full" value={scope.night} onChange={e => set({ night: e.target.value as NightLabel, overnightOnly: false, lateOnly: false })}>
           {NIGHT_LABELS.map(([value, text, rule]) => <option key={value} value={value} title={rule}>{value ? text : "Any"}</option>)}</select></div>
       <div><span className="pw-geo-label">Location</span>
-        <div className="pw-geo-seg" role="group" aria-label="Home or away">{([["any", "Any"], ["exclude", "Away"], ["only", "Home"]] as const).map(([v, text]) =>
+        <div className="pw-geo-seg" role="group" aria-label="Home or away">{([["any", "Any"], ["exclude", "Away"], ["only", "Home"], ["unknown", "Unknown"]] as const).map(([v, text]) =>
           <button type="button" key={v} aria-pressed={scope.home === v} onClick={() => set({ home: v })}>{text}</button>)}</div></div>
       <div><span className="pw-geo-label">Length of stay, minutes</span>
         <div className="pw-geo-row">
@@ -220,9 +238,14 @@ export function GeoScopeBar({ scope: applied, onChange, first, last, choices, ho
         <div className="pw-geo-checks">{WEEKDAYS.map(d => <label key={d} className="pw-geo-check"><input type="checkbox" checked={scope.weekdays.includes(d)} onChange={() => set({ weekdays: toggle(scope.weekdays, d) })} />{d.slice(0, 3)}</label>)}</div></div>
       <div><span className="pw-geo-label">Google visit type</span>
         <div className="pw-geo-checks">{VISIT_TYPES.map(t => <label key={t} className="pw-geo-check"><input type="checkbox" checked={scope.types.includes(t)} onChange={() => set({ types: toggle(scope.types, t) })} />{t.replaceAll("_", " ").toLowerCase()}</label>)}</div></div>
-      <div className="pw-geo-filters-end"><button type="button" className="pw-geo-btn pw-geo-quiet" disabled={!active} onClick={() => set(NO_FILTERS)}>Clear all filters</button></div>
-    </div>}
-    <div className="pw-geo-row pw-geo-applied">
+      <div className="pw-geo-filters-end"><button type="button" className="pw-geo-btn pw-geo-quiet" disabled={!active} onClick={() => set(NO_FILTERS)}>Clear filters in draft</button></div>
+      </div><div className="pw-geo-row pw-geo-filter-footer"><span className="pw-geo-muted">{dirty ? "Unapplied changes" : "No pending changes"}</span><span className="pw-geo-grow" />
+      <button type="button" className="pw-geo-btn" disabled={!dirty} onClick={() => setPending({})}>Discard changes</button>
+      <button type="button" className="pw-geo-btn pw-geo-primary" disabled={!dirty || !!validation} onClick={() => { apply(); if (!validation) setOpen(false); }}>Apply filters</button></div></div>}
+    {validation ? <p className="pw-geo-error" role="alert">{validation}</p> : null}
+    {dirty ? <p className="pw-geo-draft" role="status">Unapplied changes. Results still show {applied.start} to {applied.end}; press Apply to update.</p> : null}
+    <div className={"pw-geo-row pw-geo-applied" + (dirty ? " is-draft" : "")}>
+      {dirty && pills.length ? <strong>Draft filters:</strong> : null}
       {pills.map(([text, undo]) => <span className="pw-geo-pill" key={text}><span>{text}</span><button type="button" aria-label={`Remove filter: ${text}`} onClick={() => set(undo)}>×</button></span>)}
       <span className="pw-geo-muted" role="status">{fetching ? "Reading…" : c ? `${count(c.total_visits, "visit")} · ${count(c.places, "place")} · ${count(c.days_with_visits, "day")} · ${c.total_time_hm.replace(/^\d+/, n => Number(n).toLocaleString())} · ${count(c.overnights, "overnight")} · ${count(c.late_nights, "late night")}${c.truncated ? " · first 2,000 listed" : ""}` : ""}</span>
     </div>

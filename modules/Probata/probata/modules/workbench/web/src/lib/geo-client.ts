@@ -5,9 +5,57 @@
  * Byline: Claude Code · Opus 5.5 · 2026-11-10.
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { createContext, useContext } from "react";
 
 export const GEO_API_BASE = "/api/geo";
+/** One location interpretation shared by every Geo view; a revision separates cached answers after an assignment. */
+export type GeoLocationBasis = "recorded" | "verified";
+export interface GeoCorrectionNotice {
+  operation: "assign" | "undo"; affectedCount: number;
+  destination?: { placeId: string; label: string };
+}
+export interface GeoBasisState {
+  location_basis: GeoLocationBasis;
+  verification_revision?: number;
+  source: string;
+  onSaved: (revision: number, notice?: GeoCorrectionNotice) => void;
+}
+export const GeoBasisContext = createContext<GeoBasisState>({
+  location_basis: "verified", source: "", onSaved: () => undefined,
+});
+/** Read the module's applied location basis; unassigned records always retain their recorded location. */
+export const useGeoBasis = () => useContext(GeoBasisContext);
+/** Append an explicit basis to a GET; the server resolves the authoritative assignment revision. */
+const basisPath = (path: string, basis: GeoBasisState) =>
+  path + (path.includes("?") ? "&" : "?") + new URLSearchParams({
+    location_basis: basis.location_basis, ...(typeof basis.verification_revision === "number" ? { verification_revision: String(basis.verification_revision) } : {}),
+  }).toString();
+const basisOptions = (basis: GeoBasisState) => ({
+  location_basis: basis.location_basis, verification_revision: basis.verification_revision,
+});
+/** Read the source's current verification revision without fetching provider payloads or changing records. */
+export function useGeoVerificationStatus(sha: string) {
+  return useQuery({ queryKey: ["geo", sha, "verification-status"], enabled: !!sha, retry: false,
+    staleTime: 15_000, refetchInterval: 30_000, queryFn: ({ signal }) =>
+      geoGet<{ revision: number }>(`/sources/${sha}/verified-locations/status`, signal) });
+}
 
+
+/** Projected location metadata is separate from every provider's original fields. */
+export interface GeoLocationProjection {
+  effective_place?: { place_id?: string; label?: string; address?: string | null; point?: [number, number] } | null;
+  verified_location?: unknown;
+  recorded_location?: unknown;
+  location_basis?: GeoLocationBasis;
+  verification_revision?: number;
+}
+/** Prefer an explicitly applied canonical place label, retaining provider labels in their own columns. */
+export function geoPlaceLabel(value: unknown): string {
+  const row = value && typeof value === "object" ? value as Record<string, unknown> : undefined;
+  const applied = row?.effective_place;
+  const label = applied && typeof applied === "object" && "label" in applied ? applied.label : undefined;
+  return String(label || row?.google_place_name || row?.google_place || row?.place_name || row?.address || "");
+}
 export interface GeoSource { id: string; sha256: string; subject?: string | null; file_names: string[]; first_start?: string; last_end?: string; segment_count: number; point_count: number; loaded_at?: string }
 export interface GeoSummary {
   source: string; subject?: string | null; first_et: string; last_et: string; timezone: string; crs: string;
@@ -16,7 +64,7 @@ export interface GeoSummary {
   visit_method: string; loaded_at?: string;
 }
 export interface GeoWindow<T> { rows: T[]; total_in_window: number; truncated: boolean; limit: number; from: string; to: string }
-export interface GeoVisit {
+export interface GeoVisit extends GeoLocationProjection {
   id: string; start_et: string; end_et: string; duration_hm: string; duration_s: number; type?: string | null; level0: boolean;
   lat: number; lng: number; visit_probability?: number | null; place_probability?: number | null;
   address?: string | null; place_name?: string | null; google_place_name?: string | null; google_address?: string | null;
@@ -24,25 +72,26 @@ export interface GeoVisit {
   home_address?: string | null; home_distance_mi?: number | null; radar_match?: string | null;
   radar_request_m?: number | null; radar_answer_m?: number | null;
 }
-export interface GeoActivity {
+export interface GeoActivity extends GeoLocationProjection {
   id: string; start_et: string; end_et: string; duration_hm: string; type?: string | null; raw_type: string; distance_mi?: number | null;
   start?: [number, number] | null; end?: [number, number] | null;
   start_address?: string | null; start_place_name?: string | null; start_map_link?: string | null;
   end_address?: string | null; end_place_name?: string | null; end_map_link?: string | null; route_points?: number; overnight: boolean;
 }
-export interface GeoPath {
+export interface GeoPath extends GeoLocationProjection {
   id: string; start_et: string; end_et: string; duration_hm: string; distance_mi: number; alignment?: string | null;
+  point_record_ids?: string[];
   activity?: string | null; point_count: number; points: Array<[number, number, number]>; point_times_et: string[];
   point_noise?: boolean[]; point_noise_m?: Array<number | null>; noise_points?: number; code?: string | null;
 }
-export interface GeoPoint {
+export interface GeoPoint extends GeoLocationProjection {
   id: string; time_et: string; lng: number; lat: number; path: string; gap_prev_hm?: string | null; step_mi?: number | null;
   duplicate_of?: string | null; address?: string | null; place_name?: string | null; map_link?: string | null;
   code?: string | null; noise?: boolean; noise_m?: number | null; noise_reason?: string | null; twin_of?: string | null; twin_m?: number | null; flip?: boolean;
   radar_match?: string | null; radar_request_m?: number | null; radar_answer_m?: number | null;
 }
 export interface GeoHome { id: string; address: string; start_date: string; end_date?: string | null; location: { coordinates: [number, number] } | [number, number] | string; address_source?: string | null; map_link?: string | null }
-export interface GeoLocationStat {
+export interface GeoLocationStat extends GeoLocationProjection {
   id: string; loc_key: string; kind: "google_place" | "address"; google_place_name?: string | null; google_address?: string | null;
   google_place_url?: string | null; address?: string | null; place_name?: string | null; lat?: number | null; lng?: number | null;
   map_link?: string | null; top_type?: string | null; visits: number; days: number; months_active: number;
@@ -104,20 +153,23 @@ export function useGeoSummary(sha: string) {
 }
 /** One windowed read: visits, activities, paths or points in [from, to). */
 export function useGeoWindow<T>(sha: string, kind: "visits" | "activities" | "paths" | "points", from: string, to: string, limit: number, enabled = true) {
+  const basis = useGeoBasis();
   return useQuery({
-    queryKey: geoKeys.window(sha, kind, from, to), enabled: !!sha && enabled, staleTime: 60_000, retry: false,
-    queryFn: ({ signal }) => geoGet<GeoWindow<T>>(`/sources/${sha}/${kind}?${windowQuery(from, to, limit)}`, signal),
+    queryKey: [...geoKeys.window(sha, kind, from, to), limit, basisOptions(basis)], enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoGet<GeoWindow<T>>(basisPath(`/sources/${sha}/${kind}?${windowQuery(from, to, limit)}`, basis), signal),
   });
 }
 /** Visited-location analytics rows (stored table geo_location_stats). */
 export function useGeoLocations(sha: string, order: GeoLocationOrder, enabled = true) {
-  return useQuery({ queryKey: geoKeys.locations(sha, order), enabled: !!sha && enabled, staleTime: 60_000, retry: false,
-    queryFn: ({ signal }) => geoGet<GeoLocationStat[]>(`/sources/${sha}/locations?order=${order}&limit=2000`, signal) });
+  const basis = useGeoBasis();
+  return useQuery({ queryKey: [...geoKeys.locations(sha, order), basisOptions(basis)], enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoGet<GeoLocationStat[]>(basisPath(`/sources/${sha}/locations?order=${order}&limit=2000`, basis), signal) });
 }
 /** Any other per-source read (monthly, hour-grid, overnights, late-night, cells, review, dual-device). */
 export function useGeoPart<T>(sha: string, part: string, enabled = true) {
-  return useQuery({ queryKey: geoKeys.part(sha, part), enabled: !!sha && enabled, staleTime: 60_000, retry: false,
-    queryFn: ({ signal }) => geoGet<T>(`/sources/${sha}/${part}`, signal) });
+  const basis = useGeoBasis();
+  return useQuery({ queryKey: [...geoKeys.part(sha, part), basisOptions(basis)], enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoGet<T>(basisPath(`/sources/${sha}/${part}`, basis), signal) });
 }
 /** The home bases. */
 export function useGeoHomes() {
@@ -127,14 +179,18 @@ export function useGeoHomes() {
 /* ---------- scope bar (owner 2026-11-10 09:58 / 10:04): one scope for the map, tables and charts ---------- */
 
 export interface GeoScope {
+  location_basis?: GeoLocationBasis; verification_revision?: number;
+  include_locations?: boolean;
   from?: string; to?: string; bucket?: "day" | "week" | "month" | "quarter" | "year";
   hour_from?: number; hour_to?: number; weekdays?: string[]; loc_keys?: string[];
-  near?: { lat: number; lng: number; miles: number }; home?: "any" | "only" | "exclude"; types?: string[];
+  near?: { lat: number; lng: number; miles: number }; home?: "any" | "only" | "exclude" | "unknown"; types?: string[];
   min_s?: number; max_s?: number; overnight_only?: boolean; late_only?: boolean; night_event_only?: boolean; late_start_only?: boolean; overnight_home_only?: boolean; home_unknown_only?: boolean; limit?: number;
 }
-export interface GeoQueryRow {
+export interface GeoQueryRow extends GeoLocationProjection {
+  google_address?: string | null; visit_probability?: number | null; place_probability?: number | null;
+  radar_match?: string | null; radar_request_m?: number | null; radar_answer_m?: number | null;
   id: string; start_et: string; end_et: string; duration_s: number; duration_hm: string; type: string; weekday: string; hour: number;
-  arrive_h: number; leave_h: number; overnight: boolean; late: boolean; night_event?: boolean; late_start?: boolean; overnight_home?: boolean; home_unknown?: boolean; at_home: boolean; loc_key?: string | null;
+  arrive_h: number; leave_h: number; overnight: boolean; late: boolean; night_event?: boolean; late_start?: boolean; overnight_home?: boolean; home_unknown?: boolean; at_home?: boolean | null; loc_key?: string | null;
   address?: string | null; place_name?: string | null; google_place_name?: string | null; google_place_url?: string | null; map_link?: string | null;
   home_address?: string | null; home_distance_mi?: number | null; lat: number; lng: number; bucket: string;
 }
@@ -142,14 +198,16 @@ export interface GeoQueryResult {
   from_et: string; to_et: string; bucket: string; total_visits: number; total_in_window: number; total_time_hm: string;
   overnights: number; late_nights: number; night_events?: number; late_starts?: number; days_with_visits: number; places: number; truncated: boolean;
   rows: GeoQueryRow[];
+  location_stats?: GeoLocationStat[] | null;
+  home_counts?: { home: number; away: number; unknown: number };
   series: Array<{ bucket: string; visits: number; total_s: number; total_hm: string; overnight_home: number; overnight_away: number; late_nights: number; night_events?: number; late_starts?: number; places: number }>;
   days: Array<{ day: string; weekday: string; visits: number; total_s: number }>;
   grid: Array<{ weekday: string; hour: number; n: number }>;
   durations: Array<{ bin: string; n: number }>;
   arrivals: Array<{ start_et: string; arrive_h: number; leave_h: number; duration_hm: string; address?: string | null; google_place_name?: string | null }>;
-  top_places: Array<{ loc_key: string; visits: number; total_hm: string; total_s: number; overnights: number; late_nights: number; address?: string | null; google_place_name?: string | null; map_link?: string | null }>;
+  top_places: Array<GeoLocationProjection & { place_name?: string | null; loc_key: string; visits: number; total_hm: string; total_s: number; overnights: number; late_nights: number; address?: string | null; google_place_name?: string | null; map_link?: string | null }>;
 }
-export interface GeoLocationChoice { loc_key: string; address?: string | null; google_place_name?: string | null; place_name?: string | null; google_address?: string | null; visits: number; lat?: number | null; lng?: number | null; map_link?: string | null }
+export interface GeoLocationChoice extends GeoLocationProjection { first_record?: string; loc_key: string; address?: string | null; google_place_name?: string | null; place_name?: string | null; google_address?: string | null; visits: number; lat?: number | null; lng?: number | null; map_link?: string | null }
 
 /** POST one scope to /api/geo/sources/{sha}/query. */
 export async function geoQuery(sha: string, scope: GeoScope, signal?: AbortSignal): Promise<GeoQueryResult> {
@@ -176,13 +234,15 @@ export async function geoRead<T>(sha: string, name: string, options: Record<stri
 }
 /** A stored read function's answer, cached per name and options. */
 export function useGeoRead<T>(sha: string, name: string, options: Record<string, unknown>, enabled = true) {
-  return useQuery({ queryKey: ["geo", sha, "read", name, options], enabled: !!sha && enabled, staleTime: 60_000, retry: false,
-    queryFn: ({ signal }) => geoRead<T>(sha, name, options, signal) });
+  const basis = useGeoBasis();
+  return useQuery({ queryKey: ["geo", sha, "read", name, options, basisOptions(basis)], enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoRead<T>(sha, name, { ...options, ...basisOptions(basis) }, signal) });
 }
 /** The scoped query, cached per scope. */
 export function useGeoQuery(sha: string, scope: GeoScope | null) {
-  return useQuery({ queryKey: ["geo", sha, "query", scope], enabled: !!sha && !!scope, staleTime: 60_000, retry: false,
-    queryFn: ({ signal }) => geoQuery(sha, scope!, signal) });
+  const basis = useGeoBasis();
+  return useQuery({ queryKey: ["geo", sha, "query", scope, basisOptions(basis)], enabled: !!sha && !!scope, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoQuery(sha, { ...scope!, ...basisOptions(basis) }, signal) });
 }
 /** Every visited location for the place picker. */
 /** One data gap (table geo_gap): no recorded data between two events. */
@@ -191,7 +251,7 @@ export interface GeoGap { key: unknown; gap_start_et: string; gap_end_et: string
 /** One twin fix (both phones on her). */
 export interface GeoTwin { point: string; twin_m: number; time_et: string; address?: string | null; place_name?: string | null; map_link?: string | null }
 /** One row of the flat events table (geo_event): a visit, activity, path or data gap; the id is its readable code. */
-export interface GeoEvent {
+export interface GeoEvent extends GeoLocationProjection {
   id: string; code?: string | null; kind: "visit" | "activity" | "path" | "gap"; level?: number | null; date_local: string; weekday?: string | null;
   start_et: string; end_et?: string | null; duration_hm?: string | null; type?: string | null;
   from_place?: string | null; from_address?: string | null; from_map_link?: string | null;
@@ -203,12 +263,15 @@ export interface GeoEvent {
 }
 /** Every event in [from, to), flat and in time order (table geo_event). */
 export function useGeoEvents(sha: string, from: string, to: string, limit: number, enabled = true) {
-  return useQuery({ queryKey: ["geo", sha, "events", from, to] as const, enabled: !!sha && enabled, staleTime: 60_000, retry: false,
-    queryFn: ({ signal }) => geoGet<GeoEvent[]>(`/sources/${sha}/events?${windowQuery(from, to, limit)}`, signal) });
+  const basis = useGeoBasis();
+  return useQuery({ queryKey: ["geo", sha, "events", from, to, limit, basisOptions(basis)] as const, enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: ({ signal }) => geoGet<GeoEvent[]>(basisPath(`/sources/${sha}/events?${windowQuery(from, to, limit)}`, basis), signal) });
 }
-export function useGeoLocationChoices(sha: string) {
-  return useQuery({ queryKey: ["geo", sha, "location-choices"], enabled: !!sha, staleTime: 300_000, retry: false,
-    queryFn: ({ signal }) => geoGet<GeoLocationChoice[]>(`/sources/${sha}/location-choices`, signal) });
+export function useGeoLocationChoices(sha: string, interpretation?: GeoLocationBasis) {
+  const current = useGeoBasis();
+  const basis = interpretation ? { ...current, location_basis: interpretation, verification_revision: undefined } : current;
+  return useQuery({ queryKey: ["geo", sha, "location-choices", basisOptions(basis)], enabled: !!sha, staleTime: 300_000, retry: false,
+    queryFn: ({ signal }) => geoGet<GeoLocationChoice[]>(basisPath(`/sources/${sha}/location-choices`, basis), signal) });
 }
 
 /* ---------- redesign rev 3 (Claude Code · Opus 5.5 · 2026-11-12): owner flags and the analysis registry ---------- */
@@ -221,7 +284,8 @@ export interface GeoFlag {
 }
 /** The owner's flagged records, oldest first. Read-only; answers 502 until vestigia db/graph/016_flags.surql is applied. */
 export function useGeoFlags() {
-  return useQuery({ queryKey: ["geo", "flags"], staleTime: 60_000, retry: false, queryFn: ({ signal }) => geoGet<GeoFlag[]>("/flags", signal) });
+  const basis = useGeoBasis();
+  return useQuery({ queryKey: ["geo", "flags", basis.source, basisOptions(basis)], enabled: !!basis.source, staleTime: 60_000, retry: false, queryFn: ({ signal }) => geoGet<GeoFlag[]>(basisPath(`/flags?export=${encodeURIComponent(basis.source)}`, basis), signal) });
 }
 /** Keys for the optional basemap providers (GET /api/geo/basemap-keys): Stadia's key, or null when the service has none. Read-only. */
 export function useGeoBasemapKeys() {
@@ -296,7 +360,7 @@ export function useGeoAnalyses() {
 export interface GeoAnalysisRun { window: { from?: string | null; to?: string | null }; results: Record<string, { group: string; seconds?: number; result?: unknown; error?: string }> }
 /** Run several analyses over one window (POST /api/geo/analyses/run). Inputs: names, UTC from/to and any shared option
  * (ratio). Output: every result by name. Effects: one request; reads only. */
-export async function runGeoAnalyses(body: { analyses: string[]; from?: string; to?: string; ratio?: number }, signal?: AbortSignal): Promise<GeoAnalysisRun> {
+export async function runGeoAnalyses(body: { analyses: string[]; from?: string; to?: string; ratio?: number; export?: string; location_basis?: GeoLocationBasis; verification_revision?: number }, signal?: AbortSignal): Promise<GeoAnalysisRun> {
   const response = await fetch(`${GEO_API_BASE}/analyses/run`, { method: "POST", credentials: "same-origin", signal,
     headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!response.ok) {
@@ -305,4 +369,19 @@ export async function runGeoAnalyses(body: { analyses: string[]; from?: string; 
     throw new GeoApiError(response.status, detail);
   }
   return response.json() as Promise<GeoAnalysisRun>;
+}
+
+/** Read filtered events without treating same-day movement context as an exact visit match.
+ * Inputs: source identity, complete applied scope, selected kinds and cap. Output: rows, total and scope semantics.
+ * Effects: a read-only POST cached by every input; use instead of the date-only endpoint when visit filters are applied. */
+export function useGeoScopedEvents(sha: string, scope: GeoScope, kinds: string[], limit: number, enabled = true) {
+  const basis = useGeoBasis();
+  return useQuery({ queryKey: ["geo", sha, "scoped-events", scope, kinds, limit, basisOptions(basis)], enabled: !!sha && enabled, staleTime: 60_000, retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch(`${GEO_API_BASE}/sources/${sha}/events/query`, { method: "POST", credentials: "same-origin", signal,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...scope, kinds, limit, ...basisOptions(basis) }) });
+      if (!response.ok) throw new GeoApiError(response.status, await response.text());
+      return response.json() as Promise<{ rows: Array<GeoEvent & { scope_match: string }>; total: number; truncated: boolean;
+        effective_scope: { matching: string; context_days: number | null } }>;
+    } });
 }

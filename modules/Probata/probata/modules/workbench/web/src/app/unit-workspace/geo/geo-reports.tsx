@@ -11,7 +11,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { deleteGeoReportRun, geoErrorText, geoReportUrl, startGeoReport, useGeoReportDefs, useGeoReportRuns, type GeoReportDef, type GeoReportRun } from "@/lib/geo-client";
+import { useGeoBasis, deleteGeoReportRun, geoErrorText, geoReportUrl, startGeoReport, useGeoReportDefs, useGeoReportRuns, type GeoReportDef, type GeoReportRun } from "@/lib/geo-client";
 import { addDays, easternMidnightUtc, type ScopeState } from "./geo-scope";
 
 type Report = [name: string, description: string, sections: string[]];
@@ -55,6 +55,7 @@ function Ticks({ names, ticked, onToggle }: { names: string[]; ticked: Record<st
 
 /** The Reports view. */
 export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
+  const basis = useGeoBasis();
   const defs = useGeoReportDefs(), runs = useGeoReportRuns(), client = useQueryClient();
   const [q, setQ] = useState("");
   const [picked, setName] = useState("");
@@ -84,7 +85,7 @@ export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
     if (!def || !availability?.runnable) return;
     setBusy(true); setFailure("");
     try {
-      await startGeoReport(def.name, { source: sha, from: easternMidnightUtc(from), to: easternMidnightUtc(addDays(to, 1)), start: from, end: to, ratio: Number(limits.ratio), min_hours: limits.gap });
+      await startGeoReport(def.name, { location_basis: basis.location_basis, verification_revision: basis.verification_revision, source: sha, from: easternMidnightUtc(from), to: easternMidnightUtc(addDays(to, 1)), start: from, end: to, ratio: Number(limits.ratio), min_hours: limits.gap });
       await client.invalidateQueries({ queryKey: ["geo", "report-runs"] });
     } catch (error) { setFailure(geoErrorText(error)); } finally { setBusy(false); }
   };
@@ -153,7 +154,10 @@ export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
       {runs.error ? <span className="pw-geo-error" role="alert">{geoErrorText(runs.error)}</span> : null}
       <table className="pw-geo-table"><thead><tr><th>Report</th><th>Person</th><th>Dates</th><th>Made (ET)</th><th>Status</th><th>Open</th><th /></tr></thead>
         <tbody>{(runs.data ?? []).length ? (runs.data ?? []).map(r => <tr key={r.id}>
-          <td>{r.title}</td><td>{r.subject ?? "—"}</td><td>{r.params.start ? `${r.params.start} – ${r.params.end}` : "Whole record"}</td><td>{r.made_et}</td>
+          <td>{r.title}<small className="pw-geo-muted" style={{ display: "block" }}>
+            {r.params.location_basis === "verified" ? "Verified locations" : r.params.location_basis === "recorded" ? "Recorded locations" : "Location basis not recorded"}
+            {typeof r.params.verification_revision === "number" ? ` · revision ${r.params.verification_revision}` : ""}
+          </small></td><td>{r.subject ?? "—"}</td><td>{r.params.start ? `${r.params.start} – ${r.params.end}` : "Whole record"}</td><td>{r.made_et}</td>
           <td><span>{reportRunStatus(r)}</span>{r.status_error ? <><span className="pw-geo-rstatus-error" role="alert">{r.status_error}</span>
             <button type="button" className="pw-geo-btn pw-geo-quiet" aria-label={`Retry status for ${r.title} made ${r.made_et}`} onClick={() => void runs.retryStatus(r.id)}>Retry status</button></> : null}</td>
           <td>{r.status === "running" ? "—" : <><a href={geoReportUrl(r.id, "html")} target="_blank" rel="noopener noreferrer">Report</a> · <a href={geoReportUrl(r.id, "md")} target="_blank" rel="noopener noreferrer">Markdown</a></>}</td>

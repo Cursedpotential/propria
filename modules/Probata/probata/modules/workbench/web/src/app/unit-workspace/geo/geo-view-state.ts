@@ -36,7 +36,7 @@ const SELECTION_KINDS = ["visit", "activity", "path", "point", "home", "location
 
 /** A drill-down in progress (a place's visits, or one record's day on the map): what it is, and where "back" returns to
  * when the link was opened directly (otherwise Back is the browser's own history). */
-export interface GeoFollow { title: string; backTab: GeoTab; backStart: string; backEnd: string; backLoc?: string[] }
+export interface GeoFollow { title: string; backTab: GeoTab; backStart: string; backEnd: string; backLoc?: string[]; backScope?: ScopeState; backSelection?: GeoSelection }
 
 /** The whole view. */
 export interface GeoView {
@@ -48,6 +48,10 @@ export interface GeoView {
   dual: boolean;
   /** The loaded export (its sha256) picked in the header; null = the first one listed. */
   source: string | null;
+  /** Selected table record day; retained in deep links and cleared on scope changes. */
+  detailDay: string | null;
+  locationAll: boolean;
+  locationBasis: "recorded" | "verified";
   /** Charts added under Add chart, by id (geo-scope-charts.tsx). */
   charts: string[];
   /** Each chart's own grouping, by chart id; a chart with none follows the applied range. */
@@ -76,7 +80,7 @@ export function scopeFromSearch(search: Search, prefix: string): ScopeState | nu
     hourFrom: numberOf(search[`${prefix}hf`]) ?? null, hourTo: numberOf(search[`${prefix}ht`]) ?? null,
     weekdays: list(search[`${prefix}wd`]), locKeys: list(search[`${prefix}loc`]),
     near: near && [near.lat, near.lng, near.miles].every(Number.isFinite) ? near : null,
-    home: oneOf(search[`${prefix}home`], ["any", "only", "exclude"] as const) ?? "any", types: list(search[`${prefix}types`]),
+    home: oneOf(search[`${prefix}home`], ["any", "only", "exclude", "unknown"] as const) ?? "any", types: list(search[`${prefix}types`]),
     minMin: numberOf(search[`${prefix}min`]) ?? null, maxMin: numberOf(search[`${prefix}max`]) ?? null,
     overnightOnly: flag(search[`${prefix}on`]) === true, lateOnly: flag(search[`${prefix}ln`]) === true,
     night: (oneOf(search[`${prefix}night`], NIGHT_LABELS.map(n => n[0])) ?? "") as NightLabel,
@@ -101,6 +105,7 @@ export function scopeToSearch(prefix: string, s: ScopeState | null): Search {
 export function parseGeoSearch(raw: Search): Search {
   const out: Search = { ...raw };
   const keep = (key: string, value: unknown) => { if (value === undefined) delete out[key]; else out[key] = value; };
+  keep("g_basis", oneOf(raw.g_basis, ["recorded", "verified"] as const));
   keep("g_tab", oneOf(raw.g_tab, TAB_IDS));
   keep("g_table", oneOf(raw.g_table, MAP_TABLES));
   keep("g_map", oneOf(raw.g_map, BASEMAPS));
@@ -130,10 +135,11 @@ export function viewFromSearch(search: Search): GeoView {
     play: flag(search.g_play) ?? false, selection: sel && selKind ? { kind: selKind, id: sel.slice(cut + 1) } : null,
     kinds: Object.fromEntries(EVENT_KINDS.map(e => [e[0], kindList.includes(e[0])])) as Record<EventKind, boolean>,
     edge: text(search.g_ef) && text(search.g_et) ? { from: String(search.g_ef), to: String(search.g_et) } : null,
-    source: text(search.geo_source) ?? null, charts: list(search.g_charts),
+    locationBasis: oneOf(search.g_basis, ["recorded", "verified"] as const) ?? "verified",
+    source: text(search.geo_source) ?? null, locationAll: flag(search.g_la) ?? false, detailDay: /^\d{4}-\d{2}-\d{2}$/.test(String(search.g_day ?? "")) ? String(search.g_day) : null, charts: list(search.g_charts),
     chartBy: search.g_cb && typeof search.g_cb === "object" && !Array.isArray(search.g_cb)
       ? Object.fromEntries(Object.entries(search.g_cb as Search).filter(([, v]) => (BUCKETS as readonly string[]).includes(String(v)))) as Record<string, ChartBucket> : {},
-    follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, TAB_IDS) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? ""), backLoc: f.backLoc === undefined ? undefined : list(f.backLoc) } : null,
+    follow: f && text(f.title) ? { title: String(f.title), backTab: oneOf(f.backTab, TAB_IDS) ?? "review", backStart: String(f.backStart ?? ""), backEnd: String(f.backEnd ?? ""), backLoc: f.backLoc === undefined ? undefined : list(f.backLoc), backScope: f.backScope && typeof f.backScope === "object" ? scopeFromSearch(scopeToSearch("g_", f.backScope as ScopeState), "g_") ?? undefined : undefined, backSelection: f.backSelection as GeoSelection | undefined } : null,
   };
 }
 
@@ -160,29 +166,28 @@ export function viewToSearch(patch: Partial<GeoView>): Search {
   }
   if ("follow" in patch) out.g_follow = patch.follow ?? undefined;
   if ("edge" in patch) { out.g_ef = patch.edge?.from; out.g_et = patch.edge?.to; }
+  if ("locationBasis" in patch) out.g_basis = patch.locationBasis;
+  if ("locationAll" in patch) out.g_la = patch.locationAll || undefined;
+  if ("detailDay" in patch) out.g_day = patch.detailDay ?? undefined;
   if ("source" in patch) out.geo_source = patch.source ?? undefined;
   if (patch.charts !== undefined) out.g_charts = patch.charts.length ? patch.charts : undefined;
   if (patch.chartBy !== undefined) out.g_cb = Object.keys(patch.chartBy).length ? patch.chartBy : undefined;
   return out;
 }
 
-/** Drill-down steps pushed onto the browser history in this page session; Back unwinds them one at a time. */
-let pushed = 0;
-
 /** The view and its writers. `set` takes any part of the view and writes it in a single navigation, so several changes
  * made together (a scope, a tab and a selection) can never overwrite each other; `{ push: true }` makes the change a
- * history entry (a drill-down the browser's Back returns from). `back` returns from a drill-down: one history step when
- * this session pushed it, otherwise the `fallback` view (a link opened directly has no history to return to). */
+ * history entry for browser Back. The in-app Back restores the explicit parent view; it never guesses the number of
+ * browser-history entries after browser Back/Forward, direct links or another module's navigation. */
 export function useGeoView(): { view: GeoView; set: (patch: Partial<GeoView>, options?: { push?: boolean }) => void; back: (fallback: Partial<GeoView>) => void } {
   const search = useSearch({ strict: false }) as Search;
   const navigate = useNavigate();
   const view = useMemo(() => viewFromSearch(search), [search]);
   const set = useCallback((patch: Partial<GeoView>, options?: { push?: boolean }) => {
-    if (options?.push) pushed += 1;
     void navigate({ to: ".", replace: !options?.push, resetScroll: false, search: ((previous: Search) => ({ ...previous, ...viewToSearch(patch) })) as never });
   }, [navigate]);
   const back = useCallback((fallback: Partial<GeoView>) => {
-    if (pushed > 0) { pushed -= 1; window.history.back(); } else set(fallback);
+    set(fallback);
   }, [set]);
   return { view, set, back };
 }

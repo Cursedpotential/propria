@@ -1,3 +1,4 @@
+-- Verified-location read overlay (draft, Codex GPT-6, 2026-11-13): requires 025; Recorded/empty snapshot preserves original values.
 -- Vestigia geo graph (analysis/geo2): Google "timelineMemory" trip records.
 -- Byline: Claude Code · Fable 5.2 · 2026-11-13. Owner 2026-11-13 03:29-03:30: "Those trips should still be somewhere in
 -- there ... Just because it's missing the end point doesn't mean that that's not valuable data" and "that needs to be in
@@ -29,9 +30,9 @@ DEFINE INDEX OVERWRITE trip_memory_export_start ON trip_memory FIELDS export, st
 
 DEFINE FUNCTION OVERWRITE fn::trip_memories($o: option<object>) {
     LET $w = fn::win($o); LET $xs = fn::scope($o).exports;
-    RETURN (SELECT segment, start_et, end_et, duration_hm, distance_from_origin_km, distance_from_origin_mi, destination_place_ids, destination_links,
+    RETURN fn::location_result(((SELECT segment, start_et, end_et, duration_hm, distance_from_origin_km, distance_from_origin_mi, destination_place_ids, destination_links,
                    (SELECT VALUE { name: name, address: address } FROM place WHERE record::id(id) IN $parent.destination_place_ids) AS destinations_known,
-                   (SELECT count() FROM visited WHERE export = $parent.export AND level = 0 AND start < $parent.end AND end > $parent.start GROUP ALL)[0].count ?? 0 AS visits_during,
+                   (SELECT count() FROM fn::location_rows((SELECT VALUE id FROM visited WHERE export = $parent.export), $o) WHERE export = $parent.export AND level = 0 AND start < $parent.end AND end > $parent.start GROUP ALL)[0].count ?? 0 AS visits_during,
                    raw
-            FROM trip_memory WHERE record::id(id)[0] INSIDE $xs AND end > $w.f AND start < $w.t ORDER BY start);
+            FROM trip_memory WHERE record::id(id)[0] INSIDE $xs AND end > $w.f AND start < $w.t ORDER BY start)), $o);
 } COMMENT 'Google timelineMemory trip records of the exports in scope (export / person / format; every export when none) that overlap the window [from, to): when, how long, distance from the origin, each destination place id with a Google Maps link, what is known about those places, how many top-level visits fall inside the trip, and the untouched segment';
