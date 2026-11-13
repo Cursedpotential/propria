@@ -1,0 +1,106 @@
+# One geo database: merge plan and load runbook
+
+> _Byline: Claude Code · Fable 5.2 · 2026-11-13. Status: plan written before any database change; steps are ticked here as they are done and checked. Facts of each day go in `modules/Consignatio/docs/LOG.md`._
+
+Owner, 2026-11-13 03:20–03:21: "Should they just be merged? I figured that's what we would do. I don't know why we're going to have two." "DO IT. And figure out how to get this right and make sure it's documented. Because her file is 13 megabytes. Mine is 55."
+
+## Where things stand
+
+Both databases are on `surreal-analysis` (SurrealDB 4.0.1, ovh-files, `100.91.190.107:8479`), namespace `analysis`.
+
+| | `geo` (first build, 2026-11-09) | `geo2` (graph, 2026-11-10) |
+|---|---|---|
+| Shape | One raw table per record type and a derived table beside each | Graph: person, export, location, visits and trips as edges, tracks, points |
+| Loaded from | The export file, through DuckDB (`ops/explode_timeline_duckdb.py`, `ops/load_timeline_surreal.py`) | `geo`, by `ops/build_graph.py` |
+| Read by | Map, Tables, Charts, Summaries (22 `fn::geo_*` calls in `server/geo/__init__.py`) | Analysis, Review, Reports (`ANALYSES`, report routes) |
+| Records | 7,236 visits, 6,379 activities, 6,545 paths, 39,974 points | 7,236 visits, 6,375 trips, 6,545 tracks, 39,974 points |
+
+`geo2` becomes the one database. `geo` is retired at the end, with the owner's yes.
+
+## Problems the merge has to solve
+
+1. **`geo2` assumes one person and one export.**
+   - `$subject` is a database-wide parameter fixed to `person:katrina_kinzel` (`db/graph/009_review_fixes.surql`); 33 uses across nine files.
+   - `fn::export_sha()` returns the first export it finds; 12 uses.
+   - `ops/build_graph.py` has the export's sha256 and the person as constants.
+   - Reports never pass the picked export to an analysis; several reads (the `followed_by` reads in `018`) filter on neither.
+   - With a second export loaded, most reads would mix the two people. This must be fixed before Matt's file is loaded.
+2. **The load chain runs through the database being retired:** file → DuckDB → `geo` → `fn::geo_build` → `build_graph.py` → builders run by hand. A builder that was run for part of the record and never checked is how the night labels ended up covering 2017–2019 only (found 2026-11-12).
+3. **Four activities are missing from `geo2`** (segment 2106, 13790, 14618, 18567). Cause: `phase_trips` skips an activity with no end location (`if not a.get("to_key"): continue`), because a trip is an edge to a location. They need a home that does not require an end.
+4. **Row caps cut silently.** `MAX_LIMIT` is 50,000 and the events route has no "cut off" flag. Her record has 39,974 points; a file four times the size passes the cap. Tables need server paging.
+5. **Path records have no verbatim JSON in either database** (visits and activities do). The original is only in the export file, which is not on the server.
+6. **Uncommitted edits by another session** sit in `db/surreal/` (`0004`, `0007`, `0019`, `0021`, `0022`). Nothing there is ported or retired without telling that session.
+
+## Owner rulings this build must honour
+
+- No deduping: every source record is in the database (2026-11-12 23:32).
+- A path runs from its first point to its last point in every view. Google's two-hour block stays in the stored JSON for provenance and is used nowhere (2026-11-13 03:12–03:14).
+- Never change her original records; derived values live in `derived{}` or their own tables.
+- Coordinates shown "lat, lng"; storage stays [lng, lat].
+- Tables screen (2026-11-13 01:05–02:59): one kind of control per choice; dates and Apply on the table; paged and memory-safe for any range; a row opens details, the path's points and the map beside it; every coordinate pair, address and Google place is its own link.
+- Flat raw view (02:54–03:11): one point per row; export order and time order; in time order an activity is split into its start and its end with the points between.
+- "Residence" label: parked (01:39).
+
+## Open, for the owner
+
+- **Database name.** Claude's proposal (03:24, not confirmed): one database for every location source, the source as a label on each record (export format and person), final name `geo`. The owner asked whether the label, the database or the namespace should say "Google Timeline" because Snapchat and other small sources are coming. `OWNER-RULES.md` puts geo data in `analysis/geo` on its own server (2026-11-09). Not blocking until retirement; SurrealDB has no rename, so a new name costs an export and import.
+- **Getting the export files onto the server** (for path JSON and for the direct load): a transfer, so count, size, source and destination are stated and signed off first.
+- **Retiring `geo`**: export to B2, verify, remove. Waits for the owner.
+
+## Steps
+
+### A. Make `geo2` hold more than one export (before anything else)
+- [ ] One convention: every read takes the export (sha256) and resolves the person from it (`export <- recorded <- person`). No database-wide `$subject`, no `fn::export_sha()`.
+- [ ] Prove it on one read: called with a sha that does not exist, it returns nothing.
+- [ ] Apply to every read and builder; reports and analyses pass the picked export.
+- [ ] Check: every read gives the same result for her export as before the change (May 2024 and whole record).
+
+### B. Bring across what only `geo` has
+- [ ] Activities with no end location: stored so they are counted and listed (6,379 of 6,379).
+- [ ] Radar's raw responses (8,843) and Google place records, linked as now.
+- [ ] Whatever the old reads use that the graph lacks: the events list with gaps and record codes, location statistics, noise and twin marks, path-to-activity alignment, review findings. Each is listed in the inventory below with its source.
+- [ ] Path verbatim JSON, once the file is on the server.
+
+### C. Move the page's reads to `geo2`, one route at a time
+- [ ] For each route: same response shape; run old and new for May 2024 and the whole record; differences explained or fixed; then switch.
+- [ ] Server paging on the table routes (page size and total in the response).
+
+### D. Direct load, documented (the runbook below)
+- [ ] One command per stage from an export file to a checked graph, with no hop through `geo`.
+- [ ] Run it for Matt's 55 MB export after A is proven.
+
+### E. Retire `geo`
+- [ ] Owner's yes; export to B2 with checksum; remove from the server; delete `db/surreal/` reads that nothing calls (git keeps them).
+
+## Route inventory
+
+`geo2` already carries same-named functions for most routes (written 2026-11-10/11 for this cutover). "Exists" means the function is defined in `db/graph/`; none has been compared with the old one yet.
+
+| Route's function | In `geo2` | Notes |
+|---|---|---|
+| `fn::geo_sources`, `geo_summary`, `geo_homes`, `geo_location_choices` | Exists (`004`) | |
+| `fn::geo_window_visits / activities / paths / points` | Exists (`004`) | Needs paging |
+| `fn::geo_query` | Exists (`005`) | The scope bar's main read |
+| `fn::geo_events` | Exists (`005`) | Check gaps and record codes match |
+| `fn::geo_trips`, `geo_trip_legs` | Exists (`005`) | |
+| `fn::geo_overnights`, `geo_late_night`, `geo_monthly`, `geo_hour_grid`, `geo_unique_cells` | Exists (`005`, `009`) | Night labels now built for all years |
+| `fn::geo_gaps` | Exists (`006`) | |
+| `fn::geo_location_stats` | Missing | "All visited locations" table |
+| `fn::geo_noise_summary`, `geo_twins` | Missing by that name | `fn::noise_points`, `fn::dd_twins` exist (`015`) |
+| `fn::geo_review_open`, `geo_dd_summary` | Missing | Review table; second-device summary |
+| `fn::geo_visits_where`, `geo_sequences` | Missing | Named reads behind the Tables tab |
+| `fn::geo_build_*`, `geo_apply_*` | Not ported | Writers in the old database; replaced by the graph builders |
+
+## Load runbook (to be completed in step D; this is the required shape)
+
+Each stage ends with a count that must match the stage before it. A stage that does not match stops the load.
+
+1. **File.** Record name, size and sha256. If several files are the same export, load only the best one (owner, 2026-11-05).
+2. **Explode** (`ops/explode_timeline_duckdb.py`): segments and points counted from the file. Her file: 20,160 segments, 39,974 points.
+3. **Export and person records**: one `export` (sha256, file name, format, first and last time, counts) and its `person`, linked by `recorded`.
+4. **Records**: visits, trips (all activities), tracks, points, each keeping the segment's verbatim JSON. Check: visits + activities + paths = segments; points = points.
+5. **Locations, addresses, places**: from the coordinates; geocoding calls are counted and signed off before any is made.
+6. **Builders, over the whole record, each followed by its check**: home in effect, night labels, local times, followed-by, trips-to, track times from points, track steps, noise and twins. Check for each: rows with the value = rows that should have it, by year.
+7. **Read-back**: the summary counts on the page equal step 2's counts.
+
+Nothing in steps 3–7 runs on the desktop; long steps run detached on ovh-files.

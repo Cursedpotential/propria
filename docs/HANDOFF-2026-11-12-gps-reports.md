@@ -2,6 +2,10 @@
 
 > _Byline: Claude Code · Fable 5.2 · 2026-11-12. Facts live in `modules/Consignatio/docs/LOG.md` ("2026-11-12 — Geo Data page redesign (rev 3) live"); open items in `modules/Consignatio/docs/URGENT-TODO.md`. This file only routes._
 
+## Current work (2026-11-13 03:30 EST): one geo database
+
+The owner ordered the two geo databases merged and the load documented before his own 55 MB export goes in. Plan, problems, owner rulings, route inventory and runbook: `modules/vestigia-geodata_processor/vestigia/docs/plans/2026-11-13-one-geo-database.md`. The new tables screen, the flat raw view, report charts and summaries are built after the merge, on the merged database. `db/surreal/0025_geo_raw_flat.surql` (uncommitted, applied to `analysis/geo`) is a draft that reads Google's two-hour path block; do not commit or expose it.
+
 ## Where things are
 
 - Page: `https://workbench.tilapia-skilift.ts.net/workspace?view=geo` (card "GPS Location Data", menu "GPS"). Subject: Katrina Kinzel's Google Timeline, Salem v. Kinzel 2025-53985-DC.
