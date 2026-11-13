@@ -784,6 +784,25 @@ _Claude Code · Opus 5.5 · 2026-11-12. Each item below was checked live by the 
   - `nemotron-3.5-embed-1b` and `llama-nemotron-embed-vl-1b-v2:free` each returned two 2048-dim vectors.
   - Commit: `cb0ff3702`.
 
+### 2026-11-13
+
+- **Software removed from B2 (Matt 02:32 EST: "exes can go. DLLS. Any PYcash? Node modules. All the environments can go"; 02:33 "They need to actually go from the fucking B-2 storage also").** _Claude Code · Opus 5.5_
+  - Deleted 172,261 objects, 19.88 GB, from `b2:salem-data`, in batches of 1,000 per S3 DeleteObjects request; `DONE ok=172261 err=0`. B2 keeps the old versions hidden; Matt removes those himself.
+  - What was deleted:
+    - every `.exe` and `.dll`;
+    - everything in `__pycache__` and `node_modules`;
+    - Python environments, found by their own manifests: venvs by `pyvenv.cfg`, conda environments by `conda-meta/history`, and `site-packages`/`dist-packages` folders by `.dist-info/RECORD`.
+  - Kept:
+    - 23 copies of our own `tool-gateway.exe` engine build, 1.5 GB, because Matt said not to remove custom applications. They wait for his call.
+    - `CaseManagement/work-product` and `ZIP archives/0BA44FB9`. Each holds a package marker but is not installed software.
+  - Verified: the first key and a random sample of 15 keys list as absent, and the text-generation-webui `site-packages` folder lists 0 objects.
+  - List, script and logs: `b2:salem-data/server-staging/ovh-files/cleanup-20261113/`. The rows for the same software on local disks, Google Drive and OneDrive (166K files) are in `software_delete_all_providers.parquet`; whether to drop them from the catalog is not decided yet.
+  - The catalog drops the B2 rows on its next B2 refresh.
+- **R2 split out of the catalog (Matt 02:27).** [unity-port]
+  - `casevault.index.files_r2`, Delta v0, 1,618,692 rows, registered in Unity.
+  - `casevault.index.files` is at v4 with 3,694,329 rows.
+  - Counts were read back by the agent and not re-checked by the orchestrator.
+
 ## Superseded or cancelled
 
 Replaced by a later owner decision; not done as written.
