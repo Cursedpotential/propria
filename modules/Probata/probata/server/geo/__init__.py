@@ -9,13 +9,16 @@ the SDK labels SurrealDB 4 local timestamps as UTC, so any datetime left in a re
 
 Byline: Claude Code · Opus 5.5 · 2026-11-10; flags route Claude Code · Opus 5.5 · 2026-11-12; Claude Code · Opus ·
 2026-11-13: analyses and report sections pass the picked export as `export` (geo2 reads take their scope from fn::scope);
-Claude Code · Opus · 2026-11-13: GET /api/geo/flags takes an optional source/export (Codex review of the geo merge). Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
+Claude Code · Opus · 2026-11-13: a report run for an unknown export answers 404, and /sources/{sha}/positions pages the
+position table (merge plan steps B-F). Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
 location analytics as a table (08:57-08:59), Eastern time in every derived view (09:02).
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 import os
 import re
 from collections.abc import AsyncIterator, Mapping
@@ -24,7 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse
@@ -161,6 +164,28 @@ def source_sha(sha: str) -> str:
     if not SHA.match(sha):
         raise HTTPException(400, "source must be the export's sha256 (64 lowercase hex characters)")
     return sha
+
+
+CURSOR_KEYS = ("time", "kind", "segment", "seq", "export")
+
+
+def encode_cursor(cursor: Mapping[str, Any]) -> str:
+    """Turn the next-page position cursor {time, kind, segment, seq, export} into one URL-safe text token."""
+    data = json.dumps({k: cursor.get(k) for k in CURSOR_KEYS}, separators=(",", ":"))
+    return base64.urlsafe_b64encode(data.encode()).decode().rstrip("=")
+
+
+def decode_cursor(token: str) -> dict[str, Any]:
+    """Read a position cursor token back into {time, kind, segment, seq, export}; 400 when it is not one."""
+    try:
+        data = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+        out = {k: data[k] for k in CURSOR_KEYS}
+        datetime.fromisoformat(str(out["time"]))
+        if not isinstance(out["segment"], int) or not isinstance(out["seq"], int) or not SHA.match(str(out["export"])):
+            raise ValueError("bad cursor fields")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(400, "cursor must be the `next` text of the previous page") from exc
+    return out
 
 
 def bounded(limit: int) -> int:
@@ -665,7 +690,8 @@ def register_geo(app: FastAPI) -> None:
 
         Body: source (the export's sha256), from / to (UTC ISO datetimes; omitted = whole record), start / end (the
         Eastern dates to print on the report), and any option the analyses take (ratio, limit, min_hours, ...).
-        Every analysis reads that export only (sent to it as `export`). Output: {id, status: 'running'}. Side effects:
+        Every analysis reads that export only (sent to it as `export`); an export the geo graph database does not hold
+        answers 404 and saves nothing. Output: {id, status: 'running'}. Side effects:
         writes one report_run now, then one report_section per section as each analysis finishes (in the background, in this process), then the run's end status. The person's records
         are only read. A template with no section that can run answers 409. Poll
         GET /api/geo/reports/runs for the status; GET /api/geo/reports/runs/{id}/render shows it."""
@@ -674,8 +700,12 @@ def register_geo(app: FastAPI) -> None:
             raise HTTPException(409, f"report {name!r} cannot run yet: none of its sections has a registered analysis")
         sha = source_sha(str(body.get("source") or ""))
         opts = read_options({k: v for k, v in body.items() if k not in ("source", "start", "end")})
-        sources = await call("RETURN fn::geo_sources();", {}) or []
-        subject = next((s.get("subject") for s in sources if s.get("sha256") == sha), None)
+        # The analyses read the geo graph database, so the export must exist there; an unknown sha used to save an empty run.
+        sources = await call("RETURN fn::exports();", {}, database=graph_database()) or []
+        known = next((s for s in sources if s.get("sha256") == sha), None)
+        if known is None:
+            raise HTTPException(404, f"no export {sha} in the geo graph database")
+        subject = known.get("subject")
         run = await call(
             "RETURN fn::report_run_start($d, $s, $who, $db, $p);",
             {
@@ -835,6 +865,43 @@ def register_geo(app: FastAPI) -> None:
         """Twin fixes (both phones on her: a near-copy of the previous fix in the same minute, a few metres apart) with
         Eastern time, distance, address and Maps link. A dual-device signal, not noise. Read-only."""
         return await call(f"RETURN fn::geo_twins({src}, $limit);", {"sha": source_sha(sha), "limit": bounded(limit)})
+
+    @app.get("/api/geo/sources/{sha}/positions", tags=["geo"])
+    async def positions(
+        sha: str,
+        start: Annotated[datetime | None, Query(alias="from")] = None,
+        end: Annotated[datetime | None, Query(alias="to")] = None,
+        cursor: str | None = None,
+        limit: int = 500,
+    ) -> Any:
+        """Every moment the export puts the person at a coordinate, one row each, in time order, one page at a time.
+
+        Inputs: sha (the export's sha256), from / to (UTC ISO datetimes; omitted = the whole record), cursor (the `next`
+        text of the previous page; omitted = the first page), limit (rows per page, default 500, at most 5000). Output:
+        {rows, next_cursor, next, total_in_window, limit, from, to}: rows from the position table (a GPS point, a visit's
+        arrival and departure, an activity's start and end), each with Eastern and UTC time, kind, lat and lng, the
+        spot's address and place name where known, the source record and segment, export and person; `next` is null on
+        the last page. Reads the geo graph database (fn::positions, vestigia db/graph/024_positions.surql); read-only.
+        Pick this for the flat time-ordered table; /events lists the records themselves, not their moments."""
+        if start and end and end <= start:
+            raise HTTPException(400, "`to` must be after `from`")
+        opts: dict[str, Any] = {"export": source_sha(sha), "limit": max(1, min(limit, 5000))}
+        if start:
+            opts["from"] = plain(start)
+        if end:
+            opts["to"] = plain(end)
+        if cursor:
+            opts["cursor"] = decode_cursor(cursor)
+        result = await call(
+            "RETURN fn::positions(object::extend($o, { from: IF $o.from != NONE THEN <datetime> $o.from END,"
+            " to: IF $o.to != NONE THEN <datetime> $o.to END }));",
+            {"o": opts},
+            database=graph_database(),
+        )
+        if isinstance(result, dict):
+            following = result.get("next_cursor")
+            result["next"] = encode_cursor(following) if following else None
+        return result
 
     @app.get("/api/geo/sources/{sha}/location-choices", tags=["geo"])
     async def location_choices(sha: str) -> Any:
