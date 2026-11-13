@@ -5,7 +5,7 @@
 # split out of probata-tool-runtime on ovh-app, under a container memory limit. Coolify app base directory
 # /modules/Probata/probata, compose /deploy/brain.yaml, branch main.
 #
-# - Database: its own clean namespace `brain` on surreal-case (ws://100.91.190.107:8473/rpc), system database
+# - Database: its own clean namespace `brain` on surreal-analysis (SurrealDB 4.0.1; ws://100.91.190.107:8473/rpc, moved from surreal-case 2026-11-13), system database
 #   brain_system, tenant databases brain_tenant_<companyId>; ingest tenant companyId `context` (owner 13:47-13:51).
 # - Model calls: LiteLLM tailnet door, route `brain-extract` (owner 13:57, option B).
 # - Embeddings: NVIDIA nemotron-3-embed-1b, direct.

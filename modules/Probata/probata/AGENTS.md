@@ -344,9 +344,9 @@ _Claude Code · Opus 5.5 · 2026-11-05_
 Inspect the Docstore store (`surreal-docs`, namespace `probata`, database `docs`) through `scripts/docstore/sq.py`, never a one-off script that prints raw SDK objects.
 It normalises `RecordID`, datetimes, embeddings and bodies, then prints a DuckDB table; `--sql` runs DuckDB SQL over the result as table `r`.
 
-The other SurrealDB stores (the case store and the agent memory on `surreal-case`, the Intake graph on
+The other SurrealDB stores (the case store and the agent memory on `surreal-analysis`, which took the address and Docker alias of `surreal-case` on 2026-11-13, the Intake graph on
 `surreal-intake`) are not reachable with `sq.py`. The map of every instance, its access rules and the
-SurrealQL tools are in the `surrealdb` plugin: `/surrealdb:surrealdb-deployments`.
+SurrealQL tools are in the `surrealdb` plugin: `/surrealdb:surrealdb-deployments`. _Claude Code · Sonnet · 2026-11-13._
 
 ```bash
 C:/Users/matts/.local/bin/python3.exe scripts/docstore/sq.py "SELECT * FROM todo LIMIT 5;"

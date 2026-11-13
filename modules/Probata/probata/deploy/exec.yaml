@@ -135,7 +135,7 @@ services:
       # container_studio_si_ro (SELECT on si.si_catalog_current only). On ovh-app the DSN points at
       # casebible-pg over the tailnet (100.91.190.107:5433), not the ovh-files Docker name.
       - /data/probata/secrets/container-studio/si-reader-dsn:/run/secrets/si-reader-dsn:ro
-      # Find-6 search: the LiteLLM virtual key and the surreal-case (propria.index) password.
+      # Find-6 search: the LiteLLM virtual key and the surreal-analysis (propria.index) password (the secret file keeps its old name surreal-case-pass).
       - /data/probata/secrets/search/litellm-key:/run/secrets/search-litellm-key:ro
       - /data/probata/secrets/search/surreal-case-pass:/run/secrets/search-surreal-pass:ro
     env_file:
@@ -162,7 +162,7 @@ services:
       LITELLM_BASE_URL: ${LITELLM_BASE_URL:-http://100.72.169.40:4110/v1}
       LITELLM_API_KEY_FILE: ${LITELLM_API_KEY_FILE:-/run/secrets/search-litellm-key}
       # Find-6: the one search function (app/service/search_core.py) behind /api/intake/discovery/search.
-      # Vectors live in SurrealDB propria.index on surreal-case (ovh-files); the file list is the Unity
+      # Vectors live in SurrealDB propria.index on surreal-analysis (SurrealDB 4.0.1, ovh-files, port 8471 since the 2026-11-13 cutover); the file list is the Unity
       # table casevault.index.files (a Delta table on B2, read with the casebible-b2.json credentials).
       SEARCH_SURREAL_URL: ${SEARCH_SURREAL_URL:-http://100.91.190.107:8471}
       SEARCH_SURREAL_NS: propria

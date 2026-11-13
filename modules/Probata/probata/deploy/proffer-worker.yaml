@@ -209,7 +209,7 @@ services:
       ENTITY_MODEL_BASE_URL: http://100.72.169.40:4110/v1
       ENTITY_MODEL_ID: default
       ENTITY_MODEL_API_KEY_FILE: /run/secrets/litellm-api-key
-      # Send to Surreal (owner 2026-10-02): conversations are upserted into surreal-case (SurrealDB 3.2.4 on ovh-files,
+      # Send to Surreal (owner 2026-10-02): conversations are upserted into surreal-analysis (SurrealDB 4.0.1 on ovh-files, reached by the Docker alias surreal-case,
       # tailnet only) in their own conv_* tables, never the toolkit's. Without the two credential files the worker still
       # boots and the send reports "not configured". The login is a database-level user on the case database
       # (sql/surreal/conversations_20261002.surql defines it); host prep, once, before this deploy:
