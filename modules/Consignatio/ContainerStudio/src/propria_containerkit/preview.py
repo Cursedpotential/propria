@@ -71,17 +71,44 @@ def prefix_base(roots: Mapping[str, Path], root_id: str) -> Path | None:
     return parents.pop() if len(parents) == 1 else None
 
 
+def mount_aliases(environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Old mount folder -> the folder that now holds the same files (``CS_MOUNT_ALIASES_JSON``), longest first.
+
+    Saved observations keep the URI they were found under (``file:///mnt/b2-vault-v1/...``). When a mount is retired
+    and its files are reached through another one (OpenList, 2026-11-13), the alias maps the old prefix to the new
+    folder so those rows still open; the URIs themselves are never rewritten. Byline: Claude Code · Opus 5.5 · 2026-11-13.
+    """
+    import json
+    import os
+    env = environ if environ is not None else os.environ
+    try:
+        obj = json.loads(env.get("CS_MOUNT_ALIASES_JSON") or "{}")
+    except ValueError as exc:
+        raise ValueError("CS_MOUNT_ALIASES_JSON must be an object of old folder to new folder") from exc
+    pairs = {str(k).rstrip("/"): str(v).rstrip("/") for k, v in obj.items() if str(k).strip("/") and str(v).strip("/")}
+    return dict(sorted(pairs.items(), key=lambda kv: len(kv[0]), reverse=True))
+
+
+def aliased(path: str, aliases: Mapping[str, str] | None = None) -> str:
+    """A local path with a retired mount prefix replaced by its alias (see ``mount_aliases``); unchanged otherwise."""
+    for old, new in (aliases if aliases is not None else mount_aliases()).items():
+        if path == old or path.startswith(old + "/"):
+            return new + path[len(old):]
+    return path
+
+
 def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> Path:
     """Map a member URI (file:// on the vault mount, or b2://bucket/<si key>) to a path under an authorized root.
 
-    Raises PermissionError when the URI is of another kind or resolves outside every root.
+    A file:// URI under a retired mount is read through its alias (``CS_MOUNT_ALIASES_JSON``). Raises PermissionError
+    when the URI is of another kind or resolves outside every root.
     """
     parsed = urlparse(uri)
     path: Path | None = None
     bases = list(roots.values())
     if parsed.scheme == "file":
         # url2pathname drops the leading slash of a Windows drive path (/C:/x -> C:\x); on POSIX it only unquotes.
-        path = Path(url2pathname(parsed.path))
+        path = Path(url2pathname(aliased(parsed.path)))
     elif parsed.scheme == "b2":
         key = unquote(parsed.path).lstrip("/")
         for root_id, prefix in prefixes.items():

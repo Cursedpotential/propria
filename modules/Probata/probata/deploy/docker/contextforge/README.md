@@ -34,6 +34,14 @@ To change a plugin setting or add a plugin:
 
 v1.1.0's plugin framework checks every tool call's arguments and result against a hard-coded 1 MB cap, which a full Docstore source sync exceeds both ways. `patch_payload_size.py` makes it `PROPRIA_MAX_PAYLOAD_SIZE` (bytes), default 64 MiB, twice the Docstore's 32 MiB manifest budget.
 
+> _Claude Code · Opus 5.5 · 2026-11-13 (owner: "Yes, apply both")._
+
+A second, earlier limit cut tool calls off at 4 MiB with `413 Request body too large`: the MCP SDK's `StreamableHTTPSessionManager` checks every `/servers/<id>/mcp` request against `max_request_body_size`, default 4 MiB, and ContextForge (v1.1.0, v1.1.1, main) never passes it. `patch_body_limit.py` passes `PROPRIA_MAX_PAYLOAD_SIZE`, so one setting sizes both limits. The build fails if the SDK lacks the parameter or the call has changed.
+
+## Request `_meta` limits
+
+`META_MAX_DEPTH` (default 2), `META_MAX_BYTES` (default 4096) and `META_MAX_KEYS` (default 16) bound the `_meta` object a client sends with each request. Depth 2 rejected every Codex tool call with `-32602 meta_data exceeds maximum nesting depth (2)`, so `deploy/contextforge.yaml` sets depth 8 and 64 KiB. These are settings, so a change takes a redeploy, not a rebuild.
+
 ## Tailnet access
 
 `patch_allow_tailnet.py` removes v1.1.0's hard-coded outbound block on `100.64.0.0/10`, which is every Tailscale address. No setting turns that check off. `SSRF_BLOCKED_NETWORKS` in `deploy/contextforge.yaml` drops the same range from the default deny list. The rest of SSRF protection stays on.

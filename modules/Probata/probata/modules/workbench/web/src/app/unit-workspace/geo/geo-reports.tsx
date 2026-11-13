@@ -2,7 +2,8 @@
  * seven groups, kept in vestigia db/graph/017_reports.surql) as a compact searchable list, one short form for the picked
  * report, Generate, and the saved runs. Generate starts a run that the server saves in SurrealDB section by section; a saved
  * run opens as an HTML page or as Markdown at any time, rendered from what was stored (owner 2026-11-12 15:47).
- * A template whose reads do not all exist cannot run: its Generate is disabled. The options the run does not use yet
+ * A template with some reads can run and shows its missing-section count; a template with no reads is disabled.
+ * Saved runs distinguish missing sections from analysis failures. The options the run does not use yet
  * (Sections, Include, Layout, Court) are shown disabled; dates and the two thresholds the analyses take are applied.
  * Inputs: the applied date range (the form's default) and the export. Output: the view. Effects: Generate and Delete write
  * report runs on the server; nothing else is saved.
@@ -10,7 +11,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { deleteGeoReportRun, geoErrorText, geoReportUrl, startGeoReport, useGeoReportDefs, useGeoReportRuns } from "@/lib/geo-client";
+import { deleteGeoReportRun, geoErrorText, geoReportUrl, startGeoReport, useGeoReportDefs, useGeoReportRuns, type GeoReportDef, type GeoReportRun } from "@/lib/geo-client";
 import { addDays, easternMidnightUtc, type ScopeState } from "./geo-scope";
 
 type Report = [name: string, description: string, sections: string[]];
@@ -20,6 +21,24 @@ const COURT: Array<[string, boolean]> = [["Cover with case caption", true], ["Ex
   ["Source file metadata and checksum", true], ["Provider call dates (Radar, Google)", true], ["Plain-language summary per exhibit", true],
   ["Recorded fact and inference marked separately", true], ["Competing explanations for key claims", false], ["Timeline exhibit, one day per page", false], ["Slides", false], ["Presentation mode, full screen", false]];
 type Fold = "sections" | "include" | "thresholds" | "layout" | "court";
+
+/** Classify a template's executable sections; no reads or writes beyond the supplied catalogue definition. */
+function reportAvailability(def: GeoReportDef) {
+  const missing = def.sections.filter(section => !section.analysis).length;
+  const runnable = def.ready && def.sections.length > missing;
+  return { runnable, missing, label: !runnable ? "Not built" : missing ? `Partial · ${missing} not built` : "Full" };
+}
+
+/** Label a saved run from its list status and checked section errors, without treating missing results as success. */
+function reportRunStatus(run: GeoReportRun) {
+  if (run.status === "running") return `Running · ${run.sections} saved`;
+  if (run.status === "interrupted") return "Interrupted";
+  if (run.status === "failed") return "Failed";
+  if (!run.failed) return "Complete";
+  if (run.status_error) return "Status unavailable";
+  if (run.not_built === undefined) return "Checking…";
+  return run.not_built === run.failed ? `Partial · ${run.not_built} not built` : `Failed · ${run.failed - run.not_built} failed`;
+}
 
 /** A row that opens its options; only one is open at a time. */
 function FoldRow({ id, open, setOpen, label, children, disabled = false }: { id: Fold; open: Fold | null; setOpen: (f: Fold | null) => void; label: string; children: ReactNode; disabled?: boolean }) {
@@ -45,9 +64,11 @@ export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
     for (const d of defs.data ?? []) { let g = groups.find(x => x[0] === d.group); if (!g) { g = [d.group, []]; groups.push(g); } g[1].push([d.title, d.description, d.sections.map(x => x.heading)]); }
     return groups; }, [defs.data]);
   const all = CATALOGUE.flatMap(([, r]) => r);
-  const report: Report = all.find(r => r[0] === picked) ?? all[0] ?? ["", "", []];
+  const firstRunnable = (defs.data ?? []).find(d => reportAvailability(d).runnable);
+  const report: Report = all.find(r => r[0] === picked) ?? all.find(r => r[0] === firstRunnable?.title) ?? ["", "", []];
   const name = report[0];
   const def = (defs.data ?? []).find(d => d.title === name);
+  const availability = def ? reportAvailability(def) : undefined;
   const [from, setFrom] = useState(scope.start), [to, setTo] = useState(scope.end);
   const [court, setCourt] = useState(false);
   const [open, setOpen] = useState<Fold | null>(null);
@@ -60,7 +81,7 @@ export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
   const needle = q.trim().toLowerCase();
   /** Start a saved run of the picked report over the form's dates, then show it in the list. */
   const generate = async () => {
-    if (!def?.ready) return;
+    if (!def || !availability?.runnable) return;
     setBusy(true); setFailure("");
     try {
       await startGeoReport(def.name, { source: sha, from: easternMidnightUtc(from), to: easternMidnightUtc(addDays(to, 1)), start: from, end: to, ratio: Number(limits.ratio), min_hours: limits.gap });
@@ -76,10 +97,15 @@ export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
     <div className="pw-geo-rlist">
       <input type="search" placeholder="Search reports" aria-label="Search reports" value={q} onChange={e => setQ(e.target.value)} />
       <div className="pw-geo-rlist-items">{shown.map(([group, items]) => <div key={group} role="group" aria-label={group}>
-        <h4>{group}</h4>{items.map(r => <button type="button" key={r[0]} title={r[1]} aria-pressed={r[0] === name} className={(defs.data ?? []).find(d => d.title === r[0])?.ready ? "pw-geo-ready" : undefined} onClick={() => setName(r[0])}>{r[0]}</button>)}</div>)}</div>
+        <h4>{group}</h4>{items.map(r => {
+          const state = reportAvailability(defs.data!.find(d => d.title === r[0])!);
+          return <button type="button" key={r[0]} title={r[1]} aria-pressed={r[0] === name} className={state.runnable ? "pw-geo-ready" : undefined} onClick={() => setName(r[0])}>
+            <span>{r[0]}</span><span className="pw-geo-ravailability">{state.label}</span></button>;
+        })}</div>)}</div>
+      {defs.isLoading ? <span className="pw-geo-muted">Reading…</span> : defs.error ? <span className="pw-geo-error" role="alert">{geoErrorText(defs.error)}</span> : null}
     </div>
     <div className="pw-geo-rform">
-      <div className="pw-geo-row"><h3>{report[0]}</h3><span className="pw-geo-grow" />
+      <div className="pw-geo-row"><h3>{report[0] || "Reports"}</h3><span className="pw-geo-grow" />
         <button type="button" role="switch" aria-checked={court} className="pw-geo-switch" disabled onClick={() => pickCourt(!court)}><i aria-hidden="true" />Court presentation</button></div>
       <p className="pw-geo-muted pw-geo-rdesc">{report[1]}</p>
       <div className="pw-geo-row">
@@ -89,7 +115,7 @@ export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
         {(from !== scope.start || to !== scope.end) ? <button type="button" className="pw-geo-btn pw-geo-quiet" onClick={() => { setFrom(scope.start); setTo(scope.end); }}>Use applied range</button> : null}
       </div>
       <div className="pw-geo-folds">
-        <FoldRow id="sections" open={open} setOpen={setOpen} disabled label={`Sections · ${Object.values(sections).filter(Boolean).length}`}>
+        <FoldRow id="sections" open={open} setOpen={setOpen} disabled label={`Sections · ${Object.values(sections).filter(Boolean).length}${availability?.missing ? ` · ${availability.missing} not built` : ""}`}>
           <Ticks names={report[2]} ticked={sections} onToggle={s => setOff(prev => ({ ...prev, [`${report[0]}|${s}`]: !prev[`${report[0]}|${s}`] }))} /></FoldRow>
         <FoldRow id="include" open={open} setOpen={setOpen} disabled label={`Include · ${Object.values(include).filter(Boolean).length}`}>
           <Ticks names={INCLUDE.map(i => i[0])} ticked={include} onToggle={flip(setInclude)} /></FoldRow>
@@ -116,16 +142,20 @@ export function GeoReports({ scope, sha }: { scope: ScopeState; sha: string }) {
           </div>
           <Ticks names={COURT.map(c => c[0])} ticked={courtTicks} onToggle={flip(setCourtTicks)} /></FoldRow> : null}
       </div>
-      <div className="pw-geo-row"><button type="button" className="pw-geo-btn pw-geo-primary" disabled={!def?.ready || busy} onClick={() => void generate()}>{busy ? "Starting…" : "Generate"}</button>
-        {def && !def.ready ? <span className="pw-geo-muted">Not built</span> : null}
+      <div className="pw-geo-row"><button type="button" className="pw-geo-btn pw-geo-primary" disabled={!availability?.runnable || busy} onClick={() => void generate()}>{busy ? "Starting…" : "Generate"}</button>
+        {availability && !availability.runnable ? <span className="pw-geo-muted">Not built</span> : availability?.missing ? <span className="pw-geo-muted">{availability.missing} not built</span> : null}
+        {!def && defs.data ? <span className="pw-geo-muted">No runnable reports</span> : null}
         {failure ? <span className="pw-geo-error" role="alert">{failure}</span> : null}</div>
     </div>
     <div className="pw-geo-generated">
-      <h3>Saved reports</h3>
+      <div className="pw-geo-row"><h3>Saved reports</h3><span className="pw-geo-grow" />
+        <button type="button" className="pw-geo-btn pw-geo-quiet" disabled={runs.isFetching} onClick={() => void runs.refetch()}>Refresh</button></div>
+      {runs.error ? <span className="pw-geo-error" role="alert">{geoErrorText(runs.error)}</span> : null}
       <table className="pw-geo-table"><thead><tr><th>Report</th><th>Person</th><th>Dates</th><th>Made (ET)</th><th>Status</th><th>Open</th><th /></tr></thead>
         <tbody>{(runs.data ?? []).length ? (runs.data ?? []).map(r => <tr key={r.id}>
           <td>{r.title}</td><td>{r.subject ?? "—"}</td><td>{r.params.start ? `${r.params.start} – ${r.params.end}` : "Whole record"}</td><td>{r.made_et}</td>
-          <td>{r.status === "running" ? `Running · ${r.sections} saved` : r.failed ? `${r.status} · ${r.failed} failed` : r.status}</td>
+          <td><span>{reportRunStatus(r)}</span>{r.status_error ? <><span className="pw-geo-rstatus-error" role="alert">{r.status_error}</span>
+            <button type="button" className="pw-geo-btn pw-geo-quiet" aria-label={`Retry status for ${r.title} made ${r.made_et}`} onClick={() => void runs.retryStatus(r.id)}>Retry status</button></> : null}</td>
           <td>{r.status === "running" ? "—" : <><a href={geoReportUrl(r.id, "html")} target="_blank" rel="noopener noreferrer">Report</a> · <a href={geoReportUrl(r.id, "md")} target="_blank" rel="noopener noreferrer">Markdown</a></>}</td>
           <td><button type="button" className="pw-geo-btn pw-geo-icon pw-geo-icon--small" aria-label={`Delete ${r.title} made ${r.made_et}`} title="Delete this saved report" onClick={() => void remove(r.id)}>×</button></td></tr>)
           : <tr className="pw-geo-empty-row"><td colSpan={7}>{runs.isLoading ? "Reading…" : runs.error ? geoErrorText(runs.error) : "No saved reports"}</td></tr>}</tbody></table>
