@@ -147,14 +147,15 @@ DEFINE FUNCTION OVERWRITE fn::build_tracks($x: string, $from: datetime, $to: dat
             object::remove(fn::labels(fn::local(derived.first_fix), fn::local(derived.last_fix), NONE, $r), 'overnight_home')))
         WHERE derived.first_fix != NONE RETURN NONE;
     RETURN (SELECT count() AS tracks, count(derived.first_fix = NONE) AS without_fixes FROM track:[$x, $from]..[$x, $to] GROUP ALL)[0];
-} COMMENT 'Rebuild derived{} on every track of export x (sha256 text) whose id time falls in [from, to): first and last fix, duration, length, night labels';
+} COMMENT 'Rebuild derived{} on every track of export x (sha256 text) whose first fix (the time in its id) falls in [from, to): first and last fix, duration, length, night labels';
 
 -- Step B2 (Claude Code · Opus · 2026-11-13): the previous fix is found by seq inside its own track. The old builder made
 -- its id from [sha, time, segment - 1], three parts where a fix id has four and the time is the fix's own, so it never
 -- named a real fix and gap_prev_s and step_m stayed empty on all 39,974 fixes. No id arithmetic can reach the previous
 -- fix (its time is in its id), so the track's fixes are read in seq order and paired, as fn::build_track_steps does.
 DEFINE FUNCTION OVERWRITE fn::build_track_point_prev($tr: record<track>) {
-    LET $x = record::id($tr)[0]; LET $w0 = $tr.start; LET $w1 = $tr.end;
+    -- the track's fixes by id range from its first to its last fix (step C: never Google's block)
+    LET $x = record::id($tr)[0]; LET $w0 = $tr.derived.first_fix ?? record::id($tr)[1]; LET $w1 = $tr.derived.last_fix ?? $tr.end;
     LET $p = SELECT id, time, point FROM track_point:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647] WHERE track = $tr ORDER BY seq;
     IF array::len($p) = 0 { RETURN 0; };
     UPDATE $p[0].id SET derived = {} RETURN NONE;
@@ -168,7 +169,7 @@ DEFINE FUNCTION OVERWRITE fn::build_track_point_prev($tr: record<track>) {
 DEFINE FUNCTION OVERWRITE fn::build_track_points($x: string, $from: datetime, $to: datetime) {
     LET $ids = SELECT VALUE id FROM track:[$x, $from]..[$x, $to];
     RETURN { tracks: array::len($ids), with_prev: math::sum(array::map($ids, |$t: record<track>| fn::build_track_point_prev($t))) };
-} COMMENT 'Rebuild derived{} (prev, gap_prev_s, step_m) on the fixes of every track of export x (sha256 text) whose id time falls in [from, to) (fn::build_track_point_prev per track). Noise, twin and flip verdicts are computed when read (015), not stored';
+} COMMENT 'Rebuild derived{} (prev, gap_prev_s, step_m) on the fixes of every track of export x (sha256 text) whose first fix falls in [from, to) (fn::build_track_point_prev per track). Noise, twin and flip verdicts are computed when read (015), not stored';
 
 -- Per-spot aggregates. A location is a shared 4-decimal spot; what is counted at it belongs to one export (and so to one
 -- person): listed_as, grouped_as and trips_to rows are keyed [export sha, ...] and carry export and person, and the label

@@ -1,6 +1,7 @@
 """Load the Timeline graph (NS analysis, DB geo2) from the old geo database: nodes, then edges, then read-back counts.
 
 Byline: Claude Code · Fable 5.1 · 2026-11-10. Design: docs/design/2026-11-10-timeline-graph.md. Schema: db/graph/001, 002.
+Claude Code · Opus · 2026-11-13 (geo merge plan): track ids are keyed on the first point's time (step C).
 
 Inputs: SURREAL_URL (default http://100.91.190.107:8479/sql), SURREAL_USER, SURREAL_PASS; --only <phase,...> to run a subset;
   --reset to DELETE the geo2 tables first (nothing in the old geo database is ever written).
@@ -332,18 +333,30 @@ def phase_resolved():
     print("resolved_to: locations", n_loc, " track points", relate_many("resolved_to", rows, 200))
 
 
+def _first_fix() -> dict:
+    """segment -> time of its first point (lowest seq): the time a track id is keyed on (merge plan step C, 2026-11-13)."""
+    first: dict = {}
+    for p in old("SELECT segment_index, seq, time_utc FROM geo_point WHERE source = type::record('geo_source', $s);".replace("$s", json.dumps(OLD_SRC))):
+        seg = p["segment_index"]
+        if seg not in first or p["seq"] < first[seg][0]:
+            first[seg] = (p["seq"], p["time_utc"])
+    return {seg: t for seg, (_, t) in first.items()}
+
+
 def phase_tracks():
+    """Tracks keyed [export sha, first point time, segment]; start and end keep Google's two-hour block for provenance only."""
     rows = []
+    first = _first_fix()
     for t in old("SELECT * FROM geo_path WHERE source = type::record('geo_source', $s);".replace("$s", json.dumps(OLD_SRC))):
         seg = t["segment_index"]
-        rows.append((f"[{json.dumps(OLD_SRC)}, d'{t['start_utc']}', {seg}]", obj({"export": (EXPORT, "rec"), "segment": seg, "start": (t["start_utc"], "dt"), "end": (t["end_utc"], "dt"),
+        rows.append((f"[{json.dumps(OLD_SRC)}, d'{first.get(seg, t['start_utc'])}', {seg}]", obj({"export": (EXPORT, "rec"), "segment": seg, "start": (t["start_utc"], "dt"), "end": (t["end_utc"], "dt"),
                                                     "line": (t.get("line"), "geo"), "point_count": t["point_count"], "raw": t.get("raw")})))
     print("tracks:", upsert_many("track", rows, 200))
 
 
 def phase_points():
     rows = []
-    tracks = {t["segment_index"]: t["start_utc"] for t in old("SELECT segment_index, start_utc FROM geo_path WHERE source = type::record('geo_source', $s);".replace("$s", json.dumps(OLD_SRC)))}
+    tracks = _first_fix()   # the time in each track id: its first point (step C)
     for p in old("SELECT id, segment_index, seq, time_utc, location FROM geo_point WHERE source = type::record('geo_source', $s);".replace("$s", json.dumps(OLD_SRC))):
         seg, seq = p["segment_index"], p["seq"]
         rows.append((f"[{json.dumps(OLD_SRC)}, d'{p['time_utc']}', {seg}, {seq}]", obj({"track": (f"track:[{json.dumps(OLD_SRC)}, d'{tracks[seg]}', {seg}]", "rec"), "seq": seq, "time": (p["time_utc"], "dt"),

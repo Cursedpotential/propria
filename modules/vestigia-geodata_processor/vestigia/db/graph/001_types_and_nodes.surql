@@ -1,5 +1,5 @@
 -- Timeline graph, fresh build: named types and the nodes. NS analysis, DB geo2 (beside the old geo).
--- Byline: Claude Code · Fable 5.1 · 2026-11-10
+-- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step C: track ids keyed on the first point's time)
 -- Design: docs/design/2026-11-10-timeline-graph.md (owner rulings 22:51-23:10). SurrealDB 4.0.1.
 -- Every construct below names the doc page it rests on (surrealdb.com/docs/reference/query-language/..., read 2026-11-10):
 --   DEFINE TYPE (named union / object types, since 4.0)      statements/define/type
@@ -102,11 +102,11 @@ DEFINE FIELD OVERWRITE tag ON semantic_group COMPUTED record::id(id);
 
 -- ---------------------------------------------------------------- track and track_point: GPS tracks
 DEFINE TABLE OVERWRITE track SCHEMAFULL
-    COMMENT 'A Timeline path segment: a GPS track. id = [export sha, start, segment]. Its fixes are track_point records (track_point.track references this, so points COMPUTED <~track_point lists them)';
+    COMMENT 'A Timeline path segment: a GPS track. id = [export sha, time of its first point (lowest seq), segment] (merge plan step C, 2026-11-13; was the start of Google two-hour block). Its fixes are track_point records (track_point.track references this, so points COMPUTED <~track_point lists them)';
 DEFINE FIELD OVERWRITE export      ON track TYPE record<export> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
 DEFINE FIELD OVERWRITE segment     ON track TYPE int;
-DEFINE FIELD OVERWRITE start       ON track TYPE datetime COMMENT 'Google container window start (UTC); the real span is the first and last fix';
-DEFINE FIELD OVERWRITE end         ON track TYPE datetime;
+DEFINE FIELD OVERWRITE start       ON track TYPE datetime COMMENT 'Google container window start (UTC), kept as exported for provenance only: no read or builder uses it for times, sorting or filtering (owner 2026-11-13 03:12-03:14); the path runs from derived.first_fix to derived.last_fix';
+DEFINE FIELD OVERWRITE end         ON track TYPE datetime COMMENT 'Google container window end (UTC), provenance only, as start';
 DEFINE FIELD OVERWRITE line        ON track TYPE option<geometry<line>> COMMENT 'NONE on the few paths the export gave no line for';
 DEFINE FIELD OVERWRITE point_count ON track TYPE int;
 DEFINE FIELD OVERWRITE raw         ON track TYPE option<object> FLEXIBLE COMMENT 'NONE: the 2026-11-10 load of the old geo_path rows kept no raw segment';

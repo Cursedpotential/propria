@@ -113,7 +113,7 @@ DEFINE FUNCTION OVERWRITE fn::tracks_between($from: datetime, $to: datetime, $li
                        string::concat(time::format(fn::local(derived.first_fix ?? start), '%Y%m%d_%H%M'), '_P') AS code
                 FROM $ids;
     RETURN { rows: $rows, total_in_window: $total, truncated: $total > array::len($rows), limit: $limit, from: $from, to: $to };
-} COMMENT 'GPS tracks of the exports in scope ($o: export / person / format) starting in [from, to): every fix as [lng, lat, unix] in order, Eastern times, noise verdicts, length';
+} COMMENT 'GPS tracks of the exports in scope ($o: export / person / format) whose first fix is in [from, to) (the time in the track id, step C): every fix as [lng, lat, unix] in order, Eastern times, noise verdicts, length';
 
 DEFINE FUNCTION OVERWRITE fn::points_between($from: datetime, $to: datetime, $limit: int, $o: option<object>) {
     LET $xs = fn::scope($o).exports;

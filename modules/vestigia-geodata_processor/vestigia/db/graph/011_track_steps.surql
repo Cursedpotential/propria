@@ -34,7 +34,8 @@ DEFINE FUNCTION OVERWRITE fn::build_track_steps($tr: record<track>) {
     -- fix id and a step id are both [sha, time, segment, seq], so the window range holds exactly this path's rows. The upper
     -- bound is inclusive on the exact end with maximal segment and seq; an exclusive end + 1ms missed a fix at the end
     -- (live test: 11 of 12), + 1s and the inclusive form found 12.
-    LET $x = record::id($tr)[0]; LET $w0 = $tr.start; LET $w1 = $tr.end;
+    -- step C: the window is the path's own first to last fix (Google's block is used nowhere)
+    LET $x = record::id($tr)[0]; LET $w0 = $tr.derived.first_fix ?? record::id($tr)[1]; LET $w1 = $tr.derived.last_fix ?? $tr.end;
     LET $p = SELECT id, time, point, seq FROM track_point:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647] WHERE track = $tr ORDER BY seq;
     DELETE track_step:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647] WHERE track = $tr;
     IF array::len($p) < 2 { RETURN 0; };
@@ -57,7 +58,7 @@ DEFINE FUNCTION OVERWRITE fn::build_track_steps($tr: record<track>) {
 DEFINE FUNCTION OVERWRITE fn::build_track_steps_range($x: string, $from: datetime, $to: datetime) {
     LET $ids = SELECT VALUE id FROM track:[$x, $from]..[$x, $to];
     RETURN { tracks: array::len($ids), steps: math::sum(array::map($ids, |$t: record<track>| fn::build_track_steps($t))) };
-} COMMENT "fn::build_track_steps for every path of export x (sha256 text) whose id time falls in [from, to)";
+} COMMENT "fn::build_track_steps for every path of export x (sha256 text) whose first fix (the time in its id) falls in [from, to)";
 
 -- Mode: the trip (any of the four trip tables) whose span contains the step; first match kept. Then, for steps no trip
 -- covers, the path's own median speed decides (over 3 m/s: car, else foot). Unknown-mode trips count as car.
