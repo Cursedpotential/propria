@@ -6,7 +6,7 @@ Open items only (owner 2026-10-02 19:18 EDT). When an item is finished, move it 
 
 ## Packages by dependency (owner 2026-11-13; docs/decisions/2026-11-13-packages-originals-dedup.md)
 - [ ] Re-detect `vault-v1/chats` (candidate container `ctr_b87840501c5a3685d6b48770`) on the live service with the fixed detector (deployed `06186f8d8`) and confirm `export_2025-12-20_hash.zip` is 1 candidate package with 4 conversations. Route: `POST /api/studio/api/scans` `{root_id: vault-v1, subpath: chats, provider: auto, recursive: true}`. The offline grouping of the 220 members gives only that container, which holds adopted packages, so the rescan deletes no candidate row. Blocked 2026-11-13 08:35 UTC: `surreal-case` (Studio's SurrealDB) exited. The old 4 per-conversation packages stay as they are. _Claude Code · Opus 5.5 · 2026-11-13_
-- [ ] Matt decides the ChatGPT ZIP adoption. `prop_66dca399316dc961b108993f6d88fee4` was approved at 07:39 UTC, so the 4 per-conversation packages are adopted into `ctr_b13dad3e16caf1f2af7e7d6d6632b8f1` (membership revision 2). One `accept-packages` proposal can adopt the new ZIP package and remove the 4 (`edits: remove_package`). Approving it deletes the 4 adopted `package` documents; their candidate rows and revision 2 stay. Nothing has been submitted.
+- [ ] Matt decides the ChatGPT ZIP adoption. `prop_66dca399316dc961b108993f6d88fee4` was approved at 07:39 UTC, so the 4 per-conversation packages are adopted into `ctr_b13dad3e16caf1f2af7e7d6d6632b8f1` (membership revision 2). Two pending proposals each adopt the whole-ZIP package `pkg_b0acbecdf0d6dcf6ec5f3edd` and remove the 4 (`edits: remove_package`): `prop_0836ff8c33f131adca483ea066d51abf` and, sent after the container-path fix, `prop_7489948e28cbe7244b0fcb3f5dbd3cfa`. Its review page shows "Lands at: ctr_b13dad3e16caf1f2af7e7d6d6632b8f1/export_2025-12-20_hash.zip". The container path is worked out when Matt approves, so either proposal lands the ZIP at the container root. Approving one makes the other fail on the stale revision. Approving deletes the 4 adopted `package` documents; their candidate rows and revision 2 stay. There is no withdraw route for proposals. _Claude Code · Opus 5.5 · 2026-11-13_
 - [ ] Facebook detector against the package rule. Today it gives each thread folder two packages, one for the JSON and one for the HTML, each listing the same attachments, and no system (account/browsing) packages. The rule says one package per thread folder (JSON, HTML and attachments together) plus system packages. Matt's call; unchanged.
 - [ ] Probata `server/ai_chat_pilot` reads turns per package without `record_pointer`. A shared-export package (several conversations) now answers 422 `record_pointer_required`, so the pilot needs to loop over the package's conversation members and carry the pointer into chunk IDs and the source URL.
 - [ ] Chat Memo text exports are still split into one `lines:a-b` package per conversation. Bring them under the rule (one package per file)?
@@ -685,12 +685,10 @@ _Source: `memory/TODO-propria-5c.md`, dated 2026-11-04 by Matt's propria-5c lane
 - [ ] b2native-full key on ovh-files; probata-db/casebible-pg merge; si snapshot tables.
 - [ ] Later: red/green test; home page stack tiles; retire worktrees.
 
-## Merged 2026-11-12 from modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot-buildkit/docs/planning/2026-09-09-TODO.md
+## 2026-11-13
+> _Byline: Claude Code · Opus 5.5 · 2026-11-13_
 
-_Source dated 2026-09-09 (Claude Code · Fable 5.1); the done items of that file went to COMPLETED-TODO. Not re-verified on 2026-11-12._
-
-- [ ] Next (not yet ordered): merge kit into the fork per README quick start, then run Phase 0 preflight (`pnpm install`, `pnpm run dev`, build gate).
-- [ ] Owner 03:17 note: `xplorer-copilot` "will have its own repo and own remote" — already true as a GitHub fork (`origin` Cursedpotential/xplorer, public). If a standalone private repo is wanted instead of a fork, that is a separate order.
+- [ ] **CocoIndex v1 migration, later today** (Matt, 11:37-11:39 EST: "need to migrate to v1 also today, later tho"; "yes coci"). Wait until the desktop is less loaded ("we are taxing the pc. maybe later"). The `ccc` daemon restarted 11:38 (PID 28120) and is left running (Matt 11:41 "if it running let it go"); the CLI's `ccc index` call timed out waiting for it.
 
 ## Merged 2026-11-12 from Intake/backend/docs/MASTER-TODO.md (triaged)
 
@@ -715,7 +713,6 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 - [ ] **Q. Whole-package moves.** Packages move whole; if layout changes, write a complete reversible mapping. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P11-009).
 - [ ] **R. Cost and acceptance thresholds.** Per-route budgets (bytes, pages, duration, tokens, calls, dollars), benchmark and forecast before every large run, and agreed thresholds for recall, extraction accuracy, partial rate, cost and lag. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P12-009, P12-010, H-010).
 - [ ] **S. Dependency and parser-isolation review** for untrusted inputs. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P12-012).
-- [ ] **T. Xplorer cut-clipboard bug.** A mixed-result cut must retain failed and skipped entries (existing clearing does not delete files). Fix in our app. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (L86).
 - [ ] **U. Validate published Parquet snapshots.** DuckDB-validate each `inventory.parquet` and dated snapshot before treating it as current. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P4-007).
 
 ## Server cleanup — next after the repo cleanup (Matt, 2026-11-12 12:57)
@@ -732,7 +729,6 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 
 ## SurrealDB 4 cutover follow-ups (2026-11-13)
 
-- Repoint `surreal-intake-backup` (Coolify `uxi5cmgxztxwq3gfbse4drgv`, stopped) from the old `surreal-case` container to `surreal-analysis`, then start it.
 - Bring the SurrealDB routing docs in line: the `surrealdb` plugin's `surrealdb-deployments` skill, `deploy/exec.yaml` and other deploy comments, `docs/agents/data_model.md`.
 
 ## Reference leads (2026-11-13)
