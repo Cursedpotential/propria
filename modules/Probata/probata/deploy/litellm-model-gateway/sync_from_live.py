@@ -4,14 +4,14 @@
 live through the admin API (`POST /model/new`, no redeploy) are stored in the gateway's database; this
 script reads them back with `GET /model/info`, keeps only the routes with `db_model: true`, and writes
 them beside config.json with secrets stripped: `api_key` is always an `os.environ/<NAME>` reference
-chosen from the provider prefix of the upstream model, never a value.
+chosen from the provider prefix of the upstream model (or the api_base for OpenAI-compatible endpoints like Radium), never a value.
 
     python sync_from_live.py            # write db_models.json
     python sync_from_live.py --check    # exit 1 if db_models.json differs from the live gateway
 
 The admin key (LITELLM_MASTER_KEY) is read from the running container's environment on ovh-app over
 ssh and is held in memory only. Gateway: http://100.72.169.40:4110.
-Byline: Claude Code · Sonnet · 2026-11-11; KEPT_PARAMS added by Claude Code · Opus 5.5 · 2026-11-12
+Byline: Claude Code · Sonnet · 2026-11-11; KEPT_PARAMS added by Claude Code · Opus 5.5 · 2026-11-12; Radium carve-out added by Muse · 2026-11-12
 """
 
 import json
@@ -65,14 +65,20 @@ def export(rows):
         if not row.get("model_info", {}).get("db_model"):
             continue
         upstream = row["litellm_params"]["model"]
-        provider = upstream.split("/", 1)[0]
-        if provider not in ENV_BY_PROVIDER:
-            raise ValueError(f"unknown provider prefix {provider!r} for {row['model_name']}")
-        params = {"model": upstream, "api_key": "os.environ/" + ENV_BY_PROVIDER[provider]}
-        if provider == "nvidia_nim":
-            params["use_chat_completions_api"] = True
-        if provider == "ollama_chat":
-            params["api_base"] = "https://ollama.com"
+        api_base = row["litellm_params"].get("api_base")
+        if api_base == "https://api.radium.cloud/v1":
+            # Radium is an OpenAI-compatible endpoint, not a native LiteLLM provider:
+            # its models arrive as openai/<id> with this api_base (owner 2026-11-12).
+            params = {"model": upstream, "api_key": "os.environ/RADIUM_API_KEY", "api_base": api_base}
+        else:
+            provider = upstream.split("/", 1)[0]
+            if provider not in ENV_BY_PROVIDER:
+                raise ValueError(f"unknown provider prefix {provider!r} for {row['model_name']}")
+            params = {"model": upstream, "api_key": "os.environ/" + ENV_BY_PROVIDER[provider]}
+            if provider == "nvidia_nim":
+                params["use_chat_completions_api"] = True
+            if provider == "ollama_chat":
+                params["api_base"] = "https://ollama.com"
         # Routing and output settings a route depends on (brain-extract, 2026-11-12): priority `order`, the route's
         # own `max_tokens`, request params it drops, and chat-template switches. None of these is a secret.
         for key in KEPT_PARAMS:
