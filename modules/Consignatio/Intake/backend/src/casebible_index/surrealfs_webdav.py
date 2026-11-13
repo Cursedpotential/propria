@@ -201,16 +201,20 @@ async def browse_files(request: Request, relative: str = "") -> Response:
                 ))
                 lengths = {str(row["id"]): int(row["octets"]) for row in results[-1]}
                 root = ET.Element(DAV + "multistatus")
+                for child in entries:
+                    suffix = child.path.removeprefix("/home")
+                    href = PREFIX + quote(suffix, safe="/") + ("/" if child.is_folder else "")
+                    root.append(properties(child, href=href, byte_length=lengths[str(child.id)]))
+                # OpenList's WebDAV client treats the first response as the
+                # requested directory. Keep it first; virtual children follow
+                # it just like stored children, or the root appears as a bogus
+                # "surrealfs-dav" child and "containers" disappears.
                 if path == "/home" and depth == "1" and hasattr(request.app.state, "container_studio"):
                     from types import SimpleNamespace
 
                     virtual = SimpleNamespace(filename="containers", is_folder=True, content_type="",
                                               updated_at=None, created_at=None)
                     root.append(properties(virtual, href=PREFIX + "/containers/", byte_length=0))
-                for child in entries:
-                    suffix = child.path.removeprefix("/home")
-                    href = PREFIX + quote(suffix, safe="/") + ("/" if child.is_folder else "")
-                    root.append(properties(child, href=href, byte_length=lengths[str(child.id)]))
                 return Response(ET.tostring(root, encoding="utf-8", xml_declaration=True), status_code=207,
                                 media_type="application/xml", headers=allowed)
             if entry.is_folder:
