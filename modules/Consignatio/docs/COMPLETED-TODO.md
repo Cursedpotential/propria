@@ -798,6 +798,21 @@ _Claude Code · Opus 5.5 · 2026-11-12. Each item below was checked live by the 
   - Verified: the first key and a random sample of 15 keys list as absent, and the text-generation-webui `site-packages` folder lists 0 objects.
   - List, script and logs: `b2:salem-data/server-staging/ovh-files/cleanup-20261113/`. The rows for the same software on local disks, Google Drive and OneDrive (166K files) are in `software_delete_all_providers.parquet`; whether to drop them from the catalog is not decided yet.
   - The catalog drops the B2 rows on its next B2 refresh.
+- **B2 dedup and recovered .gz removal (Matt 08:29 "You can clear the duplicates"; 08:32 "Recovered .gz only").** _Claude Code · Opus 5.5_
+  - Plan and HTML report first, as Matt required. Keepers follow his 02:17 rules (`decisions/2026-11-13-packages-originals-dedup.md`).
+  - Step 1, the keeper check, covered 113,125 keepers.
+    - 1,572 sets are zero-filled in every copy.
+    - 190 sets match no known file type.
+    - 78 sets were only misnamed. Matt caught one: a JPEG named .png. Files are now judged by their content.
+  - Recovered .gz: deleted 44,641 PhotoRec files (`f<number>.gz`), 35.7 GB, `ok=44641 err=0`. The 4,378 other .gz files stay, including the SurrealDB backups and server archives.
+  - Duplicates: deleted 274,444 extra byte-for-byte copies (same SHA-1 and size), 114.0 GB, `ok=274444 err=0`. One keeper stays for each of 92,922 sets.
+    - 20,203 sets were skipped because their keeper was a deleted .gz or was missing.
+    - Verified: 0 sets lost every copy, 20 of 20 sampled keepers are present, and 12 of 12 sampled deleted copies are gone.
+  - Not done yet:
+    - Step 2, moving Matt's personal files to OneDrive. It needs his definition.
+    - The catalog refresh that drops the deleted rows.
+    - Matt removes the hidden B2 versions.
+  - Lists, scripts and logs: `b2:salem-data/server-staging/ovh-files/cleanup-20261113/`. Tools: `casebible/tools/b2_dedup_*_20261113.py`.
 - **R2 split out of the catalog (Matt 02:27).** [unity-port]
   - `casevault.index.files_r2`, Delta v0, 1,618,692 rows, registered in Unity.
   - `casevault.index.files` is at v4 with 3,694,329 rows.
