@@ -39,13 +39,23 @@ services:
       SURREAL_USER: ${SURREAL_USER:?set SURREAL_USER in Coolify env}
       SURREAL_PASS: ${SURREAL_PASS:?set SURREAL_PASS in Coolify env}
       # /mcp DNS-rebinding guard: a non-empty list replaces the loopback default, so localhost is re-added.
-      SURREAL_MCP_ALLOWED_HOSTS: ${SURREAL_MCP_ALLOWED_HOSTS:-surreal-analysis.tilapia-skilift.ts.net,100.91.190.107,localhost,127.0.0.1}
+      SURREAL_MCP_ALLOWED_HOSTS: ${SURREAL_MCP_ALLOWED_HOSTS:-surreal-analysis.tilapia-skilift.ts.net,surreal.tilapia-skilift.ts.net,surreal-case.tilapia-skilift.ts.net,surreal-docs.tilapia-skilift.ts.net,surreal-intake.tilapia-skilift.ts.net,100.91.190.107,localhost,127.0.0.1}
+      # Block cache 4 GiB (default is half of host memory minus 1 GiB, about 11 GiB here, which with the 14 GB
+      # propria/index import ran the host out of memory on 2026-11-13). Claude Code · Opus 5.5 · 2026-11-13.
+      SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY: "4294967296"
       # What one call to array::windows / array::range / array::concat / string::join ... may allocate, as a power of
       # two: 24 = 16 MiB (SurrealDB's default is 20 = 1 MiB, its ceiling 28). Owner 2026-11-10 18:56: "16 then", and
       # still code safely: reads stay set-based; only one-off builds lean on it. (Claude Code · Fable 5.2)
       SURREAL_GENERATION_ALLOCATION_LIMIT: "24"
+    # Memory cap only, no CPU cap: a CPU quota sets available_parallelism=1 and deadlocked vector ingest (2026-09-09).
+    mem_limit: 14g
     ports:
       - "${BIND_IP:-127.0.0.1}:8479:8000"   # ws://100.91.190.107:8479 - tailnet-only
+      # surreal-case's addresses, moved here when its databases did (owner 2026-11-13 "Run it now"). The Tailscale
+      # Services svc:surreal / svc:surreal-docs / svc:surreal-intake proxy to these ports, so their names follow.
+      - "${BIND_IP:-127.0.0.1}:8471:8000"
+      - "${BIND_IP:-127.0.0.1}:8472:8000"   # Docstore
+      - "${BIND_IP:-127.0.0.1}:8473:8000"   # Intake
     volumes:
       - /data/probata/volumes/surreal-analysis:/data
       - /data/probata/exchange/surreal-docs:/exchange
@@ -56,7 +66,10 @@ services:
       retries: 5
       start_period: 30s
     networks:
-      - probata
+      probata:
+        aliases:
+          - surreal-analysis
+          - surreal-case     # clients that use the Docker name http://surreal-case:8000
 
 networks:
   probata:

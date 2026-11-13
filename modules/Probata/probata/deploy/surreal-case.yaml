@@ -48,10 +48,10 @@ services:
       SURREAL_DS_ROCKSDB_MAX_WRITE_BUFFER_NUMBER: "2"
       SURREAL_ROCKSDB_WRITE_BUFFER_SIZE: "67108864"
       SURREAL_DS_ROCKSDB_WRITE_BUFFER_SIZE: "67108864"
+    # Retired 2026-11-13: its databases moved to surreal-analysis (SurrealDB 4.0.1), which now owns ports
+    # 8471-8473 and the surreal-case Docker alias. Kept stopped as the fallback until the owner signs off.
     ports:
-      - "${BIND_IP:-127.0.0.1}:8471:8000"   # ws://100.91.190.107:8471 — tailnet-only
-      - "${BIND_IP:-127.0.0.1}:8472:8000"   # Docstore compatibility address
-      - "${BIND_IP:-127.0.0.1}:8473:8000"   # Intake compatibility address
+      - "127.0.0.1:18471:8000"   # loopback only, so starting it for a check never takes the moved ports
     volumes:
       - /data/probata/volumes/surreal-consolidated:/data
       - /data/probata/exchange/surreal-docs:/exchange
