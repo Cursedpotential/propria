@@ -7,7 +7,7 @@
 - Every non-geo database on `surreal-case` (SurrealDB 3.3.4, RocksDB, 22 GB) now lives on `surreal-analysis` (SurrealDB 4.0.1, SurrealKV), same namespace and database names. The `geo` databases that existed in every `surreal-case` namespace were dropped (owner).
 - `surreal-analysis` took `surreal-case`'s addresses: host ports 8471, 8472, 8473 (so the Tailscale Services `svc:surreal`, `svc:surreal-docs`, `svc:surreal-intake` follow), and the Docker alias `surreal-case` on the `probata` network. No client configuration changed. Commit `20ee32a60` (`deploy/surreal-analysis.yaml`, `deploy/surreal-case.yaml`).
 - `surreal-analysis` now has a 14 GB memory cap and a 4 GiB SurrealKV block cache (`SURREAL_SURREALKV_BLOCK_CACHE_CAPACITY`); the default cache (about 11 GB) ran the host out of memory during the rehearsal.
-- `surreal-case` is stopped, not deleted, as the fallback until the owner signs off. Its compose now binds only `127.0.0.1:18471`, so starting it can never take the moved ports.
+- `surreal-case` was removed after the owner's "Remove it" (2026-11-13 06:32 EST): its RocksDB data (173 files, 23,490,699,655 bytes) moved to `b2:salem-data/cleanup-archive/ovh-files-20261113/surreal-case-rocksdb/` (download-compare verified, then removed from the server), the Coolify app `qkcbapa8ozh4ynda2u69055z` was deleted, and its compose is in `modules/Probata/probata/deploy/_retired/surreal-case.yaml`.
 
 ## Databases moved (per-table counts at freeze vs after import)
 
@@ -49,4 +49,3 @@
 - `family-court-console` stays stopped (parked). The legal workdesk's toolkit store login (`advocatio_workdesk` on `fct/case`) was already gone before the cutover (`fct` removed 2026-11-10); the owner says leave both.
 - Exports: rehearsal set in `b2:salem-data/cleanup-archive/ovh-files-20261112/surreal-case-export-20261112/`; freeze-time set (10 exports, counts, checksums, logs) in `b2:salem-data/cleanup-archive/ovh-files-20261113/surreal-case-final-export/`, byte-verified by download compare. Both folders were moved off the server; the derived patched and split files (19 files, 19.8 GB) were deleted. The temporary credential files on the server were removed.
 - Scripts used: `scripts/` beside this receipt.
-- Removing `surreal-case` (its 22 GB RocksDB data and the Coolify app) waits for the owner's sign-off.

@@ -4016,7 +4016,8 @@ _Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12._
   - 4.0 fixes in source (`e45b3070e`): `fn::remember` binds its KNN vector first; `fn::todo_close` renames the protected `$before`. 3.3.4 exports redact access keys (`librarian`, `agent`) and root/namespace user passwords, so those are recreated at cutover.
 - **Docstore duplicates (Matt 23:07 "fix the duplicate hashes", 02:23 "YES"):** 26 indexed pytest rows and one hand-registered `SPEC.md` copy deleted by id; receipt `docs/receipts/2026-11-13-docstore-row-cleanup/`. The other duplicate-hash groups are intended copies, and the stale UNIQUE in `010_documents.surql` was removed (`83d1d50ec`).
 - **SurrealDB 4 cutover done (Matt 02:58 "Run it now", 03:10 "Migrate it too"):** all 10 non-geo `surreal-case` databases, `propria/index` included, now on `surreal-analysis` (4.0.1), which took ports 8471-8473, the `svc:surreal*` names and the `surreal-case` Docker alias; no client config changed. Counts match on 332 tables. `surreal-case` is stopped as the fallback. Receipt: `docs/receipts/2026-11-13-surreal-v4-cutover/`.
-  - Open: `propria/index` KNN takes 143-201 s while its HNSW index compacts after import; `surreal-intake-backup` must be repointed; removing `surreal-case` waits for Matt.
+  - After compaction (11:03Z) `propria/index` KNN takes 0.2-0.6 s. All export copies are in B2 and off the server. `surreal-case` removed (Matt 06:32 "Remove it"): RocksDB data (23.5 GB) in `b2:salem-data/cleanup-archive/ovh-files-20261113/surreal-case-rocksdb/`, verified; Coolify app deleted; compose in `deploy/_retired/`. Open: repoint `surreal-intake-backup`.
+- **Free Law Project links queued (Matt 06:32-06:37):** doctor, inception, centralia, juriscraper, CourtListener API v4, dots.mocr; summaries in URGENT-TODO.
 
 ## 2026-11-13 — Container Studio: one package per shared AI-chat export
 > _Byline: Claude Code · Opus 5.5 · 2026-11-13_

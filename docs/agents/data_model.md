@@ -26,7 +26,7 @@ No ORM models directory or `schema.prisma`; schemas are SQL/SurrealQL files.
 | Engine | Location |
 |---|---|
 | PostgreSQL 18 | `deploy/data-pg.yaml`, `casebible-pg.yaml`; `engine/postgres/` |
-| SurrealDB | `deploy/{compose.data-surreal,surreal-analysis,surreal-docs}.yaml` (`surreal-case.yaml` is the stopped fallback; every non-geo database moved to `surreal-analysis`, SurrealDB 4.0.1, 2026-11-13; _Claude Code · Sonnet · 2026-11-13_); `engine/surrealsink/` |
+| SurrealDB | `deploy/{compose.data-surreal,surreal-analysis,surreal-docs}.yaml` (every non-geo database moved from `surreal-case` to `surreal-analysis`, SurrealDB 4.0.1, 2026-11-13; `surreal-case` was removed and its compose is in `deploy/_retired/`; _Claude Code · Opus 5.5 · 2026-11-13_); `engine/surrealsink/` |
 | Weaviate (being retired, owner 2026-10-30) | `deploy/data-weaviate*.yaml`; `engine/weaviate/` |
 | Neo4j | `deploy/data-neo4j.yaml`; sidelined, not part of the current flow (owner, 2026-10-30) |
 | DuckDB/Parquet | `deploy/duckdb-elt/`, Intake backend |

@@ -1,3 +1,6 @@
+# RETIRED 2026-11-13 (owner: "Remove it"). Every non-geo database moved to surreal-analysis (SurrealDB 4.0.1);
+# the RocksDB data is in b2:salem-data/cleanup-archive/ovh-files-20261113/surreal-case-rocksdb/ and the Coolify app
+# qkcbapa8ozh4ynda2u69055z is deleted. Receipt: docs/receipts/2026-11-13-surreal-v4-cutover/. Claude Code · Opus 5.5.
 # =============================================================================
 # SURREAL-CASE — the family-court-toolkit case store as ONE shared SurrealDB service in the
 # cloud (owner rulings 2026-09-07 16:15-16:56: "move it to the cloud and serve it through
