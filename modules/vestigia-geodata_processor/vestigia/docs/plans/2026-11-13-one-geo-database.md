@@ -106,8 +106,19 @@ _Reads done 2026-11-13 (Claude Code · Opus): `db/graph/023_scope.surql` adds `f
 - [x] Proved on 26 reads across 004, 005, 006, 009, 012, 014, 015, 018-022, plus four `fn::geo_*` wrappers: with `export: 'fff…f'` each returns empty or zero; with her sha each returns exactly what it returns with no export.
 - [x] Reports and analyses pass the picked export: `report_work` sends `export` with each section's options, `POST /api/geo/analyses*` accept `export` (or `source`), checked as a sha256; `gaps`, `rhythm` and `timeline` get the options object as a trailing argument. The `fn::geo_*` routes still read the old `geo` database (step C).
 - [x] Check: all 87 baseline reads (May 2024 and whole record) give the same result as before, except `geo_window_activities` and `geo_events`, which failed before on 4.0.1 (`type::range()` takes one argument) and now return data; 36 further reads captured before and after are the same too.
-- [ ] Builders scoped (step B).
+- [x] Builders scoped (step B of the structure work below): every `fn::build_*` and `fn::home_on` takes the export; `$subject` and `fn::export_sha()` are removed.
 - [ ] Not scoped by design, shared by everyone: `fn::accuracy` and `fn::accuracy_spots` (spots, provider answers, checks; `labels.spot_visits` counts every person's visits), `fn::address_search`, `fn::exports`, `fn::method_rules`, report storage.
+
+### Structure work after step A (owner 04:05 "Go ahead with the adviser's design", 06:43 "Keep going")
+
+_Claude Code · Opus · 2026-11-13. These are the adviser's order (2)-(5) plus the position table, lettered B-F in the brief that ordered them; they are not the B-E below. Each step: only the changed DEFINE statements applied to `analysis/geo2` (apply and rollback files under `/root/geo2/structure/` on ovh-files), her export rebuilt where the step changes a builder, then the 87 baseline reads compared with the step before (`baseline.sh`, `cmp87.py`; record ids rewritten through a crosswalk where a step re-keys them)._
+
+- [x] **B. Builders per export.** Every builder takes the export sha (`fn::build_visited`, `build_local_times`, `build_trips`, `build_tracks`, `build_track_points`, `build_track_steps_range`, `build_step_modes`, `build_followed_by`, `build_trips_to`, `build_location_labels`, `build_all`; new `fn::build_spot_tags`), derives the person from it (`fn::export_people`, 023) and rebuilds only that export's rows by id range. listed_as, grouped_as and trips_to are now one row per export, ids `[export sha, ...]`, with `export` and `person` fields; the spot label cache keeps `visits_by_person` beside the all-people `spot_visits` the Accuracy screen shows. `visits_by_month` groups by export and `fn::monthly` sums it over the exports in scope. `$subject` and `fn::export_sha()` removed. Proof: every builder run for her export; every derived value and aggregate edge identical to before (fingerprint of 15 tables, 108,871 rows: 0 changed, 0 missing, 0 added; listed_as 760, grouped_as 755, trips_to 2,659, followed_by 6,583, track_step 33,429); `visits_by_month` equals a direct GROUP BY (232 rows). 87 reads: all 87 identical to the step-A capture; whole-record times 0.65-0.81x (coverage 20.4 s, rare transitions 23.0 s, unusual days 12.2 s, daily measures 12.2 s, trips 15.5 s, slow legs 20.1 s). Rebuild time for her export: 63 min, mostly `fn::build_tracks` (its first and last fix lookup scans `track_point` per track).
+- [ ] **B2. Previous fix per point.**
+- [ ] **C. Track ids on the first fix.**
+- [ ] **D. One `trip` relation.**
+- [ ] **E. Other sources.**
+- [ ] **F. The position table.**
 
 ### B. Bring across what only `geo` has
 - [ ] Activities with no end location: stored so they are counted and listed (6,379 of 6,379).

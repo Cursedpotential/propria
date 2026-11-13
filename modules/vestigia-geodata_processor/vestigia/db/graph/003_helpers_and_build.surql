@@ -1,5 +1,5 @@
 -- Timeline graph, fresh build: helper functions and the derived-value builders. NS analysis, DB geo2. Needs 001, 002 and the loader.
--- Byline: Claude Code · Fable 5.1 · 2026-11-10
+-- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step B: every builder takes the export and rebuilds only its rows; per-spot aggregates carry export and person)
 -- Ported from the old geo database functions (fn::geo_local, geo_et, geo_hm, geo_rules, geo_labels, geo_overlap_s,
 -- geo_same_place, geo_build_legs, geo_build_trips, geo_apply_home, geo_apply_night_rules), read 2026-11-10 23:20 from INFO FOR DB.
 -- Settings come from the `rule` table (was geo_parameter). Every builder is set-based and takes a time window where the
@@ -102,97 +102,141 @@ DEFINE FUNCTION OVERWRITE fn::labels($s: any, $e: any, $at_home: option<bool>, $
 } COMMENT 'Pure: the five night labels for one Eastern stay (s to e) given whether it was at home and a rules object. overnight = the night rule away from home; overnight_home = the same rule at home';
 
 -- ---------------------------------------------------------------- the home in effect
-DEFINE FUNCTION OVERWRITE fn::home_on($t: datetime) {
+-- Claude Code · Opus · 2026-11-13 (merge plan step B): builders take the export (sha256 text) and derive the person
+-- from it (fn::export_people, 023); no builder reads $subject or fn::export_sha() any more, and each one deletes and
+-- rebuilds only that export's rows, by record-id range [export sha, ...], never a whole table.
+DEFINE FUNCTION OVERWRITE fn::home_on($t: datetime, $x: string) {
     LET $d = fn::date_et($t);
-    RETURN (SELECT id, out, address FROM lived_at WHERE in = $subject AND time::format(from, '%Y-%m-%d') <= $d AND time::format(to, '%Y-%m-%d') > $d ORDER BY from DESC LIMIT 1)[0];
-} COMMENT 'The lived_at edge (home) in effect on the Eastern date of a UTC instant, or NONE (home unknown)';
+    LET $people = fn::export_people($x);
+    RETURN (SELECT id, out, address FROM lived_at WHERE in INSIDE $people AND time::format(from, '%Y-%m-%d') <= $d AND time::format(to, '%Y-%m-%d') > $d ORDER BY from DESC LIMIT 1)[0];
+} COMMENT 'The lived_at edge (home) of the person who recorded export x (sha256 text) in effect on the Eastern date of a UTC instant, or NONE (home unknown)';
 
 -- ---------------------------------------------------------------- builders: derived values on visited, the trips, the tracks
-DEFINE FUNCTION OVERWRITE fn::build_visited($from: datetime, $to: datetime) {
+DEFINE FUNCTION OVERWRITE fn::build_visited($x: string, $from: datetime, $to: datetime) {
     LET $r = fn::rules(NONE);
-    UPDATE visited SET derived = {
-            home_edge: fn::home_on(start).id, home: fn::home_on(start).out, home_address: fn::home_on(start).address, home_unknown: fn::home_on(start) = NONE }
-        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
-    UPDATE visited SET derived.home_distance_m = IF derived.home != NONE THEN math::fixed(geo::distance(out.point, derived.home.point), 1) ELSE NONE END,
+    UPDATE visited:[$x, $from]..[$x, $to] SET derived = {
+            home_edge: fn::home_on(start, $x).id, home: fn::home_on(start, $x).out, home_address: fn::home_on(start, $x).address, home_unknown: fn::home_on(start, $x) = NONE }
+        RETURN NONE;
+    UPDATE visited:[$x, $from]..[$x, $to] SET derived.home_distance_m = IF derived.home != NONE THEN math::fixed(geo::distance(out.point, derived.home.point), 1) ELSE NONE END,
                        derived.home_distance_mi = IF derived.home != NONE THEN math::fixed(geo::distance(out.point, derived.home.point) / 1609.344f, 1) ELSE NONE END,
                        derived.at_home = IF derived.home != NONE THEN fn::same_place(out.point, derived.home.point) ELSE NONE END
-        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
-    UPDATE visited SET derived = object::extend(derived, fn::labels(fn::local(start), fn::local(end), derived.at_home, $r))
-        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
+        RETURN NONE;
+    UPDATE visited:[$x, $from]..[$x, $to] SET derived = object::extend(derived, fn::labels(fn::local(start), fn::local(end), derived.at_home, $r)) RETURN NONE;
     RETURN (SELECT count() AS visits, count(derived.at_home = true) AS at_home, count(derived.home_unknown = true) AS home_unknown,
                    count(derived.overnight = true) AS overnights_away, count(derived.overnight_home = true) AS overnights_home, count(derived.late_night = true) AS late_nights
-            FROM visited WHERE in = $subject AND start >= $from AND start < $to AND level = 0 GROUP ALL)[0];
-} COMMENT 'Rebuild derived{} on every visited edge starting in [from, to): home in effect, distance to it, at_home, and the five night labels at the saved rules. Eastern times are COMPUTED fields, not stored';
+            FROM visited:[$x, $from]..[$x, $to] WHERE level = 0 GROUP ALL)[0];
+} COMMENT 'Rebuild derived{} on every visit of export x (sha256 text) starting in [from, to), read as one id range: home in effect for the person who recorded it, distance to it, at_home, and the five night labels at the saved rules. Run fn::build_local_times after it (this replaces derived{} whole). Eastern times are COMPUTED fields, not stored';
 
-DEFINE FUNCTION OVERWRITE fn::build_trips($table: string, $from: datetime, $to: datetime) {
+DEFINE FUNCTION OVERWRITE fn::build_trips($x: string, $table: string, $from: datetime, $to: datetime) {
     LET $r = fn::rules(NONE);
     UPDATE type::table($table) SET derived = object::remove(fn::labels(fn::local(start), fn::local(end), NONE, $r), 'overnight_home')
-        WHERE in = $subject AND start >= $from AND start < $to RETURN NONE;
+        WHERE record::id(id)[0] = $x AND start >= $from AND start < $to RETURN NONE;
     RETURN (SELECT count() AS trips, count(derived.night_event = true) AS night_events, count(derived.late_night = true) AS late_nights FROM type::table($table)
-            WHERE in = $subject AND start >= $from AND start < $to GROUP ALL)[0];
-} COMMENT 'Rebuild derived{} on one trip table (driving_to | walking_to | cycling_to | travelled_to) for trips starting in [from, to)';
+            WHERE record::id(id)[0] = $x AND start >= $from AND start < $to GROUP ALL)[0];
+} COMMENT 'Rebuild derived{} on the trips of export x (sha256 text) in one trip table (driving_to | walking_to | cycling_to | travelled_to) starting in [from, to)';
 
-DEFINE FUNCTION OVERWRITE fn::build_tracks($from: datetime, $to: datetime) {
+DEFINE FUNCTION OVERWRITE fn::build_tracks($x: string, $from: datetime, $to: datetime) {
     LET $r = fn::rules(NONE);
-    UPDATE track SET derived = {
+    UPDATE track:[$x, $from]..[$x, $to] SET derived = {
             first_fix: (SELECT VALUE time FROM track_point WHERE track = $parent.id ORDER BY seq LIMIT 1)[0],
             last_fix: (SELECT VALUE time FROM track_point WHERE track = $parent.id ORDER BY seq DESC LIMIT 1)[0] }
-        WHERE start >= $from AND start < $to RETURN NONE;
-    UPDATE track SET derived = object::extend(derived, object::extend({
+        RETURN NONE;
+    UPDATE track:[$x, $from]..[$x, $to] SET derived = object::extend(derived, object::extend({
             duration_s: time::unix(derived.last_fix) - time::unix(derived.first_fix),
             distance_m: IF line != NONE THEN math::round(fn::line_m(line)) ELSE NONE END },
             object::remove(fn::labels(fn::local(derived.first_fix), fn::local(derived.last_fix), NONE, $r), 'overnight_home')))
-        WHERE start >= $from AND start < $to AND derived.first_fix != NONE RETURN NONE;
-    RETURN (SELECT count() AS tracks, count(derived.first_fix = NONE) AS without_fixes FROM track WHERE start >= $from AND start < $to GROUP ALL)[0];
-} COMMENT 'Rebuild derived{} on every track starting in [from, to): first and last fix, Eastern times, duration, length, night labels';
+        WHERE derived.first_fix != NONE RETURN NONE;
+    RETURN (SELECT count() AS tracks, count(derived.first_fix = NONE) AS without_fixes FROM track:[$x, $from]..[$x, $to] GROUP ALL)[0];
+} COMMENT 'Rebuild derived{} on every track of export x (sha256 text) whose id time falls in [from, to): first and last fix, duration, length, night labels';
 
-DEFINE FUNCTION OVERWRITE fn::build_track_points($from: datetime, $to: datetime) {
-    UPDATE track_point SET derived = {
+DEFINE FUNCTION OVERWRITE fn::build_track_points($x: string, $from: datetime, $to: datetime) {
+    UPDATE track_point:[$x, $from]..[$x, $to] SET derived = {
             prev: type::record('track_point', [record::id(id)[0], record::id(id)[1], record::id(id)[2] - 1]) }
-        WHERE time >= $from AND time < $to RETURN NONE;
-    UPDATE track_point SET derived.gap_prev_s = IF derived.prev.time != NONE THEN time::unix(time) - time::unix(derived.prev.time) ELSE NONE END,
+        RETURN NONE;
+    UPDATE track_point:[$x, $from]..[$x, $to] SET derived.gap_prev_s = IF derived.prev.time != NONE THEN time::unix(time) - time::unix(derived.prev.time) ELSE NONE END,
                            derived.step_m = IF derived.prev.point != NONE THEN math::fixed(geo::distance(derived.prev.point, point), 1) ELSE NONE END
-        WHERE time >= $from AND time < $to RETURN NONE;
-    RETURN (SELECT count() AS points FROM track_point WHERE time >= $from AND time < $to GROUP ALL)[0];
-} COMMENT 'Rebuild derived{} on every fix in [from, to): Eastern time, the previous fix on the track, seconds and metres since it. Noise, twin and flip verdicts are a later pass';
+        RETURN NONE;
+    RETURN (SELECT count() AS points FROM track_point:[$x, $from]..[$x, $to] GROUP ALL)[0];
+} COMMENT 'Rebuild derived{} on every fix of export x (sha256 text) in [from, to): the previous fix on the track, seconds and metres since it. Noise, twin and flip verdicts are a later pass';
 
-DEFINE FUNCTION OVERWRITE fn::build_location_labels() {
-    UPDATE location SET labels = {
+-- Per-spot aggregates. A location is a shared 4-decimal spot; what is counted at it belongs to one export (and so to one
+-- person): listed_as, grouped_as and trips_to rows are keyed [export sha, ...] and carry export and person, and the label
+-- cache keeps its visit counts per person beside the all-people spot_visits the Accuracy screen shows (shared by design).
+DEFINE FUNCTION OVERWRITE fn::build_spot_tags($x: string) {
+    LET $e = type::record('export', $x); LET $who = array::first(fn::export_people($x));
+    LET $a = d'1900-01-01T00:00:00Z'; LET $z = d'9999-01-01T00:00:00Z';
+    DELETE listed_as WHERE export = $e RETURN NONE;
+    DELETE grouped_as WHERE export = $e RETURN NONE;
+    LET $v = SELECT id, out AS loc, place_id AS pid, place_probability AS pp, semantic AS tag, start FROM visited:[$x, $a]..[$x, $z];
+    LET $l = SELECT loc, pid, count() AS visits, array::group(IF pp != NONE THEN [[id, pp]] ELSE [] END) AS probs FROM $v WHERE pid != NONE GROUP BY loc, pid;
+    INSERT RELATION INTO listed_as (SELECT type::record('listed_as', [$x, record::id(loc), pid]) AS id, loc AS in, type::record('place', pid) AS out, visits,
+            IF array::len(probs) > 0 THEN math::mean(array::map(probs, |$q: any| $q[1])) ELSE NONE END AS probability, $e AS export, $who AS person
+        FROM $l WHERE record::exists(type::record('place', pid))) RETURN NONE;
+    LET $g = SELECT loc, tag, count() AS visits, time::min(start) AS first, time::max(start) AS last FROM $v GROUP BY loc, tag;
+    INSERT RELATION INTO grouped_as (SELECT type::record('grouped_as', [$x, record::id(loc), <string> tag]) AS id, loc AS in, type::record('semantic_group', <string> tag) AS out,
+            visits, first, last, $e AS export, $who AS person FROM $g) RETURN NONE;
+    RETURN { listed_as: (SELECT count() AS n FROM listed_as WHERE export = $e GROUP ALL)[0].n ?? 0, grouped_as: (SELECT count() AS n FROM grouped_as WHERE export = $e GROUP ALL)[0].n ?? 0 };
+} COMMENT 'Rebuild the listed_as (spot -> Google place: visits naming it, mean place probability) and grouped_as (spot -> Google semanticType: visits, first and last) edges of export x (sha256 text) from its visits; ids [export sha, spot key, place id | type], each row carrying export and person. Only places in the Google place cache get a listed_as edge';
+
+DEFINE FUNCTION OVERWRITE fn::counts_by_id($a: option<array>) {
+    LET $v = array::filter($a ?? [], |$r: any| $r != NONE);
+    RETURN object::from_entries(array::map(array::distinct($v), |$p: any| [<string> record::id($p), array::len(array::filter($v, |$q: any| $q = $p))]));
+} COMMENT 'An array of records -> { record id text: how many times it occurs }';
+
+DEFINE FUNCTION OVERWRITE fn::build_location_labels($x: string) {
+    LET $a = d'1900-01-01T00:00:00Z'; LET $z = d'9999-01-01T00:00:00Z';
+    -- the spots this export reaches: its visits, both ends of its trips, and the homes of its person
+    LET $locs = array::distinct(array::filter(array::flatten([
+        (SELECT VALUE out FROM visited:[$x, $a]..[$x, $z]),
+        (SELECT VALUE out FROM driving_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM driving_to:[$x, $a]..[$x, $z]),
+        (SELECT VALUE out FROM walking_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM walking_to:[$x, $a]..[$x, $z]),
+        (SELECT VALUE out FROM cycling_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM cycling_to:[$x, $a]..[$x, $z]),
+        (SELECT VALUE out FROM travelled_to:[$x, $a]..[$x, $z]), (SELECT VALUE from FROM travelled_to:[$x, $a]..[$x, $z]),
+        (SELECT VALUE out FROM lived_at WHERE in INSIDE fn::export_people($x))]), |$l: any| $l != NONE));
+    UPDATE $locs SET labels = {
             hit: (SELECT VALUE out.radar.hits[0] FROM resolved_to WHERE in = $parent.id AND provider = 'radar' AND hit_id != NONE LIMIT 1)[0],
-            place: (SELECT VALUE out FROM listed_as WHERE in = $parent.id ORDER BY visits DESC LIMIT 1)[0],
-            visits: (SELECT VALUE visits FROM listed_as WHERE in = $parent.id ORDER BY visits DESC LIMIT 1)[0] } RETURN NONE;
-    UPDATE location SET labels = {
+            top: (SELECT out, math::sum(visits) AS visits FROM listed_as WHERE in = $parent.id GROUP BY out ORDER BY visits DESC LIMIT 1)[0] } RETURN NONE;
+    UPDATE $locs SET labels = {
             address: labels.hit.formattedAddress, place_name: labels.hit.placeLabel ?? labels.hit.addressLabel, layer: labels.hit.layer,
-            google_place: labels.place, google_place_name: labels.place.name, google_address: labels.place.address, google_place_url: labels.place.url,
-            visits: labels.visits, hit_point: labels.hit.point, hit_id: labels.hit.id, spot_visits: count(<-visited) } RETURN NONE;
-    RETURN (SELECT count() AS locations, count(labels.address != NONE) AS with_address, count(labels.google_place_name != NONE) AS with_google_place FROM location GROUP ALL)[0];
-} COMMENT 'Rebuild the label cache on every location from its resolved_to and listed_as edges (run after new calls or a Google cache load)';
+            google_place: labels.top.out, google_place_name: labels.top.out.name, google_address: labels.top.out.address, google_place_url: labels.top.out.url,
+            visits: labels.top.visits, hit_point: labels.hit.point, hit_id: labels.hit.id, spot_visits: count(<-visited),
+            visits_by_person: fn::counts_by_id(<-visited.in) } RETURN NONE;
+    RETURN (SELECT count() AS locations, count(labels.address != NONE) AS with_address, count(labels.google_place_name != NONE) AS with_google_place FROM $locs GROUP ALL)[0];
+} COMMENT 'Rebuild the label cache of every spot export x (sha256 text) reaches (its visits, trip ends and homes) from the spot resolved_to and listed_as edges: Radar address and place label, the Google place most visits named (summed over every export), visits (those visits), spot_visits (every person) and visits_by_person { person id: visits }. Run after fn::build_spot_tags, new geocoder calls or a Google cache load';
 
 -- ---------------------------------------------------------------- the chain of visits and the trip graph
-DEFINE FUNCTION OVERWRITE fn::build_followed_by() {
-    DELETE followed_by RETURN NONE;
-    LET $v = SELECT id, start, end, out.point AS p FROM visited WHERE in = $subject AND level = 0 ORDER BY start;
+DEFINE FUNCTION OVERWRITE fn::build_followed_by($x: string) {
+    LET $a = d'1900-01-01T00:00:00Z'; LET $z = d'9999-01-01T00:00:00Z';
+    DELETE followed_by:[$x, $a]..[$x, $z] RETURN NONE;
+    LET $v = SELECT id, start, end, out.point AS p FROM visited:[$x, $a]..[$x, $z] WHERE level = 0 ORDER BY start;
     -- id = the earlier visit's own id parts [export, start, segment]: stable across rebuilds (record-id best practices)
     INSERT RELATION INTO followed_by array::map(array::windows($v, 2), |$w: any| {
         id: type::record('followed_by', record::id($w[0].id)), in: $w[0].id, out: $w[1].id,
         gap_s: time::unix($w[1].start) - time::unix($w[0].end), distance_m: math::fixed(geo::distance($w[0].p, $w[1].p), 1), same_place: fn::same_place($w[0].p, $w[1].p) }) RETURN NONE;
-    RETURN (SELECT count() AS legs, count(same_place = false) AS to_another_place, count(same_place = true) AS same_place, math::max(gap_s) AS longest_gap_s FROM followed_by GROUP ALL)[0];
-} COMMENT 'Rebuild visited->followed_by->visited over the top-level visits in time order: seconds between, metres between the spots, same_place. The one step that orders the whole record';
+    RETURN (SELECT count() AS legs, count(same_place = false) AS to_another_place, count(same_place = true) AS same_place, math::max(gap_s) AS longest_gap_s FROM followed_by:[$x, $a]..[$x, $z] GROUP ALL)[0];
+} COMMENT 'Rebuild visited->followed_by->visited over the top-level visits of export x (sha256 text) in time order: seconds between, metres between the spots, same_place. Each export is its own chain';
 
-DEFINE FUNCTION OVERWRITE fn::build_trips_to() {
-    DELETE trips_to RETURN NONE;
-    LET $e = SELECT in.out AS a, out.out AS b, count() AS trips, time::min(in.end) AS first, time::max(in.end) AS last,
+DEFINE FUNCTION OVERWRITE fn::build_trips_to($x: string) {
+    LET $e = type::record('export', $x); LET $who = array::first(fn::export_people($x));
+    LET $a = d'1900-01-01T00:00:00Z'; LET $z = d'9999-01-01T00:00:00Z';
+    DELETE trips_to WHERE export = $e RETURN NONE;
+    LET $g = SELECT in.out AS a, out.out AS b, count() AS trips, time::min(in.end) AS first, time::max(in.end) AS last,
                     math::round(math::mean(gap_s)) AS mean_s, math::round(math::median(gap_s)) AS median_s, math::round(math::mean(distance_m)) AS mean_m
-             FROM followed_by WHERE in.out != out.out GROUP BY a, b;
-    INSERT RELATION INTO trips_to (SELECT type::record('trips_to', [record::id(a), record::id(b)]) AS id, a AS in, b AS out, trips, first, last, mean_s, median_s, mean_m FROM $e) RETURN NONE;
-    RETURN (SELECT count() AS edges, math::sum(trips) AS trips, math::max(trips) AS most_trips FROM trips_to GROUP ALL)[0];
-} COMMENT 'Rebuild location->trips_to->location from the followed_by legs: trips between each pair of spots, first and last, mean and median time between, mean metres';
+             FROM followed_by:[$x, $a]..[$x, $z] WHERE in.out != out.out GROUP BY a, b;
+    INSERT RELATION INTO trips_to (SELECT type::record('trips_to', [$x, record::id(a), record::id(b)]) AS id, a AS in, b AS out, trips, first, last, mean_s, median_s, mean_m,
+            $e AS export, $who AS person FROM $g) RETURN NONE;
+    RETURN (SELECT count() AS edges, math::sum(trips) AS trips, math::max(trips) AS most_trips FROM trips_to WHERE export = $e GROUP ALL)[0];
+} COMMENT 'Rebuild location->trips_to->location from the followed_by legs of export x (sha256 text): trips between each pair of spots, first and last, mean and median time between, mean metres; ids [export sha, from key, to key], each row carrying export and person';
 
-DEFINE FUNCTION OVERWRITE fn::build_all($years: array<int>) {
-    LET $out = array::map($years, |$y: any| {
+DEFINE FUNCTION OVERWRITE fn::build_all($x: string, $years: option<array<int>>) {
+    LET $e = type::record('export', $x);
+    LET $ys = $years ?? array::range(time::year($e.first_start), time::year($e.last_end) + 1);
+    LET $out = array::map($ys, |$y: any| {
         LET $f = <datetime> string::concat($y, '-01-01T00:00:00Z'); LET $t = <datetime> string::concat($y + 1, '-01-01T00:00:00Z');
-        RETURN { year: $y, visited: fn::build_visited($f, $t), local_times: fn::build_local_times($f, $t), driving: fn::build_trips('driving_to', $f, $t), walking: fn::build_trips('walking_to', $f, $t),
-                 cycling: fn::build_trips('cycling_to', $f, $t), other: fn::build_trips('travelled_to', $f, $t), tracks: fn::build_tracks($f, $t), points: fn::build_track_points($f, $t) };
+        RETURN { year: $y, visited: fn::build_visited($x, $f, $t), local_times: fn::build_local_times($x, $f, $t), driving: fn::build_trips($x, 'driving_to', $f, $t), walking: fn::build_trips($x, 'walking_to', $f, $t),
+                 cycling: fn::build_trips($x, 'cycling_to', $f, $t), other: fn::build_trips($x, 'travelled_to', $f, $t), tracks: fn::build_tracks($x, $f, $t), points: fn::build_track_points($x, $f, $t),
+                 steps: fn::build_track_steps_range($x, $f, $t) };
     });
-    RETURN { years: $out, followed_by: fn::build_followed_by(), trips_to: fn::build_trips_to() };
-} COMMENT 'Run every builder, one calendar year per statement window, then the chain and the trip graph';
+    RETURN { years: $out, step_modes: fn::build_step_modes($x), followed_by: fn::build_followed_by($x), trips_to: fn::build_trips_to($x),
+             spot_tags: fn::build_spot_tags($x), labels: fn::build_location_labels($x) };
+} COMMENT 'Run every builder for export x (sha256 text), one calendar year per window (years: default every year from its first to its last record), then the step modes, the chain, the trip graph, the spot tags and the spot labels. For a large export run the builders one by one instead (one HTTP call each)';

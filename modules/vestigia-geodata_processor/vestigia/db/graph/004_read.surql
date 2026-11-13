@@ -64,7 +64,7 @@ DEFINE FUNCTION OVERWRITE fn::homes($o: option<object>) {
 } COMMENT 'The homes of the people in scope (options export / person / format; everyone when none) with their date ranges, points and Maps links';
 
 -- ---------------------------------------------------------------- windows (the map layers)
-DEFINE FUNCTION OVERWRITE fn::export_sha() { RETURN record::id((SELECT VALUE id FROM ONLY export LIMIT 1)); } COMMENT 'The sha256 of the one loaded export, the first element of every segment id';
+-- fn::export_sha() (the first export found) was removed in step B, 2026-11-13: no read or builder uses it.
 
 DEFINE FUNCTION OVERWRITE fn::visits_between($from: datetime, $to: datetime, $limit: int, $o: option<object>) {
     LET $xs = fn::scope($o).exports;

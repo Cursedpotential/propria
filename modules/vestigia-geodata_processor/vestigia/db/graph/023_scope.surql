@@ -3,7 +3,7 @@
 -- (docs/plans/2026-11-13-one-geo-database.md, "How reads are scoped").
 -- Reads now take their scope from fn::scope instead of the database-wide $subject, fn::export_sha() or
 -- SELECT ... FROM ONLY export LIMIT 1, so a second export can be loaded without mixing people.
--- Read-only. Builders (fn::build_*) still use $subject and fn::export_sha() until step B of the plan.
+-- Read-only. The builders (fn::build_*) take the export since step B (003, 009, 011); $subject and fn::export_sha() are gone.
 --
 -- Rules every read follows:
 --   * Records keyed [export sha, time, ...] (visited, the four trip tables, track, track_point, track_step, followed_by,
@@ -15,6 +15,11 @@
 --     keeps sorting. A single value (summary source and subject, dd_window x) describes the first export in scope;
 --     counts, medians and date spans cover every export in scope.
 --   * Each read keeps its own date defaults; fn::scope's f/t are fn::win's (1970 to 2100) for reads that want them.
+
+-- Claude Code · Opus · 2026-11-13 (step B): the builders derive the person of an export here, in one place.
+DEFINE FUNCTION OVERWRITE fn::export_people($x: string) {
+    RETURN type::record('export', $x)<-recorded<-person;
+} COMMENT 'The people who recorded export x (sha256 text): person records, empty for an unknown export. Used by the builders (fn::home_on, fn::build_spot_tags, fn::build_trips_to, fn::build_location_labels)';
 
 DEFINE FUNCTION OVERWRITE fn::scope($o: option<object>) {
     LET $all = SELECT id, format, loaded_at FROM export ORDER BY loaded_at, id;
