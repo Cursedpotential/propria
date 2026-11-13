@@ -8,7 +8,8 @@ PASSWORD_FILE. A missing setting answers 503 naming it. Eastern times come back 
 the SDK labels SurrealDB 4 local timestamps as UTC, so any datetime left in a result is sent as UTC ISO text.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-10; flags route Claude Code · Opus 5.5 · 2026-11-12; Claude Code · Opus ·
-2026-11-13: analyses and report sections pass the picked export as `export` (geo2 reads take their scope from fn::scope). Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
+2026-11-13: analyses and report sections pass the picked export as `export` (geo2 reads take their scope from fn::scope);
+Claude Code · Opus · 2026-11-13: GET /api/geo/flags takes an optional source/export (Codex review of the geo merge). Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
 location analytics as a table (08:57-08:59), Eastern time in every derived view (09:02).
 """
 
@@ -558,14 +559,20 @@ def register_geo(app: FastAPI) -> None:
         return await call(sql, {**params, **bounds}, database=graph_database())
 
     @app.get("/api/geo/flags", tags=["geo"])
-    async def flags() -> Any:
+    async def flags(source: str | None = None, export: str | None = None) -> Any:
         """List the owner's flagged records (review_flag with rule:owner_flag), oldest first.
 
-        Output: one row per flag with the trip it is about (Eastern start and end, duration, miles, start and end address
-        and Maps links), the Radar routed time for the same route and hour when that route was asked (radar_estimate),
-        and the flag's days, route text, verdict and note. Reads the geo graph database (fn::owner_flags, vestigia
-        db/graph/016_flags.surql); read-only. Pick this for the Review view's Flagged list; /sources/{sha}/review lists
-        the automatic review findings."""
+        Inputs: source or export (optional, the export's sha256): only flags about that export's records (a flag about a
+        record with no export is always listed); omitted = every export, as before. Output: one row per flag with the
+        trip it is about (Eastern start and end, duration, miles, start and end address and Maps links), the Radar routed
+        time for the same route and hour when that route was asked (radar_estimate), and the flag's days, route text,
+        verdict and note. Reads the geo graph database (fn::owner_flags, vestigia db/graph/016_flags.surql); read-only.
+        Pick this for the Review view's Flagged list; /sources/{sha}/review lists the automatic review findings."""
+        sha = source or export
+        if sha:
+            return await call(
+                "RETURN fn::owner_flags({ export: $x });", {"x": source_sha(sha)}, database=graph_database()
+            )
         return await call("RETURN fn::owner_flags();", {}, database=graph_database())
 
     @app.get("/api/geo/basemap-keys", tags=["geo"])

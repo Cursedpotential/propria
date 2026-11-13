@@ -1,5 +1,5 @@
 -- Timeline graph, fresh build: named types and the nodes. NS analysis, DB geo2 (beside the old geo).
--- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step C: track ids keyed on the first point's time; step D: semantic and movement open)
+-- Byline: Claude Code · Fable 5.1 · 2026-11-10; Claude Code · Opus · 2026-11-13 (step C: track ids keyed on the first point's time; step D: semantic and movement open; step E: export format, person and device, bare points)
 -- Design: docs/design/2026-11-10-timeline-graph.md (owner rulings 22:51-23:10). SurrealDB 4.0.1.
 -- Every construct below names the doc page it rests on (surrealdb.com/docs/reference/query-language/..., read 2026-11-10):
 --   DEFINE TYPE (named union / object types, since 4.0)      statements/define/type
@@ -32,10 +32,12 @@ DEFINE FIELD OVERWRITE name ON person TYPE string;
 
 -- ---------------------------------------------------------------- export: one Google Timeline export file
 DEFINE TABLE OVERWRITE export SCHEMAFULL
-    COMMENT 'One Google Timeline export. id = sha256 of the file. Every segment-derived record carries export = this record (REFERENCE, so <~ finds them)';
+    COMMENT 'One location source file (a Google Timeline export, or later a Snapchat or other source). id = sha256 of the file. Every record from it carries export = this record and an id that starts with this sha256. format says what kind of file it is, person whose record it is, device the device when the source names one (step E, 2026-11-13)';
 DEFINE FIELD OVERWRITE subject       ON export TYPE string;
 DEFINE FIELD OVERWRITE file_names    ON export TYPE array<string>;
-DEFINE FIELD OVERWRITE format        ON export TYPE string;
+DEFINE FIELD OVERWRITE format        ON export TYPE string COMMENT 'What kind of file: google_timeline_semantic_segments for her export; another source names its own format';
+DEFINE FIELD OVERWRITE person        ON export TYPE option<record<person>> COMMENT 'Whose record it is. person ->recorded-> export says the same as an edge; fn::export_people reads both';
+DEFINE FIELD OVERWRITE device        ON export TYPE option<string> COMMENT 'The device, only when the source names one (her Google export does not)';
 DEFINE FIELD OVERWRITE bytes         ON export TYPE int;
 DEFINE FIELD OVERWRITE segment_count ON export TYPE int;
 DEFINE FIELD OVERWRITE point_count   ON export TYPE int;
@@ -121,11 +123,13 @@ DEFINE FIELD OVERWRITE date        ON track COMPUTED fn::date_et(derived.first_f
 DEFINE INDEX OVERWRITE track_export_start ON track FIELDS export, start;
 
 DEFINE TABLE OVERWRITE track_point SCHEMAFULL
-    COMMENT 'One GPS fix on a track (GPX trkpt). id = [export sha, time, segment, seq]. Edge out: ->resolved_to->address when its key was asked';
-DEFINE FIELD OVERWRITE track   ON track_point TYPE record<track> REFERENCE ON DELETE REJECT ASSERT record::exists($value);
+    COMMENT 'One GPS fix (GPX trkpt), on a track or, from a source without paths, on its own. id = [export sha, time, segment, seq]. Edge out: ->resolved_to->address when its key was asked';
+DEFINE FIELD OVERWRITE track   ON track_point TYPE option<record<track>> REFERENCE ON DELETE REJECT ASSERT $value = NONE OR record::exists($value) COMMENT 'The track the fix belongs to; NONE for a bare point from a source without paths (step E)';
 DEFINE FIELD OVERWRITE seq     ON track_point TYPE int;
 DEFINE FIELD OVERWRITE time    ON track_point TYPE datetime;
 DEFINE FIELD OVERWRITE point   ON track_point TYPE geometry<point>;
+DEFINE FIELD OVERWRITE accuracy_m ON track_point TYPE option<float> COMMENT 'Horizontal accuracy in metres when the source gives one (step E; her Google export gives none)';
+DEFINE FIELD OVERWRITE raw     ON track_point TYPE option<object> FLEXIBLE COMMENT 'The verbatim source row of a bare point (a source with no paths); NONE for her Google points, whose path keeps the segment (step E)';
 DEFINE FIELD OVERWRITE derived ON track_point TYPE option<object> FLEXIBLE COMMENT 'Rebuilt by function: the previous fix, gap and step to it, noise verdict, twin, flip, code';
 DEFINE FIELD OVERWRITE time_et ON track_point COMPUTED fn::et(time);
 DEFINE INDEX OVERWRITE track_point_track_seq ON track_point FIELDS track, seq;

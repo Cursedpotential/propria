@@ -2,7 +2,7 @@
 
 Byline: Claude Code · Fable 5.1 · 2026-11-10. Design: docs/design/2026-11-10-timeline-graph.md. Schema: db/graph/001, 002.
 Claude Code · Opus · 2026-11-13 (geo merge plan): track ids are keyed on the first point's time (step C); every activity is
-one `trip` edge with Google's activity type in mode (step D).
+one `trip` edge with Google's activity type in mode (step D); the export names its person (step E).
 
 Inputs: SURREAL_URL (default http://100.91.190.107:8479/sql), SURREAL_USER, SURREAL_PASS; --only <phase,...> to run a subset;
   --reset to DELETE the geo2 tables first (nothing in the old geo database is ever written).
@@ -136,7 +136,8 @@ def phase_person():
         f"UPSERT {EXPORT} CONTENT " + obj({"subject": src["subject"], "file_names": src["file_names"], "format": src["format"],
                                          "bytes": src["bytes"], "segment_count": src["segment_count"], "point_count": src["point_count"],
                                          "first_start": (src["first_start"], "dt"), "last_end": (src["last_end"], "dt"),
-                                         "loaded_at": (src["loaded_at"], "dt"), "loader": src["loader"]}) + " RETURN NONE; "
+                                         "loaded_at": (src["loaded_at"], "dt"), "loader": src["loader"],
+                                         "person": (PERSON, "rec")}) + " RETURN NONE; "
         f"INSERT RELATION IGNORE INTO recorded [{{ id: recorded:katrina_kinzel_{OLD_SRC[:12]}, in: {PERSON}, out: {EXPORT} }}] RETURN NONE;")
     print("person, export, recorded: 1 each")
 

@@ -18,8 +18,9 @@
 
 -- Claude Code · Opus · 2026-11-13 (step B): the builders derive the person of an export here, in one place.
 DEFINE FUNCTION OVERWRITE fn::export_people($x: string) {
-    RETURN type::record('export', $x)<-recorded<-person;
-} COMMENT 'The people who recorded export x (sha256 text): person records, empty for an unknown export. Used by the builders (fn::home_on, fn::build_spot_tags, fn::build_trips_to, fn::build_location_labels)';
+    LET $e = type::record('export', $x);
+    RETURN array::distinct(array::filter(array::concat([$e.person], $e<-recorded<-person), |$p: any| $p != NONE));
+} COMMENT 'The people who recorded export x (sha256 text): export.person and any person ->recorded-> it (step E: the field and the edge say the same), empty for an unknown export. Used by fn::scope and the builders';
 
 DEFINE FUNCTION OVERWRITE fn::scope($o: option<object>) {
     LET $all = SELECT id, format, loaded_at FROM export ORDER BY loaded_at, id;
@@ -31,8 +32,8 @@ DEFINE FUNCTION OVERWRITE fn::scope($o: option<object>) {
     LET $picked = array::filter($all, |$e: any|
         ($sha = NONE OR record::id($e.id) = $sha)
         AND ($o.format = NONE OR $e.format = $o.format)
-        AND ($person = NONE OR $person INSIDE $e.id<-recorded<-person));
+        AND ($person = NONE OR $person INSIDE fn::export_people(record::id($e.id))));
     RETURN { exports: array::map($picked, |$e: any| record::id($e.id)),
-             people: array::distinct(array::flatten(array::map($picked, |$e: any| $e.id<-recorded<-person))),
+             people: array::distinct(array::flatten(array::map($picked, |$e: any| fn::export_people(record::id($e.id))))),
              f: $o.from ?? d'1970-01-01T00:00:00Z', t: $o.to ?? d'2100-01-01T00:00:00Z' };
 } COMMENT 'The scope of a read: options export (sha256 text or export record), person (record or id text), format, from, to -> { exports: [sha256 text, oldest loaded first], people: [person records who recorded them], f, t }. Nothing given = every export. An export, person or format that matches nothing gives exports: [] and people: [], and every read then returns empty or zero results. f and t are from and to, open-ended (1970 to 2100) when missing';
