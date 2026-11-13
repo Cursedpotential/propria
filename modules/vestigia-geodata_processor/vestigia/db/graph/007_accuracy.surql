@@ -3,6 +3,9 @@
 -- Byline: Claude Code · Opus 5.5 · 2026-11-11 (owner 2026-11-11: "a view for checking accuracy that compares real geo locations
 -- to resolved locations"; "an acceptable variance filter to clean noise and focus on larger anomalies, default 30ish m").
 -- Looked up: functions/geo (geo::distance in metres), functions/array (filter, len, sort), statements/upsert.
+-- Claude Code · Opus · 2026-11-13: reads now take their scope from fn::scope where they read an export's records
+-- (fn::accuracy_spot's visit list). The spots, their provider answers and checks are shared by everyone and stay
+-- unscoped; labels.spot_visits counts every person's visits (merge plan, design review: per-spot counts).
 -- 4.0.1 note: parameters inside GROUP BY aggregates evaluate to nothing, so the summary is computed with array functions.
 
 DEFINE TABLE OVERWRITE accuracy_check SCHEMAFULL
@@ -73,18 +76,19 @@ DEFINE FUNCTION OVERWRITE fn::accuracy($o: option<object>) {
 } COMMENT "Accuracy worklist and summary: spots whose resolved locations are further than the acceptable variance (min_m, default 30 m) from the recorded spot, worst first, or a random sample; Radar and Google within-variance shares, provider disagreements, and the owner's check counts";
 
 -- Everything about one spot for the close-up map: every recorded visit point, every Radar hit of its call, its Google places, its check.
-DEFINE FUNCTION OVERWRITE fn::accuracy_spot($key: string) {
+DEFINE FUNCTION OVERWRITE fn::accuracy_spot($key: string, $o: option<object>) {
     LET $loc = type::record('location', $key);
+    LET $xs = fn::scope($o).exports;
     RETURN {
         loc_key: $key, point: $loc.point, labels: $loc.labels, check: type::record('accuracy_check', $key).*,
         visits: (SELECT start_et, end_et, point, semantic, place_id, IF point != NONE THEN math::fixed(geo::distance(point, $loc.point), 1) ELSE NONE END AS from_spot_m
-                 FROM visited WHERE out = $loc ORDER BY start LIMIT 200),
+                 FROM visited WHERE out = $loc AND record::id(id)[0] INSIDE $xs ORDER BY start LIMIT 200),
         radar: (SELECT out.request AS request, out.radar.call AS call, out.radar.hits AS hits, answer_m, request_m FROM resolved_to WHERE in = $loc AND provider = 'radar'),
         google: (SELECT out.name AS name, out.address AS address, out.point AS point, out.url AS url, visits,
                         IF out.point != NONE THEN math::fixed(geo::distance(out.point, $loc.point), 1) ELSE NONE END AS from_spot_m
                  FROM listed_as WHERE in = $loc ORDER BY visits DESC)
     };
-} COMMENT "One spot in full for the close-up map: recorded visit points with their distance from the spot, every Radar hit the call returned, every Google place listed for it, and the current check";
+} COMMENT "One spot in full for the close-up map: recorded visit points of the exports in scope ($o: export / person / format; every export when none) with their distance from the spot, every Radar hit the call returned, every Google place listed for it, and the current check";
 
 -- Record or replace the owner's check of one spot. Returns the stored check.
 DEFINE FUNCTION OVERWRITE fn::accuracy_mark($key: string, $verdict: string, $provider: option<string>, $use_hit: option<string>, $note: option<string>) {
@@ -93,4 +97,4 @@ DEFINE FUNCTION OVERWRITE fn::accuracy_mark($key: string, $verdict: string, $pro
 } COMMENT "Save the owner's verdict (correct, wrong, unsure) on one spot's resolved location, optionally naming the provider, another Radar hit, and a note; replaces any earlier check of that spot";
 
 DEFINE FUNCTION OVERWRITE fn::geo_accuracy($src: record, $o: option<object>) { RETURN fn::accuracy($o); } COMMENT "API wrapper: fn::accuracy";
-DEFINE FUNCTION OVERWRITE fn::geo_accuracy_spot($src: record, $o: option<object>) { RETURN fn::accuracy_spot($o.key); } COMMENT "API wrapper: fn::accuracy_spot";
+DEFINE FUNCTION OVERWRITE fn::geo_accuracy_spot($src: record, $o: option<object>) { RETURN fn::accuracy_spot($o.key, object::extend($o ?? {}, { export: record::id($src) })); } COMMENT "API wrapper: fn::accuracy_spot, visits of the export named by the source id";

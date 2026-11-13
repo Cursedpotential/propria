@@ -7,7 +7,8 @@ Settings (PROPRIA_GEO_SURREAL_*): URL (ws://...), NAMESPACE (analysis), DATABASE
 PASSWORD_FILE. A missing setting answers 503 naming it. Eastern times come back as text ("YYYY-MM-DD HH:MM:SS");
 the SDK labels SurrealDB 4 local timestamps as UTC, so any datetime left in a result is sent as UTC ISO text.
 
-Byline: Claude Code · Opus 5.5 · 2026-11-10; flags route Claude Code · Opus 5.5 · 2026-11-12. Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
+Byline: Claude Code · Opus 5.5 · 2026-11-10; flags route Claude Code · Opus 5.5 · 2026-11-12; Claude Code · Opus ·
+2026-11-13: analyses and report sections pass the picked export as `export` (geo2 reads take their scope from fn::scope). Owner: "build it" (vestigia/docs/plans/2026-11-10-geo-visualization-plan.md),
 location analytics as a table (08:57-08:59), Eastern time in every derived view (09:02).
 """
 
@@ -246,7 +247,8 @@ READ_FUNCTIONS = {
 # Every analysis and detector over the geo graph (analysis/geo2), callable by name through /api/geo/analyses (owner
 # 2026-11-11 18:15-18:17: "an API endpoint for all of the analysis and detections ... we should be able to just run it";
 # "I like the idea of the registry"). name -> (group, SurrealQL call). {o} is the options object with `from` / `to` cast to
-# datetimes; every function takes from, to, limit and its own options. Adding a stored read function to the database needs
+# datetimes and `export` (the picked export's sha256, when given) for fn::scope; every function takes from, to, limit, export
+# and its own options (Claude Code · Opus · 2026-11-13, geo merge plan step A). Adding a stored read function to the database needs
 # one line here. Descriptions are not written here: GET /api/geo/analyses reads each function's COMMENT from the database.
 # Only read functions go here; functions that write (fn::build_*, fn::accuracy_mark) never do.
 ANALYSES: dict[str, tuple[str, str]] = {
@@ -263,9 +265,9 @@ ANALYSES: dict[str, tuple[str, str]] = {
     "impossible-speed": ("second device", "fn::dd_impossible_speed({o})"),
     "intermixed-paths": ("second device", "fn::dd_alternating({o})"),
     "second-device-days": ("second device", "fn::dd_days({o})"),
-    "gaps": ("patterns", "fn::gaps({o}.min_hours ?? 12, {o}.limit ?? 2000, {o}.from, {o}.to)"),
-    "rhythm": ("patterns", "fn::place_rhythm({o}.min_visits ?? 3, {o}.from, {o}.to)"),
-    "timeline": ("patterns", "fn::place_timeline({o}.min_visits ?? 3, {o}.from, {o}.to)"),
+    "gaps": ("patterns", "fn::gaps({o}.min_hours ?? 12, {o}.limit ?? 2000, {o}.from, {o}.to, {o})"),
+    "rhythm": ("patterns", "fn::place_rhythm({o}.min_visits ?? 3, {o}.from, {o}.to, {o})"),
+    "timeline": ("patterns", "fn::place_timeline({o}.min_visits ?? 3, {o}.from, {o}.to, {o})"),
     "accuracy": ("accuracy", "fn::accuracy({o})"),
     "night-silences": ("silences", "fn::night_silences({o})"),
     "unusual-silences": ("silences", "fn::unusual_silences({o})"),
@@ -316,12 +318,19 @@ def function_comments(info: Any) -> dict[str, str]:
 
 
 def read_options(options: dict[str, Any]) -> dict[str, Any]:
-    """Check the options sent to a stored read function; 400 when `from` or `to` is not an ISO datetime.
+    """Check the options sent to a stored read function; 400 when `from` or `to` is not an ISO datetime or the export is
+    not a sha256.
 
-    Inputs: the request body. Output: the same options, with `from` and `to` as UTC ISO text (the route casts them to
-    datetimes in the statement). Side effects: none.
+    Inputs: the request body. `export` (or its alias `source`) names the export to read: the stored functions resolve it
+    with fn::scope, and every export is read when it is missing. Output: the same options, with `from` and `to` as UTC
+    ISO text (the route casts them to datetimes in the statement) and `source` folded into `export`. Side effects: none.
     """
     checked = dict(options)
+    export = checked.pop("source", None) or checked.get("export")
+    if export:
+        checked["export"] = source_sha(str(export))
+    else:
+        checked.pop("export", None)
     for key in ("from", "to"):
         value = checked.get(key)
         if value is None:
@@ -649,8 +658,8 @@ def register_geo(app: FastAPI) -> None:
 
         Body: source (the export's sha256), from / to (UTC ISO datetimes; omitted = whole record), start / end (the
         Eastern dates to print on the report), and any option the analyses take (ratio, limit, min_hours, ...).
-        Output: {id, status: 'running'}. Side effects: writes one report_run now, then one report_section per section as
-        each analysis finishes (in the background, in this process), then the run's end status. The person's records
+        Every analysis reads that export only (sent to it as `export`). Output: {id, status: 'running'}. Side effects:
+        writes one report_run now, then one report_section per section as each analysis finishes (in the background, in this process), then the run's end status. The person's records
         are only read. A template with no section that can run answers 409. Poll
         GET /api/geo/reports/runs for the status; GET /api/geo/reports/runs/{id}/render shows it."""
         template = await report_template(name)
@@ -671,7 +680,8 @@ def register_geo(app: FastAPI) -> None:
             },
             database=graph_database(),
         )
-        task = asyncio.create_task(report_work(str(run), template["sections"], opts))
+        # The analyses read the picked export only (fn::scope); `export` is not added to the saved params.
+        task = asyncio.create_task(report_work(str(run), template["sections"], {**opts, "export": sha}))
         REPORT_TASKS.add(task)
         task.add_done_callback(REPORT_TASKS.discard)
         return {"id": run, "status": "running"}
@@ -734,7 +744,8 @@ def register_geo(app: FastAPI) -> None:
         """Run several analyses (or all of them) over one window and return every result by name.
 
         Body: analyses (list of names from GET /api/geo/analyses; omitted or empty = all), group (run only one group),
-        from / to (UTC ISO datetimes; omitted = whole record), and any other option the functions take (ratio, limit,
+        from / to (UTC ISO datetimes; omitted = whole record), export (or source: the export's sha256; omitted = every
+        export in the database, an unknown sha gives empty results), and any other option the functions take (ratio, limit,
         min_trips, min_each, min_hours, min_visits, ...). Output: {window, results: {name: {group, seconds, result} or
         {group, error}}}; one failing analysis is reported by name and never stops the others. Reads the geo graph
         database, one call per analysis, in registry order. Pick this to run everything for a period; POST
@@ -760,7 +771,7 @@ def register_geo(app: FastAPI) -> None:
     @app.post("/api/geo/analyses/{name}", tags=["geo"])
     async def analysis_one(name: str, options: dict[str, Any] = Body(default_factory=dict)) -> Any:
         """Run one registered analysis by name (see GET /api/geo/analyses) with the body as its options: from / to (UTC ISO
-        datetimes, optional), limit, and its own options. Reads the geo graph database. An unknown name answers 404 with
+        datetimes, optional), export (or source: the export's sha256; omitted = every export), limit, and its own options. Reads the geo graph database. An unknown name answers 404 with
         the known names."""
         return await call(analysis_sql(name), {"opts": read_options(options)}, database=graph_database())
 

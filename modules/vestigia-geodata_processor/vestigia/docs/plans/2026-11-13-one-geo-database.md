@@ -70,7 +70,7 @@ Owner, 03:32: "Do we have to reconsider the database design? Don't go by my rule
 
 **Order:** (1) add `fn::scope` and move every read to it, old wrappers kept; check identical JSON for her export and empty for a made-up sha. (2) Scope the builders (they delete and rebuild whole tables today). (3) Fix track ids. (4) Create `trip`, copy the 6,375 edges, switch reads. (5) Loosen the schema for other sources. (6) Direct loader; load Matt's export; run a co-presence check on a known day. (7) Remove what nothing calls.
 
-**Fragile at four times the size (from reading the code, not measured):** `fn::query` loads the whole window into memory before filtering (`005:35-55`); five sub-reads per track (`004:91-95`); a scan of `place` and `visited` per row in `fn::trip_memories` (`022`); `fn::trips`, `fn::trip_legs`, `fn::monthly` take no scope at all; the API's 50,000-row cap has no cursor. Possible bug: `fn::build_track_points` builds the previous point's id with three elements where the id has four (`003:151`), which would leave `gap_prev_s` and `step_m` empty on every point. That matches the gap recorded in the reports design ("`derived.step_m` on `track_point` is empty on all 39,974 fixes").
+**Fragile at four times the size (from reading the code, not measured):** `fn::query` loads the whole window into memory before filtering (`005:35-55`); five sub-reads per track (`004:91-95`); a scan of `place` and `visited` per row in `fn::trip_memories` (`022`); the API's 50,000-row cap has no cursor. Possible bug: `fn::build_track_points` builds the previous point's id with three elements where the id has four (`003:151`), which would leave `gap_prev_s` and `step_m` empty on every point. That matches the gap recorded in the reports design ("`derived.step_m` on `track_point` is empty on all 39,974 fixes").
 
 **Choices that are the adviser's or Claude's, for the owner to accept or change:** person kept out of ids; a device record only when the source names one; one `trip` table; tracks re-keyed on first point; optional track on points; the paging cursor; the name `geo`; the step order.
 
@@ -99,10 +99,15 @@ One derived table, `position`: every moment a record puts the person at a coordi
 ## Steps
 
 ### A. Make `geo2` hold more than one export (before anything else)
-- [ ] One convention: every read takes the export (sha256) and resolves the person from it (`export <- recorded <- person`). No database-wide `$subject`, no `fn::export_sha()`.
-- [ ] Prove it on one read: called with a sha that does not exist, it returns nothing.
-- [ ] Apply to every read and builder; reports and analyses pass the picked export.
-- [ ] Check: every read gives the same result for her export as before the change (May 2024 and whole record).
+
+_Reads done 2026-11-13 (Claude Code · Opus): `db/graph/023_scope.surql` adds `fn::scope({export | person | format, from, to})` → `{exports, people, f, t}`; every read in `004`-`022` now takes its exports from it. Only the changed `DEFINE FUNCTION` statements were applied to `analysis/geo2` (78 statements, no table, field, index or record touched; `INFO FOR DB` differs only in those functions and the `$subject` comment). Builders are not done: they still use `$subject` and `fn::export_sha()` and move to step B._
+
+- [x] One convention: every read takes its scope from `fn::scope`. Records keyed `[export sha, ...]` are scoped by the sha in their id (one id range per export, or `record::id(id)[0] INSIDE`); homes (`lived_at`) by the people who recorded the exports (`person ->recorded-> export`). No read uses `$subject`, `fn::export_sha()` or `FROM ONLY export LIMIT 1`. Nothing given = every export; several exports are read export by export (oldest loaded first) and joined.
+- [x] Proved on 26 reads across 004, 005, 006, 009, 012, 014, 015, 018-022, plus four `fn::geo_*` wrappers: with `export: 'fff…f'` each returns empty or zero; with her sha each returns exactly what it returns with no export.
+- [x] Reports and analyses pass the picked export: `report_work` sends `export` with each section's options, `POST /api/geo/analyses*` accept `export` (or `source`), checked as a sha256; `gaps`, `rhythm` and `timeline` get the options object as a trailing argument. The `fn::geo_*` routes still read the old `geo` database (step C).
+- [x] Check: all 87 baseline reads (May 2024 and whole record) give the same result as before, except `geo_window_activities` and `geo_events`, which failed before on 4.0.1 (`type::range()` takes one argument) and now return data; 36 further reads captured before and after are the same too.
+- [ ] Builders scoped (step B).
+- [ ] Not scoped by design, shared by everyone: `fn::accuracy` and `fn::accuracy_spots` (spots, provider answers, checks; `labels.spot_visits` counts every person's visits), `fn::address_search`, `fn::exports`, `fn::method_rules`, report storage.
 
 ### B. Bring across what only `geo` has
 - [ ] Activities with no end location: stored so they are counted and listed (6,379 of 6,379).

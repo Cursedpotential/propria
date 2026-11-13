@@ -3,18 +3,20 @@
 -- parallel tracks, sometimes about 100 m apart; "It's the points that get screwy and the paths. The points don't separate,
 -- they end up intermixed" and "points that every other point doesn't necessarily line up correctly. That's a sign."
 -- Read-only; candidate signals, not verdicts. Steps are read by record-id range on time, as in 014.
+-- Claude Code · Opus · 2026-11-13: reads now take their scope from fn::scope (export / person / format in the options;
+-- every export when none); each export's steps are read by its own id range and the results joined.
 -- Options: from, to (UTC; default whole record), limit, and the thresholds named in each COMMENT.
 
 DEFINE FUNCTION OVERWRITE fn::dd_alternating($o: option<object>) {
-    LET $w = fn::dd_window($o); LET $x = $w.x; LET $f0 = $w.from; LET $f1 = $w.to;
+    LET $w = fn::dd_window($o); LET $f0 = $w.from; LET $f1 = $w.to;
     LET $leg = $o.leg_m ?? 100; LET $min = $o.min_alternations ?? 3; LET $back = $o.back_ratio ?? 0.5;
     -- A point, the next point and the one after: the middle one is away from both, and the outer two line up.
-    LET $st = SELECT track, t0, p0, p1, m, next.{m, p1} AS n FROM track_step:[$x, $f0]..[$x, $f1] WHERE m >= $leg AND next != NONE;
+    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT track, t0, p0, p1, m, next.{m, p1} AS n FROM track_step:[$x, $f0]..[$x, $f1] WHERE m >= $leg AND next != NONE)));
     LET $two = SELECT track, t0, p0, p1, m, n.m AS m2, geo::distance(p0, n.p1) AS back_m FROM $st WHERE n.m >= $leg;
     LET $alt = SELECT track, t0, p0, p1, m, back_m FROM $two WHERE back_m < $back * math::min([m, m2]);
     LET $by = SELECT track, count() AS alternations, math::median(m) AS median_m, math::max(m) AS longest_m, time::min(t0) AS first, time::max(t0) AS last
               FROM $alt GROUP BY track;
-    LET $all = SELECT track, count() AS steps FROM track_step:[$x, $f0]..[$x, $f1] GROUP BY track;
+    LET $all = array::flatten(array::map($w.xs, |$x: string| (SELECT track, count() AS steps FROM track_step:[$x, $f0]..[$x, $f1] GROUP BY track)));
     LET $steps = object::from_entries((SELECT VALUE [<string> track, steps] FROM $all));
     LET $hit = SELECT *, $steps[<string> track] AS steps FROM $by WHERE alternations >= $min;
     -- One pair of spots per path: its widest alternation.
