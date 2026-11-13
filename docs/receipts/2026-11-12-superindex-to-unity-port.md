@@ -160,6 +160,20 @@ All of these are in `casevault.index`. Each is an external Delta table at `s3://
 - **Not met:** the parent's targets of under 300 ms for names and under 1 s for both. Names is at or near the target. Both is limited by the vector side.
 - **Tests:** Workbench API suite: 1,095 passed, 1 failed. The failure is `test_intake_http_errors_keep_their_status`, which needs `casebible_index`, a module that isn't installed locally. It fails the same way without these changes.
 
+### Outage, and the cache switched off (2026-11-13)
+
+- **Outage:** platform-api went down on ovh-app at about 08:15Z (502, no container), while the in-process cache build for files v4 was running. ovh-app has 7.7 GB of RAM with about 2.6 GB available. An OOM kill is likely but not proven: dmesg can't be read there.
+- **Recovery:** redeployed from main.
+- **Now:** a72386bd7 sets `search_cache_build` to false by default. Lookups read the Delta tables directly, and no cache is built in the API. Where to build the cache instead is the owner's choice (pending).
+- **Live with the cache off:**
+  - /health: 200, 0.16 s
+  - names `IMG_0105.HEIC`: 200, 36.2 s (exact matches first)
+  - names `kinzel`: 200, 22.3 s
+  - both: 200, 42.8 s
+- **Why it's slower than 7 s:** the exact-name pass scans the whole table instead of stopping at the limit.
+- **Refresh, also in a72386bd7:** `unity_files_refresh_b2.py` carries lineage across non-prefix moves (Google Takeout zips going to `vault/google-takeout/<export id>/`). A key new to the table takes the original_location of a vanished B2 key when sha1+size match uniquely. This was checked on sample rows, not yet on a live refresh. The copy on ovh-files has sha256 94d8c4e9c9659d146aa26ed76aad132d0d62db290f6325b901f57e10ce571fc0.
+- **R2 and search:** R2 stays out of search for now (owner, option B, 2026-11-13 03:16 EST).
+
 ## Memory and process notes
 
 - **The deltalake writers:** both engines in deltalake 0.22.3 held far more memory than the data (writes peaked at 3.3–4.4 GB). `delta_stream_write.py` writes one Parquet file of at most 500k rows at a time, then makes one commit.
