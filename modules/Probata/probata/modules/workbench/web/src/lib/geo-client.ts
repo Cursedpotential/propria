@@ -4,7 +4,7 @@
  * Same origin, session cookie; reads only.
  * Byline: Claude Code · Opus 5.5 · 2026-11-10.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 
 export const GEO_API_BASE = "/api/geo";
 
@@ -228,12 +228,15 @@ export function useGeoBasemapKeys() {
   return useQuery({ queryKey: ["geo", "basemap-keys"], staleTime: 3_600_000, retry: false, queryFn: ({ signal }) => geoGet<{ stadia: string | null }>("/basemap-keys", signal) });
 }
 /** One report template (GET /api/geo/reports): its sections name the registered analysis each runs, or null when that read
- * does not exist yet; `ready` is true when every section can run. */
+ * does not exist yet; `ready` is true when at least one section can run. */
 export interface GeoReportDef { name: string; title: string; group: string; description: string; sections: Array<{ heading: string; analysis: string | null }>; ready: boolean }
 /** One saved run of a report (GET /api/geo/reports/runs); its results stay on the server and are rendered from there. */
 export interface GeoReportRun {
   id: string; def: string; title: string; subject?: string | null; params: { start?: string | null; end?: string | null } & Record<string, unknown>;
   status: "running" | "done" | "failed" | "interrupted"; made_et: string; sections: number; failed: number;
+  /** Client-derived counts for a done run with errors; absent until its saved sections are checked. */
+  not_built?: number;
+  status_error?: string;
 }
 /** Send JSON to one /api/geo route (POST or DELETE) and return its JSON; a non-2xx answer becomes GeoApiError. */
 async function geoSend<T>(path: string, method: "POST" | "DELETE", body?: unknown): Promise<T> {
@@ -250,10 +253,30 @@ async function geoSend<T>(path: string, method: "POST" | "DELETE", body?: unknow
 export function useGeoReportDefs() {
   return useQuery({ queryKey: ["geo", "report-defs"], staleTime: 300_000, retry: false, queryFn: ({ signal }) => geoGet<GeoReportDef[]>("/reports", signal) });
 }
-/** The saved report runs, newest first; read again every three seconds while one is still running. */
+/** Read saved runs, newest first, polling while running and checking errors on done runs against their saved sections.
+ * Inputs: none. Output: runs with missing-section counts and per-run read errors, plus retryStatus(id).
+ * Effects: read-only list/detail requests; terminal detail counts are cached. The list owns running/interrupted status. */
 export function useGeoReportRuns() {
-  return useQuery({ queryKey: ["geo", "report-runs"], retry: false, queryFn: ({ signal }) => geoGet<GeoReportRun[]>("/reports/runs", signal),
+  const runs = useQuery({ queryKey: ["geo", "report-runs"], retry: false, queryFn: ({ signal }) => geoGet<GeoReportRun[]>("/reports/runs", signal),
     refetchInterval: query => (query.state.data ?? []).some(r => r.status === "running") ? 3000 : false });
+  const checking = (runs.data ?? []).filter(r => r.status === "done" && r.failed > 0);
+  const details = useQueries({ queries: checking.map(run => ({
+    queryKey: ["geo", "report-run-status", run.id, run.status, run.sections, run.failed], staleTime: Infinity, retry: false,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const detail = await geoGet<{ sections: Array<{ error?: string | null }> }>(`/reports/runs/${encodeURIComponent(run.id)}/render?format=json`, signal);
+      if (!Array.isArray(detail.sections) || detail.sections.length !== run.sections || detail.sections.filter(s => s.error).length !== run.failed) {
+        throw new Error("Report section counts changed. Refresh saved reports.");
+      }
+      return detail.sections.filter(s => s.error === "Not built").length;
+    },
+  })) });
+  return { ...runs,
+    data: runs.data?.map(run => {
+      const detail = details[checking.findIndex(r => r.id === run.id)];
+      return detail ? { ...run, not_built: detail.data, status_error: detail.error ? geoErrorText(detail.error) : undefined } : run;
+    }),
+    retryStatus: (id: string) => details[checking.findIndex(r => r.id === id)]?.refetch(),
+  };
 }
 /** Start a saved run of one report (POST /api/geo/reports/{name}/run). Inputs: the export, UTC from/to, the Eastern dates to
  * print, and analysis options. Output: the new run's id. Effects: the server saves the run and its sections. */
