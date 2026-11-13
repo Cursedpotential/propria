@@ -20,7 +20,9 @@ import { GEO_TAB_SPECS, MAP_TABLES } from "./geo-view-specs";
 export type GeoTab = (typeof GEO_TAB_SPECS)[number]["id"];
 export type GeoTable = (typeof MAP_TABLES)[number];
 const TAB_IDS = GEO_TAB_SPECS.map(t => t.id);
-export const EVENT_KINDS = [["visit", "visits"], ["activity", "activities"], ["path", "paths"], ["gap", "gaps"]] as const;
+export const EVENT_KINDS = [["visit", "Visits"], ["activity", "Activities"], ["path", "Paths"], ["point", "GPS points"], ["gap", "Gaps"]] as const;
+/** The kinds ticked when a link names none: everything but the GPS points, which are a large read. */
+const DEFAULT_KINDS: string[] = ["visit", "activity", "path", "gap"];
 export type EventKind = (typeof EVENT_KINDS)[number][0];
 /** The basemap the page opens on (owner 2026-11-12 13:00: "Stadia dark"). Without a Stadia key the map draws CARTO Dark. */
 const DEFAULT_BASEMAP: Basemap = "stadia-dark";
@@ -115,7 +117,7 @@ export function parseGeoSearch(raw: Search): Search {
 /** The typed view from a validated search. */
 export function viewFromSearch(search: Search): GeoView {
   const layerList = search.g_layers === undefined ? DEFAULT_LAYERS : (list(search.g_layers) as Array<keyof GeoLayers>);
-  const kindList = search.g_kinds === undefined ? EVENT_KINDS.map(e => e[0]) : list(search.g_kinds);
+  const kindList = search.g_kinds === undefined ? DEFAULT_KINDS : list(search.g_kinds);
   const sel = text(search.g_sel);
   const cut = sel ? sel.indexOf(":") : -1;
   const selKind = sel && cut > 0 ? oneOf(sel.slice(0, cut), SELECTION_KINDS) : undefined;
@@ -154,7 +156,7 @@ export function viewToSearch(patch: Partial<GeoView>): Search {
   if ("selection" in patch) out.g_sel = patch.selection ? `${patch.selection.kind}:${patch.selection.id}` : undefined;
   if (patch.kinds !== undefined) {
     const on = EVENT_KINDS.map(e => e[0]).filter(kind => patch.kinds?.[kind]);
-    out.g_kinds = on.length === EVENT_KINDS.length ? undefined : on;
+    out.g_kinds = on.length === DEFAULT_KINDS.length && on.every(kind => DEFAULT_KINDS.includes(kind)) ? undefined : on;
   }
   if ("follow" in patch) out.g_follow = patch.follow ?? undefined;
   if ("edge" in patch) { out.g_ef = patch.edge?.from; out.g_et = patch.edge?.to; }

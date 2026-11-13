@@ -48,7 +48,9 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
   const short = (anySpan || spanDays(scope) <= MAX_TRACK_DAYS) && enabled;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
   const query = useGeoQuery(sha, !enabled ? null : source.kind === "scope" ? toApiScope(scope, source.extra) : source.kind === "places" ? toApiScope(scope) : null);
-  const windowed = useGeoWindow<SpecRow>(sha, source.kind === "window" ? source.part : "paths", from, to, source.kind === "window" ? (anySpan ? ALL_ROWS : source.limit) : 10000, source.kind === "window" && short);
+  // The flat table reads the GPS points only while their box is ticked.
+  const withPoints = source.kind === "events" && view.kinds.point;
+  const windowed = useGeoWindow<SpecRow>(sha, source.kind === "window" ? source.part : "points", from, to, source.kind === "window" && !anySpan ? source.limit : ALL_ROWS, (source.kind === "window" || withPoints) && short);
   const events = useGeoEvents(sha, from, to, source.kind === "events" ? (anySpan ? ALL_ROWS : source.limit) : 5000, source.kind === "events" && short);
   const locations = useGeoLocations(sha, "visits", source.kind === "locations" && enabled);
   const part = useGeoPart<SpecRow[]>(sha, source.kind === "part" ? source.part : "review", source.kind === "part" && enabled);
@@ -67,13 +69,19 @@ export function useSpecRows(spec: TableSpec, sha: string, scope: ScopeState, vie
       const all = near ? (windowed.data?.rows ?? []).filter(row => near(row as Record<string, unknown>)) : windowed.data?.rows ?? [];
       return source.hideNoise && view.noise ? all.filter(row => !isNoise(row.noise_m as number | null | undefined, row.noise as boolean | undefined, view.radius)) : all;
     }
-    if (source.kind === "events") return ((events.data ?? []) as unknown as SpecRow[]).filter(row => view.kinds[row.kind as keyof GeoView["kinds"]] && (!near || near(row as Record<string, unknown>)));
+    if (source.kind === "events") {
+      const listed = ((events.data ?? []) as unknown as SpecRow[]).filter(row => view.kinds[row.kind as keyof GeoView["kinds"]] && (!near || near(row as Record<string, unknown>)));
+      if (!withPoints) return listed;
+      const points = (windowed.data?.rows ?? []).filter(row => !near || near(row as Record<string, unknown>)).map(row => ({ ...row, kind: "point", start_et: row.time_et,
+        date_local: String(row.time_et ?? "").slice(0, 10), type: row.noise_reason } as SpecRow));
+      return [...listed, ...points].sort((x, y) => String(x.start_et ?? "").localeCompare(String(y.start_et ?? "")));
+    }
     if (source.kind === "locations") return (locations.data ?? []) as unknown as SpecRow[];
     return part.data ?? [];
-  }, [source, query.data, windowed.data, events.data, locations.data, part.data, read.data, view.noise, view.radius, view.kinds, near]);
+  }, [source, query.data, windowed.data, events.data, locations.data, part.data, read.data, view.noise, view.radius, view.kinds, near, withPoints]);
   const error = source.kind === "scope" || source.kind === "places" ? query.error : source.kind === "window" ? windowed.error : source.kind === "events" ? events.error
     : source.kind === "locations" ? locations.error : source.kind === "read" ? read.error : part.error;
-  const loading = source.kind === "scope" || source.kind === "places" ? query.isFetching : source.kind === "window" ? windowed.isFetching : source.kind === "events" ? events.isFetching
+  const loading = source.kind === "scope" || source.kind === "places" ? query.isFetching : source.kind === "window" ? windowed.isFetching : source.kind === "events" ? events.isFetching || (withPoints && windowed.isFetching)
     : source.kind === "locations" ? locations.isFetching : source.kind === "read" ? read.isFetching : part.isFetching;
   return { rows, error, short, loading };
 }

@@ -68,7 +68,7 @@ export const GEO_TABLE_SPECS = {
     { id: "code", title: "ID", width: 150, fields: ["code", "id"] }, col("kind", "Kind", 75, "kind"), col("date", "Date", 100, "date_local"), col("wd", "Weekday", 95, "weekday"),
     col("start", "Start (ET)", 160, "start_et"), col("end", "End (ET)", 160, "end_et"), col("dur", "Duration", 90, "duration_hm"),
     col("fplace", "From place", 170, "from_place"), col("faddr", "From address", 240, "from_address"),
-    col("place", "Place", 170, "place_name"), col("addr", "Address", 260, "address", { grow: 1 }),
+    col("place", "At / to place", 170, "place_name"), col("addr", "At / to address", 260, "address", { grow: 1 }),
     col("gname", "Google place", 190, "google_place"), open("map", "Maps link", 100, "map_link"), col("mi", "Miles", 70, "distance_mi"), col("type", "Type", 130, "type"),
     yes("home", "At home", 75, "at_home"), yes("nevent", "Night event", 95, "night_event"), yes("night", "Overnight", 85, "overnight"), yes("late", "Late night", 85, "late_night"),
     yes("lstart", "Late start", 85, "late_start"), col("gapnext", "Gap to next", 100, "gap_to_next_hm"), col("next", "Next event", 150, "next_event"), yes("moved", "Gap moved", 90, "gap_moved"),
@@ -109,8 +109,8 @@ export type GeoTableId = keyof typeof GEO_TABLE_SPECS;
 /** The record kinds the list beside the map offers, in order. */
 export const MAP_TABLES = ["visits", "activities", "paths", "points", "events"] as const satisfies readonly GeoTableId[];
 
-/** The six views of the page, in order. Each tab belongs to one; the view's button opens its first tab (or the tab last open). */
-export const GEO_VIEWS = [["map", "Map"], ["tables", "Tables"], ["charts", "Charts"], ["analysis", "Analysis"], ["review", "Review"], ["reports", "Reports"]] as const;
+/** The seven views of the page, in order. Each tab belongs to one; the view's button opens its first tab (or the tab last open). */
+export const GEO_VIEWS = [["map", "Map"], ["tables", "Tables"], ["summaries", "Summaries"], ["charts", "Charts"], ["analysis", "Analysis"], ["review", "Review"], ["reports", "Reports"]] as const;
 export type GeoViewId = (typeof GEO_VIEWS)[number][0];
 
 /** One tab: `group` is the view it sits in; `render` names what draws it; a "table" tab shows `table`. `rowAction` is what a row
@@ -124,15 +124,15 @@ export const GEO_TAB_SPECS = [
   { id: "map", label: "Map", group: "map", render: "map" },
   { id: "events", label: "All records", group: "tables", render: "table", table: "events" },
   { id: "visits", label: "Visits", group: "tables", render: "table", table: "visits", rowAction: "follow" },
-  { id: "places", label: "Places", group: "tables", render: "table", table: "places", rowAction: "instances" },
-  { id: "overnights", label: "Overnights", group: "tables", render: "table", table: "overnights", rowAction: "follow" },
-  { id: "late", label: "Late nights", group: "tables", render: "table", table: "late", rowAction: "follow" },
-  { id: "trips", label: "Routes", group: "tables", render: "table", table: "trips", rowAction: "legs", badge: "Filters not applied" },
-  { id: "legs", label: "Trips on a route", group: "tables", render: "table", table: "legs", rowAction: "follow", hidden: true, badge: "Filters not applied" },
+  { id: "places", label: "Places", group: "summaries", render: "table", table: "places", rowAction: "instances" },
+  { id: "overnights", label: "Overnights", group: "summaries", render: "table", table: "overnights", rowAction: "follow" },
+  { id: "late", label: "Late nights", group: "summaries", render: "table", table: "late", rowAction: "follow" },
+  { id: "trips", label: "Routes", group: "summaries", render: "table", table: "trips", rowAction: "legs", badge: "Filters not applied" },
+  { id: "legs", label: "Trips on a route", group: "summaries", render: "table", table: "legs", rowAction: "follow", hidden: true, badge: "Filters not applied" },
   { id: "activities", label: "Activities", group: "tables", render: "table", table: "activities" },
   { id: "paths", label: "Paths", group: "tables", render: "table", table: "paths" },
   { id: "points", label: "GPS points", group: "tables", render: "table", table: "points" },
-  { id: "locations", label: "All visited locations", group: "tables", render: "table", table: "locations", badge: "All dates" },
+  { id: "locations", label: "All visited locations", group: "summaries", render: "table", table: "locations", badge: "All dates" },
   { id: "charts", label: "Charts", group: "charts", render: "charts" },
   { id: "anomalies", label: "Charts", group: "charts", render: "charts", hidden: true },
   { id: "analysis", label: "Detectors", group: "analysis", render: "analysis", badge: "Filters not applied" },

@@ -41,7 +41,7 @@ export function downloadCsv(fileName: string, header: string[], rows: string[][]
   const a = document.createElement("a"); a.href = url; a.download = fileName; a.click(); URL.revokeObjectURL(url);
 }
 
-/** Render the rows; clicking a link cell opens it, clicking any other cell selects it. Cells, ranges and rows can be selected and copied. */
+/** Render the rows; clicking a link cell opens it, clicking any other cell selects it. Cells and ranges can be selected and copied (Ctrl+C). */
 export function GeoGrid<T extends { id: string }>({ rows, columns: allColumns, selectedId, onSelect, label, fileName, height = 420, onExport }: {
   rows: T[]; columns: GeoColumn<T>[]; selectedId?: string | null; onSelect?: (row: T) => void; label: string; fileName: string; height?: number;
   /** Given: the grid hands its CSV download (exactly the rows and columns shown) to the caller's Export menu and shows no button of its own. */
@@ -80,7 +80,6 @@ export function GeoGrid<T extends { id: string }>({ rows, columns: allColumns, s
     title: column.title + (sort?.column === i ? (sort.descending ? " ▼" : " ▲") : ""),
   })), [columns, sort, layout.widths]);
   const index = sorted.findIndex(row => row.id === selectedId);
-  // Cells, ranges and whole rows can be selected and copied (Ctrl+C); the row picked elsewhere on the page is shown as the current row.
   // What the reader selected here is kept until the page picks another record, which then shows as the current row.
   const [own, setOwn] = useState<{ forId: string | null; value: GridSelection } | null>(null);
   const followed = useMemo<GridSelection>(() => ({
@@ -111,7 +110,7 @@ export function GeoGrid<T extends { id: string }>({ rows, columns: allColumns, s
       {onExport ? null : <button type="button" className="pw-button" onClick={download}>CSV</button>}</span></div>
     <div ref={setHost} style={{ height }} role="region" aria-label={label}>
       {theme && <DataEditor width="100%" height="100%" columns={gridColumns} rows={sorted.length} rowHeight={32} headerHeight={34} theme={theme}
-        getCellContent={getCellContent} gridSelection={selection} onGridSelectionChange={setSelection} getCellsForSelection rangeSelect="multi-rect" rowSelect="multi" columnSelect="none" rowMarkers="both" smoothScrollY smoothScrollX keybindings={{ search: true }}
+        getCellContent={getCellContent} gridSelection={selection} onGridSelectionChange={setSelection} getCellsForSelection rangeSelect="multi-rect" rowSelect="none" columnSelect="none" rowMarkers="number" smoothScrollY smoothScrollX keybindings={{ search: true }}
         onColumnMoved={moveColumn} onColumnResize={(column, width) => column.id && setLayout(current => ({ ...current, widths: { ...current.widths, [column.id as string]: Math.round(width) } }))}
         onHeaderClicked={col => setSort(current => current?.column === col ? (current.descending ? null : { column: col, descending: true }) : { column: col, descending: false })}
         onCellClicked={([col, row]) => {

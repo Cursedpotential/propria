@@ -261,6 +261,8 @@ ANALYSES: dict[str, tuple[str, str]] = {
     "same-minute-jump": ("second device", "fn::dd_jump({o})"),
     "two-paths": ("second device", "fn::dd_cross_path({o})"),
     "impossible-speed": ("second device", "fn::dd_impossible_speed({o})"),
+    "intermixed-paths": ("second device", "fn::dd_alternating({o})"),
+    "second-device-days": ("second device", "fn::dd_days({o})"),
     "gaps": ("patterns", "fn::gaps({o}.min_hours ?? 12, {o}.limit ?? 2000, {o}.from, {o}.to)"),
     "rhythm": ("patterns", "fn::place_rhythm({o}.min_visits ?? 3, {o}.from, {o}.to)"),
     "timeline": ("patterns", "fn::place_timeline({o}.min_visits ?? 3, {o}.from, {o}.to)"),
