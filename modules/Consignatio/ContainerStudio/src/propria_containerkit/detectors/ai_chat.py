@@ -1,15 +1,34 @@
-"""AI-chat source files as indivisible context packages.
+"""AI-chat exports and transcripts as context-only packages (ADR-0101; package rule 2026-11-13).
 
-Codex · GPT-6 · 2026-11-13. Discovery uses names/metadata only. Pure format
-classifiers remain available to processing callers; the detector never opens
-ZIPs, parses JSON, splits text, or emits internal record pointers.
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04; one package per shared export 2026-11-13_
+
+AI chats are the owner's conversations with AI. They are context, never evidence: every
+package carries ``identity['context_only'] = True``. Packages have kind ``ai_conversation``.
+
+Owner correction 2026-11-13: retain the real-file fingerprints and detection rules.
+Package membership contains only whole files and their actual companions. Internal
+conversations, JSON pointers and line-range splitting belong to later processing.
+
+Rules are ported, not new. Sources:
+- ``modules/Consignatio/casebible/tools/comm_timeline_mvp/elt/ai_chat_signature_probe.py``
+  (speaker markers, clip-source hosts, Perplexity watermark, JSON roles, chat-memo header);
+- ``modules/Consignatio/Intake/backend/src/casebible_index/routing.py`` (``sniff_ai_chat``);
+- ``modules/Probata/probata/modules/engine/sourceformat/ai.go`` (paired Markdown headings);
+- ``modules/Probata/probata/server/vendored/chatminer/parsers`` and
+  ``server/tools/parsers/ai_chat`` (ChatGPT share, Gemini Chrome, Gemini Markdown, Custom GPT,
+  Perplexity GDPR, Gemini JSON detection scores);
+- ``modules/Consignatio/docs/wiki/plugins/case-bible.md`` (format ids, dated_export_md
+  multi_topic_risk, work_product is not a transcript);
+- ``modules/Consignatio/docs/LOG.md`` 2026-09-18 21:25 EDT (file name patterns).
 """
 from __future__ import annotations
+import json
 import re
 import unicodedata
 from pathlib import PurePosixPath
 from ..models import Evidence, Package, PackageMember
 from ..paths import stable_id
+from ..reader import ReadLimit
 from .base import uri
 
 HEAD_BYTES = 16384
@@ -122,10 +141,28 @@ def is_ai_chat_candidate_name(path: str) -> bool:
 
     Input: a relative path. Output: bool. Covers the platform-hint patterns, an official
     ``conversations.json`` / ``conversations.zip`` export and ``*-YYYY-MM-DD-HH-MM-SS.md`` dated
-    exports. Pick this for a path-only grouping pass; contents remain uninspected until processing.
+    exports. Pick this for a path-only grouping pass; the detector still sniffs the bytes.
     """
     name = normalized_name(path).lower()
     return platform_name_hint(path) is not None or name in EXPORT_NAMES or bool(DATED_EXPORT_NAME.search(name))
+
+
+def _head(reader, key: str, n: int = HEAD_BYTES) -> bytes:
+    """Read at most ``n`` bytes from the start of one source object through the reader's store."""
+    with reader.store.open(key) as handle:
+        return handle.read(n)
+
+
+def _zip_member_head(reader, key: str, member: str, n: int = HEAD_BYTES) -> bytes:
+    """Read at most ``n`` decompressed bytes of one ZIP member, never extracting the archive."""
+    with reader.zip_open(key) as archive:
+        with archive.open(member) as raw:
+            return raw.read(n)
+
+
+def _is_json_doc(head: bytes) -> bool:
+    """True when the bytes open as a JSON array or object (after a BOM and whitespace)."""
+    return head.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] in (b"[", b"{")
 
 
 def classify_json(head: bytes) -> tuple[str, str, str, bool] | None:
@@ -296,47 +333,184 @@ def _platform_from_url(url: str) -> str | None:
 
 
 class AiChatDetector:
-    """Propose whole source-file packages from indexed names; never read their bodies.
-
-    Owner correction 2026-11-13: the ZIP/export is the package. Conversations
-    are processing output, never discovery members or internal source links.
-    """
+    """Detect AI-chat conversations in one container; emits only ``ai_conversation`` packages."""
     name = 'ai_chat'
     version = '1.0.0'
-    capabilities = {'package_kinds': ['ai_conversation'], 'context_only': True,
+    capabilities = {'package_kinds': ['ai_conversation'], 'context_only': True, 'head_bytes': HEAD_BYTES,
                     'shared_export_record_pointers': False, 'one_package_per_shared_export': True,
-                    'head_bytes': 0, 'platforms': list(PLATFORMS), 'auto_rules': False}
+                    'platforms': list(PLATFORMS), 'auto_rules': False}
 
     def detect(self, container, reader):
-        """Group whole files and explicitly named sidecars without opening any source."""
-        packages, issues = [], []
+        """Propose the AI-chat packages in ``container``: one per transcript file, one per shared export.
+
+        A shared export (``conversations.json``, a ZIP holding one, a Perplexity GDPR file) is one package whose
+        contents remain whole; signature detection does not create internal members.
+
+        Inputs: a Container and a SourceReader. Outputs: (packages, findings). Side effects:
+        sets ``container.metadata['home']`` (``containers/ai-chats/<platform>/`` or ``.../mixed/``)
+        and ``container.metadata['ai_chat_platforms']``; never writes or moves sources. Work
+        product (``.docx`` or text without chat delimiters) gets a finding, never a package.
+        ``<file>.sidecar.md`` notes join the package of ``<file>`` as companions.
+        """
+        packages: list[Package] = []
+        issues: list[dict] = []
         sidecars = [p for p in container.members if p.lower().endswith(SIDECAR_SUFFIX)]
+        unclassified: list[str] = []
         for path in sorted(container.members):
-            if path in sidecars:
+            low = path.lower()
+            if low.endswith(SIDECAR_SUFFIX):
                 continue
-            if path.lower().endswith(WORK_PRODUCT_EXT):
-                issues.append({'code': 'ai_work_product_not_transcript', 'path': path, 'basis': 'file_extension'})
-                continue
-            if container.provider != 'ai_chat' and not is_ai_chat_candidate_name(path):
-                continue
-            platform = platform_name_hint(path) or 'unknown'
-            members = [PackageMember(uri(reader, path), 'ai_chat_export', path)]
-            companion = path + SIDECAR_SUFFIX
-            if companion in sidecars:
-                members.append(PackageMember(uri(reader, companion), 'sidecar_note', companion))
-            packages.append(Package(
-                id=stable_id('pkg', container.id, 'ai_chat_export', path),
-                container_id=container.id, kind='ai_conversation', group_key=path,
-                confidence='candidate', members=members, representation='file',
-                identity={'platform': platform, 'platform_basis': 'filename_hint',
-                          'title': normalized_name(path), 'context_only': True,
-                          'evidence_eligible': False, 'content_not_inspected': True},
-                stats={}, evidence=[Evidence('indexed_file_path', path, 'Whole source file; contents not inspected', .5)]))
+            try:
+                if low.endswith('.zip'):
+                    found, notes = self._zip(container, reader, path)
+                elif low.endswith(JSON_EXT + TEXT_EXT + HTML_EXT):
+                    found, notes = self._file(container, reader, path)
+                elif not PurePosixPath(low).suffix and _is_json_doc(_head(reader, path)):
+                    # An export saved without an extension (Google AI Studio) is sniffed as JSON by its bytes.
+                    found, notes = self._file(container, reader, path, as_json=True)
+                elif low.endswith(WORK_PRODUCT_EXT):
+                    found, notes = [], [{'code': 'ai_work_product_not_transcript', 'path': path, 'format': 'work_product',
+                                         'basis': 'docx is work product (case-bible wiki)'}]
+                else:
+                    unclassified.append(path)
+                    continue
+            except Exception as exc:
+                found, notes = [], [{'code': 'ai_chat_source_unreadable', 'path': path, 'detail': str(exc)}]
+            packages += found
+            issues += notes
+        by_path = {}
+        for pkg in packages:
+            by_path.setdefault(pkg.members[0].path, []).append(pkg)
+        for path in sorted(sidecars):
+            target = path[:-len(SIDECAR_SUFFIX)]
+            if target in by_path:
+                for pkg in by_path[target]:
+                    pkg.members.append(PackageMember(uri(reader, path), 'sidecar_note', path))
+            else:
+                issues.append({'code': 'sidecar_without_conversation', 'path': path, 'describes': target})
+        if unclassified:
+            issues.append({'code': 'ai_chat_container_unclassified_members', 'count': len(unclassified),
+                           'paths': unclassified[:100], 'classification': 'container_only_until_review'})
         platforms = sorted({p.identity['platform'] for p in packages})
         container.metadata['ai_chat_platforms'] = platforms
         home = platforms[0] if len(platforms) == 1 else ('mixed' if platforms else 'unknown')
         container.metadata['home'] = 'containers/ai-chats/' + home + '/'
-        for path in sidecars:
-            if path[:-len(SIDECAR_SUFFIX)] not in container.members:
-                issues.append({'code': 'sidecar_without_source', 'path': path})
         return packages, issues
+
+    def _package(self, container, reader, path, *, fmt, platform, basis, why, title, pointer=None,
+                 representation='file', confidence='probable', stats=None, extra=None) -> Package:
+        """Build one context-only ``ai_conversation`` package for a file or a record range in it."""
+        identity = {'platform': platform or 'unknown', 'platform_basis': basis, 'title': title, 'format': fmt,
+                    'context_only': True, 'evidence_eligible': False}
+        identity.update(extra or {})
+        group = path + ('#' + pointer if pointer else '')
+        return Package(id=stable_id('pkg', container.id, 'ai_conversation', path, pointer or ''),
+                       container_id=container.id, kind='ai_conversation', group_key=group, confidence=confidence,
+                       members=[PackageMember(uri(reader, path), 'ai_chat_transcript', path, record_pointer=pointer)],
+                       representation=representation, identity=identity, stats=stats or {},
+                       evidence=[Evidence('ai_chat_signature:' + fmt, path, why, .9 if confidence == 'probable' else .6)])
+
+    def _resolve_platform(self, content_platform, path) -> tuple[str, str]:
+        """Return (platform, basis): content first, then the file-name hint, else unknown."""
+        if content_platform and content_platform != 'unknown':
+            return content_platform, 'content'
+        hint = platform_name_hint(path)
+        if hint:
+            return hint, 'filename_hint'
+        return 'unknown', 'none'
+
+    def _file(self, container, reader, path, as_json=False):
+        """Sniff one loose JSON, text or HTML file and return its packages and findings (``as_json``: no extension)."""
+        head = _head(reader, path)
+        low = path.lower()
+        if as_json or low.endswith(JSON_EXT):
+            hit = classify_json(head)
+            if not hit:
+                return [], [{'code': 'ai_chat_no_signature', 'path': path, 'head_bytes': len(head)}]
+            fmt, platform, why, shared = hit
+            if shared:
+                return self._json_export(container, reader, path, fmt, platform, why)
+            platform, basis = self._resolve_platform(platform, path)
+            extra = {'activity_log': True} if fmt == 'gemini_activity_json' else {}
+            conf = 'candidate' if fmt == 'ai_generic_json' else 'probable'
+            return [self._package(container, reader, path, fmt=fmt, platform=platform, basis=basis, why=why,
+                                  title=PurePosixPath(path).stem, representation='json', confidence=conf,
+                                  extra=extra)], []
+        if low.endswith(HTML_EXT):
+            hit = classify_html(head)
+            if hit and hit[0] == 'chatgpt_chat_html':
+                # chat.html renders every conversation of a ChatGPT export: one file, not one chat.
+                return [], [{'code': 'ai_export_html_rendering_not_split', 'path': path, 'format': hit[0],
+                             'detail': 'ChatGPT chat.html holds every conversation; its conversations.json '
+                                       'sibling is the whole-file package; conversations are parsed only in processing'}]
+            if hit:
+                return [self._package(container, reader, path, fmt=hit[0], platform=hit[1], basis='content',
+                                      why=hit[2], title=PurePosixPath(path).stem, representation='html',
+                                      extra={'activity_log': True})], []
+        hit = classify_text(head, path)
+        if not hit:
+            fmt = 'work_product' if low.endswith(TEXT_EXT) else None
+            return [], [{'code': 'ai_work_product_not_transcript' if fmt else 'ai_chat_no_signature', 'path': path,
+                         'format': fmt, 'basis': 'no chat-turn delimiters in the first 16 KiB'}]
+        fmt, platform, why, extra = hit
+        if fmt == 'ai_chat_memo_txt':
+            return self._chat_memo(container, reader, path, why)
+        platform, basis = self._resolve_platform(platform, path)
+        conf = 'candidate' if fmt in ('ai_markdown_transcript', 'ai_clipped_markdown', 'dated_export_md') else 'probable'
+        title = _title_from_text(head) or PurePosixPath(normalized_name(path)).stem
+        return [self._package(container, reader, path, fmt=fmt, platform=platform, basis=basis, why=why, title=title,
+                              representation='html' if low.endswith(HTML_EXT) else 'text', confidence=conf,
+                              extra=extra)], []
+
+
+
+    def _export_package(self, container, reader, path, *, fmt, platform, why, export_members=None):
+        """Keep the fingerprinted export as one package with only its whole source file.
+
+        ZIP directory names may identify its format. Internal conversations,
+        message counts and record pointers belong to later processing.
+        """
+        out_fmt = fmt
+        if export_members:
+            out_fmt = 'chatgpt_native_zip' if fmt == 'chatgpt_native_json' else fmt.replace('_json', '_zip')
+        identity = {'platform': platform or 'unknown', 'platform_basis': 'content',
+                    'title': normalized_name(path), 'format': out_fmt, 'context_only': True,
+                    'evidence_eligible': False, 'shared_export': True, 'packaging_scope': 'whole_files'}
+        return Package(id=stable_id('pkg', container.id, 'ai_chat_export', path), container_id=container.id,
+                       kind='ai_conversation', group_key=path, confidence='probable',
+                       members=[PackageMember(uri(reader, path), 'ai_chat_export', path)],
+                       representation='file', identity=identity, stats={},
+                       evidence=[Evidence('ai_chat_signature:' + out_fmt, path, why, .9)])
+
+    def _json_export(self, container, reader, path, fmt, platform, why):
+        """Fingerprint already matched; retain the whole JSON file without parsing records."""
+        return [self._export_package(container, reader, path, fmt=fmt, platform=platform, why=why)], []
+
+    def _zip(self, container, reader, path):
+        """Keep existing ZIP fingerprints; never parse or enumerate conversation records."""
+        issues, used = [], []
+        fmt = platform = why = None
+        members = [m for m, _, _ in reader.zip_members(path) if PurePosixPath(m).name.lower() == 'conversations.json']
+        if not members:
+            return [], [{'code': 'ai_zip_no_conversation_export', 'path': path,
+                         'detail': 'no conversations.json member; other members are not probed'}]
+        for member in members:
+            hit = classify_json(_zip_member_head(reader, path, member))
+            if not hit or not hit[3]:
+                issues.append({'code': 'ai_chat_no_signature', 'path': path, 'member': member})
+                continue
+            if fmt and hit[0] != fmt:
+                issues.append({'code': 'ai_zip_mixed_export_formats', 'path': path, 'member': member,
+                               'format': hit[0], 'package_format': fmt})
+                continue
+            fmt, platform, why, _ = hit
+            used.append(member)
+        if not used:
+            return [], issues
+        return [self._export_package(container, reader, path, fmt=fmt, platform=platform, why=why,
+                                     export_members=used)], issues
+
+    def _chat_memo(self, container, reader, path, why):
+        """Retain the detected Chat Memo file whole; do not split Title blocks into line ranges."""
+        return [self._export_package(container, reader, path, fmt='ai_chat_memo_txt',
+                                     platform=platform_name_hint(path), why=why)], []

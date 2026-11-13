@@ -96,7 +96,7 @@ def test_adopted_package_round_trip_links_matts_container_and_keeps_where_it_was
         "brain_processed_at": None,
         "brain_document_ids": [],
     }
-    assert docs.package_tags(row) == ["ai-chat", "unknown", "context"]
+    assert docs.package_tags(row) == ["ai-chat", "chatgpt", "context"]
     assert {"approved_by", "proposal_id", "candidate_container_id"} <= set(docs.PACKAGE_FIELDS)
 
 

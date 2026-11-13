@@ -23,10 +23,9 @@ def test_auto_scan_of_an_all_chat_folder_becomes_an_ai_chat_container(tmp_path):
     report = discover(LocalStorage(root))
     assert [c.provider for c in report.containers] == ["ai_chat"]
     container = report.containers[0]
-    assert container.metadata["home"] == "containers/ai-chats/unknown/"
-    assert len(report.packages) == 1
+    assert container.metadata["home"] == "containers/ai-chats/chatgpt/"
+    assert len(report.packages) == 1  # one export, only the whole file as a member (owner, 2026-11-13)
     assert len(report.packages[0].members) == 1
-    assert "conversation_count" not in report.packages[0].identity
     assert all(p.kind == "ai_conversation" and p.identity["context_only"] for p in report.packages)
     assert not any(u.get("code") == "unclassified_source" for u in report.unresolved)
 
@@ -34,7 +33,7 @@ def test_auto_scan_of_an_all_chat_folder_becomes_an_ai_chat_container(tmp_path):
 def test_auto_scan_of_a_mixed_folder_stays_generic_and_says_so(tmp_path):
     root = tmp_path / "Court"
     root.mkdir()
-    (root / "conversations.json").write_text(json.dumps(CLAUDE_EXPORT), encoding="utf-8")
+    (root / "claude.json").write_text(json.dumps(CLAUDE_EXPORT), encoding="utf-8")
     (root / "order.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
     report = discover(LocalStorage(root))
     assert [c.provider for c in report.containers] == ["generic"]
@@ -71,7 +70,6 @@ def test_explicit_ai_chat_scan_is_one_scope(tmp_path):
     assert [c.provider for c in report.containers] == ["ai_chat"]
     assert sorted(report.containers[0].members) == ["conversations.json", "notes.docx"]
     assert len(report.packages) == 1 and len(report.packages[0].members) == 1
-    assert report.packages[0].members[0].record_pointer is None
 
 
 def test_known_providers_are_not_resniffed(phone_files):

@@ -8,7 +8,7 @@
 
 ## What a package is
 - A package is a unit of dependency: files that need each other stay together and are never split.
-- A ChatGPT export ZIP is **one** package containing **only the whole ZIP file**. Studio must not open or parse it to enumerate conversations, add internal record pointers, or create conversation members. Conversation extraction belongs to the later processing step. This corrects the earlier wording "conversations are entries inside it", which was incorrectly implemented as discovery-time parsing (Matt's explicit correction, 2026-11-13; recorded by Codex · GPT-6).
+- A ChatGPT export ZIP is **one** package containing **only the whole ZIP file**. Preserve the detectors and fingerprints developed from real files: bounded signatures and archive structure still identify package/container candidates. Studio must not parse the export into conversations, add internal record pointers, or create conversation members. Conversation extraction belongs to the later processing step. This corrects the earlier wording "conversations are entries inside it", which was incorrectly implemented as discovery-time parsing (Matt's explicit correction, 2026-11-13; recorded by Codex · GPT-6).
 - Files become separate packages only when each can live apart and holds its own information without the others.
 - Example that splits: a Facebook export. System packages (browsing and other account context) are separate packages, and each message thread (one person under `messages/`) is its own package. Each thread folder stays whole with its JSON/HTML and attachment folders.
 
