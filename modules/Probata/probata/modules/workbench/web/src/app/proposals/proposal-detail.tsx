@@ -3,6 +3,7 @@
  * a move), each package's current fingerprint, and a create's saved folder listing. Writes: only Approve or Reject after
  * Matt confirms; the server checks that it is Matt (403 otherwise).
  * Byline: Claude Code · Opus 5.5 · 2026-11-12. Adoption review with file previews and ZIP-level checkboxes (owner 2026-11-12 23:25), same day.
+ * Approve sends the ticked packages and the server approves that part (owner 2026-11-13 02:17): 2026-11-13.
  */
 import { useCallback, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import {
   type StudioProposal,
   type StudioProposalApproval,
 } from "@/lib/studio-membership-client";
-import { KIND_LABELS, approvalResultText, decisionText, editText, messageCount, proposalErrorText, proposalSummary, proposerLabel, PROPOSALS_KEY, formatWhen } from "@/lib/studio-proposals";
+import { KIND_LABELS, approveLabel, approveSelection, approvalResultText, decisionText, editText, messageCount, proposalErrorText, proposalSummary, proposerLabel, PROPOSALS_KEY, formatWhen } from "@/lib/studio-proposals";
 import { ContainerCard, Fields, ReadError, StatePill } from "./proposal-parts";
 import { AdoptionReview } from "./adoption-review";
 
@@ -55,7 +56,7 @@ export function ProposalDetail({ id }: { id: string }) {
         </div>
         <h1 id="pp-detail-title">{proposalSummary(p)}</h1>
       </div>
-      <Decision proposal={p} unticked={unticked} />
+      <Decision proposal={p} unticked={p.kind === "adopt_packages" ? unticked : []} />
       <h2 className="pp-section-title">What you are approving</h2>
       <Target proposal={p} onUnticked={onUnticked} />
       <h2 className="pp-section-title">The proposal</h2>
@@ -93,6 +94,14 @@ export function ProposalDetail({ id }: { id: string }) {
                   ] as [string, ReactNode],
                 ]
               : []),
+            ...(p.approved_request
+              ? [
+                  [
+                    "Approved in part",
+                    `Kept ${arr(p.approved_request.packages).length} of ${arr(p.request.packages).length} packages; the original request is kept beside it.`,
+                  ] as [string, ReactNode],
+                ]
+              : []),
             ...(p.result
               ? [
                   ["Result", approvalResultText(p.result)] as [
@@ -120,6 +129,12 @@ export function ProposalDetail({ id }: { id: string }) {
           <summary>Exact request</summary>
           <pre>{JSON.stringify(p.request, null, 2)}</pre>
         </details>
+        {p.approved_request && (
+          <details className="pp-raw">
+            <summary>What was approved</summary>
+            <pre>{JSON.stringify(p.approved_request, null, 2)}</pre>
+          </details>
+        )}
       </section>
     </article>
   );
@@ -141,7 +156,7 @@ function Decision({ proposal, unticked }: { proposal: StudioProposal; unticked: 
       action: "approve" | "reject",
     ): Promise<StudioProposalApproval | StudioProposal> =>
       action === "approve"
-        ? proposalApi.approve(proposal.proposal_id)
+        ? proposalApi.approve(proposal.proposal_id, selection)
         : proposalApi.reject(proposal.proposal_id),
     onSuccess: (result, action) => {
       const approval =
@@ -164,14 +179,22 @@ function Decision({ proposal, unticked }: { proposal: StudioProposal; unticked: 
     },
   });
   const open = proposal.state === "pending" || proposal.state === "failed";
-  const partial = unticked.length > 0;
+  const pinned = arr(proposal.request.packages).map((pin) => str((pin as Record<string, unknown> | null)?.proposal_id));
+  const selection = approveSelection(pinned, unticked);
+  const kept = selection ? selection.packages.length : pinned.length;
+  const nothingKept = !!selection && kept === 0;
+  const label = approveLabel(kept, pinned.length);
   return (
     <section className="pp-decision" aria-label="Decision">
-      {open && partial && (
+      {open && selection && !nothingKept && (
+        <p className="pp-note" role="status">
+          You kept {kept} of {pinned.length} packages. Approving adopts only those; the proposal keeps its original request
+          beside what you approved.
+        </p>
+      )}
+      {open && nothingKept && (
         <p className="pp-warn" role="status">
-          You unticked {unticked.length} {unticked.length === 1 ? "package" : "packages"}. Approving only part of a proposal is not
-          possible yet: the approve route runs the proposal exactly as proposed. Tick everything to approve it, or reject it and
-          ask the agent for a proposal without those packages.
+          Nothing is ticked, so there is nothing to approve. Reject the proposal instead.
         </p>
       )}
       {open && !confirming && (
@@ -179,14 +202,14 @@ function Decision({ proposal, unticked }: { proposal: StudioProposal; unticked: 
           <button
             type="button"
             className="pp-approve"
-            disabled={decide.isPending || partial}
+            disabled={decide.isPending || nothingKept}
             onClick={() => {
               setOutcome(null);
               setConfirming("approve");
             }}
           >
             <Check size={20} aria-hidden="true" />
-            Approve
+            {label}
           </button>
           <button
             type="button"
@@ -206,7 +229,9 @@ function Decision({ proposal, unticked }: { proposal: StudioProposal; unticked: 
         <div className="pp-confirm" role="group" aria-label="Confirm decision">
           <p>
             {confirming === "approve"
-              ? "Approve this proposal? It runs now, exactly as described above."
+              ? selection
+                ? `Approve ${kept} of ${pinned.length} packages? Only the ticked ones are adopted, now.`
+                : "Approve this proposal? It runs now, exactly as described above."
               : "Reject this proposal? It will not run, and a rejection is final."}
           </p>
           <div className="pp-actions">
@@ -221,7 +246,7 @@ function Decision({ proposal, unticked }: { proposal: StudioProposal; unticked: 
                   ? "Approving…"
                   : "Rejecting…"
                 : confirming === "approve"
-                  ? "Yes, approve"
+                  ? `Yes, ${label.charAt(0).toLowerCase()}${label.slice(1)}`
                   : "Yes, reject"}
             </button>
             <button

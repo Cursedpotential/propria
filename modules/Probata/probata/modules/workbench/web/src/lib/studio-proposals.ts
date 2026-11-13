@@ -255,3 +255,17 @@ export function adoptionRows(packageIds: readonly string[], candidates: Readonly
   }
   return rows;
 }
+
+/** What Approve sends for an adoption Matt narrowed: the pinned packages he kept, in proposal order; undefined when he
+ * kept them all (approve as proposed). Owner, 2026-11-13 02:17: "the point in the check boxes is to be able to modify
+ * and approve". The server only narrows: it refuses a package the proposal does not pin, and an empty subset. */
+export function approveSelection(pinned: readonly string[], unticked: readonly string[]): { packages: string[] } | undefined {
+  if (!unticked.length) return undefined;
+  const dropped = new Set(unticked);
+  return { packages: pinned.filter((id) => !dropped.has(id)) };
+}
+
+/** The Approve button's words: "Approve", or "Approve 1 of 2" when Matt kept part of an adoption. */
+export function approveLabel(kept: number, total: number): string {
+  return kept < total ? `Approve ${kept} of ${total}` : "Approve";
+}

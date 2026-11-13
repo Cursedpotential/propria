@@ -3,6 +3,7 @@
 // The same viewer serves a package and a whole container (owner request 2026-11-04 20:04 EST), with views for tables,
 // email, SQLite and documents from the kit's file handlers (handlers.py, 82a2634c).
 // Exported package source with the whole-ZIP option, and `initialEntry`, for the Proposals review: Claude Code · Opus 5.5 · 2026-11-12.
+// No "Open raw file" for a record inside a file (conversations.json#json:/[3]); raw serves whole files only: 2026-11-13.
 import { memo, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -334,7 +335,7 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
     <section className="pv-preview" aria-label="Preview">
       <header className="pv-preview-head">
         <div className="pv-preview-title"><strong title={file.path}>{name}</strong><small>{meta}</small></div>
-        <a className="pw-button" href={source.rawUrl(file.member, file.entry)} target="_blank" rel="noopener noreferrer">Open raw file</a>
+        {!file.entry.includes("#json:/") && <a className="pw-button" href={source.rawUrl(file.member, file.entry)} target="_blank" rel="noopener noreferrer">Open raw file</a>}
         {windowCapable && <div className="pv-pager" aria-label="Preview window">
           <button type="button" className="pw-button" aria-pressed={windowView === "head"} onClick={() => setWindowView("head")}>Head</button>
           <button type="button" className="pw-button" aria-pressed={windowView === "tail"} disabled={!!file.entry} title={file.entry ? "Tail requires sequential decompression for this archive entry" : "Read the final 100,000 bytes"} onClick={() => setWindowView("tail")}>Tail</button>

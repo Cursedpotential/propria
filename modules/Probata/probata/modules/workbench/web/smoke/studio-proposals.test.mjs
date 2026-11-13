@@ -304,3 +304,14 @@ test("an adoption's packages from one ZIP share one ZIP row; a loose package sta
   assert.deepEqual([...rows[1].packageIds], [ids[2]]);
   assert.equal(p.adoptionRows(["pkg_unread"], new Map())[0].kind, "package");
 });
+
+test("Approve sends only the ticked packages, says how many, and nothing when all are kept (owner 2026-11-13 02:17)", () => {
+  const pinned = ["pkg_a", "pkg_b", "pkg_c"];
+  assert.equal(p.approveSelection(pinned, []), undefined);
+  assert.deepEqual([...p.approveSelection(pinned, ["pkg_b"]).packages], ["pkg_a", "pkg_c"]);
+  assert.deepEqual([...p.approveSelection(pinned, pinned).packages], []);
+  assert.equal(p.approveLabel(3, 3), "Approve");
+  assert.equal(p.approveLabel(1, 2), "Approve 1 of 2");
+  const detail = readFileSync(new URL("../src/app/proposals/proposal-detail.tsx", import.meta.url), "utf8");
+  assert.match(detail, /proposalApi\.approve\(proposal\.proposal_id, selection\)/);
+});

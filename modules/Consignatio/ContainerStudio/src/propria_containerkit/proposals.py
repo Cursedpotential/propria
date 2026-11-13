@@ -1,6 +1,7 @@
 """Proposals: what an agent asks to create or adopt, held until Matt approves or rejects it.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-11_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-11; narrowing approve (``narrow_request``, ``approved_request`` on the
+> row; owner 2026-11-13 02:17: "the point in the check boxes is to be able to modify and approve"): 2026-11-13_
 
 Owner, 2026-11-11 23:31: agents may PROPOSE creating a container or adopting a package through a route; nothing takes
 effect until Matt approves it, after reviewing the containers, packages and contents. His own create or adopt in the
@@ -21,6 +22,55 @@ from .workspace import digest_id, utcnow
 KINDS = ("create_container", "adopt_packages", "edit_membership", "reassign_package")
 STATES = ("pending", "approved", "rejected", "failed")
 TABLE = "cs_proposal"
+
+
+def narrow_request(kind: str, request: dict, selection: dict | None) -> dict | None:
+    """Narrow a proposal's stored request to what Matt kept; never widen it.
+
+    Inputs: the proposal ``kind``, its stored ``request`` and Matt's ``selection`` from the approve body:
+    ``packages`` (the pinned package IDs to keep; None keeps all) and ``member_decisions`` (exclude only, each naming
+    an association or entry the stored request includes). Output: the narrowed request, or None when the selection
+    changes nothing (approve as proposed). The kept packages keep their pinned fingerprints, so the adoption's own
+    drift checks still apply; a changed request gets its own request key so it never collides with the original's.
+    Raises MembershipError 422 for anything the stored request does not contain, for an include, for a narrowing of
+    a kind other than ``adopt_packages``, and for an empty subset (reject the proposal instead). Pure.
+    """
+    selection = selection or {}
+    keep = selection.get("packages")
+    decisions = list(selection.get("member_decisions") or [])
+    if keep is None and not decisions:
+        return None
+    if kind != "adopt_packages":
+        raise MembershipError("invalid_narrowing", "Only a package adoption can be approved in part", 422)
+    pins = list(request.get("packages") or [])
+    narrowed = dict(request)
+    if keep is not None:
+        pinned = {pin.get("proposal_id") for pin in pins}
+        unknown = sorted(set(keep) - pinned)
+        if unknown:
+            raise MembershipError("not_in_proposal", f"Not part of this proposal: {', '.join(unknown)}", 422,
+                                  packages=unknown)
+        if not keep:
+            raise MembershipError("nothing_to_approve", "No package is left to approve; reject the proposal instead",
+                                  422)
+        narrowed["packages"] = [pin for pin in pins if pin.get("proposal_id") in set(keep)]
+    if decisions:
+        current = [dict(d) for d in request.get("member_decisions") or []]
+        for decision in decisions:
+            if decision.get("decision") != "exclude":
+                raise MembershipError("invalid_narrowing", "An approval can only exclude, never include", 422)
+            ref = ("association_id", decision.get("association_id")) if decision.get("association_id") \
+                else ("entry_id", decision.get("entry_id"))
+            match = [d for d in current if ref[1] and d.get(ref[0]) == ref[1] and d.get("decision") == "include"]
+            if not match:
+                raise MembershipError("not_in_proposal", f"The proposal does not include {ref[0]} {ref[1]}", 422)
+            for d in match:
+                d["decision"] = "exclude"
+        narrowed["member_decisions"] = current
+    if narrowed == request:
+        return None
+    narrowed["request_key"] = f"{request.get('request_key')}~{fingerprint(narrowed)[:16]}"
+    return narrowed
 
 
 class ProposalStore:
@@ -75,7 +125,7 @@ class ProposalStore:
         if not row:
             return None
         row = self.ws._strip(row)
-        return row | {"request": json.loads(row.get("request_json") or "{}")}
+        return row | _decoded(row)
 
     def list(self, *, state: str | None = None, after: str = "", limit: int = 100) -> dict:
         """A page of proposals ordered by ID, optionally of one state. Read-only."""
@@ -96,10 +146,7 @@ class ProposalStore:
             )
             or []
         )
-        items = [
-            self.ws._strip(r) | {"request": json.loads(r.get("request_json") or "{}")}
-            for r in rows[:limit]
-        ]
+        items = [self.ws._strip(r) | _decoded(r) for r in rows[:limit]]
         return {
             "proposals": items,
             "next_cursor": items[-1]["proposal_id"] if len(rows) > limit else None,
@@ -113,11 +160,14 @@ class ProposalStore:
         decided_by: str,
         result: dict | None = None,
         error: dict | None = None,
+        approved_request: dict | None = None,
     ) -> dict:
         """Record Matt's decision on a proposal: approved (with the result), rejected, or failed (with the error).
 
         Only a pending or failed proposal can be decided; an approved or rejected one is final (409). Effects: the
         ``cs_proposal`` row only. ``approved_by`` is 'matt' for an approval, as the platform store requires.
+        ``approved_request`` is what Matt approved when he narrowed the proposal; the original stays in
+        ``request_json``, so the row shows both.
         """
         row = self.get(proposal_id)
         if row is None:
@@ -132,8 +182,18 @@ class ProposalStore:
             "result": result,
             "error": error,
         }
-        stored = {k: v for k, v in row.items() if k != "request"} | update
+        if approved_request is not None:
+            update["approved_request_json"] = json.dumps(approved_request, sort_keys=True, ensure_ascii=False)
+        stored = {k: v for k, v in row.items() if k not in ("request", "approved_request")} | update
         self.ws._query(
             "UPSERT $r CONTENT $doc;", {"r": self.ws._rid(TABLE, proposal_id), "doc": stored}
         )
-        return stored
+        return stored | _decoded(stored)
+
+
+def _decoded(row: dict) -> dict:
+    """The stored request, and what Matt approved when he narrowed it, as objects."""
+    out = {"request": json.loads(row.get("request_json") or "{}")}
+    if row.get("approved_request_json"):
+        out["approved_request"] = json.loads(row["approved_request_json"])
+    return out

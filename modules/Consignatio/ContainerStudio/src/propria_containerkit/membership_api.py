@@ -1,7 +1,8 @@
 """Expose revisioned assembly through the existing Studio app without invoking placement.
 
 > _Byline: SurrealFS view on commit and POST /api/containers/{id}/surrealfs: Claude Code · Opus 5.5 · 2026-11-11;
-> proposals and Matt's approval (owner, 23:31): Claude Code · Opus 5.5 · 2026-11-11_
+> proposals and Matt's approval (owner, 23:31): Claude Code · Opus 5.5 · 2026-11-11;
+> approving part of an adoption (``ApproveSelection``; owner 2026-11-13 02:17): Claude Code · Opus 5.5 · 2026-11-13_
 
 Nothing takes effect until Matt approves it (owner, 2026-11-11 23:31). ``POST /api/containers`` and the adopt, edit
 and reassign routes are Matt's own propose-and-approve in one step and require his identity. Anyone else (an agent)
@@ -140,6 +141,14 @@ class ReassignPackage(Command):
     expected_target_revision: StrictInt = Field(ge=1)
     expected_package_revision: StrictInt = Field(ge=1)
     reason: str = ""
+
+
+class ApproveSelection(BaseModel):
+    """What Matt keeps of an adoption when he approves it: a subset of its pinned packages, and excludes on files it
+    includes. Never widens the proposal; omit it (or send ``{}``) to approve the proposal as proposed."""
+    model_config = ConfigDict(extra="forbid")
+    packages: list[str] | None = None
+    member_decisions: list[Decision] = Field(default_factory=list)
 
 
 def membership_router(available, config, roots, home_writer=None, volumes=None) -> APIRouter:
@@ -428,14 +437,19 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         return found
 
     @router.post("/proposals/{proposal_id}/approve", tags=["proposals"])
-    def approve_proposal(proposal_id: str, request: Request):
+    def approve_proposal(proposal_id: str, request: Request, body: ApproveSelection | None = None):
         """Matt approves a proposal: its command runs exactly as his direct route would, and the decision is recorded.
 
         Requires Matt's identity (403 otherwise). Output: the command's own result (the created container or the
         committed membership revision) plus ``proposal``. A failed command leaves the proposal ``failed`` with the
         error, and Matt can approve it again after fixing the cause; an approved or rejected proposal is final (409).
+
+        Optional body (``ApproveSelection``): approve an adoption in part, keeping a subset of its pinned packages and
+        excluding files it includes. It only narrows: a package or file the proposal does not name, an include, or an
+        empty subset is a 422 (reject instead). The narrowed request runs, with the kept packages' fingerprint checks,
+        and is stored on the proposal as ``approved_request`` beside the original ``request``. No body: unchanged.
         """
-        from .proposals import ProposalStore
+        from .proposals import ProposalStore, narrow_request
         subject = owner(request)
         store = ProposalStore(available())
         found = store.get(proposal_id)
@@ -444,13 +458,19 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         if found["state"] not in ("pending", "failed"):
             return JSONResponse({"error": {"code": "proposal_decided",
                                            "message": f"This proposal is already {found['state']}"}}, status_code=409)
-        outcome = run_command(found["kind"], found["target"], found["request"], subject, proposal_id)
+        try:
+            narrowed = narrow_request(found["kind"], found["request"],
+                                      body.model_dump(exclude_none=True) if body else None)
+        except MembershipError as exc:
+            return JSONResponse({"error": exc.error}, status_code=exc.status)
+        command = narrowed or found["request"]
+        outcome = run_command(found["kind"], found["target"], command, subject, proposal_id)
         if isinstance(outcome, JSONResponse):
-            decided = store.decide(proposal_id, state="failed", decided_by=subject,
+            decided = store.decide(proposal_id, state="failed", decided_by=subject, approved_request=narrowed,
                                    error=json.loads(bytes(outcome.body).decode("utf-8")))
             return JSONResponse(json.loads(bytes(outcome.body).decode("utf-8")) | {"proposal": decided},
                                 status_code=outcome.status_code)
-        decided = store.decide(proposal_id, state="approved", decided_by=subject,
+        decided = store.decide(proposal_id, state="approved", decided_by=subject, approved_request=narrowed,
                                result={k: outcome.get(k) for k in ("container_id", "membership_revision",
                                                                    "membership_revision_id", "receipt_id")})
         return outcome | {"proposal": decided}

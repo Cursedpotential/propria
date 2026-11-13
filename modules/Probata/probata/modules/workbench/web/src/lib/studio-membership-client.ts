@@ -335,6 +335,8 @@ export interface StudioProposal {
   approved_by?: string | null;
   result?: Record<string, unknown> | null;
   error?: Record<string, unknown> | null;
+  /** What Matt approved when he approved it in part; `request` stays the original. */
+  approved_request?: Record<string, unknown>;
 }
 export interface StudioProposalPage { proposals: StudioProposal[]; next_cursor: string | null }
 /** Approve's answer: the command's own result (the created container or the committed revision) plus the decided proposal. */
@@ -406,8 +408,9 @@ export const proposalApi = {
   },
   /** One proposal with the command it would run. */
   get: (id: string, signal?: AbortSignal) => request<StudioProposal>(`/proposals/${pathId(id)}`, undefined, signal),
-  /** Matt approves: the command runs as his direct route would. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts). */
-  approve: (id: string) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, {}),
+  /** Matt approves: the command runs as his direct route would. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts).
+   * `selection` approves an adoption in part (the pinned packages he kept); the server only narrows, never widens. */
+  approve: (id: string, selection?: { packages?: string[] }) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, selection ?? {}),
   /** Matt rejects: nothing the proposal named is written. */
   reject: (id: string) => request<StudioProposal>(`/proposals/${pathId(id)}/reject`, {}),
   /** A detector's suggested package with up to `memberLimit` members. */
