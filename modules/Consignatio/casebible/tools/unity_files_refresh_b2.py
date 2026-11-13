@@ -17,6 +17,8 @@ Columns follow the 2026-11-10 load: file_id = sha256("b2:salem-data/<key>"), cur
   original_location kept from the previous table for unchanged keys; for keys moved by the vault move (2026-11-11,
   propria-vault/ -> vault/propria-vault/, propria-containers/ -> vault/propria-containers/) and the archive move
   (2026-11-12, consignatio/ -> archive/) it is carried over from the old key, so lineage survives the renames.
+  A key new to the table whose sha1+size uniquely matches a B2 key that vanished since the last refresh takes
+  that key's original_location (moves that are not prefix renames, e.g. Google Takeout zips, 2026-11-13).
 Run: on ovh-files as ubuntu:
   ARROW_DEFAULT_MEMORY_POOL=system uvx --with deltalake==0.22.3 --with pyarrow==18.1.0 --with duckdb==1.1.3 \
       python unity_files_refresh_b2.py [--dry-run]
@@ -222,8 +224,24 @@ def main():
              coalesce(nullif(o1.original_location, ''), nullif(o2.original_location, ''), 'b2:{BUCKET}/' || l."key")
                original_location,
              false read_only, l.modtime, '{now}' last_seen, CAST(NULL AS VARCHAR) sha256, CAST(NULL AS VARCHAR) quickxor,
-             o1."key" IS NULL AND nullif(o2.original_location, '') IS NOT NULL carried
+             o1."key" IS NULL AND nullif(o2.original_location, '') IS NOT NULL carried,
+             o1."key" IS NULL AND nullif(o2.original_location, '') IS NULL is_new
       FROM live2 l LEFT JOIN o o1 ON o1."key" = l."key" LEFT JOIN o o2 ON o2."key" = l.old_key""")
+    # Moves that are not a prefix rename (Google Takeout zips going to vault/google-takeout/<export id>/, 2026-11-13):
+    # a key new to the table takes the original_location of a B2 key that vanished since the last refresh when both
+    # have the same sha1 and size and that pair is unique on both sides. Ambiguous pairs keep their own location.
+    con.execute("""CREATE TABLE gone AS
+      SELECT sha1, size, any_value(original_location) original_location FROM old
+      WHERE provider = 'b2' AND sha1 IS NOT NULL AND "key" NOT IN (SELECT "key" FROM live2)
+      GROUP BY sha1, size HAVING count(*) = 1""")
+    con.execute("""CREATE TABLE fresh AS
+      SELECT sha1, size FROM b2 WHERE is_new AND sha1 IS NOT NULL GROUP BY sha1, size HAVING count(*) = 1""")
+    con.execute("ALTER TABLE b2 ADD COLUMN carried_by_content BOOLEAN DEFAULT false")
+    con.execute("""UPDATE b2 SET original_location = g.original_location, carried_by_content = true
+      FROM gone g, fresh f
+      WHERE b2.is_new AND b2.sha1 = g.sha1 AND b2.size = g.size AND f.sha1 = b2.sha1 AND f.size = b2.size""")
+    by_content = con.execute("SELECT count(*) FROM b2 WHERE carried_by_content").fetchone()[0]
+    print(f"original_location carried by sha1+size for moved keys: {by_content}", flush=True)
     n, sha1s, carried = con.execute(
         "SELECT count(*), count(sha1), count(*) FILTER (WHERE carried) FROM b2"
     ).fetchone()
