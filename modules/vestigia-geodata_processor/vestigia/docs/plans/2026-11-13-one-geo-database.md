@@ -47,6 +47,33 @@ Both databases are on `surreal-analysis` (SurrealDB 4.0.1, ovh-files, `100.91.19
 - **Getting the export files onto the server** (for path JSON and for the direct load): a transfer, so count, size, source and destination are stated and signed off first.
 - **Retiring `geo`**: export to B2, verify, remove. Waits for the owner.
 
+## Design review (SurrealDB graph adviser, 2026-11-13 03:43 EST; advice, not yet owner-approved)
+
+Owner, 03:32: "Do we have to reconsider the database design? Don't go by my rules ... consult the best practices ... the surreal specialist agent ... the documentation and examples." The adviser read the graph schema, the functions, the loader and three SurrealDB doc pages (record ids, SELECT, USE). It ran no live query; its doc quotes came through a summarising model. Claude has not re-verified its claims except where noted.
+
+**Verdict: keep the graph and its record-id spine; change five parts.**
+
+| Part | Verdict | Why |
+|---|---|---|
+| Record ids led by the export's sha256 | Keep | The sha never changes; who a stream belongs to can be corrected without rewriting ids; id ranges are the reliably fast read |
+| One fixed person (`$subject`), `fn::export_sha()`, `SELECT ... FROM ONLY export LIMIT 1` | Remove | Each assumes one export; the last idiom was missing from this plan's counts (`004:35`, `005:25`, `009:39`) |
+| Visits as person -> location edges on a shared 4-decimal spot | Keep, with fixes | Records with no coordinate, and bare points, cannot be edges and go in plain tables; per-spot counts (`labels.visits`, `listed_as.visits`, `grouped_as`, `trips_to`) mix people once a second person loads; "same place" must be decided by distance, never by key equality |
+| Four trip tables, one per mode | Merge into one `trip` with a `mode` field | Every read joins four tables and every field is defined four times; the closed `movement` type would reject a mode her file does not contain (IN_BUS, FLYING) when Matt's file has it; `semantic` has the same risk |
+| Points in their own table | Keep; make the track optional, add accuracy and the verbatim row | A source with only bare points (Snapchat) could not load today |
+| Track ids | Re-key on the first point's time | They are keyed on Google's two-hour block start, so a window read by id misses tracks at the edges |
+
+**Model for more people, exports, devices and formats:** `export` is one source file, carrying its `format`, its `person` and, only when the source names one, a `device`. Every record keeps id `[export, time, ...]`, its verbatim `raw` and a separate `derived{}`. What differs between sources is which record kinds they have and what is inside `raw`.
+
+**How reads are scoped:** one resolver, `fn::scope({export | person | format, from, to})`, returns the exports and the window; an unknown export returns nothing. Reads run one id range per export and merge. The flat list pages by a cursor `(time, table, id)`, reading a page plus one row from each table, instead of sorting everything and slicing.
+
+**One database:** yes. Co-presence and "near this address across everyone" need all sources together, and no single statement reads across databases. Name `analysis/geo`, source and person as data on `export`. There is no rename, so `geo2` becomes `geo` by one export and import when the old `geo` is retired.
+
+**Order:** (1) add `fn::scope` and move every read to it, old wrappers kept; check identical JSON for her export and empty for a made-up sha. (2) Scope the builders (they delete and rebuild whole tables today). (3) Fix track ids. (4) Create `trip`, copy the 6,375 edges, switch reads. (5) Loosen the schema for other sources. (6) Direct loader; load Matt's export; run a co-presence check on a known day. (7) Remove what nothing calls.
+
+**Fragile at four times the size (from reading the code, not measured):** `fn::query` loads the whole window into memory before filtering (`005:35-55`); five sub-reads per track (`004:91-95`); a scan of `place` and `visited` per row in `fn::trip_memories` (`022`); `fn::trips`, `fn::trip_legs`, `fn::monthly` take no scope at all; the API's 50,000-row cap has no cursor. Possible bug: `fn::build_track_points` builds the previous point's id with three elements where the id has four (`003:151`), which would leave `gap_prev_s` and `step_m` empty on every point. That matches the gap recorded in the reports design ("`derived.step_m` on `track_point` is empty on all 39,974 fixes").
+
+**Choices that are the adviser's or Claude's, for the owner to accept or change:** person kept out of ids; a device record only when the source names one; one `trip` table; tracks re-keyed on first point; optional track on points; the paging cursor; the name `geo`; the step order.
+
 ## Steps
 
 ### A. Make `geo2` hold more than one export (before anything else)
