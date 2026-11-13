@@ -108,6 +108,16 @@ def record_entry(entry: str) -> tuple[str, str] | None:
     return name, pointer
 
 
+def record_path(member: str, entry: str) -> str:
+    """Display path of an entry; a record range reads ``<zip>/conversations.json record [3]`` so trees don't split it."""
+    record = record_entry(entry)
+    if not record:
+        return f"{member}/{entry}"
+    name, pointer = record
+    label = pointer.split(":", 1)[1].strip("/").replace("/", " > ")
+    return f"{member}/{name} record {label}"
+
+
 def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str], *, list_archives: bool = False) -> dict:
     """List a package's or container's files as they sit, archive entries included, with kind and size.
 
@@ -137,7 +147,7 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
             entry = pointer[len("zip:/"):]
             if (member, entry) not in seen:
                 seen.add((member, entry))
-                entries.append({"path": f"{member}/{entry}", "member": member, "entry": entry,
+                entries.append({"path": record_path(member, entry), "member": member, "entry": entry,
                                 "kind": "text" if record_entry(entry) else kind_of(entry),
                                 "size": meta.get("size"), "version": None})
             if not (list_archives and record_entry(entry)):

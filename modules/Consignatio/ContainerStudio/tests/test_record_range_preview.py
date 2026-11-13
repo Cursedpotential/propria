@@ -29,7 +29,8 @@ def export(tmp_path):
 def test_tree_lists_the_record_and_on_request_the_whole_zip(export):
     unit, roots = export
     own = unit_tree(unit, roots, {})["entries"]
-    assert [(e["entry"], e["kind"]) for e in own] == [("conversations.json#json:/[1]", "text")]
+    assert [(e["entry"], e["kind"], e["path"]) for e in own] == [
+        ("conversations.json#json:/[1]", "text", "chats/export.zip/conversations.json record [1]")]
     whole = unit_tree(unit, roots, {}, list_archives=True)["entries"]
     entries = {e["entry"]: e["kind"] for e in whole}
     assert entries == {"": "archive", "chat.html": "html", "conversations.json": "text",
