@@ -74,7 +74,7 @@ async def _invoke(command: dict, stage: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(None, connect=20, pool=20)) as client:
             response = await client.post(
-                base.rstrip("/") + f"/api/studio/api/placement/plans/{plan}/activities/{stage}",
+                base.rstrip("/") + f"/v1/studio/placement/plans/{plan}/activities/{stage}",
                 json=body,
             )
         if response.status_code != 200:

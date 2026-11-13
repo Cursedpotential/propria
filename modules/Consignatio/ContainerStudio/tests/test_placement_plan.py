@@ -56,6 +56,25 @@ def test_shared_object_copies_once_and_preserves_identity_and_exclusions():
     assert bundle == before
 
 
+def test_index_resolution_preserves_legacy_occurrence_and_searches_outside_old_prefixes():
+    bundle = fixture_bundle()
+    for association in bundle["included_associations"]:
+        association["source"].update(observation_id="observed", provider_version=None,
+                                     source_locator="file:///retired-mount/source.json")
+    rehash(bundle)
+    before = copy.deepcopy(bundle)
+    indexed = {"bucket": "salem-data", "key": "another-corpus/source.json",
+               "object_version_id": "indexed-version", "size": 5, "catalog_version": 5}
+    plan = build_plan(bundle, "fixture", volume(), [], {"observed": indexed})
+    assert plan["counts"]["objects"] == 1
+    member = plan["members"][0]
+    assert member["key"] == indexed["key"]
+    assert member["b2_version"] == "indexed-version"
+    assert member["source_refs"][0]["source_locator"] == "file:///retired-mount/source.json"
+    assert member["indexed_source"] == indexed
+    assert bundle == before
+
+
 @pytest.mark.parametrize("directory", ["", "/absolute", "../escape", "safe/../escape", "safe//empty",
                                        "safe/%2e%2e/escape", "safe\\escape", "C:/escape", ".propria/test",
                                        "safe/.propria/secret", "safe/%2epropria/secret"])

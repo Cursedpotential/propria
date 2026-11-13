@@ -36,6 +36,11 @@ def register_studio(app: FastAPI) -> None:
     from server.studio.documents import register_documents
 
     register_documents(app, studio)
+    # Worker callbacks use the established private /v1 surface, not the
+    # browser-authenticated mount. Only an already reserved plan can execute.
+    from server.studio.placement import register_internal_placement
+
+    register_internal_placement(app, studio)
     app.mount("/api/studio", studio.app, name="container-studio")
     register_live_routes(app, hub)
     chain_lifespan(app, studio, hub)

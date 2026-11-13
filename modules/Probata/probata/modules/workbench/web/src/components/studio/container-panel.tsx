@@ -6,6 +6,7 @@ import { StudioFindingList } from "./findings";
 import { StudioMemberTree } from "./member-tree";
 import { PackageTriageTable } from "./package-triage";
 import { StudioContainerFiles } from "./package-view";
+import { StudioConsolidation } from "./consolidation";
 import { containerLabel, evidenceText, isStrongMatch, providerName, shortId } from "./studio-adapter";
 
 /** One container as a scan proposed it (the kit's `ContainerCard`): provider, confidence, evidence rule, member tree, packages with
@@ -55,6 +56,7 @@ export function StudioContainerPanel({ id, full = false, onOpen, packageViewHref
         <dt>Packages</dt><dd>{packages.length}</dd>
         <dt>Findings</dt><dd>{findings.length}</dd>
       </dl>
+      {container.record_kind === "working" && <StudioConsolidation containerId={container.unit_id} />}
       {showFiles
         ? <StudioContainerFiles containerId={container.unit_id} expected={container.member_count} />
         : <button type="button" className="pw-button studio-view-files" onClick={() => setShowFiles(true)}><FolderOpen size={14} /> View files</button>}

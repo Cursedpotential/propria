@@ -21,6 +21,17 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 WORKFLOW = "ContainerPlacementWorkflow"
 
 
+def register_internal_placement(app, studio):
+    """Expose reserved-plan callbacks on the existing private worker API boundary."""
+    @app.post("/v1/studio/placement/plans/{plan_id}/activities/{stage}")
+    async def activity(plan_id: str, stage: Literal["prepare", "copy", "verify", "publish"],
+                       body: PlacementActivityRequest):
+        service = getattr(studio.app.state, "placement_service", None)
+        if service is None:
+            raise HTTPException(503, "Container placement is unavailable")
+        return await service.activity(plan_id, stage, body)
+
+
 class PlacementPlanRequest(BaseModel):
     """Name saved membership and a destination directory without supplying source coordinates."""
 
@@ -122,6 +133,38 @@ class PlacementService:
         except HTTPException as exc:
             plan["workflow"] = {"workflow_id": plan_id, "state": "unavailable", "error": exc.detail}
         return plan
+
+    async def plan(self, container_id: str, request: dict, actor: str) -> dict:
+        """Resolve saved members through Unity's corpus index and verify pinned B2 objects.
+
+        Writes only the reviewed placement plan; membership and source bytes stay unchanged.
+        Mount paths supply search hints, never the chosen physical object location.
+        """
+        store = self.store()
+        bundle = await asyncio.to_thread(store.membership.bundle, container_id, request["membership_revision"])
+        resolved = await self.resolve_sources(bundle)
+        async with self.object_store() as objects:
+            for row in resolved.values():
+                pin = await objects.head_optional(row["key"], row["object_version_id"])
+                current = await objects.head_optional(row["key"])
+                if not pin or not current or pin["size"] != row["size"] or current["version"] != row["object_version_id"]:
+                    raise HTTPException(409, "Source index is stale for a selected object; refresh and review")
+        volume = await self.volume()
+        return await asyncio.to_thread(store.plan, container_id, request, volume, actor=actor,
+                                       resolved_sources=resolved)
+
+    async def resolve_sources(self, bundle: dict) -> dict:
+        """Read Unity locations for the bundle's observations without changing their saved identities."""
+        from server.studio.source_index import UnitySourceIndex
+
+        sources = []
+        for item in bundle["included_associations"]:
+            source = dict(item["source"])
+            occurrence = await asyncio.to_thread(self.workspace._read, "cs_occurrence", source["observation_id"])
+            payload = (occurrence or {}).get("payload") or {}
+            source["catalog_path"] = (occurrence or {}).get("path") or payload.get("path") or ""
+            sources.append(source)
+        return await asyncio.to_thread(UnitySourceIndex(self.env).resolve, sources)
 
     async def start(self, plan_id: str, digest: str, actor: str) -> dict:
         """Reserve exact destinations and start or reopen the plan's Go workflow.
@@ -468,10 +511,11 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
 
         async def save():
             """Resolve live destination metadata and persist the server-built membership plan."""
-            destination = await service.volume()
-            return await asyncio.to_thread(
-                service.store().plan, container_id, body.model_dump(), destination, actor=subject
-            )
+            command = body.model_dump()
+            # The created container owns its home; callers cannot place it in another container's folder.
+            if command["container_directory"] != container_id:
+                raise HTTPException(422, "Consolidate into this container's own vault home")
+            return await service.plan(container_id, command, subject)
 
         return await invoke(save())
 

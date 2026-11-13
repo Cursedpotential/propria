@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import re
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from .membership import MembershipError, MembershipStore, fingerprint, relative_path, serialized
 from .workspace import digest_id, utcnow
@@ -23,7 +23,8 @@ HOME_PREFIX = "vault/propria-containers/"
 SOURCE_PREFIXES = ("archive/", "consignatio/")
 
 
-def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> dict:
+def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
+               resolved_sources: dict | None = None) -> dict:
     """Resolve accepted associations into explicit pinned objects and safe destinations.
 
     Inputs: server-read bundle/volume/exclusions and reviewed relative directory.
@@ -45,7 +46,11 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> 
     for association in bundle["included_associations"]:
         if association.get("decision") != "include":
             raise MembershipError("invalid_membership", "Execution manifest contains an exclusion", 409)
-        source = association["source"]
+        original_source = association["source"]
+        indexed = (resolved_sources or {}).get(original_source.get("observation_id"))
+        source = (original_source | {"source_locator": f"b2://{indexed['bucket']}/{quote(indexed['key'], safe='/')}",
+                                     "provider_version": indexed["object_version_id"], "size": indexed["size"]}
+                  if indexed else original_source)
         parsed = urlsplit(source.get("source_locator") or "")
         pin = source.get("provider_version")
         size = source.get("size")
@@ -53,8 +58,8 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> 
                 or not isinstance(pin, str) or not pin or pin == "null" or type(size) is not int or size < 0):
             raise MembershipError("source_unpinned", "Refresh source metadata: exact B2 version and size required",
                                   409, association_id=association["association_id"])
-        key = parsed.path.lstrip("/")
-        if not key or not key.startswith(SOURCE_PREFIXES):
+        key = indexed["key"] if indexed else parsed.path.lstrip("/")
+        if not key or (not indexed and not key.startswith(SOURCE_PREFIXES)):
             raise MembershipError("source_outside_vault", "Source is outside the configured Case Vault", 422)
         path = relative_path(association.get("container_relative_path"))
         if not path or ".propria" in unquote(path).split("/"):
@@ -70,7 +75,9 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list) -> 
             raise MembershipError("source_size_conflict", "Shared source version has conflicting sizes")
         member = objects.setdefault(physical, {"bucket": BUCKET, "key": key, "b2_version": pin,
             "size": size, "path": path, "destination": destination, "source_refs": [], "association_ids": []})
-        member["source_refs"].append(source)
+        member["source_refs"].append(original_source)
+        if indexed:
+            member["indexed_source"] = indexed
         member["association_ids"].append(association["association_id"])
         destinations[destination] = physical
     if not objects:
@@ -96,7 +103,8 @@ class PlacementStore:
         self.membership = MembershipStore(workspace)
 
     @serialized
-    def plan(self, container_id: str, request: dict, volume: dict, *, actor: str) -> dict:
+    def plan(self, container_id: str, request: dict, volume: dict, *, actor: str,
+             resolved_sources: dict | None = None) -> dict:
         """Save a reviewed exact-revision plan; does not reserve destinations or copy bytes.
 
         Inputs: request key/revision/directory and trusted actor. Output: durable plan.
@@ -117,7 +125,7 @@ class PlacementStore:
         bundle = self.membership.bundle(container_id, revision)
         _, entries, _ = self.membership.snapshot(container_id, revision)
         plan = build_plan(bundle, request["container_directory"], volume,
-                          [row for row in entries if row["decision"] == "exclude"])
+                          [row for row in entries if row["decision"] == "exclude"], resolved_sources)
         # Only verified catalog publications may supply an existing destination.
         # This allows a later revision to add members without recopying unchanged ones.
         previous = {}

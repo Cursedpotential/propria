@@ -173,6 +173,10 @@ async def browse_files(request: Request, relative: str = "") -> Response:
     allowed = {"Allow": "OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, COPY, DELETE", "DAV": "1", "Cache-Control": "no-store"}
     if request.method == "OPTIONS":
         return Response(status_code=200, headers=allowed)
+    if relative.strip("/") == "containers" or relative.strip("/").startswith("containers/"):
+        from server.studio.filesystem import container_dav
+
+        return await container_dav(request, relative)
     path = file_path(relative)
     try:
         async with open_filesystem() as fs:
@@ -197,6 +201,12 @@ async def browse_files(request: Request, relative: str = "") -> Response:
                 ))
                 lengths = {str(row["id"]): int(row["octets"]) for row in results[-1]}
                 root = ET.Element(DAV + "multistatus")
+                if path == "/home" and depth == "1" and hasattr(request.app.state, "container_studio"):
+                    from types import SimpleNamespace
+
+                    virtual = SimpleNamespace(filename="containers", is_folder=True, content_type="",
+                                              updated_at=None, created_at=None)
+                    root.append(properties(virtual, href=PREFIX + "/containers/", byte_length=0))
                 for child in entries:
                     suffix = child.path.removeprefix("/home")
                     href = PREFIX + quote(suffix, safe="/") + ("/" if child.is_folder else "")

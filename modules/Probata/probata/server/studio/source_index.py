@@ -1,0 +1,94 @@
+"""Resolve adopted source occurrences through Unity's B2 file index, without crawling mounts.
+
+Inputs: saved membership source refs and Unity metadata. Outputs: exact indexed
+object versions for a reviewed placement plan. Reads only; never edits membership.
+Codex · GPT-6 · 2026-11-13.
+"""
+from __future__ import annotations
+
+from urllib.parse import unquote, urlsplit
+
+import httpx
+from fastapi import HTTPException
+
+
+class UnitySourceIndex:
+    """Read the registered Delta file index across the entire B2 bucket."""
+
+    def __init__(self, env: dict[str, str]):
+        self.env = env
+
+    def resolve(self, sources: list[dict]) -> dict[str, dict]:
+        """Resolve exact IDs/locations or unique legacy path suffixes, retaining the match basis.
+
+        Uses the catalog's pinned version, never a fabricated version or a live-listing
+        replacement. Ambiguous or stale catalog matches stop planning for review.
+        """
+        import duckdb
+        from deltalake import DeltaTable
+        from casebible_index.object_store import configured_credentials
+
+        base = self.env.get("PROPRIA_PLACEMENT_UNITY_URL", "").rstrip("/")
+        if not base:
+            raise HTTPException(503, "Unity file index is not configured")
+        with httpx.Client(timeout=20) as client:
+            response = client.get(base + "/api/2.1/unity-catalog/tables/casevault.index.files")
+            response.raise_for_status()
+            location = response.json()["storage_location"]
+        credentials = configured_credentials("b2")
+        table = DeltaTable(location, storage_options={
+            "AWS_ACCESS_KEY_ID": credentials.access_key_id,
+            "AWS_SECRET_ACCESS_KEY": credentials.secret_access_key,
+            "AWS_ENDPOINT_URL": credentials.endpoint_url,
+            "AWS_REGION": credentials.region,
+        })
+        result: dict[str, dict] = {}
+        matches: dict[tuple, dict] = {}
+        with duckdb.connect(":memory:") as db:
+            db.execute("SET memory_limit='512MB'")
+            db.execute("SET threads=2")
+            db.execute("SET temp_directory=''")
+            db.register("indexed_files", table.to_pyarrow_dataset())
+            for source in sources:
+                observation = source["observation_id"]
+                if observation in result:
+                    continue
+                uri = source.get("source_locator") or ""
+                signature = (uri, source.get("catalog_path"), source.get("size"), source.get("provider_version"))
+                if signature in matches:
+                    result[observation] = matches[signature]
+                    continue
+                parsed = urlsplit(uri)
+                key = unquote(parsed.path).lstrip("/")
+                source_id = source.get("source_occurrence_id") or ""
+                columns = "file_id, bucket, key, object_version_id, size, sha1, sha256, current_location, original_location"
+                where = "provider='b2' AND bucket='salem-data'"
+                if parsed.scheme in ("b2", "s3"):
+                    if parsed.netloc != "salem-data":
+                        raise HTTPException(422, "Selected source is outside the indexed B2 bucket")
+                    condition = "(key=? OR original_location=? OR current_location=? OR file_id=?)"
+                    args = [key, "b2:salem-data/" + key, "b2:salem-data/" + key, source_id]
+                    basis = "indexed_location_or_identity"
+                else:
+                    # A mount-backed observation carries the detector's relative path.
+                    # This is a search constraint only: the result supplies the location.
+                    suffix = source.get("catalog_path") or ""
+                    if not suffix or ".." in suffix.split("/"):
+                        raise HTTPException(409, "Source needs an indexed file selection before consolidation")
+                    condition = "(file_id=? OR key=? OR ends_with(key, ?))"
+                    args = [source_id, suffix, "/" + suffix]
+                    basis = "unique_indexed_path"
+                rows = db.execute(f"SELECT {columns} FROM indexed_files WHERE {where} AND {condition} LIMIT 3", args).fetchall()
+                if len(rows) != 1:
+                    raise HTTPException(409, f"Source index returned {len(rows)} matches; select the exact indexed occurrence")
+                row = dict(zip(columns.split(", "), rows[0]))
+                if not row["object_version_id"] or row["object_version_id"] == "null":
+                    raise HTTPException(409, "Indexed source has no B2 version; refresh the index")
+                if source.get("size") is not None and source["size"] != row["size"]:
+                    raise HTTPException(409, "Indexed size differs from adopted source; review membership")
+                if source.get("provider_version") and source["provider_version"] != row["object_version_id"]:
+                    raise HTTPException(409, "Indexed version differs from adopted source; review membership")
+                result[observation] = {**row, "catalog": "casevault.index.files",
+                                       "catalog_version": table.version(), "resolution_basis": basis}
+                matches[signature] = result[observation]
+        return result

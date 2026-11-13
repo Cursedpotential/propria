@@ -96,7 +96,10 @@ class StudioMount:
                              package_decoder=decode_conversation)
             from server.studio.placement import register_placement
 
-            register_placement(app, workspace, env)
+            placement = register_placement(app, workspace, env)
+            from server.studio.filesystem import register_filesystem
+
+            register_filesystem(app, placement)
         except ValueError as exc:
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"
