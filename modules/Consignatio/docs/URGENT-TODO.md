@@ -685,13 +685,6 @@ _Source: `memory/TODO-propria-5c.md`, dated 2026-11-04 by Matt's propria-5c lane
 - [ ] b2native-full key on ovh-files; probata-db/casebible-pg merge; si snapshot tables.
 - [ ] Later: red/green test; home page stack tiles; retire worktrees.
 
-## Merged 2026-11-12 from modules/Consignatio/Intake/xplorer-copilot-buildkit/xplorer-copilot-buildkit/docs/planning/2026-09-09-TODO.md
-
-_Source dated 2026-09-09 (Claude Code · Fable 5.1); the done items of that file went to COMPLETED-TODO. Not re-verified on 2026-11-12._
-
-- [ ] Next (not yet ordered): merge kit into the fork per README quick start, then run Phase 0 preflight (`pnpm install`, `pnpm run dev`, build gate).
-- [ ] Owner 03:17 note: `xplorer-copilot` "will have its own repo and own remote" — already true as a GitHub fork (`origin` Cursedpotential/xplorer, public). If a standalone private repo is wanted instead of a fork, that is a separate order.
-
 ## Merged 2026-11-12 from Intake/backend/docs/MASTER-TODO.md (triaged)
 
 _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 against current truth. 91 open rows collapse into the clusters below; 78 obsolete, 13 duplicates of lines above and 41 done are not copied. Every row's class and reason is in `docs/receipts/2026-11-12-master-todo-triage.md`. Wording updated to current stores (SurrealDB, Unity Catalog, Container Studio, Temporal, LiteLLM). Claude Code · Sonnet · 2026-11-12._
@@ -715,7 +708,6 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 - [ ] **Q. Whole-package moves.** Packages move whole; if layout changes, write a complete reversible mapping. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P11-009).
 - [ ] **R. Cost and acceptance thresholds.** Per-route budgets (bytes, pages, duration, tokens, calls, dollars), benchmark and forecast before every large run, and agreed thresholds for recall, extraction accuracy, partial rate, cost and lag. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P12-009, P12-010, H-010).
 - [ ] **S. Dependency and parser-isolation review** for untrusted inputs. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P12-012).
-- [ ] **T. Xplorer cut-clipboard bug.** A mixed-result cut must retain failed and skipped entries (existing clearing does not delete files). Fix in our app. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (L86).
 - [ ] **U. Validate published Parquet snapshots.** DuckDB-validate each `inventory.parquet` and dated snapshot before treating it as current. Triage: `docs/receipts/2026-11-12-master-todo-triage.md` (P4-007).
 
 ## Server cleanup — next after the repo cleanup (Matt, 2026-11-12 12:57)
