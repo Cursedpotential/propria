@@ -4010,3 +4010,11 @@ _Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12._
   - `propria/index` (14 GB) is the live vector index behind the platform search (`search_core.py`, `deploy/exec.yaml` SEARCH_SURREAL_*), not the retired Superindex as Claude first told Matt; it still serves from `surreal-case` and its migration is open. The partial import was removed from `surreal-analysis`; the split files (14.09 GB) and the 14 GB export were removed from the server after a byte-for-byte check against B2, which keeps the export.
   - 4.0 fixes in source (`e45b3070e`): `fn::remember` binds its KNN vector first; `fn::todo_close` renames the protected `$before`. 3.3.4 exports redact access keys (`librarian`, `agent`) and root/namespace user passwords, so those are recreated at cutover.
 - **Docstore duplicates (Matt 23:07 "fix the duplicate hashes", 02:23 "YES"):** 26 indexed pytest rows and one hand-registered `SPEC.md` copy deleted by id; receipt `docs/receipts/2026-11-13-docstore-row-cleanup/`. The other duplicate-hash groups are intended copies, and the stale UNIQUE in `010_documents.surql` was removed (`83d1d50ec`).
+
+## 2026-11-13 — Container Studio: one package per shared AI-chat export
+> _Byline: Claude Code · Opus 5.5 · 2026-11-13_
+
+- **Why:** Matt's rule of 2026-11-13 (`docs/decisions/2026-11-13-packages-originals-dedup.md`): a package is a unit of dependency, and a ChatGPT export ZIP is one package. The detector gave one package per conversation; the test ZIP `chatgpt/_TO_SORT/export_2025-12-20_hash.zip` came out as 4.
+- **Change (commit `06186f8d8`, deployed to platform-api 08:31 UTC):** one package per shared JSON export, with the conversations as entries. The turns route takes `record_pointer`, and tree entries carry conversation titles. Detail: `ContainerStudio/src/propria_containerkit/providers/ai_chat/README.md`.
+- **State:** `prop_66dca399316dc961b108993f6d88fee4` (the 4 packages) was approved by Matt at 07:39 UTC, not rejected. `surreal-case` exited around 08:30 UTC, so the live re-detect is waiting. Open items are in `URGENT-TODO.md` under "Packages by dependency".
+
