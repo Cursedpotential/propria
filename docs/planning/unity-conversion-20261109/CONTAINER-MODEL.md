@@ -4,7 +4,7 @@
 
 ## 0. What Matt asked for (the rulings this answers)
 
-> **Consolidation clarified by Matt, 2026-11-13 14:32:** once a working container exists, its member packages can start moving into the new container vault at `propria-containers/<ctr_id>/`, a different prefix in the same B2 storage, to sort and clean up. Consolidation can proceed during assembly, before processing or closing. Processing can also proceed before consolidation. The container view is available from creation; derived results appear as processing produces them. _Codex · GPT-6 · 2026-11-13._
+> **Consolidation clarified by Matt, 2026-11-13 14:32:** once a working container exists, its member packages can start moving into the new container vault at `vault/propria-containers/<ctr_id>/`, a different prefix in the same B2 storage, to sort and clean up. Consolidation can proceed during assembly, before processing or closing. Processing can also proceed before consolidation. The container view is available from creation; derived results appear as processing produces them. _Codex · GPT-6 · 2026-11-13._
 
 > **Intake boundary clarified by Matt, 2026-11-13:** this document's working document store, processing and unified SurrealFS view apply after container creation and package adoption. Pre-intake discovery retains vectors and file locators, not parsed text, extracted chunks or summaries. Detector candidates are not adopted members. B2-backed post-intake file payloads remain part of the container document store; B2 does not become a separate pre-intake chunk repository. See the authoritative [before/after-intake contract](../../OWNER-RULES.md#intake-is-the-boundary-discovery-first-container-document-store-after-intake). _Codex · GPT-6 · 2026-11-13._
 
