@@ -1,6 +1,7 @@
 -- Vestigia geo graph (analysis/geo2): more reads behind the report templates (reports design, phase 3b and data quality).
 -- Read-only; every threshold is an option with its default in the COMMENT and echoed in the result.
--- Byline: Claude Code · Fable 5.2 · 2026-11-12. Owner 2026-11-12 16:11: "Start this".
+-- Byline: Claude Code · Fable 5.2 · 2026-11-12; Claude Code · Opus · 2026-11-13: reads now take their scope from fn::scope
+-- (export / person / format in the options; every export when none), never $subject. Owner 2026-11-12 16:11: "Start this".
 -- Sources named in the design (docs/design/2026-11-11-reports-and-analysis.md, C3): Song et al. 2010 and Qin et al. 2012
 -- (location entropy and predictability), Wen et al. 2024 (transitions she rarely makes).
 -- Looked up: functions/math (log2, mean, stddev, abs), functions/array (group, map, sort), functions/geo (distance).
@@ -14,9 +15,9 @@ DEFINE FUNCTION OVERWRITE fn::entropy_bits($counts: option<array>) {
 } COMMENT 'Shannon entropy in bits of a list of counts: 0 when everything is one place, log2(k) when k places are visited equally';
 
 DEFINE FUNCTION OVERWRITE fn::predictability($o: option<object>) {
-    LET $w = fn::win($o); LET $by = IF $o.by = 'month' THEN 'month' ELSE 'week' END;
+    LET $w = fn::win($o); LET $by = IF $o.by = 'month' THEN 'month' ELSE 'week' END; LET $xs = fn::scope($o).exports;
     LET $v = SELECT IF $by = 'month' THEN derived.local_month ELSE derived.local_week END AS period, out.labels.address ?? out.labels.place_name ?? out.key AS place
-             FROM visited WHERE in = $subject AND level = 0 AND start >= $w.f AND start < $w.t;
+             FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND start >= $w.f AND start < $w.t;
     LET $c = SELECT period, place, count() AS n FROM $v GROUP BY period, place;
     LET $g = SELECT period, math::sum(n) AS visits, count() AS places, array::group([[place, n]]) AS pairs, math::max(n) AS top_n FROM $c GROUP BY period;
     -- array::group keeps one of each value, so the counts are collected as [place, count] pairs and read back out.
@@ -54,9 +55,9 @@ DEFINE FUNCTION OVERWRITE fn::unusual_days($o: option<object>) {
 
 -- ---------------------------------------------------------------- transitions
 DEFINE FUNCTION OVERWRITE fn::rare_transitions($o: option<object>) {
-    LET $w = fn::win($o); LET $min_from = $o.min_from ?? 10; LET $max_n = $o.max_times ?? 1;
+    LET $w = fn::win($o); LET $min_from = $o.min_from ?? 10; LET $max_n = $o.max_times ?? 1; LET $xs = fn::scope($o).exports;
     LET $f = SELECT in.address ?? in.place_name ?? <string> in.out AS from_place, out.address ?? out.place_name ?? <string> out.out AS to_place, out.start AS at, out.map_link AS to_map_link
-             FROM followed_by WHERE same_place = false AND in.end >= $w.f AND in.end < $w.t;
+             FROM followed_by WHERE record::id(id)[0] INSIDE $xs AND same_place = false AND in.end >= $w.f AND in.end < $w.t;
     LET $pairs = SELECT from_place, to_place, count() AS times, time::min(at) AS first, time::max(at) AS last, array::first(array::group([to_map_link])) AS to_map_link FROM $f GROUP BY from_place, to_place;
     LET $from = SELECT from_place, math::sum(times) AS departures, count() AS destinations FROM $pairs GROUP BY from_place;
     LET $j = SELECT *, (SELECT VALUE departures FROM $from WHERE from_place = $parent.from_place)[0] ?? 0 AS departures FROM $pairs WHERE times <= $max_n;
@@ -69,11 +70,11 @@ DEFINE FUNCTION OVERWRITE fn::rare_transitions($o: option<object>) {
 
 -- ---------------------------------------------------------------- trip distance mismatches
 DEFINE FUNCTION OVERWRITE fn::distance_mismatch($o: option<object>) {
-    LET $w = fn::win($o); LET $factor = $o.factor ?? 5; LET $min_m = $o.min_m ?? 500;
+    LET $w = fn::win($o); LET $factor = $o.factor ?? 5; LET $min_m = $o.min_m ?? 500; LET $xs = fn::scope($o).exports;
     LET $t = SELECT start, end, <string> mode AS mode, distance_m, duration_s, geo::distance(from_point, to_point) AS straight_m,
                     start_address AS from_address, to_point, from_point
              FROM driving_to, walking_to, cycling_to, travelled_to
-             WHERE in = $subject AND start >= $w.f AND start < $w.t AND distance_m != NONE AND from_point != NONE AND to_point != NONE;
+             WHERE record::id(id)[0] INSIDE $xs AND start >= $w.f AND start < $w.t AND distance_m != NONE AND from_point != NONE AND to_point != NONE;
     LET $bad = SELECT *, IF distance_m < straight_m * 0.9 THEN 'shorter than the straight line' ELSE 'much longer than the straight line' END AS why
                FROM $t WHERE straight_m >= $min_m AND (distance_m < straight_m * 0.9 OR distance_m > straight_m * $factor);
     RETURN { factor: $factor, min_m: $min_m, trips_checked: array::len($t), mismatches: array::len($bad),

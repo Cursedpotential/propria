@@ -1,24 +1,28 @@
 -- Vestigia geo graph (analysis/geo2): second-device signals, ported from the old analysis/geo drafts (db/surreal/0005,
 -- T1-T5) so they run on the graph with a date window like every other detector.
--- Byline: Claude Code · Opus 5.5 · 2026-11-11 (T2 by track_step.next; spots as "lat, lng" text with address and place, owner 21:49).
+-- Byline: Claude Code · Opus 5.5 · 2026-11-11 (T2 by track_step.next; spots as "lat, lng" text with address and place, owner 21:49);
+-- Claude Code · Opus · 2026-11-13: reads now take their scope from fn::scope (export / person / format in the options);
+-- each export's fixes, steps and visits are read by its own id range and the results joined, export by export.
 -- Owner 18:13-18:14: a second device may trail her, take a different path,
 -- or stay behind when the other one moves; run all of the anomaly detectors over April and May 2024. Read-only: these
 -- write nothing. The thresholds are the existing dd_* and multi_device_min_m rules (Claude proposals of 2026-11-09,
 -- changeable in the rule table). Candidate signals, not verdicts. Fixes, steps and visits are read by record-id range on
 -- time (inside a function the 4.0.1 planner does not use an index on a parameter).
--- Options for every function: from, to (UTC datetimes; default whole record), limit (rows, default 2000).
+-- Options for every function: export / person / format (fn::scope; every export when none), from, to (UTC datetimes;
+-- default whole record), limit (rows, default 2000).
 
 DEFINE FUNCTION OVERWRITE fn::dd_window($o: option<object>) {
-    RETURN { x: fn::export_sha(), from: <datetime> ($o.from ?? d'2000-01-01T00:00:00Z'), to: <datetime> ($o.to ?? d'2100-01-01T00:00:00Z') };
-} COMMENT "Shared options for the second-device reads: export sha and the [from, to) window";
+    LET $xs = fn::scope($o).exports;
+    RETURN { x: $xs[0], xs: $xs, from: <datetime> ($o.from ?? d'2000-01-01T00:00:00Z'), to: <datetime> ($o.to ?? d'2100-01-01T00:00:00Z') };
+} COMMENT "Shared options for the second-device reads: xs = the export sha256s in scope (fn::scope: export / person / format; every export when none), x = the first of them, and the [from, to) window";
 
 -- T1: GPS fixes recorded during a visit but far from the place of the visit.
 DEFINE FUNCTION OVERWRITE fn::dd_off_visit($o: option<object>) {
-    LET $w = fn::dd_window($o); LET $x = $w.x;
+    LET $w = fn::dd_window($o);
     LET $far = fn::rule('dd_far_m'); LET $edge = duration::from_mins(fn::rule('dd_edge_min'));
-    LET $vs = SELECT id, start, end, point ?? out.point AS p, address, place_name FROM visited:[$x, $w.from]..[$x, $w.to] WHERE level = 0;
+    LET $vs = array::flatten(array::map($w.xs, |$x: string| (SELECT id, start, end, point ?? out.point AS p, address, place_name FROM visited:[$x, $w.from]..[$x, $w.to] WHERE level = 0)));
     LET $rows = array::flatten(array::map($vs, |$v: any| {
-        LET $a = $v.start; LET $b = $v.end;
+        LET $x = record::id($v.id)[0]; LET $a = $v.start; LET $b = $v.end;
         RETURN SELECT $v.id AS visit, $v.address AS visit_address, $v.place_name AS visit_place, fn::et($v.start) AS visit_start_et, fn::et($v.end) AS visit_end_et,
                       id AS fix, fn::et(time) AS fix_et, fn::spot_text(point) AS fix_spot, math::round(geo::distance(point, $v.p)) AS metres_from_visit,
                       (time - $v.start < $edge OR $v.end - time < $edge) AS at_edge
@@ -31,11 +35,11 @@ DEFINE FUNCTION OVERWRITE fn::dd_off_visit($o: option<object>) {
 
 -- T5: visits with fixes both at the place and far away: one device stays, another moves.
 DEFINE FUNCTION OVERWRITE fn::dd_flip_flop($o: option<object>) {
-    LET $w = fn::dd_window($o); LET $x = $w.x;
+    LET $w = fn::dd_window($o);
     LET $far = fn::rule('dd_far_m'); LET $near = fn::rule('dd_near_m'); LET $min_each = $o.min_each ?? 2;
-    LET $vs = SELECT id, start, end, point ?? out.point AS p, address, place_name FROM visited:[$x, $w.from]..[$x, $w.to] WHERE level = 0;
+    LET $vs = array::flatten(array::map($w.xs, |$x: string| (SELECT id, start, end, point ?? out.point AS p, address, place_name FROM visited:[$x, $w.from]..[$x, $w.to] WHERE level = 0)));
     LET $rows = array::map($vs, |$v: any| {
-        LET $a = $v.start; LET $b = $v.end;
+        LET $x = record::id($v.id)[0]; LET $a = $v.start; LET $b = $v.end;
         LET $d = SELECT VALUE geo::distance(point, $v.p) FROM track_point:[$x, $a]..=[$x, $b, 2147483647, 2147483647] WHERE time > $v.start AND time < $v.end;
         LET $n = array::len(array::filter($d, |$m: any| $m <= $near)); LET $f = array::len(array::filter($d, |$m: any| $m > $far));
         RETURN { visit: $v.id, address: $v.address, place: $v.place_name, start_et: fn::et($v.start), end_et: fn::et($v.end), fixes: array::len($d), near: $n, far: $f, worst: math::min([$n, $f]) };
@@ -51,11 +55,11 @@ DEFINE FUNCTION OVERWRITE fn::dd_flip_flop($o: option<object>) {
 -- applies the rest of the rule to that small set. The second step may end after `to`, so a pair whose first step is in
 -- the window is never lost at the window edge.
 DEFINE FUNCTION OVERWRITE fn::dd_aba_flip($o: option<object>) {
-    LET $w = fn::dd_window($o); LET $x = $w.x; LET $f0 = $w.from; LET $f1 = $w.to;
+    LET $w = fn::dd_window($o); LET $f0 = $w.from; LET $f1 = $w.to;
     LET $leg = fn::rule('dd_flip_leg_m'); LET $ret = fn::rule('dd_flip_return_m'); LET $win = fn::rule('dd_flip_window_s');
-    LET $st = SELECT track, t0, t1, p0, p1, m, next.{m, t1, p1} AS n FROM track_step:[$x, $f0]..[$x, $f1] WHERE m >= $leg AND next != NONE;
+    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT track, t0, t1, p0, p1, m, next.{m, t1, p1} AS n FROM track_step:[$x, $f0]..[$x, $f1] WHERE m >= $leg AND next != NONE)));
     LET $hit = SELECT * FROM $st WHERE n.m >= $leg AND geo::distance(p0, n.p1) <= $ret AND duration::secs(n.t1 - t0) <= $win;
-    RETURN { leg_m: $leg, return_m: $ret, window_s: $win, steps: (SELECT count() AS n FROM track_step:[$x, $f0]..[$x, $f1] GROUP ALL)[0].n ?? 0,
+    RETURN { leg_m: $leg, return_m: $ret, window_s: $win, steps: math::sum(array::map($w.xs, |$x: string| (SELECT count() AS n FROM track_step:[$x, $f0]..[$x, $f1] GROUP ALL)[0].n ?? 0)),
              long_steps: array::len($st), flagged: array::len($hit),
              rows: (SELECT track, fn::et(t0) AS a_et, fn::et(t1) AS b_et, fn::et(n.t1) AS back_et,
                            fn::spot_text(p0) AS a_spot, fn::spot_text(p1) AS b_spot, fn::spot_text(n.p1) AS back_spot,
@@ -65,16 +69,18 @@ DEFINE FUNCTION OVERWRITE fn::dd_aba_flip($o: option<object>) {
 
 -- T3: consecutive fixes with the same timestamp far apart.
 DEFINE FUNCTION OVERWRITE fn::dd_jump($o: option<object>) {
-    LET $w = fn::dd_window($o); LET $x = $w.x; LET $jump = fn::rule('dd_jump_m');
-    LET $hit = SELECT track, fn::et(t0) AS at_et, fn::spot_text(p0) AS from_spot, fn::spot_text(p1) AS to_spot, math::round(m) AS metres
-               FROM track_step:[$x, $w.from]..[$x, $w.to] WHERE s = 0 AND m >= $jump ORDER BY at_et;
+    LET $w = fn::dd_window($o); LET $jump = fn::rule('dd_jump_m');
+    -- Rows are read per export inside the closure and shaped outside it: the same projection with ORDER BY inside a
+    -- closure ran 15 times slower on 4.0.1 (measured 2026-11-13: 8.1 s against 0.7 s, whole record).
+    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT track, t0, p0, p1, m FROM track_step:[$x, $w.from]..[$x, $w.to] WHERE s = 0 AND m >= $jump)));
+    LET $hit = SELECT track, fn::et(t0) AS at_et, fn::spot_text(p0) AS from_spot, fn::spot_text(p1) AS to_spot, math::round(m) AS metres FROM $st ORDER BY at_et;
     RETURN { jump_m: $jump, flagged: array::len($hit), rows: array::slice($hit, 0, $o.limit ?? 2000) };
 } COMMENT "Second device T3: consecutive fixes of one path with the same timestamp at least dd_jump_m apart";
 
 -- T4: fixes at the same minute in different paths, far apart: two devices recording at once.
 DEFINE FUNCTION OVERWRITE fn::dd_cross_path($o: option<object>) {
-    LET $w = fn::dd_window($o); LET $x = $w.x; LET $min = fn::rule('multi_device_min_m');
-    LET $fx = SELECT time, track, point FROM track_point:[$x, $w.from]..[$x, $w.to];
+    LET $w = fn::dd_window($o); LET $min = fn::rule('multi_device_min_m');
+    LET $fx = array::flatten(array::map($w.xs, |$x: string| (SELECT time, track, point FROM track_point:[$x, $w.from]..[$x, $w.to])));
     LET $g = SELECT time, array::group(track) AS tracks, array::group(point) AS pts, count() AS n FROM $fx GROUP BY time;
     LET $multi = array::filter($g, |$r: any| array::len($r.tracks) > 1);
     LET $rows = array::filter(array::map($multi, |$r: any| { at_et: fn::et($r.time), tracks: $r.tracks, fixes: $r.n, spots: array::map($r.pts, |$q: any| fn::spot_text($q)),
@@ -84,10 +90,11 @@ DEFINE FUNCTION OVERWRITE fn::dd_cross_path($o: option<object>) {
 
 -- Impossible speed between consecutive fixes of one path (rule impossible_speed_mph).
 DEFINE FUNCTION OVERWRITE fn::dd_impossible_speed($o: option<object>) {
-    LET $w = fn::dd_window($o); LET $x = $w.x; LET $mph = fn::rule('impossible_speed_mph');
+    LET $w = fn::dd_window($o); LET $mph = fn::rule('impossible_speed_mph');
+    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT track, t0, t1, m, s, mps, p0, p1 FROM track_step:[$x, $w.from]..[$x, $w.to] WHERE s > 0 AND mps * 2.23694 > $mph)));
     LET $hit = SELECT track, fn::et(t0) AS from_et, fn::et(t1) AS to_et, math::round(m) AS metres, s AS seconds, math::round(mps * 2.23694) AS mph,
                       fn::spot_text(p0) AS from_spot, fn::spot_text(p1) AS to_spot
-               FROM track_step:[$x, $w.from]..[$x, $w.to] WHERE s > 0 AND mps * 2.23694 > $mph ORDER BY from_et;
+               FROM $st ORDER BY from_et;
     RETURN { mph: $mph, flagged: array::len($hit), rows: array::slice($hit, 0, $o.limit ?? 2000) };
 } COMMENT "Consecutive fixes of one path farther apart than a car could go at impossible_speed_mph";
 

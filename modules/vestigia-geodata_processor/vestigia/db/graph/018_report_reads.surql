@@ -1,7 +1,8 @@
 -- Vestigia geo graph (analysis/geo2): the reads behind the report templates that had none (reports design, phases 1 to 3b).
 -- Each is one read-only function over a date window; a report section is "this function, shown this way". None changes a
 -- record. Every threshold is an option with its default stated in the COMMENT, and is echoed in the result.
--- Byline: Claude Code · Fable 5.2 · 2026-11-12. Owner 2026-11-12 16:11: "Start this" (behaviour measures, silence analysis,
+-- Byline: Claude Code · Fable 5.2 · 2026-11-12; Claude Code · Opus · 2026-11-13: reads now take their scope from fn::scope
+-- (export / person / format in the options; every export when none), never $subject. Owner 2026-11-12 16:11: "Start this" (behaviour measures, silence analysis,
 -- place dossier, proximity, period comparison, data quality, court).
 -- Design and sources: docs/design/2026-11-11-reports-and-analysis.md (C2 silences, C3 behaviour measures, D data quality).
 -- Looked up: functions/geo (geo::distance in metres), functions/math (sqrt, pow, mean), functions/array (group, distinct,
@@ -15,11 +16,11 @@ DEFINE FUNCTION OVERWRITE fn::win($o: option<object>) {
 
 -- ---------------------------------------------------------------- silences
 DEFINE FUNCTION OVERWRITE fn::night_silences($o: option<object>) {
-    LET $w = fn::win($o); LET $min_s = ($o.min_hours ?? 3) * 3600; LET $r = fn::rules(NONE);
+    LET $w = fn::win($o); LET $min_s = ($o.min_hours ?? 3) * 3600; LET $r = fn::rules(NONE); LET $xs = fn::scope($o).exports;
     LET $rows = SELECT in.end AS a, out.start AS b, gap_s, distance_m, same_place,
                        in.address AS before_address, in.place_name AS before_place, in.semantic AS before_type, in.map_link AS before_map_link,
                        out.address AS after_address, out.place_name AS after_place, out.semantic AS after_type, out.map_link AS after_map_link
-                FROM followed_by WHERE gap_s >= $min_s AND in.end >= $w.f AND in.end < $w.t;
+                FROM followed_by WHERE record::id(id)[0] INSIDE $xs AND gap_s >= $min_s AND in.end >= $w.f AND in.end < $w.t;
     LET $n = SELECT *, fn::overlap_s(fn::lsec(fn::local(a)), fn::lsec(fn::local(b)), $r.night_from, $r.night_to) AS night_s FROM $rows;
     LET $hit = SELECT * FROM $n WHERE night_s >= $min_s;
     RETURN { min_hours: $o.min_hours ?? 3, night_from: $r.night_from, night_to: $r.night_to, silences: array::len($hit),
@@ -31,11 +32,11 @@ DEFINE FUNCTION OVERWRITE fn::night_silences($o: option<object>) {
 } COMMENT 'Silences between one top-level visit and the next with at least min_hours (default 3) of the silence inside the night window (the overnight_window rule, 22:00 to 07:00 Eastern): when it began and ended, how much of it was night, the place before and after, miles between them; longest first, and counts per month';
 
 DEFINE FUNCTION OVERWRITE fn::could_reach($o: option<object>) {
-    LET $w = fn::win($o); LET $min_s = ($o.min_hours ?? 1) * 3600; LET $mph = $o.speed_mph ?? 40; LET $detour = $o.detour ?? 1.3;
+    LET $w = fn::win($o); LET $min_s = ($o.min_hours ?? 1) * 3600; LET $mph = $o.speed_mph ?? 40; LET $detour = $o.detour ?? 1.3; LET $xs = fn::scope($o).exports;
     LET $rows = SELECT in.end AS a, out.start AS b, gap_s, distance_m,
                        in.address AS before_address, in.place_name AS before_place, in.map_link AS before_map_link,
                        out.address AS after_address, out.place_name AS after_place, out.map_link AS after_map_link
-                FROM followed_by WHERE same_place = false AND gap_s >= $min_s AND in.end >= $w.f AND in.end < $w.t;
+                FROM followed_by WHERE record::id(id)[0] INSIDE $xs AND same_place = false AND gap_s >= $min_s AND in.end >= $w.f AND in.end < $w.t;
     LET $d = SELECT *, <int> math::round(distance_m * $detour / ($mph * 0.44704)) AS drive_s FROM $rows;
     RETURN { min_hours: $o.min_hours ?? 1, speed_mph: $mph, detour: $detour, silences: array::len($d),
              rows: (SELECT fn::et(a) AS silent_from_et, fn::et(b) AS silent_to_et, fn::hm(gap_s) AS gap_hm, math::fixed(distance_m / 1609.344f, 1) AS straight_mi,
@@ -45,15 +46,15 @@ DEFINE FUNCTION OVERWRITE fn::could_reach($o: option<object>) {
 } COMMENT 'For each silence of at least min_hours (default 1) that ends at a different place: the straight-line miles between the two places, the drive time that distance needs (straight line times detour, default 1.3, at speed_mph, default 40; no routing call), and the time left over after the drive; least time left over first. A negative left_over_s means the move does not fit the silence at that speed';
 
 DEFINE FUNCTION OVERWRITE fn::unusual_silences($o: option<object>) {
-    LET $w = fn::win($o); LET $min_s = ($o.min_hours ?? 6) * 3600;
+    LET $w = fn::win($o); LET $min_s = ($o.min_hours ?? 6) * 3600; LET $xs = fn::scope($o).exports;
     -- Her usual recording pattern over the whole record: visits that began in each weekday and hour.
-    LET $starts = SELECT derived.local_weekday AS weekday, derived.local_hour AS hour FROM visited WHERE in = $subject AND level = 0;
+    LET $starts = SELECT derived.local_weekday AS weekday, derived.local_hour AS hour FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0;
     LET $cells = SELECT weekday, hour, count() AS visits FROM $starts GROUP BY weekday, hour;
     LET $usual = math::mean($cells.visits);
     LET $gaps = SELECT in.end AS a, out.start AS b, gap_s, distance_m, same_place, time::format(fn::local(in.end), '%A') AS weekday, time::hour(fn::local(in.end)) AS hour,
                        in.address AS before_address, in.place_name AS before_place, out.address AS after_address, out.place_name AS after_place,
                        in.map_link AS before_map_link, out.map_link AS after_map_link
-                FROM followed_by WHERE gap_s >= $min_s AND in.end >= $w.f AND in.end < $w.t;
+                FROM followed_by WHERE record::id(id)[0] INSIDE $xs AND gap_s >= $min_s AND in.end >= $w.f AND in.end < $w.t;
     LET $j = SELECT *, (SELECT VALUE visits FROM $cells WHERE weekday = $parent.weekday AND hour = $parent.hour)[0] ?? 0 AS usual_visits FROM $gaps;
     LET $hit = SELECT * FROM $j WHERE usual_visits >= $usual;
     RETURN { min_hours: $o.min_hours ?? 6, usual_visits_per_cell: math::fixed($usual, 1), silences: array::len($hit),
@@ -73,11 +74,11 @@ DEFINE FUNCTION OVERWRITE fn::gyration_mi($pts: option<array>) {
 } COMMENT 'Radius of gyration in miles of a set of points: the root mean square distance from their centre (Oliveira et al. 2016). NONE for no points; 0 for one place';
 
 DEFINE FUNCTION OVERWRITE fn::daily_measures($o: option<object>) {
-    LET $w = fn::win($o); LET $r = fn::rules(NONE);
+    LET $w = fn::win($o); LET $r = fn::rules(NONE); LET $xs = fn::scope($o).exports;
     LET $v = SELECT <string> id AS vid, derived.local_date AS day, derived.local_weekday AS weekday, out AS loc, point ?? out.point AS p, duration_s,
                     IF semantic IN ['HOME', 'INFERRED_HOME'] THEN duration_s ELSE 0 END AS home_s,
                     derived.local_hour >= 22 OR derived.local_hour < 7 AS at_night
-             FROM visited WHERE in = $subject AND level = 0 AND start >= $w.f AND start < $w.t;
+             FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND start >= $w.f AND start < $w.t;
     -- array::group keeps one of each value, so each visit's point is collected as a [visit, point] pair: a place visited
     -- twice in a day counts twice in the radius.
     LET $g = SELECT day, array::first(array::group([weekday])) AS weekday, count() AS visits, array::len(array::distinct(array::group([loc]))) AS places,
@@ -85,7 +86,7 @@ DEFINE FUNCTION OVERWRITE fn::daily_measures($o: option<object>) {
                     array::group(IF at_night THEN [[vid, p]] ELSE [] END) AS night_pts
              FROM $v GROUP BY day;
     LET $t = SELECT date AS day, count() AS trips, math::sum(distance_m ?? 0) AS trip_m, math::sum(duration_s) AS trip_s
-             FROM driving_to, walking_to, cycling_to, travelled_to WHERE in = $subject AND start >= $w.f AND start < $w.t GROUP BY day;
+             FROM driving_to, walking_to, cycling_to, travelled_to WHERE record::id(id)[0] INSIDE $xs AND start >= $w.f AND start < $w.t GROUP BY day;
     LET $rows = SELECT day, weekday, visits, places, math::fixed(at_places_s / 3600f, 1) AS hours_at_places, math::fixed(home_s / 3600f, 1) AS hours_at_home,
                        (SELECT VALUE trips FROM $t WHERE day = $parent.day)[0] ?? 0 AS trips,
                        math::fixed(((SELECT VALUE trip_m FROM $t WHERE day = $parent.day)[0] ?? 0) / 1609.344f, 1) AS trip_miles,
@@ -97,35 +98,36 @@ DEFINE FUNCTION OVERWRITE fn::daily_measures($o: option<object>) {
              rows: $rows };
 } COMMENT 'The standard daily mobility measures, one row per Eastern day with a visit: visits, unique places, hours recorded at places, hours at places Google labels home, trips and trip miles, radius of gyration of the day (miles) and of the visits that began at night (22:00 to 07:00); plus the means over the window';
 
-DEFINE FUNCTION OVERWRITE fn::near_home_base($p: option<geometry<point>>) {
+DEFINE FUNCTION OVERWRITE fn::near_home_base($p: option<geometry<point>>, $s: option<object>) {
     IF $p = NONE { RETURN false; };
     LET $rad = fn::place_radius_m();
-    RETURN array::len((SELECT VALUE id FROM lived_at WHERE in = $subject AND geo::distance(out.point, $p) <= $rad)) > 0;
-} COMMENT 'True when a point lies within the place radius (the noise_stay_radius_m rule) of any entered home base';
+    LET $people = ($s ?? fn::scope(NONE)).people;
+    RETURN array::len((SELECT VALUE id FROM lived_at WHERE in INSIDE $people AND geo::distance(out.point, $p) <= $rad)) > 0;
+} COMMENT 'True when a point lies within the place radius (the noise_stay_radius_m rule) of any entered home base of the people in scope ($s: a resolved fn::scope; everyone when NONE)';
 
 DEFINE FUNCTION OVERWRITE fn::anchor_places($o: option<object>) {
-    LET $w = fn::win($o); LET $min = $o.min_days ?? 3; LET $r = fn::rules(NONE);
+    LET $w = fn::win($o); LET $min = $o.min_days ?? 3; LET $r = fn::rules(NONE); LET $sc = fn::scope($o); LET $xs = $sc.exports;
     LET $v = SELECT out.labels.address ?? out.labels.place_name ?? out.key AS place, <string> semantic AS label, start, derived.local_weekday AS weekday, out AS loc,
                     fn::overlap_s(fn::lsec(fn::local(start)), fn::lsec(fn::local(end)), $r.present_hour, $r.present_hour + 1) > 0 AS at_night,
                     fn::overlap_s(fn::lsec(fn::local(start)), fn::lsec(fn::local(end)), 12, 13) > 0 AS at_midday
-             FROM visited WHERE in = $subject AND level = 0 AND start >= $w.f AND start < $w.t;
+             FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND start >= $w.f AND start < $w.t;
     LET $night = SELECT place, count() AS nights, array::distinct(array::group([label])) AS google_labels, time::min(start) AS first, time::max(start) AS last,
                         array::first(array::group([loc])) AS loc FROM (SELECT * FROM $v WHERE at_night) GROUP BY place;
     LET $day = SELECT place, count() AS days, array::distinct(array::group([label])) AS google_labels, time::min(start) AS first, time::max(start) AS last,
                       array::first(array::group([loc])) AS loc FROM (SELECT * FROM $v WHERE at_midday AND weekday NOT IN ['Saturday', 'Sunday']) GROUP BY place;
     RETURN { present_hour: $r.present_hour, min_days: $min,
-             night_places: (SELECT place, nights, google_labels, fn::near_home_base(loc.point) AS is_home_base, fn::et(first) AS first_et, fn::et(last) AS last_et, fn::map_link(loc.point) AS map_link
+             night_places: (SELECT place, nights, google_labels, fn::near_home_base(loc.point, $sc) AS is_home_base, fn::et(first) AS first_et, fn::et(last) AS last_et, fn::map_link(loc.point) AS map_link
                             FROM $night WHERE nights >= $min ORDER BY nights DESC),
-             weekday_midday_places: (SELECT place, days, google_labels, fn::near_home_base(loc.point) AS is_home_base, fn::et(first) AS first_et, fn::et(last) AS last_et, fn::map_link(loc.point) AS map_link
+             weekday_midday_places: (SELECT place, days, google_labels, fn::near_home_base(loc.point, $sc) AS is_home_base, fn::et(first) AS first_et, fn::et(last) AS last_et, fn::map_link(loc.point) AS map_link
                                      FROM $day WHERE days >= $min ORDER BY days DESC) };
 } COMMENT 'Home and anchor places computed from the visits, not from labels: each place where a visit covers the overnight_present_hour (03:00 Eastern) on at least min_days nights (default 3), and each place where a Monday-to-Friday visit covers 12:00 to 13:00, with the Google labels those visits carry and whether the place lies within the place radius of an entered home base';
 
 -- ---------------------------------------------------------------- data quality
 DEFINE FUNCTION OVERWRITE fn::coverage($o: option<object>) {
-    LET $w = fn::win($o);
-    LET $p = SELECT time::format(fn::local(time), '%Y-%m-%d') AS day, time FROM track_point WHERE time >= $w.f AND time < $w.t;
+    LET $w = fn::win($o); LET $xs = fn::scope($o).exports;
+    LET $p = array::flatten(array::map($xs, |$x: string| (SELECT time::format(fn::local(time), '%Y-%m-%d') AS day, time FROM track_point:[$x, $w.f]..[$x, $w.t] WHERE time >= $w.f AND time < $w.t)));
     LET $pd = SELECT day, count() AS points, time::min(time) AS first, time::max(time) AS last FROM $p GROUP BY day;
-    LET $v = SELECT derived.local_date AS day, duration_s FROM visited WHERE in = $subject AND level = 0 AND start >= $w.f AND start < $w.t;
+    LET $v = SELECT derived.local_date AS day, duration_s FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND start >= $w.f AND start < $w.t;
     LET $vd = SELECT day, count() AS visits, math::sum(duration_s) AS visit_s FROM $v GROUP BY day;
     LET $days = array::sort(array::distinct(array::concat($pd.day, $vd.day)));
     LET $rows = array::map($days, |$d: any| {
@@ -147,14 +149,14 @@ DEFINE FUNCTION OVERWRITE fn::band($p: option<number>) {
 } COMMENT 'A probability as one of five bands: not given, under 0.3, 0.3 to 0.6, 0.6 to 0.8, 0.8 and over';
 
 DEFINE FUNCTION OVERWRITE fn::source_confidence($o: option<object>) {
-    LET $w = fn::win($o); LET $low = $o.low ?? 0.5;
+    LET $w = fn::win($o); LET $low = $o.low ?? 0.5; LET $xs = fn::scope($o).exports;
     LET $v = SELECT probability, place_probability, start, address, place_name, <string> semantic AS label, map_link,
                     fn::band(probability) AS visit_band,
                     fn::band(place_probability) AS place_band
-             FROM visited WHERE in = $subject AND level = 0 AND start >= $w.f AND start < $w.t;
+             FROM visited WHERE record::id(id)[0] INSIDE $xs AND level = 0 AND start >= $w.f AND start < $w.t;
     LET $t = SELECT <string> mode AS mode, probability,
                     fn::band(probability) AS band
-             FROM driving_to, walking_to, cycling_to, travelled_to WHERE in = $subject AND start >= $w.f AND start < $w.t;
+             FROM driving_to, walking_to, cycling_to, travelled_to WHERE record::id(id)[0] INSIDE $xs AND start >= $w.f AND start < $w.t;
     RETURN { low: $low, visits: array::len($v), trips: array::len($t),
              visit_probability: (SELECT visit_band AS band, count() AS visits FROM $v GROUP BY band ORDER BY band),
              place_probability: (SELECT place_band AS band, count() AS visits FROM $v GROUP BY band ORDER BY band),

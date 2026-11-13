@@ -5,6 +5,8 @@
 -- A timelineMemory segment has a start and end time, one or more destination place ids and a distance from the origin,
 -- and no coordinates, so it cannot be a trip edge to a location (the graph build skipped it for that reason). It is kept
 -- here whole, one record per segment, beside the visits, trips and tracks of the same export.
+-- Claude Code · Opus · 2026-11-13: reads now take their scope from fn::scope (export / person / format in the options;
+-- every export when none); visits_during counts the visits of the trip memory's own export.
 
 DEFINE TABLE OVERWRITE trip_memory SCHEMAFULL
     COMMENT 'One Google timelineMemory trip segment: when, where to (place ids) and how far from the origin. id = [export sha, start, segment], like a trip';
@@ -26,10 +28,10 @@ DEFINE FIELD OVERWRITE destination_links ON trip_memory COMPUTED array::map(dest
 DEFINE INDEX OVERWRITE trip_memory_export_start ON trip_memory FIELDS export, start;
 
 DEFINE FUNCTION OVERWRITE fn::trip_memories($o: option<object>) {
-    LET $w = fn::win($o);
+    LET $w = fn::win($o); LET $xs = fn::scope($o).exports;
     RETURN (SELECT segment, start_et, end_et, duration_hm, distance_from_origin_km, distance_from_origin_mi, destination_place_ids, destination_links,
                    (SELECT VALUE { name: name, address: address } FROM place WHERE record::id(id) IN $parent.destination_place_ids) AS destinations_known,
-                   (SELECT count() FROM visited WHERE level = 0 AND start < $parent.end AND end > $parent.start GROUP ALL)[0].count ?? 0 AS visits_during,
+                   (SELECT count() FROM visited WHERE export = $parent.export AND level = 0 AND start < $parent.end AND end > $parent.start GROUP ALL)[0].count ?? 0 AS visits_during,
                    raw
-            FROM trip_memory WHERE end > $w.f AND start < $w.t ORDER BY start);
-} COMMENT 'Google timelineMemory trip records that overlap the window [from, to): when, how long, distance from the origin, each destination place id with a Google Maps link, what is known about those places, how many top-level visits fall inside the trip, and the untouched segment';
+            FROM trip_memory WHERE record::id(id)[0] INSIDE $xs AND end > $w.f AND start < $w.t ORDER BY start);
+} COMMENT 'Google timelineMemory trip records of the exports in scope (export / person / format; every export when none) that overlap the window [from, to): when, how long, distance from the origin, each destination place id with a Google Maps link, what is known about those places, how many top-level visits fall inside the trip, and the untouched segment';
