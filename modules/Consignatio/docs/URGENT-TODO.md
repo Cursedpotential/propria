@@ -685,6 +685,11 @@ _Source: `memory/TODO-propria-5c.md`, dated 2026-11-04 by Matt's propria-5c lane
 - [ ] b2native-full key on ovh-files; probata-db/casebible-pg merge; si snapshot tables.
 - [ ] Later: red/green test; home page stack tiles; retire worktrees.
 
+## 2026-11-13
+> _Byline: Claude Code · Opus 5.5 · 2026-11-13_
+
+- [ ] **CocoIndex v1 migration, later today** (Matt, 11:37-11:39 EST: "need to migrate to v1 also today, later tho"; "yes coci"). Wait until the desktop is less loaded ("we are taxing the pc. maybe later"). The `ccc` daemon restarted 11:38 (PID 28120) and is left running (Matt 11:41 "if it running let it go"); the CLI's `ccc index` call timed out waiting for it.
+
 ## Merged 2026-11-12 from Intake/backend/docs/MASTER-TODO.md (triaged)
 
 _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 against current truth. 91 open rows collapse into the clusters below; 78 obsolete, 13 duplicates of lines above and 41 done are not copied. Every row's class and reason is in `docs/receipts/2026-11-12-master-todo-triage.md`. Wording updated to current stores (SurrealDB, Unity Catalog, Container Studio, Temporal, LiteLLM). Claude Code · Sonnet · 2026-11-12._
