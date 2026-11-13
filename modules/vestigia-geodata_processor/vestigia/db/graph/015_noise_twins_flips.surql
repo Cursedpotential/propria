@@ -51,7 +51,8 @@ DEFINE FUNCTION OVERWRITE fn::dd_flips($o: option<object>) {
 -- step arriving at each fix is track_step:<fix id>; the step leaving it is that step's next. Rows carry raw points; the
 -- caller turns the ones it returns into spot text.
 DEFINE FUNCTION OVERWRITE fn::noise_path($tr: record<track>, $c: object) {
-    LET $x = record::id($tr)[0]; LET $w0 = $tr.start; LET $w1 = $tr.end; LET $f0 = $c.from; LET $f1 = $c.to;
+    -- step C: the path's own first and last fix bound every read (Google's block is used nowhere)
+    LET $x = record::id($tr)[0]; LET $w0 = $tr.derived.first_fix ?? record::id($tr)[1]; LET $w1 = $tr.derived.last_fix ?? $tr.end; LET $f0 = $c.from; LET $f1 = $c.to;
     LET $fx = SELECT id, time, point FROM track_point:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647] WHERE track = $tr AND time >= $f0 AND time < $f1;
     IF array::len($fx) = 0 { RETURN []; };
     LET $n0 = $w0 - $c.win; LET $n1 = $w1 + $c.win;
@@ -109,7 +110,7 @@ DEFINE FUNCTION OVERWRITE fn::noise_path($tr: record<track>, $c: object) {
 
 -- Noise, twin and flip verdict for every fix in the window. Options: from, to, radius_m (default noise_stay_radius_m,
 -- capped at dd_far_m), only ('noise' | 'kept' | 'twins' | 'flips' | 'all', default 'all'), limit.
--- Per path: paths whose window starts up to the longest path window before `from` (a fix lies inside its path's window).
+-- Per path: paths whose first fix is up to the longest path (first to last fix) before `from` (step C: track ids hold the first fix).
 -- Each path returns small counts and at most `limit` picked rows; the rows returned are those of the first paths (in path
 -- start order) that fill the limit, so no call ever joins the whole window's rows.
 DEFINE FUNCTION OVERWRITE fn::noise_points($o: option<object>) {
@@ -120,7 +121,7 @@ DEFINE FUNCTION OVERWRITE fn::noise_points($o: option<object>) {
                vmax: fn::rule('impossible_speed_mph'), jump: fn::rule('noise_spike_min_m'), tmax: fn::rule('twin_max_m'), ts: fn::rule('twin_window_s'),
                -- an empty scope skips the reads: math::max over no rows is a float, not NONE, and duration::from_secs refuses it
                back: duration::from_secs(IF array::len($xs) = 0 THEN 86400 ELSE (SELECT VALUE math::max(duration_s) FROM visited WHERE record::id(id)[0] INSIDE $xs GROUP ALL)[0] ?? 86400 END) };
-    LET $span = duration::from_secs(IF array::len($xs) = 0 THEN 86400 ELSE (SELECT VALUE math::max(time::unix(end) - time::unix(start)) FROM track WHERE record::id(id)[0] INSIDE $xs GROUP ALL)[0] ?? 86400 END);
+    LET $span = duration::from_secs(IF array::len($xs) = 0 THEN 86400 ELSE (SELECT VALUE math::max(derived.duration_s) FROM track WHERE record::id(id)[0] INSIDE $xs GROUP ALL)[0] ?? 86400 END);
     LET $p0 = $w.from - $span; LET $p1 = $w.to;
     LET $tracks = array::flatten(array::map($xs, |$x: string| (SELECT VALUE id FROM track:[$x, $p0]..[$x, $p1])));
     LET $only = $o.only ?? 'all'; LET $lim = $o.limit ?? 2000;
