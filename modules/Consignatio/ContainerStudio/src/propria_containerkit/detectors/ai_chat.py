@@ -397,16 +397,15 @@ class AiChatDetector:
         container.metadata['home'] = 'containers/ai-chats/' + home + '/'
         return packages, issues
 
-    def _package(self, container, reader, path, *, fmt, platform, basis, why, title, pointer=None,
+    def _package(self, container, reader, path, *, fmt, platform, basis, why, title,
                  representation='file', confidence='probable', stats=None, extra=None) -> Package:
-        """Build one context-only ``ai_conversation`` package for a file or a record range in it."""
+        """Build one fingerprinted, context-only whole-file package."""
         identity = {'platform': platform or 'unknown', 'platform_basis': basis, 'title': title, 'format': fmt,
                     'context_only': True, 'evidence_eligible': False}
         identity.update(extra or {})
-        group = path + ('#' + pointer if pointer else '')
-        return Package(id=stable_id('pkg', container.id, 'ai_conversation', path, pointer or ''),
-                       container_id=container.id, kind='ai_conversation', group_key=group, confidence=confidence,
-                       members=[PackageMember(uri(reader, path), 'ai_chat_transcript', path, record_pointer=pointer)],
+        return Package(id=stable_id('pkg', container.id, 'ai_conversation', path, ''),
+                       container_id=container.id, kind='ai_conversation', group_key=path, confidence=confidence,
+                       members=[PackageMember(uri(reader, path), 'ai_chat_transcript', path)],
                        representation=representation, identity=identity, stats=stats or {},
                        evidence=[Evidence('ai_chat_signature:' + fmt, path, why, .9 if confidence == 'probable' else .6)])
 
