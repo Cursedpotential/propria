@@ -72,7 +72,10 @@ def cursor(locate: Locate) -> Any | None:
     """Return a DuckDB cursor on the ready cache (tables ``files``, ``content``, ``copies``), or None if not built yet.
 
     Side effect: schedules a background version check (and rebuild when a version moved) at most once a minute.
+    Returns None without building anything while ``settings.search_cache_build`` is false.
     """
+    if not getattr(settings, "search_cache_build", False):
+        return None  # cache switched off (settings.search_cache_build): callers read Delta directly
     now = time.monotonic()
     with _LOCK:
         due = not _STATE["building"] and now - _STATE["checked"] >= _CHECK_EVERY
