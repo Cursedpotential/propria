@@ -4041,3 +4041,14 @@ _Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12._
 - **Owner, 11:29-11:33 EST:** Matt killed a chat that "dredged up a retired plan" (the Xplorer cut-clipboard fix, to-do T); Xplorer is "more abandoned" than retired, and "spacedrive also abandoned". Container Studio is the container and file implementation.
 - **Change:** removed from `URGENT-TODO.md`: item T (Xplorer cut-clipboard bug) and the merged 2026-09-09 xplorer-copilot kit section (kit merge / Phase 0 preflight, own-repo note). The ruling was relayed over A2A to every desktop peer session.
 - **Not touched:** the killed chat's uncommitted edits in `Intake/xplorer-copilot-buildkit/xplorer-copilot/apps/client/` (`paste-helpers.ts`, `paste-helpers.test.ts`, `use-file-operations.ts`) wait for Matt's call. Older docs that still describe Xplorer or Spacedrive as current (module `AGENTS.md`, `docs/DONORS.md`, Intake docs) have not been swept.
+
+## 2026-11-13 13:20 EST — ContextForge: Codex `_meta` depth and the 4 MiB body limit (image r4)
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-13. Owner 13:00 "Yes, apply both"._
+
+- **Codex `-32602 meta_data exceeds maximum nesting depth (2)`:** v1.1.0's `validate_meta_data` (setting `META_MAX_DEPTH`, default 2) rejected Codex's nested `_meta` on every virtual server. Now `META_MAX_DEPTH=8`, `META_MAX_BYTES=65536` in `deploy/contextforge.yaml`.
+- **413 "Request body too large" over 4 MiB:** the MCP SDK's `StreamableHTTPSessionManager` default `max_request_body_size`; ContextForge passes none. New `patch_body_limit.py` passes `PROPRIA_MAX_PAYLOAD_SIZE` (64 MiB, now explicit). The 2026-11-12 "64 MiB cap" is the plugin payload cap, not memory.
+- **Deployed:** `8341382bf`, deployment `kicg1jzlkbvlqo2eimvn68gk`, image `1.1.0-plugins-20261113-r4`; build ran all four patches.
+- **Verified live (probe through `mcp.mitechconsult.com`):** depth-3 `_meta` to `docstore-capabilities` now 200 with a result (was -32602). A 6 MB and a 20 MB call now pass the gateway; memsearch's own server answers `413 Content Too Large`, so the next limit is the upstream, not ContextForge. 70 MiB is cut off (over the 64 MiB limit, as intended).
+- **Not verified yet:** a real Codex session calling Docstore and memsearch.
+- **Also:** dead `octopoda` entry removed from `~/.claude.json`; it is still in `~/.codex/config.toml`. Stale "needs auth" entries cleared from `~/.claude/mcp-needs-auth-cache.json`.
