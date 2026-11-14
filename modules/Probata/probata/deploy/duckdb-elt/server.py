@@ -1,8 +1,8 @@
 """Run dedicated DuckDB 2.0/Quack and the retained bounded ELT template transport.
 
 Inputs: existing extraction SQL generated from Go, exact original bytes and locator.
-Outputs: unchanged named native columns over NDJSON. Effects: scratch original copies
-quarantined after execution; no derivative sidecars or PostgreSQL writes. The caller
+Outputs: unchanged named native columns over NDJSON. Effects: source bytes streamed to
+a temporary file (auto-deleted on close); no persistent server-disk staging. The caller
 persists results directly in hosted SurrealDB through a Temporal Activity.
 """
 
@@ -136,26 +136,31 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 SLOTS.release()
             return
-        directory = ROOT / "staging" / uuid.uuid4().hex
-        directory.mkdir(parents=True, mode=0o700)
-        source = directory / "source"
+        import tempfile
+
         started = False
         conn = None
+        source_path = None
         try:
             digest = hashlib.sha256()
             remaining = size
-            with source.open("xb") as output:
+            # Stream directly to a temp file that auto-deletes on close (no persistent staging)
+            with tempfile.NamedTemporaryFile(
+                mode="wb", delete=True, dir=str(ROOT), prefix="duckdb-source-"
+            ) as source_file:
                 while remaining:
                     chunk = self.rfile.read(min(1024 * 1024, remaining))
                     if not chunk:
                         raise ValueError("incomplete original transfer")
-                    output.write(chunk)
+                    source_file.write(chunk)
                     digest.update(chunk)
                     remaining -= len(chunk)
-            sql = templates[name].replace("__PROPRIA_SOURCE_URL__", str(source).replace("'", "''"))
-            sql = sql.replace(
-                "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/", (locator.rsplit("/", 1)[0] + "/").replace("'", "''")
-            )
+                source_file.flush()
+                source_path = source_file.name
+                sql = templates[name].replace("__PROPRIA_SOURCE_URL__", source_path.replace("'", "''"))
+                sql = sql.replace(
+                    "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/", (locator.rsplit("/", 1)[0] + "/").replace("'", "''")
+                )
             conn = connect()
             if name in {"sms_xml", "facebook_messenger_html", "generic_html_document", "human-lexical"}:
                 conn.execute("LOAD webbed")
@@ -211,9 +216,6 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             if conn is not None:
                 conn.close()
-            quarantine = ROOT / "to_be_deleted"
-            quarantine.mkdir(exist_ok=True)
-            directory.rename(quarantine / directory.name)
             SLOTS.release()
 
     def run_operation(self, name, locator, size):
