@@ -26,6 +26,38 @@ devbox checks does not establish deployment or a working user flow. The rule abo
 supersedes older wording such as "desktop is dev only", "validate in this checkout" or
 "browser-free by default" wherever it could imply permission to execute locally.
 
+## CHECK ENGRAM FIRST — COMMIT DECISIONS AND HANDOFFS BACK TO ENGRAM
+
+**Owner directive, 2026-11-13: every agent checks and updates the shared Engram
+records so chats can coordinate.** At session start and before a design, scope or
+implementation decision, search Engram for the relevant current owner decisions,
+corrections, ongoing work and handoffs. For platform development, use
+`search(project="Propria", query="<task/module/topic>", limit=10)` and read the full
+relevant conversations, including later corrections; a search summary alone is
+not enough. Recheck relevant shared work before committing an overlapping change.
+
+Use the existing Engram filing convention and native tool schemas, not a new
+chat-specific format: `Propria | YYYY-MM-DD | <topic>` for the conversation title,
+`propria` plus module/topic tags, and the actual agent identifier. Reuse the
+appropriate existing topic conversation when available. Platform architecture,
+code, verification and development handoffs belong to Propria across all modules.
+Actual case-material processing/casework follows the existing `custody case`
+classification; link mixed work with its source attribution instead of merging
+the two. Governing convention: Engram `conv_YpcMrCPvDxf07nbSPrHiy`, including its
+2026-10-17 clarification.
+
+At each material decision/correction, completed increment, blocker or handoff,
+commit the relevant result through Engram `append_messages` (use
+`create_conversation` only when a suitable topic does not exist). Preserve the
+owner's wording and distinguish it from agent interpretation. Include the date,
+responsible chat/agent, scope, evidence/commit or receipt references, verified
+status, remaining work and next owner so another chat can act on it. Keep secrets
+out of searchable memory. Read the saved conversation back and retain its ID
+before reporting Engram publication complete. If recall or saving is unavailable,
+report that specific failure and the pending publication; do not imply the other
+chats received it. Git commits and local memory files do not replace Engram, and
+an Engram save does not establish Docstore or other memory-system publication.
+
 **Before UI, donor or intake work, read** [docs/DONORS.md](docs/DONORS.md) and [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) (container/package/conversation/party definitions; its §1, §5 and the refusal parts of §3 are superseded by the owner's 2026-11-09 rulings in `docs/OWNER-RULES.md`). Don't re-ask the owner (owner, 2026-10-31).
 
 ## Sections
@@ -214,7 +246,7 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 
 ### Decision preflight (owner rule, 2026-09-14)
 
-- Every decision, in any child project or working directory, starts at the router root and runs the preflight in `E:\AI_Workspace\AGENTS.md`: last week of Codex sessions, `/read-memories`, memsearch, CNF, `.remember`, and supported Docstore related-update retrieval.
+- Every decision, in any child project or working directory, starts at the router root and runs the preflight in `E:\AI_Workspace\AGENTS.md`: last week of Codex sessions, `/read-memories`, shared Engram recall, memsearch, CNF, `.remember`, and supported Docstore related-update retrieval. Follow the mandatory Engram read/write and readback rule at the top of this file.
 - Discover `docstore_related_updates` through `docstore_capabilities`, then invoke it through `docstore_query` in read mode.
 - Historical `fn::*` names are not operation names for this connector and are not permission to bypass it with raw database calls.
 - Never stop at the first result. _(added by Claude Code · Fable 5.1 · 2026-09-14)_
