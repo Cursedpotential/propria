@@ -2,6 +2,30 @@
 
 Propria monorepo root contract. One Git repository, modules under `modules/`. Read the selected module's own `AGENTS.md` before editing it.
 
+## RUN ON THE VPS DEVBOX — NOT THE OWNER'S WORKSTATION
+
+**Owner directive, 2026-11-13: sync or copy the code to the existing VPS devbox and run it there.**
+This applies to every module and every command below, including dependency installation,
+formatters, lint, type checks, unit/integration tests, builds, application servers, workers,
+browser automation and data-processing jobs. A small or browser-free check is still a
+devbox task. Do not run project commands on the Windows workstation.
+
+1. Edit and inspect source locally; use Git and transfer/orchestration tools locally.
+2. Sync or copy the exact source being checked into an isolated task directory in the
+   existing VPS devbox. Include the intended uncommitted edits when testing them; a
+   committed archive alone does not test those edits. Preserve the monorepo paths and
+   concurrent work; transfer only the task's source/configuration, not secrets, corpus
+   files, workstation virtual environments or `node_modules`.
+3. Enter that remote directory and run the module's commands **inside the devbox**.
+   Confirm the target host, devbox and copied revision/files before execution, and report
+   them with the results. If the devbox is unavailable, report the blocker; do not fall
+   back to workstation execution or use a production service container as a test sandbox.
+
+Coolify production builds/deployments and live verification also run on the VPS. Passing
+devbox checks does not establish deployment or a working user flow. The rule above
+supersedes older wording such as "desktop is dev only", "validate in this checkout" or
+"browser-free by default" wherever it could imply permission to execute locally.
+
 **Before UI, donor or intake work, read** [docs/DONORS.md](docs/DONORS.md) and [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) (container/package/conversation/party definitions; its §1, §5 and the refusal parts of §3 are superseded by the owner's 2026-11-09 rulings in `docs/OWNER-RULES.md`). Don't re-ask the owner (owner, 2026-10-31).
 
 ## Sections
@@ -17,7 +41,9 @@ Propria monorepo root contract. One Git repository, modules under `modules/`. Re
 
 ## 1. Build, Lint, Test and Coverage
 
-No root manifest. Run every command from the module directory shown. Coverage: none configured.
+No root manifest. These are **remote devbox commands**: sync/copy the source first, then
+run from the module directory shown inside the VPS devbox. Never execute this table on
+the owner's workstation. Coverage: none configured.
 
 ### Build
 
@@ -296,12 +322,17 @@ Every brief carries these, or the agent cannot comply:
 - Go 1.26.6 (engine).
 - Node 22 (workbench CI) / 26 (tool-runner CI); npm.
 - Rust toolchain for Tauri apps (Intake, FL-MCP).
-- Runtime: Docker via Coolify on VPSs `ovh-app` / `ovh-files` over tailnet (`modules/Probata/probata/deploy/*.yaml`, `deploy/service-port-registry.json`). Desktop is dev only.
+- Runtime: Docker via Coolify on VPSs `ovh-app` / `ovh-files` over tailnet (`modules/Probata/probata/deploy/*.yaml`, `deploy/service-port-registry.json`). The workstation is for source editing/inspection, Git and remote orchestration; execution belongs in the VPS devbox.
 - Env var names: `modules/Probata/probata/example.env` (names only; no root `.env.example`).
 
 ### Setup
 
-`scripts/setup/session-start.sh` brings every module's dependencies up to date. It runs as a SessionStart hook in local and cloud sessions; run it by hand with `bash scripts/setup/session-start.sh`. It syncs only what changed since its last run and logs to `<git-dir>/propria-env/session-start.log`. _Claude Code · Opus 5.5 · 2026-11-04_
+`scripts/setup/session-start.sh` brings every module's dependencies up to date. Run dependency
+setup only in the VPS devbox after syncing/copying source; `bash scripts/setup/session-start.sh`
+is a remote command. Older SessionStart-hook descriptions do not authorize workstation
+dependency installation. It syncs only what changed since its last run and logs to
+`<git-dir>/propria-env/session-start.log`. _Original: Claude Code · Opus 5.5 · 2026-11-04;
+execution boundary corrected by Codex · 2026-11-13, owner directive._
 
 - Cloud sessions: paste `scripts/setup/cloud-setup.sh` into the cloud environment's **Setup script** field. It installs the toolchains the cloud image lacks (Go 1.26.6, Python 3.12/3.13); the session-start script installs the project dependencies.
 - Use `uv sync --frozen --extra dev --inexact`, not plain `uv sync`. Plain `uv sync` uninstalls the `dev` extra (pytest, ruff) and any package added by hand (verified 2026-11-04).

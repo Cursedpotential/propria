@@ -267,12 +267,14 @@ with their original locations recorded in the dated handoffs and Git history.
 
 > _Owner clarification · 2026-08-26._
 
-The source is edited in this checkout, then committed and pushed; Coolify builds and deploys the
-containers on the VPS. Do not create a duplicate local application or infrastructure stack and do
-not run local Docker/Podman/Compose services. CWD validation remains required: formatting, lint,
-mypy/typecheck, unit tests, integration tests that exercise the real deployed services, application
-build tests such as `next build`, and lockfile/dependency verification. Those checks do not replace
-Coolify deployment and live VPS proof.
+Edit source in this checkout, then sync or copy the exact source into the existing VPS devbox
+for execution (owner, 2026-11-13; root AGENTS.md). Formatting, lint, type checks, unit/integration
+tests, dependency installation/verification, builds and application processes all run there,
+including small or browser-free checks. Confirm the remote CWD and copied revision/files;
+never fall back to the owner's workstation or a production service container as a test sandbox.
+Commit and push reviewed source; Coolify builds and deploys production containers on the VPS.
+Devbox checks do not replace Coolify deployment and live VPS proof. Create no duplicate local
+application or infrastructure stack and run no local Docker/Podman/Compose services.
 
 ## Commands
 
@@ -468,7 +470,7 @@ implementation plans, TODOs, handoffs, or product-status reporting.
 - Owner directive: finish one functional vertical slice before adding another feature; never substitute an unapproved surface or disconnected stub without explicit disclosure.
 - Owner directive: persist material findings, decisions, implementation and verification in project documentation; chat-only results are not a handoff.
 - Owner directive: preserve concurrent work, use bounded ownership, never hard-delete.
-- Owner directive: edit and validate source in this checkout, commit and push; Coolify builds and deploys on the VPS. Create no duplicate local infrastructure stack.
+- Owner directive (2026-11-13): edit source here, sync/copy it to the existing VPS devbox and validate there; commit and push reviewed source. Coolify builds and deploys on the VPS. No workstation execution or duplicate local infrastructure stack.
 - Worktrees: `E:/AI_Workspace/Projects/Propria/_worktrees/` (Codex-managed exception: `C:/Users/matts/.codex/worktrees/`). Consignatio is the sibling module `modules/Consignatio/`; its own `AGENTS.md` is its authority.
 - Geo lane (D-121, 2026-08-31): stay_point, gps_track, geocode_*, home_base, waypoint_device_split, vehicle, geofence and geocode_audit are real, owner-ruled tables. The one-file restore is `sql/parked/geo_lane_parked_20260831.sql`; do not recreate them ad hoc. Check the current Vestigia/SurrealDB geo placement in `docs/OWNER-RULES.md` before treating the lane as parked.
 - Git: sessions with real shell access run git directly (owner correction 2026-09-01); Desktop Commander for git applied only to sandboxed Local-Agent-Mode sessions.

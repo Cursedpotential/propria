@@ -1,5 +1,10 @@
 # AGENTS.md — Workbench browser application
 
+**Execution: sync or copy source to the existing VPS devbox, then run every install,
+lint, typecheck, test, build, server and browser command there. No project execution
+on the owner's workstation, including browser-free smoke tests.** This is the owner's
+2026-11-13 rule in the monorepo root AGENTS.md and applies to all commands below.
+
 > _Byline: Codex · GPT-5.6-Sol · 2026-08-30._
 
 ## Active Workbench design authority
