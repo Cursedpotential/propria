@@ -1,0 +1,51 @@
+{
+  "additionalProperties": false,
+  "description": "Select retained parser output; the server supplies matter, actor and package.\n\nInputs: exact source/version/generation and a bounded native conversation or\ndocument window. Output: validated pins. Effects: none; never starts loading\nor accepts arbitrary SQL, source text, source paths or credentials.",
+  "properties": {
+    "occurrence_id": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Occurrence Id",
+      "type": "string"
+    },
+    "version_id": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Version Id",
+      "type": "string"
+    },
+    "generation_id": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Generation Id",
+      "type": "string"
+    },
+    "conversation_id": {
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Conversation Id",
+      "type": "string"
+    },
+    "after_ordinal": {
+      "default": -1,
+      "minimum": -1,
+      "title": "After Ordinal",
+      "type": "integer"
+    },
+    "max_turns": {
+      "default": 128,
+      "maximum": 128,
+      "minimum": 1,
+      "title": "Max Turns",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "occurrence_id",
+    "version_id",
+    "generation_id",
+    "conversation_id"
+  ],
+  "title": "LoadedSelection",
+  "type": "object"
+}

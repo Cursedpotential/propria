@@ -26,6 +26,7 @@ import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
 import { GraphModule } from "./graph-module";
+import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { GeoModule } from "./geo/geo-module";
 import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
@@ -168,7 +169,12 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     if (native.kind === "none" && ordinal !== recordOrdinal) void navigate.replace(intakeWorkspaceHref(params, { record: String(ordinal) }, "/workspace"));
   };
   const updateNativeSelection = (next: NativeChatGPTSelection) => void navigate.replace(workspaceNativeSelectionHref(params, next));
-  const rows = [sections.slice(0, 3), sections.slice(3, 6), sections.slice(6, 9), sections.slice(9, 12)];
+  // Owner, November14: Chat belongs top-middle; keep the rail's independent order.
+  const overviewSections = sections.map(section => {
+    const id = section.id === "metadata" ? "chat" : section.id === "chat" ? "metadata" : section.id;
+    return sections.find(card => card.id === id) ?? section;
+  });
+  const rows = [overviewSections.slice(0, 3), overviewSections.slice(3, 6), overviewSections.slice(6, 9), overviewSections.slice(9, 12)];
   return <div className="pw-shell propria-workspace-v1" data-workspace-view={expanded || "overview"}>
     <a className="sr-only focus:not-sr-only" href="#workspace-content">Skip to workspace</a>
     <header className="pw-topbar">
@@ -255,6 +261,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
   const { section, native, selection, source, raw, handle, knowledgeView, onKnowledgeView, selectedOrdinal, onSelectRecord, onNativeSelectionChange, onOpen } = props;
   if (native.kind === "invalid") return <div className="pw-module-content"><SummaryState title="Selection unavailable" error>{native.message}</SummaryState><AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink></div>;
   if (section === "geo") return <GeoModule />;
+  if (props.containerId && RETAINED_CONTEXT_SECTIONS.has(section)) return <div className="pw-module-content"><RetainedContainerContext containerId={props.containerId} section={section} params={props.params} expanded /></div>;
   if (native.kind === "selected") {
     if (section === "context") {
       const origin = native.returnTo ? new URL(native.returnTo, "https://workbench.invalid") : undefined;
@@ -286,7 +293,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
       <SummaryState title="Different source type">The selected source is {source.source.source_kind.replaceAll("_", " ")}. Its original type is preserved.</SummaryState>
       <button type="button" className="pw-button" onClick={() => onOpen(source.source.source_kind === "ai_conversation" ? "context" : source.source.source_kind === "human_messaging" ? "viewer" : "document")}>Open selected source reader</button>
     </div>;
-    if (selection) return <ContextMessageReader selection={selection} selectedOrdinal={selectedOrdinal} onSelectRecord={onSelectRecord} />;
+    if (selection) return <ContextMessageReader selection={selection} conversationId={section === "context" ? props.params.get("conversation") || undefined : undefined} selectedOrdinal={selectedOrdinal} onSelectRecord={onSelectRecord} />;
     if (section === "viewer" && raw) return <div className="pw-module-content"><SourceMessagePreview selection={raw} /></div>;
     if (section === "viewer") return <UnitIntakeWorkspace embedded initialView="reader" />;
     return <div className="pw-module-state"><SummaryState title="Select a source">{section === "context"

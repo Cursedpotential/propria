@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/donors/dremio/dremio-ui";
 import { cx } from "@/donors/dremio/dremio-util";
@@ -16,7 +16,7 @@ function memberIsTerminal(member: PackageProcessMember): boolean {
 
 /** Order failed members first so errors are not buried (spec section 3F). */
 function failedFirst(members: PackageProcessMember[]): PackageProcessMember[] {
-  return members.slice().sort((a, b) => Number(!!b.error) - Number(!!a.error));
+  return members.slice().sort((a, b) => Number(!!(b.error || b.context_products_error)) - Number(!!(a.error || a.context_products_error)));
 }
 
 /** Members table for one process run: detected format, route, step, records and result per member.
@@ -38,6 +38,8 @@ export function PackageProcessMembers({ packageId, members, readerHref }: { pack
                 <td>{member.step}</td>
                 <td className="process-members__result">
                   {member.error && <span role="alert" className="process-members__error">{member.error}</span>}
+                  {member.context_products_error && <span role="alert" className="process-members__error">Created works: {member.context_products_error}. Retained context remains readable.</span>}
+                  {member.context_products && <span>{member.context_products.publication_ids.length} context windows · {member.context_products.counts.draft_revision || 0} work revisions</span>}
                   {reader ? <AppLink className="intake-link" href={readerHref(reader)}>{S.openInReader}</AppLink>
                     : member.error ? null : memberIsTerminal(member) ? "—" : "In progress"}
                 </td>
@@ -74,10 +76,15 @@ export function PackageProcessPanel({ packageId, memberCount, workflowId, onWork
     onSuccess: (receipt) => { requestKey.current = null; onWorkflow(receipt.workflow_id); void queryClient.invalidateQueries({ queryKey: ["intake-package-process", packageId] }); },
   });
   const status = run.data;
+  useEffect(() => {
+    if (!status || runIsOpen(status.state)) return;
+    const containers = new Set(status.members.flatMap(member => member.context_products ? [member.context_products.container_id] : []));
+    for (const container of containers) void queryClient.invalidateQueries({ queryKey: ["intermediate", "container-context", container] });
+  }, [status, queryClient]);
   const members = status?.members ?? [];
   const open = !!workflowId && (!status ? !run.error : runIsOpen(status.state));
   const done = members.filter(memberIsTerminal).length;
-  const failed = members.filter((member) => member.error).length;
+  const failed = members.filter((member) => member.error || member.context_products_error).length;
   const records = members.reduce((sum, member) => sum + (member.record_count ?? 0), 0);
   const failedRun = !!status && ["failed", "terminated", "timed_out", "canceled", "cancelled"].includes(status.state.toLowerCase());
   const announce = useThrottled(status ? `${status.state}: ${done} of ${members.length} members finished` : "", 3000);

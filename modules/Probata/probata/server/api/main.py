@@ -75,6 +75,10 @@ def create_app() -> FastAPI:
 
     register_studio(app)
 
+    from server.api.intermediate_routes import register_intermediate_routes
+
+    register_intermediate_routes(app)
+
     # Platform catalog commands the Platform API owns directly (plan D7): unit purge for live-test cleanup.
     from server.catalog import register_unit_purge
 

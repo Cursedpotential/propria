@@ -128,6 +128,7 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 		if final {
 			m.RecordCount, m.Error = u.RecordCount, u.Error
 			m.VerifyResult, m.VerifyMessage = u.VerifyResult, u.VerifyMessage
+			m.ContextProducts, m.ContextProductsError = u.ContextProducts, u.ContextProductsError
 		}
 	}
 	signals := workflow.GetSignalChannel(ctx, MemberStepSignal)
@@ -151,7 +152,7 @@ func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, 
 			}
 			defer semaphore.Release(1)
 			child := workflow.WithChildOptions(gctx, workflow.ChildWorkflowOptions{WorkflowID: parentID + "/member/" + strconv.Itoa(i)})
-			request := MemberRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Index: i, Member: member, ParentWorkflowID: parentID, ActivityTaskQueue: queue}
+			request := MemberRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Index: i, Member: member, ParentWorkflowID: parentID, ActivityTaskQueue: queue, ContextProductsVersion: in.ContextProductsVersion}
 			var result MemberUpdate
 			if err := workflow.ExecuteChildWorkflow(child, MemberExtractWorkflowName, request).Get(gctx, &result); err != nil {
 				apply(MemberUpdate{Index: i, Step: StepFailed, Error: failureMessage(err)}, true)
@@ -176,7 +177,7 @@ func packageState(members []MemberProgress) string {
 		if m.Step == StepFailed {
 			failed++
 		}
-		if m.Step == StepVerified && m.Error == "" {
+		if m.Step == StepVerified && m.Error == "" && m.ContextProductsError == "" {
 			clean++
 		}
 	}
@@ -359,6 +360,15 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		update.Route = RouteNeedsParser
 		update.Error = detection.Reason
 		report(StepNeedsParser)
+	}
+	if in.ContextProductsVersion == "retained-context-products/v1" && detection.Route == RouteDuckDB && detection.Template == "chatgpt_json_array" && update.VerifyResult == VerifyVerified && workflow.GetVersion(ctx, "retained-context-products-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		var products ContextProductsReceipt
+		request := ContextProductsRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: selection.OccurrenceID, VersionID: selection.VersionID, GenerationID: selection.GenerationID}
+		if err := workflow.ExecuteActivity(pythonLong, "package_recover_context_products_activity", request).Get(ctx, &products); err != nil {
+			update.ContextProductsError = failureMessage(err)
+		} else {
+			update.ContextProducts = &products
+		}
 	}
 	return update, nil
 }

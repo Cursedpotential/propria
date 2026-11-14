@@ -1,0 +1,662 @@
+[
+  {
+    "original_id": "001",
+    "capability": "Source Evidence Abstract",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "002",
+    "capability": "Source Provenance Report",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "003",
+    "capability": "Document Structure Map",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "004",
+    "capability": "Communication Thread Reconstruction",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "005",
+    "capability": "Document Version Comparison",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "006",
+    "capability": "Source Relevance Assessment",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "007",
+    "capability": "Source Reliability Assessment",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "008",
+    "capability": "Attachment Relationship Report",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "009",
+    "capability": "Source Completeness and Gap Report",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "010",
+    "capability": "Source-Level Open Questions",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "011",
+    "capability": "Atomic Assertion Record",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "012",
+    "capability": "Assertion Context Brief",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "013",
+    "capability": "Recollection Record",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "014",
+    "capability": "Direct Observation Record",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "015",
+    "capability": "Reported Information Record",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "016",
+    "capability": "Inference and Interpretation Record",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "017",
+    "capability": "Admission and Concession Register",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "018",
+    "capability": "Denial and Dispute Register",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "019",
+    "capability": "Assertion Corroboration Map",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "020",
+    "capability": "Assertion Verification Queue",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "021",
+    "capability": "Event Candidate Record",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "022",
+    "capability": "Event Identity Resolution Report",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "023",
+    "capability": "Event Reconstruction Dossier",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "024",
+    "capability": "Master Chronology Entry",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "025",
+    "capability": "Issue-Specific Chronology",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "026",
+    "capability": "Order-Aware Event Analysis",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "027",
+    "capability": "Temporal Ambiguity Report",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "028",
+    "capability": "Event Sequence and Causality Review",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "029",
+    "capability": "Event Evolution Report",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "030",
+    "capability": "Critical Period Reconstruction",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "031",
+    "capability": "Person Profile",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "032",
+    "capability": "Identity Resolution Report",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "033",
+    "capability": "Relationship History",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "034",
+    "capability": "Witness Knowledge Matrix",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "035",
+    "capability": "Witness Interview Plan",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "036",
+    "capability": "Witness Statement Comparison",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "037",
+    "capability": "Information-Origin Map",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "038",
+    "capability": "Custodian and Records Map",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "039",
+    "capability": "Knowledge-at-the-Time Report",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "040",
+    "capability": "Witness Preparation Dossier",
+    "primary_home": "03 People Witness and Knowledge Map",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "041",
+    "capability": "Communication Episode Dossier",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "042",
+    "capability": "Request\u2013Response\u2013Outcome Ledger",
+    "primary_home": "02 Master Chronology and Event Dossiers",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "043",
+    "capability": "Parenting-Time Communication Analysis",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "044",
+    "capability": "Narrative Evolution Report",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "045",
+    "capability": "Communication Consistency Report",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "046",
+    "capability": "Longitudinal Theme Report",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "047",
+    "capability": "Communication Conduct Matrix",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "048",
+    "capability": "Agreement and Commitment Tracker",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "049",
+    "capability": "Conversation Gap and Missing Context Report",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "050",
+    "capability": "Communication-to-Filing Comparison",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "051",
+    "capability": "Court Order Abstract",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "052",
+    "capability": "Court Order Evolution Report",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "053",
+    "capability": "Order Obligation Matrix",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "054",
+    "capability": "Order Compliance and Deviation Report",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "055",
+    "capability": "Parenting-Time Opportunity Ledger",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "056",
+    "capability": "Parenting-Time Interference Assessment",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "057",
+    "capability": "Custody Best-Interest Factor Matrix",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "058",
+    "capability": "Child-Centered Impact Assessment",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "059",
+    "capability": "Parenting History Reconstruction",
+    "primary_home": "04 Parenting Time and Court Order Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "060",
+    "capability": "Custody and Parenting-Time Relief Analysis",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "061",
+    "capability": "Contradiction Candidate Record",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "062",
+    "capability": "Verified Contradiction Report",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "063",
+    "capability": "Allegation Evolution Report",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "064",
+    "capability": "Allegation\u2013Response\u2013Evidence Matrix",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "065",
+    "capability": "Investigative Hypothesis Register",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "066",
+    "capability": "Alternative Explanation Analysis",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "067",
+    "capability": "Adverse Evidence Report",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "068",
+    "capability": "Evidence Independence and Reliability Report",
+    "primary_home": "01 Evidence and Assertion Ledger",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "069",
+    "capability": "Investigation Gap and Priority Report",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "070",
+    "capability": "Adversarial Case Reconstruction",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "071",
+    "capability": "Discovery Objectives Memorandum",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "072",
+    "capability": "Facts-to-Prove and Discovery Matrix",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "073",
+    "capability": "Discovery Source and Custodian Plan",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "074",
+    "capability": "Request for Production Drafting Worksheet",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "075",
+    "capability": "Interrogatory Drafting Worksheet",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "076",
+    "capability": "Request for Admission Worksheet",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "077",
+    "capability": "Subpoena and Third-Party Records Plan",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "078",
+    "capability": "Discovery Response Deficiency Report",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "079",
+    "capability": "Discovery Meet-and-Confer Dossier",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "080",
+    "capability": "Deposition Examination and Exhibit Plan",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "081",
+    "capability": "Legal Issue Identification Report",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "082",
+    "capability": "Claims, Defenses, and Elements Matrix",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "083",
+    "capability": "Case Theory Memorandum",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "084",
+    "capability": "Competing Case Theory Memorandum",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "085",
+    "capability": "Strengths, Weaknesses, Opportunities, and Risks Report",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "086",
+    "capability": "Proof Sufficiency Assessment",
+    "primary_home": "05 Issue Allegation and Proof Matrix",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "087",
+    "capability": "Evidence Admissibility and Foundation Audit",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "088",
+    "capability": "Strategic Options and Decision Tree",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "089",
+    "capability": "Opposing Argument and Rebuttal Matrix",
+    "primary_home": "07 Case Strategy and Adversarial Assessment",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "090",
+    "capability": "Case Readiness and Vulnerability Assessment",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "091",
+    "capability": "Material Fact Register",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "092",
+    "capability": "Verified Statement of Facts",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "093",
+    "capability": "Hearing Proof Matrix",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "094",
+    "capability": "Exhibit Candidate Register",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "095",
+    "capability": "Exhibit Foundation Checklist",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "096",
+    "capability": "Witness Examination Outline",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "097",
+    "capability": "Cross-Examination Issue Outline",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "098",
+    "capability": "Hearing Chronology and Demonstrative Package",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "099",
+    "capability": "Hearing Preparation Notebook",
+    "primary_home": "08 Litigation and Hearing Package",
+    "form": "On-demand section/export; underlying records retained"
+  },
+  {
+    "original_id": "100",
+    "capability": "Post-Hearing Findings and Action Report",
+    "primary_home": "06 Investigation and Discovery Plan",
+    "form": "Embedded record, field, operation or view"
+  },
+  {
+    "original_id": "101",
+    "capability": "Extraction Quality Report",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "102",
+    "capability": "Source Citation Validation Report",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "103",
+    "capability": "Unsupported Conclusion Queue",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "104",
+    "capability": "Cross-Model Disagreement Report",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "105",
+    "capability": "Artifact Lineage Report",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "106",
+    "capability": "Temporal Consistency Audit",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "107",
+    "capability": "Retrieval Coverage Audit",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "108",
+    "capability": "Human Review Decision Log",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "109",
+    "capability": "Incremental Change Impact Report",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  },
+  {
+    "original_id": "110",
+    "capability": "Artifact Release Validation Report",
+    "primary_home": "Shared verification across 1\u20138",
+    "form": "Embedded check, receipt or review task"
+  }
+]

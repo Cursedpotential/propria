@@ -57,6 +57,7 @@ from server.temporal.entity_event_activities import (
     extract_retained_semantica_activity,
 )
 from server.temporal.html_tool_activities import HTML_TOOL_ACTIVITIES
+from server.temporal.intermediate_activities import INTERMEDIATE_ACTIVITIES
 from server.temporal.n8n_activities import n8n_webhook_activity
 from server.temporal.native_human_chunks import chunk_context_human_source_activity
 from server.temporal.portable_ai_activities import PORTABLE_AI_ACTIVITIES
@@ -107,6 +108,7 @@ async def main() -> None:
                 # Context-only AI source stages; historical names stay registered
                 # for Temporal replay while new requests use ai-context-v1.
                 *AI_CONTEXT_ACTIVITIES,
+                *INTERMEDIATE_ACTIVITIES,
                 # Preserve legacy six names and add separate document scan/tag and split tools.
                 *DOCUMENT_CONTEXT_ACTIVITIES,
                 *PORTABLE_AI_ACTIVITIES,

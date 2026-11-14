@@ -17,6 +17,7 @@ import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import { readWorkspaceChunks } from "./chunk-data";
 import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
 import { ContainerSummary } from "./container-summary";
+import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { geoErrorText, useGeoSources, useGeoSummary } from "@/lib/geo-client";
 import type { WorkspaceNativeLocation, WorkspaceSection } from "./workspace-state";
 
@@ -328,7 +329,7 @@ function WorkflowSummary({ params, source }: WorkspaceSummaryProps) {
   const steps = [
     { title: "Source registered", detail: registered ? `Catalog revision ${source!.catalog.revision}` : "Not registered", state: registered ? "complete" as const : "pending" as const },
     { title: "Parsed & extracted", detail: run ? run : "Not started", state: runState },
-    { title: "Chunked", detail: run ? run : "Not started", state: runState === "complete" ? "complete" as const : "pending" as const },
+    { title: "Chunked", detail: "No chunking receipt", state: "pending" as const },
     { title: "Indexed & embedded", detail: "Not started", state: "pending" as const },
     { title: "Knowledge linking", detail: "Not started", state: "pending" as const },
     { title: "Human review", detail: "Pending", state: "pending" as const },
@@ -408,6 +409,7 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   /* Sources is bound to Container Studio: the container listing, or the selected container's packages and files. */
   const legacySource = native.kind === "selected" || !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
   if (section === "package" && !legacySource) return <ContainerSummary containerId={props.containerId} params={props.params} />;
+  if (props.containerId && !legacySource && RETAINED_CONTEXT_SECTIONS.has(section)) return <RetainedContainerContext containerId={props.containerId} section={section} params={props.params} />;
   /* Geo Data reads its own loaded location exports, whatever source is selected. */
   if (section === "geo") return <GeoSummary />;
   /* Every other card says plainly that it is not wired, unless an older catalog source is pinned and the card can read it. */

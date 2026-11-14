@@ -1,0 +1,203 @@
+{
+  "id": "intermediate_context",
+  "version": "0.1.0",
+  "description": "Source passages linked to Propria's versioned context records; AI material remains context.",
+  "indexer": {
+    "mode": "external"
+  },
+  "extractionProfile": {
+    "guidance": "Consume validated external candidates only. Objects are literal source passages classified by record kind. The classification and all analytical payloads remain candidates in the linked platform revision. Preserve source role, uncertainty and native source identity. A Brain commit is memory resolution, not factual approval, evidence promotion or permission to act."
+  },
+  "predicates": [
+    {
+      "localId": "assertion",
+      "displayLabel": "source passage: assertion",
+      "description": "Literal source passage linked to a candidate assertion revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "assessment",
+      "displayLabel": "source passage: assessment",
+      "description": "Literal source passage linked to a candidate assessment revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "condition",
+      "displayLabel": "source passage: condition",
+      "description": "Literal source passage linked to a candidate condition revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "correction",
+      "displayLabel": "source passage: correction",
+      "description": "Literal source passage linked to a candidate correction revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "decision",
+      "displayLabel": "source passage: decision",
+      "description": "Literal source passage linked to a candidate decision revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "draft_revision",
+      "displayLabel": "source passage: draft_revision",
+      "description": "Literal source passage linked to a candidate draft_revision revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "event_candidate",
+      "displayLabel": "source passage: event_candidate",
+      "description": "Literal source passage linked to a candidate event_candidate revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "interest",
+      "displayLabel": "source passage: interest",
+      "description": "Literal source passage linked to a candidate interest revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "interpretation",
+      "displayLabel": "source passage: interpretation",
+      "description": "Literal source passage linked to a candidate interpretation revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "issue",
+      "displayLabel": "source passage: issue",
+      "description": "Literal source passage linked to a candidate issue revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "lead",
+      "displayLabel": "source passage: lead",
+      "description": "Literal source passage linked to a candidate lead revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "question",
+      "displayLabel": "source passage: question",
+      "description": "Literal source passage linked to a candidate question revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "recollection",
+      "displayLabel": "source passage: recollection",
+      "description": "Literal source passage linked to a candidate recollection revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "report",
+      "displayLabel": "source passage: report",
+      "description": "Literal source passage linked to a candidate report revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "review",
+      "displayLabel": "source passage: review",
+      "description": "Literal source passage linked to a candidate review revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "source_account",
+      "displayLabel": "source passage: source_account",
+      "description": "Literal source passage linked to a candidate source_account revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "strategy",
+      "displayLabel": "source passage: strategy",
+      "description": "Literal source passage linked to a candidate strategy revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "task",
+      "displayLabel": "source passage: task",
+      "description": "Literal source passage linked to a candidate task revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    },
+    {
+      "localId": "theory",
+      "displayLabel": "source passage: theory",
+      "description": "Literal source passage linked to a candidate theory revision. Preserve attribution; this is not proof its contents occurred.",
+      "datatype": "string",
+      "semantics": "append_only",
+      "decayHalfLifeDays": null,
+      "piiClass": "sensitive",
+      "status": "active"
+    }
+  ]
+}

@@ -84,6 +84,8 @@ type ProcessRequest struct {
 	RequestKey        string `json:"request_key"`
 	PackageID         string `json:"package_id"`
 	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
+	// ContextProductsVersion is server-selected stage metadata; absent in historical starts.
+	ContextProductsVersion string `json:"context_products_version,omitempty"`
 }
 
 // Validate rejects a command without every identity present.
@@ -170,9 +172,11 @@ type MemberProgress struct {
 	NativeCount *int `json:"native_count,omitempty"`
 	// VerifyResult is "verified", "partial" or "mismatch" once the independent readback has run; VerifyMessage
 	// explains a mismatch or partial result. A mismatch never fails the member: the generation is still published.
-	VerifyResult  string `json:"verify_result,omitempty"`
-	VerifyMessage string `json:"verify_message,omitempty"`
-	Error         string `json:"error,omitempty"`
+	VerifyResult         string                  `json:"verify_result,omitempty"`
+	VerifyMessage        string                  `json:"verify_message,omitempty"`
+	Error                string                  `json:"error,omitempty"`
+	ContextProducts      *ContextProductsReceipt `json:"context_products,omitempty"`
+	ContextProductsError string                  `json:"context_products_error,omitempty"`
 }
 
 // Progress is both the `progress` query answer and the workflow result.
@@ -197,6 +201,15 @@ func (p *Progress) snapshot() Progress {
 			n := *m.NativeCount
 			m.NativeCount = &n
 		}
+		if m.ContextProducts != nil {
+			products := *m.ContextProducts
+			products.PublicationIDs = append([]string(nil), products.PublicationIDs...)
+			products.Counts = make(map[string]int, len(m.ContextProducts.Counts))
+			for kind, count := range m.ContextProducts.Counts {
+				products.Counts[kind] = count
+			}
+			m.ContextProducts = &products
+		}
 		out.Members[i] = m
 	}
 	return out
@@ -206,13 +219,14 @@ func (p *Progress) snapshot() Progress {
 // Inputs: the trusted identities, the member, the parent workflow ID and the member's index. Outputs: the payload.
 // Effects: none.
 type MemberRequest struct {
-	Subject           string `json:"subject"`
-	MatterID          string `json:"matter_id"`
-	PackageID         string `json:"package_id"`
-	Index             int    `json:"index"`
-	Member            Member `json:"member"`
-	ParentWorkflowID  string `json:"parent_workflow_id"`
-	ActivityTaskQueue string `json:"activity_task_queue"`
+	Subject                string `json:"subject"`
+	MatterID               string `json:"matter_id"`
+	PackageID              string `json:"package_id"`
+	Index                  int    `json:"index"`
+	Member                 Member `json:"member"`
+	ParentWorkflowID       string `json:"parent_workflow_id"`
+	ActivityTaskQueue      string `json:"activity_task_queue"`
+	ContextProductsVersion string `json:"context_products_version,omitempty"`
 }
 
 // MemberUpdate is both the child's step signal and its final result.
@@ -222,16 +236,44 @@ type MemberUpdate struct {
 	Step  string `json:"step"`
 	// OccurrenceID and VersionID are set once a container member has been registered as a source; the parent copies
 	// them into MemberProgress so the reader link can select the member.
-	OccurrenceID   string `json:"occurrence_id,omitempty"`
-	VersionID      string `json:"version_id,omitempty"`
-	DetectedFormat string `json:"detected_format,omitempty"`
-	Route          string `json:"route,omitempty"`
-	RecordCount    *int   `json:"record_count,omitempty"`
-	GenerationID   string `json:"generation_id,omitempty"`
-	NativeCount    *int   `json:"native_count,omitempty"`
-	VerifyResult   string `json:"verify_result,omitempty"`
-	VerifyMessage  string `json:"verify_message,omitempty"`
-	Error          string `json:"error,omitempty"`
+	OccurrenceID         string                  `json:"occurrence_id,omitempty"`
+	VersionID            string                  `json:"version_id,omitempty"`
+	DetectedFormat       string                  `json:"detected_format,omitempty"`
+	Route                string                  `json:"route,omitempty"`
+	RecordCount          *int                    `json:"record_count,omitempty"`
+	GenerationID         string                  `json:"generation_id,omitempty"`
+	NativeCount          *int                    `json:"native_count,omitempty"`
+	VerifyResult         string                  `json:"verify_result,omitempty"`
+	VerifyMessage        string                  `json:"verify_message,omitempty"`
+	Error                string                  `json:"error,omitempty"`
+	ContextProducts      *ContextProductsReceipt `json:"context_products,omitempty"`
+	ContextProductsError string                  `json:"context_products_error,omitempty"`
+}
+
+// ContextProductsRequest selects an already verified generation for deterministic context publication.
+// Inputs are existing workflow references; no source text, new parser, model or evidence operation is accepted.
+type ContextProductsRequest struct {
+	Subject      string `json:"subject"`
+	MatterID     string `json:"matter_id"`
+	PackageID    string `json:"package_id"`
+	OccurrenceID string `json:"occurrence_id"`
+	VersionID    string `json:"version_id"`
+	GenerationID string `json:"generation_id"`
+}
+
+// ContextProductsReceipt keeps small publication references separate from canonical extraction verification.
+// A failed later operation never hides already retained context or changes its verification result.
+type ContextProductsReceipt struct {
+	Contract       string         `json:"contract"`
+	Status         string         `json:"status"`
+	ContainerID    string         `json:"container_id"`
+	PackageID      string         `json:"package_id"`
+	GenerationID   string         `json:"generation_id"`
+	PublicationIDs []string       `json:"publication_ids"`
+	Counts         map[string]int `json:"counts"`
+	Planner        string         `json:"planner"`
+	PlanCount      int            `json:"plan_count"`
+	ModelCalls     int            `json:"model_calls"`
 }
 
 // Verify results of the independent readback.

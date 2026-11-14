@@ -25,6 +25,7 @@ from ..identity import Identity, caller_with_matter
 from . import container_catalog as catalog
 from . import studio_membership as studio
 from .archive_materialization import materialize_archive
+from .context_products import recover_context_products
 from .container_models import ContainerRoot, configured_roots
 from .synapse_activity import graph_session
 from .unit_catalog import identity, read_unit_payload, temporal_client
@@ -423,7 +424,7 @@ async def studio_member_row(package_id: str, path: str) -> dict | None:
     }
 
 
-ACTIVITIES = [resolve_members, register_member_source, materialize_archive]
+ACTIVITIES = [resolve_members, register_member_source, materialize_archive, recover_context_products]
 
 
 async def count_pollers(client) -> int | None:
@@ -496,6 +497,7 @@ async def start_processing(
         "request_key": command.request_key,
         "package_id": package_id,
         "activity_task_queue": os.environ.get("TEMPORAL_TASK_QUEUE", "superindex"),
+        "context_products_version": "retained-context-products/v1",
     }
     with suppress(WorkflowAlreadyStartedError):
         # No execution timeout: members stream files of any size.

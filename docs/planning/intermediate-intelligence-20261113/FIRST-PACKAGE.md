@@ -1,3 +1,6 @@
+> Live transport update,14 November2026: the package described below has now completed the native path. It retained225 canonical records in propria.platform:four conversations,217 messages and eight structural/envelope rows. Its original495086-byte archive remains intact; five extracted files and the exact5697-byte completed manifest are in B2. Current membership is still chatgpt/revision5/one adopted package. Main17c59f2ef supplies the transport; main83379f054 fixes and live-verifies progress reads. Exact-key public and native replay return the same workflow, and native Temporal run/history stayed unchanged.
+>
+> The typed-output/card increment is VPS-checked and follows this same source selection. Its own main deployment, source-account/draft publication and hosted card acceptance remain separate from the completed transport. No model evaluation, completed chunking, Brain installation, new legal analysis or evidence promotion follows from these counts. Older pending/pre-start observations below are dated history.
 # First real AI-chat package into the cards
 
 Owner's immediate goal, 2026-11-13 at 20:13 EST: begin processing AI chats into context and see the results populate the existing cards. This narrows the next implementation milestone to one complete vertical path through the existing infrastructure.

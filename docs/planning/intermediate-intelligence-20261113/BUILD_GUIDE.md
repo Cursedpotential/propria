@@ -1,0 +1,5 @@
+# Integration build guide
+
+Add the missing typed intermediate layer to the existing platform. Reuse the ELT/native-source routines for tangible works and source coordinates; adapt LangExtract and model recipes to structured context records; connect compatible external candidates to Brain's existing pack/run boundary; retain full native records, revisions and input manifests in the current container-linked platform store. Serve bounded views through the one Platform API and existing Workbench. PIPELINE.md contains the architecture diagram and phase ownership; RECONCILIATION.md maps every proposed variant and current implementation; GAPS.md defines closure evidence.
+
+Read TASKS.md → RECONCILIATION.md → PIPELINE.md → STACK.md → SPLIT.md → GOTCHAS.md → PHASES.backend.md/PHASES.frontend.md → PROMPTS.md → INTEGRATION-DELTA.md. The original supplied ZIP remains untouched; the extracted copy is under the ignored `.runtime/intermediate-intelligence-20261113/handoff/` directory. Source implementation and verification receipts are separate from this plan.
