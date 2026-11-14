@@ -1,4 +1,4 @@
-// Contract checks for the Catalog mode of the Source Package card (plan D8, D11, phase CC): the /api/unit-catalog client,
+// Legacy pinned catalog client/adapter compatibility checks (plan D8, D11, phase CC): the /api/unit-catalog client,
 // live-event invalidation, the D8 mapping (type folder → container → package), the Type column, lineage and the page wiring.
 // No browser, no network, no live services.
 import assert from "node:assert/strict";
@@ -108,7 +108,8 @@ test("Source Package card has Intake and Catalog modes, one tree, honest empty s
   const mode = text("../src/components/catalog/catalog-mode.tsx");
   assert.equal((mode.match(/<ResourceTree\b/g) ?? []).length, 1, "exactly one tree");
   assert.doesNotMatch(mode, /FinderNav/, "no separate Roots/Containers navigation beside the tree");
-  assert.match(mode, /No accepted containers yet/);
+  assert.match(mode, /No containers yet/);
+  assert.doesNotMatch(mode, /No accepted containers yet|listAllCatalogUnits|accepted in Intake and moved/);
   assert.match(mode, /typeOf=/);
   assert.doesNotMatch(mode, /method: "(POST|PUT|PATCH|DELETE)"/);
   assert.doesNotMatch(mode, /@\/components\/intake\//, "patterns are copied from the retiring marks screens, not imported");
