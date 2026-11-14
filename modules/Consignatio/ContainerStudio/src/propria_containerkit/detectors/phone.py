@@ -22,10 +22,16 @@ def _in_thread(path: str, number: str) -> bool:
 
 class PhoneDetector:
     name='phone'
-    version='1.0.0'
+    version='1.0.1'
     capabilities={'kinds':['human_conversation'],'representation_types':['zip','html','txt','pdf','media'], 'auto_rules':False}
 
     def detect(self,container,reader):
+        """Suggest one whole-file phone package and retain ZIP-entry observations as metadata.
+
+        Inputs: the grouped source files and their read-only reader. Outputs: candidate packages and findings.
+        Reads transcripts and archive headers without changing sources, creating containers or adopting files.
+        Choose for number-named phone exports; SMS Backup XML uses the sms_backup provider.
+        """
         number=container.export_key
         detected=[];issues=[]
         for path in container.members:
@@ -44,10 +50,16 @@ class PhoneDetector:
         for path in archives:
             try:
                 entries=reader.zip_members(path)
+                archive_members=[]
                 for member,size,crc in entries:
                     role='archive_attachment' if member.lower().startswith('attachments/') else ('archive_html' if member.lower().endswith('.html') else 'archive_member')
                     archive_attachments[PurePosixPath(member).name]=(size,crc)
-                    detected.append(PackageMember(uri(reader,path),role,path,record_pointer='zip:/'+member,metadata={'uncompressed_size':size,'crc32':f'{crc:08x}'}))
+                    archive_members.append({'entry':member,'role':role,'record_pointer':'zip:/'+member,
+                                            'uncompressed_size':size,'crc32':f'{crc:08x}'})
+                # Membership adopts the complete ZIP, never its internal records (owner's whole-file rule).
+                # Keep the entry locators for inspection without making them additional package members.
+                source=next(m for m in detected if m.path==path and m.role=='source_zip')
+                source.metadata['archive_members']=archive_members
             except Exception as exc:
                 issues.append({'code':'archive_not_verified','path':path,'detail':str(exc)})
         txt=[x for x in container.members if _named(x,number,'txt')]

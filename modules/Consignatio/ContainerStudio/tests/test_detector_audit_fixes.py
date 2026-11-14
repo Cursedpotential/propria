@@ -35,7 +35,14 @@ def test_named_txt_and_zip_join_the_thread(tmp_path):
     report = discover(LocalStorage(root), provider="phone")
     package = report.packages[0]
     roles = {m.role for m in package.members}
-    assert {"transcript_txt", "source_zip", "archive_attachment"} <= roles
+    assert {"transcript_txt", "source_zip"} <= roles
+    assert all(m.record_pointer is None for m in package.members)
+    archive = next(m for m in package.members if m.role == "source_zip")
+    assert archive.metadata["archive_members"] == [{
+        "entry": "attachments/IMG_1.PNG", "role": "archive_attachment",
+        "record_pointer": "zip:/attachments/IMG_1.PNG", "uncompressed_size": 3,
+        "crc32": f"{zipfile.crc32(b'png'):08x}",
+    }]
     assert not any(u.get("code") == "attachment_unresolved_in_scope" for u in report.unresolved)
 
 

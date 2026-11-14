@@ -1,7 +1,7 @@
 {
   "api_version": "1.0",
   "name": "generic_phone_messages",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "module": "propria_containerkit.detectors.phone",
   "class_name": "PhoneDetector",
   "package_kinds": [

@@ -20,7 +20,11 @@ def test_phone_one_entire_container_one_inner_package(phone_files):
     assert p.stats['extracted_attachments']==19
     assert p.stats['zip_filename_size_matches']==19
     assert p.stats['attachments_referenced_by_txt']==19
-    assert any(m.role=='archive_html' and m.record_pointer=='zip:/index.html' for m in p.members)
+    assert all(m.record_pointer is None for m in p.members)
+    archive=next(m for m in p.members if m.role=='source_zip')
+    assert len(archive.metadata['archive_members'])==20
+    assert any(m['role']=='archive_html' and m['record_pointer']=='zip:/index.html'
+               for m in archive.metadata['archive_members'])
     assert any('BooBoo.pdf' in x for x in next(i['paths'] for i in p.unresolved if i['code']=='candidate_companions'))
     assert any(m.role=='html_index' and '.trash/index.html' in m.path for m in p.members)
 
