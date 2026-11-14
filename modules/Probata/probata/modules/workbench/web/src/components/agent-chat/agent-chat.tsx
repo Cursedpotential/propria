@@ -111,9 +111,29 @@ function ChatSurface({ workspace, variant, onExpand, onOpenContext, contextOpen,
   const messages = stream?.messages || [];
   const visible = variant === "compact" ? messages.slice(-4) : messages;
   const selectedModel = workspace.models.find(model => model.id === workspace.model);
+  const promptIdeas = [
+    { label: "Workspace overview", prompt: "Give me a brief overview of what I can inspect and do in this workspace." },
+    { label: "Available containers", prompt: "List the containers already created in this workspace and briefly describe what is available in them." },
+    { label: "A starting point", prompt: "Help me choose a useful starting point from the containers and sources available in this workspace." },
+    { label: "Next steps", prompt: "Suggest a practical next step using the workspace tools and the context currently selected." },
+    ...(workspace.context.source_ref ? [
+      { label: "Source details", prompt: "Read the metadata and original locators for the selected source, keeping its exact version and provenance." },
+      { label: "Trace origins", prompt: "Show where the selected source came from, with its original locator and version." },
+    ] : []),
+  ];
   const submit = (value: string) => {
     if (disabled) return;
     if (stream) void stream.submit(value); else workspace.onFirstSubmit(value);
+  };
+  const suggest = (question: string, button: HTMLButtonElement) => {
+    if (disabled || busy || workspace.draft.trim()) return;
+    const input = button.closest(".pw-agent-chat")?.querySelector("textarea");
+    workspace.onDraft(question);
+    requestAnimationFrame(() => {
+      if (!input?.isConnected) return;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
   };
   return <div className={"pw-agent-chat pw-agent-chat--" + variant}
     aria-label={variant === "compact" ? "Compact Agent Chat" : "Agent Chat"}
@@ -132,6 +152,7 @@ function ChatSurface({ workspace, variant, onExpand, onOpenContext, contextOpen,
       </div>
       <button className="pw-chat-new pw-chat-icon-button" type="button" aria-label="New chat" title="New chat"
         disabled={busy} onClick={workspace.onNewChat}><MessageSquarePlus size={16} aria-hidden="true" /></button>
+      {variant === "expanded" && <span className="pw-chat-model-label" aria-hidden="true">Model</span>}
       <Select className="pw-chat-model-picker" aria-label="Chat model" value={workspace.model || undefined}
         placeholder={workspace.modelsLoading ? "Loading models…" : "Select model"} showSearch optionFilterProp="label"
         loading={workspace.modelsLoading || workspace.modelSaving} disabled={modelLocked || workspace.modelsLoading}
@@ -165,11 +186,14 @@ function ChatSurface({ workspace, variant, onExpand, onOpenContext, contextOpen,
           className: message.role === "user" ? "pw-chat-bubble-user" : "pw-chat-bubble-agent",
           header: message.role === "user" ? "You" : "Agent",
           content: <MessageContent message={message} streaming={!!stream?.loading && index === visible.length - 1} />,
-        }))} /> : <div className="pw-chat-empty"><Sparkles size={18} aria-hidden="true" />
-          <div><strong>Work with your sources.</strong><p>Ask a question or tell the agent where to go.</p></div>
-          <div className="pw-chat-starters">
-            <button type="button" disabled={disabled || busy} onClick={() => workspace.onDraft("Which workspace actions can you help me with?")}>Workspace actions</button>
-            <button type="button" disabled={disabled || busy} onClick={() => workspace.onDraft("Show me the containers already created in this workspace.")}>Find a container</button>
+        }))} /> : !workspace.draft.trim() && <div className="pw-chat-empty"><Sparkles size={18} aria-hidden="true" />
+          <div><strong>Start a conversation.</strong><p>Ask about your workspace or a selected source.</p></div>
+          <div className="pw-chat-starters" aria-label="Prompt ideas">
+            <p className="pw-chat-starters-label">Prompt ideas <span>Adds to your message</span></p>
+            <div className="pw-chat-word-cloud">{promptIdeas.map(({ label, prompt }) =>
+              <button type="button" key={label} disabled={disabled || busy} title="Add to your message"
+                aria-label={"Add prompt idea to your message: " + label}
+                onClick={event => suggest(prompt, event.currentTarget)}>{label}</button>)}</div>
           </div></div>}
     </div>
     <div className="pw-chat-composer"><Sender value={workspace.draft} onChange={workspace.onDraft}
