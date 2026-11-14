@@ -512,6 +512,7 @@ async def start_processing(
 
 @router.get("/{package_id}/process/{workflow_id}")
 async def read_processing(
+    request: Request,
     who: Caller,
     package_id: Annotated[str, Path(min_length=1, max_length=512)],
     workflow_id: Annotated[str, Path(min_length=1, max_length=256)],
@@ -532,7 +533,11 @@ async def read_processing(
     subject, matter = who
     if not workflow_id.startswith(WORKFLOW_PREFIX):
         raise HTTPException(404, "Processing workflow is unavailable")
-    if await studio_listing(package_id) is None:
+    try:
+        listing = await studio_listing(package_id, request)
+    except ApplicationError as exc:
+        raise HTTPException(409 if exc.non_retryable else 503, str(exc)) from None
+    if listing is None:
         await read_unit_payload(subject, matter, package_id)
     client = await temporal_client()
     handle = client.get_workflow_handle(workflow_id)
