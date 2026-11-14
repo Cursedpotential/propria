@@ -2,6 +2,8 @@
 
 ## Fundamentals and constraint
 
+Current execution: the selected-package portion ofB6 is live through source/work/record/card readback, including all61 exact work texts and same-request stability. Chunk/source-coordinate publication, model-task evaluation, Brain binding and full SurrealFS/search remain ordered open exits. The estimates below are the initial plan, not current remaining-count claims. See LIVE-READBACK-20261114.md for exact verified scope.
+
 The immediate result is useful early document/timeline/claim/strategy material with exact provenance, through the existing infrastructure. The binding constraint is the current prepared-source-to-typed-record connection: existing ELT, model evaluators, Brain candidates and graph snapshots have distinct identities and do not yet form one complete current-package path.
 
 The owner clarified that the DuckDB/text/parser/Temporal pipeline is mostly built. Do not estimate a replacement pipeline. The shared contract, retained-row/work, typed LangExtract, Brain compatibility, native revision/view and bounded planner source now exist; see IMPLEMENTATION.md. Remaining verifiable integration chunks are: current Go call site and reference-only transport (1–2), actual preprocessing coordinate pins (1–2), installed task recipes and existing Brain document/run binding (1–2), scoped platform connection plus existing consumers/index/SurrealFS (1–2), and one adopted-package end-to-end readback (1–2). This is roughly 5–10 integration chunks, with a 30% buffer for observed live namespace/credential drift. It is an estimate, not evidence those connections or later analysis compositions are finished.
