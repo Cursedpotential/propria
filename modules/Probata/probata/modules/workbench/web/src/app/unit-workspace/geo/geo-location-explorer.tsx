@@ -3,13 +3,14 @@
  * Inputs: source SHA, the untouched selected row, an explicit Open visits callback, and optional title/scope label.
  * Output: recorded metadata and a MapLibre map at that row's coordinates, falling back only to the matching loc_key
  * in GET /api/geo/sources/{sha}/location-choices (geo-client.ts GeoLocationChoice). No visit rows are manufactured.
- * Effects: read-only location-choice query, public basemap tile requests, camera movement when the selection changes.
+ * Effects: read-only location-choice and selected-location visit queries, public basemap tile requests, camera movement when the selection changes.
  * Navigation occurs only through Open visits; selecting a table cell or inspecting a map point does not navigate.
  * Donor: geo-map.tsx MapLibre setup, OSM/Esri/CARTO basemaps, NavigationControl, ScaleControl and ResizeObserver.
  * Source: owner Geo workflow request, 2026-11-13; existing Platform API location-choice and summary contracts.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useGeoBasis, geoPlaceLabel, geoErrorText, useGeoLocationChoices, type GeoLocationChoice } from "@/lib/geo-client";
+import { useGeoBasis, geoPlaceLabel, geoErrorText, useGeoLocationChoices, useGeoQuery, type GeoScope, type GeoQueryRow, type GeoLocationChoice } from "@/lib/geo-client";
+import { GeoGrid, type GeoColumn } from "./geo-grid";
 import { GENESEE_CENTER, GENESEE_ZOOM } from "./geo-colors";
 import "./geo-location-explorer.css";
 
@@ -57,11 +58,23 @@ function catalogFeatures(rows: GeoLocationChoice[]): GeoJSON.FeatureCollection {
 }
 
 /** Show one location beside its table; parent owns table selection, navigation, scope and resizable panel layout. */
-export function GeoLocationExplorer({ sha, selected, onOpenVisits, title = "Location details", scopeLabel }: {
-  sha: string; selected: LocationRow | null; onOpenVisits: (row: LocationRow) => void; title?: string; scopeLabel?: string;
+export function GeoLocationExplorer({ sha, selected, onOpenVisits, title = "Location details", scopeLabel, visitScope }: {
+  sha: string; selected: LocationRow | null; onOpenVisits: (row: LocationRow) => void; title?: string; scopeLabel?: string; visitScope: GeoScope;
 }) {
   const basis = useGeoBasis();
   const choices = useGeoLocationChoices(sha);
+  const visitQuery = useGeoQuery(sha, typeof selected?.loc_key === "string" ? {
+    ...visitScope, loc_keys: [selected.loc_key], include_locations: false, limit: 50000,
+  } : null);
+  const visitRows = useMemo(() => [...(visitQuery.data?.rows ?? [])].sort((a, b) => a.start_et.localeCompare(b.start_et) || a.id.localeCompare(b.id)), [visitQuery.data]);
+  const firstVisit = visitRows[0], lastVisit = visitRows[visitRows.length - 1];
+  const visitColumns: GeoColumn<GeoQueryRow>[] = useMemo(() => [
+    { id: "date", title: "Date (ET)", width: 115, value: row => row.start_et.slice(0, 10) },
+    { id: "arrived", title: "Arrived (ET)", width: 165, value: row => row.start_et },
+    { id: "left", title: "Left (ET)", width: 165, value: row => row.end_et },
+    { id: "stay", title: "Stay", width: 90, value: row => row.duration_hm, sortValue: row => row.duration_s },
+  ], []);
+
   const fallback = choices.data?.find(row => typeof selected?.loc_key === "string" && row.loc_key === selected.loc_key);
   const selectedPoint = coordinates(selected) ?? coordinates(fallback);
   const catalog = useMemo(() => catalogFeatures(choices.data ?? []), [choices.data]);
@@ -188,6 +201,16 @@ export function GeoLocationExplorer({ sha, selected, onOpenVisits, title = "Loca
   };
   return <section className="pw-geo-location-explorer" aria-label={title}>
     <header className="pw-geo-location-heading"><h3>{title}</h3>{scopeLabel ? <span>{scopeLabel}</span> : null}</header>
+    {selected ? <>
+      <div className="pw-geo-location-dates" aria-live="polite">
+        {visitQuery.isPending ? <p role="status">Reading visit dates…</p> : visitQuery.error ? <p className="pw-geo-error" role="alert">Visit dates could not be read: {geoErrorText(visitQuery.error)}</p>
+          : firstVisit ? <>
+            <strong>{visitRows.length === 1 ? "Visit date" : "First visit"}: {firstVisit.start_et.slice(0, 10)} (ET)</strong>
+            {visitRows.length === 1 ? <span>Arrived {firstVisit.start_et.slice(11)} · Left {firstVisit.end_et.slice(0, 10) !== firstVisit.start_et.slice(0, 10) ? firstVisit.end_et : firstVisit.end_et.slice(11)} (ET)</span>
+              : <span>Last visit: {lastVisit.start_et} (ET)</span>}
+          </> : <p>No visits match this location and the applied filters.</p>}
+      </div>
+    </> : null}
     <div className="pw-geo-location-map-tools">
       <label>Map <select aria-label="Location basemap" value={basemap} onChange={e => setBasemap(e.target.value as Base)}>
         <option value="streets">Streets</option><option value="satellite">Satellite</option><option value="dark">Dark</option>
@@ -206,6 +229,10 @@ export function GeoLocationExplorer({ sha, selected, onOpenVisits, title = "Loca
       {metrics.length ? <dl className="pw-geo-location-metrics">{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{String(value)}</dd></div>)}</dl> : null}
       {selectedPoint ? <p className="pw-geo-location-caption">{selectedPoint[1].toFixed(6)}, {selectedPoint[0].toFixed(6)}{coordinates(selected) ? "" : " · position from this export’s location catalog"}</p>
         : <p className="pw-geo-location-caption">{choices.isPending ? "Reading recorded location coordinates…" : "No recorded coordinates available for this location."}</p>}
+      {visitRows.length > 0 ? <details className="pw-geo-location-visit-history" open>
+        <summary>{visitRows.length.toLocaleString()} dated {visitRows.length === 1 ? "visit" : "visits"}{visitQuery.data?.truncated ? " shown (result limit reached)" : ""}</summary>
+        <GeoGrid rows={visitRows} columns={visitColumns} label="Visits at selected location" fileName="locationvisits.csv" height={Math.min(260, Math.max(140, visitRows.length * 28 + 80))} />
+      </details> : null}
       <div className="pw-geo-location-actions"><button type="button" className="pw-geo-btn pw-geo-primary" disabled={!canOpen} onClick={() => { if (selected && canOpen) onOpenVisits(selected); }}>Open visits</button>
         {link ? <a className="pw-geo-btn" href={link} target="_blank" rel="noreferrer">External map</a> : null}</div>
     </div> : <p className="pw-geo-location-empty">Select a location in the table to see its map and summary. Open visits then lists its individual visits.</p>}

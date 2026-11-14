@@ -23,3 +23,9 @@
 .pw-geo-location-map .maplibregl-popup-content { background: var(--pw-color-surface-raised); color: var(--pw-color-text-primary); border-radius: var(--pw-radius-control); box-shadow: var(--pw-shadow-overlay); font-family: var(--pw-font-ui); max-width: 260px; overflow-wrap: anywhere; }
 .pw-geo-location-map .maplibregl-popup-tip { border-top-color: var(--pw-color-surface-raised); border-bottom-color: var(--pw-color-surface-raised); }
 .pw-geo-location-map .maplibregl-popup-close-button { color: var(--pw-color-text-primary); }
+
+.pw-geo-location-dates { display: flex; flex-direction: column; gap: 4px; font-size: var(--pw-type-dense-size); font-variant-numeric: tabular-nums; color: var(--pw-color-text-primary); }
+.pw-geo-location-dates p { margin: 0; }
+.pw-geo-location-dates > span { color: var(--pw-color-text-secondary); }
+.pw-geo-location-visit-history { min-width: 0; }
+.pw-geo-location-visit-history > summary { cursor: pointer; margin-bottom: 6px; color: var(--pw-color-text-secondary); font-size: var(--pw-type-dense-size); }
