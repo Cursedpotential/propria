@@ -14,6 +14,7 @@ a root to detect. Or send it on a search for a particular pattern."): a POST nam
 read source bytes for detection never. What a detection finds is a candidate (owner, 22:52-22:55): it is written to
 the candidate tables only and its results are named candidates.
 """
+
 from __future__ import annotations
 
 import json
@@ -35,12 +36,22 @@ from .engine import discover
 from .storage import LocalStorage
 from .manifest import package_manifest
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
+from .catalog import WorkbenchSearchClient
 
 
 class ScanRequest(BaseModel):
     root_id: str
     subpath: str = Field(default="", max_length=4096)
-    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "sms_backup", "generic"] = "auto"
+    provider: Literal[
+        "auto",
+        "phone",
+        "snapchat",
+        "facebook",
+        "google_takeout",
+        "ai_chat",
+        "sms_backup",
+        "generic",
+    ] = "auto"
     inspect_zip: bool = False
     recursive: bool = True
 
@@ -48,11 +59,21 @@ class ScanRequest(BaseModel):
 class ReassembleRequest(BaseModel):
     root_id: str
     subpath: str = Field(default="", max_length=4096)
-    provider: Literal["auto", "phone", "snapchat", "facebook", "google_takeout", "ai_chat", "sms_backup", "generic"] = "auto"
+    provider: Literal[
+        "auto",
+        "phone",
+        "snapchat",
+        "facebook",
+        "google_takeout",
+        "ai_chat",
+        "sms_backup",
+        "generic",
+    ] = "auto"
 
 
 class SelectedAiChatRequest(BaseModel):
     """Explicit folder and exact original JSON members for manual AI detection."""
+
     model_config = {"extra": "forbid"}
 
     root_id: str = Field(min_length=1)
@@ -64,6 +85,7 @@ class SelectedAiChatRequest(BaseModel):
     def validate_selected_paths(cls, value: list[str]) -> list[str]:
         """Reject ambiguous paths and duplicate ZIP or rendered representations."""
         from .manual_ai import selected_json_paths
+
         return selected_json_paths(value)
 
 
@@ -73,11 +95,15 @@ def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, s
     try:
         obj = json.loads(env.get("CS_SUPERINDEX_PREFIXES_JSON") or "{}")
     except ValueError as exc:
-        raise ValueError("CS_SUPERINDEX_PREFIXES_JSON must be an object of root ID to key prefix") from exc
+        raise ValueError(
+            "CS_SUPERINDEX_PREFIXES_JSON must be an object of root ID to key prefix"
+        ) from exc
     return {str(k): str(v).rstrip("/") + "/" for k, v in obj.items() if str(v).strip("/")}
 
 
-def superindex_prefix(root_id: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> str | None:
+def superindex_prefix(
+    root_id: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]
+) -> str | None:
     """Resolve a configured catalog prefix for an authorized root or its expanded child.
 
     Inputs: the requested root ID, resolved authorized mount roots and configured key prefixes.
@@ -95,7 +121,7 @@ def superindex_prefix(root_id: str, roots: Mapping[str, Path], prefixes: Mapping
     for parent_id in sorted(prefixes, key=len, reverse=True):
         if not root_id.startswith(parent_id + "/"):
             continue
-        relative = root_id[len(parent_id) + 1:]
+        relative = root_id[len(parent_id) + 1 :]
         parts = relative.split("/")
         if any(part in ("", ".", "..") or "\\" in part or ":" in part for part in parts):
             continue
@@ -129,6 +155,7 @@ def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
     from pathlib import PurePosixPath
     from .grouping import takeout_part
     from .takeout_sets import SUSPECT_PART_BYTES, part_name, set_key
+
     out = []
     for c in report.containers:
         sets: dict[tuple[str, str], dict[int, str]] = {}
@@ -149,16 +176,27 @@ def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
                     elsewhere.setdefault(hit[2], []).append(row["key"])
             top = max([*here, *elsewhere] or [0])
             missing = [n for n in range(1, top + 1) if n not in here and n not in elsewhere]
-            out.append({"code": "takeout_set", "container_id": c.id, "stem": stem, "job": series,
-                        "set": set_key(stem, series),
-                        "parts_here": len(here), "parts_elsewhere": sum(len(v) for v in elsewhere.values()),
-                        "highest_part": top, "missing_parts": [part_name(stem, series, n) for n in missing],
-                        "suspect_parts": suspect,
-                        "paths": [f"part {n:03d}: {k}" for n, keys in sorted(elsewhere.items()) for k in keys]
-                                 + [f"part {n:03d}: not found anywhere in the bucket" for n in missing],
-                        "detail": f"{len(here)} parts in this folder, {len(elsewhere)} more part numbers elsewhere "
-                                  f"in the bucket, {len(missing)} of {top} not found anywhere (Superindex listing)"
-                                  + (f", {len(suspect)} under {SUSPECT_PART_BYTES} bytes" if suspect else "")})
+            out.append(
+                {
+                    "code": "takeout_set",
+                    "container_id": c.id,
+                    "stem": stem,
+                    "job": series,
+                    "set": set_key(stem, series),
+                    "parts_here": len(here),
+                    "parts_elsewhere": sum(len(v) for v in elsewhere.values()),
+                    "highest_part": top,
+                    "missing_parts": [part_name(stem, series, n) for n in missing],
+                    "suspect_parts": suspect,
+                    "paths": [
+                        f"part {n:03d}: {k}" for n, keys in sorted(elsewhere.items()) for k in keys
+                    ]
+                    + [f"part {n:03d}: not found anywhere in the bucket" for n in missing],
+                    "detail": f"{len(here)} parts in this folder, {len(elsewhere)} more part numbers elsewhere "
+                    f"in the bucket, {len(missing)} of {top} not found anywhere (Superindex listing)"
+                    + (f", {len(suspect)} under {SUSPECT_PART_BYTES} bytes" if suspect else ""),
+                }
+            )
     return out
 
 
@@ -177,12 +215,14 @@ def superindex_dsn(environ: Mapping[str, str] | None = None) -> str:
 
 class TakeoutSetRequest(BaseModel):
     """Propose one Google Takeout part set (``<stamp>-<job>``) as one container, from the whole vault."""
+
     root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
     set: str = Field(pattern=r"^\d{8}T\d{6}Z(?:-\d+)?$")
 
 
 class SmsSetRequest(BaseModel):
     """Propose one person's SMS Backup & Restore container (sms_sets.py), from the whole root."""
+
     root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
     person: str = Field(min_length=1, max_length=300)
 
@@ -207,7 +247,9 @@ def configured_roots(environ: Mapping[str, str] | None = None) -> dict[str, Path
     try:
         obj = json.loads(raw)
     except (ValueError, TypeError) as exc:
-        raise ValueError("CS_SCAN_ROOTS_JSON must contain an object of name to absolute folder") from exc
+        raise ValueError(
+            "CS_SCAN_ROOTS_JSON must contain an object of name to absolute folder"
+        ) from exc
     if not isinstance(obj, dict):
         raise ValueError("CS_SCAN_ROOTS_JSON must be an object")
     roots: dict[str, Path] = {}
@@ -239,17 +281,21 @@ def visible_scan_roots(roots: Mapping[str, Path]) -> dict[str, Path]:
     mutations; separately configured mounts at different locations remain visible.
     """
     return {
-        root_id: path for root_id, path in roots.items()
+        root_id: path
+        for root_id, path in roots.items()
         if not any(
             root_id.startswith(parent_id + "/")
-            and parent_path.joinpath(*root_id[len(parent_id) + 1:].split("/")) == path
+            and parent_path.joinpath(*root_id[len(parent_id) + 1 :].split("/")) == path
             and path.is_relative_to(parent_path)
-            for parent_id, parent_path in roots.items() if parent_id != root_id
+            for parent_id, parent_path in roots.items()
+            if parent_id != root_id
         )
     }
 
 
-def resolve_scoped(roots: Mapping[str, Path], root_id: str, subpath: str = "") -> tuple[str, str, Path]:
+def resolve_scoped(
+    roots: Mapping[str, Path], root_id: str, subpath: str = ""
+) -> tuple[str, str, Path]:
     """Resolve an authorized root plus a relative subpath to a folder, refusing anything outside the root.
 
     Input: the configured roots, a root ID and a POSIX-style relative subpath. A legacy root ID such as
@@ -265,7 +311,12 @@ def resolve_scoped(roots: Mapping[str, Path], root_id: str, subpath: str = "") -
             raise PermissionError("Source root not authorized")
     raw = (subpath or "").replace("\\", "/")
     parts = [p for p in raw.split("/") if p not in ("", ".")]
-    if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw) or any(p == ".." for p in parts) or "\x00" in raw:
+    if (
+        raw.startswith("/")
+        or re.match(r"^[A-Za-z]:", raw)
+        or any(p == ".." for p in parts)
+        or "\x00" in raw
+    ):
         raise PermissionError("Subpath must be relative and stay inside the root")
     base = roots[root_id]
     target = base.joinpath(*parts) if parts else base
@@ -290,6 +341,7 @@ def list_folder(folder: Path, sub: str, *, workers: int = 32) -> list[dict]:
     import time
     from concurrent.futures import ThreadPoolExecutor
     import stat as statmod
+
     key = (str(folder), sub)
     hit = _TREE_CACHE.get(key)
     if hit and time.monotonic() - hit[0] < _TREE_TTL:
@@ -299,10 +351,18 @@ def list_folder(folder: Path, sub: str, *, workers: int = 32) -> list[dict]:
     def one(name: str) -> dict:
         try:
             st = os.lstat(folder / name)
-            is_dir, size = statmod.S_ISDIR(st.st_mode), (None if statmod.S_ISDIR(st.st_mode) else st.st_size)
+            is_dir, size = (
+                statmod.S_ISDIR(st.st_mode),
+                (None if statmod.S_ISDIR(st.st_mode) else st.st_size),
+            )
         except OSError:
             is_dir, size = False, None
-        return {"name": name, "path": f"{sub}/{name}" if sub else name, "kind": "dir" if is_dir else "file", "size": size}
+        return {
+            "name": name,
+            "path": f"{sub}/{name}" if sub else name,
+            "kind": "dir" if is_dir else "file",
+            "size": size,
+        }
 
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(names) or 1))) as pool:
         entries = list(pool.map(one, names))
@@ -322,9 +382,15 @@ def _warm(folder: Path) -> None:
         pass
 
 
-def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorkspace | None = None,
-               scan_roots: Mapping[str, str | Path] | None = None,
-               home_writer=None, volumes=None, package_decoder=None) -> FastAPI:
+def create_app(
+    *,
+    config: WorkspaceConfig | None = None,
+    workspace: SurrealWorkspace | None = None,
+    scan_roots: Mapping[str, str | Path] | None = None,
+    home_writer=None,
+    volumes=None,
+    package_decoder=None,
+) -> FastAPI:
     """Build the Container Studio API.
 
     Inputs: workspace config, an optional workspace instance and scan roots. ``package_decoder`` is the host's
@@ -335,16 +401,25 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     """
     config = config or WorkspaceConfig.load()
     ws = workspace or SurrealWorkspace(config)
-    roots = {str(k): Path(v).expanduser().resolve() for k, v in (
-        scan_roots.items() if scan_roots is not None else configured_roots().items())}
+    roots = {
+        str(k): Path(v).expanduser().resolve()
+        for k, v in (scan_roots.items() if scan_roots is not None else configured_roots().items())
+    }
     # Scan roots must not include embedded workspace files: scans only catalog
     # source files, and backend writes may never land under original exports.
     if config.mode == "embedded":
         for label, folder in roots.items():
             dbpath = config.embedded_path
-            if (dbpath == folder or dbpath.is_relative_to(folder) or folder.is_relative_to(dbpath)
-                    or config.data_dir == folder or config.data_dir.is_relative_to(folder)):
-                raise ValueError("Embedded workspace directory cannot be inside scanned source root: " + label)
+            if (
+                dbpath == folder
+                or dbpath.is_relative_to(folder)
+                or folder.is_relative_to(dbpath)
+                or config.data_dir == folder
+                or config.data_dir.is_relative_to(folder)
+            ):
+                raise ValueError(
+                    "Embedded workspace directory cannot be inside scanned source root: " + label
+                )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -364,10 +439,15 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             # Close on the owning bridge loop, including after request failures.
             await asyncio.to_thread(ws.close)
 
-    app = FastAPI(title="Container Studio API", version="0.3.2a1", lifespan=lifespan,
-        description="Read-only source scans Matt starts, candidates from them, and the containers he creates.")
+    app = FastAPI(
+        title="Container Studio API",
+        version="0.3.2a1",
+        lifespan=lifespan,
+        description="Read-only source scans Matt starts, candidates from them, and the containers he creates.",
+    )
 
     from .vault_preview import vault_preview_router
+
     app.include_router(vault_preview_router(roots))
 
     app.state.protected_paths = [str(value) for value in roots.values()] + [str(config.data_dir)]
@@ -380,13 +460,23 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         return ws
 
     from .membership_api import membership_router
+
     app.include_router(membership_router(available, config, roots, home_writer, volumes))
 
     # Container and package documents (shape C), read nested; the same builder serves the Platform API's /v1/studio.
     # Byline: Claude Code · Opus 5.5 · 2026-11-11.
     from .documents_api import documents_router
-    app.include_router(documents_router(available, operation_prefix="studio", roots=roots,
-                                        prefixes=superindex_prefixes, decoder=package_decoder), prefix="/api")
+
+    app.include_router(
+        documents_router(
+            available,
+            operation_prefix="studio",
+            roots=roots,
+            prefixes=superindex_prefixes,
+            decoder=package_decoder,
+        ),
+        prefix="/api",
+    )
 
     @app.get("/api/health")
     def health():
@@ -402,17 +492,30 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                 ws._read("cs_meta", "schema")
             except Exception as exc:  # any failed read means reads are broken
                 error, status = f"{type(exc).__name__}: {exc}", "database_unreadable"
-        body = {"status": status, "version": "0.3.2a1", "unit_contract": UNIT_CONTRACT,
-            "database": config.public(), "runtime": ws.runtime_status(), "error": error}
+        body = {
+            "status": status,
+            "version": "0.3.2a1",
+            "unit_contract": UNIT_CONTRACT,
+            "database": config.public(),
+            "runtime": ws.runtime_status(),
+            "error": error,
+        }
         return JSONResponse(body, status_code=200 if status == "ready" else 503)
 
     @app.get("/api/settings")
     def settings():
-        return {"database": config.public(), "runtime": ws.runtime_status(),
+        return {
+            "database": config.public(),
+            "runtime": ws.runtime_status(),
             "available": getattr(app.state, "database_error", None) is None,
-            "security": {"browser_database_credentials": False, "source_files_read_only": True,
-                "migration": "explicit_snapshot_export_import", "direct_platform_writes": False,
-                "detection": "only_when_started"}}
+            "security": {
+                "browser_database_credentials": False,
+                "source_files_read_only": True,
+                "migration": "explicit_snapshot_export_import",
+                "direct_platform_writes": False,
+                "detection": "only_when_started",
+            },
+        }
 
     @app.get("/api/scan-roots")
     def scan_roots_list():
@@ -421,8 +524,10 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         No inputs. Returns root IDs, names and exists flags without database access or
         source writes. Redundant child aliases stay authorized for existing deep links.
         """
-        return [{"id": key, "name": key, "exists": value.is_dir()}
-                for key, value in sorted(visible_scan_roots(roots).items())]
+        return [
+            {"id": key, "name": key, "exists": value.is_dir()}
+            for key, value in sorted(visible_scan_roots(roots).items())
+        ]
 
     @app.get("/api/tree")
     def tree(root: str, path: str = "", limit: int = Query(5000, ge=1, le=20000)):
@@ -439,14 +544,26 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         if not folder.is_dir():
             raise HTTPException(404, detail="Folder not found: " + (sub or root_id))
         entries = list_folder(folder, sub)
-        return {"root": root_id, "path": sub, "entries": entries[:limit], "truncated": len(entries) > limit,
-                "count": len(entries)}
+        return {
+            "root": root_id,
+            "path": sub,
+            "entries": entries[:limit],
+            "truncated": len(entries) > limit,
+            "count": len(entries),
+        }
 
     def found(report, outcome, label: str, **extra) -> dict:
         """The answer of a detection Matt started: what it suggested, always named candidates."""
-        return {"candidate_containers": len(report.containers), "candidate_packages": len(report.packages),
-                "unresolved": len(report.unresolved), "persisted": outcome, "source_files_modified": False,
-                "source_label": label, "candidate_container_ids": [c.id for c in report.containers], **extra}
+        return {
+            "candidate_containers": len(report.containers),
+            "candidate_packages": len(report.packages),
+            "unresolved": len(report.unresolved),
+            "persisted": outcome,
+            "source_files_modified": False,
+            "source_label": label,
+            "candidate_container_ids": [c.id for c in report.containers],
+            **extra,
+        }
 
     @app.post("/api/scans")
     def scan(request: ScanRequest):
@@ -463,35 +580,103 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(403, detail=str(exc) + "; configure CS_SCAN_ROOTS_JSON") from exc
         if not target.is_dir():
             raise HTTPException(404, detail="Source folder is unavailable: " + (sub or root_id))
-        label = (f"{root_id}/{sub}" if sub else root_id) + ("" if request.recursive else " (files directly here)")
-        report = discover(LocalStorage(target, recursive=request.recursive), provider=request.provider,
-                          inspect_zip=request.inspect_zip,
-                          source_id=location_identity(root_id, sub, recursive=request.recursive))
+        label = (f"{root_id}/{sub}" if sub else root_id) + (
+            "" if request.recursive else " (files directly here)"
+        )
+        report = discover(
+            LocalStorage(target, recursive=request.recursive),
+            provider=request.provider,
+            inspect_zip=request.inspect_zip,
+            source_id=location_identity(root_id, sub, recursive=request.recursive),
+        )
         outcome = available().save_report(report, source_label=label)
-        return found(report, outcome, label,
-                     scope_findings=[{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
-                                     if not row.get("container_id")])
+        return found(
+            report,
+            outcome,
+            label,
+            scope_findings=[
+                {**row, "paths": row.get("paths", [])[:200]}
+                for row in report.unresolved
+                if not row.get("container_id")
+            ],
+        )
 
     @app.get("/api/superindex")
     def superindex_status():
-        """Say whether catalog-first discovery is configured: a Superindex DSN and a key prefix per root."""
-        prefixes = superindex_prefixes()
-        return {"configured": bool(superindex_dsn()) and bool(prefixes), "prefixes": prefixes}
+        """Say whether catalog-first discovery is configured via the Workbench API (Find-5).
+
+        Replaces the retired Superindex (si.si_catalog_current) with the live Unity-backed
+        search function at GET /api/intake/discovery/search.
+        """
+        try:
+            client = WorkbenchSearchClient()
+            caps = client.capabilities()
+            return {
+                "configured": caps.get("backend_status", {}).get("catalog") == "ready",
+                "backend": caps.get("backend", "find5_search"),
+                "modes": caps.get("modes", {}),
+                "source": "workbench_api",
+            }
+        except Exception as exc:
+            return {"configured": False, "error": str(exc), "source": "workbench_api"}
+
+    @app.get("/api/search")
+    def search_catalog(
+        q: str = Query(..., min_length=1, max_length=4096, description="Search query"),
+        kind: str = Query("both", pattern="^(vectors|names|both)$", description="Search kind"),
+        limit: int = Query(20, ge=1, le=100, description="Max results per side"),
+    ):
+        """Search the Unity Catalog via the Workbench API (Find-5).
+
+        Returns rows in the one search shape: {match, score, path, filename, sha1, size, media_type, source, ...}
+        """
+        try:
+            client = WorkbenchSearchClient()
+            rows = client.search(q, kind, limit)
+            return {"items": rows, "count": len(rows), "query": q, "kind": kind}
+        except Exception as exc:
+            raise HTTPException(502, f"Workbench search failed: {exc}") from None
+
+    @app.get("/api/search/copies")
+    def search_copies(
+        sha1: str | None = Query(None, min_length=8, max_length=64),
+        md5: str | None = Query(None, min_length=8, max_length=64),
+        limit: int = Query(200, ge=1, le=1000),
+    ):
+        """Return every recorded copy of one content by hash via the Workbench API."""
+        if not sha1 and not md5:
+            raise HTTPException(422, "Pass sha1 or md5")
+        try:
+            client = WorkbenchSearchClient()
+            rows = client.copies(sha1=sha1, md5=md5, limit=limit)
+            return {"items": rows, "count": len(rows)}
+        except Exception as exc:
+            raise HTTPException(502, f"Workbench copies lookup failed: {exc}") from None
 
     def takeout_catalog(root_id: str):
         """The Superindex reader for a root's prefix and the mount folder that prefix maps to."""
         from .catalog import SuperindexCatalog
         from .preview import prefix_base
+
         dsn = superindex_dsn()
         if not dsn:
-            raise HTTPException(503, detail="Takeout part sets need the Superindex: set CS_SUPERINDEX_DSN or "
-                                            "CS_SUPERINDEX_DSN_FILE (a read-only si login)")
+            raise HTTPException(
+                503,
+                detail="Takeout part sets need the Superindex: set CS_SUPERINDEX_DSN or "
+                "CS_SUPERINDEX_DSN_FILE (a read-only si login)",
+            )
         prefix = superindex_prefix(root_id, roots, superindex_prefixes())
         if not prefix:
-            raise HTTPException(409, detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)")
+            raise HTTPException(
+                409,
+                detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
+            )
         base = prefix_base(roots, root_id)
         if base is None:
-            raise HTTPException(409, detail=f"No scan root on the vault mount matches {root_id} (CS_SCAN_ROOTS_JSON)")
+            raise HTTPException(
+                409,
+                detail=f"No scan root on the vault mount matches {root_id} (CS_SCAN_ROOTS_JSON)",
+            )
         return SuperindexCatalog(dsn=dsn, key_prefix=prefix), prefix, base
 
     @app.get("/api/takeout/sets")
@@ -503,12 +688,17 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         tiny parts, extra copies, the folders its parts sit in and its size. Matt picks a set to propose next.
         """
         from .takeout_sets import takeout_census
+
         catalog, prefix, _ = takeout_catalog(root_id)
         census = takeout_census(catalog.takeout_parts(), key_prefix=prefix)
-        return {"root_id": root_id, "prefix": prefix, "count": len(census),
-                "parts": sum(entry["parts"] for entry in census),
-                "bytes": sum(entry["bytes"] for entry in census),
-                "sets": [{k: v for k, v in entry.items() if k != "keys"} for entry in census]}
+        return {
+            "root_id": root_id,
+            "prefix": prefix,
+            "count": len(census),
+            "parts": sum(entry["parts"] for entry in census),
+            "bytes": sum(entry["bytes"] for entry in census),
+            "sets": [{k: v for k, v in entry.items() if k != "keys"} for entry in census],
+        }
 
     @app.post("/api/takeout/sets/propose")
     def takeout_set_propose(request: TakeoutSetRequest):
@@ -520,6 +710,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         changes a source. Matt confirms account, parts and gaps first (bulk-intake requirement 7).
         """
         from .takeout_sets import propose_takeout_set
+
         catalog, prefix, base = takeout_catalog(request.root_id)
 
         def opener(rel: str):
@@ -530,35 +721,53 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
         try:
             report, stats = propose_takeout_set(
-                catalog.takeout_parts(), set_name=request.set, key_prefix=prefix, bucket=catalog.bucket,
-                opener=opener, lookup=catalog.find_name,
-                identity=location_identity(request.root_id, "") + "#takeout-sets")
+                catalog.takeout_parts(),
+                set_name=request.set,
+                key_prefix=prefix,
+                bucket=catalog.bucket,
+                opener=opener,
+                lookup=catalog.find_name,
+                identity=location_identity(request.root_id, "") + "#takeout-sets",
+            )
         except KeyError as exc:
-            raise HTTPException(404, detail=f"No Takeout part named takeout-{request.set}-NNN under {prefix}") from exc
+            raise HTTPException(
+                404, detail=f"No Takeout part named takeout-{request.set}-NNN under {prefix}"
+            ) from exc
         label = f"si:{request.root_id} Takeout {request.set}"
         outcome = available().save_report(report, source_label=label)
         return found(report, outcome, label, stats=stats)
 
     def vault_opener(base: Path):
         """An opener for a path relative to a root's mount folder that refuses to leave it."""
+
         def opener(rel: str):
             path = base.joinpath(*rel.split("/")).resolve()
             if path != base and not path.is_relative_to(base):
                 raise PermissionError("Catalog path leaves the vault mount: " + rel)
             return open(path, "rb")
+
         return opener
 
     sms_jobs: dict[str, dict] = {}
-    sms_reads: dict[tuple, dict] = {}  # each backup's own fields, read once per process (key, size, sha1, version)
+    sms_reads: dict[
+        tuple, dict
+    ] = {}  # each backup's own fields, read once per process (key, size, sha1, version)
     sms_census_runs: dict[str, dict] = {}
 
     def sms_pending(root_id: str):
         """The Superindex rows for a root's SMS backups and those whose own fields this process has not read yet."""
         from .sms_sets import NAME
+
         catalog, prefix, base = takeout_catalog(root_id)
         rows = catalog.sms_backups()
-        pending = [r for r in rows if ".derived/" not in r["key"] and NAME.match(r["key"].rsplit("/", 1)[-1])
-                   and (r["key"], r.get("size"), r.get("sha1"), r.get("object_version_id")) not in sms_reads]
+        pending = [
+            r
+            for r in rows
+            if ".derived/" not in r["key"]
+            and NAME.match(r["key"].rsplit("/", 1)[-1])
+            and (r["key"], r.get("size"), r.get("sha1"), r.get("object_version_id"))
+            not in sms_reads
+        ]
         return rows, pending, prefix, base
 
     @app.post("/api/sms/sets/census", status_code=202)
@@ -573,6 +782,7 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         """
         import threading
         from .sms_sets import census
+
         rows, pending, prefix, base = sms_pending(root_id)
         run = sms_census_runs.get(root_id)
         if not pending:
@@ -588,11 +798,18 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
                     run.update(state="failed", error=f"{type(exc).__name__}: {exc}")
 
             threading.Thread(target=read_owners, name="sms-census-" + root_id, daemon=True).start()
-        return {"root_id": root_id, "prefix": prefix, "state": run["state"], "to_read": len(pending),
-                "error": run.get("error")}
+        return {
+            "root_id": root_id,
+            "prefix": prefix,
+            "state": run["state"],
+            "to_read": len(pending),
+            "error": run.get("error"),
+        }
 
     @app.get("/api/sms/sets")
-    def sms_sets(response: Response, root_id: str = Query("vault-v1", min_length=1, max_length=200)):
+    def sms_sets(
+        response: Response, root_id: str = Query("vault-v1", min_length=1, max_length=200)
+    ):
         """Every SMS Backup & Restore file under a root grouped by person, from what Matt's census has read.
 
         Reading a GET never starts reading source files (owner, 2026-11-11 22:59). While some backup is not read yet
@@ -601,15 +818,28 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         Nothing is written. Owner decision 2026-11-05 22:21 EST.
         """
         from .sms_sets import census
+
         rows, pending, prefix, base = sms_pending(root_id)
         if pending:
             run = sms_census_runs.get(root_id) or {"state": "not_started"}
             response.status_code = 202
-            return {"root_id": root_id, "prefix": prefix, "state": run["state"], "to_read": len(pending),
-                    "error": run.get("error"), "start": "POST /api/sms/sets/census?root_id=" + root_id}
+            return {
+                "root_id": root_id,
+                "prefix": prefix,
+                "state": run["state"],
+                "to_read": len(pending),
+                "error": run.get("error"),
+                "start": "POST /api/sms/sets/census?root_id=" + root_id,
+            }
         result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
-        return {"root_id": root_id, "prefix": prefix, "state": "ready", "files": len(result["files"]),
-                "people": sorted(result["people"].values(), key=lambda p: -p["bytes"]), "backups": result["files"]}
+        return {
+            "root_id": root_id,
+            "prefix": prefix,
+            "state": "ready",
+            "files": len(result["files"]),
+            "people": sorted(result["people"].values(), key=lambda p: -p["bytes"]),
+            "backups": result["files"],
+        }
 
     @app.post("/api/sms/sets/propose", status_code=202)
     def sms_set_propose(request: SmsSetRequest):
@@ -625,24 +855,41 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         import uuid
         from datetime import datetime, timezone
         from .sms_sets import census, propose_person
+
         catalog, prefix, base = takeout_catalog(request.root_id)
         job_id = uuid.uuid4().hex[:16]
-        job = sms_jobs[job_id] = {"id": job_id, "person": request.person, "root_id": request.root_id,
-                                  "state": "running", "started_at": datetime.now(timezone.utc).isoformat()}
+        job = sms_jobs[job_id] = {
+            "id": job_id,
+            "person": request.person,
+            "root_id": request.root_id,
+            "state": "running",
+            "started_at": datetime.now(timezone.utc).isoformat(),
+        }
 
         def run():
             try:
                 rows = catalog.sms_backups()
                 result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
-                report, stats = propose_person(rows, result, person=request.person, key_prefix=prefix,
-                                               bucket=catalog.bucket, opener=vault_opener(base),
-                                               identity=location_identity(request.root_id, "") + "#sms-sets")
+                report, stats = propose_person(
+                    rows,
+                    result,
+                    person=request.person,
+                    key_prefix=prefix,
+                    bucket=catalog.bucket,
+                    opener=vault_opener(base),
+                    identity=location_identity(request.root_id, "") + "#sms-sets",
+                )
                 label = f"si:{request.root_id} SMS Backup & Restore {request.person}"
                 outcome = available().save_report(report, source_label=label)
                 job.update(state="finished", **found(report, outcome, label, stats=stats))
             except KeyError:
-                job.update(state="failed", error=f"No SMS Backup & Restore files for {request.person!r} under {prefix}")
-            except Exception as exc:  # the job reports every failure; nothing is half-written silently
+                job.update(
+                    state="failed",
+                    error=f"No SMS Backup & Restore files for {request.person!r} under {prefix}",
+                )
+            except (
+                Exception
+            ) as exc:  # the job reports every failure; nothing is half-written silently
                 job.update(state="failed", error=f"{type(exc).__name__}: {exc}")
 
         threading.Thread(target=run, name="sms-set-" + job_id, daemon=True).start()
@@ -652,7 +899,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     def sms_set_job(job_id: str):
         """The state of one SMS set proposal job (running, finished with its candidate, or failed with the reason)."""
         if job_id not in sms_jobs:
-            raise HTTPException(404, detail="No such SMS set job in this process (jobs end with a restart)")
+            raise HTTPException(
+                404, detail="No such SMS set job in this process (jobs end with a restart)"
+            )
         return sms_jobs[job_id]
 
     @app.post("/api/reassemble")
@@ -669,17 +918,24 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         """
         from .catalog import CatalogQuery, SuperindexCatalog
         from .reassembly import reassemble
+
         dsn = superindex_dsn()
         if not dsn:
-            raise HTTPException(503, detail="Catalog-first discovery needs CS_SUPERINDEX_DSN or CS_SUPERINDEX_DSN_FILE "
-                                            "(a read-only si login)")
+            raise HTTPException(
+                503,
+                detail="Catalog-first discovery needs CS_SUPERINDEX_DSN or CS_SUPERINDEX_DSN_FILE "
+                "(a read-only si login)",
+            )
         try:
             root_id, sub, folder = resolve_scoped(roots, request.root_id, request.subpath)
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         base = superindex_prefix(root_id, roots, superindex_prefixes())
         if not base:
-            raise HTTPException(409, detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)")
+            raise HTTPException(
+                409,
+                detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
+            )
         prefix = base + (sub + "/" if sub else "")
         catalog = SuperindexCatalog(dsn=dsn, key_prefix=prefix)
         rows = list(catalog.scan(CatalogQuery(limit=2_000_000)))
@@ -693,19 +949,40 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             return open(path, "rb")
 
         label = f"{root_id}/{sub}" if sub else root_id
-        report, stats = reassemble(rows, opener=opener, lookup=catalog.find_name, scope=prefix,
-                                   provider=request.provider, identity=location_identity(root_id, sub),
-                                   root_name=(sub or str(folder)).rstrip("/").rpartition("/")[2])
+        report, stats = reassemble(
+            rows,
+            opener=opener,
+            lookup=catalog.find_name,
+            scope=prefix,
+            provider=request.provider,
+            identity=location_identity(root_id, sub),
+            root_name=(sub or str(folder)).rstrip("/").rpartition("/")[2],
+        )
         report.unresolved.extend(takeout_sets_bucket_wide(report, catalog, prefix))
         for rel in report.relationships:
             if rel.get("type") == "FOUND_ELSEWHERE_CANDIDATE":
-                report.unresolved.append({"code": "found_elsewhere_candidate", "container_id": rel.get("container_id"),
-                    "name": rel.get("name"), "expected_by": rel.get("expected_by"), "candidates": rel.get("candidates"),
-                    "detail": rel.get("basis")})
+                report.unresolved.append(
+                    {
+                        "code": "found_elsewhere_candidate",
+                        "container_id": rel.get("container_id"),
+                        "name": rel.get("name"),
+                        "expected_by": rel.get("expected_by"),
+                        "candidates": rel.get("candidates"),
+                        "detail": rel.get("basis"),
+                    }
+                )
         outcome = available().save_report(report, source_label="si:" + label)
-        return found(report, outcome, "si:" + label, stats=stats,
-                     scope_findings=[{**row, "paths": row.get("paths", [])[:200]} for row in report.unresolved
-                                     if not row.get("container_id")])
+        return found(
+            report,
+            outcome,
+            "si:" + label,
+            stats=stats,
+            scope_findings=[
+                {**row, "paths": row.get("paths", [])[:200]}
+                for row in report.unresolved
+                if not row.get("container_id")
+            ],
+        )
 
     @app.post("/api/reassemble/ai-chat")
     def reassemble_selected_ai_scope(request: SelectedAiChatRequest):
@@ -732,8 +1009,11 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             raise HTTPException(422, detail="Choose one export folder, not the entire scan root")
         dsn = superindex_dsn()
         if not dsn:
-            raise HTTPException(503, detail="Catalog-first discovery needs CS_SUPERINDEX_DSN "
-                                "or CS_SUPERINDEX_DSN_FILE (a read-only si login)")
+            raise HTTPException(
+                503,
+                detail="Catalog-first discovery needs CS_SUPERINDEX_DSN "
+                "or CS_SUPERINDEX_DSN_FILE (a read-only si login)",
+            )
         base = superindex_prefix(root_id, roots, superindex_prefixes())
         if not base:
             raise HTTPException(409, detail="No Superindex prefix configured for root " + root_id)
@@ -743,7 +1023,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         if not rows:
             raise HTTPException(404, detail="The Superindex lists no objects under " + prefix)
         if len(rows) > 2_000_000:
-            raise HTTPException(422, detail="Select a narrower export folder; catalog scope is incomplete")
+            raise HTTPException(
+                422, detail="Select a narrower export folder; catalog scope is incomplete"
+            )
 
         def opener(rel: str):
             """Open only an exact selected catalog member inside the authorized export folder."""
@@ -757,8 +1039,12 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
 
         try:
             report, stats = reassemble_selected_ai_chat(
-                rows, selected_paths=request.selected_paths, opener=opener,
-                identity=location_identity(root_id, sub), root_name=folder.name, scope=prefix,
+                rows,
+                selected_paths=request.selected_paths,
+                opener=opener,
+                identity=location_identity(root_id, sub),
+                root_name=folder.name,
+                scope=prefix,
             )
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
@@ -801,18 +1087,25 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         try:
             return available().container_view(container_id)
         except KeyError as exc:
-            raise HTTPException(404, detail=exc.args[0] if exc.args else "Unknown container") from exc
+            raise HTTPException(
+                404, detail=exc.args[0] if exc.args else "Unknown container"
+            ) from exc
 
     @app.get("/api/packages")
-    def packages(container_id: str | None = None, selection: str | None = None,
-                 limit: int = Query(3000, ge=1, le=10000)):
+    def packages(
+        container_id: str | None = None,
+        selection: str | None = None,
+        limit: int = Query(3000, ge=1, le=10000),
+    ):
         """Candidate packages for triage (rows of the candidate table), optionally of one candidate container.
 
         Read-only. Each row is a candidate until Matt adopts it into a container he created; the adopted copy is read
         with GET /api/documents/packages. Pick /api/candidates/candidate_packages for paged candidate summaries.
         """
         try:
-            return available().list_packages(container_id=container_id, selection=selection, limit=limit)
+            return available().list_packages(
+                container_id=container_id, selection=selection, limit=limit
+            )
         except ValueError as exc:
             raise HTTPException(422, detail=str(exc)) from exc
 
@@ -840,10 +1133,15 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         2026-11-12).
         """
         from .preview import package_tree
-        return package_tree(_package_or_404(package_id), roots, superindex_prefixes(), list_archives=archives)
+
+        return package_tree(
+            _package_or_404(package_id), roots, superindex_prefixes(), list_archives=archives
+        )
 
     @app.get("/api/packages/{package_id}/preview")
-    def package_preview(package_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+    def package_preview(
+        package_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)
+    ):
         """Return one page of a text-like package file (text, markdown, JSON, CSV, HTML source).
 
         Inputs: ``path`` (a package member), optional ``entry`` (a file inside that member ZIP) and
@@ -851,8 +1149,11 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         authorized roots. Streams from the read-only mount; nothing is written to server disk.
         """
         from .preview import preview_text
+
         try:
-            return preview_text(_package_or_404(package_id), path, entry, page, roots, superindex_prefixes())
+            return preview_text(
+                _package_or_404(package_id), path, entry, page, roots, superindex_prefixes()
+            )
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
@@ -870,21 +1171,31 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         """
         from fastapi.responses import FileResponse, StreamingResponse
         from .preview import preview_raw
+
         try:
-            local, stream, media, size = preview_raw(_package_or_404(package_id), path, entry, roots,
-                                                     superindex_prefixes())
+            local, stream, media, size = preview_raw(
+                _package_or_404(package_id), path, entry, roots, superindex_prefixes()
+            )
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
             raise HTTPException(404, detail="File not found: " + str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(413, detail=str(exc)) from exc
-        headers = {"Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-                   "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
+        headers = {
+            "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=300",
+        }
         if local is not None:
-            return FileResponse(local, media_type=media, headers=headers, content_disposition_type="inline")
-        return StreamingResponse(stream, media_type=media,
-                                 headers={**headers, **({"Content-Length": str(size)} if size is not None else {})})
+            return FileResponse(
+                local, media_type=media, headers=headers, content_disposition_type="inline"
+            )
+        return StreamingResponse(
+            stream,
+            media_type=media,
+            headers={**headers, **({"Content-Length": str(size)} if size is not None else {})},
+        )
 
     def _container_files_or_404(container_id: str) -> dict:
         try:
@@ -900,18 +1211,29 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         file tree; /api/containers/{id}/preview and /raw take its member and entry (owner request 2026-11-04).
         """
         from .preview import unit_tree
+
         return unit_tree(_container_files_or_404(container_id), roots, superindex_prefixes())
 
     @app.get("/api/containers/{container_id}/preview")
-    def container_preview(container_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+    def container_preview(
+        container_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)
+    ):
         """Preview one container file: a page of text, or a table, email, SQLite or DOCX view (see handlers.py).
 
         Same checks as the package preview: the file must belong to the container (or be an entry in one of its
         archives) and resolve under an authorized root. Nothing is written to server disk.
         """
         from .preview import preview_text
+
         try:
-            return preview_text(_container_files_or_404(container_id), path, entry, page, roots, superindex_prefixes())
+            return preview_text(
+                _container_files_or_404(container_id),
+                path,
+                entry,
+                page,
+                roots,
+                superindex_prefixes(),
+            )
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
@@ -928,19 +1250,26 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
         """
         from fastapi.responses import FileResponse, StreamingResponse
         from .preview import preview_raw
+
         try:
-            local, stream, media, size = preview_raw(_container_files_or_404(container_id), path, entry, roots,
-                                                     superindex_prefixes())
+            local, stream, media, size = preview_raw(
+                _container_files_or_404(container_id), path, entry, roots, superindex_prefixes()
+            )
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         except (KeyError, FileNotFoundError) as exc:
             raise HTTPException(404, detail="File not found: " + str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(413, detail=str(exc)) from exc
-        headers = {"Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-                   "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"}
+        headers = {
+            "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=300",
+        }
         if local is not None:
-            return FileResponse(local, media_type=media, headers=headers, content_disposition_type="inline")
+            return FileResponse(
+                local, media_type=media, headers=headers, content_disposition_type="inline"
+            )
         if size is not None:
             headers["Content-Length"] = str(size)
         return StreamingResponse(stream, media_type=media, headers=headers)
@@ -979,23 +1308,45 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
             manifest = available().container_manifest(container_id)
         except KeyError as exc:
             raise HTTPException(404, detail=str(exc)) from exc
-        package_ids = manifest['package_ids']
-        if len(package_ids) > 10000 or len(manifest['source_occurrences']) > 30000:
+        package_ids = manifest["package_ids"]
+        if len(package_ids) > 10000 or len(manifest["source_occurrences"]) > 30000:
             raise HTTPException(413, detail="Bundle exceeds maximum synchronous export; use CLI")
         output = io.BytesIO()
-        with zipfile.ZipFile(output, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            archive.writestr(".propria/manifest.json", json.dumps(manifest,ensure_ascii=False,indent=2)+"\n")
-            archive.writestr(".propria/container.yaml", yaml.safe_dump(manifest['container'],sort_keys=False,allow_unicode=True))
+        with zipfile.ZipFile(
+            output, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
+        ) as archive:
+            archive.writestr(
+                ".propria/manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+            )
+            archive.writestr(
+                ".propria/container.yaml",
+                yaml.safe_dump(manifest["container"], sort_keys=False, allow_unicode=True),
+            )
             for package_id in package_ids:
                 if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", package_id):
                     raise HTTPException(400, detail="Unsafe package ID")
                 data = available().package_manifest(package_id)
                 folder = f".propria/packages/{package_id}/"
-                archive.writestr(folder+"manifest.json", json.dumps(data,ensure_ascii=False,indent=2)+"\n")
-                archive.writestr(folder+"package.yaml",yaml.safe_dump(data,sort_keys=False,allow_unicode=True))
-            archive.writestr(".propria/inventory.jsonl", "".join(json.dumps(x,ensure_ascii=False)+"\n" for x in manifest['source_occurrences']))
-        return Response(content=output.getvalue(),media_type="application/zip",
-            headers={"Content-Disposition":f'attachment; filename="container-studio-{container_id}-sidecars.zip"'})
+                archive.writestr(
+                    folder + "manifest.json", json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+                )
+                archive.writestr(
+                    folder + "package.yaml",
+                    yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+                )
+            archive.writestr(
+                ".propria/inventory.jsonl",
+                "".join(
+                    json.dumps(x, ensure_ascii=False) + "\n" for x in manifest["source_occurrences"]
+                ),
+            )
+        return Response(
+            content=output.getvalue(),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="container-studio-{container_id}-sidecars.zip"'
+            },
+        )
 
     @app.get("/api/roster")
     def roster():
@@ -1008,7 +1359,9 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     @app.post("/api/triage")
     def triage(request: TriageRequest):
         try:
-            return available().triage(request.package_ids, request.action, actor=request.actor, reason=request.reason)
+            return available().triage(
+                request.package_ids, request.action, actor=request.actor, reason=request.reason
+            )
         except KeyError as exc:
             raise HTTPException(404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -1024,19 +1377,30 @@ def create_app(*, config: WorkspaceConfig | None = None, workspace: SurrealWorks
     if ui_path.is_dir():
         from fastapi.staticfiles import StaticFiles
         from fastapi.responses import FileResponse
+
         app.mount("/assets", StaticFiles(directory=ui_path / "assets"), name="assets")
 
-        @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+        @app.api_route(
+            "/{path:path}",
+            methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            include_in_schema=False,
+        )
         def spa(path: str, request: Request):
             """Serve the UI for GET; any unknown API path, or a non-GET elsewhere, is 404 (a removed route is gone)."""
             if path.startswith("api/") or request.method != "GET":
                 raise HTTPException(404, detail="Unknown API route")
             return FileResponse(ui_path / "index.html")
     else:
+
         @app.get("/")
         def index_missing():
-            return JSONResponse({"message": "Build the TanStack UI with cd web && npm install && npm run build",
-                "api": "/docs", "database": config.public()})
+            return JSONResponse(
+                {
+                    "message": "Build the TanStack UI with cd web && npm install && npm run build",
+                    "api": "/docs",
+                    "database": config.public(),
+                }
+            )
 
     return app
 

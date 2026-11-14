@@ -6,15 +6,69 @@ explicitly configured by its operator.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
+
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
 
 from .inventory import inventory_from_records
 from .models import InventoryRow
+
+
+def _workbench_api_base() -> str:
+    """Return the Workbench API base URL. Defaults to the tailnet deployment."""
+    return os.environ.get("WORKBENCH_API_BASE", "https://workbench.tilapia-skilift.ts.net").rstrip(
+        "/"
+    )
+
+
+class WorkbenchSearchClient:
+    """Call the Workbench API's Find-5 search endpoints instead of local SuperindexCatalog.
+
+    This replaces the retired si.si_catalog_current reader with the live Unity-backed
+    search function (GET /api/intake/discovery/search, GET /api/intake/discovery/copies).
+    """
+
+    def __init__(self, *, base_url: str | None = None, timeout: float = 120.0):
+        self.base_url = (base_url or _workbench_api_base()).rstrip("/")
+        self.timeout = timeout
+
+    def _get(self, path: str, params: dict) -> dict:
+        import httpx
+
+        url = f"{self.base_url}{path}"
+        with httpx.Client(timeout=self.timeout) as client:
+            resp = client.get(url, params=params)
+            resp.raise_for_status()
+            return resp.json()
+
+    def search(self, query: str, kind: str = "both", limit: int = 100) -> list[dict]:
+        """Search the index by meaning, by file name, or both.
+
+        Returns rows in the Find-5 shape: {match, score, path, filename, sha1, size, media_type, source, ...}
+        """
+        return self._get("/api/intake/discovery/search", {"q": query, "kind": kind, "limit": limit})
+
+    def copies(
+        self, sha1: str | None = None, md5: str | None = None, limit: int = 200
+    ) -> list[dict]:
+        """Return every recorded copy of one content by hash."""
+        if not sha1 and not md5:
+            raise ValueError("Pass sha1 or md5")
+        params = {"limit": limit}
+        if sha1:
+            params["sha1"] = sha1
+        if md5:
+            params["md5"] = md5
+        return self._get("/api/intake/discovery/copies", params)
+
+    def capabilities(self) -> dict:
+        """Report which discovery backends answer right now."""
+        return self._get("/api/intake/discovery/capabilities", {})
 
 
 @dataclass(frozen=True)
@@ -43,13 +97,22 @@ class CatalogIndex(Protocol):
         """
         import psycopg
         from psycopg.rows import dict_row
+
         if not prefix or "/" in prefix:
             raise ValueError("a bare file name prefix is required")
         pattern = "%/" + self._like(prefix.lower()) + "%"
         with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
-            rows = list(conn.execute(self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}))
-        return [r for r in rows if "/" not in r["key"].rsplit("/", 1)[-1] and
-                r["key"].rsplit("/", 1)[-1].lower().startswith(prefix.lower())]
+            rows = list(
+                conn.execute(
+                    self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}
+                )
+            )
+        return [
+            r
+            for r in rows
+            if "/" not in r["key"].rsplit("/", 1)[-1]
+            and r["key"].rsplit("/", 1)[-1].lower().startswith(prefix.lower())
+        ]
 
     def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]: ...
 
@@ -57,8 +120,20 @@ class CatalogIndex(Protocol):
 def normalize_record(row: Mapping[str, Any], mapping: Mapping[str, str] | None = None) -> dict:
     """Map source-specific column names and parse explicitly supplied metadata JSON."""
     mapping = mapping or {}
-    result = {field: row.get(mapping.get(field, field)) for field in (
-        "uri", "path", "size", "sha256", "version_id", "kind", "archive_uri", "record_pointer", "metadata")}
+    result = {
+        field: row.get(mapping.get(field, field))
+        for field in (
+            "uri",
+            "path",
+            "size",
+            "sha256",
+            "version_id",
+            "kind",
+            "archive_uri",
+            "record_pointer",
+            "metadata",
+        )
+    }
     if isinstance(result["metadata"], str):
         result["metadata"] = json.loads(result["metadata"])
     if result["metadata"] is None:
@@ -72,9 +147,16 @@ def filter_row(row: InventoryRow, query: CatalogQuery) -> bool:
         return False
     if query.provider and row.metadata.get("provider") != query.provider:
         return False
-    if query.only_unclassified and row.metadata.get("classification_status") not in (None, "", "unknown", "unclassified"):
+    if query.only_unclassified and row.metadata.get("classification_status") not in (
+        None,
+        "",
+        "unknown",
+        "unclassified",
+    ):
         return False
-    if query.terms and not all(term.lower() in (row.path + " " + str(row.metadata)).lower() for term in query.terms):
+    if query.terms and not all(
+        term.lower() in (row.path + " " + str(row.metadata)).lower() for term in query.terms
+    ):
         return False
     return True
 
@@ -135,7 +217,12 @@ class PostgresIndex:
 
     def __init__(self, *, dsn: str, sql: str, column_map: Mapping[str, str] | None = None):
         clean = sql.strip()
-        if not clean.lower().startswith("select ") or ";" in clean or "--" in clean or "/*" in clean:
+        if (
+            not clean.lower().startswith("select ")
+            or ";" in clean
+            or "--" in clean
+            or "/*" in clean
+        ):
             raise ValueError("SQL must be a single read-only SELECT without comments/semicolons")
         self.dsn = dsn
         self.sql = clean
@@ -158,7 +245,9 @@ class PostgresIndex:
                     records.execute(self.sql)
                     while chunk := records.fetchmany(1024):
                         for rec in chunk:
-                            for row in inventory_from_records([normalize_record(rec, self.column_map)]):
+                            for row in inventory_from_records(
+                                [normalize_record(rec, self.column_map)]
+                            ):
                                 if filter_row(row, query):
                                     yield row
                                     emitted += 1
@@ -175,8 +264,12 @@ class SuperIndexAdapter:
     canonical mapping or a column_map. Integrate it later at the current gateway.
     """
 
-    def __init__(self, fetcher: Callable[[dict[str, Any]], Iterable[Mapping[str, Any]]],
-                 *, column_map: Mapping[str, str] | None = None):
+    def __init__(
+        self,
+        fetcher: Callable[[dict[str, Any]], Iterable[Mapping[str, Any]]],
+        *,
+        column_map: Mapping[str, str] | None = None,
+    ):
         self.fetcher = fetcher
         self.column_map = column_map
 
@@ -218,8 +311,14 @@ class SuperindexCatalog:
         " ORDER BY key LIMIT %(page)s"
     )
 
-    def __init__(self, *, dsn: str, bucket: str = "salem-data",
-                 key_prefix: str = "archive/vault/v1/", page: int = 5000):
+    def __init__(
+        self,
+        *,
+        dsn: str,
+        bucket: str = "salem-data",
+        key_prefix: str = "archive/vault/v1/",
+        page: int = 5000,
+    ):
         if not key_prefix.endswith("/"):
             raise ValueError("key_prefix must end with /")
         if not 1 <= page <= 50_000:
@@ -236,18 +335,25 @@ class SuperindexCatalog:
         out = []
         for r in rows:
             key = r["key"]
-            out.append({
-                "uri": f"b2://{self.bucket}/{key}",
-                "path": key[len(self.key_prefix):],
-                "size": r.get("size"),
-                "sha256": None,
-                "version_id": r.get("object_version_id"),
-                "kind": "file",
-                "metadata": {
-                    "source": "superindex", "provider": "b2", "bucket": self.bucket, "key": key,
-                    "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime"),
-                },
-            })
+            out.append(
+                {
+                    "uri": f"b2://{self.bucket}/{key}",
+                    "path": key[len(self.key_prefix) :],
+                    "size": r.get("size"),
+                    "sha256": None,
+                    "version_id": r.get("object_version_id"),
+                    "kind": "file",
+                    "metadata": {
+                        "source": "superindex",
+                        "provider": "b2",
+                        "bucket": self.bucket,
+                        "key": key,
+                        "sha1": r.get("sha1"),
+                        "md5": r.get("md5"),
+                        "modtime": r.get("modtime"),
+                    },
+                }
+            )
         return out
 
     NAME_SQL = (
@@ -269,11 +375,16 @@ class SuperindexCatalog:
         """
         import psycopg
         from psycopg.rows import dict_row
+
         if not name or "/" in name:
             raise ValueError("a bare file name is required")
         pattern = "%/" + self._like(name.lower())
         with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
-            return list(conn.execute(self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}))
+            return list(
+                conn.execute(
+                    self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}
+                )
+            )
 
     TAKEOUT_SQL = (
         "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id FROM si.si_catalog_current"
@@ -290,11 +401,19 @@ class SuperindexCatalog:
         """
         import psycopg
         from psycopg.rows import dict_row
-        params = {"bucket": self.bucket, "lo": self.key_prefix, "hi": self.upper_bound(self.key_prefix), "limit": limit}
+
+        params = {
+            "bucket": self.bucket,
+            "lo": self.key_prefix,
+            "hi": self.upper_bound(self.key_prefix),
+            "limit": limit,
+        }
         with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
             rows = list(conn.execute(self.TAKEOUT_SQL, params))
         if len(rows) >= limit:
-            raise RuntimeError(f"More than {limit} takeout-* objects under {self.key_prefix}; raise the limit")
+            raise RuntimeError(
+                f"More than {limit} takeout-* objects under {self.key_prefix}; raise the limit"
+            )
         return rows
 
     SMS_BACKUP_SQL = (
@@ -314,11 +433,19 @@ class SuperindexCatalog:
         """
         import psycopg
         from psycopg.rows import dict_row
-        params = {"bucket": self.bucket, "lo": self.key_prefix, "hi": self.upper_bound(self.key_prefix), "limit": limit}
+
+        params = {
+            "bucket": self.bucket,
+            "lo": self.key_prefix,
+            "hi": self.upper_bound(self.key_prefix),
+            "limit": limit,
+        }
         with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
             rows = list(conn.execute(self.SMS_BACKUP_SQL, params))
         if len(rows) >= limit:
-            raise RuntimeError(f"More than {limit} SMS Backup & Restore objects under {self.key_prefix}; raise the limit")
+            raise RuntimeError(
+                f"More than {limit} SMS Backup & Restore objects under {self.key_prefix}; raise the limit"
+            )
         return rows
 
     def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
@@ -328,8 +455,13 @@ class SuperindexCatalog:
             from psycopg.rows import dict_row
         except ImportError as exc:
             raise RuntimeError("Install container-studio-buildkit[pg]") from exc
-        params = {"bucket": self.bucket, "lo": self.key_prefix,
-                  "hi": self.upper_bound(self.key_prefix), "after": "", "page": self.page}
+        params = {
+            "bucket": self.bucket,
+            "lo": self.key_prefix,
+            "hi": self.upper_bound(self.key_prefix),
+            "after": "",
+            "page": self.page,
+        }
         emitted = 0
         with psycopg.connect(self.dsn, autocommit=False, row_factory=dict_row) as conn:
             with conn.cursor() as cur:
@@ -372,29 +504,53 @@ class CombinedIndex:
                 if count >= query.limit:
                     return
 
+
 class DuckDBIndex:
     """Read an existing Parquet inventory through DuckDB (optional dependency).
 
     All SQL identifiers are static; file path is parameter bound. Does not create
     a separate catalog or write to PG, SurrealDB, or the source directory.
     """
-    def __init__(self,parquet_path:str|Path):
-        self.parquet_path=str(parquet_path)
 
-    def scan(self,query:CatalogQuery)->Iterator[InventoryRow]:
-        try:import duckdb
-        except ImportError as exc:raise RuntimeError('Install container-studio[analytics]') from exc
-        con=duckdb.connect(':memory:')
+    def __init__(self, parquet_path: str | Path):
+        self.parquet_path = str(parquet_path)
+
+    def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
         try:
-            cursor=con.execute("SELECT uri, path, size, sha256, version_id, kind, archive_uri, record_pointer, metadata_json FROM read_parquet(?)",[self.parquet_path])
-            count=0
-            while batch:=cursor.fetchmany(1000):
+            import duckdb
+        except ImportError as exc:
+            raise RuntimeError("Install container-studio[analytics]") from exc
+        con = duckdb.connect(":memory:")
+        try:
+            cursor = con.execute(
+                "SELECT uri, path, size, sha256, version_id, kind, archive_uri, record_pointer, metadata_json FROM read_parquet(?)",
+                [self.parquet_path],
+            )
+            count = 0
+            while batch := cursor.fetchmany(1000):
                 for values in batch:
-                    d=dict(zip(['uri','path','size','sha256','version_id','kind','archive_uri','record_pointer','metadata_json'],values))
-                    d['metadata']=json.loads(d.pop('metadata_json') or '{}')
+                    d = dict(
+                        zip(
+                            [
+                                "uri",
+                                "path",
+                                "size",
+                                "sha256",
+                                "version_id",
+                                "kind",
+                                "archive_uri",
+                                "record_pointer",
+                                "metadata_json",
+                            ],
+                            values,
+                        )
+                    )
+                    d["metadata"] = json.loads(d.pop("metadata_json") or "{}")
                     for row in inventory_from_records([d]):
-                        if filter_row(row,query):
+                        if filter_row(row, query):
                             yield row
-                            count+=1
-                            if count>=query.limit:return
-        finally:con.close()
+                            count += 1
+                            if count >= query.limit:
+                                return
+        finally:
+            con.close()
