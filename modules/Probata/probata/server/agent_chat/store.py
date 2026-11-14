@@ -19,8 +19,9 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from server.agent_chat.models import configured_model, session_model
+from server.agent_chat.models import ChatModelError, configured_model, session_model
 from server.agent_chat.protocol import pending_calls, ui_messages
+from server.core.llm import LLMError
 
 
 class ChatStoreError(RuntimeError):
@@ -364,7 +365,7 @@ async def open_store() -> AsyncIterator[ChatStore]:
             await store.query("INFO FOR DB;")
             await store.initialize()
             yield store
-    except (ChatStoreError, SessionConflict, SessionNotFound):
+    except (ChatStoreError, SessionConflict, SessionNotFound, ChatModelError, LLMError):
         raise
     except Exception as error:
         raise ChatStoreError(f"Agent Chat cannot use existing propria.platform: {error}") from error

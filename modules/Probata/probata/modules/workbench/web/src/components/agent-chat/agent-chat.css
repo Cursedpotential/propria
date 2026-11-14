@@ -49,8 +49,7 @@
 .pw-chat-transcript .ant-bubble-content { max-width: 100%; padding: 9px 12px; border-radius: var(--pw-radius-bubble); }
 .pw-chat-bubble-user .ant-bubble-content { background: var(--pw-color-accent-fill); color: var(--pw-color-on-accent-fill); }
 .pw-chat-bubble-agent .ant-bubble-content { background: var(--pw-color-surface-tile); color: var(--pw-color-text-primary); }
-.pw-chat-message { min-width: 0; overflow-wrap: anywhere; color: inherit; }
-.pw-chat-message .ant-x-markdown { color: inherit; background: transparent; font-size: 14px; line-height: 1.6; }
+.pw-chat-message { min-width: 0; overflow-wrap: anywhere; color: inherit; font-size: 14px; line-height: 1.6; }
 .pw-chat-message :where(p, ul, ol) { margin-block: 0; }
 .pw-chat-message :where(ul, ol) { padding-inline-start: 20px; }
 .pw-chat-message a { color: var(--pw-color-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
@@ -59,7 +58,8 @@
 .pw-chat-message table { max-width: 100%; display: block; overflow-x: auto; }
 .pw-agent-chat--compact .ant-bubble-header { display: none; }
 .pw-agent-chat--compact .ant-bubble-content { padding: 6px 9px; border-radius: 8px; }
-.pw-agent-chat--compact .pw-chat-message .ant-x-markdown { max-height: 57px; overflow: hidden; font-size: 12px; line-height: 18px; }
+.pw-agent-chat--compact .pw-chat-message { max-height: 54px; overflow: hidden; font-size: 12px; line-height: 18px; }
+.pw-agent-chat--compact .pw-chat-message * { font-size: inherit; line-height: inherit; }
 .pw-agent-chat--compact .pw-chat-transcript .ant-bubble { padding-block: 2px; }
 .pw-chat-tool { margin: 4px 0; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-control); background: var(--pw-color-surface-raised); }
 .pw-chat-tool summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 9px; cursor: pointer; color: var(--pw-color-text-secondary); font-size: 11px; }
