@@ -19,6 +19,21 @@ export interface AgentChatSession {
   created_at: string;
   updated_at: string;
   message_count: number;
+  model: string;
+}
+
+/** Actual key-visible proxy alias; absent capabilities remain unknown. */
+export interface AgentChatModel {
+  id: string;
+  name: string;
+  provider?: string;
+  mode?: string;
+  supports_tools: boolean | null;
+}
+
+export interface AgentChatModels {
+  default_model: string;
+  models: AgentChatModel[];
 }
 
 /** Saved TanStack messages used to resume one session. */
@@ -35,6 +50,7 @@ export const agentChatKeys = {
   sessions: ["agent-chat", "sessions"] as const,
   session: (id: string) => ["agent-chat", "session", id] as const,
   config: ["agent-chat", "config"] as const,
+  models: ["agent-chat", "models"] as const,
 };
 
 /** Fetch JSON from the chat API, retaining concrete server errors for the operator. */
@@ -61,15 +77,27 @@ export function readAgentChatSession(id: string): Promise<AgentChatSessionDetail
 }
 
 /** Create one persisted chat with selected locators; called only by an explicit New chat action. */
-export function createAgentChatSession(context: AgentChatContext): Promise<AgentChatSessionDetail> {
+export function createAgentChatSession(context: AgentChatContext, model?: string): Promise<AgentChatSessionDetail> {
   return chatRequest("/sessions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ context }),
+    body: JSON.stringify({ context, ...(model ? { model } : {}) }),
   });
 }
 
 /** Read the server's configured model label without making a model call. */
 export function readAgentChatConfig(): Promise<{ model: string }> {
   return chatRequest("/config");
+}
+
+/** Discover real proxy aliases for the picker, never a hardcoded provider catalog. */
+export function readAgentChatModels(): Promise<AgentChatModels> {
+  return chatRequest("/models");
+}
+
+/** Save this owner's selected model on an idle session without replacing its history. */
+export function setAgentChatModel(id: string, model: string): Promise<AgentChatSessionDetail> {
+  return chatRequest(`/sessions/${encodeURIComponent(id)}/model`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }),
+  });
 }

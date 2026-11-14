@@ -89,6 +89,34 @@ def embed(model: str, texts: list[str], *, timeout: float | None = None, **param
     return vectors
 
 
+async def list_models() -> dict[str, Any]:
+    """Return the existing proxy's key-visible /models JSON; no inference or writes.
+
+    Inputs: existing LITELLM_BASE_URL and rotated key-file configuration. Output:
+    actual OpenAI-compatible model listing, requesting optional metadata. Effects:
+    one bounded HTTP GET. Pick for model discovery; callers allowlist public fields.
+    No provider catalog, management credential or startup connection is involved.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0)) as client:
+            response = await client.get(
+                f"{_base_url()}/models",
+                headers=_headers(),
+                params={"include_metadata": "true"},
+            )
+    except httpx.HTTPError as error:
+        raise LLMError(f"LiteLLM /models request failed: {type(error).__name__}: {error}") from None
+    if response.status_code != 200:
+        raise LLMError(f"LiteLLM /models returned {response.status_code}: {response.text}")
+    try:
+        result = response.json()
+    except ValueError:
+        raise LLMError("LiteLLM /models returned a non-JSON body") from None
+    if not isinstance(result, dict):
+        raise LLMError("LiteLLM /models returned a non-object body")
+    return result
+
+
 async def stream_chat(model: str, messages: list[dict[str, Any]], **params: Any) -> AsyncIterator[dict[str, Any]]:
     """Stream OpenAI-compatible completion chunks from the configured LiteLLM proxy.
 

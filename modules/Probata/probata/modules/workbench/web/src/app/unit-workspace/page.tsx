@@ -1,4 +1,4 @@
-/** Selected-source workspace with read-only compact summaries and retained expanded modules.
+/** Selected-source workspace with compact working chat, source summaries and retained expanded modules.
  * Inputs: exact source pins and workspace navigation. Output: the approved domain overview.
  * Effects: authorized reads and navigation; mutations remain in existing expanded working modules.
  * Container binding (`container=<id>`, Container Studio listing → packages → files): Claude Code · Opus 5.5 · 2026-11-09.
@@ -27,7 +27,7 @@ import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
 import { GraphModule } from "./graph-module";
 import { GeoModule } from "./geo/geo-module";
-import { AgentChat, AgentChatSummary } from "@/components/agent-chat/agent-chat";
+import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
@@ -109,6 +109,8 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
   const [visited, setVisited] = useState<WorkspaceSection[]>(expanded ? [expanded] : []);
   const [knowledgeView, setKnowledgeView] = useState<"proposed" | "completed">("completed");
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const [compactChatHost, setCompactChatHost] = useState<HTMLElement | null>(null);
+  const [expandedChatHost, setExpandedChatHost] = useState<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const origin = useRef<{ section: WorkspaceSection; element: HTMLElement | null; x: number; y: number } | null>(null);
   const previousExpanded = useRef<WorkspaceSection | null | undefined>(undefined);
@@ -124,6 +126,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
       : raw?.key.split("/").at(-1) || (handle || packageId ? "Selected package" : "No source selected");
   const recordOrdinal = workspaceRecordOrdinal(legacyParams);
   const agentContext: AgentChatContext = {
+    source_label: sourceName,
     path: pathname, href: `${pathname}${params.size ? `?${params}` : ""}`,
     container_id: selectedContainerId(legacyParams) || undefined,
     package_id: selection?.unit_id || packageId || handle || undefined,
@@ -166,7 +169,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
   };
   const updateNativeSelection = (next: NativeChatGPTSelection) => void navigate.replace(workspaceNativeSelectionHref(params, next));
   const rows = [sections.slice(0, 3), sections.slice(3, 6), sections.slice(6, 9), sections.slice(9, 12)];
-  return <div className="pw-shell propria-workspace-v1">
+  return <div className="pw-shell propria-workspace-v1" data-workspace-view={expanded || "overview"}>
     <a className="sr-only focus:not-sr-only" href="#workspace-content">Skip to workspace</a>
     <header className="pw-topbar">
       <button type="button" className="pw-navigation-toggle" aria-controls="pw-workspace-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(!navigationOpen)}><Menu size={20} /><span>Navigation</span></button>
@@ -200,8 +203,8 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     </aside>
     <main className="pw-main" id="workspace-content">
       <div className="pw-heading">
-        <div><h1 ref={heading} tabIndex={-1}>{active?.title ?? (containerId ? "Container Workspace" : "Workspace")}</h1>
-          <p>{active?.detail ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
+        <div><h1 ref={heading} tabIndex={-1}>{(expanded === "chat" ? undefined : active?.title) ?? (containerId ? "Container Workspace" : "Workspace")}</h1>
+          <p>{(expanded === "chat" ? undefined : active?.detail) ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
         <div className="pw-unit"><FolderOpen size={24} />
           <div><span>{containerId ? "Selected container" : "Selected source"}</span><strong><span className="pw-source-pin" title={sourceName}>{sourceName}</span>{source && <span className="pw-pill pw-pill--blue">{source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}</span>}</strong></div>
           {native.kind === "selected" && <div><span>Generation</span><strong className="pw-source-pin" title={native.selection.generationId}>{native.selection.generationId}</strong></div>}
@@ -211,7 +214,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
           {source && <div><span>Acquired</span><strong className="pw-source-pin" title={source.source.acquired_at || source.source.raw_acquired_at || undefined}>{source.source.acquired_at || source.source.raw_acquired_at || "Not supplied"}</strong></div>}
         </div>
       </div>
-      {active && (expanded !== "package" || native.kind !== "none") && <button type="button" className="pw-back" onClick={backToCards}><ChevronLeft size={16} />Back to all cards</button>}
+      {active && expanded !== "chat" && (expanded !== "package" || native.kind !== "none") && <button type="button" className="pw-back" onClick={backToCards}><ChevronLeft size={16} />Back to all cards</button>}
       {source?.warnings?.length ? <p className="pw-summary-note" role="status">{source.warnings.join(" ")}</p> : null}
       {native.kind === "invalid" && !expanded && <div className="pw-module-state">
         <SummaryState title="Selection unavailable" error>{native.message}</SummaryState>
@@ -224,19 +227,25 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
             return <section key={section.id} className={"pw-card pw-" + section.id} aria-labelledby={"pw-title-" + section.id}>
               <header className="pw-card-heading"><h2 id={"pw-title-" + section.id}>
                 <button type="button" className="pw-card-heading-button" id={"pw-open-" + section.id} aria-label={"Open " + section.title} onClick={() => open(section.id)}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{section.compact ?? section.title}</span><ChevronRight size={18} aria-hidden="true" /></button></h2></header>
-              {section.id === "chat" ? <AgentChatSummary /> : <WorkspaceSummary {...summaryProps} section={section.id} />}
+              {section.id === "chat" ? <div className="pw-chat-mount" ref={setCompactChatHost} /> : <WorkspaceSummary {...summaryProps} section={section.id} />}
             </section>;
           })}
         </div>)}
       </div>
       {allSections.filter(section => section.id === "chat" || visited.includes(section.id) || expanded === section.id).map(section =>
         <div key={section.id === "chat" ? "chat" : `${section.id}-${sourceIdentity}`} className="pw-module-panel" hidden={expanded !== section.id}>
-          {section.id === "chat" ? <AgentChat context={agentContext} tools={agentTools} onOpenContext={() => open("context")} />
+          {section.id === "chat" ? <div className="pw-grid pw-expanded"><section className="pw-card pw-chat pw-chat-card-expanded" aria-label="Agent Chat">
+            <header className="pw-card-heading"><h2><button type="button" className="pw-card-heading-button" aria-label="Collapse Agent Chat" onClick={backToCards}>
+              <MessagesSquare size={20} strokeWidth={1.75} aria-hidden="true" /><span>Agent Chat</span><ChevronLeft size={18} aria-hidden="true" />
+            </button></h2></header><div className="pw-chat-mount" ref={setExpandedChatHost} />
+          </section></div>
             : section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} onBack={backToCards} />
             : <div className="pw-grid pw-expanded"><section className={"pw-card pw-" + section.id} aria-label={section.title}>
               <ExpandedModule {...summaryProps} section={section.id} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} onNativeSelectionChange={updateNativeSelection} onOpen={open} />
             </section></div>}
         </div>)}
+      <AgentChat context={agentContext} tools={agentTools} target={expanded === "chat" ? expandedChatHost : compactChatHost}
+        variant={expanded === "chat" ? "expanded" : "compact"} onExpand={() => open("chat")} onOpenContext={() => open("context")} />
     </main>
   </div>;
 }

@@ -9,24 +9,34 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from server.agent_chat.models import ChatModelError, available_models, configured_model, selected_model
 from server.agent_chat.protocol import ChatInputError
-from server.agent_chat.service import configured_model, prepare_run, run_stream
+from server.agent_chat.service import prepare_run, run_stream
 from server.agent_chat.store import (
     ChatStoreError,
     SessionConflict,
     SessionNotFound,
     open_store,
+    require_model_change_idle,
     session_public,
 )
+from server.core.llm import LLMError
 
 router = APIRouter(prefix="/api/agent-chat", tags=["Agent Chat"])
 
 
 class NewSession(BaseModel):
-    """Optional conversation title and initial browser context; no implicit case identity."""
+    """Optional title, browser context and exact proxy alias; no implicit case identity."""
 
     title: str = Field(default="New conversation", max_length=200)
     context: dict[str, Any] = Field(default_factory=dict)
+    model: str | None = Field(default=None, min_length=1, max_length=512)
+
+
+class ModelSelection(BaseModel):
+    """An exact existing proxy alias to save for the next response; no implicit fallback."""
+
+    model: str = Field(min_length=1, max_length=512)
 
 
 class RunInput(BaseModel):
@@ -56,6 +66,8 @@ def route_error(error: Exception) -> HTTPException:
         return HTTPException(404, str(error))
     if isinstance(error, SessionConflict):
         return HTTPException(409, str(error))
+    if isinstance(error, ChatModelError):
+        return HTTPException(422, str(error))
     if isinstance(error, ChatInputError):
         return HTTPException(409, str(error))
     return HTTPException(503, str(error))
@@ -66,6 +78,20 @@ async def config(request: Request) -> dict[str, str]:
     """Return the configured proxy model to an authenticated caller; no store/model I/O."""
     subject(request)
     return {"model": configured_model()}
+
+
+@router.get("/models")
+async def models(request: Request) -> dict[str, Any]:
+    """List authenticated key-visible proxy chat aliases and known metadata; one HTTP GET.
+
+    Output: default_model and safe model entries. No inference, database access,
+    provider credentials in responses or dependency on this call at app startup.
+    """
+    subject(request)
+    try:
+        return await available_models()
+    except LLMError as error:
+        raise route_error(error) from error
 
 
 @router.get("/sessions")
@@ -81,12 +107,13 @@ async def sessions(request: Request) -> dict[str, Any]:
 
 @router.post("/sessions", status_code=201)
 async def create_session(body: NewSession, request: Request) -> dict[str, Any]:
-    """Create and return a subject-owned empty chat; effects: one durable conversation write."""
+    """Create a subject-owned chat; validate an explicit alias live, then persist the empty conversation."""
     owner = subject(request)
     try:
+        model = await selected_model(body.model)
         async with open_store() as store:
-            return session_public(await store.create(owner, body.title, body.context))
-    except (ChatStoreError, SessionConflict, SessionNotFound) as error:
+            return session_public(await store.create(owner, body.title, body.context, model))
+    except (ChatModelError, LLMError, ChatStoreError, SessionConflict, SessionNotFound) as error:
         raise route_error(error) from error
 
 
@@ -98,6 +125,25 @@ async def session_detail(session_id: str, request: Request) -> dict[str, Any]:
         async with open_store() as store:
             return session_public(await store.get(owner, session_id))
     except (ChatStoreError, SessionConflict, SessionNotFound) as error:
+        raise route_error(error) from error
+
+
+@router.patch("/sessions/{session_id}/model")
+async def change_session_model(session_id: str, body: ModelSelection, request: Request) -> dict[str, Any]:
+    """Save one live-validated alias for an idle subject-owned session; return saved detail.
+
+    Inputs: exact alias and session ID. Effects: scoped store read, proxy alias
+    validation and guarded model/revision/timestamp update. Active response/tool
+    continuations return 409; other principals' sessions remain 404.
+    """
+    owner = subject(request)
+    try:
+        async with open_store() as store:
+            row = await store.get(owner, session_id)
+            require_model_change_idle(row)
+            model = await selected_model(body.model)
+            return session_public(await store.change_model(row, model))
+    except (ChatModelError, LLMError, ChatStoreError, SessionConflict, SessionNotFound) as error:
         raise route_error(error) from error
 
 

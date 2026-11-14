@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from server.agent_chat.protocol import ui_messages
+from server.agent_chat.models import configured_model, session_model
+from server.agent_chat.protocol import pending_calls, ui_messages
 
 
 class ChatStoreError(RuntimeError):
@@ -132,12 +133,23 @@ def session_public(row: dict[str, Any], *, detail: bool = True) -> dict[str, Any
     """Return browser metadata and optionally a TanStack UI transcript; no effects."""
     result = {key: row[key] for key in ("title", "created_at", "updated_at", "revision", "status")}
     result["id"] = row["session_id"]
+    result["model"] = session_model(row)
     result["message_count"] = sum(m["role"] in {"user", "assistant"} for m in row["messages"])
     if detail:
         result["messages"] = ui_messages(row["messages"])
         result["error"] = row.get("error")
         result["context"] = row.get("context", {})
     return result
+
+
+def require_model_change_idle(row: Mapping[str, Any]) -> None:
+    """Reject model changes during a response or unfinished browser continuation; no effects.
+
+    Inputs: owner-scoped saved row. Output: none or SessionConflict. Stopped/error
+    messages retain their metadata and may use a new model for the next user turn.
+    """
+    if row.get("status") in {"running", "awaiting_tools"} or pending_calls(row.get("messages") or []):
+        raise SessionConflict("Finish the current response and browser-tool continuation before changing its model")
 
 
 class ChatStore:
@@ -162,8 +174,8 @@ class ChatStore:
             "DEFINE INDEX IF NOT EXISTS agent_chat_session_owner ON agent_chat_session FIELDS owner_uid, updated_at;"
         )
 
-    async def create(self, owner: str, title: str, context: dict[str, Any]) -> dict[str, Any]:
-        """Create one empty subject-owned context conversation; return its durable row."""
+    async def create(self, owner: str, title: str, context: dict[str, Any], model: str | None = None) -> dict[str, Any]:
+        """Create one empty subject-owned conversation; save the supplied alias or configured default."""
         ident = uuid4().hex
         timestamp = now()
         row = {
@@ -174,6 +186,7 @@ class ChatStore:
             "updated_at": timestamp,
             "revision": 0,
             "status": "idle",
+            "model": model if model is not None else configured_model(),
             "messages": [],
             "context": context,
             "error": None,
@@ -185,6 +198,30 @@ class ChatStore:
         )
         if not rows:
             raise ChatStoreError("Agent Chat session creation returned no record")
+        return rows[0]
+
+    async def change_model(self, row: dict[str, Any], model: str) -> dict[str, Any]:
+        """CAS-save a validated alias on an idle owner-scoped row; return durable readback.
+
+        Inputs: scoped row and live-validated proxy alias. Effects: model, revision
+        and updated timestamp only. Transcript, errors, context and tool state stay
+        intact. A concurrent response or model edit wins by revision, never overwrite.
+        """
+        require_model_change_idle(row)
+        rows = await self.query(
+            "UPDATE type::record('agent_chat_session', $id) SET model=$model, revision=revision+1, updated_at=$at "
+            "WHERE owner_uid=$owner AND revision=$revision AND status!='running' AND status!='awaiting_tools' "
+            "RETURN AFTER;",
+            {
+                "id": row["session_id"],
+                "owner": row["owner_uid"],
+                "revision": row["revision"],
+                "model": model,
+                "at": now(),
+            },
+        )
+        if not rows:
+            raise SessionConflict("This session is running or changed in another tab; reload before changing its model")
         return rows[0]
 
     async def list(self, owner: str) -> list[dict[str, Any]]:
@@ -214,6 +251,7 @@ class ChatStore:
         """
         rows = await self.query(
             "UPDATE type::record('agent_chat_session', $id) SET messages=$messages, context=$context, title=$title, "
+            "model=$model, "
             "revision=revision+1, updated_at=$at, status='running', run_id=$run, lease_until=$lease, error=NULL "
             "WHERE owner_uid=$owner AND revision=$revision AND (status!='running' OR lease_until<$now) RETURN AFTER;",
             {
@@ -223,6 +261,7 @@ class ChatStore:
                 "messages": messages,
                 "context": context,
                 "title": session_title(row["title"], messages),
+                "model": session_model(row),
                 "at": now(),
                 "run": run_id,
                 "lease": time.time() + 600,

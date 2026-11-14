@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import re
 from collections.abc import AsyncIterator
 from typing import Any
@@ -13,20 +12,13 @@ from uuid import uuid4
 
 import anyio
 
+from server.agent_chat.models import configured_model as configured_model
+from server.agent_chat.models import session_model
 from server.agent_chat.protocol import ChatInputError, merge_snapshot, model_messages, pending_calls, sse
 from server.agent_chat.store import ChatStore, SessionConflict, now
 from server.core.llm import LLMError, stream_chat
 
 log = logging.getLogger(__name__)
-
-
-def configured_model() -> str:
-    """Return the explicit chat alias or the proxy's verified default alias; no effects.
-
-    The existing production proxy advertised ``default`` on 2026-11-13. Override
-    AGENT_CHAT_MODEL to select another registered tool-capable proxy alias.
-    """
-    return os.environ.get("AGENT_CHAT_MODEL", "").strip() or "default"
 
 
 def proxy_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -149,7 +141,7 @@ async def run_stream(store: ChatStore, row: dict[str, Any], tools: list[dict[str
     a browser action, processing workflow, ingestion or evidence operation.
     """
     ident, run_id = row["session_id"], row["run_id"]
-    model = configured_model()
+    model = session_model(row)
     assistant: dict[str, Any] = {
         "id": uuid4().hex,
         "role": "assistant",
