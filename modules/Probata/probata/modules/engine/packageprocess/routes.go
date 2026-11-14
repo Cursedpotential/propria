@@ -102,7 +102,7 @@ var routeTable = []RouteEntry{
 	{Format: "media_video", Route: RouteDeferred, Note: "video bytes; the embedded-material Activity is not built yet"},
 	{Format: "media_audio", Route: RouteDeferred, Note: "audio bytes; the embedded-material Activity is not built yet"},
 
-	{Format: "callsbackuprestore_xml", Route: RouteNeedsParser, Note: "SMS Backup & Restore call log; no call-log route in this pipeline yet"},
+	{Format: "callsbackuprestore_xml", Route: RouteSBV, Note: "SMS Backup & Restore call log; handled by SBV SMS XML parser (same file format as smses)"},
 	{Format: "imessage_html", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
 	{Format: "imessage_txt", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
 	{Format: "google_voice_html", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
