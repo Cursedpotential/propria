@@ -1,15 +1,12 @@
-"""Read a Container Studio package's members straight from Container Studio's hosted store.
+"""Read adopted Studio membership and current B2 locations from the private Platform API.
 
-# STUB: bridge until Container Studio's listing API (container-studio.listing/v1, owned by the
-# cs-create session) is deployed. Remove this module and read the listing instead the moment it
-# lands; tracked in modules/Consignatio/docs/URGENT-TODO.md ("engine reads the container listing").
+Inputs: PROPRIA_PLACEMENT_PLATFORM_URL and the existing package ID. Outputs:
+verified read pins retaining saved membership identity. Effects: metadata reads
+only. Current processing uses the Platform's existing membership/location
+resolver; legacy direct-store helpers remain historical compatibility code.
+Container Studio remains the sole membership owner; nothing here writes.
 
-Inputs: CS_DB_URL, CS_DB_NAMESPACE, CS_DB_DATABASE, CS_DB_USERNAME and CS_DB_PASSWORD_FILE (the
-same database login the Platform API's Container Studio uses). Outputs: member pins in the shape
-PackageProcessWorkflow consumes. Effects: read-only SELECTs on ``cs_package`` and ``cs_occurrence``.
-Container Studio stays the one owner of membership (owner, 2026-11-09 12:40); nothing here writes.
-
-_Byline: Claude Code · Opus 5.5 · 2026-11-09_
+Byline: Codex · GPT-6 · 2026-11-13.
 """
 
 from __future__ import annotations
@@ -17,6 +14,7 @@ from __future__ import annotations
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote, urlsplit
 
 from temporalio.exceptions import ApplicationError
 
@@ -24,18 +22,8 @@ SOURCE_ROLE = "container_source"
 
 
 def configured() -> bool:
-    """Report whether the Container Studio login is configured.
-
-    Inputs: environment. Output: True when every CS_DB_* setting is present. Effects: none.
-    """
-    keys = (
-        "CS_DB_URL",
-        "CS_DB_NAMESPACE",
-        "CS_DB_DATABASE",
-        "CS_DB_USERNAME",
-        "CS_DB_PASSWORD_FILE",
-    )
-    return all(os.environ.get(key) for key in keys)
+    """Report the existing private Platform URL used by source-location workers."""
+    return bool(os.environ.get("PROPRIA_PLACEMENT_PLATFORM_URL", "").strip())
 
 
 @asynccontextmanager
@@ -47,7 +35,16 @@ async def studio_session():
     """
     from surrealdb import AsyncSurreal
 
-    if not configured():
+    if not all(
+        os.environ.get(key)
+        for key in (
+            "CS_DB_URL",
+            "CS_DB_NAMESPACE",
+            "CS_DB_DATABASE",
+            "CS_DB_USERNAME",
+            "CS_DB_PASSWORD_FILE",
+        )
+    ):
         raise ApplicationError(
             "Set CS_DB_URL, CS_DB_NAMESPACE, CS_DB_DATABASE, CS_DB_USERNAME and "
             "CS_DB_PASSWORD_FILE so the worker can read Container Studio membership",
@@ -95,7 +92,7 @@ def pin_of(row: dict) -> tuple[str | None, int | None]:
     return (version if version and version != "null" else None), size
 
 
-async def package_members(package_id: str) -> dict | None:
+async def legacy_package_members(package_id: str) -> dict | None:
     """List one Container Studio package's members with the pins of the original they live in.
 
     Inputs: a ``pkg_…`` package ID. Output: None when Container Studio has no such package,
@@ -163,6 +160,67 @@ async def package_members(package_id: str) -> dict | None:
             }
         )
     return {"container_id": container_id, "members": members}
+
+
+async def package_members(package_id: str) -> dict | None:
+    """Read exact adopted member locations from the existing private Platform API.
+
+    Inputs: current Studio package ID. Output: committed members and verified B2
+    read pins, retaining saved source identity. Effects: metadata HTTP read only;
+    the Platform's publication/Unity resolver owns location resolution. No old
+    candidate-table fallback or invented provider version is permitted.
+    """
+    import httpx
+
+    base = os.environ.get("PROPRIA_PLACEMENT_PLATFORM_URL", "").strip().rstrip("/")
+    parsed = urlsplit(base)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.path.strip("/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ApplicationError(
+            "Set PROPRIA_PLACEMENT_PLATFORM_URL to the existing private Platform origin",
+            non_retryable=True,
+        )
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(60, connect=10), follow_redirects=False
+        ) as client:
+            response = await client.get(
+                base + "/v1/studio/packages/" + quote(package_id, safe="") + "/processing-input"
+            )
+    except httpx.RequestError as exc:
+        raise ApplicationError(
+            "Cannot reach the Platform source-location reader: " + type(exc).__name__
+        ) from None
+    if response.status_code != 200:
+        try:
+            body = response.json()
+            detail = body.get("detail") if isinstance(body, dict) else None
+        except ValueError:
+            detail = None
+        raise ApplicationError(
+            str(
+                detail
+                or "Platform source-location read failed with HTTP " + str(response.status_code)
+            ),
+            non_retryable=400 <= response.status_code < 500,
+        )
+    data = response.json()
+    if (
+        not isinstance(data, dict)
+        or data.get("contract") != "container-studio.processing-input/v1"
+        or data.get("package_id") != package_id
+    ):
+        raise ApplicationError(
+            "Platform processing input returned a different package or contract", non_retryable=True
+        )
+    return data
 
 
 async def member_pin(package_id: str, path: str) -> dict | None:

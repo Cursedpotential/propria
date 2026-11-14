@@ -32,6 +32,9 @@ def register_studio(app: FastAPI) -> None:
     from server.studio.listing import register_listing
 
     register_listing(app, studio)
+    from server.studio.processing_input import register_processing_input
+
+    register_processing_input(app, studio)
     # /v1/studio/documents/... (container and package documents, package turns) and /v1/studio/openapi.json.
     from server.studio.documents import register_documents
 

@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import os
 from contextlib import suppress
+from pathlib import PurePosixPath
 from typing import Annotated
 from urllib.parse import unquote, urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from temporalio import activity
@@ -23,6 +24,7 @@ from ..context.models import SourceVersion
 from ..identity import Identity, caller_with_matter
 from . import container_catalog as catalog
 from . import studio_membership as studio
+from .archive_materialization import materialize_archive
 from .container_models import ContainerRoot, configured_roots
 from .synapse_activity import graph_session
 from .unit_catalog import identity, read_unit_payload, temporal_client
@@ -287,6 +289,31 @@ async def register_member_source(request: dict) -> dict:
         request["package_id"],
     )
     studio_row = await studio_member_row(package_id, request["path"])
+    if (
+        studio_row
+        and studio_row.get("source_kind") == "ai_conversation"
+        and request["source_kind"] != "ai_conversation"
+    ):
+        raise ApplicationError(
+            "Adopted AI-chat export requires its native archive or JSON reader", non_retryable=True
+        )
+    archive_member = request.get("archive_member")
+    archive_member_bytes = request.get("archive_member_bytes")
+    if archive_member is not None and (
+        not isinstance(archive_member, str)
+        or not archive_member
+        or len(archive_member) > 4096
+        or PurePosixPath(archive_member).is_absolute()
+        or "\\" in archive_member
+        or any(part in {"", ".", ".."} for part in archive_member.split("/"))
+        or any(ord(char) < 32 for char in archive_member)
+        or isinstance(archive_member_bytes, bool)
+        or not isinstance(archive_member_bytes, int)
+        or archive_member_bytes < 0
+    ):
+        raise ApplicationError(
+            "Native archive member locator and exact size are required", non_retryable=True
+        )
     async with graph_session(subject) as (store, _, _):
         row = (
             studio_row
@@ -313,6 +340,9 @@ async def register_member_source(request: dict) -> dict:
             "path": request["path"],
             "container_id": row["container_id"],
         }
+        if archive_member is not None:
+            metadata["archive_member"] = archive_member
+            metadata["archive_member_bytes"] = archive_member_bytes
         # Only authoritative catalog data may select a record from the shared original.
         for key in ("record_pointer", "role"):
             if key in row and row[key] is not None:
@@ -328,7 +358,7 @@ async def register_member_source(request: dict) -> dict:
             source_ref=source_ref,
             provider_version_id=request["b2_version"],
             source_kind=request["source_kind"],
-            attribution="unknown",
+            attribution="owner_ai" if request["source_kind"] == "ai_conversation" else "unknown",
             metadata=metadata,
         )
         await store.register_source(source)
@@ -345,14 +375,20 @@ async def register_member_source(request: dict) -> dict:
     return {"occurrence_id": occurrence_id, "version_id": source.version_id}
 
 
-async def studio_listing(package_id: str) -> dict | None:
+async def studio_listing(package_id: str, request: Request | None = None) -> dict | None:
     """Return a Container Studio package's members, or None when it is not a Studio package.
 
-    Inputs: package ID. Output: {container_id, members[]} or None. Effects: read-only Container
-    Studio reads, only for ``pkg_`` IDs and only when the Container Studio login is configured.
+    Inputs: package ID and optional host request. Output: current adopted members
+    with exact read locations, or None for a legacy non-Studio ID. Effects:
+    metadata reads through the existing Platform resolver; no direct-store fallback.
     """
-    if not package_id.startswith("pkg_") or not studio.configured():
+    if not package_id.startswith("pkg_"):
         return None
+    if request is not None:
+        reader = getattr(request.app.state, "studio_processing_input", None)
+        if reader is None:
+            raise HTTPException(503, "Container Studio processing input is not registered")
+        return await reader.read(package_id)
     return await studio.package_members(package_id)
 
 
@@ -363,22 +399,31 @@ async def studio_member_row(package_id: str, path: str) -> dict | None:
     record_pointer, role} or None when the package is not a Container Studio package. Effects:
     read-only Container Studio reads.
     """
-    if not package_id.startswith("pkg_") or not studio.configured():
+    if not package_id.startswith("pkg_"):
         return None
     member = await studio.member_pin(package_id, path)
     if member is None:
-        return None
+        raise ApplicationError(
+            "Member path is no longer included in this adopted package", non_retryable=True
+        )
     return {
         "b2_version": member["b2_version"],
         "source_ref": member["source_ref"],
         "size": member["byte_length"],
         "container_id": member["container_id"],
+        "source_kind": member.get("source_kind"),
         "record_pointer": member["record_pointer"],
         "role": member["role"],
+        "metadata": {
+            "membership_source": member.get("membership_source"),
+            "location_receipt": member.get("location_receipt"),
+            "membership_revision": member.get("membership_revision"),
+            "consolidated": member.get("consolidated"),
+        },
     }
 
 
-ACTIVITIES = [resolve_members, register_member_source]
+ACTIVITIES = [resolve_members, register_member_source, materialize_archive]
 
 
 async def count_pollers(client) -> int | None:
@@ -410,6 +455,7 @@ async def count_pollers(client) -> int | None:
 
 @router.post("/{package_id}/process", status_code=202)
 async def start_processing(
+    request: Request,
     who: Caller,
     package_id: Annotated[str, Path(min_length=1, max_length=512)],
     command: ProcessPackageCommand,
@@ -426,7 +472,10 @@ async def start_processing(
 
     subject, matter = who
     # A container is workable from creation; the move is never a prerequisite (owner 12:44).
-    listing = await studio_listing(package_id)
+    try:
+        listing = await studio_listing(package_id, request)
+    except ApplicationError as exc:
+        raise HTTPException(409 if exc.non_retryable else 503, str(exc)) from None
     if listing is not None:
         if not listing["members"]:
             raise HTTPException(422, "Package has no members to process")
@@ -442,7 +491,6 @@ async def start_processing(
     client = await temporal_client()
     wf_id = workflow_id(package_id, command.request_key)
     payload = {
-        "mode": "LIVE",  # the Go workflow still expects the field
         "subject": subject,
         "matter_id": matter,
         "request_key": command.request_key,

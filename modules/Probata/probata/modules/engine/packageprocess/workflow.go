@@ -265,7 +265,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		update.Route = detection.Route
 		pythonShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 		var registered RegisterSourceResult
-		registerRequest := RegisterSourceRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Path: in.Member.Path, B2Version: in.Member.B2Version, SourceRef: in.Member.SourceRef, ByteLength: in.Member.ByteLength, SourceKind: kind}
+		registerRequest := RegisterSourceRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Path: in.Member.Path, B2Version: in.Member.B2Version, SourceRef: in.Member.SourceRef, ByteLength: in.Member.ByteLength, SourceKind: kind, ArchiveMember: detection.ArchiveMember, ArchiveMemberBytes: detection.ArchiveMemberBytes}
 		if err := workflow.ExecuteActivity(pythonShort, RegisterMemberSourceActivityName, registerRequest).Get(ctx, &registered); err != nil {
 			return fail(err)
 		}
@@ -317,10 +317,21 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		}
 		report(StepVerified)
 	case RouteDuckDB:
-		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "duckdb:"+detection.Template)
+		parserIdentity := "duckdb:" + detection.Template
+		if detection.ArchiveMember != "" {
+			parserIdentity += ":b2-extracted-v1"
+		}
+		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, parserIdentity)
 		update.GenerationID = selection.GenerationID
 		request := superindex.DuckDBContextRequest{SynapseRequest: selection, Format: detection.Template}
 		report(StepExtracting)
+		if detection.ArchiveMember != "" {
+			var prepared superindex.PreparedArchive
+			if err := workflow.ExecuteActivity(pythonLong, "package_materialize_archive_activity", selection).Get(ctx, &prepared); err != nil {
+				return fail(err)
+			}
+			request.PreparedArchive = &prepared
+		}
 		var published, verified superindex.DuckDBContextReceipt
 		if err := workflow.ExecuteActivity(pythonLong, DuckDBExtractActivity, request).Get(ctx, &published); err != nil {
 			return fail(err)

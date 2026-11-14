@@ -5,7 +5,33 @@ package superindex
 // effects: none. Choose dedicated DuckDB ELT, preserving the existing parser templates.
 type DuckDBContextRequest struct {
 	SynapseRequest
-	Format string `json:"format"`
+	Format          string           `json:"format"`
+	PreparedArchive *PreparedArchive `json:"prepared_archive,omitempty"`
+}
+
+// B2ReadRef pins a processed representation without changing its original source identity.
+// Inputs: completed provider write/readback. Output: exact locator, version and size.
+// Effects: none; only references, never source bodies, belong in Temporal history.
+type B2ReadRef struct {
+	SourceRef         string `json:"source_ref"`
+	Bucket            string `json:"bucket"`
+	Key               string `json:"key"`
+	ProviderVersionID string `json:"provider_version_id"`
+	ByteLength        int64  `json:"byte_length"`
+	SHA256            string `json:"sha256"`
+	ContentType       string `json:"content_type,omitempty"`
+}
+
+// PreparedArchive identifies selected-package extraction retained in its B2 container.
+// Inputs: the archive materialization Activity. Output: native input and manifest refs.
+// Effects: none; ZIP membership remains one adopted package, independent of these outputs.
+type PreparedArchive struct {
+	Contract      string    `json:"contract"`
+	ManifestRef   B2ReadRef `json:"manifest_ref"`
+	InputRef      B2ReadRef `json:"input_ref"`
+	ArchiveMember string    `json:"archive_member"`
+	FileCount     int       `json:"file_count"`
+	DiskStaging   bool      `json:"disk_staging"`
 }
 
 // DuckDBContextReceipt identifies native rows independently reopened from hosted SurrealDB.

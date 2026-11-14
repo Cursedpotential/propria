@@ -1,0 +1,103 @@
+"""Give existing processors exact read pins for current adopted Studio members."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+
+
+class ProcessingInput:
+    """Resolve current adopted membership through the existing filesystem overlay."""
+
+    def __init__(self, studio: Any):
+        self.studio = studio
+
+    async def read(self, package_id: str) -> dict:
+        """Read and HEAD-verify exact current locations without rewriting saved source identity.
+
+        Inputs: an existing adopted package ID. Output: the current committed
+        membership revision and engine-shaped member pins. Effects: hosted
+        metadata reads only. Pick before package processing or source registration;
+        no legacy candidate rows, new adoption, byte copy, hashing or custody gate.
+        """
+        studio = self.studio
+        if studio.workspace is None or getattr(studio.app.state, "database_error", None):
+            raise HTTPException(503, "Container Studio membership is not connected")
+        package = await asyncio.to_thread(studio.workspace.package_document, package_id, member_limit=5000)
+        if not package or not package.get("adopted"):
+            raise HTTPException(404, "Package is not adopted into a current working container")
+        cid = package["owner_container_id"]
+        filesystem = getattr(studio.app.state, "container_filesystem", None)
+        if filesystem is None:
+            raise HTTPException(503, "Container source-location resolver is unavailable")
+        selected = await filesystem.original_sources(cid, package_id)
+        members = []
+        async with filesystem.placement.object_store() as objects:
+            for original in selected["sources"]:
+                association, location = original["association"], original["location"]
+                pin = await objects.head_optional(location["key"], location["version"])
+                if pin is None or pin["size"] != location["size"] or pin["version"] != location["version"]:
+                    raise HTTPException(
+                        409, "Recorded source location no longer matches its B2 version/size; refresh its location"
+                    )
+                source = association["source"]
+                occurrence = await asyncio.to_thread(studio.workspace._read, "cs_occurrence", source["observation_id"])
+                path = (occurrence or {}).get("path") or association.get("container_relative_path")
+                if not path:
+                    raise HTTPException(409, "Adopted member is missing its original path")
+                members.append(
+                    {
+                        "path": path,
+                        "member_id": source["observation_id"],
+                        "occurrence_id": "",
+                        "version_id": "",
+                        "source_kind": package.get("kind")
+                        if package.get("kind") in {"ai_conversation", "human_messaging", "document", "image", "geodata"}
+                        else "",
+                        "source_ref": "b2://" + location["bucket"] + "/" + location["key"],
+                        "b2_version": location["version"],
+                        "byte_length": location["size"],
+                        "record_pointer": source.get("internal_locator"),
+                        "role": "container_source",
+                        "membership_source": source,
+                        "location_receipt": original.get("location_receipt"),
+                        "membership_revision": selected["membership_revision"],
+                        "consolidated": original["consolidated"],
+                    }
+                )
+        if not members:
+            raise HTTPException(409, "Adopted package has no included source associations")
+        return {
+            "contract": "container-studio.processing-input/v1",
+            "container_id": cid,
+            "package_id": package_id,
+            "membership_revision": selected["membership_revision"],
+            "members": members,
+        }
+
+
+def register_processing_input(app: FastAPI, studio: Any) -> None:
+    """Register private source-resolution reads and the in-process processing adapter.
+
+    Inputs: the existing Platform app and Studio mount. Output: none. Effects:
+    registration only; the existing private /v1 trust boundary remains in force.
+    Workers use the route; the colocated start handler uses the same reader.
+    """
+    reader = ProcessingInput(studio)
+    app.state.studio_processing_input = reader
+
+    @app.get(
+        "/v1/studio/packages/{package_id}/processing-input",
+        tags=["container-listing"],
+        operation_id="v1_studio_package_processing_input",
+    )
+    async def processing_input(package_id: str) -> dict:
+        """Resolve one adopted package to current exact source locations for the existing engine.
+
+        Inputs: package ID. Output: saved membership/source identity plus exact
+        verified B2 read locators, sizes and versions. Effects: metadata reads
+        only; never copies files, changes membership or starts processing.
+        """
+        return await reader.read(package_id)

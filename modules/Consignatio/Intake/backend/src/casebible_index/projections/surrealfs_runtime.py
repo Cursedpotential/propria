@@ -39,6 +39,7 @@ class SurrealWorkspaceBinding:
     actor: str
     username: str
     password: str = field(repr=False)
+    auth_level: str = "database"
 
     def __post_init__(self) -> None:
         """Reject implicit namespaces, privileged actors and credentials embedded in URLs."""
@@ -53,8 +54,14 @@ class SurrealWorkspaceBinding:
             or parsed.path != "/rpc"
         ):
             raise UnitProjectionError("expected an explicit credential-free WebSocket RPC URL")
-        if self.namespace not in {"intake", "analysis"}:
-            raise UnitProjectionError("workspace namespace must be intake or analysis")
+        if self.namespace not in {"intake", "analysis", "propria"}:
+            raise UnitProjectionError(
+                "workspace namespace must be explicit intake, analysis or propria"
+            )
+        if self.namespace == "propria" and self.database != "platform":
+            raise UnitProjectionError("working data in propria must use the platform database")
+        if self.auth_level not in {"database", "namespace", "root"}:
+            raise UnitProjectionError("workspace authentication level must be explicit")
         for label, value in (("database", self.database), ("actor", self.actor)):
             if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value):
                 raise UnitProjectionError(f"invalid explicit workspace {label}")
@@ -85,21 +92,29 @@ class SurrealUnitWorkspaceReader:
     async def inspect(self, unit_id: str, revision: str) -> UnitProjectionReceipt:
         """Read all persisted pointers against the current exact PG manifest, without repair."""
         return await inspect_projected_unit(
-            self._fs, self._authority, unit_id=unit_id, revision=revision,
+            self._fs,
+            self._authority,
+            unit_id=unit_id,
+            revision=revision,
             base_path=self._binding.base_path,
         )
 
     async def member(self, unit_id: str, revision: str, member_id: str) -> dict[str, Any]:
         """Return an exact member pointer after PG and persisted-manifest comparison only."""
         return await read_projected_member(
-            self._fs, self._authority, unit_id=unit_id, revision=revision,
-            base_path=self._binding.base_path, member_id=member_id,
+            self._fs,
+            self._authority,
+            unit_id=unit_id,
+            revision=revision,
+            base_path=self._binding.base_path,
+            member_id=member_id,
         )
 
 
 @asynccontextmanager
 async def open_surreal_unit_workspace(
-    binding: SurrealWorkspaceBinding, authority: AcceptedUnitReader,
+    binding: SurrealWorkspaceBinding,
+    authority: AcceptedUnitReader,
 ) -> AsyncIterator[SurrealUnitWorkspaceReader]:
     """Connect the real SurrealFS donor to one database-scoped, actor-bound unit reader.
 
@@ -114,11 +129,17 @@ async def open_surreal_unit_workspace(
     if authority is None:
         raise UnitProjectionError("a scoped accepted-unit authority is required")
     async with AsyncSurreal(binding.endpoint) as db:
-        await db.signin({
-            "namespace": binding.namespace, "database": binding.database,
-            "username": binding.username, "password": binding.password,
-        })
+        await db.signin(
+            {
+                "namespace": binding.namespace,
+                "database": binding.database,
+                "username": binding.username,
+                "password": binding.password,
+            }
+        )
         await db.use(binding.namespace, binding.database)
         yield SurrealUnitWorkspaceReader(
-            SurrealFs(db, user=binding.actor), authority, binding,
+            SurrealFs(db, user=binding.actor),
+            authority,
+            binding,
         )

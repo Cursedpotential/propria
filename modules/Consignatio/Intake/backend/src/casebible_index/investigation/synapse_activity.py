@@ -28,6 +28,7 @@ async def ensure_schemas(store, binding) -> None:
         return
     from .container_catalog import ensure_schema
 
+    await store.initialize_schema()
     await ensure_schema(store)
     await store._query("DEFINE TABLE IF NOT EXISTS context_stream_receipt SCHEMALESS;")
     await store._query("""
@@ -55,23 +56,36 @@ async def graph_session(subject: str):
     Input: the caller's subject. Output: store/filesystem/binding. Effects: connection plus the
     once-per-process schema DDL (see ensure_schemas); choose for graph reads/writes.
     """
+    import hashlib
+
     from surrealdb import AsyncSurreal
     from surrealfs import SurrealFs
 
-    from ..surrealfs_api import subject_binding
+    from ..platform_connection import platform_connection
+    from ..projections.surrealfs_runtime import SurrealWorkspaceBinding
 
-    binding = subject_binding(subject)
+    if (
+        not isinstance(subject, str)
+        or not subject.strip()
+        or len(subject) > 512
+        or any(ord(c) < 32 for c in subject)
+    ):
+        raise ValueError("Authenticated platform subject is required")
+    connection = platform_connection()
+    binding = SurrealWorkspaceBinding(
+        connection.endpoint,
+        connection.namespace,
+        connection.database,
+        "subject_" + hashlib.sha256(subject.encode()).hexdigest(),
+        connection.username,
+        connection.password,
+        connection.auth_level,
+    )
     async with AsyncSurreal(binding.endpoint) as db:
-        await db.signin(
-            {
-                "namespace": binding.namespace,
-                "database": binding.database,
-                "username": binding.username,
-                "password": binding.password,
-            }
-        )
+        await db.signin(connection.signin())
         await db.use(binding.namespace, binding.database)
-        store = ContextStore(db, database=binding.database)
+        await db.query("INFO FOR DB;")
+        store = ContextStore(db, database=binding.database, namespace=binding.namespace)
         await ensure_schemas(store, binding)
         yield (
             store,

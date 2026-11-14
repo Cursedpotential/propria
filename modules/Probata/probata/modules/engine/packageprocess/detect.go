@@ -28,6 +28,10 @@ type Detection struct {
 	// NativeCount is the record count the format itself declares (the SMS XML root `count=` attribute), when it
 	// declares one. It is nil otherwise; a derived length such as a messages array is never a native count.
 	NativeCount *int `json:"native_count,omitempty"`
+	// ArchiveMember identifies the native payload inside the unchanged pinned ZIP.
+	// It is selected from actual member bytes, never the original filename.
+	ArchiveMember      string `json:"archive_member,omitempty"`
+	ArchiveMemberBytes int64  `json:"archive_member_bytes,omitempty"`
 }
 
 // smsRootCount reads the `count` attribute of the <smses> root element.

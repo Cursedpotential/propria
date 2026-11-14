@@ -19,7 +19,7 @@ import re
 import tempfile
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO
 
@@ -318,6 +318,21 @@ def context_record(ordinal: int, row: dict, complete: dict) -> ContextRecord:
     the context record. Effects: none. Fields and metadata stay verbatim in `native`.
     """
     fields, metadata = json.loads(row["native_fields"]), json.loads(row["native_metadata"])
+    native_time = fields.get("occurred_at")
+    occurred = _occurred_at(native_time)
+    raw_time = _raw_time(native_time)
+    if "source_created_at" in fields:
+        native_time = fields["source_created_at"]
+        raw_time = str(native_time) if native_time is not None else None
+        if type(native_time) in {int, float}:
+            try:
+                occurred = datetime.fromtimestamp(native_time, UTC)
+            except (OverflowError, OSError, ValueError):
+                occurred = None
+        else:
+            occurred = _occurred_at(native_time)
+        if exact_time := row.get("native_number_lexemes", {}).get("/message/create_time"):
+            raw_time = exact_time
     return ContextRecord(
         native_id=f"/@duckdb/records/{ordinal}",
         ordinal=ordinal,
@@ -329,10 +344,11 @@ def context_record(ordinal: int, row: dict, complete: dict) -> ContextRecord:
         },
         kind="duckdb." + str(fields.get("record_kind", "object")),
         content=fields.get("doc_text", fields.get("body")),
+        role=fields.get("source_role") if isinstance(fields.get("source_role"), str) else None,
         # The retained templates emit the source's own timestamp as occurred_at.
         # Keep the raw value verbatim; parse it only when it is a valid ISO time.
-        raw_time=_raw_time(fields.get("occurred_at")),
-        occurred_at=_occurred_at(fields.get("occurred_at")),
+        raw_time=raw_time,
+        occurred_at=occurred,
         native={"elt_row": row, "identity_kind": "derived_row", "fields": fields},
     )
 
@@ -414,6 +430,19 @@ async def extract_context(request: dict) -> dict:
         timeout = httpx.Timeout(
             connect=30.0, read=STALL_SECONDS, write=WRITE_STALL_SECONDS, pool=30.0
         )
+        if source.source_kind == "ai_conversation" and request["format"] == "chatgpt_json_array":
+            from .native_elt import extract_native
+
+            async with httpx.AsyncClient(timeout=timeout) as http:
+                return await extract_native(
+                    request,
+                    store,
+                    source,
+                    http,
+                    endpoint,
+                    Path(token_file).read_text().strip(),
+                    progress,
+                )
         with (
             tempfile.TemporaryFile() as rows,
             tempfile.TemporaryFile() as selected_rows,

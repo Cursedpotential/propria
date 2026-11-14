@@ -109,11 +109,11 @@ func (a *Activities) DetectMemberFormat(ctx context.Context, in DetectRequest) (
 	} else if registered.Metadata.Bytes != nil {
 		source.ByteLength = *registered.Metadata.Bytes
 	}
-	head, err := a.readPrefix(ctx, source)
+	detected, err := a.detectPinned(ctx, source, in.Path)
 	if err != nil {
 		return empty, err
 	}
-	return ApplySourceKind(DetectMember(head, in.Path), registered.SourceKind), nil
+	return ApplySourceKind(detected, registered.SourceKind), nil
 }
 
 // detectUnregistered detects the format of a container member from the pins its package recorded.
@@ -127,11 +127,7 @@ func (a *Activities) detectUnregistered(ctx context.Context, in DetectRequest) (
 		return empty, temporal.NewNonRetryableApplicationError("exact member selection required", "PackageProcessSelection", nil)
 	}
 	source := humancontext.Source{SourceRef: in.SourceRef, SourceVersionRef: in.ProviderVersionID, ProviderVersionID: in.ProviderVersionID, ByteLength: in.ByteLength}
-	head, err := a.readPrefix(ctx, source)
-	if err != nil {
-		return empty, err
-	}
-	return DetectMember(head, in.Path), nil
+	return a.detectPinned(ctx, source, in.Path)
 }
 
 // readPrefix reads at most PrefixBytes from the pinned original.

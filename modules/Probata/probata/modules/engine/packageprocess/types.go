@@ -117,14 +117,16 @@ type Member struct {
 // Inputs: the trusted identities, the member's pins and the source kind SourceKindFor derived. Outputs: the
 // payload. Effects: none.
 type RegisterSourceRequest struct {
-	Subject    string `json:"subject"`
-	MatterID   string `json:"matter_id"`
-	PackageID  string `json:"package_id"`
-	Path       string `json:"path"`
-	B2Version  string `json:"b2_version"`
-	SourceRef  string `json:"source_ref"`
-	ByteLength int64  `json:"byte_length"`
-	SourceKind string `json:"source_kind"`
+	Subject            string `json:"subject"`
+	MatterID           string `json:"matter_id"`
+	PackageID          string `json:"package_id"`
+	Path               string `json:"path"`
+	B2Version          string `json:"b2_version"`
+	SourceRef          string `json:"source_ref"`
+	ByteLength         int64  `json:"byte_length"`
+	SourceKind         string `json:"source_kind"`
+	ArchiveMember      string `json:"archive_member,omitempty"`
+	ArchiveMemberBytes int64  `json:"archive_member_bytes,omitempty"`
 }
 
 // RegisterSourceResult is the register Activity's answer: the pins the reader and the extractors select by.

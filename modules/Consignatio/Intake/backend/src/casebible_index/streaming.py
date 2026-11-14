@@ -33,10 +33,25 @@ _WS = re.compile(r"[ \t]+\n")
 _BLANKS = re.compile(r"\n{4,}")
 
 # Streamed formats never touch a spool; everything else does.
-STREAMABLE_EXTENSIONS = frozenset({
-    ".csv", ".jsonl", ".log", ".markdown", ".md", ".rst", ".text", ".tsv", ".txt",
-    ".yaml", ".yml", ".xml", ".json", ".htm", ".html",
-})
+STREAMABLE_EXTENSIONS = frozenset(
+    {
+        ".csv",
+        ".jsonl",
+        ".log",
+        ".markdown",
+        ".md",
+        ".rst",
+        ".text",
+        ".tsv",
+        ".txt",
+        ".yaml",
+        ".yml",
+        ".xml",
+        ".json",
+        ".htm",
+        ".html",
+    }
+)
 
 
 def normalize(text: str) -> str:
@@ -167,6 +182,91 @@ def split_json_stream(text_pieces: Iterator[str]) -> Iterator[str]:
         yield _render_json_record(tail)
 
 
+def iter_raw_json_array(
+    text_pieces: Iterator[str], *, max_record_bytes: int = 31 * 1024 * 1024
+) -> Iterator[str]:
+    """Yield unchanged array values using the existing splitter's string/depth pattern.
+
+    Inputs: incrementally decoded source windows and the per-operation record
+    memory budget. Output: raw JSON values, including unknown scalar values.
+    Effects: none. Holds one value, preserves number/string lexemes, and rejects
+    truncated arrays and trailing input. Pick for native ELT; the older text
+    splitter deliberately formats records for discovery and remains unchanged.
+    The budget is per value, never per export or number of conversations.
+    """
+    started = finished = in_string = escaped = after_comma = False
+    depth = byte_count = 0
+    record = io.StringIO()
+
+    def append(fragment: str) -> None:
+        nonlocal byte_count
+        byte_count += len(fragment.encode("utf-8"))
+        if byte_count > max_record_bytes:
+            raise ValueError(
+                "Native value exceeds the bounded operation body; use its large-record parser"
+            )
+        record.write(fragment)
+
+    def take() -> str:
+        nonlocal record, byte_count
+        value = record.getvalue().strip()
+        record.close()
+        record, byte_count = io.StringIO(), 0
+        return value
+
+    try:
+        for piece in text_pieces:
+            begin = 0
+            for index, char in enumerate(piece):
+                if not started:
+                    if char.isspace() or char == "\ufeff":
+                        begin = index + 1
+                        continue
+                    if char != "[":
+                        raise ValueError("Native export requires a top-level JSON array")
+                    started, begin = True, index + 1
+                    continue
+                if finished:
+                    if not char.isspace():
+                        raise ValueError("Unexpected content after the native export array")
+                    begin = index + 1
+                    continue
+                if in_string:
+                    if escaped:
+                        escaped = False
+                    elif char == "\\":
+                        escaped = True
+                    elif char == '"':
+                        in_string = False
+                    continue
+                if char == '"':
+                    in_string = True
+                elif char in "{[":
+                    depth += 1
+                elif char == "}":
+                    depth -= 1
+                    if depth < 0:
+                        raise ValueError("Unexpected object end in native export")
+                elif char == "]" and depth:
+                    depth -= 1
+                elif (char == "," or char == "]") and depth == 0:
+                    append(piece[begin:index])
+                    value = take()
+                    if value:
+                        yield value
+                    elif char == "," or after_comma:
+                        raise ValueError("Missing native array value")
+                    after_comma = char == ","
+                    finished = char == "]"
+                    begin = index + 1
+            if started and not finished:
+                append(piece[begin:])
+        if not started or not finished or in_string or depth:
+            raise ValueError("Truncated native export array")
+    finally:
+        record.close()
+
+
 def _render_json_record(record: str) -> str:
     try:
         return json.dumps(json.loads(record), ensure_ascii=False, indent=1)
@@ -193,8 +293,10 @@ def split_xml_records(handle: io.BufferedIOBase, notes: list[str] | None = None)
             return
         except ET.ParseError as error:
             if notes is not None:
-                notes.append(f"XML ends early or is malformed ({error.msg}); records up to "
-                             "that point were indexed.")
+                notes.append(
+                    f"XML ends early or is malformed ({error.msg}); records up to "
+                    "that point were indexed."
+                )
             return
         if event == "start" and root is None:
             root = element

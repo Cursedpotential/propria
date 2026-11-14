@@ -99,13 +99,36 @@ class RangedObjectFile(io.RawIOBase):
             "GET", self._key, {"range": f"bytes={start}-{end}"}, query=canonical_query(query)
         )
         try:
-            response = self._client.get(self._store._url(self._key, query), headers=headers)
-            if response.status_code not in {200, 206}:
-                response.raise_for_status()
+            with self._client.stream(
+                "GET", self._store._url(self._key, query), headers=headers
+            ) as response:
+                whole = start == 0 and length == self._size
+                if response.status_code != 206 and not (whole and response.status_code == 200):
+                    raise ObjectStoreError("Archive provider did not honor the exact byte range")
+                if (
+                    response.status_code == 206
+                    and response.headers.get("content-range") != f"bytes {start}-{end}/{self._size}"
+                ):
+                    raise ObjectStoreError("Archive provider returned a different byte range")
+                if (
+                    self._version_id
+                    and response.headers.get("x-amz-version-id") != self._version_id
+                ):
+                    raise ObjectStoreError("Archive provider returned a different object version")
+                output = bytearray()
+                for chunk in response.iter_raw(chunk_size=min(1024 * 1024, length + 1)):
+                    if len(output) + len(chunk) > length:
+                        raise ObjectStoreError(
+                            "Archive range response exceeds its requested length"
+                        )
+                    output.extend(chunk)
+                if len(output) != length:
+                    raise ObjectStoreError("Archive range response is incomplete")
+                payload = bytes(output)
         except httpx.HTTPError as exc:
             raise ObjectStoreError(f"Archive range read failed for {self._key}") from exc
-        self._store.counters.record(self._key, len(response.content))
-        return response.content
+        self._store.counters.record(self._key, len(payload))
+        return payload
 
 
 def open_archive(
@@ -134,10 +157,15 @@ def list_members(
         for info in archive.infolist():
             if info.is_dir():
                 continue
-            members.append(ArchiveMember(
-                archive_key=key, member_path=info.filename, byte_size=info.file_size,
-                crc32=info.CRC, modified=info.date_time,
-            ))
+            members.append(
+                ArchiveMember(
+                    archive_key=key,
+                    member_path=info.filename,
+                    byte_size=info.file_size,
+                    crc32=info.CRC,
+                    modified=info.date_time,
+                )
+            )
             if limit and len(members) >= limit:
                 break
         return members

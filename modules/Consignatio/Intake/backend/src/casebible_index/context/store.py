@@ -127,15 +127,18 @@ class ContextStore:
     reads/writes only; no source fetch, schema drop, model call or promotion.
     """
 
-    def __init__(self, client: Any, *, database: str = "context") -> None:
-        if not database.strip():
-            raise ValueError("Context database must be specified")
+    def __init__(
+        self, client: Any, *, database: str = "context", namespace: str = "intake"
+    ) -> None:
+        if not database.strip() or not namespace.strip():
+            raise ValueError("Context namespace and database must be specified")
         self._db = client
         self.database = database
+        self.namespace = namespace
 
     async def initialize_schema(self) -> None:
-        """Explicitly select intake namespace and create only missing schema objects."""
-        await self._db.use("intake", self.database)
+        """Select the supplied namespace/database and create only missing context schema objects."""
+        await self._db.use(self.namespace, self.database)
         await self._query(_SCHEMA)
 
     async def _query(self, sql: str, variables: dict[str, Any] | None = None) -> list[Any]:

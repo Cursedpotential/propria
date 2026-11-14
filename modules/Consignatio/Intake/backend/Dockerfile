@@ -74,6 +74,11 @@ COPY --from=probata_server vendored/chatminer /app/server/vendored/chatminer
 RUN uv pip install --python /app/.venv/bin/python "jsonschema>=4.26.0,<5" "boto3>=1.34" \
     && install -d -o superindex -g superindex /opt/propria/duckdb-extensions
 ENV PROPRIA_NATIVE_CHATGPT_DUCKDB_EXTENSIONS=/opt/propria/duckdb-extensions
+# Share Studio's storage/path contracts after the model dependency layers so an
+# ordinary Studio source change does not rebuild those existing large layers.
+COPY --from=container_studio pyproject.toml /opt/propria/container-studio/pyproject.toml
+COPY --from=container_studio src /opt/propria/container-studio/src
+RUN uv pip install --python /app/.venv/bin/python /opt/propria/container-studio
 USER superindex
 RUN python -c "import duckdb,os; c=duckdb.connect(config={'extension_directory':os.environ['PROPRIA_NATIVE_CHATGPT_DUCKDB_EXTENSIONS']}); c.execute('INSTALL delta'); c.execute('INSTALL httpfs')"
 

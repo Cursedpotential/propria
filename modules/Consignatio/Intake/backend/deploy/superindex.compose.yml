@@ -27,6 +27,8 @@ x-superindex-build: &superindex-build
   additional_contexts:
     # Probata's server package; the Dockerfile copies only server/context_chunks (the shared chunker).
     probata_server: ../../../Probata/probata/server
+    # Reuse Studio's container-home/path contracts in streamed package extraction.
+    container_studio: ../../ContainerStudio
 
 x-superindex-env: &superindex-env
   CASEBIBLE_SOURCE_ID: ${CASEBIBLE_SOURCE_ID:-consignatio-vault-v1}
@@ -51,6 +53,12 @@ x-superindex-env: &superindex-env
   PROPRIA_WORKSPACE_DATABASE: context
   PROPRIA_WORKSPACE_USERNAME: propria_workspace
   PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
+  # Current working data uses the existing canonical platform account and database.
+  # These existing analysis-graph credential files already authenticate to propria.platform.
+  PROPRIA_PLATFORM_SURREAL_URL: ws://100.91.190.107:8473/rpc
+  PROPRIA_PLATFORM_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
+  PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
+  PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: database
   PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}
   TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
   TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
@@ -162,6 +170,8 @@ x-superindex-volumes: &superindex-volumes
   # Read-only credential documents, Probata's convention.
   - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
   - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
+  - /data/probata/secrets/analysis-graph/analysis-surreal-user:/run/secrets/analysis-surreal-user:ro
+  - /data/probata/secrets/analysis-graph/analysis-surreal-password:/run/secrets/analysis-surreal-password:ro
   - /data/probata/secrets/casebible/metabase-ro:/run/secrets/intake-catalog-readonly:ro
 
 services:
@@ -199,6 +209,8 @@ services:
       - /data/consignatio/volumes/superindex/home:/home/superindex
       - /data/probata/secrets/casebible-b2.json:/run/secrets/casebible-b2.json:ro
       - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
+      - /data/probata/secrets/analysis-graph/analysis-surreal-user:/run/secrets/analysis-surreal-user:ro
+      - /data/probata/secrets/analysis-graph/analysis-surreal-password:/run/secrets/analysis-surreal-password:ro
       - /data/probata/secrets/casebible/metabase-ro:/run/secrets/intake-catalog-readonly:ro
       # STUB bridge: Container Studio's database login, the same file the Platform API mounts.
       - /data/probata/secrets/container-studio/password:/run/secrets/container-studio-password:ro
