@@ -1,6 +1,6 @@
 # Agent Chat implementation and live validation
 
-Owner: Matt Salem. Implementation: Codex, 2026-11-13.
+Owner: Matt Salem. Implementation: Codex, 2026-11-13; final live checks 2026-11-14.
 Request: repurpose a Context/Knowledge dashboard card for Agent Chat. Owner chose
 TanStack AI, WebMCP page control and Ant Design X in chat
 `01a1d764-0e25-7de1-92e6-1b57078cbaf9`. Vercel was planned, not deployed.
@@ -29,8 +29,9 @@ as `kasm-user`. Remote source:
 Runtime: Node 22.23.5 and Python 3.12.3. No workstation checks establish acceptance.
 
 - Targeted Ruff lint and formatting: pass, Ruff 0.15.17, actual module configuration.
-- Protocol regressions: **19 passed**, including stream ordering and expired-run
-  recovery. The minimal environment reports one existing `asyncio_mode` option warning.
+- Protocol regressions: **20 passed**, including stream ordering, expired-run
+  recovery and the deployed `SEARCH_SURREAL_PASS_FILE` spelling. The minimal
+  environment reports one existing `asyncio_mode` option warning.
 - Locked frontend installation, TypeScript/Vite production build, Storybook: pass.
 - Focused ESLint on chat, tools and changed dashboard files: pass.
 - Full lint: two existing errors in unchanged `studio/consolidation.tsx`
@@ -51,14 +52,61 @@ Runtime: Node 22.23.5 and Python 3.12.3. No workstation checks establish accepta
 - The devbox's existing Keycloak service account reaches authenticated Workbench
   OpenAPI. Credentials stay in its existing secret mount; none are transferred.
 
-## Remaining acceptance
+## Deployment and actual served workflow
 
-Actual saved conversation/model/tool checks, deployment revision, served browser
-journey, WebMCP execution, screenshots and scoped probe cleanup will be recorded
-here after they are observed. Store tests needing direct service credentials are
-not claimed from the devbox's machine-login preflight.
+- Initial source: main `4c0bada14`. The first deployment exposed a real
+  `PASS_FILE`/`PASSWORD_FILE` configuration-name mismatch. Repair `5677b88ba`
+  adds compatibility with the existing deployed search secret; no credential
+  value, mount, service or database was added.
+- Final deployment: Coolify `wrqw4bienj3hs6djzqnk6unf`, existing
+  `propria-platform-api` / `rz41wqhpjfh1rj796ixvjhfs`, main `5677b88ba`.
+  Finished **2026-11-14 05:05:52 UTC**; independently read back as
+  **running:healthy**. This deployment also includes the Catalog lane's
+  separately verified `300f5c699`; its acceptance belongs to that lane.
+- User entry: <https://workbench.tilapia-skilift.ts.net/workspace?view=chat>.
+  Verified in Chrome **157.0.8103.78**, entirely inside the existing VPS devbox.
+- Actual New chat, Enter submission, proxy `default` reply and durable readback:
+  pass. The first small completion took approximately **2.146 seconds** in this
+  run; this is one observation, not a latency benchmark.
+- Reload restored the same conversation ID and exact retained messages. A model
+  call to `open_workspace_module(module=metadata)` changed the actual interface;
+  chat stayed mounted, the real result was submitted, and the model's follow-up
+  was saved. Native WebMCP then returned to Agent Chat with that session intact.
+- Native `document.modelContext` exposed all seven shared tools. Direct
+  `executeTool` navigation to Metadata and back passed. This browser had WebMCP
+  enabled; native WebMCP availability still depends on browser support.
+- Stop during a response retained one aborted assistant turn. Reload saved chat
+  and a subsequent real response completed in the same history. The model
+  included the recovery marker along with additional text; no exact-output or
+  factual-accuracy guarantee is inferred from that response.
+- A truncated history submission was refused with **409**. Another existing
+  tailnet principal could not read the machine-owned chat (**404**); an invalid
+  bearer was rejected (**401**). Browser automation used the existing devbox
+  service account, not the owner's human login.
+- Visual review at **1672 × 941** matches the approved workspace palette and
+  geometry; chat has no horizontal page overflow. Actual served screenshot:
+  `C:/Users/matts/.codex/visualizations/2026/11/14/01a1d764-0e25-7de1-92e6-1b57078cbaf9/agent-chat-live.png`.
+
+Remote artifacts under
+`/home/kasm-user/workbench-audit/agent-chat-20261113/browser/`:
+`acceptance.json`, `first-response.json`, `tool-continuation.json`,
+`recovery-diagnostic.json`, `deployed-first-response.png`,
+`deployed-agent-chat.png`, and `network.jsonl`.
+The one verification conversation remains under the existing machine principal;
+no owner chat or source/corpus record was modified or purged. The opt-in direct
+database test module was not run: direct service credentials were not copied
+into the devbox. Actual persistence/model behavior was verified through the
+deployed authenticated API and user interface instead.
+
+The first apparent reload failure was the automation harness changing from its
+temporary machine Authorization header to a different tailnet identity between
+driver connections. Independent machine-authenticated readback and a continuously
+authenticated reload both passed; this was not a product data-loss result.
 
 Coordination is saved and independently read back in Engram
-`conv_zEjtwPgVpZ4byL9BDld9h`. That does not establish Docstore publication.
+`conv_zEjtwPgVpZ4byL9BDld9h`. Related Docstore records were checked before this
+receipt update. This does not establish Docstore indexing/publication.
 
-This intermediate receipt makes no deployment or owner-acceptance claim.
+The deployed engineering journey above is verified. Owner visual acceptance and
+broader arbitrary workspace control are not claimed: the published actions are
+the seven navigation/container/source-read tools listed in the implementation.
