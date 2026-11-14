@@ -2,6 +2,39 @@
 
 Matt's current product and data rules, newest wins. Read before any store, catalog, container, storage or pipeline work.
 
+## AI chats: one container, service/account folders, one package per export
+
+_Owner ruling, 2026-11-13 23:21 EST. Recorded by Codex. Engram:
+`conv__x6_T-HIfBqUvDXzeweEU`. This is the target assembly rule, not a deployment receipt._
+
+**All AI-chat services belong in one working container. Within it, organize exports
+by service, then account. Each complete export is one package.** This includes
+ChatGPT and the other AI-chat services; a service, account or individual export
+does not require another working container.
+
+Keep the original export file whole, together with any dependent companion files
+that belong to that export. A ZIP is the original package file; its conversations
+and archive members are not additional adopted members. Conversation decoding and
+splitting happen during later processing. Keep the real-file detectors, signatures
+and account signals for discovery and assembly.
+
+Service/account folders organize packages inside the same container. Preserve the
+account identity from source evidence or the owner's selection; unresolved accounts
+remain explicitly unresolved for review. Preserve distinct export occurrences and
+original filenames; a package folder can keep an export's companions together and
+avoid collisions with another export having the same filenames.
+
+The proposed readable collection name is `AI Chats`, with a home such as
+`vault/propria-containers/ai-chats/`. These literal names and the existing ChatGPT
+container's reuse/rename/home migration remain part of the assembly review. Keep its
+stable internal ID if it becomes the collection container; do not create a duplicate
+as a side effect of changing a label. No source relocation is recorded by this rule.
+
+This supersedes older AI-chat directions to create a working container per platform
+or account, or to make each internal conversation a package. Detector-generated
+candidate groupings remain discovery findings; they are not automatically created
+working containers. The container/package/processing boundaries below still apply.
+
 ## Intake is the boundary: discovery first, container document store after intake
 
 _Clarified at Matt's direction, 2026-11-13 14:27–14:32 EST. Codex · GPT-6 · 2026-11-13. This section makes the existing rules explicit; it is an architecture contract, not a claim of deployed behavior._
