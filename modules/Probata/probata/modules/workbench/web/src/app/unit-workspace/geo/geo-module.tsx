@@ -1,3 +1,4 @@
+import type { GeoCorrectionNotice } from "@/lib/geo-client";
 /** Expanded Geo Data module (redesign rev 3, owner-approved 2026-11-11; vestigia/docs/design/2026-11-11-geo-data-redesign-mockup.html
  * and -notes.md). Top to bottom: the title and the export picker (person and timeline, from GET /api/geo/sources), the record
  * totals, the filter bar every view follows (geo-scope-bar.tsx), and one card of six views: Map (map with a Layers panel and
@@ -11,9 +12,10 @@
  * Byline: Claude Code · Opus 5.5 · 2026-11-10; URL state and view specs Claude Code · Fable 5.2 · 2026-11-10; redesign rev 3
  * Claude Code · Opus 5.5 · 2026-11-12.
  */
+import { useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  geoErrorText, useGeoBasemapKeys, useGeoFlags, useGeoHomes, useGeoLocationChoices, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
+  GeoBasisContext, useGeoBasis, useGeoVerificationStatus, geoErrorText, useGeoBasemapKeys, useGeoFlags, useGeoHomes, useGeoLocationChoices, useGeoPart, useGeoQuery, useGeoSources, useGeoSummary, useGeoWindow,
   type GeoActivity, type GeoMonthly, type GeoPath, type GeoPoint, type GeoQueryResult, type GeoVisit, type GeoWindow,
 } from "@/lib/geo-client";
 import { SummaryFields, SummaryState } from "../workspace-summary";
@@ -28,6 +30,7 @@ import { columnValue, GEO_TABLE_SPECS, GEO_VIEWS, tabsOf, tabSpec, type GeoViewI
 import { EVENT_KINDS, useGeoView, type GeoView } from "./geo-view-state";
 import "./geo.css";
 
+const GeoLocationExplorer = lazy(() => import("./geo-location-explorer").then(m => ({ default: m.GeoLocationExplorer })));
 const GeoMap = lazy(() => import("./geo-map").then(m => ({ default: m.GeoMap })));
 const GeoCharts = lazy(() => import("./geo-scope-charts").then(m => ({ default: m.GeoCharts })));
 const GeoAccuracy = lazy(() => import("./geo-accuracy").then(m => ({ default: m.GeoAccuracy })));
@@ -48,6 +51,7 @@ const fallback = <p className="pw-geo-empty">Loading…</p>;
 /** The Map view: the map with its Layers panel (record layers wait for Draw map; home bases, noise, replay and basemap are
  * instant), and the record list beside it. Everything it shows comes from the view (the URL). */
 function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; scope: ScopeState; a: GeoQueryResult | undefined; view: GeoView; set: Set; registerExport: Register }) {
+  const basis = useGeoBasis();
   const { layers, basemap, play: playback, selection, noise: hideNoise, radius } = view;
   const drawnNow: Ticks = { visits: layers.visits, activities: layers.activities, paths: layers.paths, points: layers.points, heat: layers.heat, dual: view.dual };
   const drawnKey = JSON.stringify(drawnNow);
@@ -63,7 +67,7 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
   const short = spanDays(scope) <= MAX_TRACK_DAYS;
   const from = easternMidnightUtc(scope.start), to = easternMidnightUtc(addDays(scope.end, 1));
   const paths = useGeoWindow<GeoPath>(sha, "paths", from, to, 10000, short && (layers.paths || playback));
-  const points = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && (layers.points || layers.heat || view.dual));
+  const points = useGeoWindow<GeoPoint>(sha, "points", from, to, 50000, short && (layers.points || layers.paths || layers.heat || view.dual || selection?.kind === "point"));
   const activities = useGeoWindow<GeoActivity>(sha, "activities", from, to, 10000, short && layers.activities);
   // With any filter beyond the dates on, the movement layers follow the visits: only days with a visit in scope are drawn.
   const scopedDays = useMemo(() => hasFilters(scope) ? new Set((a?.days ?? []).map(d => d.day.slice(0, 10))) : null, [scope, a]);
@@ -83,7 +87,7 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
     : allPaths.reduce((n, p) => n + p.points.filter((_, i) => isNoise(p.point_noise_m?.[i], p.point_noise?.[i])).length, 0);
   const homes = useGeoHomes();
   const stadiaKey = useGeoBasemapKeys().data?.stadia ?? null;
-  const visits: GeoVisit[] = useMemo(() => !layers.visits ? [] : (a?.rows ?? []).map(r => ({ ...r, level0: true, visit_probability: null, place_probability: null, google_address: null, radar_match: null, radar_request_m: null, radar_answer_m: null })), [a, layers.visits]);
+  const visits: GeoVisit[] = useMemo(() => !layers.visits ? [] : (a?.rows ?? []).map(r => ({ ...r, level0: true })), [a, layers.visits]);
   // The record list follows the Layers panel: in a window of 92 days or less it is the events table (visits, activities,
   // paths and the gaps between them) cut to the drawn layers; over a longer window only visits load, so it lists those.
   const spec: TableSpec = short ? GEO_TABLE_SPECS.events : GEO_TABLE_SPECS.visits;
@@ -109,7 +113,7 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
   return <div className="pw-geo-split">
     <div className="pw-geo-mapbox">
       <Suspense fallback={<div className="pw-geo-map"><p className="pw-geo-map-state">Loading map…</p></div>}>
-        <GeoMap visits={visits} activities={short && layers.activities ? allActivities : []} paths={short ? shownPaths : []} points={short ? shownPoints : []} homes={homes.data ?? []} locations={[]}
+        <GeoMap scopeKey={sha + JSON.stringify([toApiScope(scope), basis.location_basis])} visits={visits} activities={short && layers.activities ? allActivities : []} paths={short ? shownPaths : []} points={short ? shownPoints : []} homes={homes.data ?? []} locations={[]}
           layers={layers} basemap={basemap} selected={selection} focus={focus} onSelect={onSelect} playback={playback && short} dual={view.dual} stadiaKey={stadiaKey} />
       </Suspense>
       <div className="pw-geo-overlay pw-geo-layers" role="group" aria-label="Layers">
@@ -143,7 +147,7 @@ function MapView({ sha, scope, a, view, set, registerExport }: { sha: string; sc
       </div> : null}
       {readError ? <p className="pw-geo-overlay pw-geo-maperror" role="alert">{geoErrorText(readError)}</p> : null}
     </div>
-    <GeoRecords drawn={drawn} homes={homes.data ?? []} rows={listRows} paths={allPaths} points={shownPoints} loading={records.loading}
+    <GeoRecords key={sha + JSON.stringify(toApiScope(scope))} sha={sha} drawn={drawn} homes={homes.data ?? []} rows={listRows} paths={allPaths} points={allPoints} loading={records.loading}
       selection={selection} onSelect={onSelect} onFocus={setFocus} dual={view.dual} />
   </div>;
 }
@@ -160,7 +164,8 @@ function ExportMenu({ labels, onRun }: { labels: string[]; onRun: (label: string
 /** The day of one table row, under the table: that day's map with every layer drawn, the record list with details and
  * each path's points, and the row's record selected. The filters other than the dates are lifted so the whole day shows. */
 function TableDay({ sha, scope, day, view, set }: { sha: string; scope: ScopeState; day: string; view: GeoView; set: Set }) {
-  const dayScope = useMemo(() => ({ ...scope, start: day, end: day, locKeys: [] }), [scope, day]);
+  const dayScope = useMemo(() => defaultScope(day, day), [day]);
+  void scope;
   const query = useGeoQuery(sha, toApiScope(dayScope));
   const shown = useMemo(() => ({ ...view, layers: { ...view.layers, visits: true, activities: true, paths: true, points: true } }), [view]);
   const noExport = useCallback(() => undefined, []);
@@ -168,8 +173,43 @@ function TableDay({ sha, scope, day, view, set }: { sha: string; scope: ScopeSta
 }
 
 export function GeoModule() {
+  const { view, set } = useGeoView();
+  const [saved, setSaved] = useState<(GeoCorrectionNotice & { source: string }) | null>(null);
+  const sources = useGeoSources();
+  const source = view.source || sources.data?.[0]?.sha256 || "";
+  const status = useGeoVerificationStatus(source);
+  const summary = useGeoSummary(source);
+  const targetScope = summary.data ? defaultScope(summary.data.first_et, summary.data.last_et) : null;
+  const cache = useQueryClient();
+  const onSaved = useCallback((revision: number, notice?: GeoCorrectionNotice) => {
+    if (notice) setSaved({ ...notice, source });
+    cache.setQueryData(["geo", source, "verification-status"], { revision });
+    void cache.invalidateQueries({ queryKey: ["geo"], predicate: query => query.queryKey[2] !== "verification-status" });
+  }, [cache, source]);
+  const value = useMemo(() => ({ source, location_basis: view.locationBasis,
+    verification_revision: status.data?.revision, onSaved }), [source, view.locationBasis, status.data?.revision, onSaved]);
+  return <GeoBasisContext.Provider value={value}>
+    {status.error && view.locationBasis === "verified" ? <p className="pw-geo-error" role="alert">
+      Verified location status could not be read. {geoErrorText(status.error)}
+    </p> : null}
+    {saved?.source === source ? <div className="pw-geo-row pw-geo-toolbar" role="status">
+      <span>{saved.operation === "undo" ? "Undid" : "Saved"} corrections for {saved.affectedCount} records. Original data is retained.</span>
+      {saved.operation === "assign" && saved.destination ? <button type="button" className="pw-geo-btn" disabled={!targetScope} onClick={() => {
+        if (!targetScope) return;
+        set({ locationBasis: "verified", tab: "visits", locationAll: false, detailDay: null, selection: null, follow: null,
+          scope: { ...targetScope, locKeys: [saved.destination!.placeId] } }, { push: true });
+      }}>View all visits at {saved.destination.label}</button> : null}
+      <button type="button" className="pw-geo-btn" onClick={() => setSaved(null)}>Dismiss</button>
+    </div> : null}
+    <GeoModuleContent />
+  </GeoBasisContext.Provider>;
+}
+
+/** Geo views beneath the shared basis provider; source records are retained in both interpretations. */
+function GeoModuleContent() {
   const { view, set, back } = useGeoView();
   const { tab, follow, scopeB } = view;
+  const basis = useGeoBasis();
   const sources = useGeoSources();
   const sha = view.source || sources.data?.[0]?.sha256 || "";
   const summary = useGeoSummary(sha);
@@ -189,7 +229,14 @@ export function GeoModule() {
   // the menu re-renders only when the labels change.
   const exportsRef = useRef<ExportItem[]>([]);
   const [exportLabels, setExportLabels] = useState<{ tab: string; labels: string[] }>({ tab: "", labels: [] });
-  const [openDay, setOpenDay] = useState<string | null>(null); // Tables: the day shown under the table after a row click
+  const openDay = view.detailDay;
+  const [basisNotice, setBasisNotice] = useState("");
+  const [selectedLocation, setSelectedLocation] = useState<Record<string, unknown> | null>(null);
+  const locationSnapshotKey = `${sha}:${basis.location_basis}:${basis.verification_revision ?? "loading"}`;
+  const [locationSnapshot, setLocationSnapshot] = useState(locationSnapshotKey);
+  if (locationSnapshot !== locationSnapshotKey) { setLocationSnapshot(locationSnapshotKey); setSelectedLocation(null); }
+  const lastTabs = useRef<Partial<Record<GeoViewId, GeoView["tab"]>>>({});
+  useEffect(() => { lastTabs.current[group] = tab; }, [group, tab]);
   const registerExport = useCallback<Register>(items => { exportsRef.current = items; const labels = items.map(i => i.label);
     setExportLabels(prev => prev.tab === tab && prev.labels.join("|") === labels.join("|") ? prev : { tab, labels }); }, [tab]);
   const runExport = useCallback((label: string) => exportsRef.current.find(i => i.label === label)?.run(), []);
@@ -200,7 +247,7 @@ export function GeoModule() {
   if (sources.error || summary.error) return <SummaryState title="Geo database unavailable" error>{geoErrorText(sources.error || summary.error)}</SummaryState>;
   if (!sha || !s || !scopeA) return <SummaryState title="No geo export loaded">No location export has been loaded into the geo database.</SummaryState>;
   const a = queryA.data;
-  const here = { backTab: tab, backStart: scopeA.start, backEnd: scopeA.end, backLoc: scopeA.locKeys };
+  const here = { backTab: tab, backStart: scopeA.start, backEnd: scopeA.end, backLoc: scopeA.locKeys, backScope: scopeA, backSelection: view.selection };
   /** Follow a row (a finding, a flag, an analysis row or a visit): one change of view opens its day on the map with the record
    * selected, the visits, paths, activities and points drawn (no Draw map needed) and every event that day listed. The place
    * filter is lifted for that day so everything around the record shows. */
@@ -212,17 +259,17 @@ export function GeoModule() {
       : spec.table && (GEO_TABLE_SPECS[spec.table] as TableSpec).select === "visit" ? { kind: "visit" as const, id: String(r.id) }
       : typeof r.path === "string" ? { kind: "path" as const, id: r.path } : typeof r.activity === "string" ? { kind: "activity" as const, id: r.activity } : null;
     set({ follow: { title: `${what} · ${start.slice(0, 16)} – ${end.slice(0, 16)}`, ...here }, selection: picked, layers: { ...view.layers, visits: true, paths: true, activities: true, points: true },
-      scope: { ...scopeA, start: start.slice(0, 10), end: (end || start).slice(0, 10), locKeys: [] }, tab: "map", table: picked?.kind === "visit" ? "visits" : "events" }, { push: true });
+      scope: defaultScope(start, end || start), detailDay: null, tab: "map", table: picked?.kind === "visit" ? "visits" : "events" }, { push: true });
   };
   /** List the visits at a place: the scope narrows to that place and the Visits table shows them. */
   const instancesRow = (r: Record<string, unknown>) => set({ follow: { title: `visits at ${String(r.address ?? r.google_place_name ?? r.loc_key)}`, ...here },
-    scope: { ...scopeA, locKeys: [String(r.loc_key)] }, tab: "visits" }, { push: true });
+    scope: { ...(tab === "locations" && view.locationAll ? defaultScope(s.first_et, s.last_et) : scopeA), locKeys: [String(r.loc_key)] }, detailDay: null, selection: null, tab: "visits" }, { push: true });
   /** List the individual trips behind one row of the trip graph. */
   const legsRow = (r: Record<string, unknown>) => set({ follow: { title: `trips from ${String(r.from_address ?? r.from_place ?? r.from_key)} to ${String(r.to_address ?? r.to_place ?? r.to_key)}`, ...here },
     edge: { from: String(r.from_key), to: String(r.to_key) }, tab: "legs" }, { push: true });
-  const goBack = () => { if (follow) back({ scope: { ...scopeA, start: follow.backStart || scopeA.start, end: follow.backEnd || scopeA.end, locKeys: follow.backLoc ?? scopeA.locKeys },
-    tab: follow.backTab, table: "visits", selection: null, follow: null, edge: null }); };
-  const openGroup = (g: GeoViewId) => { if (g !== group) set({ tab: tabsOf(g)[0].id as GeoView["tab"] }); };
+  const goBack = () => { if (openDay) { back({ detailDay: null }); return; } if (follow) back({ scope: follow.backScope ?? { ...scopeA, start: follow.backStart || scopeA.start, end: follow.backEnd || scopeA.end, locKeys: follow.backLoc ?? scopeA.locKeys },
+    tab: follow.backTab, table: "visits", selection: follow.backSelection ?? null, detailDay: null, follow: null, edge: null }); };
+  const openGroup = (g: GeoViewId) => { if (g !== group) set({ tab: lastTabs.current[g] ?? tabsOf(g)[0].id as GeoView["tab"] }); };
   const sub = (g: GeoViewId) => <div className="pw-geo-seg" role="group" aria-label="Show">{tabsOf(g).map(t => <button type="button" key={t.id} aria-pressed={tab === t.id} onClick={() => set({ tab: t.id as GeoView["tab"] })}>{t.label}</button>)}</div>;
   const nightsAway = (monthly.data?.overnights ?? []).reduce((n, m) => n + m.away, 0);
   const tiles: Array<[string, string, number | undefined]> = [["Visits", "#5AA8F7", s.visits_top_level], ["Activities", ACTIVITY_COLOR, s.activities], ["Paths", "#9AA1A9", s.paths], ["GPS points", "", s.points],
@@ -233,9 +280,9 @@ export function GeoModule() {
   const openRow = (r: Record<string, unknown>) => {
     const day = String(r.start_et ?? r.time_et ?? "").slice(0, 10);
     if (day.length < 10) return;
-    setOpenDay(day);
-    const kind = String(r.kind ?? "");
-    if (kind === "visit" || kind === "activity" || kind === "path" || kind === "point") set({ selection: { kind, id: String(r.ref ?? r.id) } });
+    const kind = String(r.kind ?? (spec.table ? (GEO_TABLE_SPECS[spec.table] as TableSpec).select : "") ?? "");
+    const selection = kind === "visit" || kind === "activity" || kind === "path" || kind === "point" ? { kind, id: String(r.ref ?? r.id) } as GeoSelection : null;
+    set({ detailDay: day, selection }, { push: true });
   };
   // Tables: the ticked record kinds are the one choice. One kind ticked shows that kind's own table; several show them together in time order.
   const OWN_TABLE: Partial<Record<keyof GeoView["kinds"], GeoView["tab"]>> = { visit: "visits", activity: "activities", path: "paths", point: "points" };
@@ -246,14 +293,31 @@ export function GeoModule() {
   return <div className="pw-module-content pw-geo-module">
     <header className="pw-geo-top">
       <select className="pw-geo-who" aria-label="Person and timeline" value={sha} title={`${s.visit_method}; times ${s.timezone}; ${s.crs}`}
-        onChange={e => set({ source: e.target.value, scope: null, scopeB: null, selection: null, follow: null })}>
+        onChange={e => set({ source: e.target.value, scope: null, scopeB: null, selection: null, detailDay: null, follow: null })}>
         {(sources.data ?? []).map(x => <option key={x.sha256} value={x.sha256}>{x.subject ?? "Unknown person"} · {x.file_names[0] ?? x.sha256.slice(0, 8)} · {(x.first_start ?? "").slice(0, 10)} – {(x.last_end ?? "").slice(0, 10)}</option>)}
       </select>
     <dl className="pw-geo-tiles" aria-label="Record totals" title={`${s.first_et.slice(0, 10)} – ${s.last_et.slice(0, 10)} · ${s.visit_method}`}>
       {tiles.filter(t => t[2] !== undefined).map(([label, color, n]) => <div key={label} className="pw-geo-tile"><dt>{color ? <i className="pw-geo-dot" style={{ background: color }} /> : null}{label}</dt><dd>{(n ?? 0).toLocaleString()}</dd></div>)}
     </dl>
     </header>
-    <GeoScopeBar scope={scopeA} onChange={next => set({ scope: next })} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []}
+    <div className="pw-geo-location-basis">
+      <label htmlFor="geo-location-basis">Location basis</label>
+      <select id="geo-location-basis" value={view.locationBasis} onChange={e => {
+        setSelectedLocation(null);
+        const cleared = scopeA.locKeys.length > 0 || !!scopeB?.locKeys.length || !!view.edge;
+        setBasisNotice(cleared ? "Place and route selections were cleared because their groups change with the location basis. Dates and other filters were retained." : "");
+        set({ locationBasis: e.target.value as GeoView["locationBasis"],
+          ...(scopeA.locKeys.length ? { scope: { ...scopeA, locKeys: [] } } : {}),
+          ...(scopeB?.locKeys.length ? { scopeB: { ...scopeB, locKeys: [] } } : {}),
+          edge: null, follow: null, ...(view.selection?.kind === "location" ? { selection: null } : {}) }, { push: true });
+      }}>
+        <option value="verified">Verified — use assignments where available</option>
+        <option value="recorded">Recorded — original locations</option>
+      </select>
+      <span className="pw-geo-muted">Changes immediately · all records retained{basis.verification_revision ? ` · revision ${basis.verification_revision}` : ""}</span>
+    </div>
+    {basisNotice ? <p className="pw-geo-muted" role="status">{basisNotice}</p> : null}
+    <GeoScopeBar scope={scopeA} onChange={next => { setSelectedLocation(null); set({ scope: next, detailDay: null, selection: null, follow: null }); }} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []}
       counts={a} fetching={queryA.isFetching} monthly={monthly.data}
       compare={<button type="button" className="pw-geo-btn" aria-pressed={!!scopeB} onClick={() => set({ scopeB: scopeB ? null : scopeA })}>Compare</button>} />
     {scopeB && <GeoScopeBar label="Compare" scope={scopeB} onChange={next => set({ scopeB: next })} first={s.first_et} last={s.last_et} choices={choices.data ?? []} homes={homes.data ?? []}
@@ -263,7 +327,7 @@ export function GeoModule() {
       <div className="pw-geo-tabbar">
         <div className="pw-geo-tabs" role="tablist">{GEO_VIEWS.map(([g, label]) => <button type="button" role="tab" key={g} aria-selected={group === g} onClick={() => openGroup(g)}>{label}
           {g === "review" && flags.data?.length ? <span className="pw-geo-count">{flags.data.length}</span> : null}</button>)}</div>
-        <div className="pw-geo-tabmeta">{spec.badge ? <span className="pw-geo-muted">{spec.badge}</span> : null}<ExportMenu labels={exportLabels.tab === tab ? exportLabels.labels : []} onRun={runExport} /></div>
+        <div className="pw-geo-tabmeta">{spec.badge ? <span className="pw-geo-muted">{tab === "locations" && !view.locationAll ? "Applied filters" : spec.badge}</span> : null}<ExportMenu labels={exportLabels.tab === tab ? exportLabels.labels : []} onRun={runExport} /></div>
       </div>
       {follow ? <div className="pw-geo-follow" role="status"><span>{follow.title}</span><button type="button" className="pw-geo-btn" onClick={goBack}>Back</button></div> : null}
       {group === "map" && <MapView sha={sha} scope={scopeA} a={a} view={view} set={set} registerExport={registerExport} />}
@@ -273,19 +337,28 @@ export function GeoModule() {
             <label key={k} className="pw-geo-check"><input type="checkbox" checked={ticked[k]} onChange={() => tickKind(k)} />{label}</label>)}</div>
           : <select aria-label="Summary" value={tab} onChange={e => set({ tab: e.target.value as GeoView["tab"], follow: null })}>
             {(spec.hidden ? [...summaryTabs, spec] : summaryTabs).map(t => <option key={t.id} value={t.id}>{t.label}</option>)}</select>}
+          {tab === "locations" && <div className="pw-geo-seg" role="group" aria-label="Location report scope">
+            <button type="button" aria-pressed={!view.locationAll} onClick={() => { setSelectedLocation(null); set({ locationAll: false }); }}>Applied filters</button>
+            <button type="button" aria-pressed={view.locationAll} onClick={() => { setSelectedLocation(null); set({ locationAll: true }); }}>Whole record</button>
+          </div>}
         </div>
-        <GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={group === "tables" && openDay ? 360 : 620} onExport={onTableExport} anySpan
-          selectable={group === "tables"}
-          onRow={group === "tables" ? openRow : spec.rowAction === "instances" ? instancesRow : spec.rowAction === "legs" ? legsRow : spec.rowAction === "follow" ? followRow : undefined} />
-        {group === "tables" && openDay ? <>
-          <div className="pw-geo-row pw-geo-toolbar"><h3>{openDay}</h3><span className="pw-geo-grow" /><button type="button" className="pw-geo-btn" onClick={() => setOpenDay(null)}>Close</button></div>
-          <TableDay sha={sha} scope={scopeA} day={openDay} view={view} set={set} /></> : null}</>}
+        <div className={(tab === "places" || tab === "locations") ? "pw-geo-location-workspace" : openDay && group === "tables" ? "pw-geo-record-workspace" : undefined}>
+        <div className="pw-geo-table-pane"><GeoSpecTable key={spec.table} table={spec.table} sha={sha} scope={scopeA} view={view} set={set} height={560} onExport={onTableExport} anySpan
+          selectable={group === "tables"} selectedRowId={(tab === "places" || tab === "locations") ? String(selectedLocation?.id ?? "") : undefined}
+          onRow={tab === "places" || tab === "locations" ? setSelectedLocation : undefined}
+          onOpen={group === "tables" ? openRow : (spec.rowAction === "instances" || tab === "locations") ? instancesRow : spec.rowAction === "legs" ? legsRow : spec.rowAction === "follow" ? followRow : undefined} /></div>
+        {(tab === "places" || tab === "locations") && <Suspense fallback={fallback}><GeoLocationExplorer sha={sha} selected={selectedLocation} onOpenVisits={instancesRow}
+          scopeLabel={tab === "locations" && view.locationAll ? "Whole record" : scopeA.start + " – " + scopeA.end} /></Suspense>}
+        {group === "tables" && openDay ? <div className="pw-geo-record-detail">
+          <div className="pw-geo-row pw-geo-toolbar"><h3>{openDay} · full day context</h3><span className="pw-geo-grow" /><button type="button" className="pw-geo-btn" onClick={goBack}>Back to visits</button></div>
+          <TableDay sha={sha} scope={scopeA} day={openDay} view={view} set={set} /></div> : null}</div></>}
+
       {group === "charts" && (a ? <Suspense fallback={fallback}><GeoCharts sha={sha} a={a} b={scopeB ? queryB.data : undefined} scope={scopeA} scopeB={scopeB} view={view} set={set}
           charts={view.charts.length ? view.charts : tab === "anomalies" ? ["night-types", "gaps-time", "gaps-month", "gap-hour", "twins"] : []} /></Suspense> : <p className="pw-geo-empty">Reading…</p>)}
       {group === "analysis" && <>
         <div className="pw-geo-row pw-geo-toolbar">{sub("analysis")}</div>
         <Suspense fallback={fallback}>
-          {tab === "analysis" && <GeoAnalysisView scope={scopeA} onDay={followRow} registerExport={registerExport} />}
+          {tab === "analysis" && <GeoAnalysisView source={sha} scope={scopeA} onDay={followRow} registerExport={registerExport} />}
           {tab === "patterns" && <GeoPatterns from={easternMidnightUtc(scopeA.start)} to={easternMidnightUtc(addDays(scopeA.end, 1))} onDay={followRow} />}
           {tab === "dual" && (dual.error ? <p className="pw-geo-error">{geoErrorText(dual.error)}</p>
             : dual.data ? <div><p className="pw-geo-muted">Draft: candidate signals, not findings.</p>

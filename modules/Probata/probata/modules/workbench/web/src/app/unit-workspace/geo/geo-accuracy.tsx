@@ -116,6 +116,7 @@ export function GeoAccuracy() {
   const d = list.data;
   const applyMin = () => { const v = Number(minDraft); if (Number.isFinite(v) && v >= 0) setMinM(v); };
   return <div className="pw-geo-acc">
+    <p className="pw-geo-muted">Provider comparison uses recorded positions and original provider responses. Verified location assignments are shown in record details.</p>
     <div className="pw-geo-acc-bar" role="group" aria-label="Accuracy options">
       <Hint text="Distances within this many metres of the recorded spot count as normal GPS and geocoding variance and are hidden, so only larger anomalies are listed. Press Enter to apply.">
         <label className="pw-geo-acc-min">Acceptable variance <input type="number" min={0} step={5} value={minDraft} aria-label="Acceptable variance in metres"

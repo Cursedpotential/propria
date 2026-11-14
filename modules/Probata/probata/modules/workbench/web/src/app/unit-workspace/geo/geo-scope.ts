@@ -24,7 +24,7 @@ const NIGHT_KEYS: Record<Exclude<NightLabel, "">, keyof GeoScope> = { night_even
 export interface ScopeState {
   start: string; end: string; bucket: "day" | "week" | "month" | "quarter" | "year";
   hourFrom: number | null; hourTo: number | null; weekdays: string[]; locKeys: string[];
-  near: { lat: number; lng: number; miles: number; label: string } | null; home: "any" | "only" | "exclude"; types: string[];
+  near: { lat: number; lng: number; miles: number; label: string } | null; home: "any" | "only" | "exclude" | "unknown"; types: string[];
   minMin: number | null; maxMin: number | null; overnightOnly: boolean; lateOnly: boolean; night: NightLabel;
 }
 
@@ -35,9 +35,9 @@ export function defaultScope(first: string, last: string): ScopeState {
 
 /** UTC instant of Eastern midnight starting `day` (America/New_York, DST-aware). */
 export function easternMidnightUtc(day: string): string {
-  const noon = new Date(`${day}T12:00:00Z`);
+  const midnight = new Date(`${day}T05:00:00Z`);
   const offset = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "shortOffset" })
-    .formatToParts(noon).find(p => p.type === "timeZoneName")?.value ?? "GMT-5";
+    .formatToParts(midnight).find(p => p.type === "timeZoneName")?.value ?? "GMT-5";
   const hours = -Number(offset.replace("GMT", "") || "-5");
   const d = new Date(`${day}T00:00:00Z`); d.setUTCHours(hours);
   return d.toISOString();
@@ -129,7 +129,7 @@ export function describeScope(state: ScopeState, places: Map<string, string>): s
   if (state.weekdays.length) parts.push(state.weekdays.map(d => d.slice(0, 3)).join("/"));
   if (state.locKeys.length) parts.push(state.locKeys.length === 1 ? (places.get(state.locKeys[0]) ?? "1 place") : `${state.locKeys.length} places`);
   if (state.near) parts.push(`within ${state.near.miles} mi of ${state.near.label}`);
-  if (state.home !== "any") parts.push(state.home === "only" ? "at home only" : "away from home");
+  if (state.home !== "any") parts.push(state.home === "only" ? "at home only" : state.home === "unknown" ? "home unknown" : "known away from home");
   if (state.types.length) parts.push(state.types.join("/"));
   if (state.minMin !== null || state.maxMin !== null) parts.push(`stay ${state.minMin ?? 0}–${state.maxMin ?? "∞"} min`);
   if (state.night) parts.push(NIGHT_LABELS.find(n => n[0] === state.night)?.[1].toLowerCase() ?? state.night);

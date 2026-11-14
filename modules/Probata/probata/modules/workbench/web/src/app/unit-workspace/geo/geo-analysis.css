@@ -1,0 +1,27 @@
+/* Compact Geo Analysis catalog. Uses the approved workspace tokens; detail tables remain GeoGrid. */
+.pw-geo-analysis-compact { gap: 10px; }
+.pw-geo-analysis-context { margin: 0; color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); }
+.pw-geo-analysis-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 8px 0; border-block: 1px solid var(--pw-color-border-subtle); font-size: var(--pw-type-caption-size); }
+.pw-geo-analysis-summary strong { color: var(--pw-color-text-primary); font-variant-numeric: tabular-nums; }
+.pw-geo-analysis-workspace { display: grid; grid-template-columns: minmax(240px, 29%) minmax(0, 1fr); gap: 16px; min-height: 270px; align-items: start; }
+.pw-geo-analysis-catalog { min-width: 0; border-right: 1px solid var(--pw-color-border-subtle); padding-right: 12px; }
+.pw-geo-analysis-catalog-tools { display: grid; gap: 8px; margin-bottom: 8px; }
+.pw-geo-analysis-catalog-tools label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); }
+.pw-geo-analysis-catalog-tools select { min-width: 0; height: var(--pw-layout-compact-control-height); color: var(--pw-color-text-primary); background: var(--pw-color-surface); border: 1px solid var(--pw-color-border-control); border-radius: var(--pw-radius-control); }
+.pw-geo-analysis-catalog-list { max-height: 342px; overflow: auto; }
+.pw-geo-analysis-entry { display: flex; align-items: center; gap: 8px; padding: 0 7px; border-radius: var(--pw-radius-control); }
+.pw-geo-analysis-entry:hover { background: var(--pw-color-surface-hover); }
+.pw-geo-analysis-entry.is-active { background: var(--pw-color-surface-selected); }
+.pw-geo-analysis-entry input { accent-color: var(--pw-color-accent); }
+.pw-geo-analysis-entry button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 0; background: transparent; border: 0; color: var(--pw-color-text-secondary); text-align: left; cursor: pointer; font: inherit; font-size: var(--pw-type-dense-size); }
+.pw-geo-analysis-entry small { white-space: nowrap; color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); font-variant-numeric: tabular-nums; }
+.pw-geo-analysis-entry small.pw-geo-error { color: var(--pw-color-danger); margin: 0; }
+.pw-geo-analysis-entry button:focus-visible, .pw-geo-analysis-catalog select:focus-visible { outline: var(--pw-focus-width) solid var(--pw-color-accent); outline-offset: var(--pw-focus-offset); }
+.pw-geo-analysis-detail { min-width: 0; }
+.pw-geo-analysis-description { margin: 4px 0 10px; font-size: var(--pw-type-caption-size); color: var(--pw-color-text-muted); line-height: var(--pw-type-caption-line); }
+.pw-geo-analysis-empty { padding: 24px 16px; color: var(--pw-color-text-muted); font-size: var(--pw-type-dense-size); max-width: 580px; }
+.pw-geo-analysis-empty h3 { color: var(--pw-color-text-primary); margin: 0 0 10px; font-size: var(--pw-type-card-size); }
+.pw-geo-analysis-payload { margin-top: 10px; color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); }
+.pw-geo-analysis-payload summary { cursor: pointer; }
+.pw-geo-analysis-payload pre { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--pw-font-mono); }
+@media (max-width: 900px) { .pw-geo-analysis-workspace { grid-template-columns: 1fr; } .pw-geo-analysis-catalog { border-right: 0; padding-right: 0; } .pw-geo-analysis-catalog-list { max-height: 210px; } }

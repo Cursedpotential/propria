@@ -1,3 +1,4 @@
+import { geoPlaceLabel } from "@/lib/geo-client";
 /** Geo Data map on MapLibre GL JS with the owner's plugins (2026-11-10): spiderfy for stacked visits, temporal control
  * for day-by-day playback, export to PDF/PNG/SVG, address search over the loaded locations, and the MapLibre theme.
  * Inputs: one window of visits, paths and points, the home bases, the visited locations (for search), layer switches,
@@ -66,7 +67,7 @@ const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 
 function visitFeatures(visits: GeoVisit[]) {
   return fc(visits.map(v => ({ type: "Feature", geometry: { type: "Point", coordinates: [v.lng, v.lat] },
     properties: { id: v.id, kind: "visit", type: v.type ?? "UNKNOWN", day: v.start_et.slice(0, 10), overnight: v.overnight,
-      label: v.google_place_name || v.place_name || v.address || "", start: v.start_et } })));
+      label: geoPlaceLabel(v), start: v.start_et } })));
 }
 function activityFeatures(activities: GeoActivity[]) {
   return fc(activities.filter(a => a.start && a.end).map(a => ({ type: "Feature",
@@ -155,13 +156,18 @@ function addData(map: MLMap) {
 }
 
 /** Mount one MapLibre map, keep its sources in step with the props, and wire the plugins. */
-export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback, dual = false, stadiaKey = null }: {
+export function GeoMap({ visits, activities, paths, points, homes, locations, layers, basemap, selected, focus, onSelect, playback, dual = false, stadiaKey = null, scopeKey = "default" }: {
   visits: GeoVisit[]; activities: GeoActivity[]; paths: GeoPath[]; points: GeoPoint[]; homes: GeoHome[]; locations: GeoLocationStat[];
   layers: GeoLayers; basemap: Basemap; selected: GeoSelection; focus: [number, number] | null; onSelect: (selection: GeoSelection) => void; playback: boolean; dual?: boolean; stadiaKey?: string | null;
+  /** Stable source + applied scope identity; each scope fits once when its first results arrive. */
+  scopeKey?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const libRef = useRef<MapLib | null>(null);
+  const fittedScope = useRef<string | null>(null);
+  const focusedSelection = useRef<string | null>(null);
+  const focusedRequest = useRef<[number, number] | null>(null);
   const temporalRef = useRef<{ control: import("maplibre-gl").IControl; layers: string[] } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
@@ -266,13 +272,28 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     const set = (id: string, data: GeoJSON.FeatureCollection) => (map.getSource(id) as import("maplibre-gl").GeoJSONSource | undefined)?.setData(data);
     set("geo-visits", visitFeatures(visits)); set("geo-visits-flat", visitFeatures(visits));
     set("geo-activities", activityFeatures(activities)); set("geo-paths", pathFeatures(paths)); set("geo-points", pointFeatures(points)); set("geo-homes", homeFeatures(homes));
-    const all = [...visits.map(v => [v.lng, v.lat]), ...points.map(p => [p.lng, p.lat])] as Array<[number, number]>;
-    if (all.length && libRef.current) {
-      const bounds = new libRef.current.LngLatBounds(all[0], all[0]);
-      for (const c of all) bounds.extend(c);
-      map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 600 });
-    }
   }, [visits, activities, paths, points, homes, state, styleTick]);
+
+  /** Fit the current result coordinates on request; source refreshes and style/layer changes leave the camera alone. */
+  const fitResults = () => {
+    const map = mapRef.current, lib = libRef.current;
+    if (!map || !lib || state !== "ready") return false;
+    const all: Array<[number, number]> = [...visits.map(v => [v.lng, v.lat] as [number, number]),
+      ...points.map(p => [p.lng, p.lat] as [number, number]), ...paths.flatMap(p => p.points.map(c => [c[0], c[1]] as [number, number])),
+      ...activities.flatMap(a => [a.start, a.end].filter((c): c is [number, number] => !!c))]
+      .filter(c => c.every(Number.isFinite) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90);
+    if (!all.length) return false;
+    const bounds = new lib.LngLatBounds(all[0], all[0]);
+    for (const c of all) bounds.extend(c);
+    map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 600 });
+    return true;
+  };
+  // Fit only the first available dataset for a scope. Later paging/layer/style data changes update sources only.
+  useEffect(() => {
+    if (fittedScope.current !== scopeKey && fitResults()) fittedScope.current = scopeKey;
+    // fitResults uses exactly these current inputs; its function identity is intentionally not an effect trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopeKey, visits, activities, paths, points, state]);
 
   // Layer switches.
   useEffect(() => {
@@ -323,17 +344,42 @@ export function GeoMap({ visits, activities, paths, points, homes, locations, la
     return () => { cancelled = true; clear(); };
   }, [playback, visits, paths, state, styleTick]);
 
-  // Fly to the selected record or a requested focus point.
+  // A new focus request or a newly selected record moves the camera once; data refreshes do not replay it.
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || state !== "ready") return;
-    if (focus) { map.flyTo({ center: focus, zoom: Math.max(map.getZoom(), 16), duration: 700 }); return; }
-    if (!selected) return;
-    const coord = selected.kind === "visit" ? visits.find(v => v.id === selected.id) : selected.kind === "point" ? points.find(p => p.id === selected.id) : null;
-    if (coord) map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 16), duration: 700 });
-  }, [selected, focus, visits, points, state]);
+    const map = mapRef.current, lib = libRef.current;
+    if (!map || !lib || state !== "ready") return;
+    if (focus && focusedRequest.current !== focus) {
+      focusedRequest.current = focus;
+      focusedSelection.current = selected ? `${scopeKey}:${selected.kind}:${selected.id}` : null;
+      map.flyTo({ center: focus, zoom: Math.max(map.getZoom(), 16), duration: 700 });
+      return;
+    }
+    if (!selected) { focusedSelection.current = null; return; }
+    const key = `${scopeKey}:${selected.kind}:${selected.id}`;
+    if (focusedSelection.current === key) return;
+    const coord = selected.kind === "visit" ? visits.find(v => v.id === selected.id)
+      : selected.kind === "point" ? points.find(p => p.id === selected.id) : null;
+    if (coord) {
+      map.flyTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 16), duration: 700 });
+      focusedSelection.current = key;
+      return;
+    }
+    const path = selected.kind === "path" ? paths.find(p => p.id === selected.id) : null;
+    const activity = selected.kind === "activity" ? activities.find(a => a.id === selected.id) : null;
+    const home = selected.kind === "home" ? homes.find(h => h.id === selected.id) : null;
+    const coordinates = path ? path.points.map(c => [c[0], c[1]] as [number, number])
+      : activity ? [activity.start, activity.end].filter((c): c is [number, number] => !!c)
+      : home ? [homeCoords(home)].filter((c): c is [number, number] => !!c) : [];
+    if (!coordinates.length) return; // A pending selected record may become available on a later read.
+    const bounds = new lib.LngLatBounds(coordinates[0], coordinates[0]);
+    for (const c of coordinates) bounds.extend(c);
+    map.fitBounds(bounds, { padding: 64, maxZoom: 16, duration: 700 });
+    focusedSelection.current = key;
+  }, [selected, focus, visits, points, paths, activities, homes, scopeKey, state]);
 
   return <div className="pw-geo-map">
+    <div className="pw-geo-overlay" style={{ left: 10, bottom: 32 }}><button type="button" className="pw-geo-btn" disabled={state !== "ready" || !(visits.length || paths.some(p => p.points.length) || points.length || activities.some(a => a.start || a.end))}
+      onClick={() => { fitResults(); }}>Fit results</button></div>
     <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="GPS location map" />
     {state !== "ready" && <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>{state === "loading" ? "Loading map…" : `Map failed: ${message}`}</p>}
   </div>;

@@ -12,10 +12,13 @@
  * Byline: Claude Code · Fable 5.2 · 2026-11-12. Fields from the Inspector in geo-module.tsx (Claude Code · Opus 5.5 · 2026-11-10).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { GeoHome, GeoPath, GeoPoint, GeoQueryRow } from "@/lib/geo-client";
+import { useGeoLocationChoices, geoPlaceLabel, useGeoBasis, type GeoHome, type GeoPath, type GeoPoint, type GeoQueryRow } from "@/lib/geo-client";
 import { ACTIVITY_COLOR, ALIGNMENT_COLORS, type GeoSelection } from "./geo-colors";
 import { homePoint } from "./geo-scope";
 import { columnValue, GEO_TABLE_SPECS } from "./geo-view-specs";
+
+import { GeoVerifiedLocation, type GeoVerifiedRecord, type GeoVerifiedOriginOption } from "./geo-verified-location";
+import { GeoProviderDetails } from "./geo-provider-details";
 
 const PAGE = 100;
 const has = <T,>(v: T | null | undefined): v is T => v !== null && v !== undefined && v !== "";
@@ -64,8 +67,8 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
   if (item.kind === "path" && path) return pathFields(path);
   if (item.kind === "point") {
     const p = row as unknown as GeoPoint;
-    return [["Point", `${p.time_et} ET`], ["ID", p.code ?? "—"], ["Noise", p.noise ? p.noise_reason ?? "yes" : "no"],
-      ...(dual ? [["Twin (both phones)", has(p.twin_m) ? `${p.twin_m} m from the previous fix` : "no"], ["Flip (other phone)", p.flip ? "yes" : "no"]] as Fields : []),
+    return [["Path record", p.path], ["Duplicate of", p.duplicate_of ?? "—"], ["Point", `${p.time_et} ET`], ["ID", p.code ?? "—"], ["Noise", p.noise ? p.noise_reason ?? "yes" : "no"],
+      ...(dual ? [["Twin record", p.twin_of ?? "—"], ["Twin (both phones)", has(p.twin_m) ? `${p.twin_m} m from the previous fix` : "no"], ["Flip (other phone)", p.flip ? "yes" : "no"]] as Fields : []),
       ["Address", p.address ?? "—"], ["Place name", p.place_name ?? "—"], ["Coordinates", <Coords lat={p.lat} lng={p.lng} />], ["Maps link", link("Google Maps", p.map_link)],
       ["Since previous", p.gap_prev_hm ?? "—"], ["Step", has(p.step_mi) ? `${p.step_mi} mi` : "—"], ["Radar match", p.radar_match ?? "—"],
       ["To Radar request", has(p.radar_request_m) ? `${p.radar_request_m} m` : "—"], ["To Radar answer", has(p.radar_answer_m) ? `${p.radar_answer_m} m` : "—"], ["Record", p.id]];
@@ -73,7 +76,8 @@ function recordFields(item: GeoListRow, path: GeoPath | undefined, dual: boolean
   if (item.kind === "visit" && !("kind" in row)) {
     const v = row as unknown as GeoQueryRow;
     return [["Visit", span(v.start_et, v.end_et)], ["Stay", v.duration_hm], ["Type (Google)", v.type], ["Address", v.address ?? "—"], ["Place name", v.place_name ?? "—"],
-      ["Google place", v.google_place_name ?? "—"], ["Coordinates", <Coords lat={v.lat} lng={v.lng} />], ["Google place link", link("Open Google place", v.google_place_url)],
+      ["Google place", v.google_place_name ?? "—"], ["Google address", v.google_address ?? "Not supplied in this view"],
+      ["Radar match", v.radar_match ?? "Not supplied in this view"], ["Coordinates", <Coords lat={v.lat} lng={v.lng} />], ["Google place link", link("Open Google place", v.google_place_url)],
       ["Maps link", link("Google Maps", v.map_link)], ["Overnight", v.overnight ? "yes" : "no"], ["Late night", v.late ? "yes" : "no"],
       ["At home", v.at_home ? `yes (${v.home_address})` : v.home_address ? `no, ${v.home_distance_mi} mi from ${v.home_address}` : "no home in effect"],
       ["Method", "Source-supplied visit (Google Timeline); not inferred"], ["Record", v.id]];
@@ -106,7 +110,7 @@ function summary(item: GeoListRow, path: GeoPath | undefined, betweenVisits: boo
   }
   if (item.kind === "gap") return { time, name: "No data", sub: row.gap_moved ? `moved ${miles}` : "", length };
   if (item.kind === "point") return { time, name: street(row.address) || String(row.place_name ?? row.code ?? "Point"), sub: cityOf(row.address), length: String(row.gap_prev_hm ?? "") };
-  const st = street(row.address), named = String(row.google_place_name ?? row.google_place ?? row.place_name ?? "");
+  const st = street(row.address), named = geoPlaceLabel(row);
   const name = st || named || "—";
   return { time, name, sub: named && named !== name ? named : cityOf(row.address), length };
 }
@@ -122,26 +126,73 @@ function HomeList({ homes, onFocus }: { homes: GeoHome[]; onFocus: (lngLat: [num
       <span className="pw-geo-rec-sub">{h.start_date} – {h.end_date ?? "now"}{p ? <> · <Coords lat={p[1]} lng={p[0]} /></> : null}</span></div>; })}</div>
   </>;
 }
-/** The points of one path, in order: time, "lat, lng" with copy, the address when the GPS points layer is drawn, and a
- * noise mark. A click on a point flies the map to it. Reads nothing: the points come from the path already loaded. */
-function PathPoints({ path, points, onFocus }: { path: GeoPath; points: GeoPoint[]; onFocus: (lngLat: [number, number]) => void }) {
-  const byTime = useMemo(() => new Map(points.filter(p => p.path === path.id).map(p => [p.time_et, p])), [points, path.id]);
+/** Match actual point records to path-array occurrences without collapsing equal timestamps or reusing a record.
+ * Inputs: the original ordered path arrays and loaded point metadata. Output: one optional real record per source occurrence.
+ * Effects: none; missing metadata stays missing rather than creating a point identity. */
+function pathPointRecords(path: GeoPath, points: GeoPoint[]): Array<GeoPoint | undefined> {
+  if (path.point_record_ids?.length === path.points.length) {
+    const byId = new Map(points.map(point => [point.id, point]));
+    return path.point_record_ids.map(id => byId.get(id));
+  }
+  const key = (time: string, lng: number, lat: number) => JSON.stringify([time, lng, lat]);
+  const queues = new Map<string, GeoPoint[]>();
+  const seen = new Set<string>();
+  for (const point of points) {
+    if (point.path !== path.id || seen.has(point.id)) continue;
+    seen.add(point.id);
+    const id = key(point.time_et, point.lng, point.lat), queue = queues.get(id) ?? [];
+    queue.push(point); queues.set(id, queue);
+  }
+  return path.points.map((coordinate, index) => queues.get(key(path.point_times_et[index] ?? "", coordinate[0], coordinate[1]))?.shift());
+}
+
+/** The original path's point occurrences in array order. A matched row selects its real metadata; an unmatched row
+ * focuses only its source coordinate and explicitly states metadata is unavailable. No reads or invented records. */
+function PathPoints({ path, points, onFocus, onSelect, selecting, selectedIds, onToggle }: { selecting?: boolean; selectedIds: string[]; onToggle: (id: string) => void; path: GeoPath; points: GeoPoint[]; onFocus: (lngLat: [number, number]) => void; onSelect: (selection: GeoSelection) => void }) {
+  const matched = useMemo(() => pathPointRecords(path, points), [path, points]);
   return <div className="pw-geo-pathpoints" role="group" aria-label="Points in this path">{path.points.map((c, i) => {
-    const t = path.point_times_et[i] ?? "", known = byTime.get(t);
-    return <div key={`${t}-${i}`} className="pw-geo-pathpoint" role="button" tabIndex={0} onClick={() => onFocus([c[0], c[1]])}
-      onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) onFocus([c[0], c[1]]); }}>
+    const t = path.point_times_et[i] ?? "", known = matched[i];
+    const select = () => { if (known) onSelect({ kind: "point", id: known.id }); onFocus([c[0], c[1]]); };
+    return <div key={`${path.id}:${i}`} className="pw-geo-pathpoint" role="button" tabIndex={0} aria-label={`Point ${i + 1}, ${t}${known ? ", open point details" : ", focus coordinate; metadata unavailable"}`}
+      onClick={select} onKeyDown={e => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); select(); } }}>
+      {selecting && known ? <input type="checkbox" aria-label={`Select point ${i + 1} for correction`}
+        checked={selectedIds.includes(known.id)} onClick={event => event.stopPropagation()} onChange={() => onToggle(known.id)} /> : null}
       <span className="pw-geo-rec-time">{t.slice(11, 19)}</span><Coords lat={c[1]} lng={c[0]} />
-      <span className="pw-geo-rec-sub">{[known?.address, path.point_noise?.[i] ? "noise" : ""].filter(Boolean).join(" · ")}</span></div>; })}</div>;
+      <span className="pw-geo-rec-sub">{[known?.address, path.point_noise?.[i] ? "noise" : "", !known ? "Point metadata unavailable" : ""].filter(Boolean).join(" · ")}</span></div>; })}</div>;
 }
 
 /** The record list: home bases until records are drawn, then everything drawn in time order by day, one page at a time. */
-export function GeoRecords({ drawn, homes, rows, paths, points, loading, selection, onSelect, onFocus, dual }: {
-  drawn: boolean; homes: GeoHome[]; rows: GeoListRow[]; paths: GeoPath[]; points: GeoPoint[]; loading: boolean;
+export function GeoRecords({ sha, drawn, homes, rows, paths, points, loading, selection, onSelect, onFocus, dual }: {
+  sha: string; drawn: boolean; homes: GeoHome[]; rows: GeoListRow[]; paths: GeoPath[]; points: GeoPoint[]; loading: boolean;
   selection: GeoSelection; onSelect: (selection: GeoSelection) => void; onFocus: (lngLat: [number, number]) => void; dual: boolean;
 }) {
+  const basis = useGeoBasis();
+  const locationChoices = useGeoLocationChoices(sha, "recorded");
+  const [bulkSelectionMode, setBulkSelectionMode] = useState(false);
+  const [bulkIds, setBulkIds] = useState<string[]>([]);
+  const bulkRecords = useMemo<GeoVerifiedRecord[]>(() => {
+    const actual = new Map<string, GeoVerifiedRecord>();
+    for (const item of rows) if (item.ref && (item.kind === "visit" || item.kind === "point")) actual.set(item.ref, { sha, kind: item.kind, id: item.ref });
+    for (const point of points) actual.set(point.id, { sha, kind: "point", id: point.id });
+    return bulkIds.flatMap(id => actual.has(id) ? [actual.get(id)!] : []);
+  }, [rows, points, bulkIds, sha]);
+  const originCandidates = useMemo(() => {
+    const actual = new Map<string, GeoVerifiedOriginOption>((locationChoices.data ?? []).filter(place => place.first_record).map(place => [place.first_record!, {
+      sha, kind: "visit" as const, id: place.first_record!, label: geoPlaceLabel(place), address: place.address ?? undefined,
+      point: typeof place.lng === "number" && typeof place.lat === "number" ? [place.lng, place.lat] as [number, number] : undefined, start_et: undefined as string | undefined,
+    }]));
+    for (const item of rows) if (item.kind === "visit" && item.ref && !actual.has(item.ref)) actual.set(item.ref, {
+      sha, kind: "visit", id: item.ref, label: String(item.row.address ?? item.row.place_name ?? item.row.google_place ?? item.ref),
+      address: typeof item.row.address === "string" ? item.row.address : undefined,
+      point: typeof item.row.lng === "number" && typeof item.row.lat === "number" ? [item.row.lng, item.row.lat] : undefined, start_et: item.start_et,
+    });
+    return [...actual.values()];
+  }, [rows, sha, locationChoices.data]);
+  const toggleBulk = (id: string) => setBulkIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
   const [openLocal, setOpenLocal] = useState<string | null>(null);
   const selectedKey = useMemo(() => selection ? rows.find(r => r.ref === selection.id)?.key ?? null : null, [rows, selection]);
   const openKey = selectedKey ?? openLocal;
+  const selectedPoint = useMemo(() => selection?.kind === "point" ? points.find(p => p.id === selection.id) : undefined, [selection, points]);
   const [wanted, setPage] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
@@ -150,11 +201,11 @@ export function GeoRecords({ drawn, homes, rows, paths, points, loading, selecti
   const [seenKey, setSeenKey] = useState(selKey);
   if (seenKey !== selKey) { setSeenKey(selKey); const i = selectedKey ? rows.findIndex(r => r.key === selectedKey) : -1; if (i >= 0) setPage(Math.floor(i / PAGE)); }
   const page = Math.min(wanted, pages - 1);
-  useEffect(() => { listRef.current?.querySelector("[aria-expanded='true']")?.scrollIntoView({ block: "nearest" }); }, [openKey, page]);
+  useEffect(() => { listRef.current?.querySelector("[data-geo-selected-point], [aria-expanded='true']")?.scrollIntoView({ block: "nearest" }); }, [openKey, page, selectedPoint?.id]);
   const shown = rows.slice(page * PAGE, page * PAGE + PAGE);
   const perDay = useMemo(() => { const m = new Map<string, number>(); for (const r of rows) { const d = r.start_et.slice(0, 10); m.set(d, (m.get(d) ?? 0) + 1); } return m; }, [rows]);
   const pathByKey = useMemo(() => new Map(paths.flatMap(p => [[p.id, p], ...(p.code ? [[p.code, p]] : [])] as Array<[string, GeoPath]>)), [paths]);
-  if (!drawn) return <aside className="pw-geo-side" aria-label="Home bases"><HomeList homes={homes} onFocus={onFocus} /></aside>;
+  if (!drawn && !selectedPoint) return <aside className="pw-geo-side" aria-label="Home bases"><HomeList homes={homes} onFocus={onFocus} /></aside>;
   const items: ReactNode[] = [];
   const hasVisits = rows.some(r => r.kind === "visit");
   let day = "";
@@ -168,22 +219,47 @@ export function GeoRecords({ drawn, homes, rows, paths, points, loading, selecti
       if (item.ref && item.kind !== "gap") { setOpenLocal(null); onSelect(open ? null : { kind: item.kind, id: item.ref }); }
       else { if (selection) onSelect(null); setOpenLocal(open ? null : item.key); }
     };
+    if (bulkSelectionMode && item.ref && (item.kind === "visit" || item.kind === "point")) items.push(
+      <label key={`select-${item.key}`} className="pw-geo-verified-select">
+        <input type="checkbox" checked={bulkIds.includes(item.ref)} onChange={() => toggleBulk(item.ref!)} />
+        Select {item.kind} for bulk assignment · {item.start_et}
+      </label>);
     items.push(<div key={item.key} role="button" tabIndex={0} className={`pw-geo-rec pw-geo-rec--${item.kind}`} aria-expanded={open} onClick={toggle}
       onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) toggle(); }}>
       <span className="pw-geo-rec-time">{s.time}</span><i className="pw-geo-dot" style={{ background: dot }} aria-hidden="true" />
       <span className="pw-geo-rec-name" title={s.full ?? [s.name, s.sub].filter(Boolean).join(" · ")}>{s.name}{s.sub ? <span className="pw-geo-rec-sub">{s.sub}</span> : null}</span><span className="pw-geo-rec-len">{s.length}</span></div>);
     if (open) {
       items.push(<dl key={`x-${item.key}`} className="pw-geo-detail">{recordFields(item, path, dual).map(([k, v]) => <div key={k} className={WRAPS.has(k) ? "pw-geo-wrap" : undefined}><dt>{k}</dt><dd title={typeof v === "string" ? v : undefined}>{v}</dd></div>)}</dl>);
-      if (path) items.push(<PathPoints key={`p-${item.key}`} path={path} points={points} onFocus={onFocus} />);
+      if (item.kind === "point" && selectedPoint && pathByKey.has(selectedPoint.path)) items.push(<button key={`back-${item.key}`} type="button" className="pw-geo-btn" onClick={() => onSelect({ kind: "path", id: selectedPoint.path })}>Back to parent path</button>);
+      if (item.ref && item.kind !== "gap") items.push(<GeoVerifiedLocation key={`verified-${item.key}`}
+        record={{ sha, kind: item.kind, id: item.ref }} selectedRecords={bulkRecords}
+        recordedOriginCandidates={originCandidates} onSaved={basis.onSaved} />);
+      if (item.ref && item.kind !== "gap") items.push(<GeoProviderDetails key={`provider-${item.key}`} sha={sha} kind={item.kind} id={item.ref} />);
+      if (path) items.push(<PathPoints selecting={bulkSelectionMode} selectedIds={bulkIds} onToggle={toggleBulk} key={`p-${item.key}`} path={path} points={points} onFocus={onFocus} onSelect={onSelect} />);
     }
   }
   return <aside className="pw-geo-side" aria-label="Records">
     <div className="pw-geo-side-head">
+      <button type="button" className="pw-geo-btn" aria-pressed={bulkSelectionMode}
+        onClick={() => { setBulkSelectionMode(value => !value); setBulkIds([]); }}>
+        {bulkSelectionMode ? "Finish selecting" : "Select records for correction"}
+      </button>
+      {bulkRecords.length ? <div className="pw-geo-row"><span>{bulkRecords.length} explicitly selected</span>
+        <button className="pw-geo-btn" onClick={() => setBulkIds([])}>Clear selection</button></div> : null}
       <div className="pw-geo-row"><h3>Records</h3><span className="pw-geo-grow" />
         <span className="pw-geo-muted">{rows.length ? `${(page * PAGE + 1).toLocaleString()} – ${Math.min(rows.length, page * PAGE + PAGE).toLocaleString()} of ${rows.length.toLocaleString()}` : loading ? "Reading…" : "None"}</span>
         <button type="button" className="pw-geo-btn pw-geo-icon" aria-label="Previous page" disabled={page === 0} onClick={() => setPage(page - 1)}>‹</button>
         <button type="button" className="pw-geo-btn pw-geo-icon" aria-label="Next page" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>›</button></div>
     </div>
-    <div className="pw-geo-side-list" ref={listRef}>{items.length ? items : <p className="pw-geo-empty">{loading ? "Reading…" : "No records in this range"}</p>}</div>
+    <div className="pw-geo-side-list" ref={listRef}>
+      {selectedPoint && !selectedKey ? <section data-geo-selected-point aria-label="Selected GPS point">
+        <div className="pw-geo-side-head"><h3>Selected GPS point</h3>{pathByKey.has(selectedPoint.path) ? <button type="button" className="pw-geo-btn" onClick={() => onSelect({ kind: "path", id: selectedPoint.path })}>Back to parent path</button> : null}</div>
+        <dl className="pw-geo-detail">{recordFields({ key: selectedPoint.id, kind: "point", ref: selectedPoint.id, start_et: selectedPoint.time_et, row: selectedPoint as unknown as Record<string, unknown> }, undefined, dual)
+          .map(([k, v]) => <div key={k} className={WRAPS.has(k) ? "pw-geo-wrap" : undefined}><dt>{k}</dt><dd title={typeof v === "string" ? v : undefined}>{v}</dd></div>)}</dl>
+        <GeoVerifiedLocation record={{ sha, kind: "point", id: selectedPoint.id }} selectedRecords={bulkRecords}
+          recordedOriginCandidates={originCandidates} onSaved={basis.onSaved} />
+        <GeoProviderDetails sha={sha} kind="point" id={selectedPoint.id} />
+      </section> : null}
+      {items.length ? items : <p className="pw-geo-empty">{loading ? "Reading…" : "No records in this range"}</p>}</div>
   </aside>;
 }

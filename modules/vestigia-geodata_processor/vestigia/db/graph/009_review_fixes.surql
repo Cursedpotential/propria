@@ -1,3 +1,4 @@
+-- Verified-location read overlay (draft, Codex GPT-6, 2026-11-13): requires 025; Recorded/empty snapshot preserves original values.
 -- Vestigia geo graph (analysis/geo2): fixes from the 2026-11-11 best-practices review (owner: "Yes, do them").
 -- Byline: Claude Code · Opus 5.5 · 2026-11-11; Claude Code · Opus · 2026-11-13
 -- Reads now take their scope from fn::scope (023): fn::monthly takes an optional $o (export / person / format).
@@ -48,11 +49,11 @@ DEFINE FUNCTION OVERWRITE fn::monthly($o: option<object>) {
     LET $v = SELECT month, type, math::sum(visits) AS visits, math::sum(total_s) AS total_s, math::sum(overnights_away) AS overnights_away,
                     math::sum(overnights_home) AS overnights_home, math::sum(late_nights) AS late_nights, math::sum(night_events) AS night_events
              FROM $rows GROUP BY month, type;
-    RETURN {
+    RETURN fn::location_result(({
         months: $months,
         visits_by_type: (SELECT month, type, visits AS n FROM $v ORDER BY month, type),
         overnights: array::map($months, |$m: string| { month: $m, at_home: math::sum((SELECT VALUE overnights_home FROM $v WHERE month = $m)), away: math::sum((SELECT VALUE overnights_away FROM $v WHERE month = $m)) }),
         late_night: array::map($months, |$m: string| { month: $m, n: math::sum((SELECT VALUE late_nights FROM $v WHERE month = $m)) }),
         visits: array::map($months, |$m: string| { month: $m, n: math::sum((SELECT VALUE visits FROM $v WHERE month = $m)), total_s: math::sum((SELECT VALUE total_s FROM $v WHERE month = $m)) })
-    };
+    }), $o);
 } COMMENT 'Monthly totals with every month of the record present (zeros where nothing was recorded), from the stored visits_by_month view (one row per export, month and type) summed over the exports in scope ($o: export / person / format; every export when none); an unknown export gives no months';

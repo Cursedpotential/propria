@@ -1,3 +1,4 @@
+import { useGeoBasis } from "@/lib/geo-client";
 /** Geo Data · Patterns: reports over the geo graph for the scope's dates — how regular each place is, which places start and
  * stop appearing each month, and the gaps in the record with where she was before and after. Inputs: the scope's from/to
  * (UTC ISO) and a callback that opens one day on the map. Output: charts and tables. Effects: reads /api/geo/patterns/*.
@@ -43,10 +44,11 @@ const fail = (e: unknown) => <p className="pw-status pw-status--error">Read fail
 export function GeoPatterns({ from, to, onDay }: { from: string; to: string; onDay: (row: { start_et: string; end_et: string; address: string }) => void }) {
   const [minVisits, setMinVisits] = useState(5);
   const [minHours, setMinHours] = useState(12);
-  const opts = { from, to };
-  const rhythm = useQuery({ queryKey: ["geo", "patterns", "rhythm", from, to, minVisits], queryFn: ({ signal }) => post<RhythmRow[]>("rhythm", { ...opts, min_visits: minVisits }, signal), staleTime: 60_000, retry: false });
-  const timeline = useQuery({ queryKey: ["geo", "patterns", "timeline", from, to, minVisits], queryFn: ({ signal }) => post<TimelineResult>("timeline", { ...opts, min_visits: minVisits }, signal), staleTime: 60_000, retry: false });
-  const gaps = useQuery({ queryKey: ["geo", "patterns", "gaps", from, to, minHours], queryFn: ({ signal }) => post<GapsResult>("gaps", { ...opts, min_hours: minHours, limit: 2000 }, signal), staleTime: 60_000, retry: false });
+  const basis = useGeoBasis();
+  const opts = { from, to, export: basis.source || undefined, location_basis: basis.location_basis, verification_revision: basis.verification_revision };
+  const rhythm = useQuery({ queryKey: ["geo", "patterns", "rhythm", opts, minVisits], queryFn: ({ signal }) => post<RhythmRow[]>("rhythm", { ...opts, min_visits: minVisits }, signal), staleTime: 60_000, retry: false });
+  const timeline = useQuery({ queryKey: ["geo", "patterns", "timeline", opts, minVisits], queryFn: ({ signal }) => post<TimelineResult>("timeline", { ...opts, min_visits: minVisits }, signal), staleTime: 60_000, retry: false });
+  const gaps = useQuery({ queryKey: ["geo", "patterns", "gaps", opts, minHours], queryFn: ({ signal }) => post<GapsResult>("gaps", { ...opts, min_hours: minHours, limit: 2000 }, signal), staleTime: 60_000, retry: false });
   const [openMonth, setOpenMonth] = useState<string | null>(null);
 
   const top = (rhythm.data ?? []).slice().sort((a, b) => b.visits - a.visits).slice(0, 25);
@@ -61,11 +63,12 @@ export function GeoPatterns({ from, to, onDay }: { from: string; to: string; onD
 
   return <div className="pw-geo-charts">
     <div className="pw-geo-chart--wide pw-geo-pat-bar">
+      <span className="pw-geo-muted">View settings update immediately · {basis.location_basis} locations</span>
       <label title="Leave out places with fewer visits than this in the window.">Places with at least <input type="number" min={1} value={minVisits} onChange={e => setMinVisits(Math.max(1, Number(e.target.value) || 1))} /> visits</label>
       <label title="Count a gap only when nothing was recorded for at least this many hours.">Gaps of at least <input type="number" min={1} value={minHours} onChange={e => setMinHours(Math.max(1, Number(e.target.value) || 1))} /> hours</label>
     </div>
 
-    <Panel wide title="Most-visited places: weekday pattern" note="Each row is one address (all map spots that resolve to it). Cells are visits that started on that weekday; darker means more. Bars at right are the share of calendar weeks with a visit, between the first and last visit.">
+    <Panel wide title="Most-visited places: weekday pattern" note="Each row is one location under the selected Recorded or Verified basis. Cells are visits that started on that weekday; darker means more. Bars at right are the share of calendar weeks with a visit, between the first and last visit.">
       {rhythm.error ? fail(rhythm.error) : !rhythm.data ? <p className="pw-summary-description">Reading…</p> :
         <table className="pw-geo-pat-table"><thead><tr><th>Place</th><th>Visits</th>{DAYS.map(d => <th key={d}>{d}</th>)}<th>Night · morning · afternoon · evening</th><th>Regular</th><th>First – last</th></tr></thead>
           <tbody>{top.map(r => { const peak = Math.max(1, ...DAYS.map(d => r.weekdays[d])); return <tr key={r.place}>

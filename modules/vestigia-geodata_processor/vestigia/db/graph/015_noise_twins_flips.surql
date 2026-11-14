@@ -1,3 +1,4 @@
+-- Verified-location read overlay (draft, Codex GPT-6, 2026-11-13): requires 025; Recorded/empty snapshot preserves original values.
 -- Vestigia geo graph (analysis/geo2): twins, flips and noise, ported from the old analysis/geo file db/surreal/0014 as
 -- READ-ONLY reads with a date window (the old fn::geo_detect_noise wrote flags onto every point; these write nothing).
 -- Byline: Claude Code · Opus 5.5 · 2026-11-11 (flips by track_step.next, noise per path; spots as "lat, lng" text with
@@ -25,9 +26,9 @@ DEFINE FUNCTION OVERWRITE fn::mph_ms($m: number, $s: number) {
 DEFINE FUNCTION OVERWRITE fn::dd_twins($o: option<object>) {
     LET $w = fn::dd_window($o); LET $tmax = fn::rule('twin_max_m'); LET $ts = fn::rule('twin_window_s');
     -- Read per export inside the closure, shaped outside it (a projection with ORDER BY inside a closure ran 15 times slower)
-    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT track, cur, prev, t1, m, s, p1 FROM track_step:[$x, $w.from]..[$x, $w.to] WHERE m > 0 AND m <= $tmax AND s <= $ts)));
-    LET $hit = SELECT track, cur AS fix, prev AS twin_of, fn::et(t1) AS at_et, math::fixed(m, 1) AS metres, s AS seconds, fn::spot_text(p1) AS spot FROM $st ORDER BY at_et;
-    RETURN { twin_max_m: $tmax, twin_window_s: $ts, flagged: array::len($hit), rows: array::slice($hit, 0, $o.limit ?? 2000) };
+    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT prev AS p0_record, cur AS p1_record, next.cur AS next_record, track, cur, prev, t1, m, s, p1 FROM fn::location_rows((SELECT VALUE id FROM track_step:[$x, $w.from]..[$x, $w.to]), $o) WHERE m > 0 AND m <= $tmax AND s <= $ts)));
+    LET $hit = SELECT track, cur AS fix, prev AS twin_of, fn::et(t1) AS at_et, math::fixed(m, 1) AS metres, s AS seconds, fn::location_spot(p1, p1_record, 'location', $o) AS spot FROM $st ORDER BY at_et;
+    RETURN fn::location_result(({ twin_max_m: $tmax, twin_window_s: $ts, flagged: array::len($hit), rows: array::slice($hit, 0, $o.limit ?? 2000) }), $o);
 } COMMENT "Twins (both phones on her) in the exports in scope (export / person / format; every export when none): fixes within twin_max_m of the previous fix of the same path and at most twin_window_s later";
 
 -- Flips: a fix that jumps away and back at impossible speed while its neighbours are within normal speed of each other.
@@ -36,13 +37,13 @@ DEFINE FUNCTION OVERWRITE fn::dd_twins($o: option<object>) {
 DEFINE FUNCTION OVERWRITE fn::dd_flips($o: option<object>) {
     LET $w = fn::dd_window($o); LET $f0 = $w.from; LET $f1 = $w.to;
     LET $jump = fn::rule('noise_spike_min_m'); LET $vmax = fn::rule('impossible_speed_mph');
-    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT track, cur, t0, t1, p0, p1, m, s, next.{m, s, p1} AS n FROM track_step:[$x, $f0]..[$x, $f1]
+    LET $st = array::flatten(array::map($w.xs, |$x: string| (SELECT prev AS p0_record, cur AS p1_record, next.cur AS next_record, track, cur, t0, t1, p0, p1, m, s, next.{m, s, p1} AS n FROM fn::location_rows((SELECT VALUE id FROM track_step:[$x, $f0]..[$x, $f1]), $o)
               WHERE m >= $jump AND next != NONE AND fn::mph_ms(m, s) > $vmax)));
     LET $hit = SELECT * FROM $st WHERE n.m >= $jump AND fn::mph_ms(n.m, n.s) > $vmax AND fn::mph_ms(geo::distance(p0, n.p1), s + n.s) <= $vmax;
-    RETURN { jump_m: $jump, mph: $vmax, flagged: array::len($hit),
-             rows: (SELECT track, cur AS fix, fn::et(t1) AS at_et, fn::spot_text(p1) AS spot, fn::spot_text(p0) AS before_spot, fn::spot_text(n.p1) AS after_spot,
+    RETURN fn::location_result(({ jump_m: $jump, mph: $vmax, flagged: array::len($hit),
+             rows: (SELECT track, cur AS fix, fn::et(t1) AS at_et, fn::location_spot(p1, p1_record, 'location', $o) AS spot, fn::location_spot(p0, p0_record, 'location', $o) AS before_spot, fn::location_spot(n.p1, next_record, 'location', $o) AS after_spot,
                            math::round(m) AS jump_m, math::round(n.m) AS back_m, math::round(fn::mph_ms(m, s)) AS mph_out, math::round(fn::mph_ms(n.m, n.s)) AS mph_back
-                    FROM array::slice($hit, 0, $o.limit ?? 2000)) };
+                    FROM array::slice($hit, 0, $o.limit ?? 2000)) }), $o);
 } COMMENT "Flips (likely the other phone) in the exports in scope (export / person / format; every export when none): a fix at least noise_spike_min_m from both neighbours, reached and left faster than impossible_speed_mph, while the neighbours are within that speed of each other; pairs by track_step.next";
 
 -- One path's verdicts for its fixes in [c.from, c.to). Reads, all by record-id range: the path's fixes (filtered to the
@@ -53,19 +54,19 @@ DEFINE FUNCTION OVERWRITE fn::dd_flips($o: option<object>) {
 DEFINE FUNCTION OVERWRITE fn::noise_path($tr: record<track>, $c: object) {
     -- step C: the path's own first and last fix bound every read (Google's block is used nowhere)
     LET $x = record::id($tr)[0]; LET $w0 = $tr.derived.first_fix ?? record::id($tr)[1]; LET $w1 = $tr.derived.last_fix ?? $tr.end; LET $f0 = $c.from; LET $f1 = $c.to;
-    LET $fx = SELECT id, time, point FROM track_point:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647] WHERE track = $tr AND time >= $f0 AND time < $f1;
+    LET $fx = SELECT id, time, point FROM fn::location_rows((SELECT VALUE id FROM track_point:[$x, $w0]..=[$x, $w1, 2147483647, 2147483647]), $c) WHERE track = $tr AND time >= $f0 AND time < $f1;
     IF array::len($fx) = 0 { RETURN []; };
     LET $n0 = $w0 - $c.win; LET $n1 = $w1 + $c.win;
-    LET $nb = SELECT time, point FROM track_point:[$x, $n0]..=[$x, $n1, 2147483647, 2147483647];
+    LET $nb = SELECT time, point FROM fn::location_rows((SELECT VALUE id FROM track_point:[$x, $n0]..=[$x, $n1, 2147483647, 2147483647]), $c);
     LET $v0 = $w0 - $c.back;
-    LET $vs = SELECT id, start, end, point ?? out.point AS p FROM visited:[$x, $v0]..=[$x, $w1, 2147483647] WHERE level = 0;
-    LET $next_visit = SELECT id, start, end, point ?? out.point AS p FROM visited:[$x, $w1]..[$x, d'2100-01-01T00:00:00Z'] WHERE level = 0 AND start > $w1 LIMIT 1;
+    LET $vs = SELECT id, start, end, point ?? out.point AS p FROM fn::location_rows((SELECT VALUE id FROM visited:[$x, $v0]..=[$x, $w1, 2147483647]), $c) WHERE level = 0;
+    LET $next_visit = SELECT id, start, end, point ?? out.point AS p FROM fn::location_rows((SELECT VALUE id FROM visited:[$x, $w1]..[$x, d'2100-01-01T00:00:00Z']), $c) WHERE level = 0 AND start > $w1 LIMIT 1;
     LET $vall = array::concat($vs, $next_visit);
     LET $r = $c.r; LET $far = $c.far; LET $win = $c.win; LET $minpts = $c.minpts; LET $vmax = $c.vmax; LET $jump = $c.jump; LET $tmax = $c.tmax; LET $ts = $c.ts;
     RETURN array::map($fx, |$f: any| {
         LET $t = $f.time; LET $loc = $f.point;
         LET $sid = type::record('track_step', record::id($f.id));
-        LET $a = (SELECT prev, m, s, p0, next.{m, s, p1} AS n FROM $sid)[0];
+        LET $a = (SELECT prev, m, s, p0, next.{m, s, p1} AS n FROM fn::location_rows([$sid], $c))[0];
         LET $b = $a.n;
         LET $spike = $a != NONE AND $b != NONE AND $a.m >= $jump AND $b.m >= $jump
             AND fn::mph_ms($a.m, $a.s) > $vmax AND fn::mph_ms($b.m, $b.s) > $vmax
@@ -99,6 +100,7 @@ DEFINE FUNCTION OVERWRITE fn::noise_path($tr: record<track>, $c: object) {
             ELSE IF ($vdist = NONE OR $vdist <= $far) AND $spread != NONE AND $spread <= $r THEN 'stay_jitter_cluster'
             ELSE NONE END;
         RETURN { fix: $f.id, track: $tr, time: $t, point: $loc, noise: $reason != NONE, reason: $reason, noise_m: $noise_m,
+                 center_record: IF $reason = 'stay_jitter_visit' THEN $visit.id ELSE IF $reason = 'stay_jitter_between' THEN $pv.id ELSE IF $reason = 'stay_jitter_edge' THEN (IF $edge_p THEN $pv.id ELSE $nv.id END) ELSE NONE END,
                  center: IF $reason = 'stay_jitter_visit' THEN $visit.p ELSE IF $reason = 'stay_jitter_between' THEN $pv.p
                      ELSE IF $reason = 'stay_jitter_edge' THEN (IF $edge_p THEN $pv.p ELSE $nv.p END)
                      ELSE IF $reason = 'stay_jitter_cluster' THEN $center ELSE NONE END,
@@ -116,11 +118,11 @@ DEFINE FUNCTION OVERWRITE fn::noise_path($tr: record<track>, $c: object) {
 DEFINE FUNCTION OVERWRITE fn::noise_points($o: option<object>) {
     LET $w = fn::dd_window($o); LET $x = $w.x; LET $xs = $w.xs;
     LET $far = fn::rule('dd_far_m');
-    LET $c = { x: $x, from: $w.from, to: $w.to, far: $far, r: math::min([$o.radius_m ?? fn::rule('noise_stay_radius_m'), $far]),
+    LET $c = object::extend($o ?? {}, { x: $x, from: $w.from, to: $w.to, far: $far, r: math::min([$o.radius_m ?? fn::rule('noise_stay_radius_m'), $far]),
                win: duration::from_mins(fn::rule('noise_stay_window_min')), minpts: fn::rule('noise_stay_min_points'),
                vmax: fn::rule('impossible_speed_mph'), jump: fn::rule('noise_spike_min_m'), tmax: fn::rule('twin_max_m'), ts: fn::rule('twin_window_s'),
                -- an empty scope skips the reads: math::max over no rows is a float, not NONE, and duration::from_secs refuses it
-               back: duration::from_secs(IF array::len($xs) = 0 THEN 86400 ELSE (SELECT VALUE math::max(duration_s) FROM visited WHERE record::id(id)[0] INSIDE $xs GROUP ALL)[0] ?? 86400 END) };
+               back: duration::from_secs(IF array::len($xs) = 0 THEN 86400 ELSE (SELECT VALUE math::max(duration_s) FROM fn::location_rows((SELECT VALUE id FROM visited WHERE record::id(id)[0] INSIDE $xs), $o) WHERE record::id(id)[0] INSIDE $xs GROUP ALL)[0] ?? 86400 END) });
     LET $span = duration::from_secs(IF array::len($xs) = 0 THEN 86400 ELSE (SELECT VALUE math::max(derived.duration_s) FROM track WHERE record::id(id)[0] INSIDE $xs GROUP ALL)[0] ?? 86400 END);
     LET $p0 = $w.from - $span; LET $p1 = $w.to;
     LET $tracks = array::flatten(array::map($xs, |$x: string| (SELECT VALUE id FROM track:[$x, $p0]..[$x, $p1])));
@@ -138,9 +140,9 @@ DEFINE FUNCTION OVERWRITE fn::noise_points($o: option<object>) {
     LET $cut = array::fold($per, { n: 0, k: 0 }, |$acc: object, $p: object| IF $acc.n >= $lim THEN $acc ELSE { n: $acc.n + $p.picked, k: $acc.k + 1 } END);
     LET $rows = array::slice(array::flatten(array::slice($per, 0, $cut.k).rows), 0, $lim);
     LET $points = math::sum($per.points); LET $noise = math::sum($per.noise);
-    RETURN { radius_m: $c.r, points: $points, noise: $noise, kept: $points - $noise, twins: math::sum($per.twins), flips: math::sum($per.flips),
+    RETURN fn::location_result(({ radius_m: $c.r, points: $points, noise: $noise, kept: $points - $noise, twins: math::sum($per.twins), flips: math::sum($per.flips),
              reasons: array::filter(array::map($reasons, |$k: any, $i: int| { reason: $k, points: math::sum(array::map($per, |$p: any| $p.by_reason[$i])) }), |$g: any| $g.points > 0),
              only: $only,
-             rows: (SELECT fix, track, fn::et(time) AS time_et, fn::spot_text(point) AS spot, noise, reason, noise_m, fn::spot_text(center) AS stay_center,
-                           metres_from_visit, twin, twin_of, twin_m, flip, flip_m FROM $rows) };
+             rows: (SELECT fix, track, fn::et(time) AS time_et, fn::location_spot(point, fix, 'location', $o) AS spot, noise, reason, noise_m, fn::location_spot(center, center_record, 'location', $o) AS stay_center,
+                           metres_from_visit, twin, twin_of, twin_m, flip, flip_m FROM $rows) }), $o);
 } COMMENT "Noise, twin and flip verdict for every GPS fix in [from, to) of the exports in scope (export / person / format; every export when none), computed at read time per path (nothing written): duplicate, stay_jitter_visit/between/edge/cluster at radius_m (default noise_stay_radius_m, capped at dd_far_m), noise_m, stay_center, twin, flip; points as spot text with address and place";

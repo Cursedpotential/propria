@@ -8,7 +8,8 @@
 --
 -- A location is the Google place the export named for a visit; a visit without one is grouped by its Radar
 -- address (case, punctuation and word order ignored). Top-level visits only (nested stays sit inside one).
--- Rebuilt by fn::geo_build_location_stats($src): one row per location, replaced on every run.
+-- Refreshed by fn::geo_build_location_stats($src): one row per location, UPSERT without deletion.
+-- Metrics are shared by scoped reads through fn::geo_location_rows. No source or visit rows are changed.
 -- Columns Claude added beyond the owner's list are marked (+) in the field comments.
 
 USE NS analysis DB geo;
@@ -78,40 +79,38 @@ DEFINE FUNCTION OVERWRITE fn::geo_pct($n: number, $of: number) {
     RETURN IF $of = 0 THEN 0.0 ELSE math::fixed(<float> $n * 100 / $of, 1) END;
 } COMMENT 'Percentage to one decimal, 0 when the base is 0';
 
-DEFINE FUNCTION OVERWRITE fn::geo_build_location_stats($src: record<geo_source>) {
-    LET $sha = record::id($src);
-    UPDATE geo_visit_d SET loc_key = IF place != NONE THEN string::concat('place:', record::id(place))
-        ELSE string::concat('addr:', fn::geo_addr_key(address) ?? 'unknown') END
-        WHERE source = $src RETURN NONE;
-    DELETE geo_location_stats WHERE source = $src;
+DEFINE FUNCTION OVERWRITE fn::geo_location_rows($src: record<geo_source>, $visits: array<record<geo_visit>>) {
     LET $dd = SELECT visit, count() AS n FROM fn::geo_dd_off_visit($src) GROUP BY visit;
-    LET $groups = SELECT loc_key, count() AS visits, array::group(of) AS ids,
-                         array::group(<string> date_local) AS dates, array::group(duration_s) AS durs,
-                         count(overnight = true) AS overnights, count(late_night = true) AS lates,
-                         count(night_event = true) AS night_events, count(late_start = true) AS late_starts,
-                         count(weekday IN ['Saturday', 'Sunday']) AS weekend, count(at_home = true) AS at_home,
-                         array::group(home_distance_mi) AS home_mi, array::group(hour_local) AS hours,
-                         array::group(weekday) AS weekdays, array::group(of.semantic_type) AS types,
-                         array::group(time::format(start_local, '%H:%M')) AS arrivals,
-                         array::group(time::format(end_local, '%H:%M')) AS departures
-                  FROM geo_visit_d WHERE source = $src AND level0 = true GROUP BY loc_key;
-    FOR $g IN $groups {
-        LET $ids = array::sort($g.ids);
+    LET $groups = SELECT loc_key, count() AS visits, array::group(of) AS ids
+        FROM array::map($visits, |$v| type::record('geo_visit_d', record::id($v))) GROUP BY loc_key;
+    RETURN array::map($groups, |$g| {
+        LET $ordered = SELECT id, start_utc, end_utc FROM $g.ids ORDER BY start_utc, id;
+        LET $ids = $ordered.id;
+        LET $derived = array::map($ids, |$v| type::record('geo_visit_d', record::id($v)));
+        -- Keep one value per visit. array::group deduplicates and cannot aggregate measures or frequency bins.
+        LET $durs = $derived.duration_s;
+        LET $dates = $derived.date_local;
+        LET $home_mi = $derived.home_distance_mi;
+        LET $arrival_hours = $derived.hour_local;
+        LET $weekdays = $derived.weekday;
+        LET $types = array::map($ids, |$v| $v.semantic_type);
+        LET $arrivals = array::map($derived, |$d| time::format($d.start_local, '%H:%M'));
+        LET $departures = array::map($derived, |$d| time::format($d.end_local, '%H:%M'));
         LET $rep = type::record('geo_visit_d', record::id($ids[0]));
         LET $starts = array::sort(array::map($ids, |$v| time::unix($v.start_utc)));
-        LET $gaps = IF array::len($starts) > 1 THEN array::map(array::range(1, array::len($starts) - 1), |$i| $starts[$i] - $starts[$i - 1]) ELSE [] END;
-        LET $vd = SELECT duration_s, fn::geo_et(start_local) AS s FROM array::map($ids, |$v| type::record('geo_visit_d', record::id($v))) ORDER BY duration_s;
-        LET $hours = array::map(array::range(0, 24), |$h| array::len(array::filter($g.hours, |$x| $x = $h)));
+        LET $gaps = IF array::len($starts) > 1 THEN array::map(array::range(1, array::len($starts)), |$i| $starts[$i] - $starts[$i - 1]) ELSE [] END;
+        LET $vd = SELECT duration_s, fn::geo_et(start_local) AS s FROM $derived ORDER BY duration_s;
+        LET $hours = array::map(array::range(0, 24), |$h| array::len(array::filter($arrival_hours, |$x| $x = $h)));
         LET $wd = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-        LET $wdc = array::map($wd, |$w| [$w, array::len(array::filter($g.weekdays, |$x| $x = $w))]);
-        LET $years = array::distinct(array::map($g.dates, |$d| string::slice($d, 0, 4)));
-        LET $tcount = array::map(array::distinct($g.types), |$t| { t: $t, n: array::len(array::filter($g.types, |$x| $x = $t)) });
-        LET $home = array::filter($g.home_mi, |$x| $x != NONE);
+        LET $wdc = array::map($wd, |$w| [$w, array::len(array::filter($weekdays, |$x| $x = $w))]);
+        LET $years = array::distinct(array::map($dates, |$d| string::slice($d, 0, 4)));
+        LET $tcount = array::map(array::distinct($types), |$t| { t: $t, n: array::len(array::filter($types, |$x| $x = $t)) });
+        LET $home = array::filter($home_mi, |$x| $x != NONE);
         LET $first = $ids[0];
-        LET $arr = array::sort($g.arrivals);
-        LET $dep = array::sort($g.departures);
-        LET $last = $ids[array::len($ids) - 1];
-        CREATE type::record('geo_location_stats', [$sha, $g.loc_key]) CONTENT {
+        LET $arr = array::sort($arrivals);
+        LET $dep = array::sort($departures);
+        LET $last = (SELECT id, end_utc FROM $g.ids ORDER BY end_utc DESC, id DESC LIMIT 1)[0].id;
+        RETURN {
             source: $src, loc_key: $g.loc_key, kind: IF $rep.place != NONE THEN 'google_place' ELSE 'address' END,
             place: $rep.place, google_place_name: $rep.google_place_name, google_address: $rep.google_address,
             google_place_url: $rep.google_place_url, address: $rep.address, place_name: $rep.place_name,
@@ -119,39 +118,48 @@ DEFINE FUNCTION OVERWRITE fn::geo_build_location_stats($src: record<geo_source>)
             lng: ($rep.place.location ?? $rep.of.location).coordinates[0],
             map_link: fn::geo_map_link($rep.place.location ?? $rep.of.location),
             top_type: (SELECT VALUE t FROM $tcount ORDER BY n DESC LIMIT 1)[0],
-            visits: $g.visits, days: array::len(array::distinct($g.dates)),
-            months_active: array::len(array::distinct(array::map($g.dates, |$d| string::slice($d, 0, 7)))),
+            visits: $g.visits, days: array::len(array::distinct($dates)),
+            months_active: array::len(array::distinct(array::map($dates, |$d| string::slice($d, 0, 7)))),
             first_visit: fn::geo_et(type::record('geo_visit_d', record::id($first)).start_local),
             last_visit: fn::geo_et(type::record('geo_visit_d', record::id($last)).end_local),
             span_days: <int> math::floor((time::unix($last.end_utc) - time::unix($first.start_utc)) / 86400),
             longest_gap_days: IF array::len($gaps) > 0 THEN math::fixed(math::max($gaps) / 86400.0, 1) ELSE NONE END,
-            total_s: math::sum($g.durs), avg_s: math::round(math::mean($g.durs)),
-            total_hm: fn::geo_hm(math::sum($g.durs)), avg_hm: fn::geo_hm(math::round(math::mean($g.durs))),
-            median_hm: fn::geo_hm(math::round(math::median($g.durs))),
-            longest_hm: fn::geo_hm(math::max($g.durs)), longest_on: $vd[array::len($vd) - 1].s,
-            shortest_hm: fn::geo_hm(math::min($g.durs)), shortest_on: $vd[0].s,
-            overnights: $g.overnights, overnight_pct: fn::geo_pct($g.overnights, $g.visits),
-            late_nights: $g.lates, late_night_pct: fn::geo_pct($g.lates, $g.visits),
-            night_events: $g.night_events, night_event_pct: fn::geo_pct($g.night_events, $g.visits),
-            late_starts: $g.late_starts, late_start_pct: fn::geo_pct($g.late_starts, $g.visits),
-            weekend_pct: fn::geo_pct($g.weekend, $g.visits), at_home_pct: fn::geo_pct($g.at_home, $g.visits),
+            total_s: math::sum($durs), avg_s: math::round(math::mean($durs)),
+            total_hm: fn::geo_hm(math::sum($durs)), avg_hm: fn::geo_hm(math::round(math::mean($durs))),
+            median_hm: fn::geo_hm(math::round(math::median($durs))),
+            longest_hm: fn::geo_hm(math::max($durs)), longest_on: $vd[array::len($vd) - 1].s,
+            shortest_hm: fn::geo_hm(math::min($durs)), shortest_on: $vd[0].s,
+            overnights: array::len(array::filter($derived, |$d| $d.overnight = true)), overnight_pct: fn::geo_pct(array::len(array::filter($derived, |$d| $d.overnight = true)), $g.visits),
+            late_nights: array::len(array::filter($derived, |$d| $d.late_night = true)), late_night_pct: fn::geo_pct(array::len(array::filter($derived, |$d| $d.late_night = true)), $g.visits),
+            night_events: array::len(array::filter($derived, |$d| $d.night_event = true)), night_event_pct: fn::geo_pct(array::len(array::filter($derived, |$d| $d.night_event = true)), $g.visits),
+            late_starts: array::len(array::filter($derived, |$d| $d.late_start = true)), late_start_pct: fn::geo_pct(array::len(array::filter($derived, |$d| $d.late_start = true)), $g.visits),
+            weekend_pct: fn::geo_pct(array::len(array::filter($derived, |$d| $d.weekday IN ['Saturday', 'Sunday'])), $g.visits), at_home_pct: fn::geo_pct(array::len(array::filter($derived, |$d| $d.at_home = true)), $g.visits),
             avg_home_mi: IF array::len($home) > 0 THEN math::fixed(math::mean($home), 1) ELSE NONE END,
             earliest_arrival: $arr[0], latest_arrival: $arr[array::len($arr) - 1],
             earliest_departure: $dep[0], latest_departure: $dep[array::len($dep) - 1],
             peak_hour: array::find_index($hours, math::max($hours)),
             top_weekday: (SELECT VALUE w FROM array::map($wdc, |$x| { w: $x[0], n: $x[1] }) ORDER BY n DESC LIMIT 1)[0],
             by_weekday: object::from_entries($wdc), by_hour: $hours,
-            by_year: object::from_entries(array::map($years, |$y| [$y, array::len(array::filter($g.dates, |$d| string::slice($d, 0, 4) = $y))])),
+            by_year: object::from_entries(array::map($years, |$y| [$y, array::len(array::filter($dates, |$d| string::slice($d, 0, 4) = $y))])),
             dd_off_visit_points: math::sum(array::map(array::filter($dd, |$r| $r.visit IN $ids), |$r| $r.n)),
             first_record: $first, last_record: $last
-        } RETURN NONE;
+        };
+    });
+} COMMENT 'Read-only location metrics over explicit top-level visit references from one source; returns full location rows without writing. Preserves repeated durations, home distances, types and arrival bins. Pick for scoped locations or the derived stats refresh';
+
+DEFINE FUNCTION OVERWRITE fn::geo_build_location_stats($src: record<geo_source>) {
+    LET $sha = record::id($src);
+    LET $visits = SELECT VALUE of FROM geo_visit_d WHERE source = $src AND level0 = true;
+    LET $rows = fn::geo_location_rows($src, $visits);
+    FOR $row IN $rows {
+        UPSERT type::record('geo_location_stats', [$sha, $row.loc_key]) CONTENT $row RETURN NONE;
     };
     RETURN {
-        locations: (SELECT count() AS n FROM geo_location_stats WHERE source = $src GROUP ALL)[0].n ?? 0,
-        google_places: (SELECT count() AS n FROM geo_location_stats WHERE source = $src AND kind = 'google_place' GROUP ALL)[0].n ?? 0,
-        addresses: (SELECT count() AS n FROM geo_location_stats WHERE source = $src AND kind = 'address' GROUP ALL)[0].n ?? 0
+        locations: array::len($rows),
+        google_places: array::len(array::filter($rows, |$r| $r.kind = 'google_place')),
+        addresses: array::len(array::filter($rows, |$r| $r.kind = 'address'))
     };
-} COMMENT 'Rebuild the visited-location analytics table for one source (one row per visited location)';
+} COMMENT 'Refresh only derived location-stat rows for one source with stable-id UPSERT; reads visits and leaves raw, derived visits and unmatched existing stats untouched. Returns counts from the refreshed rows. Pick after correcting metrics; no stale-row deletion';
 
 DEFINE FUNCTION OVERWRITE fn::geo_location_stats($src: record<geo_source>, $order: string, $limit: int) {
     RETURN IF $order = 'overnights' THEN (SELECT * OMIT source FROM geo_location_stats WHERE source = $src ORDER BY overnights DESC, visits DESC LIMIT $limit)

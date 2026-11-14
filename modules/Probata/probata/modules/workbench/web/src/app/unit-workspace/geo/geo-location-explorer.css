@@ -1,0 +1,25 @@
+/* Location explorer follows the approved workspace tokens; parent owns the surrounding resizable layout. */
+.pw-geo-location-explorer { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.pw-geo-location-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.pw-geo-location-heading h3 { margin: 0; font-size: var(--pw-type-card-size); line-height: var(--pw-type-card-line); color: var(--pw-color-text-primary); }
+.pw-geo-location-heading > span, .pw-geo-location-caption { color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); line-height: var(--pw-type-caption-line); }
+.pw-geo-location-caption { margin: 0; }
+.pw-geo-location-map-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+.pw-geo-location-map-tools label { display: flex; align-items: center; gap: 6px; color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); }
+.pw-geo-location-map-tools select { height: var(--pw-layout-compact-control-height); background: var(--pw-color-surface); color: var(--pw-color-text-primary); border: 1px solid var(--pw-color-border-control); border-radius: var(--pw-radius-control); }
+.pw-geo-location-map { position: relative; height: clamp(220px, 31vh, 340px); min-height: 220px; overflow: hidden; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-control); background: var(--pw-color-canvas); }
+.pw-geo-location-map > .pw-geo-location-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pw-geo-location-map-state { position: absolute; z-index: 1; left: 8px; right: 8px; bottom: 28px; padding: 8px; background: var(--pw-color-surface-raised); border: 1px solid var(--pw-color-border-subtle); color: var(--pw-color-text-secondary); font-size: var(--pw-type-caption-size); }
+.pw-geo-location-pin { width: 22px; height: 22px; border: 3px solid var(--pw-color-text-primary); border-radius: var(--pw-radius-circle); background: var(--pw-color-accent-fill); box-shadow: 0 0 0 5px color-mix(in srgb, var(--pw-color-accent) 30%, transparent); cursor: pointer; }
+.pw-geo-location-pin:focus-visible, .pw-geo-location-map-tools select:focus-visible { outline: var(--pw-focus-width) solid var(--pw-color-accent); outline-offset: var(--pw-focus-offset); }
+.pw-geo-location-summary { display: flex; flex-direction: column; gap: 8px; }
+.pw-geo-location-name { display: flex; flex-direction: column; gap: 3px; color: var(--pw-color-text-primary); font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); overflow-wrap: anywhere; }
+.pw-geo-location-name > span { color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); }
+.pw-geo-location-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px 12px; margin: 0; }
+.pw-geo-location-metrics dt { font-size: var(--pw-type-caption-size); color: var(--pw-color-text-muted); }
+.pw-geo-location-metrics dd { margin: 2px 0 0; font-size: var(--pw-type-dense-size); color: var(--pw-color-text-secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pw-geo-location-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pw-geo-location-empty { margin: 0; color: var(--pw-color-text-muted); font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); }
+.pw-geo-location-map .maplibregl-popup-content { background: var(--pw-color-surface-raised); color: var(--pw-color-text-primary); border-radius: var(--pw-radius-control); box-shadow: var(--pw-shadow-overlay); font-family: var(--pw-font-ui); max-width: 260px; overflow-wrap: anywhere; }
+.pw-geo-location-map .maplibregl-popup-tip { border-top-color: var(--pw-color-surface-raised); border-bottom-color: var(--pw-color-surface-raised); }
+.pw-geo-location-map .maplibregl-popup-close-button { color: var(--pw-color-text-primary); }

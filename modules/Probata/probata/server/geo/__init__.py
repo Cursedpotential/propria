@@ -1,7 +1,7 @@
 """Geo Data read API (/api/geo): Vestigia's analysis/geo SurrealDB database for the Workbench Geo Data card.
 
-Every route calls one stored read function in SurrealDB (vestigia/db/surreal/0007-0009); no SurrealQL logic lives
-here, so the same answers come from Surreal Studio, this API and any Temporal Activity. Reads only.
+Most read routes call stored SurrealDB functions (vestigia/db/surreal). The record inspector reads source-bound
+records and their linked provider payloads across geo and geo2 with parameterized queries. Reads only.
 
 Settings (PROPRIA_GEO_SURREAL_*): URL (ws://...), NAMESPACE (analysis), DATABASE (geo), USER, PASSWORD or
 PASSWORD_FILE. A missing setting answers 503 naming it. Eastern times come back as text ("YYYY-MM-DD HH:MM:SS");
@@ -31,8 +31,7 @@ from typing import Annotated, Any
 
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse
-from pydantic import BaseModel, Field, field_validator
-
+from pydantic import BaseModel, Field, field_validator, model_validator
 from server.geo.reports import run_html, run_markdown
 
 SHA = re.compile(r"^[0-9a-f]{64}$")
@@ -132,7 +131,7 @@ def plain(value: Any) -> Any:
     return str(value)
 
 
-async def call(sql: str, params: dict[str, Any], database: str | None = None) -> Any:
+async def _geo_raw_call(sql: str, params: dict[str, Any], database: str | None = None) -> Any:
     """Run one statement against analysis/geo (or the named database) and return its result as plain JSON values.
 
     Inputs: one SurrealQL statement that calls a stored fn::* function, its parameters, and optionally the database
@@ -147,6 +146,19 @@ async def call(sql: str, params: dict[str, Any], database: str | None = None) ->
     if isinstance(result, list) and len(result) == 1:
         result = result[0]
     return plain(result)
+
+
+async def call(sql: str, params: dict[str, Any], database: str | None = None) -> Any:
+    """Run a Geo capability with the authoritative server location basis and registry snapshot.
+
+    Inputs: one stored capability statement, bound parameters, optional database. Output: the original
+    capability shape. The selected basis/revision is exposed in HTTP metadata; client overlay maps
+    are discarded. Verified reads fail explicitly when their registry/adapters are unavailable.
+    """
+    from server.geo.read_context import prepare_geo_read
+
+    sql, params = await prepare_geo_read(_geo_raw_call, graph_database(), sql, params, database)
+    return await _geo_raw_call(sql, params, database=database)
 
 
 SPOT_KEY = re.compile(r"^-?\d{1,3}\.\d{4},-?\d{1,3}\.\d{4}$")
@@ -217,6 +229,9 @@ class GeoScope(BaseModel):
     loc_keys: list[str] = Field(default=[], max_length=500)
     near: GeoNear | None = None
     home: str = "any"
+    include_locations: bool = False
+    location_basis: str = "verified"
+    verification_revision: int | None = Field(default=None, ge=0)
     types: list[str] = []
     min_s: int | None = Field(default=None, ge=0)
     max_s: int | None = Field(default=None, ge=0)
@@ -238,8 +253,16 @@ class GeoScope(BaseModel):
     @field_validator("home")
     @classmethod
     def _home(cls, value: str) -> str:
-        if value not in ("any", "only", "exclude"):
-            raise ValueError("home must be any, only or exclude")
+        if value not in ("any", "only", "exclude", "unknown"):
+            raise ValueError("home must be any, only, exclude (away from a known home) or unknown")
+        return value
+
+    @field_validator("location_basis")
+    @classmethod
+    def _location_basis(cls, value: str) -> str:
+        """Select interpretation without excluding unassigned source occurrences."""
+        if value not in ("recorded", "verified"):
+            raise ValueError("location_basis must be recorded or verified")
         return value
 
     @field_validator("weekdays")
@@ -250,6 +273,18 @@ class GeoScope(BaseModel):
             raise ValueError(f"unknown weekdays: {bad}")
         return value
 
+    @model_validator(mode="after")
+    def _ranges(self) -> GeoScope:
+        """Reject reversed time and stay-length bounds before any database call."""
+        if self.from_ is not None and self.to is not None:
+            start = self.from_.replace(tzinfo=UTC) if self.from_.tzinfo is None else self.from_
+            end = self.to.replace(tzinfo=UTC) if self.to.tzinfo is None else self.to
+            if end <= start:
+                raise ValueError("to must be after from")
+        if self.min_s is not None and self.max_s is not None and self.min_s > self.max_s:
+            raise ValueError("maximum stay length must be at least minimum stay length")
+        return self
+
     def as_params(self) -> dict[str, Any]:
         """The scope as SurrealDB parameters: unset fields left out, datetimes as UTC ISO text."""
         data = self.model_dump(by_alias=True, exclude_none=True)
@@ -257,6 +292,264 @@ class GeoScope(BaseModel):
             if key in data:
                 data[key] = plain(data[key])
         return data
+
+
+class GeoEventScope(GeoScope):
+    """A visit scope plus event kinds for the contextual all-records read."""
+
+    kinds: list[str] = Field(default_factory=list, max_length=4)
+
+    @field_validator("kinds")
+    @classmethod
+    def _kinds(cls, value: list[str]) -> list[str]:
+        """Reject unknown event kinds before the stored read runs."""
+        if any(kind not in ("visit", "activity", "path", "gap") for kind in value):
+            raise ValueError("kinds must contain only visit, activity, path or gap")
+        return list(dict.fromkeys(value))
+
+
+class GeoRecordDetailRequest(BaseModel):
+    """Identify one existing source record for complete read-only provider inspection."""
+
+    kind: str
+    id: str = Field(min_length=1, max_length=1024)
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, value: str) -> str:
+        """Accept only the four original Geo record kinds."""
+        if value not in ("visit", "activity", "path", "point"):
+            raise ValueError("kind must be visit, activity, path or point")
+        return value
+
+
+GEO_RECORD_ID = re.compile(
+    r"""^geo_(visit|activity|path|point):\[\s*['"]([0-9a-f]{64})['"]\s*,\s*(\d+)"""
+    r"""(?:\s*,\s*(\d+))?\s*\]$"""
+)
+
+
+async def record_detail_read(sql: str, params: dict[str, Any], database: str | None = None) -> Any:
+    """Run a constant provider-inspection read block as one statement with bound source parameters."""
+    return await call("RETURN {" + sql + "};", params, database=database)
+
+
+async def record_details(sha: str, request: GeoRecordDetailRequest) -> dict[str, Any]:
+    """Read an original record, derivation and every known linked provider payload.
+
+    Inputs: a validated export sha and actual geo record id of the declared kind. Output: identity,
+    original and derived records, complete provider records with lookup metadata, source locators
+    and explicit availability notes. Reads existing geo and geo2 only; never changes provider claims
+    or source coordinates. Pick for record inspection, rather than the summarized map/window rows.
+    """
+    matched = GEO_RECORD_ID.fullmatch(request.id)
+    if not matched or matched[1] != request.kind:
+        raise HTTPException(400, "id must be an actual geo record id matching the declared kind")
+    if matched[2] != sha:
+        raise HTTPException(404, "record does not belong to the requested source")
+    segment = int(matched[3])
+    sequence = int(matched[4]) if matched[4] is not None else None
+    if (request.kind == "point") != (sequence is not None):
+        raise HTTPException(
+            400, "point ids require source, segment and sequence; other kinds require source and segment"
+        )
+    params = {"sha": sha, "kind": request.kind, "segment": segment, "sequence": sequence}
+    found = await record_detail_read(
+        """
+        LET $src = type::record('geo_source', $sha);
+        LET $table = 'geo_' + $kind;
+        LET $key = IF $kind = 'point' THEN [$sha, $segment, $sequence] ELSE [$sha, $segment] END;
+        LET $r = type::record($table, $key);
+        RETURN IF $r.source != $src THEN NONE ELSE {
+            original: $r.*, derived: type::record($table + '_d', $key).*, source: $src.*,
+            path_points: IF $kind = 'path' THEN (
+                SELECT id, type::record('geo_point_d', record::id(id)).* AS derived
+                FROM geo_point WHERE path = $r AND source = $src
+            ) ELSE [] END,
+            activity: IF $kind = 'path' THEN type::record('geo_path_d', $key).activity.* ELSE NONE END,
+            activity_derived: IF $kind = 'path' AND type::record('geo_path_d', $key).activity != NONE THEN type::record('geo_activity_d', record::id(type::record('geo_path_d', $key).activity)).* ELSE NONE END
+        } END;
+        """,
+        params,
+    )
+    if not found or not found.get("original"):
+        raise HTTPException(404, "record does not belong to the requested source or does not exist")
+    original, derived = found["original"], found.get("derived") or {}
+    lookups: list[dict[str, Any]] = []
+
+    def radar_links(data: Mapping[str, Any], role: str, record_id: str) -> None:
+        """Keep both selected and exact Radar associations, including their original lookup metadata."""
+        for field, suffix in (
+            ("radar", ""),
+            ("radar_exact", "_exact"),
+            ("start_radar", "_start"),
+            ("end_radar", "_end"),
+        ):
+            if data.get(field):
+                lookups.append(
+                    {
+                        "provider": "radar",
+                        "role": role + suffix,
+                        "record_id": data[field],
+                        "lookup": {
+                            "database": "geo",
+                            "matched_record_id": record_id,
+                            "field": field,
+                            "radar_match": data.get("radar_match"),
+                            "radar_request_m": data.get("radar_request_m"),
+                            "radar_answer_m": data.get("radar_answer_m"),
+                        },
+                    }
+                )
+
+    radar_links(derived, request.kind, original["id"])
+    google_ids = [original["place_id"]] if original.get("place_id") else []
+    google_ids.extend(original.get("trip_destination_place_ids") or [])
+    if request.kind == "path":
+        for point in found.get("path_points") or []:
+            radar_links(point.get("derived") or {}, "path_point", point["id"])
+        activity = found.get("activity") or {}
+        if activity.get("source") == original.get("source"):
+            google_ids.extend(activity.get("trip_destination_place_ids") or [])
+            radar_links(found.get("activity_derived") or {}, "associated_activity", activity["id"])
+    google_ids = list(dict.fromkeys(google_ids))
+    cached = await record_detail_read(
+        """
+        RETURN {
+            google: array::map($google, |$p| type::record('geo_place', $p).*),
+            radar: array::map($radar, |$p| (<record> $p).*)
+        };
+        """,
+        {"google": google_ids, "radar": list(dict.fromkeys(x["record_id"] for x in lookups))},
+    )
+    providers: list[dict[str, Any]] = []
+    notes: list[str] = []
+    google_role = "visit_place" if request.kind == "visit" else "activity_destination"
+    for payload in cached.get("google") or []:
+        if payload and payload.get("id"):
+            providers.append(
+                {
+                    "provider": "google",
+                    "role": google_role,
+                    "record_id": payload["id"],
+                    "payload": payload,
+                    "lookup": {
+                        "database": "geo",
+                        "matched_record_id": original["id"],
+                        "source_field": "place_id" if request.kind == "visit" else "trip_destination_place_ids",
+                    },
+                }
+            )
+    radar = {x["id"]: x for x in cached.get("radar") or [] if x and x.get("id")}
+    for lookup in lookups:
+        payload = radar.get(lookup["record_id"])
+        if payload:
+            providers.append({**lookup, "payload": payload})
+        else:
+            notes.append("A linked Radar cache record is absent: " + lookup["record_id"])
+    graph = await record_detail_read(
+        """
+        LET $e = type::record('export', $sha);
+        LET $g = IF $kind = 'visit' THEN (SELECT * FROM visited WHERE export = $e AND segment = $segment LIMIT 1)[0]
+            ELSE IF $kind = 'activity' THEN ((SELECT * FROM trip WHERE export = $e AND segment = $segment LIMIT 1)[0] ?? (SELECT * FROM trip_memory WHERE export = $e AND segment = $segment LIMIT 1)[0])
+            ELSE IF $kind = 'path' THEN (SELECT * FROM track WHERE export = $e AND segment = $segment LIMIT 1)[0]
+            ELSE type::record('track_point', [$sha, <datetime> $point_time, $segment, $sequence]).* END;
+        LET $targets = array::filter(IF $g = NONE THEN [] ELSE IF $kind = 'visit' THEN [$g.out]
+            ELSE IF $kind = 'activity' THEN [$g.from, $g.out]
+            ELSE IF $kind = 'point' THEN [$g.id, type::record('location', fn::key4($g.point))]
+            ELSE (SELECT VALUE id FROM track_point WHERE track = $g.id) END, |$r| $r != NONE);
+        LET $edges = SELECT * FROM resolved_to WHERE in IN $targets;
+        RETURN {
+            record: $g,
+            providers: array::map($edges, |$edge| { edge: $edge, payload: $edge.out.* }),
+            google: IF $g.place_id != NONE THEN type::record('place', $g.place_id).* ELSE NONE END,
+            google_destinations: IF $kind IN ['activity', 'path'] THEN array::map($google_ids, |$p| type::record('place', $p).*) ELSE [] END
+        };
+        """,
+        {**params, "point_time": original.get("time_utc"), "google_ids": google_ids},
+        database=graph_database(),
+    )
+    graph_record = (graph or {}).get("record")
+    for row in (graph or {}).get("providers") or []:
+        edge, payload = row.get("edge") or {}, row.get("payload")
+        if payload:
+            providers.append(
+                {
+                    "provider": edge.get("provider") or "unknown",
+                    "role": "graph_resolved_to",
+                    "record_id": payload["id"],
+                    "payload": payload,
+                    "lookup": {"database": graph_database(), **edge},
+                }
+            )
+    payload = (graph or {}).get("google")
+    if payload:
+        providers.append(
+            {
+                "provider": "google",
+                "role": "graph_visit_place",
+                "record_id": payload["id"],
+                "payload": payload,
+                "lookup": {
+                    "database": graph_database(),
+                    "matched_record_id": graph_record.get("id") if graph_record else None,
+                    "source_field": "place_id",
+                },
+            }
+        )
+    for payload in (graph or {}).get("google_destinations") or []:
+        if payload:
+            providers.append(
+                {
+                    "provider": "google",
+                    "role": "graph_activity_destination",
+                    "record_id": payload["id"],
+                    "payload": payload,
+                    "lookup": {
+                        "database": graph_database(),
+                        "matched_record_id": graph_record.get("id") if graph_record else None,
+                        "source_field": "trip_destination_place_ids",
+                        "associated_record_id": (found.get("activity") or {}).get("id"),
+                    },
+                }
+            )
+    if not graph_record:
+        notes.append("No corresponding geo2 graph record is retained for this original record.")
+    raw_present = original.get("raw") is not None
+    if not raw_present:
+        notes.append(
+            "The full original JSON payload is not retained on this database record; its source package remains required. Stored source fields and coordinates are returned unchanged."
+        )
+    if not providers:
+        notes.append(
+            "No linked provider payload is retained for this record; no nearby Google or Radar claim has been invented."
+        )
+    return {
+        "identity": {
+            "id": original["id"],
+            "kind": request.kind,
+            "source": original["source"],
+            "segment": segment,
+            "sequence": sequence,
+        },
+        "original": original,
+        "derived": derived or None,
+        "providers": providers,
+        "graph": {"database": graph_database(), "record": graph_record},
+        "provenance": {
+            "source_id": original["source"],
+            "source_sha256": sha,
+            "file_names": (found.get("source") or {}).get("file_names") or [],
+            "record_id": original["id"],
+            "segment_index": segment,
+            "sequence": sequence,
+            "graph_record_id": graph_record.get("id") if graph_record else None,
+        },
+        "availability": {
+            "raw_payload": "present" if raw_present else "not_retained_in_record",
+            "notes": list(dict.fromkeys(notes)),
+        },
+    }
 
 
 GAP_KINDS = ("all", "moved", "same", "after_night_moved", "after_night_same")
@@ -372,6 +665,12 @@ def read_options(options: dict[str, Any]) -> dict[str, Any]:
 def register_geo(app: FastAPI) -> None:
     """Add the read-only /api/geo routes to the Platform API. Register before the Workbench SPA catch-all."""
 
+    from server.geo.read_context import install_location_basis
+    from server.geo.verified import register_verified_routes
+
+    install_location_basis(app)
+
+    register_verified_routes(app, call, record_detail_read, graph_database(), source_sha)
     src = "type::record('geo_source', $sha)"
 
     @app.get("/api/geo/sources", tags=["geo"])
@@ -558,30 +857,9 @@ def register_geo(app: FastAPI) -> None:
         from / to (UTC ISO datetimes, optional), min_visits (default 3), min_hours, limit. Reads the geo graph database.
         Pick this for the Patterns tab; the scope query serves the Visits, Charts and Map tabs.
         """
-        bounds = {
-            "f": plain(datetime.fromisoformat(str(options["from"]).replace("Z", "+00:00")))
-            if options.get("from")
-            else None,
-            "t": plain(datetime.fromisoformat(str(options["to"]).replace("Z", "+00:00")))
-            if options.get("to")
-            else None,
-        }
-        if name == "rhythm":
-            sql, params = (
-                "RETURN fn::place_rhythm($m, IF $f THEN <datetime> $f END, IF $t THEN <datetime> $t END);",
-                {"m": max(1, int(options.get("min_visits", 3)))},
-            )
-        elif name == "timeline":
-            sql, params = (
-                "RETURN fn::place_timeline($m, IF $f THEN <datetime> $f END, IF $t THEN <datetime> $t END);",
-                {"m": max(1, int(options.get("min_visits", 3)))},
-            )
-        elif name == "gaps":
-            sql = "RETURN fn::gaps($h, $l, IF $f THEN <datetime> $f END, IF $t THEN <datetime> $t END);"
-            params = {"h": max(1.0, float(options.get("min_hours", 12))), "l": bounded(int(options.get("limit", 500)))}
-        else:
+        if name not in ("rhythm", "timeline", "gaps"):
             raise HTTPException(404, f"unknown pattern {name!r}; known: gaps, rhythm, timeline")
-        return await call(sql, {**params, **bounds}, database=graph_database())
+        return await call(analysis_sql(name), {"opts": read_options(options)}, database=graph_database())
 
     @app.get("/api/geo/flags", tags=["geo"])
     async def flags(source: str | None = None, export: str | None = None) -> Any:
@@ -594,11 +872,8 @@ def register_geo(app: FastAPI) -> None:
         verdict and note. Reads the geo graph database (fn::owner_flags, vestigia db/graph/016_flags.surql); read-only.
         Pick this for the Review view's Flagged list; /sources/{sha}/review lists the automatic review findings."""
         sha = source or export
-        if sha:
-            return await call(
-                "RETURN fn::owner_flags({ export: $x });", {"x": source_sha(sha)}, database=graph_database()
-            )
-        return await call("RETURN fn::owner_flags();", {}, database=graph_database())
+        opts = {"export": source_sha(sha)} if sha else {}
+        return await call("RETURN fn::owner_flags($opts);", {"opts": opts}, database=graph_database())
 
     @app.get("/api/geo/basemap-keys", tags=["geo"])
     async def basemap_keys() -> dict[str, str | None]:
@@ -700,6 +975,9 @@ def register_geo(app: FastAPI) -> None:
             raise HTTPException(409, f"report {name!r} cannot run yet: none of its sections has a registered analysis")
         sha = source_sha(str(body.get("source") or ""))
         opts = read_options({k: v for k, v in body.items() if k not in ("source", "start", "end")})
+        from server.geo.read_context import context_options
+
+        opts = await context_options(_geo_raw_call, graph_database(), {**opts, "export": sha}, [sha])
         # The analyses read the geo graph database, so the export must exist there; an unknown sha used to save an empty run.
         sources = await call("RETURN fn::exports();", {}, database=graph_database()) or []
         known = next((s for s in sources if s.get("sha256") == sha), None)
@@ -713,7 +991,11 @@ def register_geo(app: FastAPI) -> None:
                 "s": sha,
                 "who": subject,
                 "db": graph_database(),
-                "p": {**opts, "start": body.get("start"), "end": body.get("end")},
+                "p": {
+                    **{k: v for k, v in opts.items() if k not in ("verified_assignments", "verified_place_origins")},
+                    "start": body.get("start"),
+                    "end": body.get("end"),
+                },
             },
             database=graph_database(),
         )
@@ -828,6 +1110,33 @@ def register_geo(app: FastAPI) -> None:
             " to: IF $opts.to != NONE THEN <datetime> $opts.to END }));"
         )
         return await call(sql, {"sha": source_sha(sha), "opts": read_options(options)})
+
+    @app.post("/api/geo/sources/{sha}/record-details", tags=["geo"])
+    async def inspect_record(sha: str, request: GeoRecordDetailRequest) -> Any:
+        """Inspect one actual source record with its full derivation, provider payloads and provenance.
+
+        Body: kind (visit, activity, path, point), id (the existing geo record id). Output: identity,
+        original, derived, providers, provenance and availability. Enforces kind and requested source;
+        reads known linked records in geo and geo2 only. No arbitrary lookup, source edits or corrections.
+        Pick for a record details panel rather than the map and grid summary endpoints.
+        """
+        return await record_details(source_sha(sha), request)
+
+    @app.post("/api/geo/sources/{sha}/events/query", tags=["geo"])
+    async def scoped_events(sha: str, scope: GeoEventScope) -> Any:
+        """Read all event kinds within an applied scope and disclose contextual matching.
+
+        Inputs: the same UTC time and visit filters as /query, plus kinds (visit, activity, path, gap).
+        Output: rows, total, truncated and effective_scope. With visit filters, matching top-level visits
+        are exact; nested visits, activities, paths and gaps are context from the same Eastern days.
+        Every row identifies scope_match. Without visit filters, every event is bounded by its own
+        UTC start. Reads existing geo_event and visit rows only; never rebuilds or changes them.
+        Pick for All records with applied filters; GET /events retains its time-window contract.
+        """
+        return await call(
+            f"RETURN fn::geo_scoped_events({src}, $scope);",
+            {"sha": source_sha(sha), "scope": scope.as_params()},
+        )
 
     @app.get("/api/geo/sources/{sha}/events", tags=["geo"])
     async def events(

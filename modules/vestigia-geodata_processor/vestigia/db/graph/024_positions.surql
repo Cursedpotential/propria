@@ -1,3 +1,4 @@
+-- Verified-location read overlay (draft, Codex GPT-6, 2026-11-13): requires 025; Recorded/empty snapshot preserves original values.
 -- Vestigia geo graph (analysis/geo2): the position table, every moment a record puts the person at a coordinate, in time order.
 -- Byline: Claude Code · Opus · 2026-11-13 (merge plan step F). Owner 2026-11-13 03:59-04:00: "a table that's not only path
 -- points, but all of the points, in time order, regardless of whether it was a visit or an activity or a path point";
@@ -68,12 +69,13 @@ DEFINE FUNCTION OVERWRITE fn::positions($o: option<object>) {
     LET $merged = SELECT *, record::id(export) AS x FROM $read ORDER BY time, kind, segment, seq, x;
     LET $page = array::slice($merged, 0, $lim);
     LET $last = array::last($page);
-    RETURN {
+    LET $interpreted = array::map($page, |$row: object| fn::location_position($row, $o));
+    RETURN fn::location_result(({
         rows: (SELECT fn::et(time) AS time_et, time AS time_utc, kind, point.coordinates[1] AS lat, point.coordinates[0] AS lng, fn::latlng(point) AS latlng,
-                      fn::spot_text(point).address ?? (IF kind = 'point' THEN (source->resolved_to[WHERE hit_id != NONE].out.radar.hits[0].formattedAddress)[0] END) AS address,
-                      fn::spot_text(point).place ?? (IF kind = 'point' THEN (source->resolved_to[WHERE hit_id != NONE].out.radar.hits[0].placeLabel)[0] END) AS place_name,
+                      (IF effective_location.using_verified = true THEN verified_location.address ?? verified_location.label ELSE fn::spot_text(point).address END) ?? (IF kind = 'point' THEN (source->resolved_to[WHERE hit_id != NONE].out.radar.hits[0].formattedAddress)[0] END) AS address,
+                      (IF effective_location.using_verified = true THEN verified_location.label ELSE fn::spot_text(point).place END) ?? (IF kind = 'point' THEN (source->resolved_to[WHERE hit_id != NONE].out.radar.hits[0].placeLabel)[0] END) AS place_name,
                       fn::map_link(point) AS map_link, source, segment, seq, x AS export, person
-               FROM $page),
+               FROM $interpreted),
         next_cursor: IF array::len($merged) > $lim THEN { time: $last.time, kind: $last.kind, segment: $last.segment, seq: $last.seq, export: $last.x } ELSE NONE END,
-        total_in_window: $total, limit: $lim, from: $from, to: $to };
+        total_in_window: $total, limit: $lim, from: $from, to: $to }), $o);
 } COMMENT 'One page of the position table for the exports in scope (export / person / format; every export when none) in [from, to), in time order: Eastern and UTC time, kind (point, arrived, left, started, ended), lat and lng, "lat, lng" text, the spot address and place name (the location label at the same 4-decimal key; for a path point without one, the Radar answer its own coordinate resolved to), Maps link, source record, segment, seq, export and person. Options limit (default 500, at most 5000) and cursor (the next_cursor of the previous page); next_cursor is NONE on the last page; total_in_window counts every row in the window';

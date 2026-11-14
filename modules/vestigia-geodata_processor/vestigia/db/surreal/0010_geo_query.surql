@@ -10,7 +10,7 @@
 --   from, to        UTC datetimes or ISO text, [from, to)                    bucket   'day' | 'week' | 'month' | 'year' (default month)
 --   hour_from, hour_to   Eastern hours 0-24 for the arrival time window (wraps past midnight when from > to)
 --   weekdays        ['Monday', …]                                 loc_keys visited locations (geo_location_stats.loc_key)
---   near            { lat, lng, miles }                           home     'any' | 'only' | 'exclude'
+--   near            { lat, lng, miles }                           home     'any' | 'only' | 'exclude' (known-away) | 'unknown'
 --   types           Google visit types                            min_s, max_s   stay length in seconds
 --   overnight_only, late_only, night_event_only, late_start_only, overnight_home_only, home_unknown_only   booleans:
 --       each isolates one label (0012 night rules; home_unknown from 0017)                          limit    rows returned (default 2000)
@@ -20,7 +20,7 @@ USE NS analysis DB geo;
 
 DEFINE FUNCTION OVERWRITE fn::geo_bucket($t: any, $bucket: string) {
     RETURN IF $bucket = 'day' THEN time::format($t, '%Y-%m-%d') ELSE IF $bucket = 'week' THEN time::format($t, '%G-W%V')
-           ELSE IF $bucket = 'quarter' THEN time::format($t, '%Y') + '-Q' + <string> ((time::month($t) + 2) / 3) ELSE IF $bucket = 'year' THEN time::format($t, '%Y') ELSE time::format($t, '%Y-%m') END;
+           ELSE IF $bucket = 'quarter' THEN time::format($t, '%Y') + '-Q' + <string> <int> math::ceil(time::month($t) / 3.0) ELSE IF $bucket = 'year' THEN time::format($t, '%Y') ELSE time::format($t, '%Y-%m') END;
 } COMMENT 'Eastern timestamp -> bucket label: day YYYY-MM-DD, week ISO YYYY-Www, month YYYY-MM, quarter YYYY-Qn, year YYYY';
 
 DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object) {
@@ -40,9 +40,13 @@ DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object
                  arrive_h: $d.hour_local + time::minute($d.start_local) / 60.0,
                  leave_h: time::hour($d.end_local) + time::minute($d.end_local) / 60.0,
                  overnight: $d.overnight, overnight_home: $d.overnight_home = true, home_unknown: $d.home_unknown = true, late: $d.late_night = true, night_event: $d.night_event = true,
-                 late_start: $d.late_start = true, at_home: $d.at_home = true,
+                 late_start: $d.late_start = true, at_home: $d.at_home,
                  loc_key: $d.loc_key, address: $d.address, place_name: $d.place_name, google_place_name: $d.google_place_name,
-                 google_place_url: $d.google_place_url, map_link: $d.map_link, home_address: $d.home.address,
+                 google_place_url: $d.google_place_url, google_address: $d.google_address,
+                 google_place_id: $v.place_id, visit_probability: $v.visit_probability, place_probability: $v.place_probability,
+                 radar: $d.radar, radar_exact: $d.radar_exact, radar_match: $d.radar_match,
+                 radar_request_m: $d.radar_request_m, radar_answer_m: $d.radar_answer_m,
+                 map_link: $d.map_link, home_address: $d.home.address,
                  home_distance_mi: $d.home_distance_mi, lat: $v.location.coordinates[1], lng: $v.location.coordinates[0],
                  location: $v.location, bucket: fn::geo_bucket($d.start_local, $bucket) };
     });
@@ -53,7 +57,7 @@ DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object
         AND ($scope.weekdays = NONE OR array::len($scope.weekdays) = 0 OR $r.weekday IN $scope.weekdays)
         AND ($scope.types = NONE OR array::len($scope.types) = 0 OR $r.type IN $scope.types)
         AND ($near_pt = NONE OR geo::distance($r.location, $near_pt) <= $near_m)
-        AND ($scope.home = NONE OR $scope.home = 'any' OR ($scope.home = 'only' AND $r.at_home) OR ($scope.home = 'exclude' AND !$r.at_home))
+        AND ($scope.home = NONE OR $scope.home = 'any' OR ($scope.home = 'only' AND $r.at_home = true) OR ($scope.home = 'exclude' AND $r.at_home = false AND !$r.home_unknown) OR ($scope.home = 'unknown' AND $r.home_unknown))
         AND ($scope.min_s = NONE OR $r.duration_s >= $scope.min_s)
         AND ($scope.max_s = NONE OR $r.duration_s <= $scope.max_s)
         AND ($scope.overnight_only != true OR $r.overnight)
@@ -81,6 +85,12 @@ DEFINE FUNCTION OVERWRITE fn::geo_query($src: record<geo_source>, $scope: object
     RETURN {
         scope: $scope, from_et: fn::geo_et($from), to_et: fn::geo_et($to), bucket: $bucket,
         total_visits: $n, total_in_window: array::len($all),
+        home_counts: {
+            home: array::len(array::filter($rows, |$r| $r.at_home = true)),
+            away: array::len(array::filter($rows, |$r| $r.at_home = false AND !$r.home_unknown)),
+            unknown: array::len(array::filter($rows, |$r| $r.home_unknown))
+        },
+        location_stats: IF $scope.include_locations = true THEN fn::geo_location_rows($src, $rows.id) ELSE NONE END,
         total_time_hm: fn::geo_hm(math::sum($rows.duration_s) ?? 0),
         overnights: array::len(array::filter($rows, |$r| $r.overnight)),
         late_nights: array::len(array::filter($rows, |$r| $r.late)),
