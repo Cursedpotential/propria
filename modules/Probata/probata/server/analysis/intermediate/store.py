@@ -31,6 +31,9 @@ class IntermediateStore:
         flag. Effects: reads only, without schema preparation or latest-version
         substitution. Historical revisions remain separately identifiable.
         """
+        schema = self.ws._query("INFO FOR DB;")
+        if "intermediate_publication" not in schema.get("tables", {}):
+            return {"items": [], "truncated": False, "state": "not_initialized"}
         rows = self.ws._query(
             "SELECT publication_id FROM intermediate_publication "
             "WHERE matter_ref = $matter AND container_ref = $container ORDER BY publication_id LIMIT 101;",
@@ -180,6 +183,8 @@ class IntermediateStore:
         captured inputs and snapshot with verified digests. Effects: read only;
         missing, cross-scope or changed data raises rather than falling back.
         """
+        if "intermediate_publication" not in self.ws._query("INFO FOR DB;").get("tables", {}):
+            raise LookupError("No intermediate publication has been saved in this workspace")
         row = self.ws._read("intermediate_publication", publication_id)
         if not row or (row.get("matter_ref"), row.get("container_ref")) != (matter_ref, container_ref):
             raise LookupError("Intermediate publication not found in the authorized container")

@@ -6,7 +6,7 @@ import { CollapsibleText } from "@/components/sbv/collapsible-text";
 import { MessageBubbleContent } from "@/components/sbv/message-bubble";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { matchesContextConversation } from "@/lib/context-conversation";
+import { matchesContextConversation, orderedContextConversation } from "@/lib/context-conversation";
 import { queryClient } from "@/lib/query-client";
 import { ContextSourceMetadata, contextSourceTitle, useContextSource } from "./context-source-metadata";
 import { contextOriginalUrl, contextRecordOriginalUrl, readContextGeneration, readContextRecordOriginal, readContextRecords, type ContextRecord, type ContextSelection, type NativeFields } from "@/lib/context-reader-client";
@@ -17,11 +17,11 @@ import { contextOriginalUrl, contextRecordOriginalUrl, readContextGeneration, re
  * Effects: bounded authorized reads only; no parse-on-read, imported preview handles,
  * identity lookup, evidence promotion, external media fetch or invented source identity.
  */
-type ReaderProps = { selection: ContextSelection; conversationId?: string; selectedOrdinal?: number; onSelectRecord?: (ordinal: number) => void };
+type ReaderProps = { selection: ContextSelection; conversationId?: string; startOrdinal?: number; selectedOrdinal?: number; onSelectRecord?: (ordinal: number) => void };
 
 export function ContextMessageReader(props: ReaderProps) {
   const { selection } = props;
-  const key = JSON.stringify([selection.unit_id, selection.occurrence_id, selection.version_id, selection.generation_id ?? null, props.conversationId ?? null]);
+  const key = JSON.stringify([selection.unit_id, selection.occurrence_id, selection.version_id, selection.generation_id ?? null, props.conversationId ?? null, props.startOrdinal ?? null]);
   return <QueryClientProvider client={queryClient}><SelectedContextReader key={key} {...props} /></QueryClientProvider>;
 }
 
@@ -31,7 +31,7 @@ const categories = [
   { value: "tools", label: "Tool activity" },
 ] as const;
 
-function SelectedContextReader({ selection, conversationId, selectedOrdinal, onSelectRecord }: ReaderProps) {
+function SelectedContextReader({ selection, conversationId, startOrdinal, selectedOrdinal, onSelectRecord }: ReaderProps) {
   const identity = [selection.unit_id, selection.occurrence_id, selection.version_id, selection.generation_id ?? null];
   const source = useContextSource(selection);
   const humanMessages = source.data?.source?.source_kind === "human_messaging";
@@ -42,8 +42,8 @@ function SelectedContextReader({ selection, conversationId, selectedOrdinal, onS
     enabled: !!selection.generation_id, retry: false, gcTime: 0,
   });
   const records = useInfiniteQuery({
-    queryKey: ["context-reader", ...identity, "records"],
-    initialPageParam: -1,
+    queryKey: ["context-reader", ...identity, "records", conversationId ?? null, startOrdinal ?? null],
+    initialPageParam: startOrdinal !== undefined ? Math.max(-1, startOrdinal - 1) : -1,
     queryFn: ({ pageParam, signal }) => readContextRecords(selection, pageParam, 200, signal),
     getNextPageParam: page => page.next_after_ordinal ?? undefined,
     enabled: !!selection.generation_id && mode !== "original", retry: false, gcTime: 0,
@@ -60,7 +60,7 @@ function SelectedContextReader({ selection, conversationId, selectedOrdinal, onS
     onSelectRecord?.(next);
   }
   const [showMetadata, setShowMetadata] = useState(false);
-  const loaded = (records.data?.pages.flatMap(page => page.items) ?? []).filter(record => matchesContextConversation(record, conversationId));
+  const loaded = orderedContextConversation(records.data?.pages.flatMap(page => page.items) ?? [], conversationId);
   const branches = [...new Set(loaded.flatMap(record => record.branch_id ? [record.branch_id] : []))];
   const term = search.trim().toLocaleLowerCase();
   const visible = loaded.filter(record =>
@@ -71,7 +71,7 @@ function SelectedContextReader({ selection, conversationId, selectedOrdinal, onS
   const loadedSelection = visible.find(record => record.ordinal === ordinal);
   const pinnedSelection = loaded.find(record => record.ordinal === ordinal);
   const selectedRecord = useQuery({
-    queryKey: ["context-reader", ...identity, "selected-record", ordinal],
+    queryKey: ["context-reader", ...identity, "selected-record", ordinal, conversationId ?? null],
     queryFn: async ({ signal }) => {
       const page = await readContextRecords(selection, ordinal! - 1, 1, signal);
       const record = page.items[0];

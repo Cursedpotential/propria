@@ -2,7 +2,7 @@
 import type { ContextSelection } from "./context-reader-client";
 
 export interface RetainedConversation {
-  conversation_id: string; title: string | null; first_ordinal: number; first_message_ordinal: number | null;
+  conversation_id: string; title: string | null; first_ordinal: number; last_ordinal: number; first_message_ordinal: number | null;
   message_count: number; text_count: number; roles: Record<string, number>; selection: ContextSelection;
 }
 export interface RetainedGeneration {
@@ -36,7 +36,7 @@ export async function readContainerContext(containerId: string, signal?: AbortSi
 }
 
 /** Navigate to the existing canonical reader with exact source, generation and message pins. */
-export function retainedReaderHref(params: URLSearchParams, selection: ContextSelection, ordinal?: number | null, conversationId?: string): string {
+export function retainedReaderHref(params: URLSearchParams, selection: ContextSelection, ordinal?: number | null, conversationId?: string, startOrdinal?: number): string {
   const next = new URLSearchParams(params);
   for (const key of [...next.keys()]) if (key.startsWith("native_")) next.delete(key);
   for (const key of ["unit", "package", "preview_handle", "resource", "source_selection", "source_mode", "catalog", "studio_view", "studio_container", "studio_root", "studio_path"]) next.delete(key);
@@ -44,6 +44,7 @@ export function retainedReaderHref(params: URLSearchParams, selection: ContextSe
   next.set("version", selection.version_id); next.set("generation", selection.generation_id || "");
   if (ordinal !== undefined && ordinal !== null) next.set("record", String(ordinal)); else next.delete("record");
   if (conversationId) next.set("conversation", conversationId); else next.delete("conversation");
+  if (startOrdinal !== undefined) next.set("context_start", String(startOrdinal)); else next.delete("context_start");
   return `/workspace?${next}`;
 }
 

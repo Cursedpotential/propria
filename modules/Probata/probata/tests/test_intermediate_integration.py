@@ -144,6 +144,36 @@ def test_generation_card_counts_native_roles_without_treating_envelopes_as_messa
     assert value["native_message_times"]["basis"] == "message_posting_time"
 
 
+def test_generation_card_resolves_native_envelope_title_by_export_position():
+    summary = GenerationSummary({"unit_id": "package", "generation_id": "generation"})
+    summary.add(
+        {
+            "ordinal": 0,
+            "kind": "duckdb.object",
+            "native": {"fields": {}},
+            "locator": {
+                "native_metadata": {
+                    "conversation_index": 0,
+                    "source_row": {"title": "Native envelope title", "id": "native-chat"},
+                }
+            },
+        }
+    )
+    summary.add(
+        {
+            "ordinal": 1,
+            "kind": "duckdb.message",
+            "role": "user",
+            "content": "Body",
+            "native": {"fields": {"conversation_id": "native-chat"}},
+            "locator": {"native_metadata": {"conversation_index": 0, "mapping_key": "node"}},
+        }
+    )
+    conversation = summary.payload()["conversations"][0]
+    assert conversation["title"] == "Native envelope title"
+    assert conversation["first_ordinal"] == 0 and conversation["first_message_ordinal"] == 1
+
+
 def test_publication_cards_link_each_exact_draft_and_do_not_count_source_accounts_as_assertions():
     read = loaded_fixture()
     prepared = prepare_resolved_context(

@@ -293,7 +293,10 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
       <SummaryState title="Different source type">The selected source is {source.source.source_kind.replaceAll("_", " ")}. Its original type is preserved.</SummaryState>
       <button type="button" className="pw-button" onClick={() => onOpen(source.source.source_kind === "ai_conversation" ? "context" : source.source.source_kind === "human_messaging" ? "viewer" : "document")}>Open selected source reader</button>
     </div>;
-    if (selection) return <ContextMessageReader selection={selection} conversationId={section === "context" ? props.params.get("conversation") || undefined : undefined} selectedOrdinal={selectedOrdinal} onSelectRecord={onSelectRecord} />;
+    if (selection) {
+      const rawStart = props.params.get("context_start"), start = rawStart === null ? undefined : Number(rawStart);
+      return <ContextMessageReader selection={selection} conversationId={section === "context" ? props.params.get("conversation") || undefined : undefined} startOrdinal={start !== undefined && Number.isSafeInteger(start) && start >= 0 ? start : undefined} selectedOrdinal={selectedOrdinal} onSelectRecord={onSelectRecord} />;
+    }
     if (section === "viewer" && raw) return <div className="pw-module-content"><SourceMessagePreview selection={raw} /></div>;
     if (section === "viewer") return <UnitIntakeWorkspace embedded initialView="reader" />;
     return <div className="pw-module-state"><SummaryState title="Select a source">{section === "context"

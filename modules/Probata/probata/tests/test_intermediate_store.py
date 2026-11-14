@@ -38,6 +38,23 @@ class EmbeddedWorkspace:
         return self._query("SELECT * FROM ONLY $record;", {"record": self._rid(table, key)})
 
 
+def test_real_empty_store_read_does_not_create_tables(tmp_path):
+    ws = EmbeddedWorkspace(tmp_path / "empty-intermediate-fixture")
+    try:
+        before = ws._query("INFO FOR DB;")
+        result = IntermediateStore(ws).list_publications(
+            matter_ref="fixture-matter", container_ref="fixture-container", package_ids={"fixture-package"}
+        )
+        assert result == {"items": [], "truncated": False, "state": "not_initialized"}
+        with pytest.raises(LookupError, match="No intermediate publication"):
+            IntermediateStore(ws).read(
+                "unknown-publication", matter_ref="fixture-matter", container_ref="fixture-container"
+            )
+        assert ws._query("INFO FOR DB;") == before
+    finally:
+        ws.client.close()
+
+
 def test_real_store_publication_retry_reopen_review_cas_and_corruption_detection(tmp_path):
     prepared = prepare_resolved_context(
         loaded_fixture(),

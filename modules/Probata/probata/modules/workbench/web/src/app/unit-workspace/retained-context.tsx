@@ -59,7 +59,7 @@ export function RetainedContainerContext({ containerId, section, params, expande
     {tab === "conversations" ? <>
       <div className="pw-source-title"><h3>{conversations.length ? `${conversations.length} AI conversations` : "No retained AI conversations"}</h3><Pill>CONTEXT</Pill></div>
       <ul className="pw-container-list" aria-label="Retained AI conversations">{conversations.slice(0, expanded ? 5000 : 3).map(conversation => <li key={`${conversation.selection.generation_id}:${conversation.conversation_id}`}>
-        <AppLink href={retainedReaderHref(params, conversation.selection, conversation.first_message_ordinal ?? conversation.first_ordinal, conversation.conversation_id)}><MessagesSquare size={16} aria-hidden="true" /><span className="pw-container-name">{conversation.title || conversation.conversation_id}</span><span className="pw-container-meta">{conversation.message_count} messages</span></AppLink>
+        <AppLink href={retainedReaderHref(params, conversation.selection, undefined, conversation.conversation_id, conversation.first_ordinal)}><MessagesSquare size={16} aria-hidden="true" /><span className="pw-container-name">{conversation.title || conversation.conversation_id}</span><span className="pw-container-meta">{conversation.message_count} messages</span></AppLink>
         {expanded && <button type="button" className="pw-button" disabled={recover.isPending || conversation.text_count === 0} onClick={() => recover.mutate(conversation)}>{recover.isPending && recover.variables === conversation ? "Recovering…" : "Recover created works"}</button>}
       </li>)}</ul>
       {!conversations.length && <p className="pw-summary-description">Adopt and process an AI export in Sources to retain its conversation contents.</p>}
@@ -69,7 +69,7 @@ export function RetainedContainerContext({ containerId, section, params, expande
         <div className="pw-passage-head"><strong>{work.title}</strong><span>{work.source.source_role}</span></div>
         <p className={expanded ? undefined : "pw-clamp-2"}>{work.preview}</p>
         <a href={retainedWorkTextUrl(containerId, work.publication, work)} target="_blank" rel="noopener noreferrer">Open complete work</a>{" · "}
-        <AppLink href={retainedReaderHref(params, work.source.selection, work.source.ordinal, work.source.conversation_id)}>Open exact source message</AppLink>
+        <AppLink href={retainedReaderHref(params, work.source.selection, work.source.ordinal, work.source.conversation_id, conversations.find(conversation => conversation.conversation_id === work.source.conversation_id)?.first_ordinal)}>Open exact source message</AppLink>
       </article>)}
       {!publications.length && <p className="pw-summary-description">Open this card and recover created works from a retained conversation.</p>}
       {publications.length > 0 && !works.length && <p className="pw-summary-description">No created-work span was found in the published windows by the current detector.</p>}

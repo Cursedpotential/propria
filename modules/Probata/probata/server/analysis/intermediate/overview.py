@@ -69,6 +69,7 @@ class GenerationSummary:
     def __init__(self, selection: dict[str, str]):
         self.selection = selection
         self.conversations: dict[str, dict[str, Any]] = {}
+        self.envelopes: dict[int, dict[str, Any]] = {}
         self.roles: Counter[str] = Counter()
         self.record_count = 0
         self.message_count = 0
@@ -80,6 +81,11 @@ class GenerationSummary:
         self.record_count += 1
         fields = row.get("native", {}).get("fields", {})
         metadata = row.get("locator", {}).get("native_metadata", {})
+        native = metadata.get("source_row", {})
+        index = metadata.get("conversation_index")
+        if type(index) is int and not metadata.get("mapping_key") and isinstance(native, dict) and "title" in native:
+            self.envelopes[index] = {"title": native["title"], "first_ordinal": row["ordinal"]}
+        envelope = self.envelopes.get(index, {})
         conversation_id = fields.get("conversation_id") or metadata.get("conversation_id")
         if not isinstance(conversation_id, str) or not conversation_id:
             return
@@ -87,8 +93,9 @@ class GenerationSummary:
             conversation_id,
             {
                 "conversation_id": conversation_id,
-                "title": None,
-                "first_ordinal": row["ordinal"],
+                "title": envelope.get("title"),
+                "first_ordinal": envelope.get("first_ordinal", row["ordinal"]),
+                "last_ordinal": row["ordinal"],
                 "first_message_ordinal": None,
                 "message_count": 0,
                 "text_count": 0,
@@ -96,6 +103,7 @@ class GenerationSummary:
                 "selection": self.selection,
             },
         )
+        conversation["last_ordinal"] = row["ordinal"]
         title = fields.get("conversation_title") or fields.get("title")
         if isinstance(title, str) and title.strip():
             conversation["title"] = title
