@@ -39,7 +39,9 @@ export function RetainedContainerContext({ containerId, section, params, expande
     ["Membership", `Current Studio revision ${data.membership_revision}`], ["Originals", "Retained in B2"],
     ["Context verification", generations.length ? `${generations.length} generation count/digest verified` : "No retained generation"],
     ["Created works", `${works.length} saved exact-source revisions`],
-  ]} />{generations.slice(0, expanded ? 20 : 2).map(g => <p key={g.selection.generation_id} className="pw-summary-description"><AppLink href={retainedReaderHref(params, g.selection)}>Open source and original</AppLink></p>)}</div>;
+  ]} />{generations.slice(0, expanded ? 20 : 2).map(g => <p key={g.selection.generation_id} className="pw-summary-description"><AppLink href={retainedReaderHref(params, g.selection)}>Open source and original</AppLink></p>)}
+    <AppLink className="pw-button" href={`/workspace?${new URLSearchParams({ container: containerId, view: "context" })}`}>Open conversations and created works</AppLink>
+  </div>;
   if (section === "workflow") return <div className="pw-summary"><WorkflowSteps steps={[
     { title: "Packages adopted", detail: `${data.packages.length} in current membership`, state: data.packages.length ? "complete" : "pending" },
     { title: "Parsed & extracted", detail: generations.length ? `${generations.length} verified retained generations` : "No extraction receipt", state: generations.length ? "complete" : "pending" },

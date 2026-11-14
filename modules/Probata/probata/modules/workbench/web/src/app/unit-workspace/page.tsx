@@ -73,7 +73,8 @@ const documentSection: WorkspaceCard = { id: "document", title: "Document Reader
 const contextSection: WorkspaceCard = { id: "context", title: "Context Reader", icon: MessagesSquare, detail: "Read AI conversations, created works and reference documents with their origins intact." };
 const allSections = [...sections, documentSection, contextSection];
 /* The rail keeps the reference's one-line labels; card titles keep the owner-approved full names. */
-const navLabels: Partial<Record<WorkspaceSection, string>> = { chunks: "Knowledge", graph: "Graph", claims: "Claims", workflow: "Activity", media: "Media" };
+const navLabels: Partial<Record<WorkspaceSection, string>> = { context: "Context", chunks: "Knowledge", graph: "Graph", claims: "Claims", workflow: "Activity", media: "Media" };
+const navigationSections = [...sections.slice(0, 4), contextSection, ...sections.slice(4)];
 
 /** Render one QueryClient-backed source session; a record change does not remount the selected source's editors. */
 export default function UnitWorkspacePage() {
@@ -196,7 +197,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     </header>
     <aside id="pw-workspace-navigation" className="pw-sidebar" data-open={String(navigationOpen)} aria-label="Workspace navigation">
       <button type="button" className={!expanded ? "pw-nav-active" : ""} aria-current={!expanded ? "page" : undefined} onClick={backToCards}><Home size={20} /><span>Workspace</span></button>
-      {sections.filter(section => !["metadata", "provenance"].includes(section.id)).map(section => {
+      {navigationSections.filter(section => !["metadata", "provenance"].includes(section.id)).map(section => {
         const Icon = section.icon;
         return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.compact ?? section.title}</span></button>;
       })}
