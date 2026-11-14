@@ -30,6 +30,8 @@ interface:
 
 endpoints:
   agents:
+    recursionLimit: 75
+    maxRecursionLimit: 75
     disableBuilder: false
     capabilities: ["tools", "deferred_tools", "actions", "context", "artifacts", "subagents"]
   custom:
