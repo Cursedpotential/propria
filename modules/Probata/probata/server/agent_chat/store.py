@@ -82,7 +82,11 @@ def chat_settings(env: Mapping[str, str] | None = None) -> ChatSettings:
     env = os.environ if env is None else env
     url = (env.get("AGENT_CHAT_DB_URL") or env.get("SEARCH_SURREAL_URL") or "").strip()
     username = _secret(env, "AGENT_CHAT_DB_USERNAME") or _secret(env, "SEARCH_SURREAL_USER", "propria_admin")
-    password = _secret(env, "AGENT_CHAT_DB_PASSWORD") or _secret(env, "SEARCH_SURREAL_PASSWORD")
+    password = (
+        _secret(env, "AGENT_CHAT_DB_PASSWORD")
+        or _secret(env, "SEARCH_SURREAL_PASSWORD")
+        or _secret(env, "SEARCH_SURREAL_PASS")
+    )
     # Production's existing propria_admin search login was live-verified as a
     # root-level login; a namespace sign-in with it is rejected by SurrealDB.
     auth = (env.get("AGENT_CHAT_DB_AUTH_LEVEL") or env.get("SEARCH_SURREAL_AUTH_LEVEL") or "root").strip()

@@ -204,6 +204,23 @@ def test_store_reuses_verified_existing_root_connection_but_never_index_database
     assert (settings.namespace, settings.database, settings.auth_level) == ("propria", "platform", "root")
 
 
+def test_store_reuses_deployed_search_pass_file_without_copying_credentials(tmp_path):
+    """Use the real deployment's PASS_FILE spelling while keeping chat out of the index database."""
+    password_file = tmp_path / "search-surreal-pass"
+    password_file.write_text("fixture-password\n", encoding="utf-8")
+    settings = chat_settings(
+        {
+            "SEARCH_SURREAL_URL": "http://surreal-case:8000",
+            "SEARCH_SURREAL_USER": "propria_admin",
+            "SEARCH_SURREAL_PASS_FILE": str(password_file),
+            "SEARCH_SURREAL_NS": "propria",
+            "SEARCH_SURREAL_DB": "index",
+        }
+    )
+    assert settings.password == "fixture-password"
+    assert (settings.username, settings.namespace, settings.database) == ("propria_admin", "propria", "platform")
+
+
 def test_store_refuses_wrong_database_and_studio_only_configuration():
     with pytest.raises(ChatStoreError, match="existing propria.platform"):
         chat_settings({"AGENT_CHAT_DB_DATABASE": "workspace"})
