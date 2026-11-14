@@ -88,6 +88,11 @@ async function buildLiteLLMRuntimeConfig({ sourceConfig, key, signal, fetchImpl 
       'nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b': 262144,
       'nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b': 262144,
       'nvidia_nim/openai/gpt-oss-20b': 131072,
+      // Stable aliases remain usable even if /model/info temporarily fails.
+      'nemotron-fast': 262144,
+      'default': 262144,
+      'brain-extract': 262144,
+      'oss-coder': 131072,
     };
     const tokenConfigs = new Map();
     for (const id of ids) {
@@ -96,9 +101,12 @@ async function buildLiteLLMRuntimeConfig({ sourceConfig, key, signal, fetchImpl 
       const reg = keys.map((k) => registry?.[k]).find((v) =>
         v && typeof v === 'object' && (count(v.max_tokens) || count(v.max_input_tokens)));
       const route = keys.map((k) => openRouter.get(k)).find((v) => count(v?.context_length));
-      let context = count(live.max_tokens) || count(live.max_input_tokens);
+      // Prefer the smaller advertised bound when total and input limits differ.
+      const liveLimits = [count(live.max_tokens), count(live.max_input_tokens)].filter(Boolean);
+      const registryLimits = [count(reg?.max_tokens), count(reg?.max_input_tokens)].filter(Boolean);
+      let context = liveLimits.length ? Math.min(...liveLimits) : null;
       let source = 'live';
-      if (!context && reg) { context = count(reg.max_tokens) || count(reg.max_input_tokens); source = 'registry'; }
+      if (!context && registryLimits.length) { context = Math.min(...registryLimits); source = 'registry'; }
       if (!context && route) { context = count(route.context_length); source = 'openrouter'; }
       if (!context) {
         const known = keys.map((k) => documented[k]).find((n) => count(n));
