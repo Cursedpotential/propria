@@ -141,3 +141,62 @@ the owning Codex visualization directory for review.
 The task check logs, manifest and isolated source remain in its parent directory.
 Engram topic: `conv_zEjtwPgVpZ4byL9BDld9h`. Engram publication, this source receipt,
 Docstore revision capture and source indexing are separate states.
+
+## Owner follow-up: top-middle, prompt word cloud and expanded model label
+
+The owner's November 14 correction superseded the provisional suggested-question
+proposal: use short phrases in a word-cloud arrangement, without individual
+button boxes. The overview now puts Sources / Agent Chat / Provenance on the
+first row and Messages / Metadata / Knowledge Processing on the second row.
+The navigation rail keeps its existing order. The card-order hunk is included in
+`fef38f8c238483e2dd336320d824259ccf8dd96d`; the owning intermediate-context lane
+retained it, and this chat did not stage their other page changes.
+
+Commit `66762943724fbfa4f42036a208f2e7a6e897b799` contains only the two owned
+Agent Chat component files. The empty-state phrases are Workspace overview,
+Available containers, A starting point and Next steps, with source-specific
+phrases when an actual source is selected. They use transparent backgrounds,
+zero borders and varied 12–15px type. The caption states that an idea adds to
+the message. A click inserts and focuses an unsent draft; the cloud hides while
+that draft exists. Expanded mode has a visible Model label beside its real picker.
+
+Exact copied-source checks ran on `ovh-files`, in existing devbox
+`devbox-pd3xc78ahqkfswq12bpfqgy1-20261112T152913` / hostname `6a54ca90b877`,
+under `/home/kasm-user/workbench-audit/agent-chat-20261113/source`.
+After refreshing to the intermediate lane's committed `fef38f8c` web changes,
+the checked files matched the source manifest. Focused ESLint, TypeScript/Vite
+and Storybook passed. Global lint retained two baseline Studio errors and 48
+warnings; smoke retained one baseline token projection failure, with 298 total,
+289 passing and eight skipped. No new failure was introduced by this increment.
+
+Coolify deployment `amugyz5bqnaz73vknwc41tvf` finished commit `667629437` at
+12:39:17 UTC. The intermediate owner then deployed descendant
+`25fada800e74ac75f7da8019f75b7e309988bad5` through
+`oyxxhpxg8vhuop1spnvgxt7t`, finished at 12:44:26 UTC. Final application readback
+was `running:healthy`, main branch; the actual served descendant retained these
+Chat changes. The live browser journey passed on session
+`9123a2814188437aba10670da2a0152f`:
+
+- Top-middle card order and stable navigation rail matched the requested layout.
+- All four phrases had zero borders, transparent backgrounds and no question marks.
+  The compact composer remained inside the card, bottom 457px vs card bottom 468px.
+- Available containers filled and focused the input, preserved the URL, hid the
+  cloud and left streaming false and the saved message list empty. It did not
+  navigate or submit a model request.
+- Expansion retained that draft. The real Model picker changed default to
+  nemotron-fast, saved it and retained it after reload. Active-turn locking was
+  separately verified in the earlier real-stream journey above.
+
+The first live harness attempt sampled the old empty state before New chat's
+asynchronous creation completed. Adding a wait for a new durable session ID
+resolved that harness race; no application change was required.
+
+Final artifacts are `browser/followup-live.json`,
+`followup-word-cloud-live.png`, `followup-top-middle-live.png` and
+`followup-expanded-model-live.png` in the same task proof directory. The actual
+PNG files were transferred and visually inspected. Task Chrome PID144836 and
+preview PID145019 were matched to their exact profile/source/port and stopped;
+both were read back as stopped. The persistent SSH session remains open and idle.
+All runtime checks were inside the existing VPS devbox. Owner visual acceptance
+remains pending. Overleaf/Surreal compatibility work is a separate unfinished
+increment and is not established by this UI receipt.
