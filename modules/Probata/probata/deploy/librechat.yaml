@@ -78,6 +78,8 @@ services:
       PORT: "3080"
       MONGO_URI: mongodb://librechat-mongo:27017/LibreChat
       CONFIG_PATH: /app/librechat.yaml
+      DOMAIN_CLIENT: https://librechat.tilapia-skilift.ts.net
+      DOMAIN_SERVER: https://librechat.tilapia-skilift.ts.net
       # --- session/crypto secrets (random, stored in Coolify env only) ---
       JWT_SECRET: ${JWT_SECRET:?set a random JWT secret}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set a random JWT refresh secret}

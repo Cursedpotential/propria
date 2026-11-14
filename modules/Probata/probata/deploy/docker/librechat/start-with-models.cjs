@@ -15,7 +15,7 @@ const { spawn } = require('node:child_process');
 const yaml = require('js-yaml');
 const { buildRuntimeConfig } = require('./runtime-model-catalog.cjs');
 
-/** Build explicit OpenRouter Free and Paid lists from the live LiteLLM model catalog.
+/** Build provider-specific chat menus from the live LiteLLM model catalog.
  * Keep model IDs stable and never select a paid route implicitly.
  * Discovery failure must not prevent LibreChat from starting.
  */
@@ -44,8 +44,17 @@ async function buildLiteLLMRuntimeConfig({ sourceConfig, key, signal, fetchImpl 
     const models = body?.data;
     if (!Array.isArray(models) || models.length > 1800) throw new Error('catalog-invalid');
     const ids = models.map((m) => m?.id).filter((id) => typeof id === 'string' && id.length < 200);
-    for (const [tier, caption] of [['free', 'OpenRouter Free'], ['paid', 'OpenRouter Paid']]) {
-      const names = ids.filter((id) => new RegExp('^(chat|coding|reasoning|vision)/openrouter-' + tier + '/').test(id)).sort();
+    const providers = [
+      ['nvidia', 'NVIDIA NIM'],
+      ['openrouter-free', 'OpenRouter Free'],
+      ['openrouter-paid', 'OpenRouter Paid'],
+      ['mistral', 'Mistral'],
+      ['gemini-1', 'Gemini account 1'],
+      ['gemini-2', 'Gemini account 2'],
+      ['ollama-cloud', 'Ollama Cloud'],
+    ];
+    for (const [provider, caption] of providers) {
+      const names = [...new Set(ids.filter((id) => new RegExp('^(chat|coding|reasoning|vision)/' + provider + '/').test(id)))].sort();
       if (!names.length) continue;
       endpoints.push({
         name: caption + ' (LiteLLM)',
@@ -53,7 +62,7 @@ async function buildLiteLLMRuntimeConfig({ sourceConfig, key, signal, fetchImpl 
         baseURL: primary.baseURL,
         models: { default: names, fetch: false },
         titleConvo: true, titleModel: 'current_model',
-        modelDisplayLabel: tier === 'paid' ? 'OpenRouter Paid (explicit selection)' : 'OpenRouter Free',
+        modelDisplayLabel: provider === 'openrouter-paid' ? 'OpenRouter Paid (explicit selection)' : caption,
       });
       fallback.diagnostics.push(caption + ': ' + names.length + ' selectable chat/coding/vision models');
     }

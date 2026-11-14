@@ -14,7 +14,24 @@
 version: 1.3.13
 cache: true
 
+interface:
+  modelSelect: true
+  parameters: true
+  agents:
+    use: true
+    create: true
+    share: false
+    public: false
+  mcpServers:
+    use: true
+    create: true
+    share: false
+    public: false
+
 endpoints:
+  agents:
+    disableBuilder: false
+    capabilities: ["tools", "deferred_tools", "actions", "context", "artifacts", "subagents"]
   custom:
     - name: "Platform (LiteLLM)"
       apiKey: "${LITELLM_MASTER_KEY}"
@@ -45,13 +62,70 @@ mcpSettings:
 # headers at startup, ContextForge answers 401 with a Bearer challenge, and LibreChat marks the
 # server OAuth-only and lists 0 tools (seen on the first boot, 2026-09-27 04:27 UTC).
 mcpServers:
-  agent-memory:
+  agent-workers:
     type: streamable-http
-    url: "https://contextforge.tilapia-skilift.ts.net/servers/a14b17330a3d432e8eb1a87369b8af8c/mcp"
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/f990cae48500447d8e7339782ced64a2/mcp"
     headers:
       Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
     requiresOAuth: false
     timeout: 120000
+    serverInstructions: true
+  remote-mcp:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/306e0207273548d2b6ebd524732caa19/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  remote-codex:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/184bba45ab93427696fea7f62d578ade/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  search:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/5ed4b88921104386876ffbb3ba8fc326/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  propria-docstore:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/87cc9de6ea614d6b9bb816061be4c172/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  memsearch:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/3b578fe024194f4ca1ef93c8ad362d95/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  surrealdb:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/b67cbe99052a46209acad26308a871e9/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  context7:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/afab426b3755478080a349052f99254a/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
   dev-docs:
     type: streamable-http
     url: "https://contextforge.tilapia-skilift.ts.net/servers/e6bf594590134686a2f10990c244f97b/mcp"
@@ -59,10 +133,84 @@ mcpServers:
       Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
     requiresOAuth: false
     timeout: 120000
-  propria-docstore:
+    serverInstructions: true
+  coolify-write:
     type: streamable-http
-    url: "https://contextforge.tilapia-skilift.ts.net/servers/aca1b85df0ef49acaf152617f043bc96/mcp"
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/e0bc95b5e93148e785154c350fc72830/mcp"
     headers:
       Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
     requiresOAuth: false
     timeout: 120000
+    serverInstructions: true
+  family-court-console:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/0b85f64905be468ba477d75cb2a80323/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  advocatio:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/48d341d4e7b441618ec79c96e6671dc1/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  cloudflare-docs:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/cdb7aa4198bc4fc394ee8b11037559d6/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  n8n-docs:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/4cd2eda15e634147a07f9c9848d97e6e/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  n8n:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/c961807d29e24cd790987ff05d940e7c/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  glide-data-grid:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/4c217785d57f48da9b12014eec7d91e7/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  hugging-face:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/22a05294f54140ab89167f8020e1db42/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  context-awesome:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/d3874e7f6e1f490a91d98cd4ee769969/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
+  tools:
+    type: streamable-http
+    url: "https://contextforge.tilapia-skilift.ts.net/servers/85016c5244f6440eb665e2e9c9338eb1/mcp"
+    headers:
+      Authorization: "Bearer ${CONTEXTFORGE_MCP_TOKEN}"
+    requiresOAuth: false
+    timeout: 120000
+    serverInstructions: true
