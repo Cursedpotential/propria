@@ -348,6 +348,7 @@ function GeoModuleContent() {
           onRow={tab === "places" || tab === "locations" ? setSelectedLocation : undefined}
           onOpen={group === "tables" ? openRow : (spec.rowAction === "instances" || tab === "locations") ? instancesRow : spec.rowAction === "legs" ? legsRow : spec.rowAction === "follow" ? followRow : undefined} /></div>
         {(tab === "places" || tab === "locations") && <Suspense fallback={fallback}><GeoLocationExplorer sha={sha} selected={selectedLocation} onOpenVisits={instancesRow}
+          visitScope={toApiScope(tab === "locations" && view.locationAll ? defaultScope(s.first_et, s.last_et) : scopeA)}
           scopeLabel={tab === "locations" && view.locationAll ? "Whole record" : scopeA.start + " – " + scopeA.end} /></Suspense>}
         {group === "tables" && openDay ? <div className="pw-geo-record-detail">
           <div className="pw-geo-row pw-geo-toolbar"><h3>{openDay} · full day context</h3><span className="pw-geo-grow" /><button type="button" className="pw-geo-btn" onClick={goBack}>Back to visits</button></div>
