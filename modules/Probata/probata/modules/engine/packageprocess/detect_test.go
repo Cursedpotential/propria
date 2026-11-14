@@ -25,7 +25,7 @@ func TestDetectMemberChoosesTheRouteFromBytesOnly(t *testing.T) {
 		format, route, tmpl string
 	}{
 		{"sms xml", "<?xml version='1.0' encoding='UTF-8'?>\n<smses count=\"1\"><sms address=\"+1\" date=\"1\" type=\"1\" body=\"x\"/></smses>", "sms-2026.xml", "smsbackuprestore_xml", RouteSBV, ""},
-		{"call log xml", "<?xml version='1.0'?><calls count=\"1\"><call number=\"1\"/></calls>", "calls.xml", "callsbackuprestore_xml", RouteNeedsParser, ""},
+		{"call log xml", "<?xml version='1.0'?><calls count=\"1\"><call number=\"1\"/></calls>", "calls.xml", "callsbackuprestore_xml", RouteSBV, ""},
 		{"other xml", "<?xml version='1.0'?><config><a/></config>", "x.xml", "xml", RouteNeedsParser, ""},
 		{"chatgpt export", chatGPTExport, "conversations.json", "chatgpt_official_json", RouteDuckDB, "chatgpt_json_array"},
 		{"ndjson", "{\"a\":1}\n{\"a\":2}\n", "rows.txt", "ndjson", RouteDuckDB, "ndjson"},

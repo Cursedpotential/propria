@@ -1,9 +1,11 @@
 """Run dedicated DuckDB 2.0/Quack and the retained bounded ELT template transport.
 
-Inputs: existing extraction SQL generated from Go, exact original bytes and locator.
-Outputs: unchanged named native columns over NDJSON. Effects: source bytes streamed to
-a temporary file (auto-deleted on close); no persistent server-disk staging. The caller
-persists results directly in hosted SurrealDB through a Temporal Activity.
+Inputs: existing extraction SQL generated from Go, and either exact original bytes or a
+pinned object-store locator. Outputs: unchanged named native columns over NDJSON. Effects:
+locator mode reads the source straight from object storage with DuckDB httpfs, so no source
+bytes touch this host's disk; byte mode streams the socket to a temporary file that is
+deleted on close. No normalization, source mutation, model calls or sidecar publication.
+The caller persists results directly in hosted SurrealDB through a Temporal Activity.
 """
 
 import hashlib
@@ -42,11 +44,68 @@ SLOTS = threading.BoundedSemaphore(2)
 WEBBED = False
 
 
+def _b2_credentials() -> dict[str, str] | None:
+    """Read the mounted object-store credential once, for the locator read path.
+
+    Inputs: DUCKDB_ELT_B2_CREDENTIALS_FILE, and DUCKDB_ELT_B2_BUCKETS for the buckets this
+    server may read. The credential file is bucket-scoped and carries no bucket name, so an
+    explicit allowlist keeps one mounted key from opening every bucket the account reaches.
+    Output: {access_key_id, secret_access_key, endpoint_url, region, buckets}, or None when
+    no usable credential is mounted. Effects: one file read at import; an absent credential
+    leaves locator mode unavailable and byte mode unaffected.
+    """
+    path = os.environ.get("DUCKDB_ELT_B2_CREDENTIALS_FILE", "").strip()
+    if not path:
+        return None
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    required = ("access_key_id", "secret_access_key", "endpoint_url", "region")
+    if any(not str(raw.get(key) or "").strip() for key in required):
+        return None
+    # The credential file may name its buckets; otherwise the deployment must.
+    configured = raw.get("buckets") or ([raw["bucket"]] if raw.get("bucket") else [])
+    if not configured:
+        configured = os.environ.get("DUCKDB_ELT_B2_BUCKETS", "").split(",")
+    buckets = [str(bucket).strip() for bucket in configured if str(bucket).strip()]
+    if not buckets:
+        return None
+    return {
+        **{key: str(raw[key]).strip() for key in required},
+        "buckets": buckets,
+    }
+
+
+B2 = _b2_credentials()
+# The locator schemes this server reads directly. b2:// is translated to s3:// because
+# httpfs speaks S3; the credential's bucket scope decides which secret applies.
+LOCATOR_SCHEMES = ("s3://", "b2://")
+
+
+def _locator_url(locator: str) -> str:
+    """Translate a pinned locator into the s3:// URL DuckDB httpfs resolves.
+
+    Inputs: one caller-supplied locator. Output: an s3:// URL. Effects: none. Refuses any
+    scheme this server does not read directly, so a caller cannot make the server open an
+    arbitrary local path or remote host on its behalf.
+    """
+    trimmed = locator.strip()
+    if trimmed.startswith("b2://"):
+        return "s3://" + trimmed[len("b2://") :]
+    if trimmed.startswith("s3://"):
+        return trimmed
+    raise ValueError("locator mode reads s3:// and b2:// only")
+
+
 def connect(*, memory_only=False):
     """Open one isolated extraction session with bounded memory and threads.
 
     Inputs: server configuration. Output: DuckDB connection. Effects: session only;
-    choose per extraction so sources and temporary tables never leak between jobs.
+    choose per extraction so sources and temporary tables never leak between jobs. When
+    an object-store credential is mounted, httpfs is loaded and one bucket-scoped S3
+    secret per configured bucket is installed on this session, so a locator template
+    resolves without any source bytes being staged here.
     """
     connection = duckdb.connect(
         config={
@@ -58,6 +117,23 @@ def connect(*, memory_only=False):
     # Preserve retained SQL lambdas while changing the execution host/version.
     # DuckDB 2.0 otherwise rejects the existing arrow syntax before execution.
     connection.execute("SET lambda_syntax='ENABLE_SINGLE_ARROW'")
+    if not memory_only and B2:
+        try:
+            connection.execute("LOAD httpfs")
+        except Exception:
+            return connection
+        endpoint = B2["endpoint_url"]
+        for index, bucket in enumerate(B2["buckets"]):
+            host = endpoint.split("://", 1)[-1].rstrip("/")
+            quoted = lambda value: value.replace("'", "''")  # noqa: E731 - one-line literal escape
+            try:
+                connection.execute(
+                    f"CREATE OR REPLACE SECRET propria_b2_{index} (TYPE S3, KEY_ID '{quoted(B2['access_key_id'])}',"
+                    f" SECRET '{quoted(B2['secret_access_key'])}', ENDPOINT '{quoted(host)}',"
+                    f" REGION '{quoted(B2['region'])}', URL_STYLE 'path', SCOPE 's3://{quoted(bucket)}')"
+                )
+            except Exception:
+                continue
     return connection
 
 
@@ -114,14 +190,51 @@ class Handler(BaseHTTPRequestHandler):
             return
         name = operation or self.headers.get("X-Propria-Template", "")
         locator = self.headers.get("X-Propria-Source-Locator", "")
+        # The catalog's own size and sha256 for the pinned object. The caller reads them
+        # from casevault.index.files, so the bound check and the receipt's digest are real
+        # even though this server never receives the bytes.
+        pinned_size = self.headers.get("X-Propria-Source-Size", "").strip()
+        pinned_sha256 = self.headers.get("X-Propria-Source-Sha256", "").strip().lower()
+        # Locator mode: the caller pins an object-store locator and sends no bytes, so
+        # DuckDB reads the source directly from B2 and nothing is staged on this host.
+        # The client asks for it explicitly, because the caller is the only party that
+        # knows whether its source is already reachable at a locator.
+        locator_mode = self.headers.get("X-Propria-Source-Mode", "") == "locator"
         try:
             size = int(self.headers.get("Content-Length", "0"))
         except ValueError:
             self.send_error(422)
             return
         templates = OPERATIONS if operation else TEMPLATES
-        # Only the operations route is bounded (its JSON body is decoded whole); /extract streams any size.
-        if name not in templates or size <= 0 or (operation and size > MAX_OPERATION_BYTES) or len(locator) > 4096:
+        if name not in templates or len(locator) > 4096:
+            self.send_error(422)
+            return
+        if pinned_sha256 and (len(pinned_sha256) != 64 or any(c not in "0123456789abcdef" for c in pinned_sha256)):
+            self.send_error(422, "Pinned source sha256 must be 64 lowercase hex characters")
+            return
+        if locator_mode:
+            if operation or not locator:
+                self.send_error(422, "Locator mode needs a source locator and is not an operations route")
+                return
+            if B2 is None:
+                self.send_error(
+                    503, "Locator mode needs a mounted object-store credential (DUCKDB_ELT_B2_CREDENTIALS_FILE)"
+                )
+                return
+            try:
+                source_url = _locator_url(locator)
+            except ValueError as error:
+                self.send_error(422, str(error))
+                return
+            try:
+                size = int(pinned_size)
+            except ValueError:
+                self.send_error(422, "Locator mode needs the catalog size (X-Propria-Source-Size)")
+                return
+            if size <= 0 or size > MaxSourceBytes:
+                self.send_error(422, f"Locator source size {size} exceeds the supported bound")
+                return
+        elif size <= 0 or (operation and size > MAX_OPERATION_BYTES):
             self.send_error(422)
             return
         if name in {"sms_xml", "facebook_messenger_html", "generic_html_document"} and not WEBBED:
@@ -133,6 +246,12 @@ class Handler(BaseHTTPRequestHandler):
         if operation:
             try:
                 self.run_operation(operation, locator, size)
+            finally:
+                SLOTS.release()
+            return
+        if locator_mode:
+            try:
+                self.run_locator(name, source_url, locator, pinned_sha256)
             finally:
                 SLOTS.release()
             return
@@ -217,6 +336,71 @@ class Handler(BaseHTTPRequestHandler):
             if conn is not None:
                 conn.close()
             SLOTS.release()
+
+    def run_locator(self, name, source_url, locator, pinned_sha256):
+        """Execute one retained template against an object-store locator and stream its rows.
+
+        Inputs: template name, the s3:// URL DuckDB resolves, the caller's original
+        locator for the receipt, and the catalog sha256 the caller pinned. Output: NDJSON
+        rows plus a terminal count/template receipt. Effects: reads the source through
+        DuckDB httpfs; no source bytes are written to this host's disk. The receipt's
+        source_sha256 is the caller's pinned catalog value, not a digest computed here,
+        because this server never receives the bytes; source_sha256_verified says so.
+        """
+        conn = None
+        started = False
+        try:
+            sql = TEMPLATES[name].replace("__PROPRIA_SOURCE_URL__", source_url.replace("'", "''"))
+            sql = sql.replace(
+                "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/", (locator.rsplit("/", 1)[0] + "/").replace("'", "''")
+            )
+            conn = connect()
+            if name in {"sms_xml", "facebook_messenger_html", "generic_html_document"}:
+                conn.execute("LOAD webbed")
+            result = conn.execute(sql)
+            columns = [col[0] for col in result.description]
+            if not {"stored_bytes", "native_fields", "native_metadata"} <= set(columns):
+                raise ValueError("retained parser column contract differs")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.end_headers()
+            started = True
+            count = 0
+            while rows := result.fetchmany(128):
+                for row in rows:
+                    count += 1
+                    line = (
+                        json.dumps(
+                            {"record": dict(zip(columns, row, strict=True))}, ensure_ascii=False, allow_nan=False
+                        ).encode()
+                        + b"\n"
+                    )
+                    self.wfile.write(line)
+            self.wfile.write(
+                json.dumps(
+                    {
+                        "complete": True,
+                        "count": count,
+                        "duckdb_version": duckdb.__version__,
+                        "template": name,
+                        "template_sha256": hashlib.sha256(TEMPLATES[name].encode()).hexdigest(),
+                        "source_locator": locator,
+                        "source_sha256": pinned_sha256 or None,
+                        "source_sha256_verified": "caller_catalog_pin",
+                        "source_staged": False,
+                        "columns": columns,
+                    }
+                ).encode()
+                + b"\n"
+            )
+        except Exception as exc:
+            if started:
+                self.wfile.write(json.dumps({"complete": False, "error_type": type(exc).__name__}).encode() + b"\n")
+            else:
+                self.send_error(422, "Locator extraction failed")
+        finally:
+            if conn is not None:
+                conn.close()
 
     def run_operation(self, name, locator, size):
         """Run an existing bounded operation in memory and stream its native rows.

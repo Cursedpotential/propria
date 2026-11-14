@@ -121,17 +121,19 @@ func (r *StructuredELTRepository) OpenStructuredELTRows(
 
 	var sourceKey, retainedURI, workflowID, sourceStatus, declaredFormat string
 	var byteLength int64
+	var retainedSHAPinned string
 	if err := session.QueryRow(ctx, `
 		SELECT CASE WHEN object.object_uri LIKE 'r2://%' OR object.object_uri LIKE 's3://%'
 		            THEN object.object_uri ELSE source.source_key END,
 		       object.object_uri,
-		       version.workflow_id, version.status, version.declared_format, object.byte_length
+		       version.workflow_id, version.status, version.declared_format, object.byte_length,
+		       encode(object.content_sha256, 'hex')
 		FROM context.source_version version
 		JOIN context.source source ON source.id = version.source_id
 		JOIN context.retained_object object ON object.id = version.original_object_id
 		WHERE version.id = $1::uuid AND version.original_object_id = $2::uuid`,
 		sourceID, originalID,
-	).Scan(&sourceKey, &retainedURI, &workflowID, &sourceStatus, &declaredFormat, &byteLength); err != nil {
+	).Scan(&sourceKey, &retainedURI, &workflowID, &sourceStatus, &declaredFormat, &byteLength, &retainedSHAPinned); err != nil {
 		return nil, fmt.Errorf("resolve structured elt source locator: %w", err)
 	}
 	if workflowID != req.RequestID || sourceStatus != "retained" {
@@ -211,9 +213,6 @@ func (r *StructuredELTRepository) OpenStructuredELTRows(
 		}
 	}
 	if format != activities.StructuredELTFormatSMSXML {
-		if r.openOriginal == nil {
-			return nil, errors.New("dedicated structured extraction requires original opener")
-		}
 		templates, err := DedicatedELTTemplates()
 		if err != nil {
 			return nil, err
@@ -222,9 +221,25 @@ func (r *StructuredELTRepository) OpenStructuredELTRows(
 		if !ok {
 			return nil, errors.New("unsupported dedicated extraction template")
 		}
-		// Metadata lease ends before original-byte transfer; PostgreSQL executes no extraction SQL here.
+		// Metadata lease ends before extraction; PostgreSQL executes no extraction SQL here.
 		session.Release()
 		releaseSession = false
+		// When the retained original is already at an object-store locator the extraction
+		// host reads it directly, so no source bytes are staged on either side (owner rule:
+		// original and derived bytes stay in B2). Only a source this worker alone can reach
+		// falls back to transferring the bytes.
+		if locator, err := dedicatedLocator(retainedURI, sourceKey); err == nil {
+			stream, err := r.dedicated.ExtractLocator(
+				ctx, templateKey, dedicatedelt.TemplateHash(sql), locator, byteLength, retainedSHAPinned,
+			)
+			if err != nil {
+				return nil, err
+			}
+			return &locatorStructuredRows{stream: stream, extendedStatus: extendedStatus}, nil
+		}
+		if r.openOriginal == nil {
+			return nil, errors.New("dedicated structured extraction requires original opener")
+		}
 		original, err := r.openOriginal(ctx, retainedURI)
 		if err != nil {
 			return nil, fmt.Errorf("open retained original for dedicated extraction: %w", err)
@@ -725,3 +740,40 @@ func decodeDedicatedStructuredRow(raw json.RawMessage, extended bool) (activitie
 // Close releases the dedicated HTTP response; it does not finalize parser output.
 // Inputs: none. Outputs: transport error; effects: closes response. Choose on all Activity exits.
 func (r *dedicatedStructuredRows) Close() error { return r.stream.Close() }
+
+// locatorStructuredRows adapts a locator-mode extraction to the same row contract.
+// The extraction host read the source itself from object storage, so no bytes were
+// staged on either side; every other guarantee (server completion receipt, native
+// field shape) is identical to the byte-transfer path.
+type locatorStructuredRows struct {
+	stream         *dedicatedelt.LocatorStream
+	extendedStatus bool
+}
+
+// Next preserves all native parser fields while requiring the server completion receipt.
+func (r *locatorStructuredRows) Next(ctx context.Context) (activities.StructuredELTRow, error) {
+	raw, err := r.stream.Next(ctx)
+	if err != nil {
+		return activities.StructuredELTRow{}, err
+	}
+	return decodeDedicatedStructuredRow(raw, r.extendedStatus)
+}
+
+// Close releases the locator HTTP response without claiming successful completion.
+func (r *locatorStructuredRows) Close() error { return r.stream.Close() }
+
+// dedicatedLocator reports the object-store locator the extraction host can read directly,
+// or an error when only this worker can reach the source.
+// Inputs: the retained object URI and the resolved source key. Output: an s3:// or b2://
+// locator. Effects: none. Choose it to keep source bytes out of both the worker and the
+// extraction host; a file://, upload:// or unrecognized locator fails so the caller falls
+// back to transferring the bytes it can open.
+func dedicatedLocator(retainedURI, sourceKey string) (string, error) {
+	for _, candidate := range []string{retainedURI, sourceKey} {
+		trimmed := strings.TrimSpace(candidate)
+		if strings.HasPrefix(trimmed, "s3://") || strings.HasPrefix(trimmed, "b2://") {
+			return trimmed, nil
+		}
+	}
+	return "", errors.New("retained original is not at an object-store locator")
+}

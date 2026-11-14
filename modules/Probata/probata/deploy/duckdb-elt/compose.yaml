@@ -12,9 +12,16 @@ services:
       DUCKDB_ELT_ROOT: /data/duckdb-elt
       # Per-session DuckDB memory; two sessions share mem_limit below. Raise both for exports with multi-megabyte rows.
       DUCKDB_ELT_MEMORY_LIMIT: ${DUCKDB_ELT_MEMORY_LIMIT:-1GB}
+      # Bucket-scoped object-store credential for locator mode: the extraction host reads the
+      # source straight from B2 with DuckDB httpfs, so no source bytes are staged on this host.
+      # DUCKDB_ELT_B2_BUCKETS is required because the credential file is bucket-scoped and
+      # carries no bucket name of its own.
+      DUCKDB_ELT_B2_CREDENTIALS_FILE: /run/secrets/duckdb-elt-b2
+      DUCKDB_ELT_B2_BUCKETS: ${DUCKDB_ELT_B2_BUCKETS:-salem-data}
     volumes:
       - /data/probata/volumes/duckdb-elt:/data/duckdb-elt
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
+      - /data/probata/secrets/casebible-b2.json:/run/secrets/duckdb-elt-b2:ro
     mem_limit: 3g
     cpus: 2
     healthcheck:
