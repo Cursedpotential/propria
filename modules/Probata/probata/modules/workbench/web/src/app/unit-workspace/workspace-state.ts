@@ -4,10 +4,10 @@ import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 
 export type WorkspaceNativeLocation = ReturnType<typeof parseNativeChatGPTLocation>;
 
-export type WorkspaceSection = "package" | "metadata" | "provenance" | "viewer" | "context" | "chunks" | "timeline" | "geo" | "graph" | "claims" | "workflow" | "media" | "document";
+export type WorkspaceSection = "package" | "metadata" | "provenance" | "viewer" | "context" | "chat" | "chunks" | "timeline" | "geo" | "graph" | "claims" | "workflow" | "media" | "document";
 
 const sectionViews: Record<WorkspaceSection, string> = {
-  package: "units", metadata: "metadata", provenance: "provenance", viewer: "messages", context: "context",
+  package: "units", metadata: "metadata", provenance: "provenance", viewer: "messages", context: "context", chat: "chat",
   chunks: "knowledge", timeline: "timeline", geo: "geo", graph: "graph", claims: "claims", workflow: "process", media: "media", document: "reader",
 };
 const sourcesParams = ["source_mode", "catalog", "studio_view", "studio_container", "studio_root", "studio_path"];
@@ -19,6 +19,7 @@ const sourcesParams = ["source_mode", "catalog", "studio_view", "studio_containe
 export function workspaceSection(params: URLSearchParams, pathname: string, sourceKind?: string): WorkspaceSection | null {
   const view = params.get("view");
   if (view === "overview") return null;
+  if (view === "chat") return "chat";
   const native = parseNativeChatGPTLocation(params);
   if (native.kind === "invalid") return "context";
   if (native.kind === "selected" && view === "reader") return "context";

@@ -201,6 +201,12 @@ def register_workbench(
     for router in WORKBENCH_ROUTERS:
         app.include_router(router)
 
+    # Agent Chat belongs to this authenticated surface and uses the platform's
+    # existing stores/proxy. Mount it before the static SPA, with no startup I/O.
+    from server.api.agent_chat_routes import register_agent_chat
+
+    register_agent_chat(app)
+
     @app.on_event("startup")
     async def _warm_imported_run_state() -> None:
         """Start the Imported view's slow run-state read before the first phone asks; never block boot."""

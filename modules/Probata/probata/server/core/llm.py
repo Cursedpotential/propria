@@ -10,6 +10,8 @@ Byline: Claude Code · Opus 5.5 · 2026-10-31 -- replaces the Agno model chain (
 from __future__ import annotations
 
 import os
+import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
@@ -85,3 +87,45 @@ def embed(model: str, texts: list[str], *, timeout: float | None = None, **param
     if len(vectors) != len(texts):
         raise LLMError(f"LiteLLM returned {len(vectors)} embeddings for {len(texts)} inputs")
     return vectors
+
+
+async def stream_chat(model: str, messages: list[dict[str, Any]], **params: Any) -> AsyncIterator[dict[str, Any]]:
+    """Stream OpenAI-compatible completion chunks from the configured LiteLLM proxy.
+
+    Inputs: registered proxy alias, ordered messages and completion parameters.
+    Output: JSON chunks, preserving tool call IDs/argument deltas. Effects: one
+    async HTTP connection, closed on cancellation. Read rotated key files each call.
+    Pick for streaming/tool-aware chat; ``chat`` remains the plain-text sibling.
+    """
+    try:
+        timeout = httpx.Timeout(connect=15, read=180, write=30, pool=15)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            async with client.stream(
+                "POST",
+                f"{_base_url()}/chat/completions",
+                headers=_headers(),
+                json={"model": model, "messages": messages, **params, "stream": True},
+            ) as response:
+                if response.status_code != 200:
+                    body = (await response.aread()).decode("utf-8", errors="replace")
+                    raise LLMError(f"LiteLLM /chat/completions returned {response.status_code}: {body}")
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    payload = line[5:].strip()
+                    if payload == "[DONE]":
+                        return
+                    if not payload:
+                        continue
+                    try:
+                        chunk = json.loads(payload)
+                    except ValueError:
+                        raise LLMError("LiteLLM returned an invalid JSON streaming chunk") from None
+                    if not isinstance(chunk, dict):
+                        raise LLMError("LiteLLM returned a non-object streaming chunk")
+                    if chunk.get("error"):
+                        raise LLMError(f"LiteLLM streaming completion failed: {chunk['error']}")
+                    yield chunk
+                raise LLMError("LiteLLM closed the stream before its [DONE] marker; partial response retained")
+    except httpx.HTTPError as error:
+        raise LLMError(f"LiteLLM stream failed: {type(error).__name__}: {error}") from None

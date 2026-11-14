@@ -27,6 +27,9 @@ import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
 import { GraphModule } from "./graph-module";
 import { GeoModule } from "./geo/geo-module";
+import { AgentChat, AgentChatSummary } from "@/components/agent-chat/agent-chat";
+import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
+import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
@@ -56,7 +59,7 @@ const sections: WorkspaceCard[] = [
   { id: "metadata", title: "Metadata", icon: FileText, detail: "Original source fields and shared, attributable annotations." },
   { id: "provenance", title: "Provenance", icon: Link2, detail: "Follow original locators, source revisions and retained generations." },
   { id: "viewer", title: "Messages", icon: MessageCircle, detail: "Read human communications and attachments in their source context." },
-  { id: "context", title: "Context", icon: MessagesSquare, detail: "Read AI conversations, created works and reference documents with their origins intact." },
+  { id: "chat", title: "Agent Chat", icon: MessagesSquare, detail: "Work with an agent, follow its actions, and return to saved conversations." },
   { id: "chunks", title: "Knowledge Processing", icon: Layers3, detail: "Keep proposed processing separate from completed chunks, created works and retrieval." },
   { id: "timeline", title: "Timeline", icon: Clock3, detail: "Inspect source-linked events, time ranges and unresolved time information." },
   { id: "geo", title: "GPS Location Data", compact: "GPS", icon: MapPinned, detail: "Inspect recorded points, derived paths, visits and their processing." },
@@ -66,7 +69,8 @@ const sections: WorkspaceCard[] = [
   { id: "media", title: "Audio & Video", icon: Video, detail: "Read recordings alongside generated and corrected transcripts." },
 ];
 const documentSection: WorkspaceCard = { id: "document", title: "Document Reader", icon: FileText, detail: "Inspect the selected original and retained extraction without changing its source type." };
-const allSections = [...sections, documentSection];
+const contextSection: WorkspaceCard = { id: "context", title: "Context Reader", icon: MessagesSquare, detail: "Read AI conversations, created works and reference documents with their origins intact." };
+const allSections = [...sections, documentSection, contextSection];
 /* The rail keeps the reference's one-line labels; card titles keep the owner-approved full names. */
 const navLabels: Partial<Record<WorkspaceSection, string>> = { chunks: "Knowledge", graph: "Graph", claims: "Claims", workflow: "Activity", media: "Media" };
 
@@ -88,11 +92,11 @@ export function SelectedUnitWorkspace() {
     enabled: !!selection, retry: false,
   });
   const identity = workspaceNativeSessionKey(native) ?? JSON.stringify([selection, raw, handle, legacyParams.get("context_unit"), legacyParams.get("unit")]);
-  return <WorkspaceSession key={identity} source={source.data} sourcePending={!!selection && source.isPending} sourceError={source.error} />;
+  return <WorkspaceSession sourceIdentity={identity} source={source.data} sourcePending={!!selection && source.isPending} sourceError={source.error} />;
 }
 
 /** Keep expanded readers mounted on return, restoring the overview's source, focus and scroll. */
-function WorkspaceSession({ source, sourcePending, sourceError }: { source?: ContextSourceEnvelope; sourcePending: boolean; sourceError: Error | null }) {
+function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }: { sourceIdentity: string; source?: ContextSourceEnvelope; sourcePending: boolean; sourceError: Error | null }) {
   const params = useBrowserSearchParams();
   const pathname = useCurrentPath();
   const navigate = useAppNavigate();
@@ -119,6 +123,18 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
     : sourceError ? "Source unavailable" : sourcePending ? "Reading source…"
       : raw?.key.split("/").at(-1) || (handle || packageId ? "Selected package" : "No source selected");
   const recordOrdinal = workspaceRecordOrdinal(legacyParams);
+  const agentContext: AgentChatContext = {
+    path: pathname, href: `${pathname}${params.size ? `?${params}` : ""}`,
+    container_id: selectedContainerId(legacyParams) || undefined,
+    package_id: selection?.unit_id || packageId || handle || undefined,
+    source_ref: source?.source.source_ref || raw?.source_ref,
+    version_id: selection?.version_id || raw?.provider_version_id || undefined,
+    generation_id: selection?.generation_id,
+    occurrence_id: selection?.occurrence_id,
+    record_ordinal: recordOrdinal,
+    ...(native.kind === "selected" ? { native_selection: native.selection } : {}),
+  };
+  const agentTools = useAgentWorkspaceTools(agentContext);
   const summaryProps = { native, selection, source, sourcePending, sourceError, raw, handle, params: legacyParams, knowledgeView, onKnowledgeView: setKnowledgeView, containerId };
   const open = (section: WorkspaceSection) => {
     if (!expanded) origin.current = { section, element: document.activeElement instanceof HTMLElement ? document.activeElement : null, x: window.scrollX, y: window.scrollY };
@@ -208,14 +224,15 @@ function WorkspaceSession({ source, sourcePending, sourceError }: { source?: Con
             return <section key={section.id} className={"pw-card pw-" + section.id} aria-labelledby={"pw-title-" + section.id}>
               <header className="pw-card-heading"><h2 id={"pw-title-" + section.id}>
                 <button type="button" className="pw-card-heading-button" id={"pw-open-" + section.id} aria-label={"Open " + section.title} onClick={() => open(section.id)}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{section.compact ?? section.title}</span><ChevronRight size={18} aria-hidden="true" /></button></h2></header>
-              <WorkspaceSummary {...summaryProps} section={section.id} />
+              {section.id === "chat" ? <AgentChatSummary /> : <WorkspaceSummary {...summaryProps} section={section.id} />}
             </section>;
           })}
         </div>)}
       </div>
-      {allSections.filter(section => visited.includes(section.id) || expanded === section.id).map(section =>
-        <div key={section.id} className="pw-module-panel" hidden={expanded !== section.id}>
-          {section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} onBack={backToCards} />
+      {allSections.filter(section => section.id === "chat" || visited.includes(section.id) || expanded === section.id).map(section =>
+        <div key={section.id === "chat" ? "chat" : `${section.id}-${sourceIdentity}`} className="pw-module-panel" hidden={expanded !== section.id}>
+          {section.id === "chat" ? <AgentChat context={agentContext} tools={agentTools} onOpenContext={() => open("context")} />
+            : section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} onBack={backToCards} />
             : <div className="pw-grid pw-expanded"><section className={"pw-card pw-" + section.id} aria-label={section.title}>
               <ExpandedModule {...summaryProps} section={section.id} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} onNativeSelectionChange={updateNativeSelection} onOpen={open} />
             </section></div>}

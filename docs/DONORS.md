@@ -31,6 +31,7 @@ Every donor reads only through Propria APIs and runs only as Go-started Temporal
 | Knowledge / claims | **INITE Brain** | WHOLE behind the Claims card; also feeds the Context and Knowledge workbenches, the Timeline and the Graph tab (owner 2026-11-11 13:40–13:46); it is the context-stage extraction engine replacing the hand-rolled parsers and knowledge-ingest (13:17) | Being redeployed on ovh-files as its own app (namespace `brain`, LiteLLM route `brain-extract`, files in B2) — `make-it-work/CHAT-INFRA-plan.md` Step 9 | Donor plan 2026-10-30; owner 2026-11-11 |
 | Investigation | **Synapse** (PART as Activities), **Taro** (PART as an Investigate action) | — | Synapse projection deployed | Donor plan 2026-10-30 |
 | Parsing | SBV Go parsers, DuckDB 2.0 templates, Docling, Unstructured, MarkItDown, html2text, xberg, Chonkie, Semantica, LangExtract, Vestigia | WHOLE | Varies | Donor plan 2026-10-30 |
+| Agent Chat | **Ant Design X** (`@ant-design/x` and `@ant-design/x-markdown` 2.10.0), **TanStack AI** | PART via pinned npm components: Conversations, Bubble.List and Sender; TanStack owns chat/tool state | Implementation in `workbench/web/src/components/agent-chat`; actual live checks recorded in `docs/receipts/2026-11-13-agent-chat.md` | Owner 2026-11-13, chat `01a1d764-0e25-7de1-92e6-1b57078cbaf9`: TanStack AI, WebMCP, then “ANT” |
 | Chrome | shadcn, ReUI, Origin/COSS (and Glide, TanStack, resizable panels) | PART under one dark token set | — | Donor plan 2026-10-30 |
 
 ## Not a donor for these surfaces
