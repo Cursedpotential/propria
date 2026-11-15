@@ -390,6 +390,10 @@ From Engram, searched 2026-11-15 at Matt's request. The earlier plan used none o
 - **[owner 2026-11-15 14:44]** On the engine as it stands: "This is a piss poor fucking representation of what the fuck we were building, or that I thought I was building, or that I asked for." "After we figure out the plan, this needs a fucking refactor of its own."
   - The engine refactor is its own task. It starts after this plan is settled.
   - Its job: one SBV-derived, Temporal-wrapped parse, extract and ingest path.
+- **[owner 2026-11-15 15:39]** "I suppose it was a good thing that we were kind of converting it into a langchaingo / temporal agent… I feel like chonkie is a part of that same workflow… Temporal should handle the human in the loop process, should just pause in between certain parts of the thing. The temporal part and the langchain part should actually make everything a lot easier."
+  - Chonkie is a step inside the same langchaingo and Temporal workflow, not a separate pipeline.
+  - Every human-in-the-loop point is the workflow pausing and waiting for Matt: per-file metadata approval, chunk preview, and candidate review. The workflow resumes when he approves.
+  - Open: whether the engine work (E1) comes first, so these pauses are built once inside the new workflow and not twice.
 - **Pipeline in one engine [Claude]:** parse (SBV, DuckDB, langchaingo loaders) → Matt's metadata approval (a Temporal signal pauses the workflow) → chunk → Brain documents → Brain extractor plus LangExtract Activity → Matt's review (a second signal) → commit → the cards read the Brain.
 
 ## 6. Open questions for Matt
