@@ -72,6 +72,15 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 - **D4 lock built 18:38, not tracked.** A lock resolves (340 packages, pypi.org only), and `uv sync --frozen --extra dev --inexact` exits 0 with it. Test collection still has 2 errors: `cocoindex` and `propria_containerkit` are imported by tests but not declared. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D4.md`.
   - **Not tracked because** Probata's `.gitignore` ignores `uv.lock` on purpose: "requirements.txt is the lockfile of record" (Codex, 2026-08-16). The image installs from `requirements.txt` with `uv pip sync`.
   - **Conflict:** root `AGENTS.md` says to use `uv sync --frozen`. Which lockfile wins is Matt's call. The built lock is on disk, ignored.
+- **D6 done 18:42** (read-only, no Brain or SurrealDB credential on the devbox, so the authenticated checks were not run). Receipt: `docs/receipts/2026-11-15-mvp-wave1-D6.md`.
+  - **Ingest:** `DOCUMENT_INGEST_ENABLED` is on by default and unset on the deployed Brain. The "off" is the paused workers: the launcher hard-codes `WORKER_LOOP_ENABLED=0` and `JOB_WORKER_POOL_SIZE=0`.
+  - **Risk today:** a `mode:"sync"` ingest commits to the graph inside the HTTP request, with no review. The `/v1/ingest/fact|mention|link` routes skip candidates entirely.
+  - **B3 hold point:** `CandidateCommitService.commitLocked`, which every commit path goes through.
+  - **Keys:** no `indexer:write` key exists by code. Adding one needs a launcher entry.
+  - **Throttle:** the 10/min is a literal in the code.
+  - **Port:** Brain uses 8473, an alias of 8479 on the same server; the docs disagree.
+  - **Deployed version:** the Brain runs commit `8ead7d188`, not `b53ea2a86`.
+- **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.
 
