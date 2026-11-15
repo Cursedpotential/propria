@@ -23,7 +23,7 @@ gates; AI conversation bodies remain external context.
 |---|---|---|
 | Product purpose and operator experience | [PURPOSE.md](PURPOSE.md) | Dated owner statement, with the current context-processing amendment |
 | Accepted architecture and decision routing | [PROJECT_CANON.md](PROJECT_CANON.md) | Current responsibility map; newer scoped owner decisions control |
-| Intended as-lived/hindsight walk, foreshadowing and perspective-correct review | [AS-LIVED-HINDSIGHT-USE-CASE.md](AS-LIVED-HINDSIGHT-USE-CASE.md) | Owner-approved explanation, October 17; not implementation proof |
+| Hindsight flag and tri-temporal labels (no walks) | [AS-LIVED-HINDSIGHT-USE-CASE.md](AS-LIVED-HINDSIGHT-USE-CASE.md) | Owner rule, 2026-11-15; not implementation proof |
 | Current architecture corrections and source record | [Architecture reference reconciliation](../../../../docs/ARCHITECTURE-REFERENCE-RECONCILIATION-2026-10-17.md) | Existing owner decisions reconciled; documentation-only validation |
 | Decision history and supersession | [DECISION_LOG.md](DECISION_LOG.md), [ADR index](adr/README.md) | Read decision date, scope and subsequent amendments |
 | Naming | [NAMING.md](NAMING.md) | Product/component naming record |
@@ -44,7 +44,7 @@ Agno remains only the bounded disabled library adapter described by D-107.
 PostgreSQL retains canonical state and metadata, with the source-configured
 pg_duckdb/PostGIS/pgvector extensions. Weaviate serves governed search, Neo4j
 serves the independent Semantica/SAT graph projections, and SurrealDB serves
-governed temporal/walk analysis. Graphiti is retired. LlamaIndex and LangGraph
+governed temporal analysis. Graphiti is retired. LlamaIndex and LangGraph
 have the accepted roles in D-143/D-144. Current context-source rules and each
 store's scope are in [PROJECT_CANON.md](PROJECT_CANON.md#4-current-stack).
 

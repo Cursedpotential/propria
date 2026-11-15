@@ -61,6 +61,13 @@ This boundary governs the broad “SurrealDB holds chunks and derived works” a
 
 ## Recorded owner rules and dated status
 
+- **Time and hindsight: tri-temporal labels and a query filter, nothing else (owner, 2026-11-15 14:26–14:27).**
+  - There are no "walks", no "as-lived walk" process and no walk steps. Matt removed the idea because it keeps confusing agents.
+  - "We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter, that's fucking it."
+  - "The only thing that needs to happen is proper Tri temporal fucking labeling. Accurately. And fucking proper graph labels."
+  - **The mode is horizon delta [owner 2026-11-15 14:28]**: "Horizon Delta I. Believe is the the correct mode that we are looking for." It is the query-time comparison described in `modules/Probata/probata/AGENTS.md` ("The horizon-delta analysis agent"): what was knowable at a point in time against what is known now, with the difference as the result. It runs over the time labels and nothing else.
+  - The hindsight flag lets an agent, a filter or a DuckDB query later pull together everything Matt marked as a thing for down the road.
+  - Build no walk workflow, walk memory, walk mode or walk-shaped store. Older documents that describe one are superseded. Full statement: `modules/Probata/probata/docs/AS-LIVED-HINDSIGHT-USE-CASE.md`.
 
 - **Containers and packages (owner, 2026-11-09 12:48-12:50; supersedes ADR-0101 §1 "one export as arrived"):** a container holds all of its packages (container → packages → files). It is often one export, but it can be a collection, such as surveillance videos or phone-call audio. Packages exist to keep dependent files together (an HTML export and its attachments folder, message JSON and its media), to label and classify files, to sort out what is relevant, and to reassemble packages that were torn apart in the past.
 - **Move to the case vault (owner, 2026-10-31; 2026-11-09 12:44-12:47):** the owner can select a package or container and move it to its home in the case vault. Each file is copied, the copy is verified, and only then is the old copy deleted; a failed verify stops the move and keeps the old copy, with a visible error. Packages move as whole packages and containers as whole containers, never a lone file split off from its package. Nothing is permanently locked: a container is workable from creation, and the move only cleans up and consolidates storage; it is not a lock, a seal, an approval gate or a processing prerequisite. Originals selected as canonical may be set read-only as a plain storage setting, with no hard-coded code that refuses moves. This supersedes ADR-0101 §5 (immutable archives) and the refusal parts of §3.

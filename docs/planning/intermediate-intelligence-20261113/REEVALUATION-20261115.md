@@ -255,10 +255,10 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
   - **Evidence candidate.** AI chats are never eligible.
   - **Hindsight.**
   - All three are single-click, with an optional note, a marked-only filter, bulk set and clear, and a binding to the exact version. No required form.
-- **Foreshadowing and hindsight** **[owner 2026-10-17, `modules/Probata/probata/docs/AS-LIVED-HINDSIGHT-USE-CASE.md`]**.
-  - The source card can carry observations, possible graph edges, schedule and event mentions, timeline additions or corrections, relationship significance and a foreshadowing flag.
-  - Hindsight is excluded from as-lived walks.
-  - It is a quick flag, not a long form.
+- **Hindsight** **[owner 2026-11-15 14:26]**.
+  - "We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter, that's fucking it."
+  - The hindsight flag exists so that later an agent, a filter or a DuckDB query can pull together every item Matt marked as "that's a thing for down the road."
+  - It is a quick flag with an optional note, not a long form. The source card can also carry observations, possible graph edges, schedule and event mentions, timeline additions or corrections, and relationship significance **[owner 2026-10-17]**.
 
 **Conflicts**
 

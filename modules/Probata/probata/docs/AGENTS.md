@@ -4,7 +4,7 @@ _Byline: Claude Code · Sonnet · 2026-11-12_
 
 ## Notes (from AGENT_MEMORY.md, 2026-11-12)
 
-- As-lived, hindsight, foreshadowing, relationship significance and timeline/graph contributions: read `AS-LIVED-HINDSIGHT-USE-CASE.md` (accepted by the owner as a source of truth 2026-10-17). It is the intended behavior, not a completed implementation claim; link to it rather than reconstructing the temporal use case from memory.
+- Hindsight and time: read `AS-LIVED-HINDSIGHT-USE-CASE.md` (owner rule 2026-11-15). There are no walks. Hindsight is a query filter over accurate tri-temporal labels, and the hindsight flag is for pulling flagged items together later.
 - `docs/INDEX.md` routes current truth. A document merely existing under `docs/` does not make it current.
 - Persist material findings and verification with a byline and an honest validation boundary.
 - ADRs and `docs/DECISION_LOG.md` stay in place. Superseded ordinary documentation moves under `docs/archive/`; awaiting-verification material is explicitly unverified.
