@@ -499,16 +499,38 @@ Run on the existing VPS devbox, from a copy of the exact source, against the liv
 
 ### 6b. Open questions for Matt (default in brackets)
 
-1. **What does each pause gate at E1's exit?** [P1 and P2 proved on real `chatgpt` data. P3 built in the same workflow and proved once B3's hold-for-review is live. B3 runs beside E1.]
-2. **The canonical platform store:** `container_studio.workspace`, `intake/context` or `propria/platform`? [Keep `propria/platform` for engine output, behind the single `PLATFORM_STORE` setting, until you rule.]
-3. **The 2 GB SMS XML:** SBV streaming, or DuckDB reading B2? [SBV for SMS and calls; DuckDB for every other text format.]
-4. **New workflow name or evolve the old one?** [New `PackageWorkflow`; the old types stay registered and parked.]
-5. **Where the registry lives.** [Tracked files under `modules/Probata/probata/registry/`, with a versioned published copy in the platform store.]
-6. **The agent endpoint's host.** [Inside the existing `proffer-starter`; no new container.]
-7. **May the agent ever send a review decision you typed to it?** [No; decisions only from the cards.]
-8. **Neural chunking for the `chatgpt` package.** [Sentence and Recursive as today, until B6 shows neural chunking wins.]
-9. **The parked list** (section 4). [Each stays registered until you say yes, one by one.]
-10. **Metadata pause: release each file once it is approved, or hold the package until every file is?** [Each file as it is approved.]
+Matt answered on 2026-11-15, 16:46–16:53. His words are quoted. Decisions he handed back to me are marked **[Claude, delegated]**.
+
+1. **Pauses (and the old Q10).** **[owner 16:46]** "Need to pause at the chunking to make sure the chunks are right. Make sure that it's associated the right person. That the dates are correct. Entities are correct. And then… before it being committed… it just needs to pause at some point before committing everything so I can validate it." **[owner 16:50]** "You have to figure that out based on the proper workflow. I want to see it before it's committed, that's all… What I should be able to adjust. Make it work."
+   - **[Claude, delegated]** The order:
+     - **P1 (per file):** the file's metadata, settled first because holder, timezone and dates feed every later step.
+     - **P2 (per file):** chunk boundaries, plus the speaker and dates on each chunk (from parse and labels).
+     - **P3 (before commit):** the entities, claims, events and behaviour labels. These are extraction output, so they sit there as held Brain candidates.
+     - Each file is released as soon as it is approved.
+     - Nothing commits until P3. The fields Matt can adjust at each pause come from the per-source-type table in `WORK-PRODUCTS.md`.
+   - **P3 is not optional.** The workflow does not create Brain documents or start extraction until B3's hold-for-review is live. No run ever auto-commits. So at E1's exit, P1 and P2 are proven on `chatgpt`, and the stages after P2 are built but switched off until B3.
+2. **Platform store.** **[owner 16:47]** "I thought that was retired and this is something that you should know. Or be able to find out."
+   - **The newest written ruling found:** `docs/OWNER-RULES.md:85` (owner 2026-11-09 14:49–14:54) puts namespace `propria` with database `platform` (containers, packages, working data, derived works) beside `index`, `brain` and `evidence`. Engram (2026-11-14) still calls it "owner current layout."
+   - **What that layout retired:** the 2026-10-26 `intake`/`analysis` namespaces and `fct`. So `intake/context`, where Container Studio's plan puts the catalog, is in the retired layout.
+   - **Searched without finding a later retirement:** OWNER-RULES, the planning folder, the reviews, Engram, and the Claude logs (10 days). The Codex search returned nothing, which may be a failed search. The OpenCode database was not searched directly; review G covers 11-14/15. **Open: Matt to say where the newer ruling is.**
+   - The single `PLATFORM_STORE` setting keeps the engine independent of the answer.
+3. **SMS XML.** **[owner 16:47]** "As of now, yes": SBV for SMS and calls; DuckDB for every other text format.
+4. **New workflow or evolve the old one.** **[owner 16:50]** "Whatever would be best, I don't program."
+   - **[Claude, delegated]** Evolve `PackageProcessWorkflow` in place, under its current name. `workflow.GetVersion` markers let any open run replay on the old path.
+   - No second workflow type beside it, which fits "reusing and rebuilding the current go worker" and no parallel stacks. Section 2's `PackageWorkflow` name is replaced by this.
+5. **Where the registry lives.** **[owner 16:50]** "You have to fucking figure out where it should live."
+   - **[Claude, delegated]** A tracked data file under `modules/Probata/probata/registry/`, with a versioned published copy in the platform store for running code. The canon doc points to it; there is no second copy.
+6. **Agent host.** **[owner 16:50]** "Definitely no new container. Like we're just reusing and rebuilding the fucking current go worker. As an agent." The langchaingo agent runs inside the rebuilt `proffer-worker`. This replaces the `proffer-starter` default.
+7. **Review decisions.** **[owner 16:50]** "There's an approval page that it can use."
+   - **[Claude]** I read this as the Workbench `/proposals` page. It follows "agents propose, Matt approves" (owner 2026-11-11 23:31), and the server refuses anyone but Matt (403).
+   - The agent posts each pause's items there as proposals. Matt's approval sends the decision to the waiting run, and the agent never approves.
+   - **Not checked:** that the committed page works today; Container Studio's working tree is broken (review A2).
+8. **Chunking.** **[owner 16:50]** Dictation read as: "It was never sentence and recursive. It was neural from the beginning. That was my decision."
+   - Neural chunking for this workflow's AI-chat chunking. It does not change root `AGENTS.md`, which says neural chunking is chosen per task (2026-10-21).
+   - Installing Chonkie's `neural` extra on the Python worker is now E1 scope. B6 tunes its settings.
+9. **Parked workflows.** **[owner 16:53]** "Why are we discussing those works? What's wrong with them? Why are they up for removal?"
+   - None is up for removal, and nothing is switched off. "Parked" only means the new workflow does not call it.
+   - This is not a decision for Matt, and the question is withdrawn.
 
 ### 6c. Plan files against "E1 first"
 
