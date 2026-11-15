@@ -186,7 +186,7 @@
 
   <section>
     <h2>Old workflows: your ruling (16:59)</h2><hr class="rule">
-    <div class="callout">The removals happen in the E1 build, on the devbox. Each workflow is checked for open runs first, and the build and tests must pass afterwards. Git history keeps the old code.</div>
+    <div class="callout">The removals happen in the E1 build, on the devbox. Each workflow is checked for open runs first, and the build and tests must pass afterwards. Removed code is copied into <code>docs/archive/ARCHIVED-CODE-SNIPPETS.md</code> before it is deleted.</div>
     <details open><summary><span class="chip err">remove</span> Older versions of the same ingest job</summary><p>Older unit intake, the old ChatGPT importer, folder batch import, older placement. <em>"These don't stay. These get removed."</em></p></details>
     <details open><summary><span class="chip err">remove</span> Tied to things you already retired</summary><p>The Superindex/Weaviate cycle, Send to Surreal, walks, and the old Kimi K3 extractor. <em>"These as well."</em></p></details>
     <details open><summary><span class="chip warn">failover</span> Work the Brain now does</summary><p>The engine's graph projection and old entity extraction stay, labelled as backups in case the Brain fails. The extractor still has to move off Kimi K3 to work as a backup. <span class="chip">Claude</span></p></details>

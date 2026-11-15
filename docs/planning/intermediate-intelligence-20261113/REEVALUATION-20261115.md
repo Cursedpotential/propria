@@ -411,7 +411,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._ This replaces "park" in `E1-ENG
 - **[Claude] When and how:**
   - The removals happen in the E1 build, on the devbox, with `go build` and `go test` green afterwards.
   - Before a workflow type is removed, a check confirms that no run of it is open in Temporal.
-  - Git history keeps the removed code.
+  - Before deletion, each removed piece is copied into `docs/archive/ARCHIVED-CODE-SNIPPETS.md` **[owner 17:00: "a document or a file that's got old archived code snippets put it there"]**. Git history keeps the full files as well.
 - **[Claude] Rows that may not fit one group** are listed in E1 §4 for Matt to place. Examples: the Python `ClassificationBatchPipeline`, `CaseBibleLakePublication`, and the first-version `ContainerAcceptWorkflow`.
 
 ## 6. Open questions for Matt
