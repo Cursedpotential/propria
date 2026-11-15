@@ -1,0 +1,93 @@
+# DRAFT — awaiting Matt's approval; not in force. Nothing reads this file yet.
+# Byline: Claude Code · Opus · 2026-11-15 (canonical draft)
+#
+# The one format and schema registry [owner 2026-11-15 15:44]: detectors, templates, parsers and
+# extractors all read the same formats and schemas; a new format or schema is added or edited as data.
+#
+# Seeded only from values read in code at commit 0b83849bb:
+#   Go route table      modules/Probata/probata/modules/engine/packageprocess/routes.go (routeTable)
+#   Go signatures       modules/Probata/probata/modules/engine/sourceformat/*.go
+#   SBV ids             modules/Probata/probata/modules/forks/sbv/internal/importer.go and pkg/parseonly/parseonly.go
+#   Container Studio    modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py (git HEAD)
+# Every choice of field name, status value and canonical id here is [Claude·new] unless marked.
+#
+# [Claude·new] Canonical id = the Go engine id (snake_case). SBV's parseonly facade already calls these
+# "Canonical" (parseonly.go formatMappings), so only Container Studio's names have to collapse onto them.
+
+registry_status: draft
+schema_version: 0
+
+fields:
+  id: canonical format id (snake_case)
+  source_kind: human_messaging | ai_conversation | image | document   # from routes.go; no call-log kind today (review A, A6)
+  signatures: Go sourceformat signature ids that produce this format
+  route: sbv | duckdb | deferred_embedded_material | needs_parser     # routes.go constants
+  template: DuckDB template key (deploy/duckdb-elt/templates.json), when route is duckdb
+  row_schema: "the normalized row schema the parser or template must emit (OPEN - not yet defined; see format-registry.md)"
+  aliases: other names for the same format, by layer
+  status: routed | parser_exists_unrouted | no_parser | not_detected
+
+formats:
+  - {id: smsbackuprestore_xml, source_kind: human_messaging, signatures: [sms_backup_restore_smses_root_v1], route: sbv, aliases: {sbv: smsbackuprestore-xml}, status: routed}
+  - {id: callsbackuprestore_xml, source_kind: human_messaging, signatures: [sms_backup_restore_calls_root_v1], route: sbv, status: routed}
+  - {id: csv, source_kind: document, signatures: [delimited_rows_v1], route: duckdb, template: csv, aliases: {sbv: csv}, status: routed}
+  - {id: ndjson, source_kind: document, signatures: [newline_delimited_json_v1], route: duckdb, template: ndjson, aliases: {sbv: ndjson}, status: routed}
+  - id: chatgpt_official_json
+    source_kind: ai_conversation
+    signatures: [chatgpt_official_conversations_array_v1]
+    route: duckdb
+    template: chatgpt_json_array
+    aliases: {sbv: chatgpt-official-json, container_studio: chatgpt_native_json}
+    status: routed
+  - id: claude_ai_export_json
+    source_kind: ai_conversation
+    signatures: [claude_ai_conversations_array_v1, claude_ai_conversation_object_v1]
+    route: duckdb
+    template: claude_ai_export_json
+    aliases: {container_studio: claude_conversations_json}
+    status: routed
+  - {id: messages_transcript, source_kind: human_messaging, signatures: [bracketed_message_transcript_v1, apple_messages_timestamp_sender_body_v1], route: duckdb, template: imessage_text, aliases: {sbv: messages-transcript}, status: routed}
+  - {id: facebook_messenger_json, source_kind: human_messaging, signatures: [facebook_messenger_thread_json_v1], route: duckdb, template: facebook_messenger_json, aliases: {sbv: facebook-messenger-json}, status: routed}
+  - {id: facebook_messenger_html, source_kind: human_messaging, signatures: [facebook_messenger_thread_html_v1], route: duckdb, template: facebook_messenger_html, aliases: {sbv: facebook-messenger-html}, status: routed}
+  - {id: generic_html_document, source_kind: document, signatures: [html_document_root_v1], route: duckdb, template: generic_html_document, status: routed}
+  - {id: text, source_kind: document, signatures: [utf8_text_v1], route: duckdb, template: plain_text_document, status: routed}
+  - {id: media_image, source_kind: image, route: deferred_embedded_material, status: no_parser}
+  - {id: media_video, source_kind: document, route: deferred_embedded_material, status: no_parser}
+  - {id: media_audio, source_kind: document, route: deferred_embedded_material, status: no_parser}
+  - {id: imessage_html, source_kind: human_messaging, signatures: [imessage_message_html_v1], route: needs_parser, aliases: {sbv: imessage-html}, status: parser_exists_unrouted}
+  - {id: imessage_txt, source_kind: human_messaging, route: needs_parser, aliases: {sbv: imessage-txt}, status: parser_exists_unrouted}
+  - {id: google_voice_html, source_kind: human_messaging, route: needs_parser, aliases: {sbv: google-voice-html}, status: parser_exists_unrouted}
+  - {id: google_chat_json, source_kind: human_messaging, route: needs_parser, aliases: {sbv: google-chat-json}, status: parser_exists_unrouted}
+  - {id: email_eml, source_kind: human_messaging, route: needs_parser, aliases: {sbv: email-eml}, status: not_detected}
+  - {id: email_mbox, source_kind: human_messaging, route: needs_parser, aliases: {sbv: email-mbox}, status: not_detected}
+  - {id: chatgpt_markdown, source_kind: ai_conversation, signatures: [chatgpt_prompt_response_markdown_v1], route: needs_parser, status: no_parser}
+  - {id: claude_markdown, source_kind: ai_conversation, signatures: [claude_human_assistant_markdown_v1], route: needs_parser, status: no_parser}
+  - {id: gemini_markdown, source_kind: ai_conversation, signatures: [gemini_you_gemini_markdown_v1], route: needs_parser, status: no_parser}
+  - {id: json, source_kind: document, route: needs_parser, status: no_parser}
+  - {id: xml, source_kind: document, route: needs_parser, status: no_parser}
+  - {id: pdf, source_kind: document, signatures: [pdf_header_v1], route: needs_parser, status: no_parser}
+  - {id: docx, source_kind: document, signatures: [office_open_xml_word_package_v1], route: needs_parser, status: no_parser}
+  - {id: archive, source_kind: document, signatures: [zip_container_v1, archive_magic_v1], route: needs_parser, status: no_parser}
+  - {id: binary, source_kind: document, signatures: [opaque_binary_v1], route: needs_parser, status: no_parser}
+  - {id: empty, source_kind: document, route: needs_parser, status: no_parser}
+
+# OPEN: Container Studio names with no Go id. Matt decides whether each gets a Go id or maps to one above.
+# Strings found in detectors/ai_chat.py at HEAD; which are stored format values and which are code names
+# was not checked one by one.
+unmapped_container_studio:
+  - chatgpt_native_zip      # a ZIP is one package [owner 2026-11-13 02:39]; probably the package, not a member format
+  - chatgpt_chat_html
+  - chatgpt_md              # candidate alias of chatgpt_markdown
+  - chatgpt_share_md        # candidate alias of chatgpt_markdown
+  - gemini_activity_json
+  - gemini_activity_html
+  - gemini_ai_studio_json
+  - gemini_json
+  - gemini_md               # candidate alias of gemini_markdown
+  - gemini_chrome_md        # candidate alias of gemini_markdown
+  - perplexity_gdpr_json
+  - ai_generic_json         # falls to json / needs_parser today
+  - ai_markdown_transcript  # Go splits this into chatgpt_/claude_/gemini_markdown
+
+# OPEN: Container Studio messaging packages carry no format id at all (Facebook, SMS, phone, Snapchat,
+# Takeout detectors). Proposal [Claude·new]: every package records the registry id of each member.
