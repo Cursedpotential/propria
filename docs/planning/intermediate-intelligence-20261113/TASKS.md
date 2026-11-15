@@ -5,8 +5,9 @@
 | Phase | Task | State | Evidence |
 |---|---|---|---|
 | — | Re-evaluate and rebuild the plan (Matt 2026-11-15 13:56–14:46) | built, awaiting Matt's review | this folder; reviews A–G |
-| B0 | Preflight baseline | not started. Container Studio's working tree is broken (GOTCHAS A-11), and its suite already fails 5–7 tests with 34 errors (A-12); both go in the baseline as they are | — |
-| B1 | Live intake verification | A2 written 2026-11-15; blocked items in GAPS E16 | `A2-intake-followup.md` |
+| B0 | Preflight baseline | done 2026-11-15 (`0b83849bb`); results in "B0 baseline" below. Container Studio's broken working tree (GOTCHAS A-11) and SDK pin failures (A-12) are open items | below |
+| B1 | Live intake verification | done 2026-11-15 (`e45db2642`); residue in GAPS E16; catalog and store home is open question Q26 | `A2-intake-followup.md` |
+| E1 | One engine workflow, with three pauses (runs next) | design doc `E1-ENGINE-DESIGN.md` awaiting Matt's sign-off; no engine code yet | owner 2026-11-15 15:40 "Yes, E1 first" |
 | B2 | Vocabulary decision (owner gate) | waiting for Matt | `VOCABULARY.md` |
 | B3 | Brain contract changes | not started | — |
 | B4 | Package metadata and tri-temporal labels | not started | — |
@@ -19,7 +20,6 @@
 | B11 | Work-product views on the Brain | not started | — |
 | B12 | Analysis stage | not started; design first | — |
 | B13 | Evidence promotion, one path | not started | — |
-| E1 | Engine refactor (separate task; Matt schedules it) | not scheduled | URGENT-TODO refactor queue |
 | F0–F4 | Workbench cards | not started | — |
 | on main | Phone detector, Container Studio search, calls-XML route, DuckDB-ELT locator mode (`9962bf9e3`, `92302914d`, `2e926fab4`, `c5824c81d`, `9921c8b84`) | landed; deployment not verified | review G §E–F |
 | carried | The sidebar Search entry is disabled while `/search` exists (old T10) | open | Matt's screenshot, 2026-11-14 |

@@ -4,12 +4,12 @@
 
 ## The one-paragraph version
 
-Matt adopts a package into a container. The one SBV-derived, Temporal-wrapped Go engine then runs it through these steps:
+Matt adopts a package into a container. One SBV-derived Temporal workflow, with a langchaingo front door, then runs it through the steps below. That workflow is built first, in phase E1 **[owner 2026-11-15 15:40 "Yes, E1 first"]**. Every step streams and reads formats and schemas from one shared registry **[owner 15:44]**.
 
 1. **Parse** with the SBV adapters and DuckDB templates. Every record gets accurate tri-temporal labels and named people.
 2. **Pause** for Matt to approve each file's metadata.
 3. **Segment** by subject and **chunk** into Brain documents.
-4. **Extract in several passes.** These run as Activities: the router, NER, LangExtract as a Brain external indexer, and the Brain's own ai_chat extractor beside it for comparison. The candidates are **held**.
+4. **Extract in several passes, tier by tier** **[owner 2026-11-15 15:45]**: Tier 0 rules; Tier 1 router and GLiNER; Tier 2 LangExtract as a Brain external indexer, with the Brain's own ai_chat extractor beside it for comparison; Tier 3 the episode-level pass. The candidates are **held**.
 5. **Pause** for Matt's midpoint review on the Workbench cards: tick to approve, relevance flag, the other flags, conflicts.
 6. **Commit** the approved items into the Brain. The Brain is the extraction engine and the knowledge store **[owner 2026-11-09/10/11/15]**.
 

@@ -27,6 +27,8 @@ They do not. Reviews A–E found the same idea under up to six names and one nam
 - **container** = a SurrealDB document with a SurrealFS file view over its B2 storage **[2026-11-14 13:49–13:53, e24f]**.
 - **package graph** (fingerprint and template links between packages) is separate from the content graph **[2026-11-15 09:37, e24f]**.
 - **Retired words** **[OWNER-RULES 2026-11-09]**: unit, accept, seal, kit, mark. This plan says "flag" for Known original, Evidence candidate, Hindsight and relevance.
+- **One format and schema registry** **[owner 2026-11-15 15:44]**, kept as data. Container Studio detectors, DuckDB templates, SBV, engine routes and extractors all read format IDs and schemas from it; a new format or schema is added or edited as data. The format names that differ today (review A §4) map to it. Built in E1.
+- **Reference and legal documents** (case law and similar) are added to the vault's reference or case-law section, embedded and searchable, with no intake and no container pipeline. AI-chat extractions are derived works: a related derivative goes in its container and package, and derived extractions go as JSON to the Case Vault on B2 and into SurrealDB. There is no unconditional shared home **[owner 2026-11-14 14:52–15:14, 16:24; correction 2026-11-15 15:37]**.
 
 ## 1. Kinds of thing (never mixed) **[owner 2026-11-15 14:33–14:35]**
 

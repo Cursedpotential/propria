@@ -6,13 +6,19 @@
 >
 > **[Claude]** Each model review sits just before the phase that uses that model.
 >
-> **The engine refactor is not in this chain.** Matt queued it as its own task after the plan **[owner 2026-11-15 14:44]**; see E1 at the end. Phases B4–B11 run as Activities against the **current** `PackageProcessWorkflow` **[Claude]**.
+> **E1 comes first** **[owner 2026-11-15 15:39–15:40]**. Matt was asked "Do the engine work (E1) first, so the review pauses are built once?" and answered "Yes, E1 first".
+>
+> - Chonkie is a step in the same langchaingo/Temporal workflow.
+> - Temporal handles human-in-the-loop by pausing between parts: metadata approval, chunk preview and candidate review.
+>
+> **Order:** B0 → B1 → **E1** (design sign-off first) → B4–B13, built inside the E1 workflow. B2 and B3 may run alongside E1: B2 is a vocabulary gate, and B3 is separate Brain code.
 >
 > **Every phase:**
 > - runs on the existing VPS devbox or the live service, never on the workstation;
 > - is checked on the real `chatgpt` package (`IDENTITY.md`) unless stated otherwise;
 > - purges any test rows afterwards;
-> - stages explicit paths only.
+> - stages explicit paths only;
+> - if it adds a step, shows on the devbox that the step streams and stays under a checked memory bound, and reads formats and schemas from the one shared registry **[owner 2026-11-15 15:44, `docs/OWNER-RULES.md`]**.
 >
 > "Exit" is the test.
 >
@@ -34,6 +40,24 @@
 - **Exit:** `docs/reviews/2026-11-15-vocabulary-alignment/A2-intake-followup.md` answers each of the five items, and its "not checked / blocked" list is answered or recorded in `GAPS.md` (E16) with an owner.
 - **Status:** done 2026-11-15; A2 "B1 answers" written, residue recorded in GAPS E16.
 - **Gotchas:** A-7, A-8, A-9.
+
+## E1. One engine workflow **[owner 2026-11-15 14:42–14:44; "Yes, E1 first" 15:40]**
+
+- **Goal:** one SBV-derived, Temporal-wrapped workflow for parse, extract and ingest, with a langchaingo front door.
+  - Chonkie chunking is a step in it.
+  - Human review is Temporal signal or update waits at three points: metadata approval, chunk preview and candidate review.
+  - The older `proffer` workflows and `PackageProcessWorkflow` are folded in.
+- **First:** `E1-ENGINE-DESIGN.md` in this folder goes to Matt for sign-off before any engine code changes.
+- **Exit,** on the VPS devbox:
+  - Matt has signed off the design.
+  - The `chatgpt` package re-runs through the new single workflow to the same 225-row count and digest over the pre-label field set.
+  - Each of the three pause points demonstrably waits and then resumes on a signal.
+  - `imessage_*`, `google_voice_html` and `google_chat_json` route to their SBV adapters.
+  - One format and schema registry, kept as data, is read by Container Studio detectors, DuckDB templates, SBV, engine routes and extractors **[owner 2026-11-15 15:44]**.
+  - A langchaingo endpoint starts the workflow and reads its status.
+  - Every step streams; Python steps have a checked memory bound.
+  - Nothing has been removed without Matt's yes, including the old workflows, `approvedwalkflow`, `SendToSurrealWorkflow` and other walk code.
+- **Gotchas:** A-6, A-7, A-8, A-10.
 
 ## B2. Vocabulary decision (owner gate)
 
@@ -62,7 +86,7 @@ These are Brain changes 1–4, plus nullable valid time, the entity enum and ope
 
 ## B4. Package metadata and tri-temporal labels at S1/S2
 
-These are Activities in the current workflow.
+These are steps in the E1 workflow.
 
 - **Exit:**
   1. **Parity first.** Before any new field, the `chatgpt` package re-runs and gives 225 canonical rows whose count and digest over the **pre-label field set** match the 2026-11-14 receipt.
@@ -84,7 +108,7 @@ These are Activities in the current workflow.
 - **Exit:**
   - The metadata route returns every field with its proposed value and source.
   - A decision narrows, never widens, and returns 409 on a stale revision.
-  - A signal gate **in the current `PackageProcessWorkflow`** waits until every file is approved, then resumes on release.
+  - The E1 metadata-approval pause waits until every file is approved, then resumes on release.
   - Approved values appear on the package's records.
 - **Gotchas:** S-4.
 - **Sync:** the frontend's F1 needs this.
@@ -96,11 +120,11 @@ These are Activities in the current workflow.
 
 ## B7. Episodes and chunks into Brain documents (S3)
 
-Chonkie runs as a **Python Activity on the Python worker, called by the Go workflow**.
+Chonkie runs as a step of the E1 workflow (a Python Activity on the Python worker) **[owner 2026-11-15 15:39]**.
 
 - **Exit:**
   - The 153 text turns are covered by episodes (B6 model) and by neural chunks of 16,000 characters or fewer, each with turn headers `[#n · date · role · speaker]`.
-  - Matt can preview and correct the split and chunk boundaries before Brain documents are created **[owner 2026-11-14 11:22 "addd a preview hitl step during split and chunck", OpenCode e252]**: a Temporal signal gate in the current workflow.
+  - Matt can preview and correct the split and chunk boundaries before Brain documents are created **[owner 2026-11-14 11:22 "addd a preview hitl step during split and chunck", OpenCode e252]**: the E1 chunk-preview pause.
   - Each chunk is one Brain document in tenant `context`, with `meta` per `IDENTITY.md`.
   - All documents read back.
   - A sample of 20 spans maps back exactly to canonical code points.
@@ -121,7 +145,7 @@ Chonkie runs as a **Python Activity on the Python worker, called by the Go workf
 ## B9. Multipass extraction, held for review
 
 - **Exit:**
-  - Four passes run as Temporal Activities on the Python worker, called by the current workflow:
+  - Four passes run as steps of the E1 workflow (Activities on the Python worker), and candidates wait at the E1 candidate-review pause:
     1. router plus deterministic facts (code);
     2. **GLiNER as a Brain external indexer** (NER and dates);
     3. **LangExtract as a Brain external indexer**, and the Brain's own ai_chat extractor;
@@ -169,13 +193,3 @@ Chonkie runs as a **Python Activity on the Python worker, called by the Go workf
   - An attempt to promote an AI-chat item is refused (A8).
   - The other two paths stay as they are until Matt says what happens to them.
 
-## E1. Engine refactor (separate task, after the plan; Matt schedules it) **[owner 2026-11-15 14:42–14:44]**
-
-- **Goal:** one SBV-derived, Temporal-wrapped parse, extract and ingest path, with a langchaingo front door.
-- **Exit:** a short refactor plan approved by Matt. Then:
-  - the `chatgpt` package re-runs through the single path with the same canonical row count and pre-label digest;
-  - `imessage_*`, `google_voice_html` and `google_chat_json` route to their SBV adapters;
-  - one format-ID registry is shared by Container Studio and the engine;
-  - a langchaingo endpoint starts the package workflow and reads its status.
-- **Matt decides before any code:** folding or retiring the `proffer` workflows; `approvedwalkflow`, `SendToSurrealWorkflow` and the other walk code.
-- **Gotchas:** A-6, A-7, A-8, A-10.

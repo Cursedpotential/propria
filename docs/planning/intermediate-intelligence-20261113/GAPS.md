@@ -78,7 +78,14 @@
 19. **Second-party test package for B4.** [One SMS backup from Katrina Kinzel's phone, if one is adopted.]
 20. **`analysis.geo2` copy (A2).** [Matt's call.]
 21. **Deleting the 10 Brain eval `extraction_pattern` rows.** [Matt's call.]
-22. **When the engine refactor (E1) runs.** [Matt schedules it; its plan is written first.]
+22. **E1 order: decided** **[owner 2026-11-15 15:40 "Yes, E1 first"]**. Still open: Matt's sign-off on `E1-ENGINE-DESIGN.md`.
 23. **Container Studio's broken uncommitted working tree** (GOTCHAS A-11): `facebook.py` (one package per thread), `home.py`, `surrealfs_projection.py`, `membership_api.py`, `proposals.py`, `studio_models.py`, `workspace.py`, the tests, and `docs/planning/messaging-elt-20261113/*`. [Matt decides who repairs it. No action until then.]
 24. **Qdrant alongside SurrealDB** (2026-11-15 01:15, OpenCode e226). [Not part of this plan unless Matt adds it.]
 25. **The conflicts K1–K5 in `RECONCILIATION.md`.** [As noted there.]
+26. **The catalog and store home for containers and packages** (B1, `e45db2642`). Three places claim it:
+    - `container_studio.workspace` holds 93 containers and 1,618 packages;
+    - Container Studio's `PLAN.html` puts the catalog in `intake.context`;
+    - the engine writes to namespace `propria`, database `platform`.
+
+    [Matt rules on one home; Q4 depends on it.]
+27. **Where each AI-chat extraction goes, beside reference documents or not.** "It depends. On what it is" **[owner 2026-11-14 15:14]**. [Matt decides case by case.]

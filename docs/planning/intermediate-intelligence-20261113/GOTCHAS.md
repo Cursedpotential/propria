@@ -105,11 +105,11 @@
 
 ### A-6. Two ingest paths in one engine
 - **Trigger:** the `proffer` workflows and `PackageProcessWorkflow` overlap; `approvedwalkflow` is still registered (`profferworker/approved_graph.go`).
-- **Avoid:** B4–B11 add Activities to the current `PackageProcessWorkflow`, with `workflow.GetVersion` markers. The merge into one path is E1, the separate refactor Matt schedules.
+- **Avoid:** E1 builds the one workflow first **[owner 2026-11-15 15:40]**, with `workflow.GetVersion` markers so existing histories replay. B4–B13 are built inside it. Nothing old is removed without Matt's yes.
 
 ### A-7. Format IDs differ between Container Studio and the engine
 - **Trigger:** `chatgpt_native_json` vs `chatgpt_official_json`; `claude_conversations_json` vs `claude_ai_export_json`; the seven Container Studio providers have no mapping to Go IDs (A2 §3).
-- **Avoid:** the format registry is built in E1. Until then, B4 maps the formats it touches explicitly.
+- **Avoid:** E1 builds one format and schema registry, kept as data, that Container Studio detectors, DuckDB templates, SBV, engine routes and extractors all read **[owner 2026-11-15 15:44]**. A format name defined anywhere else is a defect.
 
 ### A-8. SBV adapters are built but not routed
 - **Trigger:** `packageprocess/routes.go:106-109` sends `imessage_html`, `imessage_txt`, `google_voice_html` and `google_chat_json` to `needs_parser`, although `adapters/sbv/sbv.go:98-103` registers them.
@@ -133,6 +133,11 @@
 ### A-12. SurrealDB SDK pin mismatch
 - **Trigger:** the embedded 3.0.0b10 pin and the 3.0.0b8 installed in the test environment, against production 4.0.1. The Container Studio suite has 5–7 failures and 34 errors at baseline (review G §E8).
 - **Avoid:** record it as the B0 baseline. Do not read "tests pass except pre-existing" as green.
+
+### A-13. Whole-file loads in Python steps
+- **Trigger:** Python parsers and Activities that read a whole export into memory. Multi-gigabyte packages exist **[owner 2026-11-09]**. `duckdb-elt/server.py` staged whole request bytes until `c5824c81d` and `9921c8b84` (review G §E3).
+- **Mechanism:** a large package kills the worker or the devbox. Shared devbox memory saturation already slowed checks on 2026-11-14 (Engram `conv_X-QQmtKiywxvEYoU5v0vB` seq 9).
+- **Avoid:** stream every step. Go or another memory-safe language comes first; Python only with streaming and a memory bound checked on the devbox **[owner 2026-11-15 15:44]**. Each phase exit that adds a step checks this.
 
 ### B-2. Doc drift on SurrealDB ports
 - **Trigger:** `propria/RUNTIME.md` and older receipts say 8471–8473 and version 3.3.4; live is 4.0.1 on 8479 (A2).

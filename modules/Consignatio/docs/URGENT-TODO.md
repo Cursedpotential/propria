@@ -120,13 +120,16 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
 
 ## Refactor queue (owner, 2026-11-10 16:17–16:19)
 
-- [ ] **Go engine refactor, after the intermediate-intelligence plan is settled (owner, 2026-11-15 14:44).**
+- [ ] **Go engine refactor (E1), first after B0/B1 (owner, 2026-11-15 14:44; "Yes, E1 first" 15:40).**
   - Matt on the engine as it stands: "This is a piss poor fucking representation of what the fuck we were building… After we figure out the plan, this needs a fucking refactor of its own."
-  - Target: one SBV-derived, Temporal-wrapped Go engine with one parse, extract and ingest path ("It's all supposed to be the same fucking thing", 14:42).
-  - Folds the older `proffer` workflows and `PackageProcessWorkflow` into that one path.
-  - langchaingo is the front door and covers the loaders (14:39).
-  - Removes `approvedwalkflow` and other walk code if Matt confirms (no-walks rule, `docs/OWNER-RULES.md`).
-  - Facts and plan: `docs/planning/intermediate-intelligence-20261113/REEVALUATION-20261115.md` §5c. _(from: owner chat 2026-11-15)_ _Claude Code · Opus 5.5 · 2026-11-15_
+  - Target: one SBV-derived Temporal workflow with a langchaingo front door ("It's all supposed to be the same fucking thing", 14:42).
+    - Chonkie is a step in it (15:39).
+    - Human review is the workflow pausing at metadata approval, chunk preview and candidate review.
+    - It folds in the older `proffer` workflows and `PackageProcessWorkflow`.
+    - Every step streams and reads one shared format/schema registry (15:44).
+  - First: `docs/planning/intermediate-intelligence-20261113/E1-ENGINE-DESIGN.md` goes to Matt for sign-off before any engine code.
+  - Nothing is removed (old workflows, `approvedwalkflow`, other walk code) without Matt's yes.
+  - Exit and phases: `docs/planning/intermediate-intelligence-20261113/PHASES.backend.md` E1. _(from: owner chat 2026-11-15)_ _Claude Code · Opus 5.5 · 2026-11-15_
 
 - [ ] **The Workbench GPS Location Data page is Vestigia now (owner, 2026-11-12 12:57: "This is vestegia now").** It replaces his 2026-11-10 16:56 ruling that geo presentation belonged to Vestigia's separate Next.js app with the Workbench holding at most a link. Open: say what happens to that Next.js app (`modules/vestigia-geodata_processor/vestigia/ui`, already marked as the retired PostgreSQL path in Vestigia's `AGENTS.md`); the owner has not ruled on removing it. _(from: owner chat 2026-11-12)_
 

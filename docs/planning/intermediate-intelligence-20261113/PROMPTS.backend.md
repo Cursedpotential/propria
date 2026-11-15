@@ -17,7 +17,8 @@ Owner rules that bind this work: Brain is the extraction engine and knowledge st
 AI chats are never evidence; no walks (hindsight = a discovered_at query filter); tri-temporal labels and graph labels
 must be accurate; unknown stays unknown, never filled with ingest time.
 Do not remove, move or retire any file, workflow, pack, route or table unless Matt has said yes; park it instead.
-Phases B4-B11 add Activities to the CURRENT PackageProcessWorkflow; the engine refactor (E1) is a separate task.
+E1 comes first (Matt 2026-11-15 15:40 "Yes, E1 first"): B4-B13 are steps built inside the single E1 workflow,
+using its three pause points (metadata approval, chunk preview, candidate review).
 Git: git pull --ff-only; run git diff -- <file> and stage only your own hunks, by explicit path (never git add -A);
 commit to main; push. Report the commit hash.
 Follow-ups arrive via SendMessage from the parent session by name.
@@ -76,7 +77,7 @@ match the 2026-11-14 receipt (225 rows). Then: Container Studio packages
 canonical records carry occurred_at (nullable, offset, precision, tz_source), proposed discovered_at, recorded_at,
 named sender/recipients with raw ids or "unresolved: <raw id>", communication party. Resolve SBV "self" through the
 package device_holder; read the device timezone instead of UTC/America/Detroit; stop using knowledge_time as a horizon
-(server/contracts/records.py, working.horizon_visible). These are Activities in the current PackageProcessWorkflow.
+(server/contracts/records.py, working.horizon_visible). These are steps in the E1 workflow.
 Record in IDENTITY.md where package metadata lives (after Matt answers GAPS Q4). Verify on chatgpt and one second-party
 SMS package; record per-year completeness counts. Gotchas: S-5, S-7, S-8, A-9. Exit: PHASES.backend.md B4.
 ```
@@ -86,7 +87,7 @@ SMS package; record per-year completeness counts. Gotchas: S-5, S-7, S-8, A-9. E
 ```
 Add the metadata routes from SPLIT.md to the Platform API (server/api/); actor and matter from host identity; decisions
 as attributed revisions with expected_revision (reuse the message data editor's revision pattern, Engram
-conv_GRzCzTMBMHEj0ReRLRUF4; not its rejected schema). Add a Temporal signal gate in the CURRENT PackageProcessWorkflow
+conv_GRzCzTMBMHEj0ReRLRUF4; not its rejected schema). Wire the decisions to the E1 metadata-approval pause
 (with a GetVersion marker) that waits for release. Verify on the chatgpt package. Gotchas: S-4. Exit: PHASES.backend.md B5.
 ```
 
@@ -101,7 +102,7 @@ Opus/Fable labels; write a receipt in docs/receipts/ with model, prompt, misses.
 ## B7. Episodes and chunks into Brain documents (model: sonnet)
 
 ```
-Python Activities on the Python worker (server/temporal/), called by the current Go workflow: segment with the B6 model,
+Steps of the E1 workflow (Python Activities on the Python worker, server/temporal/): segment with the B6 model,
 then Chonkie neural chunks of 16,000 characters or fewer with turn headers [#n · date · role · speaker]. One Brain document per chunk in
 tenant context with meta per IDENTITY.md; one Brain document per created work. Store the normalized→canonical offset map.
 Verify coverage of all 153 text turns and 20 exact span round trips. Gotchas: A-3, A-4. Exit: PHASES.backend.md B7.
@@ -119,7 +120,7 @@ docs/receipts/. Gotchas: S-10. Exit: PHASES.backend.md B8.
 ## B9. Multipass extraction, held (model: opus)
 
 ```
-Temporal Activities on the Python worker, called by the current workflow: pass 1 router + deterministic facts (code);
+Steps of the E1 workflow (Activities on the Python worker), ending at its candidate-review pause: pass 1 router + deterministic facts (code);
 pass 2 GLiNER as a Brain external indexer (NER and dates); pass 3 LangExtract as a Brain external indexer submitting
 ai_chat-vocabulary candidates with spans and objectMeta, and the Brain's own ai_chat extractor on the same documents;
 pass 4 ep_* episode pass. Everything held. Rate-limit to the Brain's throttles. Expose GET candidates (SPLIT.md).
@@ -159,14 +160,17 @@ refuse AI-chat items (ACCEPTANCE.md A8). Leave server/case_management promote_ev
 LegalSourcePackage untouched until Matt says what happens to them. Exit: PHASES.backend.md B13.
 ```
 
-## E1. Engine refactor (model: opus; separate task, Matt schedules it)
+## E1. One engine workflow (model: opus; runs after B1, before B4) **[owner 2026-11-15 15:40 "Yes, E1 first"]**
 
 ```
-First write docs/planning/engine-refactor-20261115/PLAN.md and get Matt's OK, including his decision on each of:
-folding/retiring the proffer ingest workflows, approvedwalkflow, SendToSurrealWorkflow and other walk code. Then in
-modules/Probata/probata/modules/engine/: one parse/extract/ingest path with Temporal GetVersion markers; route
-imessage_html, imessage_txt, google_voice_html, google_chat_json to their SBV adapters (packageprocess/routes.go:106-109);
-one format-ID registry shared with Container Studio; a langchaingo endpoint that starts the package workflow and reads
-status (loaders per the Context7 parity matrix only, unverified: CSV/HTML/Markdown/Notion/PDF/text). Re-run chatgpt:
-same row count and pre-label digest. Gotchas: A-6, A-7, A-8, A-10. Exit: PHASES.backend.md E1.
+Start from docs/planning/intermediate-intelligence-20261113/E1-ENGINE-DESIGN.md; Matt must sign it off before any
+engine code changes. Then in modules/Probata/probata/modules/engine/: one SBV-derived Temporal workflow with a
+langchaingo front door; Chonkie chunking as a step in it; human review as Temporal signal/update waits at metadata
+approval, chunk preview and candidate review; the older proffer ingest workflows and PackageProcessWorkflow folded in
+(with GetVersion markers so existing histories replay); route imessage_html, imessage_txt, google_voice_html,
+google_chat_json to their SBV adapters (packageprocess/routes.go:106-109); one format-ID registry shared with Container
+Studio; langchaingo loaders per the Context7 parity matrix only, unverified (CSV/HTML/Markdown/Notion/PDF/text).
+Remove nothing (old workflows, approvedwalkflow, SendToSurrealWorkflow, walk code) without Matt's yes.
+Re-run chatgpt on the VPS devbox: same 225-row count and pre-label digest; show each pause waiting and resuming on a
+signal. Gotchas: A-6, A-7, A-8, A-10. Exit: PHASES.backend.md E1.
 ```

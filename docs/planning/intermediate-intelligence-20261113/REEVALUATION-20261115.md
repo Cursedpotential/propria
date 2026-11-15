@@ -393,7 +393,8 @@ From Engram, searched 2026-11-15 at Matt's request. The earlier plan used none o
 - **[owner 2026-11-15 15:39]** "I suppose it was a good thing that we were kind of converting it into a langchaingo / temporal agent… I feel like chonkie is a part of that same workflow… Temporal should handle the human in the loop process, should just pause in between certain parts of the thing. The temporal part and the langchain part should actually make everything a lot easier."
   - Chonkie is a step inside the same langchaingo and Temporal workflow, not a separate pipeline.
   - Every human-in-the-loop point is the workflow pausing and waiting for Matt: per-file metadata approval, chunk preview, and candidate review. The workflow resumes when he approves.
-  - Open: whether the engine work (E1) comes first, so these pauses are built once inside the new workflow and not twice.
+  - Decided **[owner 2026-11-15 15:40]**: "Yes, E1 first". The pauses are built once, inside the new workflow.
+- **Tier order [owner 2026-11-15 15:45, confirmed]:** Tier 0 rules and libraries, then Tier 1 small machine-learning models, then two model tiers (Tier 2 fast LLM, Tier 3 heavy reasoning).
 - **Pipeline in one engine [Claude]:** parse (SBV, DuckDB, langchaingo loaders) → Matt's metadata approval (a Temporal signal pauses the workflow) → chunk → Brain documents → Brain extractor plus LangExtract Activity → Matt's review (a second signal) → commit → the cards read the Brain.
 
 ## 6. Open questions for Matt

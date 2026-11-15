@@ -27,7 +27,7 @@
 | [WORK-PRODUCTS.md](WORK-PRODUCTS.md) | What each of the eight products must answer, show and do |
 | [CAPABILITY-MAP.md](CAPABILITY-MAP.md) | All 110 capabilities assigned to 28 operations. Assigned is not built |
 | [GOTCHAS.md](GOTCHAS.md) | Ranked traps with files |
-| [PHASES.backend.md](PHASES.backend.md), [PHASES.frontend.md](PHASES.frontend.md) | B0–B13, E1 (separate engine refactor) and F0–F4, each with a hard exit |
+| [PHASES.backend.md](PHASES.backend.md), [PHASES.frontend.md](PHASES.frontend.md) | B0 → B1 → E1 (one engine workflow, first) → B2–B13, and F0–F4, each with a hard exit |
 | [PROMPTS.backend.md](PROMPTS.backend.md), [PROMPTS.frontend.md](PROMPTS.frontend.md) | Ready briefs per phase |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | Action sequences with before/after state |
 | [GAPS.md](GAPS.md) | Open gaps and owner questions, with defaults |
