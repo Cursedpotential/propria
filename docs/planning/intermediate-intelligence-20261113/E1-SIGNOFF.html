@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E1 Sign-off</title>
+<!-- Byline: Claude Code · Opus 5.5 · 2026-11-15. A view of E1-ENGINE-DESIGN.md §6b; the .md file is the record. -->
+<style>
+  :root {
+    --ivory:#FAF9F5; --paper:#FFFFFF; --slate:#141413; --clay:#D97757; --clay-d:#B85C3E;
+    --oat:#E3DACC; --olive:#788C5D; --rust:#B04A3F;
+    --g100:#F0EEE6; --g200:#E6E3DA; --g300:#D1CFC5; --g500:#87867F; --g700:#3D3D3A;
+    --serif:ui-serif,Georgia,"Times New Roman",Times,serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Monaco,Consolas,monospace;
+    --border:1.5px solid var(--g300);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:48px 16px 120px;background:var(--ivory);color:var(--slate);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .page{max-width:900px;margin:0 auto}
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--g500);margin-bottom:10px}
+  h1{font-family:var(--serif);font-weight:500;font-size:clamp(30px,4.6vw,42px);line-height:1.1;letter-spacing:-.015em;margin:0 0 12px}
+  h1 em{font-style:italic;color:var(--clay)}
+  .subtitle{color:var(--g500);font-size:16px;margin:0 0 36px;max-width:62ch}
+  h2{font-family:var(--serif);font-weight:500;font-size:24px;margin:0 0 6px}
+  hr.rule{border:none;border-top:1px solid var(--g300);margin:0 0 20px}
+  section{margin-bottom:48px}
+  p,ul{margin:.5rem 0}
+  li{margin:.2rem 0}
+  code{font-family:var(--mono);font-size:.88em;background:var(--g100);border:1px solid var(--g300);border-radius:4px;padding:.05rem .3rem}
+  .callout{border-left:4px solid var(--clay);background:var(--paper);border-top:var(--border);border-right:var(--border);border-bottom:var(--border);border-radius:0 12px 12px 0;padding:14px 18px;margin:1rem 0}
+  .callout.ok{border-left-color:var(--olive)} .callout.err{border-left-color:var(--rust)}
+  .chip{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.04em;background:var(--g100);border:var(--border);color:var(--g700);padding:2px 8px;border-radius:999px;vertical-align:middle;white-space:nowrap}
+  .chip.ok{background:#E8EEDB;border-color:#C8D3B0;color:#4D5E36}
+  .chip.warn{background:#F5E4D7;border-color:#E8C6A9;color:#8A4A28}
+  .chip.err{background:#F1DBD6;border-color:#E0B2AA;color:#7A2F26}
+  .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin:1rem 0}
+  .card{background:var(--paper);border:var(--border);border-radius:12px;padding:16px 18px}
+  .card h3{margin:0 0 6px;font-size:15px}
+  .card .said{font-family:var(--serif);font-style:italic;color:var(--g700);margin:4px 0 8px}
+  .card .means{font-size:14px}
+  .flow-wrap{background:var(--paper);border:var(--border);border-radius:12px;padding:16px}
+  svg{display:block;width:100%;height:auto;max-width:520px;margin:0 auto}
+  .pauses{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+  .pause{background:var(--paper);border:var(--border);border-top:4px solid var(--clay);border-radius:12px;padding:16px 18px}
+  .pause h3{margin:0 0 2px;font-size:16px}
+  .pause .when{color:var(--g500);font-size:13px;margin-bottom:8px}
+  .pause ul{padding-left:18px;font-size:14px}
+  details{border:var(--border);border-radius:8px;padding:.6rem 1rem;margin:.6rem 0;background:var(--paper)}
+  details[open]{background:var(--g100)}
+  summary{cursor:pointer;font-weight:600}
+  .veto{display:flex;gap:10px;align-items:flex-start;background:var(--paper);border:var(--border);border-radius:8px;padding:10px 14px;margin:8px 0}
+  .veto input{margin-top:5px;width:18px;height:18px;accent-color:var(--rust)}
+  .veto textarea{width:100%;margin-top:6px;font-family:var(--sans);font-size:14px;border:1px solid var(--g300);border-radius:6px;padding:6px;display:none}
+  .veto.on textarea{display:block}
+  .veto.on{border-color:var(--rust)}
+  button{font-family:var(--sans);font-size:14px;font-weight:600;background:var(--slate);color:var(--ivory);border:none;border-radius:8px;padding:10px 16px;cursor:pointer}
+  button:hover{background:var(--clay-d)}
+  .muted{color:var(--g500);font-size:13px}
+  #copied{margin-left:10px;color:var(--olive);font-size:13px;display:none}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="eyebrow">Propria · E1 engine · 2026-11-15</div>
+  <h1>One workflow, <em>three reviews</em>, nothing committed without you</h1>
+  <p class="subtitle">Where the E1 design stands after your answers at 16:46–16:53. The record is <code>E1-ENGINE-DESIGN.md</code>; this page is a view of it.</p>
+
+  <div class="callout">
+    <strong>Where it stands.</strong> Your answers are recorded (commit <code>b6aae4033</code>). An agent is building the table of what each source type must yield. That table sets the final list of what you can adjust at each review. <strong>No engine code yet.</strong>
+  </div>
+
+  <section>
+    <h2>The order</h2><hr class="rule">
+    <p>Your rule: you see everything before it is committed, and you can fix what matters. Facts that feed later steps are settled first.</p>
+    <div class="flow-wrap">
+      <svg viewBox="0 0 360 820" role="img" aria-label="Workflow stages with three review pauses">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="5" refY="9" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,0 L5,10 z" fill="#87867F"/></marker>
+        </defs>
+        <style>
+          .s rect{fill:#FFFFFF;stroke:#D1CFC5;stroke-width:1.5}
+          .p rect{fill:#F5E4D7;stroke:#D97757;stroke-width:2}
+          .x rect{fill:#F0EEE6;stroke:#D1CFC5;stroke-width:1.5;stroke-dasharray:4 3}
+          text{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:13px;fill:#141413}
+          .sub{font-size:11px;fill:#87867F}
+          .pt{font-weight:700;fill:#8A4A28}
+          line{stroke:#87867F;stroke-width:1.5}
+        </style>
+        <!-- each box 44 tall, step 54 -->
+        <g class="s"><rect x="30" y="4" width="300" height="44" rx="8"/><text x="46" y="24">1 · Resolve the package's files</text><text class="sub" x="46" y="40">from the catalog</text></g>
+        <line x1="180" y1="48" x2="180" y2="56" marker-end="url(#ar)"/>
+        <g class="s"><rect x="30" y="58" width="300" height="44" rx="8"/><text x="46" y="78">2 · Detect each file's format</text><text class="sub" x="46" y="94">one shared format registry</text></g>
+        <line x1="180" y1="102" x2="180" y2="110" marker-end="url(#ar)"/>
+        <g class="s"><rect x="30" y="112" width="300" height="44" rx="8"/><text x="46" y="132">3 · Parse and verify</text><text class="sub" x="46" y="148">SBV: SMS, calls · DuckDB: other text</text></g>
+        <line x1="180" y1="156" x2="180" y2="164" marker-end="url(#ar)"/>
+        <g class="s"><rect x="30" y="166" width="300" height="44" rx="8"/><text x="46" y="186">4 · Recover created works</text><text class="sub" x="46" y="202">documents made inside AI chats</text></g>
+        <line x1="180" y1="210" x2="180" y2="218" marker-end="url(#ar)"/>
+        <g class="s"><rect x="30" y="220" width="300" height="44" rx="8"/><text x="46" y="240">5 · Labels</text><text class="sub" x="46" y="256">3 clocks, device holder, named people, parties</text></g>
+        <line x1="180" y1="264" x2="180" y2="272" marker-end="url(#ar)"/>
+        <g class="p"><rect x="20" y="274" width="320" height="48" rx="10"/><text class="pt" x="36" y="295">REVIEW 1 · file metadata</text><text class="sub" x="36" y="312">per file · each file moves on when approved</text></g>
+        <line x1="180" y1="322" x2="180" y2="330" marker-end="url(#ar)"/>
+        <g class="s"><rect x="30" y="332" width="300" height="44" rx="8"/><text x="46" y="352">6 · Split by subject</text><text class="sub" x="46" y="368">conversation already split for AI chats</text></g>
+        <line x1="180" y1="376" x2="180" y2="384" marker-end="url(#ar)"/>
+        <g class="s"><rect x="30" y="386" width="300" height="44" rx="8"/><text x="46" y="406">7 · Neural chunking (Chonkie)</text><text class="sub" x="46" y="422">each chunk carries speaker and date headers</text></g>
+        <line x1="180" y1="430" x2="180" y2="438" marker-end="url(#ar)"/>
+        <g class="p"><rect x="20" y="440" width="320" height="48" rx="10"/><text class="pt" x="36" y="461">REVIEW 2 · chunks, speaker, dates</text><text class="sub" x="36" y="478">per file</text></g>
+        <!-- B3 cutoff -->
+        <line x1="10" y1="508" x2="350" y2="508" style="stroke:#B04A3F;stroke-dasharray:6 4"/>
+        <text x="180" y="524" text-anchor="middle" style="font-size:11px;fill:#7A2F26;font-weight:600">OFF until the Brain holds candidates for review (B3)</text>
+        <line x1="180" y1="488" x2="180" y2="534" marker-end="url(#ar)"/>
+        <g class="x"><rect x="30" y="536" width="300" height="44" rx="8"/><text x="46" y="556">8 · Brain documents</text><text class="sub" x="46" y="572">one per approved chunk and created work</text></g>
+        <line x1="180" y1="580" x2="180" y2="588" marker-end="url(#ar)"/>
+        <g class="x"><rect x="30" y="590" width="300" height="44" rx="8"/><text x="46" y="610">9 · Multipass extraction, all held</text><text class="sub" x="46" y="626">GLiNER · LangExtract · Brain · behaviour pass</text></g>
+        <line x1="180" y1="634" x2="180" y2="642" marker-end="url(#ar)"/>
+        <g class="p"><rect x="20" y="644" width="320" height="48" rx="10"/><text class="pt" x="36" y="665">REVIEW 3 · before anything commits</text><text class="sub" x="36" y="682">entities, claims, events, labels</text></g>
+        <line x1="180" y1="692" x2="180" y2="700" marker-end="url(#ar)"/>
+        <g class="x"><rect x="30" y="702" width="300" height="44" rx="8"/><text x="46" y="722">10 · Commit only what you ticked</text><text class="sub" x="46" y="738">your corrections saved as yours</text></g>
+        <line x1="180" y1="746" x2="180" y2="754" marker-end="url(#ar)"/>
+        <g class="x"><rect x="30" y="756" width="300" height="44" rx="8"/><text x="46" y="776">11 · Outputs</text><text class="sub" x="46" y="792">SurrealDB · container store · case vault</text></g>
+      </svg>
+    </div>
+    <p class="muted">Reviews never time out. You get a reminder every 24 hours; the run waits for you.</p>
+  </section>
+
+  <section>
+    <h2>What you can adjust at each review</h2><hr class="rule">
+    <div class="callout"><span class="chip warn">preliminary</span> The final lists come from the source-type table the agent is building now.</div>
+    <div class="pauses">
+      <div class="pause">
+        <h3>Review 1 · file metadata</h3>
+        <div class="when">Settled first: these values feed every later step</div>
+        <ul>
+          <li>Device holder (a named person)</li>
+          <li>Source party: first, second or third</li>
+          <li>Timezone</li>
+          <li>Created date, pulled from the file</li>
+          <li>Date it became known to you</li>
+          <li>Participants → named people</li>
+          <li>Unresolved IDs → a person</li>
+          <li>Relevant / not relevant</li>
+        </ul>
+      </div>
+      <div class="pause">
+        <h3>Review 2 · chunks</h3>
+        <div class="when">Before anything goes into the Brain</div>
+        <ul>
+          <li>Chunk boundaries: split or merge</li>
+          <li>Subject boundaries</li>
+          <li>Speaker on each turn</li>
+          <li>Dates on each chunk</li>
+          <li>Relevant / not relevant per chunk</li>
+        </ul>
+      </div>
+      <div class="pause">
+        <h3>Review 3 · before commit</h3>
+        <div class="when">Nothing is committed until you tick it</div>
+        <ul>
+          <li>Entities: add, remove, rename, link to a person, merge</li>
+          <li>Claims: speaker, exact words, stance, hedge</li>
+          <li>Events: what, when it happened, when it became known</li>
+          <li>Kind: claim, recollection, event, needs testimony</li>
+          <li>Behaviour labels</li>
+          <li>Conflicts between sources</li>
+          <li>Tick, correct or reject · relevant / not relevant</li>
+        </ul>
+      </div>
+    </div>
+    <p class="muted">Entities sit at Review 3. They come out of the Brain's extraction, so pulling them earlier would mean a second store outside the Brain.</p>
+  </section>
+
+  <section>
+    <h2>Your answers</h2><hr class="rule">
+    <div class="grid">
+      <div class="card"><h3>Reviews</h3><div class="said">"I want to see it before it's committed, that's all… Make it work."</div><div class="means">Three reviews in the order above. Each file moves on once approved. <span class="chip">order: Claude</span></div></div>
+      <div class="card"><h3>SMS XML (2 GB)</h3><div class="said">"As of now, yes."</div><div class="means">SBV for SMS and calls. DuckDB for every other text format.</div></div>
+      <div class="card"><h3>Workflow</h3><div class="said">"Whatever would be best, I don't program."</div><div class="means">Rebuild <code>PackageProcessWorkflow</code> in place, same name. No second workflow beside it. <span class="chip">Claude</span></div></div>
+      <div class="card"><h3>Format registry</h3><div class="said">"You have to figure out where it should live."</div><div class="means">One data file in <code>modules/Probata/probata/registry/</code>. Everything reads it. <span class="chip">Claude</span></div></div>
+      <div class="card"><h3>Agent</h3><div class="said">"No new container… rebuilding the current go worker. As an agent."</div><div class="means">The langchaingo agent runs inside the rebuilt <code>proffer-worker</code>.</div></div>
+      <div class="card"><h3>Approvals</h3><div class="said">"There's an approval page that it can use."</div><div class="means">The Workbench <code>/proposals</code> page. The agent proposes; only you can approve. <span class="chip warn">page not checked</span></div></div>
+      <div class="card"><h3>Chunking</h3><div class="said">"It was neural from the beginning. That was my decision."</div><div class="means">Neural chunking for this workflow. Installing Chonkie's neural add-on is part of E1.</div></div>
+      <div class="card"><h3>Platform store</h3><div class="said">"I thought that was retired."</div><div class="means">No retirement found. Your 2026-11-09 layout keeps <code>propria/platform</code>. <span class="chip err">open</span></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Parked workflows: nothing is wrong with them</h2><hr class="rule">
+    <div class="callout ok"><strong>None is up for removal. Nothing is switched off.</strong> "Parked" only means the new ingest flow doesn't call it. It stays registered and keeps working as it does today.</div>
+    <details><summary>Older versions of the same ingest job</summary><p>Older unit intake, the old ChatGPT importer, folder batch import, older placement. The one workflow takes over their job for new packages.</p></details>
+    <details><summary>Tied to things you already retired</summary><p>The Superindex/Weaviate cycle, Send to Surreal, walks, and an old extractor still set to Kimi K3 (retired by NVIDIA).</p></details>
+    <details><summary>Work the Brain now does</summary><p>The engine's own graph projection and its old entity extraction.</p></details>
+    <details><summary>One-off maintenance jobs</summary><p>Backfills, duplicate removal and chunk removal.</p></details>
+  </section>
+
+  <section>
+    <h2>Platform store: what I searched</h2><hr class="rule">
+    <ul>
+      <li><strong>Newest written ruling:</strong> <code>docs/OWNER-RULES.md</code>, your 2026-11-09 14:49 layout. Namespace <code>propria</code>, database <code>platform</code> holds containers, packages and working data.</li>
+      <li><strong>Retired by that layout:</strong> the old <code>intake</code>/<code>analysis</code> namespaces and <code>fct</code>. So <code>intake/context</code>, where Container Studio's plan puts the catalog, is the retired one.</li>
+      <li><strong>Searched:</strong> your rules, the plan folder, the reviews, Engram, 10 days of Claude logs.</li>
+      <li><strong>Gaps:</strong> OpenCode's database was not searched directly. The Codex search came back empty, which may be a failed search.</li>
+      <li><strong>Impact:</strong> none yet. The engine reads its store from one setting.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Not your words: tick any to veto</h2><hr class="rule">
+    <p>These are my calls. Tick one, say what you want instead, then copy and paste it back.</p>
+    <div id="vetoes"></div>
+    <p><button id="copy">Copy vetoes as a message</button><span id="copied">Copied</span></p>
+  </section>
+
+</div>
+<script>
+  const items = [
+    "Review order: metadata, then chunks, then everything before commit",
+    "Entities at Review 3, not Review 2",
+    "Stopping after Review 2 until the Brain holds candidates (B3)",
+    "Each file moves on as soon as it is approved",
+    "Rebuild PackageProcessWorkflow in place, no new workflow name",
+    "Registry file in modules/Probata/probata/registry/",
+    "Reading 'the approval page' as Workbench /proposals",
+    "The adjustable fields listed under each review"
+  ];
+  const box = document.getElementById("vetoes");
+  items.forEach((t, i) => {
+    const row = document.createElement("label");
+    row.className = "veto";
+    row.innerHTML = `<input type="checkbox" data-i="${i}"><div style="flex:1">${t}<textarea placeholder="What you want instead"></textarea></div>`;
+    row.querySelector("input").addEventListener("change", e => row.classList.toggle("on", e.target.checked));
+    box.appendChild(row);
+  });
+  document.getElementById("copy").addEventListener("click", () => {
+    const rows = [...box.querySelectorAll(".veto.on")];
+    const text = rows.length
+      ? "E1 vetoes:\n" + rows.map(r => {
+          const t = items[+r.querySelector("input").dataset.i];
+          const w = r.querySelector("textarea").value.trim();
+          return "- " + t + (w ? " -> instead: " + w : "");
+        }).join("\n")
+      : "E1: no vetoes, sign off on the design.";
+    const done = () => { const c = document.getElementById("copied"); c.style.display = "inline"; setTimeout(() => c.style.display = "none", 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt("Copy this:", text));
+    else prompt("Copy this:", text);
+  });
+</script>
+</body>
+</html>
