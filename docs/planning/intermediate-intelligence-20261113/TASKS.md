@@ -63,7 +63,16 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 
 **Later:** front-end wiring and the donors for the review surfaces **[owner 17:04]**.
 
-**Open:** which role Letta takes **[owner 17:03 "we can use letta actually"]**.
+**Letta [owner 17:03, 17:30]:** "we can use letta actually"; "letta can drive cosdex and nim". Letta is the orchestrator that drives Codex and NIM-model agents. Not set up in this lane yet. Wave 1 (dispatched 17:30) goes straight through the remote Codex bridge on the devbox.
+
+**Wave 1 lane:** `/home/kasm-user/work/mvp-wave1-20261115/` on the devbox. The source is a `git archive` of `origin/main` in `src/`, with the commit in `SOURCE_REV`. Each task writes only to its own `D<n>/` folder. Receipts are copied back and committed from here. Source is `b53ea2a86`. Codex tasks, queued 17:32:
+- D1 `3745d6a0`
+- D4 `3aaf671c`
+- D5 `ff51a619`
+- D6 `779dd051`
+- D7 `84c9a806`
+
+D2 and D3 start once D1 reports.
 
 ## B0 baseline (2026-11-15)
 
