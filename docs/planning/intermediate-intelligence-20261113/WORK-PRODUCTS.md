@@ -129,6 +129,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._ Asked for by Matt on 2026-11-15
   - Media and screenshots appear only as corroboration.
 - **Status:** "exists today" follows `REEVALUATION-20261115.md` §1c, which found that nothing intelligent has run yet: 225 canonical rows, 61 created works, zero model calls.
   - "Defined, never run" means a Brain pack predicate exists but has produced nothing from real data.
+- **Paths:** `ENG` = `modules/Probata/probata/modules/engine`; `PY` = `modules/Probata/probata/server/temporal`; `INTAKE` = `modules/Consignatio/Intake/backend/src/casebible_index`. `ai-chat.pack.json` and `propria/pack-selection.json` sit under `modules/Probata/probata/modules/forks/inite-brain/` (`packs/` for the pack). `server/…` and `scripts/…` paths are under `modules/Probata/probata/`.
 - **Citations:** line numbers marked "review B", "review D" or "review E" come from those reviews (`docs/reviews/2026-11-15-vocabulary-alignment/`). I did not re-check them. `recipes.py` is uncommitted (E1 R7).
 - **Pauses** (`E1-ENGINE-DESIGN.md` §2c):
   - **P1:** file metadata, per file.
@@ -190,7 +191,7 @@ This is the definitive list. `E1-ENGINE-DESIGN.md` §2c builds the decision payl
 
 **P3, held Brain candidates, before commit. Matt can adjust:**
 - tick to approve each candidate, reject it, or leave it held. Unticked items stay held;
-- the kind label (`claim`, `recollection`, `event`, `ai_context`, `needs_testimony`). A kind change never makes anything evidence;
+- the kind label (`claim`, `recollection`, `event`, `primary_source`, `ai_context`, `needs_testimony`). A kind change never makes anything evidence, and an AI-chat item can never be `primary_source`;
 - the speaker (`said_by`), as a named person. An assistant turn can never be credited to a person;
 - the span, by re-selecting the exact quoted words in the source. Brain facts must match the source word for word, so words are never typed in;
 - the qualifiers: stance, hedge, knowledge basis, certainty as stated;
@@ -199,6 +200,9 @@ This is the definitive list. `E1-ENGINE-DESIGN.md` §2c builds the decision payl
 - event links: which claims describe which event, its participants and place;
 - behaviour labels (`ep_*`): the parties, who did what, the quote and the counter-reading. Approve or reject the hypothesis;
 - mood labels, only once Matt defines mood (GAPS Q9);
+- a recovered strategy, theory, decision, question or lead: approve it, and set its kind and the revision it is scoped to;
+- an order's clauses and obligations: the clause text span, responsible party, conditions, exceptions, and effective and end dates;
+- for a screenshot or media item: which message or event it corroborates;
 - the flags `known_original`, `evidence_candidate` (never AI chats) and `hindsight`, each with an optional note;
 - the relevance checkbox (`relevant`, `irrelevant`, `unmarked`);
 - the Conflicts queue: keep alternatives unresolved, split them, or set a reversible working resolution.

@@ -278,7 +278,7 @@ Activities are listed by registration group. Every Activity name inside a group 
 
 Consolidation and processing stay independent **[owner 2026-11-13 14:32]**. E1 starts from an adopted package and never waits for the move.
 
-**Open for Matt (review H §F):** for the 2 GB SMS XML, does SBV keep streaming it, with DuckDB only for text formats, or does DuckDB reading B2 replace SBV for SMS? At 12:28 he said "Keep it" (SBV streaming); at 13:00 he said DuckDB reads B2 natively. **Default:** SBV keeps SMS and calls XML, since it already streams from a B2 range reader; DuckDB reading B2 is the connector for every DuckDB-routed format.
+**SMS XML, decided [owner 16:47 "As of now, yes"]:** SBV keeps streaming SMS and calls XML from a B2 range reader. DuckDB reading B2 is the connector for every other text format (6b Q3).
 
 ### 2b. Stages
 
@@ -323,6 +323,7 @@ The relevance flag, analysis and evidence come after the run, through the cards 
   - It handles only Container Studio proposals today, so pause decisions would be a new proposal kind.
   - Not checked that the committed page works today. Container Studio's working tree is broken (review A2), and `membership_api.py` and `proposals.py` carry uncommitted changes.
 - **Delegated agents** may send test decisions only on the throwaway parity generation (section 5, step 2). That generation is purged afterwards.
+  - **Open:** which identity those test decisions use, since the API refuses anyone but Matt. **[Claude]** Default: a separate test identity that the API accepts only for the parity generation's run ID.
 - **The agent never decides.** The langchaingo agent can list what is waiting (`pending_reviews`). It never sends a decision.
 
 **Payloads [Claude].** Each payload carries only the fields in that pause's list in `WORK-PRODUCTS.md` ("What Matt can adjust at each pause"), plus the relevance checkbox.
@@ -331,7 +332,7 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 |---|---|---|---|---|
 | P1 file metadata | `metadata_decision` | `{decision_id, file_key, revision, approved_fields[], corrections[{field, value, note}], relevance, decided_by}`. `field` is one of the P1 list: file creation date, `device_timezone` and `tz_source`, `discovered_at`, source type, `source_party`, `device_holder`, `device_id`, `platform`, `export_tool`, `acquired_at`, `acquisition_method`, person per raw identifier, and the document fields | stale `revision`; unknown `file_key`; a field not in the proposal (narrow, never widen **[owner 2026-11-13 02:17]**); a format, parser or route field | that file's S3 |
 | P2 chunks | `chunk_decision` | `{decision_id, file_key, plan_revision, approve | corrections[{kind: segment_boundary | chunk_boundary | speaker | occurred_at | route_label | created_work, target, value, scope: item | identifier | file, note}], relevance[], decided_by}` | stale `plan_revision`; a target not in the plan; a `scope` the field does not allow | approve → S3c; boundary corrections → rerun S3a/S3b, wait again; speaker or date corrections with scope `identifier` or `file` also update that file's P1 labels |
-| P3 held candidates | `candidate_decision` | `{decision_id, batch_key, revision, ticked[], rejected[], corrections[{candidate, field: kind | said_by | span | stance | hedge | knowledge_basis | certainty | occurred_at | told_at | refers_to_time | entity | event_link | ep_parties, value}], flags{known_original, evidence_candidate, hindsight, note}, relevance{}, conflicts[], decided_by}` | stale revision; an item not in the batch; `evidence_candidate` on an AI-chat item; a `span` that is not an exact span of the source | S5 for the ticked items; unticked items stay held |
+| P3 held candidates | `candidate_decision` | `{decision_id, batch_key, revision, ticked[], rejected[], corrections[{candidate, field: kind | said_by | span | stance | hedge | knowledge_basis | certainty | occurred_at | told_at | refers_to_time | entity | event_link | ep_parties | scope | order_term | corroborates, value}], flags{known_original, evidence_candidate, hindsight, note}, relevance{}, conflicts[], decided_by}` | stale revision; an item not in the batch; `evidence_candidate` on an AI-chat item; a `span` that is not an exact span of the source | S5 for the ticked items; unticked items stay held |
 
 - **The decision is saved first, then sent.** The API stores Matt's actor-bound decision, then sends its reference. That is the engine's existing pattern (`RepairDecision{DecisionRef}`, `ENG/proffer/preview.go:100-101`), so the decision record outlives the run.
 - **Update or signal.**
@@ -408,7 +409,7 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 | `time_rule` | encoding (`epoch_s`, `epoch_ms`, local string) and timezone source (`device_timezone`, never a hard-coded zone) |
 | `stream` | `streaming` or `bounded`, with its memory ceiling |
 
-**Where it lives [Claude, default].**
+**Where it lives [Claude, delegated by Matt 16:50, 6b Q5].**
 
 - **Source:** tracked files under `modules/Probata/probata/registry/` (formats and schemas). This is inside the engine's Docker build context (`context: .` is the Probata module root, `deploy/docker/proffer-starter/Dockerfile:10`).
 - **Published copy:** a versioned copy goes into the platform store on release, at the `PLATFORM_STORE` binding. Container Studio and the DuckDB-ELT server read that copy at runtime. They are built from other module folders, so they cannot read the files directly.
@@ -491,6 +492,8 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 
 ### 4a. The old workflows, by Matt's ruling of 16:59
 
+_Byline: Claude Code · Opus 5.5 · 2026-11-15_
+
 The groups are Matt's (`REEVALUATION-20261115.md` §5d). The call for each row is mine **[Claude]**; the reason is in sections 1a, 1b and 1d.
 
 | Group | Workflows (61 total) | Binaries (14 total) | Rows |
@@ -506,6 +509,7 @@ The groups are Matt's (`REEVALUATION-20261115.md` §5d). The call for each row i
 **Brain failovers.**
 - They stay registered, labelled as Brain failovers in their docstrings and in the registry, and are not called by the E1 workflow.
 - The Go entity extractor (rows 44, 45, 47, `entity-dryrun`) moves off the retired Kimi K3 (`extraction/flow/conversation.go:96`) onto a LiteLLM route before it can serve as a failover.
+- `extraction_request_workflow` (row 47) dispatches every non-default extractor to `external_extraction_workflow` (row 48; `extraction/flow/conversation_workflows.go:49-54`). So the failover depends on row 48 staying registered, even after its fold.
 - **Tension to confirm:** Matt's 16:59 list puts "the Kimi K3 extractor" under retired, and "old entity extraction" under failover. Rows 44/45 are both. I followed the failover reading: the model is retired, the workflow is kept.
 
 **How removals happen [owner 16:59, 17:00; Claude for the order].**
@@ -524,7 +528,7 @@ The groups are Matt's (`REEVALUATION-20261115.md` §5d). The call for each row i
 - The handler-selection Activities (recommend, validate, recover): the registry replaces the choice, but they may serve the repair path.
 - `plan_intermediate_context_activity`: waits on the LangGraph planner question (REEVALUATION §6 Q7).
 - Timeline generation (waits on GAPS Q5) and the n8n webhook Activities.
-- **To confirm:** once the fold of `ProfferWorkflow`'s context-first branches, the two resume workflows and `external_extraction_workflow` is proven, they are older versions of the same ingest job. **[Claude]** By the same ruling they would be removed, but Matt has not ruled on folded rows.
+- **To confirm:** once the fold of `ProfferWorkflow`'s context-first branches, the two resume workflows and `external_extraction_workflow` is proven, they are older versions of the same ingest job. **[Claude]** By the same ruling they would be removed, but Matt has not ruled on folded rows. `external_extraction_workflow` stays while the entity-extraction failover needs it.
 
 ## 5. Exit test on the devbox
 
