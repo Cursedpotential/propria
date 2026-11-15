@@ -65,12 +65,10 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 
 **Letta [owner 17:03, 17:30]:** "we can use letta actually"; "letta can drive cosdex and nim". Letta is the orchestrator that drives Codex and NIM-model agents. Not set up in this lane yet. Wave 1 (dispatched 17:30) goes straight through the remote Codex bridge on the devbox.
 
-**Wave 1 lane:** `/home/kasm-user/work/mvp-wave1-20261115/` on the devbox. The source is a `git archive` of `origin/main` in `src/`, with the commit in `SOURCE_REV`. Each task writes only to its own `D<n>/` folder. Receipts are copied back and committed from here. Source is `b53ea2a86`. Codex tasks, queued 17:32:
-- D1 `3745d6a0`
-- D4 `3aaf671c`
-- D5 `ff51a619`
-- D6 `779dd051`
-- D7 `84c9a806`
+**Wave 1 lane:** `/home/kasm-user/work/mvp-wave1-20261115/` on the devbox. The source is a `git archive` of `origin/main` in `src/`, with the commit in `SOURCE_REV`. Each task writes only to its own `D<n>/` folder. Receipts are copied back and committed from here. Source is `b53ea2a86`.
+
+- **Codex bridge, 17:32: all five failed.** D1 `3745d6a0`, D4 `3aaf671c`, D5 `ff51a619`, D6 `779dd051` and D7 `84c9a806` each stopped within 5 seconds with `exceeded retry limit, last status: 429 Too Many Requests`. The bridge runs OpenRouter's free tier and has no model setting. Its three 2026-11-14 write tasks had failed too.
+- **Rerun, 18:35:** the same five briefs went to Claude subagents (Sonnet 5.5). They run every command on the devbox over SSH and write only to their own `D<n>/` folders. States change when the receipts land.
 
 D2 and D3 start once D1 reports.
 
