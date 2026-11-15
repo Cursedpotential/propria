@@ -91,6 +91,17 @@ Status from the live receipt (2026-11-14) and the Brain map (2026-11-15). "Not c
 | 7 Case Strategy | Each theory, strategy, condition, assessment, decision and draft branch from two years of chats | 61 created works recovered; no strategies, theories or decisions extracted. Python types exist only as contracts | Strategy extraction from AI chats (context) and their Legal-desktop home (phase 7) |
 | 8 Litigation and Hearing Package | Promoted evidence, the testimony each item needs, foundation details, exhibits | Evidence namespace empty by design; no testimony or foundation fields anywhere | Comes last; needs promotion and the legal phase |
 
+**[Matt 2026-11-15 14:36]** "Does everything move through the pipeline in a way that will feed those things?" Not yet. The path breaks at six points **[code / receipts]**:
+
+1. **Intake.** Only one AI-chat package has reached canonical records. Human messaging is in the SBV lane and unfinished (G20). Geo sits apart in `analysis.geo`. Documents, images and court orders have not been run on this path (not checked further).
+2. **Chunking.** There is no chunk step after canonical records (G18 open, no chunk receipt).
+3. **The Brain.** It is not connected. Document ingest is switched off, and no package has been sent to it.
+4. **Review.** There is no review surface for Brain candidates yet, no relevance checkbox and no per-file metadata approval.
+5. **Views.** The eight living views read the Python intermediate store (`server/analysis/intermediate/views.py`), not the Brain. In option B they must read the Brain.
+6. **Analysis and evidence.** There is no analysis step and no promotion step. The evidence namespace is empty by design.
+
+Phases 1–5 in section 5 close breaks 2–5, in that order. Break 1 needs the other source lanes (messaging, documents, court orders) brought onto the same path; break 6 comes after review works.
+
 **[Claude]** What exists today is the base layer: exact source text, roles and created works. Everything the work products are made of starts at phases 1–3b. Human messaging, documents and court orders have not been run through this path at all.
 
 ## 2. Where the existing plan went wrong
