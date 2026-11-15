@@ -42,6 +42,28 @@ The handoff's eight "queries that define successful behavior" (`Graph_Semantics.
 | Q7 | Which reports or draft paragraphs need review after a source correction | Stopping stale conclusions from staying in drafts | Python layer: exact-revision dependency traversal (`server/analysis/intermediate/views.py`). Brain: supersession journal | Tests only |
 | Q8 | Why an item is source-checked without claiming it is true | Keeping "extracted correctly" apart from "established" | Python layer review overlay; Brain candidate status and commit | Python tests only |
 
+### 1b. Terms that must never be mixed up
+
+Matt, 2026-11-15 14:33: "make sure you understand the difference between what's potentially evidence and what's a claim. What's an event? What is going to be looked for in the evidence? What has to be testified to… make sure you don't fuck that up."
+
+| Term | What it is | What it is not | Example |
+|---|---|---|---|
+| **Source** | The original thing as it exists: an AI chat export, a phone backup, an email, a filing, a photo | Not a finding. Its existence proves only that it exists | Katrina Kinzel's phone backup |
+| **Potential evidence** | A primary source (an actual message, document, photo, recording or record) that Matt may later promote **[owner rules: context, then analysis, then evidence; evidence is its own namespace and empty until he flags something]** | **Never an AI chat or anything derived from one [owner]**. Nothing is evidence until Matt promotes it | An actual text message from Katrina Kinzel |
+| **Claim (assertion)** | What someone said is true: speaker, exact words, when they said it, how they knew | Not a fact. A claim being made is not the claim being true. A filing "proves the statement was made, not that it is true" (handoff) | "Parent A voluntarily declined the visit" in a filing |
+| **Recollection** | A claim from memory: what is remembered, when it was remembered, and the stated certainty | Not an event. The date it was remembered is not the date it happened | "I remember waiting almost an hour" |
+| **Event** | The real-world occurrence being reconstructed, with its time (often uncertain), people and place | Not any one account of it. Several claims and records point at one event, and they can disagree | The June 17 exchange |
+| **Support / contradiction** | What is looked for in the evidence: a scoped link saying this source supports or contradicts this exact claim or event, and why | Repeating a claim is not support. Several retellings by one narrator are one origin. AI retellings are never independent | A later message showing the exchange happened two hours late |
+| **Testimony** | What a person must say under oath from their own knowledge. **[Claude, general explanation, to be checked against Michigan law in the legal phase]** That covers Matt's own recollections and observations, and laying the foundation for an exhibit (who made it, how it was obtained, that it is what it claims to be) | An AI chat where Matt recounts events is not testimony and not evidence. It is context that shows what he could testify to and points to originals that may corroborate it **[owner 2026-10-18: AI clues may retrieve independent human-message originals]** | Matt testifying he waited at the exchange, plus the message log that corroborates it |
+
+What follows for the build **[Claude]**:
+
+- Extraction records claims and recollections with the speaker and the source. It never records them as events or facts.
+- Event candidates link to the claims and records that describe them. They are separate records.
+- Support and contradiction are always about one exact claim or event, and they never promote anything.
+- Promotion to evidence is Matt's action on a primary source only. An AI chat can never be promoted.
+- The labels must keep three times apart: when it happened, when it was said or recorded, and when it became known.
+
 **Created works** come before all of these **[owner 2026-11-11 22:18]**. They are the one item that has run: 61 exact draft revisions, checked against the source.
 
 ## 2. Where the existing plan went wrong
