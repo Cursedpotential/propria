@@ -59,13 +59,13 @@ PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE
 
 No values or credentials are in this receipt. Missing platform-write settings fail at record read/publication use; source preview and unrelated services do not require them. Do not create a helper database, fall back to the old namespace, or migrate historical output merely to satisfy a check.
 
-## Remaining integration, in order
+## How this code is used from 2026-11-15
 
-1. **Current Go call site:** the source now connects post-DuckDB verification/publication to the separate context-products Activity and bounded graph. Complete its own main rollout and actual new-run/readback checks. Existing split/chunk operations remain separate, with no completed chunk receipt inferred from parsing. Preserve Temporal replay and explicit per-stage errors.
-2. **Preprocessing coordinates:** carry the actual selected neural/Chonkie chunk generation and original-source coordinate maps into each prepared extraction window. Do not install another chunker or send a whole oversized conversation to the model.
-3. **Runtime recipes:** bind current decision-model/NER experiments and LangExtract tasks to resolved recipe/prompt/example revisions on the existing server. Keep held-out samples separate and misses visible. Existing Nov 12 scores are evidence about candidates, not accepted model/threshold choices.
-4. **Canonical publication:** provide the existing platform-scoped binding, run one owner-selected adopted package, and independently reopen the full saved revision/input set through the new API and SurrealFS/document/index integration. Current SQL/fixture checks do not close this acceptance.
-5. **Brain native handoff:** install the reviewed external pack in the correct existing tenant; bind each prepared source document and external indexer run to the same source/generation; submit compatible candidates and persist native receipt/bridge. Preserve native grounding and commit semantics; no second extraction pass for the same task.
-6. **Existing consumers:** connect Workbench documents, stated chronology and claim/recorded-strategy views to these APIs, then verify exact source opening. Later analysis compositions, substantive reviews, event reconciliation, formal evidence promotion and legal release remain their separately authorized phases.
+The rebuilt plan replaces the earlier "remaining integration" list (Claude Code · Opus 5.5 · 2026-11-15; see `README.md`, `PHASES.backend.md` and `INTEGRATION-DELTA.md`).
 
-These are named open connections, not hidden completed features. GAPS.md and CAPABILITY-MAP.md retain the full acceptance scope. The initial layer provides the shared typed and source-grounded boundary needed to close them without replacing the mostly built pipeline.
+- **Kept:** `loaded.py`, `extraction.py` (created works and spans), `source_reader.py` and `store.py` (full records).
+- **Rewritten:**
+  - `brain_adapter.py`, to the ai_chat vocabulary with relations and qualifiers (B9);
+  - `views.py`, to the eight specifications in `WORK-PRODUCTS.md` (B11).
+- **Parked:** `agent.py` (LangGraph planner; langchaingo is the front door) and the `source_account` publications.
+- **The 2026-11-14 statements above** say what was built and checked that day. They do not mean extraction has run: it has not.

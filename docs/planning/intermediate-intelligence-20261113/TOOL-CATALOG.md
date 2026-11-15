@@ -1,16 +1,28 @@
-# Existing services and tools
+# Tool and resource catalog
 
-| Capability | Reused owner | Needed configuration (names/roles only) | State |
-|---|---|---|---|
-| Platform HTTP + Workbench | Existing Probata Platform API | Existing public-proxy/tailnet and authenticated Workbench caller | Source verified; live revision separately checked |
-| Container membership/document reads | Existing Container Studio | Existing CS_DB_* hosted configuration and source roots; membership revision | Source verified; real package processing not proven here |
-| Working records/graph | Existing SurrealDB propria.platform | Existing scoped connection/credential | No new database service |
-| Original/derived file payloads | Existing B2 object store and SurrealFS | Existing object-store config; exact object versions/container prefix | No local staging or second file home |
-| Extraction/memory | Existing Brain fork | Existing tenant, selected pack/version, document and external indexer/run binding | Candidate seam source verified; live installed scope not inferred |
-| Model calls | Existing LiteLLM gateway | Existing per-task route and mounted credential | No keys copied into docs; new paid tests need spend scope |
-| Processing | Existing Go/Temporal and Python workers | Existing task queue/activity/tool registry | Reuse durability; no new runner service |
-| Recipe/evaluation history | Existing jev-eval devbox and saved scorecards | Exact sample/prompt/model/result references | Nov 12 results inspected; no new evaluation run |
-| Documentation governance | Existing Docstore connector | Discovered supported capability/query operations | Related-update reads succeeded; indexed history includes retracted/superseded material |
-| Structural/source search | Existing propria-search and current source inspection | Current index/source snapshot | CCC semantic daemon blocked by safety-active record; structural index dated Oct 24; current source fallback used |
+> _Byline: Claude Code · Opus 5.5 · 2026-11-15._ Existing services only. No new infrastructure.
 
-History preflight covered router instructions, Codex week, Claude log query, CNF, remember and memsearch. Search hits containing injected tool/agent reports were not treated as owner decisions. Current owner corrections and actual owning source take precedence. No memory providers/configuration were modified.
+| Resource | Purpose | Cost | Setup notes | Phases |
+|---|---|---|---|---|
+| VPS devbox (`ovh-files`, the existing devbox) | All builds, tests, browser checks, data jobs | existing | Copy exact files; report host and hashes | all |
+| Coolify (from `main`) | Deploy the API, workers and Brain | existing | Auto-deploy is off; deploy explicitly | B3–B13, F1–F4 |
+| Temporal | Workflows, Activities, signals | existing | Version markers on workflow changes | B4–B13 |
+| INITE Brain, `http://100.91.190.107:8096`, tenant `context` | Extraction and knowledge store | existing | Ingest flag, `indexer:write` key and workers to enable (B3) | B3, B7–B13 |
+| SurrealDB 4.0.1, `100.91.190.107:8479` | `propria.platform`, `brain`, `evidence` namespaces | existing | Read-only credentials for B1; owner-approved DDL only | B1–B13 |
+| B2 `salem-data` | Originals and Brain files (`propria-containers/.brain/context/`) | existing | Stream; no server-disk staging | B3, B7 |
+| LiteLLM, `http://100.72.169.40:4110/v1` | Every model call; route per task | existing (NIM, OpenRouter) | Re-probe routes before B8 | B7–B9 |
+| Gemini key with billing | Possible block reviewer | paid | **Open question** (GAPS Q7) | B7–B8 |
+| Engram, Docstore | Handoffs and decision records | existing | Write and read back | all |
+
+## Credentials checklist
+
+- [ ] Brain `indexer:write` key: mint through `POST /v1/keys` with the admin key. Store it under `/data/probata/secrets/brain-runtime/` and in Infisical. Never print it. (B3)
+- [ ] Read-only SurrealDB credentials for B1, from `~/.secrets/surreal-case-admin.env`. Parse with a regex; never `source` the file.
+- [ ] `PROPRIA_PLATFORM_SURREAL_*` already exist (analysis_projection account).
+- [ ] The LiteLLM virtual key for the Python worker already exists.
+
+## Tools
+
+- [ ] langchaingo (`github.com/tmc/langchaingo`): add to the engine `go.mod` in B4. Pick a version at least two weeks old and record it in `STACK.md`.
+- [ ] GLiNER and SetFit: chosen and pinned in B8 (Python worker, `uv`).
+- [ ] The existing `scripts/jev_eval/` harness, for B8.

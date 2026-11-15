@@ -234,6 +234,8 @@ The options as they were laid out, for the record. The Brain is the knowledge st
 
 ## 5. Revised plan (for option B)
 
+The phases below were the first draft. The working phases are `PHASES.backend.md` (B0–B13) and `PHASES.frontend.md` (F0–F4), rebuilt 2026-11-15 from this record and reviews A–F.
+
 Each phase ends with a check on real data, run on the VPS devbox or the live service, with test rows purged afterwards.
 
 | Phase | Work | Done when |

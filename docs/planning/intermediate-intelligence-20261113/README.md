@@ -1,16 +1,37 @@
-# Intermediate intelligence: reconciliation and integration
+# Intermediate intelligence: build kit
 
-Owner request, 13 November 2026: reconcile the supplied contracts completely, plan integration and gap closure, then implement through existing infrastructure. Current focus: early tangible documents, stated timelines, claim accounts and recorded strategy; the extraction pipeline, decision-model integration and LangExtract remain unresolved and are part of the reconciliation. The owner invoked App Planning & Handoff.
+> _Byline: Claude Code · Opus 5.5 · 2026-11-15. Rebuilt in full on Matt's order of 14:46 ("Start at the top… recreate our plan according to the App Planning & Handoff skill. And let's get moving."). The 2026-11-13/14 kit is in Git history._
 
-**Current milestone:** the adopted `chatgpt` package completed the real context path:four conversations,217 messages,61 recovered work candidates and153 source accounts in four publications. All61 full-text reads/source spans were independently compared. Existing hosted cards, expanded Context and desktop Sources Catalog were exercised in the VPS browser. Five selected archive files are in B2 with the original retained; membership remains one package at revision5. [The live receipt](LIVE-READBACK-20261114.md) distinguishes verified behavior, the navigation rollout, later-phase work and pending owner acceptance. Claims, events and chunks are not inferred from these counts.
+**Read first:** [BUILD_GUIDE.md](BUILD_GUIDE.md), then [REEVALUATION-20261115.md](REEVALUATION-20261115.md), which records every owner decision and correction with its date.
 
-- **[Re-evaluation, 2026-11-15](REEVALUATION-20261115.md): read first.** It finds that this kit reconciled against Python code instead of the Brain, which Matt ruled is the extraction engine. It also finds that the live run made zero model calls, and it proposes moving extraction into the Brain (option B, pending Matt's choice). Where the files below disagree with it, they are under review.
-- [Reconciliation](RECONCILIATION.md): existing code ownership and every one of the 31 proposed variants.
-- [Pipeline and phases](PIPELINE.md): ELT, routing/NER, LangExtract, Brain, retrieval, analysis and legal responsibilities.
-- [All 110 capabilities](CAPABILITY-MAP.md): each proposed capability's phase, living home, component and integration state.
-- [Gap closures](GAPS.md): sixteen original gaps and the additional runtime connections with observable acceptance checks.
-- [Implementation and verification receipt](IMPLEMENTATION.md): actual files, checks, live namespace drift and remaining connections.
-- [Build guide](BUILD_GUIDE.md), [stack](STACK.md), [tier split](SPLIT.md), [gotchas](GOTCHAS.md), [backend phases](PHASES.backend.md), [frontend phases](PHASES.frontend.md), [prompts](PROMPTS.md), [existing-repository delta](INTEGRATION-DELTA.md), [service catalog](TOOL-CATALOG.md).
-- [Task status](TASKS.md): implementation/tests/live acceptance stay distinct.
+## What is true today (verified receipts)
 
-Input ZIP SHA-256: `fb6183261d7b65eb4d8b45043b97d65923f34028575fd731ec1a88d2dafeae9c`. It contains the user's eight-output consolidation and proposed implementation details. Original corpus text is not copied into this planning folder. Supplied checks passed 19/19 in the existing environment; this is not a live integration acceptance claim.
+- One `chatgpt` package went through the existing transport: 225 canonical records, 4 conversations, 217 messages and 61 exact created-work revisions, all independently compared. See [LIVE-READBACK-20261114.md](LIVE-READBACK-20261114.md), [FIRST-PACKAGE.md](FIRST-PACKAGE.md) and [EXECUTION-20261114.md](EXECUTION-20261114.md). These receipts are kept unchanged.
+- **No extraction has run:** zero model calls. The Brain tenant `context` holds no documents or facts from this package (A2, 2026-11-15).
+- `docs/planning/brain-consolidation-plan-20261114.md` claims "implementation complete". That is false: its Brain calls are stubs, and the Python file it names does not exist.
+
+## The kit
+
+| File | What it holds |
+|---|---|
+| [BUILD_GUIDE.md](BUILD_GUIDE.md) | One paragraph and the architecture diagram |
+| [STACK.md](STACK.md) | Components, versions, rejected alternatives |
+| [SPLIT.md](SPLIT.md) | Frontend/backend contract and synchronization points |
+| [VOCABULARY.md](VOCABULARY.md) | The one target vocabulary: kinds, three clocks, people, graph labels, review states, behaviour labels |
+| [IDENTITY.md](IDENTITY.md) | Matter, tenant, container, package, document, run and revision, verified once |
+| [RELATIONSHIPS.md](RELATIONSHIPS.md) | Every required relationship and where it lives |
+| [WORK-PRODUCTS.md](WORK-PRODUCTS.md) | What each of the eight products must answer, show and do |
+| [CAPABILITY-MAP.md](CAPABILITY-MAP.md) | The 110 capabilities as 26 operations |
+| [GOTCHAS.md](GOTCHAS.md) | Ranked traps with files |
+| [PHASES.backend.md](PHASES.backend.md), [PHASES.frontend.md](PHASES.frontend.md) | B0–B13 and F0–F4, each with a hard exit |
+| [PROMPTS.backend.md](PROMPTS.backend.md), [PROMPTS.frontend.md](PROMPTS.frontend.md) | Ready briefs per phase |
+| [ACCEPTANCE.md](ACCEPTANCE.md) | Action sequences with before/after state |
+| [GAPS.md](GAPS.md) | Open gaps and owner questions, with defaults |
+| [TOOL-CATALOG.md](TOOL-CATALOG.md) | Services, credentials, tools |
+| [INTEGRATION-DELTA.md](INTEGRATION-DELTA.md) | What changes in each module |
+| [PIPELINE.md](PIPELINE.md), [RECONCILIATION.md](RECONCILIATION.md) | Stage ownership; owner rulings against existing code |
+| [TASKS.md](TASKS.md), [IMPLEMENTATION.md](IMPLEMENTATION.md) | Task status; what the 2026-11-14 code is and how it is now used |
+
+Evidence base: `docs/reviews/2026-11-15-vocabulary-alignment/`, which holds reviews A, A2, B, C, D and E, and F (Codex's self-review). The external proposals are in `docs/transcripts/2026-11-13-external-model-*.md`.
+
+The input ZIP's SHA-256 is `fb6183261d7b65eb4d8b45043b97d65923f34028575fd731ec1a88d2dafeae9c`. It is design input, not owner rulings.
