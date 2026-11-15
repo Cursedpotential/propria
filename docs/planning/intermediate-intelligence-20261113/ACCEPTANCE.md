@@ -3,7 +3,7 @@
 > _Byline: Claude Code · Opus 5.5 · 2026-11-15._ These are written as sequences, as review F (Codex self-review, points 8 and 2) required.
 >
 > - Each runs on real data in the live system.
-> - Seeded test rows, where a case needs them, are marked and purged afterwards.
+> - Seeded test rows, where a case needs them, are labelled as test rows and purged afterwards.
 > - "Phase" names the first phase where the case can pass.
 
 ## A1. A hedged recollection survives as a claim, not an event (B10)
@@ -28,7 +28,7 @@
 
 1. **Before:** chat X assesses the strategy "strong". Chat Y assesses it "weak, depends on the school records". The condition "school records show absences" has no source.
 2. **After extraction:** two assessments are both present. The condition's state is `unknown`, not dropped and not defaulted.
-3. Matt marks the condition `disputed`.
+3. Matt sets the condition to `disputed`.
 4. **After:** both assessments remain, and the condition is `disputed`.
 
 ## A4. An explicit deferral survives re-extraction (B12)
@@ -64,10 +64,10 @@
 ## A8. An AI chat can never be promoted (B13)
 
 1. Try to promote an AI-chat recollection to evidence.
-2. **After:** refused. The system offers the matching original message, if found, and marks the item `needs_testimony`.
+2. **After:** refused. The system offers the matching original message, if found, and labels the item `needs_testimony`.
 
 ## A9. The hindsight filter (B11)
 
-1. **Before:** a claim dated 2024-03 that Matt discovered in 2025-01, according to the `discovered_at` he approved in B6.
+1. **Before:** a claim dated 2024-03 that Matt discovered in 2025-01, according to the `discovered_at` he approved in B5.
 2. Query WP1 with horizon 2024-12-31.
 3. **After:** the claim is absent. With horizon 2025-02-01 it is present. No walk, session or memory state is involved.

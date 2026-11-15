@@ -8,10 +8,10 @@
 | Coolify (from `main`) | Deploy the API, workers and Brain | existing | Auto-deploy is off; deploy explicitly | B3–B13, F1–F4 |
 | Temporal | Workflows, Activities, signals | existing | Version markers on workflow changes | B4–B13 |
 | INITE Brain, `http://100.91.190.107:8096`, tenant `context` | Extraction and knowledge store | existing | Ingest flag, `indexer:write` key and workers to enable (B3) | B3, B7–B13 |
-| SurrealDB 4.0.1, `100.91.190.107:8479` | `propria.platform`, `brain`, `evidence` namespaces | existing | Read-only credentials for B1; owner-approved DDL only | B1–B13 |
+| SurrealDB 4.0.1, `100.91.190.107:8479` | namespaces `propria` (database `platform`), `brain` and `evidence` | existing | Read-only credentials for B1; owner-approved DDL only | B1–B13 |
 | B2 `salem-data` | Originals and Brain files (`propria-containers/.brain/context/`) | existing | Stream; no server-disk staging | B3, B7 |
-| LiteLLM, `http://100.72.169.40:4110/v1` | Every model call; route per task | existing (NIM, OpenRouter) | Re-probe routes before B8 | B7–B9 |
-| Gemini key with billing | Possible block reviewer | paid | **Open question** (GAPS Q7) | B7–B8 |
+| LiteLLM, `http://100.72.169.40:4110/v1` | Every model call; route per task | existing (NIM, OpenRouter) | Re-probe routes before B6 | B6–B9 |
+| Gemini key with billing | Possible block reviewer | paid | **Open question** (GAPS Q7) | B6–B8 |
 | Engram, Docstore | Handoffs and decision records | existing | Write and read back | all |
 
 ## Credentials checklist
@@ -23,6 +23,6 @@
 
 ## Tools
 
-- [ ] langchaingo (`github.com/tmc/langchaingo`): add to the engine `go.mod` in B4. Pick a version at least two weeks old and record it in `STACK.md`.
+- [ ] langchaingo (`github.com/tmc/langchaingo`): add to the engine `go.mod` in E1 (the engine refactor). Pick a version at least two weeks old and record it in `STACK.md`.
 - [ ] GLiNER and SetFit: chosen and pinned in B8 (Python worker, `uv`).
-- [ ] The existing `scripts/jev_eval/` harness, for B8.
+- [ ] The existing `scripts/jev_eval/` harness, for B6 and B8.

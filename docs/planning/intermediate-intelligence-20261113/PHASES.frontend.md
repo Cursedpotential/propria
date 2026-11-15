@@ -18,7 +18,7 @@
 
 ## F1. Metadata card: per-file review
 
-**After B6.**
+**After B5.**
 
 - **Exit:** in the live app:
   - Matt opens one file of the `chatgpt` package.
@@ -32,7 +32,7 @@
 
 **After B7.**
 
-- **Exit:** the Context card shows each stage's real state for the package. The chunk view lists the chunks with turn range and episode, and opens the source turn.
+- **Exit:** the Context card shows each stage's real state for the package. The chunk view lists the chunks with turn range and episode, and opens the source turn. Matt previews the split and chunk boundaries, corrects one, and releases the gate **[owner 2026-11-14 11:22]**; the correction persists after a reload.
 
 ## F3. Claims & Knowledge review
 
@@ -40,7 +40,7 @@
 
 - **Exit:** in the live app, for one conversation:
   - candidates from both extractors sit side by side, with kind label, speaker, quote and counter-reading;
-  - Matt ticks, corrects and marks relevance and marks;
+  - Matt ticks, corrects, and sets the relevance flag and the other flags;
   - the Conflicts queue opens two accounts of one event side by side;
   - after a re-extraction, his decisions are still there (ACCEPTANCE A6).
 

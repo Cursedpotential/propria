@@ -17,7 +17,7 @@
 - **Relationships:** said_by, describes, supports / contradicts / repeats, origin chain.
 - **Actions:**
   - Approve or correct the speaker, words, stance and hedge.
-  - Mark relevance.
+  - Set the relevance flag.
   - Open the source.
   - Filter by speaker, kind and stage.
   - Apply the hindsight filter (a `discovered_at` horizon).
@@ -49,7 +49,7 @@
 - **Actions:**
   - Merge or split identities (reversible, logged).
   - Resolve a placeholder.
-  - Mark a witness.
+  - Flag a person as a witness.
 - **Updates:** resolving a placeholder relabels every message from that identifier.
 - **Acceptance example:**
   - An unknown number becomes `unresolved: +1810…`. Matt names it.
@@ -73,7 +73,7 @@
   - One order PDF yields its clauses.
   - A message thread yields one scheduled exchange.
   - The view shows the exchange as scheduled, then cancelled, with both messages, under the right clause.
-  - Needs: an order extractor and the `legal` pack extended (phase B12). The topic-tag filter in `views.py` is removed.
+  - Needs: an order extractor and the `legal` pack extended (phase B12). The new view does not use the topic-tag filter in `views.py`; what happens to `views.py` is Matt's call (GAPS Q11).
 
 ## WP5 Issues, Allegations and Proof
 
@@ -82,10 +82,10 @@
 - **Relationships:** describes, supports / contradicts, an issue link.
 - **Actions:**
   - Link a claim to an issue.
-  - Accept or reject a candidate contradiction.
-  - Mark adverse.
+  - Approve or reject a proposed contradiction.
+  - Flag an item as adverse.
 - **Updates:** new support re-scores the issue's open gaps.
-- **Acceptance example:** a filing claim "Parent A declined the visit" sits beside the contemporaneous request for make-up time as a contradiction candidate. It is not marked a lie.
+- **Acceptance example:** a filing claim "Parent A declined the visit" sits beside the contemporaneous request for make-up time as a proposed contradiction. It is not labelled a lie.
 
 ## WP6 Investigation and Discovery Plan
 

@@ -2,12 +2,14 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-15._ Every relationship the eight work products need, with where it lives.
 >
-> **Rule [Claude].** The Brain holds a relationship when its edge or fact can carry it, after Brain changes 1–4: spans, qualifiers in `objectMeta`, the review hold, and corrections that survive. Otherwise the Brain holds a fact pointing to a **full record** in `propria.platform` (`meta.record_ref`), and the full record holds the typed fields. No relationship is dropped or flattened into a passage string; that was the fault in `brain_adapter.py:133`, which always sent `relations: []`.
+> **Rule [Claude].** The Brain holds a relationship when its edge or fact can carry it, after Brain changes 1–4: spans, qualifiers in `objectMeta`, the review hold, and corrections that survive. Otherwise the Brain holds a fact pointing to a **full record** in namespace `propria`, database `platform` (`meta.record_ref`, with a JSONL copy in the case vault), and the full record holds the typed fields. No relationship is dropped or flattened into a passage string; that was the fault in `brain_adapter.py:133`, which always sent `relations: []`.
 >
 > Columns:
 > - **Rev:** every reference pins an exact revision.
 > - **Time:** which clock from `VOCABULARY.md` §2 applies.
 > - **Review:** the state from §5.
+> - **Names:** every name is in the `VOCABULARY.md` §4 registry.
+> - **Package graph:** packages and their members are not in this content graph. Package-to-package links (by fingerprint or template) form a separate package graph **[owner 2026-11-15 09:37, OpenCode e24f]**.
 
 | Relationship | Endpoints and direction | Source support | Time meaning | Review | Lives in | Stage |
 |---|---|---|---|---|---|---|
@@ -19,7 +21,7 @@
 | **same_event_as / related_event / split** | event ↔ event (proposal) | match evidence and conflict evidence | both events' clocks | Matt decides; reversible | full record (event reconciliation); Brain merge log for the applied identity | S6 |
 | **supports / contradicts / qualifies / context_for / repeats** | source → one exact claim or event | the source span, an evaluated question, independence, origin chain | the support is judged as of a stated horizon (`discovered_at` filter) | held → approved | full record (`support_link`) plus Brain `memory_support` edge pointing to it | S6 |
 | **episode_member** | turn / claim → episode | turn range | episode span | automatic; Matt can correct | Brain document `meta` plus a full episode record | S3 |
-| **exhibits_pattern** | episode set → `ep_*` hypothesis | quoted spans, counter-readings, comparison episodes, contrary episodes | episode clocks | `hypothesis` until Matt reviews | Brain facts (`ep_*`) plus a full pattern record at S6 | S4 / S6 |
+| **exhibits_pattern** | episode set → `ep_*` hypothesis | quoted spans, counter-readings, comparison episodes, contrary episodes | episode clocks | `held` (shown as "hypothesis") until Matt reviews | Brain facts (`ep_*`) plus a full pattern record at S6 | S4 / S6 |
 | **condition_of** | condition → strategy | the condition's source span | applicability time | state is satisfied, unsatisfied, unknown or disputed; unknown and disputed are kept | full record | S4 recovers / S6 evaluates |
 | **decides / defers / rejects** | decision → exact strategy revision | the decision's span, its scope, explicit or ambiguous | when decided | ambiguous stays unresolved | full record; Brain fact points to it | S4 / S6 |
 | **draft_of / branch_of** | draft revision → work; revision → parent revision | the exact text span | drafted at | status latest / approved / sent / filed kept separate | full record (created work) | S3 |

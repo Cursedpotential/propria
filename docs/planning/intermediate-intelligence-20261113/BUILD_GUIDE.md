@@ -10,7 +10,7 @@ Matt adopts a package into a container. The one SBV-derived, Temporal-wrapped Go
 2. **Pause** for Matt to approve each file's metadata.
 3. **Segment** by subject and **chunk** into Brain documents.
 4. **Extract in several passes.** These run as Activities: the router, NER, LangExtract as a Brain external indexer, and the Brain's own ai_chat extractor beside it for comparison. The candidates are **held**.
-5. **Pause** for Matt's midpoint review on the Workbench cards: tick to approve, relevance checkbox, marks, conflicts.
+5. **Pause** for Matt's midpoint review on the Workbench cards: tick to approve, relevance flag, the other flags, conflicts.
 6. **Commit** the approved items into the Brain. The Brain is the extraction engine and the knowledge store **[owner 2026-11-09/10/11/15]**.
 
 The eight living work products are views over Brain facts plus full typed records. Claims and events can move on to analysis, but never become evidence. Only Matt's promotion of a primary source makes evidence. AI chats are never evidence.
@@ -28,7 +28,7 @@ A service-and-UI layer inside the existing Propria platform. No new infrastructu
  ┌───────────────────────── One Go engine (Temporal workflows, SBV library) ──────────────────────────┐
  │ S0/S1 detect+package ─► S2 parse (SBV, DuckDB, langchaingo loaders) ─► labels: 3 clocks + people     │
  │      ─► S2b WAIT: Matt approves per-file metadata (signal)                                           │
- │      ─► S3 episodes + chunks (Chonkie) ─► Brain documents (tenant `context`)                         │
+ │      ─► S3 episodes + chunks (Chonkie, Python Activity) ─► preview ─► Brain docs (tenant `context`)  │
  │      ─► S4 multipass Activities ─────────────┐                                                       │
  │      ─► S5 WAIT: Matt reviews held candidates (signal) ─► commit                                     │
  └──────────────────────────────────────────────┼───────────────────────────────────────────────────────┘
@@ -40,7 +40,7 @@ A service-and-UI layer inside the existing Propria platform. No new infrastructu
                          │ edges · conflicts · supersession · temporal reads   │
                          └───────────────┬─────────────────────────────────────┘
                                          │ meta.record_ref
-             SurrealDB `propria.platform`: full records (created works, support links, decisions, …)
+             SurrealDB ns `propria` db `platform`: full records (+ JSONL copies in the case vault)
              B2: originals and Brain files          SurrealDB `evidence`: promoted primary sources only (S7)
                                          │
                          Eight living work products (S5/S6 views)  ─►  Legal-desktop (S8)

@@ -2,7 +2,7 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-15. Owner request 13:56–14:04 EST: "reevaluate. And tweak the plan." This is a review and a revised plan. No code, deployment or rewrite of the other files in this folder happens until Matt picks the options in section 4._
 >
-> **Marks.** **[owner]** = Matt's words or rulings, with date. **[code]** = checked in the repository on 2026-11-15, with path. **[Claude]** = my finding or proposal; Matt can veto it.
+> **Labels.** **[owner]** = Matt's words or rulings, with date. **[code]** = checked in the repository on 2026-11-15, with path. **[Claude]** = my finding or proposal; Matt can veto it.
 >
 > Brain paths are relative to `modules/Probata/probata/modules/forks/inite-brain/`. Python paths are relative to `modules/Probata/probata/`.
 
@@ -10,7 +10,7 @@
 
 - **[Claude] The plan built the intermediate layer beside the Brain, not inside it.**
   - Matt's rulings make the Brain the extraction engine, with custom logic going in as packs.
-  - The existing kit instead made a separate Python store with 31 record types the main home of extracted knowledge, and treated the Brain as a place to copy results to later.
+  - The earlier plan instead made a separate Python store with 31 record types the main home of extracted knowledge, and treated the Brain as a place to copy results to later.
 - **[code] Nothing intelligent has run yet.**
   - The live result is 153 "source accounts", 61 recovered drafts and 4 packets, with zero model calls.
   - The source accounts are the text turns, copied.
@@ -19,7 +19,7 @@
 - **[code] "LangExtract integrated directly into the Brain" is not true in code today.**
   - The Brain's extraction stages are hard-wired, with no plug-in point (`src/ai/extractor-runner.service.ts`).
   - Its one supported door for an outside extractor is a pack whose indexer runs in `external` mode (`src/ai/domain-packs/manifest.ts:155-185`).
-  - The existing kit already aimed at that door (`server/analysis/intermediate/brain_adapter.py`). What it got wrong is not the door. It is who owns the records, which vocabulary is used, and that nothing reached the Brain.
+  - The earlier plan already aimed at that door (`server/analysis/intermediate/brain_adapter.py`). What it got wrong is not the door. It is who owns the records, which vocabulary is used, and that nothing reached the Brain.
   - I found no record of who said LangExtract could run inside the Brain. The nearest is Codex on 2026-11-13: LangExtract before the Brain, with the Brain's packs extended so the results share its vocabulary. Lanes searched: Engram, the Claude and Codex session logs. The Docstore and memsearch were not searched; both need sign-in here.
 - **[Claude] Keep:** the ELT path, the 225 canonical records, the 61 exact draft revisions with source spans, and the conversation readers and cards. These are real and were checked live.
 - **[Claude] Change:**
@@ -133,7 +133,7 @@ The owner quotes below come from the decision records and plans, as recorded the
 ### F2. A second vocabulary beside the approved one
 
 - **[code]** The approved, installed pack is `packs/ai-chat.pack.json` v0.2.0: 37 predicates per its install receipt (17 kept and 20 added), plus guidance and fixtures **[owner 2026-11-12 13:37]**.
-- **[code]** The kit generated a second pack, `packs/intermediate-context.pack.json`, with 19 predicates. Each one is just "source passage: X" for a record type (assertion, strategy, question…): no guidance, no examples and no entity types.
+- **[code]** The earlier plan generated a second pack, `packs/intermediate-context.pack.json`, with 19 predicates. Each one is just "source passage: X" for a record type (assertion, strategy, question…): no guidance, no examples and no entity types.
 - **[code]** It also re-implemented behaviour observations and annotations as Python types, although the approved `ep_*` predicates already cover them.
 - **[code]** An uncommitted `server/analysis/intermediate/recipes.py` (1,900+ lines) hand-writes prompts, examples and held-out sets outside the pack. That is the job of a pack's `extractionProfile.fewShot` and `evalFixtures`.
 
@@ -144,12 +144,12 @@ The owner quotes below come from the decision records and plans, as recorded the
 
 ### F4. Existing pieces left out of the mapping
 
-| Existing piece | What it already does | In the kit? |
+| Existing piece | What it already does | In the earlier plan? |
 |---|---|---|
 | Brain conflict and supersession (`src/ingest/conflict-resolver.ts`, `fn::resolve_fact`, `contradicted_by` edges, `get_competing_facts` and `detect_contradiction` MCP tools) | Competing accounts and candidate contradictions | No |
 | Brain entity resolution (`src/ingest/entity-resolver.service.ts`, LLM judge, `entity_merge_log` with review state) | Identity reconciliation for people and events | No |
 | Brain support graph (`memory_support`, migration 0116; `GET /v1/facts/:id/provenance`) | Support and contradiction links with provenance | No |
-| Brain temporal reads (`asOf` valid time, `knownAt`, `atInstant`; migration 0173) | As-of queries and snapshots | Mentioned as a limit only; the kit built its own snapshot envelope |
+| Brain temporal reads (`asOf` valid time, `knownAt`, `atInstant`; migration 0173) | As-of queries and snapshots | Mentioned as a limit only; the earlier plan built its own snapshot envelope |
 | Brain timeline and connections (`/v1/entities/:id/timeline`, `/connections`) | Timeline and graph reads | No |
 | Split extraction design (`docs/planning/unity-conversion-20261109/SPLIT-EXTRACTION-DESIGN.md`) **[owner 2026-11-11 22:18 "we need a split system"; 22:22 "probably a"]** | Tier 0 rules, Tier 1 router and NER, Tier 2 LangExtract, Tier 3 reasoning; cost filtering | No |
 | Context-card plan (above) | The owner's stage order | No |
@@ -161,11 +161,11 @@ The owner quotes below come from the decision records and plans, as recorded the
 
 - `docs/planning/brain-consolidation-plan-20261114.md` says "Status: Implementation complete." In its own section 11 it lists the Brain client, document creation, pack install, candidate submission, indexer and consolidation as "Stubbed."
   - It cites `server/analysis/intermediate/brain_consolidation.py` and `server/temporal/intermediate_brain_consolidation.py`. Neither file exists.
-  - It marks G18 (chunking) "✅ COMPLETE." `GAPS.md` and the live receipt say G18 is open, and no chunk receipt exists.
+  - It labels G18 (chunking) "✅ COMPLETE." `GAPS.md` and the live receipt say G18 is open, and no chunk receipt exists.
   - It names namespaces `propria_platform` and `analysis` as outputs. `docs/OWNER-RULES.md` has `propria` (with databases `index` and `platform`), `brain` and `evidence`; `analysis.geo` is only a holding spot.
   - It maps the Brain tenant to the matter in one table and to the container in another. Live, the tenant is `context`.
   - It records an unsourced "owner signal" for a context-to-analysis flag.
-- `docs/planning/reconciliation-map-20261114.md` restates the kit's plan. Its own section 7 says the blueprint it produced is "my synthesis, not the required reconciliation."
+- `docs/planning/reconciliation-map-20261114.md` restates the earlier plan. Its own section 7 says the blueprint it produced is "my synthesis, not the required reconciliation."
 - `docs/blueprint/` holds three synthesized files, and the root `AGENTS.md` (uncommitted) now tells every agent they "**must** read" them before any work.
   - That makes an agent's unverified synthesis a standing rule.
   - Its links use `../docs/…` from the repo root, which points outside the repository.
@@ -173,7 +173,7 @@ The owner quotes below come from the decision records and plans, as recorded the
 ### F6. The stage order was flattened
 
 - **[owner 2026-10-31; 2026-11-11 13:47, `docs/OWNER-RULES.md`]** Context comes first, with no gate. Then "the owner approves items into analysis, where agents cross-reference, the knowledge graph is built, and timelines and all analysis work happen." Evidence is a separate later approval.
-- **[code]** The kit put all 31 types in one store under a "phase" field and never designed the owner's approval into analysis.
+- **[code]** The earlier plan put all 31 types in one store under a "phase" field and never designed the owner's approval into analysis.
 
 ## 3. What the Brain can and cannot hold today
 
@@ -210,7 +210,7 @@ The options as they were laid out, for the record. The Brain is the knowledge st
   - The cost: no character offsets until Brain change 1, and its quality is unproven (ai_chat eval 3 of 6; 10 of 22 pack fixtures on 2026-11-11).
   - It goes against the 2026-11-11 22:22 ruling that the Brain does not re-extract raw text.
 - **B. LangExtract and GLiNER as Brain external extractors (default).**
-  - It uses the same Brain door as the existing kit, with three differences:
+  - It uses the same Brain door as the earlier plan, with three differences:
     - The Brain owns the documents, chunks, run ledger, candidates, grounding, conflicts, commit and review.
     - The extractors write in the approved ai_chat vocabulary, not a second one.
     - Brain changes 1–3 let offsets, qualifiers and review survive.
@@ -240,13 +240,13 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0. Truth and clean-up | Matt decides what happens to the uncommitted Nov 14 documents, `docs/blueprint/` and the root `AGENTS.md` block (F5). This file and the kit's `README.md` record the corrected state | The other files in this folder no longer claim intelligence that has not run |
+| 0. Truth and clean-up | Matt decides what happens to the uncommitted Nov 14 documents, `docs/blueprint/` and the root `AGENTS.md` block (F5). This file and the build plan's `README.md` record the corrected state | The other files in this folder no longer claim intelligence that has not run |
 | 1. Brain changes | In the fork: spans on submitted facts (code points converted to the Brain's UTF-16 units, both stored); `objectMeta` qualifiers on submission; hold-for-review commit; fix the two failing ai_chat fixtures; decide the "discovered" clock (section 6); retire the `intermediate_context` pack | Brain unit tests pass on the devbox; one synthetic submission to the hosted Brain reads back with spans, qualifiers and held status, then is purged |
 | 2. Chunk and register | The `chatgpt` package's canonical turns become neural chunks of 16K characters or less, each with turn headers (`[#n · date · role]`). Each chunk is one Brain document in tenant `context`, with `meta`: container, package, generation, conversation and turn range | Chunks cover all 153 text turns; every Brain document reads back with its `meta` |
 | 2b. Per-file metadata review **[owner 2026-11-15 14:21]** | Before extraction, each file shows Matt the details that drive labels, graphs and metadata, with the value proposed and where it came from. These include: the file's creation date (from the catalog, the B2 object and the archive member), the source's own dates (conversation and message times), the proposed discovered date, the source type, and the people and device holder. Matt approves, corrects or changes each one. Corrections are saved as his, beside the proposed value, and carried onto every Brain document and fact from that file | Every file in the `chatgpt` package has had its metadata shown and approved or corrected by Matt. A corrected date shows on the file's Brain documents with both the proposed and the approved value. No file goes to extraction without that approval |
 | 3a. Model reviews | Pick the model for each task by measuring, before any full run: the router, GLiNER or spaCy NER, the LangExtract model and the Brain's `brain-extract` route. Reuse the existing reference labels and Matt's verdicts (`docs/receipts/jev-eval/`, decision tests of 2026-11-12, the ai_chat pack fixtures). Keep held-out samples apart from prompt examples | Each task has a named model with its miss rate on held-out samples. Matt has seen the misses. Nothing is chosen on aggregate agreement alone |
-| 3b. Extract through the Brain, multipass | The Tier 1 router marks chunks; coding is left behind **[owner 2026-11-11 11:09]**. Then several passes run on the same chunks: (1) NER and dates; (2) LangExtract extraction with more than one pass (`extraction_passes`); (3) the Brain's own ai_chat extractor with its self-consistency passes (`scPasses`); (4) a later episode-level pass for the `ep_*` behaviour hypotheses, on whole episodes. Each of the 61 created works also goes in as its own Brain document. Candidates are held, not committed | Both extractors' candidates sit side by side for the same chunks: recollections, events, assertions and `ep_*` hypotheses, each with speaker role, offsets and its chunk, turn, package and container. No assistant turn is credited to Matt. Each extractor's misses are counted against the reference labels |
-| 4. Midpoint review (section 5b) | Chunks, claims, recollections, events, entity associations, the Conflicts queue, the marks and the foreshadowing flag, over the held candidates from both extractors side by side. Approve adopts only what is ticked; corrections are saved as Matt's and survive re-extraction (Brain change 4); approved items commit | Matt has reviewed one conversation's candidates; corrections persist after re-extraction |
+| 3b. Extract through the Brain, multipass | The Tier 1 router labels chunks; coding is left behind **[owner 2026-11-11 11:09]**. Then several passes run on the same chunks: (1) NER and dates; (2) LangExtract extraction with more than one pass (`extraction_passes`); (3) the Brain's own ai_chat extractor with its self-consistency passes (`scPasses`); (4) a later episode-level pass for the `ep_*` behaviour hypotheses, on whole episodes. Each of the 61 created works also goes in as its own Brain document. Candidates are held, not committed | Both extractors' candidates sit side by side for the same chunks: recollections, events, assertions and `ep_*` hypotheses, each with speaker role, offsets and its chunk, turn, package and container. No assistant turn is credited to Matt. Each extractor's misses are counted against the reference labels |
+| 4. Midpoint review (section 5b) | Chunks, claims, recollections, events, entity associations, the Conflicts queue, the flags, over the held candidates from both extractors side by side. Approve adopts only what is ticked; corrections are saved as Matt's and survive re-extraction (Brain change 4); approved items commit | Matt has reviewed one conversation's candidates; corrections persist after re-extraction |
 | 5. Views | Claims, People, Timeline and the Graph tab read from the Brain (facts by predicate, competing facts, provenance, timeline). The eight living homes are views over Brain facts, the created works and Legal-desktop | Each view opens a fact's exact source turn; no view needs a model to render |
 | 6. Analysis stage | After Matt approves items into analysis: event identity proposals, evidence relations, contradiction candidates, behaviour patterns across episodes, assessments | Designed after phase 4, from what real extraction shows |
 | 7. Legal side | Theories, strategies, conditions, decisions and draft branches in Legal-desktop, linked to Brain facts and the exact created-work revisions | Later, owner-directed |
@@ -269,7 +269,7 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 
 ## 5b. Human review: what Matt has already decided
 
-From Engram, searched 2026-11-15 at Matt's request. The existing kit used none of this. Each line carries its date and record.
+From Engram, searched 2026-11-15 at Matt's request. The earlier plan used none of this. Each line carries its date and record.
 
 **Where review happens**
 
@@ -310,16 +310,16 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
   - Conflicts are escalated to Matt; otherwise values are inferred.
 - **Metadata captured at detection** **[owner 2026-11-10 05:14–05:19]**: whatever is needed to put the package together. It lands in the container's `.propria/` folder.
 
-**Review marks and flags**
+**Review flags**
 
-- **Saved marks** **[owner 2026-10-18, `conv_xssJlRjuVdQGKp5FK2658`]**:
+- **Saved flags** **[owner 2026-10-18, `conv_xssJlRjuVdQGKp5FK2658`]**:
   - **Known original.**
   - **Evidence candidate.** AI chats are never eligible.
   - **Hindsight.**
-  - All three are single-click, with an optional note, a marked-only filter, bulk set and clear, and a binding to the exact version. No required form.
+  - All three are single-click, with an optional note, a flagged-only filter, bulk set and clear, and a binding to the exact version. No required form.
 - **Hindsight** **[owner 2026-11-15 14:26]**.
   - "We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter, that's fucking it."
-  - The hindsight flag exists so that later an agent, a filter or a DuckDB query can pull together every item Matt marked as "that's a thing for down the road."
+  - The hindsight flag exists so that later an agent, a filter or a DuckDB query can pull together every item Matt flagged as "that's a thing for down the road."
   - It is a quick flag with an optional note, not a long form. The source card can also carry observations, possible graph edges, schedule and event mentions, timeline additions or corrections, and relationship significance **[owner 2026-10-17]**.
 
 **Conflicts**
@@ -333,7 +333,7 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
 **Extraction review rules already stated**
 
 - **Every telling counts** **[owner 2026-08-30, `conv_wji4ArnW2KVBLXUZyt-24`]**. "Every mention emits its own record; the fortieth telling is as important as the first." There is no deduplication of accounts.
-- **Pattern labels start "uncertain" and need review** **[owner instruction 2025-12-09, Engram memory export]**. A pattern is marked present only with evidence.
+- **Pattern labels start "uncertain" and need review** **[owner instruction 2025-12-09, Engram memory export]**. A pattern is recorded as present only with evidence.
 - **Two review modes** **[2026-07-26 session record]**. Structural problems are raised at once. Adversarial red-teaming of legal strategy stays off until Matt opens it.
 
 **Existing code to reuse, not rebuild** **[code / Engram]**
@@ -355,7 +355,7 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
   - claims, recollections and events in Claims & Knowledge, with both extractors side by side;
   - entity associations;
   - the Conflicts queue;
-  - the marks and the foreshadowing flag.
+  - the flags (Known original, Evidence candidate, Hindsight).
   - Approve adopts only what is ticked.
 - **Brain change 4, added:** Matt's approvals and corrections must survive Brain re-extraction.
   - `DocumentReindexService` re-reads documents after a pack upgrade, so a correction must be stored as Matt's, tied to the source, and reapplied, never overwritten.
@@ -366,7 +366,7 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
 - **A relevance checkbox on every review surface** **[owner 2026-11-15 14:32]**.
   - "All of the review surfaces. After it bakes it through intake, after it settles into where it's at, all of the review surfaces should have a check box that allows me to either select it as relevant evidence or irrelevant remove. I don't know. We'll figure that out, but that's going to be the the means for that."
   - Decided: it appears on every review surface once intake has finished, and it is the means of selection.
-  - Still open, by Matt's own words: what "relevant" and "irrelevant / remove" each do afterwards, and how this relates to the existing Evidence candidate mark (AI chats are never evidence).
+  - Still open, by Matt's own words: what "relevant" and "irrelevant / remove" each do afterwards, and how this relates to the existing Evidence candidate flag (AI chats are never evidence).
 
 ## 5c. One Go engine, and how LangChain fits
 

@@ -63,9 +63,11 @@ No values or credentials are in this receipt. Missing platform-write settings fa
 
 The rebuilt plan replaces the earlier "remaining integration" list (Claude Code · Opus 5.5 · 2026-11-15; see `README.md`, `PHASES.backend.md` and `INTEGRATION-DELTA.md`).
 
-- **Kept:** `loaded.py`, `extraction.py` (created works and spans), `source_reader.py` and `store.py` (full records).
-- **Rewritten:**
-  - `brain_adapter.py`, to the ai_chat vocabulary with relations and qualifiers (B9);
-  - `views.py`, to the eight specifications in `WORK-PRODUCTS.md` (B11).
-- **Parked:** `agent.py` (LangGraph planner; langchaingo is the front door) and the `source_account` publications.
+- **Kept and used:** `loaded.py`, `extraction.py` (created works and spans), `source_reader.py` and `store.py` (full records).
+- **Left in place, beside new code:**
+  - `brain_adapter.py`, beside the new external-indexer client (B9);
+  - `views.py`, beside the new work-product routes (B11).
+
+  Whether either is retired waits for Matt (GAPS Q11).
+- **`agent.py` (the LangGraph planner):** undecided (GAPS Q13). The live Go products Activity (`package_recover_context_products_activity`) still calls it, so it keeps running as it is.
 - **The 2026-11-14 statements above** say what was built and checked that day. They do not mean extraction has run: it has not.

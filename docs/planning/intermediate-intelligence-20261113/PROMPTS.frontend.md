@@ -17,7 +17,7 @@ browser on the chatgpt package, with a named screenshot or output.
 Run PHASES.frontend.md F0. Record card ownership and baseline build/lint results in TASKS.md.
 ```
 
-## F1. Metadata card review (model: sonnet; after B6 is deployed)
+## F1. Metadata card review (model: sonnet; after B5 is deployed)
 
 ```
 Expanded Metadata card: each field from VOCABULARY.md §2-3 with proposed value, its source, tick to approve, correct;
@@ -36,7 +36,7 @@ source turn. Exit: PHASES.frontend.md F2.
 
 ```
 Expanded Claims & Knowledge: both extractors' candidates side by side with kind label, speaker, quote, counter-reading;
-tick/correct/reject; relevance checkbox; marks; Conflicts queue side by side. Verify ACCEPTANCE.md A6 in the browser.
+tick/correct/reject; relevance flag; other flags; Conflicts queue side by side. Verify ACCEPTANCE.md A6 in the browser.
 Gotchas: S-3, S-9. Exit: PHASES.frontend.md F3.
 ```
 

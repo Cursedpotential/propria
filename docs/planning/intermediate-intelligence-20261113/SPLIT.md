@@ -21,8 +21,9 @@ All routes:
 | `POST …/files/{file}/metadata/decisions` | Approve or correct | `{fields: [{name, decision: approve\|correct, value?}], expected_revision}` | new revision; 409 on a stale revision. Approval may narrow, never widen **[owner 2026-11-13]** |
 | `POST …/stages/metadata_review/release` | Resume the workflow | `{expected_revision}` | signal sent; 409 if a file is unapproved |
 | `GET …/chunks` | RAGFlow Chunks card | paging | chunks with turn range, episode, Brain document ID |
+| `POST …/chunks/decisions` | Preview and correct split and chunk boundaries, then release **[owner 2026-11-14 11:22]** | `{boundaries: [...], release: bool, expected_revision}` | new revision; signal sent on release |
 | `GET …/candidates` | Claims & Knowledge expanded view | filters: kind, extractor, episode, review state | held candidates from both extractors side by side, with offsets, qualifiers, kind label and conflicts |
-| `POST …/candidates/decisions` | Tick to approve, correct or reject; relevance; marks | `{items: [{target, decision, value?, relevance?, marks?}], expected_revision}` | the saved corrections (as Matt's), commit result per item |
+| `POST …/candidates/decisions` | Tick to approve, correct or reject; relevance flag; other flags | `{items: [{target, decision, value?, relevance?, flags?}], expected_revision}` | the saved corrections (as Matt's), commit result per item |
 | `GET /api/containers/{ctr}/views/{wp}` | The eight work products (`WORK-PRODUCTS.md`) | filters, a `discovered_at` horizon (the hindsight filter) | rows with kind label, stage, review state and source link |
 | `GET /api/sources/{locator}` | Open the exact source | — | the existing reader routes |
 
@@ -46,7 +47,7 @@ Error shape: `{error: code, message, field?}`. Codes: `stale_revision`, `not_fou
 
 ## Synchronization points
 
-1. The metadata routes are deployed (B6) before F1.
+1. The metadata routes are deployed (B5) before F1.
 2. The chunk and stage routes are deployed (B7) before F2.
 3. The candidate routes plus the review hold are deployed (B9, B10) before F3.
 4. The view routes are deployed (B11) before F4.

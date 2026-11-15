@@ -1,20 +1,47 @@
 # Reconciliation: owner rulings against existing code
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-15._ Replaces the 2026-11-13 reconciliation, which mapped the 31 record variants to Python code and treated the Brain as an ingress (REEVALUATION F1). That version is in Git history.
+> _Byline: Claude Code · Opus 5.5 · 2026-11-15; OpenCode rulings added the same day._ Replaces the 2026-11-13 reconciliation, which mapped the 31 record variants to Python code and treated the Brain as an ingress (REEVALUATION F1). That version is in Git history.
 >
-> Term-by-term mapping: `VOCABULARY.md`. Relationship mapping: `RELATIONSHIPS.md`. Per-module changes: `INTEGRATION-DELTA.md`.
+> Term-by-term mapping: `VOCABULARY.md`. Relationships: `RELATIONSHIPS.md`. Per-module changes: `INTEGRATION-DELTA.md`.
+>
+> OpenCode rulings are cited by date, time and session (e252, e24f, e226) from review G (`docs/reviews/2026-11-15-vocabulary-alignment/G-opencode-logs-20261114-15.md`), where the verbatim text is.
 
-| Owner ruling (date) | Existing code | Disposition |
+## Rulings and where they land
+
+| Owner ruling (date) | Existing code | Lands in |
 |---|---|---|
-| The Brain is the extraction engine; custom logic goes in as packs or pack changes (2026-11-09/10/11) | Brain fork with ai_chat pack v0.2.0 installed; no document from this package has ever reached it (A2) | Reuse. Brain changes 1–4 (B3); the external-indexer door for LangExtract (B9) |
-| LangExtract and others beside the Brain's own extractor, compared before review; model reviews; multipass (2026-11-15 14:17) | `langextract_adapter.py` (Python); `brain_adapter.py` with the 19-predicate pack | Adapt. LangExtract becomes a Brain external indexer in the ai_chat vocabulary; `brain_adapter.py` is rewritten |
-| One SBV-derived, Temporal-wrapped Go engine; langchaingo front door (2026-11-15 14:39–14:44) | One engine with two ingest paths (`proffer`, `packageprocess`); SBV imported as a library | Refactor (B4) |
-| Tri-temporal labels and graph labels; no walks; horizon delta (2026-11-15 14:26–14:28) | One clock per record; `knowledge_time` = ingest time; six hindsight forms; `approvedwalkflow` | Fix (B5). Remove walk code if Matt confirms (B4) |
-| ADR-0101 naming: named people, device holder, first/second/third party (2026-10-30) | `self`, `first_party`/`acquired_third_party`; no package fields | Fix (B5) |
-| Per-file metadata approval (2026-11-15 14:21); tick to approve (2026-11-13) | Message data editor revision pattern (uncommitted, messaging lane); Container Studio tick-to-approve (`f587b8dcb`) | Reuse the patterns (B6) |
-| Midpoint review with a Conflicts queue (2026-10-24); relevance checkbox on every review surface (2026-11-15 14:32) | Context review overlay (`context-review.tsx`, `context_review.py`) | Extend (B10) |
-| Claims and events never become evidence; AI chats never evidence (2026-10-08, 2026-11-15 14:34) | Three promotion paths; Legal-desktop `assertion_id`; `ESTABLISHED_FACT` default | Fix (B12–B13) |
-| Behaviour labels on episodes, symmetric (2026-11-11/12) | `ep_*` predicates (compliant); seed and jev tags (not compliant) | `ep_*` is the set; the others map or retire (B2) |
-| Created works first (2026-11-11 22:18) | `full_work_product_spans`, 61 verified revisions | Keep. Each work also becomes its own Brain document (B7) |
-| Context → analysis → evidence, an owner approval at each step (2026-10-31, 2026-11-11) | stage fields scattered across `authority_state`, `review_state` and others | One `stage` field (`VOCABULARY.md` §5) |
-| Brain already in SurrealDB, its own namespace; no "Send to Surreal" (2026-11-15 14:30) | the old `SendToSurrealWorkflow` in the engine | Retire in B4 |
+| The Brain is the extraction engine; custom logic goes in as packs or pack changes (2026-11-09/10/11). "Build more of our steps into the braincode" (2026-11-14 11:36:47, e252) | Brain fork with ai_chat pack v0.2.0; no document from this package has reached it (A2) | Brain changes 1–4 (B3); external indexers (B9). See conflict K1 |
+| LangExtract and others beside the Brain's own extractor, compared before review; model reviews; multipass (2026-11-15 14:17) | `langextract_adapter.py`; `brain_adapter.py` with the 19-predicate pack | B6, B8, B9 |
+| One SBV-derived, Temporal-wrapped Go engine; langchaingo (2026-11-14 11:24–11:25, e252; 2026-11-15 14:39–14:44) | One engine with two ingest paths; SBV imported as a library | E1, a separate task Matt schedules; B4–B11 use the current workflow |
+| A preview step during split and chunk (2026-11-14 11:22, e252) | none | B7 gate; F2 |
+| Tri-temporal labels and graph labels; no walks; horizon delta (2026-11-15 14:26–14:28) | One clock per record; `knowledge_time` = ingest time; six hindsight forms; walk code | B4. Walk code parked until Matt decides (GAPS Q11) |
+| ADR-0101 naming: named people, device holder, first/second/third party (2026-10-30) | `self`, `first_party`/`acquired_third_party`; no package fields | B4 |
+| Package = processing unit; one ZIP = one package (2026-11-13). Every package gets its own folder (2026-11-14 16:02, e24f). Matt types the name (2026-11-15 06:52, e24f) | Container Studio derives names (`package_label`, `_slug`); uncommitted rework broken (GOTCHAS A-11) | `IDENTITY.md`; B4. See conflict K2 |
+| Packages are graphed in a separate package graph (fingerprint, template), not in the content graph (2026-11-15 09:37–09:38, e24f) | none | `RELATIONSHIPS.md` note; package-graph design later |
+| A container is a SurrealDB document with a SurrealFS file view over B2; Unity holds member files only (2026-11-14 13:49–13:53, 14:05, e24f) | Container Studio membership; Unity `casevault.index.files` is object-level only | `IDENTITY.md` |
+| JSON-first durability: JSONL to the case vault and into Surreal, with the catalog keeping them in sync (2026-11-14 16:23–16:25, e252; `docs/planning/json-first-durability-20261114.md`) | not built | every writer from B3 on. See conflict K5 |
+| AI-chat extracted documents and reference documents share one document home, registered in the Surreal document store; real created files (PDF) go to the case vault (2026-11-14 15:11–15:13, 15:47, e252) | created works in namespace `propria`, database `platform` | `IDENTITY.md` record revision. See conflict K4 |
+| "Intermediate layer" is just the extraction layer (2026-11-14 15:54, e252); analysis-side types are "analysis payloads" (16:21) | the folder name `intermediate` | names in this plan. The folder name stays |
+| Per-file metadata approval (2026-11-15 14:21); tick to approve (2026-11-13) | Message data editor revision pattern (uncommitted, messaging lane); Container Studio tick-to-approve (`f587b8dcb`) | B5 |
+| Midpoint review with a Conflicts queue (2026-10-24); relevance flag on every review surface (2026-11-15 14:32); relevance "really just to filter noise" (2026-11-14 15:02, e252) | context review overlay (`context-review.tsx`, `context_review.py`) | B10. See conflict K3 |
+| Claims and events never become evidence; AI chats never evidence (2026-10-08, 2026-11-15 14:34) | three promotion paths; Legal-desktop `assertion_id`; `ESTABLISHED_FACT` default | B12–B13 |
+| Behaviour labels on episodes, symmetric (2026-11-11/12) | `ep_*` predicates (compliant); seed and jev tags (not) | B2 |
+| Created works first (2026-11-11 22:18) | `full_work_product_spans`, 61 verified revisions | kept; each work also becomes its own Brain document (B7) |
+| Context → analysis → evidence, an owner approval at each step (2026-10-31, 2026-11-11) | stage fields scattered | one `stage` field (`VOCABULARY.md` §5) |
+| The Brain is already in SurrealDB in its own namespace; no "Send to Surreal" (2026-11-15 14:30) | `SendToSurrealWorkflow` in the engine | parked until Matt decides (GAPS Q11) |
+
+## Conflicts for Matt (not chosen by this plan)
+
+- **K1.** "Build more of our steps into the braincode" (2026-11-14 11:36) against LangExtract and GLiNER as **external** indexers (option B, 2026-11-15 14:17).
+  - The newer ruling is B, and the plan follows B.
+  - Moving steps inside the Brain's code later (option D) stays open.
+- **K2.** "I will type it" (2026-11-15 06:52) against "Suggest detector names. I'll edit and approve" (10:38).
+  - The plan follows the newer one: names are suggested, and Matt edits and approves.
+  - Nothing is ever derived without his approval.
+- **K3.** The relevance step "is going to get a new namespace or something, some shape we haven't gotten there yet" (2026-11-14 15:02) against "It's really just to filter noise" (15:02:38).
+  - The plan's default is a flag (GAPS Q1–Q2).
+- **K4.** "Once it's processed though, all of those files should be for the most part independent and will move into the structure that the platform is going to use it in" (2026-11-14 15:04) against the owner rules that every derived record keeps its container, package, source-version and generation links.
+  - The plan keeps the links. Where files physically move is open.
+- **K5.** "AI chats go to Weaviate (context)" (2026-11-14 11:19:03) against "Weaviate is retired for the platform" (OWNER-RULES, 2026-10-31 and 2026-11-09). The same message ends "all surreal / unity".
+  - The plan uses SurrealDB.
+  - JSON-first durability (JSONL copies) has no conflict and is added.
