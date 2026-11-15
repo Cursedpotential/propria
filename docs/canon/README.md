@@ -4,7 +4,7 @@
 >
 > _Byline: Claude Code · Opus · 2026-11-15 (canonical draft)_
 >
-> Seeded from commit `0b83849bb` (plan files `VOCABULARY.md`, `IDENTITY.md`, `RELATIONSHIPS.md`, `docs/OWNER-RULES.md`: clean at that commit). `GOTCHAS.md` was read from the working tree (another session has uncommitted edits). `docs/planning/json-first-durability-20261114.md` is untracked (not in Git).
+> Seeded from commit `c7599488a` (plan files `VOCABULARY.md`, `IDENTITY.md`, `RELATIONSHIPS.md`, `docs/OWNER-RULES.md`: clean at that commit). `GOTCHAS.md` was read from the working tree (another session has uncommitted edits). `docs/planning/json-first-durability-20261114.md` is untracked (not in Git).
 
 ## Why this exists
 
@@ -19,7 +19,9 @@
 | **[Claude·new]** | Proposed for the first time in this draft. Not approved. |
 | **OPEN** | Records disagree, or Matt has not ruled. Matt decides. |
 
-A [Claude] label is never upgraded to [owner] without Matt's words and date.
+A [Claude] label is never upgraded to [owner] without Matt's words and date. The label scheme itself is [Claude·new].
+
+**Stage codes** (S0 detect · S1 package · S2 parse and normalize · S2b per-file metadata review · S3 chunk into Brain documents · S4 extraction · S5 midpoint review · S6 analysis · S7 evidence promotion · S8 legal work products) are the plan's stage key, `VOCABULARY.md` header; what each stage must hand the next is its §7 [Claude·plan].
 
 ## The set
 
@@ -41,7 +43,7 @@ A [Claude] label is never upgraded to [owner] without Matt's words and date.
 | `docs/OWNER-RULES.md` | Matt's product, data and storage rulings | Yes; one stale paragraph (volumes, see `storage-and-files.md`) | Stays the ruling log; canon files cite it |
 | ADR-0101 | Container, package, party, device | §1, §3, §5 superseded (OWNER-RULES 2026-11-09) | §7–9 seed `vocabulary.md` §4 |
 | plan `VOCABULARY.md`, `IDENTITY.md`, `RELATIONSHIPS.md`, `GOTCHAS.md` | Target terms, crosswalk, identity, edges | Newest (2026-11-15); mostly [Claude] proposals | The seed; becomes pointers plus the crosswalk source |
-| reviews A–G (`docs/reviews/2026-11-15-vocabulary-alignment/`) | What the code says today | Yes, as findings | Evidence for the crosswalk; not canon |
+| reviews A–G (`docs/reviews/2026-11-15-vocabulary-alignment/`) | What the code says today | Yes, as findings | Evidence for the crosswalk; not canon. Read in full: A (parts), G §A2–A3; B–E headings only; A2 by search; F not read |
 | Probata `PROJECT_CANON.md`, `INDEX.md` | Probata architecture routing | Reconciled 2026-10-17, updated 2026-11-15 | Add a pointer |
 | Probata `NAMING.md`, `CONVENTIONS.md`, `glossary.md` | Product names; code style; glossary | Partly stale (see `enforcement.md`) | Product names stay in `NAMING.md`; alignment rules move here |
 | Probata `DECISION_LOG.md` | Decision history | History | Not a source |

@@ -4,7 +4,7 @@
 >
 > _Byline: Claude Code · Opus · 2026-11-15 (canonical draft)_
 >
-> **In force today:** `docs/OWNER-RULES.md`, ADR-0101 §7–9, and Matt's rulings quoted in `docs/planning/intermediate-intelligence-20261113/VOCABULARY.md` (seed, commit `0b83849bb`).
+> **In force today:** `docs/OWNER-RULES.md`, ADR-0101 §7–9, and Matt's rulings quoted in `docs/planning/intermediate-intelligence-20261113/VOCABULARY.md` (seed, commit `c7599488a`).
 >
 > **Scope [Claude·new]:** this file lists only the **target terms**. The map from every current code name to its target term stays in one place: the plan's `VOCABULARY.md` tables now, and the planned data file `modules/Probata/probata/modules/forks/inite-brain/propria/vocabulary-crosswalk.json` (phase B2) after it exists.
 
@@ -24,7 +24,9 @@
 
 ## 2. Kinds of thing (never mixed) [owner 2026-11-15 14:33–14:35]
 
-| Kind | One-line meaning | Brain stored name (kept) |
+The kinds and their separation are Matt's; the one-line meanings are [Claude·new].
+
+| Kind | One-line meaning [Claude·new] | Brain stored name (kept) |
 |---|---|---|
 | source | A native record or file as it came | `source_document` |
 | claim | Something a person said or wrote was so | `asserts`, `reports`, `quotes` |

@@ -14,7 +14,7 @@
 | E4 | **Row schema test** | A template or parser emits a field not in its registry row schema (catches `source_role` vs `sender`, `ts_ms` vs `occurred_at`) | the registry's `row_schema` (not yet defined) |
 | E5 | **Clock test** | A writer fills `discovered_at` or `occurred_at` from `now()`, or stores a time field not named in `time.md` outside raw native metadata | none today |
 | E6 | **Single-constant prefix test** | A container home prefix is written anywhere except one constant (today `listing.HOME_ROOT`) | none today |
-| E7 | **One-copy test** | A canon fact (namespace names, prefixes, clock names) is asserted in a doc other than `docs/canon/`, outside history folders | `check_naming.py` `CANON_DOCS` list |
+| E7 | **One-copy test** | A canon fact (namespace names, prefixes, clock names) is asserted in a doc other than `docs/canon/`, outside history folders. `docs/OWNER-RULES.md` is exempt as the ruling log; OPEN whether a fact's home is the ruling log or the canon file | `check_naming.py` `CANON_DOCS` list |
 
 `check_naming.py` exists twice: `scripts/check_naming.py` (root) and `modules/Probata/probata/scripts/check_naming.py`. They differ, and the root copy's allowlists name Probata-relative paths (`docs/NAMING.md`, `modules/engine/vendor/`). One copy has to go before E1 is built.
 
@@ -30,7 +30,7 @@ Goes in: root `AGENTS.md` ("Required Reading"), `modules/Probata/probata/AGENTS.
 |---|---|---|
 | `docs/OWNER-RULES.md` "Status, 2026-11-12" | Three volumes at `propria-containers` / `propria-vault`, against the newer `vault/propria-containers/` and one `vault` volume | Matt confirms the prefix; the older paragraph is rewritten |
 | plan `VOCABULARY.md`, `IDENTITY.md`, `RELATIONSHIPS.md` | Same facts as `docs/canon/` | Target terms and rules become pointers; the old→target tables stay as the crosswalk source |
-| ADR-0101 §1, §3, §4 | Container = "one export as arrived"; "in code, unit means package"; Superindex as catalog; marking and refusals; manifest names `<name>.propria.json` | Sections already superseded in OWNER-RULES are deleted from the active text or replaced by pointers |
+| ADR-0101 §1, §3, §4, §5 | §1 container = "one export as arrived" and §5 immutable archives: superseded by OWNER-RULES 2026-11-09. §1 "in code, unit means package", §3 Superindex as catalog, marking and refusals: superseded by Matt's later rulings (retired words, Unity, nothing locked). §4 manifest names `<name>.propria.json` vs `.propria/`: [Claude·new] finding, not a ruling | Superseded text deleted or replaced by pointers; §4 goes to Matt |
 | Probata `docs/glossary.md` | Evidence "immutable", HITL approval "mandatory before any write", Agno AgentOS | Rewritten to point at `vocabulary.md`, or retired |
 | Probata `docs/NAMING.md` | Requires strike-through corrections (global rule: delete superseded text); lists `vestigia` as a live product (now the Workbench Geo Data card) | Strike-through rule removed; product rows corrected |
 | Probata `docs/CONVENTIONS.md` | `glm-5.1` as a byline example (banned model); parser path `server/tools/parsers/<domain>/<format>.py` without registry ids | Example replaced; `<format>` = registry id |

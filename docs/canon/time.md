@@ -4,7 +4,7 @@
 >
 > _Byline: Claude Code · Opus · 2026-11-15 (canonical draft)_
 >
-> **In force today:** `docs/OWNER-RULES.md` ("Time and hindsight", 2026-11-15) and `modules/Probata/probata/docs/AS-LIVED-HINDSIGHT-USE-CASE.md`. Seed: plan `VOCABULARY.md` §2 (commit `0b83849bb`).
+> **In force today:** `docs/OWNER-RULES.md` ("Time and hindsight", 2026-11-15) and `modules/Probata/probata/docs/AS-LIVED-HINDSIGHT-USE-CASE.md`. Seed: plan `VOCABULARY.md` §2 (commit `c7599488a`).
 
 **[owner 2026-11-15 14:27]** "The only thing that needs to happen is proper Tri temporal fucking labeling. Accurately. And fucking proper graph labels." Tri-temporal, classified by when discovered; known = discovered **[owner 2026-11-09]**.
 

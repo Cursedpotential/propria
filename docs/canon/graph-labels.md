@@ -4,7 +4,7 @@
 >
 > _Byline: Claude Code · Opus · 2026-11-15 (canonical draft)_
 >
-> **In force today:** Matt's rule only: **[owner 2026-11-15 14:27]** "proper graph labels". No label set is approved. Seed: plan `VOCABULARY.md` §4 and `RELATIONSHIPS.md` (commit `0b83849bb`). The old-name → target map stays in plan `VOCABULARY.md` §4 until the crosswalk JSON exists.
+> **In force today:** Matt's rule only: **[owner 2026-11-15 14:27]** "proper graph labels". No label set is approved. Seed: plan `VOCABULARY.md` §4 and `RELATIONSHIPS.md` (commit `c7599488a`). The old-name → target map stays in plan `VOCABULARY.md` §4 until the crosswalk JSON exists.
 
 Rules:
 
@@ -14,6 +14,8 @@ Rules:
 - `repeats` is never support; retellings by one narrator are one origin [Claude·plan]. "The fortieth telling is as important as the first" [owner 2026-08-30].
 
 ## Content graph
+
+"Lives in" follows `RELATIONSHIPS.md`; for `derived_from`, `turn_before`, `related_to` and `interacted_with`, which that file does not place, it is [Claude·new].
 
 | Label | Endpoints | Lives in | Source |
 |---|---|---|---|

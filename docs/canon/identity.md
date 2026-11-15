@@ -4,7 +4,7 @@
 >
 > _Byline: Claude Code · Opus · 2026-11-15 (canonical draft)_
 >
-> **In force today:** plan `IDENTITY.md` (commit `0b83849bb`), which was verified against code once, and `docs/OWNER-RULES.md` ("SurrealDB layout"). This file keeps only the levels and their rules; the live values and code citations stay in `IDENTITY.md` until approval.
+> **In force today:** plan `IDENTITY.md` (commit `c7599488a`), which was verified against code once, and `docs/OWNER-RULES.md` ("SurrealDB layout"). This file keeps only the levels and their rules; the live values and code citations stay in `IDENTITY.md` until approval.
 
 ## The chain
 

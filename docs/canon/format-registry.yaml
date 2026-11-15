@@ -4,7 +4,9 @@
 # The one format and schema registry [owner 2026-11-15 15:44]: detectors, templates, parsers and
 # extractors all read the same formats and schemas; a new format or schema is added or edited as data.
 #
-# Seeded only from values read in code at commit 0b83849bb:
+# Ids, routes, templates and aliases read in code at commit c7599488a. Signature-to-format pairs: checked in
+# detect.go and ai.go for markdown, pdf, docx, archive and binary; the other pairs come from review A §3
+# (every signature id was confirmed to exist in sourceformat/*.go). Not machine-parsed as YAML yet.
 #   Go route table      modules/Probata/probata/modules/engine/packageprocess/routes.go (routeTable)
 #   Go signatures       modules/Probata/probata/modules/engine/sourceformat/*.go
 #   SBV ids             modules/Probata/probata/modules/forks/sbv/internal/importer.go and pkg/parseonly/parseonly.go

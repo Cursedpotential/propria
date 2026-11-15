@@ -28,7 +28,7 @@
 | IDs end in `_id` and carry the level name from `identity.md` | `container_id`, `package_id`, `generation_id` |
 | References to another record end in `_ref` and pin a revision | `record_ref` [Claude·plan] |
 | `status` and `state` are always qualified | `review_state`, `run_state`, `membership_state` [Claude·plan] |
-| People are named persons with raw identifiers; never `self`, `me`, `owner`, `counterpart`, `other_party` | [owner ADR-0101 §8; `self`: Claude·plan] |
+| People are named persons with raw identifiers; never `self`, `me`, `owner`, `counterpart`, `other_party` | named persons and "never me, them, other, receiver" [owner ADR-0101 §8]; `self`, `owner`, `counterpart`, `other_party` [Claude·plan, from reviews A and C] |
 | Use the target term from `vocabulary.md` in new code; never a retired word (unit, accept, seal, kit, mark, walk) | [owner 2026-11-09; 2026-11-15] |
 
 ## 3. Enums

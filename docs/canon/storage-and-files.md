@@ -30,12 +30,13 @@
 | Brain file store | `propria-containers/.brain/context/<sha256>` | Brain `propria/STORAGE.md:7` (plan `IDENTITY.md`) |
 | SurrealDB and archive backups | `db_backups/`, `cleanup-archive/<host>-<date>/` | [owner 2026-11-03] |
 
-**OPEN: the prefixes disagree.** Newest wins reads as `vault/propria-containers/`, but Matt confirms:
+**OPEN: the prefixes disagree, and two records cite the same 2026-11-09 ruling for different paths.** The newer 11-13 and 11-14 records read as `vault/propria-containers/`, but Matt confirms:
 
 | Claim | Where | Date |
 |---|---|---|
-| Three volumes; containers at `s3://salem-data/propria-containers`, vault at `s3://salem-data/propria-vault` | OWNER-RULES "Status, 2026-11-12" (ruling 2026-11-09 18:06–18:12) | 11-09 |
-| Containers at `vault/propria-containers/<ctr_id>/` | OWNER-RULES Intake boundary; `listing.py`; `home.py` docstring | 11-13 |
+| Three volumes; containers at `s3://salem-data/propria-containers`, vault at `s3://salem-data/propria-vault` | OWNER-RULES "Status, 2026-11-12", citing the ruling of 2026-11-09 18:06–18:12 | 11-09 ruling |
+| Containers at `s3://salem-data/vault/propria-containers/<ctr_id>/` | `home.py` docstring, citing the ruling of 2026-11-09 17:54–18:12 (same window); `listing.HOME_ROOT` | 11-09 ruling |
+| Containers at `vault/propria-containers/<ctr_id>/` | OWNER-RULES Intake boundary | 11-13 |
 | One volume `casevault.placement.vault` at `s3://salem-data/vault` | Matt 2026-11-14 16:30 (review G); `unity.py` | 11-14 |
 | Brain bytes under `propria-containers/.brain/` (no `vault/`) | Brain `STORAGE.md` | before 11-15 |
 | "Case vault" layout of nine domains under `consignatio/casevault/` | `modules/Consignatio/LEVEL-2-ARCHITECTURE.md`, auto-memory `casevault-is-the-home-root` | 10-02 / 09-21 |
