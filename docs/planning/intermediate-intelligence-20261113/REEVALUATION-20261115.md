@@ -62,6 +62,9 @@ What follows for the build **[Claude]**:
 - Event candidates link to the claims and records that describe them. They are separate records.
 - Support and contradiction are always about one exact claim or event, and they never promote anything.
 - Promotion to evidence is Matt's action on a primary source only. An AI chat can never be promoted.
+- **[owner 2026-11-15 14:34]** "Claims and stories and events can still be relevant or irrelevant to be pushed through the system. To the next phase, but there's always that that barrier. That distinction."
+  - Claims, stories and events get the same relevance checkbox and can move on to analysis.
+  - Moving forward never makes them evidence. That barrier stays: evidence is only a promoted primary source, in its own namespace.
 - The labels must keep three times apart: when it happened, when it was said or recorded, and when it became known.
 
 **Created works** come before all of these **[owner 2026-11-11 22:18]**. They are the one item that has run: 61 exact draft revisions, checked against the source.
