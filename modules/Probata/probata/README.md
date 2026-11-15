@@ -79,10 +79,10 @@ unfalsifiable by the person who lies — including by us. See D-128.
 
 **The horizon delta exonerates the past self.**
 "Why didn't you see it?" is itself a weapon; it implies complicity or stupidity. The
-ignorant agent answers it: given only what was knowable at the time, the conclusion reached
-was reasonable. This is why the walk must actually run forward rather than be a filter
-applied afterward — a retrospective query proves nothing about what a person could have
-known. The delta is a defense of the person, not merely an indictment of the other party.
+query without hindsight answers it: given only what was knowable at the time, the conclusion
+reached was reasonable. This depends on accurate tri-temporal labels on every record, so the
+query filter excludes everything not yet knowable at that point. The delta is a defense of the
+person, not merely an indictment of the other party.
 
 **Bitemporality is the defense against weaponized history.**
 A fact from twenty years ago, introduced today to characterize someone, is a different

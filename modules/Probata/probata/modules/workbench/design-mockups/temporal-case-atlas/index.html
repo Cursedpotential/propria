@@ -569,7 +569,7 @@
         <header class="drawer-head"><span class="kicker">Atlas drawer</span><h2>Linked layers</h2></header>
         <div class="drawer-tabs" role="tablist" aria-label="Linked layers"><button class="drawer-tab active" role="tab" aria-selected="true" data-layer="people">People</button><button class="drawer-tab" role="tab" aria-selected="false" data-layer="claims">Claims</button><button class="drawer-tab" role="tab" aria-selected="false" data-layer="issues">Issues</button><button class="drawer-tab" role="tab" aria-selected="false" data-layer="evidence">Evidence</button><button class="drawer-tab" role="tab" aria-selected="false" data-layer="memory">Memory</button><button class="drawer-tab" role="tab" aria-selected="false" data-layer="works">Works</button></div>
         <div class="drawer-panel" id="drawer-panel">
-          <section class="drawer-item"><span class="type">Person / human-reviewed identity</span><h3>Operator</h3><p>Knowledge actor for the selected as-lived walk.</p><div class="status-line"><i class="status-mark current"></i>current at CP-04</div></section>
+          <section class="drawer-item"><span class="type">Person / human-reviewed identity</span><h3>Operator</h3><p>Knowledge actor for the selected horizon (query without hindsight).</p><div class="status-line"><i class="status-mark current"></i>current at CP-04</div></section>
         </div>
         <section class="upstream"><strong>Semantica VIP · upstream extraction</strong><p>46 entity candidates · 18 claim candidates · 9 temporal assertions. Forms no beliefs and sees the complete ingest corpus.</p><code>run sem-2026-08-15-041 · complete</code></section>
       </aside>
@@ -596,7 +596,7 @@
       'Later realization linked': ['EV-ATLAS-0044', '0196…8c74', '8e72f1c9…a43d9b12', 'archive-04.zip / entry 118', 'acquired_third_party', 'Partner', 'Friend', 'Partner · Friend (owner absent)', '2023-08-17T14:22Z', '2023-09-02 contradiction · 2024-11-06 pattern · 2025-02-18 pattern proposed'],
       'Corroborating document': ['EV-ATLAS-0048', '0196…48e2', 'aa81c024…304e1fa9', 'records-batch-03 / page 2', 'first_party', 'Records custodian', 'Owner', 'Records custodian · Owner', 'N/A · visible at occurrence 2024-03-09T16:05Z', 'none'],
       'Belief correction checkpoint': ['EV-ATLAS-0053', '0196…53f1', 'f4b81cc0…88b12002', 'walk-ledger / CP-05', 'derived walk state', 'Agent', 'Walk ledger', 'walk-healthy-r1', 'N/A', '2024-11-06 correction'],
-      'Full-corpus hindsight': ['EV-ATLAS-0060', '0196…60a7', 'd2015ad9…f36c3ba8', 'admissible-corpus / snapshot 004', 'derived hindsight view', 'System', 'Hindsight agent', 'hindsight walk', 'N/A', 'all approved realization atoms']
+      'Full-corpus hindsight': ['EV-ATLAS-0060', '0196…60a7', 'd2015ad9…f36c3ba8', 'admissible-corpus / snapshot 004', 'derived hindsight view', 'System', 'Hindsight agent', 'hindsight query', 'N/A', 'all approved realization atoms']
     };
 
     function updateHorizon(value, label) {
@@ -683,7 +683,7 @@
     }));
 
     const drawerContent = {
-      people: [['Person / human-reviewed identity', 'Operator', 'Knowledge actor for the selected as-lived walk.', 'current at CP-04', 'current']],
+      people: [['Person / human-reviewed identity', 'Operator', 'Knowledge actor for the selected horizon (query without hindsight).', 'current at CP-04', 'current']],
       claims: [['Claim candidate / not adjudicated', 'Archive timing conflicts with explanation', 'Candidate relationship extracted for operator review; not a finding.', 'review required', 'invalid']],
       issues: [['Legal issue / operator-defined', 'Authentication and foundation', 'Links the selected evidence to a reviewable foundation question.', '4 evidence links', 'current']],
       evidence: [['Canonical evidence', 'EV-ATLAS-0044', 'Custody-bound source for the selected realization event.', 'H1 verified · source resolved', 'extract']],

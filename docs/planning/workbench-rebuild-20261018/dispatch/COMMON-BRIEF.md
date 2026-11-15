@@ -24,7 +24,7 @@ Use the configured Codex model; this dispatch does not override the account mode
 - Timesketch is the maintained primary timeline fork. Extraction automatically supplies events/schedules and source-linked people/relations. Preserve uncertain, relative and conflicting dates and separate accounts. No invented precision or discovery times.
 - Review marks are independent: Hindsight (return later), Known original, Evidence candidate, Send to Surreal. Evidence candidate is unavailable for AI context. A mark neither promotes evidence nor silently starts processing. Support bulk edits and stable reopen links.
 - Distinguish person, speaker, device owner, account owner, source provider and address-book owner, with distinct first-party human, second-party human and owner-AI parser contracts. Device/source ownership remains separate from participant roles. Keep imported contact assertions and ambiguous matches visible.
-- Keep as-lived analysis modes, horizons and walk controls out of intake/review. Hindsight is a simple revisit mark here. Context_Files remains stopped; this dispatch does not resume it.
+- Keep as-lived analysis modes and horizon controls out of intake/review. Hindsight is a simple revisit mark here. Context_Files remains stopped; this dispatch does not resume it.
 - Preserve complete source packages and the permanent B2 home. Already placed packages process in place. Source placement and Case Vault are existing capabilities to extend, not stores to reinvent. Collections are the everyday work surface after placement.
 
 ## Donors and usable interfaces

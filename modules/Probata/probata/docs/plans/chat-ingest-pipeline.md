@@ -34,7 +34,7 @@ the vector is reused in each eligible collection. Ambiguity or failure remains s
 - [ ] Implement the always-on CDC worker, replay tool, dead-letter alert, and review UI.
 - [ ] Evaluate chunker/classifier/OCR variants against human-labeled representative samples.
 - [ ] Add entity/claim/time/event extraction and investigation-register UI.
-- [ ] Design as-experienced versus hindsight walk tables/views after timeline population.
+- [ ] Label records with accurate tri-temporal times after timeline population; hindsight is a query filter (no walk tables/views; owner rule 2026-11-15).
 
 ## Operator entry
 

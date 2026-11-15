@@ -1,5 +1,7 @@
 # HANDOFF — R14 Phase-1 Surreal Live Core Pass (2026-08-17)
 
+> Superseded in its walk content 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
+
 > **ADR-0059 supersession addendum (2026-08-18, Codex · GPT-5):** Preserve every observed R14
 > result below; the isolated target was stopped. Those results predate the new source-class,
 > participant, plural-realization, derived-chunk, checkpoint/resume, and terminal-rewalk contract

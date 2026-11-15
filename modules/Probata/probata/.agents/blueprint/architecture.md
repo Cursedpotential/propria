@@ -52,21 +52,21 @@ sequenceDiagram
     participant R as Horizon retrieval
     participant A as Agent runtime
     participant B as Belief ledger/Graphiti
-    O->>W: Create walk and select policy
+    O->>W: Create horizon-delta query and select policy
     W->>K: Freeze corpus + policy manifest
     K->>P: Persist immutable run/base version
-    loop Each knowledge checkpoint
+    loop Each horizon in the query
         K->>R: Resolve allowed records before ranking
         R->>P: Query pinned corpus and realization clock
         R-->>A: Canonical horizon-safe context
         A-->>B: Append observation/belief with provenance
-        B-->>W: Stream step, route, handoff, and belief events
+        B-->>W: Stream route, handoff, and belief events
     end
-    W->>K: Compare ignorant and hindsight runs
+    W->>K: Compare without-hindsight and with-hindsight queries
     K-->>W: Reproducible delta with evidence links
 ```
 
-_Figure 2 — Planned horizon-walk sequence. Provenance: `sql/0026_realization_event.sql:68-211`, `sql/0027_walk_ledger.sql:74-202`, `docs/HANDOFF-2026-08-15-R0-wave1-audit.md`, and `docs/HANDOFF-2026-08-15-R2-horizon-engine.md`._
+_Figure 2 — Planned horizon-delta sequence (query-time; no walks, owner rule 2026-11-15). Provenance: `sql/0026_realization_event.sql:68-211`, `sql/0027_walk_ledger.sql:74-202`, `docs/HANDOFF-2026-08-15-R0-wave1-audit.md`, and `docs/HANDOFF-2026-08-15-R2-horizon-engine.md`._
 
 ## Deployment topology
 

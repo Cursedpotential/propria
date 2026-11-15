@@ -1,5 +1,7 @@
 # Goals — Curated Surreal Analysis, Walk Memory, and Investigation
 
+> Superseded 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
+
 > _Byline: Codex · GPT-5 · 2026-08-15 · owner-ruling update 2026-08-16_
 >
 > **Status:** Architecture documented; Phase-0 contracts and S1–S6 accepted 2026-08-16;

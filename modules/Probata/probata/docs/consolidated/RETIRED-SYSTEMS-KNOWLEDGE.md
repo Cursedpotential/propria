@@ -253,7 +253,7 @@ in this repo. The current, governed role is **not** retired:
 > temporal graph and walks." — owner-ruled 2026-08-25.
 
 **Retired:** the legacy Agno *operational* Surreal adapter and the old `data-surreal` instance.
-**Not retired:** SurrealDB as the analysis/walk engine.
+**Not retired:** SurrealDB as the analysis engine (query-time horizon delta; no walks, owner rule 2026-11-15).
 
 ### Why the operational adapter was reversed — the single most expensive gotcha in this repo
 

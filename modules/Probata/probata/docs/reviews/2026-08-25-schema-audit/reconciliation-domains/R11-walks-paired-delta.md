@@ -1,5 +1,7 @@
 # R11 — Horizon-Safe Walks and Paired Delta
 
+> Superseded 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
+
 ## Purpose and authority
 
 This lane implements D-069, D-070, D-073, and the related D-069–D-081 rulings for reproducible ignorant/hindsight walks. The ignorant walk advances through successive knowledge horizons; the hindsight walk sees the governed complete corpus. Their version-pinned difference is the deliverable. Beliefs are walk-local analysis, not facts. Surreal is the final governed temporal aggregation for walk/analysis; Graphiti is retired.

@@ -30,9 +30,9 @@ A temporal investigation atlas rather than a dashboard. Use layered chronology, 
 ## Content structure
 
 - Matter/CourtCase identity remains visible but separate from Knowledge partition/horizon controls.
-- Central dual-track temporal canvas: As-Lived walk versus Hindsight view.
+- Central dual-track temporal canvas: query without hindsight versus query with hindsight (a filter over tri-temporal labels).
 - A high-clarity Delta lane between them surfacing contradictions, newly realizable facts, and belief changes.
-- Horizon controls for pace, schedule, batch, re-walk, checkpoint, and disclosure tier; visibly disabled/held because execution is not yet proven.
+- Horizon controls for horizon, hindsight filter and disclosure tier; visibly disabled/held because execution is not yet proven.
 - Timeline events link to canonical evidence and exact provenance.
 - Separate belief-memory layer for Graphiti with current/invalidated fact status.
 - Semantica VIP extraction status and candidate output appear as an upstream provenance layer, never as agent belief.

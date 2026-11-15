@@ -1,10 +1,12 @@
 # Temporal Case Atlas Mockup
 
 > _Byline: Codex · GPT-5 · 2026-08-15 · ADR-0059 amendment 2026-08-18_
+> _Byline: Claude Code · Sonnet · 2026-11-15 (walk references removed per owner rule)_
 
 This standalone mockup explores the platform’s defining temporal experience:
-comparing the belief state available during an as-lived walk with a full-corpus
-hindsight view, then treating the difference as the primary product surface.
+comparing the belief state knowable at a point in time (query without hindsight)
+with a full-corpus hindsight view (query with hindsight), then treating the
+difference (the horizon delta) as the primary product surface.
 Open `index.html` directly; it contains no external assets, network calls,
 production integration, or build step.
 
@@ -32,12 +34,8 @@ production integration, or build step.
 
 ## Safety and interaction
 
-The slider and checkpoint controls move only a visual boundary. The local-only
-walk-state demonstrator can pause and resume a healthy checkpoint under the same
-walk identity. A failed walk must first be sealed as terminal and non-resumable;
-only then does its prototype Re-walk control become available under a new identity
-with an explicit `rewalk_of` link. None of these controls execute a backend walk,
-change evidence, or mutate memory. At tablet widths, the drawer moves below the
+The slider and checkpoint controls move only a visual boundary. None of these
+controls execute a backend query, change evidence, or mutate memory. At tablet widths, the drawer moves below the
 map while the chronology retains its scanning width.
 
 ## Active implementation hold

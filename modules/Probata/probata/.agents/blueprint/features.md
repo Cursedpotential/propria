@@ -16,8 +16,8 @@ mindmap
       Approval and projections
     Experience
       Horizon designer
-      As-lived walk
-      Hindsight run
+      Query without hindsight
+      Query with hindsight
       Belief evolution
       Delta and export
     Agents
@@ -71,9 +71,9 @@ _Figure 2 — Intake flow with failure paths. Provenance: `vendored/sbv/internal
 
 ```mermaid
 flowchart LR
-    Select["Select corpus and walk policy"] --> Freeze["Freeze base version"]
-    Freeze --> WalkA["As-lived checkpoints"]
-    Freeze --> WalkH["Hindsight context"]
+    Select["Select corpus and horizon"] --> Freeze["Freeze base version"]
+    Freeze --> WalkA["Query without hindsight (tri-temporal filter)"]
+    Freeze --> WalkH["Query with hindsight (no time filter)"]
     WalkA --> BeliefA["Append belief events"]
     WalkH --> BeliefH["Append belief events"]
     BeliefA --> Compare
@@ -118,7 +118,7 @@ _Figure 5 — Planned OpenCode execution flow. Provenance: Handoff R7._
 
 ```text
 +--------------------------------------------------------------------------------+
-| Case / Corpus v17 | Walk: As-lived v3 | Step 12/44 | Route: analysis-balanced |
+| Case / Corpus v17 | Horizon: 2025-03-02 | Hindsight filter: off | Route: analysis-balanced |
 +----------------------+--------------------------+------------------------------+
 | AS-LIVED             | DELTA                    | HINDSIGHT                    |
 | Known at checkpoint  | newly contradicted       | all approved knowledge       |
@@ -138,7 +138,7 @@ _Figure 6 — Planned desktop comparison surface. Provenance: product promise an
 | Health: PG OK | Weaviate OK | Graphiti ? | CDC lag 14s | Backup age 3h       |
 +----------------------+-----------------------+--------------------------------+
 | Approval inbox       | Active runs           | Provider routes                |
-| 3 evidence candidates| 2 horizon walks       | strict-extract -> model X      |
+| 3 evidence candidates| 2 horizon-delta runs  | strict-extract -> model X      |
 | 1 protected tool     | 1 stalled handoff     | fallback used: 1               |
 +----------------------+-----------------------+--------------------------------+
 | Alerts: contamination canary / projection mismatch / restore verification     |
@@ -152,7 +152,7 @@ _Figure 7 — Planned operator overview. Provenance: R4/R5/R6/R8 operational gap
 | Outcome | Feature | Proof |
 |---|---|---|
 | No future-fact contamination | Horizon designer + prefiltered retrieval | Planted future canary absent from prompt, retrieval, traces, beliefs, and Graphiti before activation. |
-| Replay | Frozen corpus + walk ledger | Old run reproduces after later ingestion. |
+| Replay | Frozen corpus base version + tri-temporal filter | Old query reproduces after later ingestion. |
 | Custody equivalence | Go ordered commit | Sequential and parallel imports have identical H1/H2/H3 and reconciliation. |
 | Runtime neutrality | Orchestration port | Same Workbench contract runs one workflow through Agno and AG2. |
 | Provider transparency | Route console | Requested/effective route, attempts, cost, tokens, and reason are visible. |
@@ -163,5 +163,5 @@ _Figure 7 — Planned operator overview. Provenance: R4/R5/R6/R8 operational gap
 - Final responsive/mobile behavior and WCAG target.
 - Which court-export templates and signature/manifest requirements are in MVP?
 - Whether the classification lab becomes a general evaluation lab or remains a specialist tool.
-- Exact owner controls for rewalk, rebatch, retroactive realization corrections, and supersession.
+- Exact owner controls for rebatch, retroactive realization corrections, and supersession.
 - The Classification Lab client prepends `/api` while the new FastAPI routers mount `/classification`, `/sentiment`, and `/comparison` directly (`workbench/web/src/lib/classification-api.ts:3,147-198`; runtime router lines 16/16/19). Verify or correct this likely route mismatch before calling the lab functional.

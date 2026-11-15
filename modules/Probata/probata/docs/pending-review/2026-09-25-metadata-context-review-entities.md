@@ -23,7 +23,7 @@ Per message/record, attributed + timestamped, append-only revisions:
 - who it is TO and who it is ABOUT (add/correct; linked to entities once §3 exists);
 - **about the child** (yes/no/unsure);
 - **relevant** (checkbox);
-- **foreshadowing** (checkbox) — **HINDSIGHT-ONLY system flag.** It records that the owner now knows, in hindsight, this was significant. It must NEVER reach the as-lived / ignorant view: stored as a separate overlay carrying an explicit hindsight horizon, excluded by the horizon PRE-filter in every store (Postgres, Weaviate, Surreal), never on the authored spine, never a column on the message table. This is the project's core knowledge-horizon rule (AGENTS.md "WHY THIS EXISTS": one leaked future fact silently spoils the ignorant walk).
+- **foreshadowing** (checkbox) — **HINDSIGHT-ONLY system flag.** It records that the owner now knows, in hindsight, this was significant. It must NEVER reach the as-lived / ignorant view: stored as a separate overlay carrying an explicit hindsight horizon, excluded by the horizon PRE-filter in every store (Postgres, Weaviate, Surreal), never on the authored spine, never a column on the message table. This is the project's core knowledge-horizon rule (AGENTS.md "WHY THIS EXISTS": one leaked future fact silently spoils a query without hindsight).
 
 ## 3. Entity extraction with aliases
 Populate the EXISTING `registry.entity` / `registry.entity_alias` / `working.entity_mention` / `working.entity_resolution`: extract people (and places/orgs) from normalized messages, resolve aliases (spellings, nicknames, phone numbers, handles → one entity), keep mentions linked to their source records, owner can merge/split/rename. Extraction via the DuckDB ELT → Weaviate → Surreal rule. Replaces the rejected per-person Weaviate columns (`catrina_class`, `katrina_ref_type`, `katrina_conf`). Entities feed §2's to/about.
@@ -54,4 +54,4 @@ Populate the EXISTING `registry.entity` / `registry.entity_alias` / `working.ent
 - **B.** Probata calls the legal workdesk's `/v1/documents:metadata`. It needs a service credential: the Workbench reaches legal-api on the same host through a Docker bridge, which legal-api's tailnet-owner lane does not admit.
 - **C.** Keep one reader per surface (today's state: two copies).
 
-**Open question for the owner.** To / about / relevant are recorded now, in hindsight. They are treated as ordinary corrections, visible to the as-lived view, because only foreshadowing was named hindsight-only. Should an ignorant-agent walk see owner review overlays at all?
+**Open question for the owner.** To / about / relevant are recorded now, in hindsight. They are treated as ordinary corrections, visible to the as-lived view, because only foreshadowing was named hindsight-only. Should a query without hindsight see owner review overlays at all?

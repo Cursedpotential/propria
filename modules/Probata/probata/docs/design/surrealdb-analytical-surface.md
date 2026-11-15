@@ -1,6 +1,7 @@
 # SurrealDB Analytical Aggregation Surface
 
 > _Byline: Claude Code · Sonnet (subagent) · 2026-09-01_
+> _Byline: Claude Code · Sonnet · 2026-11-15 (walk references removed per owner rule)_
 
 Handoff H-11. Docs-only design note. Grounds SurrealDB's current, governed role in this
 platform in applied DDL and accepted ADRs, and records two open decisions (`opensearch`,
@@ -29,8 +30,10 @@ out to after canonical writes land. Two accepted decisions establish this:
   > promotion decisions, and audit records." (Decision 1)
   >
   > "SurrealDB returns as a **governed, rebuildable analytical projection** and an
-  > experimental tri-temporal memory/runtime for one as-lived walk agent. It is not the
-  > Agno operational database and does not replace PostgreSQL." (Decision 2)
+  > experimental tri-temporal memory/runtime for one as-lived agent. It is not the
+  > Agno operational database and does not replace PostgreSQL." (Decision 2; the
+  > as-lived-agent memory part is superseded by the owner rule of 2026-11-15: no walks,
+  > hindsight is a query filter over tri-temporal labels)
 
   ADR-0056 is what licenses SurrealDB to exist as live infrastructure again after ADR-0043
   retired it — see §5 for why that matters to the `deploy/` compose files.
@@ -67,7 +70,7 @@ This is the load-bearing constraint and it must not erode over time:
   **governed, rebuildable analytical projection** that "does not replace PostgreSQL."
 - The platform's broader canon (`AGENTS.md`, repository root) states the same rule for
   every non-Postgres store: PostgreSQL 18 is "canonical source/control plane," and
-  SurrealDB is "the governed final reconciled temporal-graph, walk, and analysis engine" —
+  SurrealDB is "the governed final reconciled temporal-graph and analysis engine" —
   governed and reconciled against PG, not an independent origin of facts.
 - ADR-0056 Decision 4 spells out what actually crosses the PG → Surreal boundary:
   "promoted manifests, normalized content, exact locators, chunks, embedding instances,
@@ -78,12 +81,12 @@ This is the load-bearing constraint and it must not erode over time:
 **What "a full rebuild from Postgres must be possible" requires at design level:**
 
 1. **Every Surreal-resident fact must be derivable from a PG row plus a documented
-   transform.** No hand-edited, agent-written, or walk-produced state may exist in Surreal
+   transform.** No hand-edited or agent-written state may exist in Surreal
    without a PG-side origin (an approved `canon.change_proposal` per D-114, a promoted
    `evidence.evidence_item`, a sealed `working.content_chunk`, etc.) — otherwise a rebuild
-   silently loses it. ADR-0056 Decision 11 already enforces a related discipline for walk
-   beliefs: a walk cannot import candidates "produced under a broader horizon" — the same
-   provenance discipline extends to the projection surface generally.
+   silently loses it. The same horizon discipline applies: a query without hindsight cannot
+   import candidates "produced under a broader horizon," and that provenance discipline
+   extends to the projection surface generally.
 2. **A projection generation/version marker per Surreal record**, so a rebuild can detect
    whether a record reflects the current PG generation or a stale one. `working.content_chunk_projection`
    already carries `source_generation BIGINT` for exactly this purpose (though as noted
@@ -101,8 +104,7 @@ This is the load-bearing constraint and it must not erode over time:
    "Horizon contamination" mitigation exists to prevent.
 5. **No irreversible action ever originates in Surreal.** Per ADR-0056 Decision 9 (post-parity)
    and the general canon rule, canonical control and approval metadata come from PostgreSQL;
-   Surreal supplies retrieval, not authority, even after the as-lived walk retrieves
-   exclusively through its Surreal projection.
+   Surreal supplies retrieval, not authority.
 
 Any future implementation plan for this surface should treat "can this be safely dropped
 and rebuilt from PG with a verifiable diff of zero" as its primary acceptance test — that

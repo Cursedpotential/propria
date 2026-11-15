@@ -1,5 +1,7 @@
 # HANDOFF — R13 Phase-1 Surreal T0 Reboot Checkpoint (2026-08-16)
 
+> Superseded in its walk content 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
+
 > _Byline: Codex · GPT-5 · 2026-08-16_
 > _Naming: written before the 2026-09-05 rename (D-137..D-141); see docs/NAMING.md for the old->new glossary._
 

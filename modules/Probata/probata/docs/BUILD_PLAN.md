@@ -54,8 +54,7 @@ this current direction:
 
 ### Locally built and held
 
-The isolated Phase-1 T0 Surreal schema/runner, source-class fixture, checkpoint/snapshot/rewalk
-contracts, and focused tests exist locally. They are disposable synthetic artifacts only. R14's
+The isolated Phase-1 T0 Surreal schema/runner, source-class fixture, and focused tests exist locally. They are disposable synthetic artifacts only. R14's
 pre-ADR-0059 target run remains historical/stopped; there is no current amended live proof.
 No credential installation, production corpus copy, production Horizon/agent binding,
 parked-target mutation, or Graphiti replacement is claimed.

@@ -1,4 +1,6 @@
 # HANDOFF S6 — Horizon spine & derivation engine (the core)
+
+> Superseded in its walk content 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
 > _2026-08-09 · repo @ a68fabd · STATUS: BLOCKED until ADR-0045 SIGNED + OQ-8 ruled · Depends: S3, S5 · Blocks: S8, S9_
 > Inventory items: N1, N2, N3, N4, N6, N7, FD, F-E, SD-1..8, DA-1..9(execution), DA-11, M-1(D9), TR-3(0018 half), OQ-3 probe.
 > MANDATORY: read PLAN-2026-08-09-completion-master.md §Standing constraints before executing.

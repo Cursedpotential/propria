@@ -1,5 +1,7 @@
 # Platform Runtime Migration — Master Plan
 
+> Superseded in its walk content 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
+
 > _Byline: Codex · GPT-5 · 2026-08-15_
 
 ## Decision summary

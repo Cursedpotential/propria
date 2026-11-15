@@ -1,5 +1,7 @@
 # D07 Indagatio reconciliation and bounded walk-schedule receipt
 
+> Superseded 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
+
 > _Byline: Codex · gpt-6-astra · 2026-09-23_
 
 **Status:** D07 remains open. This receipt distinguishes owner-approved behavior, inspected source, and the one unit-tested patch on `codex/d07-walk-schedule-20260923`. It does not assert a deployed Surreal #2, a functioning dual-lane analysis product, legal adoption, or release. Base: Probata `main@382acf6a8f1f919b6f3abc02de40f946629d8461`; Propria's D00 handoff reports root `main@9b8d439085d95a53da28493308b74fe272c531d7`. Probata remains an independent Git root pending D00's controlled import.

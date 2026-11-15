@@ -1,5 +1,7 @@
 # ADR-0056 — SurrealDB governed analytical and walk-memory surface
 
+> **Superseded 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.**
+
 > _Byline: Codex · GPT-5 · 2026-08-15 · owner-ruling amendment 2026-08-16_
 
 > **Narrow supersession notice (2026-08-18, ADR-0059; Codex · GPT-5):** Decision 10 is
@@ -8,7 +10,7 @@
 > or another terminal integrity failure still seals an immutable non-resumable snapshot and
 > requires an explicitly linked rewalk. All other ADR-0056 decisions remain in force.
 
-- **Status:** Accepted; Decision 10 superseded in part by ADR-0059 (owner approval 2026-08-15)
+- **Status:** Superseded (2026-11-15, owner rule: no walks); previously Accepted, Decision 10 superseded in part by ADR-0059 (owner approval 2026-08-15)
 - **Decision:** D-061, refined by D-064
 - **Relates:** ADR-0014, ADR-0024, ADR-0032, ADR-0040, ADR-0043, ADR-0045, ADR-0052
 

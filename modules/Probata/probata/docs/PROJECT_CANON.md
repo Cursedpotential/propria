@@ -37,7 +37,7 @@ implementation, indexed document and verified live result are different claims.
 | Concern | Entry point |
 |---|---|
 | Current product purpose and review experience | [PURPOSE.md](PURPOSE.md), with its dated context-processing amendment |
-| As-lived, hindsight, foreshadowing and perspective boundaries | [AS-LIVED-HINDSIGHT-USE-CASE.md](AS-LIVED-HINDSIGHT-USE-CASE.md), approved October 17 |
+| Hindsight flag and tri-temporal labels (no walks) | [AS-LIVED-HINDSIGHT-USE-CASE.md](AS-LIVED-HINDSIGHT-USE-CASE.md), owner rule 2026-11-15 |
 | Accepted architecture and supersession | This file, [DECISION_LOG.md](DECISION_LOG.md), scoped current Docstore records |
 | Current case identity and operating flags | [October 5 owner contract](../../../../docs/decisions/2026-10-05-single-case-operating-flags.md) |
 | Repository and module ownership | [Root AGENTS.md](../../../../AGENTS.md), [September 26 import](../../../../docs/decisions/2026-09-26-monorepo-import.md), [module AGENTS.md](../AGENTS.md) |
@@ -73,7 +73,8 @@ inside the single repository. Runtime responsibilities are in §4 and §5.
 2. **Part 2 — Analysis.** Multi-pass psychological / abuse / toxicity analysis of
    scoped events and conversations (gaslighting, DARVO, coercive control,
    misleading events, corroboration, contradiction, and missed-pattern discovery).
-   Runs may be hindsight, as-lived-so-far, or paired to expose the realization delta.
+   Queries run with or without hindsight (a filter over tri-temporal labels) and are
+   compared as a horizon delta to expose the realization delta.
 3. **Part 3 — AI Legal Team.** A third agent family that uses the evidence +
    the knowledge base to build legal strategy, documents, and filings. Already
    prototyped by the owner as **Gemini Gems + personas**; to be ported behind
@@ -81,21 +82,21 @@ inside the single repository. Runtime responsibilities are in §4 and §5.
    a current framework-selection or deployment decision.
    This is where the imported Michigan legal skills + MCL 722.23 ontology engage.
 
-**The killer mechanism (why the memory is bitemporal):** Part 2 replays how a
-person realizes they were abused, in passes with widening knowledge —
-**Pass 1 contemporaneous** (agent sees only what was knowable at that moment —
-where gaslighting works), **Pass 2/3 assembled hindsight** (all conversations
-connected), **Final pass full disclosure** (incl. facts discovered later). A
-"pass" is a **knowledge horizon** — a filter over a bitemporal graph. The
-**delta between Pass 1 and the final pass for the same event IS the abuse made
-legible** ("what you were led to believe vs what was true vs when you found
-out"). Every horizon-eligible projection must preserve event time, source
+**The killer mechanism (why the memory is tri-temporal):** Part 2 compares what
+was knowable at a point in time with what is known now (the **horizon delta**).
+A query **without hindsight** sees only what was knowable at that moment —
+where gaslighting works; a query **with hindsight** sees everything connected,
+including facts discovered later. Whether hindsight applies is a **query
+filter over tri-temporal labels**, never a stored pass, table or lane (no walks;
+owner rule 2026-11-15). The **delta between the two for the same event IS the
+abuse made legible** ("what you were led to believe vs what was true vs when you
+found out"). Every horizon-eligible projection must preserve event time, source
 availability, plural realization provenance, and disclosure policy. This is why
 the governed SurrealDB analytical role matters (D-073/D-080/D-095).
-The owner-approved [as-lived, hindsight and foreshadowing use case](AS-LIVED-HINDSIGHT-USE-CASE.md)
-is the detailed experience and acceptance reference. Preserve the eligible original;
-retrospective annotations must not alter an as-lived agent's selection, ordering,
-context, graph traversal or memory.
+The owner rule [hindsight and time labels](AS-LIVED-HINDSIGHT-USE-CASE.md)
+is the reference. Preserve the eligible original; a retrospective annotation must
+not alter a without-hindsight query's selection, ordering, context, graph
+traversal or memory.
 
 **Current clock and projection ruling (ADR-0059, owner 2026-08-18; narrowly
 supersedes ADR-0045 §A/A.4):** keep three concepts separate. `occurred_at` is
@@ -185,7 +186,7 @@ four-box table is not a deployment inventory.
 
 | Component | Accepted responsibility and source |
 |---|---|
-| SurrealDB | The data: native records, normalized messages, attachments, chunks, vectors (the vector home, owner 2026-11-09), graph, corrections, extracted results and evidence (SurrealDB-only, empty until the owner flags something); derived works in SurrealFS, belonging to the container's volume. Also governed temporal aggregation, walks and analysis (D-073/D-080/D-151). Separate Docstore, Intake and legal-library uses retain their own ownership. |
+| SurrealDB | The data: native records, normalized messages, attachments, chunks, vectors (the vector home, owner 2026-11-09), graph, corrections, extracted results and evidence (SurrealDB-only, empty until the owner flags something); derived works in SurrealFS, belonging to the container's volume. Also governed temporal aggregation and analysis (D-073/D-080/D-151). Separate Docstore, Intake and legal-library uses retain their own ownership. |
 | Unity Catalog | All catalogs and searching move here (owner, 2026-11-08/09): one index, search as a function over it, Delta tables, a managed volume per container and the whole B2 drive as the external volume. Not started on 2026-11-09; until then the Superindex catalog stays in PostgreSQL `si`. |
 | PostgreSQL 18 | Process and metadata journaling: processing runs, status, move and verification receipts (owner, 2026-10-30, 2026-11-04). Vectors do not go here. |
 | DuckDB | A separate DuckDB 2.0 server for ELT and analysis (owner, 2026-10-31). |
@@ -228,8 +229,8 @@ replace the old contradictory assertions in this section.
 The source-grounded analytical requirements survive this infrastructure cleanup:
 claim-centered fact assembly, source-family corroboration, bounded investigations,
 immutable scope/receipts, source availability versus event time versus realization,
-and perspective-correct as-lived/hindsight analysis. See ADR-0057–0059 and the
-[October 17 use case](AS-LIVED-HINDSIGHT-USE-CASE.md).
+and horizon-delta analysis (with or without hindsight as a query filter). See
+ADR-0057–0059 and the [hindsight and time-label rule](AS-LIVED-HINDSIGHT-USE-CASE.md).
 
 The following standing contracts also remain:
 
@@ -241,9 +242,6 @@ The following standing contracts also remain:
   [ADR-0023](adr/0023-universal-api-mcp-exposure.md).
 - ADR-0054 requires durable itemized run reports: what ran or skipped, why,
   outputs, remediation and attributable decisions, with correlated diagnostics.
-- Under ADR-0059, a healthy reconciled checkpoint resumes the same walk identity.
-  A terminal integrity failure seals a non-resumable snapshot and starts an
-  explicitly linked rewalk; healthy continuity must not become a needless reset.
 - Source traceability and the applicable approval/receipt contracts remain.
   Historical blanket approval text does not add a new prompt before routine
   context storage or search.
@@ -283,8 +281,8 @@ documentation or resurrect the old pending-app-role-cutover instructions.
   provider input contracts and available operations.
 - Keep source objects distinct from derived projections, annotations and
   memories; preserve locators and the applicable source/version.
-- An as-lived boundary applies before retrieval, ranking and agent context/memory
-  assembly. Hiding a retrospective annotation only in the UI does not enforce it.
+- A without-hindsight (horizon) filter applies before retrieval, ranking and agent
+  context/memory assembly. Hiding a retrospective annotation only in the UI does not enforce it.
 - A final-form schema snapshot is not blanket reset permission.
 
 Retired Graphiti/AgentOS image workarounds remain in dated history, not current
@@ -314,6 +312,6 @@ former August activation holds, Graphiti replacement proposal and framework
 bake-offs have been removed from this active list because later rulings supersede
 their premises. Their historical records remain available for provenance.
 
-The full as-lived/hindsight/foreshadowing behavior is an accepted use case, not a
-completion claim. Use its [six acceptance checks](AS-LIVED-HINDSIGHT-USE-CASE.md#6-what-successful-behavior-must-demonstrate)
-against the actual data paths when that work is implemented.
+The tri-temporal labelling and hindsight flag in [AS-LIVED-HINDSIGHT-USE-CASE.md](AS-LIVED-HINDSIGHT-USE-CASE.md)
+are an owner rule, not a completion claim; check label completeness against the actual
+data paths when that work is implemented.

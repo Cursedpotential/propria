@@ -1,5 +1,7 @@
 # Semantica platform review and architecture handoff — 2026-08-02
 
+> Superseded in its walk content 2026-11-15 by the owner rule in docs/OWNER-RULES.md (Time and hindsight): no walks; hindsight is a query filter over tri-temporal labels.
+
 > _Byline: Codex · GPT-5 · 2026-08-02_
 
 > Companion audit: [`HANDOFF-2026-08-02-sbv-chatminer-parser-gap-review.md`](HANDOFF-2026-08-02-sbv-chatminer-parser-gap-review.md)

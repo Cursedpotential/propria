@@ -19,7 +19,7 @@ requires production implementation, Coolify deployment, and live verification.
 | Knowledge / curated works | IN PROGRESS | Finish retrieval and agent wiring; `docs/COORDINATION.md` KB-STRUCTURE lane |
 | Case/matter evidence desk | IMPLEMENTED LOCAL ONLY | Deploy and exercise drill-through; `workbench/`, `docs/HANDOFF-2026-08-18-evidence-operations-desk-mvp.md` |
 | Human review | IMPLEMENTED LOCAL ONLY | Live verify review decisions persist and are visible in drill-through |
-| Horizon walk | IN PROGRESS | Production activation and replay gates remain held; `AGENTS.md`, `docs/PROJECT_CANON.md` |
+| Horizon delta (query-time, no walks) | IN PROGRESS | Production activation and replay gates remain held; `AGENTS.md`, `docs/PROJECT_CANON.md` |
 | Agents / Graphiti / Neo4j | IN PROGRESS | Verify production bindings and derived belief boundaries; `server/agents/`, `docs/COORDINATION.md` |
 | Surreal experimental surface | HISTORICAL/MOCKUP ONLY | Parked/held; no activation; `docs/COORDINATION.md` R10/R11 |
 | Workbench/API | IMPLEMENTED LOCAL ONLY | Current deployed `100.72.169.40:8020` is old; deploy current SHA and live verify |

@@ -13,7 +13,7 @@
 > _2026-08-16 amendment: Codex · GPT-5 (Swift MVP ingest/Chonkie observed-state tracking)._
 > _2026-08-16 amendment: Codex · GPT-5 (neutral Workbench source/chunk inspection and Data Explorer consolidation)._
 > _2026-08-18 amendment: Codex · GPT-5 (ADR-0059 source clocks, derived third-party projections,
-> and resumable-versus-terminal walk debt)._
+> and checkpoint debt)._
 > _2026-08-18 amendment: Codex · GPT-5 (native evidence-vector cutover governance)._
 > _2026-08-23 amendment: Claude Code · Opus 5 (migrations 0026-0030 confirmed applied live,
 > CH-15/CH-16 — corrects the stale "cutover held: migrations 0026-0029" row; new `agno_app`
@@ -69,9 +69,11 @@ Two report claims are **REFUTED** and recorded here so they don't re-enter the p
 
 2. **Report Addendum A2 "derived horizon tables need a new ADR" — REFUTED.** ADR-0045 §B (signed
    2026-08-09, D-042) already **sanctions version-pinned DERIVED pass materializations** (as-lived
-   incremental via `working.walk_ledger` + hindsight on-prompt; single-writer refresher; hash-attested
-   to `ops.audit_ledger`) and **amends canon §1** (parallel AUTHORED as-lived/hindsight stores
-   FORBIDDEN). No new ADR is needed — the work is to BUILD the already-sanctioned design (Wave 1/3).
+   incremental + hindsight on-prompt; single-writer refresher; hash-attested
+   to `ops.audit_ledger`; the per-step walk-ledger form is superseded by the owner rule of 2026-11-15:
+   no walks, hindsight is a query filter over tri-temporal labels) and **amends canon §1** (parallel
+   AUTHORED as-lived/hindsight stores FORBIDDEN). No new ADR is needed for the derived-materialization
+   rule.
    Canon §1 + §3 amended 2026-08-14 to state this (see `PROJECT_CANON.md`).
 
 The remaining report GAPs (GAP-01…GAP-12) were CONFIRMED or PARTIAL against source and are tracked
@@ -95,8 +97,8 @@ Source: `scripts/_wave0_inventory.py` + `scripts/_wave0_fresh_restore.py` agains
 
 2. **ADR-0045 §B plus ADR-0059 derivation/lifecycle contracts are unbuilt live:** the current
    database has no active plural realization/source-availability derivation, dedicated acquired-
-   third-party projection, durable healthy checkpoint/resume path, or terminal seal/linked-rewalk
-   path. The local disposable implementation is not production activation. Wave 1 remains held.
+   third-party projection, or checkpoint/resume path (the resume/seal/linked-rewalk idea is dropped:
+   no walks, owner rule 2026-11-15). The local disposable implementation is not production activation. Wave 1 remains held.
 
 3. **ADR-0053 schema BUILT but EMPTY** (live-confirmed): `chat_conversation`/`chat_message`/
    `chat_chunk` (+ lane/embedding/projection) exist, 0 rows; `chat_cdc_cursor` +
@@ -163,7 +165,7 @@ never incomplete-and-silent in production, they're deliberate test fixtures
 | OCR/VLM selection | lightweight extractor seam plus optional Docling; failures remain visible | benchmark Mistral/Kimi/GLM/other providers on representative private data; record cost/privacy/quality |
 | Multimodal embedding | schema represents native/text/OCR/transcript/keyframe projections | implement and evaluate image/audio/video embedders without replacing original bytes |
 | Timeline extraction | ingest succeeds without premature facts | entity/claim/time/event candidate workers, bulk consolidation, investigation-register UI |
-| Horizon walks | no horizon values are stamped on raw chat | separately design as-experienced versus hindsight walk tables/views after timeline population |
+| Tri-temporal labels | no horizon values are stamped on raw chat | label records accurately (occurred_at, knowledge_time, disclosure_tier) after timeline population; hindsight is a query filter, no walk tables/views |
 
 _Byline: Codex · GPT-5 · 2026-08-13._
 
@@ -214,8 +216,7 @@ embedder; query/passage), `db/reranker.py` NvidiaReranker (no native NVIDIA rera
 (Now `server/core/embedder.py` / `server/core/reranker.py` — ADR-0033 `db/` → `server/core/`.)
 Added 2026-08-09: the **checkpoint-derivation engine** (ADR-0045, Decision B) — the sole
 grant-locked refresher that materializes version-pinned derived-pass checkpoints from the one
-canonical factual store, one predicate, two schedules (as-lived incremental / hindsight
-on-prompt), every derivation hash-attested to `ops.audit_ledger`. No Agno-native equivalent
+canonical factual store, one predicate used as a query filter (with or without hindsight), every derivation hash-attested to `ops.audit_ledger`. No Agno-native equivalent
 exists for version-pinned, hash-attested, single-writer derivation of bitemporal knowledge-horizon
 checkpoints — this is the platform's own knowledge-horizon mechanism (`AGENTS.md` §"WHY THIS
 EXISTS"), not a generic capability an off-the-shelf component provides.

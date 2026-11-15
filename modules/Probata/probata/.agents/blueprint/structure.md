@@ -52,22 +52,18 @@ _Figure 2 — Planned anti-corruption structure. Provenance: `docs/HANDOFF-2026-
 erDiagram
     NORMALIZED_RECORD ||--o{ REALIZATION_EVENT_RECORD : revealed_by
     REALIZATION_EVENT ||--o{ REALIZATION_EVENT_RECORD : reveals
-    WALK_RUN ||--o{ WALK_STEP : contains
-    WALK_STEP ||--o{ WALK_STEP_RETRIEVAL : cites
-    NORMALIZED_RECORD ||--o{ WALK_STEP_RETRIEVAL : retrieved
-    WALK_RUN ||--o{ BELIEF_EVENT : produces
+    NORMALIZED_RECORD ||--o{ BELIEF_EVENT : supports
     BELIEF_EVENT ||--o| GRAPHITI_EPISODE : projected_as
     MODEL_ROUTE ||--o{ MODEL_ATTEMPT : resolves_to
-    WALK_STEP ||--o{ MODEL_ATTEMPT : invokes
 ```
 
-_Figure 3 — Mixed observed/planned domain ERD. `NORMALIZED_RECORD`, realization, and walk tables are observed in `server/contracts/records.py:43`, `sql/0026_realization_event.sql:75-172`, and `sql/0027_walk_ledger.sql:74-202`; belief/model entities are planned._
+_Figure 3 — Mixed observed/planned domain ERD. `NORMALIZED_RECORD` and realization tables are observed in `server/contracts/records.py:43` and `sql/0026_realization_event.sql:75-172`; belief/model entities are planned. Walk tables (`sql/0027_walk_ledger.sql`) are no longer part of the design (owner rule 2026-11-15)._
 
 ## Data-store linkage
 
 | Store | Content | Write source | Rebuild rule |
 |---|---|---|---|
-| PostgreSQL | Normalized records, realization events, walk ledger, approvals, audit | Domain services and ordered ingestion | Canonical; restore from backups/originals, not projections. |
+| PostgreSQL | Normalized records, realization events, approvals, audit | Domain services and ordered ingestion | Canonical; restore from backups/originals, not projections. |
 | R2/object storage | Originals and created work products | Intake/export services | Content-address and manifest. |
 | Weaviate | Searchable evidence chunks | CDC/outbox projector | Rebuild from approved canonical records; dict prefilters required. |
 | Neo4j evidence | Approved entity/claim projection | Governed projector | Rebuild from candidate approvals. |
