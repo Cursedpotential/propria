@@ -184,7 +184,7 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 | 2b. Per-file metadata review **[owner 2026-11-15 14:21]** | Before extraction, each file shows Matt the details that drive labels, graphs and metadata, with the value proposed and where it came from. These include: the file's creation date (from the catalog, the B2 object and the archive member), the source's own dates (conversation and message times), the proposed discovered date, the source type, and the people and device holder. Matt approves, corrects or changes each one. Corrections are saved as his, beside the proposed value, and carried onto every Brain document and fact from that file | Every file in the `chatgpt` package has had its metadata shown and approved or corrected by Matt. A corrected date shows on the file's Brain documents with both the proposed and the approved value. No file goes to extraction without that approval |
 | 3a. Model reviews | Pick the model for each task by measuring, before any full run: the router, GLiNER or spaCy NER, the LangExtract model and the Brain's `brain-extract` route. Reuse the existing reference labels and Matt's verdicts (`docs/receipts/jev-eval/`, decision tests of 2026-11-12, the ai_chat pack fixtures). Keep held-out samples apart from prompt examples | Each task has a named model with its miss rate on held-out samples. Matt has seen the misses. Nothing is chosen on aggregate agreement alone |
 | 3b. Extract through the Brain, multipass | The Tier 1 router marks chunks; coding is left behind **[owner 2026-11-11 11:09]**. Then several passes run on the same chunks: (1) NER and dates; (2) LangExtract extraction with more than one pass (`extraction_passes`); (3) the Brain's own ai_chat extractor with its self-consistency passes (`scPasses`); (4) a later episode-level pass for the `ep_*` behaviour hypotheses, on whole episodes. Each of the 61 created works also goes in as its own Brain document. Candidates are held, not committed | Both extractors' candidates sit side by side for the same chunks: recollections, events, assertions and `ep_*` hypotheses, each with speaker role, offsets and its chunk, turn, package and container. No assistant turn is credited to Matt. Each extractor's misses are counted against the reference labels |
-| 4. Review on the Context card | The card previews the held candidates from both extractors side by side; Matt approves, corrects or rejects; approved ones commit | Matt has reviewed one conversation's candidates; corrections persist after re-extraction |
+| 4. Midpoint review (section 5b) | Chunks, claims, recollections, events, entity associations, the Conflicts queue, the marks and the foreshadowing flag, over the held candidates from both extractors side by side. Approve adopts only what is ticked; corrections are saved as Matt's and survive re-extraction (Brain change 4); approved items commit | Matt has reviewed one conversation's candidates; corrections persist after re-extraction |
 | 5. Views | Claims, People, Timeline and the Graph tab read from the Brain (facts by predicate, competing facts, provenance, timeline). The eight living homes are views over Brain facts, the created works and Legal-desktop | Each view opens a fact's exact source turn; no view needs a model to render |
 | 6. Analysis stage | After Matt approves items into analysis: event identity proposals, evidence relations, contradiction candidates, behaviour patterns across episodes, assessments | Designed after phase 4, from what real extraction shows |
 | 7. Legal side | Theories, strategies, conditions, decisions and draft branches in Legal-desktop, linked to Brain facts and the exact created-work revisions | Later, owner-directed |
@@ -204,6 +204,101 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
   - the `intermediate_context` pack
   - the uncommitted `recipes.py` (its examples move into pack `fewShot` and `evalFixtures` if Matt wants them)
 - **Ask, don't park:** the LangGraph planner (`agent.py`). It makes no model calls today. The LangChain-front ruling (2026-11-13 12:15) may want it as the front door. Question 7.
+
+## 5b. Human review: what Matt has already decided
+
+From Engram, searched 2026-11-15 at Matt's request. The existing kit used none of this. Each line carries its date and record.
+
+**Where review happens**
+
+- **The midpoint review workspace** **[owner 2026-10-24, `conv_JpvFMxKUh2_pA0GJW-ivq`]**. "This is kind of the midpoint in the process… where we have to validate and correct any entity associations, any events, some dates, you know, context, metadata."
+  - Select a container or package, preview its chunks in the chunk viewer, then view its entities, events and extractions.
+  - Corrections are tied to the source, scoped, and survive reruns and rechunking. Later processing uses them.
+- **The Context card is the processing station** **[owner 2026-11-13, `context-card-20261113/PLAN.md`]**. A package is processed, previewed, checked and corrected there, and its workflows verified. Each stage's output shows.
+- **Every Brain step is previewable** **[owner 2026-11-09 14:43]**. "Each step and each result previewable," agent- or UI-driven, with a human in the loop.
+- **Per-file metadata approval** **[owner 2026-11-15 14:21]** (phase 2b).
+
+**How the cards behave**
+
+- **Nine-card workspace** **[owner 2026-10-30, ADR-0101 addendum, `conv_LIAW0tr3UuqP0gOifEKEg`]**. The cards are Source Package, Metadata, Provenance, Conversation/Viewer, RAGFlow Chunks, Timeline, Claims & Knowledge, Graph Relationships and Activity/Workflow. All show real data, with no placeholders.
+- **Compact cards show the common items; clicking expands the full domain** **[owner 2026-10-26, `conv_1NThjqJ8u8oYTRn1Dok2F`]**.
+- **Compact cards are read-only; editing happens in the expanded view.** This is recorded as an owner decision in the 2026-11-05 workspace research (Engram default memory).
+  - That research proposes the Metadata card summary show source type, acquisition details and missing or conflicting fields, with full fields and explicit corrections with history when expanded.
+  - It proposes the Claims & Knowledge summary show claims by review state and contradictions needing attention.
+  - These card contents are the research's proposal, not rulings.
+- **Approval checkboxes** **[owner 2026-11-13 02:17, `conv_D8bXc5oWaziGBig0XiZJS`]**. "The point in the check boxes is to be able to modify and approve." Approve adopts only what is ticked. It may narrow a proposal, never widen it. All-or-nothing approval is rejected.
+
+**What metadata must be shown and named** **[owner 2026-10-30, ADR-0101 §7–9]**
+
+- **Per package:**
+  - device holder as a named person
+  - device identifier
+  - platform
+  - export tool and format
+  - source party
+  - acquisition date and method
+  - the device's own timezone and clock
+- **Per message:**
+  - sender and every recipient as named persons, with their raw identifiers
+  - communication party
+- **Naming rules:**
+  - Never "me", "them", "other" or "receiver".
+  - An unresolved identity is written `unresolved: <raw id>`, never guessed.
+  - Sent and received flags are converted using the device holder.
+  - Conflicts are escalated to Matt; otherwise values are inferred.
+- **Metadata captured at detection** **[owner 2026-11-10 05:14–05:19]**: whatever is needed to put the package together. It lands in the container's `.propria/` folder.
+
+**Review marks and flags**
+
+- **Saved marks** **[owner 2026-10-18, `conv_xssJlRjuVdQGKp5FK2658`]**:
+  - **Known original.**
+  - **Evidence candidate.** AI chats are never eligible.
+  - **Hindsight.**
+  - All three are single-click, with an optional note, a marked-only filter, bulk set and clear, and a binding to the exact version. No required form.
+- **Foreshadowing and hindsight** **[owner 2026-10-17, `modules/Probata/probata/docs/AS-LIVED-HINDSIGHT-USE-CASE.md`]**.
+  - The source card can carry observations, possible graph edges, schedule and event mentions, timeline additions or corrections, relationship significance and a foreshadowing flag.
+  - Hindsight is excluded from as-lived walks.
+  - It is a quick flag, not a long form.
+
+**Conflicts**
+
+- **Conflicts are reviewed at the midpoint, not in a later cleanup** **[owner approved 2026-10-24 16:25]**. The rest of this list is from the 2026-10-18 handoff.
+  - There is a Conflicts queue, with dates, details and sources side by side.
+  - Alternatives can stay unresolved. Matt can split, correct or make a reversible working resolution.
+  - No invented timestamps and no majority-vote truth.
+  - Repeated AI retellings are not independent corroboration.
+
+**Extraction review rules already stated**
+
+- **Every telling counts** **[owner 2026-08-30, `conv_wji4ArnW2KVBLXUZyt-24`]**. "Every mention emits its own record; the fortieth telling is as important as the first." There is no deduplication of accounts.
+- **Pattern labels start "uncertain" and need review** **[owner instruction 2025-12-09, Engram memory export]**. A pattern is marked present only with evidence.
+- **Two review modes** **[2026-07-26 session record]**. Structural problems are raised at once. Adversarial red-teaming of legal strategy stays off until Matt opens it.
+
+**Existing code to reuse, not rebuild** **[code / Engram]**
+
+- **The message data editor beside the SBV reader** (`conv_GRzCzTMBMHEj0ReRLRUF4`, built 2026-11-14, uncommitted).
+  - It saves attributed revisions, rejects stale edits, keeps history, keeps reviews across reruns and preserves the originals.
+  - Its incoming-table schema was rejected by Matt on 2026-11-14 06:27. The editing pattern survives; the generic schema does not.
+- **The source-review and foreshadowing pieces:** `context-review.tsx`, `context_review.py`, the `record_foreshadowing_flag` design (`conv_dErAdxOa7IYLPjbhcdpLp`).
+- **Container Studio's tick-to-approve membership** (commit `f587b8dcb`).
+
+**What this changes in the plan** **[Claude]**
+
+- **Phase 2b** lives in the Metadata card's expanded view. It shows the ADR-0101 fields above, plus the file creation date and the proposed discovered date.
+  - Each value shows where it came from.
+  - Ticking approves it, and editing corrects it.
+  - The compact Metadata card shows only what is missing, conflicting or unapproved.
+- **Phase 4** is the midpoint review over the Brain's held candidates:
+  - chunks in the RAGFlow Chunks view;
+  - claims, recollections and events in Claims & Knowledge, with both extractors side by side;
+  - entity associations;
+  - the Conflicts queue;
+  - the marks and the foreshadowing flag.
+  - Approve adopts only what is ticked.
+- **Brain change 4, added:** Matt's approvals and corrections must survive Brain re-extraction.
+  - `DocumentReindexService` re-reads documents after a pack upgrade, so a correction must be stored as Matt's, tied to the source, and reapplied, never overwritten.
+  - Entity association fixes go through the Brain's merge log with its review state.
+- **Context to analysis (question 3).** The 2026-10-18 "Send to Surreal" selection was a curated move from Neo4j into SurrealDB. Neo4j is now retired, so I read that selection as the owner's approval into analysis. That reading is mine.
 
 ## 6. Open questions for Matt
 
@@ -228,4 +323,5 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 - The keep, narrow and park split for the Python layer.
 - The default of a flag rather than a second tenant (section 6).
 - In phase 2b: the field list, the three places a creation date is read from, keeping proposed and approved values side by side, and blocking extraction until approval.
+- In section 5b: placing phase 2b in the Metadata card and phase 4 in the midpoint review, Brain change 4, and reading "Send to Surreal" as the approval into analysis.
 - The phase order and the "done when" checks.
