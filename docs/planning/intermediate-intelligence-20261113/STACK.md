@@ -10,7 +10,7 @@ A layer inside the existing Propria platform: a durable processing pipeline (ser
 
 | Layer | Choice | Version (checked 2026-11-15) | Why |
 |---|---|---|---|
-| Orchestration | One Go engine, SBV-derived, Temporal-wrapped, as **one workflow built first in E1** **[owner 2026-11-15 14:42 "It's all supposed to be the same thing"; 15:40 "Yes, E1 first"]** | Temporal Go SDK `v1.48.0` (`modules/engine/go.mod:17`); Go 1.26.6 | Every step is a retryable Activity. It pauses for Matt (signal/update waits) at metadata approval, chunk preview and candidate review |
+| Orchestration | One Go engine, SBV-derived, Temporal-wrapped, as **one workflow built first in E1** **[owner 2026-11-15 14:42 "It's all supposed to be the same thing"; 15:40 "Yes, E1 first"]** | Temporal Go SDK `v1.48.0` (`modules/engine/go.mod:17`); Go 1.26.6 | Every step is a retryable Activity. It pauses for Matt (signal/update waits) at three pauses (P1 file metadata, P2 chunks, P3 held Brain candidates; for the MVP each decision is an authenticated Platform API call only Matt may send) |
 | Language and memory | Go, Rust or another memory-safe language first. Python only where it streams with a checked memory bound **[owner 2026-11-15 15:44; 2026-11-14 00:11]** | — | Multi-gigabyte packages; shared devbox memory |
 | Formats and schemas | One registry, kept as data, shared by detectors, templates, parsers and extractors **[owner 2026-11-15 15:44]** | to build in E1 | Swappable, editable formats and schemas; no divergent names |
 | Tiers | Tier 0 rules and libraries; Tier 1 small ML models; Tier 2 fast LLM; Tier 3 heavy reasoning **[owner 2026-11-15 15:45, confirmed]** | — | Cheap steps run on everything; expensive ones only where needed |

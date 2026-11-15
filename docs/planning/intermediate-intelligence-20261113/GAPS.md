@@ -4,7 +4,7 @@
 >
 > - Engineering gaps close in the named phase.
 > - Owner questions wait for Matt.
-> - **[Claude]** defaults are proposals. Nothing is removed, moved or retired until Matt says yes; meanwhile it is parked.
+> - **[Claude]** defaults are proposals. Nothing is removed, moved or retired until Matt says yes; until then it is left as it is. The old engine workflows are covered by his 16:59 ruling (`E1-ENGINE-DESIGN.md` section 4a).
 
 ## Engineering gaps
 
@@ -56,18 +56,17 @@
     - `server/temporal/intermediate_chunk_activities.py`
     - the `worker.py`, `store.py`, `service.py` and `overview.py` diffs
 
-    [No action until Matt says yes; parked as they are.]
-11. **Retire or replace existing pieces.** Each needs Matt's yes; until then each is parked and left working:
+    [No action until Matt says yes; left as they are.]
+11. **Retire or replace existing pieces.** Each needs Matt's yes; until then each is left working:
     - the `intermediate_context` pack;
     - `views.py` (new view routes are added beside it in B11);
     - the `brain_adapter.py` rewrite;
     - `source_account` publications;
-    - the walk code (`approvedwalkflow`, SQL `working.walk_*`, `derive_walk`, signed-walk routes);
-    - `SendToSurrealWorkflow`;
-    - the PostgreSQL `promote_evidence` path and Legal-desktop `LegalSourcePackage`;
-    - the older `proffer` ingest workflows.
+    - the PostgreSQL `promote_evidence` path and Legal-desktop `LegalSourcePackage`.
 
     [Each is decided one by one.]
+
+    Decided by Matt's 16:59 ruling, so no longer open here: the walk code (`approvedwalkflow`, SQL `working.walk_*`, `derive_walk`, signed-walk routes), `SendToSurrealWorkflow` and the older `proffer` ingest workflows are removed in the E1 build under `E1-ENGINE-DESIGN.md` section 4a, with the code copied to `docs/archive/ARCHIVED-CODE-SNIPPETS.md` first.
 12. **The word "candidate".** It means a Brain extraction candidate, a Python review stage, a timeline authority state, the `evidence_candidate` flag and `event_candidate`. [Keep the Brain `candidate` table and the `evidence_candidate` flag as named. Matt picks the names for the rest.]
 13. **LangGraph planner (`agent.py`).** Not decided. The live Go products Activity still calls it (`IMPLEMENTATION.md`). [Leave it running as it is until Matt rules.]
 14. **The Brain's own extractor after the comparison.** [Keep it only if B9 shows it adds correct candidates that LangExtract misses.]

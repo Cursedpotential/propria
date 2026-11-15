@@ -3,7 +3,7 @@
 > _Byline: Claude Code · Opus 5.5 · 2026-11-15; made non-destructive the same day._ This is App Planning & Handoff stage 5, existing-codebase branch: an audit and a delta, with no scaffold.
 >
 > - No `AGENTS.md` is overwritten.
-> - Every removal, move or retirement below waits for Matt's yes (GAPS Q10, Q11, Q13); until then it is parked and left working.
+> - Every removal, move or retirement below waits for Matt's yes (GAPS Q10, Q11, Q13); until then it is left working. The old engine workflows are the exception: his 16:59 ruling decides them (`E1-ENGINE-DESIGN.md` section 4a).
 >
 > **On `main` but not verified deployed:** `9962bf9e3`, `92302914d`, `2e926fab4`, `c5824c81d` and `9921c8b84` (Container Studio phone detector and search, calls-XML route, DuckDB-ELT locator mode; review G §E–F).
 

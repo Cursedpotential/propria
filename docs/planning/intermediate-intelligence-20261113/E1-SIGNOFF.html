@@ -68,7 +68,7 @@
   <p class="subtitle">Where the E1 design stands after your answers at 16:46–16:53. The record is <code>E1-ENGINE-DESIGN.md</code>; this page is a view of it.</p>
 
   <div class="callout">
-    <strong>Where it stands.</strong> Your answers are recorded (commit <code>b6aae4033</code>). An agent is building the table of what each source type must yield. That table sets the final list of what you can adjust at each review. <strong>No engine code yet.</strong>
+    <strong>Where it stands.</strong> Your answers are recorded (commit <code>b6aae4033</code>). The lists of what you can adjust at each pause come from the per-source table in <code>WORK-PRODUCTS.md</code>. <strong>No engine code yet.</strong>
   </div>
 
   <section>
@@ -99,13 +99,13 @@
         <line x1="180" y1="210" x2="180" y2="218" marker-end="url(#ar)"/>
         <g class="s"><rect x="30" y="220" width="300" height="44" rx="8"/><text x="46" y="240">5 · Labels</text><text class="sub" x="46" y="256">3 clocks, device holder, named people, parties</text></g>
         <line x1="180" y1="264" x2="180" y2="272" marker-end="url(#ar)"/>
-        <g class="p"><rect x="20" y="274" width="320" height="48" rx="10"/><text class="pt" x="36" y="295">REVIEW 1 · file metadata</text><text class="sub" x="36" y="312">per file · each file moves on when approved</text></g>
+        <g class="p"><rect x="20" y="274" width="320" height="48" rx="10"/><text class="pt" x="36" y="295">P1 · file metadata</text><text class="sub" x="36" y="312">per file · each file moves on when approved</text></g>
         <line x1="180" y1="322" x2="180" y2="330" marker-end="url(#ar)"/>
         <g class="s"><rect x="30" y="332" width="300" height="44" rx="8"/><text x="46" y="352">6 · Split by subject</text><text class="sub" x="46" y="368">conversation already split for AI chats</text></g>
         <line x1="180" y1="376" x2="180" y2="384" marker-end="url(#ar)"/>
         <g class="s"><rect x="30" y="386" width="300" height="44" rx="8"/><text x="46" y="406">7 · Neural chunking (Chonkie)</text><text class="sub" x="46" y="422">each chunk carries speaker and date headers</text></g>
         <line x1="180" y1="430" x2="180" y2="438" marker-end="url(#ar)"/>
-        <g class="p"><rect x="20" y="440" width="320" height="48" rx="10"/><text class="pt" x="36" y="461">REVIEW 2 · chunks, speaker, dates</text><text class="sub" x="36" y="478">per file</text></g>
+        <g class="p"><rect x="20" y="440" width="320" height="48" rx="10"/><text class="pt" x="36" y="461">P2 · chunks, speaker, dates</text><text class="sub" x="36" y="478">per file</text></g>
         <!-- B3 cutoff -->
         <line x1="10" y1="508" x2="350" y2="508" style="stroke:#B04A3F;stroke-dasharray:6 4"/>
         <text x="180" y="524" text-anchor="middle" style="font-size:11px;fill:#7A2F26;font-weight:600">OFF until the Brain holds candidates for review (B3)</text>
@@ -114,7 +114,7 @@
         <line x1="180" y1="580" x2="180" y2="588" marker-end="url(#ar)"/>
         <g class="x"><rect x="30" y="590" width="300" height="44" rx="8"/><text x="46" y="610">9 · Multipass extraction, all held</text><text class="sub" x="46" y="626">GLiNER · LangExtract · Brain · behaviour pass</text></g>
         <line x1="180" y1="634" x2="180" y2="642" marker-end="url(#ar)"/>
-        <g class="p"><rect x="20" y="644" width="320" height="48" rx="10"/><text class="pt" x="36" y="665">REVIEW 3 · before anything commits</text><text class="sub" x="36" y="682">entities, claims, events, labels</text></g>
+        <g class="p"><rect x="20" y="644" width="320" height="48" rx="10"/><text class="pt" x="36" y="665">P3 · before anything commits</text><text class="sub" x="36" y="682">entities, claims, events, labels</text></g>
         <line x1="180" y1="692" x2="180" y2="700" marker-end="url(#ar)"/>
         <g class="x"><rect x="30" y="702" width="300" height="44" rx="8"/><text x="46" y="722">10 · Commit only what you ticked</text><text class="sub" x="46" y="738">your corrections saved as yours</text></g>
         <line x1="180" y1="746" x2="180" y2="754" marker-end="url(#ar)"/>
@@ -126,48 +126,48 @@
 
   <section>
     <h2>What you can adjust at each review</h2><hr class="rule">
-    <div class="callout"><span class="chip warn">preliminary</span> The final lists come from the source-type table the agent is building now.</div>
     <div class="pauses">
       <div class="pause">
-        <h3>Review 1 · file metadata</h3>
+        <h3>P1 &middot; file metadata (per file)</h3>
         <div class="when">Settled first: these values feed every later step</div>
         <ul>
-          <li>Device holder (a named person)</li>
-          <li>Source party: first, second or third</li>
-          <li>Timezone</li>
-          <li>Created date, pulled from the file</li>
-          <li>Date it became known to you</li>
-          <li>Participants → named people</li>
-          <li>Unresolved IDs → a person</li>
+          <li>File creation date, the source's own dates and the proposed <code>discovered_at</code></li>
+          <li>Timezone and where it came from</li>
+          <li>Source type and source party: first, second or third</li>
+          <li>Device holder (a named person), device and acquisition details</li>
+          <li>The person behind each raw ID, or left unresolved</li>
+          <li>Documents: author, date, court, type</li>
           <li>Relevant / not relevant</li>
         </ul>
       </div>
       <div class="pause">
-        <h3>Review 2 · chunks</h3>
+        <h3>P2 &middot; chunks, with the speaker and dates on each (per file)</h3>
         <div class="when">Before anything goes into the Brain</div>
         <ul>
-          <li>Chunk boundaries: split or merge</li>
-          <li>Subject boundaries</li>
-          <li>Speaker on each turn</li>
-          <li>Dates on each chunk</li>
+          <li>Subject (episode) and chunk boundaries: split, merge or move</li>
+          <li>Speaker on each turn, for this message or every message from that ID</li>
+          <li>Date on a turn that is wrong or missing, with precision and offset</li>
+          <li>Keep or leave behind each conversation's label</li>
+          <li>Keep or remove each created work, and where it starts and ends</li>
           <li>Relevant / not relevant per chunk</li>
         </ul>
       </div>
       <div class="pause">
-        <h3>Review 3 · before commit</h3>
+        <h3>P3 &middot; held Brain candidates, before commit</h3>
         <div class="when">Nothing is committed until you tick it</div>
         <ul>
-          <li>Entities: add, remove, rename, link to a person, merge</li>
-          <li>Claims: speaker, exact words, stance, hedge</li>
-          <li>Events: what, when it happened, when it became known</li>
+          <li>Tick, reject or leave held, for each candidate</li>
           <li>Kind: claim, recollection, event, needs testimony</li>
-          <li>Behaviour labels</li>
-          <li>Conflicts between sources</li>
-          <li>Tick, correct or reject · relevant / not relevant</li>
+          <li>Speaker, exact words (re-selected in the source), stance, hedge, certainty</li>
+          <li>Event dates, participants, place, and which claims describe it</li>
+          <li>Entities: type, merge or split, link to a person</li>
+          <li>Behaviour labels and recovered strategies or leads</li>
+          <li>Order clauses and obligations; what a screenshot corroborates</li>
+          <li>Conflicts between sources · relevant / not relevant</li>
         </ul>
       </div>
     </div>
-    <p class="muted">Entities sit at Review 3. They come out of the Brain's extraction, so pulling them earlier would mean a second store outside the Brain.</p>
+    <p class="muted">Entities sit at P3. They come out of the Brain's extraction, so pulling them earlier would mean a second store outside the Brain.</p>
   </section>
 
   <section>
@@ -215,8 +215,8 @@
 <script>
   const items = [
     "Review order: metadata, then chunks, then everything before commit",
-    "Entities at Review 3, not Review 2",
-    "Stopping after Review 2 until the Brain holds candidates (B3)",
+    "Entities at P3, not P2",
+    "Stopping after P2 until the Brain holds candidates (B3)",
     "Each file moves on as soon as it is approved",
     "Rebuild PackageProcessWorkflow in place, no new workflow name",
     "Registry file in modules/Probata/probata/registry/",

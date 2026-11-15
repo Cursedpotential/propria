@@ -16,9 +16,14 @@ then purge any test rows.
 Owner rules that bind this work: Brain is the extraction engine and knowledge store; claims/events never become evidence;
 AI chats are never evidence; no walks (hindsight = a discovered_at query filter); tri-temporal labels and graph labels
 must be accurate; unknown stays unknown, never filled with ingest time.
-Do not remove, move or retire any file, workflow, pack, route or table unless Matt has said yes; park it instead.
+Do not remove, move or retire any file, workflow, pack, route or table unless Matt has said yes. The old engine
+workflows are covered by his 16:59 ruling (REEVALUATION-20261115.md section 5d; E1-ENGINE-DESIGN.md section 4a): each is
+removed, kept as a labelled Brain failover, or registered as a tool or removed. Follow section 4a; there is no "park".
+Before removing code, copy it into docs/archive/ARCHIVED-CODE-SNIPPETS.md and check that no run of that workflow type is open.
 E1 comes first (Matt 2026-11-15 15:40 "Yes, E1 first"): B4-B13 are steps built inside the single E1 workflow,
-using its three pause points (metadata approval, chunk preview, candidate review).
+using its three pauses (P1 file metadata, per file; P2 chunks, with the speaker and dates on each, per file; P3 held Brain
+candidates, before commit). For the MVP each decision is an authenticated Platform API call that only Matt may send;
+the /proposals page and the review cards come later.
 Git: git pull --ff-only; run git diff -- <file> and stage only your own hunks, by explicit path (never git add -A);
 commit to main; push. Report the commit hash.
 Follow-ups arrive via SendMessage from the parent session by name.
@@ -87,8 +92,8 @@ SMS package; record per-year completeness counts. Gotchas: S-5, S-7, S-8, A-9. E
 ```
 Add the metadata routes from SPLIT.md to the Platform API (server/api/); actor and matter from host identity; decisions
 as attributed revisions with expected_revision (reuse the message data editor's revision pattern, Engram
-conv_GRzCzTMBMHEj0ReRLRUF4; not its rejected schema). Wire the decisions to the E1 metadata-approval pause
-(with a GetVersion marker) that waits for release. Verify on the chatgpt package. Gotchas: S-4. Exit: PHASES.backend.md B5.
+conv_GRzCzTMBMHEj0ReRLRUF4; not its rejected schema). Wire the decisions to the E1 P1 file-metadata pause
+(with a GetVersion marker) that waits for release; each decision is an authenticated Platform API call only Matt may send. Verify on the chatgpt package. Gotchas: S-4. Exit: PHASES.backend.md B5.
 ```
 
 ## B6. Model review: segmentation and chunking (model: sonnet harness; Matt's labels plus opus reference)
@@ -120,7 +125,7 @@ docs/receipts/. Gotchas: S-10. Exit: PHASES.backend.md B8.
 ## B9. Multipass extraction, held (model: opus)
 
 ```
-Steps of the E1 workflow (Activities on the Python worker), ending at its candidate-review pause: pass 1 router + deterministic facts (code);
+Steps of the E1 workflow (Activities on the Python worker), ending at its P3 pause (held Brain candidates, before commit): pass 1 router + deterministic facts (code);
 pass 2 GLiNER as a Brain external indexer (NER and dates); pass 3 LangExtract as a Brain external indexer submitting
 ai_chat-vocabulary candidates with spans and objectMeta, and the Brain's own ai_chat extractor on the same documents;
 pass 4 ep_* episode pass. Everything held. Rate-limit to the Brain's throttles. Expose GET candidates (SPLIT.md).
@@ -165,9 +170,10 @@ LegalSourcePackage untouched until Matt says what happens to them. Exit: PHASES.
 ```
 Start from docs/planning/intermediate-intelligence-20261113/E1-ENGINE-DESIGN.md; Matt must sign it off before any
 engine code changes. Then in modules/Probata/probata/modules/engine/: one SBV-derived Temporal workflow with a
-langchaingo front door; Chonkie chunking as a step in it; human review as Temporal signal/update waits at metadata
-approval, chunk preview and candidate review; the older proffer ingest workflows and PackageProcessWorkflow folded in
-(with GetVersion markers so existing histories replay); route imessage_html, imessage_txt, google_voice_html,
+langchaingo front door; Chonkie chunking as a step in it; human review as Temporal signal/update waits at P1 file
+metadata, P2 chunks and P3 held Brain candidates; PackageProcessWorkflow and the other fold rows folded in
+(with GetVersion markers so existing histories replay), and the old workflows handled by E1 section 4a (remove, Brain
+failover, or tool or remove); route imessage_html, imessage_txt, google_voice_html,
 google_chat_json to their SBV adapters (packageprocess/routes.go:106-109); one format-ID registry shared with Container
 Studio; langchaingo loaders per the Context7 parity matrix only, unverified (CSV/HTML/Markdown/Notion/PDF/text).
 Remove nothing (old workflows, approvedwalkflow, SendToSurrealWorkflow, walk code) without Matt's yes.

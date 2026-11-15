@@ -251,7 +251,7 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 | 6. Analysis stage | After Matt approves items into analysis: event identity proposals, evidence relations, contradiction candidates, behaviour patterns across episodes, assessments | Designed after phase 4, from what real extraction shows |
 | 7. Legal side | Theories, strategies, conditions, decisions and draft branches in Legal-desktop, linked to Brain facts and the exact created-work revisions | Later, owner-directed |
 
-**What happens to the existing Python layer** **[Claude]**. Nothing is deleted; anything retired is parked for Matt to decide.
+**What happens to the existing Python layer** **[Claude]**. Nothing is deleted without Matt's yes; anything not yet decided is left as it is. The old engine workflows are decided by his 16:59 ruling (section 5d).
 
 - **Keep:**
   - `loaded.py`
@@ -261,11 +261,11 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
   - the immutable revision store, for created works
 - **Narrow:**
   - The 31-variant contracts stay as the semantic specification. Only the types the Brain cannot hold (created works, packets as run receipts and, later, the legal-side types) stay as stored platform records.
-- **Park:**
+- **Left as it is until Matt says yes:**
   - `source_account` publications (copies of turns)
   - the `intermediate_context` pack
   - the uncommitted `recipes.py` (its examples move into pack `fewShot` and `evalFixtures` if Matt wants them)
-- **Ask, don't park:** the LangGraph planner (`agent.py`). It makes no model calls today. The LangChain-front ruling (2026-11-13 12:15) may want it as the front door. Question 7.
+- **Ask:** the LangGraph planner (`agent.py`). It makes no model calls today. The LangChain-front ruling (2026-11-13 12:15) may want it as the front door. Question 7.
 
 ## 5b. Human review: what Matt has already decided
 
@@ -392,10 +392,10 @@ From Engram, searched 2026-11-15 at Matt's request. The earlier plan used none o
   - Its job: one SBV-derived, Temporal-wrapped parse, extract and ingest path.
 - **[owner 2026-11-15 15:39]** "I suppose it was a good thing that we were kind of converting it into a langchaingo / temporal agent… I feel like chonkie is a part of that same workflow… Temporal should handle the human in the loop process, should just pause in between certain parts of the thing. The temporal part and the langchain part should actually make everything a lot easier."
   - Chonkie is a step inside the same langchaingo and Temporal workflow, not a separate pipeline.
-  - Every human-in-the-loop point is the workflow pausing and waiting for Matt: per-file metadata approval, chunk preview, and candidate review. The workflow resumes when he approves.
+  - Every human-in-the-loop point is the workflow pausing and waiting for Matt: P1 file metadata (per file), P2 chunks with the speaker and dates on each (per file), and P3 held Brain candidates, before commit. The workflow resumes when he approves.
   - Decided **[owner 2026-11-15 15:40]**: "Yes, E1 first". The pauses are built once, inside the new workflow.
 - **Tier order [owner 2026-11-15 15:45, confirmed]:** Tier 0 rules and libraries, then Tier 1 small machine-learning models, then two model tiers (Tier 2 fast LLM, Tier 3 heavy reasoning).
-- **Pipeline in one engine [Claude]:** parse (SBV, DuckDB, langchaingo loaders) → Matt's metadata approval (a Temporal signal pauses the workflow) → chunk → Brain documents → Brain extractor plus LangExtract Activity → Matt's review (a second signal) → commit → the cards read the Brain.
+- **Pipeline in one engine [Claude]:** parse (SBV, DuckDB, langchaingo loaders) → Matt's P1 file-metadata decision (a Temporal signal pauses the workflow) → chunk → Brain documents → Brain extractor plus LangExtract Activity → Matt's P3 decision on the held candidates (a second signal) → commit → the cards read the Brain.
 
 ## 5d. What happens to the old engine workflows **[owner 2026-11-15 16:59]**
 
@@ -425,7 +425,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._ This replaces "park" in `E1-ENG
 4. **Timeline:** Timesketch whole (A) or part plus likeness over Surreal (B)? This was open since 2026-10-30.
 5. **The uncommitted Nov 14 files and the `AGENTS.md` "Required Reading" block:** keep, correct or move to `to_be_deleted/`?
 6. **The Brain's own extractor beside LangExtract:** decided 2026-11-15 14:17, it runs, for comparison before review. Still open: whether it stays on after the comparison, given "the Brain does not re-extract raw text" (2026-11-11 22:22).
-7. **The LangGraph planner and the LangChain front door (2026-11-13 12:15):** keep it as the front door that starts Temporal work, or park it?
+7. **The LangGraph planner and the LangChain front door (2026-11-13 12:15):** keep it as the front door that starts Temporal work, or leave it as it is?
 
 ## 7. What I added (not stated by Matt)
 
@@ -434,7 +434,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._ This replaces "park" in `E1-ENG
 - Option D and B's prerequisite list.
 - The "read first" line I added to this folder's `README.md`.
 - Registering each created work as its own Brain document.
-- The keep, narrow and park split for the Python layer.
+- The keep, narrow and left-as-is split for the Python layer.
 - The default of a flag rather than a second tenant (section 6).
 - In phase 2b: the field list, the three places a creation date is read from, keeping proposed and approved values side by side, and blocking extraction until approval.
 - In section 5b: placing phase 2b in the Metadata card and phase 4 in the midpoint review, and Brain change 4.
