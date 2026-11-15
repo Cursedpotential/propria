@@ -300,7 +300,11 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
   - Entity association fixes go through the Brain's merge log with its review state.
 - **"Send to Surreal" (2026-10-18) is retired.** **[owner 2026-11-15 14:30]** "The brain should be working on surreal also already. It'll be a separate namespace. In surreal."
   - The Brain already works in SurrealDB, in its own `brain` namespace, so there is no separate send step.
-  - How items move from context to analysis is still question 3.
+  - How items move from context to analysis is question 3; the means is the checkbox below.
+- **A relevance checkbox on every review surface** **[owner 2026-11-15 14:32]**.
+  - "All of the review surfaces. After it bakes it through intake, after it settles into where it's at, all of the review surfaces should have a check box that allows me to either select it as relevant evidence or irrelevant remove. I don't know. We'll figure that out, but that's going to be the the means for that."
+  - Decided: it appears on every review surface once intake has finished, and it is the means of selection.
+  - Still open, by Matt's own words: what "relevant" and "irrelevant / remove" each do afterwards, and how this relates to the existing Evidence candidate mark (AI chats are never evidence).
 
 ## 6. Open questions for Matt
 
@@ -309,7 +313,7 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
    - **[owner 2026-11-15 14:21]** "that's part of that human in the loop metadata review and correction part, and it does need to actually pull the. Creation date of the file. Um, but also prompt me to validate it. Possibly change it? All of the details need to be you know that are important for labeling and graphing and metadata all need to be presented to me for approval and validation per file."
    - The proposed discovered time comes from the file's creation date and the source's own dates. Matt validates or changes it.
    - The Brain's `knownAt` stays its own record clock.
-3. **Context to analysis.** Is approval into analysis a flag on Brain facts in tenant `context`, or a second Brain tenant? Default: a flag (a review state), one tenant.
+3. **Context to analysis.** The means is decided: the relevance checkbox on every review surface (2026-11-15 14:32, section 5b). Open: what each choice does, and whether it is a flag on Brain facts in tenant `context` or a second Brain tenant. My default is a flag, one tenant.
 4. **Timeline:** Timesketch whole (A) or part plus likeness over Surreal (B)? This was open since 2026-10-30.
 5. **The uncommitted Nov 14 files and the `AGENTS.md` "Required Reading" block:** keep, correct or move to `to_be_deleted/`?
 6. **The Brain's own extractor beside LangExtract:** decided 2026-11-15 14:17, it runs, for comparison before review. Still open: whether it stays on after the comparison, given "the Brain does not re-extract raw text" (2026-11-11 22:22).
