@@ -298,7 +298,9 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
 - **Brain change 4, added:** Matt's approvals and corrections must survive Brain re-extraction.
   - `DocumentReindexService` re-reads documents after a pack upgrade, so a correction must be stored as Matt's, tied to the source, and reapplied, never overwritten.
   - Entity association fixes go through the Brain's merge log with its review state.
-- **Context to analysis (question 3).** The 2026-10-18 "Send to Surreal" selection was a curated move from Neo4j into SurrealDB. Neo4j is now retired, so I read that selection as the owner's approval into analysis. That reading is mine.
+- **"Send to Surreal" (2026-10-18) is retired.** **[owner 2026-11-15 14:30]** "The brain should be working on surreal also already. It'll be a separate namespace. In surreal."
+  - The Brain already works in SurrealDB, in its own `brain` namespace, so there is no separate send step.
+  - How items move from context to analysis is still question 3.
 
 ## 6. Open questions for Matt
 
@@ -323,5 +325,5 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
 - The keep, narrow and park split for the Python layer.
 - The default of a flag rather than a second tenant (section 6).
 - In phase 2b: the field list, the three places a creation date is read from, keeping proposed and approved values side by side, and blocking extraction until approval.
-- In section 5b: placing phase 2b in the Metadata card and phase 4 in the midpoint review, Brain change 4, and reading "Send to Surreal" as the approval into analysis.
+- In section 5b: placing phase 2b in the Metadata card and phase 4 in the midpoint review, and Brain change 4.
 - The phase order and the "done when" checks.
