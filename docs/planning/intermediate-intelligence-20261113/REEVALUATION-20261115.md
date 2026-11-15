@@ -74,6 +74,25 @@ What follows for the build **[Claude]**:
 
 **Created works** come before all of these **[owner 2026-11-11 22:18]**. They are the one item that has run: 61 exact draft revisions, checked against the source.
 
+### 1c. Does the system extract what the eight work products need? No, not yet
+
+**[Matt 2026-11-15 14:35]** "But does our system properly? Extract what's necessary to populate those works."
+
+Status from the live receipt (2026-11-14) and the Brain map (2026-11-15). "Not checked" means I have not verified it either way.
+
+| Work product | What it needs extracted | What exists today | Gap |
+|---|---|---|---|
+| 1 Evidence and Assertion Ledger | Claims and recollections with speaker, exact words, hedge, how they knew, statement time; source spans | Canonical turns (225 rows) with roles; 61 created works with exact spans. No claims or recollections extracted | All claim and recollection extraction (phases 3a and 3b). The Brain has the predicates (`asserts`, `reports`, `recollects`, `recalls_uncertainly`) but no character offsets or typed qualifiers (Brain changes 1 and 2) |
+| 2 Chronology and Event Dossiers | Event candidates, with time and its precision, people and place; links to the claims describing them; identity reconciliation | Nothing extracted. The Brain has `event_occurred`, `event_before`, `event_after`, `participated_in` and valid time | Event extraction; event identity rules for recurring exchanges; Timesketch choice (question 4) |
+| 3 People, Witnesses and Knowledge | Named people per ADR-0101 (device holder, senders, `unresolved: <raw id>`); who knew what and when; who reported to whom | AI-chat roles only (user/assistant/tool). The Brain has entities and `interacted_with`, `reports`, `quotes` | Person naming for AI chats and messaging; the messaging lane (SBV fork, G20) is not finished |
+| 4 Parenting Time and Court Orders | Order terms, obligations, effective dates; scheduled, offered, exercised and made-up time | Not checked. No order-extraction recipe or pack predicates found in this review | An order and obligation extractor and vocabulary (the Brain `legal` pack has 5 predicates, not checked for fit) |
+| 5 Issues, Allegations and Proof | Issues; allegations and responses; support and contradiction per claim; contradiction candidates | The Brain has competing facts, `contradicted_by` and `memory_support`. Nothing extracted | Scoped support links per exact claim (analysis phase) |
+| 6 Investigation and Discovery | Open questions, leads, missing information, custodians | Nothing extracted | Questions and leads as pack predicates or analysis records |
+| 7 Case Strategy | Each theory, strategy, condition, assessment, decision and draft branch from two years of chats | 61 created works recovered; no strategies, theories or decisions extracted. Python types exist only as contracts | Strategy extraction from AI chats (context) and their Legal-desktop home (phase 7) |
+| 8 Litigation and Hearing Package | Promoted evidence, the testimony each item needs, foundation details, exhibits | Evidence namespace empty by design; no testimony or foundation fields anywhere | Comes last; needs promotion and the legal phase |
+
+**[Claude]** What exists today is the base layer: exact source text, roles and created works. Everything the work products are made of starts at phases 1–3b. Human messaging, documents and court orders have not been run through this path at all.
+
 ## 2. Where the existing plan went wrong
 
 ### F1. It reconciled against the Python server code instead of the Brain
