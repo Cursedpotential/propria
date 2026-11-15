@@ -366,6 +366,27 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
   - Decided: it appears on every review surface once intake has finished, and it is the means of selection.
   - Still open, by Matt's own words: what "relevant" and "irrelevant / remove" each do afterwards, and how this relates to the existing Evidence candidate mark (AI chats are never evidence).
 
+## 5c. One Go engine, and how LangChain fits
+
+**[owner 2026-11-15 14:41–14:43]** "I was referring to the SBV derived. Temporal enriched fucking goddamn go engine. Fucking parsing and extracting. And. ingest." "It's all supposed to be the same fucking thing." "We don't have two. We have one."
+
+- **[code] It is one engine.**
+  - The engine is `modules/Probata/probata/modules/engine`, with one `go.mod`.
+  - It imports the SBV fork as a library (`go.mod`: `replace github.com/lowcarbdev/sbv => ../forks/sbv`, used through `engine/adapters/sbv/`).
+  - "Proffer" is only the name of its Temporal worker (`cmd/proffer-worker`) and of its oldest workflow package.
+- **[code] Two ingest paths inside that one engine still have to become one path.**
+  - One is the older `proffer` workflows (context-first, AI-content resume, chunk backfills).
+  - The other is `PackageProcessWorkflow`, which processed the `chatgpt` package and stops after SBV/DuckDB.
+  - This is the "fixing Proffer" refactor **[owner 2026-11-09 21:50]**.
+- **[code]** The Python Temporal worker (`server/temporal/worker.py`) runs the Python steps (model extraction, LangExtract) as Activities for the engine. It is not a second orchestrator.
+- **[code]** `approvedwalkflow` is still registered (`profferworker/approved_graph.go`). It is dead under the no-walks rule; removing it is Matt's call.
+- **[owner 2026-11-15 14:39] "langchaingo."** The LangChain front door is langchaingo, the Go port, inside this same engine.
+  - **[Claude]** It starts the engine's Temporal workflows and calls the Brain as tools. Its loaders cover formats the SBV and DuckDB decoders do not.
+  - If it is the front door, the Python LangGraph planner (`agent.py`) is not needed.
+  - LangExtract stays a Python Activity.
+  - Which formats langchaingo's loaders handle is not checked.
+- **Pipeline in one engine [Claude]:** parse (SBV, DuckDB, langchaingo loaders) → Matt's metadata approval (a Temporal signal pauses the workflow) → chunk → Brain documents → Brain extractor plus LangExtract Activity → Matt's review (a second signal) → commit → the cards read the Brain.
+
 ## 6. Open questions for Matt
 
 1. Where extraction runs: decided 2026-11-15 14:17 (section 4).
