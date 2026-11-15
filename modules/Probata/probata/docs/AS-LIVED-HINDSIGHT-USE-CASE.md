@@ -35,7 +35,11 @@ implementation_status: "rule only; no claim that the labels are complete or corr
 ## What accurate time labelling means
 
 - **[owner 2026-11-09]** The model is tri-temporal, "classified by when a thing was discovered. 'When it became known' and 'when it was discovered' are the same thing."
-- **[Claude, from the existing schema]** The record columns that carry this are `occurred_at` (when it happened), `knowledge_time` (when it became known, which is when it was discovered) and `disclosure_tier` (`contemporaneous`, `hindsight`, `discovered`). The Brain keeps its own clock for when it recorded a fact.
+- **[code, 2026-11-15 review]** Today `occurred_at` carries when it happened.
+  - The existing `knowledge_time` is stamped at ingest, so it is the recorded clock, not when the thing became known.
+  - `disclosure_tier` is a category, not a clock.
+  - The Brain's `knownAt` is its own record clock.
+  - The proposed names and fixes for the three clocks are in `docs/planning/intermediate-intelligence-20261113/VOCABULARY.md`, awaiting Matt's approval (phase B2).
 - **[owner 2026-11-15 14:21]** Proposed dates come from the file's creation date and the source's own dates, and Matt validates or changes them per file.
 - Keep a plan apart from its outcome. "We are meeting next Friday" is known the day it was said; a later cancellation is known when that later message arrives.
 - Unknown dates stay unknown. Never fill them with an import or processing time.
