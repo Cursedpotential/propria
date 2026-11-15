@@ -1,8 +1,9 @@
 # E1: one engine workflow (design for Matt's sign-off)
 
 _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
+_Byline: Claude Code · Opus 5.5 · 2026-11-15 (body conformed to Matt's §6b answers of 16:46–16:53 and his rulings of 16:59, 17:00 and 17:04)_
 
-> **Status:** design only. No engine code has changed and nothing is committed by this file. Nothing listed as "park" is removed, moved or switched off without Matt's yes.
+> **Status:** design only. No engine code has changed and nothing is committed by this file. What happens to each old workflow follows Matt's 16:59 ruling (`REEVALUATION-20261115.md` §5d): sections 1 and 4.
 >
 > **Labels.** **[owner]** = Matt's words or ruling, with date. **[code]** = checked in the repository on 2026-11-15, with `path:line`. **[Claude]** = my proposal; Matt can veto it. "Not checked" means I did not verify it either way.
 >
@@ -12,19 +13,31 @@ _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
 
 - **One workflow from adopted package to committed Brain facts.**
   - It starts when Matt has adopted a package into a container. Creating the container, adding the package and the one move into B2 stay upstream in Container Studio and the existing container workflows **[owner 2026-11-14 13:43, 14:58; review H]**.
-  - Order inside it: resolve members from the catalog → detect → parse (SBV or DuckDB reading B2 directly) → verify → labels → **pause 1: metadata approval per file** → segment and chunk (Chonkie) → **pause 2: chunk preview** → Brain documents → multipass extraction, held → **pause 3: candidate review** → commit → outputs.
-  - Each pause is a Temporal wait. Matt's decision arrives as a Temporal Update (a signal that answers back, so a stale decision is refused at once), and the workflow resumes.
+  - It is `PackageProcessWorkflow`, evolved in place under its current name **[Claude, delegated by Matt 16:50]**. `workflow.GetVersion` markers keep open runs replaying on the old path (2e).
+  - Order inside it: resolve members from the catalog → detect → parse (SBV or DuckDB reading B2 directly) → verify → labels → **P1: file metadata, per file** → segment and neural chunking (Chonkie) → **P2: chunk boundaries, with the speaker and dates on each chunk, per file** → Brain documents → multipass extraction, held → **P3: entities, claims, events and behaviour labels as held Brain candidates** → commit → outputs.
+  - Each file is released to its next stage as soon as Matt approves it.
+  - Nothing ever commits automatically.
+- **Each pause is a Temporal wait.**
+  - Matt's decision is an authenticated Platform API call that only his identity may send **[owner 17:04]**.
+  - The API stores the decision, then sends it to the waiting run as a Temporal Update. An Update is a signal that answers back, so a stale decision is refused at once. The workflow then resumes.
+  - The `/proposals` page and the review cards come later.
 - **The pauses never time out.** A reminder fires every 24 hours. The run waits until Matt decides or cancels **[code: the engine already did this, `ENG/proffer/workflow.go:1147-1178`]**.
-- **langchaingo is the front door, not the orchestrator.** Its tools start a package workflow, read its progress, list what is waiting on Matt, and read the Brain. It never loops over files and never approves anything for Matt.
+- **The Brain stages stay switched off until B3's hold-for-review is live.** At E1's exit, P1 and P2 are proven on `chatgpt`, and the stages after P2 are built but switched off.
+- **langchaingo is the front door, not the orchestrator.**
+  - It runs inside the rebuilt `proffer-worker` **[owner 16:50]**.
+  - Its tools start a package workflow, read its progress, list what is waiting on Matt, and read the Brain.
+  - It never loops over files and never approves anything for Matt.
 - **One format and schema registry, as data** **[owner 2026-11-15 15:44]**. Container Studio detectors, DuckDB templates, SBV adapters, engine routes and extractors all read it. Adding a format means editing the registry.
-- **Chonkie stays a Python Activity.** No Go port exists (section 3). Its splitting core is already Rust. Chonkie is already wired as Activities on the Python worker.
+- **Chonkie stays a Python Activity.**
+  - No Go port exists (section 3). Its splitting core is already Rust. Chonkie is already wired as Activities on the Python worker.
+  - This workflow's AI-chat chunking is neural **[owner 16:50]**. Installing Chonkie's `neural` extra is E1 scope.
 - **Inventory:** 61 workflows on four workers, and 14 binaries.
-  - Workflows: **28 keep, 6 fold, 27 park**.
-  - Binaries: **9 keep, 1 fold, 4 park**.
+  - Workflows: **28 keep, 6 fold**. The other 27 follow Matt's 16:59 ruling: **9 remove (old ingest), 3 remove (retired), 7 Brain failover, 4 tool or remove (1 tool, 3 remove), 4 for Matt to place** (section 4).
+  - Binaries: **9 keep, 1 fold, 2 Brain failover, 1 remove (retired), 1 for Matt to place**.
   - Activities follow their workflow.
-- **The brief was off on two points; checked against the code:**
-  - **There are two Python workers, not one.** `PackageProcessWorkflow`'s Python steps run on Intake's `superindex` queue (`ENG/packageprocess/types.go:41`, `INTAKE/temporal_worker.py:76`). Chonkie, LangExtract and the walk step run on Probata's `evidence-pipeline` queue (`PY/worker.py:70`).
-  - **The plan files now agree with "E1 first."** They were corrected in commit `a2a2d8ae2`, which this design's first draft predated. One point is left for Matt: whether the metadata pause releases each file as it is approved (section 6c).
+- **There are two Python workers, not one** (the brief was off here; checked against the code).
+  - `PackageProcessWorkflow`'s Python steps run on Intake's `superindex` queue (`ENG/packageprocess/types.go:41`, `INTAKE/temporal_worker.py:76`).
+  - Chonkie, LangExtract and the walk step run on Probata's `evidence-pipeline` queue (`PY/worker.py:70`).
 
 ## 0. Deliverables **[Matt 15:42: "the full deliverables of the Go engine and the SBV fork"]**
 
@@ -40,8 +53,8 @@ _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
 | Independent verify | Re-reads the stored rows and compares count and SHA-256 | built (`ENG/packageprocess/workflow.go:403-456`) | per-member result |
 | Publish a generation | Makes a verified generation readable in the catalog | built (`context_enrich_unit_metadata_activity`) | "Open in reader" |
 | Labels (B4) | Three clocks, named people, device holder, parties | not built | Metadata card |
-| Three pauses | Metadata approval, chunk preview, candidate review | not built; the signal and wait pattern exists in `ENG/proffer/preview.go`, `ENG/proffer/workflow.go:999-1178` | Metadata, Chunks, Claims & Knowledge cards |
-| Brain documents and commit | One Brain document per chunk; submits held candidates; commits approved ones | not built (B3/B7/B9) | Claims & Knowledge, Timeline, Graph |
+| Three pauses | P1 file metadata; P2 chunk boundaries, with the speaker and dates on each chunk; P3 held Brain candidates before commit | not built; the signal and wait pattern exists in `ENG/proffer/preview.go`, `ENG/proffer/workflow.go:999-1178` | MVP: authenticated Platform API calls, no front end **[owner 17:04]**. Later: the Metadata, Chunks and Claims & Knowledge cards |
+| Brain documents and commit | One Brain document per chunk; submits held candidates; commits approved ones | not built (B3/B7/B9). Switched off until B3's hold-for-review is live | Claims & Knowledge, Timeline, Graph (later) |
 | Receipts | One PostgreSQL journal row per run; target is per stage, with `container_id` | per run only (`ENG/packageprocess/receipt.go:80`) | Activity card |
 | Progress and pending reviews | Temporal queries `progress` and `pending_reviews` | `progress` built; `pending_reviews` not built | Context card, agent |
 | Agent front door | langchaingo agent with tools | not built | ContextForge (below) |
@@ -53,7 +66,7 @@ _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
   - That the button sits on the Context card comes from the parent's brief. I found package-process calls in `workbench/web/src/components/intake/*` but did not trace the button itself.
 - **The langchaingo agent endpoint.**
   - It is registered in ContextForge as an OpenAPI-described agent endpoint **[owner 2026-11-11, `docs/OWNER-RULES.md:102`: "its processing and Container Studio's are exposed as OpenAPI-described agent endpoints registered in ContextForge"]**.
-  - **[Claude]** Default host: the existing `proffer-starter` binary (`ENG/temporal/cmd/starter`, built by `deploy/docker/proffer-starter/Dockerfile:15-19`). It already holds the authenticated start, decision and preview HTTP surface, so no new container is needed.
+  - **Host [owner 16:50]:** "Definitely no new container. Like we're just reusing and rebuilding the fucking current go worker. As an agent." The agent runs inside the rebuilt `proffer-worker` (`ENG/cmd/proffer-worker`).
 
 **How it becomes an agent [Claude, to Matt's 14:39 ruling "langchaingo"].**
 
@@ -74,7 +87,7 @@ _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
   - no batch orchestration (no looping over files, chunks or extractors);
   - no LangGraph-style orchestrator;
   - no direct calls to the extractors or Brain writes;
-  - no approvals for Matt. Approve, correct and commit come only from Matt's authenticated action on a card **[owner 2026-11-13 02:17 "the point in the check boxes is to be able to modify and approve"]**.
+  - no approvals for Matt. Approve, correct and commit come only from Matt's authenticated Platform API call. In the MVP that call is made programmatically **[owner 17:04]**; the cards come later **[owner 2026-11-13 02:17 "the point in the check boxes is to be able to modify and approve"]**.
 - **Fits** the split design's front-door option (a) + (b) (`docs/planning/unity-conversion-20261109/SPLIT-EXTRACTION-DESIGN.md:134-156`).
 
 ### 0b. The SBV fork, in two parts
@@ -93,8 +106,8 @@ LiteLLM routes as given by the parent session: `default` = `nvidia/nemotron-3-ul
 | Work | Tier | Runs where (worker / Activity) | Model or library | Status |
 |---|---|---|---|---|
 | Parse, normalize, dates, phones, URLs, code detection, message metrics | 0 | Go `proffer-v1` (SBV) and the DuckDB-ELT server (templates); new metrics Activities in Go | SBV, DuckDB, regex | parse decided **[owner 2026-11-14 11:26 "duckdb handles all text based extraction"; 12:28 SBV "Keep it"]**; metrics proposed |
-| Chunking (Sentence or Recursive, through the Rust core) | 0 | Python `evidence-pipeline`: `document_context_chunk_activity` (`PY/document_context_activities.py:77`), `chunk_context_threads_activity` (`PY/chunk_activities.py:115`) | Chonkie 1.7.0 | Chonkie in the workflow decided **[owner 15:39]**; settings open (B6) |
-| Neural chunking | 1 | same queue, only where B6 justifies it | Chonkie `NeuralChunker` (the `neural` extra is **not** installed: `pyproject.toml:62` pins `chonkie[semantic,code,table]`) | open: task-specific, not default **[owner 2026-10-21]** |
+| Chunking: today's code (Sentence or Recursive, through the Rust core) | 0 | Python `evidence-pipeline`: `document_context_chunk_activity` (`PY/document_context_activities.py:77`), `chunk_context_threads_activity` (`PY/chunk_activities.py:115`) | Chonkie 1.7.0 | Chonkie in the workflow decided **[owner 15:39]**. Not this workflow's AI-chat chunker (next row) |
+| Neural chunking for this workflow's AI-chat chunking | 1 | same queue | Chonkie `NeuralChunker`. The `neural` extra is **not** installed today (`pyproject.toml:62` pins `chonkie[semantic,code,table]`); installing it is E1 scope | decided **[owner 16:50]**; settings tuned in B6. Root `AGENTS.md` (neural chunking chosen per task, 2026-10-21) is unchanged |
 | Topic router | 1 | Python `evidence-pipeline`, new Activity | zero-shot router, retrained as SetFit from Matt's corrections | proposed (SPLIT §10); B8 measures |
 | NER (people, places, dates) | 1 | Python, new Activity; GLiNER as a Brain external indexer | GLiNER | external indexer decided **[owner 14:17]**; model proposed |
 | Quick sentiment | 1 | Python, new Activity | small sentiment model | proposed; mood is undefined (GAPS Q9) |
@@ -112,70 +125,77 @@ LiteLLM routes as given by the parent session: `default` = `nvidia/nemotron-3-ul
 
 - Every `RegisterWorkflow*` call reached from `ENG/profferworker/worker.go:223-411` (`RegisterAll`) and `:557-565` (`Run`), plus the other binaries' registrations and both Python workers.
 - Activities are listed by group: 27 `Register*Activit*` functions in `ENG/activities/`, plus the named ones in `RegisterAll`. Each group follows its workflow's disposition.
-- **keep** = stays as it is. **fold** = becomes a stage of the new workflow. **park** = left registered and working until Matt says yes.
+- **keep** = stays as it is.
+- **fold** = becomes a stage of the evolved `PackageProcessWorkflow`.
+- The four groups below are Matt's ruling of 16:59 (`REEVALUATION-20261115.md` §5d). The call for each row is mine **[Claude]**; the reason is given in the row.
+  - **remove (old ingest):** an older version of the same ingest job. Matt: "These don't stay. These get removed."
+  - **remove (retired):** tied to something retired: the Superindex/Weaviate cycle, Send to Surreal, walks, the Kimi K3 extractor. Matt: "These as well."
+  - **Brain failover:** work the Brain now does. Kept, and labelled in code and in the registry as a Brain failover. Matt: "Archive or at least label these. As like backups or fault fillovers… In case brain fails us."
+  - **tool or remove:** a one-off maintenance job. It is either registered as a maintenance tool or removed. Matt: "It either becomes a maintenance task and gets registered as a tool. Or it goes the fuck away."
+  - **Matt to place:** a row that fits none of the four groups. Listed in section 4.
 
 ### 1a. Workflows on the Go `proffer-v1` worker (`cmd/proffer-worker`)
 
 | # | Workflow (registered name) | Registered at | What it does | Disposition |
 |---|---|---|---|---|
 | 1 | `sourcepreview.Workflow` | `worker.go:230` | Reads a source preview page | keep |
-| 2 | `PreviewAdmissionRepairWorkflow` | `worker.go:239` | Repairs a legacy preview admission | park |
-| 3 | `OrdinarySourcePlacementWorkflow` | `worker.go:243` → `placement/workflow.go:75` | Copies and places members (older placement) | park |
-| 4 | `ProfferWorkflow` | `worker.go:244`; `proffer/workflow.go:113` | Context-first branch (`context_first.go:240`: AI `context_atomic_ai.go:15`, document `context_document.go:132`, human `context_human.go:34`) plus the historical 26-stage graph | **fold**: the AI, document and human branches become stages; the 26-stage branch stays only for replay |
+| 2 | `PreviewAdmissionRepairWorkflow` | `worker.go:239` | Repairs a legacy preview admission | **Matt to place**: a repair, and "repair is just repair", but it repairs admissions of the older ingest |
+| 3 | `OrdinarySourcePlacementWorkflow` | `worker.go:243` → `placement/workflow.go:75` | Copies and places members (older placement) | **remove (old ingest)**: older placement; `ContainerPlacementWorkflow` does this job |
+| 4 | `ProfferWorkflow` | `worker.go:244`; `proffer/workflow.go:113` | Context-first branch (`context_first.go:240`: AI `context_atomic_ai.go:15`, document `context_document.go:132`, human `context_human.go:34`) plus the historical 26-stage graph | **fold**: the AI, document and human branches become stages. What happens to the type afterwards, and to the 26-stage branch, is in section 4 |
 | 5 | `document_context_resume_workflow_v1` | `worker.go:245`; `context_document_resume.go:122` | Resumes a document generation | **fold** (resume = re-run from the stage receipt) |
 | 6 | `AIContentResumeWorkflow` | `worker.go:256`; `ai_content_resume.go:34` | Reruns the six AI content Activities on a verified generation | **fold** |
-| 7 | `ContextGraphWorkflow` | `worker.go:258` | Engine-side graph projection | park (the Brain is the graph; GAPS E15) |
-| 8 | `proffer_batch_workflow` | `worker.go:261`; `batch.go:303` | Folder batch import | park (Container Studio is intake) |
+| 7 | `ContextGraphWorkflow` | `worker.go:258` | Engine-side graph projection | **Brain failover**: the Brain is the graph now (GAPS E15); this is the engine-side backup |
+| 8 | `proffer_batch_workflow` | `worker.go:261`; `batch.go:303` | Folder batch import | **remove (old ingest)**: folder batch import; Container Studio is intake |
 | 9 | `atomictool.Workflow` | `worker.go:265` | Operator-started read-only tool | keep |
-| 10 | `proffer_call_log_backfill_workflow` | `worker.go:270` | One-off call-log backfill | park |
+| 10 | `proffer_call_log_backfill_workflow` | `worker.go:270` | One-off call-log backfill | **tool or remove → remove**: a one-off; calls XML now goes through the SBV route in S2c |
 | 11 | `proffer_source_integrity_workflow` | `worker.go:273` | One integrity check on a retained source | keep (a tool, not a working step) |
-| 12 | `proffer_conversation_chunks_backfill_workflow` | `worker.go:276`; `context_chunks_backfill.go:97` | Re-chunks committed data | park |
-| 13 | `proffer_conversation_chunks_removal_workflow` | `worker.go:277`; `context_chunks_backfill.go:249` | Removes per-message objects | park |
-| 14 | `MessageDedupeWorkflow` | `worker.go:280` | Removes same-device duplicates | park |
-| 15 | `superindex.CycleWorkflow` | `worker.go:281`; `superindex/workflow.go:280` | Super Index cycle (writes Weaviate) | park (Superindex and Weaviate retired; removal is Matt's call) |
-| 16 | `PrepareUnitWorkspaceWorkflow` | `worker.go:283` | Actor workspace preparation | park |
-| 17 | `SynapseContextWorkflow` | `worker.go:284`; `superindex/synapse.go:35` | Older per-source context projection | park |
-| 18 | `IntakeUnitWorkflow` | `worker.go:285` | Older unit intake | park |
-| 19 | `NativeChatGPTExportWorkflow` | `worker.go:286` | Older ChatGPT export projection | park |
+| 12 | `proffer_conversation_chunks_backfill_workflow` | `worker.go:276`; `context_chunks_backfill.go:97` | Re-chunks committed data | **tool or remove → remove**: re-chunking is now a rerun of S3 in the evolved workflow, from the stage receipt |
+| 13 | `proffer_conversation_chunks_removal_workflow` | `worker.go:277`; `context_chunks_backfill.go:249` | Removes per-message objects | **tool or remove → remove**: a one-off clean-up of the old per-message object model |
+| 14 | `MessageDedupeWorkflow` | `worker.go:280` | Removes same-device duplicates | **tool or remove → tool**: each new backup of the same device repeats earlier messages, so the job recurs. Registered as a maintenance tool that Matt starts. It never merges copies across different sources (ADR-0101 §6) |
+| 15 | `superindex.CycleWorkflow` | `worker.go:281`; `superindex/workflow.go:280` | Super Index cycle (writes Weaviate) | **remove (retired)**: the Superindex and Weaviate are retired |
+| 16 | `PrepareUnitWorkspaceWorkflow` | `worker.go:283` | Actor workspace preparation | **remove (old ingest)**: the older unit model; containers and packages replace it ("unit" is a retired word) |
+| 17 | `SynapseContextWorkflow` | `worker.go:284`; `superindex/synapse.go:35` | Older per-source context projection | **remove (old ingest)**: an older per-source context projection |
+| 18 | `IntakeUnitWorkflow` | `worker.go:285` | Older unit intake | **remove (old ingest)**: the older unit intake, named in Matt's ruling |
+| 19 | `NativeChatGPTExportWorkflow` | `worker.go:286` | Older ChatGPT export projection | **remove (old ingest)**: the old ChatGPT importer, named in Matt's ruling |
 | 20 | `ContainerPlacementWorkflow` | `worker.go:287` | Places a container's members | keep (upstream: consolidate) |
 | 21 | `ContainerWorkflow` | `worker.go:289` | Pin members, inventory, manifest, mark | keep (upstream: create and add) |
-| 22 | `ContainerAcceptWorkflow` | `worker.go:291` | Accept, first version | park (V2 is used for new calls) |
+| 22 | `ContainerAcceptWorkflow` | `worker.go:291` | Accept, first version | **Matt to place**: an older version of a container job, not of ingest; V2 is used for new calls |
 | 23 | `ContainerAcceptV2Workflow` | `worker.go:292` | Move-first accept | keep (upstream: the one move home) |
-| 24 | `PackageProcessWorkflow` | `worker.go:294` → `packageprocess/activities.go:46`; `workflow.go:72` | Resolve, detect, route and extract per member, with a `progress` query | **fold**: the base of the new workflow |
-| 25 | `MemberExtractWorkflow` | same; `workflow.go:236` | One member: detect, register, extract, verify, publish | **fold** |
+| 24 | `PackageProcessWorkflow` | `worker.go:294` → `packageprocess/activities.go:46`; `workflow.go:72` | Resolve, detect, route and extract per member, with a `progress` query | **fold**: this is the E1 workflow, evolved in place under the same name (2e) |
+| 25 | `MemberExtractWorkflow` | same; `workflow.go:236` | One member: detect, register, extract, verify, publish | **fold**: stays the per-member parse child, evolved in place |
 | 26 | `RepairPlanWorkflow` | `worker.go:297` | Repair tool plans | keep ("repair is just repair") |
 | 27 | `ContactsImportWorkflow` | `worker.go:329` | Contacts → people and placeholders | keep (feeds naming in B4) |
 | 28–41 | 14 toolkit and AI-workproduct workflows: inventory, selected text, ledger comparison, content placement, AI-workproduct placement and catalog, preservation, catalog registration, library validation, library sync cycle and write, library binding, working catalog, conditional-write probe | `worker.go:335-408`, `toolkit_working.go:114`, `libraryvalidation/workflow.go:131`, `librarysync/workflow.go:310` | The family-court toolkit lane; AI-workproduct placement copies created files | keep (outside E1; AI-workproduct placement can later be a child for "created files to the case vault") |
 | 42 | `portable_master_transport_workflow_v1` | `portable_transport.go:63` | Transport of an available source in pages | keep (not traced further) |
-| 43 | `native_extraction_workflow_v1` | `native_extraction.go:85` | Native AI candidate association | park |
-| 44 | `entity_extraction_workflow` | `extraction.go:29` → `extraction/flow/workflows.go:31,54` | Go entity extraction (default extractor ID `go-kimi-k3`, `extraction/flow/conversation.go:96`; Kimi K3 was retired on NIM) | park |
-| 45 | `extraction_commit_workflow` | `workflows.go:32,145` | Commits entity extraction | park |
-| 46 | `portable_ai_context_workflow_v1` | `conversation_workflows.go:22`; `portable_ai.go:148` | Portable AI context | park |
-| 47 | `extraction_request_workflow` | `conversation_workflows.go:23,58` | Per-conversation extraction request | park |
+| 43 | `native_extraction_workflow_v1` | `native_extraction.go:85` | Native AI candidate association | **remove (old ingest)**: an optional, reference-only AI candidate path (`profferworker/native_extraction.go:79`); Brain candidates in S4 replace it |
+| 44 | `entity_extraction_workflow` | `extraction.go:29` → `extraction/flow/workflows.go:31,54` | Go entity extraction (default extractor ID `go-kimi-k3`, `extraction/flow/conversation.go:96`; Kimi K3 was retired on NIM) | **Brain failover**: the old entity extraction. Before it can serve, it moves off the retired Kimi K3 onto a LiteLLM route. Matt's ruling also lists "the Kimi K3 extractor" as retired; I read that as the model, not this workflow (section 4) |
+| 45 | `extraction_commit_workflow` | `workflows.go:32,145` | Commits entity extraction | **Brain failover**: the commit half of row 44 |
+| 46 | `portable_ai_context_workflow_v1` | `conversation_workflows.go:22`; `portable_ai.go:148` | Portable AI context | **remove (old ingest)**: an older AI-context path; the evolved workflow's AI branch replaces it |
+| 47 | `extraction_request_workflow` | `conversation_workflows.go:23,58` | Per-conversation extraction request | **Brain failover**: the entry point that starts row 44 per conversation; it goes with it |
 | 48 | `external_extraction_workflow` | `conversation_workflows.go:24,303` | Runs an external extractor (LangExtract or Semantica Python Activity) and stages pages | **fold**: its pattern becomes the S4 external-indexer stage, writing to the Brain |
-| 49 | `send_to_surreal_workflow` | `conversation_workflows.go:25,404` | Sends conversations to surreal-case | park (retired by Matt in words **[2026-11-15 14:30]**; removal still needs his yes) |
-| 50 | approved graph projection | `approved_graph.go:108` | Graph projection | park |
-| 51 | approved graph query | `approved_graph.go:110` | Graph query | park |
-| 52 | `approved_context_walk_workflow` | `approved_graph.go:112`; `approvedwalkflow/workflow.go:38` | Walks | park (no walks **[owner 2026-11-15 14:26–14:28]**) |
-| 53 | approved AI graph projection | `approved_ai_graph.go:38` | AI graph projection | park |
+| 49 | `send_to_surreal_workflow` | `conversation_workflows.go:25,404` | Sends conversations to surreal-case | **remove (retired)**: Send to Surreal is retired **[owner 2026-11-15 14:30]** |
+| 50 | approved graph projection | `approved_graph.go:108` | Graph projection | **Brain failover**: an engine graph projection |
+| 51 | approved graph query | `approved_graph.go:110` | Graph query | **Brain failover**: reads the row 50 projection |
+| 52 | `approved_context_walk_workflow` | `approved_graph.go:112`; `approvedwalkflow/workflow.go:38` | Walks | **remove (retired)**: no walks **[owner 2026-11-15 14:26–14:28]** |
+| 53 | approved AI graph projection | `approved_ai_graph.go:38` | AI graph projection | **Brain failover**: an engine graph projection |
 | 54 | `adaptive_discovery` | `profferworker/discovery.go:49` | Discovery before intake | keep |
-| 55 | `ContextExtractionRetryWorkflow` | **not registered** (defined at `proffer/context_extraction_retry.go:32`) | Re-extraction retry | park (orphan; no worker serves it) |
+| 55 | `ContextExtractionRetryWorkflow` | **not registered** (defined at `proffer/context_extraction_retry.go:32`) | Re-extraction retry | **remove (old ingest)**: an orphan retry of the old context extraction; no worker serves it |
 
 ### 1b. Other workers and binaries
 
 | # | Item | Where | What | Disposition |
 |---|---|---|---|---|
 | 56–58 | `SniffFormats`, `ListZipMembers`, `BackfillB2Hashes` workflows | `cfjobs/register.go:16-18`, own queue (`cmd/cf-jobs-worker`) | Bulk-read jobs | keep |
-| 59 | `CaseBibleLakePublication` | `cmd/casebible-lake-publish/main.go:82` | Case Bible lake publication | park |
+| 59 | `CaseBibleLakePublication` | `cmd/casebible-lake-publish/main.go:82` | Case Bible lake publication | **Matt to place**: a publication job for the catalog side, not ingest, and not clearly retired |
 | 60 | `P0DurabilityProbe` (Python) | `PY/worker.py:97` | Durability probe | keep |
-| 61 | `ClassificationBatchPipeline` (Python) | `PY/classification_workflow.py:164` | A **Python-side workflow** with its own review gates: a second orchestrator | park (Temporal wraps everything, but Go owns ingestion orchestration) |
+| 61 | `ClassificationBatchPipeline` (Python) | `PY/classification_workflow.py:164` | A **Python-side workflow** with its own review gates: a second orchestrator | **Matt to place**: Go owns ingestion orchestration, but this is classification with review gates, not an older version of the same ingest job |
 
 Binaries (`ENG/cmd/` plus `ENG/temporal/cmd/starter`):
 
 | Binary | What | Disposition |
 |---|---|---|
-| `proffer-worker` | The production Go worker | keep (hosts the new workflow) |
-| `proffer-starter` (`temporal/cmd/starter`) | Authenticated start, decision and preview HTTP | keep (default host of the agent endpoint) |
+| `proffer-worker` | The production Go worker | keep (hosts the evolved workflow and, rebuilt, the langchaingo agent **[owner 16:50]**) |
+| `proffer-starter` (`temporal/cmd/starter`) | Authenticated start, decision and preview HTTP | keep |
 | `parser-activity-runtime` | Parser Activities for n8n | keep |
 | `tool-gateway` | Front end for the Python tool runtime | keep |
 | `tsnet-front` | Tailnet identity for a service | keep |
@@ -183,19 +203,19 @@ Binaries (`ENG/cmd/` plus `ENG/temporal/cmd/starter`):
 | `proposal-bundle` | Freezes DuckDB proposal manifests | keep |
 | `cf-jobs-worker` | Cloudflare bulk-read worker | keep |
 | `toolkit-currency-review` | Toolkit currency review | keep |
-| `duckdb-elt-templates` | Exports the template SQL | **fold** (becomes the registry export, section 2c) |
-| `entity-dryrun` | Preview for the old entity extractor | park |
-| `context-graph` | Engine graph projection | park |
-| `superindex-schedule` | Super Index schedule | park |
-| `casebible-lake-publish` | Lake publication | park |
+| `duckdb-elt-templates` | Exports the template SQL | **fold** (becomes the registry export, section 2g) |
+| `entity-dryrun` | Preview for the old entity extractor | **Brain failover**: goes with workflow row 44 |
+| `context-graph` | Engine graph projection | **Brain failover**: goes with workflow row 7 |
+| `superindex-schedule` | Super Index schedule | **remove (retired)**: the Superindex is retired |
+| `casebible-lake-publish` | Lake publication | **Matt to place**: goes with workflow row 59 |
 
-### 1c. Python Activities the new workflow uses
+### 1c. Python Activities the evolved workflow uses
 
 | Queue (worker) | Activities | Source |
 |---|---|---|
 | `superindex` (Intake, `INTAKE/temporal_worker.py`) | `package_resolve_members_activity`, `package_register_member_source_activity`, `sbv_verify_context_activity`, `duckdb_extract_context_activity`, `duckdb_verify_context_activity`, `package_materialize_archive_activity`, `context_enrich_unit_metadata_activity`, `package_recover_context_products_activity` | `INTAKE/investigation/package_process.py:205`, `duckdb_context.py:400`, `context_products.py:15` and siblings |
 | `evidence-pipeline` (Probata, `PY/worker.py`) | `document_context_scan_tag/split/chunk_activity`, `chunk_context_threads_activity`, `extract_entities_events_langextract_activity`, the AI content and AI context sets | `PY/document_context_activities.py:65-115`, `PY/chunk_activities.py:115`, `PY/entity_event_activities.py:123`, `PY/ai_content_activities.py:131-322` |
-| `evidence-pipeline`, **uncommitted** | `intermediate_chunk_conversation_activity` (`PY/intermediate_chunk_activities.py:90`, untracked), and the two-line `PY/worker.py` diff that registers it | Another session's parked work (GAPS Q10). The design does not rest on it |
+| `evidence-pipeline`, **uncommitted** | `intermediate_chunk_conversation_activity` (`PY/intermediate_chunk_activities.py:90`, untracked), and the two-line `PY/worker.py` diff that registers it | Another session's unfinished work (GAPS Q10). The design does not rest on it |
 
 ### 1d. Activity groups and their disposition
 
@@ -210,25 +230,34 @@ Activities are listed by registration group. Every Activity name inside a group 
 | Context source register, AI context package retain and catalog | `worker.go:249-253` | **fold** (S2b; AI branch) |
 | Human context frame and extract | `worker.go:235-236` | **fold** (human branch) |
 | First-party context | `ENG/activities/first_party_context.go:170` | **fold** (human branch) |
-| Handler selection (recommend, validate, recover) | `worker.go:313-316` | park (the owner never picks a parser; the registry does) |
-| Raw and normalized pipeline, parser (N8N select and execute), source lifecycle, observation (filesystem, inventory, embedded), hash, preview projection, auto approval, repair | `ENG/activities/register.go:89-206`, `auto_approval.go:37`; `worker.go:298-327` | park, with the 26-stage `ProfferWorkflow` branch they serve |
+| Handler selection (recommend, validate, recover) | `worker.go:313-316` | **Matt to place**: the owner never picks a parser and the registry does, but these may serve the repair path |
+| Raw and normalized pipeline, parser (N8N select and execute), source lifecycle, observation (filesystem, inventory, embedded), hash, preview projection, auto approval | `ENG/activities/register.go:89-206`, `auto_approval.go:37`; `worker.go:298-327` | **remove (old ingest)**, together with the 26-stage `ProfferWorkflow` branch they serve. The branch goes in the same change, or `go build` fails (section 4) |
+| The repair Activities in that same block | `worker.go:298-327` | **Matt to place**, with workflow row 2 |
 | Repair plan | `ENG/activities/repair_plan_support.go:117` | keep |
 | Source integrity | `ENG/activities/source_integrity.go:81` | keep |
-| Batch import | `ENG/activities/register.go:262` | park |
-| Call log, message match, message dedupe | `call_log.go:60`, `message_match.go:66`, `message_dedupe.go:45` | park |
+| Batch import | `ENG/activities/register.go:262` | **remove (old ingest)**, with workflow row 8 |
+| Call log | `call_log.go:60` | **tool or remove → remove**, with workflow row 10 |
+| Message match, message dedupe | `message_match.go:66`, `message_dedupe.go:45` | **tool or remove → tool**, with workflow row 14 |
 | Contacts | `contacts_import.go:106` | keep |
-| Context graph | `context_graph.go:92` | park |
-| Entity extraction, conversation (incl. send to Surreal) | `entity_extraction.go:64`, `conversation_extraction.go:61` | park, except the external-run Activities (`begin/stage/finish_external_extraction_*`), which **fold** into S4 |
-| AI candidate staging (`stage_ai_candidate_bundle_activity`) | `worker.go:267` | park (Brain candidates replace it) |
+| Context graph | `context_graph.go:92` | **Brain failover**, with workflow row 7 |
+| Entity extraction, conversation extraction | `entity_extraction.go:64`, `conversation_extraction.go:61` | **Brain failover**, with workflow rows 44, 45 and 47 |
+| Send to Surreal Activities (inside `conversation_extraction.go`) | `conversation_extraction.go:61` | **remove (retired)**, with workflow row 49 |
+| External-run Activities (`begin/stage/finish_external_extraction_*`) | same file | **fold** into S4 |
+| AI candidate staging (`stage_ai_candidate_bundle_activity`) | `worker.go:267` | **remove (old ingest)**: Brain candidates replace it |
 | Atomic tool; n8n `RunFlow` | `worker.go:266, 319` | keep (`RunFlow` sends the 24-hour reminders) |
 | Toolkit groups (inventory, selected text, ledger, placement, AI workproduct, preservation, catalog, validation, sync, bindings, probe) | `worker.go:336-408`; `toolkit_library_sync.go:20`, `toolkit_library_validation.go:21` | keep |
 | Python `superindex`: package resolve, register, materialize, verify, enrich, context products, DuckDB extract and verify | `INTAKE/investigation/*.py` (`package_process.py:205`, `duckdb_context.py:400`, `context_products.py:15`) | **fold** |
 | Python `superindex`: container accept, mark, members, manifest, placement | same folder | keep (upstream) |
-| Python `superindex`: Super Index cycle and image stages, synapse, native ChatGPT delta, unit registration | `INTAKE/temporal_worker.py:41-74`; `investigation/*.py` | park |
+| Python `superindex`: Super Index cycle and image stages | `INTAKE/temporal_worker.py:41-74`; `investigation/*.py` | **remove (retired)**, with workflow row 15 |
+| Python `superindex`: synapse, native ChatGPT delta, unit registration | same | **remove (old ingest)**, with workflow rows 17–19 |
 | Python `evidence-pipeline`: document context, AI content and AI context sets, chunk threads and publish, LangExtract and Semantica extractors | `PY/document_context_activities.py:65-115`, `PY/ai_content_activities.py:131-322`, `PY/chunk_activities.py:115-196`, `PY/entity_event_activities.py:38-123` | **fold** |
-| Python `evidence-pipeline`: chunk backfill (list, estimate, verify, remove) | `PY/chunk_backfill_activities.py` | park |
-| Python `evidence-pipeline`: `plan_intermediate_context_activity` | `PY/intermediate_activities.py:9` | park (the earlier intermediate plan; GAPS Q13 covers the planner behind it) |
-| Python `evidence-pipeline`: approved walk step, AI context graph, timeline generation, HTML tools, portable AI, n8n webhook | `PY/approved_walk_activities.py:23`, `PY/worker.py:104-127` | park, except HTML tools (keep, tools) and timeline generation (park until GAPS Q5) |
+| Python `evidence-pipeline`: chunk backfill (list, estimate, verify, remove) | `PY/chunk_backfill_activities.py` | **tool or remove → remove**, with workflow rows 12 and 13 |
+| Python `evidence-pipeline`: `plan_intermediate_context_activity` | `PY/intermediate_activities.py:9` | **Matt to place**: the earlier intermediate plan; the LangGraph planner behind it is an open question (GAPS Q13, REEVALUATION §6 Q7) |
+| Python `evidence-pipeline`: approved walk step | `PY/approved_walk_activities.py:23` | **remove (retired)**: no walks |
+| Python `evidence-pipeline`: AI context graph | `PY/worker.py:104-127` | **Brain failover**: a graph projection |
+| Python `evidence-pipeline`: portable AI | same | **remove (old ingest)**, with workflow row 46 |
+| Python `evidence-pipeline`: timeline generation, n8n webhook | same | **Matt to place**: timeline generation waits on GAPS Q5 (Timesketch); the webhook may serve n8n's peripheral notification work |
+| Python `evidence-pipeline`: HTML tools | same | keep (tools) |
 
 ## 2. Target: one package workflow
 
@@ -253,7 +282,7 @@ Consolidation and processing stay independent **[owner 2026-11-13 14:32]**. E1 s
 
 ### 2b. Stages
 
-The workflow type is `PackageWorkflow`, a new registered name (see 2e). One parent per package; one child per member for parsing only.
+The workflow is `PackageProcessWorkflow`, evolved in place under its current name (see 2e). One parent per package; one child per member (`MemberExtractWorkflow`) for parsing only.
 
 | Stage | Work | Activity (language, queue) | Retries and idempotency key | Output |
 |---|---|---|---|---|
@@ -265,13 +294,13 @@ The workflow type is `PackageWorkflow`, a new registered name (see 2e). One pare
 | S2e publish | Catalog entry pinned to the generation | `context_enrich_unit_metadata_activity` (Python, `superindex`) | 3 tries; upsert | readable generation |
 | S2f created works | Recover created works and their exact revisions from a verified AI-chat generation | `package_recover_context_products_activity` (Python, `superindex`, `INTAKE/investigation/context_products.py:15`). It POSTs to the Probata API `/v1/intermediate/context-products`. Per `IMPLEMENTATION.md` and GAPS Q13, that path still calls the LangGraph planner (`agent.py`); not re-verified here. Today it sits behind the `retained-context-products-v1` marker (`packageprocess/workflow.go:364`) | Key: generation + products version | 61 exact revisions for `chatgpt`; each later becomes a Brain document in S3c |
 | S2g labels (B4) | Three clocks, holder, named people, parties, `unresolved: <raw id>` | new Go Activity | Key: generation + label-rule version | proposed labels, never final |
-| **P1 metadata approval** | Per file. Shows each proposed value and where it came from; Matt approves, corrects or changes it **[owner 14:21]** | wait in the **parent** (2c) | decision ID from the API | approved labels; no file goes on without them |
+| **P1 file metadata** | Per file. Shows each proposed value and where it came from; Matt approves, corrects or changes it **[owner 14:21]**. The fields are the P1 list in `WORK-PRODUCTS.md` ("What Matt can adjust at each pause"), plus the relevance checkbox | wait in the **parent** (2c) | decision ID from the API | approved labels; no file goes on without them; each file goes on as soon as it is approved |
 | S3a segment | By subject (messaging); conversation boundaries already exist for AI chats | new Python Activity (`evidence-pipeline`) | Key: generation + segmenter version | segment ranges |
-| S3b chunk | Chonkie inside segments; chunks of 16,000 characters or fewer; headers `[#n · date · role · speaker]` | Python Activity (`evidence-pipeline`), extending `document_context_chunk_activity` / `chunk_context_threads_activity` | Key: chunk ID = hash(generation, segment, chunker recipe, turn range) | chunk plan |
-| **P2 chunk preview** | Matt previews and corrects segment and chunk boundaries **[owner 2026-11-14 11:22]** | wait in the parent | a correction reruns S3a/S3b with the correction, then waits again | approved chunk plan |
-| S3c Brain documents | One Brain document per chunk and per created work, tenant `context`, `meta` per `IDENTITY.md` | new Go Activity (HTTP to the Brain) | **10 per minute** throttle (GOTCHAS A-5); rate-limited queue; key: chunk ID in `meta`; look up before create | Brain document IDs |
-| S4 extract, multipass | (1) router and deterministic facts; (2) GLiNER external indexer; (3) LangExtract external indexer **and** the Brain's ai_chat extractor; (4) episode `ep_*` pass. All candidates **held** | Python Activities (`evidence-pipeline`) for 1, 2, 3a and 4; the Brain itself for 3b (the engine starts it and polls the run ledger) | Brain `indexer_run` is unique per (document, pack, version); at most 200 items per batch | held candidates per extractor |
-| **P3 candidate review** | Tick to approve, correct, reject; the Conflicts queue; flags | wait in the parent | decision ID | approved set |
+| S3b chunk | Chonkie `NeuralChunker` inside segments for AI chats **[owner 16:50]**; chunks of 16,000 characters or fewer; headers `[#n · date · role · speaker]`. Needs Chonkie's `neural` extra on the Python worker, installed in E1 | Python Activity (`evidence-pipeline`), extending `document_context_chunk_activity` / `chunk_context_threads_activity` | Key: chunk ID = hash(generation, segment, chunker recipe, turn range) | chunk plan |
+| **P2 chunks** | Per file. Matt checks and corrects the chunk and segment boundaries, plus the speaker and dates on each chunk **[owner 2026-11-14 11:22; 2026-11-15 16:46]**. The fields are the P2 list in `WORK-PRODUCTS.md`, plus the relevance checkbox | wait in the parent | a boundary correction reruns S3a/S3b, then waits again | approved chunk plan |
+| S3c Brain documents | One Brain document per chunk and per created work, tenant `context`, `meta` per `IDENTITY.md`. **Switched off until B3's hold-for-review is live** | new Go Activity (HTTP to the Brain) | **10 per minute** throttle (GOTCHAS A-5); rate-limited queue; key: chunk ID in `meta`; look up before create | Brain document IDs |
+| S4 extract, multipass | (1) router and deterministic facts; (2) GLiNER external indexer; (3) LangExtract external indexer **and** the Brain's ai_chat extractor; (4) episode `ep_*` pass. All candidates **held**. Switched off until B3, like S3c | Python Activities (`evidence-pipeline`) for 1, 2, 3a and 4; the Brain itself for 3b (the engine starts it and polls the run ledger) | Brain `indexer_run` is unique per (document, pack, version); at most 200 items per batch | held candidates per extractor |
+| **P3 held candidates** | Before anything commits **[owner 16:46]**: the entities, claims, events and behaviour labels as held Brain candidates. Tick to approve, correct, reject; the Conflicts queue; flags. The fields are the P3 list in `WORK-PRODUCTS.md`, plus the relevance checkbox | wait in the parent | decision ID | approved set |
 | S5 commit | Commit only the ticked items; corrections saved as Matt's (Brain change 4) | new Go Activity → Brain commit route | Key: decision ID | committed facts |
 | S6 outputs | Derived data to SurrealDB; derived docs to the container store, linked in Surreal; created files to the case vault (AI-workproduct placement as a child) | Go Activities; existing placement workflow | Keys: generation + output kind | outputs + JSONL copies (GAPS E25) |
 | S7 receipt | One PostgreSQL journal row **per stage**, with `container_id` and `package_id` (review G §E4) | Go `package_process_receipt_activity`, extended | 5 tries | journal rows |
@@ -280,13 +309,29 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 
 ### 2c. The three pauses
 
-**Why the waits live in the parent.** Today each member child holds one of two concurrency slots (`packageprocess/workflow.go:143-170`, `memberConcurrency = 2` in `types.go`). A wait inside a child would block other files for as long as Matt takes. So children only parse, and each pause is a per-file state in the parent. When a file is approved, its next stage starts at once; other files carry on.
+**Why the waits live in the parent.**
+- Today each member child holds one of two concurrency slots (`packageprocess/workflow.go:143-170`, `memberConcurrency = 2` in `types.go`). A wait inside a child would block other files for as long as Matt takes.
+- So children only parse, and each pause is a per-file state in the parent.
+- **Per-file release [Claude, delegated by Matt 16:46–16:50].** When a file is approved, its next stage starts at once; other files carry on.
 
-| Pause | Update name (what the UI sends) | Payload | Validator refuses (→ HTTP 409 at the API) | Resumes with |
+**How Matt's decision reaches the run [owner 17:04].** "We will wire shit later as long as I can … do it programmatically."
+- **MVP: no front end and no donor UI.** Each pause decision is an authenticated Platform API call.
+  - Only Matt's identity may send it. Anyone else gets HTTP 403.
+  - The API stores the decision, then sends it to the waiting run as a Temporal Update.
+- **Later:** the Workbench `/proposals` page (`modules/Probata/probata/modules/workbench/web/src/router.tsx:128-129`) and the review cards call the same API.
+  - Its approve step already refuses anyone but Matt with a 403 (`CS/membership_api.py:222` at `HEAD`).
+  - It handles only Container Studio proposals today, so pause decisions would be a new proposal kind.
+  - Not checked that the committed page works today. Container Studio's working tree is broken (review A2), and `membership_api.py` and `proposals.py` carry uncommitted changes.
+- **Delegated agents** may send test decisions only on the throwaway parity generation (section 5, step 2). That generation is purged afterwards.
+- **The agent never decides.** The langchaingo agent can list what is waiting (`pending_reviews`). It never sends a decision.
+
+**Payloads [Claude].** Each payload carries only the fields in that pause's list in `WORK-PRODUCTS.md` ("What Matt can adjust at each pause"), plus the relevance checkbox.
+
+| Pause | Update name (what the API sends) | Payload | Validator refuses (→ HTTP 409 at the API) | Resumes with |
 |---|---|---|---|---|
-| P1 metadata | `metadata_decision` | `{decision_id, file_key, revision, approved_fields[], corrections[{field, value, note}], decided_by}` | stale `revision`; unknown `file_key`; a field not in the proposal (narrow, never widen **[owner 2026-11-13 02:17]**) | that file's S3 |
-| P2 chunk preview | `chunk_decision` | `{decision_id, file_key, plan_revision, approve | corrections[{boundary edits}]}` | stale `plan_revision` | approve → S3c; corrections → rerun S3a/S3b, wait again |
-| P3 candidates | `candidate_decision` | `{decision_id, batch_key, revision, ticked[], corrections[], rejected[], flags{}}` | stale revision; an item not in the batch | S5 for the ticked items; unticked items stay held |
+| P1 file metadata | `metadata_decision` | `{decision_id, file_key, revision, approved_fields[], corrections[{field, value, note}], relevance, decided_by}`. `field` is one of the P1 list: file creation date, `device_timezone` and `tz_source`, `discovered_at`, source type, `source_party`, `device_holder`, `device_id`, `platform`, `export_tool`, `acquired_at`, `acquisition_method`, person per raw identifier, and the document fields | stale `revision`; unknown `file_key`; a field not in the proposal (narrow, never widen **[owner 2026-11-13 02:17]**); a format, parser or route field | that file's S3 |
+| P2 chunks | `chunk_decision` | `{decision_id, file_key, plan_revision, approve | corrections[{kind: segment_boundary | chunk_boundary | speaker | occurred_at | route_label | created_work, target, value, scope: item | identifier | file, note}], relevance[], decided_by}` | stale `plan_revision`; a target not in the plan; a `scope` the field does not allow | approve → S3c; boundary corrections → rerun S3a/S3b, wait again; speaker or date corrections with scope `identifier` or `file` also update that file's P1 labels |
+| P3 held candidates | `candidate_decision` | `{decision_id, batch_key, revision, ticked[], rejected[], corrections[{candidate, field: kind | said_by | span | stance | hedge | knowledge_basis | certainty | occurred_at | told_at | refers_to_time | entity | event_link | ep_parties, value}], flags{known_original, evidence_candidate, hindsight, note}, relevance{}, conflicts[], decided_by}` | stale revision; an item not in the batch; `evidence_candidate` on an AI-chat item; a `span` that is not an exact span of the source | S5 for the ticked items; unticked items stay held |
 
 - **The decision is saved first, then sent.** The API stores Matt's actor-bound decision, then sends its reference. That is the engine's existing pattern (`RepairDecision{DecisionRef}`, `ENG/proffer/preview.go:100-101`), so the decision record outlives the run.
 - **Update or signal.**
@@ -297,12 +342,12 @@ The relevance flag, analysis and evidence come after the run, through the cards 
   - A loop of `workflow.AwaitWithTimeout(24h)`. Each expiry runs a reminder Activity (the existing n8n `RunFlow` Activity, `worker.go:319`) and keeps waiting.
   - The engine's own history: a 24-hour fail-closed timer was replaced by a durable wait (`proffer/workflow.go:1147-1153`).
   - The run ends only through Matt's decision or a `cancel_request` signal (`proffer/preview.go:36`).
-- **Queries.** `progress`, which exists today. `pending_reviews` (new) lists each file's pause, what is waiting and since when. The cards and the agent read these.
-- **What each pause can show at E1's exit.**
-  - P1 waits on real proposed labels only after B4. Until then it shows the values the parser already has: the B2 object time, archive member times, conversation times and the ADR-0101 fields that exist.
-  - P2 shows real Chonkie plans; Chonkie already runs.
-  - P3 needs held Brain candidates, which need B3 (hold-for-review) and B9.
-  - Stubs are not allowed. **Question for Matt** (section 6b, Q1).
+- **Queries.** `progress`, which exists today. `pending_reviews` (new) lists each file's pause, what is waiting and since when. The API, the agent and (later) the cards read these.
+- **What each pause shows at E1's exit [owner 16:46–16:50; Claude, delegated].**
+  - **P1 is proven on `chatgpt`.** It waits on real proposed labels only after B4. Until then it shows the values the parser already has: the B2 object time, archive member times, conversation times and the ADR-0101 fields that exist.
+  - **P2 is proven on `chatgpt`,** with real neural Chonkie plans and the speaker and dates on each chunk.
+  - **The stages after P2 are built but switched off.** No Brain document is created and no extraction starts until B3's hold-for-review is live.
+  - Nothing ever commits automatically. P3 is not optional, so it is proven once B3 and B9 are live.
 
 ### 2d. Store binding: one config point
 
@@ -314,30 +359,31 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 
 ### 2e. Versioning and in-flight histories
 
-- **[Claude] A new registered type, `PackageWorkflow`, for new starts.**
-  - `PackageProcessWorkflow` and `MemberExtractWorkflow` stay registered unchanged (parked). That keeps replay of closed and running histories safe.
-  - The `progress` query and `server/catalog/purge.py:337` read closed `PackageProcessWorkflow` runs.
-  - The Intake starter (`INTAKE/investigation/package_process.py:35`) switches to the new name behind one setting.
-- **Inside the new type:**
-  - every later change is a `workflow.GetVersion` marker, as the engine already does (`proffer/workflow.go:94-180`);
+- **[Claude, delegated by Matt 16:50] Evolve `PackageProcessWorkflow` in place, under its current name.**
+  - There is no second workflow type beside it. That fits "reusing and rebuilding the current go worker" and no parallel stacks.
+  - `MemberExtractWorkflow` evolves the same way, as the per-member parse child.
+  - The Intake starter (`INTAKE/investigation/package_process.py:35`) keeps calling the same name.
+  - The `progress` query and `server/catalog/purge.py:337` keep reading closed runs of the same type.
+- **How in-place change stays replay-safe:**
+  - every change to the workflow code is a `workflow.GetVersion` marker, as the engine already does (`proffer/workflow.go:94-180`). An open run replays on the old path; new runs take the new one;
   - the registry version and the store binding are **inputs** pinned at start, so a replay never reads changed data.
-- **Gate before any old type is touched:**
+- **Gate before the evolved code is deployed.** This gate proves the markers are right:
   - list open executions by type (`temporal workflow list --query 'WorkflowType="PackageProcessWorkflow" AND ExecutionStatus="Running"'`);
-  - run `worker.NewWorkflowReplayer` on the devbox against the two recorded runs `package-process-a3f6fb14…` and `package-process-6150a1df…` (`LIVE-READBACK-20261114.md:28-30`);
+  - run `worker.NewWorkflowReplayer` on the devbox against the two recorded runs `package-process-a3f6fb14…` and `package-process-6150a1df…` (`LIVE-READBACK-20261114.md:28-30`). Both must replay without a non-determinism error;
   - retention: a comment in `compose.temporal.yaml:36` shows the command that sets 720 hours. The live namespace setting is not checked.
-- **Worker Versioning (worker deployments) was not looked up in current docs.** This design relies only on `GetVersion` markers and a new type name, which the engine already uses.
+- **Worker Versioning (worker deployments) was not looked up in current docs.** This design relies only on `GetVersion` markers, which the engine already uses.
 - **Long packages.** A 1-million-message package would overflow a single history. Stages work in batch Activities (one Activity per batch of chunks, not per chunk). The parent continues-as-new between stages, carrying only references.
 
 ### 2f. Where langchaingo sits, and what it must not do
 
-- **Sits:** in front. It turns "process this package", "what is waiting on me", "what does the Brain say about X" into tool calls (section 0a).
+- **Sits:** in front, inside the rebuilt `proffer-worker` **[owner 16:50]**. It turns "process this package", "what is waiting on me", "what does the Brain say about X" into tool calls (section 0a).
 - **Must not:**
   - loop over files or chunks;
   - call extractors;
   - write to the Brain;
   - retry Activities;
   - hold state between turns that the workflow does not hold;
-  - send P1–P3 decisions.
+  - send P1–P3 decisions. Only Matt's authenticated Platform API call does that (2c).
 
   Everything long-running is a Temporal workflow it starts and then watches.
 
@@ -388,7 +434,7 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 | SMS XML (package kind only) | `smsbackuprestore_xml`, `callsbackuprestore_xml` | entries; packages carry the `format_id` |
 | Facebook (no format on the package) | `facebook_messenger_json` / `_html` | entries; the HTML entry's `time_rule` replaces the hard-coded `America/Detroit` |
 
-**Determinism.** The workflow code never reads the registry. Today `MemberExtractWorkflow` maps formats inside workflow code (`SourceKindFor`/`ApplySourceKind`, `packageprocess/workflow.go:264-265`; a template string check at `:364`). In the new type, the detect Activity returns the resolved entry and the registry version, and the workflow only branches on what was returned.
+**Determinism.** The workflow code never reads the registry. Today `MemberExtractWorkflow` maps formats inside workflow code (`SourceKindFor`/`ApplySourceKind`, `packageprocess/workflow.go:264-265`; a template string check at `:364`). In the evolved workflow (behind a `GetVersion` marker), the detect Activity returns the resolved entry and the registry version, and the workflow only branches on what was returned.
 
 **Unrouted SBV formats.** `imessage_html`, `imessage_txt`, `google_voice_html` and `google_chat_json` get `route: sbv` (today `routes.go:106-109` sends them to `needs_parser`). Each needs a streaming SBV Activity like the SMS one.
 
@@ -403,7 +449,7 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 | Publish rows | Python | yes: batches (`publish_spool`, `duckdb_context.py:371`) | `BATCH_RECORDS` / `BATCH_BYTES` | measure |
 | Labels | Go | yes: per record | constant | — |
 | Segment | Python + model | per window of about 100 messages | one window | cap window bytes |
-| Chunk (Chonkie) | Python, Rust core | **no**: `chunk()` takes the whole text | one conversation or segment at a time; cap input size per call; heartbeat | measure RSS on the longest conversation; refuse above the cap with a visible error. Go alternative for non-neural splitting: a Go recursive splitter or the Rust `chunk` crate through cgo |
+| Chunk (Chonkie `NeuralChunker`) | Python, local model | **no**: `chunk()` takes the whole text | model resident, plus one conversation or segment at a time; cap input size per call; heartbeat; one per worker, like GLiNER | measure RSS on the longest conversation with the model loaded; refuse above the cap with a visible error; set the worker's concurrency to match |
 | Brain documents | Go | per chunk | one chunk (≤ 16K characters) | — |
 | GLiNER | Python, local model | per chunk batch | model resident (hundreds of MB) plus one batch; one per worker | measure RSS, set the worker's concurrency to 1 |
 | LangExtract | Python, remote model | per chunk; `extraction_passes` re-reads | one chunk plus responses | measure; cap passes |
@@ -426,31 +472,68 @@ The relevance flag, analysis and evidence come after the run, through the cards 
   - There is a TypeScript port (`@chonkiejs/core`, no local Neural chunker; Neural only through their cloud API) and a third-party .NET port (Chonkie.Net).
   - `chonkie-core` is Rust: crate `chunk`, formerly `memchunk`, covering byte splitting, merging and similarity windows.
   - **No Go port was found.** The nearest Go library (`go-chunker`) is a LangChain-style recursive splitter with no Chonkie parity.
+- **Decided [owner 16:50]**, dictation read as: "It was never sentence and recursive. It was neural from the beginning. That was my decision."
+  - This workflow's AI-chat chunking is neural. Root `AGENTS.md` (neural chunking chosen per task, 2026-10-21) is unchanged.
+  - Installing Chonkie's `neural` extra on the Python worker is E1 scope. B6 tunes the chunker's settings.
 - **What follows [Claude]:**
-  - Chonkie stays a Python Activity on `evidence-pipeline`, with an input-size cap and a heartbeat.
-  - If Matt wants Go for the non-neural splits, the Rust core through cgo or a Go recursive splitter can replace Sentence and Recursive later. Neural chunking needs a model, so it stays Python either way.
-  - **Flag:** B7 says "neural chunks"; the code and pin do not do neural chunking; Matt's 2026-10-21 ruling makes neural chunking task-specific. B6 decides.
+  - Chonkie stays a Python Activity on `evidence-pipeline`, with an input-size cap and a heartbeat. Neural chunking needs a model, so it stays Python.
+  - The extra goes in with the tracked `uv.lock` (R9), so the worker build is reproducible.
 
 ## 4. Migration
 
 | Old path | How it folds in | Replay safety |
 |---|---|---|
-| `PackageProcessWorkflow` / `MemberExtractWorkflow` | The new `PackageWorkflow` reuses their Activities (detect, register, extract, verify, publish) under the same Activity names. Old types stay registered | Old histories replay against unchanged code; the gate in 2e runs first |
-| `ProfferWorkflow` context-first AI, document and human branches | Their Activities (`ai_context_*`, `document_context_*`, `chunk_context_threads`, `publish_context_chunks`) become stage choices by source kind in the new workflow. The legacy 26-stage branch is not used for new starts | `ProfferWorkflow` stays registered; its GetVersion markers are untouched |
-| `AIContentResumeWorkflow`, `document_context_resume_workflow_v1` | Become "resume from stage N": the new workflow skips stages whose receipt exists for the same key | Old types stay registered |
-| `external_extraction_workflow` | Its LangExtract and Semantica Activities become S4 external-indexer Activities writing to the Brain | Old type stays registered |
-| `send_to_surreal_workflow`, walks, the approved-graph workflows, Superindex workflows, `ClassificationBatchPipeline` and the rest marked park | Not used by the new workflow; left registered | Removing any of them is Matt's yes, one by one (GAPS Q11) |
+| `PackageProcessWorkflow` / `MemberExtractWorkflow` | Evolved in place under the same names. They keep their Activities (detect, register, extract, verify, publish) under the same Activity names and gain the new stages | `GetVersion` markers; the replay gate in 2e runs first |
+| `ProfferWorkflow` context-first AI, document and human branches | Their Activities (`ai_context_*`, `document_context_*`, `chunk_context_threads`, `publish_context_chunks`) become stage choices by source kind in the evolved workflow | `ProfferWorkflow` stays registered until the fold is proven; then see "Matt to place" below |
+| `ProfferWorkflow` legacy 26-stage branch | Not used for new starts. It is an older version of the same ingest job, so it is **remove (old ingest)**, together with its Activity block (1d) | Removed only after the open-run check below. The branch and its Activities go in one change, or `go build` fails |
+| `AIContentResumeWorkflow`, `document_context_resume_workflow_v1` | Become "resume from stage N": the evolved workflow skips stages whose receipt exists for the same key | Stay registered until the fold is proven; then see "Matt to place" |
+| `external_extraction_workflow` | Its LangExtract and Semantica Activities become S4 external-indexer Activities writing to the Brain | Stays registered until the fold is proven; then see "Matt to place" |
 
-**Parked list for Matt's yes.** The 27 workflows marked park in 1a and 1b, and the four parked binaries in 1b.
+### 4a. The old workflows, by Matt's ruling of 16:59
+
+The groups are Matt's (`REEVALUATION-20261115.md` §5d). The call for each row is mine **[Claude]**; the reason is in sections 1a, 1b and 1d.
+
+| Group | Workflows (61 total) | Binaries (14 total) | Rows |
+|---|---|---|---|
+| keep | 28 | 9 | as in section 1 |
+| fold | 6 | 1 | 4, 5, 6, 24, 25, 48; `duckdb-elt-templates` |
+| remove (old ingest) | 9 | 0 | 3, 8, 16, 17, 18, 19, 43, 46, 55 |
+| remove (retired) | 3 | 1 | 15, 49, 52; `superindex-schedule` |
+| Brain failover | 7 | 2 | 7, 44, 45, 47, 50, 51, 53; `entity-dryrun`, `context-graph` |
+| tool or remove | 4 (1 tool, 3 remove) | 0 | tool: 14. Remove: 10, 12, 13 |
+| Matt to place | 4 | 1 | 2, 22, 59, 61; `casebible-lake-publish` |
+
+**Brain failovers.**
+- They stay registered, labelled as Brain failovers in their docstrings and in the registry, and are not called by the E1 workflow.
+- The Go entity extractor (rows 44, 45, 47, `entity-dryrun`) moves off the retired Kimi K3 (`extraction/flow/conversation.go:96`) onto a LiteLLM route before it can serve as a failover.
+- **Tension to confirm:** Matt's 16:59 list puts "the Kimi K3 extractor" under retired, and "old entity extraction" under failover. Rows 44/45 are both. I followed the failover reading: the model is retired, the workflow is kept.
+
+**How removals happen [owner 16:59, 17:00; Claude for the order].**
+- Removals happen in the E1 build, on the devbox.
+- **Before a workflow type is removed,** check that no run of it is open in Temporal (`temporal workflow list --query 'WorkflowType="<name>" AND ExecutionStatus="Running"'`). An open run is finished or cancelled first.
+- **Before any code is removed,** copy it into `docs/archive/ARCHIVED-CODE-SNIPPETS.md`, using that file's entry format, and only then delete it **[owner 17:00]**. One entry per removed workflow, Activity group, binary or file.
+- **After the removals,** `go build ./...` and `go test ./...` in `modules/engine`, and the Python worker tests, must pass on the devbox.
+- Git history keeps the code as well.
+- A removal deregisters the type from the worker and deletes its code, and the Activities that only it uses (section 1d).
+
+**Matt to place.** Rows that fit none of the four groups:
+- `PreviewAdmissionRepairWorkflow` (row 2) and the repair Activities in the 26-stage block: "repair is just repair", but these repair admissions of the older ingest.
+- `ContainerAcceptWorkflow` v1 (row 22): an older version of a container job, not of ingest. V2 is used for new calls.
+- `CaseBibleLakePublication` (row 59) and its binary `casebible-lake-publish`: catalog-side publication, not ingest, and not clearly retired.
+- `ClassificationBatchPipeline` (row 61): a Python-side orchestrator with review gates.
+- The handler-selection Activities (recommend, validate, recover): the registry replaces the choice, but they may serve the repair path.
+- `plan_intermediate_context_activity`: waits on the LangGraph planner question (REEVALUATION §6 Q7).
+- Timeline generation (waits on GAPS Q5) and the n8n webhook Activities.
+- **To confirm:** once the fold of `ProfferWorkflow`'s context-first branches, the two resume workflows and `external_extraction_workflow` is proven, they are older versions of the same ingest job. **[Claude]** By the same ruling they would be removed, but Matt has not ruled on folded rows.
 
 ## 5. Exit test on the devbox
 
 Run on the existing VPS devbox, from a copy of the exact source, against the live services. Nothing runs on the workstation.
 
-1. **Replay gate.**
+1. **Replay gate.** This proves the `GetVersion` markers of the in-place change.
    - List open `PackageProcessWorkflow` runs.
    - Replay the two recorded histories against the new worker build.
-   - Both must pass before the new type is deployed.
+   - Both must pass before the evolved workflow is deployed.
 2. **Parity without touching the baseline.**
    - `GenerationID` is deterministic (`types.go:290`). For ChatGPT, `extract_native` finds the existing generation and reuses it without reparsing (`native_elt.py:157-174`). A plain re-run would prove nothing, and a purge of "the run's rows" would delete the kept 225.
    - So the parity run uses a **separate parity generation**: the parser identity gets an `e1-parity` suffix, which forces a real reparse. It skips the catalog publish step, so the reader never points at it.
@@ -461,21 +544,28 @@ Run on the existing VPS devbox, from a copy of the exact source, against the liv
    - **Pre-label field set.** The digest covers each context-record envelope (`context_record`, `duckdb_context.py:314-354`): native ID, ordinal, locator (with `template_sha256` and native metadata), kind, content, role, raw and parsed time, and the native row. The envelope carries **no generation ID**, so two generations from the same bytes and template should digest the same.
    - **Not checked:** that the receipt's `retained generation digest d339685b…` (`LIVE-READBACK-20261114.md:35`) is that same `records_sha256`. If it is not, both generations are re-digested with the same rule.
    - The B4 labels are added only after parity passes (PHASES B4 exit 1).
-3. **Each pause waits and resumes.** For one file of `ctr_b13dad3e16caf1f2af7e7d6d6632b8f1`:
+3. **P1 and P2 wait and resume.** On the parity generation, for one file of `ctr_b13dad3e16caf1f2af7e7d6d6632b8f1`:
    - start the run and confirm `pending_reviews` shows P1;
    - wait past one reminder with a short reminder interval set for the test only, and confirm the run is still waiting;
-   - send a stale-revision decision and confirm it is refused;
-   - send the real decision and confirm the next stage starts;
-   - repeat for P2;
-   - P3 depends on Q1.
+   - send a decision from an identity other than Matt's and confirm the API refuses it (403);
+   - send a stale-revision decision and confirm it is refused (409);
+   - send the real decision through the authenticated Platform API and confirm that file's next stage starts while other files keep waiting;
+   - repeat for P2, with a speaker and a date correction on one chunk;
+   - confirm the run stops before S3c: no Brain document is created while the Brain stages are switched off.
+   - Delegated agents send these test decisions only on this throwaway generation **[owner 17:04]**.
+   - P3 is proven after B3 and B9.
 4. **Routing and registry.**
    - `imessage_*`, `google_voice_html` and `google_chat_json` route to SBV, proved on real files if any are adopted, otherwise recorded as not run.
    - Container Studio and the engine resolve the same `format_id` for the `chatgpt` package.
-5. **Agent.** The langchaingo endpoint starts the run and reads `progress` and `pending_reviews`. ContextForge lists it.
-6. **Purge.**
-   - Delete only the parity generation's rows, any Brain documents and candidates the run created, and the test decisions.
+5. **Agent.** The langchaingo agent inside `proffer-worker` starts the run and reads `progress` and `pending_reviews`. ContextForge lists it.
+6. **Neural chunking.** The Python worker image has Chonkie's `neural` extra, from the tracked `uv.lock`, and P2 shows neural chunk plans.
+7. **Purge.**
+   - Delete only the parity generation's rows and the test decisions.
    - Read back that the kept 225 rows and the four publications still match the receipt.
-7. **Nothing removed.** Every parked workflow is still registered.
+8. **Removals done, failovers kept.**
+   - Every remove row in 4a is gone from the worker's registration and from the code, and each has an entry in `docs/archive/ARCHIVED-CODE-SNIPPETS.md`.
+   - Every Brain failover is still registered and labelled.
+   - `go build ./...` and `go test ./...` pass on the devbox.
 
 ## 6. Risks, questions, and what I decided
 
@@ -487,17 +577,19 @@ Run on the existing VPS devbox, from a copy of the exact source, against the liv
 | R2 | **Two Python queues.** A stage sent to the wrong queue waits forever (schedule-to-start) | `packageprocess/types.go:41`, `INTAKE/temporal_worker.py:76`, `PY/worker.py:70`, `approvedwalkflow/action.go:29` | Name the queue per stage in code; B0 found "platform worker supervisor no longer runs the Go worker and the Python worker" (`TestToolkitValidationDeploymentContract`), so confirm which container runs which queue before E1 |
 | R3 | **A registry read inside workflow code breaks replay** | `packageprocess/workflow.go:261-263, 367` | Lookups only in Activities; registry version pinned in the input |
 | R4 | **A pause inside a member child blocks other files** | `packageprocess/workflow.go:131-160` | Pauses in the parent, per file (2c) |
-| R5 | **P3 cannot be shown on real data without B3.** The Brain has ingest off, no `indexer:write` key and paused workers; it allows 10 calls per minute; its tests need Node 24.9+ while the devbox has 22.23.5; it still points at the 8473 alias | GOTCHAS A-1–A-5; TASKS "B0 baseline" | Run B3 beside E1 (PHASES allows); Q1 |
-| R6 | **Retired model in a kept path.** The default extractor ID is `go-kimi-k3` | `extraction/flow/conversation.go:96` | That path is parked; new extraction uses LiteLLM routes |
+| R5 | **P3 cannot be shown on real data without B3.** The Brain has ingest off, no `indexer:write` key and paused workers; it allows 10 calls per minute; its tests need Node 24.9+ while the devbox has 22.23.5; it still points at the 8473 alias | GOTCHAS A-1–A-5; TASKS "B0 baseline" | The Brain stages stay switched off until B3 is live (6b Q1); B3 runs beside E1 and is a hard prerequisite for B7 and B9 |
+| R6 | **Retired model in a kept path.** The default extractor ID is `go-kimi-k3` | `extraction/flow/conversation.go:96` | The path is a Brain failover (4a). It moves onto a LiteLLM route before it can serve |
 | R7 | **Uncommitted work under the design** | `PY/worker.py` (2-line diff), `PY/intermediate_chunk_activities.py` (untracked), `deploy/duckdb-elt/server.py` (modified), `INTAKE/investigation/message_review.py` (untracked) | Don't build on them until Matt rules (GAPS Q10) |
 | R8 | **Staging on server disk**, against "no staging": the server's temp-file mode is still on `main`, and the Python Activity spools rows to temp files | commit `c5824c81d`; review G §E3; `INTAKE/investigation/duckdb_context.py:445-460` | Find which mode runs; remove byte mode and the spool only with Matt's yes, after parity |
-| R9 | **Python steps are not reproducible.** No tracked `uv.lock`; pytest baseline 92 failed and 108 errors | TASKS "B0 baseline" | Track the lock before any memory check |
+| R9 | **Python steps are not reproducible.** No tracked `uv.lock`; pytest baseline 92 failed and 108 errors. Adding Chonkie's `neural` extra (E1 scope) without a tracked lock would make the chunker unpinned | TASKS "B0 baseline"; `pyproject.toml:62` | Track the lock first, then add the extra, then run any memory check |
 | R10 | **History growth on big packages** | — | Batch Activities and continue-as-new (2e) |
 | R11 | **Update support** on server 1.29.7 not confirmed | `deploy/temporal/compose.temporal.yaml:48` | Signal-plus-reference fallback (2c) |
 | R12 | **Agent drift**: the agent becomes an orchestrator or approves for Matt | — | Tool list is fixed (0a); no decision tool |
-| R13 | **An orphan workflow** that no worker serves | `proffer/context_extraction_retry.go:32` | Parked; Matt decides |
+| R13 | **An orphan workflow** that no worker serves | `proffer/context_extraction_retry.go:32` | Remove (old ingest), with the archive copy first (4a) |
+| R14 | **A removal breaks the build or an open run.** Removed Activities may still be called by a kept branch; a removed type may have an open run | sections 1d and 4a | Open-run check per type; the 26-stage branch and its Activities go in one change; `go build` and `go test` green after |
+| R15 | **No decision path exists yet.** The MVP needs an authenticated Platform API call per pause; the `/proposals` page handles only Container Studio proposals | `modules/Probata/probata/modules/workbench/web/src/router.tsx:128-129`; `CS/membership_api.py:222` | Build the API route in E1, with the 403 for anyone but Matt; the page comes later |
 
-### 6b. Open questions for Matt (default in brackets)
+### 6b. Matt's answers to the open questions
 
 Matt answered on 2026-11-15, 16:46–16:53. His words are quoted. Decisions he handed back to me are marked **[Claude, delegated]**.
 
@@ -517,37 +609,42 @@ Matt answered on 2026-11-15, 16:46–16:53. His words are quoted. Decisions he h
 3. **SMS XML.** **[owner 16:47]** "As of now, yes": SBV for SMS and calls; DuckDB for every other text format.
 4. **New workflow or evolve the old one.** **[owner 16:50]** "Whatever would be best, I don't program."
    - **[Claude, delegated]** Evolve `PackageProcessWorkflow` in place, under its current name. `workflow.GetVersion` markers let any open run replay on the old path.
-   - No second workflow type beside it, which fits "reusing and rebuilding the current go worker" and no parallel stacks. Section 2's `PackageWorkflow` name is replaced by this.
+   - No second workflow type beside it, which fits "reusing and rebuilding the current go worker" and no parallel stacks (2e).
 5. **Where the registry lives.** **[owner 16:50]** "You have to fucking figure out where it should live."
    - **[Claude, delegated]** A tracked data file under `modules/Probata/probata/registry/`, with a versioned published copy in the platform store for running code. The canon doc points to it; there is no second copy.
-6. **Agent host.** **[owner 16:50]** "Definitely no new container. Like we're just reusing and rebuilding the fucking current go worker. As an agent." The langchaingo agent runs inside the rebuilt `proffer-worker`. This replaces the `proffer-starter` default.
-7. **Review decisions.** **[owner 16:50]** "There's an approval page that it can use."
-   - **[Claude]** I read this as the Workbench `/proposals` page. It follows "agents propose, Matt approves" (owner 2026-11-11 23:31), and the server refuses anyone but Matt (403).
-   - The agent posts each pause's items there as proposals. Matt's approval sends the decision to the waiting run, and the agent never approves.
-   - **Not checked:** that the committed page works today; Container Studio's working tree is broken (review A2).
+6. **Agent host.** **[owner 16:50]** "Definitely no new container. Like we're just reusing and rebuilding the fucking current go worker. As an agent." The langchaingo agent runs inside the rebuilt `proffer-worker`.
+7. **Review decisions.** **[owner 16:50]** "There's an approval page that it can use." **[owner 17:04, correcting]** "We will wire shit later as long as I can … do it programmatically."
+   - **MVP:** no front end and no donor UI. Each pause decision is an authenticated Platform API call that only Matt's identity may send (403 for anyone else). The API stores the decision, then sends it to the waiting run as an Update (2c).
+   - Delegated agents may send test decisions only on the throwaway parity generation, which is purged afterwards.
+   - **Later:** the Workbench `/proposals` page and the review cards call the same API. That follows "agents propose, Matt approves" (owner 2026-11-11 23:31). Not checked that the committed page works today; Container Studio's working tree is broken (review A2).
 8. **Chunking.** **[owner 16:50]** Dictation read as: "It was never sentence and recursive. It was neural from the beginning. That was my decision."
    - Neural chunking for this workflow's AI-chat chunking. It does not change root `AGENTS.md`, which says neural chunking is chosen per task (2026-10-21).
    - Installing Chonkie's `neural` extra on the Python worker is now E1 scope. B6 tunes its settings.
-9. **Parked workflows.** **[owner 16:53]** "Why are we discussing those works? What's wrong with them? Why are they up for removal?"
-   - None is up for removal, and nothing is switched off. "Parked" only means the new workflow does not call it.
-   - This is not a decision for Matt, and the question is withdrawn.
+9. **The old workflows.** **[owner 16:53]** "Why are we discussing those works? What's wrong with them? Why are they up for removal?" Then **[owner 16:59]** he ruled on them by group (`REEVALUATION-20261115.md` §5d):
+   - older versions of the same ingest job: "These don't stay. These get removed.";
+   - tied to retired things: "These as well.";
+   - work the Brain now does: "Archive or at least label these. As like backups or fault fillovers… In case brain fails us.";
+   - one-off maintenance jobs: "It either becomes a maintenance task and gets registered as a tool. Or it goes the fuck away."
+   - **[owner 17:00]** Removed code is copied into `docs/archive/ARCHIVED-CODE-SNIPPETS.md` first, and only then deleted.
+   - Each row's group is in sections 1a, 1b and 1d; the counts, the removal rules and the "Matt to place" list are in 4a.
 
 ### 6c. Plan files against "E1 first"
 
 - Checked again on 2026-11-15 at 16:40. GOTCHAS A-6, INTEGRATION-DELTA, PROMPTS.backend (E1 block), PIPELINE, the PHASES B5 and B7 exits, RECONCILIATION, GAPS Q22 and the TASKS E1 row all put E1 first, with B4–B13 inside it. They were corrected in `a2a2d8ae2`.
-- **Still open (question 10 below):** `PHASES.backend.md` B5 says the metadata pause "waits until every file is approved." This design releases each file as soon as it is approved (2c), which follows "no file goes to extraction without that approval" **[owner 14:21]** without holding back files that are already approved.
+- Per-file release is decided (6b Q1). `PIPELINE.md` and the `PHASES.backend.md` B5, B7 and E1 exits now say the same.
 
 ### 6d. What I decided (not Matt)
 
-- The new type name `PackageWorkflow`, and keeping the old types registered.
+- Evolving `PackageProcessWorkflow` in place, under `GetVersion` markers (delegated, 6b Q4).
+- The pause order and per-file release (delegated, 6b Q1).
 - Pauses held in the parent, per file, with no terminal timeout and a 24-hour reminder.
-- Updates with validators for decisions; the save-then-send-a-reference rule; the payload fields.
+- Updates with validators for decisions; the save-then-send-a-reference rule; the payload fields, built from the adjustable-field lists in `WORK-PRODUCTS.md`.
 - Keeping the Python DuckDB Activity through E1 parity, then moving the call into a Go Activity in locator mode with no row spool.
 - Adding created-work recovery (S2f) as its own stage.
 - The `PLATFORM_STORE` single setting.
 - The registry's shape, location, reader list and alias rule.
-- The agent tool list, its host, and "no decision tool".
-- The per-step memory checks, the Chonkie input cap and the Go alternative.
-- The keep, fold and park call for every row in section 1.
+- The agent tool list and "no decision tool". The host is Matt's (6b Q6).
+- The per-step memory checks and the Chonkie input cap.
+- The keep and fold calls, and which of Matt's four groups each other row falls in (4a), including the "Matt to place" list and the Kimi K3 reading.
+- The order of the removal steps (open-run check, archive copy, delete, build and test).
 - The exit test's parity generation, the pre-label digest definition and the purge scope.
-- Default answers to every question in 6b.
