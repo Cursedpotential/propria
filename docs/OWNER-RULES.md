@@ -61,6 +61,15 @@ This boundary governs the broad “SurrealDB holds chunks and derived works” a
 
 ## Recorded owner rules and dated status
 
+- **Modular, swappable, one shared schema set, memory-safe and streaming (owner, 2026-11-15 15:44; 2026-11-14 00:11).**
+  - "Everything should be modular. Things should be swappable. Formats should be swappable or editable. Schema should be easily swappable or added. Detectors and templates and extractors and parsers should all share the same schemas and templates and things. Everything needs to be memory safe. Everything needs to stream as much as possible. Needs to be Go or Rust, Java or something. If it is Python, it needs to make sure that it's… double check to be memory safe."
+  - Earlier, 2026-11-14 00:11: "My preference would be memory safe with JavaScript or Rust or Go. But if it's Python and it's going to be a smaller file and there's no risk of memory issues, still stream it."
+  - Meaning:
+    - One registry of formats and schemas, which detectors, templates, parsers and extractors all read.
+    - A new format or schema is added or edited as data, not hard-coded.
+    - Every step streams.
+    - Go, Rust or another memory-safe language comes first. Python is allowed only where it streams and its memory use is checked.
+
 - **Time and hindsight: tri-temporal labels and a query filter, nothing else (owner, 2026-11-15 14:26–14:27).**
   - There are no "walks", no "as-lived walk" process and no walk steps. Matt removed the idea because it keeps confusing agents.
   - "We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter, that's fucking it."
