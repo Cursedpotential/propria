@@ -65,6 +65,11 @@ What follows for the build **[Claude]**:
 - **[owner 2026-11-15 14:34]** "Claims and stories and events can still be relevant or irrelevant to be pushed through the system. To the next phase, but there's always that that barrier. That distinction."
   - Claims, stories and events get the same relevance checkbox and can move on to analysis.
   - Moving forward never makes them evidence. That barrier stays: evidence is only a promoted primary source, in its own namespace.
+- **[owner 2026-11-15 14:35, partly cut off in transcription]** "All of the things created in. Transitional things. That are needed for the legal analysis… that is heavily related to what we're discussing right now."
+  - **[Claude, my reading]** The intermediate products the legal analysis needs sit on the analysis side of the same barrier. They are built over claims, events and promoted evidence, and they never become evidence themselves.
+  - Those products are the six intermediate artifacts (conversation analysis packet, event reconciliation, evidence assessment, issue analysis, investigation gap, change impact) and the eight living work products.
+  - Each one must show, for every item it uses, which kind it is: a claim (with speaker), an event, a promoted primary source, or something that needs testimony.
+  - Example: an evidence assessment card lists the claim, the sources that support or contradict it, and whether each source is promoted evidence or only context. The Litigation and Hearing Package draws only on promoted evidence plus the testimony each item needs.
 - The labels must keep three times apart: when it happened, when it was said or recorded, and when it became known.
 
 **Created works** come before all of these **[owner 2026-11-11 22:18]**. They are the one item that has run: 61 exact draft revisions, checked against the source.
