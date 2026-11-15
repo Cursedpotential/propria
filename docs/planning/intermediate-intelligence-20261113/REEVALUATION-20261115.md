@@ -397,6 +397,23 @@ From Engram, searched 2026-11-15 at Matt's request. The earlier plan used none o
 - **Tier order [owner 2026-11-15 15:45, confirmed]:** Tier 0 rules and libraries, then Tier 1 small machine-learning models, then two model tiers (Tier 2 fast LLM, Tier 3 heavy reasoning).
 - **Pipeline in one engine [Claude]:** parse (SBV, DuckDB, langchaingo loaders) → Matt's metadata approval (a Temporal signal pauses the workflow) → chunk → Brain documents → Brain extractor plus LangExtract Activity → Matt's review (a second signal) → commit → the cards read the Brain.
 
+## 5d. What happens to the old engine workflows **[owner 2026-11-15 16:59]**
+
+_Byline: Claude Code · Opus 5.5 · 2026-11-15._ This replaces "park" in `E1-ENGINE-DESIGN.md`. Matt's words are quoted next to each group.
+
+| Group | Matt's words | What happens |
+|---|---|---|
+| Older versions of the same ingest job (older unit intake, the old ChatGPT importer, folder batch import, older placement) | "These don't stay. These get removed." | Removed from the code and from the worker's registration |
+| Tied to retired things (Superindex/Weaviate cycle, Send to Surreal, walks, the Kimi K3 extractor) | "These as well." | Removed |
+| Work the Brain now does (engine graph projection, old entity extraction) | "Archive or at least label these. As like backups or fault fillovers or something? In case brain fails us" | Kept and labelled as Brain failovers. **[Claude]** To work as a failover, the old extractor moves off the retired Kimi K3 model onto a LiteLLM route |
+| One-off maintenance jobs (backfills, dedupe, chunk removal) | "It either becomes a maintenance task and gets registered as a tool. Or it goes the fuck away." | Each one is either registered as a maintenance tool or removed |
+
+- **[Claude] When and how:**
+  - The removals happen in the E1 build, on the devbox, with `go build` and `go test` green afterwards.
+  - Before a workflow type is removed, a check confirms that no run of it is open in Temporal.
+  - Git history keeps the removed code.
+- **[Claude] Rows that may not fit one group** are listed in E1 §4 for Matt to place. Examples: the Python `ClassificationBatchPipeline`, `CaseBibleLakePublication`, and the first-version `ContainerAcceptWorkflow`.
+
 ## 6. Open questions for Matt
 
 1. Where extraction runs: decided 2026-11-15 14:17 (section 4).

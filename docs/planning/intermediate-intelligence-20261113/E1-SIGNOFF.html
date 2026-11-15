@@ -185,12 +185,12 @@
   </section>
 
   <section>
-    <h2>Parked workflows: nothing is wrong with them</h2><hr class="rule">
-    <div class="callout ok"><strong>None is up for removal. Nothing is switched off.</strong> "Parked" only means the new ingest flow doesn't call it. It stays registered and keeps working as it does today.</div>
-    <details><summary>Older versions of the same ingest job</summary><p>Older unit intake, the old ChatGPT importer, folder batch import, older placement. The one workflow takes over their job for new packages.</p></details>
-    <details><summary>Tied to things you already retired</summary><p>The Superindex/Weaviate cycle, Send to Surreal, walks, and an old extractor still set to Kimi K3 (retired by NVIDIA).</p></details>
-    <details><summary>Work the Brain now does</summary><p>The engine's own graph projection and its old entity extraction.</p></details>
-    <details><summary>One-off maintenance jobs</summary><p>Backfills, duplicate removal and chunk removal.</p></details>
+    <h2>Old workflows: your ruling (16:59)</h2><hr class="rule">
+    <div class="callout">The removals happen in the E1 build, on the devbox. Each workflow is checked for open runs first, and the build and tests must pass afterwards. Git history keeps the old code.</div>
+    <details open><summary><span class="chip err">remove</span> Older versions of the same ingest job</summary><p>Older unit intake, the old ChatGPT importer, folder batch import, older placement. <em>"These don't stay. These get removed."</em></p></details>
+    <details open><summary><span class="chip err">remove</span> Tied to things you already retired</summary><p>The Superindex/Weaviate cycle, Send to Surreal, walks, and the old Kimi K3 extractor. <em>"These as well."</em></p></details>
+    <details open><summary><span class="chip warn">failover</span> Work the Brain now does</summary><p>The engine's graph projection and old entity extraction stay, labelled as backups in case the Brain fails. The extractor still has to move off Kimi K3 to work as a backup. <span class="chip">Claude</span></p></details>
+    <details open><summary><span class="chip">tool or remove</span> One-off maintenance jobs</summary><p>Backfills, duplicate removal and chunk removal. Each one is either registered as a maintenance tool or removed. The per-job calls are coming with the agent's update.</p></details>
   </section>
 
   <section>
