@@ -4,6 +4,7 @@ Owner request, 13 November 2026: reconcile the supplied contracts completely, pl
 
 **Current milestone:** the adopted `chatgpt` package completed the real context path:four conversations,217 messages,61 recovered work candidates and153 source accounts in four publications. All61 full-text reads/source spans were independently compared. Existing hosted cards, expanded Context and desktop Sources Catalog were exercised in the VPS browser. Five selected archive files are in B2 with the original retained; membership remains one package at revision5. [The live receipt](LIVE-READBACK-20261114.md) distinguishes verified behavior, the navigation rollout, later-phase work and pending owner acceptance. Claims, events and chunks are not inferred from these counts.
 
+- **[Re-evaluation, 2026-11-15](REEVALUATION-20261115.md): read first.** It finds that this kit reconciled against Python code instead of the Brain, which Matt ruled is the extraction engine. It also finds that the live run made zero model calls, and it proposes moving extraction into the Brain (option B, pending Matt's choice). Where the files below disagree with it, they are under review.
 - [Reconciliation](RECONCILIATION.md): existing code ownership and every one of the 31 proposed variants.
 - [Pipeline and phases](PIPELINE.md): ELT, routing/NER, LangExtract, Brain, retrieval, analysis and legal responsibilities.
 - [All 110 capabilities](CAPABILITY-MAP.md): each proposed capability's phase, living home, component and integration state.

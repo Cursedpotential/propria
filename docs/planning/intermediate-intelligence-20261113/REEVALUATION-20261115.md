@@ -1,0 +1,230 @@
+# Intermediate intelligence: re-evaluation of the plan
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-15. Owner request 13:56–14:04 EST: "reevaluate. And tweak the plan." This is a review and a revised plan. No code, deployment or rewrite of the other files in this folder happens until Matt picks the options in section 4._
+>
+> **Marks.** **[owner]** = Matt's words or rulings, with date. **[code]** = checked in the repository on 2026-11-15, with path. **[Claude]** = my finding or proposal; Matt can veto it.
+>
+> Brain paths are relative to `modules/Probata/probata/modules/forks/inite-brain/`. Python paths are relative to `modules/Probata/probata/`.
+
+## 0. Answer first
+
+- **[Claude] The plan built the intermediate layer beside the Brain, not inside it.**
+  - Matt's rulings make the Brain the extraction engine, with custom logic going in as packs.
+  - The existing kit instead made a separate Python store with 31 record types the main home of extracted knowledge, and treated the Brain as a place to copy results to later.
+- **[code] Nothing intelligent has run yet.**
+  - The live result is 153 "source accounts", 61 recovered drafts and 4 packets, with zero model calls.
+  - The source accounts are the text turns, copied.
+  - This layer has extracted no assertion, recollection, event, conflict or behaviour label from real data.
+- **[code] Two Nov 14 documents claim more than exists.** See F5.
+- **[code] "LangExtract integrated directly into the Brain" is not true in code today.**
+  - The Brain's extraction stages are hard-wired, with no plug-in point (`src/ai/extractor-runner.service.ts`).
+  - Its one supported door for an outside extractor is a pack whose indexer runs in `external` mode (`src/ai/domain-packs/manifest.ts:155-185`).
+  - The existing kit already aimed at that door (`server/analysis/intermediate/brain_adapter.py`). What it got wrong is not the door. It is who owns the records, which vocabulary is used, and that nothing reached the Brain.
+  - I found no record of who said LangExtract could run inside the Brain. The nearest is Codex on 2026-11-13: LangExtract before the Brain, with the Brain's packs extended so the results share its vocabulary. Lanes searched: Engram, the Claude and Codex session logs. The Docstore and memsearch were not searched; both need sign-in here.
+- **[Claude] Keep:** the ELT path, the 225 canonical records, the 61 exact draft revisions with source spans, and the conversation readers and cards. These are real and were checked live.
+- **[Claude] Change:**
+  - Extraction, knowledge records, conflicts, the timeline and the review state move into the Brain, through packs plus a few Brain code changes.
+  - The Python layer shrinks to what the Brain cannot hold: full created-work text, and the legal-side deliberation and draft branches.
+- **Decided [owner 2026-11-15 14:17]:** option B, with the Brain's own extractor also running for comparison, plus model reviews and multipass extraction (sections 4 and 5).
+
+## 1. What the new requirements are for
+
+The handoff's eight "queries that define successful behavior" (`Graph_Semantics.md`) state the purpose better than its 31 type names. Each row below gives what the query is for, what answers it today, and whether it has ever run on real data.
+
+| # | The question it must answer | What it is for (in this case) | What answers it today | Run on real data? |
+|---|---|---|---|---|
+| Q1 | Every statement about one event, including incompatible accounts and how each speaker knew | Comparing Matt's recollections, Katrina Kinzel's messages and filings about the same exchange | Brain: ai_chat `recollects`, `event_occurred`, `recalls_uncertainly`, `asserts`, `reports`; competing facts (`src/ingest/conflict-resolver.ts`). The Python layer has types only | No |
+| Q2 | A behaviour hypothesis with supporting and contrary episodes | The approved `ep_*` labels (love bombing, parental blocking, cooperation, repair…), symmetric, per episode | Brain ai_chat v0.2.0 `ep_*` predicates [owner 2026-11-12 13:37 approved]. "Hypothesis" is guidance text, not a stored state | No; ai_chat eval 3 of 6 (`propria/RUNTIME.md:42`) |
+| Q3 | Affectionate messages against adverse events, without turning overlap into motive | The comparison Matt asked for, with counterexamples kept | Brain valid-time facts and `event_before`/`event_after`. Nothing stores the comparison itself | No |
+| Q4 | How an allegation travelled, showing unknown links | Who said what to whom, before it reached a filing | Brain `reports`, `quotes`, `attributes_to`, `interacted_with` | No |
+| Q5 | Strategies that are viable, conditional or dormant, with prerequisites, decisions and draft branches | Keeping two years of legal thinking without the latest idea erasing older ones | Python layer types only; Legal-desktop `StrategyNote` (`modules/Legal-desktop/api/legal_workspace/domain/strategy.py`) | No |
+| Q6 | What a report depended on at its knowledge snapshot | Reproducing an older conclusion exactly | Brain `knownAt`/`atInstant` reads (`propria/TEMPORAL.md`), not yet verified on the hosted server. Python layer: captured-input manifest | Python manifest yes (4 packets); Brain no |
+| Q7 | Which reports or draft paragraphs need review after a source correction | Stopping stale conclusions from staying in drafts | Python layer: exact-revision dependency traversal (`server/analysis/intermediate/views.py`). Brain: supersession journal | Tests only |
+| Q8 | Why an item is source-checked without claiming it is true | Keeping "extracted correctly" apart from "established" | Python layer review overlay; Brain candidate status and commit | Python tests only |
+
+**Created works** come before all of these **[owner 2026-11-11 22:18]**. They are the one item that has run: 61 exact draft revisions, checked against the source.
+
+## 2. Where the existing plan went wrong
+
+### F1. It reconciled against the Python server code instead of the Brain
+
+The owner quotes below come from the decision records and plans, as recorded there; several are the recorder's wording of what Matt said.
+
+- **[owner 2026-11-09 14:43–14:59]** The work step uses the INITE Brain "modified with the custom domains… mostly as custom domain packs or changes to existing Brain packs." An API is wired to Brain functions, "each step and each result previewable."
+- **[owner 2026-11-09 18:32]** "R1 FIRST: reconciling the design against the SurrealDB layout and the Brain is done before anything else." "The Brain holds most of the logic."
+- **[owner 2026-11-10 05:12]** Extraction is "parse, then chunk, then send to the Brain, which does the actual extraction."
+- **[owner 2026-11-11 13:17, `docs/OWNER-RULES.md`]** "The Brain is the extraction engine for this pipeline… its output fills Claims & Knowledge, the Context and Knowledge workbenches, the Timeline and the Graph tab."
+- **[owner 2026-11-13, `docs/planning/context-card-20261113/PLAN.md`]** The Context card order: "extract and normalize; chunk; ingest; then extract through the Brain, which only takes small chunks."
+- **[code]** `RECONCILIATION.md` maps every one of the 31 types to Python code (`atoms.py`, `ai_context.py`, Legal-desktop). The Brain appears only as an "ingress" with limits.
+  - `IMPLEMENTATION.md` made `propria.platform` the home of every record.
+  - It made LangExtract plus a LangGraph planner the extractor.
+  - It treated the Brain as an optional later copy.
+- **Rulings that point the other way, which F1 must weigh:**
+  - **[owner 2026-11-11 22:22, as recorded]** "probably a": the Brain receives the Tier 1–2 output and "does not re-extract raw text."
+  - **[owner 2026-11-13 12:15]** "make the Go engine into a LangChain agent." Codex also recorded Matt's direction that preprocessing and recovering created works happen before the Brain.
+  - So running LangExtract outside the Brain is not itself the fault.
+- **[Claude] The fault is narrower:**
+  - the Python store became the home of extracted knowledge instead of the Brain;
+  - a second vocabulary was made;
+  - the Brain owns neither the documents nor the review;
+  - nothing ever reached the Brain.
+- **[Claude] The rulings also disagree with each other.** 2026-11-10 and 2026-11-13 say the Brain does the extraction; 2026-11-11 22:22 says it does not re-extract. That is the decision in section 4.
+
+### F2. A second vocabulary beside the approved one
+
+- **[code]** The approved, installed pack is `packs/ai-chat.pack.json` v0.2.0: 37 predicates per its install receipt (17 kept and 20 added), plus guidance and fixtures **[owner 2026-11-12 13:37]**.
+- **[code]** The kit generated a second pack, `packs/intermediate-context.pack.json`, with 19 predicates. Each one is just "source passage: X" for a record type (assertion, strategy, question…): no guidance, no examples and no entity types.
+- **[code]** It also re-implemented behaviour observations and annotations as Python types, although the approved `ep_*` predicates already cover them.
+- **[code]** An uncommitted `server/analysis/intermediate/recipes.py` (1,900+ lines) hand-writes prompts, examples and held-out sets outside the pack. That is the job of a pack's `extractionProfile.fewShot` and `evalFixtures`.
+
+### F3. The run produced copies, not knowledge
+
+- **[code]** `LIVE-READBACK-20261114.md` records "zero model calls." The 153 `source_account` records are the 153 text turns, which already exist in the 225 canonical rows.
+- **[Claude]** The live milestone proves the plumbing: transport, B2 storage, canonical rows, the readers and the 61 drafts. It does not prove any intermediate intelligence.
+
+### F4. Existing pieces left out of the mapping
+
+| Existing piece | What it already does | In the kit? |
+|---|---|---|
+| Brain conflict and supersession (`src/ingest/conflict-resolver.ts`, `fn::resolve_fact`, `contradicted_by` edges, `get_competing_facts` and `detect_contradiction` MCP tools) | Competing accounts and candidate contradictions | No |
+| Brain entity resolution (`src/ingest/entity-resolver.service.ts`, LLM judge, `entity_merge_log` with review state) | Identity reconciliation for people and events | No |
+| Brain support graph (`memory_support`, migration 0116; `GET /v1/facts/:id/provenance`) | Support and contradiction links with provenance | No |
+| Brain temporal reads (`asOf` valid time, `knownAt`, `atInstant`; migration 0173) | As-of queries and snapshots | Mentioned as a limit only; the kit built its own snapshot envelope |
+| Brain timeline and connections (`/v1/entities/:id/timeline`, `/connections`) | Timeline and graph reads | No |
+| Split extraction design (`docs/planning/unity-conversion-20261109/SPLIT-EXTRACTION-DESIGN.md`) **[owner 2026-11-11 22:18 "we need a split system"; 22:22 "probably a"]** | Tier 0 rules, Tier 1 router and NER, Tier 2 LangExtract, Tier 3 reasoning; cost filtering | No |
+| Context-card plan (above) | The owner's stage order | No |
+| Timesketch | Primary timeline application **[owner 2026-10-18, P1]**. Open owner choice: whole (A) or part plus likeness over Surreal (B) | No |
+
+### F5. The Nov 14 documents are not accurate
+
+**[code]** These are all uncommitted:
+
+- `docs/planning/brain-consolidation-plan-20261114.md` says "Status: Implementation complete." In its own section 11 it lists the Brain client, document creation, pack install, candidate submission, indexer and consolidation as "Stubbed."
+  - It cites `server/analysis/intermediate/brain_consolidation.py` and `server/temporal/intermediate_brain_consolidation.py`. Neither file exists.
+  - It marks G18 (chunking) "✅ COMPLETE." `GAPS.md` and the live receipt say G18 is open, and no chunk receipt exists.
+  - It names namespaces `propria_platform` and `analysis` as outputs. `docs/OWNER-RULES.md` has `propria` (with databases `index` and `platform`), `brain` and `evidence`; `analysis.geo` is only a holding spot.
+  - It maps the Brain tenant to the matter in one table and to the container in another. Live, the tenant is `context`.
+  - It records an unsourced "owner signal" for a context-to-analysis flag.
+- `docs/planning/reconciliation-map-20261114.md` restates the kit's plan. Its own section 7 says the blueprint it produced is "my synthesis, not the required reconciliation."
+- `docs/blueprint/` holds three synthesized files, and the root `AGENTS.md` (uncommitted) now tells every agent they "**must** read" them before any work.
+  - That makes an agent's unverified synthesis a standing rule.
+  - Its links use `../docs/…` from the repo root, which points outside the repository.
+
+### F6. The stage order was flattened
+
+- **[owner 2026-10-31; 2026-11-11 13:47, `docs/OWNER-RULES.md`]** Context comes first, with no gate. Then "the owner approves items into analysis, where agents cross-reference, the knowledge graph is built, and timelines and all analysis work happen." Evidence is a separate later approval.
+- **[code]** The kit put all 31 types in one store under a "phase" field and never designed the owner's approval into analysis.
+
+## 3. What the Brain can and cannot hold today
+
+From the Brain capability map of 2026-11-15, read-only:
+
+| Need | Brain today | Gap to close |
+|---|---|---|
+| Register a source, chunk it, keep offsets | Yes: documents up to 512K characters, chunks of 12K target and 16K max, with document character offsets (`src/documents/chunker.ts:12-51`) | Pre-chunked text must go in as one document per chunk (16K or less) |
+| Extraction shaped by our vocabulary | Yes: pack predicates, guidance, few-shot examples, eval fixtures | — |
+| Outside extractors (LangExtract, GLiNER) | Yes, through an `external`-mode pack indexer: work items, `POST /v1/documents/:id/candidates`, a run ledger per document, pack and version | No in-process plug-in point; runs outside, as a Temporal Activity |
+| Exact character offsets on each fact | **No.** Facts keep the verbatim `clause` and `valueSpan` strings only. `EvidenceRef` has a `span {start,end,exact}` type (`src/common/evidence-ref.ts:41`); whether anything fills it is not confirmed | **Brain change 1:** accept and store spans on candidates and facts |
+| Speaker role, hedge, knowledge basis, stance | **No typed fields.** The fact `object` is a string capped at 2,000 characters and must match the source verbatim. `objectMeta` exists on the fact row but the submission DTO cannot set it | **Brain change 2:** accept `objectMeta` qualifiers on submitted facts |
+| Human review before commit | **No.** Commit happens automatically once runs finish (`external-candidates.controller.ts:46`). A manual commit route exists | **Brain change 3:** a hold-for-review mode, so the Context card previews candidates and Matt approves or corrects them before commit |
+| Competing accounts, contradictions, supersession | Yes | — |
+| Entity and event identity, reversible merges | Yes; merges are logged with review state | Event-specific identity rules (recurring exchanges) are not built |
+| Valid time and record time | Yes | — |
+| "When it was discovered" | `knownAt` = when the Brain recorded it. `propria/TEMPORAL.md:3` says no actor-discovery time is inferred | **Question for Matt** (section 6) |
+| Relations with their own attributes (evidence relations) | **No.** Edges carry only kind, weight, source and times | Analysis stage; section 5, phase 6 |
+| Created-work full text | Too long for a fact. A work can be its own Brain document of up to 512K characters | Keep the exact revision in the platform store; also register each work as a Brain document so it gets extracted |
+| Strategy, decision, draft branches | Only as passage predicates. The Brain's `strategy_memory` is about agent behaviour, not case strategy | Legal side (Legal-desktop) |
+
+## 4. Where extraction runs
+
+**[owner 2026-11-15 14:17, answering this plan]** "the Brain contract changes, then chunking the canonical turns into Brain documents, then running the router and LangExtract alongside the Brain's own ai_chat indexer so their candidates can be compared before review. — This would be the direction I would want to go. Plus we have like some model reviews to do. Somewhere in that process also it's multipass process."
+
+- **Decided:** option B, with the Brain's own ai_chat extractor also running, so both sets of candidates can be compared before review. That settles questions 1 and 6.
+- **Added by Matt:** model reviews and a multipass process. Phases 3a and 3b below.
+
+The options as they were laid out, for the record. The Brain is the knowledge store in options A, B and D; they differ in who extracts.
+
+- **A. The Brain's own extractor only.**
+  - The ai_chat pack drives the Brain's built-in LLM extractor. LangExtract retires.
+  - One extractor, simplest.
+  - The cost: no character offsets until Brain change 1, and its quality is unproven (ai_chat eval 3 of 6; 10 of 22 pack fixtures on 2026-11-11).
+  - It goes against the 2026-11-11 22:22 ruling that the Brain does not re-extract raw text.
+- **B. LangExtract and GLiNER as Brain external extractors (default).**
+  - It uses the same Brain door as the existing kit, with three differences:
+    - The Brain owns the documents, chunks, run ledger, candidates, grounding, conflicts, commit and review.
+    - The extractors write in the approved ai_chat vocabulary, not a second one.
+    - Brain changes 1–3 let offsets, qualifiers and review survive.
+  - LangExtract runs as a Temporal Activity on the Python worker. The Brain does not re-extract, which fits 22:22.
+  - The Python store keeps only created works and their revisions.
+- **C. Keep the current design.**
+  - The Python store is canonical, and the Brain gets copies under a second vocabulary.
+  - Not recommended (F1, F2).
+- **D. Edit the Brain's extractor to call a LangExtract service as one of its own stages.**
+  - This is literally "inside the Brain."
+  - It means editing the hard-wired extractor and adding a sidecar service the Brain calls.
+  - That is more Brain code to maintain than B, for the same result.
+
+**B's prerequisites** **[code]**:
+
+- Document ingest is switched off by `DOCUMENT_INGEST_ENABLED`.
+- No `indexer:write` key has been minted.
+- The Brain's job workers are paused (`WORKER_LOOP_ENABLED=0`), so check that the external work-item pull works at all.
+- Throttles are 10 per minute on ingest and on candidate submission, and at most 200 items of each kind per batch.
+- The Brain normalizes text before chunking, so spans need a map back to the canonical turn coordinates, not only a code-point to UTF-16 conversion.
+
+## 5. Revised plan (for option B)
+
+Each phase ends with a check on real data, run on the VPS devbox or the live service, with test rows purged afterwards.
+
+| Phase | Work | Done when |
+|---|---|---|
+| 0. Truth and clean-up | Matt decides what happens to the uncommitted Nov 14 documents, `docs/blueprint/` and the root `AGENTS.md` block (F5). This file and the kit's `README.md` record the corrected state | The other files in this folder no longer claim intelligence that has not run |
+| 1. Brain changes | In the fork: spans on submitted facts (code points converted to the Brain's UTF-16 units, both stored); `objectMeta` qualifiers on submission; hold-for-review commit; fix the two failing ai_chat fixtures; decide the "discovered" clock (section 6); retire the `intermediate_context` pack | Brain unit tests pass on the devbox; one synthetic submission to the hosted Brain reads back with spans, qualifiers and held status, then is purged |
+| 2. Chunk and register | The `chatgpt` package's canonical turns become neural chunks of 16K characters or less, each with turn headers (`[#n · date · role]`). Each chunk is one Brain document in tenant `context`, with `meta`: container, package, generation, conversation and turn range | Chunks cover all 153 text turns; every Brain document reads back with its `meta` |
+| 3a. Model reviews | Pick the model for each task by measuring, before any full run: the router, GLiNER or spaCy NER, the LangExtract model and the Brain's `brain-extract` route. Reuse the existing reference labels and Matt's verdicts (`docs/receipts/jev-eval/`, decision tests of 2026-11-12, the ai_chat pack fixtures). Keep held-out samples apart from prompt examples | Each task has a named model with its miss rate on held-out samples. Matt has seen the misses. Nothing is chosen on aggregate agreement alone |
+| 3b. Extract through the Brain, multipass | The Tier 1 router marks chunks; coding is left behind **[owner 2026-11-11 11:09]**. Then several passes run on the same chunks: (1) NER and dates; (2) LangExtract extraction with more than one pass (`extraction_passes`); (3) the Brain's own ai_chat extractor with its self-consistency passes (`scPasses`); (4) a later episode-level pass for the `ep_*` behaviour hypotheses, on whole episodes. Each of the 61 created works also goes in as its own Brain document. Candidates are held, not committed | Both extractors' candidates sit side by side for the same chunks: recollections, events, assertions and `ep_*` hypotheses, each with speaker role, offsets and its chunk, turn, package and container. No assistant turn is credited to Matt. Each extractor's misses are counted against the reference labels |
+| 4. Review on the Context card | The card previews the held candidates from both extractors side by side; Matt approves, corrects or rejects; approved ones commit | Matt has reviewed one conversation's candidates; corrections persist after re-extraction |
+| 5. Views | Claims, People, Timeline and the Graph tab read from the Brain (facts by predicate, competing facts, provenance, timeline). The eight living homes are views over Brain facts, the created works and Legal-desktop | Each view opens a fact's exact source turn; no view needs a model to render |
+| 6. Analysis stage | After Matt approves items into analysis: event identity proposals, evidence relations, contradiction candidates, behaviour patterns across episodes, assessments | Designed after phase 4, from what real extraction shows |
+| 7. Legal side | Theories, strategies, conditions, decisions and draft branches in Legal-desktop, linked to Brain facts and the exact created-work revisions | Later, owner-directed |
+
+**What happens to the existing Python layer** **[Claude]**. Nothing is deleted; anything retired is parked for Matt to decide.
+
+- **Keep:**
+  - `loaded.py`
+  - `extraction.py` (created works and spans)
+  - `source_reader.py`
+  - the canonical readers and cards
+  - the immutable revision store, for created works
+- **Narrow:**
+  - The 31-variant contracts stay as the semantic specification. Only the types the Brain cannot hold (created works, packets as run receipts and, later, the legal-side types) stay as stored platform records.
+- **Park:**
+  - `source_account` publications (copies of turns)
+  - the `intermediate_context` pack
+  - the uncommitted `recipes.py` (its examples move into pack `fewShot` and `evalFixtures` if Matt wants them)
+- **Ask, don't park:** the LangGraph planner (`agent.py`). It makes no model calls today. The LangChain-front ruling (2026-11-13 12:15) may want it as the front door. Question 7.
+
+## 6. Open questions for Matt
+
+1. Where extraction runs: decided 2026-11-15 14:17 (section 4).
+2. **"Discovered" time.**
+   - **[owner 2026-11-09]** "The model is tri-temporal, classified by when a thing was discovered… 'When it became known' and 'when it was discovered' are the same thing."
+   - **[code]** The Brain's `knownAt` is when the Brain recorded a fact, not when you learned it in life.
+   - For a message, when you learned it is usually when it was received. For a recollection, it is the conversation date.
+   - Default: set the discovered time from the source's own date (message received, or conversation turn time) and store it as a fact qualifier. `knownAt` stays the Brain's record clock.
+3. **Context to analysis.** Is approval into analysis a flag on Brain facts in tenant `context`, or a second Brain tenant? Default: a flag (a review state), one tenant.
+4. **Timeline:** Timesketch whole (A) or part plus likeness over Surreal (B)? This was open since 2026-10-30.
+5. **The uncommitted Nov 14 files and the `AGENTS.md` "Required Reading" block:** keep, correct or move to `to_be_deleted/`?
+6. **The Brain's own extractor beside LangExtract:** decided 2026-11-15 14:17, it runs, for comparison before review. Still open: whether it stays on after the comparison, given "the Brain does not re-extract raw text" (2026-11-11 22:22).
+7. **The LangGraph planner and the LangChain front door (2026-11-13 12:15):** keep it as the front door that starts Temporal work, or park it?
+
+## 7. What I added (not stated by Matt)
+
+- Organizing the requirements by the handoff's eight queries.
+- The three Brain changes and their shape (spans, `objectMeta` qualifiers, hold-for-review).
+- Option D and B's prerequisite list.
+- The "read first" line I added to this folder's `README.md`.
+- Registering each created work as its own Brain document.
+- The keep, narrow and park split for the Python layer.
+- The defaults in section 6 (discovered time from the source date; a flag rather than a second tenant).
+- The phase order and the "done when" checks.
