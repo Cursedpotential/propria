@@ -37,7 +37,7 @@ No secret value is held in Coolify env or in Git.
 
 ## Database
 
-- **Location:** namespace `brain` on surreal-case (`ws://100.91.190.107:8473/rpc`, SurrealDB 3.3.4).
+- **Location:** namespace `brain` on surreal-analysis (`ws://100.91.190.107:8479/rpc`, SurrealDB 4.0.1; moved from surreal-case 3.3.4 in the 2026-11-13 cutover, which also left 8471-8473 answering on the same server).
 - **System database:** `brain_system`.
 - **Tenant databases:** `brain_tenant_<companyId>`. The ingest tenant is `context` (owner 2026-11-11 13:47-13:51), so its database is `brain_tenant_context`.
 - **Namespace users:** `brain_deployer` (OWNER) and `brain_caller` (EDITOR). They are created by `scripts/brain_runtime_bootstrap.py brain`, which authenticates as surreal-case's `propria_admin`.
