@@ -24,7 +24,7 @@ _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
   - Activities follow their workflow.
 - **The brief was off on two points; checked against the code:**
   - **There are two Python workers, not one.** `PackageProcessWorkflow`'s Python steps run on Intake's `superindex` queue (`ENG/packageprocess/types.go:41`, `INTAKE/temporal_worker.py:76`). Chonkie, LangExtract and the walk step run on Probata's `evidence-pipeline` queue (`PY/worker.py:70`).
-  - **The plan files still contradict "E1 first."** GOTCHAS A-6, INTEGRATION-DELTA, PROMPTS.backend, PIPELINE S2 and the B5/B7 exits still say B4–B11 extend the *current* `PackageProcessWorkflow`. Details are in section 6c.
+  - **The plan files now agree with "E1 first."** They were corrected in commit `a2a2d8ae2`, which this design's first draft predated. One point is left for Matt: whether the metadata pause releases each file as it is approved (section 6c).
 
 ## 0. Deliverables **[Matt 15:42: "the full deliverables of the Go engine and the SBV fork"]**
 
@@ -508,16 +508,12 @@ Run on the existing VPS devbox, from a copy of the exact source, against the liv
 7. **May the agent ever send a review decision you typed to it?** [No; decisions only from the cards.]
 8. **Neural chunking for the `chatgpt` package.** [Sentence and Recursive as today, until B6 shows neural chunking wins.]
 9. **The parked list** (section 4). [Each stays registered until you say yes, one by one.]
+10. **Metadata pause: release each file once it is approved, or hold the package until every file is?** [Each file as it is approved.]
 
-### 6c. Plan files that now contradict "E1 first" (for the parent to correct)
+### 6c. Plan files against "E1 first"
 
-- `GOTCHAS.md:108` (A-6): "B4–B11 add Activities to the current `PackageProcessWorkflow`… The merge into one path is E1, the separate refactor Matt schedules."
-- `INTEGRATION-DELTA.md:13`: "B4–B11: new Activities and signal gates added to the **current** `PackageProcessWorkflow`."
-- `PROMPTS.backend.md:20`: the same. Lines 162–171 call E1 "separate task, Matt schedules it" and name `docs/planning/engine-refactor-20261115/PLAN.md` instead of this file.
-- `PIPELINE.md:11`: S2 owner "current `PackageProcessWorkflow`".
-- `PHASES.backend.md`: the B5 exit says "a signal gate **in the current `PackageProcessWorkflow`**"; B7 says "a Temporal signal gate in the current workflow".
-- `PHASES.backend.md` B5 also says the gate "waits until every file is approved." This design releases each file as soon as it is approved (2c), which follows "no file goes to extraction without that approval" **[owner 14:21]** without holding back approved files. Matt to confirm.
-- `RECONCILIATION.md:15`, `GAPS.md` Q22 and `TASKS.md`'s E1 row are older than "Yes, E1 first" (15:40).
+- Checked again on 2026-11-15 at 16:40. GOTCHAS A-6, INTEGRATION-DELTA, PROMPTS.backend (E1 block), PIPELINE, the PHASES B5 and B7 exits, RECONCILIATION, GAPS Q22 and the TASKS E1 row all put E1 first, with B4–B13 inside it. They were corrected in `a2a2d8ae2`.
+- **Still open (question 10 below):** `PHASES.backend.md` B5 says the metadata pause "waits until every file is approved." This design releases each file as soon as it is approved (2c), which follows "no file goes to extraction without that approval" **[owner 14:21]** without holding back files that are already approved.
 
 ### 6d. What I decided (not Matt)
 
