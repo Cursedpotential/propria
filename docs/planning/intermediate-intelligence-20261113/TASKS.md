@@ -25,6 +25,46 @@
 | carried | The sidebar Search entry is disabled while `/search` exists (old T10) | open | Matt's screenshot, 2026-11-14 |
 | carried | The ~40-second load of the `chatgpt` container (old T11) | not reproduced; cause open | timings in `LIVE-READBACK-20261114.md` |
 
+## MVP: who does what (proposed 2026-11-15 17:05, nothing dispatched)
+
+_Byline: Claude Code · Opus 5.5 · 2026-11-15._
+
+**The MVP [owner 17:02–17:04].** Three sources run through the one workflow: a messaging file (SMS XML), a Facebook Messenger export and AI chats. Each review is done programmatically: "We will wire shit later as long as I can … do it programmatically." The front end and donors come later.
+
+**[Claude] How the work is split.**
+- **One owner per hot file.** The hot files are `profferworker/worker.go`, `packageprocess/*`, `routes.go`, Probata's `pyproject.toml`/`uv.lock`, the Brain fork and Container Studio.
+- **Off limits to delegates:** `PY/worker.py` and `deploy/duckdb-elt/server.py`, which hold another session's uncommitted changes.
+- **Every delegated task ends in a receipt or a new file,** with one exit command. Each runs in its own devbox lane and worktree, with explicit-path staging.
+- **Weaker agents get read-only or data-only tasks.** The workflow, the review API and the Brain change stay with the strongest agent.
+- **Capacity:** the Codex bridge is ready on the devbox, running Nemotron 3 Ultra through OpenRouter's free tier; checked 17:05. OpenCode's health was not checked. At most two heavy devbox jobs run at once, because the devbox was saturated on 11-14.
+
+**Starts now (needs no E1 sign-off)**
+
+| # | Task | Agent | Owns | Exit |
+|---|---|---|---|---|
+| D1 | Member resolution baseline: find one adopted package each for SMS XML, Facebook Messenger and `chatgpt`. For each, record the container and package IDs and the pinned B2 version, and show that the engine can list its members (read-only) or give the exact error. Explain why `chatgpt` has no container or package row in `propria.platform` | Codex | a receipt in `docs/receipts/` | a receipt with IDs and the resolve output for all three |
+| D2 | Facebook parse dry run: run the DuckDB `facebook_messenger_json`/`_html` template and the SBV adapter on D1's pinned export, read-only. Compare counts per conversation, participants, time range and timezone handling, and attachments | Codex (after D1) | receipt | a side-by-side count table |
+| D3 | SMS XML streaming check: SBV on the 2 GB file, read-only, with the peak memory measured. Record message and call counts against the file | Codex (after D1) | receipt | counts plus peak memory |
+| D4 | Track `uv.lock` for Probata | OpenCode | `modules/Probata/probata/uv.lock` | `uv sync --frozen --extra dev --inexact` passes on a clean devbox copy |
+| D5 | Node 24.9+ for the Brain tests, in the devbox user space only | Codex | nothing in the repo | Brain `pnpm test:unit` rerun; counts in a receipt |
+| D6 | Brain prerequisites inventory for B3: the ingest switch, the `indexer:write` key, the paused workers, the 10/min throttle, and 8473 against 8479. Read-only: where each setting lives and what it is now | Codex | receipt | one row per setting |
+| D7 | Format registry v0 as data: `modules/Probata/probata/registry/formats.yaml`, built from `routes.go`, SBV `parseonly` and the committed Container Studio detectors (`git show HEAD:`), with aliases | Codex | that file | every format ID from the three sources appears exactly once |
+
+**Waits for Matt's E1 sign-off**
+
+| # | Task | Agent | Owns |
+|---|---|---|---|
+| S1 | Rebuild `PackageProcessWorkflow` in place: per-file state, three Updates, the 24-hour reminder loop, `pending_reviews`, `PLATFORM_STORE` | Claude (strong) | `packageprocess/*`, its lines in `worker.go` |
+| S2 | Review API: three authenticated decision routes that only Matt may call, stored first and then sent to the run | Claude (strong) | Platform API routes |
+| S3 | B3 Brain changes: hold-for-review, spans, `objectMeta` on submit, corrections survive a reindex. **The long pole**: past review 2 the MVP shows nothing without it | Claude (strong) | `forks/inite-brain` |
+| D8 | Chonkie `neural` extra on the Python worker, with a memory check on `chatgpt` | Codex (after D4) | `pyproject.toml`, `uv.lock` |
+| D9 | Labels Activity (B4): three clocks, holder, named people, parties | Codex (after S1 sets the interface) | the new Activity file |
+| D10 | Removals per REEVALUATION §5d: copy each removal into `docs/archive/ARCHIVED-CODE-SNIPPETS.md`, then delete. Done last, after the three sources pass | one Codex agent | `worker.go` registrations, the removed files |
+
+**Later:** front-end wiring and the donors for the review surfaces **[owner 17:04]**.
+
+**Open:** which role Letta takes **[owner 17:03 "we can use letta actually"]**.
+
 ## B0 baseline (2026-11-15)
 
 Run on the VPS devbox `devbox-pd3xc78ahqkfswq12bpfqgy1-20261112T152913` (host ovh-files 100.91.190.107), lane `/home/kasm-user/work/b0-baseline-20261115`, source = `git archive` of `modules/Probata/probata` at commit `f752c03f7` (no Probata changes in `53d97026c`). Failures are listed as found; nothing was fixed. Go 1.27.4, Node 22.23.5. _Byline: Claude Code · Sonnet 5.5 · 2026-11-15_
