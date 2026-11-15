@@ -159,3 +159,87 @@ Net state: context-stage canonical data exists (225 records, 4 publications), de
 - Whether `parser-activity-runtime` routes SBV formats other than SMS without `packageprocess/routes.go`.
 - Ports 8471-8473: not probed (instance addressed on 8479 per the 2026-11-13 secrets header).
 - Contents of Brain `job_run` rows; other Surreal namespaces (`intake`, `consignatio`, `container_studio`, `probata`, `probata_memory`).
+
+## B1 answers (2026-11-15)
+
+_Byline: Claude Code · Sonnet 5.5 · 2026-11-15 (phase B1, read-only)_
+
+Live reads against SurrealDB 4.0.1 at `100.91.190.107:8479` (root login parsed with a regex from `~/.secrets/surreal-analysis.env`, no value printed): `INFO FOR ROOT/NS/DB/TABLE`, `SELECT count() ... GROUP ALL`, `GROUP BY` counts, `SELECT * ... LIMIT`. No writes, no DDL. Case text was not read; row shapes show field names and kinds only.
+
+### 1. Container Studio `PLAN.html` (v2, 2026-11-04)
+
+Read in full (`docs/planning/container-studio-20261104/PLAN.html`). It is a plan "for owner sign-off, nothing built". What it fixes that the vocabulary work needs:
+
+| Plan item | Content | Live state (2026-11-15) |
+|---|---|---|
+| D2 | Container Studio working DB is hosted SurrealDB, namespace `container_studio`, database `workspace`, port 8473 | Exists on 8479 (the 4.0.1 instance): 17 tables, all non-empty (item 5). The plan's port 8473 is the pre-2026-11-13 address. |
+| D7 and section 3 | Platform catalog = `context_unit_catalog` and `context_unit_source_lookup` in SurrealDB `intake/context`; the Superindex only marks "these copies are package Y in container X" | `intake.context` exists and holds those tables (item 5). A2 section 4 only looked at `propria.platform`, which holds a second set of `context_*` tables. Two homes for the catalog tables are live. |
+| Section 3 | Container Studio tables `cs_container, cs_package, cs_occurrence, cs_finding, cs_edge, cs_audit, cs_outbox` | Present and populated (item 5). |
+| Section 4 and 10 | `.propria/` folder manifests replace `<name>.propria.json` | Confirms A2 item 1. |
+| Section 2a | A container is reassembled from evidence only; a package may be ZIP entries or a record range in a shared JSON; a container never spans folders in the Case Vault | Consistent with the provider table in A2 section 3. |
+| Sections 6, 7 | C0 to C8 phases; C4 "Accept" writes the platform catalog record; C8 retires the PR 49 marks (`context_container_*`) | `intake.context.context_container_catalog` 1 row and `context_container_member` 1 row exist: the old marks are still written. |
+| Missing | The plan names no package metadata field for device holder, device id, party, acquisition or timezone | Confirms A-intake A1 (stands). |
+
+Open conflict for Matt: the plan puts the platform catalog in `intake/context`; the Go engine and A2's chatgpt readback use `propria/platform`. Recorded in GAPS E16.
+
+### 2. SBV importers (`SBV` = `modules/Probata/probata/modules/forks/sbv/internal`)
+
+| Importer | Sender | Recipients | Direction | Timestamp | Timezone | Holder / party |
+|---|---|---|---|---|---|---|
+| Facebook Messenger HTML (`messaging_html_importers.go`, `projectFacebookHTML`) | Card layout (`_a6-g`): text of `_a6-h`. Legacy layout (`message`/`meta`): the part of the meta line before the last " - ". "me" or "you" (case-insensitive) becomes `self`, else the display label. | `self` role `to` when inbound; none when outbound. No per-thread participant list is read, so group recipients are not captured. | metadata `direction` inbound/outbound, set only from the "me"/"you" label | text from `_a72d` (card) or after the last " - " (legacy), parsed by `parseMessagingTime` | None. Zoneless text is taken as UTC. Raw text kept in metadata `raw_timestamp`. | `self` only. `Participants = ["self", label]`. No holder, no party, no device. Kind is always `message`. Attachments from href/src links. A record with no sender, or no content and no attachment, is rejected. |
+| NDJSON (`ndjson_importer.go`, `decodeNDJSONRecord`) | first non-empty string among `sender`, `author`, `from` | keys `to`, `cc`, `bcc`, `group`, each a string or string array, role = the key | none read | first parseable of `occurred_at`, `timestamp`, `datetime`, `created_at`, `date`: RFC3339Nano, integer string or JSON number; above 1e11 is milliseconds, else seconds; always UTC | None. | None. Whole object kept in `Metadata`. Kind from `kind`/`record_type`/`type`, else `object`. Detected by `.ndjson`/`.jsonl` extension or two valid JSON objects in the head. |
+| Generic CSV (`messaging_csv_importer.go`, 188-257) | sender column, else sender-id column; "me"/"you" or outbound becomes `self` | outbound: recipient column, else sender column; inbound: `self` | `csvDirection(row)` from the direction columns | `parseMessagingTime` over the first time column found | None. | `self` only. Kind `call` when the text matches a call-token list, else `message`. Platform guessed from the service column (imessage, sms, mms, whatsapp). |
+
+Facebook JSON (`facebook_json_importer.go`) was not re-read; A2's row stands.
+
+### 3. Does `parser-activity-runtime` route non-SMS SBV formats?
+
+The runtime has no format table of its own. `cmd/parser-activity-runtime/main.go:105-125` registers every adapter from `NewAllWithArtifactSink`, builds a `parser.Registry` and serves `ParserActivities` (`activities/parser_runtime.go`). `SelectParser` picks the adapter from the `DeclaredFormat` the caller sends (`Registry.Select`, `parser/registry.go:63`), so any registered SBV format (iMessage HTML/TXT, Google Voice, Google Chat, Facebook, ChatGPT, CSV, NDJSON, transcript) runs there if a Proffer flow supplies that format id. The routing gap in GOTCHAS A-8 is therefore in `packageprocess/routes.go` only (it never hands those formats to a parser). Which Proffer flows exist and which formats they send: not checked (`engine/temporal/flowbinding.go` not traced); recorded in GAPS E16.
+
+### 4. Brain `job_run` (`brain.brain_tenant_context`, 20 rows)
+
+Schema (21 fields): `runId` string, `jobType` string, `status` string, `triggeredBy` string default `cron`, `triggeredByActor` option string, `attempts` int default 0, `cancelRequested` bool default false, `startedAt` datetime, `visibleAfter` datetime, `updatedAt` datetime, `dedupKey` option string, `payload`/`progress`/`result`/`error` option flexible objects, `claimEpoch` option int, `claimedAt`, `claimedBy`, `heartbeatAt`, `leaseUntil`, `finishedAt`, `traceparent`. Seven indexes (claim, dedup, lease, runId, status, type+started, updated).
+
+The 20 rows are 5 scheduled maintenance job types, 4 rows each, all `status = pending`, `triggeredBy = cron`, `attempts = 0`, `startedAt` one per day from 2026-11-12 03:xx to 2026-11-15 03:xx UTC:
+
+| jobType | rows |
+|---|---|
+| `calibration_refit` | 4 |
+| `candidate_sweeper` | 4 |
+| `compaction` | 4 |
+| `recompose` | 4 |
+| `source_trust_refit` | 4 |
+
+Each row carries only `attempts, cancelRequested, dedupKey, id, jobType, runId, startedAt, status, triggeredBy, updatedAt, visibleAfter`. No payload, claim, lease or result field is set. They are cron enqueues no worker has claimed, and they reference no container or case content. The Brain has never run a job, which matches the empty `knowledge_*` and `source_*` tables in A2 section 4b.
+
+### 5. Other SurrealDB namespaces (names and table counts)
+
+Table counts from `INFO FOR DB`; row counts from `count() GROUP ALL`.
+
+| Namespace.database | Tables | Non-empty | Largest tables (rows) |
+|---|---|---|---|
+| `intake.context` | 14 | 10 | `context_native_chatgpt` 1,316; `file` 5; `context_container_catalog`, `context_container_member`, `context_native_chatgpt_receipt`, `context_package_member`, `context_source`, `context_source_annotation`, `context_unit_catalog`, `context_unit_source_lookup` 1 each |
+| `consignatio.intake` | 53 | 28 | `tl_event_20260919` 106,496; `tl_to_20260919` 119,303; `tl_next_20260919` 106,325; `tl_from_file_20260919` 106,496; `tl_in_20260919` 106,496; `tl_sent_20260919` 106,495; `tl_event_20260918` 21,106; `alias` 5,795; `occurrence` 1,105; `stored_at` 1,104 (a timeline graph with dated 2026-09-18/19 table names) |
+| `container_studio.workspace` | 17 | 17 | `cs_edge` 275,316; `cs_occurrence` 273,698; `cs_finding` 1,810; `cs_package` 1,618; `cs_container` 93; `cs_alias` 54; `cs_meta` 14; `tag` 13; `cs_membership_entry` 11; `cs_membership_revision` 10; `cs_audit` 7; `file` 6; `cs_proposal` 4; `tagged` 3; `cs_outbox` 2; `container` 1; `package` 1 |
+| `court_filing_system.documents` | 9 | 7 | `cfs_chunk` 5, `cfs_document` 5, `cfs_version` 5, `cfs_task_version` 2, `cfs_case` 1, `cfs_case_version` 1, `cfs_task` 1 |
+| `probata.docs` (Docstore) | 33 | 28 | `chunk` 25,672 and `chunk_of` 25,672; `asserts` 10,295; `statement` 10,140; `entity_alias` 10,710; `about` 8,927; `entity` 6,170; `document` 2,154; `decision_log` 766; `adr` 101; `docstore_document` 172 |
+| `probata_memory.memory` | 5 | 3 | `memory` 62; `decision_log` 12; `supersedes` 6 |
+| `main.main`, and every namespace's `main` database | 0 | 0 | empty |
+
+`container_studio.workspace`, grouped:
+
+- `cs_container` 93 by provider: `google_takeout` 47, `phone` 15, `generic` 15, `facebook` 5, `snapchat` 5, `ai_chat` 3, `sms_backup` 2, none 1.
+- `cs_package` 1,618 by kind: `human_conversation` 745, `service_collection` 381, `call_log` 227, `ai_conversation` 200, `snap_activity` 63, `media_collection` 2.
+- Its `container` row (1) has fields `approved_by, id, label, membership_revision, membership_revision_id, packages, payload, record_kind, stage, where_it_is`. Neither it nor the `package` row carries device-holder, party or timezone fields (field names only; no values read).
+
+Consequence for GOTCHAS A-9 and GAPS E17: the "empty `container`/`package` tables" finding is true of `propria.platform` only. Container Studio's own working store holds 93 containers and 1,618 packages in the provider and package-kind vocabulary of A2 section 3, plus one accepted `container`/`package` pair. Nothing has been written from there into `propria.platform`.
+
+### 6. A-intake "not checked" items not covered above
+
+| Item | Answer |
+|---|---|
+| Does any route copy `HumanAssertions` onto a Container Studio package, or map CS formats to Go formats? | No. A search for `device_custodian`, `source_principal` and `HumanAssertions` over `modules/Consignatio/ContainerStudio/src` found 0 matches. Under `server/`, only `analysis/ai_content.py` and `context_chunks/generation.py` name `chatgpt_official_json` (the Go id); `chatgpt_native_json` appears nowhere under `server/`. No translator found. GOTCHAS A-7 stands. |
+| PG `working.*` column lists, live | Blocked: needs PostgreSQL, outside this phase's read-only SurrealDB scope. GAPS E16. |
+| `CS/catalog.py`, `CS/triage.py` | Not read. GAPS E16. |
+| Ports 8471-8473 | Not probed; the 4.0.1 instance on 8479 holds every namespace above including `container_studio`. |
+| Engram search for the 2026-11-04 amendment | Not run; the ADR text and `PLAN.html` agree. |

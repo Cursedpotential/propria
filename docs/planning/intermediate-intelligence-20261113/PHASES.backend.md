@@ -32,7 +32,7 @@
 ## B1. Live intake verification **[owner 2026-11-15 14:53 "This will need to be done sooner."]**
 
 - **Exit:** `docs/reviews/2026-11-15-vocabulary-alignment/A2-intake-followup.md` answers each of the five items, and its "not checked / blocked" list is answered or recorded in `GAPS.md` (E16) with an owner.
-- **Status:** A2 written 2026-11-15; blocked list still to triage.
+- **Status:** done 2026-11-15; A2 "B1 answers" written, residue recorded in GAPS E16.
 - **Gotchas:** A-7, A-8, A-9.
 
 ## B2. Vocabulary decision (owner gate)

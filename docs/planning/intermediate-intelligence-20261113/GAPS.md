@@ -25,7 +25,7 @@
 | E13 | Three promotion paths, one in PostgreSQL (D §3) | B13 | A8 |
 | E14 | Legal-desktop `assertion_id` and the `ESTABLISHED_FACT` default (D 4.1, 5.2) | B12 | name map applied |
 | E15 | The engine context graph has 10 edge kinds and no support edges (B C14). **[Claude]** The Brain is the graph; the engine projection stays structural | B2 | crosswalk |
-| E16 | A2 blocked items: `parser-activity-runtime` routing of non-SMS SBV formats; Brain `job_run` contents; other Surreal namespaces (`intake`, `consignatio`, `container_studio`, `probata`); Container Studio `PLAN.html` | B1 | answered in A2 |
+| E16 | B1 answered most of A2's blocked list (A2 "B1 answers"). Still open, each with an owner: (a) which Proffer flows send non-SMS SBV formats to `parser-activity-runtime` (`engine/temporal/flowbinding.go`; owner B4); (b) PostgreSQL `working.*` column lists, live (owner B4); (c) `CS/catalog.py`, `CS/triage.py` unread (owner B2); (d) two homes for the catalog tables, `intake.context` (PLAN.html D7) and `propria.platform` (Go engine), Matt to rule (Q4/E17) | B1 | answered in A2; (a)-(d) closed by named phases |
 | E17 | Platform `container` and `package` tables are empty; `chatgpt` lives in schemaless `context_*` and `intermediate_*` tables (A2 §4a, §5) | B4 (Q4) | `IDENTITY.md` updated |
 | E18 | Relative-time anchors missing from payloads (D WP2) | B4 / B9 | WP2 example |
 | E19 | An assistant's characterisation stored on a person (E) | B3 / B9 | must-not-appear fixture |
