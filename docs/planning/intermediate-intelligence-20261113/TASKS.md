@@ -69,6 +69,9 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 
 - **Codex bridge, 17:32: all five failed.** D1 `3745d6a0`, D4 `3aaf671c`, D5 `ff51a619`, D6 `779dd051` and D7 `84c9a806` each stopped within 5 seconds with `exceeded retry limit, last status: 429 Too Many Requests`. The bridge runs OpenRouter's free tier and has no model setting. Its three 2026-11-14 write tasks had failed too.
 - **Rerun, 18:35:** the same five briefs went to Claude subagents (Sonnet 5.5). They run every command on the devbox over SSH and write only to their own `D<n>/` folders. States change when the receipts land.
+- **D4 lock built 18:38, not tracked.** A lock resolves (340 packages, pypi.org only), and `uv sync --frozen --extra dev --inexact` exits 0 with it. Test collection still has 2 errors: `cocoindex` and `propria_containerkit` are imported by tests but not declared. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D4.md`.
+  - **Not tracked because** Probata's `.gitignore` ignores `uv.lock` on purpose: "requirements.txt is the lockfile of record" (Codex, 2026-08-16). The image installs from `requirements.txt` with `uv pip sync`.
+  - **Conflict:** root `AGENTS.md` says to use `uv sync --frozen`. Which lockfile wins is Matt's call. The built lock is on disk, ignored.
 
 D2 and D3 start once D1 reports.
 
