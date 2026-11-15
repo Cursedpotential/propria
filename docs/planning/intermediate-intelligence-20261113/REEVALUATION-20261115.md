@@ -181,6 +181,7 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 | 0. Truth and clean-up | Matt decides what happens to the uncommitted Nov 14 documents, `docs/blueprint/` and the root `AGENTS.md` block (F5). This file and the kit's `README.md` record the corrected state | The other files in this folder no longer claim intelligence that has not run |
 | 1. Brain changes | In the fork: spans on submitted facts (code points converted to the Brain's UTF-16 units, both stored); `objectMeta` qualifiers on submission; hold-for-review commit; fix the two failing ai_chat fixtures; decide the "discovered" clock (section 6); retire the `intermediate_context` pack | Brain unit tests pass on the devbox; one synthetic submission to the hosted Brain reads back with spans, qualifiers and held status, then is purged |
 | 2. Chunk and register | The `chatgpt` package's canonical turns become neural chunks of 16K characters or less, each with turn headers (`[#n · date · role]`). Each chunk is one Brain document in tenant `context`, with `meta`: container, package, generation, conversation and turn range | Chunks cover all 153 text turns; every Brain document reads back with its `meta` |
+| 2b. Per-file metadata review **[owner 2026-11-15 14:21]** | Before extraction, each file shows Matt the details that drive labels, graphs and metadata, with the value proposed and where it came from. These include: the file's creation date (from the catalog, the B2 object and the archive member), the source's own dates (conversation and message times), the proposed discovered date, the source type, and the people and device holder. Matt approves, corrects or changes each one. Corrections are saved as his, beside the proposed value, and carried onto every Brain document and fact from that file | Every file in the `chatgpt` package has had its metadata shown and approved or corrected by Matt. A corrected date shows on the file's Brain documents with both the proposed and the approved value. No file goes to extraction without that approval |
 | 3a. Model reviews | Pick the model for each task by measuring, before any full run: the router, GLiNER or spaCy NER, the LangExtract model and the Brain's `brain-extract` route. Reuse the existing reference labels and Matt's verdicts (`docs/receipts/jev-eval/`, decision tests of 2026-11-12, the ai_chat pack fixtures). Keep held-out samples apart from prompt examples | Each task has a named model with its miss rate on held-out samples. Matt has seen the misses. Nothing is chosen on aggregate agreement alone |
 | 3b. Extract through the Brain, multipass | The Tier 1 router marks chunks; coding is left behind **[owner 2026-11-11 11:09]**. Then several passes run on the same chunks: (1) NER and dates; (2) LangExtract extraction with more than one pass (`extraction_passes`); (3) the Brain's own ai_chat extractor with its self-consistency passes (`scPasses`); (4) a later episode-level pass for the `ep_*` behaviour hypotheses, on whole episodes. Each of the 61 created works also goes in as its own Brain document. Candidates are held, not committed | Both extractors' candidates sit side by side for the same chunks: recollections, events, assertions and `ep_*` hypotheses, each with speaker role, offsets and its chunk, turn, package and container. No assistant turn is credited to Matt. Each extractor's misses are counted against the reference labels |
 | 4. Review on the Context card | The card previews the held candidates from both extractors side by side; Matt approves, corrects or rejects; approved ones commit | Matt has reviewed one conversation's candidates; corrections persist after re-extraction |
@@ -207,11 +208,10 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 ## 6. Open questions for Matt
 
 1. Where extraction runs: decided 2026-11-15 14:17 (section 4).
-2. **"Discovered" time.**
-   - **[owner 2026-11-09]** "The model is tri-temporal, classified by when a thing was discovered… 'When it became known' and 'when it was discovered' are the same thing."
-   - **[code]** The Brain's `knownAt` is when the Brain recorded a fact, not when you learned it in life.
-   - For a message, when you learned it is usually when it was received. For a recollection, it is the conversation date.
-   - Default: set the discovered time from the source's own date (message received, or conversation turn time) and store it as a fact qualifier. `knownAt` stays the Brain's record clock.
+2. **"Discovered" time: decided** (phase 2b).
+   - **[owner 2026-11-15 14:21]** "that's part of that human in the loop metadata review and correction part, and it does need to actually pull the. Creation date of the file. Um, but also prompt me to validate it. Possibly change it? All of the details need to be you know that are important for labeling and graphing and metadata all need to be presented to me for approval and validation per file."
+   - The proposed discovered time comes from the file's creation date and the source's own dates. Matt validates or changes it.
+   - The Brain's `knownAt` stays its own record clock.
 3. **Context to analysis.** Is approval into analysis a flag on Brain facts in tenant `context`, or a second Brain tenant? Default: a flag (a review state), one tenant.
 4. **Timeline:** Timesketch whole (A) or part plus likeness over Surreal (B)? This was open since 2026-10-30.
 5. **The uncommitted Nov 14 files and the `AGENTS.md` "Required Reading" block:** keep, correct or move to `to_be_deleted/`?
@@ -226,5 +226,6 @@ Each phase ends with a check on real data, run on the VPS devbox or the live ser
 - The "read first" line I added to this folder's `README.md`.
 - Registering each created work as its own Brain document.
 - The keep, narrow and park split for the Python layer.
-- The defaults in section 6 (discovered time from the source date; a flag rather than a second tenant).
+- The default of a flag rather than a second tenant (section 6).
+- In phase 2b: the field list, the three places a creation date is read from, keeping proposed and approved values side by side, and blocking extraction until approval.
 - The phase order and the "done when" checks.
