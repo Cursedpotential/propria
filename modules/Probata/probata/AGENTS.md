@@ -11,32 +11,6 @@
 > `AGENTS.md` files below override this one for their subtree; read the nested map
 > before editing inside that directory.
 
-## Architecture Reference
-
-**Unified API Layer** — Single entry point (REST + GraphQL + MCP + WebSocket) for all surfaces.
-See [../../../../docs/blueprint/architecture.md](../../../../docs/blueprint/architecture.md) and [../../../../docs/blueprint/features.md](../../../../docs/blueprint/features.md).
-
-**Owner Preference**: "My preference is a unified API. Across all the surfaces."
-
-## Required Reading Before Beginning Work
-
-Before starting any work, agents **must** read both:
-
-1. **Blueprint** (synthesized architecture + features): [docs/blueprint/](../docs/blueprint/)
-   - `architecture.md` — System context, DFDs, service topology, deployment
-   - `structure.md` — ERD, component tree, agent topology, design patterns
-   - `features.md` — Feature hierarchy, user flows, status matrix, wireframes
-
-2. **Intermediate Intelligence Handoff** (source material): [docs/planning/intermediate-intelligence-20261113/](../docs/planning/intermediate-intelligence-20261113/)
-   - `LIVE-READBACK-20261114.md` — **Live proof** (225 canonical records, 4 conversations, 217 messages)
-   - `PIPELINE.md` — Architecture pipeline, phase ownership, model assignments
-   - `RECONCILIATION.md` — Contract/component/lifecycle reconciliation (31 variants)
-   - `GAPS.md` — 16 gap closures with acceptance tests (G01-G20)
-   - `IMPLEMENTATION.md` — Implementation receipt (225 canonical records, 4 publications)
-   - `PHASES.backend.md` / `PHASES.frontend.md` — Integration phases (B0-B6, F0-F8)
-
-The blueprint was synthesized **from** the intermediate intelligence documents. Both are required reading; the blueprint provides the synthesized view, the intermediate documents provide the source evidence and live verification receipts.
-
 Folder notes live in each folder's `AGENTS.md` (section "Notes (from AGENT_MEMORY.md, 2026-11-12)"; the old `AGENT_MEMORY.md` files were folded in and moved under `to_be_deleted/agent-memory-20261112/`). After reading applicable `AGENTS.md` files, read an exact target's
 `.agent-memory/<filename>.md` when present. Notes are never authority over current canon, ADRs, decisions, or verified handoffs.
 
