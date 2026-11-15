@@ -74,7 +74,7 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
     - superindex-worker native-export deltas (`archive/casevault/DerivedKnowledge/ai-chat/native-exports/`);
     - engine `ai_workproduct_placement` (`…/KnowledgeBase/ai-chats/_derived/misc/`);
     - `approvedgraphqueryflow` (`…/DerivedKnowledge/analysis/queries/`);
-    - `approvedwalkflow` (`…/DerivedKnowledge/analysis/walks/`);
+    - `approvedwalkflow` (`…/DerivedKnowledge/analysis/walks/`): retire it, do not move it (owner 2026-11-15: no walks; `docs/OWNER-RULES.md`, Time and hindsight);
     - proffer-worker toolkit validation (`…/DerivedKnowledge/family-court/library-validation`).
   - What is already on B2 stays as history.
 - [ ] **Retire the Superindex services** (`superindex`, `superindex-worker`, Coolify `f12skzwshwp85b1k4lbgm0pp`). Two live dependents come first:
@@ -119,6 +119,14 @@ _Claude Code · Opus 5.5 · 2026-11-11. The agent running each item is in bracke
 - [ ] **Brain fork pre-existing defects**: migration 0173 fails the fork's own idempotence gate (unguarded `UPSERT`); `test/propria-packs.unit-spec.ts` has typecheck errors.
 
 ## Refactor queue (owner, 2026-11-10 16:17–16:19)
+
+- [ ] **Go engine refactor, after the intermediate-intelligence plan is settled (owner, 2026-11-15 14:44).**
+  - Matt on the engine as it stands: "This is a piss poor fucking representation of what the fuck we were building… After we figure out the plan, this needs a fucking refactor of its own."
+  - Target: one SBV-derived, Temporal-wrapped Go engine with one parse, extract and ingest path ("It's all supposed to be the same fucking thing", 14:42).
+  - Folds the older `proffer` workflows and `PackageProcessWorkflow` into that one path.
+  - langchaingo is the front door and covers the loaders (14:39).
+  - Removes `approvedwalkflow` and other walk code if Matt confirms (no-walks rule, `docs/OWNER-RULES.md`).
+  - Facts and plan: `docs/planning/intermediate-intelligence-20261113/REEVALUATION-20261115.md` §5c. _(from: owner chat 2026-11-15)_ _Claude Code · Opus 5.5 · 2026-11-15_
 
 - [ ] **The Workbench GPS Location Data page is Vestigia now (owner, 2026-11-12 12:57: "This is vestegia now").** It replaces his 2026-11-10 16:56 ruling that geo presentation belonged to Vestigia's separate Next.js app with the Workbench holding at most a link. Open: say what happens to that Next.js app (`modules/vestigia-geodata_processor/vestigia/ui`, already marked as the retired PostgreSQL path in Vestigia's `AGENTS.md`); the owner has not ruled on removing it. _(from: owner chat 2026-11-12)_
 

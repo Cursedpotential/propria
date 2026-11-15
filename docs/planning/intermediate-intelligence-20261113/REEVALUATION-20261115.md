@@ -385,6 +385,9 @@ From Engram, searched 2026-11-15 at Matt's request. The existing kit used none o
   - If it is the front door, the Python LangGraph planner (`agent.py`) is not needed.
   - LangExtract stays a Python Activity.
   - Which formats langchaingo's loaders handle is not checked.
+- **[owner 2026-11-15 14:44]** On the engine as it stands: "This is a piss poor fucking representation of what the fuck we were building, or that I thought I was building, or that I asked for." "After we figure out the plan, this needs a fucking refactor of its own."
+  - The engine refactor is its own task. It starts after this plan is settled.
+  - Its job: one SBV-derived, Temporal-wrapped parse, extract and ingest path.
 - **Pipeline in one engine [Claude]:** parse (SBV, DuckDB, langchaingo loaders) → Matt's metadata approval (a Temporal signal pauses the workflow) → chunk → Brain documents → Brain extractor plus LangExtract Activity → Matt's review (a second signal) → commit → the cards read the Brain.
 
 ## 6. Open questions for Matt
