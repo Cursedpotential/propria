@@ -461,6 +461,39 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 - **Python steps must be reproducible before any memory check means anything.** No `uv.lock` is tracked in `modules/Probata/probata` (B0), although one exists in the working tree.
 - **[Claude]** Track the lock first, then measure each Python Activity's peak RSS on the devbox. Each Python worker runs with a bounded thread pool (`TEMPORAL_ACTIVITY_THREADS`, `PY/worker.py:87`).
 
+## 2i. MMS attachments and the SBV viewer **[owner 2026-11-15 23:52–23:54]**
+
+_Byline: Claude Code · Opus 5.5 · 2026-11-15._
+
+**Matt, 23:52:** "mms will go next to the binary after indexing, Make sure there's a relative link. That is stored in line with where the attachments get extracted."
+
+- **[Claude, my reading]** The extracted files land next to the source file they came from, inside the container. Each message record keeps a relative link to its extracted file, and that link sits on the attachment entry at the point where it was extracted.
+- **[Claude] Placement:**
+  - Attachments for `<pkg folder>/sms-20250218025955.xml` go to `<pkg folder>/sms-20250218025955.attachments/<record locator>/<part file name>`, in the container's B2 home (`vault/propria-containers/<ctr_id>/`).
+  - Each attachment entry on the record carries `relative_path`, relative to the XML's own folder, beside its existing hash, size and content type.
+  - The folder name and the locator scheme are mine. Matt can veto them.
+- **How it's built:** SBV hands each decoded MMS part to an artifact sink. Without one, parsing stops at the first MMS (D3 receipt, `docs/receipts/2026-11-15-mvp-wave1-D3.md` §6). The engine passes the sink through `adapters/sbv.NewAllWithArtifactSink`. The E1 sink writes each part to the placement above and returns its `relative_path`. No part is staged on server disk.
+- **Size:** the largest SMS file has 941 attachments totalling 1,314,043,936 bytes (D3). That's one server-side write per part into the same bucket.
+
+**Matt, 23:54:** "I still want the … SBV Viewer to be the primary preview surface. Even if we have to use a different parsing engine or … parsing library to get it out."
+
+- The SBV viewer is the primary preview for every messaging source, whichever parser produced the rows.
+- Facebook stays on the DuckDB route, because SBV loses the 2025 HTML layout (D2). The viewer must read the common message record, not only SBV's own output.
+- **[Claude]** Feeding DuckDB-parsed rows into the viewer is an S1 interface item: one record shape for both parsers.
+
+## 2j. Container Studio approvals move into Temporal **[owner 2026-11-15 23:58]**
+
+_Byline: Claude Code · Opus 5.5 · 2026-11-15._
+
+**Matt:** "to the container Studio process. Probably not as in depth, but at least that part. Needs to be a temporal activity. That way it can be paused, it can wait, it can wait for me for three days. And then it's tracked and traced and everything else. So just adopt the process that we have. But in temporal."
+
+- **Today:** a proposal is a `cs_proposal` row in SurrealDB `container_studio.workspace`. `POST /api/proposals/{id}/approve` runs the command inside the API request (`membership_api.py:527-564`). Nothing is in Temporal.
+- **Target:** the same steps, run as a Temporal workflow. The steps are propose, wait for Matt (with no timeout), then run the same `run_command` as an Activity and record the result.
+  - The approve route sends a Temporal Update.
+  - The existing `cs_proposal` row stays the record Matt sees.
+  - **[Claude]** Matt's approval is saved first and then sent, the same rule E1 §2c uses for the three pauses.
+- **[Claude]** Task S4, in order after S1, since both touch the Go worker or its registrations.
+
 ## 3. Chonkie: Go port or Python Activity
 
 - **Answer: a Python Activity.** This is already how the engine runs it.

@@ -59,6 +59,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 | S3 | B3 Brain changes: hold-for-review, spans, `objectMeta` on submit, corrections survive a reindex. **The long pole**: past review 2 the MVP shows nothing without it | Claude (strong) | `forks/inite-brain` |
 | D8 | Chonkie `neural` extra on the Python worker, with a memory check on `chatgpt` | Codex (after D4) | `pyproject.toml`, `uv.lock` |
 | D9 | Labels Activity (B4): three clocks, holder, named people, parties | Codex (after S1 sets the interface) | the new Activity file |
+| S4 | Container Studio approvals as a Temporal workflow (E1 §2j, owner 23:58): propose, wait for Matt with no timeout, then run the same command as an Activity | Claude (strong) | Container Studio proposal routes, worker registration |
 | D10 | Removals per REEVALUATION §5d: copy each removal into `docs/archive/ARCHIVED-CODE-SNIPPETS.md`, then delete. Done last, after the three sources pass | one Codex agent | `worker.go` registrations, the removed files |
 
 **Later:** front-end wiring and the donors for the review surfaces **[owner 17:04]**.
@@ -106,6 +107,13 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
   - **Not run:** the engine adapter and the Temporal route.
   - **Registry fix:** the `callsbackuprestore_xml` note is corrected. The engine adapter aliases it, and only `parseonly` lacks it.
 - **Wave 1 complete 19:37.** All seven receipts are committed.
+
+**SMS container (owner 2026-11-15 23:52: "create a SMS container … Adopt that one XML … Try and identify the device")**
+- **Device:** Katrina Kinzel's phone, +18102689630. It's the sender on all 4,090 sent MMS and the recipient on 8,539 received MMS. A read-only stream of `sms-20250218025955.xml` on the devbox (`DEV/devid.out`) found this. It matches the device-holder rule (`…/8102689630/` = Katrina) and `container-studio-20261104/SMS-DEVICE-GROUPING-PROPOSAL-2026-11-05.md:39`.
+- **Backup:** `backup_set 6ab6da0e-8f68-49d0-96b4-b57d24ba1b82`, made 2025-02-18. It holds 28,179 records from 2023-12-21 to 2025-01-10.
+- **Container proposal:** filed through Container Studio as the `propria-agents` client. Proposal `prop_ed842deb60491d993bf88cec1adba523`, label "SMS - Katrina Kinzel phone +18102689630 (backup 2025-02-18)", **pending Matt's approval**.
+- **Adoption proposal:** filed after the container exists. It covers the file's 300 thread candidates (candidate container `ctr_beb06b3c…`), each pinned to its saved fingerprint. The 301st candidate with that file name is a different copy inside a Takeout ZIP (`pkg_166f7aa0…`) and is left out.
+- **Processing:** left pending (owner 23:54). Adoption only.
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.
