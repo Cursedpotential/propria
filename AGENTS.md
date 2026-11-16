@@ -229,7 +229,7 @@ This is how a source gets from Matt's files to evidence today. It replaces the 2
 
 | Word | Means |
 |---|---|
-| Holdings | Every file Matt has, bulk, unsorted and in place (B2, local disks, cloud services), as listed in the Unity catalog. The name replaces "Superindex" (owner, 2026-11-16). |
+| Holdings | Every file Matt has, bulk, unsorted and in place (B2, local disks, cloud services), as listed in the Unity catalog (owner, 2026-11-16). Holdings is Unity-based; the Superindex was a separate system and is dead (stopped 2026-11-16), not renamed. |
 | File | One original file in the holdings, tracked in the Unity catalog. |
 | Candidate package | What a detector recommends: one set of dependent files (a file plus the folders and media that depend on it) about one topic, discussion or person. Not yet anything. |
 | Candidate container | The larger set a candidate package may belong to (one export, or a collection). Also not yet anything. |
