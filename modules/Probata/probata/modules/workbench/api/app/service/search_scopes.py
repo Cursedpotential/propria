@@ -1,4 +1,7 @@
-"""The four stage scopes of the one search: which Unity catalog files a search may return.
+"""The four stage scopes of the one search (which Unity catalog files a search may return), plus ``code``.
+
+``code`` is not a stage: it searches the platform's own code index, Unity ``platform_bldr.code.entries``, through
+``app.service.search_code`` (bldrindex, 2026-11-16).
 
 Matt, 2026-11-16 09:24 (docs/OWNER-RULES.md "Search module and its scopes"): one search module on the Unity index,
 four scopes named by stage, each "the same Unity catalog filtered to the files at that stage":

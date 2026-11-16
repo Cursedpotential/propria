@@ -15,12 +15,12 @@
 #   copies at once; flock enforces it.
 # Run: ssh -i ~/.ssh/ovh root@100.91.190.107 'bash /home/ubuntu/platform-bldr/repos/propria/modules/Consignatio/casebible/tools/platform_bldr_refresh_20261116.sh'
 # Byline: Claude Code · Opus 5.5 · 2026-11-16
+#
+# The body is one function called on the last line: the fetch rewrites this file inside the checkout, and bash reads
+# a script as it runs, so the whole script is parsed before the checkout changes it.
 set -euo pipefail
 BASE=/home/ubuntu/platform-bldr
 KEYS=/data/probata/secrets/platform-bldr-git
-exec 9>"$BASE.lock"
-flock -n 9 || { echo "another platform_bldr refresh is running"; exit 1; }
-mkdir -p "$BASE/repos" "$BASE/work"
 
 fetch() {  # fetch() <repo> <key file>: shallow fetch of main and a detached checkout of it
   local repo=$1 key=$2 dir=$BASE/repos/$1
@@ -30,15 +30,22 @@ fetch() {  # fetch() <repo> <key file>: shallow fetch of main and a detached che
   git -c safe.directory="$dir" -C "$dir" checkout -q -f --detach FETCH_HEAD
   echo "$repo $(git -c safe.directory="$dir" -C "$dir" rev-parse HEAD)"
 }
-fetch propria propria_ed25519
-fetch propria-plugins propria_plugins_ed25519
-chown -R ubuntu:ubuntu "$BASE"
+main() {  # main [--dry-run] [--dump FILE]: fetch both repos, dump Coolify, run the writer as ubuntu
+  exec 9>"$BASE.lock"
+  flock -n 9 || { echo "another platform_bldr refresh is running"; exit 1; }
+  mkdir -p "$BASE/repos" "$BASE/work"
+  fetch propria propria_ed25519
+  fetch propria-plugins propria_plugins_ed25519
+  chown -R ubuntu:ubuntu "$BASE"
 
-TOOLS=${PLATFORM_BLDR_TOOLS:-$BASE/repos/propria/modules/Consignatio/casebible/tools}
-python3 "$TOOLS/platform_bldr_index_20261116.py" --coolify-dump "$BASE/work/coolify.json"
+  local tools=${PLATFORM_BLDR_TOOLS:-$BASE/repos/propria/modules/Consignatio/casebible/tools}
+  python3 "$tools/platform_bldr_index_20261116.py" --coolify-dump "$BASE/work/coolify.json"
 
-sudo -u ubuntu -H env ARROW_DEFAULT_MEMORY_POOL=system /home/ubuntu/.local/bin/uvx \
-  --with deltalake==0.22.3 --with pyarrow==18.1.0 --with duckdb==1.5.5 \
-  --with tree-sitter-language-pack==1.9.1 --with pyyaml==6.0.2 \
-  python "$TOOLS/platform_bldr_index_20261116.py" --repo "$BASE/repos/propria" --plugins "$BASE/repos/propria-plugins" \
-  --coolify "$BASE/work/coolify.json" "$@"
+  sudo -u ubuntu -H env ARROW_DEFAULT_MEMORY_POOL=system /home/ubuntu/.local/bin/uvx \
+    --with deltalake==0.22.3 --with pyarrow==18.1.0 --with duckdb==1.5.5 \
+    --with tree-sitter-language-pack==1.9.1 --with pyyaml==6.0.2 \
+    python "$tools/platform_bldr_index_20261116.py" --repo "$BASE/repos/propria" \
+    --plugins "$BASE/repos/propria-plugins" --coolify "$BASE/work/coolify.json" "$@"
+}
+
+main "$@"; exit

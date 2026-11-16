@@ -234,7 +234,9 @@ def coolify_dump(out: Path) -> None:
         row["server"] = (dest.get("server") or {}).get("name") if isinstance(dest, dict) else None
         try:
             envs = get(f"/applications/{a['uuid']}/envs")
-            row["temporal_task_queue"] = sorted({e.get("value") for e in envs if e.get("key") == "TEMPORAL_TASK_QUEUE"})
+            queue = [e for e in envs if e.get("key") == "TEMPORAL_TASK_QUEUE"]
+            row["temporal_task_queue"] = sorted({e.get("value") for e in queue if not e.get("is_preview")} - {None})
+            row["temporal_task_queue_preview"] = sorted({e.get("value") for e in queue if e.get("is_preview")} - {None})
         except (urllib.error.URLError, ValueError) as exc:
             row["temporal_task_queue_error"] = type(exc).__name__
         apps.append(row)
@@ -1075,16 +1077,19 @@ def queue_values(default, env, services, coolify, worker_path) -> tuple[set, str
         src.append(f"env {env}" + ("" if matched else f"; no compose service found that runs {worker_path}, so "
                                    f"every compose value of TEMPORAL_TASK_QUEUE is listed"))
         live = {a["name"]: a.get("temporal_task_queue") or [] for a in (coolify or {}).get("applications", [])}
+        deployed, defaults = set(), set()
         for s in svcs:
             if env == "TEMPORAL_TASK_QUEUE" and s["queue"]:
-                out.add(s["queue"])
+                defaults.add(s["queue"])
                 src.append(f"compose {s['where']} default {s['queue']!r}")
                 for app in s["apps"]:
                     for v in live.get(app, []):
-                        out.add(v)
-                        src.append(f"Coolify app {app} sets {env}={v!r}")
+                        deployed.add(v)
+                        src.append(f"Coolify app {app} sets {env}={v!r} (deployed value)")
             elif s["queue"] is None or env != "TEMPORAL_TASK_QUEUE":
                 src.append(f"compose {s['where']} runs it (no {env} value read)")
+        # the value a deployed Coolify app sets is the queue; compose defaults count only when no app sets one
+        out |= deployed or defaults
     return {q for q in out if q}, "; ".join(src) or "unresolved"
 
 

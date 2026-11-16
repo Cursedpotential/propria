@@ -19,8 +19,8 @@ def register_search_routes(app: FastAPI) -> None:
 
     Inputs: the FastAPI app, after ``modules/workbench/api`` is on ``sys.path``. Output: none. Side effects: three
     read-only routes; the first two are bound to the Workbench handlers. Query parameters, answers and errors are exactly those of the Workbench routes:
-    ``q``, ``kind`` (vectors|names|both), ``limit`` and ``scope`` (file_system|platform|analysis|evidence) for
-    search; ``sha1``/``md5`` and ``limit`` for copies. 422 for bad input, 501 for a scope whose stage record does not
+    ``q``, ``kind`` (vectors|names|both), ``limit`` and ``scope`` (file_system|platform|analysis|evidence|code;
+    code = the platform code index, platform_bldr) for search; ``sha1``/``md5`` and ``limit`` for copies. 422 for bad input, 501 for a scope whose stage record does not
     exist yet, 502 naming the failing store. Pick these over the ``/api`` routes for any caller without a Workbench
     identity.
     """
@@ -29,7 +29,7 @@ def register_search_routes(app: FastAPI) -> None:
     from app.service import search_cache, search_scopes
 
     app.add_api_route("/v1/search", search_endpoint, methods=["GET"], tags=["search"],
-                      summary="Search the Unity index (file system, platform, analysis, evidence scopes)")
+                      summary="Search the Unity index (file system, platform, analysis, evidence, code)")
     app.add_api_route("/v1/search/copies", copies_endpoint, methods=["GET"], tags=["search"],
                       summary="Every recorded copy of one content, by sha1 or md5")
 
