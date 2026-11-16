@@ -90,7 +90,15 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
   - **Remaining failures:** two PII-redaction tests, generated artifacts that weren't regenerated (`openapi.json`, migrations 0129 and 0135, the alloy config, six industry packs), `mcp-tools` key drift and dead exports.
   - **Also:** `brain-hook.sh` is tracked as non-executable (`100644`).
   - **Host:** a contaminated first run filled the host's swap.
-- **D2 dispatched 19:20** on a Facebook *candidate* export (read-only, stops over 1 GB). **D3 dispatched 19:19** on the largest SMS XML candidate (read-only, stops over 3 GB, runs at nice 10 and is killed at 5 GB RSS or under 2 GB host free).
+- **D2 done 19:34.** Receipt: `docs/receipts/2026-11-15-mvp-wave1-D2.md`.
+  - **Test files:** 4 Facebook message files (0.4 MB, read-only): one Steffon Gordon thread as JSON, HTML 2024 and HTML 2025, plus D1's one-message thread.
+  - **DuckDB route:** parses all of them. JSON and HTML 2024 agree to the second, with HTML read as America/Detroit.
+  - **SBV:** emits 0 records with no error for the 2025 HTML layout (`section._a6-g`). Its timestamps are null on all 219 HTML 2024 rows. It rejects body-less messages, and its JSON needs an artifact sink.
+  - **Both routes:** both repair the JSON mojibake (76 rows).
+  - **DuckDB gaps:** it drops stickers and keeps reactions only in raw metadata.
+  - **Drift:** the `templates.json` HTML template has drifted from the engine's embedded `.sql` and doubles attachment paths.
+  - **Stale paths:** candidate `source_uri`s point at paths that no longer exist (`consignatio/vault/v1`, `/mnt/b2-vault-v1`). The files now sit under `salem-data/archive/vault/v1/`.
+- **D3 dispatched 19:19** on the largest SMS XML candidate (read-only, stops over 3 GB, runs at nice 10 and is killed at 5 GB RSS or under 2 GB host free).
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.
