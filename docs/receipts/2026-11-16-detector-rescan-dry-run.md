@@ -5,7 +5,8 @@
 ## What ran
 
 - Where: Platform API container `platform-api-rz41wqhpjfh1rj796ixvjhfs-20261116T143022` on ovh-app (100.72.169.40),
-  image built from commit `fc9c9b6c6` (deployment `vst3jrvpcn6cemrrtpzgcidp`), Container Studio hosted workspace.
+  image built from commit `5508cff18` (container env `SOURCE_COMMIT`; Coolify restart `ajew7etjjabqkqtotbavyfjm`, which
+  rebuilt the image from main HEAD), Container Studio hosted workspace.
 - `python -m propria_containerkit candidates rescan` (no `--apply`): 2026-11-16 14:50:48Z to 14:58:03Z, exit 3,
   stderr `container-studio: 16 container(s) blocked: sources do not resolve; their rows were left as they were`.
 - A read-only detail run of the same function (`rescan_candidates(apply=False, examples=100000)`, with `engine.redetect`
@@ -38,6 +39,10 @@ Configuration in force (from the run's own `configuration` block):
 | selections_lost | 0 |
 | pending_proposals_affected | 0 |
 
+`packages_before` (1618) counts all 92 containers; `packages_after` (226) counts only the 58 `would_rescan` ones.
+Like for like: those 58 containers go from **732** packages to **226**; the other 34 containers keep their **886**
+packages, so the store would hold about **1112** candidate packages after `--apply`.
+
 ## Per provider
 
 | Provider | Containers | would_rescan | blocked_unresolved | skipped | Packages before | Packages after (rescanned only) | Sources | Stale | Unresolved |
@@ -60,6 +65,10 @@ A blocked container keeps its old rows even with `--apply`.
   in the rescanned containers, so any pick held OUTSIDE the Studio store under an old ID (Workbench review decisions,
   notes, links) would point at an ID that no longer exists. Not checked here.
 - Pending proposals that mention an old package ID: 0.
+- The triage audit table `cs_audit` holds 7 rows. Only one is a pick: `keep` on `pkg_50aab69ac1bfe85276221472` in
+  `ctr_bfe5fb2d4db5aea2746f4e35`, by `workbench-sources`, 2026-11-05 03:17Z. That container and package are no longer in
+  the store (not among the 92 candidate containers), so that pick was already gone before this dry run. The other six
+  rows carry no package or action (actors `tailscale:matt.salemnet@gmail.com` and a Keycloak user, 2026-11-13).
 
 ## The SMS XML `sms-20250218025955.xml`
 
