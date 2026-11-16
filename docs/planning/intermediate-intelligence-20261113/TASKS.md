@@ -22,6 +22,7 @@
 | B13 | Evidence promotion, one path | not started | — |
 | F0–F4 | Workbench cards | not started | — |
 | on main | Phone detector, Container Studio search, calls-XML route, DuckDB-ELT locator mode (`9962bf9e3`, `92302914d`, `2e926fab4`, `c5824c81d`, `9921c8b84`) | landed; deployment not verified | review G §E–F |
+| S1-fix | Stage-1 corrections from the 2026-11-16 analysis discussion: owner decisions M1–M5 and review gaps G1–G9 in `ANALYSIS-DISCUSSION.md` §"Stage-1 decisions and must-fix (2026-11-16)" | open; for the planning session to fold into the plan before more stage-1 building | `ANALYSIS-DISCUSSION.md` |
 | carried | The sidebar Search entry is disabled while `/search` exists (old T10) | open | Matt's screenshot, 2026-11-14 |
 | carried | The ~40-second load of the `chatgpt` container (old T11) | not reproduced; cause open | timings in `LIVE-READBACK-20261114.md` |
 
