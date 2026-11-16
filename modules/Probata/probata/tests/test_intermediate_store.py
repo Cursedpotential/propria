@@ -12,7 +12,7 @@ from server.analysis.intermediate.service import prepare_resolved_context
 from server.analysis.intermediate.store import IntermediateStore
 from server.contracts.intermediate import CapturedInputSnapshot, ExternalObject, IntermediateBundle
 from server.contracts.intermediate_graph import RevisionRef
-from test_intermediate_integration import loaded_fixture
+from tests.test_intermediate_integration import loaded_fixture
 
 
 class EmbeddedWorkspace:
