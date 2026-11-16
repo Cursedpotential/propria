@@ -98,7 +98,14 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
   - **DuckDB gaps:** it drops stickers and keeps reactions only in raw metadata.
   - **Drift:** the `templates.json` HTML template has drifted from the engine's embedded `.sql` and doubles attachment paths.
   - **Stale paths:** candidate `source_uri`s point at paths that no longer exist (`consignatio/vault/v1`, `/mnt/b2-vault-v1`). The files now sit under `salem-data/archive/vault/v1/`.
-- **D3 dispatched 19:19** on the largest SMS XML candidate (read-only, stops over 3 GB, runs at nice 10 and is killed at 5 GB RSS or under 2 GB host free).
+- **D3 done 19:36.** Receipt: `docs/receipts/2026-11-15-mvp-wave1-D3.md`.
+  - **SMS file:** the largest candidate is `sms-20250218025955.xml`, 1.65 GiB, streamed read-only.
+  - **Counts:** SBV `parseonly` emits 28,179 records, matching the file's 15,549 `<sms` + 12,630 `<mms` and its root `count=`. 941 MMS attachments decode with 0 failures. The calls file gives 2,272 of 2,272.
+  - **Cost:** peak memory for the whole pipeline is 111 MB. Wall time is 235 s.
+  - **Needs:** plain `Parse` fails at the first MMS without an artifact sink, so the engine must use `NewAllWithArtifactSink`.
+  - **Not run:** the engine adapter and the Temporal route.
+  - **Registry fix:** the `callsbackuprestore_xml` note is corrected. The engine adapter aliases it, and only `parseonly` lacks it.
+- **Wave 1 complete 19:37.** All seven receipts are committed.
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.

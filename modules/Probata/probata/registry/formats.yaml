@@ -157,9 +157,11 @@ formats:
   - id: callsbackuprestore_xml
     route: sbv
     source_type: messaging
-    note: "Call log; routes.go sends it to SBV but no SBV constant or adapter exists for this ID (absent from parseonly.go and the sbv.go formats list)."
+    adapter: sbv
+    note: "Call log. The engine's SBV adapter registers this ID as an alias of the SMS XML importer, which decodes <call> records. pkg/parseonly has no constant for it, so parseonly.New(\"callsbackuprestore_xml\") fails (receipt 2026-11-15-mvp-wave1-D3). Corrected by Claude Code · Opus 5.5 · 2026-11-15."
     found_in:
       - modules/Probata/probata/modules/engine/packageprocess/routes.go:105
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:31
     aliases: []
   - id: imessage_html
     route: needs_parser
