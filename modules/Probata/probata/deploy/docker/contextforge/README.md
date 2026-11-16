@@ -41,6 +41,39 @@ included in this repository or runtime image). `verify_resource_discovery.mjs` t
 performs the equivalent live check; pass `-` instead of a candidate map and optionally
 an active-server-ID JSON file as its fifth argument. Root behavior is checked separately.
 
+## Bootstrap and federation privacy
+
+`patch_privacy_scope.py` addresses an observed startup regression: upstream bootstrap
+treated **any** missing owner/team/visibility field as an orphan, then reassigned the
+row to the bootstrap administrator and made it public. A valid owner-private row
+with no team must not be treated that way.
+
+The patched migration selects only rows with **both owner and team absent**, and
+visibility absent or already `public` (the legacy schema default). Explicit PRIVATE,
+TEAM, owned, or partially scoped records are preserved. PostgreSQL rechecks each row
+under `FOR UPDATE` immediately before the existing assignment/commit, so a concurrent
+operator scope update cannot be overwritten from an earlier batch snapshot.
+
+New automatically federated tools/resources/prompts inherit the operator-selected
+gateway owner, team, and visibility. Upstream descriptions are not authorization
+instructions. Discovery updates preserve existing child overrides; the separate
+explicit gateway policy and ownership APIs remain available and are tested.
+
+Build-time checks use kind-specific source anchors, compile both patched modules, and
+inspect each intended constructor's AST before writing. An identical neighboring
+replacement block cannot falsely satisfy the intended patch's verification.
+
+VPS-only real-code fixtures:
+- `privacy_scope_fixture.py`: disposable SQLite ORM/bootstrap/refresh checks, including
+  repeated bootstrap, owner/nonowner guards, explicit operator narrowing and transfer.
+- `privacy_scope_postgres_fixture.py`: guarded empty PostgreSQL fixture database,
+  two real connections, bounded admin-before-lock and admin-after-lock interleavings,
+  and an actual `pg_blocking_pids` observation. No production data or login is used.
+
+**Concurrency boundary:** production uses PostgreSQL. SQLite fixture results establish
+serial scope preservation only; SQLite does not implement these `FOR UPDATE` locks.
+Do not claim that the SQLite fixture proves concurrent migration safety.
+
 ## Plugins
 
 > _Bind-mounted plugin folder: Claude Code · Opus 5.5 · 2026-11-09 (owner)._
