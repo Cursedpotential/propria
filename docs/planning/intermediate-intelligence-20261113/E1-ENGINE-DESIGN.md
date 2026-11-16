@@ -3,6 +3,7 @@
 _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
 _Byline: Claude Code · Opus 5.5 · 2026-11-15 (body conformed to Matt's §6b answers of 16:46–16:53 and his rulings of 16:59, 17:00 and 17:04)_
 _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S6: the neural stack was already in the worker image; pins and the chunk-plan Activity corrected in §0c, §2b, §3, §5, R9 and §6b)_
+_Byline: Claude Code · Opus 5.5 · 2026-11-16 (messaging route per Matt's 2026-11-16 answers, `ANALYSIS-DISCUSSION.md` M1–M4: answer first, §0c, §2a, §2b, §2f, §2h, §2i)_
 
 > **Status:** design only. No engine code has changed and nothing is committed by this file. What happens to each old workflow follows Matt's 16:59 ruling (`REEVALUATION-20261115.md` §5d): sections 1 and 4.
 >
@@ -12,10 +13,11 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S6: the neural stack was already
 
 ## Answer first
 
-- **One workflow from adopted package to committed Brain facts.**
+- **One workflow from adopted package to committed Brain facts (AI chats and documents) or to the analysis tables (messages).**
   - It starts when Matt has adopted a package into a container. Creating the container, adding the package and the one move into B2 stay upstream in Container Studio and the existing container workflows **[owner 2026-11-14 13:43, 14:58; review H]**.
   - It is `PackageProcessWorkflow`, evolved in place under its current name **[Claude, delegated by Matt 16:50]**. `workflow.GetVersion` markers keep open runs replaying on the old path (2e).
   - Order inside it: resolve members from the catalog → detect → parse (SBV or DuckDB reading B2 directly) → verify → labels → **P1: file metadata, per file** → segment and neural chunking (Chonkie) → **P2: chunk boundaries, with the speaker and dates on each chunk, per file** → Brain documents → multipass extraction, held → **P3: entities, claims, events and behaviour labels as held Brain candidates** → commit → outputs.
+  - **Messaging files (SMS/MMS XML) take a shorter route** **[owner 2026-11-16 13:46: "we're just going to normalize messages straight into the analysis side … all of that bypasses the brain system anyways"; 15:54: "I don't want to make the brain all noisy"]**: resolve → detect → parse (SBV) → verify → labels → **P1** → message index (stage S2h in §2b, filled only after P1 approves the device, S8 §D) → **conversation selection** → the selected conversations go whole into the analysis tables. No chunking, no Brain documents, no P2 and no P3 for messages. Conversation selection, Matt 16:33: "while it's an sbv being previewed I need to be able to select the individual conversations to export to analysis" (§2i).
   - Each file is released to its next stage as soon as Matt approves it.
   - Nothing ever commits automatically.
 - **Each pause is a Temporal wait.**
@@ -113,7 +115,7 @@ LiteLLM routes as given by the parent session: `default` = `nvidia/nemotron-3-ul
 | NER (people, places, dates) | 1 | Python, new Activity; GLiNER as a Brain external indexer | GLiNER | external indexer decided **[owner 14:17]**; model proposed |
 | Quick sentiment | 1 | Python, new Activity | small sentiment model | proposed; mood is undefined (GAPS Q9) |
 | Decision models (gate for overt hostility) | 1 | Python, new Activity through LiteLLM | not chosen. The 2026-10-26 run had Clef and Mercury best on Matt's calls (review E A2) | open |
-| Segmentation by subject (messaging) | 2 | Python, new Activity wrapping the block reviewer | Gemini 3.8 Flash was best in the 2026-09-24 prototype; billing is GAPS Q7 | by subject decided **[owner 2026-09-24]**; model open |
+| Segmentation by subject (messaging) | 2 | Analysis side, not this workflow: messages do not go through the Brain **[owner 2026-11-16 15:54]**; the message-analysis design is stage 2 **[owner 13:52]** | Gemini 3.8 Flash was best in the 2026-09-24 prototype; billing is GAPS Q7 | by subject decided **[owner 2026-09-24]**; model open |
 | LangExtract extraction, multipass | 2 | Python `evidence-pipeline`: today `extract_entities_events_langextract_activity` (`PY/entity_event_activities.py:123`); becomes a Brain external indexer | LiteLLM; model per task measured in B8 | decided **[owner 14:17]** |
 | Brain ai_chat extractor (`scPasses`) | 2 | Inside the Brain (TypeScript); the engine starts it and polls it, and its workers are wrapped by Temporal **[owner 2026-11-09]** | `brain-extract` route | decided **[owner 14:17]** |
 | Behaviour labels `ep_*`, whole episodes | 3 | Python, new Activity | Ultra or Super through LiteLLM; Opus for reference labels | episode level decided (pack v0.2.0 approved **[owner 2026-11-12 13:37]**); model open |
@@ -275,7 +277,7 @@ Activities are listed by registration group. Every Activity name inside a group 
 | 7 | SBV for SMS Backup & Restore and its formats | **yes**, S2 | SBV route |
 | 8 | Brain after preprocessing (AI chats; conflict detection) | **yes**, S3b–S5 | Brain |
 | 9 | Derived data to Surreal; derived docs to the container store; created files to the case vault | **yes**, S6 | output Activities |
-| 10 | Relevance flag, then analysis | after the run | Workbench cards → API → Brain flag |
+| 10 | Relevance flag, then analysis | after the run for AI-chat context; for messages, conversation selection inside the run **[owner 2026-11-16 16:33]** | Workbench cards → API → Brain flag; messages: SBV preview → analysis tables |
 
 Consolidation and processing stay independent **[owner 2026-11-13 14:32]**. E1 starts from an adopted package and never waits for the move.
 
@@ -296,7 +298,9 @@ The workflow is `PackageProcessWorkflow`, evolved in place under its current nam
 | S2f created works | Recover created works and their exact revisions from a verified AI-chat generation | `package_recover_context_products_activity` (a Python step of the Go worker since pymove; was on `superindex`; `INTAKE/investigation/context_products.py:15`). It POSTs to the Probata API `/v1/intermediate/context-products`. Per `IMPLEMENTATION.md` and GAPS Q13, that path still calls the LangGraph planner (`agent.py`); not re-verified here. Today it sits behind the `retained-context-products-v1` marker (`packageprocess/workflow.go:364`) | Key: generation + products version | 61 exact revisions for `chatgpt`; each later becomes a Brain document in S3c |
 | S2g labels (B4) | Three clocks, holder, named people, parties, `unresolved: <raw id>` | new Go Activity | Key: generation + label-rule version | proposed labels, never final |
 | **P1 file metadata** | Per file. Shows each proposed value and where it came from; Matt approves, corrects or changes it **[owner 14:21]**. The fields are the P1 list in `WORK-PRODUCTS.md` ("What Matt can adjust at each pause"), plus the relevance checkbox | wait in the **parent** (2c) | decision ID from the API | approved labels; no file goes on without them; each file goes on as soon as it is approved |
-| S3a segment | By subject (messaging); conversation boundaries already exist for AI chats | new Python step on the Go worker (`ENG/steprunner`) | Key: generation + segmenter version | segment ranges |
+| S2h message index (messaging) | After P1 has approved the device (S8 §D). Every record of an SMS/MMS backup into the per-device index (receiver, record hash, timestamp); only records not yet in it go on. A backup of Matt's device fully covered by a later one becomes a removal proposal to Matt; her backups are single copies, always kept **[owner 2026-11-16 15:58, 16:29–16:31; OWNER-RULES "Cumulative SMS backups"]** | task S8 (design input `S8-SURREAL-MESSAGE-INDEX-ADVICE.md`); not built. **[Claude]** One capability with `MessageDedupeWorkflow` (§1a row 14): S8 replaces or absorbs it | Keys per S8 Q5 | index rows; supersession proposals |
+| **Conversation selection (messaging)** | Per messaging file, after P1. In the SBV preview Matt selects which conversations export to analysis, mostly whole conversations **[owner 2026-11-16 16:33]**; partners he marked relevant are selected automatically in later backups **[owner 16:34]**. The selected conversations are written whole into the analysis tables; the file then ends its run (no S3–S5) | **[Claude]** a wait in the parent, like P1, with an Update sent only by Matt's call; not designed (TASKS S1-fix) | decision ID | selected conversations in the analysis tables |
+| S3a segment | AI chats and documents: by subject inside a conversation; conversation boundaries already exist for AI chats | new Python step on the Go worker (`ENG/steprunner`) | Key: generation + segmenter version | segment ranges |
 | S3b chunk | Chonkie `NeuralChunker` inside segments for AI chats **[owner 16:50]**; chunks of 16,000 characters or fewer; headers `[#n · date · role · speaker]`. Runs on the neural stack the platform worker image already installs | Python step `package_chunk_plan_activity` (a capped child of the Go worker since pymove, `PY/package_chunk_plan_activities.py`, S6); it reuses `server/context_chunks/chunker.py`'s windowed `neural_text_spans` | Key: chunk ID = hash(generation, segment, chunker recipe, turn range) | chunk plan |
 | **P2 chunks** | Per file. Matt checks and corrects the chunk and segment boundaries, plus the speaker and dates on each chunk **[owner 2026-11-14 11:22; 2026-11-15 16:46]**. The fields are the P2 list in `WORK-PRODUCTS.md`, plus the relevance checkbox | wait in the parent | a boundary correction reruns S3a/S3b, then waits again | approved chunk plan |
 | S3c Brain documents | One Brain document per chunk and per created work, tenant `context`, `meta` per `IDENTITY.md`. **Switched off until B3's hold-for-review is live** | new Go Activity (HTTP to the Brain) | **10 per minute** throttle (GOTCHAS A-5); rate-limited queue; key: chunk ID in `meta`; look up before create | Brain document IDs |
@@ -306,7 +310,7 @@ The workflow is `PackageProcessWorkflow`, evolved in place under its current nam
 | S6 outputs | Derived data to SurrealDB; derived docs to the container store, linked in Surreal; created files to the case vault (AI-workproduct placement as a child) | Go Activities; existing placement workflow | Keys: generation + output kind | outputs + JSONL copies (GAPS E25) |
 | S7 receipt | One PostgreSQL journal row **per stage**, with `container_id` and `package_id` (review G §E4) | Go `package_process_receipt_activity`, extended | 5 tries | journal rows |
 
-The relevance flag, analysis and evidence come after the run, through the cards and the API. They are not stages of this workflow **[owner 2026-11-14 15:02: "really probably just a database flag"]**.
+For AI-chat context, the relevance flag, analysis and evidence come after the run, through the cards and the API. They are not stages of this workflow **[owner 2026-11-14 15:02: "really probably just a database flag"]**. For messages, Matt's relevance decision is the conversation selection above: "The noise filter is me deciding what is actually relevant and leaving the rest behind when we move into analysis" **[owner 2026-11-16 16:30]**.
 
 ### 2c. The three pauses
 
@@ -378,14 +382,12 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 
 ### 2f. Where langchaingo sits, and what it must not do
 
-- **Sits:** in front, inside the rebuilt `proffer-worker` **[owner 16:50]**. It turns "process this package", "what is waiting on me", "what does the Brain say about X" into tool calls (section 0a).
+- **Sits:** inside the rebuilt `proffer-worker` **[owner 16:50]**, and runs the whole process (answer first): it loops over a container's packages and each package's files and calls every tool as an Activity **[owner 2026-11-16 10:34–10:35: "I never said no. Loops. That was your rule." "I want that agent to run the whole process"]**. It also answers "what is waiting on me" and "what does the Brain say about X" (section 0a).
 - **Must not:**
-  - loop over files or chunks;
-  - call extractors;
-  - write to the Brain;
-  - retry Activities;
+  - call a tool except as an Activity, so every step stays durable and traced;
   - hold state between turns that the workflow does not hold;
-  - send P1–P3 decisions. Only Matt's authenticated Platform API call does that (2c).
+  - send a P1–P3 or conversation-selection decision. Only Matt's authenticated Platform API call does that (2c);
+  - create a container, change package membership or make the final commit to the stores; those stop at Matt **[owner 2026-11-16 11:13]**.
 
   Everything long-running is a Temporal workflow it starts and then watches.
 
@@ -450,7 +452,8 @@ The relevance flag, analysis and evidence come after the run, through the cards 
 | Verify | Python | yes: paged reads, running digest (`duckdb_context.py:68-80`) | one batch | already constant-memory by design |
 | Publish rows | Python | yes: batches (`publish_spool`, `duckdb_context.py:371`) | `BATCH_RECORDS` / `BATCH_BYTES` | measure |
 | Labels | Go | yes: per record | constant | — |
-| Segment | Python + model | per window of about 100 messages | one window | cap window bytes |
+| Segment | Python + model | per window of about 100 turns (AI chats; messages are segmented on the analysis side, stage 2) | one window | cap window bytes |
+| Message index | Go | yes: per record hash, batches of 1,000 (S8 Q1) | one batch | records seen = parser count = root `count` (S8 Q1 step 4) |
 | Chunk (Chonkie `NeuralChunker`) | Python, local model | **no**: `chunk()` takes the whole text | model resident, plus one conversation or segment at a time; cap input size per call; heartbeat; one per worker, like GLiNER | measure RSS on the longest conversation with the model loaded; refuse above the cap with a visible error; set the worker's concurrency to match |
 | Brain documents | Go | per chunk | one chunk (≤ 16K characters) | — |
 | GLiNER | Python, local model | per chunk batch | model resident (hundreds of MB) plus one batch; one per worker | measure RSS, set the worker's concurrency to 1 |
@@ -484,6 +487,12 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 - The SBV viewer is the primary preview for every messaging source, whichever parser produced the rows.
 - Facebook stays on the DuckDB route, because SBV loses the 2025 HTML layout (D2). The viewer must read the common message record, not only SBV's own output.
 - **[Claude]** Feeding DuckDB-parsed rows into the viewer is an S1 interface item: one record shape for both parsers.
+
+**Matt, 2026-11-16 16:33 (conversation selection):** "the xmls are full phone dumps and I don't need to put everything in it there's personal things work things there is junk there so we're going to have to do an intermediary step to filter noise but that doesn't necessarily go through the brain it's just that while it's an sbv being previewed I need to be able to select the individual conversations to export to analysis but like for the most part it'll be whole conversations and just excluding certain conversations that won't be relevant". **16:34:** "conversation partners that have been identified as relevant should be automatically selected the next round hopefully as we go there will be less and less human involvement".
+
+- The SBV preview is where Matt selects conversations; a selected conversation goes into the analysis tables whole, and excluded ones stay in the package untouched.
+- **[Claude]** The preview reads the parsed generation of the whole file, so every conversation can be shown. The message index covers every record (it proves backup coverage, S2h). The analysis tables get only the selected conversations' messages that are not already there. Which store holds the analysis tables follows open question Q2 (`PLATFORM_STORE`, §2d); Geo already sits in `analysis/geo` on surreal-analysis (`modules/vestigia-geodata_processor/README.md:19`).
+- **[Claude]** A selection is keyed on the conversation partner (a named person, or the raw identifier until P1 names it), so the next backup can apply it. Open design items are in TASKS S1-fix.
 
 ## 2j. Container Studio approvals move into Temporal **[owner 2026-11-15 23:58]**
 

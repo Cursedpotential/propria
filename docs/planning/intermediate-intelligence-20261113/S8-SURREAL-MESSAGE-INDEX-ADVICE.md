@@ -22,6 +22,16 @@
   - the device key must come from an approved P1 label (§D);
   - `canonical_message.v1` has no hash or device field (§Q6).
 
+## Owner answers since this advice (2026-11-16 15:58–16:34)
+
+_Byline: Claude Code · Opus 5.5 · 2026-11-16 (stage-1 decisions M1–M4 in `ANALYSIS-DISCUSSION.md`; Matt's words in `docs/OWNER-RULES.md` "Messages go straight into analysis" and "Cumulative SMS backups")._
+
+- **The index matches Matt's restatement.** Matt, 16:31: "a read and a index of the individual messages based on receiver ID and hash and timestamp … processes only the changed messages". `msg_index` is keyed on the record hash and looked up by device, time, sender and parties (Q1), so no change is needed.
+- **Only Matt's own device is superseded; her backups are single copies and always kept** (Matt, 15:58). Q4 runs per device, so nothing changes; her device simply never has a supersession.
+- **D2 = A, keep the superseded file's occurrence rows.** Matt, 16:29: "we will have a record of the other files and it's metadata that could be referenced". The Unity catalog row for the removed file stays too. Supersession still ends in a proposal to Matt (Q6 item 5), and nothing moves yet (owner 11:22).
+- **Normalization now covers selected conversations only.** Messages go straight into the analysis tables, and Matt picks which conversations go there in the SBV preview (16:33); partners he marked relevant are picked automatically later (16:34). **[Claude]** So the index still covers every record of every backup, because it proves coverage, but Q1 step 3 and Q2 normalize only records that are new **and** in a selected conversation. Q6 item 3 (publishing every row of every backup) is answered the same way in `E1-ENGINE-DESIGN.md` §2i.
+- **Not settled: same-second identical messages.** The stage-1 review (G2) asks that two identical messages in the same second never collapse. `match_key` truncates to the second (open risks below), so they would. This is a table-design choice (Matt 02:10: "I'm not the designer here of the tables"), recorded as an open item in `TASKS.md` S1-fix.
+
 ## Evidence levels used below
 
 | Tag | Meaning |
@@ -323,7 +333,7 @@ E1 §2i puts parts beside the XML they came from (`<stem>.attachments/<locator>/
 ## Decisions for Matt (lettered, default first)
 
 - **D1, normalized table:** (A) re-key the engine's `conv_message` (not live yet) to `[device, match_key]`; (B) a new table beside it.
-- **D2, superseded file's occurrence rows:** (A) keep them as provenance; (B) drop them after the receipt.
+- **D2, superseded file's occurrence rows:** (A) keep them as provenance. Settled by Matt's 16:29 answer ("we will have a record of the other files and it's metadata").
 - **D3, attachments:** C-A / C-B / C-C as in §C.
 - **D4, in-file duplicates:** (A) presence counts; (B) multiplicity must not drop.
 - **D5, cross-side tolerance:** the `date_sent` window and the confidence tiers, set after a real-file sample.
