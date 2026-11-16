@@ -177,7 +177,8 @@ function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockE
       await client.invalidateQueries({ queryKey: ["studio"] });
     },
   });
-  const open = proposal.state === "pending" || proposal.state === "failed";
+  // "approving" stays open: if its run never finished, Matt approves again (the server refuses while one is running).
+  const open = proposal.state === "pending" || proposal.state === "failed" || proposal.state === "approving";
   const blocks = proposalBlocks(proposal);
   const { kept, total } = keptPackages(blocks, edits);
   const head = blocks[0];
@@ -261,7 +262,7 @@ function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockE
           Your approval is stored and being carried out.
         </p>
       )}
-      {!open && proposal.state !== "approving" && (
+      {!open && (
         <p className="pp-note">
           This proposal is {proposal.state}; it can no longer be approved or
           rejected.

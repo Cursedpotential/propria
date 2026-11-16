@@ -46,12 +46,12 @@ def validate_blocks(request: dict) -> dict:
          "blocks": [
            {"block": "container", "mode": "create", "label": str, "basis_enumeration_id": str | null}
              | {"block": "container", "mode": "existing", "container_id": str, "expected_membership_revision": int},
-           {"block": "package", "proposal_id": str, "proposal_revision": str, "label": str | null}, ...]}
+           {"block": "package", "proposal_id": str, "proposal_revision": str, "label": str}, ...]}
 
     Exactly one container block, first. ``label`` on a create block is the container name the agent suggests (Matt's
     template, C4: ``SMS-K_KINZEL``); on a package block it is the suggested package and folder name
-    (``SMS-KK-8102689630-021825``). Matt edits every name at approval. Package blocks name distinct packages and, when
-    named, distinct folders. Names must be valid as typed (``package_folder``; a container label is 1-512 characters);
+    (``SMS-KK-8102689630-021825``). Matt edits every name at approval. Package blocks name distinct packages and
+    distinct folders; every package block carries its name (each package gets its own folder). Names must be valid as typed (``package_folder``; a container label is 1-512 characters);
     the template itself is not enforced. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
     """
     blocks = request.get("blocks")
@@ -84,7 +84,10 @@ def validate_blocks(request: dict) -> dict:
             raise MembershipError("invalid_blocks", f"Package {pid} appears in two blocks", 422)
         seen.add(pid)
         name = package_folder(block.get("label"))
-        if name and name in names:
+        if not name:
+            # Every package gets its own folder, named; the page's "Lands at" is computed from this name.
+            raise MembershipError("invalid_package_name", f"Package block {pid} needs its suggested name (label)", 422)
+        if name in names:
             raise MembershipError("duplicate_package_name", f"Two package blocks share the name {name}", 422)
         if name:
             names.add(name)

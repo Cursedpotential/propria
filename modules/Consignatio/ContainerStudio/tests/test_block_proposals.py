@@ -180,6 +180,14 @@ def test_a_failed_adoption_undoes_the_container_it_created_and_can_be_approved_a
     assert count(ws, "container") == 1 and count(ws, "package") == 1
 
 
+def test_a_package_block_must_carry_its_name(tmp_path, phone_files, monkeypatch):
+    app, ws, ids, blocks = build(tmp_path, phone_files, monkeypatch)
+    unnamed = [blocks[0], {k: v for k, v in blocks[1].items() if k != "label"}]
+    with TestClient(app) as client:
+        refused = client.post("/api/proposals/blocks", headers=AGENT, json={"request_key": "no-name", "blocks": unnamed})
+        assert refused.status_code == 422 and refused.json()["error"]["code"] == "invalid_package_name"
+
+
 def test_a_rejection_is_final_and_writes_nothing(proposed):
     client, ws, pid, ids = proposed
     assert client.post(f"/api/proposals/{pid}/reject", headers=AGENT).status_code == 403
