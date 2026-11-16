@@ -11,6 +11,7 @@ import { STATE_LABELS, readErrorText } from "@/lib/studio-proposals";
 
 const TONES: Record<StudioProposalState, string> = {
   pending: "soft",
+  approving: "soft", // decision stored, approval workflow carrying it out (2026-11-16)
   failed: "danger",
   approved: "positive",
   rejected: "neutral",

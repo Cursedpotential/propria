@@ -1,7 +1,8 @@
 """Persist explicit membership revisions in the existing Studio workspace.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11 (the only writer of the container and package tables); container paths
-> without scan folders (``container_path``), 2026-11-13_
+> without scan folders (``container_path``), 2026-11-13; package/folder names Matt types and unticked files at a block
+> approval (``package_folder``, ``member_key``), 2026-11-16_
 
 Inputs are saved proposal/occurrence references, never client-authored source pins.
 Outputs are immutable snapshots and command receipts. Only Studio metadata changes.
@@ -60,8 +61,46 @@ def relative_path(value: str | None) -> str | None:
     return value
 
 
-def container_path(source_path: str | None, package_paths: list[str] | None = None) -> str | None:
+def package_folder(value) -> str | None:
+    """Check the package/folder name Matt typed (or kept) at approval; None when no name was given.
+
+    Owner, 2026-11-16 00:22 (C1, C4): every block names its package, and the package and its folder carry the same name
+    (``SMS-KK-8102689630-021825``). Input: the name. Output: the name, stripped of surrounding spaces. Raises
+    MembershipError 422 for anything that is not one safe path segment (empty, a slash or backslash, a colon, a control
+    character, ``.``, ``..``, ``.propria``, more than 200 characters). Never rewrites the name: what Matt typed is used
+    exactly, or refused. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    if value is None:
+        return None
+    name = value.strip() if isinstance(value, str) else ""
+    if not name or len(name) > 200 or "/" in name:
+        raise MembershipError("invalid_package_name", "A package name is one folder name: no slashes, up to 200 "
+                              "characters", 422, name=value)
+    try:
+        relative_path(name)
+    except MembershipError:
+        raise MembershipError("invalid_package_name", "A package name cannot contain a colon, a backslash or a control "
+                              "character, and cannot be '.', '..' or '.propria'", 422, name=value) from None
+    return name
+
+
+def member_key(package_id: str, member: dict) -> str:
+    """The server-issued key of one member file of a package definition, as adoption resolves it.
+
+    Input: package ID and one ``members`` entry (``uri``, ``record_pointer``, ``role``). Output: the ``cs_occurrence``
+    unit ID adoption reads for that member (the same ``digest_id`` ``MembershipStore.edit`` uses). A block approval
+    names unticked files by this key (``exclude_member_ids``). Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    return digest_id(package_id, member.get("uri") or "", member.get("record_pointer") or "", member.get("role") or "")
+
+
+def container_path(source_path: str | None, package_paths: list[str] | None = None,
+                   folder: str | None = None) -> str | None:
     """Where one source file lands inside its container: the package's own name, never the scan folders above it.
+
+    ``folder`` (2026-11-16): the package/folder name Matt approved (``package_folder``). With it, every file of the
+    package lands under that folder: a one-file package as ``<folder>/<basename>``, a package of several files as
+    ``<folder>/<path below the package's own folder>``. Without it, the rule below is unchanged.
 
     Owner, 2026-11-13 08:22: "You're supposed to just extract the package. No subfolders." Design record
     (MEMBERSHIP-API-CONTRACT-2026-11-05): source ancestors are not destination structure.
@@ -82,6 +121,8 @@ def container_path(source_path: str | None, package_paths: list[str] | None = No
     files = sorted({p for p in (package_paths or []) if p})
     if len(files) <= 1 or source_path not in files:
         result = parts[-1] if parts else None
+        if folder and result:
+            result = f"{folder}/{result}"
     else:
         split = [[p for p in f.split("/") if p][:-1] for f in files]
         common = []
@@ -90,20 +131,25 @@ def container_path(source_path: str | None, package_paths: list[str] | None = No
                 break
             common.append(level[0])
         keep_from = max(len(common) - 1, 0)  # the package's own folder is the last common directory
-        result = "/".join(parts[keep_from:]) if common else "/".join(parts)
+        if folder:
+            # Matt's name replaces the package's own folder; the files keep their paths below it.
+            result = "/".join([folder] + parts[len(common):])
+        else:
+            result = "/".join(parts[keep_from:]) if common else "/".join(parts)
     try:
         return relative_path(result)
     except MembershipError:
         return None
 
 
-def placement_preview(definition: dict) -> list[dict]:
+def placement_preview(definition: dict, folder: str | None = None) -> list[dict]:
     """Where each physical file of a saved package definition would land in the container (read-only).
 
-    Input: a package definition (``cs_package.payload``). Output: one row per physical file,
-    ``{package_id, container_relative_path, source_path, source_uri}``, in member order; record pointers into the
-    same file collapse to that file. Uses ``container_path``, the function adoption uses. Pure.
-    Byline: Claude Code · Opus 5.5 · 2026-11-13
+    Input: a package definition (``cs_package.payload``) and the package/folder name Matt approved, if any. Output:
+    one row per physical file, ``{package_id, member_id, container_relative_path, source_path, source_uri}``, in
+    member order; record pointers into the same file collapse to that file. ``member_id`` is ``member_key`` (what a
+    block approval unticks). Uses ``container_path``, the function adoption uses. Pure.
+    Byline: Claude Code · Opus 5.5 · 2026-11-13; ``folder`` and ``member_id`` 2026-11-16
     """
     members = definition.get("members") or []
     paths = [m.get("path") for m in members]
@@ -113,9 +159,9 @@ def placement_preview(definition: dict) -> list[dict]:
         if key in seen:
             continue
         seen.add(key)
-        rows.append({"package_id": definition.get("id"), "source_path": member.get("path"),
-                     "source_uri": member.get("uri"),
-                     "container_relative_path": container_path(member.get("path"), paths)})
+        rows.append({"package_id": definition.get("id"), "member_id": member_key(definition.get("id") or "", member),
+                     "source_path": member.get("path"), "source_uri": member.get("uri"),
+                     "container_relative_path": container_path(member.get("path"), paths, folder)})
     return rows
 
 
@@ -265,7 +311,10 @@ Effects: metadata only; the basis never automatically adopts its files.
         or an included file already in the container (packages the request removes are left out). Adoption keeps
         colliding files; placement refuses them (``placement.build_plan``, destination_collision), so the review
         page warns (owner choice B, 2026-11-13; design record MEMBERSHIP-API-CONTRACT line 275). Writes nothing.
-        Byline: Claude Code · Opus 5.5 · 2026-11-13
+        A pin's ``label`` (the package/folder name) and ``exclude_member_ids`` (unticked files) are applied as adoption
+        applies them: each row also carries ``member_id``, ``label`` and ``excluded``; an excluded file neither collides
+        nor is collided with.
+        Byline: Claude Code · Opus 5.5 · 2026-11-13; names and unticked files 2026-11-16
         """
         rows = []
         for pin in request.get("packages") or []:
@@ -277,7 +326,14 @@ Effects: metadata only; the basis never automatically adopts its files.
                 continue
             definition = dict(package.get("payload") or {})
             definition["id"] = definition.get("id") or pin.get("proposal_id")
-            rows += [row | {"container_id": container_id, "collisions": []} for row in placement_preview(definition)]
+            try:
+                folder = package_folder(pin.get("label"))
+            except MembershipError:
+                folder = None  # an invalid name is refused at approval; the preview shows the unnamed layout
+            excluded = set(pin.get("exclude_member_ids") or [])
+            rows += [row | {"container_id": container_id, "collisions": [], "label": folder,
+                            "excluded": row["member_id"] in excluded}
+                     for row in placement_preview(definition, folder)]
         removed = {e.get("package_id") for e in request.get("edits") or [] if e.get("operation") == "remove_package"}
         proposed = {r["package_id"] for r in rows}
         existing = []
@@ -292,9 +348,9 @@ Effects: metadata only; the basis never automatically adopts its files.
                                  "container_relative_path": entry["container_relative_path"],
                                  "source_uri": (entry.get("source") or {}).get("source_locator"),
                                  "source_path": None, "already_in_container": True})
-        everyone = rows + existing
+        everyone = [r for r in rows if not r.get("excluded")] + existing
         for row in rows:
-            if not row["container_relative_path"]:
+            if not row["container_relative_path"] or row.get("excluded"):
                 continue
             row["collisions"] = [{k: other.get(k) for k in ("package_id", "source_path", "source_uri",
                                                               "already_in_container")}
@@ -355,19 +411,20 @@ Effects: metadata only; the basis never automatically adopts its files.
                                   current_revision=head["membership_revision"])
 
     def _decision(self, row: dict, package: str | None, decision: str = "include", *,
-                  package_paths: list[str] | None = None) -> dict:
+                  package_paths: list[str] | None = None, folder: str | None = None) -> dict:
         """Construct an association from a server-owned observation, preserving identity beyond paths.
 
         ``package_paths`` are the paths of every member of the package (its saved definition); the container path is
-        ``container_path(row path, package_paths)``: the package's own name, never the scan folders above it
-        (owner, 2026-11-13). A supporting file (no package) lands as its basename.
+        ``container_path(row path, package_paths, folder)``: the package's own name, never the scan folders above it
+        (owner, 2026-11-13), under ``folder`` when Matt named the package (2026-11-16). A supporting file (no
+        package) lands as its basename.
         """
         source = source_reference(row)
         if not source["source_locator"] or row.get("kind") in ("directory", "symlink"):
             raise MembershipError("not_selectable", "Select concrete file/member observations", 422)
         role = row.get("role") or "support"
         aid = digest_id(package or "support", fingerprint(source), role)
-        path = container_path(row.get("path"), package_paths if package else None)
+        path = container_path(row.get("path"), package_paths if package else None, folder if package else None)
         return {"association_id": aid, "package_id": package, "source": source, "role": role,
                 "required": bool(package), "decision": decision, "decision_origin": "owner",
                 "container_relative_path": path}
@@ -377,8 +434,11 @@ Effects: metadata only; the basis never automatically adopts its files.
              approved_by: str = docs.APPROVER, proposal_id: str | None = None) -> dict:
         """Adopt saved package proposals or edit explicit associations in one membership revision.
 
-Inputs: expected head, request key, package fingerprints and member edits. Output:
-committed receipt. No movement, processing, sealing or evidence promotion occurs.
+Inputs: expected head, request key, package fingerprints and member edits. Each package pin may carry ``label`` (the
+package/folder name Matt approved: it becomes the package's ``group_key`` and the folder its files land in; the
+detector's key is kept as ``detected_group_key``) and ``exclude_member_ids`` (``member_key`` of files he unticked: they
+are recorded as excluded associations and do not land). Output: committed receipt. No movement, processing, sealing or
+evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 2026-11-16.
 """
         approved = approval(approved_by, proposal_id)
         rid, digest, replay = self._receipt("accept" if accept else "edit", container_id, request, actor)
@@ -391,6 +451,7 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
         original_packages = copy.deepcopy(packages)
         decisions = {entry["association_id"]: entry for entry in entries}
         guards = []
+        folders: dict[str, str] = {}
         for selected in request.get("packages", []):
             pid = selected["proposal_id"]
             row = self.ws.get_package(pid)
@@ -404,6 +465,18 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
             if owner and owner != container_id:
                 raise MembershipError("package_owned_elsewhere", "Use explicit package reassignment",
                                       package_id=pid, owner_container_id=owner)
+            # Matt's package/folder name and unticked files (block approval, owner 2026-11-16 C1/C4).
+            folder = package_folder(selected.get("label"))
+            if folder and folder in folders.values():
+                raise MembershipError("duplicate_package_name", f"Two packages cannot share the folder name {folder}",
+                                      422, name=folder)
+            excluded = set(selected.get("exclude_member_ids") or [])
+            if (folder or excluded) and (pid in packages or row.get("accepted_revision_id")):
+                raise MembershipError("package_already_adopted", "This package was adopted before; renaming it or "
+                                      "unticking its files is not built for an already adopted package", 409,
+                                      package_id=pid)
+            if folder:
+                folders[pid] = folder
             if pid in packages:
                 continue
             if row.get("accepted_revision_id"):
@@ -428,6 +501,13 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
                 raise MembershipError("incomplete_proposal", "Saved proposal member observations are incomplete", 409)
             if not members:
                 raise MembershipError("empty_package", "Package has no saved member observations", 422)
+            unknown = sorted(excluded - member_ids)
+            if unknown:
+                raise MembershipError("not_in_package", "These files are not members of the package", 422,
+                                      package_id=pid, member_ids=unknown)
+            if excluded and excluded >= member_ids:
+                raise MembershipError("nothing_to_adopt", "Every file of the package is unticked; leave the package "
+                                      "out instead", 422, package_id=pid)
             # Join physical pins by exact URI, never by relative filename.
             physical = list(self._rows("cs_occurrence", "container_id = $container AND role = 'container_source'",
                                        {"container": row["container_id"]}))
@@ -437,6 +517,7 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
             # The package root comes from the saved definition, read here at approve time (owner, 2026-11-13).
             package_paths = [item.get("path") for item in row["payload"].get("members", [])]
             for member in members:
+                unticked = member["unit_id"] in excluded
                 candidates = by_uri.get(member["uri"], [])
                 if len(candidates) == 1:
                     member = copy.deepcopy(member)
@@ -446,11 +527,19 @@ committed receipt. No movement, processing, sealing or evidence promotion occurs
                                                       **member["payload"].get("metadata", {})}
                     member["payload"]["version_id"] = pin.get("version_id")
                     member["unit_id"] = candidates[0]["unit_id"]
-                item = self._decision(member, pid, package_paths=package_paths)
+                item = self._decision(member, pid, "exclude" if unticked else "include",
+                                      package_paths=package_paths, folder=folder)
                 # Existing explicit exclusion is not overwritten by adoption.
                 decisions.setdefault(item["association_id"], item)
+            definition = copy.deepcopy(row["payload"])
+            if folder:
+                # The typed name is the package's name (its label everywhere) and its folder; the detector's grouping
+                # key is kept beside it. The candidate row's own payload is untouched (``_commit`` compares it).
+                definition["detected_group_key"] = definition.get("group_key")
+                definition["group_key"] = folder
+                definition["folder"] = folder
             packages[pid] = {"package_id": pid, "package_revision": row.get("package_revision", 0) + 1,
-                             "definition": copy.deepcopy(row["payload"])}
+                             "definition": definition}
             guards.append((row, container_id, packages[pid]["package_revision"]))
         for edit in request.get("member_decisions", []):
             action = edit.get("decision")
@@ -654,6 +743,9 @@ untouched) and ``package_refs`` record links on each committed revision header (
                 document["payload"] = copy.deepcopy(definition)
                 document["representation"] = definition.get("representation")
                 document["member_count"] = len(definition.get("members", []))
+                if definition.get("folder"):
+                    # Matt's typed package name wins over the row's detector grouping key (2026-11-16).
+                    document["group_key"] = definition["group_key"]
             if owner:
                 document["accepted_revision_id"] = next(
                     item["header"]["unit_id"] for item in prepared if item["head"]["container_id"] == owner)

@@ -461,7 +461,10 @@ def create_app(
 
     from .membership_api import membership_router
 
-    app.include_router(membership_router(available, config, roots, home_writer, volumes))
+    membership = membership_router(available, config, roots, home_writer, volumes)
+    app.include_router(membership)
+    # The host's approval workflow reaches the stored-decision runner here (Claude Code · Opus 5.5 · 2026-11-16).
+    app.state.proposal_runner = membership.proposal_runner
 
     # Container and package documents (shape C), read nested; the same builder serves the Platform API's /v1/studio.
     # Byline: Claude Code · Opus 5.5 · 2026-11-11.

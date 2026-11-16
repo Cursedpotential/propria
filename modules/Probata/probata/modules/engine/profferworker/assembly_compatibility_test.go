@@ -17,6 +17,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/proffer"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
+	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/testsuite"
@@ -121,7 +122,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +5 Go Activities for E1 (2026-11-16, Claude Code · Opus 5.5): detect_member_registry_activity,
 	// package_process_bindings_activity, package_file_metadata_proposal_activity, review_decision_lookup_activity
 	// and package_review_reminder_activity. PackageProcessWorkflow was evolved in place, so no workflow is added.
-	if counts["workflow"] != 50 || counts["activity"] != 152 {
+	// +1 Container Studio approval workflow (S4, 2026-11-16); its two Python Activities use superindex.
+	if counts["workflow"] != 51 || counts["activity"] != 152 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -165,6 +167,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: packageprocess.ReviewReminderActivityName},
 		assemblyRegistration{Kind: "workflow", Name: superindex.NativeChatGPTExportWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: superindex.ContainerPlacementWorkflowName},
+		// Container Studio approvals as a Temporal workflow (S4, Claude Code · Opus 5.5 · 2026-11-16).
+		assemblyRegistration{Kind: "workflow", Name: studioproposal.WorkflowName},
 	)
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))

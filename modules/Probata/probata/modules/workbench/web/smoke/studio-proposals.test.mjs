@@ -1,6 +1,6 @@
 // Proposals review screen: the pure reading of proposals (summary, order, error wording) and its routes.
 // Pure-function and source checks only; they prove no live behaviour. The live list and detail are checked on the deployed Workbench.
-// Byline: Claude Code · Opus 5.5 · 2026-11-12.
+// Byline: Claude Code · Opus 5.5 · 2026-11-12. Blocks (S4): Claude Code · Opus 5.5 · 2026-11-16.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -274,7 +274,7 @@ test("routes, navigation and the Sources card reach the screen; only the decisio
     (detail.match(/proposalApi\.(approve|reject)\(/g) ?? []).length,
     2,
   );
-  for (const file of ["page.tsx", "proposal-parts.tsx"]) {
+  for (const file of ["page.tsx", "proposal-parts.tsx", "proposal-blocks.tsx"]) {
     assert.doesNotMatch(
       readFileSync(
         new URL(`../src/app/proposals/${file}`, import.meta.url),
@@ -285,24 +285,45 @@ test("routes, navigation and the Sources card reach the screen; only the decisio
   }
 });
 
-test("an adoption's packages from one ZIP share one ZIP row; a loose package stands alone (owner 2026-11-12: ZIP-level checkbox)", () => {
-  const zip = "file:///mnt/b2-vault-v1/chats/chatgpt/_TO_SORT/export_2025-12-20_hash.zip";
-  const ids = ["pkg_78ec1470ca6a6a9263fbf047", "pkg_2a23b573004c471d557da55f", "pkg_loose"];
-  const candidates = new Map([
-    [ids[0], { title: "Court response options", source_uri: zip, record_pointer: "zip:/conversations.json#json:/[0]" }],
-    [ids[1], { title: null, source_uri: zip, record_pointer: "zip:/conversations.json#json:/[1]" }],
-    [ids[2], { title: "Notes", source_uri: "file:///mnt/b2-vault-v1/notes.md", record_pointer: null }],
-  ]);
-  const rows = p.adoptionRows(ids, candidates);
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0].kind, "zip");
-  assert.equal(rows[0].label, "export_2025-12-20_hash.zip");
-  assert.deepEqual([...rows[0].packageIds], ids.slice(0, 2));
-  assert.deepEqual([...rows[0].subRows.map((r) => [r.kind, r.label, r.previewEntry])],
-    [["conversation", "Court response options", "conversations.json#json:/[0]"], ["conversation", ids[1], "conversations.json#json:/[1]"]]);
-  assert.equal(rows[1].kind, "package");
-  assert.deepEqual([...rows[1].packageIds], [ids[2]]);
-  assert.equal(p.adoptionRows(["pkg_unread"], new Map())[0].kind, "package");
+test("every proposal reads as blocks; a block proposal sends only the names Matt changed and what he unticked (owner 2026-11-16 C1/C4)", () => {
+  const blocks = {
+    ...created,
+    proposal_id: "prop_f",
+    kind: "blocks",
+    state: "pending",
+    request: { request_key: "b", blocks: [
+      { block: "container", mode: "create", label: "SMS-K_KINZEL" },
+      { block: "package", proposal_id: "pkg_1", proposal_revision: "f1", label: "SMS-KK-8102689630-021825" },
+      { block: "package", proposal_id: "pkg_2", proposal_revision: "f2", label: "SMS-KK-0000000000-000000" },
+    ] },
+  };
+  blocks.blocks = blocks.request.blocks;
+  assert.match(p.proposalSummary(blocks), /Adopt 2 packages into a new container “SMS-K_KINZEL”/);
+  assert.equal(p.KIND_LABELS.blocks, "Container and packages");
+  assert.equal(p.approvalBody(blocks, p.NO_EDITS), undefined);
+  const body = p.approvalBody(blocks, {
+    container: "SMS-K_KINZEL",
+    packages: { pkg_1: { label: "SMS-KK-8102689630-021826", excluded: ["m2", "m1"] }, pkg_2: { adopt: false } },
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(body)), { blocks: [
+    { block: "package", proposal_id: "pkg_1", label: "SMS-KK-8102689630-021826", exclude_member_ids: ["m1", "m2"] },
+    { block: "package", proposal_id: "pkg_2", adopt: false },
+  ] });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.approvalBody(blocks, { container: "Typed", packages: {} }))),
+    { blocks: [{ block: "container", label: "Typed" }] });
+  assert.deepEqual([...p.keptPackages(p.proposalBlocks(blocks), { packages: { pkg_2: { adopt: false } } }).kept], ["pkg_1"]);
+  // An older adoption keeps its package checkboxes and is read as blocks too.
+  const old = { ...adopt, state: "pending" };
+  assert.deepEqual([...p.proposalBlocks(old).map((b) => b.block)], ["container", "package", "package"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.approvalBody(old, { packages: { pkg_2: { adopt: false } } }))), { packages: ["pkg_1"] });
+  assert.equal(p.namesEditable(old), false);
+  assert.equal(p.proposalBlocks({ ...created, kind: "edit_membership", target: "ctr_2", request: {} })[0].block, "change");
+  assert.equal(p.landingPath("SMS-KK-1/sms.xml", "SMS-KK-1", "Typed"), "Typed/sms.xml");
+  assert.equal(p.landingPath("SMS-KK-1/sms.xml", "SMS-KK-1", undefined), "SMS-KK-1/sms.xml");
+  assert.equal(p.nameProblem("a/b", "package"), "No slashes, colons or control characters.");
+  assert.equal(p.nameProblem("SMS-KK-8102689630-021825", "package"), null);
+  assert.equal(p.nameProblem(" ", "container"), "Type a name.");
+  assert.equal(p.STATE_LABELS.approving, "Being carried out");
 });
 
 test("Approve sends only the ticked packages, says how many, and nothing when all are kept (owner 2026-11-13 02:17)", () => {

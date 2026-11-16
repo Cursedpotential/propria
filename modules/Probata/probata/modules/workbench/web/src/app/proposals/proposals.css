@@ -403,3 +403,16 @@
 @media (max-width: 900px) {
   .pp-shell .pv-panel { grid-template-columns: minmax(0, 1fr); }
 }
+/* Block template (Claude Code · Opus 5.5 · 2026-11-16, owner C1): one card per block; names Matt types; unticked
+   packages fade. */
+.pp-blocks { display: grid; gap: 12px; min-width: 0; }
+.pp-block-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pp-block-head h3 { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.pp-block--off .pp-adopt, .pp-block--off .pp-name { opacity: 0.55; }
+.pp-name { display: grid; gap: 4px; margin: 8px 0; min-width: 0; }
+.pp-name label { font-size: 13px; color: var(--pw-color-text-secondary); }
+.pp-name input { min-height: 44px; padding: 8px 10px; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-control);
+  background: var(--pw-color-surface-raised); color: var(--pw-color-text-primary); font: inherit; min-width: 0; width: 100%;
+  box-sizing: border-box; }
+.pp-name input[aria-invalid="true"] { border-color: var(--pw-color-danger); }
+.pp-adopt-row--package { grid-template-columns: 44px minmax(0, 1fr); }

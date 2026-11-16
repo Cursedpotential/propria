@@ -487,12 +487,12 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 
 **Matt:** "to the container Studio process. Probably not as in depth, but at least that part. Needs to be a temporal activity. That way it can be paused, it can wait, it can wait for me for three days. And then it's tracked and traced and everything else. So just adopt the process that we have. But in temporal."
 
-- **Today:** a proposal is a `cs_proposal` row in SurrealDB `container_studio.workspace`. `POST /api/proposals/{id}/approve` runs the command inside the API request (`membership_api.py:527-564`). Nothing is in Temporal.
-- **Target:** the same steps, run as a Temporal workflow. The steps are propose, wait for Matt (with no timeout), then run the same `run_command` as an Activity and record the result.
-  - The approve route sends a Temporal Update.
-  - The existing `cs_proposal` row stays the record Matt sees.
-  - **[Claude]** Matt's approval is saved first and then sent, the same rule E1 §2c uses for the three pauses.
-- **[Claude]** Task S4, in order after S1, since both touch the Go worker or its registrations.
+- **Built (task S4, 2026-11-16; devbox-tested, not deployed, not run against the live Temporal server).** A proposal is still a `cs_proposal` row in SurrealDB `container_studio.workspace`, and it is now carried out by Temporal.
+  - **Lane, found in the code:** the same shape as container placement. The Go workflow `ContainerStudioProposalWorkflow` (`ENG/studioproposal`) runs on the proffer worker (`PROPRIA_WORKSPACE_WORKFLOW_QUEUE`). Its two Activities, `execute_container_studio_proposal` and `remind_container_studio_proposal`, run on the Intake Python worker (queue `superindex`, `INTAKE/investigation/container_proposal_activities.py`). They call the Platform API's private routes `/v1/studio/proposals/...` (`modules/Probata/probata/server/studio/approvals.py`), where the kit is mounted and owns the create and adopt code.
+  - **Order:** proposing starts the workflow. It waits with no timeout and runs a reminder every 24 hours. The approve route stores Matt's decision on the row first (state `approving`), then sends it as the Update `proposal_decision`. The Activity runs the same `run_command` code, and the outcome is recorded on the row. A failed run goes back to waiting. A rejection ends the run.
+  - **Blocks [owner C1, 2026-11-16 00:22]:** kind `blocks` is one container block (create, with its name, or existing) plus any number of package blocks. One approval covers all of them. The names Matt types are the ones committed. Unticked packages and files are left out. The schema is in `CS/proposals.py` (`validate_blocks`, `approve_blocks`).
+  - The `/proposals` page draws every proposal, the older kinds too, with one block template (`proposal-blocks.tsx`).
+- A host without Temporal (the desktop's embedded store, the tests) runs the same function inside the request.
 
 ## 3. Chonkie: Go port or Python Activity
 

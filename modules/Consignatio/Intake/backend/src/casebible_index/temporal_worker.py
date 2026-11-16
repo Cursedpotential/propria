@@ -264,6 +264,8 @@ from .investigation.synapse_activity import project_context, verify_context
 from .investigation.container_activities import ACTIVITIES as CONTAINER_ACTIVITIES
 from .investigation.container_accept import ACTIVITIES as CONTAINER_ACCEPT_ACTIVITIES
 from .investigation.container_placement_activities import ACTIVITIES as CONTAINER_PLACEMENT_ACTIVITIES
+# Container Studio approvals as a Temporal workflow (S4, Claude Code · Opus 5.5 · 2026-11-16).
+from .investigation.container_proposal_activities import ACTIVITIES as CONTAINER_PROPOSAL_ACTIVITIES
 from .investigation.duckdb_context import ACTIVITIES as DUCKDB_ACTIVITIES
 from .investigation.native_chatgpt_delta import ACTIVITIES as NATIVE_CHATGPT_DELTA_ACTIVITIES
 from .investigation.sbv_context import ACTIVITIES as SBV_ACTIVITIES
@@ -279,6 +281,7 @@ ACTIVITIES = [*DUCKDB_ACTIVITIES,
     *CONTAINER_ACTIVITIES,
     *CONTAINER_ACCEPT_ACTIVITIES,
     *CONTAINER_PLACEMENT_ACTIVITIES,
+    *CONTAINER_PROPOSAL_ACTIVITIES,
     project_context,
     verify_context,
     prepare_unit_workspace_activity,

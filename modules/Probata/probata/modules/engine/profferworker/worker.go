@@ -44,6 +44,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/sourceplacementconfig"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
+	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -285,6 +286,9 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(superindex.IntakeUnitWorkflow, workflow.RegisterOptions{Name: superindex.IntakeUnitWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.NativeChatGPTExportWorkflow, workflow.RegisterOptions{Name: superindex.NativeChatGPTExportWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerPlacementWorkflow, workflow.RegisterOptions{Name: superindex.ContainerPlacementWorkflowName})
+	// Container Studio approvals: wait for Matt (no timeout, 24-hour reminders), then carry out his stored decision
+	// through the Intake worker's Activities (S4, Claude Code · Opus 5.5 · 2026-11-16).
+	registrar.RegisterWorkflowWithOptions(studioproposal.Workflow, workflow.RegisterOptions{Name: studioproposal.WorkflowName})
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	// Container Studio Accept uses a distinct move-first name for new calls.

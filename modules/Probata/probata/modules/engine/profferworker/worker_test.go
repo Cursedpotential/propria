@@ -19,6 +19,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
+	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
 )
 
@@ -67,6 +68,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		contacts.WorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.IntakeUnitWorkflowName,
 		superindex.NativeChatGPTExportWorkflowName,
 		superindex.ContainerPlacementWorkflowName,
+		studioproposal.WorkflowName, // S4, 2026-11-16
 	} {
 		if workflowSeen[name] != 1 {
 			t.Errorf("workflow %q registered %d times", name, workflowSeen[name])
