@@ -84,6 +84,112 @@ def package_folder(value) -> str | None:
     return name
 
 
+# Folders that hold what the files beside them depend on (owner 2026-11-16 02:02: an SMS XML with its ``attachments/``
+# and ``.derived/`` folders, an HTML export with its attachments folder, message JSON with its media, a thread folder
+# with its media). The list is Claude's reading of those examples; a named folder beside a file is covered separately.
+DEPENDENT_FOLDERS = frozenset({"attachments", ".derived", "derived", "media", "photos", "videos", "audio", "gifs",
+                               "files", "images", "stickers", "voice_messages"})
+_STEM_SEPARATORS = (".", "_", " ", "-")
+
+
+def dependency_groups(paths: list[str]) -> list[set[str]]:
+    """Group files that depend on each other, so a package never rips them apart.
+
+    HARD RULES (owner 2026-11-16 02:02 and 02:05, ``docs/OWNER-RULES.md`` top): (1) a file is never split, it stays
+    whole in one package; (2) a dependent file structure is never ripped apart: a file and the folders that depend on
+    it stay in the same package ("It only becomes part of the package because it is dependent. That is the whole ...
+    boundary.").
+
+    Input: container- or scan-relative file paths. Output: groups of paths that must stay in one package (only groups
+    of two or more). Two links make a group [Claude, from Matt's examples]: (a) a folder beside a file whose name is
+    the file's stem, alone or followed by ``.``, ``_``, space or ``-`` (``sms-2025.xml`` with ``sms-2025.attachments/``,
+    ``page.html`` with ``page_files/``, ``+19062044529.txt`` with ``+19062044529 - Contact/``) binds every file under
+    it to that file; (b) a ``DEPENDENT_FOLDERS`` folder (``attachments/``, ``.derived/``, ``photos/`` ...) binds every
+    file under it to every file directly beside it (a thread folder's message files and their media). Over-grouping only
+    makes Matt keep more together; it never splits anything. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    files = sorted({p.strip("/") for p in paths if p and p.strip("/")})
+    parent = {p: p for p in files}
+
+    def find(p):
+        """Union-find root."""
+        while parent[p] != p:
+            parent[p] = parent[parent[p]]
+            p = parent[p]
+        return p
+
+    def union(a, b):
+        """Join two files' groups."""
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    by_dir: dict[str, list[str]] = {}
+    under: dict[tuple[str, str], list[str]] = {}  # (dir, child folder) -> every file below that folder
+    for path in files:
+        parts = path.split("/")
+        by_dir.setdefault("/".join(parts[:-1]), []).append(path)
+        for depth in range(len(parts) - 1):
+            under.setdefault(("/".join(parts[:depth]), parts[depth]), []).append(path)
+    for (directory, folder), below in under.items():
+        beside = by_dir.get(directory, [])
+        if folder.lower() in DEPENDENT_FOLDERS:
+            for path in beside:
+                for other in below:
+                    union(path, other)
+            continue
+        for path in beside:
+            name = path.rsplit("/", 1)[-1]
+            stem = name.split(".", 1)[0] if not name.startswith(".") else name
+            if stem and (folder == stem or any(folder.startswith(stem + sep) for sep in _STEM_SEPARATORS)):
+                for other in below:
+                    union(path, other)
+    groups: dict[str, set[str]] = {}
+    for path in files:
+        groups.setdefault(find(path), set()).add(path)
+    return [group for group in groups.values() if len(group) > 1]
+
+
+def check_package_boundaries(packages: dict[str, set[str]], files: dict[str, dict]) -> None:
+    """Refuse an approved package layout that splits a file or rips a dependent file structure apart.
+
+    HARD RULES (owner 2026-11-16, ``docs/OWNER-RULES.md`` top): (1) never split a file: one file stays whole in one
+    package; (2) never rip apart a dependent file structure: a file and the folders that depend on it stay in the same
+    package (``dependency_groups``). Inputs: ``packages`` (package name -> the member keys it will hold) and ``files``
+    (member key -> ``{"path", "uri"}``, every file the proposal names). Raises MembershipError 422 ``file_split``
+    when one file (same URI) would sit in two packages, ``dependent_files_split`` when a dependency group is spread
+    over two packages or only part of it is adopted; the error names the files and packages. Pure. Byline: Claude
+    Code · Opus 5.5 · 2026-11-16.
+    """
+    home: dict[str, str] = {}
+    by_uri: dict[str, str] = {}
+    for name, keys in packages.items():
+        for key in keys:
+            info = files.get(key) or {}
+            uri = info.get("uri") or key
+            if uri in by_uri and by_uri[uri] != name:
+                raise MembershipError("file_split", f"One file would be in two packages ({by_uri[uri]} and {name}): "
+                                      f"{info.get('path') or uri}. A file stays whole in one package.", 422,
+                                      file=info.get("path") or uri, packages=sorted({by_uri[uri], name}))
+            by_uri[uri] = name
+            if info.get("path"):
+                home[info["path"].strip("/")] = name
+    for group in dependency_groups([info.get("path") or "" for info in files.values()]):
+        placed = {path: home.get(path) for path in group}
+        names = {name for name in placed.values() if name}
+        if not names:
+            continue
+        if len(names) > 1 or None in placed.values():
+            left_out = sorted(path for path, name in placed.items() if not name)
+            raise MembershipError(
+                "dependent_files_split",
+                "These files depend on each other and must stay in one package: " + ", ".join(sorted(group)[:8])
+                + (" ..." if len(group) > 8 else "")
+                + (f" (spread over {', '.join(sorted(names))})" if len(names) > 1 else "")
+                + (f" (left out: {', '.join(left_out[:5])})" if left_out else ""),
+                422, files=sorted(group), packages=sorted(names), left_out=left_out)
+
+
 def member_key(package_id: str, member: dict) -> str:
     """The server-issued key of one member file of a package definition, as adoption resolves it.
 
@@ -410,6 +516,32 @@ Effects: metadata only; the basis never automatically adopts its files.
                                   container_id=head["container_id"], expected_revision=expected,
                                   current_revision=head["membership_revision"])
 
+    def _physical_pins(self, container_id: str) -> dict[str, list[dict]]:
+        """The physical ``container_source`` observations of a scanned container, by exact URI (never by filename)."""
+        by_uri: dict[str, list[dict]] = {}
+        for physical_row in self._rows("cs_occurrence", "container_id = $container AND role = 'container_source'",
+                                       {"container": container_id}):
+            by_uri.setdefault(physical_row["uri"], []).append(physical_row)
+        return by_uri
+
+    @staticmethod
+    def _pinned(member: dict, by_uri: dict[str, list[dict]]) -> dict:
+        """A member observation joined to its one physical pin (version, size, metadata); unchanged without one.
+
+        Extracted 2026-11-16 from the adoption loop so a package Matt composes at approval resolves its files the same
+        way an adopted candidate does. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        candidates = by_uri.get(member["uri"], [])
+        if len(candidates) != 1:
+            return member
+        member = copy.deepcopy(member)
+        pin = candidates[0].get("payload") or {}
+        member["payload"] = {**pin, **member.get("payload", {})}
+        member["payload"]["metadata"] = {**pin.get("metadata", {}), **member["payload"].get("metadata", {})}
+        member["payload"]["version_id"] = pin.get("version_id")
+        member["unit_id"] = candidates[0]["unit_id"]
+        return member
+
     def _decision(self, row: dict, package: str | None, decision: str = "include", *,
                   package_paths: list[str] | None = None, folder: str | None = None) -> dict:
         """Construct an association from a server-owned observation, preserving identity beyond paths.
@@ -508,25 +640,12 @@ evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 
             if excluded and excluded >= member_ids:
                 raise MembershipError("nothing_to_adopt", "Every file of the package is unticked; leave the package "
                                       "out instead", 422, package_id=pid)
-            # Join physical pins by exact URI, never by relative filename.
-            physical = list(self._rows("cs_occurrence", "container_id = $container AND role = 'container_source'",
-                                       {"container": row["container_id"]}))
-            by_uri = {}
-            for physical_row in physical:
-                by_uri.setdefault(physical_row["uri"], []).append(physical_row)
+            by_uri = self._physical_pins(row["container_id"])
             # The package root comes from the saved definition, read here at approve time (owner, 2026-11-13).
             package_paths = [item.get("path") for item in row["payload"].get("members", [])]
             for member in members:
                 unticked = member["unit_id"] in excluded
-                candidates = by_uri.get(member["uri"], [])
-                if len(candidates) == 1:
-                    member = copy.deepcopy(member)
-                    pin = candidates[0].get("payload") or {}
-                    member["payload"] = {**pin, **member.get("payload", {})}
-                    member["payload"]["metadata"] = {**pin.get("metadata", {}),
-                                                      **member["payload"].get("metadata", {})}
-                    member["payload"]["version_id"] = pin.get("version_id")
-                    member["unit_id"] = candidates[0]["unit_id"]
+                member = self._pinned(member, by_uri)
                 item = self._decision(member, pid, "exclude" if unticked else "include",
                                       package_paths=package_paths, folder=folder)
                 # Existing explicit exclusion is not overwritten by adoption.
@@ -582,8 +701,14 @@ evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 
                 label = (edit.get("label") or "").strip()
                 if not observations or len(observations) != len(set(observations)) or not label:
                     raise MembershipError("invalid_package", "Name a package and select unique saved members", 422)
+                # ``folder`` (2026-11-16): a package Matt composed at approval lands under its own named folder.
+                new_folder = package_folder(edit.get("folder"))
+                if new_folder and (new_folder in folders.values()):
+                    raise MembershipError("duplicate_package_name", f"Two packages cannot share the folder name "
+                                          f"{new_folder}", 422, name=new_folder)
                 pid = "pkg_" + digest_id(rid, str(index))
                 members, rows = [], []
+                pins: dict[str, dict] = {}
                 for oid in observations:
                     observation = self.ws._read("cs_occurrence", oid)
                     if not observation:
@@ -593,13 +718,24 @@ evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 
                     rows.append(observation)
                 package_paths = [observation.get("path") for observation in rows]
                 for observation in rows:
-                    item = self._decision(observation, pid, package_paths=package_paths)
+                    # A detector's member observation takes its physical pin (exact B2 version), as adoption does.
+                    found_in = observation.get("container_id")
+                    if found_in and observation.get("role") != "container_source":
+                        if found_in not in pins:
+                            pins[found_in] = self._physical_pins(found_in)
+                        pinned = self._pinned(observation, pins[found_in])
+                    else:
+                        pinned = observation
+                    item = self._decision(pinned, pid, package_paths=package_paths, folder=new_folder)
                     decisions[item["association_id"]] = item
                     members.append({"uri": observation["uri"], "path": observation["path"],
                                     "role": item["role"], "record_pointer": observation.get("record_pointer")})
                 definition = {"id": pid, "container_id": container_id, "kind": "unresolved",
                               "group_key": label, "confidence": "needs_review", "selection": "keep",
                               "members": members, "representation": "logical", "identity": {}, "stats": {}}
+                if new_folder:
+                    definition["folder"] = new_folder
+                    folders[pid] = new_folder
                 packages[pid] = {"package_id": pid, "package_revision": 1, "definition": definition}
                 guards.append(({"unit_id": pid, "container_id": container_id, "_new": True,
                                 "payload": definition, "selection": "keep"}, container_id, 1))

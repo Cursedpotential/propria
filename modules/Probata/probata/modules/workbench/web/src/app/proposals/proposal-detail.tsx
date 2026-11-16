@@ -18,7 +18,7 @@ import {
   type StudioProposal,
   type StudioProposalApproval,
 } from "@/lib/studio-membership-client";
-import { KIND_LABELS, NO_EDITS, approveLabel, approvalBody, approvalResultText, decisionText, editText, keptPackages, messageCount, nameProblem, proposalBlocks, proposalErrorText, proposalSummary, proposerLabel, PROPOSALS_KEY, formatWhen, type BlockEdits } from "@/lib/studio-proposals";
+import { KIND_LABELS, NO_EDITS, approveLabel, approvalBody, approvalResultText, boundaryProblem, fileHomes, decisionText, editText, keptPackages, messageCount, nameProblem, proposalBlocks, proposalErrorText, proposalSummary, proposerLabel, PROPOSALS_KEY, formatWhen, type BlockEdits } from "@/lib/studio-proposals";
 import { ContainerCard, Fields, ReadError, StatePill } from "./proposal-parts";
 import { ProposalBlocks } from "./proposal-blocks";
 
@@ -182,11 +182,19 @@ function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockE
   const blocks = proposalBlocks(proposal);
   const { kept, total } = keptPackages(blocks, edits);
   const head = blocks[0];
-  const nothingKept = total > 0 && kept.length === 0 && !(head?.block === "container" && head.mode === "create");
+  const reshaped = proposal.kind === "blocks" && (edits.composes ?? []).length > 0;
+  const homes = fileHomes(blocks, edits);
+  const anyFile = [...homes.values()].some((h) => h.home) || (!homes.size && kept.length > 0);
+  const nothingKept = total > 0 && !anyFile && !(head?.block === "container" && head.mode === "create");
+  const usedComposes = (edits.composes ?? []).filter((c) => Object.values(edits.moved ?? {}).includes(c.key));
   const badName =
     (head?.block === "container" && head.mode === "create" && !!nameProblem(edits.container, "container")) ||
-    Object.values(edits.packages).some((e) => e.adopt !== false && !!nameProblem(e.label, "package"));
-  const label = approveLabel(kept.length, total);
+    Object.values(edits.packages).some((e) => e.adopt !== false && !!nameProblem(e.label, "package")) ||
+    usedComposes.some((c) => !!nameProblem(c.label, "package"));
+  // HARD RULES (owner 2026-11-16): never split a file; never rip apart a dependent file structure. Approve stays off
+  // while the layout breaks either; the reason is shown above the blocks, and the server refuses it again.
+  const brokenRule = proposal.kind === "blocks" && !!boundaryProblem(blocks, edits);
+  const label = reshaped ? "Approve" : approveLabel(kept.length, total);
   return (
     <section className="pp-decision" aria-label="Decision">
       {open && nothingKept && (
@@ -199,7 +207,7 @@ function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockE
           <button
             type="button"
             className="pp-approve"
-            disabled={decide.isPending || nothingKept || badName}
+            disabled={decide.isPending || nothingKept || badName || brokenRule}
             onClick={() => {
               setOutcome(null);
               setConfirming("approve");
@@ -226,7 +234,7 @@ function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockE
         <div className="pp-confirm" role="group" aria-label="Confirm decision">
           <p>
             {confirming === "approve"
-              ? kept.length < total
+              ? !reshaped && kept.length < total
                 ? `Approve ${kept.length} of ${total} packages? Only the ticked ones are adopted.`
                 : "Approve all of it, with the names shown?"
               : "Reject this proposal? It will not run, and a rejection is final."}

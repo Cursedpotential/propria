@@ -347,7 +347,9 @@ export type ProposalBlock = ContainerBlock | PackageBlock | ChangeBlock;
 /** What Approve sends for a block proposal: only the names Matt changed and what he unticked. */
 export type BlockApproval =
   | { block: "container"; label: string }
-  | { block: "package"; proposal_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[] };
+  | { block: "package"; proposal_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[] }
+  /** A new package Matt makes from files of the proposal: a split, a merge, the whole export or a higher folder. */
+  | { block: "compose"; label: string; member_ids: string[] };
 export interface StudioProposal {
   proposal_id: string;
   kind: StudioProposalKind;

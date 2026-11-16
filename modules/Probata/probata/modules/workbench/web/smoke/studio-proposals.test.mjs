@@ -336,3 +336,38 @@ test("Approve sends only the ticked packages, says how many, and nothing when al
   const detail = readFileSync(new URL("../src/app/proposals/proposal-detail.tsx", import.meta.url), "utf8");
   assert.match(detail, /proposalApi\.approve\(proposal\.proposal_id, selection\)/);
 });
+
+test("Matt reshapes candidates at approval; the page refuses a split file or ripped dependent files (owner 2026-11-16 02:05)", () => {
+  const file = (id, path, uri = `b2://salem-data/${path}`) => ({ member_id: id, source_path: path, source_uri: uri, container_relative_path: path, collisions: [] });
+  const proposal = {
+    proposal_id: "prop_g", kind: "blocks", target: "", state: "pending", proposed_by: "x", proposed_at: "", fingerprint: "",
+    request: { request_key: "g", blocks: [] },
+    blocks: [
+      { block: "container", mode: "create", label: "SMS-K_KINZEL" },
+      { block: "package", proposal_id: "pkg_sms", proposal_revision: "f", label: "SMS-KK",
+        files: [file("m1", "sms/sms-1.xml"), file("m2", "sms/sms-1.attachments/a.jpg"), file("m3", "sms/notes.txt")] },
+      { block: "package", proposal_id: "pkg_other", proposal_revision: "f", label: "OTHER", files: [file("m4", "other/x.pdf")] },
+    ],
+  };
+  const groups = p.dependencyGroups(["sms/sms-1.xml", "sms/sms-1.attachments/a.jpg", "sms/notes.txt", "web/page.html", "web/page_files/s.css"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(groups.map((g) => [...g].sort()))).sort(),
+    [["sms/sms-1.attachments/a.jpg", "sms/sms-1.xml"], ["web/page.html", "web/page_files/s.css"]]);
+  assert.equal(p.boundaryProblem(proposal.blocks, p.NO_EDITS), null);
+  // A split that keeps the XML with its attachments is fine; moving the XML alone is refused.
+  const split = { packages: {}, composes: [{ key: "n1", label: "NOTES" }], moved: { m3: "n1" } };
+  assert.equal(p.boundaryProblem(proposal.blocks, split), null);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.approvalBody(proposal, split))), { blocks: [{ block: "compose", label: "NOTES", member_ids: ["m3"] }] });
+  assert.match(p.boundaryProblem(proposal.blocks, { packages: {}, composes: [{ key: "n1", label: "X" }], moved: { m1: "n1" } }),
+    /depend on each other and must stay in one package/);
+  assert.match(p.boundaryProblem(proposal.blocks, { packages: { pkg_sms: { excluded: ["m2"] } } }), /must stay in one package/);
+  // Merging everything into one package (the whole export) is allowed.
+  const merged = { packages: {}, composes: [{ key: "n1", label: "WHOLE" }], moved: { m1: "n1", m2: "n1", m3: "n1", m4: "n1" } };
+  assert.equal(p.boundaryProblem(proposal.blocks, merged), null);
+  // The same file named by two candidates may not land in two packages.
+  const twice = { ...proposal, blocks: [proposal.blocks[0], proposal.blocks[1],
+    { block: "package", proposal_id: "pkg_dup", proposal_revision: "f", label: "DUP", files: [file("m9", "sms/notes.txt")] }] };
+  assert.match(p.boundaryProblem(twice.blocks, p.NO_EDITS), /One file would be in two packages/);
+  assert.equal(p.composedPath("fb/inbox/a/m.json", ["fb/inbox/a/m.json", "fb/inbox/b/m.json"], "INBOX"), "INBOX/a/m.json");
+  assert.equal(p.composedPath("sms/sms-1.xml", ["sms/sms-1.xml"], "ONE"), "ONE/sms-1.xml");
+  assert.deepEqual([...p.folderChoices(["a/b/c.txt", "a/d.txt"])], ["a", "a/b"]);
+});

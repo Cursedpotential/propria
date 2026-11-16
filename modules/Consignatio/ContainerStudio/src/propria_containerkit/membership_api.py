@@ -136,6 +136,16 @@ class Edit(BaseModel):
     path: str | None = None
     member_entry_ids: list[str] = Field(default_factory=list)
     label: str | None = Field(default=None, max_length=512)
+    # create_package only (2026-11-16): the folder the new package's files land under (``membership.package_folder``).
+    folder: str | None = Field(default=None, max_length=200)
+
+    @model_serializer(mode="wrap")
+    def _omit_folder(self, handler):
+        """Leave ``folder`` out when unused, so older request keys keep their exact fingerprints."""
+        data = handler(self)
+        if data.get("folder") is None:
+            data.pop("folder", None)
+        return data
 
     @model_validator(mode="after")
     def operation_fields(self):
@@ -413,24 +423,33 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
         Input: the approved request (``proposals.approve_blocks`` output: names resolved). Request keys are derived
         from the proposal ID, so an Activity retry replays the committed steps instead of repeating them. The
         container is created with the name Matt approved; each package lands under the folder name he approved, with
-        his unticked files excluded, in one membership revision. If the adoption fails after this approval created the
+        his unticked files excluded, and each package he composed at approval (``compose`` block: a split, a merge,
+        the whole export or a higher folder) is created under its own name, all in one membership revision. The two
+        HARD RULES (never split a file; never rip apart a dependent file structure: a file and the folders that depend
+        on it stay in one package) were already checked by ``proposals.approve_blocks`` before this runs. If the adoption fails after this approval created the
         container, the container is undone (``undo_create``) and the error names ``rolled_back``, so nothing half-made
         stays and a new approval starts clean. Output: the adoption's result (or the create's, with no package blocks)
         plus ``container_id``; or an error JSONResponse. Byline: Claude Code · Opus 5.5 · 2026-11-16.
         """
-        head, packages = request["blocks"][0], request["blocks"][1:]
+        head = request["blocks"][0]
+        packages = [b for b in request["blocks"][1:] if b.get("block") == "package"]
+        composes = [b for b in request["blocks"][1:] if b.get("block") == "compose"]
         created = None
         if head["mode"] == "create":
             command = {"request_key": f"{proposal_id}:container", "label": head["label"],
                        "basis_enumeration_id": head.get("basis_enumeration_id")}
-            created = create_flow(command, subject, proposal_id, project_view=not packages)
-            if not isinstance(created, dict) or not packages:
+            created = create_flow(command, subject, proposal_id, project_view=not (packages or composes))
+            if not isinstance(created, dict) or not (packages or composes):
                 return created
             cid, expected = created["container_id"], created["membership_revision"]
         else:
             cid, expected = head["container_id"], head["expected_membership_revision"]
+        # A package Matt composed at approval (split, merge, whole export, higher folder) is a named create_package
+        # in the same revision; its files are excluded from the candidates they came from (approve_blocks).
         adopt = {"request_key": f"{proposal_id}:adopt", "expected_membership_revision": expected,
-                 "member_decisions": [], "edits": [],
+                 "member_decisions": [],
+                 "edits": [{"operation": "create_package", "label": b["label"], "folder": b["label"],
+                            "member_entry_ids": b["member_ids"]} for b in composes],
                  "packages": [{"proposal_id": b["proposal_id"], "proposal_revision": b["proposal_revision"],
                                **({"label": b["label"]} if b.get("label") else {}),
                                **({"exclude_member_ids": b["exclude_member_ids"]}
@@ -745,7 +764,8 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
             if found["kind"] == "blocks":
                 if selection.get("packages") is not None or selection.get("member_decisions"):
                     raise MembershipError("invalid_approval", "A block proposal is approved with 'blocks'", 422)
-                known = {b["proposal_id"]: {f.get("member_id") for f in b.get("files") or []}
+                known = {b["proposal_id"]: {f["member_id"]: {"path": f.get("source_path"), "uri": f.get("source_uri")}
+                                            for f in b.get("files") or [] if f.get("member_id")}
                          for b in found["blocks"] if b.get("block") == "package"}
                 approved = approve_blocks(found["request"], selection, known)
             else:

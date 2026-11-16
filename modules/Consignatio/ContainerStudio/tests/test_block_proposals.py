@@ -18,7 +18,15 @@ from fastapi.testclient import TestClient
 
 from propria_containerkit.api import create_app
 from propria_containerkit.listing import ContainerListing
-from propria_containerkit.membership import MembershipStore, container_path, fingerprint, package_folder, MembershipError
+from propria_containerkit.membership import (
+    MembershipError,
+    MembershipStore,
+    check_package_boundaries,
+    container_path,
+    dependency_groups,
+    fingerprint,
+    package_folder,
+)
 from propria_containerkit.proposals import ProposalStore
 
 from test_candidates_only import cfg, connected, count, scan
@@ -125,22 +133,119 @@ def test_matts_typed_names_are_the_ones_committed(proposed):
     assert stored["decisions"][-1]["decided_by"] == "matt-uid"
 
 
+def package_files(client, pid):
+    """The proposal's package blocks as {package ID: files}, and the dependency groups over all its files."""
+    blocks = [b for b in client.get(f"/api/proposals/{pid}").json()["blocks"] if b["block"] == "package"]
+    files = {b["proposal_id"]: b["files"] for b in blocks}
+    groups = dependency_groups([f["source_path"] for fs in files.values() for f in fs])
+    return files, groups
+
+
+def free_file(files, groups):
+    """A package with two or more files and one of its files that nothing depends on (it may leave the package)."""
+    grouped = {path for group in groups for path in group}
+    for package_id, fs in files.items():
+        free = [f for f in fs if f["source_path"] not in grouped]
+        if len(fs) >= 2 and free:
+            return package_id, free[0]
+    pytest.fail("the fixture has no package with a file that nothing depends on")
+
+
 def test_a_narrowed_approval_adopts_only_the_ticked_files_and_packages(proposed):
     client, ws, pid, ids = proposed
-    files = next(b for b in client.get(f"/api/proposals/{pid}").json()["blocks"] if b.get("proposal_id") == ids[0])["files"]
-    assert len(files) >= 2
-    unticked = files[0]["member_id"]
+    files, groups = package_files(client, pid)
+    keep, unticked = free_file(files, groups)
+    other = next(i for i in ids if i != keep)
     approved = client.post(f"/api/proposals/{pid}/approve", headers=MATT, json={"blocks": [
-        {"block": "package", "proposal_id": ids[0], "exclude_member_ids": [unticked]},
-        {"block": "package", "proposal_id": ids[1], "adopt": False},
+        {"block": "package", "proposal_id": keep, "exclude_member_ids": [unticked["member_id"]]},
+        {"block": "package", "proposal_id": other, "adopt": False},
     ]})
     assert approved.status_code == 200, approved.text
     header, entries, packages = committed(ws, approved.json()["container_id"])
-    assert set(packages) == {ids[0]}
+    assert set(packages) == {keep}
     excluded = [e for e in entries if e["decision"] == "exclude"]
     included = [e for e in entries if e["decision"] == "include"]
-    assert len(excluded) == 1 and excluded[0]["container_relative_path"] == files[0]["container_relative_path"]
-    assert {e["container_relative_path"] for e in included} == {f["container_relative_path"] for f in files[1:]}
+    assert len(excluded) == 1 and excluded[0]["container_relative_path"] == unticked["container_relative_path"]
+    assert {e["container_relative_path"] for e in included} == {
+        f["container_relative_path"] for f in files[keep] if f["member_id"] != unticked["member_id"]}
+
+
+def test_merging_every_candidate_makes_one_named_package(proposed):
+    """The whole export (or a higher folder holding every candidate) as one package Matt names (owner 02:05)."""
+    client, ws, pid, ids = proposed
+    files, _ = package_files(client, pid)
+    every = [f["member_id"] for fs in files.values() for f in fs]
+    approved = client.post(f"/api/proposals/{pid}/approve", headers=MATT, json={"blocks": [
+        {"block": "compose", "label": "WHOLE-EXPORT", "member_ids": every}]})
+    assert approved.status_code == 200, approved.text
+    header, entries, packages = committed(ws, approved.json()["container_id"])
+    assert len(packages) == 1 and not set(packages) & set(ids)  # both candidates were dropped for the new one
+    (definition,) = [p["definition"] for p in packages.values()]
+    assert definition["group_key"] == "WHOLE-EXPORT" and definition["folder"] == "WHOLE-EXPORT"
+    included = [e for e in entries if e["decision"] == "include"]
+    assert len(included) == len(every) and all(e["container_relative_path"].startswith("WHOLE-EXPORT/") for e in included)
+    assert all(e["source"]["version_state"] for e in included)
+
+
+def test_splitting_a_candidate_moves_only_files_nothing_depends_on(proposed):
+    client, ws, pid, ids = proposed
+    files, groups = package_files(client, pid)
+    source, moved = free_file(files, groups)
+    approved = client.post(f"/api/proposals/{pid}/approve", headers=MATT, json={"blocks": [
+        {"block": "compose", "label": "SPLIT-OUT", "member_ids": [moved["member_id"]]}]})
+    assert approved.status_code == 200, approved.text
+    header, entries, packages = committed(ws, approved.json()["container_id"])
+    new = [p for p in packages if p not in ids]
+    assert len(new) == 1 and source in packages
+    landed = {e["container_relative_path"] for e in entries if e["package_id"] == new[0] and e["decision"] == "include"}
+    assert landed == {"SPLIT-OUT/" + moved["source_path"].rsplit("/", 1)[-1]}
+    left = [e for e in entries if e["package_id"] == source and e["decision"] == "include"]
+    assert len(left) == len(files[source]) - 1
+
+
+def test_the_hard_rules_refuse_a_split_file_and_ripped_dependent_files(proposed):
+    """Never split a file; never rip a file from the folders that depend on it (owner 2026-11-16 02:02-02:05)."""
+    client, ws, pid, ids = proposed
+    files, groups = package_files(client, pid)
+    by_path = {f["source_path"]: (package_id, f) for package_id, fs in files.items() for f in fs}
+    group = next(g for g in groups if len(g) >= 2)
+    one = by_path[sorted(group)[0]][1]
+    for body, code in [
+        ({"blocks": [{"block": "compose", "label": "PART", "member_ids": [one["member_id"]]}]}, "dependent_files_split"),
+        ({"blocks": [{"block": "package", "proposal_id": by_path[sorted(group)[0]][0],
+                      "exclude_member_ids": [one["member_id"]]}]}, "dependent_files_split"),
+        ({"blocks": [{"block": "compose", "label": "A", "member_ids": [one["member_id"]]},
+                     {"block": "compose", "label": "B", "member_ids": [one["member_id"]]}]}, "file_split"),
+    ]:
+        refused = client.post(f"/api/proposals/{pid}/approve", headers=MATT, json=body)
+        assert refused.status_code == 422 and refused.json()["error"]["code"] == code, (body, refused.text)
+    assert count(ws, "container") == 0 and client.get(f"/api/proposals/{pid}").json()["state"] == "pending"
+
+
+def test_dependency_groups_follow_matts_examples():
+    groups = dependency_groups([
+        "sms/sms-20250218025955.xml", "sms/sms-20250218025955.attachments/1/IMG.jpg",
+        "sms/.derived/threads.ndjson", "sms/other.xml",
+        "fb/inbox/alice_123/message_1.json", "fb/inbox/alice_123/photos/a.jpg",
+        "fb/inbox/bob_456/message_1.json",
+        "web/page.html", "web/page_files/style.css", "web/notes.txt",
+    ])
+    as_sets = sorted(sorted(g) for g in groups)
+    assert ["fb/inbox/alice_123/message_1.json", "fb/inbox/alice_123/photos/a.jpg"] in as_sets
+    assert ["web/page.html", "web/page_files/style.css"] in as_sets
+    sms = next(g for g in groups if "sms/sms-20250218025955.xml" in g)
+    assert {"sms/sms-20250218025955.attachments/1/IMG.jpg", "sms/.derived/threads.ndjson"} <= sms
+    assert not any("web/notes.txt" in g or "fb/inbox/bob_456/message_1.json" in g for g in groups)
+    with pytest.raises(MembershipError) as split:
+        check_package_boundaries({"A": {"k1"}, "B": {"k2"}},
+                                 {"k1": {"path": "web/page.html", "uri": "u1"}, "k2": {"path": "web/page_files/style.css", "uri": "u2"}})
+    assert split.value.error["code"] == "dependent_files_split"
+    with pytest.raises(MembershipError) as twice:
+        check_package_boundaries({"A": {"k1"}, "B": {"k2"}},
+                                 {"k1": {"path": "x.xml", "uri": "same"}, "k2": {"path": "x.xml", "uri": "same"}})
+    assert twice.value.error["code"] == "file_split"
+    check_package_boundaries({"A": {"k1", "k2"}},
+                             {"k1": {"path": "web/page.html", "uri": "u1"}, "k2": {"path": "web/page_files/style.css", "uri": "u2"}})
 
 
 def test_an_approval_never_widens_and_refuses_bad_names(proposed):

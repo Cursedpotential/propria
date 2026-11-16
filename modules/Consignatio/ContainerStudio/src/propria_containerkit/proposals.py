@@ -102,25 +102,43 @@ def _container_label(value) -> str:
     return label
 
 
-def approve_blocks(request: dict, selection: dict | None, known_files: dict[str, set] | None = None) -> dict:
+def approve_blocks(request: dict, selection: dict | None, known_files: dict[str, dict] | None = None) -> dict:
     """Apply Matt's approval to a block proposal and return exactly what will run; never widen it.
 
-    Inputs: the stored request (``validate_blocks`` shape) and the approve body's ``blocks``: a list of
-    ``{"block": "container", "label": str}`` and ``{"block": "package", "proposal_id": str, "label": str,
-    "adopt": bool, "exclude_member_ids": [str]}``. A block he did not send is approved as proposed. He may rename the
-    new container and every package (the name he types is the one used), untick a package (``adopt`` false) or files
-    of a package (``exclude_member_ids``, keys from the proposal's ``blocks[].files[].member_id``). He may not add a
-    package, change which existing container is used, or rename an existing container (renaming is not built).
-    Output: the effective request: the container label and every kept package's label resolved, dropped packages
-    removed. ``known_files`` (package ID -> its ``member_id`` keys, from the proposal's blocks) lets an unknown file
-    key be refused here, before anything runs. Raises MembershipError 422 for anything the proposal does not name, a
-    bad name, two packages sharing a folder name, or nothing left to do. Pure. Byline: Claude Code · Opus 5.5 ·
-    2026-11-16.
+    Detector output is only candidates until Matt decides (owner 2026-11-16 02:05). At approval he may take files out
+    of a package, split a candidate into two packages, merge candidates into one package, make the whole export one
+    package, or package at a higher folder level, then name each result, before the one approval runs.
+
+    HARD RULES enforced here, with a clear refusal (owner 2026-11-16, ``docs/OWNER-RULES.md`` top): (1) never split a
+    file: one file always stays whole in one package; (2) never rip apart a dependent file structure: a file and the
+    folders that depend on it (an SMS XML with its ``attachments/`` and ``.derived/``, an HTML export with its
+    attachments folder, a thread folder with its media) stay in the same package
+    (``membership.check_package_boundaries``).
+
+    Inputs: the stored request (``validate_blocks`` shape) and the approve body's ``blocks``, any of:
+    ``{"block": "container", "label": str}``; ``{"block": "package", "proposal_id": str, "label": str, "adopt": bool,
+    "exclude_member_ids": [str]}`` (rename, untick the package, untick files); ``{"block": "compose", "label": str,
+    "member_ids": [str]}`` (a new package made of files from any of the proposal's packages: a split, a merge, the
+    whole export, or everything under a higher folder; its files leave the candidates they came from). A block he did
+    not send is approved as proposed. File keys are the proposal's ``blocks[].files[].member_id``. He may not add a
+    file or package the proposal does not name, change which existing container is used, or rename an existing
+    container (renaming is not built). ``known_files``: package ID -> {member key -> ``{"path", "uri"}``}, read from
+    the proposal; without it the file checks and the two hard rules cannot run, so the route always passes it.
+
+    Output: the effective request: the container label resolved, each kept candidate with its label and every file it
+    no longer holds in ``exclude_member_ids``, candidates left with no file dropped, and ``compose`` blocks appended.
+    Raises MembershipError 422 for anything the proposal does not name, a bad or duplicate name, a file in two new
+    packages, a hard-rule violation, or nothing left to do. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
     """
+    from .membership import check_package_boundaries
+
     edits = list((selection or {}).get("blocks") or [])
     head = dict(request["blocks"][0])
     packages = {b["proposal_id"]: dict(b) for b in request["blocks"][1:]}
+    known = known_files or {}
+    owner_of = {key: pid for pid, keys in known.items() for key in keys}
     kept = dict.fromkeys(packages, True)
+    composes: list[dict] = []
     for edit in edits:
         if not isinstance(edit, dict):
             raise MembershipError("invalid_approval", "Each approved block is an object", 422)
@@ -129,6 +147,19 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
                 if head.get("mode") != "create":
                     raise MembershipError("rename_not_built", "An existing container cannot be renamed here", 422)
                 head["label"] = _container_label(edit.get("label"))
+            continue
+        if edit.get("block") == "compose":
+            name = package_folder(edit.get("label"))
+            if not name:
+                raise MembershipError("invalid_package_name", "Name the new package", 422)
+            ids = edit.get("member_ids")
+            if not isinstance(ids, list) or not ids or not all(isinstance(m, str) and m for m in ids):
+                raise MembershipError("invalid_approval", "A new package names its files (member_ids)", 422)
+            unknown = sorted(set(ids) - set(owner_of))
+            if unknown:
+                raise MembershipError("not_in_proposal", "These files are not part of this proposal", 422,
+                                      member_ids=unknown)
+            composes.append({"block": "compose", "label": name, "member_ids": sorted(set(ids))})
             continue
         pid = edit.get("proposal_id")
         if edit.get("block") != "package" or pid not in packages:
@@ -141,19 +172,41 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
         if excluded is not None:
             if not isinstance(excluded, list) or not all(isinstance(m, str) and m for m in excluded):
                 raise MembershipError("invalid_approval", "exclude_member_ids is a list of file keys", 422)
-            unknown = sorted(set(excluded) - known_files.get(pid, set())) if known_files is not None else []
+            unknown = sorted(set(excluded) - set(known.get(pid, {}))) if known_files is not None else []
             if unknown:
                 raise MembershipError("not_in_package", "These files are not members of the package", 422,
                                       package_id=pid, member_ids=unknown)
             packages[pid]["exclude_member_ids"] = sorted(set(excluded))
+    # Files a new package takes leave the candidate they came from; a candidate left with nothing is dropped.
+    moved = {key for block in composes for key in block["member_ids"]}
+    if sum(len(block["member_ids"]) for block in composes) != len(moved):
+        raise MembershipError("file_split", "A file is listed in two new packages; a file stays whole in one package",
+                              422)
+    for pid, block in packages.items():
+        gone = (set(block.get("exclude_member_ids") or []) | (moved & set(known.get(pid, {})))) if known else \
+            set(block.get("exclude_member_ids") or [])
+        if gone:
+            block["exclude_member_ids"] = sorted(gone)
+        if known.get(pid) and gone >= set(known[pid]):
+            kept[pid] = False
     if head.get("mode") == "create":
         head["label"] = _container_label(head.get("label"))
-    blocks = [head] + [block for pid, block in packages.items() if kept[pid]]
+    blocks = [head] + [block for pid, block in packages.items() if kept[pid]] + composes
     if head.get("mode") == "existing" and len(blocks) == 1:
         raise MembershipError("nothing_to_approve", "No package is left to approve; reject the proposal instead", 422)
     names = [b.get("label") for b in blocks[1:] if b.get("label")]
     if len(names) != len(set(names)):
         raise MembershipError("duplicate_package_name", "Two packages cannot share a folder name", 422)
+    if known_files is not None:
+        result: dict[str, set[str]] = {}
+        for block in blocks[1:]:
+            if block["block"] == "compose":
+                result[block["label"]] = set(block["member_ids"])
+            else:
+                keep = set(known.get(block["proposal_id"], {})) - set(block.get("exclude_member_ids") or [])
+                result[block.get("label") or block["proposal_id"]] = keep
+        files = {key: info for keys in known.values() for key, info in keys.items()}
+        check_package_boundaries(result, files)
     return {**request, "blocks": blocks}
 
 

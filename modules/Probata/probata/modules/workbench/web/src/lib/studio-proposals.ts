@@ -241,8 +241,115 @@ export function approveSelection(pinned: readonly string[], unticked: readonly s
 export interface BlockEdits {
   container?: string;
   packages: Record<string, { label?: string; adopt?: boolean; excluded?: string[] }>;
+  /** New packages Matt makes at approval (split, merge, whole export, higher folder), in the order he added them. */
+  composes?: Array<{ key: string; label: string }>;
+  /** File key -> the new package (compose key) it moves to; it leaves its candidate. */
+  moved?: Record<string, string>;
 }
 export const NO_EDITS: BlockEdits = { packages: {} };
+
+/** Folders that hold what the files beside them depend on; the same list as `membership.DEPENDENT_FOLDERS`. */
+const DEPENDENT_FOLDERS = new Set(["attachments", ".derived", "derived", "media", "photos", "videos", "audio", "gifs", "files", "images", "stickers", "voice_messages"]);
+
+/** Files that depend on each other and must stay in one package; the same rule as `membership.dependency_groups`.
+ * HARD RULES (owner 2026-11-16, docs/OWNER-RULES.md top): never split a file; never rip apart a dependent file
+ * structure (a file and the folders that depend on it stay in the same package). A folder beside a file named after
+ * the file's stem, and an attachments/media-type folder, bind their files to the files beside them. Pure. */
+export function dependencyGroups(paths: readonly string[]): string[][] {
+  const files = [...new Set(paths.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean))].sort();
+  const parent = new Map(files.map((p) => [p, p]));
+  const find = (p: string): string => { let r = p; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(p, r); return r; };
+  const union = (a: string, b: string) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
+  const byDir = new Map<string, string[]>();
+  const under = new Map<string, { dir: string; folder: string; files: string[] }>();
+  for (const path of files) {
+    const parts = path.split("/");
+    const dir = parts.slice(0, -1).join("/");
+    byDir.set(dir, [...(byDir.get(dir) ?? []), path]);
+    for (let depth = 0; depth < parts.length - 1; depth++) {
+      const key = parts.slice(0, depth).join("/") + "\u0000" + parts[depth];
+      const entry = under.get(key) ?? { dir: parts.slice(0, depth).join("/"), folder: parts[depth], files: [] };
+      entry.files.push(path);
+      under.set(key, entry);
+    }
+  }
+  for (const { dir, folder, files: below } of under.values()) {
+    const beside = byDir.get(dir) ?? [];
+    for (const path of beside) {
+      const name = path.split("/").at(-1) ?? "";
+      const stem = name.startsWith(".") ? name : name.split(".")[0];
+      const bound = DEPENDENT_FOLDERS.has(folder.toLowerCase())
+        || (!!stem && (folder === stem || [".", "_", " ", "-"].some((sep) => folder.startsWith(stem + sep))));
+      if (bound) for (const other of below) union(path, other);
+    }
+  }
+  const groups = new Map<string, string[]>();
+  for (const path of files) groups.set(find(path), [...(groups.get(find(path)) ?? []), path]);
+  return [...groups.values()].filter((g) => g.length > 1);
+}
+
+/** Where every file of the proposal ends up under Matt's edits: package name (candidate or new) or null (not
+ * adopted). Keyed by file key. Pure. */
+export function fileHomes(blocks: readonly ProposalBlock[], edits: BlockEdits): Map<string, { home: string | null; path: string; uri: string }> {
+  const composes = new Map((edits.composes ?? []).map((c, i) => [c.key, c.label || `new package ${i + 1}`]));
+  const out = new Map<string, { home: string | null; path: string; uri: string }>();
+  for (const b of blocks) {
+    if (b.block !== "package") continue;
+    const e = edits.packages[b.proposal_id] ?? {};
+    const name = e.label ?? b.label ?? b.proposal_id;
+    for (const f of b.files ?? []) {
+      if (!f.member_id) continue;
+      const to = edits.moved?.[f.member_id];
+      const home = to && composes.has(to) ? `new:${composes.get(to)}` : e.adopt === false || e.excluded?.includes(f.member_id) ? null : `pkg:${name}`;
+      out.set(f.member_id, { home, path: f.source_path ?? "", uri: f.source_uri ?? f.member_id });
+    }
+  }
+  return out;
+}
+
+/** The page's own check of the two HARD RULES before Approve: a refusal in words, or null. The server checks again.
+ * (1) never split a file: one file stays whole in one package; (2) never rip apart a dependent file structure. Pure. */
+export function boundaryProblem(blocks: readonly ProposalBlock[], edits: BlockEdits): string | null {
+  const homes = fileHomes(blocks, edits);
+  const byUri = new Map<string, string>();
+  for (const { home, path, uri } of homes.values()) {
+    if (!home) continue;
+    const seen = byUri.get(uri);
+    if (seen && seen !== home) return `One file would be in two packages: ${path}. A file stays whole in one package.`;
+    byUri.set(uri, home);
+  }
+  const byPath = new Map([...homes.values()].map((h) => [h.path.replace(/^\/+|\/+$/g, ""), h.home]));
+  for (const group of dependencyGroups([...byPath.keys()])) {
+    const placed = group.map((p) => byPath.get(p) ?? null);
+    const named = new Set(placed.filter(Boolean));
+    if (!named.size) continue;
+    if (named.size > 1 || placed.includes(null))
+      return `These files depend on each other and must stay in one package: ${group.slice(0, 6).join(", ")}${group.length > 6 ? " …" : ""}.`;
+  }
+  return null;
+}
+
+/** Where a file of a new package lands: the package's name as its folder, then the path below the files' common folder
+ * (the same rule as `membership.container_path` with a folder). Pure. */
+export function composedPath(path: string, allPaths: readonly string[], name: string): string {
+  const parts = path.split("/").filter(Boolean);
+  const files = [...new Set(allPaths.filter(Boolean))].sort();
+  if (files.length <= 1 || !files.includes(path)) return `${name}/${parts.at(-1) ?? path}`;
+  const dirs = files.map((f) => f.split("/").filter(Boolean).slice(0, -1));
+  let common = 0;
+  while (dirs.every((d) => d.length > common && d[common] === dirs[0][common])) common++;
+  return [name, ...parts.slice(common)].join("/");
+}
+
+/** Every folder above the proposal's files, for "add everything under this folder" to a new package. Pure. */
+export function folderChoices(paths: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const p of paths) {
+    const parts = p.split("/").filter(Boolean);
+    for (let i = 1; i < parts.length; i++) out.add(parts.slice(0, i).join("/"));
+  }
+  return [...out].sort();
+}
 
 /** The proposal's blocks: the server's `blocks`, or (an older server) blocks read from the request. Pure. */
 export function proposalBlocks(proposal: StudioProposal): ProposalBlock[] {
@@ -296,6 +403,10 @@ export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { pac
     if (e.adopt === false) item.adopt = false;
     if (e.excluded?.length) item.exclude_member_ids = [...e.excluded].sort();
     if (Object.keys(item).length > 2) out.push(item);
+  }
+  for (const c of edits.composes ?? []) {
+    const ids = Object.entries(edits.moved ?? {}).filter(([, to]) => to === c.key).map(([id]) => id).sort();
+    if (ids.length) out.push({ block: "compose", label: c.label, member_ids: ids });
   }
   return out.length ? { blocks: out } : undefined;
 }

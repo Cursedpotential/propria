@@ -5,6 +5,11 @@
  * with a checkbox each and where they land, and a preview), and for older edit/move proposals a change block.
  * Reads: each package's candidate, its current fingerprint, the container head, and file previews. Writes: none; the
  * names Matt types and what he unticks go up through `onEdits`, and Approve sends them.
+ * Reshaping (owner 2026-11-16 02:05): detector output is only candidates. Matt may untick files, move files into a
+ * New package (a split), move whole packages into one (a merge, the whole export), or add every file under a folder
+ * (a higher folder level), then name each result. HARD RULES shown as a refusal before Approve and enforced again by
+ * the server: (1) never split a file: one file stays whole in one package; (2) never rip apart a dependent file
+ * structure: a file and the folders that depend on it stay in the same package (`boundaryProblem`).
  * Byline: Claude Code · Opus 5.5 · 2026-11-16.
  */
 import { useMemo, useState, type ReactNode } from "react";
@@ -16,10 +21,11 @@ import {
   proposalApi,
   type ContainerBlock,
   type PackageBlock,
+  type ProposalPlacement,
   type ProposalBlock,
   type StudioProposal,
 } from "@/lib/studio-membership-client";
-import { landingPath, messageCount, nameProblem, namesEditable, proposalBlocks, type BlockEdits } from "@/lib/studio-proposals";
+import { boundaryProblem, composedPath, folderChoices, landingPath, messageCount, nameProblem, namesEditable, proposalBlocks, type BlockEdits } from "@/lib/studio-proposals";
 import { ContainerCard, Fields, ReadError } from "./proposal-parts";
 import "@/components/studio/studio.css";
 
@@ -42,8 +48,19 @@ export function ProposalBlocks({
   const packages = open && (proposal.kind === "blocks" || proposal.kind === "adopt_packages");
   const first = blocks[0];
   const container = first && first.block === "container" ? first : null;
+  const containerLabel = container?.mode === "create" ? (edits.container ?? container.label ?? "") : container?.container_id ?? "";
+  const composes = edits.composes ?? [];
+  const moved = edits.moved ?? {};
+  const allFiles = blocks.flatMap((b) => (b.block === "package" ? (b.files ?? []) : []));
+  const problem = names ? boundaryProblem(blocks, edits) : null;
+  const move = (ids: string[], to: string | null) => {
+    const next = { ...moved };
+    for (const id of ids) if (to) next[id] = to; else delete next[id];
+    onEdits({ ...edits, moved: next });
+  };
   return (
     <div className="pp-blocks">
+      {problem && <p className="pp-error" role="alert">{problem}</p>}
       {blocks.map((block, index) => {
         if (block.block === "container")
           return (
@@ -54,13 +71,26 @@ export function ProposalBlocks({
           const own = edits.packages[block.proposal_id] ?? {};
           return (
             <PackageBlockCard key={block.proposal_id} block={block} index={index}
-              containerLabel={container?.mode === "create" ? (edits.container ?? container.label ?? "") : container?.container_id ?? ""}
+              containerLabel={containerLabel}
               nameEditable={names} adoptEditable={packages} filesEditable={names} edit={own}
+              composes={names ? composes : []} moved={moved} onMove={move}
               onChange={(next) => onEdits({ ...edits, packages: { ...edits.packages, [block.proposal_id]: next } })} />
           );
         }
         return <div key={`change-${index}`}>{change(block)}</div>;
       })}
+      {names && composes.map((compose, index) => (
+        <ComposeBlockCard key={compose.key} compose={compose} index={index} containerLabel={containerLabel}
+          files={allFiles.filter((f) => f.member_id && moved[f.member_id] === compose.key)} allFiles={allFiles}
+          onName={(label) => onEdits({ ...edits, composes: composes.map((c) => (c.key === compose.key ? { ...c, label } : c)) })}
+          onMove={move} />
+      ))}
+      {names && (
+        <button type="button" className="pp-more"
+          onClick={() => onEdits({ ...edits, composes: [...composes, { key: `new-${Date.now()}`, label: "" }] })}>
+          New package
+        </button>
+      )}
       {proposal.placement_error && (
         <p className="pp-error" role="alert">Where these files would land could not be worked out: {proposal.placement_error}</p>
       )}
@@ -110,7 +140,7 @@ function ContainerBlockCard({ block, editable, value, onChange }: {
   );
 }
 
-function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEditable, filesEditable, edit, onChange }: {
+function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEditable, filesEditable, edit, onChange, composes, moved, onMove }: {
   block: PackageBlock;
   index: number;
   containerLabel: string;
@@ -119,6 +149,10 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
   filesEditable: boolean;
   edit: { label?: string; adopt?: boolean; excluded?: string[] };
   onChange: (next: { label?: string; adopt?: boolean; excluded?: string[] }) => void;
+  /** New packages a file of this block can move to (empty: no move selector). */
+  composes: Array<{ key: string; label: string }>;
+  moved: Record<string, string>;
+  onMove: (memberIds: string[], to: string | null) => void;
 }) {
   const id = block.proposal_id;
   const [previewing, setPreviewing] = useState(false);
@@ -176,12 +210,34 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
           expected to be refused for it.
         </p>
       )}
+      {composes.length > 0 && files.some((f) => f.member_id) && (
+        <div className="pp-name">
+          <label htmlFor={`pp-move-all-${index}`}>Move every file to</label>
+          <select id={`pp-move-all-${index}`} value=""
+            onChange={(event) => onMove(files.flatMap((f) => (f.member_id ? [f.member_id] : [])), event.target.value || null)}>
+            <option value="">—</option>
+            {composes.map((c, i) => <option key={c.key} value={c.key}>{c.label || `New package ${i + 1}`}</option>)}
+          </select>
+        </div>
+      )}
       {files.length > 0 && (
         <ul className="pp-adopt" role="list" aria-label="Files">
           {files.map((file) => {
             const key = file.member_id ?? file.source_uri ?? file.source_path ?? "";
-            const ticked = adopting && !excluded.has(file.member_id ?? "");
+            const to = file.member_id ? moved[file.member_id] : undefined;
+            const target = composes.findIndex((c) => c.key === to);
+            const ticked = adopting && !excluded.has(file.member_id ?? "") && target < 0;
             const path = landingPath(file.container_relative_path, proposedName, edit.label);
+            if (target >= 0)
+              return (
+                <li key={key} className="pp-adopt-row pp-adopt-row--package">
+                  <span className="pp-check-spacer" aria-hidden="true" />
+                  <div className="pp-adopt-text">
+                    <strong>{file.source_path ?? file.source_uri ?? key}</strong>
+                    <small className="pp-lands-at">Moved to {composes[target].label || `New package ${target + 1}`}</small>
+                  </div>
+                </li>
+              );
             return (
               <li key={key} className="pp-adopt-row pp-adopt-row--package">
                 <div className="pp-adopt-cell pp-adopt-cell--select">
@@ -195,6 +251,13 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
                   <small className="pp-lands-at">
                     {ticked ? <>Lands at: {containerLabel || "(new container)"}/{path ?? "(no safe path)"}</> : "Not adopted"}
                   </small>
+                  {composes.length > 0 && file.member_id && (
+                    <select aria-label={`Move ${file.source_path ?? key} to a new package`} value=""
+                      onChange={(event) => event.target.value && onMove([file.member_id!], event.target.value)}>
+                      <option value="">Move to…</option>
+                      {composes.map((c, i) => <option key={c.key} value={c.key}>{c.label || `New package ${i + 1}`}</option>)}
+                    </select>
+                  )}
                   {ticked && file.collisions.map((other, i) => (
                     <small key={i} className="pp-error" role="alert">
                       {other.source_path ?? other.source_uri} ({other.package_id}{other.already_in_container ? ", already in the container" : ""}) would
@@ -214,6 +277,66 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
         </div>
       )}
       <Fields rows={[["Package ID", <code key="id">{id}</code>], ["Pinned fingerprint", <code key="p">{block.proposal_revision || "none"}</code>]]} />
+    </section>
+  );
+}
+
+/** A package Matt makes at approval: its name, the files moved into it (a split or a merge), and "add every file under
+ * a folder" for the whole export or a higher folder level. Its files land under its name (`composedPath`). The two
+ * HARD RULES (never split a file; never rip apart a dependent file structure) are checked over the whole layout.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (owner 02:05). */
+function ComposeBlockCard({ compose, index, containerLabel, files, allFiles, onName, onMove }: {
+  compose: { key: string; label: string };
+  index: number;
+  containerLabel: string;
+  files: ProposalPlacement[];
+  allFiles: ProposalPlacement[];
+  onName: (label: string) => void;
+  onMove: (memberIds: string[], to: string | null) => void;
+}) {
+  const paths = files.map((f) => f.source_path ?? "");
+  const folders = folderChoices(allFiles.map((f) => f.source_path ?? ""));
+  return (
+    <section className="pp-card pp-block pp-package" aria-label={`New package ${index + 1}`}>
+      <div className="pp-block-head">
+        <h3>New package {index + 1}</h3>
+        {files.length > 0 && (
+          <button type="button" className="pp-cancel" onClick={() => onMove(files.flatMap((f) => (f.member_id ? [f.member_id] : [])), null)}>
+            Put its files back
+          </button>
+        )}
+      </div>
+      <NameField id={`pp-compose-name-${index}`} label="Package and folder name" value={compose.label} editable kind="package" onChange={onName} />
+      {folders.length > 0 && (
+        <div className="pp-name">
+          <label htmlFor={`pp-compose-folder-${index}`}>Add every file under</label>
+          <select id={`pp-compose-folder-${index}`} value=""
+            onChange={(event) => {
+              const folder = event.target.value;
+              if (folder) onMove(allFiles.flatMap((f) => (f.member_id && (f.source_path ?? "").startsWith(folder + "/") ? [f.member_id] : [])), compose.key);
+            }}>
+            <option value="">—</option>
+            {folders.map((folder) => <option key={folder} value={folder}>{folder}/</option>)}
+          </select>
+        </div>
+      )}
+      {files.length === 0 && <p className="pp-note">No files yet.</p>}
+      {files.length > 0 && (
+        <ul className="pp-adopt" role="list" aria-label="Files">
+          {files.map((file) => (
+            <li key={file.member_id} className="pp-adopt-row pp-adopt-row--package">
+              <span className="pp-check-spacer" aria-hidden="true" />
+              <div className="pp-adopt-text">
+                <strong>{file.source_path ?? file.source_uri}</strong>
+                <small className="pp-lands-at">
+                  Lands at: {containerLabel || "(new container)"}/{composedPath(file.source_path ?? "", paths, compose.label || `new-package-${index + 1}`)}
+                </small>
+                <button type="button" className="pp-cancel" onClick={() => onMove([file.member_id!], null)}>Put back</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
