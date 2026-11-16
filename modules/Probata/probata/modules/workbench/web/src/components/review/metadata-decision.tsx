@@ -14,6 +14,7 @@ import {
 } from "@/lib/review-client";
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
+import { formatReviewWait } from "./review-time";
 
 interface CorrectionDraft { text: string; rawId: string }
 interface MetadataDraft {
@@ -86,16 +87,6 @@ function fieldLabel(field: string): string { return fieldNames[field as Metadata
  * Input: source JSON. Output: readable literal; effects: none. Pick for proposal and applied values.
  */
 function valueText(value: JsonValue | undefined): string { return value === undefined ? "Not recorded" : value === null ? "Missing" : typeof value === "string" ? (value || '""') : JSON.stringify(value, null, 2); }
-
-/** Measure the wait at the last successful pending read without inventing a backend time.
- * Inputs: waiting timestamp and query read time. Output: elapsed label; effects: none.
- * Pick on compact reviews; retain the original timestamp in the time element.
- */
-function waitingText(since: string, readAt: number): string {
-  const minutes = Math.floor((readAt - Date.parse(since)) / 60_000);
-  if (!Number.isFinite(minutes) || minutes < 0) return `since ${since}`;
-  return minutes < 1 ? "less than a minute" : minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${Math.floor(minutes / 1440)} d ${Math.floor(minutes % 1440 / 60)} h`;
-}
 
 /** Identify one correction, preserving every proposed raw identifier target.
  * Inputs: field and optional target. Output: stable local key; effects: none. Pick within a package-owned draft.
@@ -333,7 +324,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
     {!problem && review.membership.isSuccess && review.pending.isSuccess && !p1.length && <p role="status">{incomplete ? "No matching files in the returned reviews." : "No files waiting for metadata review."}</p>}
     {!expanded ? <ul className="space-y-3">{p1.map(target => <li key={packageReviewFileKey(target)} className="min-w-0 text-sm">
       <strong className="break-words">{target.packageLabel}</strong><p className="break-all">{target.path}</p>
-      <p className="text-pw-text-muted"><time dateTime={target.review!.waiting_since} title={target.review!.waiting_since}>Waiting {waitingText(target.review!.waiting_since, review.pending.dataUpdatedAt)}</time></p>
+      <p className="text-pw-text-muted"><time dateTime={target.review!.waiting_since} title={target.review!.waiting_since}>Waiting {formatReviewWait(target.review!.waiting_since, review.pending.dataUpdatedAt)}</time></p>
       <p>{target.review?.proposal?.fields.map(field => `${fieldLabel(field.field)}${field.value === null ? " (missing)" : ""}`).join(" · ") || "Proposal unavailable"}</p>
     </li>)}</ul> : <>
       {files.length > 0 && <div className="space-y-2"><label htmlFor={selectorId} className="text-sm">Package / file</label>
