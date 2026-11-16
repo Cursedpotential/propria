@@ -23,11 +23,13 @@ from typing import Any
 import httpx
 
 from app.config import settings
-from app.service import search_scopes
+from app.service import search_code, search_scopes
 from app.service.search_catalog import (
     _TIMEOUT,
+    _delta_options,
     _read_secret,
     _required,
+    _table_location,
     copies_sync,
     name_rows_sync,
 )
@@ -159,6 +161,33 @@ async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 2
     return await asyncio.to_thread(copies_sync, sha1, md5, limit)
 
 
+def _code_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
+    """scope=code: rows of the platform code index (Unity platform_bldr.code.entries) in the one search shape.
+
+    Inputs: the words (every word must match) and the row cap. Output: rows ``{match: "code", score, path
+    (repo:path#line), filename (the entry's name), sha1/size/media_type None, source}`` with the code fields kept
+    (``code_kind``, ``qualified_name``, ``summary``, ``signature``, ``task_queue``, ``route_path``, ``commit``,
+    ``match_count``). Side effects: one Unity GET and a read of the Delta table on B2 (search_code.code_rows_sync).
+    Raises RuntimeError naming the setting when Unity or the table is missing. Byline: Claude Code · Opus 5.5 · 2026-11-16
+    """
+    unity = _required(settings.search_unity_url, "code side", "search_unity_url")
+    location = _table_location(unity, "entries", "code side", schema="platform_bldr.code")
+    if location is None:
+        raise RuntimeError("code side: Unity table platform_bldr.code.entries is not registered; run "
+                           "modules/Consignatio/casebible/tools/platform_bldr_refresh_20261116.sh on ovh-files")
+    rows = search_code.code_rows_sync(words, limit, location, _delta_options())
+    return [{"match": "code", "score": None, "path": f"{r['repo']}:{r['path']}#{r['line']}", "filename": r["name"],
+             "sha1": None, "size": None, "media_type": None, "source": "platform_bldr.code.entries",
+             "code_kind": r["kind"], **{k: r[k] for k in ("qualified_name", "language", "module", "summary", "signature",
+                                                          "task_queue", "http_method", "route_path", "path_label",
+                                                          "commit", "indexed_at", "match_count")}} for r in rows]
+
+
+async def _code_rows(words: str, limit: int) -> list[dict[str, Any]]:
+    """Run ``_code_rows_sync`` in a thread (deltalake reads block)."""
+    return await asyncio.to_thread(_code_rows_sync, words, limit)
+
+
 async def _platform_rows(words: str, kind: str, limit: int) -> list[dict[str, Any]]:
     """Platform search: the same two sides, restricted to files container placement registered.
 
@@ -202,6 +231,8 @@ async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "
     search_scopes.check(scope)
     if scope == "platform":
         return await _platform_rows(words, kind, limit)
+    if scope == "code":
+        return await _code_rows(words, limit)
     if kind == "vectors":
         return await _vector_rows(words, limit)
     if kind == "names":
