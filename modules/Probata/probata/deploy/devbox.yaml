@@ -74,6 +74,10 @@ services:
       - "${BIND_IP:-127.0.0.1}:22000:22000" # Syncthing sync
     environment:
       VNC_PW: ${VNC_PW:?set VNC_PW in Coolify env}
+      # Matt's own KasmVNC login, added at every start by the image's patched vnc_startup.sh (Dockerfile); unset
+      # adds nothing. Values in Coolify env only. Claude Code · Opus 5.5 · 2026-11-16.
+      KASM_EXTRA_USER: ${KASM_EXTRA_USER:-}
+      KASM_EXTRA_PW: ${KASM_EXTRA_PW:-}
       OPENLIST_URL: ${OPENLIST_URL:-http://openlist:5244}      # service DNS on the probata network
       OPENLIST_USER: ${OPENLIST_USER:-admin}
       OPENLIST_PASS: ${OPENLIST_PASS:-}                        # set in Coolify env; empty = no mount

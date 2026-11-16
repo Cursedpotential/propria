@@ -280,6 +280,15 @@ COPY deploy/docker/devbox/claude-rc.sh /usr/local/bin/claude-rc
 COPY deploy/docker/devbox/claude-terminal.sh /usr/local/bin/claude-terminal
 RUN chmod +x /dockerstartup/custom_startup.sh /usr/local/bin/claude-rc /usr/local/bin/claude-terminal
 
+# Matt's own KasmVNC login (owner 2026-11-16). The stock vnc_startup.sh deletes ~/.kasmpasswd on every start and
+# recreates it with kasm_user and kasm_viewer only, so a user added by hand is lost at the next start. When the
+# Coolify env sets KASM_EXTRA_USER and KASM_EXTRA_PW, that user is added with write access right after the stock
+# users. Unset adds nothing. The build fails if the stock line moved, so a base-image bump cannot drop it silently.
+# Byline: Claude Code · Opus 5.5 · 2026-11-16.
+RUN grep -q 'kasmvncpasswd -u kasm_viewer -r' /dockerstartup/vnc_startup.sh \
+ && sed -i '/kasmvncpasswd -u kasm_viewer -r/a if [ -n "${KASM_EXTRA_USER:-}" ] && [ -n "${KASM_EXTRA_PW:-}" ]; then echo -e "${KASM_EXTRA_PW}\\n${KASM_EXTRA_PW}\\n" | kasmvncpasswd -u "${KASM_EXTRA_USER}" -wo; fi' /dockerstartup/vnc_startup.sh \
+ && grep -q 'kasmvncpasswd -u "${KASM_EXTRA_USER}" -wo' /dockerstartup/vnc_startup.sh
+
 # Desktop launchers for the agent CLIs (codex added devbox v2, same pattern as claude/opencode)
 RUN for a in claude codex; do printf '[Desktop Entry]\nType=Application\nName=%s\nExec=xfce4-terminal -e %s\nTerminal=false\nCategories=Development;\n' "$a" "$a" > "/usr/share/applications/$a.desktop"; done
 
