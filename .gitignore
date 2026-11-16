@@ -278,3 +278,12 @@ Secrets/
 # Credentials folder in the Vestigia docs dump
 /modules/vestigia-geodata_processor/Documentation/STACK_Deployment/CONFIG_Auth_Keys/
 /modules/vestigia-geodata_processor/Documentation/STACK_Deployment/.env.example
+# Local scratch, tool state and payloads found by the 2026-11-16 review of uncommitted work
+# (Claude Code · Opus 5.5 · 2026-11-16). .local holds session transcripts with key-shaped strings: never commit.
+.local/
+/.letta/
+/.opencode/
+/.last
+/modules/Probata/probata/docs/receipts/**/*.ndjson
+/modules/family-court/console/src/mcp-app/src/generated-widgets.ts
+/modules/vestigia-geodata_processor/vestigia/history.txt

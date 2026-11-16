@@ -1,8 +1,8 @@
-// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task s4move).
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task s4move; task steps: the Activities run child steps now).
 //
 // End-to-end on a real Temporal server: a Go worker serves ContainerStudioProposalWorkflow and its two Go Activities
-// on one task queue (as the proffer worker does), the Activities call an httptest stand-in for the Platform API's
-// private routes, and a client starts the run and sends Matt's decisions as Updates the way server/studio/approvals.py
+// on one task queue (as the proffer worker does), the Activities call a stand-in for the step runner (stepStub), and
+// a client starts the run and sends Matt's decisions as Updates the way server/studio/approvals.py
 // does. Skipped unless STUDIOPROPOSAL_E2E_TEMPORAL names a THROWAWAY server (temporal server start-dev); never point
 // it at a live namespace. The reminder interval is shortened to two seconds for this test only.
 package studioproposal
@@ -10,7 +10,6 @@ package studioproposal
 import (
 	"context"
 	"fmt"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -30,9 +29,7 @@ func TestDevServerProposeRemindApproveExecute(t *testing.T) {
 	reminderInterval = 2 * time.Second
 	defer func() { reminderInterval = ReminderInterval }()
 
-	stub := &platformStub{waiting: true, executes: []int{409, 200}}
-	platform := httptest.NewServer(stub)
-	defer platform.Close()
+	stub := &stepStub{waiting: true, executes: []int{409, 200}}
 
 	c, err := client.Dial(client.Options{HostPort: address})
 	if err != nil {
@@ -42,7 +39,7 @@ func TestDevServerProposeRemindApproveExecute(t *testing.T) {
 	queue := fmt.Sprintf("s4move-e2e-%d", time.Now().UnixNano())
 	w := worker.New(c, queue, worker.Options{})
 	w.RegisterWorkflowWithOptions(Workflow, workflow.RegisterOptions{Name: WorkflowName})
-	RegisterActivities(w, &Activities{PlatformURL: platform.URL})
+	RegisterActivities(w, &Activities{Runner: stub})
 	if err := w.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +81,7 @@ func TestDevServerProposeRemindApproveExecute(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("no reminder reached the Platform stand-in")
+			t.Fatal("no reminder reached the step stand-in")
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
@@ -114,16 +111,16 @@ func TestDevServerProposeRemindApproveExecute(t *testing.T) {
 	stub.mu.Lock()
 	defer stub.mu.Unlock()
 	executes := 0
-	for _, path := range stub.paths {
-		if strings.HasSuffix(path, "/execute") {
+	for _, call := range stub.calls {
+		if strings.HasPrefix(call, ExecuteStep+" ") {
 			executes++
-			if strings.Contains(path, otherProposal) {
-				t.Fatalf("the rejected proposal ran an Activity: %s", path)
+			if strings.Contains(call, otherProposal) {
+				t.Fatalf("the rejected proposal ran an Activity: %s", call)
 			}
 		}
 	}
 	if executes != 2 {
-		t.Fatalf("execute calls %d, want 2: %v", executes, stub.paths)
+		t.Fatalf("execute calls %d, want 2: %v", executes, stub.calls)
 	}
-	t.Logf("receipt: reminders=%d executes=%d paths=%v progressA=%+v progressB=%+v", stub.reminders, executes, stub.paths, progress, closed)
+	t.Logf("receipt: reminders=%d executes=%d calls=%v progressA=%+v progressB=%+v", stub.reminders, executes, stub.calls, progress, closed)
 }

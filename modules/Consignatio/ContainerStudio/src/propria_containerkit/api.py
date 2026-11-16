@@ -390,12 +390,16 @@ def create_app(
     home_writer=None,
     volumes=None,
     package_decoder=None,
+    source_resolver=None,
 ) -> FastAPI:
     """Build the Container Studio API.
 
     Inputs: workspace config, an optional workspace instance and scan roots. ``package_decoder`` is the host's
     AI-conversation decoder for ``/api/documents/packages/{id}/turns`` (the Platform API passes Probata's
-    ``decode_native_conversations`` wrapper; None answers 501 there). Output: the FastAPI app. Side effects: none
+    ``decode_native_conversations`` wrapper; None answers 501 there). ``source_resolver`` (2026-11-16, task
+    studioproc): the host's Unity file-index resolver (``pins`` module contract) that adoption and the location repair
+    use to pin members to their real B2 key and version; None keeps members unpinned with the reason.
+    Output: the FastAPI app. Side effects: none
     until the lifespan connects; connecting detects nothing. The legacy Accept (stage, outbox, platform accept) is
     retired (owner approved, 2026-11-11): a container comes into being only through ``POST /api/containers``.
     """
@@ -461,7 +465,7 @@ def create_app(
 
     from .membership_api import membership_router
 
-    membership = membership_router(available, config, roots, home_writer, volumes)
+    membership = membership_router(available, config, roots, home_writer, volumes, source_resolver=source_resolver)
     app.include_router(membership)
     # The host's approval workflow reaches the stored-decision runner here (Claude Code · Opus 5.5 · 2026-11-16).
     app.state.proposal_runner = membership.proposal_runner

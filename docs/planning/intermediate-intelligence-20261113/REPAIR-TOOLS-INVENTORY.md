@@ -8,7 +8,7 @@
 
 | Activity | Where | Repairs |
 |---|---|---|
-| `assess_source_repair_activity` | `E/activities/repair.go:102` | assessment; calls the Python tool gateway (`repair.detect`, `repair.preview`) over HTTP |
+| `assess_source_repair_activity` | `E/activities/repair.go` | assessment; runs `repair.detect` and `repair.preview` as child steps of the worker through the in-process gateway (`RepairActivities.Inspect`, task steps) |
 | `resolve_source_repair_activity` | `E/activities/repair.go:173` | picks the active retained object |
 | `repair.find_other_version` | `E/activities/repair_find_other_version.go` | any file: a same-name larger or different-hash copy in the catalog |
 | `repair.salvage_truncated_xml` | `E/activities/repair_salvage_xml.go` | truncated XML / SMS Backup XML, keeps whole records (streams) |
@@ -17,7 +17,7 @@
 
 ## Python tools to wire through the step runner (child processes)
 
-Package `P/server/tools/repair/` (2,981 lines, documented). Today reached only through the HTTP tool gateway, not as Activities.
+Package `P/server/tools/repair/` (2,981 lines, documented). Since task steps (2026-11-16, on main, not deployed) each tool below is an Activity on the Go worker named by its tool id (`E/repairsteps`), run as a capped child step (`server/tools/repair/steps.py` calls the registry function the tool-runtime facade serves). The HTTP tool gateway still serves the operator atomic tools and `resolve_source_repair_activity`'s approved derived writes.
 
 | Tool | Where | Repairs |
 |---|---|---|
@@ -47,8 +47,10 @@ How the two owner rules fit together: the 2026-10-02 rule "a collection of tools
 | PDF readers (pypdf, pdfplumber, pdfium, poppler, mutool) | No (different readers for different PDFs; the bake-off kept options) | n/a | Kept as engines of the one PDF text feature |
 | `repair.detect` / `repair.preview` (Python) and the Go assess/resolve Activities | Partly (both decide what to repair) | Go assess/resolve, calling the Python detect/preview as steps | The HTTP tool-gateway hop is removed |
 
-## Wiring plan (after the generic step runner lands)
+## Wiring (task steps, Claude Code · Opus 5.5 · 2026-11-16; on main, not deployed)
 
-1. Each Python `repair.*` tool becomes one step definition run by the generic child-process runner (`python -I -m` into `server.tools.repair.tools`), registered as an Activity on the Go engine; `assess_source_repair_activity` then calls the steps directly instead of the HTTP gateway.
-2. Check and pin the Python repair dependencies in the proffer-worker image.
-3. The agent and `RepairPlanWorkflow` look tools up by name in the step registry.
+1. **Done.** Each Python `repair.*` tool is one step (`python -m server.pystep <tool id>`) registered as an Activity under its tool id (`E/repairsteps`). A tool that reads a source takes `{"source_ref": <locator>, "args": {...}}`; `toolgateway.Gateway`, run in process, resolves the locator (`E/toolgateway/sources`, the gateway binary's own resolver, moved there so both use one), materializes a digest-verified scratch copy under `REPAIR_MATERIALIZE_DIR` (default `$DERIVE_SCRATCH_DIR/repair-materialize`) and removes it after. The quarantine plan and copy, the audit check and the engine list take their own payload. `assess_source_repair_activity` runs detect and preview this way.
+2. **Done.** pikepdf 10.11.0, lxml 6.1.1, ijson 3.5.1, json-repair 0.62.0 and clevercsv 0.8.5 were already pinned in `requirements.txt`, which the proffer-worker image installs; `pystep --check` (run by the image build) now imports them, so a missing one fails the build.
+3. **Write guard (NOTHING MOVES, Matt 11:22):** write-derived, pdf-derived, flag-damaged and quarantine-copy are registered but refuse with `RepairWriteDisabled` unless `REPAIR_STEP_WRITES_ENABLED=on`, which no deploy file sets. `resolve_source_repair_activity`'s approved derived writes still go through the HTTP gateway.
+4. **Done.** The chunker's JSON fallback calls `json_repair_text.repair_json_text`, the one JSON repair.
+5. **Not done:** the agent and `RepairPlanWorkflow` looking tools up by name in the step registry.

@@ -43,7 +43,7 @@
       "mcp-path-agent-workers-metadata": {
         "replacePathRegex": {
           "regex": "^/\\.well-known/oauth-protected-resource/agent-workers/mcp/?$",
-          "replacement": "/.well-known/oauth-protected-resource/servers/184bba45ab93427696fea7f62d578ade/mcp"
+          "replacement": "/.well-known/oauth-protected-resource/servers/f990cae48500447d8e7339782ced64a2/mcp"
         }
       },
       "mcp-path-agent-workers-resource": {
@@ -55,13 +55,13 @@
       },
       "mcp-path-agent-workers-canonical-discovery-rewrite": {
         "replacePath": {
-          "path": "/.well-known/oauth-protected-resource/servers/184bba45ab93427696fea7f62d578ade/mcp"
+          "path": "/.well-known/oauth-protected-resource/servers/f990cae48500447d8e7339782ced64a2/mcp"
         }
       },
       "mcp-path-agent-workers-canonical-discovery-resource": {
         "headers": {
           "customRequestHeaders": {
-            "X-MCP-Resource": "https://mcp.mitechconsult.com/agent-workers/mcp"
+            "X-MCP-Resource": ""
           }
         }
       }

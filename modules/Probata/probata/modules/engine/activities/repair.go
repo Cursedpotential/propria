@@ -72,10 +72,26 @@ type RepairActivityStore interface {
 	PersistAutomaticRepairResolution(context.Context, RepairResolutionSpec) (RepairPersistenceResult, error)
 }
 
+// RepairActivities assesses and resolves source repairs.
+//
+// Inspect runs the read-only detect and preview tools for AssessSourceRepair. On the proffer worker it is the
+// in-process gateway over the worker's repair steps (engine/repairsteps: the tools run as capped child processes of
+// this worker, no HTTP hop; task steps, Claude Code · Opus 5.5 · 2026-11-16, per REPAIR-TOOLS-INVENTORY.md). Nil means
+// Client. Client runs the approved derived writes for ResolveSourceRepair and stays the HTTP tool gateway: moving
+// those writes onto this worker is a separate decision (NOTHING MOVES, Matt 2026-11-16 11:22).
 type RepairActivities struct {
 	Client  RepairToolClient
+	Inspect RepairToolClient
 	Store   RepairActivityStore
 	Attempt Attempt
+}
+
+// inspector is the client for detect and preview: Inspect, else Client.
+func (a RepairActivities) inspector() RepairToolClient {
+	if a.Inspect != nil {
+		return a.Inspect
+	}
+	return a.Client
 }
 
 func (a RepairActivities) attempt(ctx context.Context) int32 {
@@ -99,9 +115,18 @@ func (a RepairActivities) validate() error {
 	return nil
 }
 
+// AssessSourceRepair runs repair.detect and (when an engine exists for the format) repair.preview on the source,
+// addressed by its acquisition locator, persists the assessment and returns only references.
+// Inputs: the stage request (refs "original" and "acquisition"). Outputs: the stage result with the assessment and
+// receipt references and whether review is required. Effects: the two read-only tool runs through the inspector
+// (on the proffer worker: child steps of this worker over a verified scratch copy), one persisted assessment; a
+// retry with a persisted assessment returns it without running the tools again.
 func (a RepairActivities) AssessSourceRepair(ctx context.Context, req proffer.StageRequest) (proffer.StageResult, error) {
-	if err := a.validate(); err != nil {
-		return proffer.StageResult{}, err
+	if a.inspector() == nil {
+		return proffer.StageResult{}, errors.New("repair activities: a repair tool client is required")
+	}
+	if a.Store == nil {
+		return proffer.StageResult{}, errors.New("repair activities: store is required")
 	}
 	original, err := repairRef(req, "original")
 	if err != nil {
@@ -129,7 +154,7 @@ func (a RepairActivities) AssessSourceRepair(ctx context.Context, req proffer.St
 	if err != nil {
 		return proffer.StageResult{}, err
 	}
-	detection, err := a.Client.Run(ctx, RepairDetectTool, locator, nil)
+	detection, err := a.inspector().Run(ctx, RepairDetectTool, locator, nil)
 	if err != nil {
 		return proffer.StageResult{}, fmt.Errorf("run repair detection: %w", err)
 	}
@@ -152,7 +177,7 @@ func (a RepairActivities) AssessSourceRepair(ctx context.Context, req proffer.St
 		if structural != "" {
 			previewArgs["format"] = structural
 		}
-		preview, err = a.Client.Run(ctx, RepairPreviewTool, locator, previewArgs)
+		preview, err = a.inspector().Run(ctx, RepairPreviewTool, locator, previewArgs)
 		if err != nil {
 			return proffer.StageResult{}, fmt.Errorf("run repair preview: %w", err)
 		}

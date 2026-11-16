@@ -4,6 +4,76 @@
 
 `deploy/contextforge.yaml` builds this overlay on upstream v1.1.0, pinned by digest. The Coolify application `exec-contextforge` owns deployment and persistence. No credentials belong in this folder.
 
+## OAuth resource identity
+
+The proxy publishes clean aliases and rewrites them to `/servers/<id>/mcp`.
+`patch_resource_header.py` patches both the protected-resource metadata body and
+the `WWW-Authenticate` metadata URL; patching only the body leaves native clients
+following a challenge to an unrelated canonical path and rejecting OAuth before login.
+
+`propria_resource_aliases.json` mirrors the explicit `X-MCP-Resource` declarations
+and corresponding server IDs in `deploy/contextforge.yaml` and
+`deploy/devbox/remote-worker/gateway/propria-agent-workers.yaml`. The regression suite
+requires exact equality. Update both whenever a route is added or renamed. The
+helper accepts only an allowlisted alias for the same server and public HTTPS
+origin, with no credentials, query, fragment, control characters, or traversal.
+Unrecognized headers retain canonical behavior. No token issuer, audience, PKCE,
+account mapping, or private entity access check is changed.
+
+The already-publicly-routed `agent-workers` TEAM server has an explicit metadata-only
+opt-in in `TEAM_METADATA_DISCOVERY_IDS`. Its minimal resource/issuer/scopes/bearer-method
+document must be discoverable before login; this does not expose names, tools, members,
+or research data. It does not change TEAM visibility, membership, RBAC, or entity checks.
+Disabled, nonexistent, PRIVATE, and unlisted TEAM servers retain metadata 404 responses.
+
+Run `python3 -m unittest -v test_resource_identity.py` in the VPS devbox after
+copying this directory and the canonical compose file with their relative paths.
+Before release, run the real HTTP challenge-follow/client-SDK matrix for every
+declared alias and direct canonical URL, including interleaved clients and forged
+headers. A 401 or a separately working metadata URL alone is not sufficient.
+
+`metadata_http_fixture.py` runs real patched ContextForge handlers in a network-disabled
+container with only a disposable SQLite metadata fixture. Its probe follows the actual
+advertised challenge URL; it translates network destinations/declared ingress rewrites,
+not response identities. `validate_captured_discovery.mjs` validates those untouched
+responses with a separately supplied, private installed-client SDK fixture (never
+included in this repository or runtime image). `verify_resource_discovery.mjs` then
+performs the equivalent live check; pass `-` instead of a candidate map and optionally
+an active-server-ID JSON file as its fifth argument. Root behavior is checked separately.
+
+## Bootstrap and federation privacy
+
+`patch_privacy_scope.py` addresses an observed startup regression: upstream bootstrap
+treated **any** missing owner/team/visibility field as an orphan, then reassigned the
+row to the bootstrap administrator and made it public. A valid owner-private row
+with no team must not be treated that way.
+
+The patched migration selects only rows with **both owner and team absent**, and
+visibility absent or already `public` (the legacy schema default). Explicit PRIVATE,
+TEAM, owned, or partially scoped records are preserved. PostgreSQL rechecks each row
+under `FOR UPDATE` immediately before the existing assignment/commit, so a concurrent
+operator scope update cannot be overwritten from an earlier batch snapshot.
+
+New automatically federated tools/resources/prompts inherit the operator-selected
+gateway owner, team, and visibility. Upstream descriptions are not authorization
+instructions. Discovery updates preserve existing child overrides; the separate
+explicit gateway policy and ownership APIs remain available and are tested.
+
+Build-time checks use kind-specific source anchors, compile both patched modules, and
+inspect each intended constructor's AST before writing. An identical neighboring
+replacement block cannot falsely satisfy the intended patch's verification.
+
+VPS-only real-code fixtures:
+- `privacy_scope_fixture.py`: disposable SQLite ORM/bootstrap/refresh checks, including
+  repeated bootstrap, owner/nonowner guards, explicit operator narrowing and transfer.
+- `privacy_scope_postgres_fixture.py`: guarded empty PostgreSQL fixture database,
+  two real connections, bounded admin-before-lock and admin-after-lock interleavings,
+  and an actual `pg_blocking_pids` observation. No production data or login is used.
+
+**Concurrency boundary:** production uses PostgreSQL. SQLite fixture results establish
+serial scope preservation only; SQLite does not implement these `FOR UPDATE` locks.
+Do not claim that the SQLite fixture proves concurrent migration safety.
+
 ## Plugins
 
 > _Bind-mounted plugin folder: Claude Code · Opus 5.5 · 2026-11-09 (owner)._

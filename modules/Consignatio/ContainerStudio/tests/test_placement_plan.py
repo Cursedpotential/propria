@@ -117,7 +117,8 @@ def test_recorded_legacy_consignatio_sources_still_place(locator, accepted):
 
 def test_distinct_same_name_objects_require_explicit_layout():
     bundle = fixture_bundle()
-    bundle["included_associations"][1]["source"]["source_locator"] += ".other"
+    # Same file name in another folder (a destination may never rename a file; task studio, 2026-11-16).
+    bundle["included_associations"][1]["source"]["source_locator"] = "b2://salem-data/archive/placement-tests/other/source.json"
     with pytest.raises(MembershipError, match="same destination"):
         build_plan(rehash(bundle), "fixture", volume(), [])
     bundle["included_associations"][1]["container_relative_path"] = "other/source.json"
@@ -127,7 +128,7 @@ def test_distinct_same_name_objects_require_explicit_layout():
 
 def test_shared_physical_object_requires_one_path():
     bundle = fixture_bundle()
-    bundle["included_associations"][1]["container_relative_path"] = "other.json"
+    bundle["included_associations"][1]["container_relative_path"] = "other/source.json"
     with pytest.raises(MembershipError, match="conflicting destination"):
         build_plan(rehash(bundle), "fixture", volume(), [])
 
@@ -171,3 +172,19 @@ def test_publication_rejects_incomplete_or_changed_member_proof(field, value):
     with pytest.raises(MembershipError, match="Member proof differs"):
         validate_publication(plan, receipt)
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)
+
+
+def test_a_destination_that_would_rename_the_file_is_refused():
+    """Matt 2026-11-16 11:24: "You don't rename the files." Placement copies a file under its own name; only the
+    folder above it (the package folder) is named. Claude Code · Opus 5.5 · 2026-11-16 (task studio)."""
+    bundle = fixture_bundle()
+    for association in bundle["included_associations"]:
+        association["container_relative_path"] = "CHATGPT-MS-matt_salemnet-122025/renamed.json"
+    with pytest.raises(MembershipError) as refused:
+        build_plan(rehash(bundle), "fixture", volume(), [])
+    assert refused.value.error["code"] == "file_rename_refused"
+    bundle = fixture_bundle()
+    for association in bundle["included_associations"]:
+        association["container_relative_path"] = "CHATGPT-MS-matt_salemnet-122025/source.json"
+    plan = build_plan(rehash(bundle), "fixture", volume(), [])
+    assert all(m["destination"].endswith("/CHATGPT-MS-matt_salemnet-122025/source.json") for m in plan["members"])

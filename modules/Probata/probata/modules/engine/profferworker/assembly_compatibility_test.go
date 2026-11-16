@@ -16,6 +16,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/repairsteps"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -128,7 +129,11 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// -1 workflow and -2 Activities: the retired approved context walk (owner 2026-11-15, no walks; removed 2026-11-16).
 	// +13 Python steps run on this Go worker as capped child processes (task pymove, Claude Code · Opus 5.5 ·
 	// 2026-11-16): the eight Intake steps of package processing, the chunk plan and the four placement steps.
-	if counts["workflow"] != 50 || counts["activity"] != 165 {
+	// +1 Python step: platform_schema_setup_activity, the platform store's schema setup run once per worker (task
+	// steps, Claude Code · Opus 5.5 · 2026-11-16; Matt 11:15 "Stop." to per-call DDL).
+	// +11 Activities: every Python repair tool under its tool id, run as a child step (engine/repairsteps; task steps,
+	// Claude Code · Opus 5.5 · 2026-11-16; REPAIR-TOOLS-INVENTORY.md).
+	if counts["workflow"] != 50 || counts["activity"] != 177 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -180,6 +185,10 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {
 		expected = append(expected, assemblyRegistration{Kind: "activity", Name: step.Name})
+	}
+	// The repair tools as Activities (task steps, Claude Code · Opus 5.5 · 2026-11-16).
+	for _, tool := range repairsteps.Tools {
+		expected = append(expected, assemblyRegistration{Kind: "activity", Name: tool.ID})
 	}
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))

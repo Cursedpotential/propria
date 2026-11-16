@@ -54,6 +54,8 @@ const (
 	ErrTypeUnconfigured = "StepUnconfigured"
 	// ErrTypeInvalid is a request that is not a JSON object or exceeds the input limit. Not retried.
 	ErrTypeInvalid = "StepInvalidInput"
+	// ErrTypeSetup is a setup step (Step.ReadyEnv) that finished without a ready value. Retried.
+	ErrTypeSetup = "StepSetupNotReady"
 )
 
 // EnvBinding passes one environment value from the Go worker to a child. Child is the name the tool reads;
@@ -81,6 +83,14 @@ type Step struct {
 	Env     []EnvBinding
 	// Fixed values set for the child regardless of the worker's environment (thread counts, for example).
 	Fixed map[string]string
+	// Setup names a setup step that must have succeeded once on this worker before this step's child starts (the
+	// platform store's schema setup, for example). The runner runs it at most once at a time, keeps its answer for the
+	// life of the worker, and passes its "ready" value to this step's child as the setup step's ReadyEnv. Until it
+	// succeeds, each call tries it again and, if it still fails, runs the child without the ready value (logged).
+	// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task steps; Matt 11:15 "Stop." to per-call schema DDL).
+	Setup string
+	// ReadyEnv, on a setup step, is the variable its dependents receive: the non-empty "ready" string of its answer.
+	ReadyEnv string
 }
 
 // Config is the runner's deployment configuration (ConfigFromEnv reads it).
@@ -119,6 +129,16 @@ type Runner struct {
 type stepState struct {
 	step  Step
 	slots *semaphore.Weighted
+	// setup holds a setup step's once-per-worker answer (nil for an ordinary step).
+	setup *setupState
+}
+
+// setupState is one setup step's outcome on this worker: run by one caller at a time, kept once it succeeds.
+type setupState struct {
+	turn  *semaphore.Weighted
+	mu    sync.Mutex
+	ready string
+	runs  int
 }
 
 const (
@@ -252,7 +272,81 @@ func New(cfg Config, getenv func(string) string, steps []Step) (*Runner, error) 
 		}
 		r.steps[s.Name] = &stepState{step: s, slots: semaphore.NewWeighted(int64(s.MaxParallel))}
 	}
+	for _, st := range r.steps {
+		if st.step.Setup == "" {
+			continue
+		}
+		setup, ok := r.steps[st.step.Setup]
+		if !ok || setup.step.ReadyEnv == "" || setup.step.Setup != "" {
+			return nil, fmt.Errorf("step %s: setup step %q must be in the table, name a ReadyEnv and need no setup itself", st.step.Name, st.step.Setup)
+		}
+		if setup.setup == nil {
+			setup.setup = &setupState{turn: semaphore.NewWeighted(1)}
+		}
+	}
 	return r, nil
+}
+
+// Prepare runs a setup step once for this worker and returns its "ready" value; later calls return the kept value.
+// Inputs: the context and the setup step's name. Outputs: the ready value, or the setup's error (a failure is not
+// kept: the next call runs the setup again). Effects: at most one setup child at a time (callers wait their turn on
+// the context), with the setup step's own cap and budget. The worker calls it at start; Run calls it before every
+// dependent step whose setup has not succeeded yet.
+func (r *Runner) Prepare(ctx context.Context, name string) (string, error) {
+	var st *stepState
+	if r != nil {
+		st = r.steps[name]
+	}
+	if st == nil || st.setup == nil {
+		return "", temporal.NewNonRetryableApplicationError("setup step "+name+" is not configured on this worker", ErrTypeUnconfigured, nil)
+	}
+	s := st.setup
+	if ready := s.value(); ready != "" {
+		return ready, nil
+	}
+	if err := s.turn.Acquire(ctx, 1); err != nil {
+		return "", err
+	}
+	defer s.turn.Release(1)
+	if ready := s.value(); ready != "" {
+		return ready, nil
+	}
+	s.mu.Lock()
+	s.runs++
+	s.mu.Unlock()
+	out, _, err := r.Run(ctx, name, []byte("{}"), nil)
+	if err != nil {
+		return "", err
+	}
+	var answer struct {
+		Ready string `json:"ready"`
+	}
+	if json.Unmarshal(out, &answer) != nil || strings.TrimSpace(answer.Ready) == "" {
+		return "", temporal.NewApplicationError("setup step "+name+" answered without a ready value", ErrTypeSetup)
+	}
+	s.mu.Lock()
+	s.ready = answer.Ready
+	s.mu.Unlock()
+	slog.Info("step setup ready", "step", name, "ready", answer.Ready)
+	return answer.Ready, nil
+}
+
+// SetupRuns reports how many times a setup step's child was started on this worker (0 for an unknown name).
+func (r *Runner) SetupRuns(name string) int {
+	if r == nil || r.steps[name] == nil || r.steps[name].setup == nil {
+		return 0
+	}
+	s := r.steps[name].setup
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.runs
+}
+
+// value returns the kept ready value ("" until the setup succeeded).
+func (s *setupState) value() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ready
 }
 
 // Step returns the effective definition of one step (after overrides) and whether it exists.
@@ -335,6 +429,30 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 	}()
 	defer func() { close(stopBeat); <-beatDone }()
 
+	// A dependent step waits (heartbeating) for its setup step before it takes a slot or budget, so the setup child
+	// can always get room. The setup's answer reaches the child as the setup step's ReadyEnv. A setup that fails is
+	// not hidden and not kept: it is logged, the child runs WITHOUT the ready value (so it does what it did before
+	// setups existed, e.g. its own idempotent schema DDL, which fails the same way when the store is down), and the
+	// next dependent call runs the setup again.
+	var extra []string
+	if step.Setup != "" {
+		phase.Lock()
+		state["phase"] = "setup:" + step.Setup
+		phase.Unlock()
+		ready, err := r.Prepare(ctx, step.Setup)
+		if ctx.Err() != nil {
+			return nil, usage, ctx.Err()
+		}
+		if err != nil {
+			slog.Warn("step setup failed; this call runs without its ready value", "step", name, "setup", step.Setup, "error", err)
+		} else {
+			extra = append(extra, r.steps[step.Setup].step.ReadyEnv+"="+ready)
+		}
+		phase.Lock()
+		state["phase"] = "waiting"
+		phase.Unlock()
+	}
+
 	if err := st.slots.Acquire(ctx, 1); err != nil {
 		return nil, usage, err
 	}
@@ -362,7 +480,7 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 	program, workdir := r.programFor(step)
 	cmd := exec.CommandContext(runCtx, r.cfg.Prlimit, append([]string{"--" + r.cfg.Limit + "=" + capBytes, "--"}, program...)...)
 	cmd.Dir = workdir
-	cmd.Env = r.childEnv(step, dir, resultFile)
+	cmd.Env = append(r.childEnv(step, dir, resultFile), extra...)
 	cmd.Stdin = bytes.NewReader(trimmed)
 	tail := &tailBuffer{limit: tailBytes}
 	logs := &lineLogger{step: name}

@@ -52,6 +52,11 @@ from server.context_chunks import package_plan as pp
 
 ACTIVITY_NAME = "package_chunk_plan_activity"
 TABLE = "package_chunk_plan"
+# The plan table's one schema statement. The Go worker's schema setup step (server/temporal/platform_schema.py) runs
+# it once per schema version as the part named SCHEMA_PART; a prepared child step skips it (task steps,
+# Claude Code · Opus 5.5 · 2026-11-16).
+TABLE_DDL = f"DEFINE TABLE IF NOT EXISTS {TABLE} SCHEMALESS;"
+SCHEMA_PART = "chunk_plan"
 PAGE = 500
 DEFAULT_MAX_INPUT_CHARS = 2_000_000
 SUPPORTED_SOURCE_TYPES = frozenset({"ai_chat"})
@@ -332,9 +337,14 @@ class PlanStore:
     def __init__(self, client: Any):
         self.client = client
 
-    def initialize(self) -> None:
-        """Define the plan table if it is missing (schemaless, additive). Effects: one DEFINE TABLE IF NOT EXISTS."""
-        self.client.query(f"DEFINE TABLE IF NOT EXISTS {TABLE} SCHEMALESS;").execute()
+    def initialize(self, prepared: bool = False) -> None:
+        """Define the plan table if it is missing (schemaless, additive), unless the worker already did.
+
+        Inputs: ``prepared``, True when the Go worker's schema setup covered this store (``schema_prepared``).
+        Effects: one DEFINE TABLE IF NOT EXISTS, or nothing when prepared.
+        """
+        if not prepared:
+            self.client.query(TABLE_DDL).execute()
 
     @staticmethod
     def _record(plan_ref: str) -> Any:
@@ -384,6 +394,28 @@ class PlanStore:
                 raise RuntimeError(f"{plan['plan_ref']} did not read back after CREATE")
         if existing["digest"] != plan["digest"]:
             raise _refuse(f"{plan['plan_ref']} already holds a different plan", "ChunkPlanConflict")
+
+
+def schema_prepared(platform_store: str, env: Mapping[str, str] | None = None) -> bool:
+    """Whether the Go worker's schema setup already defined the plan table in this store.
+
+    Inputs: the run's ``namespace/database`` and the environment (``PROPRIA_SCHEMA_READY``, the marker the worker's
+    ``platform_schema_setup_activity`` returned, and ``PROPRIA_PLATFORM_SURREAL_URL``). Output: True only when the
+    marker names this endpoint and store and carries this code's ``chunk_plan`` digest. Effects: none.
+    Byline: Claude Code · Opus 5.5 · 2026-11-16 (task steps).
+    """
+    from casebible_index.investigation.synapse_activity import SCHEMA_READY_ENV, marker_covers, schema_digest
+
+    env = os.environ if env is None else env
+    namespace, _, database = platform_store.partition("/")
+    return marker_covers(
+        env.get(SCHEMA_READY_ENV, ""),
+        env.get("PROPRIA_PLATFORM_SURREAL_URL", "").strip(),
+        namespace,
+        database,
+        SCHEMA_PART,
+        schema_digest([TABLE_DDL]),
+    )
 
 
 @contextmanager
@@ -562,7 +594,7 @@ def package_chunk_plan_activity(params: ChunkPlanParams) -> dict[str, Any]:
     cap = max_input_chars()
     with open_store(params.platform_store) as client:
         store = PlanStore(client)
-        store.initialize()
+        store.initialize(prepared=schema_prepared(params.platform_store))
         result = make_plan(params, PlatformReader(base), store, None, cap=cap, beat=_beat)
     activity.logger.info(
         "chunk plan %s for file %s: %d segment(s), %d chunk(s)",

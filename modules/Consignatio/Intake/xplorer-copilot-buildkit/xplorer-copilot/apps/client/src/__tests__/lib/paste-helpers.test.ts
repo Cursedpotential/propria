@@ -50,6 +50,7 @@ vi.mock('@/lib/file-operation-helpers', () => ({
 }));
 
 import {
+  clipboardAfterPaste,
   executePaste,
   showPasteResultToast,
   type PasteContext,
@@ -289,6 +290,42 @@ describe('executePaste', () => {
     expect(result.errors).toHaveLength(1);
     expect(mockCopy).not.toHaveBeenCalled();
     expect(mockRemoveFile).not.toHaveBeenCalled();
+  });
+});
+
+// ── mixed-result cut keeps skipped and failed entries (TODO T) ──────────
+
+describe('clipboardAfterPaste', () => {
+  it('keeps skipped and failed entries on the clipboard after a mixed cut', async () => {
+    const moved = makeFile('moved.txt');
+    const failed = makeFile('failed.txt');
+    const skippedFile = makeFile('skipped.txt');
+    mockMoveFile
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('Access is denied'));
+    mockFileExists.mockImplementation((dest: string) =>
+      Promise.resolve(dest.endsWith('skipped.txt')),
+    );
+    const resolveConflict = vi.fn().mockResolvedValue({ resolution: 'skip', applyToAll: false });
+
+    const result = await executePaste({
+      files: [moved, failed, skippedFile], operation: 'cut', targetPath: '/dest',
+      resolveConflict, emitFileActivity: vi.fn(), emitFilesChanged: vi.fn(),
+    });
+
+    expect(result.succeeded).toBe(1);
+    expect(result.remaining).toEqual([failed, skippedFile]);
+    expect(clipboardAfterPaste(result)).toEqual({ files: [failed, skippedFile], operation: 'cut' });
+  });
+
+  it('clears the clipboard when every cut entry moved', () => {
+    expect(clipboardAfterPaste({ succeeded: 2, errors: [], isCut: true, remaining: [] })).toBeNull();
+  });
+
+  it('leaves the clipboard unchanged when nothing moved or for a copy', () => {
+    const f = makeFile('a.txt');
+    expect(clipboardAfterPaste({ succeeded: 0, errors: ['a'], isCut: true, remaining: [f] })).toBeUndefined();
+    expect(clipboardAfterPaste({ succeeded: 1, errors: [], isCut: false, remaining: [] })).toBeUndefined();
   });
 });
 

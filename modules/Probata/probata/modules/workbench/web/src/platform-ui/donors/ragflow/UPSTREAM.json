@@ -27,6 +27,7 @@
     }
   ],
   "adaptations": [
+    "2026-11-16 Propria adaptation: optional typed metadata renderer and heading on ChunkCard/ChunkResults. Custom content bypasses text extraction and hides text-only modes. Existing literal-text callers retain defaults; minimum presentation shape avoids fabricating package capabilities or graph edges for immutable plan rows.",
     "Reuse complete text preview and async loading state; replace RAGFlow request/auth with caller-owned Blob read callback.",
     "Reuse Markdown preview cancellation boundary and existing Probata notices/buttons/tokens.",
     "Reuse BOM/strict UTF-8 decoder; remove guessed GBK fallback unless the caller explicitly supplies known encoding.",

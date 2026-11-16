@@ -11,7 +11,7 @@ version the toolkit shows.
 
 The store computes the version itself: RECORD_VERSION_SURQL is a byte-identical copy
 of the toolkit's `RECORD_VERSION_SURQL` in
-modules/Probata/probata/deploy/docker/family-court-console/src/mcp-app/src/store.ts
+modules/family-court/console/src/mcp-app/src/store.ts
 (its `case_record` tool). Change both together or the versions stop matching.
 
 Sibling pattern: services/consignatio_catalog.py. Empty store URL = "not configured".

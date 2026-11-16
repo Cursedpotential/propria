@@ -64,6 +64,12 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         path = relative_path(association.get("container_relative_path"))
         if not path or ".propria" in unquote(path).split("/"):
             raise MembershipError("layout_required", "Set a safe relative path for every included object", 422)
+        if unquote(path).rsplit("/", 1)[-1] != unquote(key).rsplit("/", 1)[-1]:
+            # Files are never renamed (Matt 2026-11-16 11:24): a placement copies a file under its own name; only
+            # the package folder above it is named. Task studio, Claude Code · Opus 5.5 · 2026-11-16.
+            raise MembershipError("file_rename_refused", f"A file keeps its own name: {key.rsplit('/', 1)[-1]!r}; "
+                                  f"its container path {path!r} would rename it", 422,
+                                  association_id=association["association_id"])
         destination = home + path
         physical = (key, pin)
         old = objects.get(physical)

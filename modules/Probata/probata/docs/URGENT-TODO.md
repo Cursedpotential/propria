@@ -1,5 +1,7 @@
 # URGENT TODO
 
+> Codex · GPT-6.1 Sol · 2026-11-16: review type-generation gap recorded below; HTTP functionality is implemented.
+
 > _Byline: Claude Code · Opus 5 · 2026-08-20_
 >
 > Required by the **LIVE ONLY / SPRINT MODE** policy in `AGENTS.md`.
@@ -17,7 +19,7 @@
 
 | # | Item | File / location | Why it is a stub | Blocking on |
 |---|------|-----------------|------------------|-------------|
-| — | _(none recorded yet)_ | | | |
+| G3 | Source-derived P1/P2 review TypeScript types | `modules/workbench/web/src/lib/review-client.ts` | Review routes manually parse Request; OpenAPI has no request bodies. Functional client is real HTTP, types are hand-written and source-cited | Claude/backend supplies requestBody schemas; then generate types and remove this row/header |
 
 ## Known broken / deferred
 

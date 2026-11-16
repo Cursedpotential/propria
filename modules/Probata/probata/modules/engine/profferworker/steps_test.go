@@ -7,6 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/repairsteps"
+	"github.com/Cursedpotential/probata/engine/superindex"
 )
 
 // TestPythonStepTablesMatch proves every Go Python step has an entry in the Python step table (server/pystep.py),
@@ -26,8 +30,44 @@ func TestPythonStepTablesMatch(t *testing.T) {
 			t.Errorf("python step %s has no entry in server/pystep.py", step.Name)
 		}
 	}
-	if len(seen) != 13 {
-		t.Errorf("expected 13 python steps (8 Intake, chunk plan, 4 placement), got %d", len(seen))
+	if len(seen) != 14 {
+		t.Errorf("expected 14 registered python steps (schema setup, 8 Intake, chunk plan, 4 placement), got %d", len(seen))
+	}
+	// The steps Go Activities call through the runner and the repair tools (task steps): in the Python table too,
+	// never defined twice.
+	for _, step := range append(internalSteps(), repairsteps.Steps()...) {
+		if seen[step.Name] {
+			t.Errorf("internal step %s is also a registered step", step.Name)
+		}
+		seen[step.Name] = true
+		if !strings.Contains(string(source), `"`+step.Name+`"`) {
+			t.Errorf("internal step %s has no entry in server/pystep.py", step.Name)
+		}
+	}
+}
+
+// TestStoreStepsNeedTheSchemaSetup proves every package step that opens the platform store names the schema setup
+// step, and that the setup step is in the table with its ready variable (task steps, Claude Code · Opus 5.5 ·
+// 2026-11-16; Matt 11:15 "Stop." to per-call schema DDL).
+func TestStoreStepsNeedTheSchemaSetup(t *testing.T) {
+	storeless := map[string]bool{packageprocess.RecoverContextProductsActivityName: true, packageprocess.SchemaSetupStepName: true}
+	found := false
+	for _, step := range packageprocess.PythonSteps {
+		if step.Name == packageprocess.SchemaSetupStepName {
+			found = step.ReadyEnv == packageprocess.SchemaReadyEnv && step.Setup == ""
+			continue
+		}
+		if !storeless[step.Name] && step.Setup != packageprocess.SchemaSetupStepName {
+			t.Errorf("store step %s does not name the schema setup", step.Name)
+		}
+	}
+	if !found {
+		t.Fatal("the schema setup step is missing or has no ready variable")
+	}
+	for _, step := range superindex.ContainerPlacementPythonSteps {
+		if step.Setup != "" {
+			t.Errorf("placement step %s only calls the Platform API and needs no schema setup", step.Name)
+		}
 	}
 }
 

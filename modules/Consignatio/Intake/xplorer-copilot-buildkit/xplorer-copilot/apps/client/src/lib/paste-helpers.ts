@@ -36,7 +36,26 @@ export interface PasteResult {
   skipped?: number;
   errors: string[];
   isCut: boolean;
+  /** Entries that were not transferred (skipped or failed), in clipboard order. */
+  remaining?: FileEntry[];
 }
+
+/**
+ * Work out the clipboard after a paste.
+ *
+ * A copy keeps its clipboard. A cut keeps only the entries that were not
+ * moved (skipped or failed), so a mixed result never drops them; it clears
+ * once nothing is left. Returns `undefined` when the clipboard should stay
+ * as it was (a copy, or a cut where nothing moved).
+ * _Byline: Claude Code · Opus 5.5 · 2026-11-13_
+ */
+export const clipboardAfterPaste = (
+  result: PasteResult,
+): { files: FileEntry[]; operation: 'cut' } | null | undefined => {
+  if (!result.isCut || result.succeeded === 0) return undefined;
+  const remaining = result.remaining ?? [];
+  return remaining.length === 0 ? null : { files: remaining, operation: 'cut' };
+};
 
 // ── Core paste loop ──────────────────────────────────────────────────────────
 
@@ -70,6 +89,7 @@ export const executePaste = async (ctx: PasteContext): Promise<PasteResult> => {
   let succeeded = 0;
   let skipped = 0;
   const errors: string[] = [];
+  const remaining: FileEntry[] = [];
   let applyToAllRes: ConflictResolution | null = null;
   const sep = detectSep(targetPath);
 
@@ -101,6 +121,7 @@ export const executePaste = async (ctx: PasteContext): Promise<PasteResult> => {
         }
         if (resolution === 'skip') {
           skipped++;
+          remaining.push(file);
           continue;
         }
         if (resolution === 'replace') {
@@ -127,6 +148,7 @@ export const executePaste = async (ctx: PasteContext): Promise<PasteResult> => {
     } catch (error) {
       const msg = `${file.name}: ${formatError(error)}`;
       errors.push(msg);
+      remaining.push(file);
       console.error(`Paste failed for ${file.name}:`, error);
     } finally {
       if (progressToast) {
@@ -142,7 +164,7 @@ export const executePaste = async (ctx: PasteContext): Promise<PasteResult> => {
   if (progressToast) progressToast.dismiss();
   emitFilesChanged();
 
-  return { succeeded, skipped, errors, isCut };
+  return { succeeded, skipped, errors, isCut, remaining };
 };
 
 // ── Toast helpers ────────────────────────────────────────────────────────────

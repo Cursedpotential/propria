@@ -23,6 +23,7 @@ import {
   type PackageBlock,
   type ProposalPlacement,
   type ProposalBlock,
+  type RenameBlock,
   type StudioProposal,
 } from "@/lib/studio-membership-client";
 import { boundaryProblem, composedPath, folderChoices, landingPath, messageCount, nameProblem, namesEditable, proposalBlocks, type BlockEdits } from "@/lib/studio-proposals";
@@ -77,6 +78,16 @@ export function ProposalBlocks({
               onChange={(next) => onEdits({ ...edits, packages: { ...edits.packages, [block.proposal_id]: next } })} />
           );
         }
+        if (block.block === "rename") {
+          const key = block.target === "container" ? "container" : block.proposal_id ?? `rename-${index}`;
+          const value = block.target === "container" ? edits.container : edits.packages[key]?.label;
+          return (
+            <RenameBlockCard key={`rename-${key}`} block={block} editable={names} value={value}
+              onChange={(next) => block.target === "container"
+                ? onEdits({ ...edits, container: next })
+                : onEdits({ ...edits, packages: { ...edits.packages, [key]: { ...edits.packages[key], label: next } } })} />
+          );
+        }
         return <div key={`change-${index}`}>{change(block)}</div>;
       })}
       {names && composes.map((compose, index) => (
@@ -113,6 +124,47 @@ function NameField({ id, label, value, editable, kind, onChange }: {
   );
 }
 
+/** The inputs Matt's naming template is missing for a block, as one field row; nothing when the template was filled.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio: missing inputs shown as a gap, never guessed). */
+function TemplateGaps({ gaps }: { gaps: readonly string[] | undefined }) {
+  if (!gaps?.length) return null;
+  return <Fields rows={[["Missing", gaps.join(", ")]]} />;
+}
+
+/** One block of a rename proposal: the container or adopted package, its current name and the new one (editable
+ * while open). Only the container's name and the package's folder change; every file keeps its own name.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
+function RenameBlockCard({ block, editable, value, onChange }: {
+  block: RenameBlock; editable: boolean; value: string | undefined; onChange: (value: string) => void;
+}) {
+  const id = block.proposal_id ?? "";
+  const current = useQuery({
+    queryKey: ["studio", "candidate-package", id, 5],
+    queryFn: ({ signal }) => proposalApi.candidatePackage(id, 5, signal),
+    enabled: block.target === "package" && !!id,
+    retry: false,
+    staleTime: 60_000,
+  });
+  if (block.target === "container")
+    return (
+      <section className="pp-card pp-block" aria-label="Rename container">
+        <ContainerCard id={block.container_id} title="Container" expectedRevision={block.expected_membership_revision ?? undefined} />
+        {block.label !== null && block.label !== undefined && (
+          <NameField id="pp-rename-container" label="New container name" value={value ?? block.label} editable={editable}
+            kind="container" onChange={onChange} />
+        )}
+      </section>
+    );
+  return (
+    <section className="pp-card pp-block" aria-label={`Rename package ${id}`}>
+      <h3>{current.data?.title || current.data?.group_key || id}</h3>
+      <Fields rows={[["Package", <code key="p">{id}</code>]]} />
+      <NameField id={`pp-rename-${id}`} label="New package and folder name" value={value ?? block.label ?? ""}
+        editable={editable} kind="package" onChange={onChange} />
+    </section>
+  );
+}
+
 function ContainerBlockCard({ block, editable, value, onChange }: {
   block: ContainerBlock; editable: boolean; value: string | undefined; onChange: (value: string) => void;
 }) {
@@ -130,6 +182,7 @@ function ContainerBlockCard({ block, editable, value, onChange }: {
       <h3>New container</h3>
       <NameField id="pp-container-name" label="Container name" value={value ?? block.label ?? ""} editable={editable}
         kind="container" onChange={onChange} />
+      <TemplateGaps gaps={block.name_suggestion?.gaps} />
       {basis && (
         <Fields rows={[["Basis", <code key="b">{basis}</code>],
           ...(listing.data ? [["Listed folder", <code key="f">{listing.data.scope.root_id}/{listing.data.scope.subpath || ""}</code>] as [string, ReactNode],
@@ -202,6 +255,7 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
         <NameField id={`pp-package-name-${index}`} label="Package and folder name" value={name} editable={nameEditable && adopting}
           kind="package" onChange={(value) => onChange({ ...edit, label: value })} />
       )}
+      <TemplateGaps gaps={block.name_suggestion?.gaps} />
       {candidate.isError && <ReadError what={`package ${id}`} error={candidate.error} />}
       {c?.adopted_into && <p className="pp-warn">Already adopted into container {c.adopted_into}.</p>}
       {current.data && current.data.proposal_revision !== block.proposal_revision && (

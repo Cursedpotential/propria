@@ -1,22 +1,23 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-16 (task s4move).
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task steps, S4 option B): the Activities run child steps through the
+// worker's step runner, not HTTP. stepStub stands in for the runner and answers as server/studio/steps.py does; the
+// real runner and the real Python steps are checked in server/studio tests and steprunner's own tests.
 //
 // The Go approval Activities: reference validation (only exact IDs, only the expected keys) and the error
-// classification the Python version had (final vs retried), against an httptest stand-in for the Platform API's
-// private /v1/studio/proposals/... routes. Also the whole workflow with the real Activities in Temporal's
-// time-skipping test environment, so the 24-hour reminder and the approval both cross real HTTP.
+// classification (final vs retried). Also the whole workflow with the real Activities in Temporal's time-skipping
+// test environment, so the 24-hour reminder and the approval both go through the step runner interface.
 package studioproposal
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/steprunner"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
@@ -65,59 +66,59 @@ func TestProposalReferenceRefusesAnythingElse(t *testing.T) {
 	}
 }
 
-// platformStub stands in for the Platform API's two private routes and records what it was asked.
-type platformStub struct {
+// stepStub stands in for the worker's step runner and records each call as "<step> <input>".
+type stepStub struct {
 	mu        sync.Mutex
-	paths     []string
-	status    int    // status for every call (0 means 200)
-	body      string // body for every call ("" means the route's normal JSON)
+	calls     []string
+	err       error // returned for every call when set
+	answer    string
 	reminders int
 	executes  []int // statuses per execute call, in order; the last repeats (nil means 200)
 	waiting   bool
+	beats     int
 }
 
-func (s *platformStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// Run answers as server/studio/steps.py does.
+func (s *stepStub) Run(_ context.Context, name string, input []byte, beat func(any)) (json.RawMessage, steprunner.Usage, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
-		w.WriteHeader(http.StatusMethodNotAllowed)
-		return
+	s.calls = append(s.calls, name+" "+string(input))
+	if beat != nil {
+		s.beats++
 	}
-	s.paths = append(s.paths, r.URL.Path)
-	w.Header().Set("Content-Type", "application/json")
-	if s.status != 0 && s.status != http.StatusOK {
-		w.WriteHeader(s.status)
-		_, _ = w.Write([]byte(s.body))
-		return
+	if s.err != nil {
+		return nil, steprunner.Usage{}, s.err
 	}
-	if s.body != "" {
-		_, _ = w.Write([]byte(s.body))
-		return
+	if s.answer != "" {
+		return json.RawMessage(s.answer), steprunner.Usage{}, nil
 	}
-	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	switch {
-	case len(parts) == 5 && parts[4] == "reminders":
+	var ref map[string]string
+	_ = json.Unmarshal(input, &ref)
+	var out any
+	switch name {
+	case RemindStep:
 		s.reminders++
-		_ = json.NewEncoder(w).Encode(map[string]any{"proposal_id": parts[3], "waiting": s.waiting, "state": "pending", "reminders": s.reminders})
-	case len(parts) == 7 && parts[6] == "execute":
-		status := 200
-		if len(s.executes) > 0 {
-			count := 0
-			for _, p := range s.paths {
-				if strings.HasSuffix(p, "/execute") {
-					count++
-				}
+		out = map[string]any{"proposal_id": ref["proposal_id"], "waiting": s.waiting, "state": "pending", "reminders": s.reminders}
+	case ExecuteStep:
+		status, count := 200, 0
+		for _, c := range s.calls {
+			if strings.HasPrefix(c, ExecuteStep+" ") {
+				count++
 			}
+		}
+		if len(s.executes) > 0 {
 			status = s.executes[min(count, len(s.executes))-1]
 		}
-		body := map[string]any{"state": "approved", "container_id": "ctr_stub", "proposal_id": parts[3], "decision_id": parts[5]}
+		body := map[string]any{"state": "approved", "container_id": "ctr_stub", "proposal_id": ref["proposal_id"], "decision_id": ref["decision_id"]}
 		if status != 200 {
 			body = map[string]any{"error": map[string]any{"code": "stale_proposal"}, "state": "failed"}
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"status": status, "body": body})
+		out = map[string]any{"status": status, "body": body}
 	default:
-		w.WriteHeader(http.StatusNotFound)
+		return nil, steprunner.Usage{}, temporal.NewNonRetryableApplicationError("unknown step "+name, steprunner.ErrTypeUnconfigured, nil)
 	}
+	data, _ := json.Marshal(out)
+	return data, steprunner.Usage{}, nil
 }
 
 func appError(t *testing.T, err error) *temporal.ApplicationError {
@@ -129,11 +130,9 @@ func appError(t *testing.T, err error) *temporal.ApplicationError {
 	return app
 }
 
-func TestExecuteAndRemindCallTheirRoutes(t *testing.T) {
-	stub := &platformStub{waiting: true}
-	server := httptest.NewServer(stub)
-	defer server.Close()
-	a := &Activities{PlatformURL: server.URL + "/"}
+func TestExecuteAndRemindRunTheirSteps(t *testing.T) {
+	stub := &stepStub{waiting: true}
+	a := &Activities{Runner: stub}
 	out, err := a.Execute(context.Background(), raw(t, map[string]string{"proposal_id": testProposal, "decision_id": decisionID("c")}))
 	if err != nil || out["status"] != float64(200) {
 		t.Fatalf("execute: %v %v", out, err)
@@ -142,82 +141,72 @@ func TestExecuteAndRemindCallTheirRoutes(t *testing.T) {
 	if err != nil || out["waiting"] != true {
 		t.Fatalf("remind: %v %v", out, err)
 	}
-	want := []string{"/v1/studio/proposals/" + testProposal + "/decisions/" + decisionID("c") + "/execute",
-		"/v1/studio/proposals/" + testProposal + "/reminders"}
-	if strings.Join(stub.paths, ",") != strings.Join(want, ",") {
-		t.Fatalf("paths %v, want %v", stub.paths, want)
+	want := []string{
+		ExecuteStep + ` {"decision_id":"` + decisionID("c") + `","proposal_id":"` + testProposal + `"}`,
+		RemindStep + ` {"proposal_id":"` + testProposal + `"}`,
+	}
+	if strings.Join(stub.calls, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("calls %v, want %v", stub.calls, want)
 	}
 }
 
-func TestErrorClassificationMirrorsThePythonActivities(t *testing.T) {
+func TestErrorClassificationKeepsTheProposalClasses(t *testing.T) {
 	ref := map[string]string{"proposal_id": testProposal, "decision_id": decisionID("d")}
 	for _, c := range []struct {
-		status    int
-		body      string
+		name      string
+		err       error
+		wantType  string
 		final     bool
 		wantInMsg string
 	}{
-		{400, `{"error":{"code":"bad","message":"malformed decision"}}`, true, "malformed decision"},
-		{403, `{"error":{"code":"not_owner","message":"not Matt's decision"}}`, true, "not Matt's decision"},
-		{404, `{"error":{"code":"unknown_decision","message":"no such decision"}}`, true, "no such decision"},
-		{409, `{"error":{"code":"already_decided","message":"already decided"}}`, true, "already decided"},
-		{422, `{"detail":[]}`, true, "Platform returned HTTP 422"},
-		{500, `not json`, false, "Platform returned HTTP 500"},
-		{502, ``, false, "Platform returned HTTP 502"},
-		{503, `{"error":{"code":"studio_unavailable","message":"Container Studio is not mounted"}}`, false, "Container Studio is not mounted"},
+		// The step's own refusals, as server/studio/steps.py raises them from the kit's MembershipError.
+		{"not Matt's", temporal.NewNonRetryableApplicationError("not Matt's decision", ErrorFailed, nil), ErrorFailed, true, "not Matt's decision"},
+		{"database down", temporal.NewApplicationError("working database is unavailable", ErrorFailed), ErrorFailed, false, "unavailable"},
+		{"not hosted", temporal.NewNonRetryableApplicationError("set CS_DB_MODE=hosted", ErrorConfiguration, nil), ErrorConfiguration, true, "CS_DB_MODE"},
+		// The runner's own failures.
+		{"crash", temporal.NewApplicationError("step exited without an answer", steprunner.ErrTypeFailed), ErrorFailed, false, "without an answer"},
+		{"timeout", temporal.NewApplicationError("step ran past its timeout", steprunner.ErrTypeTimeout), ErrorFailed, false, "timeout"},
+		{"memory", temporal.NewNonRetryableApplicationError("killed at the cap", steprunner.ErrTypeOutOfMemory, nil), ErrorFailed, true, "cap"},
+		{"unconfigured", temporal.NewNonRetryableApplicationError("step not configured", steprunner.ErrTypeUnconfigured, nil), ErrorConfiguration, true, "not configured"},
+		// Any other Python exception: retried, under the proposal class.
+		{"other", temporal.NewApplicationError("boom", "RuntimeError"), ErrorFailed, false, "boom"},
 	} {
-		stub := &platformStub{status: c.status, body: c.body}
-		server := httptest.NewServer(stub)
-		_, err := (&Activities{PlatformURL: server.URL}).Execute(context.Background(), raw(t, ref))
-		server.Close()
+		_, err := (&Activities{Runner: &stepStub{err: c.err}}).Execute(context.Background(), raw(t, ref))
 		app := appError(t, err)
-		if app.Type() != ErrorFailed || app.NonRetryable() != c.final || !strings.Contains(app.Error(), c.wantInMsg) {
-			t.Errorf("HTTP %d: type=%s final=%v msg=%q", c.status, app.Type(), app.NonRetryable(), app.Error())
+		if app.Type() != c.wantType || app.NonRetryable() != c.final || !strings.Contains(app.Error(), c.wantInMsg) {
+			t.Errorf("%s: type=%s final=%v msg=%q", c.name, app.Type(), app.NonRetryable(), app.Error())
 		}
 	}
 
-	// A 200 whose body is not JSON is an empty result, as in Python.
-	stub := &platformStub{body: "plain text"}
-	server := httptest.NewServer(stub)
-	out, err := (&Activities{PlatformURL: server.URL}).Remind(context.Background(), raw(t, map[string]string{"proposal_id": testProposal}))
-	server.Close()
+	// A null answer is an empty result; a non-object answer is a retried failure.
+	out, err := (&Activities{Runner: &stepStub{answer: "null"}}).Remind(context.Background(), raw(t, map[string]string{"proposal_id": testProposal}))
 	if err != nil || len(out) != 0 {
-		t.Fatalf("non-JSON 200: %v %v", out, err)
+		t.Fatalf("null answer: %v %v", out, err)
+	}
+	_, err = (&Activities{Runner: &stepStub{answer: "[1]"}}).Remind(context.Background(), raw(t, map[string]string{"proposal_id": testProposal}))
+	if app := appError(t, err); app.Type() != ErrorFailed || app.NonRetryable() {
+		t.Fatalf("array answer: type=%s final=%v", app.Type(), app.NonRetryable())
 	}
 
-	// Connection failure: retried, ProposalConnection.
-	closed := httptest.NewServer(http.NotFoundHandler())
-	url := closed.URL
-	closed.Close()
-	app := appError(t, func() error {
-		_, err := (&Activities{PlatformURL: url}).Execute(context.Background(), raw(t, ref))
-		return err
-	}())
-	if app.Type() != ErrorConnection || app.NonRetryable() {
-		t.Fatalf("connection: type=%s final=%v", app.Type(), app.NonRetryable())
-	}
-
-	// No PLATFORM_API_URL, or a nil *Activities (unwired): final, ProposalConfiguration, naming the setting.
-	for _, a := range []*Activities{{}, nil} {
-		app = appError(t, func() error {
+	// No runner, or a nil *Activities (unwired): final, ProposalConfiguration, with the reason.
+	for _, a := range []*Activities{{Reason: "STEP_RUNNER_PRLIMIT is unavailable"}, nil} {
+		app := appError(t, func() error {
 			_, err := a.Remind(context.Background(), raw(t, map[string]string{"proposal_id": testProposal}))
 			return err
 		}())
-		if app.Type() != ErrorConfiguration || !app.NonRetryable() || !strings.Contains(app.Error(), PlatformURLEnv) {
+		if app.Type() != ErrorConfiguration || !app.NonRetryable() || !strings.Contains(app.Error(), "step runner") {
 			t.Fatalf("unconfigured: type=%s final=%v msg=%q", app.Type(), app.NonRetryable(), app.Error())
 		}
 	}
 
-	// A bad reference is final, ProposalInvalid, and never reaches the network.
-	stub = &platformStub{}
-	server = httptest.NewServer(stub)
-	defer server.Close()
-	app = appError(t, func() error {
-		_, err := (&Activities{PlatformURL: server.URL}).Execute(context.Background(), raw(t, map[string]string{"proposal_id": testProposal}))
+	// A bad reference is final, ProposalInvalid, and never reaches a step.
+	stub := &stepStub{}
+	app := appError(t, func() error {
+		_, err := (&Activities{Runner: stub}).Execute(context.Background(), raw(t, map[string]string{"proposal_id": testProposal}))
 		return err
 	}())
-	if app.Type() != ErrorInvalid || !app.NonRetryable() || len(stub.paths) != 0 {
-		t.Fatalf("invalid: type=%s final=%v calls=%v", app.Type(), app.NonRetryable(), stub.paths)
+	if app.Type() != ErrorInvalid || !app.NonRetryable() || len(stub.calls) != 0 {
+		t.Fatalf("invalid: type=%s final=%v calls=%v", app.Type(), app.NonRetryable(), stub.calls)
 	}
 }
 
@@ -235,28 +224,26 @@ func TestRegisterActivitiesUsesTheWorkflowNames(t *testing.T) {
 	}
 }
 
-// The whole run with the real Activities over HTTP: two reminders, a refused approval that waits again, then an
-// approval that lands. Time skips in the test environment; the Activities' HTTP calls are real.
-func TestWorkflowWithRealActivitiesOverHTTP(t *testing.T) {
-	stub := &platformStub{waiting: true, executes: []int{409, 200}}
-	server := httptest.NewServer(stub)
-	defer server.Close()
+// The whole run with the real Activities: two reminders, a refused approval that waits again, then an approval that
+// lands. Time skips in the test environment; each Activity calls the step runner interface and heartbeats.
+func TestWorkflowWithRealActivitiesThroughTheStepRunner(t *testing.T) {
+	stub := &stepStub{waiting: true, executes: []int{409, 200}}
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
-	RegisterActivities(env, &Activities{PlatformURL: server.URL})
+	RegisterActivities(env, &Activities{Runner: stub})
 	var first, second updateResult
 	send(env, 49*time.Hour, Decision{DecisionID: decisionID("e"), Action: "approve"}, &first)
 	send(env, 50*time.Hour, Decision{DecisionID: decisionID("f"), Action: "approve"}, &second)
 	env.ExecuteWorkflow(Workflow, Request{ProposalID: testProposal})
 	progress := progressOf(t, env)
 	if stub.reminders != 2 || progress.Reminders != 2 {
-		t.Fatalf("reminders: platform=%d progress=%d", stub.reminders, progress.Reminders)
+		t.Fatalf("reminders: steps=%d progress=%d", stub.reminders, progress.Reminders)
 	}
 	if first.outcome == nil || first.outcome.Status != 409 || second.outcome == nil || second.outcome.Status != 200 ||
 		second.outcome.Body["container_id"] != "ctr_stub" {
 		t.Fatalf("first=%+v second=%+v", first.outcome, second.outcome)
 	}
-	if progress.State != "approved" || progress.Runs != 2 {
-		t.Fatalf("progress %+v", progress)
+	if progress.State != "approved" || progress.Runs != 2 || stub.beats == 0 {
+		t.Fatalf("progress %+v, heartbeating calls %d", progress, stub.beats)
 	}
 }

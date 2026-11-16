@@ -53,13 +53,19 @@ class ContainerFilesystem:
                 for source in member["source_refs"]:
                     placed[fingerprint(source)] = member
         pending = [a for a in associations if fingerprint(a["source"]) not in placed]
-        indexed = await self.placement.resolve_sources(bundle | {"included_associations": pending}) if pending else {}
-        sources = []
+        indexed = (
+            await self.placement.resolve_sources(bundle | {"included_associations": pending}, each=True) if pending else {}
+        )
+        sources, missing = [], []
         for association in associations:
             p = placed.get(fingerprint(association["source"]))
             source = indexed.get(association["source"]["observation_id"])
+            unity_error = (source or {}).get("error")
+            if unity_error:
+                source = None
             if p is None and source is None:
-                raise HTTPException(409, "Adopted source has no current Unity or published B2 location")
+                missing.append((association, unity_error))
+                continue
             location = (
                 {
                     "bucket": home_of(cid)["bucket"],
@@ -77,6 +83,21 @@ class ContainerFilesystem:
             )
             sources.append(
                 {"association": association, "location": location, "consolidated": bool(p), "location_receipt": p}
+            )
+        if missing:
+            # Each unlocated member with its reason (the one adoption recorded when it could not pin it, task studio,
+            # Claude Code · Opus 5.5 · 2026-11-16); nothing is guessed and nothing is processed.
+            reasons = [
+                f"{(a.get('container_relative_path') or a['source'].get('source_locator'))}: "
+                f"{a['source'].get('unpinned_reason') or error or 'no Unity row and no placement record'}"
+                for a, error in missing[:20]
+            ]
+            raise HTTPException(
+                409,
+                f"{len(missing)} adopted source(s) have no current Unity or published B2 location: "
+                + "; ".join(reasons)
+                + (" ..." if len(missing) > 20 else "")
+                + f". Dry run of a location repair: GET /api/containers/{cid}/location-repair",
             )
         return {"container_id": cid, "membership_revision": revision, "membership": bundle, "sources": sources}
 

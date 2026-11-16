@@ -1,18 +1,36 @@
+// Byline: Codex · GPT-6.1 Sol · 2026-11-16 (independent package metadata review).
 /** Bind existing workspace card anatomy to adopted, verified context and exact saved works. */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, MessageSquare, MessagesSquare } from "lucide-react";
 import { AppLink } from "@/lib/router-compat";
 import { readContainerContext, recoverConversationWorks, retainedReaderHref, retainedWorkTextUrl, type RetainedConversation } from "@/lib/intermediate-client";
-import { Pill, StatStrip, SummaryFields, SummaryState, Tabs, WorkflowSteps } from "./workspace-summary";
+import { Pill, StatStrip, SummaryFields, SummaryState, Tabs } from "./workspace-summary";
 import type { WorkspaceSection } from "./workspace-state";
+import { MetadataDecision } from "@/components/review/metadata-decision";
+import { PackageActivity } from "@/components/review/package-activity";
 
 export const RETAINED_CONTEXT_SECTIONS = new Set<WorkspaceSection>(["context", "metadata", "provenance", "workflow", "claims", "timeline"]);
 
-/** Reuse one server-state query across cards; expanded Context owns explicit extraction. */
-export function RetainedContainerContext({ containerId, section, params, expanded = false }: {
+type RetainedContextProps = {
   containerId: string; section: WorkspaceSection; params: URLSearchParams; expanded?: boolean;
-}) {
+};
+
+/** Mount package reviews independently from the retained-output reader's availability.
+ * Inputs: selected container, section and view state. Output: existing card composition plus P1.
+ * Effects: child reads and explicit owner actions; pick for container-bound workspace cards.
+ */
+export function RetainedContainerContext(props: RetainedContextProps) {
+  if (props.section === "workflow") return <PackageActivity containerId={props.containerId} params={props.params} expanded={props.expanded} />;
+  return <div className="space-y-4">{props.section === "metadata" && <MetadataDecision containerId={props.containerId} expanded={props.expanded} />}
+    <RetainedContainerBody {...props} /></div>;
+}
+
+/** Reuse the retained server-state query across cards without hiding independent reviews.
+ * Inputs: container/section/view pins. Output: existing retained source fields/readers.
+ * Effects: reads and explicit created-work recovery; pick below the package review surface.
+ */
+function RetainedContainerBody({ containerId, section, params, expanded = false }: RetainedContextProps) {
   const key = ["intermediate", "container-context", containerId];
   const client = useQueryClient();
   const overview = useQuery({ queryKey: key, queryFn: ({ signal }) => readContainerContext(containerId, signal), staleTime: 30_000, retry: false });
@@ -42,13 +60,6 @@ export function RetainedContainerContext({ containerId, section, params, expande
   ]} />{generations.slice(0, expanded ? 20 : 2).map(g => <p key={g.selection.generation_id} className="pw-summary-description"><AppLink href={retainedReaderHref(params, g.selection)}>Open source and original</AppLink></p>)}
     <AppLink className="pw-button" href={`/workspace?${new URLSearchParams({ container: containerId, view: "context" })}`}>Open conversations and created works</AppLink>
   </div>;
-  if (section === "workflow") return <div className="pw-summary"><WorkflowSteps steps={[
-    { title: "Packages adopted", detail: `${data.packages.length} in current membership`, state: data.packages.length ? "complete" : "pending" },
-    { title: "Parsed & extracted", detail: generations.length ? `${generations.length} verified retained generations` : "No extraction receipt", state: generations.length ? "complete" : "pending" },
-    { title: "Created works recovered", detail: publications.length ? `${publications.length} published context windows` : "Open Context to recover drafts", state: publications.length ? "complete" : "pending" },
-    { title: "Chunked", detail: "No chunking receipt", state: "pending" },
-    { title: "Analysis", detail: "No analysis receipt", state: "pending" },
-  ]} /></div>;
   if (section === "claims" || section === "timeline") return <div className="pw-summary"><SummaryFields fields={section === "claims" ? [
     ["Source accounts", publications.length ? String(counts("source_account")) : "Not extracted"],
     ["Atomic claims", publications.length ? String(counts("assertion")) : "Not extracted"],

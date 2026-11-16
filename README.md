@@ -9,10 +9,15 @@ Propria/
 ├── modules/          Probata, Consignatio/Intake, Advocatio, Vestigia and Family Court
 ├── design-contract/ shared surface contracts
 ├── docs/             cross-product decisions, handoffs and receipts
+├── docs/blueprint/  Unified API architecture + feature blueprints
 ├── scripts/          shared source
 ├── plugins/          application integration source
 └── AGENTS.md         current repository and agent contract (folder notes live in each folder's AGENTS.md)
 ```
+
+**Architecture**: [Unified API Layer](docs/blueprint/architecture.md) — Single entry point (REST + GraphQL + MCP + WebSocket) for all surfaces. See [docs/blueprint/architecture.md](docs/blueprint/architecture.md) and [docs/blueprint/features.md](docs/blueprint/features.md).
+
+**Owner Preference**: "My preference is a unified API. Across all the surfaces."
 
 Read the [product and architecture reference](docs/PROPRIA-PRODUCT-AND-ARCHITECTURE.md) for what the app is and its implemented features.
 

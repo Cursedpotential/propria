@@ -46,6 +46,16 @@ elif name == "sleep":
     answer({"ok": True, "result": {"start": start, "end": time.time()}})
 elif name == "crash":
     os._exit(9)
+elif name == "setup":
+    # The setup step counts its runs in a file and fails while a flag file exists.
+    with open(os.environ["SETUP_COUNT"], "a") as f:
+        f.write("x")
+    if os.path.exists(os.environ["SETUP_COUNT"] + ".fail"):
+        answer({"ok": False, "error": {"message": "store down", "type": "ConnectionError", "non_retryable": False}})
+    else:
+        answer({"ok": True, "result": {"ready": "store|propria/platform|intake=abc"}})
+elif name == "needs_setup":
+    answer({"ok": True, "result": {"ready": os.environ.get("READY_MARKER")}})
 `
 
 // newTestRunner writes the fixture and builds a runner with the given budget over the given steps.
@@ -253,6 +263,67 @@ fs.writeFileSync(process.env.STEP_RESULT_FILE, JSON.stringify({ok: true, result:
 		t.Fatalf("binary step: %s %v", out, err)
 	}
 	t.Logf("binary step: %s", out)
+}
+
+// TestSetupRunsOncePerWorker proves a setup step runs once for many dependent calls, in parallel or not, that every
+// dependent child receives its ready value, that a failed setup is not kept (the dependent runs without the value
+// and the next call tries again), and that a bad table is refused at start. Task steps, Claude Code · Opus 5.5 ·
+// 2026-11-16 (Matt 11:15 "Stop." to per-call schema DDL).
+func TestSetupRunsOncePerWorker(t *testing.T) {
+	count := filepath.Join(t.TempDir(), "setup-count")
+	steps := []Step{
+		{Name: "setup", MemoryMB: 128, Env: []EnvBinding{{Child: "SETUP_COUNT"}}, ReadyEnv: "READY_MARKER"},
+		{Name: "needs_setup", MemoryMB: 128, MaxParallel: 4, Setup: "setup"},
+	}
+	r := newTestRunner(t, 1024, steps, map[string]string{"SETUP_COUNT": count})
+	runs := func() int { b, _ := os.ReadFile(count); return len(b) }
+
+	// The setup fails first: the dependent runs without the ready value and nothing is kept.
+	if err := os.WriteFile(count+".fail", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := r.Run(context.Background(), "needs_setup", []byte(`{}`), nil)
+	if err != nil || !strings.Contains(string(out), `"ready": null`) && !strings.Contains(string(out), `"ready":null`) {
+		t.Fatalf("dependent after a failed setup: %s %v", out, err)
+	}
+	if runs() != 1 {
+		t.Fatalf("setup runs after one failed attempt = %d", runs())
+	}
+	_ = os.Remove(count + ".fail")
+
+	// Twelve dependent calls, eight at once: the setup runs once more (the one success) and every child sees it.
+	var wg sync.WaitGroup
+	for i := range 12 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got, _, err := r.Run(context.Background(), "needs_setup", []byte(`{}`), nil)
+			if err != nil || !strings.Contains(string(got), "intake=abc") {
+				t.Errorf("call %d: %s %v", i, got, err)
+			}
+		}()
+		if i == 7 {
+			wg.Wait()
+		}
+	}
+	wg.Wait()
+	if runs() != 2 || r.SetupRuns("setup") != 2 {
+		t.Fatalf("setup ran %d times (runner says %d); want 2 (one failure, one success)", runs(), r.SetupRuns("setup"))
+	}
+	if ready, err := r.Prepare(context.Background(), "setup"); err != nil || ready != "store|propria/platform|intake=abc" || runs() != 2 {
+		t.Fatalf("Prepare after success = %q %v (runs %d)", ready, err, runs())
+	}
+
+	// A dependent naming a missing setup, or a setup without ReadyEnv, is refused when the runner is built.
+	cfg := r.cfg
+	for _, bad := range [][]Step{
+		{{Name: "needs_setup", MemoryMB: 128, Setup: "missing"}},
+		{{Name: "setup", MemoryMB: 128}, {Name: "needs_setup", MemoryMB: 128, Setup: "setup"}},
+	} {
+		if _, err := New(cfg, func(string) string { return "" }, bad); err == nil || !strings.Contains(err.Error(), "setup step") {
+			t.Fatalf("bad setup table accepted: %v", err)
+		}
+	}
 }
 
 // recordingRegistrar keeps registered functions by name.

@@ -155,8 +155,12 @@ class PlacementService:
         return await asyncio.to_thread(store.plan, container_id, request, volume, actor=actor,
                                        resolved_sources=resolved)
 
-    async def resolve_sources(self, bundle: dict) -> dict:
-        """Read Unity locations for the bundle's observations without changing their saved identities."""
+    async def resolve_sources(self, bundle: dict, *, each: bool = False) -> dict:
+        """Read Unity locations for the bundle's observations without changing their saved identities.
+
+        ``each`` (task studio, Claude Code · Opus 5.5 · 2026-11-16): one result per source, ``{"error": reason}``
+        for a source Unity cannot pin, instead of stopping at the first (``UnitySourceIndex.resolve_each``).
+        """
         from server.studio.source_index import UnitySourceIndex
 
         sources = []
@@ -166,7 +170,8 @@ class PlacementService:
             payload = (occurrence or {}).get("payload") or {}
             source["catalog_path"] = (occurrence or {}).get("path") or payload.get("path") or ""
             sources.append(source)
-        return await asyncio.to_thread(UnitySourceIndex(self.env).resolve, sources)
+        index = UnitySourceIndex(self.env)
+        return await asyncio.to_thread(index.resolve_each if each else index.resolve, sources)
 
     async def start(self, plan_id: str, digest: str, actor: str) -> dict:
         """Reserve exact destinations and start or reopen the plan's Go workflow.

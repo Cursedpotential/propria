@@ -113,75 +113,50 @@ REMOVE FIELD IF EXISTS radar_distance_m ON geo_point_d;
 DEFINE INDEX IF NOT EXISTS geo_point_d_cell4 ON geo_point_d FIELDS cell4;
 
 -- ---------------------------------------------------------------- link functions
--- Radar for a point: the exact request if one was made at that coordinate and Radar returned a point,
--- else the request in the same ~110 m cell closest to it whose answer has a point. Distance is to the
--- coordinate Radar returned. `exact` is the record for the exact coordinate whatever it holds: since the
--- 2026-11-10 merge many exact coordinates carry an address only (no point), and that address is kept
--- beside the nearest answer with a point instead of replacing it.
-DEFINE FUNCTION OVERWRITE fn::geo_radar_for($p: geometry<point>) {
-    LET $lat = $p.coordinates[1];
-    LET $lng = $p.coordinates[0];
-    LET $exact = type::record('geo_radar', [$lat, $lng]);
-    LET $has_exact = $exact.request != NONE;
-    IF $has_exact AND $exact.result != NONE {
-        RETURN { radar: $exact, match: 'exact', exact: $exact, request_m: 0.0,
-                 distance_m: math::fixed(geo::distance($p, $exact.result), 1) };
-    };
-    LET $ci = math::round($lat * 1000);
-    LET $cj = math::round($lng * 1000);
-    LET $near = (SELECT of, geo::distance($p, of.request) AS d FROM geo_radar_cell:[$ci, $cj]..=[$ci, $cj, ..]
-                 WHERE of.result != NONE ORDER BY d LIMIT 1)[0];
-    RETURN IF $near != NONE THEN { radar: $near.of, match: 'cell', exact: IF $has_exact THEN $exact ELSE NONE END,
-                                   request_m: math::fixed($near.d, 1), distance_m: math::fixed(geo::distance($p, $near.of.result), 1) }
-           ELSE IF $has_exact THEN { radar: $exact, match: 'exact_address_only', exact: $exact, request_m: 0.0, distance_m: NONE }
-           ELSE { radar: NONE, match: NONE, exact: NONE, request_m: NONE, distance_m: NONE } END;
-} COMMENT 'Radar answer for a point: exact coordinate with a point, else nearest answer with a point in its ~110 m cell, else the exact address-only answer; plus the exact record';
+-- Which cached call a record uses is decided once, in the radar match table (0020): the call under the record's own
+-- 4-decimal request key, or none. The earlier fn::geo_radar_for took the nearest answer in a ~110 m cell and kept an
+-- address from one row beside a point from another; it is removed (owner 2026-11-10 19:14 "it was too loose", 19:56
+-- "why would they use the address from a different result").
+REMOVE FUNCTION IF EXISTS fn::geo_radar_for;
 
 DEFINE FIELD IF NOT EXISTS radar_exact ON geo_visit_d TYPE option<record<geo_radar>> COMMENT 'Radar record for the exact coordinate (may be address-only)';
 DEFINE FIELD IF NOT EXISTS radar_exact ON geo_point_d TYPE option<record<geo_radar>> COMMENT 'Radar record for the exact coordinate (may be address-only)';
-DEFINE FIELD OVERWRITE radar_match ON geo_visit_d TYPE option<string> COMMENT 'exact | cell | exact_address_only';
-DEFINE FIELD OVERWRITE radar_match ON geo_point_d TYPE option<string> COMMENT 'exact | cell | exact_address_only';
+DEFINE FIELD OVERWRITE radar_match ON geo_visit_d TYPE option<string> COMMENT 'r4 = matched to the cached call under its own 4-decimal request key; NONE = no call yet';
+DEFINE FIELD OVERWRITE radar_match ON geo_point_d TYPE option<string> COMMENT 'r4 = matched to the cached call under its own 4-decimal request key; NONE = no call yet';
 
 DEFINE FUNCTION OVERWRITE fn::geo_link_visits($src: record<geo_source>) {
-    LET $homes = SELECT id, start_date, end_date, address_location ?? location AS location FROM geo_home_base;
-    FOR $v IN (SELECT id, location, place_id FROM geo_visit WHERE source = $src) {
-        LET $d = type::record('geo_visit_d', record::id($v.id));
-        LET $r = fn::geo_radar_for($v.location);
-        LET $day = $d.date_local;
-        LET $home = array::find($homes, |$h| $h.start_date <= $day AND ($h.end_date = NONE OR $h.end_date >= $day));
-        -- A day with no dated home is flagged home_unknown by fn::geo_apply_home (0017).
-        LET $hd = IF $home != NONE THEN math::fixed(geo::distance($v.location, $home.location), 1) ELSE NONE END;
-        UPDATE $d SET cell4 = fn::geo_cell4($v.location),
-            place = IF $v.place_id != NONE AND type::record('geo_place', $v.place_id).source_file != NONE
-                    THEN type::record('geo_place', $v.place_id) ELSE NONE END,
-            radar = $r.radar, radar_match = $r.match, radar_request_m = $r.request_m, radar_answer_m = $r.distance_m,
-            radar_exact = $r.exact,
-            home = $home.id ?? NONE, home_distance_m = $hd,
-            at_home = IF $home != NONE THEN fn::geo_same_place($v.location, $home.location) ELSE NONE END;
-    };
+    UPDATE geo_visit_d SET cell4 = fn::geo_cell4(of.location),
+        place = IF of.place_id != NONE AND type::record('geo_place', of.place_id).source_file != NONE
+                THEN type::record('geo_place', of.place_id) ELSE NONE END,
+        radar = fn::geo_match_of(of, 'visit').out,
+        radar_match = IF fn::geo_match_of(of, 'visit').out != NONE THEN 'r4' ELSE NONE END,
+        radar_request_m = fn::geo_match_of(of, 'visit').request_m,
+        radar_answer_m = fn::geo_match_of(of, 'visit').answer_m,
+        radar_exact = NONE
+        WHERE source = $src RETURN NONE;
     RETURN {
         visits: (SELECT count() AS n FROM geo_visit_d WHERE source = $src GROUP ALL)[0].n,
         with_place: (SELECT count() AS n FROM geo_visit_d WHERE source = $src AND place != NONE GROUP ALL)[0].n ?? 0,
         with_radar: (SELECT count() AS n FROM geo_visit_d WHERE source = $src AND radar != NONE GROUP ALL)[0].n ?? 0,
-        with_home: (SELECT count() AS n FROM geo_visit_d WHERE source = $src AND home != NONE GROUP ALL)[0].n ?? 0
+        without_radar: (SELECT count() AS n FROM geo_visit_d WHERE source = $src AND radar = NONE GROUP ALL)[0].n ?? 0
     };
-} COMMENT 'Link every visit of a source to its Google place, Radar answer and the home base in effect that day';
+} COMMENT 'Link every visit of a source to its Google place and to the cached call the radar match table holds for it (none when no call exists under its 4-decimal key). Home fields are set by fn::geo_apply_home';
 
 DEFINE FUNCTION OVERWRITE fn::geo_link_points($src: record<geo_source>) {
-    FOR $p IN (SELECT id, location FROM geo_point WHERE source = $src) {
-        LET $r = fn::geo_radar_for($p.location);
-        UPDATE type::record('geo_point_d', record::id($p.id)) SET cell4 = fn::geo_cell4($p.location),
-            radar = $r.radar, radar_match = $r.match, radar_request_m = $r.request_m, radar_answer_m = $r.distance_m,
-            radar_exact = $r.exact;
-    };
+    UPDATE geo_point_d SET cell4 = fn::geo_cell4(of.location),
+        radar = fn::geo_match_of(of, 'point').out,
+        radar_match = IF fn::geo_match_of(of, 'point').out != NONE THEN 'r4' ELSE NONE END,
+        radar_request_m = fn::geo_match_of(of, 'point').request_m,
+        radar_answer_m = fn::geo_match_of(of, 'point').answer_m,
+        radar_exact = NONE
+        WHERE source = $src RETURN NONE;
     RETURN {
         points: (SELECT count() AS n FROM geo_point_d WHERE source = $src GROUP ALL)[0].n,
-        exact: (SELECT count() AS n FROM geo_point_d WHERE source = $src AND radar_match = 'exact' GROUP ALL)[0].n ?? 0,
-        cell: (SELECT count() AS n FROM geo_point_d WHERE source = $src AND radar_match = 'cell' GROUP ALL)[0].n ?? 0,
-        exact_address: (SELECT count() AS n FROM geo_point_d WHERE source = $src AND radar_exact != NONE GROUP ALL)[0].n ?? 0,
+        with_radar: (SELECT count() AS n FROM geo_point_d WHERE source = $src AND radar != NONE GROUP ALL)[0].n ?? 0,
+        without_radar: (SELECT count() AS n FROM geo_point_d WHERE source = $src AND radar = NONE GROUP ALL)[0].n ?? 0,
         within_40m: (SELECT count() AS n FROM geo_point_d WHERE source = $src AND radar_within_40m = true GROUP ALL)[0].n ?? 0
     };
-} COMMENT 'Link every point of a source to its Radar answer and ~11 m cell';
+} COMMENT 'Link every point of a source to the cached call the radar match table holds for it, and its ~11 m cell';
 
 DEFINE FUNCTION OVERWRITE fn::geo_link($src: record<geo_source>) {
     RETURN { visits: fn::geo_link_visits($src), points: fn::geo_link_points($src) };

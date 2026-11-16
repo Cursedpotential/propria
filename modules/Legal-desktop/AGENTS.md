@@ -1,5 +1,7 @@
 <!-- Byline: Codex · 2026-10-04 · Family Court convergence owner decisions. -->
 <!-- Byline: Claude Code · Opus 5.5 · 2026-11-12 · B2 prefix consignatio/ -> archive/ (owner 10:54 EST, "archive = consignatio"). -->
+Before starting, read the root [AGENTS.md](../../AGENTS.md) "Required Reading" (blueprint and intermediate-intelligence handoff) and "The current workflow". Where this file disagrees with them, they win.
+
 ## Family Court library convergence — owner decision, 2026-10-04
 
 The validated Family Court library must be imported into the shared working

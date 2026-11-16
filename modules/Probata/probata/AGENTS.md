@@ -1,5 +1,7 @@
 # AGENTS.md — Universal Entry Point
 
+Before starting, read the root [AGENTS.md](../../../AGENTS.md) "Required Reading" (blueprint and intermediate-intelligence handoff) and "The current workflow". Where this file disagrees with them, they win; its "context first, no gate (2026-10-08)" section below is superseded by that workflow.
+
 > _Original byline: Claude Code · Sonnet 5 · 2026-08-09, with dated corrections
 > through 2026-09-30 by Claude Code and Codex; full amendment history is in Git.
 > Routing amendment: ChatGPT · GPT-6 Astra · 2026-10-17. Sources: Propria root

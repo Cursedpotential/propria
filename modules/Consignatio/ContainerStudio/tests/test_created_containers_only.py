@@ -44,12 +44,12 @@ def test_detector_rows_are_candidates_not_containers(workspace):
 def test_a_created_container_is_listed_alone_and_opens(workspace):
     """Creating one container lists exactly that one; its detail, view and volume answer; candidates stay out."""
     with TestClient(create_app(config=workspace.config, workspace=workspace, scan_roots={})) as client:
-        created = client.post("/api/containers", json={"request_key": "c1", "label": "C1 test container"})
+        created = client.post("/api/containers", json={"request_key": "c1", "label": "C1-test-container"})
         assert created.status_code == 201, created.text
         cid = created.json()["container_id"]
         listed = client.get("/api/containers").json()
         assert [row["unit_id"] for row in listed] == [cid]
-        assert listed[0]["record_kind"] == "working" and listed[0]["label"] == "C1 test container"
+        assert listed[0]["record_kind"] == "working" and listed[0]["label"] == "C1-test-container"
         assert client.get(f"/api/containers/{cid}").json()["unit_id"] == cid
         view = client.get(f"/api/containers/{cid}/view").json()
         assert view["container"]["unit_id"] == cid and view["packages"] == []
@@ -57,6 +57,6 @@ def test_a_created_container_is_listed_alone_and_opens(workspace):
         # The engine-facing listing agrees: one container, empty at its first revision.
         engine = client.get("/api/listing/containers").json()["containers"]
         assert [row["container_id"] for row in engine] == [cid]
-        assert engine[0]["label"] == "C1 test container" and engine[0]["counts"]["packages"] == 0
+        assert engine[0]["label"] == "C1-test-container" and engine[0]["counts"]["packages"] == 0
         # The detector's candidate is still not a container.
         assert client.get("/api/containers/discovered").status_code == 404

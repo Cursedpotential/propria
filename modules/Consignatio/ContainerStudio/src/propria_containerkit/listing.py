@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import unquote
 
 from .membership import MembershipError, MembershipStore
 from .workspace import digest_id
@@ -34,6 +35,8 @@ def b2_locator(uri: str | None) -> dict | None:
     if not uri or not uri.startswith("b2://"):
         return None
     bucket, _, key = uri[len("b2://"):].partition("/")
+    # Pinned locators are percent-encoded except '/' (pins.b2_uri, placement); the listing shows the real key.
+    key = unquote(key)
     return {"bucket": bucket, "key": key} if bucket and key else None
 
 
@@ -196,7 +199,13 @@ class ContainerListing:
                 "record_pointer": internal.get("value"),
                 "uri": source.get("source_locator"),
                 "b2": (locator | {"version_id": source.get("source_version_id"), "size": source.get("size"),
-                                  **_hashes(occurrence)}) if locator else None,
+                                  **_hashes(occurrence),
+                                  # A pinned source carries the Unity row's hashes (pins.pinned_source).
+                                  **{k: v for k, v in (source.get("catalog") or {}).items()
+                                     if k in ("sha1", "sha256") and v}}) if locator else None,
                 "version_state": source.get("version_state"),
+                # Why a member is not pinned (processing refuses it for this reason); None when pinned.
+                "unpinned_reason": source.get("unpinned_reason"),
+                "catalog": source.get("catalog"),
                 "source_occurrence_id": source.get("source_occurrence_id")})
         return files

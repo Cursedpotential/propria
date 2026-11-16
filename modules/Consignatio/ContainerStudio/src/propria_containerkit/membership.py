@@ -71,21 +71,20 @@ def package_folder(value) -> str | None:
 
     Owner, 2026-11-16 00:22 (C1, C4): every block names its package, and the package and its folder carry the same name
     (``SMS-KK-8102689630-021825``). Input: the name. Output: the name, stripped of surrounding spaces. Raises
-    MembershipError 422 for anything that is not one safe path segment (empty, a slash or backslash, a colon, a control
-    character, ``.``, ``..``, ``.propria``, more than 200 characters). Never rewrites the name: what Matt typed is used
-    exactly, or refused. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    MembershipError 422 ``invalid_package_name`` for anything the name guard refuses (``naming.name_problem``: only
+    ``A-Z a-z 0-9 _ -``, at most ``naming.MAX_LENGTH`` characters; Matt 2026-11-16 10:29-10:30: '.' becomes '_', and
+    names must never break a file system). Never rewrites the name: what Matt typed is used exactly (surrounding spaces
+    stripped), or refused. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16 (strict guard: task studioproc).
     """
+    from .naming import name_problem
+
     if value is None:
         return None
     name = value.strip() if isinstance(value, str) else ""
-    if not name or len(name) > 200 or "/" in name:
-        raise MembershipError("invalid_package_name", "A package name is one folder name: no slashes, up to 200 "
-                              "characters", 422, name=value)
-    try:
-        relative_path(name)
-    except MembershipError:
-        raise MembershipError("invalid_package_name", "A package name cannot contain a colon, a backslash or a control "
-                              "character, and cannot be '.', '..' or '.propria'", 422, name=value) from None
+    problem = name_problem(name)
+    if problem:
+        raise MembershipError("invalid_package_name", f"The package and folder name {value!r} cannot be used: "
+                              f"{problem}", 422, name=value, reason=problem)
     return name
 
 
@@ -134,8 +133,12 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
         directly beside it (``message_1.json``, ``message_1.html``): a thread folder's messages and their media. A
         folder with a generic content name beside other files (a Takeout ``Photos`` product) binds nothing.
 
+    No rule binds an export app's resource file or an own-candidate companion (``resources.is_unbound``: ``sms.js``,
+    ``*.css``, ``*.xsl`` beside an SMS backup; ``<file>-drive-comments.html``).
+
     Over-grouping only makes Matt keep more together; it never splits anything. Pure: names only. Byline: Claude
-    Code · Opus 5.5 · 2026-11-16 (S4; rules (a) archive exception, (b) narrowed and (c) added in S5b).
+    Code · Opus 5.5 · 2026-11-16 (S4; rules (a) archive exception, (b) narrowed and (c) added in S5b; resources and
+    companions exempt: task studio).
     """
     files = sorted({p.strip("/") for p in paths if p and p.strip("/")})
     parent = {p: p for p in files}
@@ -160,8 +163,13 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
         by_dir.setdefault("/".join(parts[:-1]), []).append(path)
         for depth in range(len(parts) - 1):
             under.setdefault(("/".join(parts[:depth]), parts[depth]), []).append(path)
+    from .resources import is_unbound
+
     for (directory, folder), below in under.items():
-        beside = by_dir.get(directory, [])
+        # An export app's resource files (sms.js, *.css, *.xsl) and own-candidate companions
+        # (``<file>-drive-comments.html``) are never bound to a folder beside them (Matt 2026-11-16 11:20-11:22;
+        # ``resources.py``, task studio): they are not package members of the backup they sit beside.
+        beside = [p for p in by_dir.get(directory, []) if not is_unbound(p)]
         if folder.lower() in DEPENDENT_FOLDERS:
             for path in beside:
                 for other in below:
@@ -350,10 +358,18 @@ def approval(approved_by: str, proposal_id: str | None) -> dict:
 
 
 class MembershipStore:
-    """Version membership through the existing workspace connection and record families."""
+    """Version membership through the existing workspace connection and record families.
 
-    def __init__(self, workspace):
+    ``resolver`` (2026-11-16, task studioproc): the host's Unity file-index resolver (``pins`` module docstring has the
+    contract). With it, adoption pins every new member to its real B2 key and version, and ``location_repair`` can
+    re-resolve already adopted members; without it (the desktop's embedded store, most tests) adoption keeps the
+    observed source and records why it is unpinned.
+    """
+
+    def __init__(self, workspace, resolver=None):
         self.ws = workspace
+        self.resolver = resolver
+        self._pins: dict[str, dict] = {}
 
     def _rows(self, table: str, predicate: str, variables: dict):
         """Page a fixed internal predicate to exhaustion, without presentation caps."""
@@ -403,6 +419,10 @@ Effects: metadata only; the basis never automatically adopts its files.
         label = request.get("label")
         if not isinstance(label, str) or not label.strip() or len(label) > 512:
             raise MembershipError("invalid_label", "Container label is required (up to 512 characters)", 422)
+        # Name guard (Matt 2026-11-16 10:29-10:30): A-Z a-z 0-9 _ - only, and no other container differing only by case.
+        from .naming import check_name, check_unique
+        check_name(label.strip(), "container")
+        check_unique(self.ws, label.strip(), "container", kind="container")
         basis = request.get("basis_enumeration_id")
         if basis:
             enumeration = self.ws._read("cs_meta", basis)
@@ -591,6 +611,10 @@ Effects: metadata only; the basis never automatically adopts its files.
         source = source_reference(row)
         if not source["source_locator"] or row.get("kind") in ("directory", "symlink"):
             raise MembershipError("not_selectable", "Select concrete file/member observations", 422)
+        # Pin to the real B2 key and version resolved before the writer lock (``edit``); unpinned keeps its reason.
+        if source["observation_id"] in self._pins:
+            from .pins import apply_pin
+            source = apply_pin(source, self._pins[source["observation_id"]])
         role = row.get("role") or "support"
         aid = digest_id(package or "support", fingerprint(source), role)
         path = container_path(row.get("path"), package_paths if package else None, folder if package else None)
@@ -598,9 +622,77 @@ Effects: metadata only; the basis never automatically adopts its files.
                 "required": bool(package), "decision": decision, "decision_origin": "owner",
                 "container_relative_path": path}
 
-    @serialized
     def edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False,
              approved_by: str = docs.APPROVER, proposal_id: str | None = None) -> dict:
+        """Adopt saved package proposals or edit associations, pinning each new member to its real B2 version first.
+
+        Same inputs, output and effects as ``_edit`` (below). Before the writer lock is taken, every observation the
+        request would newly associate (package pins, ``create_package`` and ``member_decisions`` entries) is resolved
+        once, in one batch, through the host resolver and this container's placement records (``pins.resolve_pins``);
+        ``_decision`` then writes the real ``b2://`` key and version (``version_state`` ``pinned``) or keeps the source
+        unpinned with ``unpinned_reason``. A host without a resolver adopts as before, with the reason recorded.
+        Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studioproc: adoption never stores a mount path again).
+        """
+        self._pins = self._prepin(container_id, request)
+        try:
+            return self._edit(container_id, request, actor=actor, accept=accept, approved_by=approved_by,
+                              proposal_id=proposal_id)
+        finally:
+            self._pins = {}
+
+    def _prepin(self, container_id: str, request: dict) -> dict[str, dict]:
+        """Resolve the B2 pins of every observation ``request`` would newly associate (read-only; no lock held).
+
+        Output: ``pins.resolve_pins`` results by ``observation_id``. Reads the selected packages' member observations
+        (joined to their physical pins, as adoption does), ``create_package`` and ``member_decisions`` observations,
+        and the container's placement publications; calls the resolver once. Unknown IDs are skipped here: the locked
+        step refuses them with its own error.
+        """
+        from .pins import placed_pins, resolve_pins
+
+        sources: dict[str, dict] = {}
+
+        def add(row: dict | None, physical: dict[str, list[dict]] | None = None) -> None:
+            """Queue one observation's source (with its scan path) for resolution."""
+            if not row:
+                return
+            if physical is not None:
+                row = self._pinned(row, physical)
+            source = source_reference(row)
+            source["catalog_path"] = row.get("path") or (row.get("payload") or {}).get("path") or ""
+            sources.setdefault(source["observation_id"], source)
+
+        for selected in request.get("packages") or []:
+            package = self.ws.get_package(selected.get("proposal_id") or "")
+            if not package or package.get("accepted_revision_id"):
+                continue
+            pid = selected["proposal_id"]
+            wanted = {digest_id(pid, m.get("uri") or "", m.get("record_pointer") or "", m.get("role") or "")
+                      for m in (package.get("payload") or {}).get("members", [])}
+            physical = self._physical_pins(package["container_id"]) if package.get("container_id") else {}
+            for row in self._rows("cs_occurrence", "package_id = $package", {"package": pid}):
+                if row["unit_id"] in wanted:
+                    add(row, physical)
+        for edit in request.get("edits") or []:
+            if edit.get("operation") == "create_package":
+                for oid in edit.get("member_entry_ids") or []:
+                    row = self.ws._read("cs_occurrence", oid)
+                    found_in = (row or {}).get("container_id")
+                    physical = (self._physical_pins(found_in) if found_in and row.get("role") != "container_source"
+                                else None)
+                    add(row, physical)
+        for decision in request.get("member_decisions") or []:
+            if decision.get("entry_id"):
+                add(self.ws._read("cs_occurrence", decision["entry_id"]))
+        if not sources:
+            return {}
+        publications = list(self._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
+                                       {"cid": container_id}))
+        return resolve_pins(list(sources.values()), placed=placed_pins(publications), resolver=self.resolver)
+
+    @serialized
+    def _edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False,
+              approved_by: str = docs.APPROVER, proposal_id: str | None = None) -> dict:
         """Adopt saved package proposals or edit explicit associations in one membership revision.
 
 Inputs: expected head, request key, package fingerprints and member edits. Each package pin may carry ``label`` (the
@@ -641,10 +733,12 @@ evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 
                                       422, name=folder)
             excluded = set(selected.get("exclude_member_ids") or [])
             if (folder or excluded) and (pid in packages or row.get("accepted_revision_id")):
-                raise MembershipError("package_already_adopted", "This package was adopted before; renaming it or "
-                                      "unticking its files is not built for an already adopted package", 409,
-                                      package_id=pid)
+                raise MembershipError("package_already_adopted", "This package was adopted before; rename it with a "
+                                      "rename proposal (POST /api/proposals/containers/{id}/rename); unticking its "
+                                      "files is a membership edit", 409, package_id=pid)
             if folder:
+                from .naming import check_unique
+                check_unique(self.ws, folder, "package", kind="package", exclude={pid})
                 folders[pid] = folder
             if pid in packages:
                 continue
@@ -743,6 +837,9 @@ evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 
                 if new_folder and (new_folder in folders.values()):
                     raise MembershipError("duplicate_package_name", f"Two packages cannot share the folder name "
                                           f"{new_folder}", 422, name=new_folder)
+                if new_folder:
+                    from .naming import check_unique
+                    check_unique(self.ws, new_folder, "package", kind="package")
                 pid = "pkg_" + digest_id(rid, str(index))
                 members, rows = [], []
                 pins: dict[str, dict] = {}
@@ -788,7 +885,18 @@ evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 
                 aid = edit["association_id"]
                 if aid not in decisions:
                     raise MembershipError("member_not_found", "Unknown membership association", 404)
-                decisions[aid]["container_relative_path"] = relative_path(edit["path"])
+                new_path = relative_path(edit["path"])
+                if new_path:
+                    # Files are never renamed (Matt 2026-11-16 11:24: "You don't rename the files. You make the
+                    # folder you are creating for the package."): only the folder part may change; the last segment
+                    # must equal the source file's own name exactly. Task studio, Claude Code · Opus 5.5 · 2026-11-16.
+                    original = self._source_name(decisions[aid]["source"])
+                    if original is None or new_path.rsplit("/", 1)[-1] != original:
+                        raise MembershipError(
+                            "file_rename_refused", f"A file keeps its own name: {original!r}. Only the folder above "
+                            f"it can change (asked for {new_path!r}).", 422, association_id=aid, file=original,
+                            path=new_path)
+                decisions[aid]["container_relative_path"] = new_path
             else:
                 raise MembershipError("invalid_edit", "Unsupported membership edit", 422)
         for pid in packages.keys() & original_packages.keys():
@@ -834,6 +942,127 @@ Effects: associations and ownership only; source bytes and old snapshots stay in
         return self._commit([(source, source_entries, source_packages), (target, target_entries, target_packages)],
                             [(row, target_id, package["package_revision"])], rid, digest, actor,
                             approved=approved)
+
+    def _source_name(self, source: dict) -> str | None:
+        """The source file's own name (last path segment): its scan path, else its locator's path; None if unknown.
+
+        Read-only (one ``cs_occurrence`` read). Used to refuse any container path that would rename a file (Matt
+        2026-11-16 11:24). Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio).
+        """
+        from urllib.parse import unquote, urlsplit
+
+        occurrence = self.ws._read("cs_occurrence", source.get("observation_id") or "") or {}
+        path = occurrence.get("path") or (occurrence.get("payload") or {}).get("path")
+        if not path:
+            path = unquote(urlsplit(source.get("observed_locator") or source.get("source_locator") or "").path)
+        name = (path or "").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+        return name or None
+
+    # -- rename (task studioproc, Matt 2026-11-16 10:30: names are set by the process, never by hand) ---------------
+    @serialized
+    def rename(self, container_id: str, request: dict, *, actor: str, approved_by: str = docs.APPROVER,
+               proposal_id: str | None = None) -> dict:
+        """Rename an adopted container and/or its packages in one new membership revision, after Matt approves it.
+
+        Inputs: ``request`` ``{request_key, expected_membership_revision, container_label?, packages?: [{package_id,
+        label}]}`` (``proposals.validate_rename`` shape) and Matt's approval. Each name passes the guard
+        (``naming.check_name``) and differs, ignoring case, from every other container's or package's name
+        (``naming.check_unique``). A package's name is also its folder (OWNER-ANSWERS C4): its ``group_key`` and
+        ``folder`` become the name, the previous key is kept once as ``detected_group_key``, and each of its
+        associations' ``container_relative_path`` moves under the new folder (the old folder prefix replaced, or the
+        layout rule ``container_path`` applied when the package had no folder yet). Output: the committed receipt.
+        Effects: one revision (container head label, package rows and documents, membership pages, receipt). Bytes in
+        B2 do not move: an earlier placement's copy stays at its old path until a new placement is run.
+        Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        from .naming import check_name, check_unique
+
+        approved = approval(approved_by, proposal_id)
+        rid, digest, replay = self._receipt("rename", container_id, request, actor)
+        if replay:
+            return replay
+        head = self._head(container_id)
+        self._check_expected(head, request.get("expected_membership_revision"))
+        _, entries, packages = self.snapshot(container_id)
+        renames = {item["package_id"]: item["label"] for item in request.get("packages") or []}
+        unknown = sorted(set(renames) - set(packages))
+        if unknown:
+            raise MembershipError("package_not_found", "These packages are not in this container", 404,
+                                  packages=unknown)
+        changed = False
+        updated_head = dict(head)
+        label = request.get("container_label")
+        if label is not None:
+            check_name(label, "container")
+            if label != head.get("label"):
+                check_unique(self.ws, label, "container", kind="container", exclude={container_id})
+                updated_head["label"] = label
+                changed = True
+        names = [n.casefold() for n in renames.values()]
+        if len(names) != len(set(names)):
+            raise MembershipError("duplicate_package_name", "Two packages cannot share a name, ignoring case", 422)
+        guards = []
+        for pid, name in sorted(renames.items()):
+            check_name(name, "package")
+            definition = packages[pid]["definition"]
+            if definition.get("group_key") == name and definition.get("folder") == name:
+                continue
+            check_unique(self.ws, name, "package", kind="package", exclude=set(renames))
+            old_folder = definition.get("folder")
+            definition.setdefault("detected_group_key", definition.get("group_key"))
+            definition["group_key"] = name
+            definition["folder"] = name
+            member_paths = [m.get("path") for m in definition.get("members") or []]
+            for entry in entries:
+                if entry.get("package_id") != pid:
+                    continue
+                current = entry.get("container_relative_path")
+                if old_folder and current and current.startswith(old_folder + "/"):
+                    entry["container_relative_path"] = name + current[len(old_folder):]
+                else:
+                    occurrence = self.ws._read("cs_occurrence", entry["source"]["observation_id"]) or {}
+                    path = occurrence.get("path") or (occurrence.get("payload") or {}).get("path")
+                    moved = container_path(path, member_paths, name) if path else None
+                    entry["container_relative_path"] = moved or (f"{name}/{current}" if current else None)
+            packages[pid]["package_revision"] += 1
+            guards.append((self.ws.get_package(pid), container_id, packages[pid]["package_revision"]))
+            changed = True
+        if not changed:
+            raise MembershipError("nothing_to_rename", "Every name is already as requested", 422)
+        return self._commit([(updated_head, entries, packages)], guards, rid, digest, actor, approved=approved)
+
+    # -- location repair (task studioproc): re-resolve adopted members' real B2 locations and versions --------------
+    def location_repair_plan(self, container_id: str, revision: int | None = None) -> dict:
+        """The dry run of a location repair: what each association of a committed revision would be pinned to.
+
+        Inputs: a working container and optionally a revision (default: the head). Output: ``{container_id,
+        membership_revision, resolver, rows, counts}``: ``rows`` from ``pins.plan_repair`` (``already_pinned``,
+        ``pin`` with the new source, or ``unresolved`` with the reason) and ``counts`` per action. Sources are resolved
+        from this container's placement publications (``cs_audit``) confirmed through the host's Unity resolver
+        (``resolver`` says whether one was available). Read-only: no lock, no write. There is deliberately no apply
+        path (task studio, 2026-11-16: "No apply"; Matt 11:22: nothing moves, no repair writes): this only shows
+        what a repair would correct. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        from .pins import placed_pins, plan_repair, resolve_pins
+
+        header, entries, _ = self.snapshot(container_id, revision)
+        sources = []
+        for entry in entries:
+            source = dict(entry["source"])
+            occurrence = self.ws._read("cs_occurrence", source["observation_id"]) or {}
+            source["catalog_path"] = occurrence.get("path") or (occurrence.get("payload") or {}).get("path") or ""
+            sources.append(source)
+        publications = list(self._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
+                                       {"cid": container_id}))
+        unique = {s["observation_id"]: s for s in sources}
+        pins = resolve_pins(list(unique.values()), placed=placed_pins(publications), resolver=self.resolver)
+        rows = plan_repair(entries, pins)
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row["action"]] = counts.get(row["action"], 0) + 1
+        return {"container_id": container_id, "membership_revision": header["revision"],
+                "membership_revision_id": header["unit_id"], "resolver": self.resolver is not None,
+                "rows": rows, "counts": counts}
 
     def _commit(self, changes, owners, receipt_id, request_digest, actor, *, creating=False, approved=None):
         """Stage immutable pages, then CAS all heads/owners and the receipt in one transaction.

@@ -6,6 +6,8 @@
 
 See [CCC / Intake / Docstore boundaries](../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
 
+Before starting, read the root [AGENTS.md](../../AGENTS.md) "Required Reading" (blueprint and intermediate-intelligence handoff) and "The current workflow". Where this file disagrees with them, they win.
+
 `E:/AI_Workspace/Projects/Propria/modules/Consignatio` is an imported application
 module of the Propria monorepo. Its current Git root is
 `E:/AI_Workspace/Projects/Propria`, verified 2026-10-11. Read the root handoff at
