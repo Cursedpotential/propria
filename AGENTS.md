@@ -252,6 +252,7 @@ This is how a source gets from Matt's files to evidence today. It replaces the 2
    - parse: SBV for SMS Backup & Restore and call-log XML, DuckDB reading B2 directly for other text formats; then verify by independent readback;
    - recover created works from AI chats, and propose labels (times, device holder, named people, parties);
    - **pause 1:** Matt approves or corrects each file's metadata (creation date, time zone, source, device holder, people per identifier, relevance);
+   - **messages (SMS/MMS XML) stop here:** after the per-device message index, Matt selects in the SBV preview which conversations go to analysis, and those go whole into the analysis tables, never through the Brain (owner 2026-11-16 13:46, 15:54, 16:33; `docs/OWNER-RULES.md` "Messages go straight into analysis"). The steps below are for AI chats and documents;
    - segment, then chunk with Chonkie (neural chunking for AI chats, owner 2026-11-15);
    - **pause 2:** Matt checks each file's chunk boundaries and the speaker and dates on each chunk;
    - Brain documents, then multipass extraction, all held;
