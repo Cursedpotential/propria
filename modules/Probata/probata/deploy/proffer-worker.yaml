@@ -143,7 +143,9 @@ services:
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
       # E1 package processing (owner sign-off 2026-11-16 00:22). Go worker: PLATFORM_STORE pins the platform store
       # (namespace/database, OWNER-RULES), PLATFORM_API_URL is where Matt's stored review decisions are read
-      # (GET /v1/reviews/decisions/{id}, tailnet-open), PACKAGE_BRAIN_STAGES stays off until Brain ingest is on.
+      # (GET /v1/reviews/decisions/{id}, tailnet-open) and where the Container Studio approval Activities carry out
+      # Matt's stored decisions (POST /v1/studio/proposals/..., tailnet-open; task s4move, Claude Code · Opus 5.5 ·
+      # 2026-11-16), PACKAGE_BRAIN_STAGES stays off until Brain ingest is on.
       # Python worker (package_chunk_plan_activity): the same API URL and the existing propria/platform login above,
       # reused, not a new credential. FORMAT_REGISTRY_FILE is baked into the image. Unset values leave legacy runs
       # working; every E1 run then fails at its first Activity naming the missing setting.

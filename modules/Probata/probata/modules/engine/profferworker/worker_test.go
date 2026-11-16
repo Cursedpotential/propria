@@ -120,6 +120,12 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	if registered[atomictool.ActivityName] != 1 {
 		t.Fatal("source-pinned atomic tool Activity must be registered exactly once")
 	}
+	// The approval workflow's Activities run here, on its own queue (task s4move, Claude Code · Opus 5.5 · 2026-11-16).
+	for _, name := range []string{studioproposal.ExecuteActivity, studioproposal.RemindActivity} {
+		if registered[name] != 1 {
+			t.Fatalf("Container Studio approval Activity %q must be registered exactly once", name)
+		}
+	}
 	if registered["stage_ai_candidate_bundle_activity"] != 1 {
 		t.Fatal("native AI candidate staging Activity must be registered exactly once")
 	}

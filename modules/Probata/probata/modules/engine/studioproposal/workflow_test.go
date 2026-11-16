@@ -1,9 +1,10 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-16 (task S4 of E1).
 //
 // The approval workflow in Temporal's test environment (time skips, so the 24-hour reminder runs in milliseconds).
-// The two Activities are Python Activities on the Intake worker; here they are registered under their names as
-// recording stand-ins, because this test is about the wait, the reminders, the Update and the resume. The Python side
-// (the stored decision and the real create/adopt) is tested in Container Studio's own suite.
+// Here the two Activities are recording stand-ins registered under their names, because this test is about the wait,
+// the reminders, the Update and the resume. The real Go Activities (activities.go) are tested against a stand-in
+// Platform API in activities_test.go; the Platform side (the stored decision and the real create/adopt) is tested in
+// Container Studio's own suite. (Activities moved to Go, task s4move, Claude Code · Opus 5.5 · 2026-11-16.)
 package studioproposal
 
 import (
@@ -168,8 +169,7 @@ func TestRequestAndDecisionValidation(t *testing.T) {
 	if _, err := (Request{ProposalID: testProposal}).normalized(); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []Request{{ProposalID: "prop_x"}, {ProposalID: "../" + testProposal},
-		{ProposalID: testProposal, ActivityTaskQueue: "proffer-v1"}} {
+	for _, bad := range []Request{{ProposalID: "prop_x"}, {ProposalID: "../" + testProposal}} {
 		if _, err := bad.normalized(); err == nil {
 			t.Fatalf("accepted %+v", bad)
 		}

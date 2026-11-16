@@ -7,10 +7,12 @@
 // But in temporal." Owner, 2026-11-16 00:22 (C1): one block-based approval creates the container and adopts its
 // packages together.
 //
-// Shape (the same as ContainerPlacementWorkflow): this Go workflow runs on the proffer worker; its two Activities run
-// on the Intake Python worker (queue "superindex") and call the Platform API, where Container Studio is mounted and
-// owns the stored decision and the create/adopt code. Only references travel through history: the proposal ID and
-// the ID of Matt's stored decision.
+// Shape: this Go workflow and its two Go Activities (activities.go) run on the proffer worker, on the workflow's own
+// task queue. Each Activity makes one private-tailnet call to the Platform API (PLATFORM_API_URL), where Container
+// Studio is mounted and owns the stored decision and the create/adopt code: Container Studio does the work, Proffer
+// orchestrates (owner, 2026-11-16 09:20). Only references travel through history: the proposal ID and the ID of
+// Matt's stored decision. The Activities ran on the Intake Python worker (queue "superindex") until that worker was
+// retired with the Superindex (owner, 2026-11-16 09:18; moved by Claude Code · Opus 5.5 · 2026-11-16, task s4move).
 package studioproposal
 
 import (
@@ -30,29 +32,28 @@ const (
 	DecisionUpdate = "proposal_decision"
 	// ProgressQuery reads where the run is.
 	ProgressQuery = "progress"
-	// ExecuteActivity carries out a stored approval (Python, Intake worker).
+	// ExecuteActivity carries out a stored approval (Activities.Execute, proffer worker).
 	ExecuteActivity = "execute_container_studio_proposal"
-	// RemindActivity counts a 24-hour reminder on the proposal (Python, Intake worker).
+	// RemindActivity counts a 24-hour reminder on the proposal (Activities.Remind, proffer worker).
 	RemindActivity = "remind_container_studio_proposal"
-	// ActivityQueue is the Intake Python worker's queue, where the placement Activities also run.
-	ActivityQueue = "superindex"
 	// ReminderInterval is how long the run waits between reminders. There is no terminal timeout (E1 §2c).
 	ReminderInterval = 24 * time.Hour
-	// pythonScheduleToStart bounds how long an Activity waits for the Intake worker before it is retried.
-	pythonScheduleToStart = 10 * time.Minute
+	// activityScheduleToStart bounds how long an Activity waits for a worker before it is retried.
+	activityScheduleToStart = 10 * time.Minute
 )
 
 var (
-	proposalPattern = regexp.MustCompile(`^prop_[a-f0-9]{32}$`)
-	decisionPattern = regexp.MustCompile(`^dec_[a-f0-9]{32}$`)
+	// reminderInterval is ReminderInterval; only this package's dev-server end-to-end test shortens it.
+	reminderInterval = ReminderInterval
+	proposalPattern  = regexp.MustCompile(`^prop_[a-f0-9]{32}$`)
+	decisionPattern  = regexp.MustCompile(`^dec_[a-f0-9]{32}$`)
 )
 
 // Request starts the approval run of one proposal.
-// Inputs: the proposal ID and, optionally, the Activity queue (default and only accepted value "superindex").
+// Inputs: the proposal ID. The Activities run on the workflow's own task queue, so there is no queue to choose.
 // Effects: none; the proposal itself stays in the Container Studio store.
 type Request struct {
-	ProposalID        string `json:"proposal_id"`
-	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
+	ProposalID string `json:"proposal_id"`
 }
 
 // Decision is the Update payload: a reference to a decision Matt has already stored on the proposal.
@@ -98,12 +99,6 @@ type executeResult struct {
 func (in Request) normalized() (Request, error) {
 	if !proposalPattern.MatchString(in.ProposalID) {
 		return in, errors.New("proposal_id must be an exact Container Studio proposal ID")
-	}
-	if in.ActivityTaskQueue == "" {
-		in.ActivityTaskQueue = ActivityQueue
-	}
-	if in.ActivityTaskQueue != ActivityQueue {
-		return in, errors.New("activity_task_queue must be superindex")
 	}
 	return in, nil
 }
@@ -176,8 +171,8 @@ func Workflow(ctx workflow.Context, request Request) (Progress, error) {
 	}
 
 	activityOptions := workflow.ActivityOptions{
-		TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: pythonScheduleToStart,
-		StartToCloseTimeout: 30 * time.Minute, HeartbeatTimeout: 2 * time.Minute,
+		ScheduleToStartTimeout: activityScheduleToStart,
+		StartToCloseTimeout:    30 * time.Minute, HeartbeatTimeout: 2 * time.Minute,
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute,
 			MaximumAttempts: 5, NonRetryableErrorTypes: []string{"ProposalInvalid", "ProposalConfiguration"}},
 	}
@@ -185,7 +180,7 @@ func Workflow(ctx workflow.Context, request Request) (Progress, error) {
 	ref := map[string]string{"proposal_id": in.ProposalID}
 
 	for !finished {
-		decided, err := workflow.AwaitWithTimeout(ctx, ReminderInterval, func() bool { return pending != nil })
+		decided, err := workflow.AwaitWithTimeout(ctx, reminderInterval, func() bool { return pending != nil })
 		if err != nil {
 			return progress, err // cancelled
 		}

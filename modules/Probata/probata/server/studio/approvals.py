@@ -6,11 +6,12 @@ Owner, 2026-11-15 23:58: "Needs to be a temporal activity. That way it can be pa
 for three days. And then it's tracked and traced and everything else. So just adopt the process that we have. But in
 temporal."
 
-The shape copies container placement (``server/studio/placement.py``): the Go workflow ``ContainerStudioProposalWorkflow``
-runs on the Go proffer worker (``PROPRIA_WORKSPACE_WORKFLOW_QUEUE``); its two Activities run on the Intake Python worker
-(queue ``superindex``, ``casebible_index.investigation.container_proposal_activities``) and call back into this API's
-private ``/v1/studio/proposals/...`` routes, where the Container Studio kit is mounted and ``ProposalRunner`` carries out
-the stored decision. Nothing here writes a container or package itself.
+The Go workflow ``ContainerStudioProposalWorkflow`` and its two Go Activities (``modules/engine/studioproposal``) run on
+the Go proffer worker, on the workflow's own queue (``PROPRIA_WORKSPACE_WORKFLOW_QUEUE``). The Activities call back into
+this API's private ``/v1/studio/proposals/...`` routes (the worker's ``PLATFORM_API_URL``), where the Container Studio
+kit is mounted and ``ProposalRunner`` carries out the stored decision. Nothing here writes a container or package
+itself. (Activities moved from the retired Intake ``superindex`` worker to Go: task s4move, Claude Code · Opus 5.5 ·
+2026-11-16.)
 
 - ``ProposalWorkflowService`` is what the kit's routes see as ``app.state.proposal_workflow``: ``start`` and ``decide``.
 - ``register_internal_approvals`` adds the two private routes the Activities call.
