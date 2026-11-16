@@ -127,7 +127,11 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 | C5 rescan with the new root | Not started. Note: the 300 per-thread SMS rows are stale saved candidates. HEAD's SMS detector has made one package per file since `158384b1e`. HEAD's Facebook, Snapchat, Takeout and phone detectors still split, and SMS still parses records at detection (review §rule); all break C3. |
 | E1 sign-off | Given. S1 (workflow), S2 (review API) and S3 (Brain B3) dispatched 00:40 to Opus builders, each in its own worktree. |
 | E4 Brain ingest off | `deploy/brain.yaml` `DOCUMENT_INGEST_ENABLED: "0"` (`7b6cddf4f`). **Not deployed:** the coolify-write tool needs Matt's `/mcp` sign-in. |
-| A1 Codex bridge on NIM | LiteLLM's NIM route is `reasoning/nvidia/nvidia/nemotron-3-ultra-550b-a55b`; where the bridge sets its model is not found yet. Codex device sign-in (ChatGPT) started on the devbox; Matt has not finished it yet. |
+| A1 Codex bridge on NIM | **Done 00:58.**
+  - **Model:** the bridge's default `ultra` is now NIM's `nvidia/nemotron-3-ultra-550b-a55b`. It's set in the devbox's root-only worker `/root/.local/libexec/propria-worker` and its proxy allow-list `propria-model-proxy.py`, with backups `*.bak-20261116`. The free OpenRouter copy stays as `ultra-free`.
+  - **Proof:** a live bridge task returned `NIM-OK` in 11 s. Health reports the NIM model; the host bridge `/opt/remote-codex-mcp/devbox_runtime.py` was relabelled and restarted.
+  - **Sign-in:** the devbox Codex is signed in with Matt's ChatGPT account (`codex login status`: Logged in using ChatGPT; user kasm-user). The bridge's root worker doesn't use it.
+  - **Open:** the bridge and worker scripts aren't in Git (host `/opt/remote-codex-mcp`, devbox `/root/.local/libexec`). Account and key rotation is a later task (owner). |
 | A3 swap | `surreal-analysis` (production SurrealDB 4.0.1) holds 4.96 GB of swap; the Brain 0.56 GB. A restart clears it; that's Matt's call. |
 | Devbox browser login | KasmVNC user `msalem85` added to `~/.kasmpasswd` (backup `.kasmpasswd.bak-20261116`). It takes effect after the devbox restarts; `kasm_user` with `VNC_PW` works now. |
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
