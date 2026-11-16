@@ -87,6 +87,7 @@ def _runner(environ: dict[str, str] | None = None):
         from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
 
         from server.studio.home import home_writer
+        from server.studio.source_index import unity_source_resolver
 
         config = WorkspaceConfig.load(env)
         roots = configured_roots(env)
@@ -102,7 +103,16 @@ def _runner(environ: dict[str, str] | None = None):
     except WorkspaceUnavailable as exc:
         raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
     try:
-        router = membership_router(lambda: workspace, config, roots, home_writer(), volume_from_environment(env))
+        # The same arguments the Platform API mount gives create_app, including the Unity source resolver that pins
+        # adopted members to their B2 key and version (server/studio/mount.py, task studioproc).
+        router = membership_router(
+            lambda: workspace,
+            config,
+            roots,
+            home_writer(),
+            volume_from_environment(env),
+            source_resolver=unity_source_resolver(env),
+        )
         yield router.proposal_runner
     finally:
         workspace.close()
