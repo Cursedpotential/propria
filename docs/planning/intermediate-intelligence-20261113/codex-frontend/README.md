@@ -4,7 +4,7 @@
 >
 > **Matt, 2026-11-16 08:38:** "Start writing handoffs for Codex to start wiring up the front end. I don't know which cards should be done first."
 >
-> **Labels.** **[owner]** = Matt's words, with date. **[code]** = checked in the repository at commit `8eef539a4` (origin/main, 2026-11-16), with `path:line`. **[Claude]** = a choice made in these handoffs; Matt can veto it.
+> **Labels.** **[owner]** = Matt's words, with date. **[code]** = checked in the repository at commit `8eef539a4` (origin/main, 2026-11-16; the cited code is unchanged at `74c1d14e2`, which changed only root `AGENTS.md` and `docs/blueprint/`), with `path:line`. **[Claude]** = a choice made in these handoffs; Matt can veto it.
 >
 > **Paths** (all handoffs in this folder): `server/…`, `modules/engine/…` and `modules/forks/…` are under `modules/Probata/probata/`. `app/…`, `components/…` and `lib/…` are under `modules/Probata/probata/modules/workbench/web/src/`. `ContainerStudio/…` and `Intake/…` are under `modules/Consignatio/`. Line numbers are at `8eef539a4`; re-check them before relying on one.
 
@@ -91,6 +91,7 @@ The order is set by **backend readiness**: a card goes first when everything it 
 - Stage explicit paths only. Never `git add -A`, never `-am`, never `git stash`, never `reset`, never `clean`.
 - Diff every shared file before staging it, and stage only your own hunks.
 - Commit to `main` (pull with `--no-rebase` first), then push. Nothing is deployed from any other branch **[owner 2026-11-04]**.
+- **Uncommitted work you find in your area** (owner 2026-11-16, root `AGENTS.md` "Never ignore uncommitted work"): read it, find the session that wrote it, coordinate if it is still running, otherwise review it, commit what is sound, move the rest under `to_be_deleted/`, and report both.
 - **[Claude, assumption]** If the devbox has no push credential, hand back a `git format-patch` series and the parent session commits it.
 - Every commit message ends with the attribution lines the parent session gives you.
 

@@ -4,6 +4,15 @@
 >
 > **Blocked. Do not start the wiring.** The view routes these cards read (B11) are not built (`../TASKS.md` B11 row: "not started"). This handoff fixes the design so the cards are ready to wire when B11 lands. Codex may do the screen audit and the Timeline donor inventory now.
 
+## Rules that bind this card (full text: `README.md`)
+
+- **Where:** everything runs on the VPS devbox, never on Matt's workstation. No browser on the workstation.
+- **UI:** real data only. Compact cards read-only; editing in the expanded view. One control per kind of choice, next to what it controls. Nothing that looks functional and isn't. No explanatory text. Tick to approve narrows, never widens. A relevance checkbox (`relevant`, `irrelevant`, `unmarked`) on every review surface.
+- **HARD RULES:** detectors only detect and packages stay whole: never split a file, never rip apart a dependent file structure, a detector only recommends a candidate. AI chats are context, never evidence. No redaction: full names. Only Matt decides; an agent lists what waits and stops.
+- **Git:** own worktree from `origin/main`. Explicit-path staging only; never `git add -A`, `-am`, `stash`, `reset` or `clean`. Uncommitted work you find in your area: follow root `AGENTS.md` "Never ignore uncommitted work". Pull `--no-rebase`, commit to `main`, push. Nothing deploys from another branch.
+- **Docs in code:** a docstring on every component, hook and client function (first line one sentence; then inputs, outputs, effects, when to pick it). A byline `Codex · <model> · <date>` on every file you touch.
+- **Report:** one row per exit item: `checked live`, `built, not checked`, `blocked: <prerequisite>` or `failed: <output>`, with proof. "Built, not checked" is never written as done.
+
 ## Goal, in Matt's words
 
 - "We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter, that's fucking it." **[owner 2026-11-15 14:26]**. "Horizon Delta I. Believe is the the correct mode that we are looking for." **[14:28]** There are no walks.

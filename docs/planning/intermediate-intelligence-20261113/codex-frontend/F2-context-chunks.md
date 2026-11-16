@@ -2,6 +2,15 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-16._ Read `README.md` in this folder first: paths, devbox, rules, gaps G1–G10, report format. F1 comes first.
 
+## Rules that bind this card (full text: `README.md`)
+
+- **Where:** everything runs on the VPS devbox, never on Matt's workstation. No browser on the workstation.
+- **UI:** real data only. Compact cards read-only; editing in the expanded view. One control per kind of choice, next to what it controls. Nothing that looks functional and isn't. No explanatory text. Tick to approve narrows, never widens. A relevance checkbox (`relevant`, `irrelevant`, `unmarked`) on every review surface.
+- **HARD RULES:** detectors only detect and packages stay whole: never split a file, never rip apart a dependent file structure, a detector only recommends a candidate. AI chats are context, never evidence. No redaction: full names. Only Matt decides; an agent lists what waits and stops.
+- **Git:** own worktree from `origin/main`. Explicit-path staging only; never `git add -A`, `-am`, `stash`, `reset` or `clean`. Uncommitted work you find in your area: follow root `AGENTS.md` "Never ignore uncommitted work". Pull `--no-rebase`, commit to `main`, push. Nothing deploys from another branch.
+- **Docs in code:** a docstring on every component, hook and client function (first line one sentence; then inputs, outputs, effects, when to pick it). A byline `Codex · <model> · <date>` on every file you touch.
+- **Report:** one row per exit item: `checked live`, `built, not checked`, `blocked: <prerequisite>` or `failed: <output>`, with proof. "Built, not checked" is never written as done.
+
 ## Goal, in Matt's words
 
 - "Need to pause at the chunking to make sure the chunks are right. Make sure that it's associated the right person. That the dates are correct." **[owner 2026-11-15 16:46]**
@@ -19,7 +28,7 @@
 
 ### Where
 
-- `../PHASES.frontend.md` F2 names "the Context card". In the code the one place the workspace already lists processing stages is the **Activity & Workflow** card: with a container bound, `retained-context.tsx:44-50` (`WorkflowSteps`: adopted, parsed, created works, "Chunked: No chunking receipt", analysis); without one, `components/units/unit-process-progress.tsx` → `components/intake/package-process-panel.tsx` (members table).
+- `../PHASES.frontend.md` F2 names "the Context card". In the code the one place the workspace already lists processing stages is the **Activity & Workflow** card: with a container bound, `retained-context.tsx:45-51` (`WorkflowSteps`: adopted, parsed, created works, "Chunked: No chunking receipt", analysis); without one, `components/units/unit-process-progress.tsx` → `components/intake/package-process-panel.tsx` (members table).
 - **[Claude]** Show the per-file E1 stage in those two existing places (one list, not a new card). The Context card stays the reader. Matt can move it.
 
 ### Read
@@ -89,14 +98,14 @@ Targets and values the plan accepts (`server/context_chunks/package_plan.py:623-
 
 | kind | scope | target | value |
 |---|---|---|---|
-| `chunk_boundary` | item | `chunk:<chunk_id>` | one of `{"split_before": "turn:<n>"}`, `{"merge_next": true}`, `{"end_after": "turn:<n>"}` |
-| `segment_boundary` | item | `segment:<segment_id>` | same three forms |
+| `chunk_boundary` | item | `chunk:<chunk_id>` | exactly one of: `{"split_before": "turn:<n>"}` (a turn inside the chunk, after its first turn: starts a new chunk there); `{"merge_next": true}` (joins the next chunk; refused on the last chunk of a segment, which is a segment correction); `{"end_after": "turn:<n>"}` (a turn of the chunk's segment at or after its start: the chunk ends after it). `turn:<n>` may also be the bare ordinal (`package_plan.py:664-700`) |
+| `segment_boundary` | item | `segment:<segment_id>` | exactly one of: `{"split_before": "turn:<n>"}` (a turn inside the segment, after its first turn: splits the segment); `{"merge_next": true}` (joins the next segment, only inside one conversation); `{"end_after": "turn:<n>"}` (a turn of this segment or of the next one in the same conversation: the segment ends after it) (`package_plan.py:702-732`) |
 | `speaker` | item | `turn:<ordinal>` | the person's full name, or `{"person": "…"}`. Refused on an assistant turn |
 | `speaker` | identifier | the turn's `raw_speaker` | same. Refused for an assistant identifier |
 | `occurred_at` | item | `turn:<ordinal>` or `chunk:<chunk_id>` | ISO 8601 with offset, or `{"value": …, "precision": …}`, or null |
 | `occurred_at` | file | the file's `file_key` | same |
 | `route_label` | item | `conversation:<id>` | `"keep"` or `"leave_behind"` (per conversation only **[owner 2026-11-11 11:09]**) |
-| `created_work` | item | the created work | keep or remove, and its span |
+| `created_work` | item | **undefined** | **undefined.** The plan stores the target and value as given, unchecked (`target_checked: False`, `package_plan.py:805-806`). Do not build the created-work control until prerequisite P-v defines both |
 | relevance | — | `file_key`, `conversation:<id>`, `segment:<id>` or `chunk:<id>` | three values |
 
 ### Semantics the UI must respect
@@ -126,6 +135,7 @@ Targets and values the plan accepts (`server/context_chunks/package_plan.py:623-
 | P-g | S6 deployed: the Python worker serves `package_chunk_plan_activity`, with `PLATFORM_API_URL` and `PROPRIA_PLATFORM_SURREAL_URL`/`_USER`/`_PASSWORD` set | built, not deployed (TASKS S6) | parent session |
 | P-h | **The chunk-plan reader (G1)** | not built | parent session (S1/S6 owner) |
 | P-i | The parity run's file released from P1, so it reaches P2 | needs F1's step 5 | Codex via the test client, on the parity run |
+| P-v | The `created_work` correction's target and value shape (keep or remove, start and end), checked by the plan | stored unchecked today | parent session (S6 owner) |
 
 ## Exit (hard, live, in the devbox Chrome on the `chatgpt` package)
 

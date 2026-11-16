@@ -2,6 +2,15 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-16._ Read `README.md` in this folder first: paths, devbox, rules, gaps G1–G10, report format.
 
+## Rules that bind this card (full text: `README.md`)
+
+- **Where:** everything runs on the VPS devbox, never on Matt's workstation. No browser on the workstation.
+- **UI:** real data only. Compact cards read-only; editing in the expanded view. One control per kind of choice, next to what it controls. Nothing that looks functional and isn't. No explanatory text. Tick to approve narrows, never widens. A relevance checkbox (`relevant`, `irrelevant`, `unmarked`) on every review surface.
+- **HARD RULES:** detectors only detect and packages stay whole: never split a file, never rip apart a dependent file structure, a detector only recommends a candidate. AI chats are context, never evidence. No redaction: full names. Only Matt decides; an agent lists what waits and stops.
+- **Git:** own worktree from `origin/main`. Explicit-path staging only; never `git add -A`, `-am`, `stash`, `reset` or `clean`. Uncommitted work you find in your area: follow root `AGENTS.md` "Never ignore uncommitted work". Pull `--no-rebase`, commit to `main`, push. Nothing deploys from another branch.
+- **Docs in code:** a docstring on every component, hook and client function (first line one sentence; then inputs, outputs, effects, when to pick it). A byline `Codex · <model> · <date>` on every file you touch.
+- **Report:** one row per exit item: `checked live`, `built, not checked`, `blocked: <prerequisite>` or `failed: <output>`, with proof. "Built, not checked" is never written as done.
+
 ## Goal, in Matt's words
 
 - "the point in the check boxes is to be able to modify and approve" **[owner 2026-11-13 02:17]**.
@@ -15,7 +24,7 @@
 
 - **Card:** Metadata (`app/unit-workspace/page.tsx:60`, section id `metadata`).
 - **With the `chatgpt` container bound** (`?container=ctr_b13dad3e16caf1f2af7e7d6d6632b8f1`), both views of this card go to `RetainedContainerContext`:
-  - compact: `workspace-summary.tsx:412` → `retained-context.tsx:33-36` (the `metadata` branch, today a phase/count list);
+  - compact: `workspace-summary.tsx:412` → `retained-context.tsx:34-37` (the `metadata` branch, today a phase/count list);
   - expanded: `page.tsx` `ExpandedModule`, the `RETAINED_CONTEXT_SECTIONS` branch → the same component with `expanded`.
 - **[Claude]** Put the P1 review in a new component under `components/review/` (for example `metadata-decision.tsx`) and mount it from the `metadata` branch of `retained-context.tsx`, compact and expanded. Keep the existing retained-context fields below it.
 - **Reuse the layout, not the backend, of** `components/metadata/metadata-field-table.tsx` (value as recorded, correction beside it). Its client (`lib/review-overlays-client.ts`) writes the old overlay routes; do not call those for P1.
