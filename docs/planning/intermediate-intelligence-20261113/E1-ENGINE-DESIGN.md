@@ -53,10 +53,10 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15 (body conformed to Matt's §6b an
 | Independent verify | Re-reads the stored rows and compares count and SHA-256 | built (`ENG/packageprocess/workflow.go:403-456`) | per-member result |
 | Publish a generation | Makes a verified generation readable in the catalog | built (`context_enrich_unit_metadata_activity`) | "Open in reader" |
 | Labels (B4) | Three clocks, named people, device holder, parties | not built | Metadata card |
-| Three pauses | P1 file metadata; P2 chunk boundaries, with the speaker and dates on each chunk; P3 held Brain candidates before commit | not built; the signal and wait pattern exists in `ENG/proffer/preview.go`, `ENG/proffer/workflow.go:999-1178` | MVP: authenticated Platform API calls, no front end **[owner 17:04]**. Later: the Metadata, Chunks and Claims & Knowledge cards |
+| Three pauses | P1 file metadata; P2 chunk boundaries, with the speaker and dates on each chunk; P3 held Brain candidates before commit | built by S1 (`8eeb35a5a`, `dcdae93e5`) as Updates `metadata_decision`, `chunk_decision`, `candidate_decision`; the P1/P2 exit test passes on the devbox; not deployed; P3 refuses until B3 is live | MVP: authenticated Platform API calls, no front end **[owner 17:04]**. Later: the Metadata, Chunks and Claims & Knowledge cards |
 | Brain documents and commit | One Brain document per chunk; submits held candidates; commits approved ones | not built (B3/B7/B9). Switched off until B3's hold-for-review is live | Claims & Knowledge, Timeline, Graph (later) |
 | Receipts | One PostgreSQL journal row per run; target is per stage, with `container_id` | per run only (`ENG/packageprocess/receipt.go:80`) | Activity card |
-| Progress and pending reviews | Temporal queries `progress` and `pending_reviews` | `progress` built; `pending_reviews` not built | Context card, agent |
+| Progress and pending reviews | Temporal queries `progress` and `pending_reviews` | both built (S1); not deployed | Context card, agent |
 | Agent front door | langchaingo agent with tools | not built | ContextForge (below) |
 
 **Where it is surfaced.**

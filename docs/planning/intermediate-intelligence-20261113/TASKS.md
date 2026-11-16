@@ -7,7 +7,7 @@
 | — | Re-evaluate and rebuild the plan (Matt 2026-11-15 13:56–14:46) | built, awaiting Matt's review | this folder; reviews A–G |
 | B0 | Preflight baseline | done 2026-11-15 (`0b83849bb`); results in "B0 baseline" below. Container Studio's broken working tree (GOTCHAS A-11) and SDK pin failures (A-12) are open items | below |
 | B1 | Live intake verification | done 2026-11-15 (`e45db2642`); residue in GAPS E16; catalog and store home is open question Q26 | `A2-intake-followup.md` |
-| E1 | One engine workflow, with three pauses (runs next) | design doc `E1-ENGINE-DESIGN.md` awaiting Matt's sign-off; no engine code yet | owner 2026-11-15 15:40 "Yes, E1 first" |
+| E1 | One engine workflow, with three pauses | signed off by Matt 2026-11-16 00:22. S1 and S2 built and on main, not deployed. S3, S4 and S5 building | `OWNER-ANSWERS-20261116.md` E1 |
 | B2 | Vocabulary decision (owner gate) | waiting for Matt | `VOCABULARY.md` |
 | B3 | Brain contract changes | not started | — |
 | B4 | Package metadata and tri-temporal labels | not started | — |
@@ -54,8 +54,11 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 
 | # | Task | Agent | Owns |
 |---|---|---|---|
-| S1 | Rebuild `PackageProcessWorkflow` in place: per-file state, three Updates, the 24-hour reminder loop, `pending_reviews`, `PLATFORM_STORE` | Claude (strong) | `packageprocess/*`, its lines in `worker.go` |
-| S2 | Review API: three authenticated decision routes that only Matt may call, stored first and then sent to the run | Claude (strong) | Platform API routes |
+| S1 | Rebuild `PackageProcessWorkflow` in place: per-file state, three Updates, the 24-hour reminder loop, `pending_reviews`, `PLATFORM_STORE` | Claude (strong) | **Built, on main** (`8eeb35a5a`, `dcdae93e5`). The P1/P2 exit test and the SBV beside-source sink test pass on the devbox. **Do not deploy until four things hold:** `PLATFORM_STORE` and `PLATFORM_API_URL` are set; the Python `package_chunk_plan_activity` is served (S6); and the §2e replay gate has run. Open: continue-as-new; the sink's streaming fix in the SBV fork (`// STUB:`); the Surreal sink keeps parts in scratch forever (defect); the cancelled state in the receipt CHECK (DBA); the Intake follow-up (I1) |
+| S2 | Review decision API | Claude (strong) | **Built, on main** (`3717dcc8e`, `427ef0feb`, `291d3b99e`, `e302bd63d`); 52 tests pass on the devbox. Keycloak client `propria-review-test` created. Not deployed. Waiting on: Coolify settings, a platform-api redeploy, and the DBA applying `sql/bootstrap/package_review_decision_20261116.sql` |
+| S6 | Python `package_chunk_plan_activity` on `evidence-pipeline` (Chonkie neural, D8). Review the orphaned Codex `intermediate_chunk_activities.py` and its `worker.py` hook: reuse or drop | Claude (strong) | dispatched 01:45 |
+| I1 | Intake accepts B2 beside-source attachment locators (`attachments.py` `verify_reference`, `sbv_context.py`, the parser_version pin), per S1's report | Claude | dispatched 01:45 |
+| — | duckdb-elt byte-source mode removal (owner rule: servers hold nothing). An orphaned docstring claimed it was already gone; dropped to `to_be_deleted/duckdb-elt-docstring-20261116/` | — | not started |
 | S3 | B3 Brain changes: hold-for-review, spans, `objectMeta` on submit, corrections survive a reindex. **The long pole**: past review 2 the MVP shows nothing without it | Claude (strong) | `forks/inite-brain` |
 | D8 | Chonkie `neural` extra on the Python worker, with a memory check on `chatgpt` | Codex (after D4) | `pyproject.toml`, `uv.lock` |
 | D9 | Labels Activity (B4): three clocks, holder, named people, parties | Codex (after S1 sets the interface) | the new Activity file |
