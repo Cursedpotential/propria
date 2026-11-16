@@ -6,6 +6,8 @@ Status: source-backed research and recommendations for discussion. Application s
 
 Owner continuation at12:46–12:50EST: commit this review and every Research report, send Claude an Agent-to-Agent Bridge handoff, and defer Dawarich. Matt confirmed Codex owns frontend wiring using the card handoffs; Claude owns backend gaps and every deployment. The research status above describes the completed audit increment; implementation now continues separately under [HANDOFF.md](HANDOFF.md).
 
+Implementation follow-through: [F1 Metadata](../../receipts/2026-11-16-codex-frontend-F1.md), [F2A Activity](../../receipts/2026-11-16-codex-frontend-F2A.md) and [F2B Proposed chunk review](../../receipts/2026-11-16-codex-frontend-F2B.md) have exact-source VPS receipts and independent review reports in this folder. Package-owned draft storage, actual per-file stages and source-bound plan review now have frontend implementations. Deployment, populated E1 decisions and owner acceptance remain separate; [TASKS.md](TASKS.md) records the current prerequisites.
+
 Expanded deliverables: [donor documentation and boundaries](DONOR-BOUNDARIES.md), [rows 1–25 and core readers](DONORS-001-025.md), [rows 26–85](DONORS-026-085.md), [rows 86–127 and backend additions](DONORS-086-127.md), and [Dawarich compatibility in both directions](DAWARICH-COMPATIBILITY.md). The original bounded source review below is supplemented by those documentation reads. Recommendations do not select or install every donor.
 
 ## Direction

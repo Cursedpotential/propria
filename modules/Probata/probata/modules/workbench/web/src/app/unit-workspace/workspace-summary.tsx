@@ -5,6 +5,7 @@
  * Byline: Claude Code · Fable 5.1 · 2026-11-05 (reference: docs/design/workspace-system/assets/approved-workspace.png).
  * Container binding (Container Studio listing → packages → files): Claude Code · Opus 5.5 · 2026-11-09.
  */
+// Byline: Codex · GPT-6.1 Sol · 2026-11-16 (actual P2 compact plan summary).
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Boxes, Check, ChevronDown, Copy, FileJson, FileText, HardDrive, Image as ImageIcon, Info, Layers3, MoreHorizontal, Smartphone, UserRound } from "lucide-react";
@@ -17,6 +18,7 @@ import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import { readWorkspaceChunks } from "./chunk-data";
 import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
 import { ContainerSummary } from "./container-summary";
+import { ChunkDecision } from "@/components/review/chunk-decision";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { geoErrorText, useGeoSources, useGeoSummary } from "@/lib/geo-client";
 import type { WorkspaceNativeLocation, WorkspaceSection } from "./workspace-state";
@@ -409,6 +411,7 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   /* Sources is bound to Container Studio: the container listing, or the selected container's packages and files. */
   const legacySource = native.kind === "selected" || !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
   if (section === "package" && !legacySource) return <ContainerSummary containerId={props.containerId} params={props.params} />;
+  if (section === "chunks" && props.containerId && !legacySource) return <ChunkDecision containerId={props.containerId} />;
   if (props.containerId && !legacySource && RETAINED_CONTEXT_SECTIONS.has(section)) return <RetainedContainerContext containerId={props.containerId} section={section} params={props.params} />;
   /* Geo Data reads its own loaded location exports, whatever source is selected. */
   if (section === "geo") return <GeoSummary />;

@@ -15,6 +15,7 @@ import {
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
 import { formatReviewWait } from "./review-time";
+import { usePackageReviewDrafts } from "./use-package-review-drafts";
 
 interface CorrectionDraft { text: string; rawId: string }
 interface MetadataDraft {
@@ -26,50 +27,13 @@ interface MetadataDraft {
   confirmedRefusal?: boolean; conflictingDecision?: DecisionView;
   prior?: MetadataDraft[];
 }
-interface DraftState { drafts: Record<string, MetadataDraft>; errors: Record<string, string> }
-const PACKAGE_DRAFT_PREFIX = "propria:package-review:";
 
-/** Read the browser's existing draft record for one package without replacing unreadable data.
- * Input: package ID. Output: per-file drafts; effects: sessionStorage read only.
- * Pick for tab-local recovery; workflow/revision are coordinates within each package-owned draft.
+/** Validate P1-specific stored fields without changing its package-owned recovery format.
+ * Input: candidate draft. Output: phase-field validity; effects: none.
+ * Pick with the shared package draft hook, whose base checks preserve file/run identity.
  */
-function readPackageDrafts(packageId: string): Record<string, MetadataDraft> {
-  const raw = sessionStorage.getItem(PACKAGE_DRAFT_PREFIX + packageId);
-  if (!raw) return {};
-  const stored: unknown = JSON.parse(raw);
-  if (!stored || typeof stored !== "object" || !("contract" in stored) || stored.contract !== "propria.package-review-drafts/v1" || !("package_id" in stored) || stored.package_id !== packageId || !("files" in stored) || !stored.files || typeof stored.files !== "object" || Array.isArray(stored.files)) throw new Error("Package draft storage is invalid.");
-  const files = stored.files as Record<string, MetadataDraft>;
-  for (const [key, draft] of Object.entries(files)) {
-    if (!draft?.file || draft.file.packageId !== packageId || draft.file.fileKey !== key || !Number.isInteger(draft.revision) || !Array.isArray(draft.approved) || !draft.corrections || typeof draft.corrections !== "object" || Array.isArray(draft.corrections) || typeof draft.file.workflowId !== "string" || !["relevant", "irrelevant", "unmarked"].includes(draft.relevance)) throw new Error("Package draft identity is invalid.");
-  }
-  return files;
-}
-
-/** Recover only this application's package-owned drafts from the current browser tab.
- * Inputs: none. Output: drafts and per-package read failures; effects: sessionStorage reads only.
- * Pick as a lazy state initializer; unreadable storage stays intact and unrelated packages remain readable.
- */
-function initialDrafts(): DraftState {
-  const state: DraftState = { drafts: {}, errors: {} };
-  try {
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const key = sessionStorage.key(i);
-      if (!key?.startsWith(PACKAGE_DRAFT_PREFIX)) continue;
-      const packageId = key.slice(PACKAGE_DRAFT_PREFIX.length);
-      try { for (const draft of Object.values(readPackageDrafts(packageId))) state.drafts[packageDraftKey(draft.file)] = draft; }
-      catch (error) { state.errors[packageId] = error instanceof Error ? error.message : String(error); }
-    }
-  } catch (error) { state.errors["*"] = error instanceof Error ? error.message : String(error); }
-  return state;
-}
-
-/** Save one file draft atomically within its package, retaining all other file recovery references.
- * Input: exact draft, including any frozen attempt. Output: none; effects: sessionStorage write or explicit error.
- * Pick before every POST so reload cannot silently mint a second idempotency key.
- */
-function persistDraft(draft: MetadataDraft): void {
-  const files = readPackageDrafts(draft.file.packageId);
-  sessionStorage.setItem(PACKAGE_DRAFT_PREFIX + draft.file.packageId, JSON.stringify({ contract: "propria.package-review-drafts/v1", package_id: draft.file.packageId, files: { ...files, [draft.file.fileKey]: draft } }));
+function validMetadataDraft(draft: MetadataDraft): boolean {
+  return Array.isArray(draft.approved) && !!draft.corrections && typeof draft.corrections === "object" && !Array.isArray(draft.corrections) && ["relevant", "irrelevant", "unmarked"].includes(draft.relevance);
 }
 const fieldNames: Record<MetadataField, string> = {
   file_created_at: "File created", device_timezone: "Device time zone", tz_source: "Time zone source", discovered_at: "Discovered",
@@ -201,9 +165,9 @@ function MetadataReadback({ file, ids }: { file: PackageReviewFile; ids: string[
  * Effects: reads on focus/poll; only explicit Send/Retry writes. Pick for E1, never legacy overlays.
  */
 export function MetadataDecision({ containerId, expanded = false }: { containerId: string; expanded?: boolean }) {
-  const [draftState, setDraftState] = useState<DraftState>(initialDrafts);
-  const drafts = draftState.drafts;
-  const draftRef = useRef(draftState);
+  const { drafts, errors: storageErrors, changeDraft } = usePackageReviewDrafts<MetadataDraft>({
+    prefix: "propria:package-review:", contract: "propria.package-review-drafts/v1", empty: emptyDraft, valid: validMetadataDraft,
+  });
   const review = usePackageReviews(containerId, Object.values(drafts).map(draft => draft.file));
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
@@ -223,22 +187,6 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
   const usableRestored = restored && restored.workflow_id === localDraft?.file.workflowId && !localDraft?.confirmedRefusal && restored.decision_id !== localDraft?.conflictingDecision?.decision_id && restored.revision === localDraft?.revision && restored.decision_id !== localDraft?.ignoredDecisionId && (restored.delivery_state === "applied" || !localDraft?.decision);
   const draft = localDraft && usableRestored ? { ...localDraft, decision: restored } : localDraft;
   const p1 = review.files.filter(file => file.review?.pause === "P1");
-
-  /** Update one package/file draft without resetting other packages or revisions on polling.
-   * Inputs: file and transformation. Output: whether durable tab recovery succeeded; effects: state/storage.
-   * Pick for explicit edits and attempt capture; previous drafts stay attached on reconciliation.
-   */
-  function changeDraft(target: PackageReviewFile, update: (value: MetadataDraft) => MetadataDraft) {
-    const key = packageDraftKey(target);
-    const previous = draftRef.current;
-    const nextDraft = update(previous.drafts[key] ?? emptyDraft(target));
-    let error = "";
-    try { persistDraft(nextDraft); } catch (failure) { error = failure instanceof Error ? failure.message : String(failure); }
-    const next = { drafts: { ...previous.drafts, [key]: nextDraft }, errors: { ...previous.errors, [target.packageId]: error } };
-    draftRef.current = next;
-    setDraftState(next);
-    return !error;
-  }
 
   /** Pin a known delivery address/decision to its package using existing shareable URL state.
    * Inputs: file and optional stored decision. Output: navigation promise; effects: URL only.
@@ -316,7 +264,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
 
   return <section aria-label="Package metadata review" className="min-w-0 space-y-4" data-metadata-review={expanded ? "expanded" : "compact"}>
     {problem && <p role="alert">{problem.message}</p>}
-    {Object.entries(draftState.errors).filter(([packageId, message]) => !!message && (packageId === "*" || packageIds.has(packageId))).map(([packageId, message]) => <p key={packageId} role="alert">Package draft recovery unavailable: {message}</p>)}
+    {Object.entries(storageErrors).filter(([packageId, message]) => !!message && (packageId === "*" || packageIds.has(packageId))).map(([packageId, message]) => <p key={packageId} role="alert">Package draft recovery unavailable: {message}</p>)}
     {(review.membership.isPending || review.pending.isPending) && !problem && <p role="status">Reading metadata reviews…</p>}
     {incomplete && <p role="status">Waiting state incomplete{review.pending.data?.truncated ? " · running-run limit reached" : ""}{review.unresolvedRuns.length ? ` · ${review.unresolvedRuns.length} run queries unavailable` : ""}</p>}
     {review.unresolvedRuns.map(run => <p role="alert" key={run.workflow_id} className="break-words text-sm">{run.error || "Review workflow identity mismatch"}</p>)}

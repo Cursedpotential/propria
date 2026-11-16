@@ -4,6 +4,20 @@
 
 Matt's12:46–12:50EST continuation: commit the main review and all Research reports/analysis, send Claude the handoff using Agent-to-Agent Bridge, and defer Dawarich. Matt confirmed the division: Codex frontend wiring using the review's order and card handoffs, reporting each card ready for deployment; Claude backend gaps and all deploys. Engram donor topic `conv_ijQJ3txhfp5dMcu3t5Sov`, sequence14 contains Claude's matching assignment.
 
+## Ready source increments and current acceptance boundary
+
+The research is pushed as `50614744d`; F0 and its follow-up analyses as `92ced8933`. Metadata/P1 is pushed as `c295d041b`; Activity/per-file stages as `305347b78`. Proposed/P2 source and all final independent reviews are in the commit containing [the F2B receipt](../../receipts/2026-11-16-codex-frontend-F2B.md). Their source files were compared against the exact VPS check manifests before landing. All three card increments are ready for the coordinator's deployment; populated E1 review is not accepted live.
+
+F2B final checks: focused lint, TypeScript/Vite, Storybook and seven model checks pass. Full smoke is 302 passed, one unchanged token-projection failure, eight skipped; global lint retains its two existing consolidation errors and 47 warnings. Real authenticated API browser checks pass for compact → Proposed → Completed and Metadata empty-state navigation, with zero runtime errors/overflow. The actual pending queue has no E1 file. F2A separately proved an actual legacy member and exact Context Reader navigation. Every executable check ran in the existing VPS devbox, not the workstation.
+
+The owner clarified that drafts belong to a package, with file/revision and delivery coordinates inside. Case data is allowed in this chat/transcript for discussion and strategy. The private dev-resources publication restriction remains: none of its original contents is included in these Git documents.
+
+The initially proposed F2B label blocker is corrected: the handoff intentionally keeps the original plan immutable and stores explicit owner choices; G2 provides their readback. The frontend displays those separately. Relevance readback still does not establish an analysis move/reversible hiding; undefined created-work targets and missing Brain consumers remain backend work. See [the corrected contract report](RESEARCH-F2B-CONTRACTS.md).
+
+F3/F4 cannot proceed to populated UI binding until their actual held-candidate/Conflicts/batch-ID and work-product row/horizon contracts exist. Those prerequisites were checked in source and are detailed in [readiness](RESEARCH-F2-READINESS.md). No browser call directly to Brain and no invented dataset/route is selected.
+
+Micah took the E1/backend/deploy coordination handoff while Claude was rate-limited. Micah acknowledged the original handoff in full through A2A; later readiness messages to Claude may be queued without a peer acknowledgment. Engram remains the read-back coordination record. The initial real E1 start is owner/coordinator work; Codex has not submitted it.
+
 ## Saved research
 
 - [REVIEW.md](REVIEW.md): actual entry points, outputs, selection/linkage, card fit, source-backed changes and checks.

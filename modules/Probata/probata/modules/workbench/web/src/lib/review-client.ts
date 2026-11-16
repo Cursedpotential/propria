@@ -43,6 +43,37 @@ export interface DecisionReadback extends DecisionView {
   stored_at: string | null; payload: Record<string, JsonValue>;
 }
 
+/** Immutable P2 plan geometry from server/context_chunks/package_plan.py:387–453. */
+export interface PlanTurn {
+  ordinal: number; conversation_id: string; message_id: string; native_id: string; role: string;
+  raw_speaker: string; branch_id: string | null; chars: number; base_occurred_at: string | null;
+  base_time_source: string; speaker: string | null; speaker_source: string; occurred_at: string | null;
+  occurred_precision: string | null; time_source: string;
+}
+export interface PlanSegment { segment_id: string; conversation_id: string; first_ordinal: number; last_ordinal: number; turn_count: number; route_label: "keep" | "leave_behind" | null }
+export interface PlanChunk {
+  chunk_id: string; index: number; segment_id: string; conversation_id: string; first_ordinal: number;
+  start_offset: number; last_ordinal: number; end_offset: number; turn_ordinals: number[]; chars: number;
+  speakers: string[]; roles: string[]; occurred_from: string | null; occurred_to: string | null; turns_without_date: number;
+}
+export interface ChunkCorrection { kind: "chunk_boundary" | "segment_boundary" | "speaker" | "occurred_at" | "route_label"; target: string; value: JsonValue; scope: "item" | "identifier" | "file"; note?: string }
+export interface CorrectionTrace { decision_id: string; kind: string; target: string; value: JsonValue; scope?: string; note?: string | null; reason?: string }
+export interface ChunkPlan {
+  contract: "package-chunk-plan/v1"; workflow_id: string; plan_revision: number; plan_ref: string; digest: string; created_at: string;
+  matter_id: string; package_id: string; file_key: string; occurrence_id: string; version_id: string; generation_id: string;
+  source_type: "ai_chat"; platform_store: string; recipe: string; chunker: string; segmenter: string; max_chunk_chars: number; min_chunk_chars: number;
+  generation: { template: JsonValue; record_count: number; records_sha256: string; text_chars: number };
+  counts: { rows: number; text_turns: number; skipped_without_text: number; conversations: number; order: Record<string, string> };
+  basis: { metadata_decision_id: string; rechunk_decision_id: string | null; previous_plan_ref: string | null };
+  corrections: { applied: CorrectionTrace[]; refused: CorrectionTrace[] }; this_round: { applied: number; refused: number };
+  turns: PlanTurn[]; segments: PlanSegment[]; chunks: PlanChunk[]; chunk_starts: [number, number][]; overrides: Record<string, JsonValue>;
+  p1: { decision_id: string; device_timezone: string | null; identifier_people: Record<string, string> };
+}
+export interface ChunkDecisionBody {
+  request_key: string; file_key: string; plan_revision: number; approve: boolean;
+  corrections: ChunkCorrection[]; relevance: { target: string; value: Relevance }[];
+}
+
 /** Retain a review refusal's status and response for stored/applied delivery reconciliation.
  * Inputs: status and parsed response. Output: typed error; effects: none.
  * Pick when a failed HTTP response may still contain a durable decision.
@@ -118,4 +149,25 @@ export async function readReviewDecision(decisionId: string, signal?: AbortSigna
   const result = await reviewRequest<DecisionReadback>(`/decisions/${encodeURIComponent(decisionId)}`, "GET", undefined, signal);
   if (!decisionInResponse(result) || !result.payload || typeof result.payload !== "object") throw new ReviewError(502, { detail: "Review API returned an invalid stored-decision response." });
   return result;
+}
+
+/** Read a plan only from the selected file/run's advertised reference and expected revision.
+ * Inputs: package/file/workflow and optional exact generation pins, plan ref/revision and signal.
+ * Output: immutable geometry/labels; effects: GET only. Pick for P2; never invent text or ownership from echoed workflow.
+ */
+export async function readChunkPlan(file: { packageId: string; fileKey: string; workflowId: string; member?: { generation_id?: string; occurrence_id?: string; version_id?: string } }, planRef: string, revision: number | undefined, signal?: AbortSignal): Promise<ChunkPlan> {
+  const params = new URLSearchParams({ file_key: file.fileKey, plan_ref: planRef });
+  if (revision !== undefined) params.set("revision", String(revision));
+  const plan = await reviewRequest<ChunkPlan>(`/runs/${encodeURIComponent(file.workflowId)}/chunk-plan?${params}`, "GET", undefined, signal);
+  if (!plan || plan.contract !== "package-chunk-plan/v1" || plan.workflow_id !== file.workflowId || plan.package_id !== file.packageId || plan.file_key !== file.fileKey || plan.plan_ref !== planRef || (revision !== undefined && plan.plan_revision !== revision) || !Number.isInteger(plan.plan_revision) || plan.plan_revision < 1 || !Array.isArray(plan.chunks) || !Array.isArray(plan.turns) || !Array.isArray(plan.segments)) throw new ReviewError(409, { detail: "Chunk plan identity or revision does not match this package file." });
+  for (const key of ["generation_id", "occurrence_id", "version_id"] as const) if (file.member?.[key] && file.member[key] !== plan[key]) throw new ReviewError(409, { detail: `Chunk plan ${key} does not match this package file.` });
+  return plan;
+}
+
+/** Store/deliver one explicit P2 decision with the caller's frozen idempotency key.
+ * Inputs: workflow and source-bound body. Output: actual decision; effects: POST on owner Send only.
+ * Pick for plan approval/correction; replay stored delivery with retryStoredDecision.
+ */
+export function sendChunkDecision(workflowId: string, body: ChunkDecisionBody): Promise<DecisionView> {
+  return reviewRequest(`/runs/${encodeURIComponent(workflowId)}/chunk-decision`, "POST", body);
 }

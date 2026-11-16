@@ -19,7 +19,7 @@
 
 | # | Item | File / location | Why it is a stub | Blocking on |
 |---|------|-----------------|------------------|-------------|
-| G3 | Source-derived P1/review TypeScript types | `modules/workbench/web/src/lib/review-client.ts` | Review routes manually parse Request; OpenAPI has no request bodies. Functional client is real HTTP, types are hand-written and source-cited | Claude/backend supplies requestBody schemas; then generate types and remove this row/header |
+| G3 | Source-derived P1/P2 review TypeScript types | `modules/workbench/web/src/lib/review-client.ts` | Review routes manually parse Request; OpenAPI has no request bodies. Functional client is real HTTP, types are hand-written and source-cited | Claude/backend supplies requestBody schemas; then generate types and remove this row/header |
 
 ## Known broken / deferred
 

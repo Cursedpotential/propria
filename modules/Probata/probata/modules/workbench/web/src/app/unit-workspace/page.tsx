@@ -4,6 +4,7 @@
  * Container binding (`container=<id>`, Container Studio listing → packages → files): Claude Code · Opus 5.5 · 2026-11-09.
  * Proposals link in the navigation (Matt approves agents' Studio proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
+// Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
 import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Activity, Box, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Download, FileText, FolderOpen, GitBranch, HelpCircle, Home, Inbox, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
@@ -11,6 +12,7 @@ import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { queryClient } from "@/lib/query-client";
+import { ChunkDecision } from "@/components/review/chunk-decision";
 import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
@@ -308,7 +310,7 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Knowledge Processing view">
       {(["proposed", "completed"] as const).map(view => <button type="button" key={view} aria-pressed={knowledgeView === view} onClick={() => onKnowledgeView(view)}>{view === "proposed" ? "Proposed" : "Completed"}</button>)}
     </div>
-    <div hidden={knowledgeView !== "proposed"}><SummaryState title="Proposed preview unavailable">No proposed chunking preview is available for this source. Choose Completed to inspect existing results, or open Sources to check its processing state.</SummaryState></div>
+    <div hidden={knowledgeView !== "proposed"}>{props.containerId ? <ChunkDecision containerId={props.containerId} expanded /> : <SummaryState title="Select a container">Choose the package's container in Sources.</SummaryState>}</div>
     <div hidden={knowledgeView !== "completed"}>{handle && !selection ? <WorkspaceChunkReader key={handle} handle={handle} /> : <UnitIntakeWorkspace embedded initialView="datasets" />}</div>
   </div>;
   return <div className="pw-module-state">
