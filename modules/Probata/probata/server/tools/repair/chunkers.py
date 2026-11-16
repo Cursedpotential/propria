@@ -378,8 +378,16 @@ def _json_repair_fallback(
         yield failed
         return
 
+    with open_text(path) as fh:
+        raw = fh.read()
+
+    # The one JSON repair of this package (json_repair_text.repair_json_text; owner 2026-11-16 10:44, no
+    # overlapping functionality; task steps, Claude Code · Opus 5.5 · 2026-11-16). A valid document (this path is
+    # also reached when it simply has no array to stream) comes back as parsed, never rewritten by the repair parser.
+    from server.tools.repair.json_repair_text import repair_json_text
+
     try:
-        import json_repair
+        data, _log, _was_valid = repair_json_text(raw)
     except ImportError:
         rep.events.append(
             RepairEvent(kind="json_repair_unavailable", detail="json-repair not installed", severity=LOSSY)
@@ -388,14 +396,12 @@ def _json_repair_fallback(
         rep.record(failed)
         yield failed
         return
-
-    with open_text(path) as fh:
-        raw = fh.read()
-
-    # skip_json_loads is deliberately NOT set: this path is also reached when the
-    # document is valid but simply has no array to stream, and the repair parser
-    # can mutate already-valid JSON.
-    data = json_repair.loads(raw)
+    except ValueError as exc:
+        rep.events.append(RepairEvent(kind="json_repair_failed", detail=f"{exc} ({reason})", severity=LOSSY))
+        failed = Chunk(index=start_index, kind="object", node=None, ok=False, error=str(exc))
+        rep.record(failed)
+        yield failed
+        return
     rep.events.append(
         RepairEvent(
             kind="json_document_repaired",

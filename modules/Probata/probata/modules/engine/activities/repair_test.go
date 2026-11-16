@@ -252,3 +252,25 @@ func TestAssessSourceRepairStillPreviewsWhenEngineExists(t *testing.T) {
 		t.Fatalf("calls=%v payloads=%v", client.calls, client.payloads)
 	}
 }
+
+// TestAssessSourceRepairUsesTheInspectorForDetectAndPreview proves detect and preview go to Inspect (the proffer
+// worker's in-process gateway over the repair steps) and never to Client, which keeps only the approved derived
+// writes. Task steps, Claude Code · Opus 5.5 · 2026-11-16.
+func TestAssessSourceRepairUsesTheInspectorForDetectAndPreview(t *testing.T) {
+	inspect, client := &repairClientStub{}, &repairClientStub{}
+	store := &repairStoreStub{assessment: RepairPersistenceResult{ResultRef: "assessment", ReceiptRef: "receipt"}}
+	_, err := (RepairActivities{Client: client, Inspect: inspect, Store: store}).AssessSourceRepair(t.Context(),
+		repairRequest(map[string]proffer.Ref{"original": "original", "acquisition": "b2://salem-data/x.xml"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inspect.calls) != 2 || inspect.calls[0] != RepairDetectTool || inspect.calls[1] != RepairPreviewTool || len(client.calls) != 0 {
+		t.Fatalf("inspect=%v client=%v", inspect.calls, client.calls)
+	}
+	if inspect.sources[0] != "b2://salem-data/x.xml" {
+		t.Fatalf("detect was not addressed by locator: %v", inspect.sources)
+	}
+	if _, err := (RepairActivities{Store: store}).AssessSourceRepair(t.Context(), repairRequest(map[string]proffer.Ref{"original": "o", "acquisition": "b2://b/k"})); err == nil {
+		t.Fatal("assessment without any tool client ran")
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/repairsteps"
 	"github.com/Cursedpotential/probata/engine/superindex"
 )
 
@@ -32,8 +33,9 @@ func TestPythonStepTablesMatch(t *testing.T) {
 	if len(seen) != 14 {
 		t.Errorf("expected 14 registered python steps (schema setup, 8 Intake, chunk plan, 4 placement), got %d", len(seen))
 	}
-	// The steps Go Activities call through the runner (task steps): in the Python table too, never registered twice.
-	for _, step := range internalSteps() {
+	// The steps Go Activities call through the runner and the repair tools (task steps): in the Python table too,
+	// never defined twice.
+	for _, step := range append(internalSteps(), repairsteps.Steps()...) {
 		if seen[step.Name] {
 			t.Errorf("internal step %s is also a registered step", step.Name)
 		}

@@ -17,6 +17,7 @@ This file holds code that has been removed from Propria, so it can be read or br
 | Entry | Was at | Group | Removed (date, commit) | Last commit with it |
 |---|---|---|---|---|
 | Container Studio approval Activities' HTTP call (`post`, `client`, `ActivitiesFromEnvironment`) | `modules/Probata/probata/modules/engine/studioproposal/activities.go` | replaced (no HTTP hop) | 2026-11-16, task steps | `e4582e72b` |
+| `chunkers._json_repair_fallback`'s own json-repair call | `modules/Probata/probata/server/tools/repair/chunkers.py` | consolidated | 2026-11-16, task steps | `e4582e72b` |
 
 ## Entry format
 
@@ -146,4 +147,34 @@ func (a *Activities) client() *http.Client {
 		ResponseHeaderTimeout: 0,
 	}}
 }
+```
+
+### `chunkers._json_repair_fallback`'s own json-repair call
+
+- **Was at:** `modules/Probata/probata/server/tools/repair/chunkers.py:381-398` (the import and the `json_repair.loads` call inside `_json_repair_fallback`; the rest of the function stays)
+- **Group:** consolidated (owner 2026-11-16 10:44, "we don't need to have overlapping functionality"; `REPAIR-TOOLS-INVENTORY.md`, the JSON row).
+- **What it did:** imported json-repair and ran `json_repair.loads` on the whole document when the streaming ijson reader could not go on.
+- **Why removed:** the same capability as the `repair.json-repair` tool. Both now call `json_repair_text.repair_json_text`. A valid document still comes back as parsed; a document with no JSON structure is now a failed chunk with a `json_repair_failed` event instead of an empty node.
+- **Removed in:** task steps on 2026-11-16 (Claude Code · Opus 5.5). **Last commit with it:** `e4582e72b`.
+- **Depended on:** json-repair 0.62.0 (`requirements.txt`).
+
+```python
+    try:
+        import json_repair
+    except ImportError:
+        rep.events.append(
+            RepairEvent(kind="json_repair_unavailable", detail="json-repair not installed", severity=LOSSY)
+        )
+        failed = Chunk(index=start_index, kind="object", node=None, ok=False, error="json-repair not installed")
+        rep.record(failed)
+        yield failed
+        return
+
+    with open_text(path) as fh:
+        raw = fh.read()
+
+    # skip_json_loads is deliberately NOT set: this path is also reached when the
+    # document is valid but simply has no array to stream, and the repair parser
+    # can mutate already-valid JSON.
+    data = json_repair.loads(raw)
 ```

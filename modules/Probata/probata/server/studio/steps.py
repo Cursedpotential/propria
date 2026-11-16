@@ -54,8 +54,9 @@ def _reference(request: dict[str, Any], decision: bool) -> tuple[str, str]:
         or not _PROPOSAL.fullmatch(proposal)
         or (decision and not (isinstance(chosen, str) and _DECISION.fullmatch(chosen)))
     ):
-        raise _error("proposal steps accept only an exact proposal ID and, to carry one out, a decision ID",
-                     ERROR_INVALID, True)
+        raise _error(
+            "proposal steps accept only an exact proposal ID and, to carry one out, a decision ID", ERROR_INVALID, True
+        )
     return proposal, chosen if decision else ""
 
 
@@ -73,8 +74,12 @@ def _runner(environ: dict[str, str] | None = None):
     if isinstance(env, str):
         raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
     if (env.get("CS_DB_MODE") or "").strip().lower() != "hosted":
-        raise _error("set CS_DB_MODE=hosted, CS_DB_URL, CS_DB_USERNAME and CS_DB_PASSWORD_FILE on the proffer worker "
-                     "so approvals reach Container Studio's working database", ERROR_CONFIGURATION, True)
+        raise _error(
+            "set CS_DB_MODE=hosted, CS_DB_URL, CS_DB_USERNAME and CS_DB_PASSWORD_FILE on the proffer worker "
+            "so approvals reach Container Studio's working database",
+            ERROR_CONFIGURATION,
+            True,
+        )
     try:
         from propria_containerkit.api import configured_roots
         from propria_containerkit.membership_api import membership_router
@@ -86,8 +91,9 @@ def _runner(environ: dict[str, str] | None = None):
         config = WorkspaceConfig.load(env)
         roots = configured_roots(env)
     except ImportError as exc:
-        raise _error(f"Container Studio (propria_containerkit) is not installed in this image: {exc}",
-                     ERROR_CONFIGURATION, True) from None
+        raise _error(
+            f"Container Studio (propria_containerkit) is not installed in this image: {exc}", ERROR_CONFIGURATION, True
+        ) from None
     except (ValueError, OSError) as exc:
         raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
     workspace = SurrealWorkspace(config)

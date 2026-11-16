@@ -30,7 +30,9 @@ class _Client:
 
 def _marker(store: str = "propria/platform", digest: str | None = None, url: str = "ws://surreal-case:8000/rpc") -> str:
     namespace, database = store.split("/")
-    return ready_marker(url, namespace, database, {"intake": "x" * 24, SCHEMA_PART: digest or schema_digest([TABLE_DDL])})
+    return ready_marker(
+        url, namespace, database, {"intake": "x" * 24, SCHEMA_PART: digest or schema_digest([TABLE_DDL])}
+    )
 
 
 def test_prepared_store_runs_no_ddl_across_many_calls() -> None:
