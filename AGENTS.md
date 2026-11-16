@@ -195,29 +195,31 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 - Run the decision preflight before any design, dispatch or scope decision (below).
 - Read the latest owner conversation and its complete scoped handoff before using a search result or old bookmark.
 
-### Never in this repository
+### Working in this repository
 
-- Never stage broadly (`git add -A`, `-am`). Stage explicit paths only; other sessions share the index. Other sessions' changes in the index are not authorization to stage them blindly.
-- **Never ignore uncommitted work (owner, 2026-11-16).** Work left uncommitted is work the next agent never sees, which is how finished changes keep getting lost. When you find uncommitted or untracked changes in the area you are working in:
+Hard rules (Matt confirmed on 2026-11-16 that these four stay "never"):
+
+- Never redact, mask or replace names or identifying details in chats, docs, skills, indexes, tools or commits until Matt says in writing that something is being prepared for court (owner, 2026-11-01, hard rule). Use full names: people share first names, and stripped names lose who it was. In Git, initials that identify the person (kk, ms) are fine; vague stand-ins never are (owner, 2026-11-02).
+- Never deploy from any branch but `main` (owner, 2026-11-04: "Everything always gets deployed off Main... Stop deploying from other goddamn branches"). Every session commits to `main` (pull before push); every Coolify app builds from `main`. Retiring worktrees is a separate, later task.
+- Never commit, push or quote into a published document anything from `dev-resources/` or `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` (especially `Secrets/`), the evidence corpora (listed under Routing below) or `modules/Probata/probata_build_crew/.env`.
+- Never restore an old snapshot over the shared Live database or erase concurrent Live changes.
+
+Guidance:
+
+- Stage explicit paths only (no `git add -A` or `-am`); other sessions share the index, so check each path's diff is what you mean to commit.
+- **Pick up uncommitted work (owner, 2026-11-16).** Work left uncommitted is work the next agent never sees, which is how finished changes keep getting lost. When you find uncommitted or untracked changes in the area you are working in:
   1. Read them. Check whether they are part of the task you are already doing.
   2. Find the session that wrote them (Claude session logs, Codex rollouts) and whether it is still running. Usually it has ended and been archived.
   3. If it is still running, coordinate with it. If it has ended, take the work over: review it, fix what is broken, commit what is sound and move what is not under `to_be_deleted/`.
   4. Tell the owner what you committed and what you set aside.
-- Never reset, clean, stash, overwrite or hard-delete concurrent work. Quarantine under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
-- A programmatic, server-side B2 move (a prefix change), verified before the old copy is removed, is not an agent delete; it's the owner's cleanup and goes ahead (owner, 2026-11-02). The forbidden thing is an agent deleting without the owner knowing.
-- Never select, mint or restore a placeholder or alternate case because Dev or an authentication flag is enabled (owner, 2026-10-05).
-- Never restore an old snapshot over the shared Live database or erase concurrent Live changes.
-- Never commit, push or quote into a published document anything from `dev-resources/` or `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` (especially `Secrets/`).
-- Never commit to the old per-product GitHub remotes (archives). Never recreate retired child `.git` directories.
-- Never commit evidence corpora (listed under Routing below). `modules/Probata/probata_build_crew/.env` is never committed.
-- Never redact, mask or replace names or identifying details in chats, docs, skills, indexes, tools or commits until Matt says in writing that something is being prepared for court (owner, 2026-11-01, hard rule). Use full names: people share first names, and stripped names lose who it was. In Git, initials that identify the person (kk, ms) are fine; vague stand-ins never are (owner, 2026-11-02).
-- Never `source` files under `C:\Users\matts\.secrets`. Parse with a regex.
-- Never install `memsearch` or `cocoindex-code` from PyPI. Use the private forks.
-- Never use raw SurrealDB calls to bypass the Docstore connector. Historical `fn::*` names are not connector operation names.
-- Never recreate `the-platform-workspace` or use external `Projects/_worktrees` for Propria worktrees.
-- Never deploy from any branch but `main` (owner, 2026-11-04: "Everything always gets deployed off Main... Stop deploying from other goddamn branches"). Every session commits to `main` (pull before push); every Coolify app builds from `main`. No feature-branch deploys. Retiring worktrees is a separate, later task.
-- Never work without a task list (owner, 2026-11-04, hard rule for every chat and sub-agent): put every task, including ones the owner mentions in passing, on the session's task list (TaskCreate/TaskUpdate) as soon as it comes up. Keep its status current. Mark it done only after a live check.
-- Never search with grep when a search tool can answer (owner, 2026-11-04). Use the semantic and structural search tools first: propria-search (`semantic_code_search`, `structural_search`, `structural_grep`), Docstore search, memsearch, Context7 for library docs. Fall back to the Grep tool only when no search tool covers the question. Never cap results at 3; ask for 10 or more.
+- Move unwanted work under the owning repository's `to_be_deleted/` instead of resetting, cleaning, stashing, overwriting or deleting it; only Matt deletes from there.
+- A programmatic, server-side B2 move (a prefix change), verified before the old copy is removed, is normal cleanup and goes ahead (owner, 2026-11-02). What is not allowed is an agent deleting without Matt knowing.
+- Commit to `Cursedpotential/propria` only; the old per-product remotes are archives, and retired child `.git` directories stay retired.
+- Parse files under `C:\Users\matts\.secrets` with a regex rather than `source`-ing them.
+- Install `memsearch` and `cocoindex-code` from the private forks; the PyPI builds lack the fork's fixes.
+- Reach Docstore through its connector; historical `fn::*` names are not connector operation names.
+- Keep a task list (owner, 2026-11-04, hard rule for every chat and sub-agent): every task, including ones Matt mentions in passing, goes on the session's task list as soon as it comes up, with current status, and is marked done only after a live check.
+- Search with the search tools first (owner, 2026-11-04): propria-search (`semantic_code_search`, `structural_search`, `structural_grep`), Docstore search, memsearch, Context7 for library docs; then `ug` (ugrep, owner 2026-11-16) or the Grep tool. Ask for 10 or more results, not 3.
 
 ### The current workflow, start to finish
 
@@ -427,7 +429,7 @@ execution boundary corrected by Codex · 2026-11-13, owner directive._
 - Worktrees: `E:\AI_Workspace\Projects\Propria\_worktrees`.
 - TODO and handoffs: choose the task's current scoped handoff and owner from the reconciliation report. Newest dated general Probata TODO found 2026-10-11: `modules/Probata/probata/docs/planning/2026-09-30-TODO.md`. It is a dated backlog, not authority to replace a newer lane handoff.
 - Handoffs: `modules\Probata\probata\docs\handoffs\HANDOFF-<date>-<topic>.md`.
-- Secrets: `C:\Users\matts\.secrets` (handling: "Never in this repository" above).
+- Secrets: `C:\Users\matts\.secrets` (handling: "Working in this repository" above).
 - rclone: binary `C:\Users\matts\scoop\shims\rclone.exe`, config `C:\Users\matts\scoop\apps\rclone\current\rclone.conf`.
 - **memsearch (shared agent memory):** ONE folder `C:\Users\matts\.memsearch\memory`, ONE Milvus collection `agent_session_memory_nemotron3`, pinned by `C:\Users\matts\.memsearch\.collection`. Claude Code and Codex install ONE plugin, `memsearch@propria-plugins` (source `E:\AI_Workspace\plugins\forks\memsearch\plugins\claude-code`); the `memsearch` CLI is the private fork `E:\AI_Workspace\plugins\forks\memsearch` (`0.4.19+propria8`). Never install from PyPI (drops the fork's NIM fixes). The collection is also served as MCP tools by Coolify app `memsearch-mcp` on ovh-files, federated by ContextForge as virtual server `memsearch`. Wiring, hooks and reinstall steps: the plugin's `UPSTREAM.md` and the fork's `propria/README.md`; the detail block is in [docs/decisions/2026-11-12-agents-md-history.md](docs/decisions/2026-11-12-agents-md-history.md).
 - **ccc (local code indexes):** every local patch to `cocoindex-code` lives in the private fork `E:\AI_Workspace\plugins\forks\cocoindex-code`. Never install from PyPI. Reinstall: the fork's `propria/README.md`.
