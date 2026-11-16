@@ -86,7 +86,11 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
   - **How resolve works:** it reads the Platform route `/v1/studio/packages/{id}/processing-input`, not SurrealDB.
   - **chatgpt:** it has no container or package row in `propria.platform` because Container Studio keeps membership in `container_studio.workspace`. Only the retired accept path ever wrote those rows.
   - **Not run:** the SurrealDB SELECTs (no credential on the devbox) and the real resolve code (no Python deps on the devbox).
-- **D2 dispatched 19:20** on a Facebook *candidate* export (read-only, stops over 1 GB). **D3 brief written;** it starts when D5 finishes, keeping heavy jobs to two.
+- **D5 done 19:18.** On Node 24.22.3 (installed in devbox user space only), 12 of 577 Brain suites fail, down from 401 on Node 22. Tests: 6,894 passed, 19 failed. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D5.md`.
+  - **Remaining failures:** two PII-redaction tests, generated artifacts that weren't regenerated (`openapi.json`, migrations 0129 and 0135, the alloy config, six industry packs), `mcp-tools` key drift and dead exports.
+  - **Also:** `brain-hook.sh` is tracked as non-executable (`100644`).
+  - **Host:** a contaminated first run filled the host's swap.
+- **D2 dispatched 19:20** on a Facebook *candidate* export (read-only, stops over 1 GB). **D3 dispatched 19:19** on the largest SMS XML candidate (read-only, stops over 3 GB, runs at nice 10 and is killed at 5 GB RSS or under 2 GB host free).
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.
