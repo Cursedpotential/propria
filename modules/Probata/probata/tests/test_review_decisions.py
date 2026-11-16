@@ -51,11 +51,13 @@ class Journal:
     """In-process stand-in for intake.package_review_decision; logs every call into the shared event list."""
 
     def __init__(self, events: list[str]) -> None:
+        """Start empty; ``down`` makes insert raise JournalUnavailable."""
         self.rows: dict[str, dict[str, Any]] = {}
         self.events = events
         self.down = False
 
     async def insert(self, row: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        """Store a new row with the table's defaults, or return the stored one (ON CONFLICT DO NOTHING)."""
         if self.down:
             from server.review.journal import JournalUnavailable
 
@@ -78,10 +80,12 @@ class Journal:
         return dict(stored), True
 
     async def get(self, decision_id: str) -> dict[str, Any] | None:
+        """Return a copy of one stored row, or None."""
         row = self.rows.get(decision_id)
         return dict(row) if row else None
 
     async def record_attempt(self, decision_id, *, state, run_id=None, outcome=None, error=None):
+        """Record one send attempt as the UPDATE does: state, attempts + 1, run, outcome, error."""
         self.events.append(f"attempt:{state}")
         row = self.rows[decision_id]
         row.update(delivery_state=state, attempts=row["attempts"] + 1, last_error=error)
@@ -96,13 +100,14 @@ class Temporal:
     """Recorder behind the one Temporal client protocol; ``fail`` makes the next sends raise that SendError."""
 
     def __init__(self, journal: Journal, events: list[str]) -> None:
+        """Watch the journal so a send can tell whether its decision was stored first."""
         self.journal = journal
         self.events = events
         self.sent: list[tuple[str, str, dict[str, Any], str]] = []
         self.fail: SendError | None = None
 
     async def send_decision(self, workflow_id, update_name, payload, update_id):
-        # Store-then-send: the decision must already be stored, and not yet applied, when the Update goes out.
+        """Record the Update and whether its decision was already stored; raise ``fail`` when set."""
         stored = self.journal.rows.get(update_id)
         self.events.append("send:" + ("stored" if stored else "NOT-STORED"))
         self.sent.append((workflow_id, update_name, payload, update_id))
@@ -111,9 +116,11 @@ class Temporal:
         return SendResult(outcome={"accepted": True, "file_key": payload.get("file_key")}, run_id="run-1")
 
     async def pending(self, workflow_id):
+        """Answer one run's pending_reviews with a single P1 wait."""
         return PendingRun(workflow_id, "run-1", {"workflow_id": workflow_id, "reviews": [{"pause": "P1"}]})
 
     async def pending_all(self, limit):
+        """Answer the running-runs listing with one run that waits on nothing."""
         return PendingList([PendingRun(RUN, "run-1", {"reviews": []})], truncated=False)
 
 
@@ -140,6 +147,7 @@ def harness(monkeypatch):
 
 
 def post(h, path: str, body: dict, headers: dict, run: str = RUN):
+    """POST one decision body to a run's decision route as the identity in ``headers``."""
     return h["client"].post(f"/api/review/runs/{run}/{path}", json=body, headers=headers)
 
 

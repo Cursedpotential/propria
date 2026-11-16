@@ -33,32 +33,38 @@ class StandInPackageRun:
     """A package run waiting at P1 for one file at revision 3 (stand-in for task S1's Go workflow)."""
 
     def __init__(self) -> None:
+        """Wait at P1 revision 3 with nothing applied."""
         self.revision = 3
         self.applied: list[str] = []
         self.done = False
 
     @workflow.run
     async def run(self) -> list[str]:
+        """Wait until ``finish``; return the decision IDs applied, in order."""
         await workflow.wait_condition(lambda: self.done)
         return self.applied
 
     @workflow.update(name="metadata_decision")
     async def metadata_decision(self, payload: dict) -> dict:
+        """Apply one P1 decision: record it, move the revision on, answer how many were applied."""
         self.applied.append(payload["decision_id"])
         self.revision += 1
         return {"accepted": payload["decision_id"], "times_applied": len(self.applied)}
 
     @metadata_decision.validator
     def validate(self, payload: dict) -> None:
+        """Refuse a decision whose revision is not the one waiting (ReviewStale, as S1's validator)."""
         if payload.get("revision") != self.revision:
             raise ApplicationError(f"stale revision {payload.get('revision')}, now {self.revision}", type="ReviewStale")
 
     @workflow.query(name="pending_reviews")
     def pending_reviews(self) -> dict:
+        """List the one file waiting at P1 and its current revision."""
         return {"reviews": [{"file_key": "f1", "pause": "P1", "revision": self.revision}]}
 
     @workflow.signal
     def finish(self) -> None:
+        """End the run."""
         self.done = True
 
 
@@ -77,6 +83,7 @@ async def env():
 
 
 async def test_update_round_trip_rejection_dedupe_and_query(env):
+    """Applied, deduped resend, stale refusal, query and unknown run, through the real client."""
     queue = "review-test-" + uuid.uuid4().hex[:8]
     wid = "package-process-test-" + uuid.uuid4().hex[:8]
     client = TemporalReviewClient(env={"REVIEW_UPDATE_TIMEOUT_SECONDS": "15"}, client=env.client)
@@ -105,8 +112,8 @@ async def test_update_round_trip_rejection_dedupe_and_query(env):
             await client.send_decision(wid, "metadata_decision", stale, stale["decision_id"])
         assert refused.value.kind == "rejected" and "stale revision 3" in refused.value.message
 
-        listing = await client.pending_all(10)
-        assert any(run.workflow_id == wid for run in listing.runs) or listing.runs == []  # visibility may lag
+        listing = await client.pending_all(10)  # call shape only: the dev server's visibility may lag
+        assert not listing.truncated and all(run.error is None for run in listing.runs)
 
         await handle.signal(StandInPackageRun.finish)
         assert await handle.result() == [payload["decision_id"]]
@@ -117,6 +124,7 @@ async def test_update_round_trip_rejection_dedupe_and_query(env):
 
 
 async def test_no_worker_polling_is_a_bounded_failed_send(env):
+    """A run nobody serves: the Update gives up at the bound as ``unavailable``, never hangs."""
     wid = "package-process-idle-" + uuid.uuid4().hex[:8]
     await env.client.start_workflow(
         "PackageProcessWorkflow",

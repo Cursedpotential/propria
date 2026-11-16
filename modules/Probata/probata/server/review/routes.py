@@ -62,10 +62,9 @@ def test_client_principal(env: dict[str, str]) -> str | None:
     identity middleware sets that principal for a verified service-account token whose ``azp`` is the client ID,
     so the client must also be on ``KEYCLOAK_JWT_ALLOWED_CLIENTS``.
     """
-    # STUB: the dedicated Keycloak test client (owner E5, 2026-11-16) is not created yet, so no real client ID exists
-    # to put in REVIEW_TEST_CLIENT_ID. Until a Keycloak admin creates it (confidential, client-credentials only,
-    # audience propria-platform-api) and it is added to KEYCLOAK_JWT_ALLOWED_CLIENTS and REVIEW_TEST_CLIENT_ID,
-    # this returns None and no agent can decide. Tracked in TASKS.md (E1 MVP, S2).
+    # The dedicated test client (owner E5, 2026-11-16) is Keycloak client ``propria-review-test`` in realm propria
+    # (confidential, client-credentials only, audience propria-platform-api, created 2026-11-16 by task S2). Unset
+    # REVIEW_TEST_CLIENT_ID means no agent can decide; a keycloak-sa: subject is never an owner (is_owner).
     client_id = (env.get("REVIEW_TEST_CLIENT_ID") or "").strip()
     return f"keycloak-sa:{client_id}" if client_id else None
 
