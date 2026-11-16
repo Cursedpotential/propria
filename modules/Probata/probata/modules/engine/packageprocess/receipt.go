@@ -66,7 +66,7 @@ func (r ReceiptRequest) Validate() error {
 		return errors.New("package process receipt requires workflow id, run id and package id")
 	}
 	switch r.State {
-	case StateCompleted, StateCompletedWithIssues, StateFailed, StateCancelled: // cancelled: E1 runs (2026-11-16)
+	case StateCompleted, StateCompletedWithIssues, StateFailed:
 		return nil
 	}
 	return fmt.Errorf("package process receipt has an unfinished state %q", r.State)
@@ -104,5 +104,16 @@ func receiptFrom(workflowID, runID string, p Progress) ReceiptRequest {
 			VerifyResult: m.VerifyResult, VerifyMessage: m.VerifyMessage, Step: m.Step, Error: m.Error,
 		})
 	}
-	return ReceiptRequest{WorkflowID: workflowID, RunID: runID, PackageID: p.PackageID, State: p.State, Error: p.Error, Members: members}
+	state, message := p.State, p.Error
+	if state == StateCancelled {
+		// The receipt table's CHECK allows running, completed, completed_with_issues and failed only
+		// (sql/bootstrap/package_process_receipt_20261031.sql), so a cancelled E1 run is journaled as failed with the
+		// cancellation named in its error. Adding 'cancelled' to the CHECK is a DBA follow-up.
+		// Byline: Claude Code · Opus 5.5 · 2026-11-16.
+		state = StateFailed
+		if !strings.HasPrefix(message, "cancelled") {
+			message = strings.TrimSpace("cancelled; " + message)
+		}
+	}
+	return ReceiptRequest{WorkflowID: workflowID, RunID: runID, PackageID: p.PackageID, State: state, Error: message, Members: members}
 }

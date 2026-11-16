@@ -490,7 +490,8 @@ func (r *reviewRun) waitingFile(key, stage string) (*fileState, error) {
 	if f.stage != stage {
 		return nil, reviewError("ReviewNotWaiting", "file %q is at stage %q, not %q", key, f.stage, stage)
 	}
-	if f.inFlight {
+	if f.inFlight || f.released {
+		// released: a decision was applied and the file's own coroutine has not yet moved it to its next stage.
 		return nil, reviewError("ReviewBusy", "another decision for file %q is being applied", key)
 	}
 	return f, nil

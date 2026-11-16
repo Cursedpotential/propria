@@ -393,6 +393,10 @@ func TestE1UnknownDecisionAndWrongFieldsAreRefused(t *testing.T) {
 	if final.State != StateCancelled || final.Members[0].Stage != StageCancelled {
 		t.Fatalf("cancel_request did not end the run: %+v", final)
 	}
+	// The receipt table only allows the four legacy states, so a cancelled run is journaled as failed, named.
+	if len(p.receipts) != 1 || p.receipts[0].State != StateFailed || !strings.HasPrefix(p.receipts[0].Error, "cancelled") {
+		t.Fatalf("cancelled receipt = %+v", p.receipts)
+	}
 }
 
 // TestLegacyRunsKeepTheLegacyPath proves the version marker: a run that replays without the E1 marker never calls
