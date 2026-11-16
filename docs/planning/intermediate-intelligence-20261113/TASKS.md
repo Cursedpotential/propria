@@ -142,6 +142,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
   - **Open:** the bridge and worker scripts aren't in Git (host `/opt/remote-codex-mcp`, devbox `/root/.local/libexec`). Account and key rotation is a later task (owner). |
 | A3 swap | `surreal-analysis` (production SurrealDB 4.0.1) holds 4.96 GB of swap; the Brain 0.56 GB. A restart clears it; that's Matt's call. |
 | Devbox browser login | KasmVNC user `msalem85` added to `~/.kasmpasswd` (backup `.kasmpasswd.bak-20261116`). It takes effect after the devbox restarts; `kasm_user` with `VNC_PW` works now. |
+| Codex front-end handoffs (Matt 08:38 "Start writing handoffs for Codex to start wiring up the front end") | Written, not dispatched: `codex-frontend/` (README, F0 preflight, F1 Metadata P1, F2 stages + Chunks P2, F3 Claims & Knowledge P3, F4 work-product views). Order by backend readiness. Backend gaps G1–G10 in its README (chunk-plan reader, decision read-back, OpenAPI bodies, `CS_OWNER_SUBJECTS`, Brain proxy, conflicts reader, B11 views, People card, nothing deployed, no E1 run on `chatgpt`). Supersedes PHASES.frontend / PROMPTS.frontend F-lines. _Claude Code · Opus 5.5 · 2026-11-16_ |
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.
