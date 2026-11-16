@@ -24,21 +24,20 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S6: the neural stack was already
   - The `/proposals` page and the review cards come later.
 - **The pauses never time out.** A reminder fires every 24 hours. The run waits until Matt decides or cancels **[code: the engine already did this, `ENG/proffer/workflow.go:1147-1178`]**.
 - **The Brain stages stay switched off until B3's hold-for-review is live.** At E1's exit, P1 and P2 are proven on `chatgpt`, and the stages after P2 are built but switched off.
-- **langchaingo is the front door, not the orchestrator.**
-  - It runs inside the rebuilt `proffer-worker` **[owner 16:50]**.
-  - Its tools start a package workflow, read its progress, list what is waiting on Matt, and read the Brain.
-  - It never loops over files and never approves anything for Matt.
+- **The Go engine is a langchaingo agent, and the agent runs the whole process** **[owner 2026-11-16 10:35: "I want that agent to run the whole process. Remember the Go engine was basically supposed to be merged with a langchain agent, so that the whole SBV intake process workflow melded and formed into a langchain agent instead." 10:34: "I never said no. Loops. That was your rule."]**.
+  - It runs inside the rebuilt `proffer-worker`, the one engine **[owner 16:50; 2026-11-16 09:32 "I WANT ONE ENGINE"]**.
+  - It drives the work: it loops over a container's packages in order and over each package's files, picks and calls the tools, and starts, watches and resumes the Temporal workflows that make each step durable **[owner 2026-11-16 10:25: "I will have containers that have a bunch of packages. I want to run every single package in an order."]**.
+  - Every tool is callable by it as an Activity, whatever language the tool is written in (Go natively; Python, JavaScript/TypeScript and command-line tools as memory-capped child processes) **[owner 2026-11-16 10:33–10:35]**.
+  - Matt's review decisions at P1, P2 and P3 still come only from Matt's authenticated call **[owner 17:04]**; the agent lists what waits on him and never sends a decision for him.
 - **One format and schema registry, as data** **[owner 2026-11-15 15:44]**. Container Studio detectors, DuckDB templates, SBV adapters, engine routes and extractors all read it. Adding a format means editing the registry.
-- **Chonkie stays a Python Activity.**
-  - No Go port exists (section 3). Its splitting core is already Rust. Chonkie is already wired as Activities on the Python worker.
+- **Chonkie stays Python, run by the Go engine as a memory-capped child process** **[owner 2026-11-16 09:33: "Go is supposed to work in concert and wrap the Python processes to keep it memory safe."]**.
+  - No Go port exists (section 3). Its splitting core is already Rust.
   - This workflow's AI-chat chunking is neural **[owner 16:50]**. The neural stack (torch CPU, transformers, the baked distilbert model) was already in the platform worker image; E1 S6 pinned it to what ships and serves `package_chunk_plan_activity` on it.
 - **Inventory:** 61 workflows on four workers, and 14 binaries.
   - Workflows: **28 keep, 6 fold**. The other 27 follow Matt's 16:59 ruling: **9 remove (old ingest), 3 remove (retired), 7 Brain failover, 4 tool or remove (1 tool, 3 remove), 4 for Matt to place** (section 4).
   - Binaries: **9 keep, 1 fold, 2 Brain failover, 1 remove (retired), 1 for Matt to place**.
   - Activities follow their workflow.
-- **There are two Python workers, not one** (the brief was off here; checked against the code).
-  - `PackageProcessWorkflow`'s Python steps run on Intake's `superindex` queue (`ENG/packageprocess/types.go:41`, `INTAKE/temporal_worker.py:76`).
-  - Chonkie, LangExtract and the walk step run on Probata's `evidence-pipeline` queue (`PY/worker.py:70`).
+- **One engine** **[owner 2026-11-16 09:32]**. The Superindex app and its Intake worker (queue `superindex`) were killed on 2026-11-16 09:19; `PackageProcessWorkflow`'s Python steps, container placement and the S4 approval steps move onto the Go engine. The Python program on `evidence-pipeline` inside `proffer-worker` is legacy, to be retired; Python steps run as child processes of Go Activities.
 
 ## 0. Deliverables **[Matt 15:42: "the full deliverables of the Go engine and the SBV fork"]**
 
@@ -58,7 +57,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S6: the neural stack was already
 | Brain documents and commit | One Brain document per chunk; submits held candidates; commits approved ones | not built (B3/B7/B9). Switched off until B3's hold-for-review is live | Claims & Knowledge, Timeline, Graph (later) |
 | Receipts | One PostgreSQL journal row per run; target is per stage, with `container_id` | per run only (`ENG/packageprocess/receipt.go:80`) | Activity card |
 | Progress and pending reviews | Temporal queries `progress` and `pending_reviews` | both built (S1); not deployed | Context card, agent |
-| Agent front door | langchaingo agent with tools | not built | ContextForge (below) |
+| The engine as an agent | langchaingo agent that runs the whole process: loops over containers, packages and files, calls every tool as an Activity | not built; next build after the one-engine moves (2026-11-16) | ContextForge (below) |
 
 **Where it is surfaced.**
 
@@ -84,10 +83,8 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S6: the neural stack was already
   - the OpenAI-compatible client pointed at LiteLLM (`openai.New(openai.WithBaseURL(<LiteLLM>), openai.WithModel("default"))`).
   - document loaders only for formats no decoder covers.
 - **Loader coverage.** Context7's parity matrix lists CSV, HTML, Markdown, Notion, PDF and Text. DuckDB already covers CSV, HTML and text (`routes.go:93-102`), so in practice only PDF, Markdown and Notion would use a loader. Word, email, WhatsApp and images have no loader.
+- **Loops and tools [owner 2026-11-16 10:25–10:35]:** the agent loops over containers, packages and files in order and calls every tool as an Activity on the one engine; this table is the starting set, not a limit.
 - **Not used:**
-  - no batch orchestration (no looping over files, chunks or extractors);
-  - no LangGraph-style orchestrator;
-  - no direct calls to the extractors or Brain writes;
   - no approvals for Matt. Approve, correct and commit come only from Matt's authenticated Platform API call. In the MVP that call is made programmatically **[owner 17:04]**; the cards come later **[owner 2026-11-13 02:17 "the point in the check boxes is to be able to modify and approve"]**.
 - **Fits** the split design's front-door option (a) + (b) (`docs/planning/unity-conversion-20261109/SPLIT-EXTRACTION-DESIGN.md:134-156`).
 
