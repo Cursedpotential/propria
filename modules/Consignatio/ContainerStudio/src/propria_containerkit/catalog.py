@@ -1,10 +1,12 @@
 """Pluggable existing catalog/index readers; no implicit re-ingestion or new authority.
 
-Adapters map *existing* PostgreSQL, Parquet, and SuperIndex rows to source-pinned
+Adapters map *existing* PostgreSQL and Parquet rows to source-pinned
 InventoryRow objects. This module does not connect to a live Propria deployment unless
 explicitly configured by its operator.
 
-Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/); Claude Code · Sonnet 5.5 · 2026-11-16
+(Superindex readers removed: the Superindex is dead and Matt's flow is scan a directory, not query a catalog; the file list is
+``mount_listing.VaultListing``, lookups elsewhere go through ``WorkbenchSearchClient``).
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Mapping, Protocol
+from typing import Any, Iterable, Iterator, Mapping, Protocol
 
 from .inventory import inventory_from_records
 from .models import InventoryRow
@@ -96,32 +98,7 @@ class CatalogQuery:
 
 
 class CatalogIndex(Protocol):
-    """Compatible read-only interface shared by PostgreSQL, Parquet and SuperIndex."""
-
-    def find_name_prefix(self, prefix: str, *, limit: int = 500) -> list[dict]:
-        """Every current object in the bucket whose file name starts with ``prefix`` (case-insensitive).
-
-        Used to find all parts of a Takeout multipart export (``takeout-<timestamp>-``) wherever they
-        sit. Output: [{key, size, object_version_id, sha1}]. One read-only query over the whole bucket.
-        """
-        import psycopg
-        from psycopg.rows import dict_row
-
-        if not prefix or "/" in prefix:
-            raise ValueError("a bare file name prefix is required")
-        pattern = "%/" + self._like(prefix.lower()) + "%"
-        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
-            rows = list(
-                conn.execute(
-                    self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}
-                )
-            )
-        return [
-            r
-            for r in rows
-            if "/" not in r["key"].rsplit("/", 1)[-1]
-            and r["key"].rsplit("/", 1)[-1].lower().startswith(prefix.lower())
-        ]
+    """Compatible read-only interface shared by PostgreSQL and Parquet inventories."""
 
     def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]: ...
 
@@ -262,237 +239,6 @@ class PostgresIndex:
                                     emitted += 1
                                     if emitted >= query.limit:
                                         return
-            conn.rollback()
-
-
-class SuperIndexAdapter:
-    """User-supplied callable bridge to an existing SuperIndex MCP/HTTP lookup.
-
-    The connector has no hidden credentials or assumed remote operation name.
-    Its fetcher receives plain filter values and returns *observed* records using
-    canonical mapping or a column_map. Integrate it later at the current gateway.
-    """
-
-    def __init__(
-        self,
-        fetcher: Callable[[dict[str, Any]], Iterable[Mapping[str, Any]]],
-        *,
-        column_map: Mapping[str, str] | None = None,
-    ):
-        self.fetcher = fetcher
-        self.column_map = column_map
-
-    def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
-        """Forward bounded filters; never claim the remote index is exhaustive."""
-        request = {
-            "path_prefix": query.path_prefix,
-            "provider": query.provider,
-            "only_unclassified": query.only_unclassified,
-            "terms": list(query.terms),
-            "limit": query.limit,
-        }
-        emitted = 0
-        for record in self.fetcher(request):
-            for row in inventory_from_records([normalize_record(record, self.column_map)]):
-                if filter_row(row, query):
-                    yield row
-                    emitted += 1
-                    if emitted >= query.limit:
-                        return
-
-
-class SuperindexCatalog:
-    """Read one prefix of the live Superindex (``si.si_catalog_current`` on casebible-pg), read only.
-
-    Inputs: a read-only DSN, the bucket and the key prefix to scan (default: the ``vault/v1``
-    origin, plan D3), and a page size. Output: one InventoryRow per current object, with its
-    path relative to the prefix, ``b2://bucket/key`` URI, pinned B2 version ID, and the catalog's
-    own SHA-1/MD5, size and modtime in metadata. Effects: keyset-paged SELECTs in a read-only
-    transaction; no object bytes are read. Choose it for catalog-first discovery (plan C2): it
-    proposes containers from what the Superindex already knows before any B2 read.
-    The table keeps keys in byte order, so the prefix range and paging are exact.
-    """
-
-    SQL = (
-        "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id"
-        " FROM si.si_catalog_current"
-        " WHERE bucket = %(bucket)s AND key >= %(lo)s AND key < %(hi)s AND key > %(after)s"
-        " ORDER BY key LIMIT %(page)s"
-    )
-
-    def __init__(
-        self,
-        *,
-        dsn: str,
-        bucket: str = "salem-data",
-        key_prefix: str = "archive/vault/v1/",
-        page: int = 5000,
-    ):
-        if not key_prefix.endswith("/"):
-            raise ValueError("key_prefix must end with /")
-        if not 1 <= page <= 50_000:
-            raise ValueError("page out of bounds")
-        self.dsn, self.bucket, self.key_prefix, self.page = dsn, bucket, key_prefix, page
-
-    @staticmethod
-    def upper_bound(prefix: str) -> str:
-        """The first byte-order string past every key starting with ``prefix``."""
-        return prefix[:-1] + chr(ord(prefix[-1]) + 1)
-
-    def records(self, rows: Iterable[Mapping[str, Any]]) -> list[dict]:
-        """Map Superindex rows to inventory records (relative path, b2 URI, pinned version)."""
-        out = []
-        for r in rows:
-            key = r["key"]
-            out.append(
-                {
-                    "uri": f"b2://{self.bucket}/{key}",
-                    "path": key[len(self.key_prefix) :],
-                    "size": r.get("size"),
-                    "sha256": None,
-                    "version_id": r.get("object_version_id"),
-                    "kind": "file",
-                    "metadata": {
-                        "source": "superindex",
-                        "provider": "b2",
-                        "bucket": self.bucket,
-                        "key": key,
-                        "sha1": r.get("sha1"),
-                        "md5": r.get("md5"),
-                        "modtime": r.get("modtime"),
-                    },
-                }
-            )
-        return out
-
-    NAME_SQL = (
-        "SELECT key, size, object_version_id, sha1 FROM si.si_catalog_current"
-        " WHERE bucket = %(bucket)s AND lower(key COLLATE \"default\") LIKE %(pattern)s ESCAPE '\\'"
-        " ORDER BY key LIMIT %(limit)s"
-    )
-
-    @staticmethod
-    def _like(text: str) -> str:
-        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-    def find_name(self, name: str, *, limit: int = 20) -> list[dict]:
-        """Every current object in the bucket whose file name is ``name`` (case-insensitive).
-
-        Inputs: a bare file name. Output: [{key, size, object_version_id, sha1}], at most
-        ``limit``. Effects: one indexed read-only query; the whole bucket is searched, not just
-        this reader's prefix, so pieces moved elsewhere (including into the Case Vault) are found.
-        """
-        import psycopg
-        from psycopg.rows import dict_row
-
-        if not name or "/" in name:
-            raise ValueError("a bare file name is required")
-        pattern = "%/" + self._like(name.lower())
-        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
-            return list(
-                conn.execute(
-                    self.NAME_SQL, {"bucket": self.bucket, "pattern": pattern, "limit": limit}
-                )
-            )
-
-    TAKEOUT_SQL = (
-        "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id FROM si.si_catalog_current"
-        " WHERE bucket = %(bucket)s AND key >= %(lo)s AND key < %(hi)s"
-        " AND lower(key COLLATE \"default\") LIKE '%%/takeout-%%' ORDER BY key LIMIT %(limit)s"
-    )
-
-    def takeout_parts(self, *, limit: int = 20_000) -> list[dict]:
-        """Every current object under this reader's prefix whose file name starts with ``takeout-``.
-
-        Output: [{key, size, modtime, sha1, md5, object_version_id}]; the caller keeps the names that match
-        the Takeout part pattern. One read-only query over the prefix range; no object bytes are read.
-        Raises RuntimeError when the limit is reached, so a census is never silently partial.
-        """
-        import psycopg
-        from psycopg.rows import dict_row
-
-        params = {
-            "bucket": self.bucket,
-            "lo": self.key_prefix,
-            "hi": self.upper_bound(self.key_prefix),
-            "limit": limit,
-        }
-        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
-            rows = list(conn.execute(self.TAKEOUT_SQL, params))
-        if len(rows) >= limit:
-            raise RuntimeError(
-                f"More than {limit} takeout-* objects under {self.key_prefix}; raise the limit"
-            )
-        return rows
-
-    SMS_BACKUP_SQL = (
-        "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id FROM si.si_catalog_current"
-        " WHERE bucket = %(bucket)s AND key >= %(lo)s AND key < %(hi)s"
-        " AND lower(key COLLATE \"default\") ~ ('(^|/)(sms|calls)-[0-9]{8,}[^/]*\\.xml(\\.derived/.*|-drive-comments\\.html)?$'"
-        " || '|(^|/)(sms|calls)(_[a-z0-9]+)*\\.(js|css|xsl)$')"
-        " ORDER BY key LIMIT %(limit)s"
-    )
-    # The second alternative and ``-drive-comments.html`` (task studio, Claude Code · Opus 5.5 · 2026-11-16): the
-    # backup app's resource files and each backup's Drive comments export, so the person-set route can flag them
-    # (``sms_sets.propose_person``, ``resources.py``). The census reads only names matching ``sms_sets.NAME``.
-
-    def sms_backups(self, *, limit: int = 50_000) -> list[dict]:
-        """Every SMS Backup & Restore file (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``) under this reader's prefix,
-        plus the engine's ``<xml>.derived/`` output beside each one.
-
-        Output: [{key, size, modtime, sha1, md5, object_version_id}]. One read-only query over the prefix range; no
-        object bytes are read. Raises RuntimeError when the limit is reached, so a census is never silently partial.
-        Byline: Claude Code · Opus 5.5 · 2026-11-05 (owner 22:21 EST: one SMS container per person).
-        """
-        import psycopg
-        from psycopg.rows import dict_row
-
-        params = {
-            "bucket": self.bucket,
-            "lo": self.key_prefix,
-            "hi": self.upper_bound(self.key_prefix),
-            "limit": limit,
-        }
-        with psycopg.connect(self.dsn, autocommit=True, row_factory=dict_row) as conn:
-            rows = list(conn.execute(self.SMS_BACKUP_SQL, params))
-        if len(rows) >= limit:
-            raise RuntimeError(
-                f"More than {limit} SMS Backup & Restore objects under {self.key_prefix}; raise the limit"
-            )
-        return rows
-
-    def scan(self, query: CatalogQuery) -> Iterator[InventoryRow]:
-        """Page through the prefix by key; never claims the listing is newer than its inventory."""
-        try:
-            import psycopg
-            from psycopg.rows import dict_row
-        except ImportError as exc:
-            raise RuntimeError("Install container-studio-buildkit[pg]") from exc
-        params = {
-            "bucket": self.bucket,
-            "lo": self.key_prefix,
-            "hi": self.upper_bound(self.key_prefix),
-            "after": "",
-            "page": self.page,
-        }
-        emitted = 0
-        with psycopg.connect(self.dsn, autocommit=False, row_factory=dict_row) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SET TRANSACTION READ ONLY")
-                cur.execute("SET LOCAL statement_timeout = '60s'")
-                while True:
-                    cur.execute(self.SQL, params)
-                    chunk = cur.fetchall()
-                    if not chunk:
-                        break
-                    for row in inventory_from_records(self.records(chunk)):
-                        if row.path and filter_row(row, query):
-                            yield row
-                            emitted += 1
-                            if emitted >= query.limit:
-                                conn.rollback()
-                                return
-                    params["after"] = chunk[-1]["key"]
             conn.rollback()
 
 

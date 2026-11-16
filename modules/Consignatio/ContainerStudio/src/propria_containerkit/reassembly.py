@@ -1,10 +1,10 @@
-"""Reassemble catalog-proposed containers: confirm from their own indexes, then look bucket-wide (plan C2, §2a).
+"""Reassemble a scanned folder's containers: confirm from their own indexes, then look elsewhere (plan C2, §2a).
 
-A catalog scan proposes containers from Superindex rows alone. Reassembly then runs the normal
+A directory scan proposes containers from the folder's file list alone. Reassembly then runs the normal
 provider detectors over those same rows through ``CatalogStorage``: listings and sizes come
-from the catalog, and bytes are fetched only when a detector opens a file (a TXT attachment
+from the walk, and bytes are fetched only when a detector opens a file (a TXT attachment
 list, a ZIP central directory, an export index). Whatever a container's own index expects but
-its scope does not hold is looked up across the whole bucket through the Superindex, so a
+its scope does not hold is looked up by name through the platform's one search module, so a
 piece that was split off and moved (even into the Case Vault already) is found and linked as a
 candidate with its evidence, or reported missing with the exact scope that was searched.
 Nothing here moves, copies or deletes; matches by name are candidates until the owner confirms.
@@ -63,11 +63,11 @@ class CatalogStorage:
 
 def reassemble(rows: list[InventoryRow], *, opener: Callable[[str], contextlib.AbstractContextManager[BinaryIO]],
                lookup: Lookup, scope: str, provider: str = "auto",
-               identity: str = "superindex", root_name: str = "") -> tuple[DiscoveryReport, dict[str, Any]]:
+               identity: str = "vault-scan", root_name: str = "") -> tuple[DiscoveryReport, dict[str, Any]]:
     """Confirm catalog proposals from their own indexes and look for what they expect bucket-wide.
 
     Inputs: the catalog rows of one scope (e.g. a folder of vault/v1), a byte opener, a lookup
-    that returns Superindex hits for a file name anywhere in the bucket, and a scope label for
+    that returns the search module's hits for a file name anywhere in the file index, and a scope label for
     reports. Output: (report, stats). The report holds the confirmed containers and packages, a
     FOUND_ELSEWHERE_CANDIDATE relationship for each expected file found outside the scope (with
     key, size, version and SHA-1 of every hit), and an ``expected_not_found`` entry naming the
@@ -94,14 +94,14 @@ def reassemble(rows: list[InventoryRow], *, opener: Callable[[str], contextlib.A
                 report.relationships.append({
                     "type": "FOUND_ELSEWHERE_CANDIDATE", "container_id": issue.get("container_id"),
                     "expected_by": issue.get("reference_source"), "name": name, "candidates": hits,
-                    "basis": "the container's own index names this file; the Superindex holds a file of that "
-                             "name elsewhere in the bucket; bytes not compared",
+                    "basis": "the container's own index names this file; the file index holds a file of that "
+                             "name elsewhere; bytes not compared",
                     "confidence": "candidate"})
             else:
                 not_found += 1
                 extra.append({"code": "expected_not_found", "container_id": issue.get("container_id"),
                               "expected_by": issue.get("reference_source"), "name": name,
-                              "searched": "whole bucket, Superindex listing", "scope": scope})
+                              "searched": "name search of the file index (at most 100 rows per name)", "scope": scope})
     report.unresolved.extend(extra)
     stats = {"scope": scope, "rows": len(storage.rows), "objects_read": len(storage.opened),
              "expected_found_elsewhere": found, "expected_not_found": not_found,

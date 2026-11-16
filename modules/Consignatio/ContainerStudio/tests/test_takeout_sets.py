@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from propria_containerkit.api import create_app
-from propria_containerkit.catalog import SuperindexCatalog
+from propria_containerkit.mount_listing import VaultListing
 from propria_containerkit.preview import locate, prefix_base
 from propria_containerkit.takeout_sets import propose_takeout_set, takeout_census
 from test_workspace import config, store
@@ -23,7 +23,7 @@ STAMP = "20250604T201016Z"
 
 def scattered_set(vault: Path) -> list[dict]:
     """One export split over two folders and the vault top: parts 1, 2 and 4 (3 lost), part 2 copied, plus a tiny part
-    of another job and an unrelated file. Returns the Superindex rows for every object written."""
+    of another job and an unrelated file. Returns the rows (as a directory walk lists them) for every object written."""
     (vault / "Takeout [gdrive]").mkdir(parents=True)
     (vault / "Google Takeout").mkdir()
     with zipfile.ZipFile(vault / "Takeout [gdrive]" / f"takeout-{STAMP}-1-001.zip", "w") as z:
@@ -102,11 +102,9 @@ def test_expanded_vault_roots_still_reach_files_at_the_vault_top(tmp_path):
 
 def test_takeout_routes_list_sets_and_propose_one(tmp_path, monkeypatch):
     vault = tmp_path / "v1"
-    rows = scattered_set(vault)
-    monkeypatch.setenv("CS_SUPERINDEX_DSN", "postgresql://reader@example.invalid/casebible")
+    scattered_set(vault)
     monkeypatch.setenv("CS_SUPERINDEX_PREFIXES_JSON", '{"vault-v1": "%s"}' % PREFIX)
-    monkeypatch.setattr(SuperindexCatalog, "takeout_parts", lambda self, limit=20_000: rows)
-    monkeypatch.setattr(SuperindexCatalog, "find_name", lambda self, name, limit=20: [])
+    monkeypatch.setattr(VaultListing, "find_name", lambda self, name, limit=20: [])
     ws, _ = store(tmp_path)
     roots = {f"vault-v1/{d.name}": d for d in vault.iterdir() if d.is_dir()}
     app = create_app(config=config(tmp_path), workspace=ws, scan_roots=roots)

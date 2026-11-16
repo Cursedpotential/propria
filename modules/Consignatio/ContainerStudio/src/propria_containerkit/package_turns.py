@@ -101,7 +101,7 @@ def read_conversation(package: Mapping[str, Any], roots: Mapping[str, Path], pre
     """Read the export a package points into and return one conversation object plus the source pin.
 
     Input: a package document (``package_document`` output: its members carry ``uri`` and ``record_pointer``), the
-    host's authorized roots and Superindex prefixes, and optionally the ``record_pointer`` of the conversation to read
+    host's authorized roots and B2 key prefixes, and optionally the ``record_pointer`` of the conversation to read
     (required when the package is a shared export with several conversations; see ``select_member``). Output: ``{conversation,
     export_json_pointer, source: {uri, zip_member, sha256, bytes, version_id}}``; ``sha256`` and ``bytes`` are of the
     export file, or of the ZIP member when the export sits in a ZIP. Raises UnsupportedPackage, PermissionError

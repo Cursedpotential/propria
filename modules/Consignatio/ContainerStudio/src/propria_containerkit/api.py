@@ -37,6 +37,7 @@ from .storage import LocalStorage
 from .manifest import package_manifest
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
 from .catalog import WorkbenchSearchClient
+from .mount_listing import SEARCH_CAP, VaultListing
 
 
 class ScanRequest(BaseModel):
@@ -90,7 +91,11 @@ class SelectedAiChatRequest(BaseModel):
 
 
 def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Map scan root IDs to the Superindex key prefix that holds the same tree (CS_SUPERINDEX_PREFIXES_JSON)."""
+    """Map scan root IDs to the B2 key prefix that holds the same tree (env ``CS_SUPERINDEX_PREFIXES_JSON``).
+
+    Not a catalog read: it only names where a mounted folder sits in the bucket, so rows, URIs and IDs keep one spelling.
+    The setting and function names are historical; renaming the env var needs a deploy (follow-up, Matt decides).
+    """
     env = environ if environ is not None else os.environ
     try:
         obj = json.loads(env.get("CS_SUPERINDEX_PREFIXES_JSON") or "{}")
@@ -104,7 +109,7 @@ def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, s
 def superindex_prefix(
     root_id: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]
 ) -> str | None:
-    """Resolve a configured catalog prefix for an authorized root or its expanded child.
+    """Resolve the configured B2 key prefix for an authorized root or its expanded child.
 
     Inputs: the requested root ID, resolved authorized mount roots and configured key prefixes.
     Output: its exact prefix, or the nearest parent's prefix plus the matching relative folder;
@@ -135,10 +140,10 @@ def superindex_prefix(
 
 
 def location_identity(root_id: str, sub: str, *, recursive: bool = True) -> str:
-    """Name a scanned folder by its place in the vault, the same whether it is read from the mount or the Superindex.
+    """Name a scanned folder by its place in the vault, so every scan of one folder lands on the same container IDs.
 
-    Container and package IDs derive from this, so a catalog scan and a byte scan of one export
-    land on one container instead of two (propria-5c, 2026-11-04).
+    Container and package IDs derive from this, so two scans of one export land on one container instead of
+    two (propria-5c, 2026-11-04).
     """
     return f"vault:{root_id}/{sub}".rstrip("/") + ("" if recursive else "#top-level-files")
 
@@ -146,11 +151,13 @@ def location_identity(root_id: str, sub: str, *, recursive: bool = True) -> str:
 def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
     """For each Takeout export in a report, find every part of its set across the bucket and list what is missing.
 
-    Inputs: a discovery report, a SuperindexCatalog and the scanned key prefix. Output: one ``takeout_set``
-    finding per export (parts in this folder, parts elsewhere with their keys, highest part number anywhere,
-    missing part names, suspect tiny parts), attached to its container. The sets are read from the members'
-    file names (``takeout-<stamp>-<job>-<NNN>``). Read-only. Parts found elsewhere stay candidates: names
-    match, bytes are not compared; POST /api/takeout/sets/propose builds the whole set as one container.
+    Inputs: a discovery report, a ``VaultListing`` and the scanned key prefix. Output: one ``takeout_set``
+    finding per export (parts in this folder, parts elsewhere with their keys, highest part number anywhere the
+    search module lists, missing part names, suspect tiny parts, ``truncated`` when the search returned its cap of
+    100 rows), attached to its container. The sets are read from the members' file names
+    (``takeout-<stamp>-<job>-<NNN>``); parts elsewhere come from the shared search, by name. Read-only. Parts found
+    elsewhere stay candidates: names match, bytes are not compared; POST /api/takeout/sets/propose builds the
+    whole set as one container.
     """
     from pathlib import PurePosixPath
     from .grouping import takeout_part
@@ -166,7 +173,9 @@ def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
         for (stem, series), here in sorted(sets.items()):
             elsewhere: dict[int, list[str]] = {}
             suspect: list[str] = []
-            for row in catalog.find_name_prefix(f"takeout-{set_key(stem, series)}-", limit=5000):
+            hits = catalog.find_name_prefix(f"takeout-{set_key(stem, series)}-")
+            truncated = len(hits) >= SEARCH_CAP
+            for row in hits:
                 hit = takeout_part(row["key"].rsplit("/", 1)[-1])
                 if not hit or hit[0] != stem or hit[1] != series:
                     continue
@@ -186,31 +195,20 @@ def takeout_sets_bucket_wide(report, catalog, scope_prefix: str) -> list[dict]:
                     "parts_here": len(here),
                     "parts_elsewhere": sum(len(v) for v in elsewhere.values()),
                     "highest_part": top,
+                    "truncated": truncated,
                     "missing_parts": [part_name(stem, series, n) for n in missing],
                     "suspect_parts": suspect,
                     "paths": [
                         f"part {n:03d}: {k}" for n, keys in sorted(elsewhere.items()) for k in keys
                     ]
-                    + [f"part {n:03d}: not found anywhere in the bucket" for n in missing],
+                    + [f"part {n:03d}: not found by a name search of the file index" for n in missing],
                     "detail": f"{len(here)} parts in this folder, {len(elsewhere)} more part numbers elsewhere "
-                    f"in the bucket, {len(missing)} of {top} not found anywhere (Superindex listing)"
+                    f"in the file index, {len(missing)} of {top} not found by a name search of the file index"
+                    + (f" (the search returned its cap of {SEARCH_CAP} rows, so more may exist)" if truncated else "")
                     + (f", {len(suspect)} under {SUSPECT_PART_BYTES} bytes" if suspect else ""),
                 }
             )
     return out
-
-
-def superindex_dsn(environ: Mapping[str, str] | None = None) -> str:
-    """Return the read-only Superindex DSN from CS_SUPERINDEX_DSN, or from the file CS_SUPERINDEX_DSN_FILE names."""
-    env = environ if environ is not None else os.environ
-    dsn = env.get("CS_SUPERINDEX_DSN", "").strip()
-    path = env.get("CS_SUPERINDEX_DSN_FILE", "").strip()
-    if not dsn and path:
-        try:
-            dsn = Path(path).read_text(encoding="utf-8").strip()
-        except OSError:
-            dsn = ""
-    return dsn
 
 
 class TakeoutSetRequest(BaseModel):
@@ -671,23 +669,20 @@ def create_app(
         except Exception as exc:
             raise HTTPException(502, f"Workbench copies lookup failed: {exc}") from None
 
-    def takeout_catalog(root_id: str):
-        """The Superindex reader for a root's prefix and the mount folder that prefix maps to."""
-        from .catalog import SuperindexCatalog
+    def vault_listing(root_id: str):
+        """The directory listing of a root's mount folder, the B2 key prefix it stands for, and the mount folder.
+
+        Inputs: an authorized root ID. Output: (VaultListing, prefix, base). 409 when no key prefix is configured for
+        the root (CS_SUPERINDEX_PREFIXES_JSON, a root-to-prefix map; it is not a catalog) or no scan root on the vault
+        mount matches. Nothing is read until a route asks the listing for rows.
+        """
         from .preview import prefix_base
 
-        dsn = superindex_dsn()
-        if not dsn:
-            raise HTTPException(
-                503,
-                detail="Takeout part sets need the Superindex: set CS_SUPERINDEX_DSN or "
-                "CS_SUPERINDEX_DSN_FILE (a read-only si login)",
-            )
         prefix = superindex_prefix(root_id, roots, superindex_prefixes())
         if not prefix:
             raise HTTPException(
                 409,
-                detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
+                detail=f"No B2 key prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
             )
         base = prefix_base(roots, root_id)
         if base is None:
@@ -695,20 +690,28 @@ def create_app(
                 409,
                 detail=f"No scan root on the vault mount matches {root_id} (CS_SCAN_ROOTS_JSON)",
             )
-        return SuperindexCatalog(dsn=dsn, key_prefix=prefix), prefix, base
+        return VaultListing(base, key_prefix=prefix), prefix, base
+
+    takeout_listings: dict[str, list] = {}  # each root's Takeout part names, walked once per process or on ?refresh
 
     @app.get("/api/takeout/sets")
-    def takeout_sets(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
-        """Search the Superindex for Google Takeout part sets under a root Matt names (no bytes read, nothing written).
+    def takeout_sets(
+        root_id: str = Query("vault-v1", min_length=1, max_length=200),
+        refresh: bool = Query(False, description="Walk the folder again instead of using this process's last walk"),
+    ):
+        """List Google Takeout part sets under a root Matt names, from a directory walk (no bytes read, nothing written).
 
-        A catalog search for the ``takeout-<stamp>-<job>-NNN`` name pattern, run only when this is called; no
-        detector runs. Output: per set (``<stamp>-<job>``): parts present, highest part, missing part names, suspect
-        tiny parts, extra copies, the folders its parts sit in and its size. Matt picks a set to propose next.
+        Walks the root's mount folder for the ``takeout-<stamp>-<job>-NNN`` name pattern, once per process (``refresh``
+        walks again); no detector runs and no file is opened. Output: per set (``<stamp>-<job>``): parts present,
+        highest part, missing part names, suspect tiny parts, extra copies, the folders its parts sit in and its size.
+        Matt picks a set to propose next.
         """
         from .takeout_sets import takeout_census
 
-        catalog, prefix, _ = takeout_catalog(root_id)
-        census = takeout_census(catalog.takeout_parts(), key_prefix=prefix)
+        catalog, prefix, _ = vault_listing(root_id)
+        if refresh or root_id not in takeout_listings:
+            takeout_listings[root_id] = catalog.takeout_parts()
+        census = takeout_census(takeout_listings[root_id], key_prefix=prefix)
         return {
             "root_id": root_id,
             "prefix": prefix,
@@ -724,14 +727,14 @@ def create_app(
 
         HARD RULE (2026-11-16): products are named as metadata, never made packages; detectors only detect.
 
-        Runs the owner's grouping and Takeout detector over the set's Superindex rows; only each part's ZIP
-        central directory and export index are read from the read-only vault mount. The candidate's ID is the
+        Runs the owner's grouping and Takeout detector over the set's parts as the directory walk lists them; only each
+        part's ZIP central directory and export index are read from the read-only vault mount. The candidate's ID is the
         same whichever time the set is proposed. Side effect: writes the candidate tables only; never moves or
         changes a source. Matt confirms account, parts and gaps first (bulk-intake requirement 7).
         """
         from .takeout_sets import propose_takeout_set
 
-        catalog, prefix, base = takeout_catalog(request.root_id)
+        catalog, prefix, base = vault_listing(request.root_id)
 
         def opener(rel: str):
             path = base.joinpath(*rel.split("/")).resolve()
@@ -753,7 +756,7 @@ def create_app(
             raise HTTPException(
                 404, detail=f"No Takeout part named takeout-{request.set}-NNN under {prefix}"
             ) from exc
-        label = f"si:{request.root_id} Takeout {request.set}"
+        label = f"scan:{request.root_id} Takeout {request.set}"
         outcome = available().save_report(report, source_label=label)
         return found(report, outcome, label, stats=stats)
 
@@ -771,47 +774,55 @@ def create_app(
     sms_jobs: dict[str, dict] = {}
     sms_reads: dict[
         tuple, dict
-    ] = {}  # each backup's own fields, read once per process (key, size, sha1, version)
+    ] = {}  # each backup's own header fields, read once per process (key, size, modtime)
     sms_census_runs: dict[str, dict] = {}
+    sms_listings: dict[str, list] = {}  # each root's SMS file names from one directory walk, per process
 
     def sms_pending(root_id: str):
-        """The Superindex rows for a root's SMS backups and those whose own fields this process has not read yet."""
+        """The cached directory listing of a root's SMS backups and those whose header this process has not read yet.
+
+        Returns (rows, pending, prefix, base); rows is None when no walk has happened yet for the root: a GET never
+        walks the vault, the census POST does.
+        """
         from .sms_sets import NAME
 
-        catalog, prefix, base = takeout_catalog(root_id)
-        rows = catalog.sms_backups()
+        _, prefix, base = vault_listing(root_id)
+        rows = sms_listings.get(root_id)
+        if rows is None:
+            return None, [], prefix, base
         pending = [
             r
             for r in rows
             if ".derived/" not in r["key"]
             and NAME.match(r["key"].rsplit("/", 1)[-1])
-            and (r["key"], r.get("size"), r.get("sha1"), r.get("object_version_id"))
-            not in sms_reads
+            and (r["key"], r.get("size"), r.get("modtime")) not in sms_reads
         ]
         return rows, pending, prefix, base
 
     @app.post("/api/sms/sets/census", status_code=202)
     def sms_sets_census(root_id: str = Query("vault-v1", min_length=1, max_length=200)):
-        """Start reading each SMS Backup & Restore file's owner under a root Matt names (his search for that pattern).
+        """Start reading each SMS Backup & Restore file's header under a root Matt names (his scan for that pattern).
 
-        The file list comes from the Superindex; each backup's owner is read from its own fields on the read-only
-        vault mount (at most 16 MB of an sms backup, the whole of a calls backup), once per process, in the
-        background. Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people.
-        Nothing is written. Detection runs only when Matt starts it (owner, 2026-11-11 22:59), so this POST is the
-        only way the reading starts.
+        In the background: walk the root's mount folder for ``sms-*.xml`` / ``calls-*.xml`` names (the detector's own
+        directory scan, no catalog), then read each backup's own header on the read-only vault mount (the backup's
+        root attributes, and for the owner at most 16 MB of an sms backup, the whole of a calls backup), once per
+        process. Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people. Nothing
+        is written. Detection runs only when Matt starts it (owner, 2026-11-11 22:59), so this POST is the only way
+        the walk and the reading start.
         """
         import threading
         from .sms_sets import census
 
-        rows, pending, prefix, base = sms_pending(root_id)
+        catalog, prefix, base = vault_listing(root_id)
         run = sms_census_runs.get(root_id)
-        if not pending:
-            return {"root_id": root_id, "prefix": prefix, "state": "finished", "to_read": 0}
         if not run or run.get("state") != "running":
-            run = sms_census_runs[root_id] = {"state": "running", "to_read": len(pending)}
+            run = sms_census_runs[root_id] = {"state": "running", "to_read": None}
 
             def read_owners():
                 try:
+                    sms_listings[root_id] = catalog.sms_backups()
+                    rows, pending, _, _ = sms_pending(root_id)
+                    run.update(to_read=len(pending))
                     census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
                     run.update(state="finished")
                 except Exception as exc:  # noqa: BLE001 - reported on the next call
@@ -822,7 +833,7 @@ def create_app(
             "root_id": root_id,
             "prefix": prefix,
             "state": run["state"],
-            "to_read": len(pending),
+            "to_read": run.get("to_read"),
             "error": run.get("error"),
         }
 
@@ -832,22 +843,23 @@ def create_app(
     ):
         """Every SMS Backup & Restore file under a root grouped by person, from what Matt's census has read.
 
-        Reading a GET never starts reading source files (owner, 2026-11-11 22:59). While some backup is not read yet
-        this answers 202 with ``state`` (``not_started``, ``running`` or ``failed``) and ``to_read``; start the reading
-        with POST /api/sms/sets/census. When every file is read the answer lists the people and their backups.
-        Nothing is written. Owner decision 2026-11-05 22:21 EST.
+        Reading a GET never walks the vault or starts reading source files (owner, 2026-11-11 22:59). Until the census
+        has walked the folder and read every backup's header this answers 202 with ``state`` (``not_started``,
+        ``running`` or ``failed``) and ``to_read``; start it with POST /api/sms/sets/census. When every file is read the
+        answer lists the people and their backups, each with the owner number, message count and backup date from the
+        file's own header. Nothing is written. Owner decision 2026-11-05 22:21 EST.
         """
         from .sms_sets import census
 
         rows, pending, prefix, base = sms_pending(root_id)
-        if pending:
+        if rows is None or pending:
             run = sms_census_runs.get(root_id) or {"state": "not_started"}
             response.status_code = 202
             return {
                 "root_id": root_id,
                 "prefix": prefix,
                 "state": run["state"],
-                "to_read": len(pending),
+                "to_read": run.get("to_read") if rows is None else len(pending),
                 "error": run.get("error"),
                 "start": "POST /api/sms/sets/census?root_id=" + root_id,
             }
@@ -865,18 +877,19 @@ def create_app(
     def sms_set_propose(request: SmsSetRequest):
         """Suggest one person Matt picked as one candidate container, in the background: every backup of theirs.
 
-        Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reads the census again, then
-        the SMS Backup detector reads the first bytes of each of the person's backups (HARD RULE 2026-11-16: detectors
-        only detect; no record is streamed or stored). One whole candidate package per backup file. Side effect: writes the candidate tables
-        only; never moves a source. The candidate's ID is the same each time the person is proposed. Jobs live in this
-        process only.
+        Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reuses the census's directory
+        walk (or walks the folder itself when the census has not run), groups the backups by the owner each header
+        names, then the SMS Backup detector reads the first bytes of each of the person's backups (HARD RULE
+        2026-11-16: detectors only detect; no record is streamed or stored). One whole candidate package per backup
+        file. Side effect: writes the candidate tables only; never moves a source. The candidate's ID is the same each
+        time the person is proposed. Jobs live in this process only.
         """
         import threading
         import uuid
         from datetime import datetime, timezone
         from .sms_sets import census, propose_person
 
-        catalog, prefix, base = takeout_catalog(request.root_id)
+        catalog, prefix, base = vault_listing(request.root_id)
         job_id = uuid.uuid4().hex[:16]
         job = sms_jobs[job_id] = {
             "id": job_id,
@@ -888,7 +901,9 @@ def create_app(
 
         def run():
             try:
-                rows = catalog.sms_backups()
+                rows = sms_listings.get(request.root_id)
+                if rows is None:
+                    rows = sms_listings[request.root_id] = catalog.sms_backups()
                 result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
                 report, stats = propose_person(
                     rows,
@@ -899,7 +914,7 @@ def create_app(
                     opener=vault_opener(base),
                     identity=location_identity(request.root_id, "") + "#sms-sets",
                 )
-                label = f"si:{request.root_id} SMS Backup & Restore {request.person}"
+                label = f"scan:{request.root_id} SMS Backup & Restore {request.person}"
                 outcome = available().save_report(report, source_label=label)
                 job.update(state="finished", **found(report, outcome, label, stats=stats))
             except KeyError:
@@ -926,26 +941,19 @@ def create_app(
 
     @app.post("/api/reassemble")
     def reassemble_scope(request: ReassembleRequest):
-        """Catalog-first detection of one folder Matt picked, from the Superindex, with bucket-wide reassembly (C2).
+        """Detect one folder Matt picked from its directory scan, then look elsewhere for what its indexes expect (C2).
 
-        Input: root ID, subpath and provider. The folder's listing, sizes, pinned B2 versions and SHA-1
-        come from si.si_catalog_current; bytes are read only for the indexes a detector opens, from the
-        read-only vault mount. Every file a candidate's own index expects but the folder lacks is looked
-        up across the whole bucket: a hit becomes a found_elsewhere_candidate finding, a miss an
-        expected_not_found finding. Output: the same shape as POST /api/scans plus ``stats``.
-        Side effect: writes the candidate tables only; never moves or changes a source. Pick it over
-        /api/scans when the folder is in the Superindex and split exports should be reassembled.
+        Input: root ID, subpath and provider. The folder's file list and sizes come from a walk of its mount folder
+        (the same scan as POST /api/scans); bytes are read only for the indexes a detector opens, from the read-only
+        vault mount. Every file a candidate's own index expects but the folder lacks is looked up by name through the
+        platform's one search module (``/v1/search``, at most 100 rows per name): a hit becomes a
+        found_elsewhere_candidate finding, a miss an expected_not_found finding. SHA-1 and B2 version are not known
+        from a mount; adoption pins them from the shared search. Output: the same shape as POST /api/scans plus
+        ``stats``. Side effect: writes the candidate tables only; never moves or changes a source. Pick it over
+        /api/scans when split exports should be reassembled.
         """
-        from .catalog import CatalogQuery, SuperindexCatalog
         from .reassembly import reassemble
 
-        dsn = superindex_dsn()
-        if not dsn:
-            raise HTTPException(
-                503,
-                detail="Catalog-first discovery needs CS_SUPERINDEX_DSN or CS_SUPERINDEX_DSN_FILE "
-                "(a read-only si login)",
-            )
         try:
             root_id, sub, folder = resolve_scoped(roots, request.root_id, request.subpath)
         except PermissionError as exc:
@@ -954,13 +962,13 @@ def create_app(
         if not base:
             raise HTTPException(
                 409,
-                detail=f"No Superindex prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
+                detail=f"No B2 key prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
             )
         prefix = base + (sub + "/" if sub else "")
-        catalog = SuperindexCatalog(dsn=dsn, key_prefix=prefix)
-        rows = list(catalog.scan(CatalogQuery(limit=2_000_000)))
+        catalog = VaultListing(folder, key_prefix=prefix)
+        rows = catalog.scan()
         if not rows:
-            raise HTTPException(404, detail="The Superindex lists no objects under " + prefix)
+            raise HTTPException(404, detail="The folder lists no files: " + (sub or root_id))
 
         def opener(rel: str):
             path = (folder / rel).resolve()
@@ -991,11 +999,11 @@ def create_app(
                         "detail": rel.get("basis"),
                     }
                 )
-        outcome = available().save_report(report, source_label="si:" + label)
+        outcome = available().save_report(report, source_label="scan:" + label)
         return found(
             report,
             outcome,
-            "si:" + label,
+            "scan:" + label,
             stats=stats,
             scope_findings=[
                 {**row, "paths": row.get("paths", [])[:200]}
@@ -1015,7 +1023,6 @@ def create_app(
         produces candidate packages. Triage them, then create a container and adopt them into it. Any invalid
         selection or incomplete detection fails before anything is saved.
         """
-        from .catalog import CatalogQuery, SuperindexCatalog
         from .manual_ai import reassemble_selected_ai_chat
         from .paths import safe_key
         from .reader import ReadLimit
@@ -1027,25 +1034,18 @@ def create_app(
             raise HTTPException(403, detail=str(exc)) from exc
         if not sub:
             raise HTTPException(422, detail="Choose one export folder, not the entire scan root")
-        dsn = superindex_dsn()
-        if not dsn:
-            raise HTTPException(
-                503,
-                detail="Catalog-first discovery needs CS_SUPERINDEX_DSN "
-                "or CS_SUPERINDEX_DSN_FILE (a read-only si login)",
-            )
         base = superindex_prefix(root_id, roots, superindex_prefixes())
         if not base:
-            raise HTTPException(409, detail="No Superindex prefix configured for root " + root_id)
+            raise HTTPException(409, detail="No B2 key prefix configured for root " + root_id)
         prefix = base + sub + "/"
-        catalog = SuperindexCatalog(dsn=dsn, key_prefix=prefix)
-        rows = list(catalog.scan(CatalogQuery(limit=2_000_001)))
-        if not rows:
-            raise HTTPException(404, detail="The Superindex lists no objects under " + prefix)
-        if len(rows) > 2_000_000:
+        try:
+            rows = VaultListing(folder, key_prefix=prefix).scan(limit=2_000_000)
+        except RuntimeError:
             raise HTTPException(
-                422, detail="Select a narrower export folder; catalog scope is incomplete"
-            )
+                422, detail="Select a narrower export folder; the folder listing is incomplete"
+            ) from None
+        if not rows:
+            raise HTTPException(404, detail="The folder lists no files: " + sub)
 
         def opener(rel: str):
             """Open only an exact selected catalog member inside the authorized export folder."""
@@ -1070,7 +1070,7 @@ def create_app(
             raise HTTPException(403, detail=str(exc)) from exc
         except (OSError, ValueError, ReadLimit) as exc:
             raise HTTPException(422, detail=str(exc)) from exc
-        label = "si:" + root_id + "/" + sub
+        label = "scan:" + root_id + "/" + sub
         outcome = workspace.save_report(report, source_label=label)
         return found(report, outcome, label, stats=stats, scope_findings=[])
 
