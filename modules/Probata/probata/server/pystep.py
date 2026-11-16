@@ -59,6 +59,9 @@ STEPS: dict[str, tuple[str, str]] = {
         "server.temporal.package_chunk_plan_activities",
         "package_chunk_plan_activity",
     ),
+    # The platform store's schema setup, run once per schema version by the Go runner before the store steps above
+    # (packageprocess.SchemaSetupStep; task steps, Claude Code · Opus 5.5 · 2026-11-16).
+    "platform_schema_setup_activity": ("server.temporal.platform_schema", "platform_schema_setup_activity"),
     # ContainerPlacementWorkflow (superindex.ContainerPlacementPythonSteps).
     **{
         name: ("casebible_index.investigation.container_placement_activities", name)

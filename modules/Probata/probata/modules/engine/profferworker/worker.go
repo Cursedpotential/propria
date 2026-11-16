@@ -573,6 +573,10 @@ func Run(ctx context.Context, cfg Config) error {
 	if err := temporalWorker.Start(); err != nil {
 		return fmt.Errorf("proffer worker: start Temporal worker: %w", err)
 	}
+	// The platform store's schema setup runs once here, in the background, so no child step runs schema DDL
+	// (Matt 2026-11-16 11:15; task steps, Claude Code · Opus 5.5 · 2026-11-16).
+	runner, _ := stepRunner()
+	prepareStepSetups(ctx, runner)
 	slog.Info(
 		"universal import worker started",
 		"task_queue", cfg.TemporalTaskQueue,
