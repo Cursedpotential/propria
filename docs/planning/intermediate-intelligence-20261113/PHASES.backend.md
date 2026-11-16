@@ -122,7 +122,7 @@ These are steps in the E1 workflow.
 
 ## B6. Model review: segmentation and chunking
 
-- **Exit:** a receipt in `docs/receipts/` for the segmenter (conversations by subject **[owner 2026-09-24]**) and the neural chunker settings. It names the model and prompt, the misses on held-out stretches with Matt's labels marked apart from Opus/Fable labels, and Matt has seen the misses.
+- **Exit:** a receipt in `docs/receipts/` for the segmenter (conversations by subject **[owner 2026-09-24]**) and the neural chunker settings. This phase covers AI chats and documents; messages are segmented on the analysis side, in stage 2 (`docs/OWNER-RULES.md` "Messages go straight into analysis", owner 2026-11-16; Claude Code · Opus 5.5 · 2026-11-16). It names the model and prompt, the misses on held-out stretches with Matt's labels marked apart from Opus/Fable labels, and Matt has seen the misses.
 - **Gotchas:** S-10.
 
 ## B7. Episodes and chunks into Brain documents (S3)
