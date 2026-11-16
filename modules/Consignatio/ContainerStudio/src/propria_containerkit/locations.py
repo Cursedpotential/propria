@@ -383,9 +383,12 @@ def unity_copies_finder(client=None):
     from .catalog import WorkbenchSearchClient
 
     client = client or WorkbenchSearchClient()
+    answers: dict[tuple, list[dict]] = {}
 
     def find(sha1: str | None = None, md5: str | None = None) -> list[dict]:
-        """Every recorded copy of one content, as provider/bucket/key/size rows."""
+        """Every recorded copy of one content, as provider/bucket/key/size rows; each hash is asked once per run."""
+        if (sha1, md5) in answers:
+            return answers[(sha1, md5)]
         rows = []
         for item in client.copies(sha1=sha1, md5=md5, limit=200):
             provider, _, rest = str(item.get("path") or "").partition(":")
@@ -393,6 +396,7 @@ def unity_copies_finder(client=None):
             if provider and bucket and key:
                 rows.append({"provider": provider, "bucket": bucket, "key": key, "size": item.get("size"),
                              "sha1": item.get("sha1")})
+        answers[(sha1, md5)] = rows
         return rows
 
     return find
@@ -437,9 +441,12 @@ def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) ->
         name = path.rsplit("/", 1)[-1]
         found = [f for f in found if f[0]["key"].rsplit("/", 1)[-1] == name] or found
     if len(found) != 1:
+        # The keys Unity knows go on the flag, so a file that exists elsewhere never reads as simply missing.
+        keys = [f"{c.get('provider') or 'b2'}:{c.get('bucket')}/{c.get('key')}" for c in copies[:5]]
         return (f"Unity has {len(copies)} cop{'y' if len(copies) == 1 else 'ies'} with this hash; "
                 + ("none under a configured root at the stored size" if not found else
-                   f"{len(found)} under the roots, so which one sits beside its dependent files is not known"))
+                   f"{len(found)} under the roots, so which one sits beside its dependent files is not known")
+                + (f" (copies: {', '.join(keys)}{' ...' if len(copies) > 5 else ''})" if keys else ""))
     copy, (root_id, local, relative) = found[0]
     uri = f"b2://{locations.bucket}/{copy['key']}" if (row.get("uri") or "").startswith(("b2://", "s3://")) \
         else locations._resolved(local).as_uri()
@@ -545,6 +552,8 @@ def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str
                 tried = exc.tried
             outcome = refind_in_unity(locations, finder, hint, path) if finder is not None else \
                 "not found under the configured roots (Unity lookup not run)"
+            if finder is not None and progress and (refound + len(flags) + 1) % 50 == 0:
+                progress(f"  {cid}: {refound + len(flags) + 1} Unity lookups so far")
             if isinstance(outcome, Resolved):
                 resolved[path] = outcome
                 refound += 1
