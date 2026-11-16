@@ -35,11 +35,17 @@ Open: whether pikepdf, lxml, ijson and clevercsv are installed in the proffer-wo
 
 `modules/Consignatio/casebible/tools/` one-shot custody and B2 fixers (`filename_repair.py`, `catalog_pointer_repair_20261011.*`, `restoration_*_repair_20261006.*`), `Intake/docs/repair_relocated_index.py`, the Workbench repair UI, and the progress-board job queue. No JavaScript/TypeScript file-repair tool exists; no external repair binary is used in code.
 
-## Overlaps (to consolidate: one feature each, owner 2026-11-16 10:44)
+## Overlaps, reconciled (owner 2026-11-16 10:44 "we don't need overlapping functionality"; 10:45 "Fully reconcile that.")
 
-- Truncated XML: Go `repair.salvage_truncated_xml`, DuckDB `elt_xml_sanitize_v2.sql`, Python lxml-recover.
-- SMS XML: Go `repair.lenient_decode` and the DuckDB sanitizer.
-- JSON: `json_repair_text.py` and `chunkers._json_repair_fallback`.
+How the two owner rules fit together: the 2026-10-02 rule "a collection of tools so that no matter what comes up, we have a tool for it" keeps **different tools for different needs** (different formats, approaches or models, chosen per workflow). The 2026-11-16 rule removes **the same capability built twice in our own code**. A capability is one engine feature; that feature may use several outside libraries as its engines. _Reconciliation by Claude; Matt may veto._
+
+| Overlap | Same capability? | One feature | What happens to the others |
+|---|---|---|---|
+| Truncated XML: Go `repair.salvage_truncated_xml`, DuckDB `elt_xml_sanitize_v2.sql`, Python lxml-recover | Yes (repair damaged XML so whole records survive) | Go `repair.salvage_truncated_xml`: streams, already an Activity on the one engine | The DuckDB sanitizer's character rules (bare `&`, control bytes, surrogates, base64 lines) move into the Go feature; lxml-recover leaves the XML repair path |
+| SMS Backup XML: Go `repair.lenient_decode` and the DuckDB sanitizer | Yes | Go `repair.lenient_decode` (SBV decoder) | Same move of the sanitizer rules; the DuckDB sanitizer is retired after its rules are ported and tested on the same damaged files |
+| JSON: `json_repair_text.py` and `chunkers._json_repair_fallback` | Yes | `json_repair_text.py`, run as a step by the engine | The chunker calls that step instead of its own fallback |
+| PDF readers (pypdf, pdfplumber, pdfium, poppler, mutool) | No (different readers for different PDFs; the bake-off kept options) | n/a | Kept as engines of the one PDF text feature |
+| `repair.detect` / `repair.preview` (Python) and the Go assess/resolve Activities | Partly (both decide what to repair) | Go assess/resolve, calling the Python detect/preview as steps | The HTTP tool-gateway hop is removed |
 
 ## Wiring plan (after the generic step runner lands)
 
