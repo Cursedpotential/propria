@@ -1,0 +1,158 @@
+"""Container Studio approval steps: the kit's own proposal runner, run as child steps of the Go worker.
+
+Byline: Claude Code · Opus 5.5 · 2026-11-16 (task steps, S4 option B). Matt, 2026-11-16 10:27-10:32: no HTTP hop;
+"registered as an Activity and a workflow in Temporal and it all stays neat together". The Go Activities
+``execute_container_studio_proposal`` and ``remind_container_studio_proposal`` (modules/engine/studioproposal) keep
+their names, reference validation and error classes, and run these two functions through the step runner
+(``python -m server.pystep <step>``, a memory-capped child process) instead of POSTing to the Platform API's private
+``/v1/studio/proposals/...`` routes. Both paths call the same kit code: ``ProposalRunner.execute`` and ``.remind``
+built by ``membership_router`` (modules/Consignatio/ContainerStudio), and the same reference trimming
+(``server.studio.approvals.outcome_refs``).
+
+Settings (the Go step table passes exactly these; deploy/proffer-worker.yaml sets them from deploy/exec.yaml's
+values): CS_DB_MODE (hosted), CS_DB_URL, CS_DB_NAMESPACE, CS_DB_DATABASE, CS_DB_USERNAME, CS_DB_PASSWORD_FILE,
+CS_DB_AUTH_LEVEL, CS_DB_ENGINE_SERIES, CS_DB_INSECURE_REMOTE_OK, CS_SCAN_ROOTS_JSON, CS_MOUNT_ALIASES_JSON,
+CS_SUPERINDEX_PREFIXES_JSON, CS_RETIRED_KEY_PREFIXES_JSON, CS_OWNER_SUBJECTS, OBJECT_STORES_JSON (the ``.propria/``
+B2 writer) and PROPRIA_PLACEMENT_UNITY_URL (the containers volume check).
+
+Errors, as the Go Activities classified the routes' answers: ``ProposalActivityFailed`` final for the kit's
+400/403/404/409/422 refusals (unknown decision, not Matt's, not an approval, already decided) and retried otherwise
+(working database unavailable); ``ProposalConfiguration`` final for a missing or invalid setting.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from contextlib import contextmanager
+from typing import Any
+
+EXECUTE_STEP = "container_studio_proposal_execute_step"
+REMIND_STEP = "container_studio_proposal_remind_step"
+ERROR_FAILED = "ProposalActivityFailed"
+ERROR_CONFIGURATION = "ProposalConfiguration"
+ERROR_INVALID = "ProposalInvalid"
+FINAL_STATUSES = frozenset({400, 403, 404, 409, 422})
+_PROPOSAL = re.compile(r"prop_[0-9a-f]{32}")
+_DECISION = re.compile(r"dec_[0-9a-f]{32}")
+
+
+def _error(message: str, kind: str, final: bool) -> Exception:
+    """A Temporal ApplicationError the step runner passes to Go with its type and retry flag."""
+    from temporalio.exceptions import ApplicationError
+
+    return ApplicationError(message, type=kind, non_retryable=final)
+
+
+def _reference(request: dict[str, Any], decision: bool) -> tuple[str, str]:
+    """Check the reference again on this side (Go already did): exact IDs and nothing else. Pure."""
+    allowed = {"proposal_id", "decision_id"} if decision else {"proposal_id"}
+    proposal, chosen = request.get("proposal_id"), request.get("decision_id")
+    if (
+        set(request) != allowed
+        or not isinstance(proposal, str)
+        or not _PROPOSAL.fullmatch(proposal)
+        or (decision and not (isinstance(chosen, str) and _DECISION.fullmatch(chosen)))
+    ):
+        raise _error("proposal steps accept only an exact proposal ID and, to carry one out, a decision ID",
+                     ERROR_INVALID, True)
+    return proposal, chosen if decision else ""
+
+
+@contextmanager
+def _runner(environ: dict[str, str] | None = None):
+    """Connect the kit's hosted working database and yield its ``ProposalRunner``, built as the Platform API builds it.
+
+    Inputs: the environment (default ``os.environ``). Effects: reads the password file, one database connection
+    (closed on exit). Refuses (final ``ProposalConfiguration``) a configuration that is not hosted or is invalid;
+    an unreachable database is a retried ``ProposalActivityFailed``.
+    """
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ) if environ is None else environ)
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    if (env.get("CS_DB_MODE") or "").strip().lower() != "hosted":
+        raise _error("set CS_DB_MODE=hosted, CS_DB_URL, CS_DB_USERNAME and CS_DB_PASSWORD_FILE on the proffer worker "
+                     "so approvals reach Container Studio's working database", ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.api import configured_roots
+        from propria_containerkit.membership_api import membership_router
+        from propria_containerkit.unity import volume_from_environment
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        from server.studio.home import home_writer
+
+        config = WorkspaceConfig.load(env)
+        roots = configured_roots(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio (propria_containerkit) is not installed in this image: {exc}",
+                     ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        workspace.connect()
+    except WorkspaceUnavailable as exc:
+        raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+    try:
+        router = membership_router(lambda: workspace, config, roots, home_writer(), volume_from_environment(env))
+        yield router.proposal_runner
+    finally:
+        workspace.close()
+
+
+def _refusal(exc: Exception) -> Exception:
+    """Map a kit refusal (MembershipError, or an HTTPException from its routes' helpers) to the Go error classes."""
+    status = getattr(exc, "status", None) or getattr(exc, "status_code", None) or 500
+    error = getattr(exc, "error", None)
+    message = (error or {}).get("message") if isinstance(error, dict) else None
+    message = message or str(getattr(exc, "detail", "") or "") or f"Container Studio answered {status}"
+    return _error(message, ERROR_FAILED, int(status) in FINAL_STATUSES)
+
+
+def _is_refusal(exc: Exception) -> bool:
+    """Whether an exception is one of the kit's typed refusals (by class name: the kit is imported lazily)."""
+    return type(exc).__name__ in {"MembershipError", "HTTPException"}
+
+
+def container_studio_proposal_execute_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Carry out Matt's stored decision once and return its outcome as references (Go execute_container_studio_proposal).
+
+    Inputs: ``{"proposal_id", "decision_id"}``. Output: ``{"status", "body"}``: the kit's status and only the outcome
+    references (``outcome_refs``), the same answer the private execute route gave; a failed command is an outcome
+    (its status in the body), not an error. Effects: the approved command (create, adopt, edit, move or blocks), its
+    ``.propria/`` home in B2, the SurrealFS view and the ``cs_proposal`` row, all done by the kit; a repeat of the
+    same decision returns the recorded outcome. The actor is the stored decision's ``decided_by``, never the caller.
+    Pick it only from ContainerStudioProposalWorkflow, after Matt's decision is stored.
+    """
+    from server.studio.approvals import outcome_refs
+
+    proposal, decision = _reference(request, True)
+    with _runner() as runner:
+        try:
+            status, body = runner.execute(proposal, decision)
+        except Exception as exc:
+            if _is_refusal(exc):
+                raise _refusal(exc) from None
+            raise
+    return outcome_refs(status, body, proposal, decision)
+
+
+def container_studio_proposal_remind_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Count one 24-hour reminder on a waiting proposal (Go remind_container_studio_proposal).
+
+    Inputs: ``{"proposal_id"}``. Output: the kit's answer (``waiting`` False tells the workflow the proposal was
+    decided elsewhere). Effects: the proposal row's reminder count. Pick it only from the workflow's reminder timer.
+    """
+    proposal, _ = _reference(request, False)
+    with _runner() as runner:
+        try:
+            return dict(runner.remind(proposal))
+        except Exception as exc:
+            if _is_refusal(exc):
+                raise _refusal(exc) from None
+            raise
+
+
+__all__ = ["container_studio_proposal_execute_step", "container_studio_proposal_remind_step"]

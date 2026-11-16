@@ -7,6 +7,8 @@ on the owner's workstation, including browser-free smoke tests.** This is the ow
 
 > _Byline: Codex · GPT-5.6-Sol · 2026-08-30._
 
+Before starting, read the root [AGENTS.md](../../../../../../AGENTS.md) "Required Reading" (blueprint and intermediate-intelligence handoff) and "The current workflow".
+
 ## Active Workbench design authority
 
 The owner retired the previous Workbench design system on 2026-11-05. The
@@ -47,10 +49,21 @@ working backend capabilities available while the redesigned view is reviewed.
   deployed application or live API wiring.
 - Finish and smoke-test one functional operator path before exposing another navigation
   destination. Do not advertise disconnected advanced surfaces.
-- PostgreSQL and durable backend receipts remain authoritative. Browser state cannot promote,
-  approve, or rewrite evidence by implication.
+- SurrealDB owns application data, analysis results, graph data and derived works; PostgreSQL
+  owns process journaling only (current `docs/OWNER-RULES.md` supersedes the older storage wording).
+  Browser state cannot promote, approve, or rewrite evidence by implication.
 - Glide Data Grid is the target for data-heavy operator tables; migrate one complete table at a
   time and preserve its API/custody contract.
+- TanStack Query owns server-state caching, mutations, invalidation and job polling. An in-memory
+  QueryClient does not persist results across reloads. Durable results must be written by the API
+  to SurrealDB and loaded again by stable run ID; TanStack Router search owns shareable view state.
+  Use the installed TanStack components instead of parallel fetch/state frameworks. If an offline
+  cache is needed, use the official TanStack persistence integration with an explicit retention
+  policy; it never replaces the database.
+- Geo's component and data-boundary inventory is in
+  [src/app/unit-workspace/geo/AGENTS.md](src/app/unit-workspace/geo/AGENTS.md).
+  Read it before changing Geo. Keep its file pointers and ownership map current when components
+  or persistence paths change (owner correction, 2026-11-13 19:09 EST).
 - Desktop/Tauri packaging is deferred until the browser application is complete. Keep desktop
   filesystem, IPC, and SQLite adapters outside browser-only modules.
 - Run `npm run lint`, `npm run build`, `npm run smoke`, and `npm run build-storybook` for product
@@ -70,8 +83,9 @@ Never launch Chrome, Edge, a headless browser or Playwright on the owner's deskt
 machine. The browser journeys in `smoke/matter-flow.smoke.test.mjs` run only on a VPS:
 `smoke/run-in-devbox.sh` runs them in the ovh-files devbox (see `README.md`, "Browser journeys run
 on a VPS only"). On Windows they skip in the default gate and `smoke:matter-flow` refuses to start. The
-"live browser proof" gate above is taken from a VPS headless browser or through the API, never from
-a browser on the desktop.
+"live browser proof" gate above requires the actual rendered journey in a VPS browser. API checks
+supplement it; they do not replace rendered interaction, reload, or Back checks. Never use a browser
+on the desktop.
 
 ## ATOMICITY — every unit must be assignable to a Temporal Activity
 
@@ -125,7 +139,7 @@ finished.
 
 <!-- Merged from CLAUDE.md on 2026-09-26: Claude Code v2.1.277+ reads AGENTS.md natively, so the separate CLAUDE.md is retired. -->
 <!-- Byline: Codex · GPT-5 · 2026-08-27. -->
-@../../AGENTS.md
-@../../AGENT_MEMORY.md
-@../AGENT_MEMORY.md
-@AGENTS.md
+Read the owning [Probata contract](../../../AGENTS.md) and the
+[Geo component inventory](src/app/unit-workspace/geo/AGENTS.md) for Geo work.
+Folder guidance is in `AGENTS.md`; retired `AGENT_MEMORY.md` files are not active inputs.
+

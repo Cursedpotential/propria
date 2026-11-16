@@ -220,7 +220,7 @@ Guidance:
 - Install `memsearch` and `cocoindex-code` from the private forks; the PyPI builds lack the fork's fixes.
 - Reach Docstore through its connector; historical `fn::*` names are not connector operation names.
 - Keep a task list (owner, 2026-11-04, hard rule for every chat and sub-agent): every task, including ones Matt mentions in passing, goes on the session's task list as soon as it comes up, with current status, and is marked done only after a live check.
-- Search with the search tools first (owner, 2026-11-04): propria-search (`semantic_code_search`, `structural_search`, `structural_grep`), Docstore search, memsearch, Context7 for library docs; then `ug` (ugrep, owner 2026-11-16) or the Grep tool. Ask for 10 or more results, not 3.
+- Search with the search tools first (owner, 2026-11-04): propria-search (`semantic_code_search`, `structural_search`, `structural_grep`), Docstore search, memsearch, Context7 for library docs. For text search use ugrep (`ug`) only (owner, 2026-11-16 12:18: "use ugrep"), bounded to a specific folder. Never run `find` or `grep -r` over the whole repo on the workstation: a Git Bash `find` over Propria made the desktop nearly unusable on 2026-11-16. Use `git ls-files` or `git log --all -- <path>` to locate files. Ask for 10 or more results, not 3.
 
 ### The current workflow, start to finish
 

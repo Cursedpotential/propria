@@ -7,14 +7,15 @@ for three days. And then it's tracked and traced and everything else. So just ad
 temporal."
 
 The Go workflow ``ContainerStudioProposalWorkflow`` and its two Go Activities (``modules/engine/studioproposal``) run on
-the Go proffer worker, on the workflow's own queue (``PROPRIA_WORKSPACE_WORKFLOW_QUEUE``). The Activities call back into
-this API's private ``/v1/studio/proposals/...`` routes (the worker's ``PLATFORM_API_URL``), where the Container Studio
-kit is mounted and ``ProposalRunner`` carries out the stored decision. Nothing here writes a container or package
-itself. (Activities moved from the retired Intake ``superindex`` worker to Go: task s4move, Claude Code · Opus 5.5 ·
-2026-11-16.)
+the Go proffer worker, on the workflow's own queue (``PROPRIA_WORKSPACE_WORKFLOW_QUEUE``). Since task steps (S4 option
+B, Matt 2026-11-16 10:27-10:32: no HTTP hop) the Activities run the kit's ``ProposalRunner`` themselves, as child steps
+of the Go worker (``server/studio/steps.py``); they no longer call this API. Nothing here writes a container or
+package itself. (Activities moved from the retired Intake ``superindex`` worker to Go: task s4move; to child steps:
+task steps; Claude Code · Opus 5.5 · 2026-11-16.)
 
 - ``ProposalWorkflowService`` is what the kit's routes see as ``app.state.proposal_workflow``: ``start`` and ``decide``.
-- ``register_internal_approvals`` adds the two private routes the Activities call.
+- ``register_internal_approvals`` keeps the two private routes the Activities called before task steps, so an Activity
+  retried by a worker still on the older build lands; ``outcome_refs`` is the one trimming both paths use.
 """
 
 from __future__ import annotations
@@ -39,6 +40,20 @@ OUTCOME_KEYS = ("state", "container_id", "membership_revision", "membership_revi
 def workflow_id(proposal_id: str) -> str:
     """The proposal's workflow ID; one workflow per proposal. Pure."""
     return "container-studio-proposal-" + proposal_id
+
+
+def outcome_refs(status: int, body: dict, proposal_id: str, decision_id: str) -> dict:
+    """Keep only references from a carried-out decision, for Temporal history. Pure.
+
+    Inputs: ``ProposalRunner.execute``'s status and body, and the two IDs. Output: ``{"status", "body"}`` with the
+    OUTCOME_KEYS present in the body plus the proposal's state and the two IDs; never the command's payload. Used by
+    the private execute route and by the Go worker's execute step (server/studio/steps.py; task steps, Claude Code ·
+    Opus 5.5 · 2026-11-16), so both answer the same.
+    """
+    proposal = body.get("proposal") or {}
+    refs = {k: body[k] for k in OUTCOME_KEYS if k in body}
+    refs.update(state=proposal.get("state"), proposal_id=proposal_id, decision_id=decision_id)
+    return {"status": status, "body": refs}
 
 
 class ProposalWorkflowService:
@@ -207,10 +222,7 @@ def register_internal_approvals(app: FastAPI, studio: Any) -> None:
         def run():
             """Execute, then keep only references for Temporal history."""
             status, body = runner().execute(proposal_id, decision_id)
-            proposal = body.get("proposal") or {}
-            refs = {k: body[k] for k in OUTCOME_KEYS if k in body}
-            refs.update(state=proposal.get("state"), proposal_id=proposal_id, decision_id=decision_id)
-            return {"status": status, "body": refs}
+            return outcome_refs(status, body, proposal_id, decision_id)
 
         return await call(run)
 

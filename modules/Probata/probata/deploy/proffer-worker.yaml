@@ -149,9 +149,9 @@ services:
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
       # E1 package processing (owner sign-off 2026-11-16 00:22). Go worker: PLATFORM_STORE pins the platform store
       # (namespace/database, OWNER-RULES), PLATFORM_API_URL is where Matt's stored review decisions are read
-      # (GET /v1/reviews/decisions/{id}, tailnet-open) and where the Container Studio approval Activities carry out
-      # Matt's stored decisions (POST /v1/studio/proposals/..., tailnet-open; task s4move, Claude Code · Opus 5.5 ·
-      # 2026-11-16), PACKAGE_BRAIN_STAGES stays off until Brain ingest is on.
+      # (GET /v1/reviews/decisions/{id}, tailnet-open), PACKAGE_BRAIN_STAGES stays off until Brain ingest is on.
+      # The Container Studio approval Activities no longer call the Platform API: they run the kit as child steps
+      # (CS_* below; task steps, Claude Code · Opus 5.5 · 2026-11-16).
       # Python worker (package_chunk_plan_activity): the same API URL and the existing propria/platform login above,
       # reused, not a new credential. FORMAT_REGISTRY_FILE is baked into the image. Unset values leave legacy runs
       # working; every E1 run then fails at its first Activity naming the missing setting.
@@ -175,6 +175,28 @@ services:
       PACKAGE_STEP_DUCKDB_ELT_URL: ${PACKAGE_STEP_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
       PACKAGE_STEP_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
       STEP_RUNNER_BUDGET_MB: ${STEP_RUNNER_BUDGET_MB:-4096}
+      # Container Studio approvals as child steps (S4 option B, Matt 2026-11-16 10:27-10:32: no HTTP hop): the two
+      # approval Activities run the kit's ProposalRunner in a capped child (server/studio/steps.py), which opens
+      # Container Studio's hosted working database exactly as the Platform API's mount does. Values copied from
+      # deploy/exec.yaml (platform-api) and from the platform-api container's Coolify env read on 2026-11-16
+      # (CS_DB_URL, _NAMESPACE, _DATABASE, _USERNAME, _AUTH_LEVEL, _ENGINE_SERIES, _INSECURE_REMOTE_OK). Only these two
+      # steps see them (studioproposal.stepEnv); the Go worker itself reads none. CS_OWNER_SUBJECTS is passed through
+      # when set (it is unset on platform-api too; S2 open item 2). Byline: Claude Code · Opus 5.5 · 2026-11-16.
+      CS_DB_MODE: hosted
+      CS_DB_URL: ${CS_DB_URL:-ws://100.91.190.107:8473/rpc}
+      CS_DB_NAMESPACE: ${CS_DB_NAMESPACE:-container_studio}
+      CS_DB_DATABASE: ${CS_DB_DATABASE:-workspace}
+      CS_DB_USERNAME: ${CS_DB_USERNAME:-container_studio}
+      CS_DB_AUTH_LEVEL: database
+      CS_DB_ENGINE_SERIES: "4"
+      CS_DB_INSECURE_REMOTE_OK: "true"
+      CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
+      CS_OWNER_SUBJECTS: ${CS_OWNER_SUBJECTS:-}
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1/*","casevault":"/srv/openlist/b2/salem-data/archive/casevault/*","openlist":"/srv/openlist/*"}'
+      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/salem-data/archive/casevault"}'
+      CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/"}'
+      CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
+      PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
       # Native ZIP inventory on this worker (Codex, 2026-10-04): opt-in absolute
       # container root; unset fails closed. Existing derive-scratch mount maps
       # /data/probata/volumes/proffer/derive-scratch on the host. Stage sources
@@ -311,6 +333,25 @@ services:
       # The dedicated DuckDB extraction server's token, for the two DuckDB Python steps (the Superindex worker mounted
       # the same host file). Claude Code · Opus 5.5 · 2026-11-16 (pymove).
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
+      # Container Studio approval steps (task steps, 2026-11-16): the kit's working-database password, the same host
+      # path exec.yaml mounts for platform-api. HOST PREP on ovh-files before deploy: the file there is root:root 0400
+      # in a root 0700 folder, which the worker (UID 10001) cannot read; give it to 10001 as the other worker secrets
+      # are (e.g. chown 10001:10001 the file and make the folder traversable), or the approval steps fail naming
+      # CS_DB_PASSWORD_FILE. The scan roots are read through OpenList at /srv/openlist, mounted read-only here
+      # (exec.yaml mounts it read-write for platform-api; nothing here writes to it).
+      - type: bind
+        source: /data/probata/secrets/container-studio/password
+        target: /run/secrets/container-studio-password
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /srv/openlist
+        target: /srv/openlist
+        read_only: true
+        bind:
+          propagation: rslave
+          create_host_path: false
       - /data/probata/secrets/surreal-case/user:/run/secrets/surreal-case-user:ro
       - /data/probata/secrets/surreal-case/password:/run/secrets/surreal-case-password:ro
       # Tool gateway service token (D-132): the worker calls platform-tools ONLY through
