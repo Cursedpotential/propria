@@ -374,11 +374,17 @@ export class CandidateReviewService {
                UPDATE type::record($h.id) SET payload = $h.payload, span = $h.span ?? span;
              }`,
           )
+          // LET-select-ids → UPDATE $ids, not UPDATE … WHERE: the WHERE would be
+          // planned through a compound index ((docId, decisionId), and 0177's
+          // (docId, decisionId, candidateId)), the 3.2.4 trap in
+          // document-purge.util.ts where a write can silently match nothing
+          // (surrealfix, Claude Code · Opus 5.5 · 2026-11-16).
           .add(
-            `UPDATE candidate_review SET appliedAt = time::now()
+            `LET $reviewIds = (SELECT VALUE id FROM candidate_review
                WHERE docId = type::record('source_document', $doc)
-                 AND decisionId = $d AND appliedAt = NONE RETURN NONE`,
+                 AND decisionId = $d AND appliedAt = NONE)`,
           )
+          .add(`UPDATE $reviewIds SET appliedAt = time::now() RETURN NONE`)
           .add('RETURN true')
           .bind('overlays', overlays)
           .bind('held', held)
