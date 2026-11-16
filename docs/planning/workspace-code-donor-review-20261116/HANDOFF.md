@@ -6,7 +6,7 @@ Matt's12:46–12:50EST continuation: commit the main review and all Research rep
 
 ## Ready source increments and current acceptance boundary
 
-The research is pushed as `50614744d`; F0 and its follow-up analyses as `92ced8933`. Metadata/P1 is pushed as `c295d041b`; Activity/per-file stages as `305347b78`. Proposed/P2 source and all final independent reviews are in the commit containing [the F2B receipt](../../receipts/2026-11-16-codex-frontend-F2B.md). Their source files were compared against the exact VPS check manifests before landing. All three card increments are ready for the coordinator's deployment; populated E1 review is not accepted live.
+The research is pushed as `50614744d`; F0 and its follow-up analyses as `92ced8933`. Metadata/P1 is pushed as `c295d041b`; Activity/per-file stages as `305347b78`. Proposed/P2 source and all final independent reviews are pushed as `3fd8edbe5`, with [the F2B receipt](../../receipts/2026-11-16-codex-frontend-F2B.md). Their source files were compared against the exact VPS check manifests before landing. All three card increments are ready for the coordinator's deployment; populated E1 review is not accepted live.
 
 F2B final checks: focused lint, TypeScript/Vite, Storybook and seven model checks pass. Full smoke is 302 passed, one unchanged token-projection failure, eight skipped; global lint retains its two existing consolidation errors and 47 warnings. Real authenticated API browser checks pass for compact → Proposed → Completed and Metadata empty-state navigation, with zero runtime errors/overflow. The actual pending queue has no E1 file. F2A separately proved an actual legacy member and exact Context Reader navigation. Every executable check ran in the existing VPS devbox, not the workstation.
 
@@ -17,6 +17,14 @@ The initially proposed F2B label blocker is corrected: the handoff intentionally
 F3/F4 cannot proceed to populated UI binding until their actual held-candidate/Conflicts/batch-ID and work-product row/horizon contracts exist. Those prerequisites were checked in source and are detailed in [readiness](RESEARCH-F2-READINESS.md). No browser call directly to Brain and no invented dataset/route is selected.
 
 Micah took the E1/backend/deploy coordination handoff while Claude was rate-limited. Micah acknowledged the original handoff in full through A2A; later readiness messages to Claude may be queued without a peer acknowledgment. Engram remains the read-back coordination record. The initial real E1 start is owner/coordinator work; Codex has not submitted it.
+
+## Publication readback
+
+Git remote `main` independently matched source commit `3fd8edbe504a95a124dfc099cd07f8ed5a6bceb4` after push. The final combined A2A handoff is task `01a1e616-527b-7b22-8670-eb5346b8b301`, context `01a1e586-ac19-7c56-b3fa-748319c3c54b`, sent to the original Claude peer. GetTask returned `TASK_STATE_WORKING` at `2026-11-16T20:39:45.026Z` with no reply artifact; transmission is confirmed, peer acknowledgment is not. Earlier Micah acknowledgment is a separate completed handoff.
+
+Engram donor topic `conv_ijQJ3txhfp5dMcu3t5Sov` is saved/read back through sequence 36, including the final source/check handoff. Native Engram readback masked some long hexadecimal strings/URLs; sequence 36 retains the short commit IDs. Git and Docstore retain exact revision/hash authority. This lane did not alter identifying case details.
+
+F1, F2A and F2B receipt bodies were captured through the governed Docstore connector. Revision metadata and content hashes were independently read back and matched local files. F2A key `document:docs_receipts_2026_11_16_codex_frontend_f2a_md`, generation 1, hash `262689ff6f7068db6c56f7416f6f9b1ca835a4d0d14108869480e54c1528a538`; F2B key `document:docs_receipts_2026_11_16_codex_frontend_f2b_md`, generation 1, hash `5f08b7259c9ff7a96892d1f25bd0bc58880287344cbb4dde5aebf94b7cad143a`. Capture did not trigger indexing and does not establish owner approval or a verified search projection. All reports remain committed in their owning documentation folder.
 
 ## Saved research
 
