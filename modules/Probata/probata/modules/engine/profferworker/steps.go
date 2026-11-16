@@ -16,6 +16,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/steprunner"
+	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
 )
 
@@ -36,7 +37,17 @@ func runnerSteps() []steprunner.Step {
 // internalSteps are the steps a Go Activity of this worker calls through the shared runner (Runner.Run); the Go
 // Activity keeps its own name, validation and error classes, so these are never registered under their own names.
 func internalSteps() []steprunner.Step {
-	return nil
+	return append([]steprunner.Step{}, studioproposal.Steps...)
+}
+
+// studioProposalActivities wires the Container Studio approval Activities to the shared runner (S4 option B: no
+// HTTP hop). A runner that could not be built is passed as its reason, so both Activities fail closed naming it.
+func studioProposalActivities() *studioproposal.Activities {
+	runner, reason := stepRunner()
+	if runner == nil {
+		return &studioproposal.Activities{Reason: reason}
+	}
+	return &studioproposal.Activities{Runner: runner}
 }
 
 // buildStepRunner builds the one step runner from the worker's environment.

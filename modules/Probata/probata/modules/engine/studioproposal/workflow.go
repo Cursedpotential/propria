@@ -8,9 +8,10 @@
 // packages together.
 //
 // Shape: this Go workflow and its two Go Activities (activities.go) run on the proffer worker, on the workflow's own
-// task queue. Each Activity makes one private-tailnet call to the Platform API (PLATFORM_API_URL), where Container
-// Studio is mounted and owns the stored decision and the create/adopt code: Container Studio does the work, Proffer
-// orchestrates (owner, 2026-11-16 09:20). Only references travel through history: the proposal ID and the ID of
+// task queue. Each Activity runs one child step of this worker (engine/steprunner; server/studio/steps.py), which
+// calls Container Studio's own ProposalRunner, the code that owns the stored decision and the create/adopt:
+// Container Studio does the work, Proffer orchestrates (owner, 2026-11-16 09:20), with no HTTP hop (owner, 2026-11-16
+// 10:27-10:32, S4 option B; task steps). Only references travel through history: the proposal ID and the ID of
 // Matt's stored decision. The Activities ran on the Intake Python worker (queue "superindex") until that worker was
 // retired with the Superindex (owner, 2026-11-16 09:18; moved by Claude Code · Opus 5.5 · 2026-11-16, task s4move).
 package studioproposal

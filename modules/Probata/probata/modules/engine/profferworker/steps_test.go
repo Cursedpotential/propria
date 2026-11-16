@@ -30,7 +30,17 @@ func TestPythonStepTablesMatch(t *testing.T) {
 		}
 	}
 	if len(seen) != 14 {
-		t.Errorf("expected 14 python steps (schema setup, 8 Intake, chunk plan, 4 placement), got %d", len(seen))
+		t.Errorf("expected 14 registered python steps (schema setup, 8 Intake, chunk plan, 4 placement), got %d", len(seen))
+	}
+	// The steps Go Activities call through the runner (task steps): in the Python table too, never registered twice.
+	for _, step := range internalSteps() {
+		if seen[step.Name] {
+			t.Errorf("internal step %s is also a registered step", step.Name)
+		}
+		seen[step.Name] = true
+		if !strings.Contains(string(source), `"`+step.Name+`"`) {
+			t.Errorf("internal step %s has no entry in server/pystep.py", step.Name)
+		}
 	}
 }
 

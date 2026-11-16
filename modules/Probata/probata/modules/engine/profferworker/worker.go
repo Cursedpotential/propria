@@ -287,10 +287,11 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(superindex.NativeChatGPTExportWorkflow, workflow.RegisterOptions{Name: superindex.NativeChatGPTExportWorkflowName})
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerPlacementWorkflow, workflow.RegisterOptions{Name: superindex.ContainerPlacementWorkflowName})
 	// Container Studio approvals: wait for Matt (no timeout, 24-hour reminders), then carry out his stored decision
-	// through its two Go Activities here, which call the Platform API at PLATFORM_API_URL (S4; moved off the retired
-	// Intake worker by task s4move, Claude Code · Opus 5.5 · 2026-11-16).
+	// through its two Go Activities here, which run Container Studio's own proposal runner as child steps of this
+	// worker (S4; moved off the retired Intake worker by task s4move; no HTTP hop since task steps, S4 option B,
+	// Claude Code · Opus 5.5 · 2026-11-16).
 	registrar.RegisterWorkflowWithOptions(studioproposal.Workflow, workflow.RegisterOptions{Name: studioproposal.WorkflowName})
-	studioproposal.RegisterActivities(registrar, studioproposal.ActivitiesFromEnvironment())
+	studioproposal.RegisterActivities(registrar, studioProposalActivities())
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	// Container Studio Accept uses a distinct move-first name for new calls.

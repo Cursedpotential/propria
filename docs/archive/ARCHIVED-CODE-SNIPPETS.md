@@ -16,7 +16,7 @@ This file holds code that has been removed from Propria, so it can be read or br
 
 | Entry | Was at | Group | Removed (date, commit) | Last commit with it |
 |---|---|---|---|---|
-| _none yet_ | | | | |
+| Container Studio approval Activities' HTTP call (`post`, `client`, `ActivitiesFromEnvironment`) | `modules/Probata/probata/modules/engine/studioproposal/activities.go` | replaced (no HTTP hop) | 2026-11-16, task steps | `e4582e72b` |
 
 ## Entry format
 
@@ -39,4 +39,111 @@ Copy this block for each removal:
 
 ## Entries
 
-_None yet._
+### Container Studio approval Activities' HTTP call (`post`, `client`, `ActivitiesFromEnvironment`)
+
+- **Was at:** `modules/Probata/probata/modules/engine/studioproposal/activities.go` (the constants, struct, constructor and the two functions below)
+- **Group:** replaced. Not one of the 16:59 groups: the capability stays; only the transport changed.
+- **What it did:** `execute_container_studio_proposal` and `remind_container_studio_proposal` POSTed to the Platform API's private `/v1/studio/proposals/{id}/decisions/{decision}/execute` and `/v1/studio/proposals/{id}/reminders` routes at `PLATFORM_API_URL` and classified the HTTP answer.
+- **Why removed:** Matt, 2026-11-16 10:27-10:32 (S4 option B): no HTTP hop; "registered as an Activity and a workflow in Temporal and it all stays neat together". The Activities now run Container Studio's own `ProposalRunner` as child steps of the Go worker (`server/studio/steps.py`), with the same names, validation and error classes. The Platform API routes stay, so a worker still on the older build can finish.
+- **Removed in:** task steps on 2026-11-16 (Claude Code · Opus 5.5). **Last commit with it:** `e4582e72b`.
+- **Depended on:** `PLATFORM_API_URL`; imports `bytes`, `fmt`, `io`, `net`, `net/http`, `os`, `strings`, `time`.
+
+```go
+// PlatformURLEnv names the proffer worker's setting for the private Platform API, where Container Studio is mounted
+// (deploy/proffer-worker.yaml; the same setting the package workflow's review-decision lookup reads).
+const PlatformURLEnv = "PLATFORM_API_URL"
+
+// finalStatuses are the Platform answers no retry can change: the decision is unknown, not Matt's, malformed or
+// already decided.
+var finalStatuses = map[int]bool{400: true, 403: true, 404: true, 409: true, 422: true}
+
+// Activities carries out Container Studio approvals for the workflow by calling the Platform API.
+//
+// PlatformURL is the Platform API base (PLATFORM_API_URL); HTTP is the client (nil means one with a 20-second dial
+// timeout and no overall timeout, so a long create/adopt is bounded only by the Activity's StartToCloseTimeout and
+// heartbeat). A nil *Activities is valid: every call fails non-retryably naming PLATFORM_API_URL.
+type Activities struct {
+	PlatformURL string
+	HTTP        *http.Client
+}
+
+// ActivitiesFromEnvironment builds the Activities from PLATFORM_API_URL.
+// Inputs: the process environment. Outputs: the Activities (an empty URL is kept and refused at call time, so the
+// worker still starts and the failure names the setting). Effects: none.
+func ActivitiesFromEnvironment() *Activities {
+	return &Activities{PlatformURL: strings.TrimSpace(os.Getenv(PlatformURLEnv))}
+}
+
+// post sends one empty-JSON POST to a private Platform route while heartbeating and classifies the answer.
+// Output: the route's JSON object (an unreadable 200 body is an empty map). Exactly 200 succeeds; 400/403/404/409/422
+// are final ProposalActivityFailed errors carrying the route's error.message; other statuses are retryable
+// ProposalActivityFailed; transport failures are retryable ProposalConnection (the retry replays the stored decision).
+func (a *Activities) post(ctx context.Context, path string, heartbeat map[string]string) (map[string]any, error) {
+	if a == nil || strings.TrimSpace(a.PlatformURL) == "" {
+		return nil, temporal.NewNonRetryableApplicationError("set "+PlatformURLEnv+" on the proffer worker to the existing private Platform API", ErrorConfiguration, nil)
+	}
+	stop := make(chan struct{})
+	defer close(stop)
+	if activity.IsActivity(ctx) {
+		activity.RecordHeartbeat(ctx, heartbeat)
+		go func() {
+			ticker := time.NewTicker(heartbeatEvery)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-stop:
+					return
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					activity.RecordHeartbeat(ctx, heartbeat)
+				}
+			}
+		}()
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(strings.TrimSpace(a.PlatformURL), "/")+path, bytes.NewReader([]byte("{}")))
+	if err != nil {
+		return nil, temporal.NewNonRetryableApplicationError("the "+PlatformURLEnv+" value is not a valid URL", ErrorConfiguration, nil)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	response, err := a.client().Do(request)
+	if err != nil {
+		return nil, temporal.NewApplicationError("Platform connection failed; the retry replays the stored decision", ErrorConnection)
+	}
+	defer response.Body.Close()
+	data := map[string]any{}
+	if body, readErr := io.ReadAll(response.Body); readErr == nil {
+		if json.Unmarshal(body, &data) != nil || data == nil {
+			data = map[string]any{}
+		}
+	} else if response.StatusCode == http.StatusOK {
+		return nil, temporal.NewApplicationError("Platform connection failed while reading the answer; the retry replays the stored decision", ErrorConnection)
+	}
+	if response.StatusCode != http.StatusOK {
+		message := fmt.Sprintf("Platform returned HTTP %d", response.StatusCode)
+		if detail, ok := data["error"].(map[string]any); ok {
+			if text, ok := detail["message"].(string); ok && text != "" {
+				message = text
+			}
+		}
+		if finalStatuses[response.StatusCode] {
+			return nil, temporal.NewNonRetryableApplicationError(message, ErrorFailed, nil)
+		}
+		return nil, temporal.NewApplicationError(message, ErrorFailed)
+	}
+	return data, nil
+}
+
+// client returns the configured HTTP client or one with a 20-second dial timeout and no overall timeout.
+func (a *Activities) client() *http.Client {
+	if a.HTTP != nil {
+		return a.HTTP
+	}
+	return &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 20 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   20 * time.Second,
+		ResponseHeaderTimeout: 0,
+	}}
+}
+```

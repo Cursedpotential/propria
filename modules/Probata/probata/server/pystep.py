@@ -62,6 +62,10 @@ STEPS: dict[str, tuple[str, str]] = {
     # The platform store's schema setup, run once per schema version by the Go runner before the store steps above
     # (packageprocess.SchemaSetupStep; task steps, Claude Code · Opus 5.5 · 2026-11-16).
     "platform_schema_setup_activity": ("server.temporal.platform_schema", "platform_schema_setup_activity"),
+    # Container Studio approvals (S4 option B): the Go Activities execute_container_studio_proposal and
+    # remind_container_studio_proposal run these through the runner (studioproposal.Steps; task steps, 2026-11-16).
+    "container_studio_proposal_execute_step": ("server.studio.steps", "container_studio_proposal_execute_step"),
+    "container_studio_proposal_remind_step": ("server.studio.steps", "container_studio_proposal_remind_step"),
     # ContainerPlacementWorkflow (superindex.ContainerPlacementPythonSteps).
     **{
         name: ("casebible_index.investigation.container_placement_activities", name)
@@ -88,6 +92,14 @@ LAZY_IMPORTS = (
     "surrealfs",
     "surrealdb",
     "server.context_chunks.chunker",
+    # The Container Studio approval steps (task steps, 2026-11-16).
+    "propria_containerkit.api",
+    "propria_containerkit.membership_api",
+    "propria_containerkit.unity",
+    "propria_containerkit.workspace",
+    "server.studio.home",
+    "server.studio.live",
+    "server.studio.approvals",
 )
 
 
