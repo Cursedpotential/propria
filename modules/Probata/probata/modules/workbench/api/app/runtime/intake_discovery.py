@@ -16,7 +16,7 @@ from app.repo.intake_discovery import (
     units_for_roots,
     units_under_prefix,
 )
-from app.service import search_core
+from app.service import search_core, search_scopes
 from app.service.intake_discovery import capabilities
 
 router = APIRouter(prefix="/api/intake/discovery", tags=["intake-discovery"])
@@ -145,13 +145,18 @@ async def search_endpoint(
     cursor: str | None = Query(None, max_length=8192),
     atomic_unit: str | None = None,
     file_type: str | None = None,
+    scope: Literal["file_system", "platform", "analysis", "evidence"] = "file_system",
 ):
-    """Search the index by meaning, by file name, or both (Find-6: the route calls Find-5).
+    """Search the Unity index by meaning, by file name, or both, in one of the four stage scopes.
 
-    Inputs: the words, a kind (or a legacy ``mode``, mapped), and a per-side row cap. Output: rows in the one
-    Find-5 shape plus legacy aliases (``id``/``rel``/``name``) so the current screen keeps rendering. Side
-    effects: Find-5's calls (LiteLLM, SurrealDB, Unity, the Delta table on B2). No read of the Superindex
-    service, PostgreSQL ``si`` or Weaviate. Folder, cursor, unit and type filters are not supported yet.
+    The platform-wide search module (Matt 2026-11-16: "Everybody can call it"): the Workbench calls it here and
+    every module and agent calls the same function at ``GET /v1/search`` (tailnet, no identity). Inputs: the words,
+    a kind (or a legacy ``mode``, mapped), a per-side row cap and ``scope``: file_system (every file, default),
+    platform (files container placement registered; rows carry container_id), analysis and evidence (501 until their stage records
+    exist). Output: rows in the one search shape plus legacy aliases (``id``/``rel``/``name``), the scope and a
+    ``scope_note`` on what a scoped result can leave out. Side effects: read-only calls to LiteLLM, SurrealDB, Unity
+    and the Delta table on B2. No read of the Superindex service, PostgreSQL ``si`` or Weaviate. Folder, cursor,
+    unit and type filters are not supported yet. Byline: Find-6 2026-11-10; scopes Claude Code · Opus 5.5 · 2026-11-16
     """
     if not q.strip():
         raise HTTPException(422, "Enter a search term")
@@ -162,12 +167,16 @@ async def search_endpoint(
     if mode is not None:
         kind = _MODE_TO_KIND[mode]
     try:
-        rows = await search_core.search(q, kind, limit)
+        rows = await search_core.search(q, kind, limit, scope)
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
+    except search_scopes.ScopeNotAvailable as error:
+        raise HTTPException(501, str(error)) from None
     except RuntimeError as error:
         raise HTTPException(502, str(error)) from None
     items = [{**row, "id": row["path"], "rel": row["path"], "name": row["filename"],
               "kind": "content_hit" if row["match"] == "vector" else "file", "source_ref": None} for row in rows]
-    return {"backend": "find5_search", "items": items, "coverage": "unknown", "complete": False,
-            "has_more": False, "next_cursor": None, "query_scope": {"kind": kind, "query": q, "parent": None}}
+    return {"backend": "find5_search", "items": items, "count": len(items), "scope": scope,
+            "scope_note": search_scopes.note(scope, kind), "coverage": "unknown", "complete": False,
+            "has_more": False, "next_cursor": None,
+            "query_scope": {"kind": kind, "query": q, "parent": None, "scope": scope}}

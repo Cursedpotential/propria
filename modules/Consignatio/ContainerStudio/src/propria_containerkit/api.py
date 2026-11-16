@@ -606,39 +606,50 @@ def create_app(
 
     @app.get("/api/superindex")
     def superindex_status():
-        """Say whether catalog-first discovery is configured via the Workbench API (Find-5).
+        """Say whether the platform's one search module (Unity index) is configured.
 
-        Replaces the retired Superindex (si.si_catalog_current) with the live Unity-backed
-        search function at GET /api/intake/discovery/search.
+        Reads GET /v1/search/status on the Platform API (no store probe). Output: {configured, backend, modes,
+        scopes, source}, or {configured: False, backend, error, source} when the call fails. The route keeps its old
+        path for the screen; the Superindex itself is dead (Matt 2026-11-16). Byline: Claude Code · Opus 5.5 · 2026-11-16
         """
         try:
             client = WorkbenchSearchClient()
             caps = client.capabilities()
             return {
-                "configured": caps.get("backend_status", {}).get("catalog") == "ready",
-                "backend": caps.get("backend", "find5_search"),
-                "modes": caps.get("modes", {}),
-                "source": "workbench_api",
+                "configured": bool(caps.get("unity_configured")),
+                "backend": caps.get("backend", "unity_search"),
+                "modes": {kind: True for kind in caps.get("kinds", [])},
+                "scopes": caps.get("scopes", {}),
+                "source": "platform_api_v1_search",
             }
         except Exception as exc:
-            return {"configured": False, "error": str(exc), "source": "workbench_api"}
+            return {"configured": False, "backend": "unity_search", "error": str(exc),
+                    "source": "platform_api_v1_search"}
 
     @app.get("/api/search")
     def search_catalog(
         q: str = Query(..., min_length=1, max_length=4096, description="Search query"),
         kind: str = Query("both", pattern="^(vectors|names|both)$", description="Search kind"),
         limit: int = Query(20, ge=1, le=100, description="Max results per side"),
+        scope: str = Query(
+            "file_system", pattern="^(file_system|platform|analysis|evidence)$", description="Stage scope"
+        ),
     ):
-        """Search the Unity Catalog via the Workbench API (Find-5).
+        """Search the Unity index through the platform's one search module (GET /v1/search).
 
-        Returns rows in the one search shape: {match, score, path, filename, sha1, size, media_type, source, ...}
+        Inputs: q, kind, per-side limit, stage scope. Output: {items, count, query, kind, scope}, items in the one
+        search shape {match, score, path, filename, sha1, size, media_type, source, ...}. Side effects: one
+        Platform API call. Byline: count fixed and scope added, Claude Code · Opus 5.5 · 2026-11-16
         """
         try:
             client = WorkbenchSearchClient()
-            rows = client.search(q, kind, limit)
-            return {"items": rows, "count": len(rows), "query": q, "kind": kind}
+            rows = client.search(q, kind, limit, scope)
+            return {"items": rows, "count": len(rows), "query": q, "kind": kind, "scope": scope}
         except Exception as exc:
-            raise HTTPException(502, f"Workbench search failed: {exc}") from None
+            answer = getattr(exc, "response", None)  # an httpx status error keeps the search module's own answer
+            if answer is not None and answer.status_code in (422, 501):
+                raise HTTPException(answer.status_code, answer.json().get("detail", str(exc))) from None
+            raise HTTPException(502, f"Search module call failed: {exc}") from None
 
     @app.get("/api/search/copies")
     def search_copies(

@@ -27,10 +27,12 @@ def _workbench_api_base() -> str:
 
 
 class WorkbenchSearchClient:
-    """Call the Workbench API's Find-5 search endpoints instead of local SuperindexCatalog.
+    """Call the platform's one search module (Unity index) at the Platform API's ``/v1/search`` routes.
 
-    This replaces the retired si.si_catalog_current reader with the live Unity-backed
-    search function (GET /api/intake/discovery/search, GET /api/intake/discovery/copies).
+    Matt, 2026-11-16: one search module, shared ("Everybody can call it"). ``/v1/*`` is the Platform API's tailnet
+    surface with no identity check, so Container Studio needs no Workbench login (the ``/api/intake/discovery/*``
+    routes it called before answered 403 without one). Base URL: ``WORKBENCH_API_BASE`` (the same app).
+    Byline: Claude Code · Opus 5.5 · 2026-11-16 (moved to /v1, rows unwrapped from the response)
     """
 
     def __init__(self, *, base_url: str | None = None, timeout: float = 120.0):
@@ -38,6 +40,7 @@ class WorkbenchSearchClient:
         self.timeout = timeout
 
     def _get(self, path: str, params: dict) -> dict:
+        """GET one Platform API route and return its JSON body; raises httpx errors on a non-2xx answer."""
         import httpx
 
         url = f"{self.base_url}{path}"
@@ -46,17 +49,23 @@ class WorkbenchSearchClient:
             resp.raise_for_status()
             return resp.json()
 
-    def search(self, query: str, kind: str = "both", limit: int = 100) -> list[dict]:
-        """Search the index by meaning, by file name, or both.
+    def search(
+        self, query: str, kind: str = "both", limit: int = 100, scope: str = "file_system"
+    ) -> list[dict]:
+        """Search the Unity index by meaning, by file name, or both, in one stage scope.
 
-        Returns rows in the Find-5 shape: {match, score, path, filename, sha1, size, media_type, source, ...}
+        Inputs: words, kind (vectors|names|both), per-side cap, scope (file_system|platform|analysis|evidence).
+        Output: the rows (``items``) in the one search shape {match, score, path, filename, sha1, size,
+        media_type, source, ...}. Side effects: one GET /v1/search. Raises httpx errors (501 for a scope whose stage
+        record does not exist yet, 502 naming the failing store).
         """
-        return self._get("/api/intake/discovery/search", {"q": query, "kind": kind, "limit": limit})
+        body = self._get("/v1/search", {"q": query, "kind": kind, "limit": limit, "scope": scope})
+        return list(body.get("items") or [])
 
     def copies(
         self, sha1: str | None = None, md5: str | None = None, limit: int = 200
     ) -> list[dict]:
-        """Return every recorded copy of one content by hash."""
+        """Return every recorded copy of one content by hash (the rows of GET /v1/search/copies)."""
         if not sha1 and not md5:
             raise ValueError("Pass sha1 or md5")
         params = {"limit": limit}
@@ -64,11 +73,11 @@ class WorkbenchSearchClient:
             params["sha1"] = sha1
         if md5:
             params["md5"] = md5
-        return self._get("/api/intake/discovery/copies", params)
+        return list(self._get("/v1/search/copies", params).get("items") or [])
 
     def capabilities(self) -> dict:
-        """Report which discovery backends answer right now."""
-        return self._get("/api/intake/discovery/capabilities", {})
+        """Report the search module's scopes and kinds (GET /v1/search/status); probes no store."""
+        return self._get("/v1/search/status", {})
 
 
 @dataclass(frozen=True)

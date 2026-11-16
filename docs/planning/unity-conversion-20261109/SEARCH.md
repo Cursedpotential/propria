@@ -1,6 +1,6 @@
 # Search: what it is, where it stops, and the pieces
 
-> _Byline: Claude Code · Fable 5.2 · 2026-11-10. **Draft for Matt. Nothing here is built.** Written on his direction of 2026-11-10 02:38. Every ruling below is quoted from the record; the pieces and their order are Claude's and are his to change._
+> _Byline: Claude Code · Fable 5.2 · 2026-11-10. Find-1..9 are built (each piece marked DONE below); the 2026-11-16 scopes section is the current state. Written on his direction of 2026-11-10 02:38. Every ruling below is quoted from the record; the pieces and their order are Claude's and are his to change._
 
 ## Where search sits
 
@@ -87,6 +87,21 @@ Find-8 does not hold up Find-1 to Find-7. Until it is done, vector search reache
 - ~~**Where the words get turned into a vector.** No existing function for it has been located yet.~~ Answered 11-10: `server.core.llm.embed()` via LiteLLM (see Find-1 above).
 - **Speed.** The nearest-neighbour query on the index takes 0.13 to 1.4 seconds. A full count takes 1 to 3 ms since the `chunk_count` index (2026-11-12; it took 346.5 s before). Since 2026-11-12 the vector side also resolves each hit's current path through the catalog, which reads the whole `casevault.index.files` Delta table each time. A `kind=vectors` call now takes 6.4 to 9.5 s end to end. The fix belongs to the catalog writer: sort the table by `original_location` and `sha1`, or add a lookup table (`docs/receipts/2026-11-12-vector-index-reshape.md`). The suggested HNSW cache change still needs a restart of the SurrealDB that Docstore and Container Studio share.
 - **Image vectors.** 28,733 rows for 39 images were not moved.
+
+## The shared search module and its four scopes (2026-11-16)
+
+Matt, 2026-11-16 09:24–09:40: one search module on the Unity index, four scopes named by stage, "Everybody can call it", and "I want one built and one shared". Find-1..9 above is that module; it was extended in place, not rebuilt (Claude Code · Opus 5.5 · 2026-11-16):
+
+| Scope | What it filters to | State |
+|---|---|---|
+| `file_system` (default) | every file in `casevault.index.files` | live as before |
+| `platform` | files container placement registered: the newest `cs_audit` `placement_publication` record per container in Container Studio's store (SurrealDB `container_studio`/`workspace`), written by `PlacementStore.publish` at the end of `ContainerPlacementWorkflow`; each receipt member's source key, container destination and sha1 match catalog rows | built; one publication exists (chatgpt container `ctr_b13dad3e16caf1f2af7e7d6d6632b8f1`, 2026-11-13, 1 file), and its files come back (devbox, 2026-11-16) |
+| `analysis` | files Matt approved into analysis | **STUB**: 501, no analysis-approval record exists yet |
+| `evidence` | files promoted to evidence | **STUB**: 501, the evidence database does not exist |
+
+- **Callers:** Workbench `GET /api/intake/discovery/search` (identity door); every module and agent `GET /v1/search`, `/v1/search/copies`, `/v1/search/status` on the Platform API (tailnet, no identity). Container Studio's `WorkbenchSearchClient` uses `/v1/search`. MCP: `modules/tool-runner/register_unity_search.py` registers `unity-search*` tools in ContextForge's Search server (written, not applied).
+- **Platform vectors:** only the placed files' stored chunks are ranked, exactly (cosine over the chunks whose `propria.index.chunk_file` row has a member's sha1 or B2 key), not the approximate top 100 of the whole index. The chatgpt zip has no stored vectors, so it has no vector rows.
+- **Speed (measured on the devbox 2026-11-16):** `fn::vector_search` costs about 2 s per hit (5 → 10.1 s, 20 → 38.6 s, 100 → 202 s), so the existing route's `kind=vectors&limit=100` times out at 120 s (502, also on the deployed route). Not changed here: the fix is in the SurrealDB function or its `chunk_file` lookup, a live-store change for the owner.
 
 ## Where this converges (Matt, 2026-11-10 16:27)
 
