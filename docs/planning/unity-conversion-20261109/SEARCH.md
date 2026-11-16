@@ -95,12 +95,13 @@ Matt, 2026-11-16 09:24–09:40: one search module on the Unity index, four scope
 | Scope | What it filters to | State |
 |---|---|---|
 | `file_system` (default) | every file in `casevault.index.files` | live as before |
-| `platform` | files in packages adopted into containers: `propria.platform` `package.members[*].file` and `member.file`, matched to catalog rows by `b2:<bucket>/<key>` or sha1 | built; 0 packages exist (checked live 2026-11-16), so it answers empty |
+| `platform` | files container placement registered: the newest `cs_audit` `placement_publication` record per container in Container Studio's store (SurrealDB `container_studio`/`workspace`), written by `PlacementStore.publish` at the end of `ContainerPlacementWorkflow`; each receipt member's source key, container destination and sha1 match catalog rows | built; one publication exists (chatgpt container `ctr_b13dad3e16caf1f2af7e7d6d6632b8f1`, 2026-11-13, 1 file), and its files come back (devbox, 2026-11-16) |
 | `analysis` | files Matt approved into analysis | **STUB**: 501, no analysis-approval record exists yet |
 | `evidence` | files promoted to evidence | **STUB**: 501, the evidence database does not exist |
 
 - **Callers:** Workbench `GET /api/intake/discovery/search` (identity door); every module and agent `GET /v1/search`, `/v1/search/copies`, `/v1/search/status` on the Platform API (tailnet, no identity). Container Studio's `WorkbenchSearchClient` uses `/v1/search`. MCP: `modules/tool-runner/register_unity_search.py` registers `unity-search*` tools in ContextForge's Search server (written, not applied).
-- **Platform vectors:** the nearest 100 over the whole index, then filtered to adopted files, so fewer than the limit can come back; the response's `scope_note` says so.
+- **Platform vectors:** only the placed files' stored chunks are ranked, exactly (cosine over the chunks whose `propria.index.chunk_file` row has a member's sha1 or B2 key), not the approximate top 100 of the whole index. The chatgpt zip has no stored vectors, so it has no vector rows.
+- **Speed (measured on the devbox 2026-11-16):** `fn::vector_search` costs about 2 s per hit (5 → 10.1 s, 20 → 38.6 s, 100 → 202 s), so the existing route's `kind=vectors&limit=100` times out at 120 s (502, also on the deployed route). Not changed here: the fix is in the SurrealDB function or its `chunk_file` lookup, a live-store change for the owner.
 
 ## Where this converges (Matt, 2026-11-10 16:27)
 

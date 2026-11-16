@@ -4,10 +4,13 @@ Matt, 2026-11-16 09:24 (docs/OWNER-RULES.md "Search module and its scopes"): one
 four scopes named by stage, each "the same Unity catalog filtered to the files at that stage":
 
 - ``file_system``: every file in ``casevault.index.files`` (bulk, unsorted, in place). No filter.
-- ``platform``: files in packages Matt adopted into containers. Membership is Container Studio's record in SurrealDB
-  ``propria.platform`` (``package.members[*].file`` and the ``member`` overflow table). A catalog row counts when its
-  ``current_location`` is a member's ``b2:<bucket>/<key>`` or its sha1 is a member's sha1 (a consolidated file keeps
-  its content). Folders and prefixes never decide membership (owner 2026-11-05).
+- ``platform``: files in packages placed into containers. The registration is what container placement writes
+  (``propria_containerkit.placement.PlacementStore.publish``, run by ``ContainerPlacementWorkflow`` through
+  ``server/studio/placement.py``): one ``cs_audit`` record per published plan, ``kind = 'placement_publication'``, in
+  Container Studio's store (SurrealDB ``container_studio``/``workspace``), whose ``receipt_json.members`` list each
+  file's ``bucket``, source ``key``, container ``destination`` and ``sha1``. The newest publication per container
+  counts. A catalog row is in scope when its location is a member's source or destination ``b2:<bucket>/<key>``, or
+  its sha1 is a member's sha1. Folders and prefixes never decide membership (owner 2026-11-05).
 - ``analysis`` and ``evidence``: no stage record exists yet (no analysis-approval flag; no ``evidence`` namespace,
   checked live 2026-11-16), so these raise ``ScopeNotAvailable`` naming what is missing.
 
@@ -17,6 +20,7 @@ Byline: Claude Code · Opus 5.5 · 2026-11-16
 from __future__ import annotations
 
 import base64
+import json
 from typing import Any
 
 import httpx
@@ -62,25 +66,26 @@ def check(scope: str) -> None:
 def note(scope: str, kind: str) -> str | None:
     """A plain sentence on what a scoped result can leave out, for the response envelope; None when nothing."""
     if scope == "platform" and kind in ("vectors", "both"):
-        return ("Vector hits are the nearest 100 over the whole index, then filtered to adopted files, "
-                "so fewer than the limit can come back.")
+        return "Vector rows come only from placed files that have stored vectors; most files have none yet."
     return None
 
 
-async def platform_members() -> dict[str, set[str]]:
-    """Read every adopted package member's file pointer from SurrealDB ``propria.platform``.
+async def platform_members() -> dict[str, Any]:
+    """Read the files container placement registered, from Container Studio's placement publications.
 
-    Output: ``{"locations": {"b2:<bucket>/<key>", ...}, "sha1": {...}}``. Side effects: one read-only SQL call with
-    the search login (``search_surreal_*``, database ``search_platform_db``). Members without a file pointer
-    (record-pointer members) add nothing. Raises RuntimeError naming the failing step.
+    Output: ``{"locations": {"b2:<bucket>/<key>", ...}, "sha1": {...}, "container": {location or sha1: ctr_id}}``,
+    from the newest ``cs_audit`` ``placement_publication`` of each container (source key and container destination
+    both count). Side effects: one read-only SQL call with the search login (``search_surreal_*``) on namespace
+    ``search_studio_ns``, database ``search_studio_db``. Raises RuntimeError naming the failing step.
     """
     label = "platform scope"
     surreal = _required(settings.search_surreal_url, label, "search_surreal_url")
     password = _read_secret(settings.search_surreal_pass_file, label, "search_surreal_pass_file")
     basic = base64.b64encode(f"{settings.search_surreal_user}:{password}".encode()).decode()
-    sql = "SELECT VALUE members.*.file FROM package; SELECT VALUE file FROM member;"
+    sql = ("SELECT container_id, published_at, receipt_json FROM cs_audit "
+           "WHERE kind = 'placement_publication' ORDER BY published_at DESC;")
     headers = {"Authorization": f"Basic {basic}", "Accept": "application/json",
-               "Surreal-NS": settings.search_surreal_ns, "Surreal-DB": settings.search_platform_db}
+               "Surreal-NS": settings.search_studio_ns, "Surreal-DB": settings.search_studio_db}
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             answer = await client.post(f"{surreal}/sql", headers=headers, content=sql)
@@ -88,25 +93,54 @@ async def platform_members() -> dict[str, set[str]]:
         raise RuntimeError(f"{label}: SurrealDB unreachable at {surreal}/sql: {error or type(error).__name__}") from error
     if answer.status_code >= 400:
         raise RuntimeError(f"{label}: SurrealDB answered {answer.status_code}: {answer.text[:300]}")
-    files: list[dict[str, Any]] = []
-    for statement in answer.json():
-        if statement.get("status") != "OK":
-            raise RuntimeError(f"{label}: membership read failed: {str(statement.get('result'))[:300]}")
-        for value in statement.get("result") or []:
-            files.extend(value if isinstance(value, list) else [value])  # package rows give a list of files
-    found: dict[str, set[str]] = {"locations": set(), "sha1": set()}
-    for file in files:
-        if not isinstance(file, dict):
+    statement = (answer.json() or [{}])[0]
+    if statement.get("status") != "OK":
+        raise RuntimeError(f"{label}: placement publication read failed: {str(statement.get('result'))[:300]}")
+    found: dict[str, Any] = {"locations": set(), "sha1": set(), "container": {}}
+    seen: set[str] = set()
+    for record in statement.get("result") or []:  # newest first: the first publication per container counts
+        container = record.get("container_id") or ""
+        if container in seen:
             continue
-        if file.get("bucket") and file.get("key"):
-            found["locations"].add(f"b2:{file['bucket']}/{file['key']}")
-        if file.get("sha1"):
-            found["sha1"].add(str(file["sha1"]).lower())
+        seen.add(container)
+        try:
+            members = json.loads(record.get("receipt_json") or "{}").get("members") or []
+        except ValueError:
+            raise RuntimeError(f"{label}: publication of {container} has unreadable receipt_json") from None
+        for member in members:
+            bucket = member.get("bucket")
+            names = [f"b2:{bucket}/{member[k]}" for k in ("key", "destination") if bucket and member.get(k)]
+            sha1 = str(member.get("sha1") or "").lower()
+            for name in names + ([sha1] if sha1 else []):
+                found["container"].setdefault(name, container)
+            found["locations"].update(names)
+            if sha1:
+                found["sha1"].add(sha1)
     return found
 
 
-def member_rows_sync(members: dict[str, set[str]]) -> list[dict[str, Any]]:
-    """Catalog rows (search row shape plus ``file_id``) for the adopted members, from Unity ``casevault.index.files``.
+def member_vector_sql(embedding: list[float], members: dict[str, Any], limit: int) -> str:
+    """SurrealQL that ranks only the placed files' stored vectors in ``propria.index``, in ``fn::vector_search``'s shape.
+
+    Inputs: the query embedding, ``platform_members`` output and a row cap. Output: one SQL text whose last statement
+    returns ``[{id, locators, model, distance, files}]`` ordered by cosine distance. The chunks are those whose
+    ``chunk_file`` row has a member's sha1 or a member's B2 key as ``locator_path``; ranking is exact over them (no
+    approximate cut-off). Read-only. Byline: Claude Code · Opus 5.5 · 2026-11-16
+    """
+    keys = sorted(location.split("/", 1)[1] for location in members["locations"] if "/" in location)
+    return (
+        f"LET $e = {json.dumps(embedding)}; LET $s = {json.dumps(sorted(members['sha1']))}; "
+        f"LET $k = {json.dumps(keys)}; "
+        "LET $ids = array::distinct((SELECT VALUE chunk FROM chunk_file WHERE sha1 IN $s OR locator_path IN $k)); "
+        "RETURN (SELECT id, locators, model, vector::distance::cosine(embedding, $e) AS distance FROM $ids "
+        f"ORDER BY distance LIMIT {int(limit)}).map(|$h: any| {{ id: meta::id($h.id), locators: $h.locators, "
+        "model: $h.model, distance: $h.distance, files: (SELECT locator_path, sha1, catalog_original_location, "
+        "file_id, catalog_version, match, candidates FROM chunk_file WHERE chunk = $h.id) });"
+    )
+
+
+def member_rows_sync(members: dict[str, Any]) -> list[dict[str, Any]]:
+    """Catalog rows (search row shape plus ``file_id``, ``container_id``) for the placed members, from Unity.
 
     Synchronous: callers run it in a thread. Reads the local cache when built, else a filtered read of the Delta
     table on B2. Every copy whose location or sha1 matches is returned. Raises RuntimeError naming the step.
@@ -140,13 +174,19 @@ def member_rows_sync(members: dict[str, set[str]]) -> list[dict[str, Any]]:
                 columns=columns, filter=expression).to_pylist()
         except Exception as error:  # deltalake raises its own error types
             raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
-    return [{**_file_row(item), "file_id": item.get("file_id")} for item in items]
+    return [with_container({**_file_row(item), "file_id": item.get("file_id")}, members) for item in items]
 
 
-def in_members(row: dict[str, Any], members: dict[str, set[str]]) -> bool:
-    """True when a search row is an adopted member's file, by its current path or its sha1."""
+def in_members(row: dict[str, Any], members: dict[str, Any]) -> bool:
+    """True when a search row is a placed member's file, by its current path or its sha1."""
     sha1 = (row.get("sha1") or "").lower()
     return row.get("path") in members["locations"] or bool(sha1 and sha1 in members["sha1"])
+
+
+def with_container(row: dict[str, Any], members: dict[str, Any]) -> dict[str, Any]:
+    """The row plus ``container_id``: the container whose placement registered this file (by path, then sha1)."""
+    owners = members.get("container") or {}
+    return {**row, "container_id": owners.get(row.get("path") or "") or owners.get((row.get("sha1") or "").lower())}
 
 
 def name_match(row: dict[str, Any], words: str) -> bool | None:

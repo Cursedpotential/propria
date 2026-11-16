@@ -7,7 +7,8 @@ register_superindex_search.py). This script registers the replacement lanes on t
 Inputs: the propria-toolbox catalog helper (ContextForge URL and token, never printed) and the live Platform API
 OpenAPI document. Outputs: a plan (default) or, with --apply, three REST tool registrations
 (unity-search, unity-search-copies, unity-search-status) added to the Search server's membership, verified by one
-MCP call each, and a receipt file. With --retire-superindex (needs --apply) the three superindex-* tools are taken
+MCP call each through the Search server's ``read`` dispatcher, the ``domain_registry.json`` ``native_count`` updated,
+and a receipt file. With --retire-superindex (needs --apply) the three superindex-* tools are taken
 out of the Search server's membership; they are not deleted. Effects in plan mode: reads only.
 Byline: Claude Code · Opus 5.5 · 2026-11-16 (modelled on register_superindex_search.py)
 """
@@ -88,6 +89,8 @@ def main():
     if len(selected) != 1:
         raise RuntimeError("Expected one existing Search server")
     server = selected[0]
+    if not server.get("enabled") or not server.get("oauthEnabled"):
+        raise RuntimeError("Search authorization is not ready")
     data = call("GET", "/tools?include_inactive=true&limit=0")
     tools = data if isinstance(data, list) else data["tools"]
     baseline = next(t for t in tools if t["name"] == "memsearch-search")
@@ -144,7 +147,7 @@ def main():
         if union != before:
             call("PUT", "/servers/" + server["id"], {"associatedTools": union})
         check = call("GET", "/servers/" + server["id"])
-        if set(check.get("associatedToolIds", [])) != set(union):
+        if set(check.get("associatedToolIds", [])) != set(union) or not check.get("oauthEnabled"):
             raise RuntimeError("Search membership verification failed")
     except Exception:
         call("PUT", "/servers/" + server["id"], {"associatedTools": before})
@@ -153,9 +156,10 @@ def main():
         raise
     receipt = {"registered": True, "created": len(created), "retired_from_membership": len(before) - len(keep),
                "members": len(union), "calls": []}
-    for definition in proposals:
+    for definition in proposals:  # same path as register_superindex_search.py: the Search server's `read` dispatcher
         message = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                   "params": {"name": definition["name"], "arguments": PROBES[definition["name"]]}}
+                   "params": {"name": "read", "arguments": {"name": definition["name"],
+                                                            "arguments": PROBES[definition["name"]]}}}
         try:
             result = request("POST", "https://mcp.mitechconsult.com/search/mcp", message, token)["result"]
             payload = result.get("structuredContent", {})
@@ -163,6 +167,12 @@ def main():
                                      "fields": list(payload) if isinstance(payload, dict) else None})
         except Exception as exc:  # the receipt records the failure; registration stays (verify by hand)
             receipt["calls"].append({"tool": definition["name"], "verified": False, "error": str(exc)[:120]})
+    registry_path = ROOT / "domain_registry.json"
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    if registry["domains"]["search"]["server_id"] != server["id"]:
+        raise RuntimeError("Local domain identity differs; refused registry edit")
+    registry["domains"]["search"]["native_count"] = len(union)
+    registry_path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
     receipt["verified_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     (ROOT / "unity-search-registration-receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
     print(json.dumps(receipt), flush=True)

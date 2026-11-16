@@ -152,7 +152,7 @@ async def search_endpoint(
     The platform-wide search module (Matt 2026-11-16: "Everybody can call it"): the Workbench calls it here and
     every module and agent calls the same function at ``GET /v1/search`` (tailnet, no identity). Inputs: the words,
     a kind (or a legacy ``mode``, mapped), a per-side row cap and ``scope``: file_system (every file, default),
-    platform (files in packages adopted into containers), analysis and evidence (501 until their stage records
+    platform (files container placement registered; rows carry container_id), analysis and evidence (501 until their stage records
     exist). Output: rows in the one search shape plus legacy aliases (``id``/``rel``/``name``), the scope and a
     ``scope_note`` on what a scoped result can leave out. Side effects: read-only calls to LiteLLM, SurrealDB, Unity
     and the Delta table on B2. No read of the Superindex service, PostgreSQL ``si`` or Weaviate. Folder, cursor,

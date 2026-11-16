@@ -36,10 +36,12 @@ from app.service.search_vector_paths import current_locations_sync
 _KINDS = ("vectors", "names", "both")
 
 
-async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
+async def _vector_rows(words: str, limit: int, within: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Embed *words* via LiteLLM, run ``fn::vector_search`` in SurrealDB and return rows in the one result shape.
 
-    Inputs: the query words and a row cap. Output: rows with match="vector" and score=distance, built from each hit's
+    Inputs: the query words, a row cap and optionally ``within`` (platform members from
+    ``search_scopes.platform_members``): then only those files' vectors are ranked, exactly, instead of the
+    approximate nearest neighbours over the whole index (2026-11-16). Output: rows with match="vector" and score=distance, built from each hit's
     first locator; ``path`` is where the file is now (resolved through the catalog by the rename-stable keys
     ``fn::vector_search`` returns), ``recorded_path`` is the key recorded at embed time, ``resolved`` says how
     (original_location, sha1, or unresolved, which keeps the recorded path). Side effects: one embeddings call, one
@@ -79,7 +81,8 @@ async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
         except (ValueError, KeyError, IndexError, TypeError):
             raise RuntimeError(f"{label}: embeddings body is not an OpenAI embedding: {response.text[:200]}") from None
 
-        sql = f"RETURN fn::vector_search({json.dumps(embedding)}, {int(limit)});"
+        sql = (f"RETURN fn::vector_search({json.dumps(embedding)}, {int(limit)});" if within is None
+               else search_scopes.member_vector_sql(embedding, within, limit))
         try:
             answer = await client.post(
                 f"{surreal}/sql",
@@ -99,7 +102,7 @@ async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
     if answer.status_code >= 400:
         raise RuntimeError(f"{label}: SurrealDB answered {answer.status_code}: {answer.text[:300]}")
     try:
-        statement = answer.json()[0]
+        statement = answer.json()[-1]  # the member query sets variables first; its answer is the last statement
     except (ValueError, IndexError, KeyError, TypeError):
         raise RuntimeError(f"{label}: SurrealDB body is not a statement list: {answer.text[:200]}") from None
     if statement.get("status") != "OK":
@@ -157,12 +160,12 @@ async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 2
 
 
 async def _platform_rows(words: str, kind: str, limit: int) -> list[dict[str, Any]]:
-    """Platform search: the same two sides, restricted to files in packages Matt adopted into containers.
+    """Platform search: the same two sides, restricted to files container placement registered.
 
-    Names match *words* inside the adopted members' current catalog paths; vector hits are the nearest 100 over the
-    whole index, kept only when they are adopted files (so fewer than *limit* can come back). Side effects: one
-    membership read from SurrealDB ``propria.platform`` plus the calls of the sides asked for. An empty membership
-    returns no rows. Byline: Claude Code · Opus 5.5 · 2026-11-16
+    Names match *words* inside the placed members' catalog paths; vectors rank only the placed files' stored chunks
+    (exact distance, no cut-off; a placed file without vectors simply has no vector rows). Rows carry ``container_id``.
+    Side effects: one read of Container Studio's placement publications (``search_scopes.platform_members``) plus the
+    calls of the sides asked for. No placement yet returns no rows. Byline: Claude Code · Opus 5.5 · 2026-11-16
     """
     members = await search_scopes.platform_members()
     if not members["locations"] and not members["sha1"]:
@@ -176,7 +179,7 @@ async def _platform_rows(words: str, kind: str, limit: int) -> list[dict[str, An
                 (exact if flag else partial).append({**row, "exact": flag})
     vectors: list[dict[str, Any]] = []
     if kind in ("vectors", "both"):
-        vectors = [row for row in await _vector_rows(words, 100) if search_scopes.in_members(row, members)][:limit]
+        vectors = [search_scopes.with_container(row, members) for row in await _vector_rows(words, limit, members)]
     return [*exact[:limit], *vectors, *partial[: max(0, limit - len(exact))]]
 
 
@@ -185,7 +188,7 @@ async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "
 
     Inputs: free text, ``kind`` in {"vectors", "names", "both"} (anything else raises ValueError), a per-side row
     cap and ``scope`` in ``search_scopes.SCOPES`` (Matt 2026-11-16: file_system = every file, the default; platform =
-    files in adopted packages; analysis and evidence raise ``search_scopes.ScopeNotAvailable`` until their stage
+    files container placement registered; analysis and evidence raise ``search_scopes.ScopeNotAvailable`` until their stage
     records exist). Output: rows ``{match, score, path, filename, sha1, size, media_type, source}`` (name rows also
     carry ``exact``). Order: exact file-name matches first, then vector rows (score = distance, lower is closer), then
     the other name rows (score None). Side effects: HTTP calls to LiteLLM,
