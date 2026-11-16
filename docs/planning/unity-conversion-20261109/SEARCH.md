@@ -1,6 +1,6 @@
 # Search: what it is, where it stops, and the pieces
 
-> _Byline: Claude Code · Fable 5.2 · 2026-11-10. **Draft for Matt. Nothing here is built.** Written on his direction of 2026-11-10 02:38. Every ruling below is quoted from the record; the pieces and their order are Claude's and are his to change._
+> _Byline: Claude Code · Fable 5.2 · 2026-11-10. Find-1..9 are built (each piece marked DONE below); the 2026-11-16 scopes section is the current state. Written on his direction of 2026-11-10 02:38. Every ruling below is quoted from the record; the pieces and their order are Claude's and are his to change._
 
 ## Where search sits
 
@@ -87,6 +87,20 @@ Find-8 does not hold up Find-1 to Find-7. Until it is done, vector search reache
 - ~~**Where the words get turned into a vector.** No existing function for it has been located yet.~~ Answered 11-10: `server.core.llm.embed()` via LiteLLM (see Find-1 above).
 - **Speed.** The nearest-neighbour query on the index takes 0.13 to 1.4 seconds. A full count takes 1 to 3 ms since the `chunk_count` index (2026-11-12; it took 346.5 s before). Since 2026-11-12 the vector side also resolves each hit's current path through the catalog, which reads the whole `casevault.index.files` Delta table each time. A `kind=vectors` call now takes 6.4 to 9.5 s end to end. The fix belongs to the catalog writer: sort the table by `original_location` and `sha1`, or add a lookup table (`docs/receipts/2026-11-12-vector-index-reshape.md`). The suggested HNSW cache change still needs a restart of the SurrealDB that Docstore and Container Studio share.
 - **Image vectors.** 28,733 rows for 39 images were not moved.
+
+## The shared search module and its four scopes (2026-11-16)
+
+Matt, 2026-11-16 09:24–09:40: one search module on the Unity index, four scopes named by stage, "Everybody can call it", and "I want one built and one shared". Find-1..9 above is that module; it was extended in place, not rebuilt (Claude Code · Opus 5.5 · 2026-11-16):
+
+| Scope | What it filters to | State |
+|---|---|---|
+| `file_system` (default) | every file in `casevault.index.files` | live as before |
+| `platform` | files in packages adopted into containers: `propria.platform` `package.members[*].file` and `member.file`, matched to catalog rows by `b2:<bucket>/<key>` or sha1 | built; 0 packages exist (checked live 2026-11-16), so it answers empty |
+| `analysis` | files Matt approved into analysis | **STUB**: 501, no analysis-approval record exists yet |
+| `evidence` | files promoted to evidence | **STUB**: 501, the evidence database does not exist |
+
+- **Callers:** Workbench `GET /api/intake/discovery/search` (identity door); every module and agent `GET /v1/search`, `/v1/search/copies`, `/v1/search/status` on the Platform API (tailnet, no identity). Container Studio's `WorkbenchSearchClient` uses `/v1/search`. MCP: `modules/tool-runner/register_unity_search.py` registers `unity-search*` tools in ContextForge's Search server (written, not applied).
+- **Platform vectors:** the nearest 100 over the whole index, then filtered to adopted files, so fewer than the limit can come back; the response's `scope_note` says so.
 
 ## Where this converges (Matt, 2026-11-10 16:27)
 

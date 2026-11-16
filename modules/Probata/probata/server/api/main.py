@@ -109,6 +109,11 @@ def create_app() -> FastAPI:
     workbench_dir = str(_WORKBENCH_API_DIR)
     if workbench_dir not in sys.path:
         sys.path.append(workbench_dir)
+    # The platform-wide search module (Matt 2026-11-16 "Everybody can call it"): /v1/search on the Workbench's one
+    # search function, before the Workbench's SPA catch-all (Claude Code · Opus 5.5 · 2026-11-16).
+    from server.api.search_routes import register_search_routes
+
+    register_search_routes(app)
     from app.assembly import register_workbench
 
     register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES))

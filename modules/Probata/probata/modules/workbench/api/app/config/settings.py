@@ -122,6 +122,7 @@ class Settings(BaseSettings):
     search_surreal_url: str = ""  # e.g. http://100.91.190.107:8471
     search_surreal_ns: str = "propria"
     search_surreal_db: str = "index"
+    search_platform_db: str = "platform"  # Platform search scope: Container Studio's packages (same ns), 2026-11-16
     search_surreal_user: str = "root"
     search_surreal_pass_file: str = ""
     search_unity_url: str = ""  # e.g. http://100.91.190.107:8078/api/2.1/unity-catalog

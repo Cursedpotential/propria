@@ -52,7 +52,7 @@ def test_search_calls_find5_and_maps_legacy_modes(client, monkeypatch):
     """The route hands the words to search_core (Find-6) and keeps the legacy aliases on each row."""
     from app.runtime import intake_discovery as runtime
     calls = []
-    async def fake_search(words, kind, limit):
+    async def fake_search(words, kind, limit, scope="file_system"):
         calls.append((words, kind, limit))
         return [{"match": "name", "score": None, "path": "r2:b/k/f.xml", "filename": "f.xml",
                  "sha1": None, "size": 3, "media_type": "application/xml", "source": "r2"}]
@@ -69,12 +69,24 @@ def test_search_calls_find5_and_maps_legacy_modes(client, monkeypatch):
 
 def test_search_surfaces_find5_failures_as_gateway_errors(client, monkeypatch):
     from app.runtime import intake_discovery as runtime
-    async def broken(words, kind, limit):
+    async def broken(words, kind, limit, scope="file_system"):
         raise RuntimeError("vectors side: LiteLLM embeddings unreachable")
     monkeypatch.setattr(runtime.search_core, "search", broken)
     response = client.get("/api/intake/discovery/search", params={"q": "term", "kind": "vectors"})
     assert response.status_code == 502
     assert "vectors side" in response.json()["detail"]
+
+
+def test_stage_scopes_without_a_stage_record_answer_501(client):
+    """Analysis and evidence search name what is missing instead of returning an empty list (2026-11-16).
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-16
+    """
+    for scope, word in (("analysis", "analysis"), ("evidence", "evidence")):
+        response = client.get("/api/intake/discovery/search", params={"q": "term", "scope": scope})
+        assert response.status_code == 501
+        assert word in response.json()["detail"].lower()
+    assert client.get("/api/intake/discovery/search", params={"q": "term", "scope": "nope"}).status_code == 422
 
 
 def test_atomic_members_are_historical_not_ingest_refs(monkeypatch):
