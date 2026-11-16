@@ -4,8 +4,9 @@
 
 Owner requirements (modules/Probata/probata/docs/decisions/2026-09-20-bulk-intake-owner-requirements.md, 1, 7, 8):
 one Takeout = every part named ``takeout-<stamp>-<job>-<NNN>.zip|tgz`` (a "(copy N)" is the same part), presented as
-one unit with one member list and no byte-joining; the whole set is ONE package and its services are named metadata
-(HARD RULE, Matt 2026-11-16, ``docs/OWNER-RULES.md``: detectors only detect; Claude Code · Opus 5.5, task S5); a
+one unit with one member list and no byte-joining; the set is one candidate container and each part is one whole
+package, with the services inside it named as metadata (HARD RULES, Matt 2026-11-16 02:05, ``docs/OWNER-RULES.md``:
+never split a file; dependent files stay with their file; Claude Code · Opus 5.5, tasks S5 and S5b); a
 highly supervised flow: the app
 proposes a set (parts present, parts missing, tiny/suspect parts, account to be confirmed) and nothing runs until
 the owner confirms it. The parts of one export were scattered across many vault/v1 folders, so a folder scan only
@@ -101,7 +102,7 @@ def propose_takeout_set(rows: list[Mapping[str, Any]], *, set_name: str, key_pre
     the bucket, an opener for a path relative to ``key_prefix`` (the read-only vault mount), the bucket-wide
     name lookup, and the scan identity (the same for every set, so a set always gets the same container ID).
     Output: (report, stats). The report holds exactly one google_takeout container whose members are every part
-    of the set from every folder, its one whole package from the owner's Takeout detector (archive_browser.html
+    of the set from every folder, one whole package per part from the owner's Takeout detector (archive_browser.html
     indexes, account e-mail signals), and a ``takeout_set`` finding. Raises KeyError when the set is unknown.
     Effects: reads only the ZIP central directories and export indexes the detector opens.
     """

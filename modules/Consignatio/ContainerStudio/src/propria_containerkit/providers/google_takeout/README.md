@@ -1,20 +1,27 @@
 # google_takeout
 
-> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; full text at the top of the
-> monorepo's `docs/OWNER-RULES.md`). A detector reads a file, fingerprints it, says what it is and recommends a
-> package, then it stops. It never splits a file, never extracts members, never stores normalized messages, parsed
-> text or chunks. A package keeps its files, folders, ZIPs and folder structure together, exactly as they arrived.
-> One source file or one export is one package, never one per thread, contact, conversation or message.
+> **HARD RULES (Matt, 2026-11-16 02:05; full text at the top of the monorepo's `docs/OWNER-RULES.md`).**
+> 1. **Never split a file**: one file is never cut into several packages or turned into many files.
+> 2. **Dependent files stay with their file**: a package is a file plus the files and folders that depend on it.
+>
+> A detector reads names and headers, recommends candidates and stops; Matt reshapes them at approval.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-16 (task S5, detector 2.0.0)._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S5: no zip:/ pointers; S5b: one package per part or product
+> folder, detector 3.0.0)._
 
 Native detector: `propria_containerkit.detectors.takeout:TakeoutDetector`.
 
-- **One package per Takeout export**: every `takeout-<stamp>-<job>-NNN.zip|tgz` part of the series, or every
-  file of one extracted `Takeout/` folder. ZIP entries are never members and get no `zip:/` pointers.
-- Products (`Takeout/<product>/`) are named from the ZIP central directory as fingerprint metadata, not packages.
+- **The parts of one Takeout are stitched into one candidate container** (owner 2026-09-20: stitch the parts, no
+  byte-joining): every `takeout-<stamp>-<job>-NNN.zip|tgz` part of the series, wherever each sits.
+- **Each ZIP or TGZ part is ONE package, the whole part.** A ZIP is a file: it is never cut up, extracted or pointed
+  into (no `zip:/` members). The Google products inside a ZIP are named from its central directory (names only) as
+  package metadata (`identity.products`); the container lists all of them (`metadata.takeout_products`).
+- **An extracted `Takeout/` tree** gives one package per product folder (`Takeout/<product>/` with everything under
+  it); a loose file such as `Takeout/archive_browser.html` is its own package.
 - `archive_browser.html` is checked against the observed names (`takeout_export_index_unresolved`) and gives the
   account e-mail signals.
-- Package kind: `service_collection`.
+- Package kinds: `service_collection` (parts and product folders), `unresolved` (loose files).
+- The same boundaries serve catalog-only discovery (`takeout.boundaries`); there, parts carry no product names
+  because no bytes are read.
 
 It emits reviewable candidates. It never modifies originals or auto-approves rules.

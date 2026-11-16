@@ -1,12 +1,13 @@
 """One local-first discovery orchestrator, without mutating source files.
 
-> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
-> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
-> a file, never extracts members, never stores normalized messages, parsed text or chunks. A package keeps its
-> files, folders, ZIPs and folder structure together; one source file or one export is one package. Catalog-only
-> discovery follows the same rule: one package per export (per backup file for SMS Backup & Restore).
+> **HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``).** 1. **Never split a file**: one file is never cut
+> into several packages or turned into many files. 2. **Dependent files stay with their file**: a package is a file
+> plus the files and folders that depend on it. A detector reads names and headers, recommends candidates and stops;
+> Matt reshapes them at approval. Catalog-only discovery uses each detector's own ``boundaries`` (or
+> ``dependents``) function, so it recommends the same candidate packages as a scan.
 
-> _Byline: rule, ``redetect`` and one-package-per-export catalog discovery, Claude Code · Opus 5.5 · 2026-11-16 (S5)._
+> _Byline: ``redetect``, Claude Code · Opus 5.5 · 2026-11-16 (S5); dependency-boundary catalog discovery and rule
+> text, Claude Code · Opus 5.5 · 2026-11-16 (S5b)._
 """
 from __future__ import annotations
 from collections import defaultdict
@@ -53,8 +54,9 @@ def redetect(container,reader:SourceReader,*,sniff_ai_chats:bool=True):
     """Run the container's provider detector (and the AI-chat sniff for a generic container); return (packages, issues).
 
     Inputs: one candidate Container, a read-only SourceReader over its files, and whether a ``generic`` container
-    is sniffed for AI chats (auto scans only). Output: the detector's (packages, findings). Follows the HARD RULE:
-    detectors only recognize and recommend whole packages. Used by ``discover`` and by the candidate rescan
+    is sniffed for AI chats (auto scans only). Output: the detector's (packages, findings). Follows the HARD RULES
+    (Matt, 2026-11-16 02:05): never split a file; dependent files stay with their file; candidates only. Used by
+    ``discover`` and by the candidate rescan
     (``locations.rescan_candidates``), so both recommend exactly the same packages. May set discovery metadata
     on the container; never writes a source.
     """
@@ -136,19 +138,21 @@ def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
 def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='auto',source_id:str='catalog') -> DiscoveryReport:
     """Catalog-only classification from file names and catalog rows, without reading any source byte.
 
-    HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): one package per export, never per thread, section or
-    product. Each phone, Facebook, Snapchat or Takeout candidate container becomes one reviewable package with every
-    catalog row of the container; each SMS Backup & Restore file becomes one package with its ``<xml>.derived/``
-    output. AI-chat and generic containers get no catalog-only package. Never asserts message contents,
-    completeness, confirmed aliases or hashes. Inputs: a catalog index, a query, a provider and a source identity.
-    Output: a DiscoveryReport with status ``catalog_only_candidates``. Reads the catalog only; writes nothing.
+    HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``): never split a file; dependent files stay with
+    their file. Candidate packages come from the same names-only boundary functions the detectors use: a phone
+    number set is one package; Facebook gives one per thread folder, activity folder, loose file or ZIP
+    (``facebook.boundaries``); Snapchat one per file or folder with its dependents (``snapchat.boundaries``); Takeout
+    one per whole ZIP part or extracted product folder (``takeout.boundaries``); SMS Backup & Restore one per XML
+    with its ``<xml>.derived/`` and beside ``attachments/`` (``sms_backup.dependents``). AI-chat and generic
+    containers get no catalog-only package. Never asserts message contents, completeness, confirmed aliases or
+    hashes. Inputs: a catalog index, a query, a provider and a source identity. Output: a DiscoveryReport with status
+    ``catalog_only_candidates``. Reads the catalog only; writes nothing.
     """
     from pathlib import PurePosixPath
     from .models import Package,PackageMember,Evidence
     from .paths import stable_id
-    from .grouping import SMS_BACKUP
-    kinds={'phone':'human_conversation','facebook':'human_conversation','snapchat':'export_collection',
-           'google_takeout':'service_collection'}
+    from .detectors import facebook,snapchat,takeout,sms_backup
+    from .detectors.base import export_root
     rows=list(index.scan(query))
     groups=group_containers([r.path for r in rows if r.kind=='file'],provider=provider,source_identity=source_id)
     report=DiscoveryReport(containers=groups.containers,inventory=rows,
@@ -157,12 +161,20 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
     for row in rows:by_path[row.path].append(row)
     for c in report.containers:
         candidates={}
-        if c.provider in kinds:
-            candidates[(kinds[c.provider],c.export_key,'whole_export')]=list(c.members)
+        if c.provider=='phone':
+            candidates[('human_conversation',c.export_key,'number_set')]=list(c.members)
+        elif c.provider in ('facebook','snapchat','google_takeout'):
+            split={'facebook':lambda m:facebook.boundaries(m,export_root(c)),
+                   'snapchat':lambda m:snapchat.boundaries(m,export_root(c)),
+                   'google_takeout':takeout.boundaries}[c.provider](c.members)
+            for key,group in split.items():
+                candidates[(group['kind'],key,group['group'])]=group['paths']
         elif c.provider=='sms_backup':
-            for xml in (p for p in c.members if SMS_BACKUP.match(PurePosixPath(p).name) and '.derived/' not in p):
+            beside,shared=sms_backup.dependents(c.members)
+            report.unresolved.extend({**x,'container_id':c.id} for x in shared)
+            for xml,deps in beside.items():
                 kind='call_log' if PurePosixPath(xml).name.lower().startswith('calls') else 'human_conversation'
-                candidates[(kind,xml,'xml_records')]=[xml]+[p for p in c.members if p.startswith(xml+'.derived/')]
+                candidates[(kind,xml,'xml_with_dependents')]=[xml]+deps
         for (kind,key,representation),members in candidates.items():
             if not members:continue
             report.packages.append(Package(id=stable_id('pkg','catalog_only',c.id,kind,key,representation),
@@ -193,7 +205,7 @@ def roster(report:DiscoveryReport) -> list[dict]:
     """A row per conversation package group key; user can Keep without reading message content.
 
     Since the 2026-11-16 HARD RULE detectors store no counterpart rows, so each conversation package adds one row
-    under its group key (the export, number or backup file). Rows saved by an older detector in
+    under its group key (the thread folder, section file, number or backup file). Rows saved by an older detector in
     ``stats.counterparts`` are still read, one row each, until those candidates are rescanned.
     """
     people=defaultdict(lambda: {'packages':0,'containers':set(),'representations':set(),'messages':0,'unresolved':0,'selection':set(),'labels':set()})

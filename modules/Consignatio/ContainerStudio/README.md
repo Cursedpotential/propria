@@ -1,17 +1,28 @@
 # Container Studio — standalone buildkit
 
-> ## ⛔ HARD RULE — DETECTORS ONLY DETECT. PACKAGES STAY WHOLE. (Matt, 2026-11-16 00:22)
+> ## ⛔ HARD RULES — DETECTORS ONLY DETECT. (Matt, 2026-11-16 00:22, 02:05, 02:06)
 >
-> - A detector reads a file, fingerprints it, says what it is and recommends a package. **Then it stops.**
-> - It never splits a file, never extracts members, never stores normalized messages, parsed text or chunks.
-> - A package keeps its files, its folders, its ZIPs and its folder structure together, exactly as they arrived.
-> - **One source file or one export is one package**, never one per thread, contact, conversation or message.
->   An SMS Backup & Restore XML is one package, not 300.
+> 1. **Never split a file.** "Don't split a ... file. ... Don't take one file and turn into a bunch of ... files.
+>    Don't rip apart." One file is never cut into several packages. An SMS Backup & Restore XML is one package, not
+>    300; a ZIP is one package, never cut up or pointed into.
+> 2. **Dependent files stay with their file.** "Dependent ... file structure." A package is a file plus the files
+>    and folders that depend on it: an SMS XML with its `attachments/` and `.derived/`; an HTML export with its
+>    attachments folder; message JSON with its media; a Facebook thread folder with its media.
+>
+> **What a detector recommends (Matt, 02:06):** "one conversation thread or one directory or one zip. Ultimately,
+> one set of interconnected dependent files of a singular ... topic or discussion or person. Which may or may not be
+> part of a larger set." That set is the candidate package; the larger set (one export, or a collection) is the
+> candidate container.
+>
+> - A detector reads names and a bounded header, fingerprints, says what it is, recommends **candidates** and stops:
+>   no record parse, no extraction, no normalized messages, parsed text or chunks.
+> - Matt reshapes the candidates at approval: takes files out, splits, merges, packages at a higher folder level.
 > - Splitting, extraction and normalization happen only in processing, after Matt adopts the package.
 > - Full text and Matt's words: the monorepo's `docs/OWNER-RULES.md` (top).
 
 > _Byline: Vault copy layout without compressed/uncompressed (owner 2026-11-13): Claude Code · Opus 5.5 · 2026-11-13;
-> HARD RULE block, whole-export providers and stale-path checks: Claude Code · Opus 5.5 · 2026-11-16 (task S5)_
+> stale-path checks: Claude Code · Opus 5.5 · 2026-11-16 (task S5); HARD RULES block and dependency-boundary
+> providers: Claude Code · Opus 5.5 · 2026-11-16 (task S5b)_
 
 **Version 0.3.2a1 · Optional Tauri desktop + single-owner workspace · Python 3.11+**
 
@@ -40,7 +51,7 @@ Container Studio's detectors find **candidate containers** and propose **package
 
 **Containers and candidates (owner, 2026-11-09):** a container exists only when a person creates one (`POST /api/containers`; the row carries `record_kind: "working"`). What a detector finds (`/api/scans`, `/api/reassemble`, the Takeout and SMS set routes) is a *candidate*: it is saved as proposals and read back through `/api/packages` and `/api/findings`, and it is never returned by `GET /api/containers`, `GET /api/containers/{id}`, `/view` or `/volume`, which answer only for created containers (a candidate's id is a 404 there). Files and directories become packages, packages go into containers, and a file never goes into a container on its own: pick a directory (`POST /api/membership/enumerations`), create a container, then make a package from the chosen entries (`create_package` in `POST /api/containers/{id}/membership`). `GET /api/listing/containers` lists the created containers with their package and file counts.
 
-A container **does not equal a ZIP**. For example, a phone-message container can include `+number.zip`, `+number.txt`, `+number.pdf`, a `+number - Contact/` folder and its attachments, with one human-conversation package referencing the appropriate original members. Snapchat's shared JSON can contribute only a record range to a package, without splitting the JSON file.
+A container **does not equal a ZIP**. For example, a phone-message container can include `+number.zip`, `+number.txt`, `+number.pdf`, a `+number - Contact/` folder and its attachments, with one human-conversation package referencing the appropriate original members. Snapchat's `chat_history.json` is one package: one whole file, never cut into record ranges.
 
 **Defaults:** Read-only source inspection; no source mutation, no deletion, no Propria integration, no repository push, and no automatic KEEP decisions or global detector rules. Sidecars require an explicit destination *outside* the source tree. Local Vault promotion requires explicit approval and independently hashes source and copied bytes.
 
@@ -154,20 +165,32 @@ Original archives and unmodified extracted trees are copied into a Vault **only 
 
 ## Provider plugins included
 
-Every provider recommends **one whole package per export** (one per backup file for SMS Backup & Restore). Nothing
-below is a package of its own; it is how the export is recognized.
+Every provider recommends **candidate packages along dependency boundaries**, read from file and folder names (and
+a bounded header where noted). The export is the candidate container. No provider parses a record.
 
-- `generic_phone_messages` — one package per E.164 number set (ZIP, TXT, PDF, named folder); names only, the ZIP's
-  central directory is opened to confirm it; the transcript is never read.
-- `snapchat` — one package per export; sections named from paths; account username from a bounded prefix of
-  `json/account.json`; the export's HTML indexes checked against the files present. No JSON record is read.
-- `facebook_meta` — one package per export; thread folders counted from names; media-only thread folders flagged.
-  No `message_N.json` is opened.
-- `google_takeout` — one package per export across every part; products named from the ZIP central directory; the
-  export-wide `archive_browser.html` index checked; account-email signals.
-- `sms_backup` — one package per `sms-*.xml`/`calls-*.xml` file with its `<xml>.derived/` output; first bytes only.
-- `ai_chat` — one context-only package per export file; bounded head reads only.
+- `generic_phone_messages` — one package per E.164 number set (ZIP, TXT, PDF, named folder with its attachments);
+  names only, the ZIP's central directory is opened to confirm it; the transcript is never read.
+- `snapchat` — one package per file or folder with its dependents: each file in `json/` and `html/` (`chat_history.json`
+  is one package, one file); an HTML page with its same-named folder of subpages (`html/chat_history.html` +
+  `html/chat_history/`); `memories/` and any other folder as one package; a loose root file or a ZIP on its own.
+  Account username from a bounded prefix of `json/account.json`; the export's HTML indexes checked against the files
+  present (counts only).
+- `facebook_meta` — one package per thread folder with all its JSON, HTML and media; every other file with the
+  shallowest folder on its path that directly holds a file (an activity folder with its media); a loose root file or
+  a ZIP on its own. Media-only thread folders flagged. No `message_N.json` is opened.
+- `google_takeout` — the parts of one Takeout stitched into one candidate container (no byte-joining); each ZIP part
+  is one whole package, with the products inside it named from its central directory as metadata; an extracted
+  `Takeout/` tree gives one package per product folder. The export-wide `archive_browser.html` index is checked;
+  account-email signals.
+- `sms_backup` — one package per `sms-*.xml`/`calls-*.xml` file with its `<xml>.derived/` output and the plain
+  `attachments/` folder beside it (when one `sms-*` backup sits in that folder; a folder shared by several is left
+  for Matt with a `shared_attachments_folder` finding); first bytes only.
+- `ai_chat` — one context-only package per export file with its companions (owner 2026-11-13); bounded head reads only.
 - `generic_unknown` — bounded unclassified inventory, no aggressive automatic grouping.
+
+Catalog-only discovery (`engine.discover_from_catalog`) uses the same names-only boundary functions
+(`facebook.boundaries`, `snapchat.boundaries`, `takeout.boundaries`, `sms_backup.dependents`), so a catalog proposal
+and a scan recommend the same candidates.
 
 **Stale candidate locations (Matt C5, 2026-11-16).** A saved candidate's location is its scan root plus its path,
 resolved against the root configuration (`CS_SCAN_ROOTS_JSON`, `CS_SUPERINDEX_PREFIXES_JSON`,

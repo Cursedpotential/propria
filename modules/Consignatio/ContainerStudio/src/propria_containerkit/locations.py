@@ -33,7 +33,7 @@ from urllib.request import url2pathname
 
 DEFAULT_BUCKET = "salem-data"
 
-#: Providers whose detector changed under the 2026-11-16 HARD RULE; the rescan re-runs only these. ``ai_chat`` (already
+#: Providers whose detector changed under the 2026-11-16 HARD RULES (S5 and S5b); the rescan re-runs only these. ``ai_chat`` (already
 #: whole-file; its selected-export route narrows members) and ``generic`` candidates are left as they are and listed.
 RESCANNED_PROVIDERS = ("facebook", "snapchat", "google_takeout", "phone", "sms_backup")
 

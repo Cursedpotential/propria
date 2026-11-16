@@ -73,11 +73,13 @@ class PackageMember:
 
 @dataclass
 class Package:
-    """A recommended package: one whole export or source file, its files, folders and ZIPs kept together.
+    """A candidate package: one interconnected set of dependent files (a file plus the folders that depend on it).
 
-    HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): a detector never splits a file, extracts members or stores
-    normalized messages, parsed text or chunks; one source file or export is one package. ``identity.fingerprint``
-    carries the detector's fingerprint (format, signature, files, bytes, known hashes).
+    HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``): 1) never split a file: one file is never cut into
+    several packages or turned into many files; 2) dependent files stay with their file. Matt, 02:06: "one
+    conversation thread or one directory or one zip". A detector recommends candidates and stops; Matt reshapes them
+    at approval. Members are whole files. ``identity.fingerprint`` carries the detector's fingerprint (format,
+    signature, files, bytes, known hashes). _Docstring: Claude Code · Opus 5.5 · 2026-11-16 (S5b)._
     """
     id: str
     container_id: str

@@ -19,7 +19,7 @@ class MyProviderDetector:
         return packages, unresolved_findings
 ```
 
-A provider can enumerate original files, inspect safe ZIP headers, extract expected references from source indexes, identify account candidates, propose package members (full files, ZIP member pointers, JSON group pointers), emit ambiguity and scoped missing-link results, and propose cross-representation relationships. It must never hide an archive part, merge separate accounts by name, or create hardcoded global rules without approval.
+A provider can enumerate original files, inspect safe ZIP headers, extract expected references from source indexes, identify account candidates, propose candidate packages of whole files along dependency boundaries, emit ambiguity and scoped missing-link results, and propose cross-representation relationships. It never proposes a ZIP member pointer or a JSON record pointer as a package member, never hides an archive part, merges separate accounts by name, or creates hardcoded global rules without approval.
 
 `container-studio new-provider my_provider --output /external/path` creates an **inert, unregistered** template to be implemented and reviewed. The SDK shape may expand with explicit `probe`, `identity_signals`, `expected_refs`, and `compare` methods in a later API version; do not pretend they are active in the v1.0 Python Protocol.
 
@@ -27,17 +27,21 @@ A provider can enumerate original files, inspect safe ZIP headers, extract expec
 
 | Provider module | Implemented recognizer | Primary references | Package kinds |
 |---|---|---|---|
-| `generic_phone_messages` | One whole package per E.164 number set (names; ZIP central directory confirmed, never listed; TXT never read) | `+number.zip`, `.txt`, `.pdf`, `+number - Contact/` | `human_conversation` |
-| `facebook_meta` | One whole package per export; thread folders counted from names; media-only folders flagged | `messages/inbox/thread`, `archived_threads` | `human_conversation`, `export_collection` |
-| `snapchat` | One whole package per export; sections from paths; account username from a bounded `account.json` prefix; index coverage findings | `account.json`, `chat_history.json`, `html/*`, `memories/memories.html` | `human_conversation`, `export_collection` |
-| `google_takeout` | One whole package per export across all parts; products named as metadata; export index checked | `takeout-*.zip`, `archive_browser.html` | `service_collection` |
-| `sms_backup` | One whole package per backup file with its `<xml>.derived/`; first bytes only | `sms-*.xml`, `calls-*.xml` | `human_conversation`, `call_log` |
-
-**Every provider follows the HARD RULE (Matt, 2026-11-16; `docs/OWNER-RULES.md`):** detect, fingerprint, recommend a
-package, stop. Never split a file, extract members or store normalized messages, parsed text or chunks; one source
-file or export is one package. A new provider that emits per-thread, per-section or per-record packages is refused in
-review. _(Claude Code · Opus 5.5 · 2026-11-16, task S5.)_
+| `generic_phone_messages` | One package per E.164 number set with its named folder and attachments (names; ZIP central directory confirmed, never listed; TXT never read) | `+number.zip`, `.txt`, `.pdf`, `+number - Contact/` | `human_conversation` |
+| `facebook_meta` | One package per thread folder with its JSON, HTML and media; one per activity folder (shallowest folder holding a file), loose root file or ZIP; media-only folders flagged; names only | `messages/inbox/thread`, `archived_threads` | `human_conversation`, `unresolved` |
+| `snapchat` | One package per file or folder with its dependents: each `json/` and `html/` file (`chat_history.json` is one), an HTML page with its same-named subpage folder, `memories/` and other folders whole; account username from a bounded `account.json` prefix; index coverage findings (counts only) | `account.json`, `chat_history.json`, `html/*`, `memories/memories.html` | `human_conversation`, `snap_activity`, `media_collection`, `unresolved` |
+| `google_takeout` | Parts of one Takeout stitched into one candidate container; each ZIP part one whole package with its products named as metadata; an extracted tree gives one package per product folder; export index checked | `takeout-*.zip`, `archive_browser.html` | `service_collection`, `unresolved` |
+| `sms_backup` | One package per backup file with its `<xml>.derived/` and the `attachments/` folder beside it (a folder shared by several `sms-*` backups is left for Matt, `shared_attachments_folder`); first bytes only | `sms-*.xml`, `calls-*.xml` | `human_conversation`, `call_log` |
 | `generic_unknown` | Honest fallback without inventing classifications | unmatched inventory | none |
+
+**Every provider follows the HARD RULES (Matt, 2026-11-16 02:05; `docs/OWNER-RULES.md`):** 1) never split a file: one
+file is never cut into several packages or turned into many files; 2) dependent files stay with their file: a package
+is a file plus the files and folders that depend on it. What a detector recommends (Matt, 02:06): "one conversation
+thread or one directory or one zip ... one set of interconnected dependent files of a singular ... topic or discussion
+or person." A detector reads names and headers, recommends candidates and stops; Matt reshapes them at approval. A
+provider that cuts a file into packages, or separates a file from the folders that depend on it, is refused in review.
+Package kinds must be ones the platform store accepts (`schema/platform_store.surql`). _(Claude Code · Opus 5.5 ·
+2026-11-16, tasks S5 and S5b.)_
 
 ### Planned plugin modules (not implemented)
 

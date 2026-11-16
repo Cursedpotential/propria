@@ -1,15 +1,22 @@
-"""Android "SMS Backup & Restore" exports: each sms-*.xml or calls-*.xml file is ONE whole package.
+"""Android "SMS Backup & Restore" exports: each sms-*.xml or calls-*.xml is ONE package with its dependent folders.
 
-> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
-> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
-> a file, never extracts members, never stores normalized messages, parsed text or chunks. One source file or one
-> export is one package. Matt, C3: an SMS Backup & Restore XML is one package, not 300.
+> **HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``).** 1. **Never split a file**: one file is never cut
+> into several packages or turned into many files (C3: an SMS Backup & Restore XML is one package, not 300).
+> 2. **Dependent files stay with their file**: a package is a file plus the files and folders that depend on it.
+> A detector reads names and headers, recommends candidates and stops; Matt reshapes them at approval.
+
+One backup XML is one package, together with its dependents beside it (Matt, 02:02: "Add a folder called attachments
+right next to it. And yes, it's part of the package ... because it is dependent"):
+
+- ``<xml>.derived/``: the engine's derived output for that backup.
+- ``attachments/``: the plain attachments folder in the same folder as the XML. It joins the package when exactly
+  one ``sms-*`` backup sits in that folder. When several do, the folder is shared by them: it joins none of them on
+  a guess, and a ``shared_attachments_folder`` finding names the backups so Matt places it at approval.
 
 The detector reads only the first bytes of each XML: the content signature (``<smses``/``<calls``) and the root
 element's ``backup_set``, ``backup_date`` and ``type`` attributes. It never streams the records, so it stores no
 contact name, counterpart number, message or call count, or date range; the root ``count`` attribute is not kept
-either. Those belong to processing after Matt adopts the package. The engine's derived output beside a backup
-(``<xml>.derived/``) depends on it and joins its package. The phone owner's numbers come from the container
+either. Those belong to processing after Matt adopts the package. The phone owner's numbers come from the container
 (``sms_sets.py`` reads them before detection), never from this detector.
 
 ``normalize_phone_number``, ``normalize_party`` and ``conversation_key`` stay here as the ported number rules
@@ -17,7 +24,8 @@ either. Those belong to processing after Matt adopts the package. The engine's d
 reuse; the detector itself does not call them.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-05; one package per file 2026-11-09; header-only detection, no
-> record streaming or counterpart rows, version 2.0.0: Claude Code · Opus 5.5 · 2026-11-16 (task S5)._
+> record streaming or counterpart rows, version 2.0.0: Claude Code · Opus 5.5 · 2026-11-16 (task S5); beside
+> ``attachments/`` joins its backup, version 2.1.0: Claude Code · Opus 5.5 · 2026-11-16 (task S5b)._
 """
 from __future__ import annotations
 
@@ -94,23 +102,59 @@ def backup_header(head_bytes: bytes) -> dict:
     return {'root': match.group(1).decode().lower(), **{k: attrs[k] for k in HEADER_ATTRIBUTES if k in attrs}}
 
 
+def _folder(path: str) -> str:
+    """The folder prefix a path sits in (``'a/b/'``, or ``''`` at the scan root)."""
+    return path[:path.rfind('/') + 1]
+
+
+def dependents(paths) -> tuple[dict[str, list[str]], list[dict]]:
+    """Name each backup XML's dependent files from names only: its ``<xml>.derived/`` and a beside ``attachments/``.
+
+    HARD RULES (Matt, 2026-11-16 02:05): never split a file; dependent files stay with their file.
+
+    Input: every member path of one candidate container. Output: (``{xml: [dependent paths]}`` for every
+    ``sms-*``/``calls-*`` XML, findings). A plain ``attachments/`` folder beside the XMLs joins the one ``sms-*`` backup
+    in that folder; when several ``sms-*`` backups share the folder it joins none and a ``shared_attachments_folder``
+    finding names them. Pure: reads no file. Used by ``detect`` and catalog-only discovery, so both agree.
+    """
+    from ..grouping import SMS_BACKUP
+    paths = sorted(set(paths))
+    xmls = [p for p in paths if SMS_BACKUP.match(PurePosixPath(p).name) and '.derived/' not in p]
+    out = {x: sorted(p for p in paths if p.startswith(x + '.derived/')) for x in xmls}
+    findings = []
+    for folder in sorted({_folder(x) for x in xmls}):
+        attached = [p for p in paths if p.startswith(folder + 'attachments/')]
+        if not attached:
+            continue
+        owners = [x for x in xmls if _folder(x) == folder and PurePosixPath(x).name.lower().startswith('sms-')]
+        if len(owners) == 1:
+            out[owners[0]] = sorted(out[owners[0]] + attached)
+        else:
+            findings.append({'code': 'shared_attachments_folder', 'folder': folder + 'attachments/',
+                             'files': len(attached), 'backups': [PurePosixPath(x).name for x in owners],
+                             'detail': 'One attachments/ folder sits beside several SMS backups. It depends on them, '
+                                       'so it is kept out of every candidate package until Matt places it.'})
+    return out, findings
+
+
 class SmsBackupDetector:
     name = 'sms_backup'
-    version = '2.0.0'
+    version = '2.1.0'
     capabilities = {'kinds': ['human_conversation', 'call_log'], 'representation_types': ['xml'],
-                    'packages': 'one_per_backup_file', 'reads': 'first_bytes_header_only', 'auto_rules': False,
-                    'rule': RULE}
+                    'packages': 'one_per_backup_file_with_derived_and_attachments_folders',
+                    'reads': 'first_bytes_header_only', 'auto_rules': False, 'rule': RULE}
 
     def detect(self, container, reader):
-        """Recommend one whole package per SMS Backup & Restore file, from its first bytes only.
+        """Recommend one package per SMS Backup & Restore file with its dependent folders, from its first bytes only.
 
-        HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): detect, fingerprint, recommend, stop. No split, no
-        extraction, no stored messages, parsed text or chunks; one source file is one package.
+        HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``): never split a file; dependent files stay with
+        their file. Candidates only: Matt reshapes them at approval. One XML is one package, never 300.
 
         Inputs: the container (its members) and a read-only source reader. Output: one package per backup file
         (kind ``human_conversation`` for an ``<smses>`` root, ``call_log`` for ``<calls>``) and findings. Members are
-        the XML (role ``sms_backup_xml``) and every file under its ``<xml>.derived/`` folder (role
-        ``derived_output``). ``identity`` carries the file name, the header's ``backup_set``/``backup_date``/``type``
+        the XML (role ``sms_backup_xml``), every file under its ``<xml>.derived/`` folder (role ``derived_output``)
+        and the beside ``attachments/`` folder when it belongs to this backup alone (role ``attachment``; see
+        ``dependents``). ``identity`` carries the file name, the header's ``backup_set``/``backup_date``/``type``
         and the container's owner numbers; ``identity.fingerprint`` its size and catalog hashes. Reads at most
         ``HEAD_BYTES`` of each XML; never streams records; writes nothing.
         """
@@ -132,11 +176,18 @@ class SmsBackupDetector:
             return [], issues + [{'code': 'no_sms_backup_xml', 'container_id': container.id}]
 
         owners = sorted(container.metadata.get('sms_owner_numbers') or [])
+        beside, shared = dependents(container.members)
+        issues += shared
         packages = []
+
+        def role(p, xml):
+            """Role of one package member: the XML, its derived output or its attachments folder."""
+            return 'sms_backup_xml' if p == xml else 'derived_output' if p.startswith(xml + '.derived/') else 'attachment'
+
         for path, header in sorted(backups.items()):
-            derived = sorted(m for m in container.members if m.startswith(path + '.derived/'))
-            members, fingerprint = whole_members(
-                reader, [path] + derived, lambda p, xml=path: 'sms_backup_xml' if p == xml else 'derived_output')
+            deps = beside.get(path, [])
+            derived = [m for m in deps if m.startswith(path + '.derived/')]
+            members, fingerprint = whole_members(reader, [path] + deps, lambda p, xml=path: role(p, xml))
             # The XML's own fingerprint, even when derived files share the package (catalog hashes when known).
             _, own = whole_members(reader, [path], lambda p: 'sms_backup_xml')
             fingerprint.update({'format': 'callsbackuprestore_xml' if header.get('root') == 'calls'
@@ -151,7 +202,8 @@ class SmsBackupDetector:
                 identity={'backup_file': name, 'owner_numbers': owners, 'verified_person': False,
                           'header': {k: v for k, v in header.items() if k != 'root'}, 'root_element': header.get('root'),
                           'fingerprint': fingerprint},
-                stats={'files': fingerprint['files'], 'bytes': fingerprint['bytes'], 'derived_files': len(derived)}))
+                stats={'files': fingerprint['files'], 'bytes': fingerprint['bytes'], 'derived_files': len(derived),
+                       'attachment_files': len(deps) - len(derived)}))
         container.metadata['sms_backup'] = {'backups': len(backups), 'owner_numbers': owners}
         used = {m.path for p in packages for m in p.members}
         rest = [m for m in container.members if m not in used]

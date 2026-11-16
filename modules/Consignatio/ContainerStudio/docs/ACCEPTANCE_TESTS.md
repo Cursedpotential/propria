@@ -6,10 +6,10 @@ Run `pytest -q` under an environment with `.[test]` installed. The synthetic tes
 |---|---|---|
 | T01 | Phone ZIP/TXT/PDF/named directory as ONE container with one inner conversation package and 19 attachments | PASS synthetic |
 | T02 | Alternate partial extracted file set should be candidate duplicate, not verified equal | PARTIAL (main copy and hash distinction tested; alternate-path correlation pending) |
-| T03 | Messenger 9 JSON + 5 HTML segments and media stay in ONE whole export package (HARD RULE 2026-11-16), no JSON parsed, no false missing HTML alert | PASS synthetic (`tests/test_detectors.py`, `tests/test_detector_hard_rule.py`) |
+| T03 | Messenger 9 JSON + 5 HTML segments and media of one thread folder stay in ONE package (HARD RULES 2026-11-16 02:05: dependent files stay with their file), no JSON parsed, no false missing HTML alert | PASS synthetic (`tests/test_detectors.py`, `tests/test_detector_hard_rule.py`) |
 | T04 | Messenger orphan GIF-only fragment without transcript remains identifiable | PASS synthetic |
 | T05 | Two accounts share people names, must not be merged; group chat override | PARTIAL (source-scoped identities and group override; cross-account fixtures pending) |
-| T06 | Snapchat shared JSON username keys produce record-pointer packages; HTML separate | PASS synthetic |
+| T06 | Snapchat chat_history.json is one package, one whole file, never cut into username record ranges; the HTML page and its subpage folder are a separate package, linked as SAME_SECTION_CANDIDATE | PASS synthetic (`tests/test_detector_hard_rule.py`) |
 | T07 | Snapchat chat index 41 refs/16 present/25 scoped missing; June 10/8/2 | PASS synthetic |
 | T08 | Memories IMG+VIDEO indexes 696/626/447, subset membership and scoped inventory | PASS synthetic for counts/subset; historical 673 cross-folder not recreated verbatim |
 | T09 | NUL-filled Memories HTML flagged, original preserved | PASS synthetic |

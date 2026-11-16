@@ -11,7 +11,7 @@
     "E.164 file and folder names",
     "ZIP central directory"
   ],
-  "record_strategy": "one_whole_package_per_number_export_set",
+  "record_strategy": "one_package_per_number_export_set_of_dependent_files",
   "rules_global_by_default": false,
   "status": "implemented_detector",
   "run_tests": "pytest -q"

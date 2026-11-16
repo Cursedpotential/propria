@@ -143,14 +143,19 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
                 add('phone:'+parent+'/'+phone, path, 'phone', 'matching_phone_stem', phone)
 
     if provider in ('auto','sms_backup','generic'):
-        # One container per folder of backups; the engine's <xml>.derived/ output beside a backup goes with it.
+        # One container per folder of backups. A backup's dependents go with it (HARD RULES, Matt 2026-11-16 02:05:
+        # never split a file; dependent files stay with their file): the engine's <xml>.derived/ output and the plain
+        # attachments/ folder beside the XMLs (Matt 02:02; S5b, Claude Code · Opus 5.5 · 2026-11-16).
         backups = {path for path in keys if SMS_BACKUP.match(PurePosixPath(path).name)}
+        backup_folders = {b[:b.rfind('/') + 1] for b in backups}
         for path in keys:
             if path in assigned: continue
             parent = str(PurePosixPath(path).parent)
             derived_of = next((b for b in backups if path.startswith(b + '.derived/')), None)
-            if path in backups or derived_of:
-                folder = str(PurePosixPath(derived_of).parent) if derived_of else parent
+            attached_to = next((f for f in backup_folders if path.startswith(f + 'attachments/')), None)
+            if path in backups or derived_of or attached_to is not None:
+                folder = (str(PurePosixPath(derived_of).parent) if derived_of
+                          else (attached_to.rstrip('/') or '.') if attached_to is not None else parent)
                 add('sms_backup:' + folder, path, 'sms_backup', 'sms_backup_filename',
                     root_name if folder == '.' and root_name else PurePosixPath(folder).name or 'source-root')
 

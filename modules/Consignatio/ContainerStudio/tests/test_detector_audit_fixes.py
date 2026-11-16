@@ -71,10 +71,13 @@ def test_snapchat_2025_onclick_subpages_become_conversations(tmp_path):
         (root / "html" / "chat_history" / f"subpage_{u}.html").write_text("<html>chat</html>", encoding="utf-8")
     report = discover(LocalStorage(root))
     assert [c.provider for c in report.containers] == ["snapchat"]
-    # One package for the whole export (HARD RULE 2026-11-16, S5); the onclick subpages are found and present.
-    assert len(report.packages) == 1 and report.packages[0].kind == "human_conversation"
-    assert len(report.packages[0].members) == 4 and report.packages[0].stats["subpages"] == 2
-    assert "counterparts" not in report.packages[0].stats
+    # HARD RULES (2026-11-16 02:05, S5b): the chat page and its folder of subpages are one package; index.html is
+    # its own. The onclick subpages are found and present.
+    by_key = {p.group_key: p for p in report.packages}
+    assert set(by_key) == {"index.html", "html/chat_history.html"}
+    chats = by_key["html/chat_history.html"]
+    assert chats.kind == "human_conversation" and len(chats.members) == 3 and chats.stats["subpages"] == 2
+    assert "counterparts" not in chats.stats
     assert not any(u.get("code") == "subpages_unresolved_in_scope" for u in report.unresolved)
     chat_index = next(s for s in report.containers[0].metadata["index_summary"] if s["kind"] == "chat_history")
     assert (chat_index["expected_count"], chat_index["present_count"]) == (2, 2)

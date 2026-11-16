@@ -1,17 +1,17 @@
 {
   "api_version": "1.0",
   "name": "facebook_meta",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "module": "propria_containerkit.detectors.facebook",
   "class_name": "FacebookDetector",
   "package_kinds": [
     "human_conversation",
-    "export_collection"
+    "unresolved"
   ],
   "source_indexes": [
     "folder and file names"
   ],
-  "record_strategy": "one_whole_package_per_export_names_only",
+  "record_strategy": "one_package_per_thread_folder_activity_folder_loose_file_or_zip_names_only",
   "rules_global_by_default": false,
   "status": "implemented_detector",
   "run_tests": "pytest -q"

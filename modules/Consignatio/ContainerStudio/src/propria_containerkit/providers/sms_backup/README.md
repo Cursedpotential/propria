@@ -1,21 +1,27 @@
 # sms_backup provider
 
-> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; full text at the top of the
-> monorepo's `docs/OWNER-RULES.md`). A detector reads a file, fingerprints it, says what it is and recommends a
-> package, then it stops. It never splits a file, never extracts members, never stores normalized messages, parsed
-> text or chunks. A package keeps its files, folders, ZIPs and folder structure together, exactly as they arrived.
-> One source file or one export is one package, never one per thread, contact, conversation or message.
-> Matt, C3: an SMS Backup & Restore XML is one package, not 300.
+> **HARD RULES (Matt, 2026-11-16 02:05; full text at the top of the monorepo's `docs/OWNER-RULES.md`).**
+> 1. **Never split a file**: one file is never cut into several packages or turned into many files. Matt, C3: an
+>    SMS Backup & Restore XML is one package, not 300.
+> 2. **Dependent files stay with their file**: a package is a file plus the files and folders that depend on it.
+>
+> A detector reads names and headers, recommends candidates and stops; Matt reshapes them at approval.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-05; header-only, one package per file, detector 2.0.0: Claude Code ·
-> Opus 5.5 · 2026-11-16 (task S5)._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-05; header-only, detector 2.0.0: Claude Code · Opus 5.5 · 2026-11-16
+> (S5); beside `attachments/` joins its backup, detector 2.1.0: Claude Code · Opus 5.5 · 2026-11-16 (S5b)._
 
 Android "SMS Backup & Restore" exports: `sms-*.xml` (`<smses>`) and `calls-*.xml` (`<calls>`).
 
-- **One package per backup file**: kind `human_conversation` for `<smses>`, `call_log` for `<calls>`.
-- Members are the XML (role `sms_backup_xml`) plus the engine's derived output beside it (`<xml>.derived/`,
-  role `derived_output`). No record pointers.
+- **One package per backup file, with its dependents**: kind `human_conversation` for `<smses>`, `call_log` for
+  `<calls>`.
+- Members are the XML (role `sms_backup_xml`), the engine's derived output beside it (`<xml>.derived/`, role
+  `derived_output`) and the plain `attachments/` folder in the same folder (role `attachment`; Matt 02:02: "it's part
+  of the package ... because it is dependent"). When several `sms-*` backups share one `attachments/` folder, it joins
+  none of them on a guess: a `shared_attachments_folder` finding names the backups and Matt places it at approval.
+  No record pointers.
 - The detector reads only the first bytes: the content signature and the root element's `backup_set`,
   `backup_date` and `type`. It never streams records, so it stores no contact names, counterpart numbers, message
   or call counts, or dates. The phone owner's numbers come from the container (`sms_sets.py`).
-- Rules: `detectors/sms_backup.py` docstring. Tests: `tests/test_sms_backup_detector.py`.
+- `grouping.py` puts the XMLs, their `.derived/` and the beside `attachments/` folder in one candidate container.
+- Rules: `detectors/sms_backup.py` docstring. Tests: `tests/test_sms_backup_detector.py`,
+  `tests/test_detector_hard_rule.py`.

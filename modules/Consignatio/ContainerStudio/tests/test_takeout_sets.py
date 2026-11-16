@@ -54,7 +54,7 @@ def test_census_lists_each_set_with_gaps_copies_and_suspect_parts(tmp_path):
     assert census[f"{STAMP}-2"]["suspect_parts"] == [f"Google Takeout/takeout-{STAMP}-2-001.zip"]
 
 
-def test_a_scattered_set_becomes_one_container_with_one_whole_package(tmp_path):
+def test_a_scattered_set_becomes_one_container_with_each_part_one_whole_package(tmp_path):
     vault = tmp_path / "v1"
     rows = scattered_set(vault)
     report, stats = propose_takeout_set(rows, set_name=f"{STAMP}-1", key_prefix=PREFIX, bucket="salem-data",
@@ -67,11 +67,14 @@ def test_a_scattered_set_becomes_one_container_with_one_whole_package(tmp_path):
                                         f"Google Takeout/takeout-{STAMP}-1-002.zip",
                                         f"Google Takeout/takeout-{STAMP}-1-002 (copy 1).zip",
                                         f"takeout-{STAMP}-1-004.zip"])
-    # HARD RULE (2026-11-16, S5): the whole set is one package; products are fingerprint names, not packages.
-    (package,) = report.packages
-    assert sorted(m.path for m in package.members) == sorted(c.members)
-    assert all(m.record_pointer is None for m in package.members)
-    assert package.identity["products"] == ["Drive", "Mail", "Photos"]
+    # HARD RULES (Matt, 2026-11-16 02:05; S5b): the parts are stitched into one candidate container; each ZIP part
+    # is one whole package (never cut or pointed into) and names the products inside it as metadata.
+    assert sorted(m.path for p in report.packages for m in p.members) == sorted(c.members)
+    assert all(len(p.members) == 1 and p.members[0].record_pointer is None for p in report.packages)
+    products = {p.group_key: p.identity["products"] for p in report.packages}
+    assert products == {f"takeout-{STAMP}-1-001.zip": ["Drive"], f"takeout-{STAMP}-1-002.zip": ["Mail"],
+                        f"takeout-{STAMP}-1-002 (copy 1).zip": ["Mail"], f"takeout-{STAMP}-1-004.zip": ["Photos"]}
+    assert c.metadata["takeout_products"] == ["Drive", "Mail", "Photos"]
     assert c.metadata["account_email_signals"][0]["email"] == "matt.salem85@gmail.com"
     finding = next(u for u in report.unresolved if u["code"] == "takeout_set")
     assert finding["container_id"] == c.id and finding["missing_parts"] == [f"takeout-{STAMP}-1-003.zip"]
@@ -114,7 +117,7 @@ def test_takeout_routes_list_sets_and_propose_one(tmp_path, monkeypatch):
         made = client.post("/api/takeout/sets/propose", json={"set": f"{STAMP}-1"})
         assert made.status_code == 200, made.text
         body = made.json()
-        assert body["candidate_containers"] == 1 and body["candidate_packages"] == 1  # one export (S5, 2026-11-16)
+        assert body["candidate_containers"] == 1 and body["candidate_packages"] == 4  # one per ZIP part (S5b)
         # The proposed set is a candidate, so only the workspace reads it back (the container routes answer 404).
         assert client.get(f"/api/containers/{body['candidate_container_ids'][0]}/view").status_code == 404
         view = ws.container_view(body["candidate_container_ids"][0])
