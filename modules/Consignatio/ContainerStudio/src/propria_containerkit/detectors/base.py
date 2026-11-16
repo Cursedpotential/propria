@@ -101,6 +101,43 @@ def shallowest_file_folder(paths: Iterable[str], root: str = '') -> dict[str, st
     return out
 
 
+def link_extracted_forms(packages) -> list[dict]:
+    """Link each archive package to the packages of its extracted copy beside it as ``SAME_EXPORT_FORM`` candidates.
+
+    An archive and the folder named as the archive without its suffix (``mydata~1.zip`` and ``mydata~1/``) are two
+    representations of one export (ADR-0101 §1 as amended), not a dependency: the archive stays one whole package,
+    the extracted folders are their own packages, and this links them. Input: one container's packages. Output: the
+    links added (also appended to each archive package's ``relationships``). Names only; contents never compared.
+    """
+    links = []
+    for archive in packages:
+        if len(archive.members) != 1 or not is_archive(archive.members[0].path):
+            continue
+        path = archive.members[0].path
+        name = path.rsplit('/', 1)[-1]
+        stem = next(name[:-len(s)] for s in sorted(ARCHIVE_SUFFIXES, key=len, reverse=True) if name.lower().endswith(s))
+        folder = path[:len(path) - len(name)] + stem + '/'
+        for other in packages:
+            if other is not archive and any(m.path.startswith(folder) for m in other.members):
+                link = {'type': 'SAME_EXPORT_FORM', 'from': archive.id, 'to': other.id, 'confidence': 'candidate',
+                        'basis': 'archive beside its extracted folder of the same name; contents not compared'}
+                archive.relationships.append(link)
+                links.append(link)
+    return links
+
+
+def extracted_form_findings(container, packages) -> list[dict]:
+    """Link archives to their extracted copies (``link_extracted_forms``) and return one ``same_export_other_form``
+    finding per archive that has one, naming the archive and how many packages of its extracted copy it links. Adds the
+    links to the archive packages; reads no file."""
+    by_archive: dict[str, int] = {}
+    for link in link_extracted_forms(packages):
+        by_archive[link["from"]] = by_archive.get(link["from"], 0) + 1
+    paths = {p.id: p.members[0].path for p in packages if p.id in by_archive}
+    return [{"code": "same_export_other_form", "container_id": container.id, "archive": paths[pid],
+             "linked_packages": n} for pid, n in sorted(by_archive.items())]
+
+
 def label_of(key: str) -> str:
     """A package's readable ``group_key`` from its path key: the last file or folder name, never a slash.
 

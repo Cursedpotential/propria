@@ -10,12 +10,13 @@ A backup XML and its dependents beside it are one package (Matt, 02:02: "Add a f
 to it. And yes, it's part of the package ... because it is dependent"):
 
 - ``<xml>.derived/``: the engine's derived output for that backup.
-- ``attachments/``: the plain attachments folder in the same folder as the XML(s). With one ``sms-*`` backup in that
-  folder it joins that backup's package. **Shared folder:** when several ``sms-*`` backups sit beside one
-  ``attachments/`` folder, their XMLs reference files in it, stored once (Matt, 02:08: "Do not want to be
-  duplicating"), so those XMLs, the shared ``attachments/`` and each ``.derived/`` are ONE dependent structure and ONE
-  candidate package; ``identity.shared_attachments`` names the folder and the backups. Without a shared folder, each
-  XML with its own ``.derived/`` is its own package. ``calls-*`` backups never take the attachments.
+- ``attachments/``: the plain attachments folder in the same folder as the XML(s). With one backup in that folder it
+  joins that backup's package. **Shared folder:** when several backups sit beside one ``attachments/`` folder, their
+  XMLs reference files in it, stored once (Matt, 02:08: "Do not want to be duplicating"), so those XMLs, the shared
+  ``attachments/`` and each ``.derived/`` are ONE dependent structure and ONE candidate package;
+  ``identity.shared_attachments`` names the folder and the backups. A ``calls-*`` backup beside the folder joins too,
+  the same reading as the adoption check (``membership.dependency_groups``), so the candidate is never refused there.
+  Without an ``attachments/`` folder, each XML with its own ``.derived/`` is its own package.
 
 The detector reads only the first bytes of each XML: the content signature (``<smses``/``<calls``) and the root
 element's ``backup_set``, ``backup_date`` and ``type`` attributes. It never streams the records, so it stores no
@@ -119,11 +120,12 @@ def dependents(paths) -> list[dict]:
 
     Input: every member path of one candidate container. Output: one dict per candidate package, ``{'key', 'xmls',
     'paths', 'shared_attachments'}``. Each XML goes with its own ``<xml>.derived/``. A plain ``attachments/`` folder
-    beside the XMLs joins the ``sms-*`` backups in that folder: with one backup, that backup's package; with several,
-    the folder is shared by them (the XMLs reference files in it, stored once; Matt 02:08: "Do not want to be
+    beside the XMLs joins the backups in that folder: with one backup, that backup's package; with several, the
+    folder is shared by them (the XMLs reference files in it, stored once; Matt 02:08: "Do not want to be
     duplicating"), so those XMLs, the shared folder and each ``.derived/`` are ONE candidate package and
-    ``shared_attachments`` names the folder and the backups. ``calls-*`` backups never take the attachments. Pure:
-    reads no file. Used by ``detect`` and catalog-only discovery, so both agree.
+    ``shared_attachments`` names the folder and the backups. A ``calls-*`` backup beside the folder joins too, because
+    the adoption check binds every file beside a dependent folder (``membership.dependency_groups``). Pure: reads no
+    file. Used by ``detect`` and catalog-only discovery, so both agree.
     """
     from ..grouping import SMS_BACKUP
     paths = sorted(set(paths))
@@ -133,7 +135,10 @@ def dependents(paths) -> list[dict]:
     groups = []
     for folder in sorted({_folder(x) for x in xmls}):
         attached = [p for p in paths if p.startswith(folder + 'attachments/')]
-        owners = [x for x in xmls if _folder(x) == folder and PurePosixPath(x).name.lower().startswith('sms-')]
+        # Every backup XML beside the folder is bound to it, the same reading as S4's adoption check
+        # (membership.dependency_groups: a dependent folder binds every file directly beside it), so a candidate
+        # the detector makes is never refused at approval as dependent_files_split.
+        owners = [x for x in xmls if _folder(x) == folder]
         if not attached or not owners:
             continue
         joined.update(owners)

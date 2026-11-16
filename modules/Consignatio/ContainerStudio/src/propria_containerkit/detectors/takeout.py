@@ -27,7 +27,7 @@ import re
 from ..htmlrefs import parse_html_refs,relative_target
 from ..models import Evidence,Package
 from ..paths import stable_id
-from .base import RULE, export_root, is_archive, label_of, whole_members
+from .base import RULE, export_root, is_archive, extracted_form_findings, label_of, whole_members
 
 EMAIL=re.compile(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}')
 PART=re.compile(r'\.(?:zip|tgz)$',re.I)
@@ -162,4 +162,5 @@ class TakeoutDetector:
                 identity=identity,
                 stats={'files':fingerprint['files'],'bytes':fingerprint['bytes'],'products':len(products)},
                 evidence=[Evidence('takeout_'+group['group'],key,label,.7)]))
+        issues+=extracted_form_findings(container,packages)
         return packages,issues

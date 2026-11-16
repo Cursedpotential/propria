@@ -183,14 +183,16 @@ a bounded header where noted). The export is the candidate container. No provide
   (`Takeout/`, `Takeout (1)/`, or a scan from inside it) gives one package per product folder. The export-wide `archive_browser.html` index is checked;
   account-email signals.
 - `sms_backup` — one package per `sms-*.xml`/`calls-*.xml` file with its `<xml>.derived/` output and the plain
-  `attachments/` folder beside it; when several `sms-*` backups share one `attachments/` folder (stored once,
+  `attachments/` folder beside it; when several backups share one `attachments/` folder (stored once,
   referenced by all), those XMLs, the shared folder and each `.derived/` are ONE package, with an informational
   `shared_attachments_folder` note; first bytes only.
 - `ai_chat` — one context-only package per export file with its companions (owner 2026-11-13); bounded head reads only.
 - `generic_unknown` — bounded unclassified inventory, no aggressive automatic grouping.
 
 The export folder is found from each provider's own folder names (where the thread folders or `json/`/`html/` sit),
-so a scan from above the export, with its ZIP beside it, gives the same candidates. A package's `group_key` (the
+so a scan from above the export, with its ZIP beside it, gives the same candidates. An archive and its extracted
+folder of the same name are two representations of one export: the ZIP is one package, the extracted folders are
+their own packages, and they are linked `SAME_EXPORT_FORM` (finding `same_export_other_form`), never bound together. A package's `group_key` (the
 default package and folder name) is one file or folder name, never a path; the path is in `identity`.
 
 Catalog-only discovery (`engine.discover_from_catalog`) uses the same names-only boundary functions

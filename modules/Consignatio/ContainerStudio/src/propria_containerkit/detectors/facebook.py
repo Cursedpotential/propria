@@ -28,7 +28,7 @@ from pathlib import PurePosixPath
 import re
 from ..models import Evidence, Package
 from ..paths import stable_id
-from .base import RULE, export_root, is_archive, label_of, shallowest_file_folder, unique_root, whole_members
+from .base import RULE, export_root, is_archive, extracted_form_findings, label_of, shallowest_file_folder, unique_root, whole_members
 
 THREAD=re.compile(r'(^|/)(?:inbox|archived_threads|filtered_threads|message_requests)/([^/]+)/',re.I)
 MESSAGE=re.compile(r'(?:message|messages)[_-]?\d*\.(json|html?)$',re.I)
@@ -154,4 +154,5 @@ class FacebookDetector:
                           'export':container.export_key,'fingerprint':fingerprint},
                 stats={'files':fingerprint['files'],'bytes':fingerprint['bytes']},
                 evidence=[Evidence('meta_export_'+group['group'],key,path_rel,.5)]))
+        issues+=extracted_form_findings(container,packages)
         return packages,issues

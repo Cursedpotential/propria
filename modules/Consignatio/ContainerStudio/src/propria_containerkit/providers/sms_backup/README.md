@@ -16,11 +16,11 @@ Android "SMS Backup & Restore" exports: `sms-*.xml` (`<smses>`) and `calls-*.xml
   `<calls>`.
 - Members are the XML (role `sms_backup_xml`), the engine's derived output beside it (`<xml>.derived/`, role
   `derived_output`) and the plain `attachments/` folder in the same folder (role `attachment`; Matt 02:02: "it's part
-  of the package ... because it is dependent"). **Shared folder:** when several `sms-*` backups share one
+  of the package ... because it is dependent"). **Shared folder:** when several backups share one
   `attachments/` folder, their XMLs reference files in it, stored once (Matt 02:08: "Do not want to be duplicating"),
   so those XMLs, the shared folder and each `.derived/` are ONE candidate package; `identity.shared_attachments` and
   an informational `shared_attachments_folder` finding name the folder and the backups. Without a shared folder each
-  XML with its own `.derived/` is its own package; `calls-*` backups never take the attachments. Matt can split a
+  XML with its own `.derived/` is its own package. A `calls-*` backup beside the folder joins too (the adoption check binds every file beside a dependent folder). Matt can split a
   package at approval only where every dependency stays intact. No record pointers.
 - The detector reads only the first bytes: the content signature and the root element's `backup_set`,
   `backup_date` and `type`. It never streams records, so it stores no contact names, counterpart numbers, message

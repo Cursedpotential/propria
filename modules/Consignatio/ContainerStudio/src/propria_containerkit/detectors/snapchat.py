@@ -27,7 +27,7 @@ import re
 from ..htmlrefs import parse_html_refs, relative_target
 from ..models import Evidence, Package
 from ..paths import stable_id
-from .base import RULE, export_root, head, is_archive, label_of, unique_root, whole_members
+from .base import RULE, export_root, head, is_archive, extracted_form_findings, label_of, unique_root, whole_members
 
 USERNAME_PAGE=re.compile(r'(?:^|/)(?:chat_history|snap_history)/subpage_([^/]+)\.html$',re.I)
 # The 2025 export links each per-user page from a button: onclick="window.location.href = 'chat_history/subpage_x.html';"
@@ -265,4 +265,5 @@ class SnapchatDetector:
                     if one.representation==two.representation:continue
                     one.relationships.append({'type':'SAME_SECTION_CANDIDATE','from':one.id,'to':two.id,
                         'confidence':'candidate','basis':'same section name in JSON and HTML; contents not compared'})
+        issues+=extracted_form_findings(container,packages)
         return packages,issues

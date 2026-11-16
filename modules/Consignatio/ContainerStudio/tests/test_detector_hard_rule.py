@@ -17,6 +17,7 @@ import pytest
 
 from propria_containerkit.catalog import CatalogQuery, MemoryIndex
 from propria_containerkit.engine import discover, discover_from_catalog
+from propria_containerkit.membership import check_package_boundaries, dependency_groups
 from propria_containerkit.models import InventoryRow
 from propria_containerkit.storage import LocalStorage
 
@@ -30,7 +31,10 @@ def _dump(report) -> str:
 
 
 def _partition(report, provider, *, left_out=()):
-    """Rule 1 and the partition: every container file is a whole member of exactly one package (or in ``left_out``)."""
+    """Rule 1 and the partition: every container file is a whole member of exactly one package (or in ``left_out``).
+
+    Every fixture's candidates also pass ``membership.check_package_boundaries``, the check Matt's approval runs.
+    """
     (container,) = [c for c in report.containers if c.provider == provider]
     packages = [p for p in report.packages if p.container_id == container.id]
     seen = [m.path for p in packages for m in p.members]
@@ -41,6 +45,9 @@ def _partition(report, provider, *, left_out=()):
         for key in RECORD_KEYS:
             assert f'"{key}"' not in json.dumps(p.as_dict(), default=str), key
         assert p.identity["fingerprint"]["files"] == len(p.members)
+    # The candidates pass the same boundary check Matt's approval runs (S4): no file split, no dependency ripped apart.
+    check_package_boundaries({p.id: {m.path for m in p.members} for p in packages},
+                             {m.path: {"path": m.path, "uri": m.uri} for p in packages for m in p.members})
     return {p.group_key: sorted(m.path for m in p.members) for p in packages}
 
 
@@ -175,6 +182,29 @@ def test_snapchat_scanned_from_above_with_its_zip_beside_it(tmp_path):
     assert by_key["mydata~1.zip"] == ["mydata~1.zip"]
     assert set(by_key) == {"index.html", "chat_history.json", "friends.json", "chat_history.html", "memories",
                            "mydata~1.zip"}
+    # The ZIP and its extracted folder are two forms of one export: linked, never bound into one package.
+    archive = next(p for p in report.packages if p.group_key == "mydata~1.zip")
+    assert {r["type"] for r in archive.relationships} == {"SAME_EXPORT_FORM"} and len(archive.relationships) == 5
+    form = next(x for x in report.unresolved if x["code"] == "same_export_other_form")
+    assert form["archive"] == "mydata~1.zip" and form["linked_packages"] == 5
+
+
+def test_approval_dependency_rules_follow_the_dependency_boundary():
+    """S4's approval check, narrowed in S5b: an archive's extracted copy and generic content folders bind nothing."""
+    groups = [sorted(g) for g in dependency_groups([
+        "mydata~1.zip", "mydata~1/json/chat_history.json",
+        "Takeout/archive_browser.html", "Takeout/Photos/2020/c.jpg",
+        "fb/inbox/a_1/message_1.json", "fb/inbox/a_1/photos/x.jpg",
+        "sms/sms-1.xml", "sms/calls-1.xml", "sms/attachments/p.jpg", "sms/sms-1.xml.derived/m.json",
+        "web/page.html", "web/page_files/s.css",
+        "+19062044529.txt", "+19062044529 - Contact/attachments/i.png"])]
+    assert ["fb/inbox/a_1/message_1.json", "fb/inbox/a_1/photos/x.jpg"] in groups
+    assert ["sms/attachments/p.jpg", "sms/calls-1.xml", "sms/sms-1.xml", "sms/sms-1.xml.derived/m.json"] in groups
+    assert ["web/page.html", "web/page_files/s.css"] in groups
+    assert ["+19062044529 - Contact/attachments/i.png", "+19062044529.txt"] in groups
+    flat = {p for g in groups for p in g}
+    assert not flat & {"mydata~1.zip", "mydata~1/json/chat_history.json", "Takeout/archive_browser.html",
+                       "Takeout/Photos/2020/c.jpg"}
 
 
 def test_facebook_scanned_from_above_with_a_loose_file_in_the_export(tmp_path):
@@ -226,9 +256,10 @@ def test_sms_backup_one_xml_one_package_with_attachments_and_derived(tmp_path):
 
 
 def test_sms_backups_sharing_one_attachments_folder_are_one_dependent_package(tmp_path):
-    """Several sms-* XMLs reference one shared attachments/ folder (stored once): one dependent structure, one package.
+    """Several XMLs beside one shared attachments/ folder (stored once): one dependent structure, one package.
 
-    A calls-* backup beside them never takes the attachments and stays its own package.
+    A calls-* backup beside the folder joins too, the same reading as S4's adoption check, so the candidate is never
+    refused there; a calls-* backup in another folder stays its own package.
     """
     root = tmp_path / "sms"
     root.mkdir()
@@ -239,17 +270,20 @@ def test_sms_backups_sharing_one_attachments_folder_are_one_dependent_package(tm
     (root / "sms-20250101000000.xml.derived" / "manifest.json").write_text("{}")
     (root / "attachments").mkdir()
     (root / "attachments" / "a.jpg").write_bytes(b"a")
+    (root / "older").mkdir()
+    (root / "older" / "calls-20240101000000.xml").write_text('<calls backup_set="z"></calls>')
     report = discover(LocalStorage(root))
-    by_key = _partition(report, "sms_backup")
-    assert by_key == {"sms-20250101000000 to sms-20250201000000": [
-                          "attachments/a.jpg", "sms-20250101000000.xml",
-                          "sms-20250101000000.xml.derived/manifest.json", "sms-20250201000000.xml"],
-                      "calls-20250201000000.xml": ["calls-20250201000000.xml"]}
-    shared = next(p for p in report.packages if p.identity["backup_files"] == ["sms-20250101000000.xml",
-                                                                               "sms-20250201000000.xml"])
-    assert shared.kind == "human_conversation"
-    assert shared.identity["shared_attachments"]["backups"] == ["sms-20250101000000.xml", "sms-20250201000000.xml"]
-    assert shared.stats == {"files": 4, "bytes": shared.stats["bytes"], "backup_files": 2, "derived_files": 1,
+    xmls = ["calls-20250201000000.xml", "sms-20250101000000.xml", "sms-20250201000000.xml"]
+    by_key = {p.group_key: sorted(m.path for m in p.members) for p in report.packages}
+    assert by_key == {"calls-20250201000000 to sms-20250201000000": sorted(
+                          ["attachments/a.jpg", "sms-20250101000000.xml.derived/manifest.json"] + xmls),
+                      "calls-20240101000000.xml": ["older/calls-20240101000000.xml"]}
+    seen = [m.path for p in report.packages for m in p.members]
+    assert len(seen) == len(set(seen)) and all(m.record_pointer is None for p in report.packages for m in p.members)
+    shared = next(p for p in report.packages if p.identity["backup_files"] == xmls)
+    assert shared.kind == "human_conversation" and shared.identity["root_element"] == ["calls", "smses"]
+    assert shared.identity["shared_attachments"]["backups"] == xmls
+    assert shared.stats == {"files": 5, "bytes": shared.stats["bytes"], "backup_files": 3, "derived_files": 1,
                             "attachment_files": 1}
     note = next(x for x in report.unresolved if x["code"] == "shared_attachments_folder")
     assert note["informational"] is True and note["package_id"] == shared.id and note["files"] == 1
@@ -298,10 +332,13 @@ def test_catalog_only_discovery_uses_the_same_boundaries(provider, paths, expect
     assert {p.group_key: sorted(m.path for m in p.members) for p in report.packages} == expected
 
 
-def test_catalog_only_sms_one_package_per_backup_file_with_dependents():
+def test_catalog_only_sms_backup_files_with_their_dependents():
     paths = ["attachments/a.jpg", "sms-20250101000000.xml", "sms-20250101000000.xml.derived/manifest.json",
-             "calls-20250101000000.xml"]
+             "calls-20250101000000.xml", "old/sms-20240101000000.xml", "old/calls-20240101000000.xml"]
     rows = [InventoryRow(uri="s3://bucket/" + p, path=p, size=1) for p in paths]
     report = discover_from_catalog(MemoryIndex(rows), CatalogQuery(), provider="sms_backup")
     by_key = {p.group_key: sorted(m.path for m in p.members) for p in report.packages}
-    assert by_key == {"sms-20250101000000.xml": sorted(paths[:3]), "calls-20250101000000.xml": [paths[3]]}
+    # Beside attachments/, every XML is bound to the folder; without one, each XML is its own package.
+    assert by_key == {"calls-20250101000000.xml": sorted(paths[:4]),
+                      "sms-20240101000000.xml": ["old/sms-20240101000000.xml"],
+                      "calls-20240101000000.xml": ["old/calls-20240101000000.xml"]}

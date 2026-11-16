@@ -15,7 +15,12 @@ Everything is **source-preserving and provider-neutral**. Embedded and hosted mo
   several packages or turned into many files; 2) dependent files stay with their file. A candidate package is "one
   conversation thread or one directory or one zip ... one set of interconnected dependent files" (Matt, 02:06); the
   candidate container is the larger set. Matt reshapes candidates at approval (takes files out, splits, merges,
-  packages at a higher folder level). _(Claude Code · Opus 5.5 · 2026-11-16, S5b.)_
+  packages at a higher folder level). The approval refuses a reshape that splits a file (`file_split`) or rips a
+  dependent structure apart (`dependent_files_split`, `membership.dependency_groups`). Dependencies are read from
+  names: `attachments/` and `.derived/` bind every file beside them; a folder named as a file's stem binds to that
+  file (`page.html` + `page_files/`), except an archive's extracted copy (`mydata~1.zip` + `mydata~1/`), which is a
+  second representation linked `SAME_EXPORT_FORM`; media folders bind only to the message files beside them.
+  _(Claude Code · Opus 5.5 · 2026-11-16, S5b.)_
 - The `container` and `package` tables hold only containers Matt created and packages Matt adopted. The database
   refuses anything else: a container needs `record_kind = 'working'` and `approved_by = 'matt'`; a package needs a
   created container as both `container` and `owner`, an `accepted_revision_id` and `approved_by = 'matt'`.
