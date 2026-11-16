@@ -225,6 +225,20 @@ Guidance:
 
 This is how a source gets from Matt's files to evidence today. It replaces the 2026-10-08 "context first, no gate" section and every older hash-first, custody-first or evidence-first description. Where any other document says otherwise, this section and `docs/OWNER-RULES.md` win (newest owner ruling wins). Details and status: `docs/OWNER-RULES.md` and `docs/planning/intermediate-intelligence-20261113/E1-ENGINE-DESIGN.md` (signed off 2026-11-16). This is the design Matt approved; what is deployed is tracked in those files, not here.
 
+**Words used below, one meaning each:**
+
+| Word | Means |
+|---|---|
+| File | One original file as it sits in B2 or on a disk, tracked in the Unity catalog. |
+| Candidate package | What a detector recommends: one set of dependent files (a file plus the folders and media that depend on it) about one topic, discussion or person. Not yet anything. |
+| Candidate container | The larger set a candidate package may belong to (one export, or a collection). Also not yet anything. |
+| Container | A working set Matt created. A SurrealDB document with its own folder `propria-containers/<ctr_id>/` in B2. |
+| Package | A candidate package Matt adopted into a container. Its files stay whole and together. |
+| Intake | The moment Matt adopts packages into a container. Before it: discovery only. After it: processing. |
+| Processing | Parsing, splitting, chunking and extracting an adopted package. Only here. |
+| Pause | A point in processing where the run waits for Matt's decision on each file. |
+| Context, analysis, evidence | The three stages processed material moves through, each move Matt's approval. |
+
 1. **Discover.** Files are found by vector search plus filename and path search over the one shared index (`propria.index`) and the Unity catalog (`casevault.index.files`). Before intake nothing is parsed, normalized, chunked, summarized or full-text indexed; that would mean normalizing terabytes Matt never chose (owner, 2026-11-09, 2026-11-13).
 2. **Detect.** A Container Studio detector fingerprints a file, says what it is, and recommends a candidate package (one set of dependent files about one topic, discussion or person) and the larger set it may belong to (candidate container). Then it stops. See the hard rule under "Product ownership".
 3. **Approve and adopt.** Matt approves the container and the packages he adopts into it in one block-based approval: one block for the container, one block per package with a file preview and checkboxes (owner, 2026-11-16). He reshapes candidates as he likes. A candidate is not a member until he adopts it.
