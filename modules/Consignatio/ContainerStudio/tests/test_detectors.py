@@ -50,15 +50,15 @@ def test_snapchat_packages_by_dependency_and_index_coverage(snapchat_files):
     assert sorted(m.path for p in report.packages for m in p.members)==sorted(c.members)
     assert all(m.record_pointer is None for p in report.packages for m in p.members)
     by_key={p.group_key:p for p in report.packages}
-    assert by_key['json/chat_history.json'].identity['fingerprint']['sections']==['chat_history_json']
-    assert by_key['html/chat_history.html'].stats['subpages']==1
+    assert by_key['chat_history.json'].identity['fingerprint']['sections']==['chat_history_json']
+    assert by_key['chat_history.html'].stats['subpages']==1
     assert all('counterparts' not in p.stats for p in report.packages)
     # The section in JSON and in HTML are separate packages, linked as a candidate.
-    pair={by_key['html/chat_history.html'].id,by_key['json/chat_history.json'].id}
+    pair={by_key['chat_history.html'].id,by_key['chat_history.json'].id}
     assert any(r['type']=='SAME_SECTION_CANDIDATE' and {r['from'],r['to']}==pair
                for p in report.packages for r in p.relationships)
     assert any(x['code']=='subpages_unresolved_in_scope' and x['unresolved_count']==1 for x in report.unresolved)
-    assert by_key['html/chat_history.html'].unresolved[0]['code']=='subpages_unresolved_in_scope'
+    assert by_key['chat_history.html'].unresolved[0]['code']=='subpages_unresolved_in_scope'
     memories=next(x for x in report.unresolved if x['code']=='memories_index_coverage')
     assert (memories['expected_count'],memories['present_count'],memories['unresolved_count'])==(2,1,1)
 
@@ -114,5 +114,5 @@ def test_roster_without_message_bodies(snapchat_files):
     report=discover(LocalStorage(snapchat_files),provider='snapchat')
     rows=roster(report)
     # One row per conversation package (chat history JSON and HTML); no usernames are parsed out of the export.
-    assert [x['group_key'] for x in rows]==['html/chat_history.html','json/chat_history.json']
+    assert [x['group_key'] for x in rows]==['chat_history.html','chat_history.json']
     assert 'hello' not in json.dumps(rows) and 'alice' not in json.dumps(rows)

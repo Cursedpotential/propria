@@ -28,7 +28,7 @@ from pathlib import PurePosixPath
 import re
 from ..models import Evidence, Package
 from ..paths import stable_id
-from .base import RULE, export_root, is_archive, shallowest_file_folder, whole_members
+from .base import RULE, export_root, is_archive, label_of, shallowest_file_folder, unique_root, whole_members
 
 THREAD=re.compile(r'(^|/)(?:inbox|archived_threads|filtered_threads|message_requests)/([^/]+)/',re.I)
 MESSAGE=re.compile(r'(?:message|messages)[_-]?\d*\.(json|html?)$',re.I)
@@ -47,18 +47,35 @@ def _role(path: str) -> str:
     return 'export_file'
 
 
-def boundaries(paths, root: str = '') -> dict[str, dict]:
+def export_root_of(paths, fallback: str = '') -> str:
+    """The export folder prefix, read from where the thread folders sit: the folder above ``messages/`` (or above
+    ``your_facebook_activity/messages/``). ``fallback`` (``base.export_root``) when the thread paths disagree or there
+    are none. Pure; names only."""
+    roots=[]
+    for path in paths:
+        parts=path.split('/')
+        for i,part in enumerate(parts[:-1]):
+            if part.lower() in ('inbox','archived_threads','filtered_threads','message_requests') and i>=1:
+                top=i-1
+                if top>=1 and parts[top-1].lower()=='your_facebook_activity':top-=1
+                roots.append('/'.join(parts[:top])+('/' if top else ''))
+                break
+    return unique_root(roots,fallback)
+
+
+def boundaries(paths, fallback_root: str = '') -> dict[str, dict]:
     """Group a Facebook export's paths into candidate packages along dependency boundaries, from names only.
 
     HARD RULES (Matt, 2026-11-16 02:05): never split a file; dependent files stay with their file.
 
-    Inputs: every member path of one candidate container and its export root prefix (``base.export_root``). Output:
-    ``{key: {'kind', 'group', 'paths'}}`` where ``group`` is ``thread``, ``activity``, ``loose`` or ``archive`` and
-    ``key`` is the thread folder path, the activity folder path, the loose file or the ZIP. Every path lands in
-    exactly one candidate. Pure: reads no file. Used by ``detect`` and by catalog-only discovery
-    (``engine.discover_from_catalog``), so both recommend the same candidates.
+    Inputs: every member path of one candidate container and the container's export root (``base.export_root``),
+    used when the thread folders do not name one (``export_root_of``). Output: ``{key: {'kind', 'group', 'paths'}}``
+    where ``group`` is ``thread``, ``activity``, ``loose`` or ``archive`` and ``key`` is the thread folder path, the
+    activity folder path, the loose file or the ZIP. Every path lands in exactly one candidate. Pure: reads no file.
+    Used by ``detect`` and by catalog-only discovery (``engine.discover_from_catalog``), so both agree.
     """
     paths=sorted(set(paths))
+    root=export_root_of(paths,fallback_root)
     out: dict[str, dict] = {}
     rest=[]
     for path in paths:
@@ -100,7 +117,7 @@ class FacebookDetector:
         """
         if not container.members:
             return [],[]
-        root=export_root(container)
+        root=export_root_of(container.members,export_root(container))
         packages=[];issues=[]
         for key,group in sorted(boundaries(container.members,root).items()):
             members,fingerprint=whole_members(reader,group['paths'],_role)
@@ -129,12 +146,12 @@ class FacebookDetector:
                     unresolved=unresolved))
                 continue
             fingerprint.update({'format':'facebook_'+group['group'],'signature':'meta_export_folder_names'})
-            label=rel.rstrip('/') or PurePosixPath(key).name
+            path_rel=rel.rstrip('/')
             packages.append(Package(id=stable_id('pkg',container.id,'facebook',group['group'],rel),
-                container_id=container.id,kind=group['kind'],group_key=label,confidence='candidate',members=members,
-                representation={'archive':'archive','loose':'file'}.get(group['group'],'files'),
-                identity={'folder' if group['group']=='activity' else 'file':label,'account_id':container.account_id,
+                container_id=container.id,kind=group['kind'],group_key=label_of(key),confidence='candidate',
+                members=members,representation={'archive':'archive','loose':'file'}.get(group['group'],'files'),
+                identity={'folder' if group['group']=='activity' else 'file':path_rel,'account_id':container.account_id,
                           'export':container.export_key,'fingerprint':fingerprint},
                 stats={'files':fingerprint['files'],'bytes':fingerprint['bytes']},
-                evidence=[Evidence('meta_export_'+group['group'],key,label,.5)]))
+                evidence=[Evidence('meta_export_'+group['group'],key,path_rel,.5)]))
         return packages,issues

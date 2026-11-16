@@ -143,7 +143,8 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
     number set is one package; Facebook gives one per thread folder, activity folder, loose file or ZIP
     (``facebook.boundaries``); Snapchat one per file or folder with its dependents (``snapchat.boundaries``); Takeout
     one per whole ZIP part or extracted product folder (``takeout.boundaries``); SMS Backup & Restore one per XML
-    with its ``<xml>.derived/`` and beside ``attachments/`` (``sms_backup.dependents``). AI-chat and generic
+    with its ``<xml>.derived/`` and beside ``attachments/``; backups sharing one ``attachments/`` folder are one
+    package (``sms_backup.dependents``). AI-chat and generic
     containers get no catalog-only package. Never asserts message contents, completeness, confirmed aliases or
     hashes. Inputs: a catalog index, a query, a provider and a source identity. Output: a DiscoveryReport with status
     ``catalog_only_candidates``. Reads the catalog only; writes nothing.
@@ -152,7 +153,7 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
     from .models import Package,PackageMember,Evidence
     from .paths import stable_id
     from .detectors import facebook,snapchat,takeout,sms_backup
-    from .detectors.base import export_root
+    from .detectors.base import export_root,label_of
     rows=list(index.scan(query))
     groups=group_containers([r.path for r in rows if r.kind=='file'],provider=provider,source_identity=source_id)
     report=DiscoveryReport(containers=groups.containers,inventory=rows,
@@ -166,20 +167,20 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
         elif c.provider in ('facebook','snapchat','google_takeout'):
             split={'facebook':lambda m:facebook.boundaries(m,export_root(c)),
                    'snapchat':lambda m:snapchat.boundaries(m,export_root(c)),
-                   'google_takeout':takeout.boundaries}[c.provider](c.members)
+                   'google_takeout':lambda m:takeout.boundaries(m,export_root(c))}[c.provider](c.members)
             for key,group in split.items():
                 candidates[(group['kind'],key,group['group'])]=group['paths']
         elif c.provider=='sms_backup':
-            beside,shared=sms_backup.dependents(c.members)
-            report.unresolved.extend({**x,'container_id':c.id} for x in shared)
-            for xml,deps in beside.items():
-                kind='call_log' if PurePosixPath(xml).name.lower().startswith('calls') else 'human_conversation'
-                candidates[(kind,xml,'xml_with_dependents')]=[xml]+deps
+            for group in sms_backup.dependents(c.members):
+                calls=all(PurePosixPath(x).name.lower().startswith('calls') for x in group['xmls'])
+                if group['shared_attachments']:
+                    report.unresolved.append({**group['shared_attachments'],'informational':True,'container_id':c.id})
+                candidates[('call_log' if calls else 'human_conversation',group['key'],'xml_with_dependents')]=group['paths']
         for (kind,key,representation),members in candidates.items():
             if not members:continue
             report.packages.append(Package(id=stable_id('pkg','catalog_only',c.id,kind,key,representation),
-              container_id=c.id,kind=kind,group_key=key,confidence='candidate',
-              representation=representation,identity={'source_only':True,'content_not_inspected':True},
+              container_id=c.id,kind=kind,group_key=label_of(key),confidence='candidate',
+              representation=representation,identity={'source_only':True,'content_not_inspected':True,'path':key},
               members=[PackageMember(uri=r.uri,role='catalog_candidate',path=r.path,
                  record_pointer=r.record_pointer,sha256=r.sha256,metadata={'sha256_unverified':r.sha256 is None})
                  for path in members for r in by_path[path]],

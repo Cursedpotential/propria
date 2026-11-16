@@ -27,7 +27,7 @@ import re
 from ..htmlrefs import parse_html_refs, relative_target
 from ..models import Evidence, Package
 from ..paths import stable_id
-from .base import RULE, export_root, head, is_archive, whole_members
+from .base import RULE, export_root, head, is_archive, label_of, unique_root, whole_members
 
 USERNAME_PAGE=re.compile(r'(?:^|/)(?:chat_history|snap_history)/subpage_([^/]+)\.html$',re.I)
 # The 2025 export links each per-user page from a button: onclick="window.location.href = 'chat_history/subpage_x.html';"
@@ -84,17 +84,32 @@ def _kind(key:str)->str:
     return 'unresolved'
 
 
-def boundaries(paths, root: str = '') -> dict[str, dict]:
+def export_root_of(paths, fallback: str = '') -> str:
+    """The export folder prefix, read from where the section folders sit: the folder holding ``json/`` or ``html/``
+    files, or ``memories/memories.html``. ``fallback`` (``base.export_root``) when they disagree or there are none.
+    Pure; names only."""
+    roots=[]
+    for path in paths:
+        parts=path.split('/')
+        if len(parts)>=2 and (parts[-2].lower() in SECTION_DIRS or
+                              (parts[-2].lower()=='memories' and parts[-1].lower()=='memories.html')):
+            roots.append('/'.join(parts[:-2])+('/' if len(parts)>2 else ''))
+    return unique_root(roots,fallback)
+
+
+def boundaries(paths, fallback_root: str = '') -> dict[str, dict]:
     """Group a Snapchat export's paths into candidate packages along dependency boundaries, from names only.
 
     HARD RULES (Matt, 2026-11-16 02:05): never split a file; dependent files stay with their file.
 
-    Inputs: every member path of one candidate container and its export root prefix (``base.export_root``). Output:
-    ``{key: {'kind', 'group', 'paths'}}``; ``group`` is ``file`` (one file of ``json/`` or ``html/``), ``page`` (an
-    HTML page with its same-named folder), ``folder``, ``loose`` or ``archive``. Every path lands in exactly one
-    candidate. Pure: reads no file. Used by ``detect`` and by catalog-only discovery, so both agree.
+    Inputs: every member path of one candidate container and the container's export root (``base.export_root``),
+    used when the section folders do not name one (``export_root_of``). Output: ``{key: {'kind', 'group',
+    'paths'}}``; ``group`` is ``file`` (one file of ``json/`` or ``html/``), ``page`` (an HTML page with its
+    same-named folder), ``folder``, ``loose`` or ``archive``. Every path lands in exactly one candidate. Pure: reads
+    no file. Used by ``detect`` and by catalog-only discovery, so both agree.
     """
     paths=sorted(set(paths))
+    root=export_root_of(paths,fallback_root)
     out: dict[str, dict] = {}
     folders={p[:i+1] for p in paths for i,ch in enumerate(p) if ch=='/'}
     # An HTML page whose same-named folder exists owns that folder (chat_history.html + chat_history/); outermost wins.
@@ -110,15 +125,15 @@ def boundaries(paths, root: str = '') -> dict[str, dict]:
         if owner:
             out.setdefault(owner,{'kind':_kind(owner),'group':'page','paths':[owner]})['paths'].append(path)
             continue
-        rel=path[len(root):] if path.startswith(root) else path
-        parts=rel.split('/')
+        base=root if root and path.startswith(root) else ''
+        parts=path[len(base):].split('/')
         if len(parts)==1:
             out[path]={'kind':'unresolved','group':'loose','paths':[path]}
         elif parts[0].lower() in SECTION_DIRS and len(parts)==2:
             out[path]={'kind':_kind(path.rsplit('.',1)[0]),'group':'file','paths':[path]}
         else:
             depth=2 if parts[0].lower() in SECTION_DIRS else 1
-            folder=root+'/'.join(parts[:depth])+'/'
+            folder=base+'/'.join(parts[:depth])+'/'
             out.setdefault(folder,{'kind':_kind(folder),'group':'folder','paths':[]})['paths'].append(path)
     for item in out.values():
         item['paths']=sorted(set(item['paths']))
@@ -217,18 +232,18 @@ class SnapchatDetector:
             except Exception as exc:issues.append({'code':'memories_index_unreadable','path':path,'detail':str(exc),'integrity_state':'malformed_or_unreadable'})
         if index_summary:container.metadata['index_summary']=index_summary
 
-        root=export_root(container)
+        root=export_root_of(keys,export_root(container))
         page_findings={i.get('index'):i for i in issues if i.get('code')=='subpages_unresolved_in_scope'}
         packages=[]
         for key,group in sorted(boundaries(keys,root).items()):
             members,fingerprint=whole_members(reader,group['paths'],_role)
-            rel=key[len(root):] if key.startswith(root) else key
+            rel=key[len(root):] if root and key.startswith(root) else key
             sections=sorted({m.role for m in members if m.role in SECTIONS.values()})
             fingerprint.update({'format':'snapchat_'+group['group'],'signature':'snapchat_export_section_paths',
                                 'sections':sections})
             label=rel.rstrip('/')
             packages.append(Package(id=stable_id('pkg',container.id,'snapchat',group['group'],rel),
-                container_id=container.id,kind=group['kind'],group_key=label,
+                container_id=container.id,kind=group['kind'],group_key=label_of(key),
                 confidence='probable' if sections else 'candidate',members=members,
                 representation={'file':PurePosixPath(key).suffix.lstrip('.').lower() or 'file','page':'html',
                                 'folder':'folder','loose':'file','archive':'archive'}[group['group']],

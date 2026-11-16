@@ -104,7 +104,8 @@ def test_one_whole_package_per_backup_file_and_no_record_fields(tmp_path):
         ("derived_output", "sms-20260609173028.xml.derived/threads/2152850413_8102594380.0001.ndjson")]
     # HARD RULE (Matt, 2026-11-16; S5 rewrite by Claude Code · Opus 5.5): header only, no record streaming, so no
     # counts, counterpart rows, contact names or numbers are stored; the root "count" is not kept either.
-    assert first.stats == {"files": 5, "bytes": first.stats["bytes"], "derived_files": 4, "attachment_files": 0}
+    assert first.stats == {"files": 5, "bytes": first.stats["bytes"], "backup_files": 1, "derived_files": 4,
+                           "attachment_files": 0}
     assert first.identity["root_element"] == "smses" and "count" not in first.identity["header"]
     assert first.identity["fingerprint"]["format"] == "smsbackuprestore_xml"
     assert all(m.record_pointer is None for m in first.members)

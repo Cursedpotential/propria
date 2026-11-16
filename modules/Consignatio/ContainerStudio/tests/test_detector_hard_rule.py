@@ -61,7 +61,7 @@ def test_facebook_thread_folder_with_its_media_is_one_package(facebook_files):
     assert {p.split("/")[-2] for p in thread if p.endswith("media.bin")} == {"photos", "videos", "audio", "gifs", "files"}
     assert by_key["orphan_456"] == ["your_facebook_activity/messages/archived_threads/orphan_456/gifs/orphan.gif"]
     # An activity folder keeps its media subfolder; a wrapper holding only folders is looked through.
-    assert by_key["your_facebook_activity/posts"] == ["your_facebook_activity/posts/media/album/p.jpg",
+    assert by_key["posts"] == ["your_facebook_activity/posts/media/album/p.jpg",
                                                       "your_facebook_activity/posts/your_posts_1.json"]
     assert by_key["start_here.html"] == ["start_here.html"]
     assert any(x["code"] == "media_only_fragment" and x["thread_folder"] == "orphan_456" for x in report.unresolved)
@@ -84,16 +84,19 @@ def test_snapchat_files_and_folders_with_their_dependents(snapchat_files):
     report = discover(LocalStorage(snapchat_files), provider="snapchat")
     by_key = _partition(report, "snapchat")
     # Rule 1: chat_history.json is one package, one member, never per-counterpart ranges.
-    assert by_key["json/chat_history.json"] == ["json/chat_history.json"]
+    assert by_key["chat_history.json"] == ["json/chat_history.json"]
     # Rule 2: an HTML page with its folder of subpages; Memories with its media.
-    assert by_key["html/chat_history.html"] == ["html/chat_history.html", "html/chat_history/subpage_alice.html"]
-    assert by_key["html/snap_history.html"] == ["html/snap_history.html", "html/snap_history/subpage_alice.html"]
+    assert by_key["chat_history.html"] == ["html/chat_history.html", "html/chat_history/subpage_alice.html"]
+    assert by_key["snap_history.html"] == ["html/snap_history.html", "html/snap_history/subpage_alice.html"]
     assert by_key["memories"] == ["memories/2024-01-01_A-main.jpg", "memories/memories.html"]
-    assert set(by_key) == {"index.html", "json/account.json", "json/friends.json", "json/chat_history.json",
-                           "json/snap_history.json", "html/chat_history.html", "html/snap_history.html", "memories"}
+    # A package name is one folder name (no slash); the path stays in identity.
+    assert set(by_key) == {"index.html", "account.json", "friends.json", "chat_history.json",
+                           "snap_history.json", "chat_history.html", "snap_history.html", "memories"}
+    assert all("/" not in p.group_key for p in report.packages)
+    assert {p.identity.get("file") or p.identity.get("folder") for p in report.packages} >= {"json/chat_history.json"}
     kinds = {p.group_key: p.kind for p in report.packages}
-    assert kinds["json/chat_history.json"] == kinds["html/chat_history.html"] == "human_conversation"
-    assert kinds["memories"] == "media_collection" and kinds["json/snap_history.json"] == "snap_activity"
+    assert kinds["chat_history.json"] == kinds["chat_history.html"] == "human_conversation"
+    assert kinds["memories"] == "media_collection" and kinds["snap_history.json"] == "snap_activity"
     dump = _dump(report)
     # alice/bob live only inside chat_history.json, friends.json and subpage file names; "Alice" and "Person A" only
     # inside JSON records. The account username is the one allowed export identity.
@@ -138,7 +141,59 @@ def test_takeout_extracted_tree_one_package_per_product_folder(tmp_path):
     report = discover(LocalStorage(d), provider="google_takeout")
     assert _partition(report, "google_takeout") == {
         "Drive": ["Takeout/Drive/a.txt", "Takeout/Drive/sub/b.txt"], "Mail": ["Takeout/Mail/All.mbox"],
-        "Photos": ["Takeout/Photos/2020/c.jpg"], "Takeout/archive_browser.html": ["Takeout/archive_browser.html"]}
+        "Photos": ["Takeout/Photos/2020/c.jpg"], "archive_browser.html": ["Takeout/archive_browser.html"]}
+
+
+@pytest.mark.parametrize("prefix", ["", "Takeout (1)/"])
+def test_takeout_tree_without_a_literal_takeout_folder_keeps_product_folders(tmp_path, prefix):
+    """A scan from inside Takeout/, or a copy-named Takeout (1)/: product folders still stay whole."""
+    d = tmp_path / "inside"
+    for rel in ("archive_browser.html", "Drive/a.txt", "Drive/sub/b.txt", "Mail/All.mbox"):
+        (d / (prefix + rel)).parent.mkdir(parents=True, exist_ok=True)
+        (d / (prefix + rel)).write_text("x")
+    report = discover(LocalStorage(d), provider="google_takeout")
+    assert _partition(report, "google_takeout") == {
+        "Drive": [prefix + "Drive/a.txt", prefix + "Drive/sub/b.txt"], "Mail": [prefix + "Mail/All.mbox"],
+        "archive_browser.html": [prefix + "archive_browser.html"]}
+
+
+def test_snapchat_scanned_from_above_with_its_zip_beside_it(tmp_path):
+    """The extracted export and its ZIP in one candidate container: the export folder is still found from names."""
+    d = tmp_path / "above"
+    export = d / "mydata~1"
+    for rel in ("index.html", "json/chat_history.json", "json/friends.json", "html/chat_history.html",
+                "html/chat_history/subpage_x.html", "memories/memories.html", "memories/a.jpg"):
+        (export / rel).parent.mkdir(parents=True, exist_ok=True)
+        (export / rel).write_text("{}" if rel.endswith(".json") else "<html></html>")
+    with zipfile.ZipFile(d / "mydata~1.zip", "w") as z:
+        z.writestr("json/chat_history.json", "{}")
+    report = discover(LocalStorage(d), provider="snapchat")
+    by_key = _partition(report, "snapchat")
+    assert by_key["chat_history.json"] == ["mydata~1/json/chat_history.json"]
+    assert by_key["chat_history.html"] == ["mydata~1/html/chat_history.html", "mydata~1/html/chat_history/subpage_x.html"]
+    assert by_key["memories"] == ["mydata~1/memories/a.jpg", "mydata~1/memories/memories.html"]
+    assert by_key["mydata~1.zip"] == ["mydata~1.zip"]
+    assert set(by_key) == {"index.html", "chat_history.json", "friends.json", "chat_history.html", "memories",
+                           "mydata~1.zip"}
+
+
+def test_facebook_scanned_from_above_with_a_loose_file_in_the_export(tmp_path):
+    """The export folder holds a file directly: activity folders inside it still stay separate packages."""
+    d = tmp_path / "above"
+    export = d / "facebook-someone-2025"
+    for rel in ("start_here.html", "your_facebook_activity/messages/inbox/a_1/message_1.json",
+                "your_facebook_activity/posts/your_posts_1.json", "your_facebook_activity/posts/media/p.jpg",
+                "personal_information/profile_information/profile_information.json"):
+        (export / rel).parent.mkdir(parents=True, exist_ok=True)
+        (export / rel).write_text("{}")
+    report = discover(LocalStorage(d), provider="facebook")
+    by_key = _partition(report, "facebook")
+    root = "facebook-someone-2025/"
+    assert by_key == {"a_1": [root + "your_facebook_activity/messages/inbox/a_1/message_1.json"],
+                      "posts": [root + "your_facebook_activity/posts/media/p.jpg",
+                                root + "your_facebook_activity/posts/your_posts_1.json"],
+                      "profile_information": [root + "personal_information/profile_information/profile_information.json"],
+                      "start_here.html": [root + "start_here.html"]}
 
 
 def test_phone_one_set_one_package_transcript_never_read(phone_files):
@@ -170,19 +225,34 @@ def test_sms_backup_one_xml_one_package_with_attachments_and_derived(tmp_path):
         assert canary not in dump, canary
 
 
-def test_sms_shared_attachments_folder_joins_no_backup_on_a_guess(tmp_path):
+def test_sms_backups_sharing_one_attachments_folder_are_one_dependent_package(tmp_path):
+    """Several sms-* XMLs reference one shared attachments/ folder (stored once): one dependent structure, one package.
+
+    A calls-* backup beside them never takes the attachments and stays its own package.
+    """
     root = tmp_path / "sms"
     root.mkdir()
     for name in ("sms-20250101000000.xml", "sms-20250201000000.xml"):
         (root / name).write_text('<smses backup_set="x"></smses>')
+    (root / "calls-20250201000000.xml").write_text('<calls backup_set="y"></calls>')
+    (root / "sms-20250101000000.xml.derived").mkdir()
+    (root / "sms-20250101000000.xml.derived" / "manifest.json").write_text("{}")
     (root / "attachments").mkdir()
     (root / "attachments" / "a.jpg").write_bytes(b"a")
     report = discover(LocalStorage(root))
-    by_key = _partition(report, "sms_backup", left_out=["attachments/a.jpg"])
-    assert by_key == {"sms-20250101000000.xml": ["sms-20250101000000.xml"],
-                      "sms-20250201000000.xml": ["sms-20250201000000.xml"]}
-    shared = next(x for x in report.unresolved if x["code"] == "shared_attachments_folder")
-    assert shared["backups"] == ["sms-20250101000000.xml", "sms-20250201000000.xml"] and shared["files"] == 1
+    by_key = _partition(report, "sms_backup")
+    assert by_key == {"sms-20250101000000 to sms-20250201000000": [
+                          "attachments/a.jpg", "sms-20250101000000.xml",
+                          "sms-20250101000000.xml.derived/manifest.json", "sms-20250201000000.xml"],
+                      "calls-20250201000000.xml": ["calls-20250201000000.xml"]}
+    shared = next(p for p in report.packages if p.identity["backup_files"] == ["sms-20250101000000.xml",
+                                                                               "sms-20250201000000.xml"])
+    assert shared.kind == "human_conversation"
+    assert shared.identity["shared_attachments"]["backups"] == ["sms-20250101000000.xml", "sms-20250201000000.xml"]
+    assert shared.stats == {"files": 4, "bytes": shared.stats["bytes"], "backup_files": 2, "derived_files": 1,
+                            "attachment_files": 1}
+    note = next(x for x in report.unresolved if x["code"] == "shared_attachments_folder")
+    assert note["informational"] is True and note["package_id"] == shared.id and note["files"] == 1
 
 
 def test_sms_detector_reads_only_the_first_bytes(tmp_path):
@@ -212,13 +282,13 @@ def test_ai_chat_export_stays_one_whole_file(tmp_path):
 @pytest.mark.parametrize("provider,paths,expected", [
     ("facebook", ["messages/inbox/a_1/message_1.json", "messages/inbox/a_1/message_1.html",
                   "messages/inbox/b_2/photos/x.jpg"],
-     {"messages/inbox/a_1/": ["messages/inbox/a_1/message_1.html", "messages/inbox/a_1/message_1.json"],
-      "messages/inbox/b_2/": ["messages/inbox/b_2/photos/x.jpg"]}),
+     {"a_1": ["messages/inbox/a_1/message_1.html", "messages/inbox/a_1/message_1.json"],
+      "b_2": ["messages/inbox/b_2/photos/x.jpg"]}),
     ("snapchat", ["json/chat_history.json", "html/chat_history.html", "html/chat_history/subpage_a.html",
                   "html/snap_history.html"],
-     {"json/chat_history.json": ["json/chat_history.json"],
-      "html/chat_history.html": ["html/chat_history.html", "html/chat_history/subpage_a.html"],
-      "html/snap_history.html": ["html/snap_history.html"]}),
+     {"chat_history.json": ["json/chat_history.json"],
+      "chat_history.html": ["html/chat_history.html", "html/chat_history/subpage_a.html"],
+      "snap_history.html": ["html/snap_history.html"]}),
     ("phone", ["+12345678901.zip", "+12345678901.txt", "+12345678901.pdf"],
      {"+12345678901": ["+12345678901.pdf", "+12345678901.txt", "+12345678901.zip"]}),
 ])

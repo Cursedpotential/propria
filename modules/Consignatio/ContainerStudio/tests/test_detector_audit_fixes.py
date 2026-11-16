@@ -74,8 +74,8 @@ def test_snapchat_2025_onclick_subpages_become_conversations(tmp_path):
     # HARD RULES (2026-11-16 02:05, S5b): the chat page and its folder of subpages are one package; index.html is
     # its own. The onclick subpages are found and present.
     by_key = {p.group_key: p for p in report.packages}
-    assert set(by_key) == {"index.html", "html/chat_history.html"}
-    chats = by_key["html/chat_history.html"]
+    assert set(by_key) == {"index.html", "chat_history.html"}
+    chats = by_key["chat_history.html"]
     assert chats.kind == "human_conversation" and len(chats.members) == 3 and chats.stats["subpages"] == 2
     assert "counterparts" not in chats.stats
     assert not any(u.get("code") == "subpages_unresolved_in_scope" for u in report.unresolved)

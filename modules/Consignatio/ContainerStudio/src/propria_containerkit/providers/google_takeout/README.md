@@ -16,8 +16,10 @@ Native detector: `propria_containerkit.detectors.takeout:TakeoutDetector`.
 - **Each ZIP or TGZ part is ONE package, the whole part.** A ZIP is a file: it is never cut up, extracted or pointed
   into (no `zip:/` members). The Google products inside a ZIP are named from its central directory (names only) as
   package metadata (`identity.products`); the container lists all of them (`metadata.takeout_products`).
-- **An extracted `Takeout/` tree** gives one package per product folder (`Takeout/<product>/` with everything under
-  it); a loose file such as `Takeout/archive_browser.html` is its own package.
+- **An extracted tree** (a `Takeout/` folder, a copy-named `Takeout (1)/`, or a scan from inside it) gives one
+  package per product folder (`<product>/` with everything under it); a loose file such as `archive_browser.html` is
+  its own package.
+- Package names (`group_key`) are one folder or file name, never a path; the path is in `identity`.
 - `archive_browser.html` is checked against the observed names (`takeout_export_index_unresolved`) and gives the
   account e-mail signals.
 - Package kinds: `service_collection` (parts and product folders), `unresolved` (loose files).

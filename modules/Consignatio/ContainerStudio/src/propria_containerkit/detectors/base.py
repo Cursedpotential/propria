@@ -57,15 +57,24 @@ def is_archive(path: str) -> bool:
 
 
 def export_root(container: Container) -> str:
-    """The folder prefix (``'<export folder>/'`` or ``''``) every member of the container sits under.
+    """The export folder prefix (``'<export folder>/'`` or ``''``) the container's foldered members sit under.
 
-    Input: one candidate container. Output: ``export_key + '/'`` when every member path starts with it (an export
-    scanned from above its own folder), else ``''`` (the scan root is the export). Pure; reads no file.
+    Input: one candidate container. Output: ``export_key + '/'`` when every member that sits in a folder starts with
+    it (an export scanned from above its own folder; loose siblings such as the export's own ZIP beside it do not
+    count), else ``''``. Providers refine this from their own folder names (``facebook.export_root_of``,
+    ``snapchat.export_root_of``). Pure; reads no file.
     """
     key = (container.export_key or '').strip('/')
-    if key and container.members and all(p.startswith(key + '/') for p in container.members):
+    foldered = [p for p in container.members if '/' in p]
+    if key and foldered and all(p.startswith(key + '/') for p in foldered):
         return key + '/'
     return ''
+
+
+def unique_root(roots: Iterable[str], fallback: str = '') -> str:
+    """The one export root the provider's own folder names point to, or ``fallback`` when they disagree or say nothing."""
+    found = set(roots)
+    return found.pop() if len(found) == 1 else fallback
 
 
 def shallowest_file_folder(paths: Iterable[str], root: str = '') -> dict[str, str]:
@@ -73,25 +82,32 @@ def shallowest_file_folder(paths: Iterable[str], root: str = '') -> dict[str, st
 
     This is the folder-structure boundary for "one directory" candidates: an activity folder with its media
     subfolders stays together, while a wrapper folder that holds only folders (``your_facebook_activity/``) is
-    looked through. Inputs: the paths and the export root prefix. Output: ``{path: folder}``, where ``folder`` is a
-    prefix ending in ``/``, or ``''`` for a file directly in the export root (a loose file, its own candidate).
-    Pure; names only.
+    looked through. A path outside ``root`` is measured from the scan root. Inputs: the paths and the export root
+    prefix. Output: ``{path: folder}``, where ``folder`` is a prefix ending in ``/``, or ``''`` for a file directly in
+    the export root (a loose file, its own candidate). Pure; names only.
     """
     paths = list(paths)
-    holders = {p[:p.rfind('/') + 1] for p in paths if p.startswith(root)}
+    holders = {p[:p.rfind('/') + 1] for p in paths}
     out: dict[str, str] = {}
     for path in paths:
-        rel = path[len(root):] if path.startswith(root) else path
-        parts = rel.split('/')[:-1]
-        if not parts:
-            out[path] = ''
-            continue
+        base = root if root and path.startswith(root) else ''
+        parts = path[len(base):].split('/')[:-1]
+        out[path] = ''
         for depth in range(1, len(parts) + 1):
-            folder = root + '/'.join(parts[:depth]) + '/'
+            folder = base + '/'.join(parts[:depth]) + '/'
             if folder in holders:
                 out[path] = folder
                 break
     return out
+
+
+def label_of(key: str) -> str:
+    """A package's readable ``group_key`` from its path key: the last file or folder name, never a slash.
+
+    Matt's package and folder name is one path segment (``membership.package_folder`` refuses a slash), so a default
+    name taken from ``group_key`` must be one too; the full path stays in ``identity``. Pure.
+    """
+    return key.rstrip('/').rsplit('/', 1)[-1] or key
 
 
 def whole_members(reader: SourceReader, paths: Iterable[str], role_of) -> tuple[list[PackageMember], dict]:

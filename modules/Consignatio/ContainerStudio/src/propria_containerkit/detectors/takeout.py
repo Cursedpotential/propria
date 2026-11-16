@@ -11,8 +11,9 @@ files and directories, for example a product folder, become packages; 2026-11-16
 - **Each ZIP or TGZ part** (``takeout-<stamp>-<job>-NNN.zip``) is ONE package, the whole part. A ZIP is a file, so it
   is never cut up, extracted or pointed into. The Google products inside it are named from the ZIP's central
   directory (names only) as package metadata (``identity.products``).
-- **An extracted ``Takeout/`` tree**: one package per product folder (``Takeout/<product>/`` with everything under
-  it); a loose file such as ``Takeout/archive_browser.html`` is its own package.
+- **An extracted tree** (a ``Takeout/`` folder, a copy-named ``Takeout (1)/`` or a scan from inside it): one package
+  per product folder (``<product>/`` with everything under it); a loose file such as ``archive_browser.html`` is its
+  own package.
 - The parts are stitched by ``grouping.py`` into one candidate container per export (same stamp and job, wherever
   each part sits). The ``archive_browser.html`` export index is checked against the observed names (a completeness
   finding) and gives the account e-mail signals.
@@ -26,7 +27,7 @@ import re
 from ..htmlrefs import parse_html_refs,relative_target
 from ..models import Evidence,Package
 from ..paths import stable_id
-from .base import RULE, is_archive, whole_members
+from .base import RULE, export_root, is_archive, label_of, whole_members
 
 EMAIL=re.compile(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}')
 PART=re.compile(r'\.(?:zip|tgz)$',re.I)
@@ -50,14 +51,17 @@ def product_folder(path:str)->str|None:
     return None
 
 
-def boundaries(paths) -> dict[str, dict]:
+def boundaries(paths, root: str = '') -> dict[str, dict]:
     """Group a Takeout export's paths into candidate packages along dependency boundaries, from names only.
 
     HARD RULES (Matt, 2026-11-16 02:05): never split a file; dependent files stay with their file.
 
-    Input: every member path of one candidate container. Output: ``{key: {'kind', 'group', 'paths'}}``; ``group`` is
-    ``part`` (one whole ZIP/TGZ part), ``product`` (an extracted ``Takeout/<product>/`` folder) or ``loose``. Every
-    path lands in exactly one candidate. Pure: reads no file; used by ``detect`` and catalog-only discovery.
+    Inputs: every member path of one candidate container and its export root (``base.export_root``). Output:
+    ``{key: {'kind', 'group', 'paths'}}``; ``group`` is ``part`` (one whole ZIP/TGZ part), ``product`` (an extracted
+    ``Takeout/<product>/`` folder, or the first folder below the export root when the tree has no literal
+    ``Takeout/`` folder: a scan from inside it, or a copy-named ``Takeout (1)/``) or ``loose`` (a file directly in the
+    export root). Every path lands in exactly one candidate. Pure: reads no file; used by ``detect`` and catalog-only
+    discovery.
     """
     out: dict[str, dict] = {}
     for path in sorted(set(paths)):
@@ -65,6 +69,10 @@ def boundaries(paths) -> dict[str, dict]:
             out[path]={'kind':'service_collection','group':'part','paths':[path]}
             continue
         folder=product_folder(path)
+        if folder is None:
+            base=root if root and path.startswith(root) else ''
+            rest=path[len(base):]
+            folder=base+rest.split('/',1)[0]+'/' if '/' in rest else None
         if folder:
             out.setdefault(folder,{'kind':'service_collection','group':'product','paths':[]})['paths'].append(path)
         else:
@@ -127,23 +135,23 @@ class TakeoutDetector:
                 'expected_count':len(expecteds),'unresolved_count':len(missing),'refs':missing[:100],
                 'archive_header_inspection_complete':not any(x['code']=='takeout_zip_uninspected' for x in issues),
                 'scope':'supplied_containers_only'})
-        products_all=sorted({p for p in (product_of(x) for x in entry_names|keys) if p})
+        groups=boundaries(keys,export_root(container))
+        products_all=sorted({p for p in (product_of(x) for x in entry_names) if p}|
+                            {label_of(k) for k,g in groups.items() if g['group']=='product'})
         container.metadata['takeout_products']=products_all
         packages=[]
-        for key,group in sorted(boundaries(keys).items()):
+        for key,group in sorted(groups.items()):
             members,fingerprint=whole_members(reader,group['paths'],
                                               lambda p:'takeout_part' if PART.search(p) else 'export_file')
+            label=label_of(key)
             if group['group']=='part':
                 products=part_products.get(key,[])
-                label=PurePosixPath(key).name
                 identity={'part':label,'products':products,'products_basis':'zip_central_directory_names'
                           if key in part_products else 'not_listed','account_candidates':account_candidates}
             elif group['group']=='product':
-                label=product_of(group['paths'][0]) or key
                 products=[label]
                 identity={'product':label,'folder':key.rstrip('/'),'account_candidates':account_candidates}
             else:
-                label=key
                 products=[]
                 identity={'file':key,'account_candidates':account_candidates}
             fingerprint.update({'format':'google_takeout_'+group['group'],'signature':'takeout_part_names_or_folder'})

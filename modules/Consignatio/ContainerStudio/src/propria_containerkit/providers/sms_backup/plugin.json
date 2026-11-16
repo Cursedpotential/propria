@@ -12,7 +12,7 @@
     "sms-*.xml <smses> header",
     "calls-*.xml <calls> header"
   ],
-  "record_strategy": "one_package_per_backup_file_with_derived_and_beside_attachments_header_only",
+  "record_strategy": "one_package_per_backup_xml_with_its_dependents_shared_attachments_join_their_backups_header_only",
   "rules_global_by_default": false,
   "status": "implemented",
   "run_tests": "pytest -q tests/test_sms_backup_detector.py"

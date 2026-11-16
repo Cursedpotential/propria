@@ -32,7 +32,7 @@ def test_sidecars_external_and_no_source_writes(snapchat_files,tmp_path):
     original=sorted(p.relative_to(snapchat_files).as_posix() for p in snapchat_files.rglob('*') if p.is_file())
     # Keep the chat-history JSON package by its key (HARD RULES 2026-11-16 02:05: one package per file or folder with
     # its dependents). Claude Code · Opus 5.5 · S5b.
-    report=discover(LocalStorage(snapchat_files),provider='snapchat',keep=['json/chat_history.json'])
+    report=discover(LocalStorage(snapchat_files),provider='snapchat',keep=['chat_history.json'])
     with pytest.raises(ValueError):write_sidecars(report,snapchat_files/'.propria',source_root=snapchat_files)
     output=tmp_path/'manifests';w=write_sidecars(report,output,source_root=snapchat_files)
     assert w[0]['packages']>0
@@ -99,7 +99,7 @@ def test_cli_read_only_and_save(snapchat_files,tmp_path):
     r=subprocess.run(cmd,env=env,capture_output=True,text=True,check=True)
     assert json.loads(r.stdout)['summary']['packages']==8  # one per file or folder with its dependents (HARD RULES, S5b 2026-11-16)
     assert not out.exists()
-    r=subprocess.run(cmd+['--write-sidecars','--output',str(out),'--keep','json/chat_history.json'],env=env,capture_output=True,text=True,check=True)
+    r=subprocess.run(cmd+['--write-sidecars','--output',str(out),'--keep','chat_history.json'],env=env,capture_output=True,text=True,check=True)
     assert json.loads(r.stdout)['summary']['kept_packages']>=1
     assert out.exists()
 
