@@ -63,21 +63,34 @@ def repair_json_document(payload: dict[str, Any]) -> dict[str, Any]:
         raw = handle.read()
     decoding = [event.as_row() for event in events]
 
+    document, log, was_valid = repair_json_text(raw)
+    if was_valid:
+        return _result(raw, True, [], decoding, size, "unchanged")
+    text = json.dumps(document, ensure_ascii=False)
+    return _result(text, False, log, decoding, size, "json-repair")
+
+
+def repair_json_text(raw: str) -> tuple[Any, list[dict[str, str]], bool]:
+    """Parse one JSON document, repairing it with json-repair only when it does not parse.
+
+    Inputs: the whole document as text. Outputs: ``(document, repair_log, was_valid)``; a document that already
+    parses is returned as parsed with an empty log (json-repair can rewrite valid JSON, so it is not run on it).
+    Raises ValueError when json-repair finds no JSON structure at all, ImportError when json-repair is needed but not
+    installed. Side effects: none. The one JSON repair in this package (owner 2026-11-16 10:44, no overlapping
+    functionality): ``repair_json_document`` (the tool) and ``chunkers._json_repair_fallback`` (behind the streaming
+    reader) both call it. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task steps).
+    """
     try:
-        json.loads(raw)
+        return json.loads(raw), [], True
     except ValueError:
         pass
-    else:
-        return _result(raw, True, [], decoding, size, "unchanged")
-
     import json_repair
 
     repaired, log = json_repair.repair_json(raw, return_objects=True, logging=True)
     if repaired == "":
         # json-repair returns "" when it finds no JSON structure at all; say so instead of returning an empty document.
         raise ValueError("json-repair found no JSON structure to recover in this file")
-    text = json.dumps(repaired, ensure_ascii=False)
-    return _result(text, False, log, decoding, size, "json-repair")
+    return repaired, list(log), False
 
 
 def _result(

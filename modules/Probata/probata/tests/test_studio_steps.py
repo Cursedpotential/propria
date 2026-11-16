@@ -121,6 +121,7 @@ def test_the_real_child_answers_with_the_error_class(tmp_path: Path) -> None:
     env.update(STEP_RESULT_FILE=str(result), PYTHONPATH=os.pathsep.join([str(root), env.get("PYTHONPATH", "")]))
     done = subprocess.run(
         [sys.executable, "-m", "server.pystep", "container_studio_proposal_remind_step"],
+        check=False,
         input=json.dumps({"proposal_id": PROPOSAL}),
         text=True,
         capture_output=True,

@@ -66,6 +66,24 @@ STEPS: dict[str, tuple[str, str]] = {
     # remind_container_studio_proposal run these through the runner (studioproposal.Steps; task steps, 2026-11-16).
     "container_studio_proposal_execute_step": ("server.studio.steps", "container_studio_proposal_execute_step"),
     "container_studio_proposal_remind_step": ("server.studio.steps", "container_studio_proposal_remind_step"),
+    # The repair tools, one step per tool id (engine/repairsteps; task steps, 2026-11-16). The step function is the
+    # tool id without "repair." and with "-" as "_" (server/tools/repair/steps.step_attribute).
+    **{
+        tool_id: ("server.tools.repair.steps", tool_id.removeprefix("repair.").replace("-", "_"))
+        for tool_id in (
+            "repair.capabilities",
+            "repair.detect",
+            "repair.preview",
+            "repair.write-derived",
+            "repair.pdf-inspect",
+            "repair.pdf-derived",
+            "repair.flag-damaged",
+            "repair.quarantine-plan",
+            "repair.quarantine-copy",
+            "repair.audit-verify",
+            "repair.json-repair",
+        )
+    },
     # ContainerPlacementWorkflow (superindex.ContainerPlacementPythonSteps).
     **{
         name: ("casebible_index.investigation.container_placement_activities", name)
@@ -100,6 +118,15 @@ LAZY_IMPORTS = (
     "server.studio.home",
     "server.studio.live",
     "server.studio.approvals",
+    # The repair steps' tool registry and the engines their tools import inside the call (pinned in requirements.txt:
+    # lxml 6.1.1, ijson 3.5.1, json-repair 0.62.0, clevercsv 0.8.5, pikepdf 10.11.0; task steps, 2026-11-16).
+    "server.tools.repair.tools",
+    "server.tools.repair.json_repair_text",
+    "lxml.etree",
+    "ijson",
+    "json_repair",
+    "clevercsv",
+    "pikepdf",
 )
 
 

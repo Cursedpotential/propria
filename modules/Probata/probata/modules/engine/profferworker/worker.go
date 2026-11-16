@@ -47,6 +47,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	platformtemporal "github.com/Cursedpotential/probata/engine/temporal"
+	"github.com/Cursedpotential/probata/engine/toolgateway"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -105,7 +106,12 @@ type Registrations struct {
 	Raw              activities.RawPipelineActivities
 	Normalized       activities.NormalizedPipelineActivities
 	Repair           activities.RepairActivities
-	Preview          activities.PreviewProjectionActivity
+	// RepairTools is the in-process gateway over the repair steps (engine/repairsteps), nil when it could not be
+	// built; RepairToolsReason then says why, and the source repair Activities fail closed with it. Task steps,
+	// Claude Code · Opus 5.5 · 2026-11-16.
+	RepairTools       *toolgateway.Gateway
+	RepairToolsReason string
+	Preview           activities.PreviewProjectionActivity
 	// BatchImport serves the batch-by-folder workflow. Its fields are nil in a
 	// worker built without a Temporal client (RegisterAll still registers the
 	// Activities; they fail closed when called unwired).
@@ -329,6 +335,8 @@ func RegisterAll(registrar interface {
 	activities.RegisterRawPipelineActivities(registrar, registrations.Raw)
 	activities.RegisterNormalizedPipelineActivities(registrar, registrations.Normalized)
 	activities.RegisterRepairActivities(registrar, registrations.Repair)
+	// Every Python repair tool as an Activity named by its tool id, run as a child step (task steps, 2026-11-16).
+	registerRepairTools(registrar, registrations.RepairTools, registrations.RepairToolsReason)
 	activities.RegisterPreviewProjectionActivity(registrar, registrations.Preview)
 	activities.RegisterFirstPartyContextActivities(registrar, registrations.FirstPartyContext)
 	activities.RegisterAutoApprovalActivity(registrar, registrations.AutoApproval)
@@ -695,8 +703,8 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	// `no acquisition resolver registered for scheme "r2"`): the worker compose
 	// has mounted /run/secrets/casebible-r2.json and set CASEBIBLE_R2_CONFIG_PATH
 	// since 2026-08-29, and the API boundary admits r2:// refs, so r2:// is now
-	// registered exactly as the tool gateway does it (cmd/tool-gateway/main.go
-	// buildResolver), sealing into the same SOURCE_OBJECT_DIR. Cross-host source
+	// registered exactly as the tool gateway does it (toolgateway/sources.FromEnv,
+	// formerly cmd/tool-gateway buildResolver), sealing into the same SOURCE_OBJECT_DIR. Cross-host source
 	// bytes travel via object storage (D-132). Absent the config path, r2://
 	// stays unregistered and fails closed as before.
 	filesystemResolver, err := runtimeapi.NewFilesystemImmutableAcquisitionResolver(cfg.SourceObjectDir)
@@ -938,6 +946,14 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	}
 	aiWorkproductPlacement := activities.NewAIWorkproductPlacementActivities(cfg.DeriveScratchDir, objectStores)
 	unitHead, unitRead, unitAuthorize := batchUnitProvider(stores)
+	// The repair tools run as child steps of this worker (REPAIR-TOOLS-INVENTORY.md; task steps, Claude Code ·
+	// Opus 5.5 · 2026-11-16): assess_source_repair_activity's detect and preview go through this in-process gateway
+	// instead of the HTTP tool gateway; approved derived writes (ResolveSourceRepair) stay on the HTTP gateway.
+	repair := activities.NewRepairActivities(toolsClient, repairStore)
+	repairTools, repairToolsReason := buildRepairTools()
+	if repairTools != nil {
+		repair.Inspect = repairTools
+	}
 	return Registrations{
 		PreviewAdmissionRepair: previewStore.RepairBindingAdmission,
 		SourcePreview:          sourcePreview,
@@ -1000,10 +1016,12 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 			Lister: batchFolderLister(stores), Bindings: previewStore, Operations: batchOperations,
 			UnitHead: unitHead, UnitRead: unitRead, UnitAuthorize: unitAuthorize, UnitManifestRoot: cfg.DeriveScratchDir,
 		},
-		Raw:        activities.NewRawPipelineActivities(rawRepo),
-		Normalized: activities.NewNormalizedPipelineActivities(normalizedRepo, normalize.GenericMessageNormalizer{}),
-		Repair:     activities.NewRepairActivities(toolsClient, repairStore),
-		Preview:    activities.PreviewProjectionActivity{Store: previewStore},
+		Raw:               activities.NewRawPipelineActivities(rawRepo),
+		Normalized:        activities.NewNormalizedPipelineActivities(normalizedRepo, normalize.GenericMessageNormalizer{}),
+		Repair:            repair,
+		RepairTools:       repairTools,
+		RepairToolsReason: repairToolsReason,
+		Preview:           activities.PreviewProjectionActivity{Store: previewStore},
 		// The automatic approval writes the same decision record Review does.
 		// Byline: Claude Code · Opus 5.5 · 2026-10-02
 		AutoApproval: activities.AutoApprovalActivity{Store: previewStore},

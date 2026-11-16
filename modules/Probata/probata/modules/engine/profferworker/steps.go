@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/repairsteps"
 	"github.com/Cursedpotential/probata/engine/steprunner"
 	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
+	"github.com/Cursedpotential/probata/engine/toolgateway"
 )
 
 // allSteps is the one table of child-process steps this worker registers as Activities of their own, looked up by
@@ -31,7 +33,32 @@ func allSteps() []steprunner.Step {
 // runnerSteps is every step the shared runner can start: allSteps plus the steps that a Go Activity calls through
 // the runner itself (internalSteps), which are not registered as Activities under their own names.
 func runnerSteps() []steprunner.Step {
-	return append(allSteps(), internalSteps()...)
+	return append(append(allSteps(), internalSteps()...), repairsteps.Steps()...)
+}
+
+// buildRepairTools builds the in-process gateway over the repair steps from the worker's environment.
+// Outputs: the gateway, or nil and the reason (no runner, or a source resolver or scratch setting is missing).
+// Effects: reads credential files; logs a missing lane loudly without stopping the worker.
+func buildRepairTools() (*toolgateway.Gateway, string) {
+	runner, reason := stepRunner()
+	if runner == nil {
+		return nil, reason
+	}
+	gateway, err := repairsteps.NewGateway(runner, os.Getenv)
+	if err != nil {
+		skipLane("repair tool steps (REPAIR_MATERIALIZE_DIR, source resolvers)", err)
+		return nil, err.Error()
+	}
+	return gateway, ""
+}
+
+// registerRepairTools registers every Python repair tool as an Activity under its tool id (engine/repairsteps).
+func registerRepairTools(registrar steprunner.Registrar, gateway *toolgateway.Gateway, reason string) {
+	runner, runnerReason := stepRunner()
+	if reason == "" {
+		reason = runnerReason
+	}
+	repairsteps.Register(registrar, gateway, runner, reason)
 }
 
 // internalSteps are the steps a Go Activity of this worker calls through the shared runner (Runner.Run); the Go
