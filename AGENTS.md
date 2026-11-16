@@ -342,7 +342,7 @@ Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipe
 - Stage order is context → analysis → evidence, with an owner approval at each step; AI chats are never evidence.
 - Model calls go through the LiteLLM proxy.
 - Shared tools (pandoc and the like) are platform-wide services every module can call, never a feature inside one module (owner, 2026-11-10 20:06: "It's a … tool. It could shared across the entire application.").
-- One engine per language (owner, 2026-11-16 09:25: "Just one for each need"): one Python Temporal worker (`evidence-pipeline`), one Go worker (Proffer), TypeScript only where needed (the Brain).
+- One engine (owner, 2026-11-16 09:32–09:33: "I WANT ONE ENGINE." "Go is supposed to work in concert and wrap the Python processes to keep it memory safe."): the Go Proffer worker registers every workflow and Activity; a Python step runs as a memory-capped child process inside a Go Activity. The platform Python worker is legacy, to be retired.
 - The search module on the Unity index is platform-wide: "Everybody can call it" (owner, 2026-11-16 09:25).
 - The Probata Platform API is the one backend.
 - Retired words: unit, accept, seal, kit and mark.

@@ -96,8 +96,8 @@ This boundary governs the broad “SurrealDB holds chunks and derived works” a
     - Every step streams.
     - Go, Rust or another memory-safe language comes first. Python is allowed only where it streams and its memory use is checked.
 
-- **One engine per language (owner, 2026-11-16 09:25, relayed verbatim by the E1 session):** "Have a single engine for each. Necessary in language. Full of Python engine. If a go engine. If you need a Typescript engine, I don't know how that works. Just one for each need."
-  - Meaning: one Temporal worker per language. One Python worker (the platform Python worker, queue `evidence-pipeline`), one Go worker (Proffer), TypeScript only where a TypeScript engine is needed (the Brain). Work on the dead `superindex` queue moves onto these (E1 session, 2026-11-16).
+- **One engine: Go wraps the Python steps (owner, 2026-11-16 09:32–09:33, relayed verbatim by the E1 session):** "I WANT ONE ENGINE." "Go is supposed to work in concert and wrap the Python processes to keep it memory safe. That was supposed to be how it went."
+  - Meaning (E1 session's application): the one engine is the Go Proffer worker; every workflow and Activity is registered there. A Python step is a Go Activity that runs Python as a memory-capped child process per call (sibling: `engine/nativeextraction.PythonProducer`). No Python Temporal worker for new work; the platform Python worker in `proffer-worker` is legacy, to be retired. The Brain stays its own TypeScript service, called by the engine.
 
 - **Time and hindsight: tri-temporal labels and a query filter, nothing else (owner, 2026-11-15 14:26–14:27).**
   - There are no "walks", no "as-lived walk" process and no walk steps. Matt removed the idea because it keeps confusing agents.
