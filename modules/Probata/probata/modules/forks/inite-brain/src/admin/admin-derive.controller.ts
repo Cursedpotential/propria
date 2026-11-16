@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiKeyGuard, RequireScopes } from '../auth/api-key.guard';
 import { AuthenticatedRequest } from '../auth/api-key.types';
+import { assertDirectWritesOpen } from '../documents/review-hold';
 import { ApiKeyService } from '../auth/api-key.service';
 import { resolvePlatformTenant } from '../auth/tenant-scope';
 import {
@@ -98,6 +99,10 @@ export class AdminDeriveController {
       force?: boolean;
     } = {},
   ): Promise<DeriveRunResult> {
+    // The window deriver writes facts through the resolver, not through
+    // candidates: closed under hold-for-review (Propria B3; Claude Code ·
+    // Opus 5.5 · 2026-11-16).
+    assertDirectWritesOpen('derive');
     const tenant = resolvePlatformTenant(req, body.tenant, {
       knownTenants: () => this.apiKeys.knownCompanyIds(),
     });

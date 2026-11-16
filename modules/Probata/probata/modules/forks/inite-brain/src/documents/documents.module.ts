@@ -7,6 +7,8 @@ import { EpisodesModule } from '../episodes/episodes.module';
 import { DocumentsController } from './documents.controller';
 import { DocumentsIngestController } from './documents-ingest.controller';
 import { ExternalCandidatesController } from './external-candidates.controller';
+import { ReviewController } from './review.controller';
+import { CandidateReviewService } from './candidate-review.service';
 import { ExternalCandidatesService } from './external-candidates.service';
 import { SourceDriftStalenessService } from './source-drift-staleness.service';
 import { IndexerWorkController } from './indexer-work.controller';
@@ -59,6 +61,7 @@ import { EvidenceDocumentBridgeQueueService } from './evidence-document-bridge-q
     DocumentsController,
     DocumentsIngestController,
     ExternalCandidatesController,
+    ReviewController,
     IndexerWorkController,
     IndexerAdminController,
     ExtractionAdminController,
@@ -72,6 +75,7 @@ import { EvidenceDocumentBridgeQueueService } from './evidence-document-bridge-q
     RawTurnsBackfillService,
     RelearnFromRawService,
     CandidateCommitService,
+    CandidateReviewService,
     DocumentIngestService,
     DocumentAsyncService,
     ExtractionBatchService,

@@ -33,6 +33,7 @@ import {
 } from './document-meta';
 import { markFactsProvenancePurged, purgeDocumentChunks } from './document-purge.util';
 import { IngestDocumentDto } from './dto/ingest-document.dto';
+import { parseObjectMeta } from './document-object-meta';
 
 /** Header row of a stored document, as the rest of the pipeline sees it. */
 export interface StoredDocument {
@@ -69,6 +70,10 @@ export interface StoredDocument {
   meta?: Record<string, unknown>;
   /** The D1 triage stamp (0167) — what the first cheap read thought of it; absent = not triaged. */
   triage?: TriageStamp | undefined;
+  /** The caller's typed object metadata (0175, document-object-meta.ts); absent = none sent. */
+  objectMeta?: Record<string, unknown> | undefined;
+  /** While candidates wait for review (0175): when they were held and how many. */
+  reviewHold?: Record<string, unknown> | undefined;
 }
 
 export interface CreateDocumentResult {
@@ -168,12 +173,20 @@ export class DocumentStoreService {
     // other's scope. No circle = the hash exactly as before.
     const circles = actingCircleTags();
     if (dto.userId !== undefined) await this.joinCircles(companyId, dto.userId, circles);
+    // Propria B3 (Claude Code · Opus 5.5 · 2026-11-16): typed object
+    // metadata, validated here (400 on an unknown key). A record locator
+    // salts the hash so the same words from two Propria records — two
+    // backups of one conversation — stay two documents with their own
+    // provenance. No locator → the preimage is exactly as before.
+    const objectMeta = parseObjectMeta(dto.objectMeta);
+    const locator = objectMeta?.['record_locator'];
+    const hashed = typeof locator === 'string' ? `locator\x1f${locator}\x1f${text}` : text;
     const contentHash =
       circles.length > 0
-        ? sha256Hex(`circle\x1f${circles.join(',')}\x1f${dto.userId ?? ''}\x1f${text}`)
+        ? sha256Hex(`circle\x1f${circles.join(',')}\x1f${dto.userId ?? ''}\x1f${hashed}`)
         : dto.userId === undefined
-          ? sha256Hex(text)
-          : userScopedContentHash(dto.userId, text);
+          ? sha256Hex(hashed)
+          : userScopedContentHash(dto.userId, hashed);
     // G9 write-anomaly signal (one increment per document body stored).
     this.metrics?.countIngestWrite('document');
     const chunks = chunkDocument(text, {
@@ -196,6 +209,7 @@ export class DocumentStoreService {
             recorder: dto.contextRef.recorder,
             occurredAt: new Date(dto.occurredAt),
             meta,
+            ...(objectMeta ? { objectMeta } : {}),
             status: 'received',
             // Per-user scope (0128): userId + the 0093 scope-tag mirror.
             // Tenant-global writes keep the field absent / scope [] — the
@@ -240,7 +254,8 @@ export class DocumentStoreService {
           `document dedupe hit contentHash=${contentHash.slice(0, 12)}… doc=${existing.id}`,
         );
         this.metrics?.countDocument('deduplicated');
-        const doc = await this.adoptInternalMeta(db, existing, origin.internal);
+        const adopted = await this.adoptInternalMeta(db, existing, origin.internal);
+        const doc = await this.adoptObjectMeta(db, adopted, objectMeta);
         return { doc, chunks, deduplicated: true };
       }
     });
@@ -293,6 +308,39 @@ export class DocumentStoreService {
     });
     this.logger.log(`document dedupe hit doc=${existing.id} adopted the tool-observation hop`);
     return { ...existing, meta };
+  }
+
+  /**
+   * A dedupe hit keeps the stored row, so this request's objectMeta needs
+   * a rule (Propria B3; Claude Code · Opus 5.5 · 2026-11-16).
+   *
+   * Inputs: the existing document and the request's validated objectMeta.
+   * Output: the document as it now stands. Side effects: a header with no
+   * objectMeta adopts this one (written to the row); a header that already
+   * has a different one keeps it, and the difference is logged at warn
+   * with the document id — never overwritten, never silently dropped.
+   * With a record_locator the hash already separates records, so a hit
+   * here is the same record re-sent.
+   */
+  private async adoptObjectMeta(
+    db: Surreal,
+    existing: StoredDocument,
+    objectMeta: Record<string, unknown> | undefined,
+  ): Promise<StoredDocument> {
+    if (objectMeta === undefined) return existing;
+    if (existing.objectMeta !== undefined) {
+      if (JSON.stringify(existing.objectMeta) !== JSON.stringify(objectMeta)) {
+        this.logger.warn(
+          `document dedupe hit doc=${existing.id} kept its stored objectMeta; the request's differs`,
+        );
+      }
+      return existing;
+    }
+    await db.query(`UPDATE type::record('source_document', $id) SET objectMeta = $om`, {
+      id: idTailOf(existing.id),
+      om: objectMeta,
+    });
+    return { ...existing, objectMeta };
   }
 
   async getById(companyId: string, docId: string): Promise<StoredDocument | null> {
@@ -471,6 +519,12 @@ function mapDoc(row: Record<string, unknown>): StoredDocument {
       ? { meta: row.meta as Record<string, unknown> }
       : {}),
     ...(isCurrentTriage(row.triage) ? { triage: row.triage } : {}),
+    ...(row.objectMeta && typeof row.objectMeta === 'object'
+      ? { objectMeta: row.objectMeta as Record<string, unknown> }
+      : {}),
+    ...(row.reviewHold && typeof row.reviewHold === 'object'
+      ? { reviewHold: row.reviewHold as Record<string, unknown> }
+      : {}),
   };
 }
 

@@ -211,6 +211,9 @@ def runtime_env(source):
                EMBEDDING_SPACE_TRACKING="1",
                # Owner rules: no redaction (2026-11-01); claims accumulate, never deleted (ADR-0052/D-054).
                PII_REDACTION_ENABLED="0", CANDIDATE_RETENTION_DAYS="0",
+               # Nothing reaches the graph unreviewed (owner E4, 2026-11-16; B3 hold-for-review):
+               # candidates wait for POST /v1/documents/:id/review. Claude Code · Opus 5.5 · 2026-11-16.
+               CANDIDATE_HOLD_FOR_REVIEW="1",
                # No in-process local NLI model on the shared host.
                CHAT_ROUTE_NLI_ENABLED="false",
                SURREALDB_AUTH_LEVEL="namespace", TRANSFORMERS_CACHE="/opt/brain/.cache",

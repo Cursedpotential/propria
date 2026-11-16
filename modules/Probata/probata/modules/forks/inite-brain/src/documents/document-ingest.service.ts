@@ -34,6 +34,8 @@ export interface DocumentIngestResponse {
     edgeIds: string[];
   };
   counts: CommitResult['counts'];
+  /** Candidates held for review (Propria B3); present only when the commit held. */
+  held?: number;
 }
 
 /**
@@ -218,6 +220,7 @@ export class DocumentIngestService {
         edgeIds: p.commit.edgeIds,
       },
       counts: p.commit.counts,
+      ...(p.commit.held !== undefined ? { held: p.commit.held } : {}),
     };
   }
 }

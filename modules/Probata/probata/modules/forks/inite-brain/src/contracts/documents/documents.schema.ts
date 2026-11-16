@@ -45,6 +45,15 @@ export const IngestDocumentRequestSchema = z.object({
     .record(z.string(), z.unknown())
     .optional()
     .describe("Operator-supplied metadata, projected onto derived facts' source.meta."),
+  objectMeta: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      'Typed object metadata (Propria B3): record_locator, container_id, package_id, ' +
+        'generation_id, conversation_id, chunk_id, device_holder, source_party ' +
+        '(first|second|third|unknown), occurred_at, discovered_at, recorded_at. Unknown keys 400; ' +
+        'a record_locator salts the dedupe hash. Stored on the document and on committed facts.',
+    ),
   occurredAt: z.string().meta({
     format: 'date-time',
     description: "ISO 8601 — becomes the derived facts' validFrom.",

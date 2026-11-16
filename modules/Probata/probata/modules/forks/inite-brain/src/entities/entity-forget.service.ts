@@ -372,6 +372,7 @@ export class EntityForgetService {
         // planner no-op shape — see document-purge.util).
         tx.add(`LET $candIds = (SELECT VALUE id FROM candidate WHERE docId INSIDE $purgeDocs)`);
         tx.add(`LET $candDel = (DELETE $candIds RETURN BEFORE)`);
+        this.addDocReviewCascade(tx);
         tx.add(`LET $runIds = (SELECT VALUE id FROM indexer_run WHERE docId INSIDE $purgeDocs)`);
         tx.add(`LET $runDel = (DELETE $runIds RETURN BEFORE)`);
         // Defensive candidate sweep: candidates of NON-purged (shared /
@@ -505,6 +506,20 @@ export class EntityForgetService {
    * (the 3.2.4 compound-index planner no-op). Binds $purgeDocs from the
    * enclosing transaction; leaves $docScenesDel for the tombstone.
    */
+  /**
+   * Reviewers' corrections for the purged documents (0175, Propria B3;
+   * Claude Code · Opus 5.5 · 2026-11-16) go with them. Two statements, two
+   * `add` calls: runTransaction locates the trailing RETURN by counting
+   * statements. Same LET-select-ids → DELETE shape as the candidate rows,
+   * since candidate_review's docId also sits under a compound index.
+   */
+  private addDocReviewCascade(tx: TxBuilder): void {
+    tx.add(
+      `LET $reviewIds = (SELECT VALUE id FROM candidate_review WHERE docId INSIDE $purgeDocs)`,
+    );
+    tx.add(`DELETE $reviewIds`);
+  }
+
   private addDocSceneCascade(tx: TxBuilder): void {
     tx.add(
       `LET $docSceneIds = (SELECT VALUE id FROM memory_episode WHERE source.docId INSIDE $purgeDocs)`,

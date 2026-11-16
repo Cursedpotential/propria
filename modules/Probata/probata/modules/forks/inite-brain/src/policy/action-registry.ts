@@ -108,6 +108,14 @@ export const ACTIONS: Record<string, ActionSpec> = {
   'rest.documents.get': { kind: 'read', family: 'rest', title: 'Get document' },
   'rest.documents.candidates': { kind: 'read', family: 'rest', title: 'List candidates' },
   'rest.documents.commit': { kind: 'write', family: 'rest', title: 'Commit candidates' },
+  // Hold-for-review (Propria B3; Claude Code · Opus 5.5 · 2026-11-16).
+  'rest.documents.held': { kind: 'read', family: 'rest', title: 'List held candidates' },
+  'rest.review.held': { kind: 'read', family: 'rest', title: 'List documents held for review' },
+  'rest.documents.review': {
+    kind: 'write',
+    family: 'rest',
+    title: 'Commit reviewed candidates',
+  },
   'rest.documents.stage_candidates': {
     kind: 'write',
     family: 'rest',

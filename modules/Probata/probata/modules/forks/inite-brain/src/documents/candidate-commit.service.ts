@@ -15,6 +15,21 @@ import { mergeCandidates, MergedFact, MergeResult } from './candidate-merge';
 import { SceneCandidateWriterService } from './scene-candidate-writer.service';
 import { packMemoryProjectionsEnabled } from '../common/pack-projection-flags';
 import type { CandidateKind } from '../indexers/candidate.types';
+import type { CandidateRow } from './candidate-store.service';
+import {
+  CandidateReviewService,
+  type ReviewRecord,
+  type Reviewer,
+} from './candidate-review.service';
+import { holdForReviewEnabled } from './review-hold';
+import { locateCandidate } from './candidate-span';
+import {
+  applyCorrection,
+  checkCorrection,
+  planReview,
+  type ReviewDecisionInput,
+  type StoredCorrection,
+} from './review-corrections';
 
 export interface CommitResult {
   committed: boolean;
@@ -27,6 +42,24 @@ export interface CommitResult {
     merged: number;
     rejected: number;
   };
+  /**
+   * Candidates now waiting for review (hold-for-review, Propria B3).
+   * Present only when the commit held instead of writing, so a commit
+   * with the switch off returns exactly the pre-B3 shape.
+   */
+  held?: number;
+}
+
+/** What a reviewed commit did (Propria B3). */
+export interface ReviewedCommitResult extends CommitResult {
+  decisionId: string;
+  /** true = this decision id was already applied; nothing was written again. */
+  replayed: boolean;
+  approved: number;
+  rejected: number;
+  corrected: number;
+  /** Entity candidates committed because an approved fact or relation needs them. */
+  autoIncluded: string[];
 }
 
 interface StatusUpdate {
@@ -66,6 +99,9 @@ export class CandidateCommitService {
     // constructions of the semantic path need no stub.
     @Optional() private readonly sceneWriter?: SceneCandidateWriterService,
     @Optional() private readonly metrics?: MetricsService,
+    // Hold-for-review storage (Propria B3); @Optional and last so the
+    // positional unit fixtures stay valid.
+    @Optional() private readonly review?: CandidateReviewService,
   ) {}
 
   async commitDocument(companyId: string, doc: StoredDocument): Promise<CommitResult> {
@@ -101,35 +137,26 @@ export class CandidateCommitService {
       return emptyResult();
     }
 
-    const merge = mergeCandidates(pending);
-    const minConfidence = envFloat('CANDIDATE_MIN_CONFIDENCE', 0);
-    const factsToWrite = merge.facts.filter((f) => f.confidence >= minConfidence);
-    const lowConfidence = merge.facts.filter((f) => f.confidence < minConfidence);
-    traceArtifact('brain.commit.merge', {
-      docId: doc.id,
-      pending: pending.length,
-      entities: merge.entities.length,
-      facts: merge.facts.length,
-      relations: merge.relations.length,
-      rejected: merge.rejected.length,
-      lowConfidence: lowConfidence.length,
-    });
-
-    const embeddings = await this.embedBatch(factsToWrite);
-    const written = await this.writer.writeMerged({
-      companyId,
-      doc,
-      merge,
-      factsToWrite,
-      embeddings,
-    });
-
-    const updates = this.buildStatusUpdates({ merge, lowConfidence, written });
-    await this.candidates.markStatuses(companyId, updates);
-    for (const u of updates) {
-      this.metrics?.countCandidate(u.kind, u.status);
+    // Hold-for-review (Propria B3; Claude Code · Opus 5.5 · 2026-11-16).
+    // Every caller of a commit funnels here — inline sync ingest, the
+    // commit_document job, the extraction batch, external submissions,
+    // the admin commit route, the sweeper's re-commit, reindex, relearn
+    // and the records door — so this one early return keeps all of them
+    // off the graph: candidates stay pending (stamped held), nothing is
+    // written, and `committed: false` keeps every caller from marking the
+    // document committed. Fail closed: with the switch on and no review
+    // service wired, nothing is written either.
+    if (holdForReviewEnabled()) {
+      const held = this.review ? await this.review.hold(companyId, doc, pending) : pending.length;
+      this.metrics?.countCommitMemory('noop');
+      return {
+        ...emptyResult(),
+        counts: { pending: pending.length, committed: 0, merged: 0, rejected: 0 },
+        held,
+      };
     }
-    this.metrics?.countCommitMemory('ok');
+
+    const { written, updates } = await this.writeRows(companyId, doc, { rows: pending });
 
     // 0110 episodic-plane projection, AFTER the semantic path settled and
     // inside the same per-(company, doc) lock: pending scene/state_delta
@@ -158,6 +185,235 @@ export class CandidateCommitService {
         merged: updates.filter((u) => u.status === 'merged').length,
         rejected: updates.filter((u) => u.status === 'rejected').length,
       },
+    };
+  }
+
+  /**
+   * Merge rows, write them through the conflict engine, and record each
+   * row's outcome — the Brain step shared by the ordinary commit and the
+   * reviewed commit.
+   *
+   * Inputs: tenant, document, the candidate rows to write, and optionally
+   * the ids whose status may change (the reviewed commit passes the held
+   * ids, so an already-decided entity row pulled in as a fact's subject is
+   * resolved again but not re-marked). Output: what was written and the
+   * status updates applied. Side effects: graph writes, candidate status
+   * updates, metrics.
+   */
+  private async writeRows(
+    companyId: string,
+    doc: StoredDocument,
+    p: { rows: CandidateRow[]; markable?: Set<string> },
+  ): Promise<{
+    written: Awaited<ReturnType<CommitWriterService['writeMerged']>>;
+    updates: StatusUpdate[];
+  }> {
+    const { rows, markable } = p;
+    const merge = mergeCandidates(rows);
+    const minConfidence = envFloat('CANDIDATE_MIN_CONFIDENCE', 0);
+    const factsToWrite = merge.facts.filter((f) => f.confidence >= minConfidence);
+    const lowConfidence = merge.facts.filter((f) => f.confidence < minConfidence);
+    traceArtifact('brain.commit.merge', {
+      docId: doc.id,
+      pending: rows.length,
+      entities: merge.entities.length,
+      facts: merge.facts.length,
+      relations: merge.relations.length,
+      rejected: merge.rejected.length,
+      lowConfidence: lowConfidence.length,
+    });
+
+    const embeddings = await this.embedBatch(factsToWrite);
+    const written = await this.writer.writeMerged({
+      companyId,
+      doc,
+      merge,
+      factsToWrite,
+      embeddings,
+    });
+
+    const all = this.buildStatusUpdates({ merge, lowConfidence, written });
+    const updates = markable ? all.filter((u) => markable.has(u.id)) : all;
+    await this.candidates.markStatuses(companyId, updates);
+    for (const u of updates) {
+      this.metrics?.countCandidate(u.kind, u.status);
+    }
+    this.metrics?.countCommitMemory('ok');
+    return { written, updates };
+  }
+
+  /**
+   * The reviewed commit — the only way held candidates reach the graph
+   * (Propria B3, change 3; Claude Code · Opus 5.5 · 2026-11-16).
+   *
+   * Inputs: tenant, document, the reviewer's decision (approve all or a
+   * listed subset, reject, corrections, a decision id) and the reviewer
+   * (calling credential plus the asserted decider). Output: what was
+   * committed, approved, rejected and corrected, which subject entities
+   * were pulled in, and how many candidates still wait.
+   *
+   * Side effects, under the same per-document lock as every commit:
+   * corrections are checked against the stored text and applied; the
+   * approved rows (plus the entity rows they need) are written through the
+   * conflict engine; rejected rows are marked `rejected`
+   * (reviewer_rejected); every reviewed candidate gets a candidate_review
+   * row keyed by its matchKey, so the correction is re-applied after a
+   * reindex or relearn; rows corrected but neither approved nor rejected
+   * stay held with the corrected payload. A decision id already applied
+   * to the document is answered `replayed` and nothing is written again.
+   *
+   * Throws 409 when a listed candidate is not held (stale), and 400 for a
+   * bad correction or a contradictory decision.
+   */
+  async commitReviewed(
+    companyId: string,
+    doc: StoredDocument,
+    p: { decision: ReviewDecisionInput; reviewer: Reviewer },
+  ): Promise<ReviewedCommitResult> {
+    const review = this.review;
+    if (!review) throw new Error('reviewed commit needs CandidateReviewService');
+    const lockKey = `commit\x00${companyId}\x00${doc.id}`;
+    return this.commitLock.run(lockKey, () =>
+      traceSpan('brain.commit.reviewed', () =>
+        this.commitReviewedLocked(companyId, doc, { ...p, review }),
+      ),
+    );
+  }
+
+  private async commitReviewedLocked(
+    companyId: string,
+    doc: StoredDocument,
+    p: { decision: ReviewDecisionInput; reviewer: Reviewer; review: CandidateReviewService },
+  ): Promise<ReviewedCommitResult> {
+    const { decision, review } = p;
+    const prior = await review.priorDecision(companyId, doc.id, decision.decisionId);
+    if (prior) {
+      return {
+        ...emptyResult(),
+        decisionId: decision.decisionId,
+        replayed: true,
+        approved: prior['approved'] ?? 0,
+        rejected: prior['rejected'] ?? 0,
+        corrected: prior['corrected'] ?? 0,
+        autoIncluded: [],
+        held: await review.refreshHold(companyId, doc.id),
+      };
+    }
+    const all = await this.candidates.listByDoc(companyId, doc.id);
+    const held = all.filter((r) => r.status === 'pending' && r.heldAt !== undefined);
+    const plan = planReview({ decision, held, all });
+
+    // Corrections: checked against the stored text, applied in memory.
+    const corrections = new Map<string, StoredCorrection>();
+    if ((decision.corrections ?? []).length > 0) {
+      const { chunks, docText } = await review.text(companyId, doc);
+      for (const input of decision.corrections ?? []) {
+        const row = held.find((r) => r.id === input.candidateId);
+        if (!row) continue; // planReview already refused unknown ids
+        const c = checkCorrection({ row, input, docText, docId: doc.id });
+        // A field-only correction re-locates the span from the corrected
+        // words, so the committed fact (and a later re-apply) still cites
+        // where they are.
+        const span =
+          c.span ??
+          locateCandidate({
+            docId: doc.id,
+            chunks,
+            docText,
+            candidate: { ...row, payload: applyCorrection(row.payload, c) },
+          });
+        corrections.set(row.id, { ...c, span });
+      }
+    }
+    const corrected = (r: CandidateRow): CandidateRow => {
+      const c = corrections.get(r.id);
+      return c
+        ? {
+            ...r,
+            payload: applyCorrection(r.payload, c),
+            span: c.span as unknown as Record<string, unknown>,
+          }
+        : r;
+    };
+
+    const approvedRows = plan.approved.map(corrected);
+    const toWrite = [...approvedRows, ...plan.autoIncluded.map(corrected)];
+    const heldIds = new Set(held.map((r) => r.id));
+    const result =
+      toWrite.length > 0
+        ? await this.writeRows(companyId, doc, { rows: toWrite, markable: heldIds })
+        : {
+            written: { entityIds: new Map<string, string>(), facts: [], relations: [] },
+            updates: [],
+          };
+    if (packMemoryProjectionsEnabled() && this.sceneWriter) {
+      const projectionRows = approvedRows.filter(
+        (c) => c.kind === 'scene' || c.kind === 'state_delta',
+      );
+      if (projectionRows.length > 0) {
+        await this.sceneWriter.projectDocument(companyId, doc, projectionRows);
+      }
+    }
+    const rejectUpdates = plan.rejected.map((r): StatusUpdate => ({
+      id: r.id,
+      kind: r.kind,
+      status: 'rejected',
+      statusReason: 'reviewer_rejected',
+    }));
+    await this.candidates.markStatuses(companyId, rejectUpdates);
+
+    const recordOf = (r: CandidateRow, verdict: ReviewRecord['verdict'], note?: string) => ({
+      candidateId: r.id,
+      kind: r.kind,
+      matchKey: r.matchKey ?? '',
+      verdict,
+      corrections: corrections.get(r.id),
+      ...(note ? { note } : {}),
+    });
+    const decidedIds = new Set([...plan.approved, ...plan.rejected].map((r) => r.id));
+    const correctedOnly = held.filter((r) => corrections.has(r.id) && !decidedIds.has(r.id));
+    const autoHeld = plan.autoIncluded.filter((r) => heldIds.has(r.id));
+    await review.record({
+      companyId,
+      docId: doc.id,
+      decisionId: decision.decisionId,
+      reviewer: { ...p.reviewer, asserted: decision.decidedBy },
+      records: [
+        ...plan.approved.map((r) => recordOf(r, 'approved', decision.note)),
+        ...autoHeld.map((r) => recordOf(r, 'approved', 'subject of an approved candidate')),
+        ...plan.rejected.map((r) => recordOf(r, 'rejected', decision.note)),
+        ...correctedOnly.map((r) => recordOf(r, 'corrected', decision.note)),
+      ],
+      stillHeld: correctedOnly.map((r) => {
+        const c = corrections.get(r.id);
+        return {
+          id: r.id,
+          payload: c ? applyCorrection(r.payload, c) : r.payload,
+          ...(c?.span ? { span: c.span } : {}),
+        };
+      }),
+    });
+    const remaining = await review.refreshHold(companyId, doc.id);
+    const { written, updates } = result;
+    const allUpdates = [...updates, ...rejectUpdates];
+    return {
+      committed: toWrite.length > 0,
+      entityIds: [...written.entityIds.values()],
+      factIds: written.facts.flatMap((f) => (f.factId ? [f.factId] : [])),
+      edgeIds: written.relations.flatMap((r) => (r.edgeId ? [r.edgeId] : [])),
+      counts: {
+        pending: held.length,
+        committed: allUpdates.filter((u) => u.status === 'committed').length,
+        merged: allUpdates.filter((u) => u.status === 'merged').length,
+        rejected: allUpdates.filter((u) => u.status === 'rejected').length,
+      },
+      held: remaining,
+      decisionId: decision.decisionId,
+      replayed: false,
+      approved: plan.approved.length,
+      rejected: plan.rejected.length,
+      corrected: corrections.size,
+      autoIncluded: plan.autoIncluded.map((r) => r.id),
     };
   }
 

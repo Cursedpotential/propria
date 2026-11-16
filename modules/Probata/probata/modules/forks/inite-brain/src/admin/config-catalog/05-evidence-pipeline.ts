@@ -385,6 +385,16 @@ export const CATALOG_PART_05: ConfigCatalogSpec[] = [
       'Master switch for POST /v1/ingest/document + the /v1/documents/* surface, and the MCP ingest_document tool. On by default. Off = every route 503s and the tool is not registered.',
   },
   {
+    // Propria B3 (Claude Code · Opus 5.5 · 2026-11-16); the Propria launcher forces it on.
+    key: 'CANDIDATE_HOLD_FOR_REVIEW',
+    category: 'pipeline',
+    defaultValue: '0',
+    runtimeMutable: true,
+    isBooleanFlag: true,
+    description:
+      "Hold-for-review. On = the commit step never writes the graph: a document's candidates stay pending (stamped held, with spans), and only POST /v1/documents/:id/review (brain:admin) commits what a reviewer approved. Direct fact/mention/link writes answer 409 held_for_review. Held candidates never expire and are not re-enqueued. Off by default; forced on by the Propria launcher.",
+  },
+  {
     key: 'DOCUMENT_MULTI_INDEXER_ENABLED',
     category: 'pipeline',
     defaultValue: '0',

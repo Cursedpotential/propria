@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { envFlagEnabled } from '../common/env-validation';
 import { MentionViaDocumentService } from '../documents/mention-via-document.service';
+import { assertDirectWritesOpen } from '../documents/review-hold';
 import { IngestFactDto } from './dto/ingest-fact.dto';
 import { IngestMentionDto } from './dto/ingest-mention.dto';
 import { IngestLinkDto } from './dto/ingest-link.dto';
@@ -32,7 +33,16 @@ export class IngestService {
     @Optional() private readonly mentionViaDocument?: MentionViaDocumentService,
   ) {}
 
+  /**
+   * Typed direct fact write. Refused (409 held_for_review) while
+   * CANDIDATE_HOLD_FOR_REVIEW is on: it bypasses the candidate layer, so
+   * the fact would reach the graph unreviewed (Propria B3; Claude Code ·
+   * Opus 5.5 · 2026-11-16). The gate is here, in the facade, so the REST
+   * route, the MCP record_fact tool, code-memory tools and the admin
+   * scenarios are all closed by one check.
+   */
   ingestFact(companyId: string, dto: IngestFactDto): Promise<IngestResult> {
+    assertDirectWritesOpen('fact');
     return this.factIngest.ingestFact(companyId, dto);
   }
 
@@ -46,12 +56,18 @@ export class IngestService {
    */
   ingestMention(companyId: string, dto: IngestMentionDto) {
     if (this.mentionViaDocument && envFlagEnabled(process.env.INGEST_MENTION_VIA_DOCUMENT)) {
+      // Through the document pipeline the mention's candidates are held
+      // like any document's, so this path stays open under the hold.
       return this.mentionViaDocument.ingest(companyId, dto);
     }
+    // The direct mention path writes extracted facts straight to the graph.
+    assertDirectWritesOpen('mention');
     return this.mentionIngest.ingestMention(companyId, dto);
   }
 
+  /** Direct edge write; refused under the hold for the same reason as ingestFact. */
   ingestLink(companyId: string, dto: IngestLinkDto) {
+    assertDirectWritesOpen('link');
     return this.linkIngest.ingestLink(companyId, dto);
   }
 }

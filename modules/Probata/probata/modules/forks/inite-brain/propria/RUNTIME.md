@@ -29,6 +29,7 @@
    - `PII_REDACTION_ENABLED=0`
    - `CANDIDATE_RETENTION_DAYS=0`
    - `CHAT_ROUTE_NLI_ENABLED=false`
+   - `CANDIDATE_HOLD_FOR_REVIEW=1` (B3, owner E4 2026-11-16): no commit path writes the graph. Candidates stay pending and held, with spans; only `POST /v1/documents/:id/review` (`brain:admin`, the owner key) commits what was approved, and direct `POST /v1/ingest/fact|mention|link` answer 409. Routes and fields: `docs/api.md` § Hold-for-review. Not deployed yet: the running container predates it (Claude Code · Opus 5.5 · 2026-11-16).
    - API role with the job workers paused (`WORKER_LOOP_ENABLED=0`, `JOB_WORKER_POOL_SIZE=0`)
    - namespace auth level
 4. **Drop root.** It switches to uid 1001 (`brain`) and execs node.

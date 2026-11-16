@@ -61,6 +61,11 @@ class RuntimeConfigTests(unittest.TestCase):
         self.assertEqual((result["PII_REDACTION_ENABLED"],result["CANDIDATE_RETENTION_DAYS"],result["CHAT_ROUTE_NLI_ENABLED"]),
                          ("0","0","false"))
 
+    def test_hold_for_review_forced_on(self):
+        """The Propria profile holds every candidate for review (B3; Claude Code · Opus 5.5 · 2026-11-16)."""
+        env=self.valid();env["CANDIDATE_HOLD_FOR_REVIEW"]="0"
+        self.assertEqual(runtime_env(env)["CANDIDATE_HOLD_FOR_REVIEW"], "1")
+
     def test_existing_remote_tailnet_transports_and_surrealfs(self):
         for scheme in ("http", "ws", "https", "wss"):
             env=self.valid();env["SURREALDB_URL"]=scheme+"://100.101.102.103:8000/rpc"

@@ -63,6 +63,8 @@ export interface MergedFact {
   leaderChunkSeq: number;
   mergedIds: string[];
   contributors: FactContributor[];
+  /** The leader candidate's span in the stored text (0175 hold-for-review); absent when not stamped. */
+  span?: Record<string, unknown> | undefined;
 }
 
 export interface MergedRelation {
@@ -288,6 +290,8 @@ function foldFactIntoGroup(p: {
       leaderChunkSeq: row.chunkSeq,
       mergedIds: [],
       contributors: [contributor],
+      // Hold-for-review span (0175): the leader row's place in the source, when stamped.
+      ...(row.span ? { span: row.span } : {}),
     });
     return;
   }
@@ -305,6 +309,7 @@ function foldFactIntoGroup(p: {
     group.mergedIds.push(group.leaderId);
     group.leaderId = row.id;
     group.leaderChunkSeq = row.chunkSeq;
+    if (row.span) group.span = row.span;
     group.confidence = row.confidence;
     group.recorder = contributor.indexerId;
     group.entropy = numOrUndefined(payload.extractionEntropy);

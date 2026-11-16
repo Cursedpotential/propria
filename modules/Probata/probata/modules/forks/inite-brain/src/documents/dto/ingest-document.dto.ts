@@ -61,6 +61,21 @@ export class IngestDocumentDto {
   @IsObject()
   meta?: Record<string, unknown>;
 
+  /**
+   * The caller's typed object metadata (Propria B3; Claude Code · Opus 5.5 ·
+   * 2026-11-16): record locator, container, package, generation,
+   * conversation, chunk, device holder, source party and the three clocks.
+   * Validated by parseObjectMeta (document-object-meta.ts: unknown keys and
+   * bad values are a 400), stored on `source_document.objectMeta`, carried
+   * on the review list and on committed facts' `source.objectMeta`. A
+   * `record_locator` also salts the dedupe hash, so the same words from two
+   * Propria records stay two documents. Separate from `meta`, which is ABAC
+   * vocabulary.
+   */
+  @IsOptional()
+  @IsObject()
+  objectMeta?: Record<string, unknown>;
+
   /** The document's own timestamp — becomes the facts' validFrom. */
   @IsISO8601()
   occurredAt!: string;

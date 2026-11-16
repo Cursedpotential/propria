@@ -545,11 +545,17 @@ export class CommitWriterService {
         confidence: c.confidence,
         candidateId: c.candidateId,
       })),
+      // Hold-for-review (0175, Propria B3; Claude Code · Opus 5.5 ·
+      // 2026-11-16): the caller's typed object metadata and the leader
+      // candidate's span ride the fact, so later queries filter and cite
+      // without a join. Absent on both → the source is byte-identical.
+      ...(doc.objectMeta ? { objectMeta: doc.objectMeta } : {}),
       evidence: [
         {
           kind: 'document',
           ref: doc.id,
           note: `chunk ${mf.leaderChunkSeq}`,
+          ...(mf.span ? { span: mf.span } : {}),
         },
         ...this.toolObservationEvidence(doc),
         ...this.evidenceAssetEvidence(doc),

@@ -78,6 +78,25 @@ See [Document pipeline](document-pipeline.md) for the architecture.
 | `DELETE /v1/documents/:id/content`  | Purge stored chunks; header + contentHash survive (admin).                                                                                                                                                                                                                         |
 | `POST /v1/admin/documents/reindex`  | Backfill: run one pack's extraction over all stored documents (admin). External packs get work items instead of in-process runs.                                                                                                                                                   |
 
+### Hold-for-review (Propria B3, `CANDIDATE_HOLD_FOR_REVIEW`)
+
+_Byline: Claude Code · Opus 5.5 · 2026-11-16._ With the switch on (forced on by the Propria
+launcher), every commit path holds a document's candidates instead of writing the graph: they
+stay `pending`, stamped `heldAt`, with a `span` over the stored text (`charStart`/`charEnd` in
+UTF-16, `cpStart`/`cpEnd` in code points, `exact`; `exact:false` = chunk locator) and a
+`matchKey` (document + target identity + span). `POST /v1/ingest/fact|mention|link` answer 409
+`held_for_review`. `POST /v1/ingest/document` also takes `objectMeta` (`record_locator`,
+`container_id`, `package_id`, `generation_id`, `conversation_id`, `chunk_id`, `device_holder`,
+`source_party` first/second/third/unknown, and the clocks `occurred_at`, `discovered_at`,
+`recorded_at` as ISO 8601, `unknown`, or `{value, precision?, tz_source?}`); unknown keys are a
+400, a `record_locator` salts the dedupe hash, and committed facts carry it as `source.objectMeta`.
+
+| Endpoint                          | Notes |
+| --------------------------------- | ----- |
+| `GET /v1/review/held`             | `brain:read`. Documents with held candidates, oldest hold first; filters `container_id`, `package_id`, `generation_id`, `conversation_id`, `source_party`; `start`, `limit` (≤ 200); returns `total`, `next`. |
+| `GET /v1/documents/:id/held`      | `brain:read`. One document's held candidates, paged (`start`, `limit` ≤ 200), with span, review overlay (`reappliedFrom`, `priorVerdict`) and the document's `objectMeta`; `quote` (the source words) only with `brain:read_pii`. Same predicate/ABAC redaction as the candidate audit view. |
+| `POST /v1/documents/:id/review`   | `brain:admin`. The only way held candidates reach the graph. Body `{decisionId, approve: 'all' \| [ids], reject?: [ids], corrections?: [{candidateId, set?: {field: value}, span?: {charStart, charEnd}}], decidedBy?, note?}`. Correctable fields: entity `name`, `type`, `canonical`; fact `predicate`, `object`, `clause`, `eventTime`, `endTime`; relation `kind`, `clause`, `eventTime`, `endTime`. A corrected name/object must appear in the stored text; a span sets the entity name or the clause from the stored text. Approving a fact or relation pulls in its subject entity candidates (`autoIncluded`). Each reviewed candidate gets a `candidate_review` row (verdict, corrections, calling key reference, asserted `decidedBy`) keyed by `matchKey`, so a reindex or relearn re-applies corrections to the new rows. 409 `stale_review` when a listed id is not held; a repeated `decisionId` answers `replayed: true`. |
+
 ### External-indexer work discovery (scope `indexer:write`)
 
 Protocol: [indexer-protocol.md](indexer-protocol.md).

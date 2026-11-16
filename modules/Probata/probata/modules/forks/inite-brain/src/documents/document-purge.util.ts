@@ -258,9 +258,13 @@ export async function deleteDocumentIdentityRows(
   docRefs: StringRecordId[],
 ): Promise<{ candidates: number; indexerRuns: number; docs: number }> {
   if (docRefs.length === 0) return { candidates: 0, indexerRuns: 0, docs: 0 };
+  // candidate_review (0175, Propria B3) holds reviewers' corrected values
+  // for these documents' candidates; it goes with them, in the same call.
   const [, candDel] = await db.query<[unknown, unknown[]]>(
     `LET $candIds = (SELECT VALUE id FROM candidate WHERE docId INSIDE $docs);
-     DELETE $candIds RETURN BEFORE`,
+     DELETE $candIds RETURN BEFORE;
+     LET $reviewIds = (SELECT VALUE id FROM candidate_review WHERE docId INSIDE $docs);
+     DELETE $reviewIds RETURN NONE`,
     { docs: docRefs },
   );
   const [, runDel] = await db.query<[unknown, unknown[]]>(

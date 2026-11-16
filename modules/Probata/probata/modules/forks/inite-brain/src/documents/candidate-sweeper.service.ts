@@ -88,11 +88,14 @@ export class CandidateSweeperService implements OnModuleInit {
     const retentionDays = envInt('CANDIDATE_RETENTION_DAYS', 30);
     const pendingTtlDays = envInt('CANDIDATE_PENDING_TTL_DAYS', 7);
     const base = await this.surreal.withCompany(companyId, async (db) => {
+      // heldAt = NONE: a candidate held for review (0175, Propria B3) waits
+      // for the reviewer with no deadline — expiring it would take it out
+      // of review in silence. Claude Code · Opus 5.5 · 2026-11-16.
       const expired = await this.countThen(db, {
-        countWhere: `status = 'pending' AND createdAt < time::now() - duration::from_days($days)`,
+        countWhere: `status = 'pending' AND heldAt = NONE AND createdAt < time::now() - duration::from_days($days)`,
         mutation: `UPDATE candidate SET status = 'expired',
              statusReason = 'sweeper_ttl', decidedAt = time::now()
-           WHERE status = 'pending'
+           WHERE status = 'pending' AND heldAt = NONE
              AND createdAt < time::now() - duration::from_days($days)
            RETURN NONE`,
         params: { days: pendingTtlDays },

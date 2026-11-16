@@ -45,6 +45,14 @@ export interface CandidateRow {
   // redaction path spreads it as a record) — `unknown` values keep those
   // reads honest without an `any` escape hatch.
   payload: Record<string, unknown>;
+  /** Hold-for-review (0175): when the commit step held the row; absent = not held. */
+  heldAt?: string | undefined;
+  /** Where the candidate sits in the stored text (0175, candidate-span.ts). */
+  span?: Record<string, unknown> | undefined;
+  /** Correction key (0175, review-corrections.ts matchKeyOf). */
+  matchKey?: string | undefined;
+  /** Review overlay (0175): re-applied correction, prior verdict, deciding decision. */
+  review?: Record<string, unknown> | undefined;
 }
 
 /** count()…GROUP ALL projection — `c` is the group count. */
@@ -86,6 +94,10 @@ interface CandidateDbRow {
   statusReason?: unknown;
   commitRef?: unknown;
   payload?: Record<string, unknown>;
+  heldAt?: unknown;
+  span?: Record<string, unknown>;
+  matchKey?: unknown;
+  review?: Record<string, unknown>;
 }
 
 export interface RunHandle {
@@ -341,8 +353,11 @@ export class CandidateStoreService {
       // status; dedup + cap happen in TS to avoid a GROUP-BY-VALUE idiom.
       const rows = await queryRows<DocCommitRow>(
         db,
+        // heldAt = NONE: a candidate held for review (0175) waits for the
+        // reviewed commit, not for a re-commit — re-enqueuing it would only
+        // hold it again, every night, forever.
         `SELECT docId, docId.status AS docStatus FROM candidate
-           WHERE status = 'pending' LIMIT 5000`,
+           WHERE status = 'pending' AND heldAt = NONE LIMIT 5000`,
       );
       const seen = new Set<string>();
       const out: string[] = [];
@@ -813,6 +828,12 @@ export class CandidateStoreService {
       statusReason: r.statusReason ? String(r.statusReason) : undefined,
       commitRef: r.commitRef ? String(r.commitRef) : undefined,
       payload: r.payload ?? {},
+      // 0175 review fields — present only on held rows, so a pre-0175 row
+      // maps exactly as before.
+      ...(r.heldAt ? { heldAt: String(r.heldAt) } : {}),
+      ...(r.span ? { span: r.span } : {}),
+      ...(r.matchKey ? { matchKey: String(r.matchKey) } : {}),
+      ...(r.review ? { review: r.review } : {}),
     }));
   }
 }

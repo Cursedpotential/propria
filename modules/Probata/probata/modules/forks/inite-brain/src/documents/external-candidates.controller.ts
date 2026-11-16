@@ -51,6 +51,8 @@ export class ExternalCandidatesController {
             deferred: commit.deferred,
             committed: commit.committed,
             counts: commit.counts,
+            // Held for review (Propria B3): present only when the commit held.
+            ...(commit.held !== undefined ? { held: commit.held } : {}),
           }
         : null,
     };
