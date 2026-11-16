@@ -139,11 +139,16 @@ type ArtifactRegistration struct {
 
 // ArtifactLocator is storage-neutral so the vendored parser does not import
 // the platform engine contract. ContentHash is an integrity digest, not an
-// H1/H2/H3 custody assertion.
+// H1/H2/H3 custody assertion. RelativePath (relative to the source file's own
+// folder) and VersionID (the object-store version the sink wrote) are optional:
+// a sink that stores beside the source fills them; others leave them empty.
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (S1b).
 type ArtifactLocator struct {
 	StorageClass string
 	URI          string
 	ContentHash  string
+	RelativePath string
+	VersionID    string
 }
 
 // ArtifactRegistrar binds a published object to its retained source version

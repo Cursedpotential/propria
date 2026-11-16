@@ -101,10 +101,10 @@ func TestMessageRecordFromBothParsers(t *testing.T) {
 		Attachments: []parseonly.Attachment{{AttachmentOrdinal: 0, ParentSourcePos: "element:2", OriginalName: "photo.png", MIME: "image/png", ByteCount: 9,
 			DigestSHA256: strings.Repeat("a", 64), Locator: parseonly.ArtifactLocator{URI: "b2://bucket/key"}}}}
 	sbvMessage, err := MessageFromSBV("smsbackuprestore_xml", 1, record, func(pos string, ordinal uint64) (string, bool) {
-		return "sms-20250218025955.attachments/element-2/photo.png", pos == "element:2" && ordinal == 0
+		return "attachments/photo.png", pos == "element:2" && ordinal == 0
 	})
 	if err != nil || sbvMessage.Kind != "message" || sbvMessage.Parser != "sbv" || len(sbvMessage.Attachments) != 1 ||
-		sbvMessage.Attachments[0].RelativePath != "sms-20250218025955.attachments/element-2/photo.png" || sbvMessage.Recipients[0] != "+15551234567" {
+		sbvMessage.Attachments[0].RelativePath != "attachments/photo.png" || sbvMessage.Recipients[0] != "+15551234567" {
 		t.Fatalf("SBV message %+v %v", sbvMessage, err)
 	}
 	content, role := "hello", "user"

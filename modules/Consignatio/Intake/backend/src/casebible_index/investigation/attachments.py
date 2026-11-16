@@ -211,22 +211,29 @@ class PinnedObject:
         self.version_id, self.size, self.chunks = version_id, size, chunks
 
 
-def open_b2_object(bucket: str, key: str) -> PinnedObject:
-    """Open the current version of one B2 object with a version-pinned GET, streaming.
+def open_b2_object(bucket: str, key: str, version_id: str | None = None) -> PinnedObject:
+    """Open one B2 object version with a version-pinned GET, streaming.
 
-    Inputs: bucket and key. Output: a PinnedObject; HEAD names the version, then GET pins it
-    and the answer must name the same version. Effects: two B2 requests on the existing
-    credential binding; nothing is written to disk and the body is read 1 MiB at a time.
-    This is the one function tests replace with a fake reader.
+    Inputs: bucket, key and optionally the version the Go sink recorded. Output: a PinnedObject.
+    With version_id one GET is pinned to that stored version; without it HEAD names the current
+    version first (fallback), then GET pins it. Either way the answer must name the same version.
+    Effects: one or two B2 requests on the existing credential binding; nothing is written to
+    disk and the body is read 1 MiB at a time. This is the one function tests replace with a fake reader.
     """
     from .elt_rows_artifact import existing_b2_client
 
     client = existing_b2_client()
-    head = client.head_object(Bucket=bucket, Key=key)
-    version, size = head.get("VersionId"), head.get("ContentLength")
-    if not version or version == "null" or type(size) is not int:
-        raise HTTPException(409, "Beside-source attachment has no immutable B2 version")
+    if version_id:
+        version = version_id
+    else:
+        head = client.head_object(Bucket=bucket, Key=key)
+        version = head.get("VersionId")
+        if not version or version == "null" or type(head.get("ContentLength")) is not int:
+            raise HTTPException(409, "Beside-source attachment has no immutable B2 version")
     answer = client.get_object(Bucket=bucket, Key=key, VersionId=version)
+    size = answer.get("ContentLength")
+    if type(size) is not int:
+        raise HTTPException(409, "Beside-source attachment has no byte length")
     if answer.get("VersionId") != version:
         raise HTTPException(409, "Beside-source attachment version changed during the read")
 
@@ -245,7 +252,7 @@ def beside_source_parts(uri: str) -> tuple[str, str, str]:
 
     Inputs: the URI the Go sink emitted, ``b2://<bucket>/<key>`` with the key written literally
     (the sink does not percent-encode). Output: bucket, key and the last three key segments
-    (``<stem>.attachments/<record locator>/<part name>``). Effects: none; raises HTTPException 409
+    (``attachments/<part name>``, shared by every XML in the package folder). Effects: none; raises HTTPException 409
     for any other bucket, any key outside ``vault/propria-containers/<ctr>/`` (archive prefixes
     included), any ``.``/``..``/empty segment, or a key without the attachments layout.
     """
@@ -257,28 +264,38 @@ def beside_source_parts(uri: str) -> tuple[str, str, str]:
     if not key.startswith(CONTAINER_HOME_PREFIX):
         raise HTTPException(409, f"Refused: beside-source attachments live only under {CONTAINER_HOME_PREFIX}<ctr_id>/ (archive and every other prefix are refused)")
     pieces = key.split("/")
-    if any(p in ("", ".", "..") or "\\" in p or "\x00" in p for p in pieces) or len(pieces) < 6:
+    if any(p in ("", ".", "..") or "\\" in p or "\x00" in p for p in pieces) or len(pieces) < 5:
         raise HTTPException(409, "Beside-source attachment key is malformed")
-    if not pieces[-3].endswith(".attachments") or pieces[-3] == ".attachments":
-        raise HTTPException(409, "Beside-source attachment is not under <source stem>.attachments/<record>/<part>")
-    return bucket, key, "/".join(pieces[-3:])
+    if pieces[-2] != "attachments":
+        raise HTTPException(409, "Beside-source attachment is not under <package folder>/attachments/<part>")
+    return bucket, key, "/".join(pieces[-2:])
 
 
 async def verify_beside_source(uri: str, sha256: str, byte_count: int | None,
-                               relative_path: str | None = None, reader=None) -> dict:
+                               relative_path: str | None = None, reader=None,
+                               version_id: str | None = None) -> dict:
     """Verify a b2_beside_source locator by a version-pinned streamed GET and SHA-256.
 
     Inputs: locator URI, DigestSHA256, ByteCount (required), optional relative_path the record
-    carries, optional reader (default open_b2_object). Output: proof with version, size, digest and
-    relative path. Effects: one streamed B2 read, hashed in 1 MiB steps, no disk staging; a size or
-    digest mismatch, or a relative_path that is not the key's own tail, raises HTTPException 409.
+    carries, optional reader (default open_b2_object), and optional version_id the Go sink wrote.
+    Output: proof with version, size, digest and relative path. Effects: one streamed B2 read, hashed
+    in 1 MiB steps, no disk staging. With version_id the GET is pinned to that stored version (no
+    HEAD); without it the current version is found by HEAD, then pinned (fallback). A size or digest
+    mismatch, a version the store answers differently, or a relative_path that is not the key's own
+    tail (attachments/<name>) raises HTTPException 409. Never splits a file and never separates an
+    attachment from the package of the XMLs that reference it.
     """
     bucket, key, derived = beside_source_parts(uri)
     if byte_count is None or not re.fullmatch(r"[0-9a-f]{64}", sha256 or ""):
         raise HTTPException(409, "Beside-source attachment needs DigestSHA256 and ByteCount")
     if relative_path is not None and relative_path != derived:
         raise HTTPException(409, "Attachment relative_path differs from its locator")
-    opened = await asyncio.to_thread(reader or open_b2_object, bucket, key)
+    if version_id is not None and (not isinstance(version_id, str) or not version_id or version_id == "null"):
+        raise HTTPException(409, "Attachment version_id is not a B2 version")
+    read = reader or open_b2_object
+    opened = await asyncio.to_thread(read, bucket, key, version_id) if version_id else await asyncio.to_thread(read, bucket, key)
+    if version_id and opened.version_id != version_id:
+        raise HTTPException(409, "Beside-source attachment version differs from the stored version")
     if opened.size != byte_count:
         raise HTTPException(409, "Beside-source attachment length differs from the emitted ByteCount")
 
@@ -300,11 +317,12 @@ async def verify_beside_source(uri: str, sha256: str, byte_count: int | None,
 
 async def verify_reference(fs, binding, uri: str, sha256: str, byte_count: int | None,
                            storage_class: str | None = None, relative_path: str | None = None,
-                           reader=None) -> dict:
+                           reader=None, version_id: str | None = None) -> dict:
     """Independently verify a typed SBV artifact locator against its stored binary stream.
 
     Inputs: actor binding, emitted locator/digest/length, and optionally the locator's storage
-    class, the record's relative_path and an object reader. Output: compact binary proof.
+    class, the record's relative_path, an object reader and the B2 version_id the sink wrote
+    (b2_beside_source only). Output: compact binary proof.
     Effects: cold hosted reads; choose from the separate Go-scheduled verification
     Activity, never trust a ready manifest or a decoder's success flag alone. A
     ``b2_beside_source`` locator is verified in B2 (see verify_beside_source) and never
@@ -313,7 +331,7 @@ async def verify_reference(fs, binding, uri: str, sha256: str, byte_count: int |
     if storage_class == BESIDE_SOURCE_STORAGE_CLASS or uri.startswith("b2://"):
         if storage_class != BESIDE_SOURCE_STORAGE_CLASS or not uri.startswith("b2://"):
             raise HTTPException(409, "Unsupported attachment locator")
-        return await verify_beside_source(uri, sha256, byte_count, relative_path, reader)
+        return await verify_beside_source(uri, sha256, byte_count, relative_path, reader, version_id)
     parsed = urlsplit(uri)
     pieces = parsed.path.split("/")
     if (parsed.scheme != "surrealfs+chunks" or parsed.netloc or parsed.query or parsed.fragment

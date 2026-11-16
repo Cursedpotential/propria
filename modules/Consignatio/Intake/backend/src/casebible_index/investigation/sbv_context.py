@@ -254,10 +254,12 @@ def _heartbeat(count: int) -> None:
 def attachment_relative_path(attachment: dict) -> str | None:
     """Return the beside-source relative_path an attachment entry carries, if any.
 
-    Inputs: one Go Attachment entry (key ``relative_path``, or Go-style ``RelativePath``).
-    Output: the string, or None. Effects: none; a non-string value raises ValueError.
+    Inputs: one Go Attachment entry (key ``relative_path``, or Go-style ``RelativePath``; the Go
+    sink writes it on the entry's Locator, which is read when the entry itself has none).
+    Output: the string (``attachments/<name>``), or None. Effects: none; a non-string value raises ValueError.
     """
-    value = attachment.get("relative_path", attachment.get("RelativePath"))
+    locator = attachment.get("Locator") if isinstance(attachment.get("Locator"), dict) else {}
+    value = attachment.get("relative_path", attachment.get("RelativePath", locator.get("RelativePath")))
     if value is not None and (not isinstance(value, str) or not value):
         raise ValueError("SBV attachment relative_path differs from the parser contract")
     return value
@@ -269,8 +271,12 @@ async def _artifact(fs, binding, selection: Selection, value: dict, locator: dic
     """Reopen every typed raw/decoded artifact and bind it back to source and parent.
 
     Inputs: one locator routed by its StorageClass: ``surrealfs_chunked`` (manifest reopened in
-    SurrealFS) or ``b2_beside_source`` (attachments only; version-pinned B2 read and SHA-256, and the
-    record folder in its key must be this record's SourcePos). Effects: cold reads; ValueError on any mismatch.
+    SurrealFS) or ``b2_beside_source`` (attachments only; read pinned to the locator's VersionID,
+    or HEAD-then-GET when none, and hashed with SHA-256; the record's own entry must carry
+    ``relative_path`` equal to ``attachments/<name>``, and that entry is the binding to the record:
+    attachments are shared by every XML in the package folder, so the key holds no record folder).
+    Effects: cold reads; ValueError on any mismatch. Never splits a file; never separates an
+    attachment from the package of the XMLs that reference it.
     """
     from .attachments import BESIDE_SOURCE_STORAGE_CLASS, verify_reference
     storage_class = locator.get("StorageClass")
@@ -279,14 +285,15 @@ async def _artifact(fs, binding, selection: Selection, value: dict, locator: dic
     if storage_class == BESIDE_SOURCE_STORAGE_CLASS:
         if kind != "attachment":
             raise ValueError("SBV raw records are never stored beside the source")
+        relative_path = relative_path or locator.get("RelativePath")
+        if not relative_path:
+            raise ValueError("SBV beside-source attachment carries no relative_path")
         try:
             result = await verify_reference(fs, binding, locator.get("URI", ""), sha256, byte_count,
-                                            storage_class=storage_class, relative_path=relative_path, reader=reader)
+                                            storage_class=storage_class, relative_path=relative_path, reader=reader,
+                                            version_id=locator.get("VersionID") or None)
         except HTTPException as exc:
             raise ValueError(f"SBV beside-source attachment refused: {exc.detail}") from None
-        record_folder = result["relative_path"].split("/")[1]
-        if record_folder != re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", value["SourcePos"].strip()):
-            raise ValueError("SBV attachment source/parent scope differs")
         if locator.get("ContentHash") != sha256:
             raise ValueError("SBV attachment integrity differs")
         return

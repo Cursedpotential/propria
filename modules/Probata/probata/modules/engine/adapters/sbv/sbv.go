@@ -396,7 +396,9 @@ func toEnvelope(format parser.FormatID, record parseonly.Record) (parser.RawReco
 			ByteCount         int64  `json:"byte_count"`
 			ConversionStatus  string `json:"conversion_status,omitempty"`
 			ConversionError   string `json:"conversion_error,omitempty"`
-		}{attachment.SourceAssociation, attachment.ParentSourcePos, attachment.OriginalName, attachment.MIME, attachment.DigestSHA256, attachment.ByteCount, attachment.ConversionStatus, attachment.ConversionError})
+			RelativePath      string `json:"relative_path,omitempty"`
+			VersionID         string `json:"version_id,omitempty"`
+		}{attachment.SourceAssociation, attachment.ParentSourcePos, attachment.OriginalName, attachment.MIME, attachment.DigestSHA256, attachment.ByteCount, attachment.ConversionStatus, attachment.ConversionError, attachment.Locator.RelativePath, attachment.Locator.VersionID})
 		if err != nil {
 			return parser.RawRecordEnvelope{}, fmt.Errorf("encode SBV attachment %d metadata: %w", attachment.AttachmentOrdinal, err)
 		}

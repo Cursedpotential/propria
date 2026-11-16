@@ -151,3 +151,50 @@ func TestS3StorePutIfAbsentBoundsBodySize(t *testing.T) {
 		t.Fatalf("invalid bodies triggered %d requests", requests)
 	}
 }
+
+// TestS3StoreCreateOnlyVersionedReportsTheStoredVersion proves a fresh create returns the PUT's x-amz-version-id with no
+// extra request, and a verified identical replay returns the current version from one HEAD.
+// Inputs: a loopback fixture. Side effects: loopback requests only. Byline: Claude Code · Opus 5.5 · 2026-11-16 (S1b).
+func TestS3StoreCreateOnlyVersionedReportsTheStoredVersion(t *testing.T) {
+	for _, replay := range []bool{false, true} {
+		put, head, get := 0, 0, 0
+		store := newCreateOnlyTestStore(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method {
+			case http.MethodPut:
+				put++
+				_, _ = io.Copy(io.Discard, r.Body)
+				if replay {
+					w.Header().Set("Content-Type", "application/xml")
+					w.WriteHeader(http.StatusPreconditionFailed)
+					_, _ = io.WriteString(w, "<Error><Code>PreconditionFailed</Code></Error>")
+					return
+				}
+				w.Header().Set("x-amz-version-id", "ver-put")
+				w.WriteHeader(http.StatusOK)
+			case http.MethodHead:
+				head++
+				w.Header().Set("x-amz-version-id", "ver-head")
+				w.Header().Set("Content-Length", "9")
+				w.WriteHeader(http.StatusOK)
+			case http.MethodGet:
+				get++
+				w.Header().Set("Content-Length", "9")
+				w.Header().Set("ETag", `"e"`)
+				_, _ = io.WriteString(w, "whole zip")
+			default:
+				t.Errorf("unexpected method %s", r.Method)
+			}
+		}))
+		version, err := store.CreateOnlyVersioned(context.Background(), "salem-data", "a/attachments/a.png", strings.NewReader("whole zip"), 9, "image/png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, wantHead := "ver-put", 0
+		if replay {
+			want, wantHead = "ver-head", 1
+		}
+		if version != want || head != wantHead || put != 1 {
+			t.Fatalf("replay=%v version=%q put=%d head=%d get=%d", replay, version, put, head, get)
+		}
+	}
+}

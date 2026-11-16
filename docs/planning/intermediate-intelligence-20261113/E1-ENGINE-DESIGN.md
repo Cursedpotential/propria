@@ -468,10 +468,13 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 **Matt, 23:52:** "mms will go next to the binary after indexing, Make sure there's a relative link. That is stored in line with where the attachments get extracted."
 
 - **[Claude, my reading]** The extracted files land next to the source file they came from, inside the container. Each message record keeps a relative link to its extracted file, and that link sits on the attachment entry at the point where it was extracted.
-- **[Claude] Placement:**
-  - Attachments for `<pkg folder>/sms-20250218025955.xml` go to `<pkg folder>/sms-20250218025955.attachments/<record locator>/<part file name>`, in the container's B2 home (`vault/propria-containers/<ctr_id>/`).
-  - Each attachment entry on the record carries `relative_path`, relative to the XML's own folder, beside its existing hash, size and content type.
-  - The folder name and the locator scheme are mine. Matt can veto them.
+- **Placement [Matt, 2026-11-16 02:02 and 02:08: an `attachments` folder "right next to" the XML, "part of the package ... because it is dependent"; "Do not want to be duplicating shit"]:**
+  - Attachments for every XML in a package folder go to one shared folder, `<pkg folder>/attachments/<part file name>`, in the container's B2 home (`vault/propria-containers/<ctr_id>/`). There is no per-record or per-XML folder level.
+  - Each file is stored once. Bytes already stored (same SHA-256) are not written again; a second XML that carries the same image points to the existing file. Writes are create-only, with a verified hash on an identical replay.
+  - A part keeps its original name. A different file under a name already taken gets the first 8 hex of its SHA-256 as a prefix (`3fa91c07-photo.png`).
+  - Each attachment entry on the record carries `relative_path` (relative to the XML's own folder, e.g. `attachments/photo.png`), `sha256` and the B2 `version_id` the sink wrote, beside its size and content type. That entry is the link between a record and its file; Intake verifies the stored version and the hash and checks `relative_path` equals `attachments/<name>`.
+  - Hard rules: never split a file; never rip apart a dependent file structure. The attachments belong to the package of the XMLs that reference them.
+  - Known limit: identical bytes under two different names, written by two different XMLs, are stored twice, because that needs a listing of the folder. Identical bytes inside one XML are always stored once.
 - **How it's built:** SBV hands each decoded MMS part to an artifact sink. Without one, parsing stops at the first MMS (D3 receipt, `docs/receipts/2026-11-15-mvp-wave1-D3.md` §6). The engine passes the sink through `adapters/sbv.NewAllWithArtifactSink`. The E1 sink writes each part to the placement above and returns its `relative_path`. No part is staged on server disk.
 - **Size:** the largest SMS file has 941 attachments totalling 1,314,043,936 bytes (D3). That's one server-side write per part into the same bucket.
 

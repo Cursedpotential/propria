@@ -43,7 +43,8 @@ type MessageRecord struct {
 }
 
 // MessageAttachment is one attachment of a message. RelativePath is relative to the source file's own folder
-// (for MMS: <source stem>.attachments/<record locator>/<part file name>, E1 §2i). Missing marks a part the source
+// (for MMS: attachments/<part file name>, shared by every XML in the package folder, E1 §2i). VersionID is the B2 version
+// the sink wrote, so a later reader can pin to it. Missing marks a part the source
 // itself names but carries no bytes for.
 type MessageAttachment struct {
 	Ordinal      uint64 `json:"ordinal"`
@@ -52,6 +53,7 @@ type MessageAttachment struct {
 	ByteCount    int64  `json:"byte_count,omitempty"`
 	SHA256       string `json:"sha256,omitempty"`
 	RelativePath string `json:"relative_path,omitempty"`
+	VersionID    string `json:"version_id,omitempty"`
 	URI          string `json:"uri,omitempty"`
 	Missing      bool   `json:"missing,omitempty"`
 }
@@ -89,9 +91,12 @@ func MessageFromSBV(format string, ordinal int64, record parseonly.Record, relat
 	}
 	for _, attachment := range record.Attachments {
 		entry := MessageAttachment{Ordinal: attachment.AttachmentOrdinal, Name: attachment.OriginalName, MIME: attachment.MIME, ByteCount: attachment.ByteCount,
-			SHA256: attachment.DigestSHA256, URI: attachment.Locator.URI}
+			SHA256: attachment.DigestSHA256, URI: attachment.Locator.URI, VersionID: attachment.Locator.VersionID}
 		if relative != nil {
 			entry.RelativePath, _ = relative(attachment.ParentSourcePos, attachment.AttachmentOrdinal)
+		}
+		if entry.RelativePath == "" {
+			entry.RelativePath = attachment.Locator.RelativePath
 		}
 		out.Attachments = append(out.Attachments, entry)
 	}

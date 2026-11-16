@@ -1,6 +1,6 @@
 """Verify SBV attachment locators: beside-source B2 parts and the existing SurrealFS manifest path.
 
-Byline: Claude Code · Sonnet 5.5 · 2026-11-16 (task I1).
+Byline: Claude Code · Sonnet 5.5 · 2026-11-16 (task I1; S1b: shared attachments/ layout, version-pinned reads).
 Inputs: a fake object reader and a fake in-memory SurrealFS; no live B2 or store is touched.
 Outputs: pass/fail on acceptance, archive-prefix refusal, SHA mismatch and the surrealfs path.
 Effects: none outside the process.
@@ -26,17 +26,17 @@ from casebible_index.investigation.sbv_context import Selection, _artifact
 
 BODY = b"jpeg-bytes-of-one-mms-part"
 SHA = hashlib.sha256(BODY).hexdigest()
-KEY = "vault/propria-containers/ctr_1/Messages/sms-20250218025955.attachments/element-12/photo.jpg"
+KEY = "vault/propria-containers/ctr_1/Messages/attachments/photo.jpg"
 URI = "b2://salem-data/" + KEY
-REL = "sms-20250218025955.attachments/element-12/photo.jpg"
+REL = "attachments/photo.jpg"
 
 
 def fake_reader(body: bytes = BODY, version: str = "v-1"):
     """Return a reader that serves ``body`` in 5-byte chunks and records what it was asked for."""
-    asked: list[tuple[str, str]] = []
+    asked: list[tuple[str, str, str | None]] = []
 
-    def reader(bucket: str, key: str) -> PinnedObject:
-        asked.append((bucket, key))
+    def reader(bucket: str, key: str, version_id: str | None = None) -> PinnedObject:
+        asked.append((bucket, key, version_id))
         return PinnedObject(version, len(body), (body[i:i + 5] for i in range(0, len(body), 5)))
 
     reader.asked = asked
@@ -50,14 +50,14 @@ async def test_beside_source_reference_is_accepted_and_read_version_pinned():
                                     relative_path=REL, reader=reader)
     assert result["status"] == "verified" and result["version_id"] == "v-1"
     assert result["relative_path"] == REL and result["sha256"] == SHA
-    assert reader.asked == [("salem-data", KEY)]
+    assert reader.asked == [("salem-data", KEY, None)]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("key", [
-    "archive/vault/v1/ctr_1/sms.attachments/element-12/photo.jpg",
-    "cleanup-archive/ovh-files-20261116/vault/propria-containers/ctr_1/sms.attachments/element-12/photo.jpg",
-    "vault/propria-containers/ctr_1/../archive/sms.attachments/element-12/photo.jpg",
+    "archive/vault/v1/ctr_1/attachments/photo.jpg",
+    "cleanup-archive/ovh-files-20261116/vault/propria-containers/ctr_1/attachments/photo.jpg",
+    "vault/propria-containers/ctr_1/../archive/attachments/photo.jpg",
     "vault/propria-containers/ctr_1/photo.jpg",
 ])
 async def test_archive_and_foreign_prefixes_are_refused_before_any_read(key):
@@ -85,7 +85,7 @@ async def test_sha_mismatch_size_mismatch_and_wrong_relative_path_are_caught():
     with pytest.raises(HTTPException, match="length differs"):
         await verify_reference(None, None, URI, SHA, len(BODY), reader=fake_reader(BODY + b"!"), **kwargs)
     with pytest.raises(HTTPException, match="relative_path differs"):
-        await verify_reference(None, None, URI, SHA, len(BODY), relative_path="other/element-12/photo.jpg",
+        await verify_reference(None, None, URI, SHA, len(BODY), relative_path="other/photo.jpg",
                                reader=fake_reader(), **kwargs)
 
 
@@ -95,21 +95,39 @@ def _selection() -> Selection:
 
 
 @pytest.mark.asyncio
-async def test_artifact_routes_by_storage_class_and_checks_the_record_folder():
-    locator = {"StorageClass": "b2_beside_source", "URI": URI, "ContentHash": SHA}
-    value = {"SourcePos": "element:12"}
-    await _artifact(None, None, _selection(), value, locator, kind="attachment", ordinal=1,
+async def test_artifact_binds_through_the_entrys_relative_path_and_the_stored_version():
+    """No record folder in the key: the record's own entry is the binding, and VersionID pins the read."""
+    locator = {"StorageClass": "b2_beside_source", "URI": URI, "ContentHash": SHA, "VersionID": "v-1"}
+    reader = fake_reader()
+    await _artifact(None, None, _selection(), {"SourcePos": "element:12"}, locator, kind="attachment", ordinal=1,
+                    byte_count=len(BODY), sha256=SHA, relative_path=REL, reader=reader)
+    assert reader.asked == [("salem-data", KEY, "v-1")]  # pinned straight to the stored version, no HEAD
+    # the same shared image is referenced by a second record of another XML: both verify, one file
+    await _artifact(None, None, _selection(), {"SourcePos": "element:99"}, locator, kind="attachment", ordinal=0,
                     byte_count=len(BODY), sha256=SHA, relative_path=REL, reader=fake_reader())
-    with pytest.raises(ValueError, match="source/parent scope differs"):
-        await _artifact(None, None, _selection(), {"SourcePos": "element:13"}, locator, kind="attachment",
-                        ordinal=1, byte_count=len(BODY), sha256=SHA, reader=fake_reader())
+    # relative_path may also ride on the locator
+    await _artifact(None, None, _selection(), {"SourcePos": "element:12"}, {**locator, "RelativePath": REL}, kind="attachment",
+                    ordinal=1, byte_count=len(BODY), sha256=SHA, reader=fake_reader())
+    with pytest.raises(ValueError, match="no relative_path"):
+        await _artifact(None, None, _selection(), {"SourcePos": "element:12"}, locator, kind="attachment", ordinal=1,
+                        byte_count=len(BODY), sha256=SHA, reader=fake_reader())
+    with pytest.raises(ValueError, match="relative_path differs"):
+        await _artifact(None, None, _selection(), {"SourcePos": "element:12"}, locator, kind="attachment", ordinal=1,
+                        byte_count=len(BODY), sha256=SHA, relative_path="attachments/other.jpg", reader=fake_reader())
+    with pytest.raises(ValueError, match="version differs"):
+        await _artifact(None, None, _selection(), {"SourcePos": "element:12"}, {**locator, "VersionID": "v-2"},
+                        kind="attachment", ordinal=1, byte_count=len(BODY), sha256=SHA, relative_path=REL, reader=fake_reader())
     with pytest.raises(ValueError, match="never stored beside"):
-        await _artifact(None, None, _selection(), value, locator, kind="raw_record", ordinal=0,
+        await _artifact(None, None, _selection(), {"SourcePos": "element:12"}, locator, kind="raw_record", ordinal=0,
                         byte_count=None, sha256=SHA, reader=fake_reader())
     with pytest.raises(ValueError, match="refused"):
-        await _artifact(None, None, _selection(), value,
-                        {**locator, "URI": "b2://salem-data/archive/x.attachments/element-12/photo.jpg"},
-                        kind="attachment", ordinal=1, byte_count=len(BODY), sha256=SHA, reader=fake_reader())
+        await _artifact(None, None, _selection(), {"SourcePos": "element:12"},
+                        {**locator, "URI": "b2://salem-data/archive/x/attachments/photo.jpg"},
+                        kind="attachment", ordinal=1, byte_count=len(BODY), sha256=SHA, relative_path=REL, reader=fake_reader())
+    with pytest.raises(ValueError, match="refused"):  # the old per-XML layout is no longer accepted
+        await _artifact(None, None, _selection(), {"SourcePos": "element:12"},
+                        {**locator, "URI": "b2://salem-data/vault/propria-containers/ctr_1/Messages/sms-1.attachments/element-12/photo.jpg"},
+                        kind="attachment", ordinal=1, byte_count=len(BODY), sha256=SHA, relative_path=REL, reader=fake_reader())
 
 
 def test_context_record_carries_relative_path_only_when_the_entry_has_one():
@@ -123,6 +141,15 @@ def test_context_record_carries_relative_path_only_when_the_entry_has_one():
     with_path = sbv_context.context_record(wire({"relative_path": REL}))
     assert with_path.native["sbv_attachment_relative_paths"] == [{"attachment_ordinal": 1, "relative_path": REL}]
     assert "sbv_attachment_relative_paths" not in sbv_context.context_record(wire({})).native
+
+
+def test_relative_path_on_the_entrys_locator_is_read_too():
+    """The Go sink writes RelativePath and VersionID on the attachment's Locator."""
+    assert sbv_context.attachment_relative_path({"Locator": {"RelativePath": REL}}) == REL
+    assert sbv_context.attachment_relative_path({"relative_path": REL, "Locator": {"RelativePath": "x/y"}}) == REL
+    assert sbv_context.attachment_relative_path({"Locator": {}}) is None
+
+
 
 
 class FakeFS:
