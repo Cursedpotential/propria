@@ -1,6 +1,17 @@
 # Container Studio — standalone buildkit
 
-> _Byline: Vault copy layout without compressed/uncompressed (owner 2026-11-13): Claude Code · Opus 5.5 · 2026-11-13_
+> ## ⛔ HARD RULE — DETECTORS ONLY DETECT. PACKAGES STAY WHOLE. (Matt, 2026-11-16 00:22)
+>
+> - A detector reads a file, fingerprints it, says what it is and recommends a package. **Then it stops.**
+> - It never splits a file, never extracts members, never stores normalized messages, parsed text or chunks.
+> - A package keeps its files, its folders, its ZIPs and its folder structure together, exactly as they arrived.
+> - **One source file or one export is one package**, never one per thread, contact, conversation or message.
+>   An SMS Backup & Restore XML is one package, not 300.
+> - Splitting, extraction and normalization happen only in processing, after Matt adopts the package.
+> - Full text and Matt's words: the monorepo's `docs/OWNER-RULES.md` (top).
+
+> _Byline: Vault copy layout without compressed/uncompressed (owner 2026-11-13): Claude Code · Opus 5.5 · 2026-11-13;
+> HARD RULE block, whole-export providers and stale-path checks: Claude Code · Opus 5.5 · 2026-11-16 (task S5)_
 
 **Version 0.3.2a1 · Optional Tauri desktop + single-owner workspace · Python 3.11+**
 
@@ -111,7 +122,8 @@ Copies every source member of the recognized logical container under `containers
 |---|---|---|
 | `scan` | Recognize containers/packages, findings, scoped unresolved links | No by default |
 | `scan --write-sidecars --output ...` | Write JSON/YAML sidecars, Parquet inventory (if PyArrow installed) or honest JSONL fallback | Only external output |
-| `roster` | List conversation counterpart names, representations, observed counts | No |
+| `roster` | List conversation packages by group key (export, number or backup file) | No |
+| `candidates check-sources` / `candidates rescan` | Resolve saved candidates against the current roots (exit 3 on a miss); re-run detectors (`--apply` to write) | Rescan with `--apply` only |
 | `compare-json` | Record fingerprint comparison between exports | No |
 | `catalog-scan` | Catalog-only candidate identification | No |
 | `rule` | Draft, test, optionally approve a *scoped* heuristic; never installs globally | No |
@@ -142,11 +154,27 @@ Original archives and unmodified extracted trees are copied into a Vault **only 
 
 ## Provider plugins included
 
-- `generic_phone_messages` — E.164 stem groups, ZIP member inspection, TXT attachment annotations, PDF linked rendering, named companion folders.
-- `snapchat` — root index, chat HTML index, Snap HTML index, Memories IMG+VIDEO index, shared username-keyed JSON record packages, friend-name signals.
-- `facebook_meta` — original JSON/HTML segments per thread, companion media, archived threads, media-only fragments.
-- `google_takeout` — multipart ZIP grouping, one export-wide `archive_browser.html` index, service collections, account-email candidate signals.
+Every provider recommends **one whole package per export** (one per backup file for SMS Backup & Restore). Nothing
+below is a package of its own; it is how the export is recognized.
+
+- `generic_phone_messages` — one package per E.164 number set (ZIP, TXT, PDF, named folder); names only, the ZIP's
+  central directory is opened to confirm it; the transcript is never read.
+- `snapchat` — one package per export; sections named from paths; account username from a bounded prefix of
+  `json/account.json`; the export's HTML indexes checked against the files present. No JSON record is read.
+- `facebook_meta` — one package per export; thread folders counted from names; media-only thread folders flagged.
+  No `message_N.json` is opened.
+- `google_takeout` — one package per export across every part; products named from the ZIP central directory; the
+  export-wide `archive_browser.html` index checked; account-email signals.
+- `sms_backup` — one package per `sms-*.xml`/`calls-*.xml` file with its `<xml>.derived/` output; first bytes only.
+- `ai_chat` — one context-only package per export file; bounded head reads only.
 - `generic_unknown` — bounded unclassified inventory, no aggressive automatic grouping.
+
+**Stale candidate locations (Matt C5, 2026-11-16).** A saved candidate's location is its scan root plus its path,
+resolved against the root configuration (`CS_SCAN_ROOTS_JSON`, `CS_SUPERINDEX_PREFIXES_JSON`,
+`CS_MOUNT_ALIASES_JSON`, `CS_RETIRED_KEY_PREFIXES_JSON`) when it is read, checked or rescanned; the stored URI is a
+hint. `container-studio candidates check-sources` exits 3 when any candidate source does not resolve;
+`container-studio candidates rescan [--apply]` re-runs today's detectors on the saved candidates over their current
+locations (dry run by default). See `src/propria_containerkit/locations.py`.
 
 Provider manifests (`src/propria_containerkit/providers/*/plugin.json`) declare the API version, package types, index sources, and implementation. See [Plugin SDK](docs/PLUGINS.md), [Architecture](docs/ARCHITECTURE.md), [Observed pattern catalog](docs/SOURCE_PATTERNS.md), [Capability and limitations matrix](docs/CAPABILITIES.md), and [Test matrix](docs/ACCEPTANCE_TESTS.md).
 

@@ -64,13 +64,15 @@ def test_memories_696_626_447_subsets_and_scoped_coverage(tmp_path):
     results=[]
     for name,expected in [('big',696),('alt',626),('small',447)]:
         r=discover(LocalStorage(tmp_path/name),provider='snapchat')
-        p=next(x for x in r.packages if x.kind=='media_collection')
-        assert p.stats['expected_count']==expected
-        assert p.stats['unresolved_in_scope']==expected-p.stats['present_in_scope']
+        # Memories is part of the one export package now (HARD RULE 2026-11-16, S5); coverage is a finding.
+        assert len(r.packages)==1
+        p=next(x for x in r.unresolved if x['code']=='memories_index_coverage')
+        assert p['expected_count']==expected
+        assert p['unresolved_count']==expected-p['present_count']
         results.append(p)
-    assert results[0].stats['present_in_scope']==65
-    assert results[1].stats['present_in_scope']==614
-    assert results[2].stats['present_in_scope']==7
+    assert results[0]['present_count']==65
+    assert results[1]['present_count']==614
+    assert results[2]['present_count']==7
     # Same-named files in different occurrences must not be called byte duplicates.
 
 

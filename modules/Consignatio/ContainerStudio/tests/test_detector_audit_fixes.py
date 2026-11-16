@@ -37,13 +37,10 @@ def test_named_txt_and_zip_join_the_thread(tmp_path):
     roles = {m.role for m in package.members}
     assert {"transcript_txt", "source_zip"} <= roles
     assert all(m.record_pointer is None for m in package.members)
+    # HARD RULE (2026-11-16, S5): ZIP entries are never listed on the package; only the entry count is kept.
     archive = next(m for m in package.members if m.role == "source_zip")
-    assert archive.metadata["archive_members"] == [{
-        "entry": "attachments/IMG_1.PNG", "role": "archive_attachment",
-        "record_pointer": "zip:/attachments/IMG_1.PNG", "uncompressed_size": 3,
-        "crc32": f"{zipfile.crc32(b'png'):08x}",
-    }]
-    assert not any(u.get("code") == "attachment_unresolved_in_scope" for u in report.unresolved)
+    assert "archive_members" not in archive.metadata and package.stats["zip_entries"] == 1
+    assert not any(u.get("code") == "archive_not_verified" for u in report.unresolved)
 
 
 def test_snapchat_export_in_a_mixed_folder_keeps_only_its_own_files():
@@ -74,11 +71,13 @@ def test_snapchat_2025_onclick_subpages_become_conversations(tmp_path):
         (root / "html" / "chat_history" / f"subpage_{u}.html").write_text("<html>chat</html>", encoding="utf-8")
     report = discover(LocalStorage(root))
     assert [c.provider for c in report.containers] == ["snapchat"]
-    # One package: the section index plus the pages it links (owner 2026-11-09); each user is a counterpart row.
-    chats = [p for p in report.packages if p.kind == "human_conversation"]
-    assert len(chats) == 1 and chats[0].group_key == "chat_history"
-    assert sorted(c["username"] for c in chats[0].stats["counterparts"]) == ["brandimay95", "brynnvenable"]
-    assert len(chats[0].members) == 3
+    # One package for the whole export (HARD RULE 2026-11-16, S5); the onclick subpages are found and present.
+    assert len(report.packages) == 1 and report.packages[0].kind == "human_conversation"
+    assert len(report.packages[0].members) == 4 and report.packages[0].stats["subpages"] == 2
+    assert "counterparts" not in report.packages[0].stats
+    assert not any(u.get("code") == "subpages_unresolved_in_scope" for u in report.unresolved)
+    chat_index = next(s for s in report.containers[0].metadata["index_summary"] if s["kind"] == "chat_history")
+    assert (chat_index["expected_count"], chat_index["present_count"]) == (2, 2)
 
 
 def test_google_ai_studio_prompt_without_extension_is_an_ai_conversation(tmp_path):

@@ -1,11 +1,24 @@
-"""One E.164-named logical group (ZIP+TXT+PDF+folder) with an inner conversation package."""
+"""Number-named phone exports: the ZIP, TXT, PDF and folder of one number are ONE whole package.
+
+> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
+> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
+> a file, never extracts members, never stores normalized messages, parsed text or chunks. One source file or one
+> export is one package.
+
+The export tool writes one set per number (``+1906….zip``, ``.txt``, ``.pdf`` and a ``+1906… - Name/`` folder);
+``grouping.py`` makes that set one candidate container and this detector recommends it as one package with every
+file of the set, whole. The number comes from the file and folder names. The transcript text is never read and
+ZIP entries are never listed as members: the ZIP's central directory is opened only to confirm it is a readable
+archive and to count its entries.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-16 (task S5: no transcript read, no per-entry ZIP list, companions
+> stay in the package; version 1.1.0)._
+"""
 from __future__ import annotations
 from pathlib import PurePosixPath
-import re
-from ..models import Evidence, Package, PackageMember
+from ..models import Evidence, Package
 from ..paths import stable_id
-from ..reader import ReadLimit
-from .base import uri
+from .base import RULE, whole_members
 
 def _named(path: str, number: str, ext: str) -> bool:
     """True for <number>.<ext>, '<number> - <name>.<ext>' or a formatted '+1 (810) 353-3592 2.<ext>' (fixes 2026-11-04/05)."""
@@ -22,66 +35,58 @@ def _in_thread(path: str, number: str) -> bool:
 
 class PhoneDetector:
     name='phone'
-    version='1.0.1'
-    capabilities={'kinds':['human_conversation'],'representation_types':['zip','html','txt','pdf','media'], 'auto_rules':False}
+    version='1.1.0'
+    capabilities={'kinds':['human_conversation'],'representation_types':['zip','html','txt','pdf','media'],
+                  'packages':'one_per_number_set','reads':'names_and_zip_central_directory','auto_rules':False,
+                  'rule':RULE}
 
     def detect(self,container,reader):
-        """Suggest one whole-file phone package and retain ZIP-entry observations as metadata.
+        """Recommend one whole package for one number's export set, from names and the ZIP header only.
 
-        Inputs: the grouped source files and their read-only reader. Outputs: candidate packages and findings.
-        Reads transcripts and archive headers without changing sources, creating containers or adopting files.
-        Choose for number-named phone exports; SMS Backup XML uses the sms_backup provider.
+        HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): detect, fingerprint, recommend, stop. No split, no
+        extraction, no stored messages, parsed text or chunks; one export is one package.
+
+        Inputs: the candidate container (one number's files) and a read-only reader. Output: ([one package] or [],
+        findings). Members are every file of the container, whole; the role comes from the name (``transcript_txt``,
+        ``rendering_pdf``, ``source_zip``, ``attachment``, ``html_index`` or ``companion``). No package when nothing
+        is named for the number (``no_thread_anchor``). Reads only each ZIP's central directory; writes nothing.
+        Choose for number-named phone exports; SMS Backup & Restore XML uses the sms_backup provider.
         """
         number=container.export_key
-        detected=[];issues=[]
-        for path in container.members:
+
+        def role(path):
             basename=PurePosixPath(path).name
-            suffix=PurePosixPath(path).suffix.lower()
-            if _named(path,number,'txt'): role='transcript_txt'
-            elif _named(path,number,'pdf'): role='rendering_pdf'
-            elif _named(path,number,'zip'): role='source_zip'
-            elif '/attachments/' in path.lower() and _in_thread(path,number): role='attachment'
-            elif basename.lower()=='index.html' and _in_thread(path,number): role='html_index'
-            else: role='unverified_companion'
-            if role!='unverified_companion':
-                detected.append(PackageMember(uri(reader,path),role,path))
-        archives=[x for x in container.members if _named(x,number,'zip')]
-        archive_attachments={}
-        for path in archives:
+            if _named(path,number,'txt'): return 'transcript_txt'
+            if _named(path,number,'pdf'): return 'rendering_pdf'
+            if _named(path,number,'zip'): return 'source_zip'
+            if '/attachments/' in path.lower() and _in_thread(path,number): return 'attachment'
+            if basename.lower()=='index.html' and _in_thread(path,number): return 'html_index'
+            return 'companion'
+
+        roles={path:role(path) for path in container.members}
+        if not any(r!='companion' for r in roles.values()):
+            return [], [{'code':'no_thread_anchor','container_id':container.id}]
+        issues=[];zip_entries=0
+        for path in sorted(p for p,r in roles.items() if r=='source_zip'):
             try:
-                entries=reader.zip_members(path)
-                archive_members=[]
-                for member,size,crc in entries:
-                    role='archive_attachment' if member.lower().startswith('attachments/') else ('archive_html' if member.lower().endswith('.html') else 'archive_member')
-                    archive_attachments[PurePosixPath(member).name]=(size,crc)
-                    archive_members.append({'entry':member,'role':role,'record_pointer':'zip:/'+member,
-                                            'uncompressed_size':size,'crc32':f'{crc:08x}'})
-                # Membership adopts the complete ZIP, never its internal records (owner's whole-file rule).
-                # Keep the entry locators for inspection without making them additional package members.
-                source=next(m for m in detected if m.path==path and m.role=='source_zip')
-                source.metadata['archive_members']=archive_members
+                zip_entries+=len(reader.zip_members(path))
             except Exception as exc:
                 issues.append({'code':'archive_not_verified','path':path,'detail':str(exc)})
-        txt=[x for x in container.members if _named(x,number,'txt')]
-        refnames=[]
-        for name in txt:
-            try:
-                body=reader.text(name)
-                for text in re.findall(r'\[Attachment\(s\):\s*([^\]]+)\]',body,re.I|re.S):
-                    refnames.extend(t.strip() for t in text.split(',') if t.strip())
-            except Exception as exc:issues.append({'code':'transcript_unreadable','path':name,'detail':str(exc)})
-        extracted={PurePosixPath(x.path).name:x for x in detected if x.role=='attachment'}
-        missing=[n for n in set(refnames) if n not in extracted and n not in archive_attachments]
-        if missing: issues.append({'code':'attachment_unresolved_in_scope','reference_source':txt,'filenames':sorted(missing),'scoped':True})
-        matching_size=sum(1 for n,m in extracted.items() if n in archive_attachments and (reader.store.stat(m.path) and reader.store.stat(m.path).size==archive_attachments[n][0]))
-        if not (txt or archives or any(_named(x,number,'pdf') for x in container.members)
-                or any(m.role=='html_index' for m in detected)):
-            return [], [{'code':'no_thread_anchor','container_id':container.id}]
-        companions=[x for x in container.members if x not in {m.path for m in detected}]
-        if companions:issues.append({'code':'candidate_companions','paths':companions,'classification':'container_only_until_review'})
-        package=Package(id=stable_id('pkg',container.id,number,'human_conversation'),container_id=container.id,kind='human_conversation',group_key=number,confidence='probable',members=detected,
+        companions=sorted(p for p,r in roles.items() if r=='companion')
+        if companions:
+            issues.append({'code':'candidate_companions','paths':companions,
+                           'classification':'in_package_unverified_role'})
+        members,fingerprint=whole_members(reader,container.members,roles.__getitem__)
+        fingerprint.update({'format':'phone_number_export','signature':'e164_named_file_set'})
+        count=lambda r: sum(1 for x in roles.values() if x==r)
+        package=Package(id=stable_id('pkg',container.id,number,'human_conversation'),container_id=container.id,
+            kind='human_conversation',group_key=number,confidence='probable',members=members,
             evidence=[Evidence('phone_stem_and_representations','sibling_paths',number,.85)],
-            representation='multi_representation',identity={'counterpart_phone':number,'verified_person':False},
-            stats={'archive_count':len(archives),'txt_count':len(txt),'pdf_count':sum(m.role=='rendering_pdf' for m in detected),'extracted_attachments':len(extracted),'zip_filename_size_matches':matching_size,'attachments_referenced_by_txt':len(refnames)},
-            unresolved=issues.copy())
+            representation='multi_representation',
+            identity={'counterpart_phone':number,'verified_person':False,'fingerprint':fingerprint},
+            stats={'files':fingerprint['files'],'bytes':fingerprint['bytes'],'archive_count':count('source_zip'),
+                   'txt_count':count('transcript_txt'),'pdf_count':count('rendering_pdf'),
+                   'attachment_files':count('attachment'),'companion_files':len(companions),
+                   'zip_entries':zip_entries},
+            unresolved=[i for i in issues if i['code']!='candidate_companions'])
         return [package],issues

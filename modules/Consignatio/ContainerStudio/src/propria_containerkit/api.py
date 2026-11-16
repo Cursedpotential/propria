@@ -702,7 +702,9 @@ def create_app(
 
     @app.post("/api/takeout/sets/propose")
     def takeout_set_propose(request: TakeoutSetRequest):
-        """Suggest one Takeout set Matt picked as one candidate container: every part, services as candidate packages.
+        """Suggest one Takeout set Matt picked as one candidate container holding one whole package of every part.
+
+        HARD RULE (2026-11-16): products are named as metadata, never made packages; detectors only detect.
 
         Runs the owner's grouping and Takeout detector over the set's Superindex rows; only each part's ZIP
         central directory and export index are read from the read-only vault mount. The candidate's ID is the
@@ -846,8 +848,8 @@ def create_app(
         """Suggest one person Matt picked as one candidate container, in the background: every backup of theirs.
 
         Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reads the census again, then
-        the SMS Backup detector streams each of the person's backups once (tens of GB can take many minutes). One
-        candidate package per backup file, counterparts listed in its stats. Side effect: writes the candidate tables
+        the SMS Backup detector reads the first bytes of each of the person's backups (HARD RULE 2026-11-16: detectors
+        only detect; no record is streamed or stored). One whole candidate package per backup file. Side effect: writes the candidate tables
         only; never moves a source. The candidate's ID is the same each time the person is proposed. Jobs live in this
         process only.
         """

@@ -27,10 +27,16 @@ A provider can enumerate original files, inspect safe ZIP headers, extract expec
 
 | Provider module | Implemented recognizer | Primary references | Package kinds |
 |---|---|---|---|
-| `generic_phone_messages` | E.164 sibling file group / named companion folder / ZIP members / TXT `Attachment(s)` | `+number.zip`, `.txt`, `.pdf`, `+number - Contact/` | `human_conversation` |
-| `facebook_meta` | Thread-directory grouping, message_N HTML/JSON segments and media-only fragments | `messages/inbox/thread`, `archived_threads` | `human_conversation` |
-| `snapchat` | Username-keyed JSON record pointers, multiple independent indexes, media collection | `account.json`, `friends.json`, `chat_history.json`, `html/*`, `memories/memories.html` | `human_conversation`, `snap_activity`, `media_collection` |
-| `google_takeout` | Multipart series, one index for whole export, tentative product grouping | `takeout-*.zip`, `archive_browser.html` | `service_collection` |
+| `generic_phone_messages` | One whole package per E.164 number set (names; ZIP central directory confirmed, never listed; TXT never read) | `+number.zip`, `.txt`, `.pdf`, `+number - Contact/` | `human_conversation` |
+| `facebook_meta` | One whole package per export; thread folders counted from names; media-only folders flagged | `messages/inbox/thread`, `archived_threads` | `human_conversation`, `export_collection` |
+| `snapchat` | One whole package per export; sections from paths; account username from a bounded `account.json` prefix; index coverage findings | `account.json`, `chat_history.json`, `html/*`, `memories/memories.html` | `human_conversation`, `export_collection` |
+| `google_takeout` | One whole package per export across all parts; products named as metadata; export index checked | `takeout-*.zip`, `archive_browser.html` | `service_collection` |
+| `sms_backup` | One whole package per backup file with its `<xml>.derived/`; first bytes only | `sms-*.xml`, `calls-*.xml` | `human_conversation`, `call_log` |
+
+**Every provider follows the HARD RULE (Matt, 2026-11-16; `docs/OWNER-RULES.md`):** detect, fingerprint, recommend a
+package, stop. Never split a file, extract members or store normalized messages, parsed text or chunks; one source
+file or export is one package. A new provider that emits per-thread, per-section or per-record packages is refused in
+review. _(Claude Code · Opus 5.5 · 2026-11-16, task S5.)_
 | `generic_unknown` | Honest fallback without inventing classifications | unmatched inventory | none |
 
 ### Planned plugin modules (not implemented)

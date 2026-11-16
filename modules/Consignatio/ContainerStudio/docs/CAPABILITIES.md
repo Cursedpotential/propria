@@ -9,7 +9,7 @@
 | Logical container grouping | RUNNABLE | Whole phone-file groups, Google multipart ZIP candidate series, source-scoped Facebook/Snapchat; ambiguous across-root association still reviewable |
 | Phone provider | RUNNABLE | ZIP index and attachment listing, TXT annotation, PDF independent representation, contact folder as member, SHA-unverified candidates; no PDF semantic diff |
 | Snapchat provider | RUNNABLE / PARTIAL | Separate root/chat/snap/Memories indexes, JSON username pointers, friend names, scoped missing reports; exact media byte/record linkage and full streaming of huge JSON still pending |
-| Facebook provider | RUNNABLE / PARTIAL | JSON/HTML separate thread packages, attachment folders, media-only fragment, no false segment-gap; exact message/media equivalence and deep semantic edits/reactions pending |
+| Facebook provider | RUNNABLE | One whole package per export from names only (HARD RULE, 2026-11-16); thread folders counted, media-only folders flagged; threads, JSON/HTML and media are split only in processing |
 | Google Takeout provider | RUNNABLE / PARTIAL | Whole-export index in ZIP, multipart group, service collection, expected refs; full account numeric-ID parser, damaged ZIP recovery, filename-mangle heuristics and multi-volume mapping by UUID remain to expand |
 | Generic unknown | RUNNABLE | No forced type/identity |
 | Local storage | RUNNABLE | Symlink guards, read-only listing, exclusive writes, ZIP member inspection |

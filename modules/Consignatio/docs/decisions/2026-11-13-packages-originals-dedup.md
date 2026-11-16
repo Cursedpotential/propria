@@ -9,11 +9,10 @@
 ## What a package is
 - A package is a unit of dependency: files that need each other stay together and are never split.
 - A ChatGPT export ZIP is **one** package containing **only the whole ZIP file**. Preserve the detectors and fingerprints developed from real files: bounded signatures and archive structure still identify package/container candidates. Studio must not parse the export into conversations, add internal record pointers, or create conversation members. Conversation extraction belongs to the later processing step. This corrects the earlier wording "conversations are entries inside it", which was incorrectly implemented as discovery-time parsing (Matt's explicit correction, 2026-11-13; recorded by Codex · GPT-6).
-- Files become separate packages only when each can live apart and holds its own information without the others.
-- Example that splits: a Facebook export. System packages (browsing and other account context) are separate packages, and each message thread (one person under `messages/`) is its own package. Each thread folder stays whole with its JSON/HTML and attachment folders.
+- **One source file or one export is one package** (HARD RULE, Matt 2026-11-16 00:22; full text at the top of `docs/OWNER-RULES.md`). A detector reads, fingerprints, says what it is and recommends a package, then stops: it never splits a file or export, never extracts members and never stores normalized messages, parsed text or chunks. A Facebook export is one package with every thread folder, JSON/HTML file and attachment folder inside it; picking people out of it happens in processing, after Matt adopts it. _(Updated by Claude Code · Opus 5.5 · 2026-11-16, task S5.)_
 
 ## Selection, originals and extraction
-- Matt picks the packages he wants (for example 4 or 5 people from a Facebook export) and containerizes them with metadata.
+- Matt picks the packages he wants and containerizes them with metadata. Choosing 4 or 5 people inside a Facebook export is done in processing, after the whole export package is adopted (HARD RULE 2026-11-16).
 - Unpicked packages stay for later: another container, or removal if Matt decides. That is his call each time.
 - Original ZIPs always stay. For court, the compressed original is the most genuine copy.
 - Extract only what is needed. Where something was already extracted, the extra extracted material is removed and the original ZIP stays.

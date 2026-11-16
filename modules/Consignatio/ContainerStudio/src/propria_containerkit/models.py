@@ -63,7 +63,7 @@ class Container:
 
 @dataclass(frozen=True)
 class PackageMember:
-    """File or stable record pointer. A reference never changes the original."""
+    """A whole file of a package (record pointers appear only after processing). A reference never changes the original."""
     uri: str
     role: str
     path: str
@@ -73,7 +73,12 @@ class PackageMember:
 
 @dataclass
 class Package:
-    """Logical inner object; HTML and JSON are independently versioned packages."""
+    """A recommended package: one whole export or source file, its files, folders and ZIPs kept together.
+
+    HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): a detector never splits a file, extracts members or stores
+    normalized messages, parsed text or chunks; one source file or export is one package. ``identity.fingerprint``
+    carries the detector's fingerprint (format, signature, files, bytes, known hashes).
+    """
     id: str
     container_id: str
     kind: str

@@ -1,50 +1,38 @@
-"""Android "SMS Backup & Restore" exports: sms-*.xml and calls-*.xml, ONE package per backup file.
+"""Android "SMS Backup & Restore" exports: each sms-*.xml or calls-*.xml file is ONE whole package.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-05. Owner 2026-11-05 07:48 EST: build SMS Backup XML now, port Probata's
-> existing SMS parsers whole. Revised 2026-11-09 (Claude Code · Opus 5.5), owner ruling 12:47-12:50 and the
-> Container Studio brief: a package is a file or a group of files that depend on each other, so one SMS XML is
-> ONE package, not one per number or thread (the 2026-11-05 per-number packages split one file 26 ways). The
-> backup's engine-derived output (``<xml>.derived/``) depends on it and joins its package. Each number or group
-> is now a row in the package's ``stats.counterparts`` (for labelling and relevance), not a package._
+> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
+> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
+> a file, never extracts members, never stores normalized messages, parsed text or chunks. One source file or one
+> export is one package. Matt, C3: an SMS Backup & Restore XML is one package, not 300.
 
-Ported, not reinvented:
+The detector reads only the first bytes of each XML: the content signature (``<smses``/``<calls``) and the root
+element's ``backup_set``, ``backup_date`` and ``type`` attributes. It never streams the records, so it stores no
+contact name, counterpart number, message or call count, or date range; the root ``count`` attribute is not kept
+either. Those belong to processing after Matt adopts the package. The engine's derived output beside a backup
+(``<xml>.derived/``) depends on it and joins its package. The phone owner's numbers come from the container
+(``sms_sets.py`` reads them before detection), never from this detector.
 
-* Record mapping from Probata ``server/tools/parsers/messaging/sms_xml.py``: the sms/mms/call tags, the type tables,
-  ``_counterparty`` (contact name over address), ``_mms_text`` (text/plain parts), the attachment manifest without
-  payload, body-less records kept and flagged, the call-block forensic flags, and the streaming ``iterparse`` with
-  ``elem.clear()``, plus its sanitize-and-retry fallback for stray ampersands (small files only, as there).
-* Thread identity from the engine's ``derive/smsthreads`` (``ConversationKey``/``normalizeParty``) and the SBV decoder's
-  participant rule (``internal/parser.go`` ``normalizePhoneNumber``, MMS ``addrs``, ``sms_xml_importer.go``
-  ``messageSourceRecord``). ``engine_thread_keys`` on each package are the exact derived thread names, so a package
-  links to ``<xml>.derived/threads/<key>.NNNN.ndjson`` when the engine has derived that backup.
+``normalize_phone_number``, ``normalize_party`` and ``conversation_key`` stay here as the ported number rules
+(SBV ``normalizePhoneNumber``, engine ``normalizeParty``/``ConversationKey``) that ``sms_sets.py`` and processing
+reuse; the detector itself does not call them.
 
-One deliberate difference from the engine key: the engine keeps the phone owner's own number in an MMS thread
-(``2152850413_8102594380``) while the SMS thread with the same person is ``2152850413``. The counterpart rows drop
-the owner's number from the key. The owner's number is read from the backup itself: the FROM address (type 137) of
-a sent MMS. Calls (one engine thread, ``calls``) are counted on the row of their number.
-
-The detector reads each XML once, streaming. It proposes packages; it never writes or changes a source.
+> _Byline: Claude Code · Opus 5.5 · 2026-11-05; one package per file 2026-11-09; header-only detection, no
+> record streaming or counterpart rows, version 2.0.0: Claude Code · Opus 5.5 · 2026-11-16 (task S5)._
 """
 from __future__ import annotations
 
 import hashlib
 import re
-import xml.etree.ElementTree as ET
-from collections import defaultdict
-from datetime import datetime, timezone
 from pathlib import PurePosixPath
 
-from ..models import Evidence, Package, PackageMember
+from ..models import Evidence, Package
 from ..paths import stable_id
-from .base import uri
+from .base import RULE, head, whole_members
 
-# type -> label. The same integer means different things for sms vs call (sms_xml.py).
-_SMS_TYPE = {"1": "received", "2": "sent", "3": "draft", "4": "outbox", "5": "failed", "6": "queued"}
-_CALL_TYPE = {"1": "incoming", "2": "outgoing", "3": "missed", "4": "voicemail", "5": "rejected", "6": "refused_list"}
-_OWNER_TYPES = ("2", "4", "5", "6")  # sent / outbox / failed / queued are owner-authored (sms_xml.py, sbv)
-_NON_ATTACHMENT_CT = ("text/plain", "application/smil")
-_TAGS = ("sms", "mms", "call")
-SMALL_FILE_BYTES = 24_000_000  # the sanitize fallback reads the whole file, so only for files this small
+#: Root-element attributes kept as fingerprint metadata. ``count`` is deliberately absent (no message counts).
+HEADER_ATTRIBUTES = ('backup_set', 'backup_date', 'type')
+_ROOT = re.compile(rb'<(smses|calls)\b([^>]*)>', re.I)
+_ATTR = re.compile(rb'([A-Za-z_][\w.-]*)\s*=\s*"([^"]*)"')
 
 
 def normalize_phone_number(value: str) -> str:
@@ -87,188 +75,85 @@ def conversation_key(values) -> tuple[str, list[str]]:
     return joined, participants
 
 
-def _counterparty(attrib: dict) -> str:
-    """sms_xml.py ``_counterparty``: the contact name when it is a real name, else the address."""
-    name = (attrib.get("contact_name") or "").strip()
-    if name and name.lower() not in ("unknown", "(unknown)", "null"):
-        return name
-    return (attrib.get("address") or attrib.get("number") or attrib.get("from") or "unknown").strip()
-
-
-def _mms_text(elem) -> str:
-    """sms_xml.py ``_mms_text``: the MMS body lives in text/plain parts."""
-    chunks = [p.attrib.get("text") or "" for p in elem.iter("part")
-              if (p.attrib.get("text") or "") and ((p.attrib.get("ct") or "").lower() in ("text/plain", ""))]
-    return "\n".join(c for c in chunks if c and c != "null").strip()
-
-
-def _attachments(elem) -> tuple[int, int]:
-    """sms_xml.py ``_attachment_parts`` reduced to counts: (attachment parts, parts whose payload is absent)."""
-    total = missing = 0
-    for part in elem.iter("part"):
-        ct = (part.attrib.get("ct") or "").lower()
-        if not ct or ct in _NON_ATTACHMENT_CT:
-            continue
-        total += 1
-        data = part.attrib.get("data") or ""
-        if not data or data == "null":
-            missing += 1
-    return total, missing
-
-
-def _call_flags(attrib: dict) -> list[str]:
-    """sms_xml.py ``_map_call`` forensic call-blocking indicators (ported from ConflictAnalysisApp)."""
-    raw_type, duration = attrib.get("type") or "0", attrib.get("duration") or "0"
-    flags = []
-    if raw_type == "5":
-        flags.append("call actively rejected")
-    if raw_type == "6":
-        flags.append("number on refuse/block list")
-    if raw_type == "2" and duration == "0":
-        flags.append("outgoing call with 0 duration - did not connect")
-    return flags
-
-
-def _participants(tag: str, attrib: dict, elem) -> tuple[list[str], list[str], str]:
-    """SBV participant rule for one record: (record participants, normalized MMS addrs, owner number if seen).
-
-    SMS: the address. MMS: every ``addr`` plus the primary address (the joined set when 3+, as SBV does).
-    A sent MMS's FROM address (type 137) is the phone owner's own number.
-    """
-    if tag == "call":
-        number = normalize_phone_number(attrib.get("number") or "")
-        return ([number] if number else []), [], ""
-    address = normalize_phone_number(attrib.get("address") or "")
-    if tag == "sms":
-        return ([address] if address else []), [], ""
-    addrs, owner = set(), ""
-    for addr in elem.iter("addr"):
-        normalized = normalize_phone_number(addr.attrib.get("address") or "")
-        if not normalized:
-            continue
-        addrs.add(normalized)
-        if addr.attrib.get("type") == "137" and attrib.get("msg_box", attrib.get("type")) in _OWNER_TYPES:
-            owner = normalized
-    ordered = sorted(addrs)
-    primary = ",".join(ordered) if len(ordered) >= 3 else address
-    return ordered + ([primary] if primary else []), ordered, owner
-
-
-def _when(attrib: dict) -> str | None:
-    """Epoch-millisecond ``date`` as ISO-8601 UTC (sms_xml.py ``_epoch_ms_to_dt``)."""
-    try:
-        ms = int(attrib.get("date") or attrib.get("timestamp") or "0")
-    except ValueError:
-        return None
-    return datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat().replace("+00:00", "Z") if ms > 0 else None
-
-
-def is_sms_backup_head(head: bytes) -> bool:
+def is_sms_backup_head(head_bytes: bytes) -> bool:
     """sms_xml.py's own content check: an ``<smses>``/``<calls>`` root or ``<sms ``/``<call `` records."""
-    low = head.lower()
+    low = head_bytes.lower()
     return any(m in low for m in (b"<smses", b"<calls", b"<sms ", b"<call "))
 
 
-def _sanitize_xml(raw: str) -> str:
-    """sms_xml.py ``_sanitize_xml``: drop stray control characters and escape bare ampersands."""
-    raw = re.sub(r"[\x00-\x08\x0B\x0C\x0E-\x1F]", "", raw)
-    return re.sub(r"&(?!#\d+;|#x[0-9A-Fa-f]+;|[A-Za-z][A-Za-z0-9._-]*;)", "&amp;", raw)
+def backup_header(head_bytes: bytes) -> dict:
+    """The root element of a backup's first bytes: ``{'root': 'smses'|'calls'|None, <HEADER_ATTRIBUTES>}``.
 
-
-class _Group:
-    """What one raw participant set holds across the scanned backups."""
-
-    def __init__(self):
-        self.by_file = defaultdict(lambda: defaultdict(int))
-        self.names, self.engine_keys, self.addrs = set(), set(), set()
-        self.distinct, self.first, self.last = set(), None, None
-        self.counts = defaultdict(int)
-        self.flags = defaultdict(int)
-
-    def add(self, path, tag, attrib, elem, when, engine_key, addrs, text):
-        file_counts = self.by_file[path]
-        file_counts[tag] += 1
-        self.counts[tag] += 1
-        name = (attrib.get("contact_name") or "").strip()
-        if name and name.lower() not in ("unknown", "(unknown)", "null"):
-            self.names.add(name)
-        self.engine_keys.add(engine_key)
-        self.addrs.update(addrs)
-        if when:
-            self.first = min(self.first or when, when)
-            self.last = max(self.last or when, when)
-        if tag == "call":
-            self.counts["call_" + _CALL_TYPE.get(attrib.get("type") or "0", "unknown")] += 1
-            for flag in _call_flags(attrib):
-                self.flags[flag] += 1
-            dedupe = (tag, attrib.get("date"), attrib.get("type"), attrib.get("number"), attrib.get("duration"))
-        else:
-            self.counts[_SMS_TYPE.get(attrib.get("type") or attrib.get("msg_box") or "0", "unknown")] += 1
-            if tag == "mms":
-                total, missing = _attachments(elem)
-                self.counts["attachments"] += total
-                self.counts["attachments_payload_absent"] += missing
-            if not text:
-                self.counts["body_absent"] += 1
-            dedupe = (tag, attrib.get("date"), attrib.get("type") or attrib.get("msg_box"),
-                      attrib.get("address"), hashlib.sha1(text.encode("utf-8", "replace")).hexdigest())
-        self.distinct.add(dedupe)
+    Reads only the start tag found in ``head_bytes``; keeps ``backup_set``, ``backup_date`` and ``type`` when present
+    and never the record ``count``. Pure; no I/O.
+    """
+    match = _ROOT.search(head_bytes)
+    if not match:
+        return {'root': None}
+    attrs = {k.decode('ascii', 'replace'): v.decode('utf-8', 'replace') for k, v in _ATTR.findall(match.group(2))}
+    return {'root': match.group(1).decode().lower(), **{k: attrs[k] for k in HEADER_ATTRIBUTES if k in attrs}}
 
 
 class SmsBackupDetector:
     name = 'sms_backup'
-    version = '1.0.0'
+    version = '2.0.0'
     capabilities = {'kinds': ['human_conversation', 'call_log'], 'representation_types': ['xml'],
-                    'shared_export_record_pointers': True, 'auto_rules': False}
+                    'packages': 'one_per_backup_file', 'reads': 'first_bytes_header_only', 'auto_rules': False,
+                    'rule': RULE}
 
     def detect(self, container, reader):
-        """Stream every SMS Backup & Restore XML in the container and propose one package per backup file.
+        """Recommend one whole package per SMS Backup & Restore file, from its first bytes only.
 
-        Inputs: the container (its members) and a read-only source reader. Output: packages (kind
-        ``human_conversation`` when the file has messages, ``call_log`` when it has only calls) and findings.
-        A package's members are the XML (role ``sms_backup_xml``) and every file under its ``<xml>.derived/``
-        folder (role ``derived_output``). ``stats.counterparts`` lists each number or group in the file with its
-        counts and dates. No source is written; the container's home is set by Container Studio, not here.
+        HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): detect, fingerprint, recommend, stop. No split, no
+        extraction, no stored messages, parsed text or chunks; one source file is one package.
+
+        Inputs: the container (its members) and a read-only source reader. Output: one package per backup file
+        (kind ``human_conversation`` for an ``<smses>`` root, ``call_log`` for ``<calls>``) and findings. Members are
+        the XML (role ``sms_backup_xml``) and every file under its ``<xml>.derived/`` folder (role
+        ``derived_output``). ``identity`` carries the file name, the header's ``backup_set``/``backup_date``/``type``
+        and the container's owner numbers; ``identity.fingerprint`` its size and catalog hashes. Reads at most
+        ``HEAD_BYTES`` of each XML; never streams records; writes nothing.
         """
         issues: list[dict] = []
-        backups = []
+        backups: dict[str, dict] = {}
         for path in container.members:
             if not path.lower().endswith('.xml') or '.derived/' in path:
                 continue
             try:
-                with reader.store.open(path) as handle:
-                    head = handle.read(4096)
+                start = head(reader, path)
             except Exception as exc:
                 issues.append({'code': 'sms_backup_unreadable', 'path': path, 'detail': str(exc)})
                 continue
-            if is_sms_backup_head(head):
-                backups.append(path)
+            if is_sms_backup_head(start):
+                backups[path] = backup_header(start)
             else:
                 issues.append({'code': 'xml_not_sms_backup', 'path': path})
         if not backups:
             return [], issues + [{'code': 'no_sms_backup_xml', 'container_id': container.id}]
 
-        # A per-person container (sms_sets.py) names every number of its person; they are owners, never counterparts.
-        owners: set[str] = set(container.metadata.get('sms_owner_numbers') or [])
-        records, per_file = {}, {}
-        for path in backups:
-            groups: dict[frozenset, _Group] = defaultdict(_Group)
-            records[path] = self._stream(path, reader, groups, owners, issues)
-            per_file[path] = groups
-
-        # Owners are known only after every file is read, so counterpart keys are built afterwards.
-        owner_parties = {normalize_party(o) for o in owners}
+        owners = sorted(container.metadata.get('sms_owner_numbers') or [])
         packages = []
-        for path in backups:
-            merged: dict[str, list[_Group]] = defaultdict(list)
-            for raw_set, group in per_file[path].items():
-                key, _ = conversation_key([p for p in raw_set if normalize_party(p) not in owner_parties])
-                merged[key].append(group)
+        for path, header in sorted(backups.items()):
             derived = sorted(m for m in container.members if m.startswith(path + '.derived/'))
-            packages.append(self._file_package(container, reader, path, merged, derived, owners, records[path]))
-        container.metadata['sms_backup'] = {'backups': len(backups), 'records_by_file': records,
-                                            'owner_numbers': sorted(owners)}
-        used = set(backups) | {m.path for p in packages for m in p.members}
+            members, fingerprint = whole_members(
+                reader, [path] + derived, lambda p, xml=path: 'sms_backup_xml' if p == xml else 'derived_output')
+            # The XML's own fingerprint, even when derived files share the package (catalog hashes when known).
+            _, own = whole_members(reader, [path], lambda p: 'sms_backup_xml')
+            fingerprint.update({'format': 'callsbackuprestore_xml' if header.get('root') == 'calls'
+                                else 'smsbackuprestore_xml', 'signature': 'sms_backup_restore_root_element',
+                                'xml': {k: v for k, v in own.items() if k not in ('files', 'bytes')}})
+            name = PurePosixPath(path).name
+            packages.append(Package(
+                id=stable_id('pkg', container.id, 'sms_backup', path), container_id=container.id,
+                kind='call_log' if header.get('root') == 'calls' else 'human_conversation', group_key=name,
+                confidence='probable', members=members, representation='xml_records',
+                evidence=[Evidence('sms_backup_file', path, name, .9)],
+                identity={'backup_file': name, 'owner_numbers': owners, 'verified_person': False,
+                          'header': {k: v for k, v in header.items() if k != 'root'}, 'root_element': header.get('root'),
+                          'fingerprint': fingerprint},
+                stats={'files': fingerprint['files'], 'bytes': fingerprint['bytes'], 'derived_files': len(derived)}))
+        container.metadata['sms_backup'] = {'backups': len(backups), 'owner_numbers': owners}
+        used = {m.path for p in packages for m in p.members}
         rest = [m for m in container.members if m not in used]
         derived_rest = [m for m in rest if '.derived/' in m]
         if derived_rest:
@@ -280,103 +165,3 @@ class SmsBackupDetector:
             issues.append({'code': 'candidate_companions', 'paths': other,
                            'classification': 'container_only_until_review'})
         return packages, issues
-
-    def _stream(self, path, reader, groups, owners, issues) -> dict:
-        """Read one backup once; group each record by its raw participant set. Returns per-tag counts."""
-        counts = defaultdict(int)
-
-        def take(tag, elem):
-            attrib = dict(elem.attrib)
-            text = '' if tag == 'call' else ((_mms_text(elem) if tag == 'mms' else '') or attrib.get('body') or '').strip()
-            if text == 'null':
-                text = ''
-            participants, addrs, owner = _participants(tag, attrib, elem)
-            if owner:
-                owners.add(owner)
-            if tag != 'call' and not text and not (attrib.get('date') or attrib.get('timestamp')) \
-                    and not any(participants):
-                counts['dropped_empty'] += 1  # sms_xml.py drops only a record with no time and no counterparty
-                return
-            engine_key = 'calls' if tag == 'call' else conversation_key(participants)[0]
-            raw_set = frozenset(a for a in (addrs or participants[:1]) if a) or frozenset([_counterparty(attrib)])
-            groups[raw_set].add(path, tag, attrib, elem, _when(attrib), engine_key, addrs, text)
-            counts[tag] += 1
-
-        try:
-            with reader.store.open(path) as handle:
-                for _event, elem in ET.iterparse(handle, events=('end',)):
-                    tag = elem.tag.lower()
-                    if tag in _TAGS:
-                        take(tag, elem)
-                    if tag in _TAGS or tag in ('smses', 'calls'):
-                        elem.clear()
-        except ET.ParseError as exc:
-            info = reader.store.stat(path)
-            if info and info.size <= SMALL_FILE_BYTES and not counts:
-                root = ET.fromstring(_sanitize_xml(reader.read(path).decode('utf-8', 'replace')))
-                for elem in root.iter():
-                    if elem.tag.lower() in _TAGS:
-                        take(elem.tag.lower(), elem)
-                issues.append({'code': 'sms_backup_sanitized', 'path': path, 'detail': str(exc)})
-            else:
-                issues.append({'code': 'sms_backup_stream_stopped', 'path': path, 'records_before_stop': dict(counts),
-                               'detail': f'{exc}; records before the stop are kept, the rest of the file is not read'})
-        return dict(counts)
-
-    @staticmethod
-    def _counterpart(key: str, groups: list[_Group]) -> dict:
-        """One counterpart row: a number or group in one backup, with its counts, names and dates."""
-        names, engine_keys, distinct = set(), set(), set()
-        counts, flags = defaultdict(int), defaultdict(int)
-        first = last = None
-        for group in groups:
-            names |= group.names
-            engine_keys |= group.engine_keys
-            distinct |= group.distinct
-            for k, n in group.counts.items():
-                counts[k] += n
-            for k, n in group.flags.items():
-                flags[k] += n
-            if group.first:
-                first = min(first or group.first, group.first)
-                last = max(last or group.last, group.last)
-        number = key if key.isdigit() else None
-        label = ('+1' + key if number and len(key) == 10 else ('+' + key if number and len(key) > 10 else key))
-        return {'conversation_key': key, 'label': label,
-                'participants': key.split('_') if key != 'unknown' else [],
-                'counterpart_phone': label if number and '_' not in key else None,
-                'contact_names': sorted(names), 'engine_thread_keys': sorted(engine_keys),
-                'record_count': len(distinct), 'sms': counts['sms'], 'mms': counts['mms'], 'calls': counts['call'],
-                'attachments_payload_absent': counts['attachments_payload_absent'],
-                'by_type': {k: n for k, n in counts.items() if k not in _TAGS},
-                'blocked_call_flags': dict(flags), 'first_occurred_at': first, 'last_occurred_at': last}
-
-    def _file_package(self, container, reader, path, merged, derived, owners, counts) -> Package:
-        """Build the one package for one backup file: the XML plus its engine-derived output folder."""
-        rows = sorted((self._counterpart(key, groups) for key, groups in merged.items()),
-                      key=lambda row: -row['record_count'])
-        members = [PackageMember(uri(reader, path), 'sms_backup_xml', path, metadata={'records': dict(counts)})]
-        members += [PackageMember(uri(reader, item), 'derived_output', item) for item in derived]
-        messages = sum(row['sms'] + row['mms'] for row in rows)
-        name = PurePosixPath(path).name
-        unresolved = []
-        absent = sum(row['attachments_payload_absent'] for row in rows)
-        if absent:
-            unresolved.append({'code': 'attachment_payload_absent', 'count': absent,
-                               'detail': 'The backup names these MMS parts but carries no bytes for them.'})
-        if any(row['conversation_key'] == 'unknown' for row in rows):
-            unresolved.append({'code': 'no_counterparty', 'detail': 'Records with no address or number.'})
-        dates = [row[k] for row in rows for k in ('first_occurred_at', 'last_occurred_at') if row[k]]
-        return Package(
-            id=stable_id('pkg', container.id, 'sms_backup', path), container_id=container.id,
-            kind='human_conversation' if messages else 'call_log', group_key=name, confidence='probable',
-            members=members, representation='xml_records',
-            evidence=[Evidence('sms_backup_file', path, name, .9)],
-            identity={'backup_file': name, 'owner_numbers': sorted(owners), 'verified_person': False,
-                      'counterpart_phones': sorted(r['counterpart_phone'] for r in rows if r['counterpart_phone'])},
-            stats={'record_count': sum(row['record_count'] for row in rows), 'message_count': messages,
-                   'sms': counts.get('sms', 0), 'mms': counts.get('mms', 0), 'calls': counts.get('call', 0),
-                   'counterpart_count': len(rows), 'counterparts': rows,
-                   'first_occurred_at': min(dates) if dates else None,
-                   'last_occurred_at': max(dates) if dates else None, 'derived_files': len(derived)},
-            unresolved=unresolved)

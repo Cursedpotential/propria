@@ -1,6 +1,12 @@
 """AI-chat exports and transcripts as context-only packages (ADR-0101; package rule 2026-11-13).
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-04; one package per shared export 2026-11-13_
+> _Byline: Claude Code · Opus 5.5 · 2026-11-04; one package per shared export 2026-11-13; HARD RULE text
+> Claude Code · Opus 5.5 · 2026-11-16 (task S5)_
+
+> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
+> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
+> a file, never extracts members, never stores normalized messages, parsed text or chunks. One source file or one
+> export is one package. This detector reads at most ``HEAD_BYTES`` of a file (or of a ZIP member) to recognize it.
 
 AI chats are the owner's conversations with AI. They are context, never evidence: every
 package carries ``identity['context_only'] = True``. Packages have kind ``ai_conversation``.
@@ -29,7 +35,7 @@ from pathlib import PurePosixPath
 from ..models import Evidence, Package, PackageMember
 from ..paths import stable_id
 from ..reader import ReadLimit
-from .base import uri
+from .base import RULE, uri
 
 HEAD_BYTES = 16384
 PLATFORMS = ('chatgpt', 'claude', 'gemini', 'perplexity', 'qwen', 'venice', 'unknown')
@@ -338,10 +344,13 @@ class AiChatDetector:
     version = '1.0.0'
     capabilities = {'package_kinds': ['ai_conversation'], 'context_only': True, 'head_bytes': HEAD_BYTES,
                     'shared_export_record_pointers': False, 'one_package_per_shared_export': True,
-                    'platforms': list(PLATFORMS), 'auto_rules': False}
+                    'platforms': list(PLATFORMS), 'auto_rules': False, 'rule': RULE}
 
     def detect(self, container, reader):
         """Propose the AI-chat packages in ``container``: one per transcript file, one per shared export.
+
+        HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): detect, fingerprint, recommend, stop. No split, no
+        extraction, no stored messages, parsed text or chunks; one export is one package.
 
         A shared export (``conversations.json``, a ZIP holding one, a Perplexity GDPR file) is one package whose
         contents remain whole; signature detection does not create internal members.

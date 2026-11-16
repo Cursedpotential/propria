@@ -83,13 +83,11 @@ def test_person_container_keeps_own_numbers_out_of_counterparts(tmp_path):
     keys = {p.group_key for p in report.packages}
     assert keys == {"sms-20251102230302.xml", "sms-20260609173028.xml",
                     "calls-20251105000000.xml", "calls-20260609173028.xml"}
-    counterparts = {r["label"] for p in report.packages for r in p.stats["counterparts"]}
-    assert counterparts == {"+18103533592", "+18108695919"}
+    # HARD RULE (2026-11-16, S5): the detector stores no counterpart rows; the owner numbers ride on each package.
+    assert all("counterparts" not in p.stats for p in report.packages)
+    assert all(p.identity["owner_numbers"] == ["+18102594380", "+18103535467"] for p in report.packages)
     derived_pkg = next(p for p in report.packages if p.group_key == "sms-20260609173028.xml")
     assert any(m.role == "derived_output" for m in derived_pkg.members)
-    katrina_rows = [r for p in report.packages for r in p.stats["counterparts"] if r["label"] == "+18103533592"]
-    assert sum(r["sms"] for r in katrina_rows) == 2 and sum(r["mms"] for r in katrina_rows) == 2
-    assert sum(r["calls"] for r in katrina_rows) == 2
     assert stats["files"] == 4 and stats["derived"] == 1
     assert any(u["code"] == "sms_backup_person_set" for u in report.unresolved)
     again, _ = propose_person(rows, result, person="Matt Salem", key_prefix=PREFIX, bucket="salem-data",
@@ -103,7 +101,8 @@ def test_katrina_container_keeps_matt_as_her_counterpart(tmp_path):
     report, _ = propose_person(rows, result, person="Katrina Kinzel", key_prefix=PREFIX, bucket="salem-data",
                                opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
     assert [p.group_key for p in report.packages] == ["sms-20250218025955.xml"]
-    assert [r["label"] for r in report.packages[0].stats["counterparts"]] == ["+18102959302"]
+    # No counterpart rows any more (HARD RULE 2026-11-16, S5); the one backup file is the one package.
+    assert "counterparts" not in report.packages[0].stats and len(report.packages[0].members) == 1
 
 
 def test_unknown_owner_number_is_flagged(tmp_path):

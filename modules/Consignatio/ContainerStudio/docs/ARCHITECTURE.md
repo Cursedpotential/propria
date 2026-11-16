@@ -39,7 +39,7 @@ Do not invert that relationship by registering the ZIP as the container and the 
 
 - `InventoryRow`: source URI, path, size, version/ETag hints, SHA if verified, type (`file`, `archive_member`, `inspection_issue`), archive URI, record pointer, metadata.
 - `Container`: stable opaque ID scoped to source root; provider, account candidates, export key, complete list of known members, original archive paths, confidence, evidence, source group.
-- `Package`: stable opaque ID, `container_id`, `kind`, `group_key`, `representation`, `selection`, distinct members, identity signals, evidence, stats and unresolved links. A Snapchat message group `record_pointer: json:/counterpart` points to an unchanged original JSON file.
+- `Package`: stable opaque ID, `container_id`, `kind`, `group_key`, `representation`, `selection`, distinct members, identity signals, evidence, stats and unresolved links. A detector-made package is one whole export or source file (HARD RULE, Matt 2026-11-16, `docs/OWNER-RULES.md`): its members are whole files with no record pointers into them; record-level pointers exist only after processing.
 - `PackageMember`: URI, original path, role, optional ZIP/JSON pointer and metadata. `same path` in another export is a distinct source occurrence.
 - `Relationship`: typed evidence-backed `SAME_CONVERSATION`, `OVERLAPS_WITH`, `FOUND_ELSEWHERE`, `REPRESENTATION_OF`, etc. A candidate relation is not a verified content merge.
 - `DetectorDraft`: scoped positive/negative examples, suggested regex/structural conditions, version, approval. Not globally active without owner authorization.

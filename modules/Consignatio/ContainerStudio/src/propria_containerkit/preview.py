@@ -100,9 +100,13 @@ def aliased(path: str, aliases: Mapping[str, str] | None = None) -> str:
 def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> Path:
     """Map a member URI (file:// on the vault mount, or b2://bucket/<si key>) to a path under an authorized root.
 
-    A file:// URI under a retired mount is read through its alias (``CS_MOUNT_ALIASES_JSON``). Raises PermissionError
-    when the URI is of another kind or resolves outside every root.
+    A file:// URI under a retired mount is read through its alias (``CS_MOUNT_ALIASES_JSON``); a b2:// key under a
+    retired prefix is read through its current prefix (``CS_RETIRED_KEY_PREFIXES_JSON``, ``locations.py``; Claude
+    Code · Opus 5.5 · 2026-11-16, task S5). Raises PermissionError when the URI is of another kind or resolves outside
+    every root.
     """
+    from .locations import current_key, retired_key_prefixes
+
     parsed = urlparse(uri)
     path: Path | None = None
     bases = list(roots.values())
@@ -110,7 +114,7 @@ def locate(uri: str, roots: Mapping[str, Path], prefixes: Mapping[str, str]) -> 
         # url2pathname drops the leading slash of a Windows drive path (/C:/x -> C:\x); on POSIX it only unquotes.
         path = Path(url2pathname(aliased(parsed.path)))
     elif parsed.scheme == "b2":
-        key = unquote(parsed.path).lstrip("/")
+        key = current_key(unquote(parsed.path).lstrip("/"), retired_key_prefixes())
         for root_id, prefix in prefixes.items():
             base = prefix_base(roots, root_id) if key.startswith(prefix) else None
             if base is not None:

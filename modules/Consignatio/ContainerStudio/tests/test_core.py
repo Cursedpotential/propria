@@ -30,7 +30,8 @@ def test_catalog_only_never_claims_packages():
 
 def test_sidecars_external_and_no_source_writes(snapchat_files,tmp_path):
     original=sorted(p.relative_to(snapchat_files).as_posix() for p in snapchat_files.rglob('*') if p.is_file())
-    report=discover(LocalStorage(snapchat_files),provider='snapchat',keep=['alice'])
+    # One whole package per export (HARD RULE, 2026-11-16): keep it by its export key. Claude Code · Opus 5.5 · S5.
+    report=discover(LocalStorage(snapchat_files),provider='snapchat',keep=['source-root'])
     with pytest.raises(ValueError):write_sidecars(report,snapchat_files/'.propria',source_root=snapchat_files)
     output=tmp_path/'manifests';w=write_sidecars(report,output,source_root=snapchat_files)
     assert w[0]['packages']>0
@@ -95,9 +96,9 @@ def test_cli_read_only_and_save(snapchat_files,tmp_path):
     env={**os.environ,'PYTHONPATH':str(Path(__file__).parents[1]/'src')}
     cmd=[sys.executable,'-m','propria_containerkit','scan','--root',str(snapchat_files),'--provider','snapchat']
     r=subprocess.run(cmd,env=env,capture_output=True,text=True,check=True)
-    assert json.loads(r.stdout)['summary']['packages']>=3
+    assert json.loads(r.stdout)['summary']['packages']==1  # one export, one package (HARD RULE, S5 2026-11-16)
     assert not out.exists()
-    r=subprocess.run(cmd+['--write-sidecars','--output',str(out),'--keep','alice'],env=env,capture_output=True,text=True,check=True)
+    r=subprocess.run(cmd+['--write-sidecars','--output',str(out),'--keep','source-root'],env=env,capture_output=True,text=True,check=True)
     assert json.loads(r.stdout)['summary']['kept_packages']>=1
     assert out.exists()
 
@@ -125,15 +126,18 @@ def test_s3_range_zip_read(tmp_path):
 def test_bulk_triage_by_name_and_group_guard(facebook_files):
     from propria_containerkit.triage import apply_triage
     report=discover(LocalStorage(facebook_files),provider='facebook')
-    p=next(p for p in report.packages if p.representation=='json')
-    audit=apply_triage(report,{'keep':{'people':['Alice']}})
+    # The detector parses no participants any more (HARD RULE, S5 2026-11-16): one export package, kept by its key;
+    # the group guard still holds when participant labels come from elsewhere (processing). Claude Code · Opus 5.5.
+    p=report.packages[0]
+    assert 'participants' not in p.identity
+    audit=apply_triage(report,{'keep':{'counterparts':[p.group_key]}})
     assert p.selection=='keep'
     assert len(audit)>=1 and all(a['source_files_changed'] is False for a in audit)
     p.selection='pending'
     p.identity['participants']=['Alice','Me','Person C']
     apply_triage(report,{'keep':{'people':['Alice']}})
     assert p.selection=='pending'
-    apply_triage(report,{'overrides':{'alice_thread_123':'keep'}})
+    apply_triage(report,{'overrides':{p.group_key:'keep'}})
     assert p.selection=='keep'
 
 

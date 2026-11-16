@@ -1,7 +1,7 @@
 {
   "api_version": "1.0",
   "name": "sms_backup",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "module": "propria_containerkit.detectors.sms_backup",
   "class_name": "SmsBackupDetector",
   "package_kinds": [
@@ -9,10 +9,10 @@
     "call_log"
   ],
   "source_indexes": [
-    "sms-*.xml <smses>",
-    "calls-*.xml <calls>"
+    "sms-*.xml <smses> header",
+    "calls-*.xml <calls> header"
   ],
-  "record_strategy": "one_package_per_number_or_group_with_record_pointers_into_shared_backups",
+  "record_strategy": "one_whole_package_per_backup_file_header_only",
   "rules_global_by_default": false,
   "status": "implemented",
   "run_tests": "pytest -q tests/test_sms_backup_detector.py"

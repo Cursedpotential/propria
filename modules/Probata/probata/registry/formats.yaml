@@ -5,6 +5,7 @@
 # route: sbv | duckdb | deferred (engine constant deferred_embedded_material) | needs_parser.
 # source_type is the kind of source only. First, second or third source party is set later from the device holder (ADR-0101), never from the format.
 # found_in paths are relative to the Propria repository root.
+# ai_chat.py line numbers re-pointed after the HARD RULE docstrings (Claude Code · Opus 5.5 · 2026-11-16, task S5).
 formats:
   - id: smsbackuprestore_xml
     route: sbv
@@ -48,7 +49,7 @@ formats:
     template_found_in: "modules/Probata/probata/modules/engine/activities/elt_structured.go:28, modules/Probata/probata/deploy/duckdb-elt/templates.json:1 (key chatgpt_json_array)"
     adapter: sbv
     source_type: ai_chat
-    note: "MVP source ChatGPT. Known mismatch resolved: Container Studio emits chatgpt_native_json (its zip variant chatgpt_native_zip is computed at ai_chat.py:474, not a literal). DuckDB template chatgpt_json_array_legacy is deliberately unrouted. AI chats are context, never evidence."
+    note: "MVP source ChatGPT. Known mismatch resolved: Container Studio emits chatgpt_native_json (its zip variant chatgpt_native_zip is computed at ai_chat.py:483, not a literal). DuckDB template chatgpt_json_array_legacy is deliberately unrouted. AI chats are context, never evidence."
     found_in:
       - modules/Probata/probata/modules/engine/packageprocess/routes.go:93
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:38
@@ -57,7 +58,7 @@ formats:
       - alias: chatgpt-official-json
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/chatgpt_json_importer.go:22, modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:59"
       - alias: chatgpt_native_json
-        found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:179, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:474, modules/Consignatio/Intake/backend/src/casebible_index/investigation/native_chatgpt_selection.py:62"
+        found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:185, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:483, modules/Consignatio/Intake/backend/src/casebible_index/investigation/native_chatgpt_selection.py:62"
       - alias: chatgpt_conversations_json
         found_in: "modules/Consignatio/casebible/tools/comm_timeline_mvp/elt/ai_chat_signature_probe.py:85, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
       - alias: chatgpt_json_array
@@ -72,7 +73,7 @@ formats:
       - modules/Probata/probata/modules/engine/packageprocess/routes.go:94
     aliases:
       - alias: claude_conversations_json
-        found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:181, modules/Consignatio/casebible/tools/cf_workers/format_sniffer/src/sniff.js:133, modules/Consignatio/casebible/tools/comm_timeline_mvp/elt/ai_chat_signature_probe.py:87, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
+        found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:187, modules/Consignatio/casebible/tools/cf_workers/format_sniffer/src/sniff.js:133, modules/Consignatio/casebible/tools/comm_timeline_mvp/elt/ai_chat_signature_probe.py:87, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
   - id: messages_transcript
     route: duckdb
     template: imessage_text
@@ -305,34 +306,34 @@ formats:
 # The five *_md entries probably belong under chatgpt_markdown / gemini_markdown, but no source states that, so they wait for a mapping.
 unplaced_detector_ids:
   - unplaced: chatgpt_md
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:296"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:302"
   - unplaced: chatgpt_share_md
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:285"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:291"
   - unplaced: customgpt_md
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:293"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:299"
   - unplaced: gemini_md
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:300, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:303"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:306, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:309"
   - unplaced: gemini_chrome_md
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:289"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:295"
   - unplaced: gemini_activity_json
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:183, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:433"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:189, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:442"
   - unplaced: perplexity_gdpr_json
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:185"
-  - unplaced: gemini_ai_studio_json
     found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:191"
+  - unplaced: gemini_ai_studio_json
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:197"
   - unplaced: gemini_json
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:193"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:199"
   - unplaced: ai_generic_json
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:195, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:434, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:201, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:443, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
   - unplaced: chatgpt_chat_html
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:203, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:440"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:209, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:449"
   - unplaced: gemini_activity_html
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:205"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:211"
   - unplaced: ai_chat_memo_txt
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:281, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:455, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:514"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:287, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:464, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:523"
   - unplaced: dated_export_md
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:309, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:458"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:315, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:467"
   - unplaced: ai_markdown_transcript
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:311, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:458, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:317, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:467, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
   - unplaced: ai_clipped_markdown
-    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:315, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:317, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:458"
+    found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:321, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:323, modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:467"

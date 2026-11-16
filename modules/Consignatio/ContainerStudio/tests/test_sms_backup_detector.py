@@ -7,6 +7,8 @@ Fixtures follow the real vault-v1/sms layout: several dated backups, calls besid
 """
 from __future__ import annotations
 
+import json
+
 from propria_containerkit.detectors.sms_backup import conversation_key, normalize_party, normalize_phone_number
 from propria_containerkit.engine import discover
 from propria_containerkit.grouping import group_containers
@@ -79,14 +81,15 @@ def test_one_container_with_derived_output_and_companions(tmp_path):
     assert len(result.containers[0].members) == len(keys) and not result.unassigned
 
 
-def test_one_package_per_backup_file_with_counterpart_rows(tmp_path):
-    """One package per backup file (owner 2026-11-09 12:47-12:50); counterparts are stats rows, not packages."""
+def test_one_whole_package_per_backup_file_and_no_record_fields(tmp_path):
+    """One package per backup file (owner 2026-11-09; HARD RULE 2026-11-16): nothing from the records is stored."""
     report = discover(LocalStorage(_vault(tmp_path)))
     assert [c.provider for c in report.containers] == ["sms_backup"]
     container = report.containers[0]
     # The container's home is set by Container Studio, not the detector.
     assert "home" not in container.metadata
-    assert container.metadata["sms_backup"]["owner_numbers"] == [OWNER]
+    # The owner is no longer found by streaming sent MMS; it comes from the container (sms_sets.py) or stays empty.
+    assert container.metadata["sms_backup"]["owner_numbers"] == []
     by_key = {p.group_key: p for p in report.packages}
     assert set(by_key) == {"sms-20260609173028.xml", "sms-20260709205641.xml", "calls-20260709205641.xml"}
 
@@ -99,44 +102,40 @@ def test_one_package_per_backup_file_with_counterpart_rows(tmp_path):
         ("derived_output", "sms-20260609173028.xml.derived/media/abc.jpeg"),
         ("derived_output", "sms-20260609173028.xml.derived/threads/2152850413.0001.ndjson"),
         ("derived_output", "sms-20260609173028.xml.derived/threads/2152850413_8102594380.0001.ndjson")]
-    assert first.stats["sms"] == 3 and first.stats["mms"] == 2 and first.stats["derived_files"] == 4
-    assert first.stats["counterpart_count"] == 3
-    rows = {r["conversation_key"]: r for r in first.stats["counterparts"]}
-    assert set(rows) == {"2152850413", "129", "8102753539_8108695919"}
-    kristen = rows["2152850413"]
-    # SMS thread and the 1:1 MMS (which carries the owner's own number) are one counterpart row.
-    assert kristen["label"] == "+12152850413" and kristen["contact_names"] == ["Kristen"]
-    assert kristen["engine_thread_keys"] == ["2152850413", "2152850413_8102594380"]
-    assert kristen["sms"] == 2 and kristen["mms"] == 1 and kristen["by_type"]["attachments"] == 2
-    group = rows["8102753539_8108695919"]
-    assert group["mms"] == 1 and group["counterpart_phone"] is None
-    assert first.identity["counterpart_phones"] == ["+12152850413", "129"]
-    assert any(u["code"] == "attachment_payload_absent" for u in first.unresolved)
+    # HARD RULE (Matt, 2026-11-16; S5 rewrite by Claude Code · Opus 5.5): header only, no record streaming, so no
+    # counts, counterpart rows, contact names or numbers are stored; the root "count" is not kept either.
+    assert first.stats == {"files": 5, "bytes": first.stats["bytes"], "derived_files": 4}
+    assert first.identity["root_element"] == "smses" and "count" not in first.identity["header"]
+    assert first.identity["fingerprint"]["format"] == "smsbackuprestore_xml"
+    assert all(m.record_pointer is None for m in first.members)
 
     later = by_key["sms-20260709205641.xml"]
-    assert later.kind == "human_conversation" and later.stats["sms"] == 2
-    assert [r["conversation_key"] for r in later.stats["counterparts"]] == ["2152850413"]
+    assert later.kind == "human_conversation" and [m.path for m in later.members] == ["sms-20260709205641.xml"]
 
     calls = by_key["calls-20260709205641.xml"]
-    assert calls.kind == "call_log" and calls.stats["calls"] == 4
-    crows = {r["conversation_key"]: r for r in calls.stats["counterparts"]}
-    assert crows["2152850413"]["calls"] == 3 and crows["3135550100"]["calls"] == 1
-    assert crows["2152850413"]["blocked_call_flags"] == {"call actively rejected": 1,
-                                                         "outgoing call with 0 duration - did not connect": 1}
+    assert calls.kind == "call_log" and calls.identity["fingerprint"]["format"] == "callsbackuprestore_xml"
 
+    dump = json.dumps(report.as_dict(), default=str)
+    # (2152850413 is not a canary: the engine's derived file names carry it, and those are whole member paths.)
+    for canary in ("Kristen", "why are you late", "PIN has been reset", "3135550100", "8108695919", "group hello"):
+        assert canary not in dump, canary
     assert "candidate_companions" in {u["code"] for u in report.unresolved}
 
 
-def test_stray_ampersand_in_a_small_backup_is_sanitized(tmp_path):
+def test_header_attributes_are_kept_and_a_broken_body_is_never_read(tmp_path):
+    """The header gives backup_set/backup_date; a stray ampersand later in the file no longer matters (never parsed)."""
     root = tmp_path / "sms"
     root.mkdir()
     (root / "sms-20260101000000.xml").write_text(
-        '<smses count="1"><sms address="+15551234567" date="1700000000000" type="1" body="Tom & Jerry"/></smses>',
+        '<smses count="1" backup_set="6ab6da0e" backup_date="1739847595000" type="full">'
+        '<sms address="+15551234567" date="1700000000000" type="1" body="Tom & Jerry"/></smses>',
         encoding="utf-8")
     report = discover(LocalStorage(root))
     assert [p.group_key for p in report.packages] == ["sms-20260101000000.xml"]
-    assert [r["label"] for r in report.packages[0].stats["counterparts"]] == ["+15551234567"]
-    assert any(u["code"] == "sms_backup_sanitized" for u in report.unresolved)
+    assert report.packages[0].identity["header"] == {"backup_set": "6ab6da0e", "backup_date": "1739847595000",
+                                                     "type": "full"}
+    assert "Tom" not in json.dumps(report.as_dict(), default=str)
+    assert "5551234567" not in json.dumps(report.as_dict(), default=str)
 
 
 def test_an_xml_that_is_not_a_backup_is_not_forced(tmp_path):

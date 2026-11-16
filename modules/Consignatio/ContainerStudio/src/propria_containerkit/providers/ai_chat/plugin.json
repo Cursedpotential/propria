@@ -10,7 +10,7 @@
   "source_indexes": [
     "conversations.json"
   ],
-  "record_strategy": "one_context_only_package_per_shared_export_with_one_record_pointer_entry_per_conversation",
+  "record_strategy": "one_context_only_whole_package_per_export_file",
   "rules_global_by_default": false,
   "status": "implemented",
   "run_tests": "pytest -q tests/test_ai_chat_detector.py"

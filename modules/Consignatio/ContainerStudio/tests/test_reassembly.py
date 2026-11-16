@@ -31,28 +31,23 @@ def rows_for(root: Path) -> list:
     return inventory_from_records(records)
 
 
-def test_reassembly_links_what_the_index_expects_and_reports_the_rest(tmp_path):
+def test_reassembly_no_longer_reads_the_transcript_for_names(tmp_path):
+    """HARD RULE (Matt, 2026-11-16): the phone detector never reads the TXT body, so it names no expected attachments
+    and reassembly looks nothing up for this set; only the ZIP's central directory is read. Rewritten from the
+    2026-11-12 FOUND_ELSEWHERE test by Claude Code · Opus 5.5 · 2026-11-16 (task S5). Lookups by name now belong to
+    processing, after Matt adopts the package."""
     root = split_phone_set(tmp_path)
-    elsewhere = {"img_7199.png": [{"key": "archive/casevault/SourceCorpus/_Incoming/+19062044529 - Jake/attachments/IMG_7199.PNG",
-                                   "size": 870080, "object_version_id": "4_zv", "sha1": "c" * 40}]}
     asked: list[str] = []
 
     def lookup(name):
         asked.append(name)
-        return elsewhere.get(name.lower(), [])
+        return []
 
     report, stats = reassemble(rows_for(root), opener=lambda p: open(root / p, "rb"), lookup=lookup,
                                scope="superindex:v1/Phone Records/")
-    found = [r for r in report.relationships if r["type"] == "FOUND_ELSEWHERE_CANDIDATE"]
-    assert [r["name"] for r in found] == ["IMG_7199.PNG"]
-    assert found[0]["candidates"][0]["key"].endswith("/attachments/IMG_7199.PNG")
-    assert found[0]["confidence"] == "candidate"
-    missing = sorted(u["name"] for u in report.unresolved if u.get("code") == "expected_not_found")
-    assert missing == ["IMG_7200.PNG", "IMG_7201.PNG"]
-    assert all(u["searched"] == "whole bucket, Superindex listing" for u in report.unresolved if u.get("code") == "expected_not_found")
-    assert sorted(asked) == ["IMG_7199.PNG", "IMG_7200.PNG", "IMG_7201.PNG"]
-    # Only the container's own index files were read, never the whole scope.
-    assert stats["objects_read"] <= 3 and stats["expected_found_elsewhere"] == 1 and stats["expected_not_found"] == 2
+    assert asked == [] and not [r for r in report.relationships if r["type"] == "FOUND_ELSEWHERE_CANDIDATE"]
+    assert len(report.packages) == 1 and len(report.packages[0].members) == 3
+    assert stats["objects_read"] == 1 and stats["expected_not_found"] == 0
 
 
 def test_catalog_storage_lists_from_rows_and_refuses_writes(tmp_path):

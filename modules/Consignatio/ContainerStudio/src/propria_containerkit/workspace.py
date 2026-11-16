@@ -1437,8 +1437,8 @@ class SurrealWorkspace:
     def roster(self) -> list[dict]:
         """People in conversation packages: one row per counterpart, across packages and containers.
 
-        A package that holds many counterparts in one file (SMS backup, Snapchat JSON/HTML; 2026-11-09) lists them
-        in ``payload.stats.counterparts``; each row counts there. Other packages count under their group key.
+        Since the HARD RULE (Matt, 2026-11-16) detectors store no counterpart rows, so a package counts under its
+        group key; rows an older detector saved in ``payload.stats.counterparts`` still count until rescanned.
         """
         rows: dict[str, dict] = {}
         for p in self.list_packages(limit=10000):

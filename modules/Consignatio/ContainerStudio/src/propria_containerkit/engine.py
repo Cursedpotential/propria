@@ -1,4 +1,13 @@
-"""One local-first discovery orchestrator, without mutating source files."""
+"""One local-first discovery orchestrator, without mutating source files.
+
+> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
+> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
+> a file, never extracts members, never stores normalized messages, parsed text or chunks. A package keeps its
+> files, folders, ZIPs and folder structure together; one source file or one export is one package. Catalog-only
+> discovery follows the same rule: one package per export (per backup file for SMS Backup & Restore).
+
+> _Byline: rule, ``redetect`` and one-package-per-export catalog discovery, Claude Code · Opus 5.5 · 2026-11-16 (S5)._
+"""
 from __future__ import annotations
 from collections import defaultdict
 from .inventory import scan_storage
@@ -40,6 +49,21 @@ def _ai_chats_in_generic(container,reader,packages,issues):
                  'Split the folder or scan the chats with provider ai_chat.'}]
 
 
+def redetect(container,reader:SourceReader,*,sniff_ai_chats:bool=True):
+    """Run the container's provider detector (and the AI-chat sniff for a generic container); return (packages, issues).
+
+    Inputs: one candidate Container, a read-only SourceReader over its files, and whether a ``generic`` container
+    is sniffed for AI chats (auto scans only). Output: the detector's (packages, findings). Follows the HARD RULE:
+    detectors only recognize and recommend whole packages. Used by ``discover`` and by the candidate rescan
+    (``locations.rescan_candidates``), so both recommend exactly the same packages. May set discovery metadata
+    on the container; never writes a source.
+    """
+    packages,issues=detector_for(container.provider).detect(container,reader)
+    if container.provider=='generic' and sniff_ai_chats:
+        packages,issues=_ai_chats_in_generic(container,reader,packages,issues)
+    return packages,issues
+
+
 def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
              source_id:str|None=None,keep:list[str]|None=None,
              reader:SourceReader|None=None,root_name:str|None=None)->DiscoveryReport:
@@ -65,9 +89,7 @@ def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
     normalized_keeps={s.strip().casefold() for s in (keep or []) if s.strip()}
     for container in report.containers:
         try:
-            packages,issues=detector_for(container.provider).detect(container,reader)
-            if container.provider=='generic' and provider=='auto':
-                packages,issues=_ai_chats_in_generic(container,reader,packages,issues)
+            packages,issues=redetect(container,reader,sniff_ai_chats=provider=='auto')
         except Exception as exc:
             report.unresolved.append({'code':'detector_failed','provider':container.provider,'container_id':container.id,'detail':str(exc)})
             continue
@@ -112,15 +134,21 @@ def discover(store:Storage, *,provider:str='auto', inspect_zip:bool=False,
 
 
 def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='auto',source_id:str='catalog') -> DiscoveryReport:
-    """Catalog-only file/filename/record-pointer classification without source reads.
+    """Catalog-only classification from file names and catalog rows, without reading any source byte.
 
-    Can create reviewable package CANDIDATES when path structure suffices, but
-    never asserts message contents, completeness, confirmed aliases or hashes.
+    HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): one package per export, never per thread, section or
+    product. Each phone, Facebook, Snapchat or Takeout candidate container becomes one reviewable package with every
+    catalog row of the container; each SMS Backup & Restore file becomes one package with its ``<xml>.derived/``
+    output. AI-chat and generic containers get no catalog-only package. Never asserts message contents,
+    completeness, confirmed aliases or hashes. Inputs: a catalog index, a query, a provider and a source identity.
+    Output: a DiscoveryReport with status ``catalog_only_candidates``. Reads the catalog only; writes nothing.
     """
     from pathlib import PurePosixPath
-    import re
     from .models import Package,PackageMember,Evidence
     from .paths import stable_id
+    from .grouping import SMS_BACKUP
+    kinds={'phone':'human_conversation','facebook':'human_conversation','snapchat':'export_collection',
+           'google_takeout':'service_collection'}
     rows=list(index.scan(query))
     groups=group_containers([r.path for r in rows if r.kind=='file'],provider=provider,source_identity=source_id)
     report=DiscoveryReport(containers=groups.containers,inventory=rows,
@@ -128,24 +156,13 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
     by_path=defaultdict(list)
     for row in rows:by_path[row.path].append(row)
     for c in report.containers:
-        candidates=defaultdict(list)
-        if c.provider=='phone':
-            paths=[p for p in c.members if PurePosixPath(p).name in (c.export_key+'.zip',c.export_key+'.txt',c.export_key+'.pdf')]
-            candidates[('human_conversation',c.export_key,'multi_representation')]=paths
-        elif c.provider=='facebook':
-            for path in c.members:
-                match=re.search(r'(?:inbox|archived_threads|filtered_threads)/([^/]+)/',path,re.I)
-                if not match:continue
-                if re.search(r'message_\d+\.json$',path,re.I):rep='json'
-                elif re.search(r'message_\d+\.html$',path,re.I):rep='html'
-                else:rep='media_fragment'
-                candidates[('human_conversation',match.group(1),rep)].append(path)
-        elif c.provider=='snapchat':
-            # A section index and its subpages are one package (owner 2026-11-09), as in detectors/snapchat.py.
-            for path in c.members:
-                for section,kind in (('chat_history','human_conversation'),('snap_history','snap_activity')):
-                    if re.search(r'/'+section+r'(?:/subpage_.+)?\.html$',path,re.I):
-                        candidates[(kind,section,'html')].append(path)
+        candidates={}
+        if c.provider in kinds:
+            candidates[(kinds[c.provider],c.export_key,'whole_export')]=list(c.members)
+        elif c.provider=='sms_backup':
+            for xml in (p for p in c.members if SMS_BACKUP.match(PurePosixPath(p).name) and '.derived/' not in p):
+                kind='call_log' if PurePosixPath(xml).name.lower().startswith('calls') else 'human_conversation'
+                candidates[(kind,xml,'xml_records')]=[xml]+[p for p in c.members if p.startswith(xml+'.derived/')]
         for (kind,key,representation),members in candidates.items():
             if not members:continue
             report.packages.append(Package(id=stable_id('pkg','catalog_only',c.id,kind,key,representation),
@@ -164,7 +181,7 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
 
 
 def counterpart_names(package) -> set[str]:
-    """Names a multi-counterpart package lists in ``stats.counterparts`` (username, label, phone, thread key)."""
+    """Names an older candidate lists in ``stats.counterparts``; empty for packages made under the 2026-11-16 rule."""
     names=set()
     for row in (package.stats or {}).get('counterparts') or []:
         names.update(v for v in (row.get('username'),row.get('label'),row.get('counterpart_phone'),
@@ -173,10 +190,11 @@ def counterpart_names(package) -> set[str]:
 
 
 def roster(report:DiscoveryReport) -> list[dict]:
-    """A row per counterpart/type; user can Keep without reading message content.
+    """A row per conversation package group key; user can Keep without reading message content.
 
-    A package holding many counterparts in one file (SMS backup, Snapchat; 2026-11-09) adds a row per entry in
-    ``stats.counterparts``; any other conversation package adds one row under its group key.
+    Since the 2026-11-16 HARD RULE detectors store no counterpart rows, so each conversation package adds one row
+    under its group key (the export, number or backup file). Rows saved by an older detector in
+    ``stats.counterparts`` are still read, one row each, until those candidates are rescanned.
     """
     people=defaultdict(lambda: {'packages':0,'containers':set(),'representations':set(),'messages':0,'unresolved':0,'selection':set(),'labels':set()})
     for p in report.packages:

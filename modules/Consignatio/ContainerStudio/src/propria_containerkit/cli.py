@@ -118,6 +118,14 @@ def parser():
     imp.add_argument('--input',required=True)
     imp.add_argument('--apply',action='store_true',help='Actually write to configured backend (default dry-run)')
     imp.add_argument('--allow-replace',action='store_true',help='Allow replacement of IDs existing in destination')
+    # Stale candidate sources (Matt C5, 2026-11-16; locations.py). Claude Code · Opus 5.5 · 2026-11-16 (task S5).
+    cand=sub.add_parser('candidates',help='Check and rescan saved candidates against the current source roots')
+    candsub=cand.add_subparsers(dest='cand_cmd',required=True)
+    chk=candsub.add_parser('check-sources',help='Resolve every candidate source; exit 3 when any does not resolve')
+    chk.add_argument('--container',action='append',default=[],help='Candidate container ID; repeatable (default: all)')
+    res=candsub.add_parser('rescan',help='Re-run the detectors on saved candidates over their current locations')
+    res.add_argument('--container',action='append',default=[],help='Candidate container ID; repeatable (default: all)')
+    res.add_argument('--apply',action='store_true',help='Replace the candidate rows (default: dry run, writes nothing)')
     serve=sub.add_parser('serve',help='Run local Unit API and compiled TanStack React UI')
     serve.add_argument('--host',default='127.0.0.1')
     serve.add_argument('--port',type=int,default=8765)
@@ -161,6 +169,30 @@ def main(argv=None):
                 else:
                     with SurrealWorkspace(cfg) as ws:
                         _dump(ws.import_snapshot(snapshot,explicit=True,allow_replace=args.allow_replace))
+        elif args.cmd=='candidates':
+            # Workspace from CS_DB_* (WorkspaceConfig.load); roots from CS_SCAN_ROOTS_JSON and friends (locations.py).
+            from .workspace import WorkspaceConfig, SurrealWorkspace
+            from .locations import SourceLocations, check_candidate_sources, rescan_candidates
+            import os
+            env=dict(os.environ)
+            if not env.get('CS_DB_PASSWORD') and env.get('CS_DB_PASSWORD_FILE'):
+                # The Platform API container carries the hosted login as a file; never on the command line.
+                env['CS_DB_PASSWORD']=Path(env['CS_DB_PASSWORD_FILE']).read_text(encoding='utf-8').strip()
+            locations=SourceLocations.from_environment(env)
+            with SurrealWorkspace(WorkspaceConfig.load(env)) as ws:
+                if args.cand_cmd=='check-sources':
+                    result=check_candidate_sources(ws,locations,container_ids=args.container or None)
+                    _dump(result)
+                    if not result['ok']:
+                        print(f"container-studio: {result['unresolved']} candidate source(s) do not resolve",file=sys.stderr)
+                        return 3
+                else:
+                    result=rescan_candidates(ws,locations,container_ids=args.container or None,apply=args.apply)
+                    _dump(result)
+                    if result['totals']['blocked_unresolved']:
+                        print(f"container-studio: {result['totals']['blocked_unresolved']} container(s) blocked: "
+                              'sources do not resolve; their rows were left as they were',file=sys.stderr)
+                        return 3
         elif args.cmd=='serve':
             if args.host not in ('127.0.0.1','localhost','::1') and not args.allow_remote:
                 raise PermissionError('Non-loopback listen requires --allow-remote and a trusted gateway')

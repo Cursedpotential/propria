@@ -13,9 +13,10 @@ How a backup's owner is found, from the file itself (folder names never decide):
 * A number becomes a person through ``providers/sms_backup/people.json``. A number not in that file is its own person,
   ``Owner +1…``, with a finding. A backup whose owner is not found goes to one staging container, ``Owner not determined``.
 
-The detector (detectors/sms_backup.py) then makes one package per backup file (with its ``.derived/`` output), each
-listing its counterpart numbers in ``stats.counterparts``; every number of the person is the owner's, never a
-counterpart. Nothing is written to a source.
+The detector (detectors/sms_backup.py) then recommends one whole package per backup file (with its ``.derived/``
+output), carrying the person's owner numbers read here; it reads only each file's first bytes and stores no record,
+counterpart or count (HARD RULE, Matt 2026-11-16, ``docs/OWNER-RULES.md``; Claude Code · Opus 5.5, task S5). Nothing
+is written to a source.
 """
 from __future__ import annotations
 

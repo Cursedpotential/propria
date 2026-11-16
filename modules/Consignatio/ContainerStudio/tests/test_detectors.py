@@ -1,6 +1,11 @@
+"""Detector behaviour on the shared fixtures.
+
+HARD RULE (Matt, 2026-11-16; docs/OWNER-RULES.md): detectors only detect; one export is one whole package. These
+tests were rewritten for it by Claude Code · Opus 5.5 · 2026-11-16 (task S5): the per-thread, per-section,
+per-product and per-counterpart assertions are gone; each export now yields one package with every file whole.
+"""
 from __future__ import annotations
 import json
-from pathlib import Path
 from propria_containerkit.engine import discover,roster
 from propria_containerkit.storage import LocalStorage
 from propria_containerkit.grouping import group_containers
@@ -17,16 +22,16 @@ def test_phone_one_entire_container_one_inner_package(phone_files):
     assert '+19062044529.pdf' in c.members
     assert 'other-legal.pdf' not in c.members
     assert p.kind=='human_conversation'
-    assert p.stats['extracted_attachments']==19
-    assert p.stats['zip_filename_size_matches']==19
-    assert p.stats['attachments_referenced_by_txt']==19
+    # Every file of the set stays in the one package, whole; nothing points inside the ZIP.
+    assert sorted(m.path for m in p.members)==sorted(c.members)
     assert all(m.record_pointer is None for m in p.members)
+    assert p.stats['attachment_files']==19 and p.stats['zip_entries']==20
     archive=next(m for m in p.members if m.role=='source_zip')
-    assert len(archive.metadata['archive_members'])==20
-    assert any(m['role']=='archive_html' and m['record_pointer']=='zip:/index.html'
-               for m in archive.metadata['archive_members'])
-    assert any('BooBoo.pdf' in x for x in next(i['paths'] for i in p.unresolved if i['code']=='candidate_companions'))
+    assert 'archive_members' not in archive.metadata
+    assert next(m for m in p.members if m.path.endswith('BooBoo.pdf')).role=='companion'
+    assert any('BooBoo.pdf' in x for x in next(i['paths'] for i in report.unresolved if i['code']=='candidate_companions'))
     assert any(m.role=='html_index' and '.trash/index.html' in m.path for m in p.members)
+    assert p.identity['fingerprint']['files']==24
 
 
 def test_phone_keep_is_explicit(phone_files):
@@ -35,48 +40,44 @@ def test_phone_keep_is_explicit(phone_files):
     assert a.packages[0].selection=='pending' and b.packages[0].selection=='keep'
 
 
-def test_snapchat_json_record_pointer_and_index_links(snapchat_files):
+def test_snapchat_one_package_with_sections_and_index_coverage(snapchat_files):
     report=discover(LocalStorage(snapchat_files),provider='snapchat')
     assert len(report.containers)==1
-    assert report.containers[0].account_id=='account_one'
-    chat=[p for p in report.packages if p.kind=='human_conversation']
-    assert len(chat)==2 # chat_history.json (alice, bob); chat_history.html with alice's page — one package per file
-    chat_json=next(x for x in chat if x.representation=='json')
-    assert chat_json.group_key=='chat_history' and len(chat_json.members)==1
-    assert chat_json.members[0].record_pointer is None
-    assert 'json/chat_history.json' in chat_json.members[0].path
-    alice=next(c for c in chat_json.stats['counterparts'] if c['username']=='alice')
-    assert alice['friend_name_signals'][0]['display_name']=='Alice'
-    assert {c['username'] for c in chat_json.stats['counterparts']}=={'alice','bob'}
-    alice_json=chat_json
+    c=report.containers[0]
+    assert c.account_id=='account_one'
+    assert len(report.packages)==1
+    pkg=report.packages[0]
+    assert sorted(m.path for m in pkg.members)==sorted(c.members)
+    assert all(m.record_pointer is None for m in pkg.members)
+    assert {'chat_history_json','chat_history_html','snap_history_json','memories_html'}<=set(pkg.identity['fingerprint']['sections'])
+    assert 'counterparts' not in pkg.stats
     assert any(x['code']=='subpages_unresolved_in_scope' and x['unresolved_count']==1 for x in report.unresolved)
-    memory=next(x for x in report.packages if x.kind=='media_collection')
-    assert memory.stats['expected_count']==2
-    assert memory.stats['present_in_scope']==1
-    assert memory.stats['unresolved_in_scope']==1
-    assert any(x['type']=='SAME_CONVERSATION' for x in alice_json.relationships)
+    memories=next(x for x in report.unresolved if x['code']=='memories_index_coverage')
+    assert (memories['expected_count'],memories['present_count'],memories['unresolved_count'])==(2,1,1)
 
 
 def test_snapchat_nul_html_flagged(snapchat_files):
     (snapchat_files/'memories'/'memories.html').write_bytes(b'\0'*100)
     report=discover(LocalStorage(snapchat_files),provider='snapchat')
     assert any(x['code']=='memories_index_unreadable' for x in report.unresolved)
-    assert not any(p.kind=='media_collection' for p in report.packages)
+    assert len(report.packages)==1
 
 
-def test_facebook_separate_html_json_no_false_missing(facebook_files):
+def test_facebook_one_package_per_export_names_only(facebook_files):
     report=discover(LocalStorage(facebook_files),provider='facebook')
     assert len(report.containers)==1
-    thread=[p for p in report.packages if p.group_key=='alice_thread_123']
-    assert len(thread)==2
-    assert {p.representation for p in thread}=={'html','json'}
-    assert next(p for p in thread if p.representation=='json').stats['transcript_segments']==9
-    assert next(p for p in thread if p.representation=='html').stats['transcript_segments']==5
-    assert all(p.stats['media_file_occurrences']==5 for p in thread)
-    assert not any(x.get('code','').startswith('missing_html') for x in report.unresolved)
-    fragment=next(p for p in report.packages if p.group_key=='orphan_456')
-    assert fragment.representation=='media_fragment'
-    assert fragment.confidence=='candidate'
+    assert len(report.packages)==1
+    p=report.packages[0]
+    assert sorted(m.path for m in p.members)==sorted(report.containers[0].members)
+    assert p.representation=='mixed' and p.kind=='human_conversation'
+    assert p.stats['thread_folders']==2
+    assert p.stats['thread_folders_with_json']==1 and p.stats['thread_folders_with_html']==1
+    roles={m.role for m in p.members}
+    assert {'transcript_json','transcript_html','attachment'}<=roles
+    # The media-only flags stay, from folder names alone.
+    assert any(x['code']=='media_only_fragment' and x['thread_folder']=='orphan_456' for x in report.unresolved)
+    assert any(x['code']=='transcript_not_found_in_scoped_source' for x in p.unresolved)
+    assert 'participants' not in p.identity and 'message_count' not in p.stats
 
 
 def test_takeout_index_across_two_zip_parts(takeout_files):
@@ -86,8 +87,11 @@ def test_takeout_index_across_two_zip_parts(takeout_files):
     assert len(c.archives)==2
     assert c.metadata['expected_indexed_entries']==1
     assert not any(x['code']=='takeout_export_index_unresolved' for x in report.unresolved)
-    pkg=next(p for p in report.packages if p.group_key=='Drive')
-    assert any(m.record_pointer=='zip:/Takeout/Drive/important.txt' for m in pkg.members)
+    assert len(report.packages)==1
+    pkg=report.packages[0]
+    assert sorted(m.path for m in pkg.members)==sorted(c.members)
+    assert all(m.record_pointer is None and m.role=='takeout_part' for m in pkg.members)
+    assert pkg.identity['products']==['Drive']
 
 
 def test_source_identity_affects_container_id(phone_files,tmp_path):
@@ -100,5 +104,6 @@ def test_source_identity_affects_container_id(phone_files,tmp_path):
 def test_roster_without_message_bodies(snapchat_files):
     report=discover(LocalStorage(snapchat_files),provider='snapchat')
     rows=roster(report)
-    assert {x['group_key'] for x in rows}=={'alice','bob'}
-    assert 'hello' not in json.dumps(rows)
+    # One row per conversation package; no usernames are parsed out of the export any more.
+    assert [x['group_key'] for x in rows]==[report.packages[0].group_key]
+    assert 'hello' not in json.dumps(rows) and 'alice' not in json.dumps(rows)
