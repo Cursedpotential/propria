@@ -4,6 +4,9 @@ import { STUDIO_KEY, studioApi, studioKeys } from "@/lib/studio-client";
 import { membershipApi, MembershipApiError, type MembershipAcceptCommand, type MembershipCreateCommand, type MembershipReassignCommand, type MembershipEdit } from "@/lib/studio-membership-client";
 import { ASSEMBLY_STORAGE_EVENT, reconcileAcceptedDraft, type StudioAssembly } from "./use-studio-assembly";
 import { containerLabel } from "./studio-adapter";
+// Files are never renamed (Matt 2026-11-16 11:24); the path field may change only the folder. Task studio, Claude Code
+// · Opus 5.5 · 2026-11-16.
+import { fileRenameProblem, sourceFileName } from "@/lib/studio-proposals";
 
 type Pending = { kind: "create"; body: MembershipCreateCommand } | { kind: "accept"; target: string; body: MembershipAcceptCommand } | { kind: "reassign"; packageId: string; body: MembershipReassignCommand };
 const REQUEST_KEY = "propria.sources.pending-command.v1";
@@ -39,6 +42,8 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
   const [pendingLimit, setPendingLimit] = useState(100);
   const changes = draft.changes?.[draft.target] ?? blankChanges();
   const pendingCount = draft.sources.length + draft.proposals.length + Object.keys(changes.decisions).length + Object.keys(changes.paths).length + changes.removed.length;
+  // Stage stays off while a typed path would rename a file (Matt 2026-11-16 11:24; the server refuses it too).
+  const renamesAFile = !!current.data?.entries.some((e) => !!fileRenameProblem(changes.paths[e.association_id], sourceFileName(e.container_relative_path, e.source.source_locator)));
   const targetChoices = containers.data ?? [];
   const locked = busy || !!pending || !!staged;
   const setReviewLocked = assembly.setReviewLocked;
@@ -206,6 +211,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
             <option value="include">Include</option><option value="exclude">Leave out</option>
           </select></label>
           <label>Planned relative destination<input aria-label={`Planned path for ${e.source.source_locator}`} value={changes.paths[e.association_id] ?? e.container_relative_path ?? ""} placeholder="Original relative path" onChange={event => change(c => ({ ...c, paths: { ...c.paths, [e.association_id]: event.target.value } }))} /></label>
+          {(() => { const problem = fileRenameProblem(changes.paths[e.association_id], sourceFileName(e.container_relative_path, e.source.source_locator)); return problem && <small className="studio-error" role="alert">{problem}</small>; })()}
         </div>)}</fieldset>
         {filtered.length > memberLimit && <button type="button" className="pw-button" onClick={() => setMemberLimit(n => n + 100)}>Show 100 more files ({filtered.length - memberLimit} remaining)</button>}
       </section>
@@ -226,7 +232,7 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
         <button type="button" className="pw-button pw-primary" disabled={busy} onClick={() => void execute(staged)}>Add to container</button>
         <button type="button" className="pw-button" disabled={busy} onClick={() => { sessionStorage.removeItem(STAGE_KEY); setStaged(null); }}>Revise staged selection</button>
       </div>}
-      <button type="button" className="pw-button pw-primary" disabled={locked || assembly.busy || !current.data || pendingCount === 0 || current.isFetching} onClick={stage}>Stage selection</button>
+      <button type="button" className="pw-button pw-primary" disabled={locked || assembly.busy || !current.data || pendingCount === 0 || current.isFetching || renamesAFile} onClick={stage}>Stage selection</button>
       <button type="button" className="pw-button" disabled={locked || assembly.busy || pendingCount === 0} onClick={() => update(d => ({ ...d, sources: [], proposals: [], folders: [], changes: { ...d.changes, [d.target]: blankChanges() } }))}>Undo pending choices</button>
       <small>Waiting choices are kept in this tab. Adding to the container saves its packages and planned paths. Moving files is a separate, later step.</small>
     </footer>

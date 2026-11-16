@@ -134,7 +134,7 @@ Copies every source member of the recognized logical container under `containers
 | `scan` | Recognize containers/packages, findings, scoped unresolved links | No by default |
 | `scan --write-sidecars --output ...` | Write JSON/YAML sidecars, Parquet inventory (if PyArrow installed) or honest JSONL fallback | Only external output |
 | `roster` | List conversation packages by group key (export, number or backup file) | No |
-| `candidates check-sources` / `candidates rescan` | Resolve saved candidates against the current roots (exit 3 on a miss); re-run detectors (`--apply` to write) | Rescan with `--apply` only |
+| `candidates check-sources` / `candidates rescan` | Resolve saved candidates against the current roots (progress on stderr, exit 3 on a miss); re-run detectors, re-find moved files in Unity by hash and size, flag the rest (never blocks, exit 0; `--apply` to write, `--no-unity` to skip the lookup) | Rescan with `--apply` only |
 | `compare-json` | Record fingerprint comparison between exports | No |
 | `catalog-scan` | Catalog-only candidate identification | No |
 | `rule` | Draft, test, optionally approve a *scoped* heuristic; never installs globally | No |
@@ -202,9 +202,12 @@ and a scan recommend the same candidates.
 **Stale candidate locations (Matt C5, 2026-11-16).** A saved candidate's location is its scan root plus its path,
 resolved against the root configuration (`CS_SCAN_ROOTS_JSON`, `CS_SUPERINDEX_PREFIXES_JSON`,
 `CS_MOUNT_ALIASES_JSON`, `CS_RETIRED_KEY_PREFIXES_JSON`) when it is read, checked or rescanned; the stored URI is a
-hint. `container-studio candidates check-sources` exits 3 when any candidate source does not resolve;
-`container-studio candidates rescan [--apply]` re-runs today's detectors on the saved candidates over their current
-locations (dry run by default). See `src/propria_containerkit/locations.py`.
+hint. `container-studio candidates check-sources` streams the rows with progress on stderr and exits 3 when any
+candidate source does not resolve; `container-studio candidates rescan [--apply] [--no-unity]` re-runs today's detectors
+on the saved candidates over their current locations (dry run by default). A source not found under the roots is
+looked up in Unity by its stored sha1/md5 and size; one still not found stays on its candidate as a flag
+(`source_state=unresolved`, reason, last-known path) and never blocks the container or the run (Matt 2026-11-16
+11:18; task studio, Claude Code · Opus 5.5). See `src/propria_containerkit/locations.py`.
 
 Provider manifests (`src/propria_containerkit/providers/*/plugin.json`) declare the API version, package types, index sources, and implementation. See [Plugin SDK](docs/PLUGINS.md), [Architecture](docs/ARCHITECTURE.md), [Observed pattern catalog](docs/SOURCE_PATTERNS.md), [Capability and limitations matrix](docs/CAPABILITIES.md), and [Test matrix](docs/ACCEPTANCE_TESTS.md).
 

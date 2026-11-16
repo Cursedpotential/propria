@@ -3,8 +3,8 @@
 Real-engine tests on a throwaway embedded SurrealKV store under pytest's tmp_path (the pinned SDK). A candidate is
 scanned under an "old" vault folder, the folder is then moved, and only the root configuration is changed: the
 check finds every saved URI stale but resolvable, the dry-run rescan writes nothing, the applied rescan rewrites
-the URIs to the current location, and a file that is gone anywhere fails loudly (check ``ok`` False, CLI exit 3,
-rescan blocks that container and leaves its rows).
+the URIs to the current location, and a file that is gone anywhere fails the check loudly (``ok`` False, CLI exit 3)
+while the rescan keeps it as a flagged source of its candidate and never blocks (task studio, 2026-11-16).
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-16 (task S5)_
 """
@@ -102,7 +102,12 @@ def test_moved_vault_resolves_from_root_and_path_and_rescan_rewrites(tmp_path):
         ws.close()
 
 
-def test_a_missing_source_fails_loudly_and_blocks_the_rescan(tmp_path):
+def test_a_missing_source_is_flagged_on_its_candidate_and_never_blocks_the_rescan(tmp_path):
+    """Matt 2026-11-16 11:18: "Blocked from what? They should just be candidates anyways, flags in a DB".
+
+    The check still reports the miss (it is a check); the rescan re-detects over the files it found and keeps the
+    missing one as a flagged source of the same candidate container (task studio, Claude Code · Opus 5.5 · 2026-11-16).
+    """
     ws, old, new = scanned_then_moved(tmp_path)
     try:
         gone = tmp_path / "set-aside"
@@ -112,12 +117,80 @@ def test_a_missing_source_fails_loudly_and_blocks_the_rescan(tmp_path):
         check = check_candidate_sources(ws, loc)
         assert check["ok"] is False and check["unresolved"] >= 1
         assert check["unresolved_examples"][0]["path"].endswith(".pdf")
-        before = uris(ws)
         result = rescan_candidates(ws, loc, apply=True)
-        assert result["totals"]["blocked_unresolved"] == 1 and result["containers"][0]["status"] == "blocked_unresolved"
-        assert uris(ws) == before  # a blocked container keeps its rows
+        row = result["containers"][0]
+        assert row["status"] == "rescanned" and result["totals"]["with_unresolved_sources"] == 1
+        assert row["unresolved_sources"] == 1 and row["unresolved_examples"][0]["path"].endswith(".pdf")
+        assert "Unity lookup not run" in row["unresolved_examples"][0]["source_reason"]
+        flagged = [r for r in ws._query("SELECT path, uri, payload FROM cs_occurrence;")
+                   if ((r.get("payload") or {}).get("metadata") or {}).get("source_state") == "unresolved"]
+        assert [r["path"] for r in flagged] == [STEM + ".pdf"]
+        meta = flagged[0]["payload"]["metadata"]
+        assert meta["last_known_path"] == STEM + ".pdf" and meta["last_known_uri"] and meta["source_reason"]
+        findings = [f["payload"] for f in ws._query("SELECT payload FROM cs_finding;")
+                    if (f.get("payload") or {}).get("code") == "source_unresolved"]
+        assert findings and findings[0]["count"] == 1
+        container = ws._query("SELECT payload FROM cs_container;")[0]["payload"]
+        assert container["metadata"]["source_state"] == "partially_unresolved"
+        assert STEM + ".pdf" in container["members"]  # still a source of its candidate, never dropped
     finally:
         ws.close()
+
+
+def test_a_moved_source_is_refound_in_unity_by_hash_and_size(tmp_path):
+    """A file no longer at its stored path is found where Unity says a copy with the same sha1 and size sits now."""
+    from propria_containerkit.locations import refind_in_unity
+
+    new = tmp_path / "archive" / "vault" / "v1"
+    phone_folder(new)
+    (new / "Elsewhere").mkdir()
+    (new / "Phone Records" / (STEM + ".pdf")).rename(new / "Elsewhere" / (STEM + ".pdf"))
+    size = (new / "Elsewhere" / (STEM + ".pdf")).stat().st_size
+    loc = locations_for(new)
+    asked = []
+
+    def finder(sha1=None, md5=None):
+        asked.append((sha1, md5))
+        return [{"provider": "b2", "bucket": "salem-data", "key": f"archive/vault/v1/Elsewhere/{STEM}.pdf",
+                 "size": size},
+                {"provider": "b2", "bucket": "salem-data", "key": "archive/vault/v1/other-size.pdf", "size": 1}]
+
+    row = {"uri": f"b2://salem-data/consignatio/vault/v1/Phone Records/{STEM}.pdf",
+           "payload": {"size": size, "metadata": {"sha1": "ab" * 20}}}
+    hit = refind_in_unity(loc, finder, row, f"Phone Records/{STEM}.pdf")
+    assert asked == [("ab" * 20, None)]
+    assert hit.basis == "unity_hash_and_size" and hit.stale
+    assert hit.uri == f"b2://salem-data/archive/vault/v1/Elsewhere/{STEM}.pdf"
+    assert hit.local == (new / "Elsewhere" / (STEM + ".pdf")).resolve()
+    # No stored hash, or no copy at the stored size: a reason, never a guess.
+    assert "no stored sha1" in refind_in_unity(loc, finder, {"payload": {"size": size}}, "x.pdf")
+    assert "none under a configured root" in refind_in_unity(
+        loc, finder, {"payload": {"size": 7, "metadata": {"sha1": "cd" * 20}}}, "x.pdf")
+
+    def broken(sha1=None, md5=None):
+        raise RuntimeError("search module down")
+
+    assert "lookup failed: search module down" in refind_in_unity(loc, broken, row, "x.pdf")
+
+
+def test_a_zip_member_row_resolves_through_its_archive_and_keeps_its_fragment(tmp_path):
+    """``<zip uri>#member=<name>`` rows: the archive is looked up once and the member fragment stays on the URI."""
+    old = tmp_path / "old" / "consignatio" / "vault" / "v1"
+    phone_folder(old)
+    new = tmp_path / "new" / "archive" / "vault" / "v1"
+    new.parent.mkdir(parents=True)
+    old.rename(new)
+    loc = locations_for(new, old)
+    zip_uri = (old / "Phone Records" / (STEM + ".zip")).as_uri()
+    calls = []
+    real = loc._locate
+    loc._locate = lambda **kw: calls.append(kw) or real(**kw)
+    for member in ("index.html", "a.html", "b.html"):
+        hit = loc.resolve(path=member, uri=f"{zip_uri}#member={member}",
+                          source_identity="vault:vault-v1/Phone Records")
+        assert hit.stale and hit.uri == (new / "Phone Records" / (STEM + ".zip")).resolve().as_uri() + f"#member={member}"
+        assert hit.local == (new / "Phone Records" / (STEM + ".zip")).resolve()
+    assert len(calls) == 1  # one archive lookup for every member row
 
 
 def test_cli_check_sources_exits_3_on_a_miss(tmp_path, monkeypatch, capsys):
@@ -139,7 +212,9 @@ def test_cli_check_sources_exits_3_on_a_miss(tmp_path, monkeypatch, capsys):
     assert out["unresolved"] == 2 and out["ok"] is False
     assert {e["path"] for e in out["unresolved_examples"]} == {STEM + ".txt"}
     SessionManager.reset()
-    assert main(["candidates", "rescan"]) == 3  # dry run, still loud about the blocked container
+    # The rescan never blocks (Matt 2026-11-16 11:18): the miss is a flag, the run exits 0 (task studio).
+    assert main(["candidates", "rescan", "--no-unity"]) == 0
+    assert "flagged on their candidates" in capsys.readouterr().err
 
 
 def test_retired_b2_prefix_resolves_only_through_the_configured_map(tmp_path, monkeypatch):

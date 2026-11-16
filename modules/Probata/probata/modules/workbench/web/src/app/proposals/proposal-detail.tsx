@@ -187,10 +187,18 @@ function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockE
   const anyFile = [...homes.values()].some((h) => h.home) || (!homes.size && kept.length > 0);
   const nothingKept = total > 0 && !anyFile && !(head?.block === "container" && head.mode === "create");
   const usedComposes = (edits.composes ?? []).filter((c) => Object.values(edits.moved ?? {}).includes(c.key));
-  const badName =
-    (head?.block === "container" && head.mode === "create" && !!nameProblem(edits.container, "container")) ||
-    Object.values(edits.packages).some((e) => e.adopt !== false && !!nameProblem(e.label, "package")) ||
-    usedComposes.some((c) => !!nameProblem(c.label, "package"));
+  // Every name that will be committed must pass the guard: the typed one, else the proposed one (a template gap leaves
+  // it empty, so Approve waits for Matt to type it). Task studio, Claude Code · Opus 5.5 · 2026-11-16.
+  const naming = proposal.kind === "blocks" || proposal.kind === "rename";
+  const badName = naming && (
+    (head?.block === "container" && head.mode === "create" && !!nameProblem(edits.container ?? head.label ?? "", "container")) ||
+    blocks.some((b) => b.block === "package" && edits.packages[b.proposal_id]?.adopt !== false &&
+      !!nameProblem(edits.packages[b.proposal_id]?.label ?? b.label ?? "", "package")) ||
+    // A rename block without a proposed name (the container's, when only packages are renamed) is left as it is.
+    blocks.some((b) => b.block === "rename" && b.label !== null && b.label !== undefined && !!nameProblem(
+      (b.target === "container" ? edits.container : edits.packages[b.proposal_id ?? ""]?.label) ?? b.label,
+      b.target === "container" ? "container" : "package")) ||
+    usedComposes.some((c) => !!nameProblem(c.label, "package")));
   // HARD RULES (owner 2026-11-16): never split a file; never rip apart a dependent file structure. Approve stays off
   // while the layout breaks either; the reason is shown above the blocks, and the server refuses it again.
   const brokenRule = proposal.kind === "blocks" && !!boundaryProblem(blocks, edits);

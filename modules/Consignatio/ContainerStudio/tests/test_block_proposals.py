@@ -285,12 +285,16 @@ def test_a_failed_adoption_undoes_the_container_it_created_and_can_be_approved_a
     assert count(ws, "container") == 1 and count(ws, "package") == 1
 
 
-def test_a_package_block_must_carry_its_name(tmp_path, phone_files, monkeypatch):
+def test_a_package_block_without_a_name_shows_the_templates_gaps(tmp_path, phone_files, monkeypatch):
+    # Changed 2026-11-16 (task studioproc, Claude Code · Opus 5.5): an unnamed block is filled from Matt's template; a
+    # template input the detector metadata lacks is listed as a gap, and Matt types the name at approval.
     app, ws, ids, blocks = build(tmp_path, phone_files, monkeypatch)
     unnamed = [blocks[0], {k: v for k, v in blocks[1].items() if k != "label"}]
     with TestClient(app) as client:
-        refused = client.post("/api/proposals/blocks", headers=AGENT, json={"request_key": "no-name", "blocks": unnamed})
-        assert refused.status_code == 422 and refused.json()["error"]["code"] == "invalid_package_name"
+        made = client.post("/api/proposals/blocks", headers=AGENT, json={"request_key": "no-name", "blocks": unnamed})
+        assert made.status_code == 202, made.text
+        block = client.get(f"/api/proposals/{made.json()['proposal_id']}").json()["blocks"][1]
+        assert not block.get("label") and block["name_suggestion"]["gaps"]
 
 
 def test_a_rejection_is_final_and_writes_nothing(proposed):

@@ -320,9 +320,12 @@ export const membershipApi = {
 
 /** What an agent (or Matt) asked Container Studio to do; it runs only when Matt approves it (`cs_proposal`).
  * `blocks` (2026-11-16, owner C1): one container block plus any number of package blocks, approved together. */
-export type StudioProposalKind = "create_container" | "adopt_packages" | "edit_membership" | "reassign_package" | "blocks";
+export type StudioProposalKind = "create_container" | "adopt_packages" | "edit_membership" | "reassign_package" | "blocks" | "rename";
 /** `approving`: Matt's decision is stored and the approval workflow is carrying it out (2026-11-16). */
 export type StudioProposalState = "pending" | "approving" | "approved" | "rejected" | "failed";
+/** What Matt's naming template made of a block (`naming.suggest_names`): the name, or the inputs it is missing
+ * (`gaps`), never a guess. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
+export interface NameSuggestion { value: string | null; gaps: string[]; inputs?: Record<string, unknown> }
 /** The container block: create a new container (named) or use an existing one. Byline: Claude Code · Opus 5.5 · 2026-11-16. */
 export interface ContainerBlock {
   block: "container";
@@ -331,6 +334,7 @@ export interface ContainerBlock {
   basis_enumeration_id?: string | null;
   container_id?: string | null;
   expected_membership_revision?: number | null;
+  name_suggestion?: NameSuggestion | null;
 }
 /** One package block: a candidate package, its suggested package/folder name and (on read) the files it would land. */
 export interface PackageBlock {
@@ -340,10 +344,22 @@ export interface PackageBlock {
   label?: string | null;
   exclude_member_ids?: string[];
   files?: ProposalPlacement[];
+  name_suggestion?: NameSuggestion | null;
 }
 /** An older edit or move proposal, shown as text inside the one template. */
 export interface ChangeBlock { block: "change"; kind: StudioProposalKind; target: string; request: Record<string, unknown> }
-export type ProposalBlock = ContainerBlock | PackageBlock | ChangeBlock;
+/** A rename proposal's block (`proposals.blocks_of`): the new name of the container (`target` "container") or of one
+ * adopted package and its folder (`target` "package", `proposal_id` = the package ID). File names never change.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
+export interface RenameBlock {
+  block: "rename";
+  target: "container" | "package";
+  container_id: string;
+  proposal_id?: string | null;
+  label?: string | null;
+  expected_membership_revision?: number | null;
+}
+export type ProposalBlock = ContainerBlock | PackageBlock | ChangeBlock | RenameBlock;
 /** What Approve sends for a block proposal: only the names Matt changed and what he unticked. */
 export type BlockApproval =
   | { block: "container"; label: string }

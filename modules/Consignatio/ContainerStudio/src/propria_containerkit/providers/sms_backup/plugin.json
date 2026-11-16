@@ -1,7 +1,7 @@
 {
   "api_version": "1.0",
   "name": "sms_backup",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "module": "propria_containerkit.detectors.sms_backup",
   "class_name": "SmsBackupDetector",
   "package_kinds": [

@@ -91,6 +91,11 @@ def create_app() -> FastAPI:
 
     register_review_routes(app)
 
+    # Read side of P2 and applied decisions (task p2read; Claude Code · Opus 5.5 · 2026-11-16).
+    from server.review.plan_routes import register_plan_routes
+
+    register_plan_routes(app)
+
     # Geo Data card reads (/api/geo): Vestigia's analysis/geo SurrealDB database, read-only (2026-11-10).
     from server.geo import register_geo
 

@@ -192,6 +192,16 @@ def propose_person(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, 
     paths = {f["path"] for f in result["files"] if f["person"] == person}
     keep = {key_prefix + p for p in paths}
     derived = {r["key"] for r in rows if any(r["key"].startswith(k + ".derived/") for k in keep)}
+    # The backup app's resource files (sms.js, *.css, *.xsl) and ``<xml>-drive-comments.html`` sitting directly in a
+    # backup's folder join the person's candidate container by name only, so the detector can flag the resources and
+    # offer each comments export as its own candidate (Matt 2026-11-16 11:20-11:22; task studio, Claude Code · Opus
+    # 5.5 · 2026-11-16). No bytes are read for them; nothing moves.
+    from .resources import classify
+
+    folders = {k.rsplit("/", 1)[0] + "/" if "/" in k else "" for k in keep}
+    beside = {r["key"] for r in rows
+              if (r["key"].rsplit("/", 1)[0] + "/" if "/" in r["key"] else "") in folders and classify(r["key"])}
+    derived |= beside
     records = [{"uri": f"b2://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
                 "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
                 "metadata": {"source": "superindex", "provider": "b2", "bucket": bucket, "key": r["key"],
