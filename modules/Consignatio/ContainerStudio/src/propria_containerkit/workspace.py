@@ -775,8 +775,11 @@ class SurrealWorkspace:
         Only ``record_kind = 'working'`` rows are read, so the candidate copies an older build left in this table are
         never answered as containers; candidates are read with ``candidate_container_summaries``. Inputs: ``after``
         (previous ``next_cursor``) and ``limit`` 1-1000. Output: ``{containers: [{container_id, label, record_kind,
-        export_key, where_it_is, membership_revision, tags}], next_cursor}`` ordered by ID. Read-only. Raises
-        WorkspaceUnavailable when documents are not ready.
+        export_key, where_it_is, membership_revision, package_count, tags}], next_cursor}`` ordered by ID. Read-only.
+        Raises WorkspaceUnavailable when documents are not ready.
+
+        ``package_count`` uses the same ``ADOPTED`` test and subquery as ``container_document`` so the list and the
+        detail route cannot disagree about how much is in a container.
         """
         self._require_documents()
         if not 1 <= limit <= 1000:
@@ -787,8 +790,9 @@ class SurrealWorkspace:
             variables["after"] = self._doc_rid("container", after)
         rows = self._query(
             "SELECT id, label, provider, record_kind, confidence, export_key, where_it_is, membership_revision, "
-            "->tagged->tag.label AS tags FROM container WHERE " + " AND ".join(tests)
-            + " ORDER BY id LIMIT $limit;", variables) or []
+            "->tagged->tag.label AS tags, "
+            f"count((SELECT VALUE id FROM package WHERE owner = $parent.id AND {docs.ADOPTED})) AS package_count "
+            "FROM container WHERE " + " AND ".join(tests) + " ORDER BY id LIMIT $limit;", variables) or []
         items = [{**{k: v for k, v in r.items() if k != "id"}, "container_id": docs.record_key(r.get("id")),
                   "tags": sorted(r.get("tags") or [])} for r in rows[:limit]]
         return {"containers": items, "next_cursor": items[-1]["container_id"] if len(rows) > limit else None}

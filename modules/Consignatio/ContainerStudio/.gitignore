@@ -20,3 +20,5 @@ web/node_modules/
 web/dist/
 web/.env*
 !web/.env.example
+# Local test stores and logs (moved to to_be_deleted 2026-11-16).
+.runtime/

@@ -122,6 +122,9 @@ def test_create_writes_one_container_and_adopt_copies_the_package_with_its_owner
             and row["stage"] == "created"
         )
         assert [c["container_id"] for c in ws.container_summaries()["containers"]] == [cid]
+        # The list and the detail route must agree about how much is in a container: before the
+        # count was added to container_summaries, the list answered 0 while the detail answered 1.
+        assert ws.container_summaries()["containers"][0]["package_count"] == 0
         candidate = report.packages[0]
         adopt(ws, cid, candidate.id)
         assert count(ws, "package") == 1
@@ -134,6 +137,8 @@ def test_create_writes_one_container_and_adopt_copies_the_package_with_its_owner
             "processable"
         ] is True
         assert ws.container_document(cid)["packages"][0]["package_id"] == candidate.id
+        # One adopted package: both routes report 1, so the count cannot disagree between them.
+        assert ws.container_summaries()["containers"][0]["package_count"] == 1
         # It is still a candidate in the candidate tables, now marked adopted into Matt's container.
         listed = {
             p["candidate_package_id"]: p

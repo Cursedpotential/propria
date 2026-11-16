@@ -80,7 +80,8 @@ class ContainerSummary(BaseModel):
     where_it_is: dict[str, Any] = Field(description="{volume, bucket, prefix: vault/propria-containers/<id>/, found_at}.")
     membership_revision: int | None = None
     tags: list[str] = Field(default_factory=list)
-    package_count: int = 0
+    package_count: int = Field(0, description="Adopted packages in this container; the same count the detail route "
+                               "returns.")
 
 
 class ContainerPage(BaseModel):
