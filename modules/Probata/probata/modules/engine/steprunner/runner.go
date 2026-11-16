@@ -9,7 +9,8 @@
 // step's program under `prlimit`, so the kernel enforces a hard memory cap from the first instruction, passes a small
 // JSON object of references on stdin, reads the answer from the file named by STEP_RESULT_FILE, and the process exits
 // after the call, so its memory always returns. A Python step (no Command) runs `python -m <PythonModule> <name>`;
-// a Node tool is Command ["node", "/app/tools/x.mjs"]; a binary is Command ["/usr/local/bin/tool", "--flag"]. Every kind
+// a Node tool is Command ["node", "/app/tools/x.mjs"] (give it at least a 1 GiB data cap: V8 maps ~570 MiB of
+// writable memory at start); a binary is Command ["/usr/local/bin/tool", "--flag"]. Every kind
 // speaks the same protocol (see answer). Many children run at once: a worker-wide weighted semaphore
 // keeps the SUM of the running children's caps under a memory budget, and each step has its own parallel limit. A call
 // that does not fit waits, heartbeating, instead of failing.

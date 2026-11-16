@@ -237,12 +237,14 @@ fs.writeFileSync(process.env.STEP_RESULT_FILE, JSON.stringify({ok: true, result:
 	}
 	// A binary: /bin/sh here stands for any program that reads stdin and writes the answer file.
 	shell := `read -r line; printf '{"ok":true,"result":{"tool":"sh","bytes":%d}}' "${#line}" > "$STEP_RESULT_FILE"`
-	r := newTestRunner(t, 1024, []Step{
-		{Name: "node_double", MemoryMB: 512, Command: []string{node, "double.js"}, Dir: tools},
+	// Node needs a data cap of about 1 GiB even for a tiny script: V8 maps ~570 MiB of writable memory at start (RSS
+	// ~43 MiB); under 512 MiB it dies with SIGTRAP (devbox, node 24.22.3, 2026-11-16).
+	r := newTestRunner(t, 2048, []Step{
+		{Name: "node_double", MemoryMB: 1024, Command: []string{node, "double.js"}, Dir: tools},
 		{Name: "sh_count", MemoryMB: 64, Command: []string{"sh", "-c", shell}},
 	}, map[string]string{"PATH": os.Getenv("PATH")})
 	out, usage, err := r.Run(context.Background(), "node_double", []byte(`{"n": 21}`), nil)
-	if err != nil || !strings.Contains(string(out), `"got":42`) || !strings.Contains(string(out), `"cap":"512"`) {
+	if err != nil || !strings.Contains(string(out), `"got":42`) || !strings.Contains(string(out), `"cap":"1024"`) {
 		t.Fatalf("node step: %s %v", out, err)
 	}
 	t.Logf("node step: %s, peak RSS %d KiB", out, usage.PeakRSSKB)
