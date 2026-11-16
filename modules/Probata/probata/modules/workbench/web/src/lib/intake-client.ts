@@ -1,8 +1,10 @@
+// Byline: Codex · GPT-6.1 Sol · 2026-11-16 (optional E1 progress fields).
 /** Typed client for the intake selection API: roots, tree, search, containers, packages and package processing.
  * Every call is a same-origin `/api/intake` request; the BFF supplies the actor and matter. Nothing here picks a
  * parser or format: the orchestrator does (ADR-0101 section 10), so no request carries a format.
  * There is one operating mode (Live); no call carries a mode.
  */
+import type { Relevance, ReviewPause } from "./review-client";
 
 /** Root kinds the tree can browse: a B2 bucket or the Superindex catalog. */
 export type IntakeRootKind = "b2" | "catalog";
@@ -53,12 +55,20 @@ export interface PackageProcessMember {
   record_count?: number; generation_id?: string; error?: string;
   /** The count the source itself declares (e.g. the SMS XML root `count=`), when the format has one. */
   native_count?: number;
+  verify_result?: "verified" | "partial" | "mismatch";
+  verify_message?: string;
+  /** E1 per-file state from engine/packageprocess/types.go:164; absent on legacy runs. */
+  file_key?: string; stage?: string; pause?: ReviewPause; revision?: number; waiting_since?: string;
+  source_type?: string; plan_ref?: string; relevance?: Relevance; decisions?: string[]; stage_error?: string;
   /** Separately retained context products; canonical extraction stays readable if this later step fails. */
   context_products?: { status: string; container_id: string; publication_ids: string[]; counts: Record<string, number> };
   context_products_error?: string;
 }
 /** Package process run. `pollers` is the live worker count on the run's task queue, or null when the lookup failed. */
-export interface PackageProcessStatus { package_id: string; state: string; temporal_status: string; members: PackageProcessMember[]; pollers?: number | null; error?: string }
+export interface PackageProcessStatus {
+  package_id: string; state: string; temporal_status: string; members: PackageProcessMember[]; pollers?: number | null; error?: string;
+  platform_store?: string; registry_version?: string; brain_stages_enabled?: boolean; reminder_error?: string;
+}
 
 /** Text for a run that is open while no worker polls its queue, or null when workers are present or the count is unknown.
  * Inputs: the run's open flag and its `pollers` count. Output: the owner-facing warning or null. Effects: none.
