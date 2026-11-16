@@ -1,0 +1,21 @@
+WHY these files are here (Claude Code · Sonnet 5.5 · 2026-11-16, task nosi)
+
+Matt, 2026-11-16 ~13:09, on Container Studio's SMS lookup reading the retired Superindex table si.si_catalog_current:
+
+  "the workflow is scan a directory, identify by signatures incrementally — you know they're XML files — then it reads
+  through to validate the file itself, figure out how many messages, who it's from, makes a suggestion that it should
+  be a package, then I add it to a container and then we start processing ... it was looking up Superindex when the
+  agent decided to index every conversation and parse every conversation into individual messages, but we're not doing
+  that, so that call itself is just entirely unnecessary."
+
+Moved out of src/ (nothing deleted; only Matt deletes from here):
+- catalog_si_reads.py.txt     SuperindexCatalog (si.si_catalog_current: SQL, SMS_BACKUP_SQL, TAKEOUT_SQL, NAME_SQL,
+                              scan, find_name), SuperIndexAdapter, and the psycopg body of CatalogIndex.find_name_prefix.
+- api_si_routes.py.txt        superindex_dsn, takeout_sets_bucket_wide, and the Takeout / SMS / reassemble routes as they
+                              read the Superindex (CS_SUPERINDEX_DSN / CS_SUPERINDEX_DSN_FILE).
+- cli_si_commands.py.txt      `catalog-scan --superindex` and the whole `reassemble` command (both read the Superindex).
+- test_superindex_catalog.py.txt  tests of the removed reader.
+- test_takeout_sets_before.py.txt test_takeout_sets.py before it stopped patching SuperindexCatalog.
+
+Replacement: src/propria_containerkit/mount_listing.py (VaultListing: a read-only walk of the mounted scan root for the
+file list; the shared search module, WorkbenchSearchClient -> /v1/search, for files elsewhere).
