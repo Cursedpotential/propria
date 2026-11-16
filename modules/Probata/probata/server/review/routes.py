@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -72,7 +73,7 @@ def test_client_principal(env: dict[str, str]) -> str | None:
 def _owner_check() -> Callable[[str, str], bool]:
     """Return Container Studio's ``is_owner`` (the one owner check), or answer 503 when the kit is not installed."""
     try:
-        from propria_containerkit.membership_api import is_owner
+        from propria_containerkit.membership_api import is_owner  # type: ignore[import-not-found]
     except ImportError as exc:
         raise HTTPException(503, f"the owner check (propria_containerkit) is not installed: {exc}") from None
     return is_owner
@@ -152,7 +153,7 @@ def lookup_view(row: dict[str, Any]) -> dict[str, Any]:
         "revision": row["revision"],
         "actor_subject": row["decided_by"],
         "actor_kind": "test_client" if row["is_test"] else "owner",
-        "stored_at": stored_at.isoformat() if hasattr(stored_at, "isoformat") else stored_at,
+        "stored_at": stored_at.isoformat() if isinstance(stored_at, datetime) else stored_at,
         "delivery_state": row["delivery_state"],
         "payload": update_payload(row),
     }

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
@@ -331,6 +332,6 @@ def update_payload(row: dict[str, Any]) -> dict[str, Any]:
         **row["payload"],
         "decision_id": row["decision_id"],
         "decided_by": row["decided_by"],
-        "decided_at": decided_at.isoformat() if hasattr(decided_at, "isoformat") else decided_at,
+        "decided_at": decided_at.isoformat() if isinstance(decided_at, datetime) else decided_at,
         "test_mode": bool(row.get("is_test")),
     }
