@@ -137,3 +137,28 @@ def test_census_reads_each_file_once_with_a_cache(tmp_path):
     assert n and len(opened) == n
     assert first["people"].keys() == second["people"].keys()
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)
+
+
+def test_person_set_flags_the_viewer_files_and_offers_the_comments_export_beside_a_backup(tmp_path):
+    """The live Katrina Kinzel folder holds sms.js, sms_bc.css, sms_bubble.css, sms_themes.xsl and
+    sms-20250218025955.xml-drive-comments.html beside the XML (receipt 2026-11-16). The person-set route brings them in
+    by name so the detector flags the resources (never members) and offers the comments export as its own candidate
+    (Matt 2026-11-16 11:20-11:22; task studio, Claude Code · Opus 5.5 · 2026-11-16)."""
+    rows, opener = _vault(tmp_path)
+    folder = "Evidence/Call data/SMS Backup & Restore Data/"
+    for name in ("sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl", "sms-20250218025955.xml-drive-comments.html"):
+        path = tmp_path.joinpath(*(folder + name).split("/"))
+        path.write_text("x", encoding="utf-8")
+        rows.append({"key": PREFIX + folder + name, "size": 1, "sha1": None, "object_version_id": None})
+    rows.append({"key": PREFIX + "elsewhere/sms.js", "size": 1, "sha1": None, "object_version_id": None})
+    result = census(rows, key_prefix=PREFIX, opener=opener, people=PEOPLE)
+    report, _ = propose_person(rows, result, person="Katrina Kinzel", key_prefix=PREFIX, bucket="salem-data",
+                               opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)
+    (container,) = report.containers
+    assert folder + "sms.js" in container.members and "elsewhere/sms.js" not in container.members
+    members = {m.path for p in report.packages for m in p.members}
+    assert not members & {folder + n for n in ("sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl")}
+    found = [u for u in report.unresolved if u.get("code") == "resource_files"]
+    assert len(found) == 1 and len(found[0]["resources"]) == 4 and found[0]["home"] is None
+    comments = [p for p in report.packages if p.group_key == "sms-20250218025955.xml-drive-comments.html"]
+    assert len(comments) == 1 and comments[0].identity["comments_on"] == "sms-20250218025955.xml"
