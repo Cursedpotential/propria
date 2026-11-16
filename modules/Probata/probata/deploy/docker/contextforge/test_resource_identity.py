@@ -12,8 +12,8 @@ import re
 import unittest
 from urllib.parse import urlsplit
 
-from patch_resource_header import CHALLENGE_NEW, CHALLENGE_OLD, NEW, OLD, replace_once
-from resource_identity import RESOURCE_ALIASES, public_resource_metadata_url, public_resource_url
+from patch_resource_header import CHALLENGE_NEW, CHALLENGE_OLD, NEW, OLD, TEAM_METADATA_NEW, TEAM_METADATA_OLD, replace_once
+from resource_identity import RESOURCE_ALIASES, metadata_visibility_allowed, public_resource_metadata_url, public_resource_url
 
 
 class ResourceIdentityTests(unittest.TestCase):
@@ -91,13 +91,22 @@ class ResourceIdentityTests(unittest.TestCase):
 
     def test_source_anchor_patches_are_idempotent_and_fail_closed_on_drift(self):
         """The build cannot silently patch the wrong installed function or double-inject."""
-        for before, after in [(OLD, NEW), (CHALLENGE_OLD, CHALLENGE_NEW)]:
+        for before, after in [(OLD, NEW), (CHALLENGE_OLD, CHALLENGE_NEW), (TEAM_METADATA_OLD, TEAM_METADATA_NEW)]:
             self.assertEqual(replace_once(before, before, after, "test"), after)
             self.assertEqual(replace_once(after, before, after, "test"), after)
             with self.assertRaises(SystemExit):
                 replace_once("unexpected upstream source", before, after, "test")
             with self.assertRaises(SystemExit):
                 replace_once(before + before, before, after, "test")
+
+    def test_team_metadata_opt_in_is_not_a_general_private_visibility_bypass(self):
+        """Only the explicitly approved TEAM endpoint gets login discovery, never private data."""
+        approved = "f990cae48500447d8e7339782ced64a2"
+        self.assertTrue(metadata_visibility_allowed(approved, "team"))
+        self.assertFalse(metadata_visibility_allowed(approved, "private"))
+        self.assertFalse(metadata_visibility_allowed("unlisted", "team"))
+        self.assertFalse(metadata_visibility_allowed("unlisted", "private"))
+        self.assertTrue(metadata_visibility_allowed("ordinary-public", "public"))
 
 
 if __name__ == "__main__":

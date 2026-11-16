@@ -16,6 +16,20 @@ from urllib.parse import urlsplit, urlunsplit
 
 RESOURCE_ALIASES = MappingProxyType(json.loads(Path(__file__).with_name("propria_resource_aliases.json").read_text(encoding="utf-8")))
 
+# Explicit operator opt-in: this TEAM endpoint already publishes an OAuth
+# challenge and ingress alias. Only its login-discovery document is public.
+# Server/tool/entity authorization and membership remain enforced separately.
+TEAM_METADATA_DISCOVERY_IDS = frozenset({"f990cae48500447d8e7339782ced64a2"})
+
+
+def metadata_visibility_allowed(server_id: str, visibility: str) -> bool:
+    """Allow ordinary public metadata or the single approved team's minimal PRM.
+
+    This is not a server access check. Disabled/nonexistent guards remain in the
+    caller; private and all unlisted team endpoints continue to return 404.
+    """
+    return visibility == "public" or (visibility == "team" and server_id in TEAM_METADATA_DISCOVERY_IDS)
+
 
 def public_resource_url(forwarded: str, public_base: str, fallback: str, server_id: str) -> str:
     """Select a well-formed same-origin ingress resource, otherwise retain fallback.

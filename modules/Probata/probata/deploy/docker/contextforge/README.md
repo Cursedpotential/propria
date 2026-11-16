@@ -20,6 +20,12 @@ origin, with no credentials, query, fragment, control characters, or traversal.
 Unrecognized headers retain canonical behavior. No token issuer, audience, PKCE,
 account mapping, or private entity access check is changed.
 
+The already-publicly-routed `agent-workers` TEAM server has an explicit metadata-only
+opt-in in `TEAM_METADATA_DISCOVERY_IDS`. Its minimal resource/issuer/scopes/bearer-method
+document must be discoverable before login; this does not expose names, tools, members,
+or research data. It does not change TEAM visibility, membership, RBAC, or entity checks.
+Disabled, nonexistent, PRIVATE, and unlisted TEAM servers retain metadata 404 responses.
+
 Run `python3 -m unittest -v test_resource_identity.py` in the VPS devbox after
 copying this directory and the canonical compose file with their relative paths.
 Before release, run the real HTTP challenge-follow/client-SDK matrix for every

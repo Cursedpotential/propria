@@ -11,7 +11,9 @@ let passed = 0;
 const failures = [];
 for (const response of capture.results) {
   try {
-    if ('rootUnchanged' in response) {
+    if ('metadataHidden' in response) {
+      if (!response.metadataHidden) throw new Error('Restricted or nonexistent metadata became visible');
+    } else if ('rootUnchanged' in response) {
       if (!response.rootUnchanged) throw new Error('Root behavior changed');
     } else {
       if (response.error || response.status !== 401 || response.metadataStatus !== 200) throw new Error(response.error || 'Unexpected HTTP status');
@@ -23,7 +25,8 @@ for (const response of capture.results) {
   } catch (error) { failures.push({ endpoint: response.endpoint, label: response.label, error: error.message }); }
 }
 const report = { mode: capture.mode, aliases: capture.aliases, canonicalPaths: capture.canonicalPaths,
-  passed, failed: failures.length, failures, provenance, responseValuesOverridden: false, browserOAuthTested: false };
+  passed, failed: failures.length, failures, provenance, policyProof: capture.policyProof,
+  responseValuesOverridden: false, browserOAuthTested: false };
 await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
 console.log(JSON.stringify(report));
 if (failures.length) process.exitCode = 1;

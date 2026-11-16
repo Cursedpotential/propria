@@ -45,6 +45,17 @@ CHALLENGE_NEW = (
     + CHALLENGE_OLD
 )
 
+TEAM_METADATA_OLD = (
+    '        if getattr(server, "visibility", "public") != "public":\n'
+    '            raise ServerNotFoundError(f"Server not found: {server_id}")\n'
+)
+TEAM_METADATA_NEW = (
+    '        # Propria: explicit login-discovery opt-in only; never grants server/tool access.\n'
+    '        from mcpgateway.propria_resource_identity import metadata_visibility_allowed\n'
+    '        if not metadata_visibility_allowed(server_id, getattr(server, "visibility", "public")):\n'
+    '            raise ServerNotFoundError(f"Server not found: {server_id}")\n'
+)
+
 
 def replace_once(source: str, old: str, new: str, label: str) -> str:
     """Apply one source-anchored patch, accepting an already-patched source unchanged."""
@@ -61,9 +72,11 @@ def main() -> None:
     package = Path(next(iter(spec.submodule_search_locations)))
     metadata = package / "routers" / "well_known.py"
     transport = package / "transports" / "streamablehttp_transport.py"
+    service = package / "services" / "server_service.py"
     metadata_source = metadata.read_text(encoding="utf-8").replace(PREVIOUS_NEW, OLD)
     metadata_source = replace_once(metadata_source, OLD, NEW, "metadata resource")
     transport_source = replace_once(transport.read_text(encoding="utf-8"), CHALLENGE_OLD, CHALLENGE_NEW, "metadata challenge")
+    service_source = replace_once(service.read_text(encoding="utf-8"), TEAM_METADATA_OLD, TEAM_METADATA_NEW, "scoped metadata visibility")
     helper = Path(__file__).with_name("resource_identity.py").read_text(encoding="utf-8")
     aliases = Path(__file__).with_name("propria_resource_aliases.json").read_text(encoding="utf-8")
     # Resolve every anchor before writing any file.
@@ -71,6 +84,7 @@ def main() -> None:
     (package / "propria_resource_aliases.json").write_text(aliases, encoding="utf-8")
     metadata.write_text(metadata_source, encoding="utf-8")
     transport.write_text(transport_source, encoding="utf-8")
+    service.write_text(service_source, encoding="utf-8")
     print("Public resource metadata and challenge URLs now share validated ingress identity")
 
 
