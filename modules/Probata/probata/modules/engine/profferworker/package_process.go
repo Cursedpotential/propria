@@ -3,6 +3,7 @@ package profferworker
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -40,7 +41,34 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 	if err != nil {
 		return nil, nil, err
 	}
-	return &packageprocess.Activities{BackendURL: backendURL, Opener: opener}, sbv, nil
+	activities := &packageprocess.Activities{BackendURL: backendURL, Opener: opener}
+	configureE1(activities, clients)
+	return activities, sbv, nil
+}
+
+// configureE1 adds the E1 settings to the package Activities: the format registry, PLATFORM_STORE, the Brain stages
+// switch, the review API URL and HEAD-capable object clients.
+// Inputs: the Activities and the scheme-to-client map. Outputs: none. Effects: one registry file read
+// (FORMAT_REGISTRY_FILE). A registry that fails to load is logged loudly and left nil: legacy runs keep working,
+// and every E1 run then fails at its first Activity with an error naming FORMAT_REGISTRY_FILE (E1 §2g: fail
+// loudly). Byline: Claude Code · Opus 5.5 · 2026-11-16.
+func configureE1(a *packageprocess.Activities, clients map[string]acquisition.ObjectGetter) {
+	registry, err := packageprocess.LoadFormatRegistry(os.Getenv(packageprocess.FormatRegistryEnv))
+	if err != nil {
+		slog.Error("format registry not loaded; every new package run will fail until it is fixed", "setting", packageprocess.FormatRegistryEnv, "error", err)
+	} else {
+		slog.Info("format registry loaded", "version", registry.Version, "formats", registry.Len())
+	}
+	a.Registry = registry
+	a.PlatformStore = strings.TrimSpace(os.Getenv(packageprocess.PlatformStoreEnv))
+	a.BrainStagesEnabled = strings.EqualFold(strings.TrimSpace(os.Getenv(packageprocess.BrainStagesEnv)), "on")
+	a.ReviewAPIURL = strings.TrimSpace(os.Getenv(packageprocess.ReviewAPIURLEnv))
+	a.Heads = map[string]packageprocess.ObjectHeader{}
+	for scheme, client := range clients {
+		if header, ok := client.(packageprocess.ObjectHeader); ok {
+			a.Heads[scheme] = header
+		}
+	}
 }
 
 // sbvExtractContext is sbv_extract_context_activity as registered on the worker.

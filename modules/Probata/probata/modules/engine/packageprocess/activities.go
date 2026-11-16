@@ -30,6 +30,17 @@ type RangeOpener interface {
 type Activities struct {
 	BackendURL string
 	Opener     RangeOpener
+	// E1 settings (Claude Code · Opus 5.5 · 2026-11-16), read once at worker start by profferworker:
+	// Registry is the loaded format registry (FORMAT_REGISTRY_FILE); PlatformStore is PLATFORM_STORE
+	// ("namespace/database"); BrainStagesEnabled is PACKAGE_BRAIN_STAGES=on (off until B3); ReviewAPIURL is
+	// PLATFORM_API_URL, where the review API stores Matt's decisions; Heads answers version-pinned HEADs per scheme
+	// for the P1 file creation date. A missing setting fails the Activity that needs it, naming the setting.
+	Registry           *FormatRegistry
+	PlatformStore      string
+	BrainStagesEnabled bool
+	ReviewAPIURL       string
+	Heads              map[string]ObjectHeader
+	HTTP               *http.Client
 }
 
 // Registrar is the part of a Temporal worker that registration needs.
@@ -38,11 +49,14 @@ type Registrar interface {
 	RegisterActivityWithOptions(interface{}, activity.RegisterOptions)
 }
 
-// Register installs PackageProcessWorkflow, MemberExtractWorkflow, detect_member_format_activity and
-// package_process_receipt_activity on a worker.
-// Inputs: the registrar, the (possibly nil) Activities and the receipt Activity group. Outputs: four registrations.
-// Effects: registry mutation only. A nil Activities registers a fail-closed detector, so a member never waits
-// unclaimed; a receipt group without a store fails with an error naming PLATFORM_DATABASE_URL_FILE.
+// Register installs PackageProcessWorkflow, MemberExtractWorkflow and their Go Activities on a worker.
+// Inputs: the registrar, the (possibly nil) Activities and the receipt Activity group. Outputs: two workflow and
+// seven Activity registrations: detect_member_format_activity (legacy children), detect_member_registry_activity,
+// package_process_bindings_activity, package_file_metadata_proposal_activity, review_decision_lookup_activity,
+// package_review_reminder_activity and package_process_receipt_activity. Effects: registry mutation only. A nil
+// Activities registers fail-closed Activities, so a member never waits unclaimed; each names the missing setting.
+// The Python Activities (resolve, register, verify, DuckDB, publish on superindex; package_chunk_plan_activity on
+// evidence-pipeline) and the Brain stages are served elsewhere. Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1).
 func Register(r Registrar, a *Activities, receipts ReceiptActivities) {
 	if a == nil {
 		a = &Activities{}
@@ -50,6 +64,11 @@ func Register(r Registrar, a *Activities, receipts ReceiptActivities) {
 	r.RegisterWorkflowWithOptions(PackageProcessWorkflow, workflow.RegisterOptions{Name: PackageProcessWorkflowName})
 	r.RegisterWorkflowWithOptions(MemberExtractWorkflow, workflow.RegisterOptions{Name: MemberExtractWorkflowName})
 	r.RegisterActivityWithOptions(a.DetectMemberFormat, activity.RegisterOptions{Name: DetectActivityName})
+	r.RegisterActivityWithOptions(a.DetectMemberFromRegistry, activity.RegisterOptions{Name: RegistryDetectActivityName})
+	r.RegisterActivityWithOptions(a.ProcessBindings, activity.RegisterOptions{Name: BindingsActivityName})
+	r.RegisterActivityWithOptions(a.ProposeFileMetadata, activity.RegisterOptions{Name: MetadataProposalActivityName})
+	r.RegisterActivityWithOptions(a.LookupReviewDecision, activity.RegisterOptions{Name: ReviewLookupActivityName})
+	r.RegisterActivityWithOptions(a.RecordReviewReminder, activity.RegisterOptions{Name: ReviewReminderActivityName})
 	r.RegisterActivityWithOptions(receipts.RecordPackageProcessReceipt, activity.RegisterOptions{Name: ReceiptActivityName})
 }
 

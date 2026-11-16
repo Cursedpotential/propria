@@ -24,6 +24,13 @@ func terminalStep(step string) bool {
 
 // failureMessage reduces a (possibly wrapped) Temporal failure to its application message, bounded for the card.
 func failureMessage(err error) string {
+	return failureMessageOn(err, superindex.TaskQueue, "casebible_index.temporal_worker")
+}
+
+// failureMessageOn is failureMessage for an Activity on a named queue served by a named worker.
+// Inputs: the error, the task queue and the worker module that should poll it. Outputs: the bounded message; a
+// schedule-to-start timeout names that queue and worker. Effects: none. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+func failureMessageOn(err error, queue, worker string) string {
 	message := err.Error()
 	var app *temporal.ApplicationError
 	if errors.As(err, &app) && app.Message() != "" {
@@ -31,7 +38,7 @@ func failureMessage(err error) string {
 	}
 	var timeout *temporal.TimeoutError
 	if errors.As(err, &timeout) && timeout.TimeoutType() == enumspb.TIMEOUT_TYPE_SCHEDULE_TO_START {
-		message = "no worker polling " + superindex.TaskQueue + " within " + superindex.PythonScheduleToStart.String() + ": start the Python worker (casebible_index.temporal_worker) on that queue"
+		message = "no worker polling " + queue + " within " + superindex.PythonScheduleToStart.String() + ": start the Python worker (" + worker + ") on that queue"
 	}
 	if len(message) > 500 {
 		message = message[:500]
@@ -60,7 +67,21 @@ func recordReceipt(ctx workflow.Context, progress *Progress) {
 	}
 }
 
-// PackageProcessWorkflow processes every member of one package and reports per-member progress.
+// PackageProcessWorkflow is the one package workflow: from an adopted package to Matt's reviewed files (E1).
+// Inputs: a LIVE ProcessRequest naming the actor, matter, request key and package ID; no format, parser or member
+// list is accepted. Outputs: the final Progress, also served live by the `progress` query. Effects: a run started
+// before the E1 change (no "e1-per-file-reviews" marker in its history) replays on packageProcessLegacy; every new
+// run takes packageProcessReviews (per-file state, the P1/P2/P3 pauses as the Updates metadata_decision,
+// chunk_decision and candidate_decision, the pending_reviews query and a 24-hour reminder). Choose it as the only
+// entry point of package processing. Byline: Claude Code · Opus 5.5 · 2026-11-16 (evolved in place, E1 §2e).
+func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, error) {
+	if workflow.GetVersion(ctx, reviewsChangeID, workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		return packageProcessLegacy(ctx, in)
+	}
+	return packageProcessReviews(ctx, in)
+}
+
+// packageProcessLegacy is the pre-E1 body, kept verbatim so open runs replay without a non-determinism error.
 // Inputs: a LIVE ProcessRequest naming the actor, matter, request key and package (unit) ID; no format, parser or
 // member list is accepted. Outputs: the final Progress, also served live by the `progress` query. Effects: one
 // Python Activity (package_resolve_members_activity) to read the members from the unit catalog, then one
@@ -68,8 +89,8 @@ func recordReceipt(ctx workflow.Context, progress *Progress) {
 // and the rest continue; the workflow itself fails only on invalid input or when the package cannot be resolved.
 // State is completed when every member is verified, completed_with_issues when any member is failed, needs_parser,
 // deferred or partially decoded, and failed when the package could not be resolved or every member failed.
-// Choose it as the only entry point of STEP 2.
-func PackageProcessWorkflow(ctx workflow.Context, in ProcessRequest) (Progress, error) {
+// Choose it only through PackageProcessWorkflow's version marker.
+func packageProcessLegacy(ctx workflow.Context, in ProcessRequest) (Progress, error) {
 	progress := &Progress{PackageID: in.PackageID, State: StateRunning, Members: []MemberProgress{}}
 	if err := workflow.SetQueryHandler(ctx, ProgressQuery, func() (Progress, error) { return progress.snapshot(), nil }); err != nil {
 		return *progress, err
@@ -253,15 +274,27 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	var detection Detection
 	detectRequest := DetectRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Path: in.Member.Path,
 		SourceRef: in.Member.SourceRef, ProviderVersionID: in.Member.B2Version, ByteLength: in.Member.ByteLength}
-	if err := workflow.ExecuteActivity(short, DetectActivityName, detectRequest).Get(ctx, &detection); err != nil {
+	if in.Pipeline == PipelineReviewsV1 {
+		// E1 path (Claude Code · Opus 5.5 · 2026-11-16): the Activity detects from bytes, resolves the format through
+		// the registry version the parent pinned and derives the source kind; this code only branches on its answer.
+		registryRequest := RegistryDetectRequest{DetectRequest: detectRequest, RegistryVersion: in.RegistryVersion}
+		if err := workflow.ExecuteActivity(short, RegistryDetectActivityName, registryRequest).Get(ctx, &detection); err != nil {
+			return fail(err)
+		}
+	} else if err := workflow.ExecuteActivity(short, DetectActivityName, detectRequest).Get(ctx, &detection); err != nil {
 		return fail(err)
 	}
 	update.DetectedFormat, update.Route, update.NativeCount = detection.DetectedFormat, detection.Route, detection.NativeCount
+	update.SourceType = detection.SourceType
 	if in.Member.OccurrenceID == "" {
 		// A container member is not a registered source yet. Its kind comes from what was detected in its bytes,
 		// the guards are re-applied with that kind, and only then is the source registered (a deferred or
-		// needs_parser member is registered too: it stays in context and keeps a visible status).
-		kind := SourceKindFor(detection)
+		// needs_parser member is registered too: it stays in context and keeps a visible status). On the E1 path
+		// the registry Activity already derived the kind; SourceKindFor gives the same answer for legacy children.
+		kind := detection.SourceKind
+		if kind == "" {
+			kind = SourceKindFor(detection)
+		}
 		detection = ApplySourceKind(detection, kind)
 		update.Route = detection.Route
 		pythonShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})

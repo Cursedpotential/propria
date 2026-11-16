@@ -9,6 +9,7 @@ Byline: Codex · GPT-5.6-Sol · 2026-08-29
 Byline: Claude Code · Opus 5.5 · 2026-10-31 — bearer and Tailnet auth, startup recovery, R2 secret and native
 evidence runtime removed; the app builds nothing at startup.
 Byline: Claude Code · 2026-11-04 — one Probata backend: the Workbench API routes and web build are served here.
+Byline: Claude Code · Opus 5.5 · 2026-11-16 — review decision routes (server/review, E1 task S2) registered.
 """
 
 from __future__ import annotations
@@ -83,6 +84,12 @@ def create_app() -> FastAPI:
     from server.catalog import register_unit_purge
 
     register_unit_purge(app)
+
+    # Matt's review decisions on a package run (E1 §2c, task S2; Claude Code · Opus 5.5 · 2026-11-16): /api/review/*
+    # sits behind the Workbench identity middleware; /v1/reviews/decisions/{id} is the workflow's read-only lookup.
+    from server.review import register_review_routes
+
+    register_review_routes(app)
 
     # Geo Data card reads (/api/geo): Vestigia's analysis/geo SurrealDB database, read-only (2026-11-10).
     from server.geo import register_geo

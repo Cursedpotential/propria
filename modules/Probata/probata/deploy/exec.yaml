@@ -4,6 +4,7 @@
 # Byline: Claude Code · Opus 5.5 · 2026-11-11 — Keycloak cutover env (TRUSTED_PROXY_IDENTITY, KEYCLOAK_JWT_*).
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 — B2 prefix consignatio/ -> archive/ in the casevault mount comment.
 # Byline: Claude Code · Opus 5.5 · 2026-11-13 — OpenList top-level mount /srv/openlist and scan root "openlist".
+# Byline: Claude Code · Opus 5.5 · 2026-11-16 — REVIEW_TEST_CLIENT_ID / REVIEW_TEST_WORKFLOW_IDS passthrough (E1 S2).
 # Byline: Claude Code · Opus 5.5 · 2026-11-13 — /mnt/b2-vault-v1 and /mnt/b2-casevault retired (owner "remove");
 #         roots vault-v1/casevault read through OpenList, old file:// rows open through CS_MOUNT_ALIASES_JSON.
 # Byline: Codex · GPT-5 · 2026-08-13 — restore the former public API route.
@@ -305,6 +306,11 @@ services:
       PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
       # Process journal (PostgreSQL platform DB) for POST /api/unit-catalog/commands/purge.
       PLATFORM_DATABASE_URL_FILE: /run/secrets/platform-database-url
+      # Review decisions (server/review, E1 S2; Claude Code · Opus 5.5 · 2026-11-16). Empty = no agent may decide.
+      # The test client (Keycloak propria-review-test) decides only on the throwaway runs listed here; it must also
+      # be on WORKBENCH_KEYCLOAK_JWT_ALLOWED_CLIENTS. Decisions are stored in the journal above before they are sent.
+      REVIEW_TEST_CLIENT_ID: ${REVIEW_TEST_CLIENT_ID:-}
+      REVIEW_TEST_WORKFLOW_IDS: ${REVIEW_TEST_WORKFLOW_IDS:-}
       # Geo Data card (/api/geo): SurrealDB 4.0.1 surreal-analysis, NS analysis, DB geo (Vestigia, 2026-11-10).
       PROPRIA_GEO_SURREAL_URL: ws://100.91.190.107:8479
       PROPRIA_GEO_SURREAL_NAMESPACE: analysis

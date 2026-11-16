@@ -118,7 +118,10 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 Accept workflows: keep legacy histories replayable and register V2 for Case Vault moves.
 	// +1 native ChatGPT export workflow; its three Python Activities use superindex.
 	// +1 copy-only placement workflow; its four Python Activities use superindex.
-	if counts["workflow"] != 50 || counts["activity"] != 147 {
+	// +5 Go Activities for E1 (2026-11-16, Claude Code · Opus 5.5): detect_member_registry_activity,
+	// package_process_bindings_activity, package_file_metadata_proposal_activity, review_decision_lookup_activity
+	// and package_review_reminder_activity. PackageProcessWorkflow was evolved in place, so no workflow is added.
+	if counts["workflow"] != 50 || counts["activity"] != 152 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -154,6 +157,12 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: packageprocess.DetectActivityName},
 		assemblyRegistration{Kind: "activity", Name: superindex.SBVExtractContextActivityName},
 		assemblyRegistration{Kind: "activity", Name: packageprocess.ReceiptActivityName},
+		// E1 package workflow Activities, 2026-11-16 (Claude Code · Opus 5.5).
+		assemblyRegistration{Kind: "activity", Name: packageprocess.RegistryDetectActivityName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.BindingsActivityName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.MetadataProposalActivityName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.ReviewLookupActivityName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.ReviewReminderActivityName},
 		assemblyRegistration{Kind: "workflow", Name: superindex.NativeChatGPTExportWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: superindex.ContainerPlacementWorkflowName},
 	)

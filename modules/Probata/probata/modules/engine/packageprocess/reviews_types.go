@@ -1,0 +1,394 @@
+package packageprocess
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S1: per-file state, the three pauses, pending_reviews).
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"time"
+)
+
+// Names of the E1 pipeline (E1-ENGINE-DESIGN.md §2b–§2d). The Update and query names are the contract the review
+// API (task S2) calls; the Activity names are the contract with the workers that serve them.
+const (
+	// PipelineReviewsV1 marks a MemberRequest started by the E1 parent. A child started by a legacy parent carries
+	// no pipeline and keeps the legacy detection path, so an in-flight legacy run never changes behaviour.
+	PipelineReviewsV1 = "e1-reviews-v1"
+	// reviewsChangeID is the workflow.GetVersion change ID that separates the legacy parent from the E1 parent.
+	reviewsChangeID = "e1-per-file-reviews"
+
+	// MetadataDecisionUpdate is P1: Matt's decision on one file's metadata.
+	MetadataDecisionUpdate = "metadata_decision"
+	// ChunkDecisionUpdate is P2: Matt's decision on one file's chunk plan, with the speaker and dates on each chunk.
+	ChunkDecisionUpdate = "chunk_decision"
+	// CandidateDecisionUpdate is P3: Matt's decision on one batch of held Brain candidates.
+	CandidateDecisionUpdate = "candidate_decision"
+	// PendingReviewsQuery lists what waits on Matt, per file and pause.
+	PendingReviewsQuery = "pending_reviews"
+	// CancelRequestSignal is the existing engine cancel signal name (proffer.CancelRequestSignalName).
+	CancelRequestSignal = "cancel_request"
+
+	// BindingsActivityName (Go) reports the run's pinned bindings: PLATFORM_STORE, registry version, Brain switch.
+	BindingsActivityName = "package_process_bindings_activity"
+	// RegistryDetectActivityName (Go) detects a member's format and resolves it through the format registry.
+	RegistryDetectActivityName = "detect_member_registry_activity"
+	// MetadataProposalActivityName (Go) builds a file's P1 proposal: each value with where it came from.
+	MetadataProposalActivityName = "package_file_metadata_proposal_activity"
+	// ReviewLookupActivityName (Go) reads Matt's stored decision from the review API by decision ID.
+	ReviewLookupActivityName = "review_decision_lookup_activity"
+	// ReviewReminderActivityName (Go) records the 24-hour reminder of what is still waiting.
+	ReviewReminderActivityName = "package_review_reminder_activity"
+	// ChunkPlanActivityName (Python, evidence-pipeline) segments and neurally chunks one verified generation (S3a/S3b).
+	// Not served by any worker yet: PY/worker.py registers it later (another session owns that file).
+	ChunkPlanActivityName = "package_chunk_plan_activity"
+	// BrainDocumentsActivityName, HeldCandidatesActivityName and CommitCandidatesActivityName are S3c, S4 and S5.
+	// They run only when the Brain stages are switched on, which waits for B3's hold-for-review; no worker serves
+	// them yet.
+	BrainDocumentsActivityName   = "package_brain_documents_activity"
+	HeldCandidatesActivityName   = "package_extract_held_activity"
+	CommitCandidatesActivityName = "package_commit_candidates_activity"
+
+	// evidencePipelineQueue is the Probata Python worker's queue (PY/worker.py), where Chonkie runs.
+	evidencePipelineQueue = "evidence-pipeline"
+	// defaultReminderInterval is the reminder period while anything waits on Matt (E1 §2c). There is no timeout.
+	defaultReminderInterval = 24 * time.Hour
+)
+
+// Per-file stages of the E1 pipeline, in order (E1 §2b). Pause is P1, P2 or P3 while a file waits on Matt.
+const (
+	StageParsing            = "parsing"
+	StageParseEnded         = "ended_at_parse"
+	StageProposingMetadata  = "proposing_metadata"
+	StageAwaitingMetadata   = "awaiting_metadata"
+	StageChunking           = "chunking"
+	StageAwaitingChunks     = "awaiting_chunks"
+	StageBrainStagesOff     = "held_brain_stages_off"
+	StageBrainDocuments     = "brain_documents"
+	StageExtracting         = "extracting_held"
+	StageAwaitingCandidates = "awaiting_candidates"
+	StageCommitting         = "committing"
+	StageCommitted          = "committed"
+	StageFailed             = "failed"
+	StageCancelled          = "cancelled"
+
+	PauseMetadata   = "P1"
+	PauseChunks     = "P2"
+	PauseCandidates = "P3"
+
+	// StateCancelled is the package state of a run ended by a cancel_request signal.
+	StateCancelled = "cancelled"
+)
+
+// lookupPause maps the workflow's pause labels to the names the review API stores (S2: metadata, chunks, candidates).
+var lookupPause = map[string]string{PauseMetadata: "metadata", PauseChunks: "chunks", PauseCandidates: "candidates"}
+
+// FileKey derives the stable key of one package member in decisions and pending_reviews.
+// Inputs: the package ID and the member path. Outputs: "f" plus the first 24 hex characters of
+// sha256(package_id NUL path). Effects: none. Read it from pending_reviews rather than recomputing it.
+func FileKey(packageID, path string) string {
+	sum := sha256.Sum256([]byte(packageID + "\x00" + path))
+	return "f" + hex.EncodeToString(sum[:])[:24]
+}
+
+// P1FieldNames are the fields Matt can adjust at P1 (WORK-PRODUCTS.md "What Matt can adjust at each pause"), spelled
+// as the review API (S2) validates them. Format, parser and route are never adjustable: the registry picks them.
+var P1FieldNames = []string{
+	"file_created_at", "device_timezone", "tz_source", "discovered_at", "source_type", "source_party",
+	"device_holder", "device_id", "platform", "export_tool", "acquired_at", "acquisition_method",
+	"identifier_person", "document_author", "document_date", "document_court", "document_type",
+}
+
+// p2Scopes lists, per P2 correction kind, the scopes it may use (WORK-PRODUCTS.md P2 list).
+var p2Scopes = map[string]map[string]bool{
+	"segment_boundary": {"item": true},
+	"chunk_boundary":   {"item": true},
+	"speaker":          {"item": true, "identifier": true},
+	"occurred_at":      {"item": true, "file": true},
+	"route_label":      {"item": true},
+	"created_work":     {"item": true},
+}
+
+// p3Fields are the candidate fields Matt can correct at P3 (WORK-PRODUCTS.md P3 list).
+var p3Fields = map[string]bool{
+	"kind": true, "said_by": true, "span": true, "stance": true, "hedge": true, "knowledge_basis": true,
+	"certainty": true, "occurred_at": true, "told_at": true, "refers_to_time": true, "entity": true,
+	"event_link": true, "ep_parties": true, "scope": true, "order_term": true, "corroborates": true,
+}
+
+// relevanceValues is the three-state relevance checkbox of every pause.
+var relevanceValues = map[string]bool{"relevant": true, "irrelevant": true, "unmarked": true}
+
+// FieldCorrection is one P1 correction: a field, the value Matt set, (only for identifier_person) the raw
+// identifier the person stands behind as Target, and (only for source_party "unresolved") the raw identifier it
+// could not be resolved from as RawID (ADR-0101 "unresolved: <raw id>").
+type FieldCorrection struct {
+	Field  string          `json:"field"`
+	Value  json.RawMessage `json:"value"`
+	Target string          `json:"target,omitempty"`
+	RawID  string          `json:"raw_id,omitempty"`
+	Note   string          `json:"note,omitempty"`
+}
+
+// p1SourceTypes and p1SourceParties are the values the review API (S2) accepts for source_type and source_party.
+// source_type is the kind only, spelled as the registry spells it; first or second party is source_party.
+var (
+	p1SourceTypes   = map[string]bool{"messaging": true, "ai_chat": true, "document": true, "media": true, "other": true}
+	p1SourceParties = map[string]bool{"first": true, "second": true, "third": true, "unresolved": true}
+)
+
+// MetadataDecision is the metadata_decision Update argument (P1).
+// Inputs: the review API's stored decision. Outputs: none. Effects: none. DecidedBy, DecidedAt and TestMode are
+// carried for the record and ignored: the actor is taken from the stored decision, never from this body.
+type MetadataDecision struct {
+	DecisionID     string            `json:"decision_id"`
+	FileKey        string            `json:"file_key"`
+	Revision       int               `json:"revision"`
+	ApprovedFields []string          `json:"approved_fields"`
+	Corrections    []FieldCorrection `json:"corrections"`
+	Relevance      string            `json:"relevance"`
+	DecidedBy      string            `json:"decided_by,omitempty"`
+	DecidedAt      string            `json:"decided_at,omitempty"`
+	TestMode       bool              `json:"test_mode,omitempty"`
+}
+
+// ChunkCorrection is one P2 correction of a segment or chunk boundary, a speaker, a date, a route label or a
+// created work. Scope is item, identifier or file, as the kind allows.
+type ChunkCorrection struct {
+	Kind   string          `json:"kind"`
+	Target string          `json:"target"`
+	Value  json.RawMessage `json:"value"`
+	Scope  string          `json:"scope"`
+	Note   string          `json:"note,omitempty"`
+}
+
+// TargetRelevance is one relevance mark on a chunk or conversation.
+type TargetRelevance struct {
+	Target string `json:"target"`
+	Value  string `json:"value"`
+}
+
+// ChunkDecision is the chunk_decision Update argument (P2).
+// Inputs: the review API's stored decision. Outputs: none. Effects: none. Approve releases the file; a boundary
+// correction re-runs segmentation and chunking and waits again; speaker or date corrections with scope identifier or
+// file also update the file's P1 labels.
+type ChunkDecision struct {
+	DecisionID   string            `json:"decision_id"`
+	FileKey      string            `json:"file_key"`
+	PlanRevision int               `json:"plan_revision"`
+	Approve      bool              `json:"approve"`
+	Corrections  []ChunkCorrection `json:"corrections"`
+	Relevance    []TargetRelevance `json:"relevance"`
+	DecidedBy    string            `json:"decided_by,omitempty"`
+	DecidedAt    string            `json:"decided_at,omitempty"`
+	TestMode     bool              `json:"test_mode,omitempty"`
+}
+
+// CandidateCorrection is one P3 correction of one held candidate's field.
+type CandidateCorrection struct {
+	Candidate string          `json:"candidate"`
+	Field     string          `json:"field"`
+	Value     json.RawMessage `json:"value"`
+}
+
+// CandidateFlags are the per-candidate flags of P3. evidence_candidate is refused on any AI-chat item.
+type CandidateFlags struct {
+	KnownOriginal     *bool  `json:"known_original,omitempty"`
+	EvidenceCandidate *bool  `json:"evidence_candidate,omitempty"`
+	Hindsight         *bool  `json:"hindsight,omitempty"`
+	Note              string `json:"note,omitempty"`
+}
+
+// ConflictAction is one Conflicts-queue action: keep_unresolved, split or resolve (reversible).
+type ConflictAction struct {
+	Conflict string          `json:"conflict"`
+	Action   string          `json:"action"`
+	Value    json.RawMessage `json:"value,omitempty"`
+	Note     string          `json:"note,omitempty"`
+}
+
+// CandidateDecision is the candidate_decision Update argument (P3). Unticked items stay held.
+type CandidateDecision struct {
+	DecisionID  string                    `json:"decision_id"`
+	BatchKey    string                    `json:"batch_key"`
+	Revision    int                       `json:"revision"`
+	Ticked      []string                  `json:"ticked"`
+	Rejected    []string                  `json:"rejected"`
+	Corrections []CandidateCorrection     `json:"corrections"`
+	Flags       map[string]CandidateFlags `json:"flags"`
+	Relevance   map[string]string         `json:"relevance"`
+	Conflicts   []ConflictAction          `json:"conflicts"`
+	DecidedBy   string                    `json:"decided_by,omitempty"`
+	DecidedAt   string                    `json:"decided_at,omitempty"`
+	TestMode    bool                      `json:"test_mode,omitempty"`
+}
+
+// DecisionResult is what every decision Update returns once the decision is applied.
+// Outcome is "released" (the file goes on to NextStage), "rechunk" (P2 boundary corrections: chunking re-runs and
+// P2 waits again) or "committing" (P3). Actor and ActorKind come from the stored decision.
+type DecisionResult struct {
+	DecisionID string `json:"decision_id"`
+	Pause      string `json:"pause"`
+	FileKey    string `json:"file_key,omitempty"`
+	BatchKey   string `json:"batch_key,omitempty"`
+	Revision   int    `json:"revision"`
+	Outcome    string `json:"outcome"`
+	NextStage  string `json:"next_stage"`
+	Actor      string `json:"actor"`
+	ActorKind  string `json:"actor_kind"`
+}
+
+// StoredDecision is the review API's stored record (GET /v1/reviews/decisions/{decision_id}, task S2).
+// Pause uses the API's names: metadata, chunks or candidates. Payload is the Update payload as the API stored it.
+type StoredDecision struct {
+	DecisionID   string          `json:"decision_id"`
+	WorkflowID   string          `json:"workflow_id"`
+	Pause        string          `json:"pause"`
+	FileKey      *string         `json:"file_key"`
+	BatchKey     *string         `json:"batch_key"`
+	Revision     int             `json:"revision"`
+	ActorSubject string          `json:"actor_subject"`
+	ActorKind    string          `json:"actor_kind"`
+	StoredAt     string          `json:"stored_at"`
+	Payload      json.RawMessage `json:"payload"`
+}
+
+// LookupRequest asks review_decision_lookup_activity for one stored decision.
+type LookupRequest struct {
+	DecisionID string `json:"decision_id"`
+}
+
+// ProposedField is one P1 value: what is proposed, where it came from, and whether it is proposed at all yet.
+type ProposedField struct {
+	Field  string          `json:"field"`
+	Value  json.RawMessage `json:"value"`
+	Source string          `json:"source"`
+	// Targets lists the raw identifiers for identifier_person; empty for every other field.
+	Targets []string `json:"targets,omitempty"`
+}
+
+// MetadataProposal is one file's P1 proposal. Revision starts at 1 and rises when a P2 correction with scope
+// identifier or file changes the file's labels.
+type MetadataProposal struct {
+	FileKey  string          `json:"file_key"`
+	Revision int             `json:"revision"`
+	Fields   []ProposedField `json:"fields"`
+}
+
+// MetadataProposalRequest is the input of package_file_metadata_proposal_activity.
+// Inputs: the member's pins, its detection and generation, and the run's pinned store binding.
+type MetadataProposalRequest struct {
+	Subject         string `json:"subject"`
+	MatterID        string `json:"matter_id"`
+	PackageID       string `json:"package_id"`
+	FileKey         string `json:"file_key"`
+	Path            string `json:"path"`
+	SourceRef       string `json:"source_ref,omitempty"`
+	B2Version       string `json:"b2_version"`
+	ByteLength      int64  `json:"byte_length,omitempty"`
+	OccurrenceID    string `json:"occurrence_id"`
+	VersionID       string `json:"version_id"`
+	GenerationID    string `json:"generation_id"`
+	DetectedFormat  string `json:"detected_format"`
+	SourceType      string `json:"source_type"`
+	PlatformStore   string `json:"platform_store"`
+	RegistryVersion string `json:"registry_version"`
+}
+
+// ChunkPlanRequest is the input of package_chunk_plan_activity (Python, evidence-pipeline; S3a segment and S3b
+// Chonkie NeuralChunker). It carries references only: the verified generation, the P1 decision that released the
+// file, and on a re-run the P2 decision whose boundary corrections must be applied.
+type ChunkPlanRequest struct {
+	Subject            string `json:"subject"`
+	MatterID           string `json:"matter_id"`
+	PackageID          string `json:"package_id"`
+	FileKey            string `json:"file_key"`
+	OccurrenceID       string `json:"occurrence_id"`
+	VersionID          string `json:"version_id"`
+	GenerationID       string `json:"generation_id"`
+	SourceType         string `json:"source_type"`
+	PlatformStore      string `json:"platform_store"`
+	MetadataDecisionID string `json:"metadata_decision_id"`
+	RechunkDecisionID  string `json:"rechunk_decision_id,omitempty"`
+	PreviousPlanRef    string `json:"previous_plan_ref,omitempty"`
+}
+
+// ChunkPlan is package_chunk_plan_activity's answer: a reference to the stored plan, never the chunks themselves.
+type ChunkPlan struct {
+	PlanRef       string `json:"plan_ref"`
+	Chunker       string `json:"chunker"`
+	SegmentCount  int    `json:"segment_count"`
+	ChunkCount    int    `json:"chunk_count"`
+	MaxChunkChars int    `json:"max_chunk_chars,omitempty"`
+}
+
+// BrainStageRequest is the input of the S3c, S4 and S5 Activities (switched off until B3).
+type BrainStageRequest struct {
+	Subject       string   `json:"subject"`
+	MatterID      string   `json:"matter_id"`
+	PackageID     string   `json:"package_id"`
+	FileKey       string   `json:"file_key"`
+	GenerationID  string   `json:"generation_id"`
+	PlanRef       string   `json:"plan_ref"`
+	PlatformStore string   `json:"platform_store"`
+	DecisionIDs   []string `json:"decision_ids"`
+}
+
+// HeldCandidateBatch is S4's answer: one batch of held Brain candidates awaiting P3.
+type HeldCandidateBatch struct {
+	BatchKey       string `json:"batch_key"`
+	CandidateCount int    `json:"candidate_count"`
+}
+
+// BindingsRequest is the (empty) input of package_process_bindings_activity.
+type BindingsRequest struct {
+	PackageID string `json:"package_id"`
+}
+
+// Bindings are the values a run pins at its start so replay never reads changed configuration (E1 §2d, §2e).
+type Bindings struct {
+	PlatformStore      string `json:"platform_store"`
+	RegistryVersion    string `json:"registry_version"`
+	RegistryFormats    int    `json:"registry_formats"`
+	BrainStagesEnabled bool   `json:"brain_stages_enabled"`
+}
+
+// RegistryDetectRequest is the input of detect_member_registry_activity: the legacy detection request plus the
+// registry version the run pinned.
+type RegistryDetectRequest struct {
+	DetectRequest
+	RegistryVersion string `json:"registry_version"`
+}
+
+// PendingReview is one file (or candidate batch) waiting on Matt.
+type PendingReview struct {
+	FileKey       string            `json:"file_key"`
+	BatchKey      string            `json:"batch_key,omitempty"`
+	Path          string            `json:"path"`
+	Pause         string            `json:"pause"`
+	Revision      int               `json:"revision"`
+	WaitingSince  time.Time         `json:"waiting_since"`
+	RemindersSent int               `json:"reminders_sent"`
+	Proposal      *MetadataProposal `json:"proposal,omitempty"`
+	PlanRef       string            `json:"plan_ref,omitempty"`
+}
+
+// PendingReviews is the pending_reviews query answer.
+type PendingReviews struct {
+	WorkflowID string          `json:"workflow_id"`
+	PackageID  string          `json:"package_id"`
+	Reviews    []PendingReview `json:"reviews"`
+}
+
+// ReminderRequest is the input of package_review_reminder_activity.
+type ReminderRequest struct {
+	WorkflowID string          `json:"workflow_id"`
+	PackageID  string          `json:"package_id"`
+	Reviews    []PendingReview `json:"reviews"`
+}
+
+// ReminderResult records what the reminder did.
+type ReminderResult struct {
+	Channel string `json:"channel"`
+	Waiting int    `json:"waiting"`
+}
