@@ -2,7 +2,11 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11 (the only writer of the container and package tables); container paths
 > without scan folders (``container_path``), 2026-11-13; package/folder names Matt types and unticked files at a block
-> approval (``package_folder``, ``member_key``), 2026-11-16_
+> approval (``package_folder``, ``member_key``), 2026-11-16; dependency rules narrowed (an archive's extracted copy is
+> not a dependency; only ``attachments/``, ``.derived/``, stem-named folders and a thread's media bind), S5b 2026-11-16_
+
+HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``): 1) never split a file; 2) never rip apart a dependent
+file structure. ``check_package_boundaries`` enforces both at approval.
 
 Inputs are saved proposal/occurrence references, never client-authored source pins.
 Outputs are immutable snapshots and command receipts. Only Studio metadata changes.
@@ -15,6 +19,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 from functools import wraps
 from urllib.parse import unquote
 
@@ -84,12 +89,25 @@ def package_folder(value) -> str | None:
     return name
 
 
-# Folders that hold what the files beside them depend on (owner 2026-11-16 02:02: an SMS XML with its ``attachments/``
-# and ``.derived/`` folders, an HTML export with its attachments folder, message JSON with its media, a thread folder
-# with its media). The list is Claude's reading of those examples; a named folder beside a file is covered separately.
-DEPENDENT_FOLDERS = frozenset({"attachments", ".derived", "derived", "media", "photos", "videos", "audio", "gifs",
-                               "files", "images", "stickers", "voice_messages"})
+# Folders that, by their name alone, hold what every file beside them depends on (owner 2026-11-16 02:02: an SMS XML
+# with its ``attachments/`` and ``.derived/`` folders; an HTML export with its attachments folder). Generic content
+# names (photos, media, files, audio ...) are NOT here: a Takeout product folder named ``Photos`` binds nothing beside
+# it (S5b, at the main session's direction). A stem-named folder beside a file is covered by rule (a).
+DEPENDENT_FOLDERS = frozenset({"attachments", ".derived"})
+# Media folders inside a message thread folder (Matt's example "message JSON with its media"): they bind only to the
+# message files beside them, never to other files.
+THREAD_MEDIA_FOLDERS = frozenset({"photos", "videos", "audio", "gifs", "files", "images", "stickers", "media",
+                                  "voice_messages"})
+MESSAGE_FILE = re.compile(r"^messages?[_-]?\d*\.(?:json|html?)$", re.I)
+ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".zip", ".tar", ".7z", ".rar")
 _STEM_SEPARATORS = (".", "_", " ", "-")
+
+
+def _archive_stem(name: str) -> str | None:
+    """The name of an archive without its archive suffix (``mydata~1.zip`` -> ``mydata~1``), or None for a non-archive."""
+    low = name.lower()
+    suffix = next((s for s in ARCHIVE_SUFFIXES if low.endswith(s)), None)
+    return name[: -len(suffix)] if suffix else None
 
 
 def dependency_groups(paths: list[str]) -> list[set[str]]:
@@ -101,12 +119,23 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
     boundary.").
 
     Input: container- or scan-relative file paths. Output: groups of paths that must stay in one package (only groups
-    of two or more). Two links make a group [Claude, from Matt's examples]: (a) a folder beside a file whose name is
-    the file's stem, alone or followed by ``.``, ``_``, space or ``-`` (``sms-2025.xml`` with ``sms-2025.attachments/``,
-    ``page.html`` with ``page_files/``, ``+19062044529.txt`` with ``+19062044529 - Contact/``) binds every file under
-    it to that file; (b) a ``DEPENDENT_FOLDERS`` folder (``attachments/``, ``.derived/``, ``photos/`` ...) binds every
-    file under it to every file directly beside it (a thread folder's message files and their media). Over-grouping only
-    makes Matt keep more together; it never splits anything. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    of two or more). Three links make a group [Claude, from Matt's examples; narrowed in S5b at the main session's
+    direction]:
+
+    (a) a folder beside a file whose name is the file's stem, alone or followed by ``.``, ``_``, space or ``-``
+        (``sms-2025.xml`` with ``sms-2025.attachments/``, ``page.html`` with ``page_files/``, ``+19062044529.txt`` with
+        ``+19062044529 - Contact/``) binds every file under it to that file. **Not** when the file is an archive and
+        the folder is named exactly as the archive without its suffix (``mydata~1.zip`` beside ``mydata~1/``): that
+        folder is the archive's extracted copy, a second representation of the same export (ADR-0101 §1 as amended:
+        "archives, extracted trees and sibling representations"), not a dependency. Both stay in one candidate
+        container; detectors link them ``SAME_EXPORT_FORM``.
+    (b) an ``attachments/`` or ``.derived/`` folder binds every file under it to every file directly beside it.
+    (c) a media folder (``photos/``, ``videos/``, ``audio/`` ...) binds every file under it only to the message files
+        directly beside it (``message_1.json``, ``message_1.html``): a thread folder's messages and their media. A
+        folder with a generic content name beside other files (a Takeout ``Photos`` product) binds nothing.
+
+    Over-grouping only makes Matt keep more together; it never splits anything. Pure: names only. Byline: Claude
+    Code · Opus 5.5 · 2026-11-16 (S4; rules (a) archive exception, (b) narrowed and (c) added in S5b).
     """
     files = sorted({p.strip("/") for p in paths if p and p.strip("/")})
     parent = {p: p for p in files}
@@ -138,8 +167,16 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
                 for other in below:
                     union(path, other)
             continue
+        if folder.lower() in THREAD_MEDIA_FOLDERS:
+            for path in beside:
+                if MESSAGE_FILE.match(path.rsplit("/", 1)[-1]):
+                    for other in below:
+                        union(path, other)
+            continue
         for path in beside:
             name = path.rsplit("/", 1)[-1]
+            if _archive_stem(name) == folder:
+                continue  # the archive's extracted copy: another representation, not a dependency
             stem = name.split(".", 1)[0] if not name.startswith(".") else name
             if stem and (folder == stem or any(folder.startswith(stem + sep) for sep in _STEM_SEPARATORS)):
                 for other in below:

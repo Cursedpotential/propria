@@ -1,11 +1,22 @@
 """Built-in providers loaded from independent, validated plugin manifests.
 
-> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
-> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
-> a file, never extracts members, never stores normalized messages, parsed text or chunks. A package keeps its
-> files, folders, ZIPs and folder structure together; one source file or one export is one package.
+> **HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``).**
+> 1. **Never split a file.** "Don't split a ... file. ... Don't take one file and turn into a bunch of ... files.
+>    Don't rip apart." One file is never cut into several packages.
+> 2. **Dependent files stay with their file.** "Dependent ... file structure." A package is a file plus the files
+>    and folders that depend on it: an SMS XML with its ``attachments/`` and ``.derived/``; an HTML export with its
+>    attachments folder; message JSON with its media; a Facebook thread folder with its media.
+>
+> **What a detector recommends (Matt, 2026-11-16 02:06):** "one conversation thread or one directory or one zip.
+> Ultimately, one set of interconnected dependent files of a singular ... topic or discussion or person. Which may
+> or may not be part of a larger set." That set is the candidate package; the larger set (one export, or a
+> collection) is the candidate container.
+>
+> A detector reads names and a bounded header, fingerprints, says what it is, recommends CANDIDATES and stops: no
+> record parse, no extraction, no normalized messages, parsed text or chunks. Matt reshapes candidates at approval
+> (takes files out, splits, merges, packages at a higher folder level).
 
-> _Byline: rule text, Claude Code · Opus 5.5 · 2026-11-16 (task S5)._
+> _Byline: rule text, Claude Code · Opus 5.5 · 2026-11-16 (S5; corrected to the two hard rules in S5b)._
 """
 from ..plugin_sdk import PluginRegistry
 _REGISTRY=PluginRegistry()
@@ -21,5 +32,5 @@ def detector_for(provider: str):
     return DETECTORS[key]
 
 def register_external_provider(detector,manifest,*,explicit_approval=False):
-    """Register an operator-approved external detector; it must follow the HARD RULE above."""
+    """Register an operator-approved external detector; it must follow the HARD RULES above."""
     _REGISTRY.register(detector,manifest,explicit_approval=explicit_approval)

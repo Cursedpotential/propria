@@ -1,18 +1,25 @@
-"""Snapchat export detector: the whole export (JSON, HTML, subpages, Memories, media) is ONE package.
+"""Snapchat export detector: the export is the candidate container; each file or folder, with its dependents, is a package.
 
-> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
-> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
-> a file, never extracts members, never stores normalized messages, parsed text or chunks. One source file or one
-> export is one package.
+> **HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``).** 1. **Never split a file**: one file is never cut
+> into several packages or turned into many files. 2. **Dependent files stay with their file**: a package is a file
+> plus the files and folders that depend on it. A detector reads names and headers, recommends candidates and stops;
+> Matt reshapes them at approval.
 
-The export's sections (``json/chat_history.json``, ``html/chat_history.html`` and its subpages, ``snap_history``,
-``memories/``) are recognized from their paths and named in the package fingerprint; they are not packages. No
-JSON record is read: no usernames, friend names or record counts are stored. The account username is read from a
+Candidate packages follow dependency boundaries, read from file and folder names only:
+
+- **Each file in ``json/`` or ``html/``** is its own package. ``json/chat_history.json`` is ONE package: one file,
+  never cut into per-counterpart record ranges.
+- **An HTML page with its folder of subpages** is one package: ``html/chat_history.html`` with ``html/chat_history/``,
+  ``html/snap_history.html`` with ``html/snap_history/`` (the page links them; the subpages depend on it).
+- **Every other folder** (``memories/`` with ``memories.html`` and its media, ``chat_media/``) is one package.
+- **A loose file** in the export root (``index.html``) is its own package; **a ZIP** is one package, never opened.
+
+No JSON record is read: no usernames, friend names or record counts are stored. The account username is read from a
 bounded prefix of ``json/account.json`` (export identity, not a record). The export's own HTML indexes are checked
-against the files present (completeness findings that name missing or moved pages), as before.
+against the files present; those completeness findings carry counts, never the username-bearing subpage names.
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-16 (task S5: one package per export; replaces one package per JSON
-> file, per HTML section and for Memories, and the per-username counterpart rows; version 2.0.0)._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S5: no record read, bounded account prefix, counts-only findings;
+> S5b: one candidate package per file or folder with its dependents; version 3.0.0)._
 """
 from __future__ import annotations
 from pathlib import PurePosixPath
@@ -20,13 +27,15 @@ import re
 from ..htmlrefs import parse_html_refs, relative_target
 from ..models import Evidence, Package
 from ..paths import stable_id
-from .base import RULE, head, whole_members
+from .base import RULE, export_root, head, is_archive, extracted_form_findings, label_of, unique_root, whole_members
 
 USERNAME_PAGE=re.compile(r'(?:^|/)(?:chat_history|snap_history)/subpage_([^/]+)\.html$',re.I)
 # The 2025 export links each per-user page from a button: onclick="window.location.href = 'chat_history/subpage_x.html';"
 # (Snap_Export_2025-04-25 gave 0 packages without this, 2026-11-05; Claude Code · Opus 5.5).
 ONCLICK_HREF=re.compile(r"location\.href\s*=\s*[\"']([^\"']+)[\"']",re.I)
 ACCOUNT_USERNAME=re.compile(rb'"Username"\s*:\s*"([^"\\]{1,100})"')
+#: Export folders whose files are each their own package (one section per file).
+SECTION_DIRS=('json','html')
 SECTIONS={'json/chat_history.json':'chat_history_json','html/chat_history.html':'chat_history_html',
           'json/snap_history.json':'snap_history_json','html/snap_history.html':'snap_history_html',
           'memories/memories.html':'memories_html','json/memories_history.json':'memories_history_json',
@@ -57,31 +66,98 @@ def _resolve_expected(target:str,keys:set[str])->dict:
 
 
 def _role(path:str)->str:
-    """Name a member's role from its path: a known export section, a subpage, Memories media or export_file."""
+    """Name a member's role from its path: a known export section, a subpage, Memories media, an archive or export_file."""
     for section,role in SECTIONS.items():
         if _section(path,section):return role
     if USERNAME_PAGE.search(path):return 'html_subpage'
     if '/memories/' in '/'+path.lower():return 'memory_media'
+    if is_archive(path):return 'export_archive'
     return 'export_file'
+
+
+def _kind(key:str)->str:
+    """Package kind from the candidate's key name: chat history, snap history, Memories, or unresolved for Matt to name."""
+    name=PurePosixPath(key.rstrip('/')).name.lower()
+    if name.startswith('chat_history'):return 'human_conversation'
+    if name.startswith('snap_history'):return 'snap_activity'
+    if name.startswith('memories'):return 'media_collection'
+    return 'unresolved'
+
+
+def export_root_of(paths, fallback: str = '') -> str:
+    """The export folder prefix, read from where the section folders sit: the folder holding ``json/`` or ``html/``
+    files, or ``memories/memories.html``. ``fallback`` (``base.export_root``) when they disagree or there are none.
+    Pure; names only."""
+    roots=[]
+    for path in paths:
+        parts=path.split('/')
+        if len(parts)>=2 and (parts[-2].lower() in SECTION_DIRS or
+                              (parts[-2].lower()=='memories' and parts[-1].lower()=='memories.html')):
+            roots.append('/'.join(parts[:-2])+('/' if len(parts)>2 else ''))
+    return unique_root(roots,fallback)
+
+
+def boundaries(paths, fallback_root: str = '') -> dict[str, dict]:
+    """Group a Snapchat export's paths into candidate packages along dependency boundaries, from names only.
+
+    HARD RULES (Matt, 2026-11-16 02:05): never split a file; dependent files stay with their file.
+
+    Inputs: every member path of one candidate container and the container's export root (``base.export_root``),
+    used when the section folders do not name one (``export_root_of``). Output: ``{key: {'kind', 'group',
+    'paths'}}``; ``group`` is ``file`` (one file of ``json/`` or ``html/``), ``page`` (an HTML page with its
+    same-named folder), ``folder``, ``loose`` or ``archive``. Every path lands in exactly one candidate. Pure: reads
+    no file. Used by ``detect`` and by catalog-only discovery, so both agree.
+    """
+    paths=sorted(set(paths))
+    root=export_root_of(paths,fallback_root)
+    out: dict[str, dict] = {}
+    folders={p[:i+1] for p in paths for i,ch in enumerate(p) if ch=='/'}
+    # An HTML page whose same-named folder exists owns that folder (chat_history.html + chat_history/); outermost wins.
+    pages={p[:-5]+'/':p for p in paths if p.lower().endswith('.html') and p[:-5]+'/' in folders}
+    order=sorted(pages,key=len)
+    for path in paths:
+        if is_archive(path):
+            out[path]={'kind':'unresolved','group':'archive','paths':[path]}
+            continue
+        owner=next((pages[d] for d in order if path.startswith(d)),None)
+        if owner is None and path in pages.values():
+            owner=path
+        if owner:
+            out.setdefault(owner,{'kind':_kind(owner),'group':'page','paths':[owner]})['paths'].append(path)
+            continue
+        base=root if root and path.startswith(root) else ''
+        parts=path[len(base):].split('/')
+        if len(parts)==1:
+            out[path]={'kind':'unresolved','group':'loose','paths':[path]}
+        elif parts[0].lower() in SECTION_DIRS and len(parts)==2:
+            out[path]={'kind':_kind(path.rsplit('.',1)[0]),'group':'file','paths':[path]}
+        else:
+            depth=2 if parts[0].lower() in SECTION_DIRS else 1
+            folder=base+'/'.join(parts[:depth])+'/'
+            out.setdefault(folder,{'kind':_kind(folder),'group':'folder','paths':[]})['paths'].append(path)
+    for item in out.values():
+        item['paths']=sorted(set(item['paths']))
+    return out
 
 
 class SnapchatDetector:
     name='snapchat'
-    version='2.0.0'
-    capabilities={'package_kinds':['human_conversation','export_collection'],'packages':'one_per_export',
+    version='3.0.0'
+    capabilities={'package_kinds':['human_conversation','snap_activity','media_collection','unresolved'],
+      'packages':'one_per_file_or_folder_with_its_dependents',
       'indexes':['index.html','html/chat_history.html','html/snap_history.html','memories/memories.html'],
       'reads':'names_bounded_account_prefix_and_export_indexes','auto_rules':False,'rule':RULE}
 
     def detect(self,container,reader):
-        """Recommend one package holding the whole Snapchat export; sections and index coverage are metadata only.
+        """Recommend one candidate package per Snapchat file or folder with its dependents; index coverage as findings.
 
-        HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): detect, fingerprint, recommend, stop. No split, no
-        extraction, no stored messages, parsed text or chunks; one export is one package.
+        HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``): never split a file; dependent files stay with
+        their file. Candidates only: Matt reshapes them at approval. ``json/chat_history.json`` is one package.
 
-        Inputs: the candidate container and a read-only reader. Output: ([one package], findings). Members are every
-        file of the container, whole. ``identity.fingerprint.sections`` names the export sections present. Reads the
-        first bytes of ``json/account.json`` for the account username and the export's HTML indexes for coverage
-        findings; never a chat or snap record. Sets ``container.account_id`` when one username is found.
+        Inputs: the candidate container and a read-only reader. Output: (packages, findings). Members are whole
+        files. Reads the first bytes of ``json/account.json`` for the account username and the export's HTML indexes
+        for coverage findings (counts only); never a chat or snap record. Sets ``container.account_id`` when one
+        username is found and ``container.metadata['index_summary']``. Writes no source.
         """
         keys=set(container.members);issues=[];accounts=set()
         if not keys:
@@ -156,17 +232,38 @@ class SnapchatDetector:
             except Exception as exc:issues.append({'code':'memories_index_unreadable','path':path,'detail':str(exc),'integrity_state':'malformed_or_unreadable'})
         if index_summary:container.metadata['index_summary']=index_summary
 
-        members,fingerprint=whole_members(reader,keys,_role)
-        sections=sorted({m.role for m in members if m.role in SECTIONS.values()})
-        fingerprint.update({'format':'snapchat_export','signature':'snapchat_export_section_paths','sections':sections})
-        chats=any(s.startswith('chat_history') for s in sections)
-        package=Package(id=stable_id('pkg',container.id,'snapchat','export'),container_id=container.id,
-            kind='human_conversation' if chats else 'export_collection',group_key=container.export_key,
-            confidence='probable' if sections else 'candidate',members=members,representation='mixed',
-            identity={'account_id':container.account_id,'export':container.export_key,'fingerprint':fingerprint},
-            stats={'files':fingerprint['files'],'bytes':fingerprint['bytes'],'sections':len(sections),
-                   'subpages':sum(m.role=='html_subpage' for m in members),
-                   'memory_media_files':sum(m.role=='memory_media' for m in members)},
-            evidence=[Evidence('snapchat_export_section_paths',container.export_key,','.join(sections),.9 if sections else .5)],
-            unresolved=[i for i in issues if i.get('code') in ('subpages_unresolved_in_scope','root_index_references_unresolved')])
-        return [package],issues
+        root=export_root_of(keys,export_root(container))
+        page_findings={i.get('index'):i for i in issues if i.get('code')=='subpages_unresolved_in_scope'}
+        packages=[]
+        for key,group in sorted(boundaries(keys,root).items()):
+            members,fingerprint=whole_members(reader,group['paths'],_role)
+            rel=key[len(root):] if root and key.startswith(root) else key
+            sections=sorted({m.role for m in members if m.role in SECTIONS.values()})
+            fingerprint.update({'format':'snapchat_'+group['group'],'signature':'snapchat_export_section_paths',
+                                'sections':sections})
+            label=rel.rstrip('/')
+            packages.append(Package(id=stable_id('pkg',container.id,'snapchat',group['group'],rel),
+                container_id=container.id,kind=group['kind'],group_key=label_of(key),
+                confidence='probable' if sections else 'candidate',members=members,
+                representation={'file':PurePosixPath(key).suffix.lstrip('.').lower() or 'file','page':'html',
+                                'folder':'folder','loose':'file','archive':'archive'}[group['group']],
+                identity={'account_id':container.account_id,'export':container.export_key,
+                          ('folder' if group['group']=='folder' else 'file'):label,'fingerprint':fingerprint},
+                stats={'files':fingerprint['files'],'bytes':fingerprint['bytes'],
+                       'subpages':sum(m.role=='html_subpage' for m in members),
+                       'memory_media_files':sum(m.role=='memory_media' for m in members)},
+                evidence=[Evidence('snapchat_export_'+group['group'],key,label,.9 if sections else .5)],
+                unresolved=[page_findings[key]] if key in page_findings else []))
+        # The same section in JSON and in HTML: separate packages, linked as a candidate for later comparison.
+        by_section: dict[str, list[Package]] = {}
+        for p in packages:
+            stem=PurePosixPath(p.group_key).stem
+            if p.kind!='unresolved':by_section.setdefault(stem,[]).append(p)
+        for related in by_section.values():
+            for i,one in enumerate(related):
+                for two in related[i+1:]:
+                    if one.representation==two.representation:continue
+                    one.relationships.append({'type':'SAME_SECTION_CANDIDATE','from':one.id,'to':two.id,
+                        'confidence':'candidate','basis':'same section name in JSON and HTML; contents not compared'})
+        issues+=extracted_form_findings(container,packages)
+        return packages,issues

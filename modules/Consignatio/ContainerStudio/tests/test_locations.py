@@ -217,15 +217,17 @@ def test_catalog_made_takeout_set_keeps_its_route_finding_and_loses_the_old_pref
         ws.close()
 
 
-def test_a_large_whole_export_saves_as_one_package(tmp_path):
-    """One Facebook export with 6,000 files is one package; save_report stores all of it (no silent cap)."""
+def test_a_large_thread_folder_saves_as_one_package(tmp_path):
+    """One Facebook thread folder with 6,000 files is one package; save_report stores all of it (no silent cap).
+
+    HARD RULES (Matt, 2026-11-16 02:05): a thread folder with its media is one package. S5b, Claude Code · Opus 5.5.
+    """
     root = tmp_path / "fb"
-    for t in range(60):
-        thread = root / "messages" / "inbox" / f"person_{t}"
-        (thread / "photos").mkdir(parents=True)
-        (thread / "message_1.json").write_text("{}")
-        for n in range(99):
-            (thread / "photos" / f"{n}.jpg").write_bytes(b"j")
+    thread = root / "messages" / "inbox" / "person_0"
+    (thread / "photos").mkdir(parents=True)
+    (thread / "message_1.json").write_text("{}")
+    for n in range(5999):
+        (thread / "photos" / f"{n}.jpg").write_bytes(b"j")
     report = discover(LocalStorage(root), provider="facebook", source_id="vault:test/fb")
     (package,) = report.packages
     assert len(package.members) == 6000

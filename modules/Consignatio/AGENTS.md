@@ -13,14 +13,18 @@ module of the Propria monorepo. Its current Git root is
 catalog-recovery and shared-placement owners. This routing correction does not authorize
 moving source bytes or resuming stopped processing.
 
-> ## ⛔ HARD RULE — DETECTORS ONLY DETECT. PACKAGES STAY WHOLE. (Matt, 2026-11-16 00:22)
+> ## ⛔ HARD RULES — DETECTORS ONLY DETECT. (Matt, 2026-11-16 00:22, 02:05, 02:06)
 >
-> - A detector reads a file, fingerprints it, says what it is and recommends a package. **Then it stops.**
-> - It never splits a file, never extracts members, never stores normalized messages, parsed text or chunks.
-> - A package keeps its files, folders, ZIPs and folder structure together. **One source file or export is one
->   package**, never one per thread, contact, conversation or message (an SMS Backup & Restore XML is one package).
+> 1. **Never split a file.** One file is never cut into several packages or turned into many files (an SMS Backup
+>    & Restore XML is one package, not 300; a ZIP is one package, never cut up).
+> 2. **Dependent files stay with their file.** A package is a file plus the files and folders that depend on it (an
+>    SMS XML with its `attachments/` and `.derived/`; a Facebook thread folder with its media).
+> - What a detector recommends (02:06): "one conversation thread or one directory or one zip ... one set of
+>   interconnected dependent files of a singular ... topic or discussion or person." The larger set is the candidate
+>   container. A detector reads, fingerprints, recommends candidates and **stops**; Matt reshapes them at approval.
 > - Applies to every Container Studio detector, Intake scan and catalog proposal in this module. Full text and
->   Matt's words: `../../docs/OWNER-RULES.md` (top). _(Added by Claude Code · Opus 5.5 · 2026-11-16, task S5.)_
+>   Matt's words: `../../docs/OWNER-RULES.md` (top). _(Added by Claude Code · Opus 5.5 · 2026-11-16, S5; corrected
+>   to the two hard rules, S5b.)_
 
 
 ## Safety

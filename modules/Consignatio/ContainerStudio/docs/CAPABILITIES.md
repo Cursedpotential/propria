@@ -7,10 +7,10 @@
 | Module | State | Proven / remaining |
 |---|---|---|
 | Logical container grouping | RUNNABLE | Whole phone-file groups, Google multipart ZIP candidate series, source-scoped Facebook/Snapchat; ambiguous across-root association still reviewable |
-| Phone provider | RUNNABLE | ZIP index and attachment listing, TXT annotation, PDF independent representation, contact folder as member, SHA-unverified candidates; no PDF semantic diff |
-| Snapchat provider | RUNNABLE / PARTIAL | Separate root/chat/snap/Memories indexes, JSON username pointers, friend names, scoped missing reports; exact media byte/record linkage and full streaming of huge JSON still pending |
-| Facebook provider | RUNNABLE | One whole package per export from names only (HARD RULE, 2026-11-16); thread folders counted, media-only folders flagged; threads, JSON/HTML and media are split only in processing |
-| Google Takeout provider | RUNNABLE / PARTIAL | Whole-export index in ZIP, multipart group, service collection, expected refs; full account numeric-ID parser, damaged ZIP recovery, filename-mangle heuristics and multi-volume mapping by UUID remain to expand |
+| Phone provider | RUNNABLE | One package per number set (ZIP, TXT, PDF, contact folder with its attachments) from names and the ZIP central directory; the transcript is not read (HARD RULES, 2026-11-16) |
+| Snapchat provider | RUNNABLE / PARTIAL | One package per file or folder with its dependents (HARD RULES, 2026-11-16 02:05): each json/ and html/ file, an HTML page with its subpage folder, memories/ whole; chat_history.json is one package; root/chat/snap/Memories index coverage as counts; no record or username read beyond the account.json prefix. Exact media linkage belongs to processing |
+| Facebook provider | RUNNABLE | One package per thread folder with its JSON, HTML and media, per activity folder, loose root file or ZIP, from names only (HARD RULES, 2026-11-16 02:05); media-only folders flagged; no message_N.json opened |
+| Google Takeout provider | RUNNABLE / PARTIAL | Parts stitched into one candidate container; each ZIP part one whole package with products named from its central directory; extracted trees one package per product folder; whole-export index checked (HARD RULES, 2026-11-16 02:05). Full account numeric-ID parser, damaged ZIP recovery, filename-mangle heuristics and multi-volume mapping by UUID remain to expand |
 | Generic unknown | RUNNABLE | No forced type/identity |
 | Local storage | RUNNABLE | Symlink guards, read-only listing, exclusive writes, ZIP member inspection |
 | S3/B2/R2 source | RUNNABLE with fake client; LIVE UNVERIFIED | boto3 API, full paginator, bounded-range seek ZIP; actual B2/R2 credentials and production semantics not validated here |
@@ -19,7 +19,7 @@
 | Parquet catalog | IMPLEMENTED / UNVERIFIED | PyArrow optional; cannot exercise until dependency installed |
 | DuckDB catalog | IMPLEMENTED / UNVERIFIED | DuckDB read Parquet; package not installed in build environment |
 | SuperIndex adapter | PARTIAL | Function-based plug-in into existing MCP/HTTP reader; no actual tool contract configured |
-| Source catalog-only detection | RUNNABLE / PARTIAL | Phone, FB and Snapchat HTML path-supported package candidates; shared JSON contents cannot be inferred without bytes |
+| Source catalog-only detection | RUNNABLE / PARTIAL | Phone, Facebook, Snapchat, Takeout and SMS candidates from the same names-only boundary functions the detectors use; Takeout ZIP parts are whole packages without product names (no bytes read) |
 | Manifest JSON + YAML | RUNNABLE | Only kept packages registered; container inventory includes all source objects; stable IDs and external-only sidecars |
 | Parquet inventory | IMPLEMENTED / UNVERIFIED | PyArrow-backed generator; if PyArrow absent honest JSONL fallback; do not claim Parquet generated |
 | Cross-export comparison | RUNNABLE / PARTIAL | Snapshot JSON record hashes for Snapchat/Facebook; exact native IDs, multi-file HTML comparison and edit/deletion analysis not complete |

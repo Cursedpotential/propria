@@ -1,9 +1,9 @@
-"""Number-named phone exports: the ZIP, TXT, PDF and folder of one number are ONE whole package.
+"""Number-named phone exports: the ZIP, TXT, PDF and folder of one number are ONE package of dependent files.
 
-> **HARD RULE: DETECTORS ONLY DETECT. PACKAGES STAY WHOLE** (Matt, 2026-11-16 00:22; ``docs/OWNER-RULES.md``).
-> A detector reads a file, fingerprints it, says what it is and recommends a package, then stops. It never splits
-> a file, never extracts members, never stores normalized messages, parsed text or chunks. One source file or one
-> export is one package.
+> **HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``).** 1. **Never split a file**: one file is never cut
+> into several packages or turned into many files. 2. **Dependent files stay with their file**: a package is a file
+> plus the files and folders that depend on it. A detector reads names and headers, recommends candidates and stops;
+> Matt reshapes them at approval.
 
 The export tool writes one set per number (``+1906….zip``, ``.txt``, ``.pdf`` and a ``+1906… - Name/`` folder);
 ``grouping.py`` makes that set one candidate container and this detector recommends it as one package with every
@@ -43,8 +43,8 @@ class PhoneDetector:
     def detect(self,container,reader):
         """Recommend one whole package for one number's export set, from names and the ZIP header only.
 
-        HARD RULE (Matt, 2026-11-16; ``docs/OWNER-RULES.md``): detect, fingerprint, recommend, stop. No split, no
-        extraction, no stored messages, parsed text or chunks; one export is one package.
+        HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``): never split a file; dependent files stay with
+        their file. Candidates only: Matt reshapes them at approval. One number's set is one interconnected set.
 
         Inputs: the candidate container (one number's files) and a read-only reader. Output: ([one package] or [],
         findings). Members are every file of the container, whole; the role comes from the name (``transcript_txt``,

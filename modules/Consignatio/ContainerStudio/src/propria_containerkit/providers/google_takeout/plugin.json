@@ -1,18 +1,19 @@
 {
   "api_version": "1.0",
   "name": "google_takeout",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "module": "propria_containerkit.detectors.takeout",
   "class_name": "TakeoutDetector",
   "package_kinds": [
-    "service_collection"
+    "service_collection",
+    "unresolved"
   ],
   "source_indexes": [
     "takeout part names",
     "ZIP central directory",
     "archive_browser.html"
   ],
-  "record_strategy": "one_whole_package_per_export_across_multipart_zip",
+  "record_strategy": "one_package_per_whole_zip_part_or_extracted_product_folder_parts_stitched_in_one_container",
   "rules_global_by_default": false,
   "status": "implemented_detector",
   "run_tests": "pytest -q"
