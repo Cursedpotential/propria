@@ -344,6 +344,8 @@ Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipe
 - Model calls go through the LiteLLM proxy.
 - Shared tools (pandoc and the like) are platform-wide services every module can call, never a feature inside one module (owner, 2026-11-10 20:06: "It's a … tool. It could shared across the entire application.").
 - One engine (owner, 2026-11-16 09:32–09:33: "I WANT ONE ENGINE." "Go is supposed to work in concert and wrap the Python processes to keep it memory safe."): the Go Proffer worker registers every workflow and Activity; a Python step runs as a memory-capped child process inside a Go Activity. The platform Python worker is legacy, to be retired.
+- The engine is a langchaingo agent that runs the whole process (owner, 2026-11-16 10:34–10:35: "I want that agent to run the whole process"): it loops over containers, packages and files and calls every tool as an Activity; pause decisions still come only from Matt.
+- One feature per capability (owner, 2026-11-16 10:44: "we don't need to have overlapping functionality"): different tools for different needs stay (the toolbox rule); the same capability is never built twice in our code.
 - The search module on the Unity index is platform-wide: "Everybody can call it" (owner, 2026-11-16 09:25).
 - The Probata Platform API is the one backend.
 - Retired words: unit, accept, seal, kit and mark.
