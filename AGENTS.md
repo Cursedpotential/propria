@@ -229,8 +229,9 @@ This is how a source gets from Matt's files to evidence today. It replaces the 2
 
 | Word | Means |
 |---|---|
-| Holdings | Every file Matt has, bulk, unsorted and in place (B2, local disks, cloud services), as listed in the Unity catalog (owner, 2026-11-16). Holdings is Unity-based; the Superindex was a separate system and is dead (stopped 2026-11-16), not renamed. |
-| File | One original file in the holdings, tracked in the Unity catalog. |
+| File system | Every file Matt has, bulk, unsorted and in place (B2, local disks, cloud services), as listed in the Unity index. |
+| File | One original file in the file system, tracked in the Unity index. |
+| Search module | The platform's search application, built on the Unity index (owner, 2026-11-16: "We still have an index, but it's through Unity"; "a search platform and a search application and a search module"). The Superindex was a different system; it is dead (stopped 2026-11-16) and is not this module. |
 | Candidate package | What a detector recommends: one set of dependent files (a file plus the folders and media that depend on it) about one topic, discussion or person. Not yet anything. |
 | Candidate container | The larger set a candidate package may belong to (one export, or a collection). Also not yet anything. |
 | Container | A working set Matt created. A SurrealDB document with its own folder `propria-containers/<ctr_id>/` in B2. |
@@ -239,9 +240,9 @@ This is how a source gets from Matt's files to evidence today. It replaces the 2
 | Processing | Parsing, splitting, chunking and extracting an adopted package. Only here. |
 | Pause | A point in processing where the run waits for Matt's decision on each file. |
 | Context, analysis, evidence | The three stages processed material moves through, each move Matt's approval. |
-| Holdings / Platform / Analysis / Evidence search | Four search scopes, each a filter over the same Unity catalog to the files at that stage: all holdings; packages adopted into containers (context); what Matt approved into analysis; what he promoted to evidence (owner, 2026-11-16). |
+| File system / Platform / Analysis / Evidence search | The search module's four scopes, each a filter over the same Unity index to the files at that stage: every file; packages adopted into containers (context); what Matt approved into analysis; what he promoted to evidence (owner, 2026-11-16). |
 
-1. **Discover (Holdings search).** Files are found by vector search plus filename and path search over the one shared index (`propria.index`) and the Unity catalog (`casevault.index.files`). Before intake nothing is parsed, normalized, chunked, summarized or full-text indexed; that would mean normalizing terabytes Matt never chose (owner, 2026-11-09, 2026-11-13).
+1. **Discover (File system search).** Files are found by vector search plus filename and path search over the one shared index (`propria.index`) and the Unity catalog (`casevault.index.files`). Before intake nothing is parsed, normalized, chunked, summarized or full-text indexed; that would mean normalizing terabytes Matt never chose (owner, 2026-11-09, 2026-11-13).
 2. **Detect.** A Container Studio detector fingerprints a file, says what it is, and recommends a candidate package (one set of dependent files about one topic, discussion or person) and the larger set it may belong to (candidate container). Then it stops. See the hard rule under "Product ownership".
 3. **Approve and adopt.** Matt approves the container and the packages he adopts into it in one block-based approval: one block for the container, one block per package with a file preview and checkboxes (owner, 2026-11-16). He reshapes candidates as he likes. A candidate is not a member until he adopts it.
 4. **Consolidate (any time after the container exists).** Member packages can move whole into `vault/propria-containers/<ctr_id>/` in B2, verified before the old copy goes. This neither waits for processing nor holds it up (owner, 2026-11-13).
