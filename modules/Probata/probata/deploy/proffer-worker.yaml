@@ -141,6 +141,20 @@ services:
       ANALYSIS_SURREAL_AUTH_LEVEL: database
       ANALYSIS_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
       ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
+      # E1 package processing (owner sign-off 2026-11-16 00:22). Go worker: PLATFORM_STORE pins the platform store
+      # (namespace/database, OWNER-RULES), PLATFORM_API_URL is where Matt's stored review decisions are read
+      # (GET /v1/reviews/decisions/{id}, tailnet-open), PACKAGE_BRAIN_STAGES stays off until Brain ingest is on.
+      # Python worker (package_chunk_plan_activity): the same API URL and the existing propria/platform login above,
+      # reused, not a new credential. FORMAT_REGISTRY_FILE is baked into the image. Unset values leave legacy runs
+      # working; every E1 run then fails at its first Activity naming the missing setting.
+      # Byline: Claude Code · Opus 5.5 · 2026-11-16.
+      PLATFORM_STORE: ${PLATFORM_STORE:-propria/platform}
+      PLATFORM_API_URL: ${PLATFORM_API_URL:-http://100.72.169.40:9071}
+      PACKAGE_BRAIN_STAGES: ${PACKAGE_BRAIN_STAGES:-off}
+      PROPRIA_PLATFORM_SURREAL_URL: http://surreal-case:8000
+      PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: database
+      PROPRIA_PLATFORM_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
+      PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
       # Native ZIP inventory on this worker (Codex, 2026-10-04): opt-in absolute
       # container root; unset fails closed. Existing derive-scratch mount maps
       # /data/probata/volumes/proffer/derive-scratch on the host. Stage sources
