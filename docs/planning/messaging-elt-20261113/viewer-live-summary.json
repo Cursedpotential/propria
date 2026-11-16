@@ -1,0 +1,302 @@
+{
+  "browser": "installed VPS browser; task-owned process/profile and independent target",
+  "routes": [
+    {
+      "path": "/read",
+      "url": "https://workbench.tilapia-skilift.ts.net/read",
+      "title": "Propria — Workspace",
+      "headings": [
+        "Context review"
+      ],
+      "buttons": [
+        {
+          "text": "Toggle Sidebar",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Refresh categories",
+          "aria": null,
+          "disabled": false
+        }
+      ],
+      "bubbles": 0,
+      "alerts": [],
+      "emptyState": [
+        "No ingested category placements are available. Open Sources to inspect source placement."
+      ],
+      "screenshot": "/home/kasm-user/work/messaging-elt-01a1d85b/viewer/read.png"
+    },
+    {
+      "path": "/workspace?view=messages",
+      "url": "https://workbench.tilapia-skilift.ts.net/workspace?view=messages",
+      "title": "Propria — Workspace",
+      "headings": [
+        "Messages",
+        "Sources",
+        "Your containers",
+        "Metadata",
+        "Provenance",
+        "Messages",
+        "Agent Chat",
+        "Knowledge Processing",
+        "Timeline",
+        "GPS",
+        "Graph Relationships",
+        "Claims & Knowledge",
+        "Activity & Workflow",
+        "Audio & Video",
+        "History",
+        "Agent Chat"
+      ],
+      "buttons": [
+        {
+          "text": "PROPRIA",
+          "aria": "Propria workspace",
+          "disabled": false
+        },
+        {
+          "text": "Workspace",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "Search unavailable",
+          "disabled": true
+        },
+        {
+          "text": "Open Source",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Review",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Export",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Workspace",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Sources",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Messages",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Agent Chat",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Knowledge",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Timeline",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "GPS",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Graph",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Claims",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Activity",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Media",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Search",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Help",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Back to all cards",
+          "aria": null,
+          "disabled": false
+        }
+      ],
+      "bubbles": 0,
+      "alerts": [],
+      "emptyState": [
+        "No source selected"
+      ],
+      "screenshot": "/home/kasm-user/work/messaging-elt-01a1d85b/viewer/workspace-messages.png"
+    },
+    {
+      "path": "/workspace?view=context",
+      "url": "https://workbench.tilapia-skilift.ts.net/workspace?view=context",
+      "title": "Propria — Workspace",
+      "headings": [
+        "Context Reader",
+        "Sources",
+        "Your containers",
+        "Metadata",
+        "Provenance",
+        "Messages",
+        "Agent Chat",
+        "Knowledge Processing",
+        "Timeline",
+        "GPS",
+        "Graph Relationships",
+        "Claims & Knowledge",
+        "Activity & Workflow",
+        "Audio & Video",
+        "History",
+        "Agent Chat"
+      ],
+      "buttons": [
+        {
+          "text": "PROPRIA",
+          "aria": "Propria workspace",
+          "disabled": false
+        },
+        {
+          "text": "Workspace",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "aria": "Search unavailable",
+          "disabled": true
+        },
+        {
+          "text": "Open Source",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Review",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Export",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Workspace",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Sources",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Messages",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Agent Chat",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Knowledge",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Timeline",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "GPS",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Graph",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Claims",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Activity",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Media",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Search",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Help",
+          "aria": null,
+          "disabled": true
+        },
+        {
+          "text": "Back to all cards",
+          "aria": null,
+          "disabled": false
+        },
+        {
+          "text": "Open Sources",
+          "aria": null,
+          "disabled": false
+        }
+      ],
+      "bubbles": 0,
+      "alerts": [],
+      "emptyState": [
+        "No source selected",
+        "Select a source"
+      ],
+      "screenshot": "/home/kasm-user/work/messaging-elt-01a1d85b/viewer/workspace-context.png"
+    }
+  ],
+  "exceptions": [],
+  "failed_responses": [],
+  "message_asset_loaded": true
+}
