@@ -4,8 +4,8 @@ Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove; Matt 09:32: "I WANT 
 concert and wrap the Python processes to keep it memory safe").
 
 The Go Proffer worker is the one engine. For a Python step it starts ``python -m server.pystep <activity name>`` under
-``prlimit`` (modules/engine/pystep), writes the Activity's JSON input on stdin and reads this module's answer from the
-file named by ``PYSTEP_RESULT_FILE``. The process exits after the one call, so its memory always returns.
+``prlimit`` (modules/engine/steprunner), writes the Activity's JSON input on stdin and reads this module's answer from the
+file named by ``STEP_RESULT_FILE``. The process exits after the one call, so its memory always returns.
 
 STEPS maps each Activity name to the existing Activity function, which is called unchanged: the step's code is the
 same code the retired Python workers ran, only the process around it changed. The table is the only thing this module
@@ -14,7 +14,7 @@ will run; an unknown name is refused.
 Answer file: ``{"ok": true, "result": ...}`` or ``{"ok": false, "error": {"message", "type", "non_retryable"}}``.
 Classification mirrors what the Python Temporal worker reported: an ``ApplicationError`` keeps its type and retry flag;
 an ``HTTPException`` is non-retryable below 500; a ``MemoryError`` or an allocation failure is
-``PythonStepOutOfMemory`` (non-retryable); anything else is retryable under its exception class name.
+``StepOutOfMemory`` (non-retryable); anything else is retryable under its exception class name.
 Exit codes: 0 answered ok, 2 answered with an error, 3 out of memory, 64 usage error.
 
 ``python -m server.pystep --check`` imports every step and the modules they import lazily (LAZY_IMPORTS), and confirms
@@ -71,7 +71,7 @@ STEPS: dict[str, tuple[str, str]] = {
     },
 }
 
-OUT_OF_MEMORY = "PythonStepOutOfMemory"
+OUT_OF_MEMORY = "StepOutOfMemory"
 
 # Modules the steps import only inside their functions; --check imports them too, so a missing package fails the
 # image build rather than a run.
@@ -201,9 +201,9 @@ def main(argv: list[str]) -> int:
     """Entrypoint. Inputs: ``<activity name>`` or ``--check``. Output: the exit code."""
     if argv[1:] == ["--check"]:
         return check()
-    result_path = os.environ.get("PYSTEP_RESULT_FILE", "")
+    result_path = os.environ.get("STEP_RESULT_FILE", "")
     if len(argv) != 2 or argv[1] not in STEPS or not result_path:
-        print("usage: PYSTEP_RESULT_FILE=<path> python -m server.pystep <activity name> | --check", file=sys.stderr)
+        print("usage: STEP_RESULT_FILE=<path> python -m server.pystep <activity name> | --check", file=sys.stderr)
         return 64
     return run(argv[1], result_path)
 

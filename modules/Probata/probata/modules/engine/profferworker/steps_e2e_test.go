@@ -89,8 +89,8 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 	}
 	projectRoot, _ := filepath.Abs(filepath.Join("..", "..", ".."))
 	for k, v := range map[string]string{
-		"PYTHON_STEPS_PYTHON": python, "PYTHON_STEPS_PROJECT_ROOT": projectRoot, "DERIVE_SCRATCH_DIR": t.TempDir(),
-		"PYTHON_STEPS_BUDGET_MB": "4096", "PYTHON_STEPS_HEARTBEAT_SECONDS": "1", "PLATFORM_API_URL": platform.URL,
+		"STEP_RUNNER_PYTHON": python, "STEP_RUNNER_PYTHON_ROOT": projectRoot, "DERIVE_SCRATCH_DIR": t.TempDir(),
+		"STEP_RUNNER_BUDGET_MB": "4096", "STEP_RUNNER_HEARTBEAT_SECONDS": "1", "PLATFORM_API_URL": platform.URL,
 		"PROPRIA_PLATFORM_SURREAL_URL": "ws://127.0.0.1:9/rpc", "PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL": "database",
 		"PROPRIA_PLATFORM_SURREAL_USER_FILE": filepath.Join(secrets, "user"), "PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE": filepath.Join(secrets, "password"),
 	} {
@@ -110,7 +110,7 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 	w := worker.New(c, queue, worker.Options{})
 	packageprocess.Register(w, &packageprocess.Activities{Registry: registry, PlatformStore: "propria/platform"}, packageprocess.ReceiptActivities{})
 	w.RegisterWorkflowWithOptions(superindex.ContainerPlacementWorkflow, workflow.RegisterOptions{Name: superindex.ContainerPlacementWorkflowName})
-	registerPythonSteps(w)
+	registerSteps(w)
 	if err := w.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,8 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 	// 1. Container placement: all four Python steps, start to published receipt.
 	plan := "placement_" + strings.Repeat("ab", 16)
 	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: plan + "-" + queue, TaskQueue: queue}, superindex.ContainerPlacementWorkflowName,
-		map[string]string{"plan_id": plan, "plan_digest": strings.Repeat("c", 64), "activity_task_queue": "superindex"})
+		// As server/studio/placement.py starts it: no activity_task_queue at all.
+		map[string]string{"plan_id": plan, "plan_digest": strings.Repeat("c", 64)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,4 +183,19 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 		t.Fatalf("resolve was scheduled on %q, not the Go worker's queue", q)
 	}
 	t.Logf("package resolved by the Python step on %s: %+v", queue, progress.Members)
+
+	// 3. A non-Studio package resolves through the unit catalog, so the Python step opens SurrealDB with the
+	// propria/platform login it was given. The address is unreachable: the run must fail on the connection (retried,
+	// then reported), never on a missing PROPRIA_WORKSPACE_* login, which would mean the child saw the wrong settings.
+	urun, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: pkg + "-unit", TaskQueue: queue}, packageprocess.PackageProcessWorkflowName,
+		map[string]string{"subject": "pymove-e2e", "matter_id": "matter-pymove-e2e", "request_key": "k2", "package_id": "unit-pymove-e2e"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var final packageprocess.Progress
+	err = urun.Get(ctx, &final)
+	if err == nil || strings.Contains(err.Error(), "PROPRIA_WORKSPACE") || !strings.Contains(strings.ToLower(err.Error()), "connect") {
+		t.Fatalf("unit-catalog resolve against an unreachable store: %v", err)
+	}
+	t.Logf("unit-catalog resolve reached the platform store login and failed on the connection: %v", err)
 }

@@ -2,7 +2,7 @@
 
 // Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove).
 
-package pystep
+package steprunner
 
 import (
 	"bufio"

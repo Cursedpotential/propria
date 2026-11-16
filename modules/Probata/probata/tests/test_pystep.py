@@ -11,7 +11,12 @@ import json
 
 import pytest
 
-from server import pystep
+# The steps are Intake and Container Studio code, installed in the worker image; skip where they are absent,
+# as tests/test_intake_mount.py does.
+pytest.importorskip("casebible_index")
+pytest.importorskip("propria_containerkit")
+
+from server import pystep  # noqa: E402
 
 
 def run_step(name: str, request: object, tmp_path, monkeypatch) -> tuple[int, dict]:
@@ -71,5 +76,5 @@ def test_classify(exc, kind, non_retryable):
 
 def test_unknown_step_is_a_usage_error(tmp_path, monkeypatch):
     """Only names in STEPS run; anything else exits 64 without importing a module."""
-    monkeypatch.setenv("PYSTEP_RESULT_FILE", str(tmp_path / "r.json"))
+    monkeypatch.setenv("STEP_RESULT_FILE", str(tmp_path / "r.json"))
     assert pystep.main(["pystep", "os.system"]) == 64

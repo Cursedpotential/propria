@@ -3,7 +3,7 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove). The runner runs on Linux (prlimit); these keep the
 // package compiling elsewhere and report no usage.
 
-package pystep
+package steprunner
 
 import "os"
 

@@ -178,7 +178,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: studioproposal.RemindActivity},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
-	for _, step := range allPythonSteps() {
+	for _, step := range allSteps() {
 		expected = append(expected, assemblyRegistration{Kind: "activity", Name: step.Name})
 	}
 	if len(expected) != len(r.entries) {

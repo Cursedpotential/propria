@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cursedpotential/probata/engine/pystep"
+	"github.com/Cursedpotential/probata/engine/steprunner"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -21,16 +21,16 @@ const (
 	placementMembersPerRun            int64 = 100
 )
 
-// ContainerPlacementPythonSteps is the four placement steps as Python steps of the Go worker (engine/pystep). Each is
+// ContainerPlacementPythonSteps is the four placement steps as Python steps of the Go worker (engine/steprunner). Each is
 // one HTTP call to the Platform API's placement routes; the child sees only the Platform origin, which the Python code
 // reads as PROPRIA_PLACEMENT_PLATFORM_URL and the Go worker holds as PLATFORM_API_URL. Caps are MiB of RLIMIT_DATA
 // (each step is one HTTP call; it imports in about 55 MiB RSS).
 // Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove).
-var ContainerPlacementPythonSteps = func() []pystep.Step {
-	env := []pystep.EnvBinding{{Child: "PROPRIA_PLACEMENT_PLATFORM_URL", Parent: "PLATFORM_API_URL"}}
-	steps := []pystep.Step{}
+var ContainerPlacementPythonSteps = func() []steprunner.Step {
+	env := []steprunner.EnvBinding{{Child: "PROPRIA_PLACEMENT_PLATFORM_URL", Parent: "PLATFORM_API_URL"}}
+	steps := []steprunner.Step{}
 	for _, name := range []string{prepareContainerPlacementActivity, copyContainerPlacementActivity, verifyContainerPlacementActivity, publishContainerPlacementActivity} {
-		steps = append(steps, pystep.Step{Name: name, MemoryMB: 512, MaxParallel: 2, Env: env})
+		steps = append(steps, steprunner.Step{Name: name, MemoryMB: 512, MaxParallel: 2, Env: env})
 	}
 	return steps
 }()
@@ -111,7 +111,7 @@ func (in ContainerPlacementRequest) normalized(continued bool) (ContainerPlaceme
 	if _, err := hex.DecodeString(in.PlanDigest); err != nil {
 		return in, errors.New("plan_digest must be hexadecimal")
 	}
-	// The four steps run on the Go worker that runs this workflow, as capped Python children (engine/pystep; task
+	// The four steps run on the Go worker that runs this workflow, as capped Python children (engine/steprunner; task
 	// pymove, Claude Code · Opus 5.5 · 2026-11-16). activity_task_queue is accepted empty or as the retired
 	// "superindex" (older and continued runs carry it) and is then dropped; any other value is refused.
 	if in.ActivityTaskQueue != "" && in.ActivityTaskQueue != TaskQueue {

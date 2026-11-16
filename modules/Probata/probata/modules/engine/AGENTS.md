@@ -40,6 +40,7 @@ go test ./...
 | `runtimeapi/` | HTTP surfaces and filesystem boundaries |
 | `derive/` | streaming derivations published under the configured derived root: `smsthreads` (SBV SMS backup → NDJSON threads, strict or lenient), `xmlsalvage` (cut-off XML → last complete record) |
 | `repairplan/` | the repair workflow builder: tool registry, signature proposer, fail-closed validator, `RepairPlanWorkflow` (2026-09-25) |
+| `steprunner/` | runs a tool step (Python, Node or any program) as a memory-capped child process inside a Go Activity: prlimit cap, JSON references in, answer file out, heartbeats, a worker-wide memory budget and per-step parallel limits. The step table is `profferworker/steps.go` (one engine, owner 2026-11-16; Claude Code · Opus 5.5) |
 
 ## Boundaries that are rulings, not preferences
 

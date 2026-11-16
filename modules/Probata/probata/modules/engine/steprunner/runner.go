@@ -1,19 +1,22 @@
-// Package pystep runs one Python step of a Go workflow as a short-lived child process of the Go worker.
+// Package steprunner runs one tool step of a Go workflow as a short-lived child process of the Go worker.
 //
-// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove; Matt 09:32-09:36: "I WANT ONE ENGINE", "Go is supposed to
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove; Matt 09:32-10:35: "I WANT ONE ENGINE", "Go is supposed to
 // work in concert and wrap the Python processes to keep it memory safe", "Go would be able to launch parallel Python
-// processes rather than it being one process at a time").
+// processes rather than it being one process at a time", and any tool, Python, JavaScript/TypeScript or command line,
+// callable as an Activity).
 //
-// The Go Proffer worker is the one engine. A Python step is a Go Activity registered under the name the workflow
-// already calls; each call starts `python -m <Module> <step name>` under `prlimit`, so the kernel enforces a hard
-// memory cap from the first instruction, passes a small JSON of references on stdin, reads the answer from a result
-// file, and the process exits after the call, so its memory always returns. Many children run at once: a worker-wide
-// weighted semaphore keeps the SUM of the running children's caps under a memory budget, and each step has its own
-// parallel limit. A call that does not fit waits, heartbeating, instead of failing.
+// The Go Proffer worker is the one engine. A step is a Go Activity registered under its name; each call starts the
+// step's program under `prlimit`, so the kernel enforces a hard memory cap from the first instruction, passes a small
+// JSON object of references on stdin, reads the answer from the file named by STEP_RESULT_FILE, and the process exits
+// after the call, so its memory always returns. A Python step (no Command) runs `python -m <PythonModule> <name>`;
+// a Node tool is Command ["node", "/app/tools/x.mjs"]; a binary is Command ["/usr/local/bin/tool", "--flag"]. Every kind
+// speaks the same protocol (see answer). Many children run at once: a worker-wide weighted semaphore
+// keeps the SUM of the running children's caps under a memory budget, and each step has its own parallel limit. A call
+// that does not fit waits, heartbeating, instead of failing.
 //
 // Sibling: nativeextraction.PythonProducer (the same exec-with-stdin-JSON pattern, for the native Semantica producer);
 // this package is the reusable form of that pattern with caps, budget, heartbeats and error classification.
-package pystep
+package steprunner
 
 import (
 	"bytes"
@@ -36,22 +39,23 @@ import (
 	"golang.org/x/sync/semaphore"
 )
 
-// Error types a Python step can surface besides the ones the Python code raises itself.
+// Error types a step can surface besides the ones the tool reports itself. server/pystep.py uses the same
+// out-of-memory type for a MemoryError it catches, so both paths read the same on a file card.
 const (
 	// ErrTypeOutOfMemory is a child that hit its memory cap (MemoryError, ENOMEM, or killed at the cap). Not retried:
-	// the same input needs the same memory, so the cap must be raised (PYTHON_STEP_<NAME>_MEMORY_MB) instead.
-	ErrTypeOutOfMemory = "PythonStepOutOfMemory"
+	// the same input needs the same memory, so the cap must be raised (STEP_<NAME>_MEMORY_MB) instead.
+	ErrTypeOutOfMemory = "StepOutOfMemory"
 	// ErrTypeTimeout is a child that ran past its own step timeout. Retried.
-	ErrTypeTimeout = "PythonStepTimeout"
-	// ErrTypeFailed is a child that exited without a readable answer (a crash, a bad interpreter path). Retried.
-	ErrTypeFailed = "PythonStepFailed"
+	ErrTypeTimeout = "StepTimeout"
+	// ErrTypeFailed is a child that exited without a readable answer (a crash, a bad program path). Retried.
+	ErrTypeFailed = "StepFailed"
 	// ErrTypeUnconfigured is a worker without a runner or a step without a definition. Not retried.
-	ErrTypeUnconfigured = "PythonStepUnconfigured"
+	ErrTypeUnconfigured = "StepUnconfigured"
 	// ErrTypeInvalid is a request that is not a JSON object or exceeds the input limit. Not retried.
-	ErrTypeInvalid = "PythonStepInvalidInput"
+	ErrTypeInvalid = "StepInvalidInput"
 )
 
-// EnvBinding passes one environment value from the Go worker to a child. Child is the name the Python code reads;
+// EnvBinding passes one environment value from the Go worker to a child. Child is the name the tool reads;
 // Parent is the Go worker's variable that holds it (empty means the same name). A child sees nothing else from the
 // worker's environment except the fixed base list (PATH, HOME, locale, certificates, HF cache settings).
 type EnvBinding struct {
@@ -59,10 +63,16 @@ type EnvBinding struct {
 	Parent string
 }
 
-// Step is one Python step: its Activity name (also the key of the Python step table, server/pystep.py), its default
-// memory cap and parallel limit, an optional own timeout, and exactly the environment it may see.
+// Step is one entry of the step table: its Activity name, the program to run, its default memory cap and parallel
+// limit, an optional own timeout, and exactly the environment it may see.
 type Step struct {
-	Name        string
+	Name string
+	// Command is the program and its arguments, run as given (a bare program name is looked up on PATH at New).
+	// Empty means a Python step: `<Python> -m <PythonModule> <Name>` in PythonRoot, the Name being a key of
+	// server/pystep.py's STEPS table.
+	Command []string
+	// Dir is the working directory for a Command step (default: Config.PythonRoot).
+	Dir         string
 	MemoryMB    int
 	MaxParallel int
 	// Timeout ends the child after this long (0: only the Activity's StartToClose bounds it).
@@ -74,15 +84,16 @@ type Step struct {
 
 // Config is the runner's deployment configuration (ConfigFromEnv reads it).
 type Config struct {
-	// Python is the interpreter; ProjectRoot is its working directory and PYTHONPATH; Module is the step entrypoint.
-	Python, ProjectRoot, Module string
+	// Python is the interpreter for Python steps; PythonRoot is their working directory and PYTHONPATH; PythonModule
+	// is their entrypoint (server.pystep).
+	Python, PythonRoot, PythonModule string
 	// Prlimit is the util-linux prlimit binary that sets the child's limit before it executes.
 	Prlimit string
 	// Limit is the resource capped: "data" (heap and private writable mappings, the default) or "as" (address space).
 	Limit string
 	// ScratchRoot holds one private directory per call (the child's TMPDIR and its result file), removed afterwards.
 	ScratchRoot string
-	// BudgetMB is the most memory, in caps summed over running children, the worker gives to Python steps at once.
+	// BudgetMB is the most memory, in caps summed over running children, the worker gives to steps at once.
 	BudgetMB int
 	// Heartbeat is how often a running or waiting call records a Temporal heartbeat.
 	Heartbeat time.Duration
@@ -96,7 +107,7 @@ type Usage struct {
 	CapMB     int
 }
 
-// Runner starts Python step children within the memory budget and per-step limits.
+// Runner starts step children within the memory budget and per-step limits.
 type Runner struct {
 	cfg    Config
 	budget *semaphore.Weighted
@@ -120,13 +131,13 @@ var baseEnv = []string{"PATH", "HOME", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE", 
 
 // ConfigFromEnv reads the runner settings.
 // Inputs: an environment getter. Outputs: the Config with defaults filled in, or an error naming a bad value.
-// Effects: none. Settings: PYTHON_STEPS_PYTHON (default /usr/local/bin/python), PYTHON_STEPS_PROJECT_ROOT (/app),
-// PYTHON_STEPS_MODULE (server.pystep), PYTHON_STEPS_PRLIMIT (/usr/bin/prlimit), PYTHON_STEPS_LIMIT (data: RLIMIT_DATA,
+// Effects: none. Settings: STEP_RUNNER_PYTHON (default /usr/local/bin/python), STEP_RUNNER_PYTHON_ROOT (/app),
+// STEP_RUNNER_PYTHON_MODULE (server.pystep), STEP_RUNNER_PRLIMIT (/usr/bin/prlimit), STEP_RUNNER_LIMIT (data: RLIMIT_DATA,
 // the heap and private writable memory, which tracks what a child really holds; "as" caps the whole address space,
 // which for the chunk plan was 1.9 GiB against 0.9 GiB of data and 0.84 GiB RSS, devbox 2026-11-16),
-// PYTHON_STEPS_SCRATCH_ROOT (DERIVE_SCRATCH_DIR/python-steps, else the system temp dir), PYTHON_STEPS_BUDGET_MB
+// STEP_RUNNER_SCRATCH_ROOT (DERIVE_SCRATCH_DIR/steps, else the system temp dir), STEP_RUNNER_BUDGET_MB
 // (4096: the 6 GiB proffer-worker limit less 512 MiB for the Go worker and 1.5 GiB for the legacy platform-python
-// program), PYTHON_STEPS_HEARTBEAT_SECONDS (10).
+// program), STEP_RUNNER_HEARTBEAT_SECONDS (10).
 func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	get := func(name, fallback string) string {
 		if v := strings.TrimSpace(getenv(name)); v != "" {
@@ -134,23 +145,23 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 		}
 		return fallback
 	}
-	scratch := filepath.Join(os.TempDir(), "python-steps")
+	scratch := filepath.Join(os.TempDir(), "steps")
 	if d := strings.TrimSpace(getenv("DERIVE_SCRATCH_DIR")); d != "" {
-		scratch = filepath.Join(d, "python-steps")
+		scratch = filepath.Join(d, "steps")
 	}
 	cfg := Config{
-		Python:      get("PYTHON_STEPS_PYTHON", "/usr/local/bin/python"),
-		ProjectRoot: get("PYTHON_STEPS_PROJECT_ROOT", "/app"),
-		Module:      get("PYTHON_STEPS_MODULE", "server.pystep"),
-		Prlimit:     get("PYTHON_STEPS_PRLIMIT", "/usr/bin/prlimit"),
-		Limit:       get("PYTHON_STEPS_LIMIT", "data"),
-		ScratchRoot: get("PYTHON_STEPS_SCRATCH_ROOT", scratch),
+		Python:       get("STEP_RUNNER_PYTHON", "/usr/local/bin/python"),
+		PythonRoot:   get("STEP_RUNNER_PYTHON_ROOT", "/app"),
+		PythonModule: get("STEP_RUNNER_PYTHON_MODULE", "server.pystep"),
+		Prlimit:      get("STEP_RUNNER_PRLIMIT", "/usr/bin/prlimit"),
+		Limit:        get("STEP_RUNNER_LIMIT", "data"),
+		ScratchRoot:  get("STEP_RUNNER_SCRATCH_ROOT", scratch),
 	}
 	var err error
-	if cfg.BudgetMB, err = positive(getenv, "PYTHON_STEPS_BUDGET_MB", 4096); err != nil {
+	if cfg.BudgetMB, err = positive(getenv, "STEP_RUNNER_BUDGET_MB", 4096); err != nil {
 		return Config{}, err
 	}
-	seconds, err := positive(getenv, "PYTHON_STEPS_HEARTBEAT_SECONDS", 10)
+	seconds, err := positive(getenv, "STEP_RUNNER_HEARTBEAT_SECONDS", 10)
 	if err != nil {
 		return Config{}, err
 	}
@@ -171,21 +182,32 @@ func positive(getenv func(string) string, name string, fallback int) (int, error
 	return n, nil
 }
 
-// settingPrefix is the per-step override prefix, e.g. PYTHON_STEP_PACKAGE_CHUNK_PLAN_ACTIVITY_.
+// settingPrefix is the per-step override prefix, e.g. STEP_PACKAGE_CHUNK_PLAN_ACTIVITY_.
 func settingPrefix(name string) string {
-	return "PYTHON_STEP_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(name)) + "_"
+	return "STEP_" + strings.ToUpper(strings.NewReplacer("-", "_", ".", "_").Replace(name)) + "_"
 }
 
 // New builds a runner for the given steps.
 // Inputs: the Config, an environment getter (per-step overrides and child values are read through it at call time)
-// and the step definitions. Outputs: the Runner, or an error naming the bad setting. Effects: stats the interpreter,
-// prlimit and project root, and creates ScratchRoot (mode 0700). Per-step overrides: PYTHON_STEP_<NAME>_MEMORY_MB,
-// _MAX_PARALLEL and _TIMEOUT_SECONDS. A step whose cap exceeds the whole budget is refused here, not at call time.
+// and the step definitions. Outputs: the Runner, or an error naming the bad setting. Effects: stats prlimit, and when
+// any step is a Python step the interpreter and PythonRoot; resolves each Command program (PATH lookup for a bare
+// name); creates ScratchRoot (mode 0700). Per-step overrides: STEP_<NAME>_MEMORY_MB, _MAX_PARALLEL and
+// _TIMEOUT_SECONDS. A step whose cap exceeds the whole budget is refused here, not at call time.
 func New(cfg Config, getenv func(string) string, steps []Step) (*Runner, error) {
 	if cfg.Limit != "as" && cfg.Limit != "data" {
-		return nil, errors.New(`PYTHON_STEPS_LIMIT must be "as" or "data"`)
+		return nil, errors.New(`STEP_RUNNER_LIMIT must be "as" or "data"`)
 	}
-	for _, setting := range [][2]string{{"PYTHON_STEPS_PYTHON", cfg.Python}, {"PYTHON_STEPS_PRLIMIT", cfg.Prlimit}, {"PYTHON_STEPS_PROJECT_ROOT", cfg.ProjectRoot}} {
+	required := [][2]string{{"STEP_RUNNER_PRLIMIT", cfg.Prlimit}}
+	for _, s := range steps {
+		if len(s.Command) == 0 {
+			required = append(required, [2]string{"STEP_RUNNER_PYTHON", cfg.Python}, [2]string{"STEP_RUNNER_PYTHON_ROOT", cfg.PythonRoot})
+			if cfg.PythonModule == "" {
+				return nil, errors.New("STEP_RUNNER_PYTHON_MODULE is required for Python steps")
+			}
+			break
+		}
+	}
+	for _, setting := range required {
 		if !filepath.IsAbs(setting[1]) {
 			return nil, fmt.Errorf("%s must be an absolute path", setting[0])
 		}
@@ -193,11 +215,11 @@ func New(cfg Config, getenv func(string) string, steps []Step) (*Runner, error) 
 			return nil, fmt.Errorf("%s is unavailable: %w", setting[0], err)
 		}
 	}
-	if cfg.Module == "" || cfg.BudgetMB <= 0 || cfg.Heartbeat <= 0 || !filepath.IsAbs(cfg.ScratchRoot) {
-		return nil, errors.New("python step runner needs a module, a positive budget and heartbeat, and an absolute scratch root")
+	if cfg.BudgetMB <= 0 || cfg.Heartbeat <= 0 || !filepath.IsAbs(cfg.ScratchRoot) {
+		return nil, errors.New("step runner needs a positive budget and heartbeat, and an absolute scratch root")
 	}
 	if err := os.MkdirAll(cfg.ScratchRoot, 0o700); err != nil {
-		return nil, fmt.Errorf("PYTHON_STEPS_SCRATCH_ROOT unavailable: %w", err)
+		return nil, fmt.Errorf("STEP_RUNNER_SCRATCH_ROOT unavailable: %w", err)
 	}
 	r := &Runner{cfg: cfg, budget: semaphore.NewWeighted(int64(cfg.BudgetMB)), steps: map[string]*stepState{}, getenv: getenv}
 	for _, s := range steps {
@@ -215,10 +237,17 @@ func New(cfg Config, getenv func(string) string, steps []Step) (*Runner, error) 
 		}
 		s.Timeout = time.Duration(seconds) * time.Second
 		if s.Name == "" || s.MemoryMB <= 0 {
-			return nil, fmt.Errorf("python step %q needs a name and a memory cap", s.Name)
+			return nil, fmt.Errorf("step %q needs a name and a memory cap", s.Name)
 		}
 		if s.MemoryMB > cfg.BudgetMB {
-			return nil, fmt.Errorf("python step %s: cap %d MiB exceeds PYTHON_STEPS_BUDGET_MB %d", s.Name, s.MemoryMB, cfg.BudgetMB)
+			return nil, fmt.Errorf("step %s: cap %d MiB exceeds STEP_RUNNER_BUDGET_MB %d", s.Name, s.MemoryMB, cfg.BudgetMB)
+		}
+		if len(s.Command) > 0 {
+			program, err := exec.LookPath(s.Command[0])
+			if err != nil {
+				return nil, fmt.Errorf("step %s: program %s is unavailable: %w", s.Name, s.Command[0], err)
+			}
+			s.Command = append([]string{program}, s.Command[1:]...)
 		}
 		r.steps[s.Name] = &stepState{step: s, slots: semaphore.NewWeighted(int64(s.MaxParallel))}
 	}
@@ -237,7 +266,8 @@ func (r *Runner) Step(name string) (Step, bool) {
 	return st.step, true
 }
 
-// answer is the result file the Python entrypoint writes.
+// answer is the result file every step writes at STEP_RESULT_FILE (the protocol for any tool kind):
+// {"ok": true, "result": <JSON>} or {"ok": false, "error": {"message", "type", "non_retryable"}}.
 type answer struct {
 	OK     bool            `json:"ok"`
 	Result json.RawMessage `json:"result"`
@@ -251,7 +281,7 @@ type answer struct {
 // Run executes one step call.
 // Inputs: the context (cancellation kills the child), the step name, the JSON input (an object of references, at most
 // 2 MiB) and a beat function called every Heartbeat with progress details (nil in plain Go callers).
-// Outputs: the step's JSON result and the call's Usage, or a Temporal ApplicationError: the Python code's own error
+// Outputs: the step's JSON result and the call's Usage, or a Temporal ApplicationError: the tool's own error
 // type and retry flag, or one of the ErrType* values. Effects: waits for a per-step slot and for room in the budget,
 // creates and removes one private scratch directory, runs one child process, forwards its output lines to the log.
 func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(details any)) (json.RawMessage, Usage, error) {
@@ -262,13 +292,13 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 		st, ok = r.steps[name]
 	}
 	if !ok {
-		return nil, usage, temporal.NewNonRetryableApplicationError("python step "+name+" is not configured on this worker", ErrTypeUnconfigured, nil)
+		return nil, usage, temporal.NewNonRetryableApplicationError("step "+name+" is not configured on this worker", ErrTypeUnconfigured, nil)
 	}
 	step := st.step
 	usage.CapMB = step.MemoryMB
 	trimmed := bytes.TrimSpace(input)
 	if len(trimmed) == 0 || trimmed[0] != '{' || len(trimmed) > maxInputBytes || !json.Valid(trimmed) {
-		return nil, usage, temporal.NewNonRetryableApplicationError("python step "+name+" takes one JSON object of at most 2 MiB", ErrTypeInvalid, nil)
+		return nil, usage, temporal.NewNonRetryableApplicationError("step "+name+" takes one JSON object of at most 2 MiB", ErrTypeInvalid, nil)
 	}
 
 	var phase sync.Mutex
@@ -316,7 +346,7 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 
 	dir, err := os.MkdirTemp(r.cfg.ScratchRoot, name+"-")
 	if err != nil {
-		return nil, usage, temporal.NewApplicationError("python step scratch directory unavailable: "+err.Error(), ErrTypeFailed)
+		return nil, usage, temporal.NewApplicationError("step scratch directory unavailable: "+err.Error(), ErrTypeFailed)
 	}
 	defer os.RemoveAll(dir)
 	resultFile := filepath.Join(dir, "result.json")
@@ -328,8 +358,9 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 		defer cancel()
 	}
 	capBytes := strconv.FormatInt(int64(step.MemoryMB)<<20, 10)
-	cmd := exec.CommandContext(runCtx, r.cfg.Prlimit, "--"+r.cfg.Limit+"="+capBytes, "--", r.cfg.Python, "-m", r.cfg.Module, name)
-	cmd.Dir = r.cfg.ProjectRoot
+	program, workdir := r.programFor(step)
+	cmd := exec.CommandContext(runCtx, r.cfg.Prlimit, append([]string{"--" + r.cfg.Limit + "=" + capBytes, "--"}, program...)...)
+	cmd.Dir = workdir
 	cmd.Env = r.childEnv(step, dir, resultFile)
 	cmd.Stdin = bytes.NewReader(trimmed)
 	tail := &tailBuffer{limit: tailBytes}
@@ -340,7 +371,7 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 
 	ran := time.Now()
 	if err := cmd.Start(); err != nil {
-		return nil, usage, temporal.NewApplicationError("python step "+name+" did not start: "+err.Error(), ErrTypeFailed)
+		return nil, usage, temporal.NewApplicationError("step "+name+" did not start: "+err.Error(), ErrTypeFailed)
 	}
 	phase.Lock()
 	pid = cmd.Process.Pid
@@ -351,14 +382,14 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 	logs.flush()
 	usage.Ran = time.Since(ran)
 	usage.PeakRSSKB = peakRSSKB(cmd.ProcessState)
-	slog.Info("python step finished", "step", name, "cap_mb", step.MemoryMB, "peak_rss_mb", usage.PeakRSSKB/1024,
+	slog.Info("step finished", "step", name, "cap_mb", step.MemoryMB, "peak_rss_mb", usage.PeakRSSKB/1024,
 		"waited_s", usage.Waited.Seconds(), "ran_s", usage.Ran.Seconds(), "exit", cmd.ProcessState.String())
 
 	if ctx.Err() != nil {
 		return nil, usage, ctx.Err()
 	}
 	if runCtx.Err() != nil {
-		return nil, usage, temporal.NewApplicationError(fmt.Sprintf("python step %s ran past its %s timeout", name, step.Timeout), ErrTypeTimeout)
+		return nil, usage, temporal.NewApplicationError(fmt.Sprintf("step %s ran past its %s timeout", name, step.Timeout), ErrTypeTimeout)
 	}
 	if got, err := readAnswer(resultFile); err == nil {
 		if got.OK {
@@ -382,18 +413,32 @@ func (r *Runner) Run(ctx context.Context, name string, input []byte, beat func(d
 	// No answer: the child died. A kill by signal at (or near) the cap is the kernel or the cap ending it for memory.
 	if signal, killed := exitSignal(cmd.ProcessState); killed && (usage.PeakRSSKB >= int64(step.MemoryMB)*1024*9/10 || signal == "killed") {
 		return nil, usage, temporal.NewNonRetryableApplicationError(
-			fmt.Sprintf("python step %s was killed (%s) at %d MiB peak RSS against a %d MiB cap; raise %sMEMORY_MB", name, signal, usage.PeakRSSKB/1024, step.MemoryMB, settingPrefix(name)),
+			fmt.Sprintf("step %s was killed (%s) at %d MiB peak RSS against a %d MiB cap; raise %sMEMORY_MB", name, signal, usage.PeakRSSKB/1024, step.MemoryMB, settingPrefix(name)),
 			ErrTypeOutOfMemory, nil)
 	}
 	detail := strings.TrimSpace(tail.String())
 	if waitErr != nil {
 		detail = waitErr.Error() + ": " + detail
 	}
-	return nil, usage, temporal.NewApplicationError(bounded("python step "+name+" exited without an answer: "+detail), ErrTypeFailed)
+	return nil, usage, temporal.NewApplicationError(bounded("step "+name+" exited without an answer: "+detail), ErrTypeFailed)
+}
+
+// programFor returns a step's argv and working directory: its Command in Dir (or PythonRoot), or for a Python step
+// `<Python> -m <PythonModule> <Name>` in PythonRoot.
+func (r *Runner) programFor(step Step) ([]string, string) {
+	if len(step.Command) > 0 {
+		dir := step.Dir
+		if dir == "" {
+			dir = r.cfg.PythonRoot
+		}
+		return step.Command, dir
+	}
+	return []string{r.cfg.Python, "-m", r.cfg.PythonModule, step.Name}, r.cfg.PythonRoot
 }
 
 // childEnv builds the child's whole environment: the base list, the step's bindings and fixed values, and the
-// runner's own settings. Nothing else from the worker reaches the child.
+// runner's own settings (STEP_RESULT_FILE, STEP_MEMORY_MB, TMPDIR, plus PYTHONPATH and friends for a Python step).
+// Nothing else from the worker reaches the child.
 func (r *Runner) childEnv(step Step, dir, resultFile string) []string {
 	env := []string{}
 	for _, name := range baseEnv {
@@ -413,8 +458,10 @@ func (r *Runner) childEnv(step Step, dir, resultFile string) []string {
 	for k, v := range step.Fixed {
 		env = append(env, k+"="+v)
 	}
-	return append(env, "PYTHONPATH="+r.cfg.ProjectRoot, "PYTHONDONTWRITEBYTECODE=1", "PYTHONUNBUFFERED=1",
-		"TMPDIR="+dir, "PYSTEP_RESULT_FILE="+resultFile, "PYSTEP_MEMORY_MB="+strconv.Itoa(step.MemoryMB))
+	if len(step.Command) == 0 {
+		env = append(env, "PYTHONPATH="+r.cfg.PythonRoot, "PYTHONDONTWRITEBYTECODE=1", "PYTHONUNBUFFERED=1")
+	}
+	return append(env, "TMPDIR="+dir, "STEP_RESULT_FILE="+resultFile, "STEP_MEMORY_MB="+strconv.Itoa(step.MemoryMB))
 }
 
 // readAnswer reads the bounded result file.
@@ -430,7 +477,7 @@ func readAnswer(path string) (answer, error) {
 		return got, err
 	}
 	if len(raw) > maxOutputBytes {
-		return got, errors.New("python step answer exceeds 4 MiB")
+		return got, errors.New("step answer exceeds 4 MiB")
 	}
 	return got, json.Unmarshal(raw, &got)
 }
@@ -469,7 +516,7 @@ func Register(reg Registrar, r *Runner, names []string, reason string) {
 				continue
 			}
 		}
-		message := "python step " + name + " is not available on this worker: " + reason
+		message := "step " + name + " is not available on this worker: " + reason
 		reg.RegisterActivityWithOptions(func(context.Context, json.RawMessage) (json.RawMessage, error) {
 			return nil, temporal.NewNonRetryableApplicationError(message, ErrTypeUnconfigured, nil)
 		}, activity.RegisterOptions{Name: name})
@@ -518,11 +565,11 @@ func (l *lineLogger) Write(p []byte) (int, error) {
 		if i < 0 {
 			break
 		}
-		slog.Info("python step output", "step", l.step, "line", string(bytes.TrimRight(l.pending[:i], "\r")))
+		slog.Info("step output", "step", l.step, "line", string(bytes.TrimRight(l.pending[:i], "\r")))
 		l.pending = l.pending[i+1:]
 	}
 	if len(l.pending) > tailBytes {
-		slog.Info("python step output", "step", l.step, "line", string(l.pending))
+		slog.Info("step output", "step", l.step, "line", string(l.pending))
 		l.pending = nil
 	}
 	return len(p), nil
@@ -533,7 +580,7 @@ func (l *lineLogger) flush() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.pending) > 0 {
-		slog.Info("python step output", "step", l.step, "line", string(l.pending))
+		slog.Info("step output", "step", l.step, "line", string(l.pending))
 		l.pending = nil
 	}
 }

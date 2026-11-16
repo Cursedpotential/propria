@@ -1,7 +1,7 @@
-package pystep
+package steprunner
 
-// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove). These tests run real Python children under the real
-// prlimit; they skip where python3 or prlimit is absent (the devbox and the image have both).
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove). These tests run real Python, Node and shell children
+// under the real prlimit; they skip where python3, node or prlimit is absent (the devbox has all three).
 
 import (
 	"context"
@@ -25,7 +25,7 @@ const fixture = `
 import json, os, sys, time
 name = sys.argv[1]
 req = json.load(sys.stdin)
-out = os.environ["PYSTEP_RESULT_FILE"]
+out = os.environ["STEP_RESULT_FILE"]
 def answer(a):
     with open(out, "w") as f:
         json.dump(a, f)
@@ -38,7 +38,7 @@ elif name == "hog":
         block = bytearray(int(req["mb"]) * 1024 * 1024)
         answer({"ok": True, "result": len(block)})
     except MemoryError:
-        answer({"ok": False, "error": {"message": "out of memory", "type": "PythonStepOutOfMemory", "non_retryable": True}})
+        answer({"ok": False, "error": {"message": "out of memory", "type": "StepOutOfMemory", "non_retryable": True}})
         sys.exit(3)
 elif name == "sleep":
     start = time.time()
@@ -64,7 +64,7 @@ func newTestRunner(t *testing.T, budgetMB int, steps []Step, env map[string]stri
 		t.Fatal(err)
 	}
 	getenv := func(k string) string { return env[k] }
-	cfg := Config{Python: python, ProjectRoot: root, Module: "fixture_step", Prlimit: prlimit, Limit: "data",
+	cfg := Config{Python: python, PythonRoot: root, PythonModule: "fixture_step", Prlimit: prlimit, Limit: "data",
 		ScratchRoot: filepath.Join(t.TempDir(), "scratch"), BudgetMB: budgetMB, Heartbeat: 50 * time.Millisecond}
 	r, err := New(cfg, getenv, steps)
 	if err != nil {
@@ -113,7 +113,7 @@ func TestRunKeepsPythonErrorClassification(t *testing.T) {
 	}
 	_, _, err = r.Run(context.Background(), "crash", []byte(`{}`), nil)
 	if !errors.As(err, &app) || app.Type() != ErrTypeFailed || app.NonRetryable() {
-		t.Fatalf("crash must be a retryable PythonStepFailed, got %v", err)
+		t.Fatalf("crash must be a retryable StepFailed, got %v", err)
 	}
 	if _, _, err = r.Run(context.Background(), "refuse", []byte(`[1]`), nil); !errors.As(err, &app) || app.Type() != ErrTypeInvalid {
 		t.Fatalf("non-object input = %v", err)
@@ -214,11 +214,43 @@ func TestNewRefusesCapAboveBudget(t *testing.T) {
 	if python == "" || prlimit == "" {
 		t.Skip("python3 or prlimit not installed")
 	}
-	cfg := Config{Python: python, ProjectRoot: t.TempDir(), Module: "x", Prlimit: prlimit, Limit: "as", ScratchRoot: t.TempDir(), BudgetMB: 512, Heartbeat: time.Second}
-	env := map[string]string{"PYTHON_STEP_BIG_STEP_MEMORY_MB": "1024"}
+	cfg := Config{Python: python, PythonRoot: t.TempDir(), PythonModule: "x", Prlimit: prlimit, Limit: "as", ScratchRoot: t.TempDir(), BudgetMB: 512, Heartbeat: time.Second}
+	env := map[string]string{"STEP_BIG_STEP_MEMORY_MB": "1024"}
 	if _, err := New(cfg, func(k string) string { return env[k] }, []Step{{Name: "big_step", MemoryMB: 256}}); err == nil || !strings.Contains(err.Error(), "exceeds") {
 		t.Fatalf("cap above budget accepted: %v", err)
 	}
+}
+
+// TestRunNodeAndBinarySteps proves a JavaScript tool and a plain command-line program plug in as steps: same
+// protocol (JSON on stdin, answer at STEP_RESULT_FILE), same cap, only their Command differs.
+func TestRunNodeAndBinarySteps(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not installed")
+	}
+	tools := t.TempDir()
+	script := `const fs = require("fs");
+const req = JSON.parse(fs.readFileSync(0, "utf8"));
+fs.writeFileSync(process.env.STEP_RESULT_FILE, JSON.stringify({ok: true, result: {tool: "node", got: req.n * 2, cap: process.env.STEP_MEMORY_MB}}));`
+	if err := os.WriteFile(filepath.Join(tools, "double.js"), []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A binary: /bin/sh here stands for any program that reads stdin and writes the answer file.
+	shell := `read -r line; printf '{"ok":true,"result":{"tool":"sh","bytes":%d}}' "${#line}" > "$STEP_RESULT_FILE"`
+	r := newTestRunner(t, 1024, []Step{
+		{Name: "node_double", MemoryMB: 512, Command: []string{node, "double.js"}, Dir: tools},
+		{Name: "sh_count", MemoryMB: 64, Command: []string{"sh", "-c", shell}},
+	}, map[string]string{"PATH": os.Getenv("PATH")})
+	out, usage, err := r.Run(context.Background(), "node_double", []byte(`{"n": 21}`), nil)
+	if err != nil || !strings.Contains(string(out), `"got":42`) || !strings.Contains(string(out), `"cap":"512"`) {
+		t.Fatalf("node step: %s %v", out, err)
+	}
+	t.Logf("node step: %s, peak RSS %d KiB", out, usage.PeakRSSKB)
+	out, _, err = r.Run(context.Background(), "sh_count", []byte(`{"n": 1}`), nil)
+	if err != nil || !strings.Contains(string(out), `"tool":"sh"`) {
+		t.Fatalf("binary step: %s %v", out, err)
+	}
+	t.Logf("binary step: %s", out)
 }
 
 // recordingRegistrar keeps registered functions by name.
@@ -235,14 +267,14 @@ func (r *recordingRegistrar) RegisterActivityWithOptions(fn interface{}, options
 // TestRegisterFailsClosedWithoutRunner proves every name is still served, with the reason, when the runner is absent.
 func TestRegisterFailsClosedWithoutRunner(t *testing.T) {
 	reg := &recordingRegistrar{}
-	Register(reg, nil, []string{"a_step", "b_step"}, "PYTHON_STEPS_PRLIMIT is unavailable")
+	Register(reg, nil, []string{"a_step", "b_step"}, "STEP_RUNNER_PRLIMIT is unavailable")
 	if len(reg.fns) != 2 {
 		t.Fatalf("registered %d", len(reg.fns))
 	}
 	fn := reg.fns["a_step"].(func(context.Context, json.RawMessage) (json.RawMessage, error))
 	_, err := fn(context.Background(), json.RawMessage(`{}`))
 	var app *temporal.ApplicationError
-	if !errors.As(err, &app) || !app.NonRetryable() || !strings.Contains(app.Message(), "PYTHON_STEPS_PRLIMIT") {
+	if !errors.As(err, &app) || !app.NonRetryable() || !strings.Contains(app.Message(), "STEP_RUNNER_PRLIMIT") {
 		t.Fatalf("fail-closed handler = %v", err)
 	}
 }

@@ -17,7 +17,7 @@ func TestPythonStepTablesMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := map[string]bool{}
-	for _, step := range allPythonSteps() {
+	for _, step := range allSteps() {
 		if seen[step.Name] {
 			t.Errorf("python step %s is defined twice", step.Name)
 		}
@@ -33,10 +33,10 @@ func TestPythonStepTablesMatch(t *testing.T) {
 
 // TestPythonStepRunnerFailsClosedWhenUnconfigured proves a worker without the interpreter still starts, with a reason.
 func TestPythonStepRunnerFailsClosedWhenUnconfigured(t *testing.T) {
-	runner, reason := buildPythonStepRunner(func(k string) string {
-		return map[string]string{"PYTHON_STEPS_PYTHON": "/nonexistent/python", "DERIVE_SCRATCH_DIR": t.TempDir()}[k]
+	runner, reason := buildStepRunner(func(k string) string {
+		return map[string]string{"STEP_RUNNER_PYTHON": "/nonexistent/python", "DERIVE_SCRATCH_DIR": t.TempDir()}[k]
 	})
-	if runner != nil || !strings.Contains(reason, "PYTHON_STEPS_PYTHON") {
+	if runner != nil || !strings.Contains(reason, "STEP_RUNNER_PYTHON") {
 		t.Fatalf("runner=%v reason=%q", runner, reason)
 	}
 }

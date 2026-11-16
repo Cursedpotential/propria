@@ -4,13 +4,13 @@ package packageprocess
 // work in concert and wrap the Python processes to keep it memory safe"; parallel Python children, not one at a time.
 //
 // The Python steps of PackageProcessWorkflow and MemberExtractWorkflow run on the Go worker that runs the workflows,
-// each call as a capped child process (engine/pystep). They used to be scheduled on the retired Superindex worker's
+// each call as a capped child process (engine/steprunner). They used to be scheduled on the retired Superindex worker's
 // "superindex" queue (the eight Intake steps) and on the Python worker's "evidence-pipeline" queue (the chunk plan).
 
 import (
 	"time"
 
-	"github.com/Cursedpotential/probata/engine/pystep"
+	"github.com/Cursedpotential/probata/engine/steprunner"
 )
 
 // Timing of the short Python steps (resolve, register, enrich). A call may wait, heartbeating, for room in the worker's
@@ -37,7 +37,7 @@ const (
 // platformStoreEnv is the login every step that opens SurrealDB gets: the propria/platform login
 // (PROPRIA_PLATFORM_SURREAL_*). Intake's platform_connection() reads these first and always pins propria/platform; no
 // step is given PROPRIA_WORKSPACE_* or SEARCH_SURREAL_*, so no step can fall back to another login.
-var platformStoreEnv = []pystep.EnvBinding{
+var platformStoreEnv = []steprunner.EnvBinding{
 	{Child: "PROPRIA_PLATFORM_SURREAL_URL"},
 	{Child: "PROPRIA_PLATFORM_SURREAL_USER_FILE"},
 	{Child: "PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE"},
@@ -47,25 +47,25 @@ var platformStoreEnv = []pystep.EnvBinding{
 // intakeEnv is what the Intake steps read besides the store: B2 credentials (OBJECT_STORES_JSON), the readable roots
 // (SOURCE_ROOTS_JSON) and the Platform origin for Container Studio membership and context products, which Intake
 // calls PROPRIA_PLACEMENT_PLATFORM_URL and the Go worker already holds as PLATFORM_API_URL.
-var intakeEnv = append([]pystep.EnvBinding{
+var intakeEnv = append([]steprunner.EnvBinding{
 	{Child: "OBJECT_STORES_JSON"},
 	{Child: "SOURCE_ROOTS_JSON"},
 	{Child: "PROPRIA_PLACEMENT_PLATFORM_URL", Parent: ReviewAPIURLEnv},
 }, platformStoreEnv...)
 
 // duckdbEnv adds the dedicated DuckDB extraction server for the two DuckDB steps.
-var duckdbEnv = append([]pystep.EnvBinding{
+var duckdbEnv = append([]steprunner.EnvBinding{
 	{Child: "PROPRIA_DUCKDB_ELT_URL", Parent: StepDuckDBURLEnv},
 	{Child: "PROPRIA_DUCKDB_ELT_TOKEN_FILE", Parent: StepDuckDBTokenFileEnv},
 }, intakeEnv...)
 
 // PythonSteps is every Python step these workflows call, with its default cap and parallel limit. Caps are MiB of
-// RLIMIT_DATA (heap and private writable memory; pystep.ConfigFromEnv) and each can be changed with
-// PYTHON_STEP_<NAME>_MEMORY_MB and _MAX_PARALLEL. Measured on the devbox, 2026-11-16 (task pymove): the chunk plan on
+// RLIMIT_DATA (heap and private writable memory; steprunner.ConfigFromEnv) and each can be changed with
+// STEP_<NAME>_MEMORY_MB and _MAX_PARALLEL. Measured on the devbox, 2026-11-16 (task pymove): the chunk plan on
 // the real chatgpt generation (153 turns, 4 conversations, 63 chunks) peaked at 916 MiB data / 842 MiB RSS, so its cap
 // is 1536; every Intake step imports in under 90 MiB RSS but was not run on real data (that writes the live store), so
 // those caps are generous guesses: they stream in 16 MiB batches and spool to disk.
-var PythonSteps = []pystep.Step{
+var PythonSteps = []steprunner.Step{
 	{Name: ResolveMembersActivityName, MemoryMB: 1024, MaxParallel: 4, Env: intakeEnv},
 	{Name: RegisterMemberSourceActivityName, MemoryMB: 1024, MaxParallel: 4, Env: intakeEnv},
 	{Name: EnrichUnitMetadataActivityName, MemoryMB: 1024, MaxParallel: 4, Env: intakeEnv},
@@ -78,7 +78,7 @@ var PythonSteps = []pystep.Step{
 	// The chunk plan loads the neural chunker in each child; two threads per child keep parallel children from
 	// oversubscribing the CPUs.
 	{Name: ChunkPlanActivityName, MemoryMB: 1536, MaxParallel: 2,
-		Env:   append([]pystep.EnvBinding{{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"}}, platformStoreEnv...),
+		Env:   append([]steprunner.EnvBinding{{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"}}, platformStoreEnv...),
 		Fixed: map[string]string{"OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false"}},
 }
 

@@ -92,24 +92,24 @@ RUN python -c "from huggingface_hub import snapshot_download; snapshot_download(
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 COPY modules/Probata/probata/requirements-discovery.txt ./
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-discovery.txt
+# Intake (casebible_index): the code of the package processing and container placement Python steps, which the Go
+# worker runs as capped child processes (`python -m server.pystep <step>`, engine/steprunner; one engine, owner
+# 2026-11-16 09:32). Installed as a library, exactly as the Platform API image does: --no-deps because its third-party
+# imports are pinned in requirements.txt above, and surrealfs from the commit Intake pins (its own surrealdb==3.0.0b8
+# pin is overridden by the platform's 3.0.0b10, as in Intake's uv.lock). Container Studio's propria_containerkit
+# (path rules the archive step imports; its one dependency, PyYAML, is in requirements.txt) is installed the same way.
+# Kept before the neural-stack check below so that check still sees the last install. Claude Code · Opus 5.5 · 2026-11-16.
+COPY modules/Consignatio/Intake/backend/pyproject.toml modules/Consignatio/Intake/backend/README.md /opt/intake/
+COPY modules/Consignatio/Intake/backend/src /opt/intake/src
+COPY modules/Consignatio/ContainerStudio/pyproject.toml /opt/containerstudio/pyproject.toml
+COPY modules/Consignatio/ContainerStudio/src /opt/containerstudio/src
+RUN pip install --no-cache-dir --no-deps /opt/intake /opt/containerstudio \
+        "surrealfs @ https://github.com/surrealdb/surrealfs/archive/0b031af1d26248117a9776d37e0702f33fb61684.tar.gz"
 # Check the neural stack AFTER the last pip install of this stage, so it checks what ships: the discovery install used
 # to downgrade transformers below the chunking pins after an earlier check had passed (found by E1 S6, 2026-11-16).
 # The check fails the build when an installed version differs from requirements-chunking.txt or the model cannot chunk.
 # Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S6)
 RUN python -c "import importlib.metadata as m, re; pins = dict(re.findall(r'^([A-Za-z0-9_.-]+)==(\S+)', open('requirements-chunking.txt').read(), re.M)); bad = {n: (v, m.version(n)) for n, v in pins.items() if m.version(n) != v}; assert not bad, f'neural stack drifted from requirements-chunking.txt: {bad}'; import chonkie; c = chonkie.NeuralChunker(model='mirth/chonky_distilbert_base_uncased_1', min_characters_per_chunk=1); print('neural chunker ok,', len(c.chunk('see you at six sounds good did you eat yes thanks')), 'chunk(s)', pins)"
-# Intake (casebible_index): the code of the package processing and container placement Python steps, which the Go
-# worker runs as capped child processes (`python -m server.pystep <step>`, engine/pystep; one engine, owner
-# 2026-11-16 09:32). Installed as a library, exactly as the Platform API image does: --no-deps because its third-party
-# imports are pinned in requirements.txt above, and surrealfs from the commit Intake pins (its own surrealdb==3.0.0b8
-# pin is overridden by the platform's 3.0.0b10, as in Intake's uv.lock). Byline: Claude Code · Opus 5.5 · 2026-11-16.
-COPY modules/Consignatio/Intake/backend/pyproject.toml modules/Consignatio/Intake/backend/README.md /opt/intake/
-COPY modules/Consignatio/Intake/backend/src /opt/intake/src
-# Container Studio's path rules (propria_containerkit), which the archive step imports; its one dependency, PyYAML,
-# is pinned in requirements.txt.
-COPY modules/Consignatio/ContainerStudio/pyproject.toml /opt/containerstudio/pyproject.toml
-COPY modules/Consignatio/ContainerStudio/src /opt/containerstudio/src
-RUN pip install --no-cache-dir --no-deps /opt/intake /opt/containerstudio \
-        "surrealfs @ https://github.com/surrealdb/surrealfs/archive/0b031af1d26248117a9776d37e0702f33fb61684.tar.gz"
 COPY modules/Probata/probata/server/ ./server/
 COPY modules/Probata/probata/scripts/ ./scripts/
 COPY modules/Probata/probata/sql/ ./sql/

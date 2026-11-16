@@ -57,7 +57,7 @@ type Registrar interface {
 // Activities registers fail-closed Activities, so a member never waits unclaimed; each names the missing setting.
 // The Python steps (PythonSteps: resolve, register, enrich, verify, archive, context products, DuckDB, chunk plan) are
 // registered on this same Go worker by profferworker.registerPythonSteps and run as capped child processes
-// (engine/pystep); the Brain stages are served elsewhere. Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1; pymove).
+// (engine/steprunner); the Brain stages are served elsewhere. Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1; pymove).
 func Register(r Registrar, a *Activities, receipts ReceiptActivities) {
 	if a == nil {
 		a = &Activities{}

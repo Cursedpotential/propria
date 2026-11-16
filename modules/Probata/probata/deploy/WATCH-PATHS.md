@@ -25,7 +25,14 @@ modules/Probata/probata/server/**
 modules/Probata/probata/scripts/**
 modules/Probata/probata/sql/**
 modules/Probata/probata/requirements*.txt
+modules/Consignatio/Intake/backend/src/**
+modules/Consignatio/Intake/backend/pyproject.toml
+modules/Consignatio/ContainerStudio/src/**
+modules/Consignatio/ContainerStudio/pyproject.toml
 ```
+
+The four Consignatio paths (Claude Code · Opus 5.5 · 2026-11-16, task pymove) are the code of the child-process steps
+the Go worker runs (`engine/steprunner`, `server/pystep.py`), installed into this image.
 
 ### `proffer-starter`, `parser-activity-runtime`, `tool-gateway`, `tsnet-front` (build context: Probata module root)
 

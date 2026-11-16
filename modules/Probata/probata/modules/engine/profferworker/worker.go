@@ -299,7 +299,7 @@ func RegisterAll(registrar interface {
 	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.
 	packageprocess.Register(registrar, registrations.PackageProcess, registrations.PackageReceipts)
 	// Their Python steps, and container placement's, run here as capped child processes (pymove, 2026-11-16).
-	registerPythonSteps(registrar)
+	registerSteps(registrar)
 	registrar.RegisterActivityWithOptions(registrations.sbvExtractContext, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
