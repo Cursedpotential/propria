@@ -18,7 +18,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
 from ..context.store import ContextConflict, ContextStore, ContextStoreError
-from ..identity import Identity, caller_with_matter
+from ..identity import Identity, caller_with_matter, owner_caller
 from .native_chatgpt_delta import _generation_key
 from .native_chatgpt_selection import (
     StudioNativeSelection,
@@ -31,6 +31,9 @@ from .unit_catalog import identity, read_unit_payload, temporal_client
 
 router = APIRouter(prefix="/context/native-chatgpt", tags=["native-chatgpt"])
 Caller = Annotated[Identity, Depends(caller_with_matter)]
+# Routes that create a unit or commit output without a review: Matt's own session only
+# (task gates, 2026-11-16).
+Owner = Annotated[Identity, Depends(owner_caller)]
 Member = Annotated[str, Query(min_length=1, max_length=512)]
 Generation = Annotated[str | None, Query(pattern=r"^[a-f0-9]{64}$")]
 
@@ -143,7 +146,7 @@ async def _freeze_selection(
 @router.post("/{unit_id}/run", status_code=202)
 async def start_native_chatgpt(
     request: Request,
-    who: Caller,
+    who: Owner,
     unit_id: str,
     member_id: Member,
     studio: StudioNativeSelection | None = None,
@@ -153,6 +156,10 @@ async def start_native_chatgpt(
     Inputs: selected unit and member IDs, authenticated matter, and optional Studio
     revisions. Output: generation and workflow IDs. Effects: freezes the selection,
     then joins or starts the existing workflow. Use for a complete native JSON export.
+
+    Matt's own session only (task gates, 2026-11-16): this older path projects its output with no
+    review pause, so it is a final commit to the stores, which stops at Matt (owner 11:13).
+    Agents start PackageProcessWorkflow instead, whose output waits for his commit decision.
     """
     membership = None
     if studio is None:

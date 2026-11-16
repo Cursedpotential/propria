@@ -21,7 +21,7 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 from ..context.models import SourceVersion
-from ..identity import Identity, caller_with_matter
+from ..identity import Identity, caller_with_matter, verified_caller
 from . import container_catalog as catalog
 from . import studio_membership as studio
 from .archive_materialization import materialize_archive
@@ -37,6 +37,9 @@ MEMBER_PAGE = 500
 SOURCE_KINDS = frozenset({"ai_conversation", "human_messaging", "document", "image", "geodata"})
 router = APIRouter(prefix="/context/packages", tags=["package-processing"])
 Caller = Annotated[Identity, Depends(caller_with_matter)]
+# Start and progress take only a verified identity (task gates, 2026-11-16), never
+# X-Propria-* headers.
+Verified = Annotated[Identity, Depends(verified_caller)]
 
 
 class ProcessPackageCommand(BaseModel):
@@ -457,7 +460,7 @@ async def count_pollers(client) -> int | None:
 @router.post("/{package_id}/process", status_code=202)
 async def start_processing(
     request: Request,
-    who: Caller,
+    who: Verified,
     package_id: Annotated[str, Path(min_length=1, max_length=512)],
     command: ProcessPackageCommand,
 ):
@@ -467,6 +470,12 @@ async def start_processing(
     (422); a ``mode`` query from an older client is ignored. Output: {workflow_id}. Effects: one
     durable Temporal start (USE_EXISTING); no model extraction, admission or evidence step.
     Choose it for a registered package; poll GET .../process/{workflow_id} for progress.
+
+    Who (task gates, owner 2026-11-16 11:13 "You should be able to start a flow"): an agent with
+    its own verified Keycloak token or Matt's session, through the Platform API's
+    ``/api/intake/packages/{id}/process``; the subject is the verified one and the matter the one
+    approved case identity, never X-Propria-* headers (401 on the tailnet-open ``/context`` path).
+    Starting commits nothing: the run's output stays a draft until Matt's commit decision.
     """
     from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
     from temporalio.exceptions import WorkflowAlreadyStartedError
@@ -515,7 +524,7 @@ async def start_processing(
 @router.get("/{package_id}/process/{workflow_id}")
 async def read_processing(
     request: Request,
-    who: Caller,
+    who: Verified,
     package_id: Annotated[str, Path(min_length=1, max_length=512)],
     workflow_id: Annotated[str, Path(min_length=1, max_length=256)],
 ) -> dict:
@@ -528,6 +537,13 @@ async def read_processing(
     the workflow task queue, or null when unknown. Effects: one describe, one `progress` query
     (it works on closed runs too) and one DescribeTaskQueue; 404 when the workflow is unknown or
     belongs to another package.
+
+    Viewable as it processes (task gates, owner 2026-11-16 11:15): on an E1 run each member also
+    carries file_key, stage, pause, revision, output_state (draft until Matt's commit decision,
+    then current), committed_by, plan_ref, stage_note and restarts. A draft generation's rows are
+    read at the tailnet-open ``/context/generation`` and ``/context/records`` routes with the
+    member's occurrence_id, version_id and generation_id, while the run is still going. Same
+    verified identity as the start route (agents may read; header identity refused).
     """
     from temporalio.client import WorkflowExecutionStatus
     from temporalio.service import RPCError, RPCStatusCode

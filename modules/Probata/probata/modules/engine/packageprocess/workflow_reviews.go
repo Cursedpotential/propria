@@ -48,6 +48,27 @@ type fileState struct {
 	relevance        string
 	decisions        []string
 	stageError       string
+
+	// Commit pause, reject and restart (task gates, Claude Code · Opus 5.5 · 2026-11-16).
+	template        string
+	route           string
+	verifyResult    string
+	chunked         bool
+	commitRevision  int
+	commitDecision  string
+	commitActorKind string
+	outputState     string
+	committedBy     string
+	stageNote       string
+	rejected        bool
+	rejectedPause   string
+	rejectDecision  string
+	rejectReason    string
+	rejectedAt      time.Time
+	restartDefault  string
+	restartID       string
+	restartStage    string
+	restarts        []string
 }
 
 // reviewRun is the mutable state of one E1 run; every method runs on the workflow's own coroutines.
@@ -65,6 +86,8 @@ type reviewRun struct {
 	// between apply and the API recording the result) gets the earlier result back instead of being applied twice.
 	// Continue-as-new is not built; when it is, this set must be carried into the new run (S2 request, 2026-11-16).
 	applied map[string]DecisionResult
+	// restarted holds every restart_stage request applied, by request ID, so a resend gets its earlier answer.
+	restarted map[string]RestartResult
 }
 
 // repeat answers a decision that was already applied.
@@ -79,6 +102,8 @@ func (r *reviewRun) sync(f *fileState) {
 	m.FileKey, m.Stage, m.Pause, m.Revision = f.key, f.stage, f.pause, f.revision
 	m.SourceType, m.PlanRef, m.Relevance, m.StageError = f.sourceType, f.planRef, f.relevance, f.stageError
 	m.Decisions = append([]string(nil), f.decisions...)
+	m.OutputState, m.CommittedBy, m.StageNote = f.outputState, f.committedBy, f.stageNote
+	m.Restarts = append([]string(nil), f.restarts...)
 	if f.pause != "" {
 		since := f.waitingSince
 		m.WaitingSince = &since
@@ -89,8 +114,12 @@ func (r *reviewRun) sync(f *fileState) {
 
 // pending lists every file and batch waiting on Matt, in member order.
 func (r *reviewRun) pending() PendingReviews {
-	out := PendingReviews{WorkflowID: r.workflowID, PackageID: r.in.PackageID, Reviews: []PendingReview{}}
+	out := PendingReviews{WorkflowID: r.workflowID, PackageID: r.in.PackageID, Reviews: []PendingReview{}, Restartable: []RestartableFile{}}
 	for _, f := range r.files {
+		if f.stage == StageRejected {
+			out.Restartable = append(out.Restartable, RestartableFile{FileKey: f.key, Path: f.member.Path, RejectedPause: f.rejectedPause,
+				Reason: f.rejectReason, DecisionID: f.rejectDecision, DefaultStage: f.restartDefault, Since: f.rejectedAt})
+		}
 		if f.pause == "" {
 			continue
 		}
@@ -171,9 +200,20 @@ func reviewError(kind, format string, args ...any) error {
 // validator refuses stale or out-of-scope decisions, and each handler acts only on the decision the review API stored
 // (review_decision_lookup_activity), never on the Update body's actor. One PostgreSQL receipt is written at the end.
 // Choose it only through PackageProcessWorkflow's version marker.
+//
+// Final commit (task gates, owner 2026-11-16 11:13–11:16; Claude Code · Opus 5.5): every child runs with HoldDrafts,
+// so parsed generations, P1 proposals and chunk plans stay drafts, readable while the run goes on (`progress` names
+// each file's stage, output_state and generation pins; /context/generation and /context/records read the draft rows).
+// Every parse-verified file then reaches the commit pause (Update commit_decision) after its last runnable stage (P2
+// for a chunked AI chat; straight after P1 for a source type the chunk plan does not chunk). Only Matt's stored
+// commit publishes the generation (context_enrich_unit_metadata_activity) and recovers created works; then the Brain
+// stages run when switched on, with P3 as the Brain's own commit. A reject at P1, P2 or the commit pause leaves the
+// drafts unpublished and parks the file (pending_reviews.restartable) until restart_stage, which an agent or Matt may
+// send, re-runs the named stage and pauses again. The run stays open while any file waits on Matt or a restart.
 func packageProcessReviews(ctx workflow.Context, in ProcessRequest) (Progress, error) {
 	run := &reviewRun{workflowID: workflow.GetInfo(ctx).WorkflowExecution.ID, in: in, byKey: map[string]*fileState{}, byBatch: map[string]*fileState{}, applied: map[string]DecisionResult{},
-		progress: &Progress{PackageID: in.PackageID, State: StateRunning, Members: []MemberProgress{}}}
+		restarted: map[string]RestartResult{},
+		progress:  &Progress{PackageID: in.PackageID, State: StateRunning, Members: []MemberProgress{}}}
 	progress := run.progress
 	if err := workflow.SetQueryHandler(ctx, ProgressQuery, func() (Progress, error) { return progress.snapshot(), nil }); err != nil {
 		return *progress, err
@@ -307,7 +347,8 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 	}
 	child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{WorkflowID: r.workflowID + "/member/" + strconv.Itoa(f.index)})
 	request := MemberRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Index: f.index, Member: f.member, ParentWorkflowID: r.workflowID,
-		ActivityTaskQueue: queue, ContextProductsVersion: in.ContextProductsVersion, Pipeline: PipelineReviewsV1, RegistryVersion: r.bindings.RegistryVersion}
+		ActivityTaskQueue: queue, ContextProductsVersion: in.ContextProductsVersion, Pipeline: PipelineReviewsV1, RegistryVersion: r.bindings.RegistryVersion,
+		HoldDrafts: true}
 	var result MemberUpdate
 	err := workflow.ExecuteChildWorkflow(child, MemberExtractWorkflowName, request).Get(ctx, &result)
 	semaphore.Release(1)
@@ -332,6 +373,88 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 		r.sync(f)
 		return
 	}
+	f.template, f.route, f.verifyResult = result.Template, m.Route, m.VerifyResult
+	f.outputState = OutputDraft
+	r.sync(f)
+	r.reviewFile(ctx, f)
+}
+
+// reviewFile carries one parse-verified file through P1, chunking and P2, and the commit pause, then publishes it on
+// Matt's commit (task gates, 2026-11-16). Its output stays a draft until then. A reject at P1, P2 or the commit pause
+// parks the file at StageRejected with its drafts unpublished; a restart_stage Update re-runs the named stage, reusing
+// everything upstream of it, and the file pauses for Matt again. A restart never commits anything.
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates; P1/P2 bodies moved here from processFile unchanged).
+func (r *reviewRun) reviewFile(ctx workflow.Context, f *fileState) {
+	step := RestartMetadata
+	for {
+		switch step {
+		case RestartMetadata:
+			if !r.proposeMetadata(ctx, f) {
+				return
+			}
+			if !r.waitFor(ctx, f, PauseMetadata, StageAwaitingMetadata, f.metaRevision) {
+				return
+			}
+			if f.rejected {
+				if !r.awaitRestart(ctx, f, PauseMetadata, RestartMetadata) {
+					return
+				}
+				step = f.restartStage
+				continue
+			}
+			step = RestartChunks
+		case RestartChunks:
+			next, ok := r.chunkAndReview(ctx, f)
+			if !ok {
+				return
+			}
+			if next == StageRejected {
+				if !r.awaitRestart(ctx, f, PauseChunks, RestartChunks) {
+					return
+				}
+				step = f.restartStage
+				continue
+			}
+			step = PauseCommit
+		case PauseCommit:
+			f.commitRevision++
+			if !r.waitFor(ctx, f, PauseCommit, StageAwaitingCommit, f.commitRevision) {
+				return
+			}
+			if f.rejected {
+				last := RestartMetadata
+				if f.chunked {
+					last = RestartChunks
+				}
+				if !r.awaitRestart(ctx, f, PauseCommit, last) {
+					return
+				}
+				step = f.restartStage
+				continue
+			}
+			if !r.publishFile(ctx, f) {
+				return
+			}
+			if !r.bindings.BrainStagesEnabled {
+				// Brain documents and extraction stay off until B3's hold-for-review is live (owner E4, 2026-11-16).
+				f.stage = StageBrainStagesOff
+				r.sync(f)
+				return
+			}
+			r.brainStages(ctx, f)
+			return
+		default:
+			r.fail(f, "unknown restart stage "+step)
+			return
+		}
+	}
+}
+
+// proposeMetadata builds (or rebuilds, after a restart) the file's P1 proposal. Its revision always rises, so a
+// decision stored against an earlier proposal is refused as stale. Effects: one Go Activity. Returns false when the
+// file failed.
+func (r *reviewRun) proposeMetadata(ctx workflow.Context, f *fileState) bool {
+	in := r.in
 	goShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 	f.stage = StageProposingMetadata
 	r.sync(f)
@@ -341,19 +464,25 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 		DetectedFormat: f.detected, SourceType: f.sourceType, PlatformStore: r.bindings.PlatformStore, RegistryVersion: r.bindings.RegistryVersion}
 	if err := workflow.ExecuteActivity(goShort, MetadataProposalActivityName, proposalRequest).Get(ctx, &proposal); err != nil {
 		r.fail(f, "P1 proposal: "+failureMessage(err))
-		return
+		return false
 	}
-	if proposal.Revision < 1 {
-		proposal.Revision = 1
+	if proposal.Revision <= f.metaRevision {
+		proposal.Revision = f.metaRevision + 1
 	}
 	proposal.FileKey = f.key
 	f.proposal, f.metaRevision = &proposal, proposal.Revision
-	if !r.waitFor(ctx, f, PauseMetadata, StageAwaitingMetadata, f.metaRevision) {
-		return
-	}
+	return true
+}
+
+// chunkAndReview runs the chunk plan and P2 until Matt approves or rejects the plan. A source type the chunk plan does
+// not chunk (ChunkPlanSourceTypeUnsupported; only ai_chat today) skips P2 with a visible note and goes on to the
+// commit pause. Outputs: PauseCommit or StageRejected, and false when the file failed or the run was cancelled.
+func (r *reviewRun) chunkAndReview(ctx workflow.Context, f *fileState) (string, bool) {
+	in := r.in
 	// The chunk plan runs on this Go worker as a capped Python child (pymove); it was on the evidence-pipeline queue.
 	chunkCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 10*time.Second, 2*time.Minute)})
+	f.pendingRechunk = ""
 	for {
 		f.stage = StageChunking
 		r.sync(f)
@@ -362,25 +491,95 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 			RechunkDecisionID: f.pendingRechunk, PreviousPlanRef: f.planRef}
 		var plan ChunkPlan
 		if err := workflow.ExecuteActivity(chunkCtx, ChunkPlanActivityName, planRequest).Get(ctx, &plan); err != nil {
+			if applicationErrorType(err) == chunkUnsupportedType {
+				f.chunked = false
+				f.stageNote = "not chunked: " + failureMessage(err)
+				r.sync(f)
+				return PauseCommit, true
+			}
 			r.fail(f, "S3 chunk plan: "+failureMessage(err))
-			return
+			return "", false
 		}
 		f.planRef, f.pendingRechunk = plan.PlanRef, ""
 		f.planRevision++
 		if !r.waitFor(ctx, f, PauseChunks, StageAwaitingChunks, f.planRevision) {
-			return
+			return "", false
+		}
+		if f.rejected {
+			return StageRejected, true
 		}
 		if f.pendingRechunk == "" {
-			break
+			f.chunked = true
+			return PauseCommit, true
 		}
 	}
-	if !r.bindings.BrainStagesEnabled {
-		// Brain documents and extraction stay off until B3's hold-for-review is live (owner E4, 2026-11-16).
-		f.stage = StageBrainStagesOff
+}
+
+// awaitRestart parks a rejected file until a restart_stage Update names the stage to re-run, or the run is cancelled.
+// Inputs: the pause that was rejected and the stage a restart re-runs by default. Outputs: true when restarted (the
+// stage is in f.restartStage). Effects: none beyond state; the drafts stay as they are, unpublished.
+func (r *reviewRun) awaitRestart(ctx workflow.Context, f *fileState, pause, defaultStage string) bool {
+	f.stage, f.pause = StageRejected, ""
+	f.rejectedPause, f.restartDefault, f.rejectedAt, f.restartID = pause, defaultStage, workflow.Now(ctx), ""
+	r.sync(f)
+	err := workflow.Await(ctx, func() bool { return f.restartID != "" || r.cancelled })
+	if err != nil || f.restartID == "" {
+		r.cancelled = r.cancelled || err != nil
+		f.stage = StageCancelled
 		r.sync(f)
-		return
+		return false
 	}
-	r.brainStages(ctx, f)
+	f.rejected = false
+	return true
+}
+
+// publishFile carries out Matt's commit: it publishes the file's verified generation to the catalog (the one step
+// that makes it current for the reader, search, analysis and the Brain) and then recovers its created works, exactly
+// as the pre-gate child did after verification. A commit stored by the test client (the parity run) publishes
+// nothing. Effects: context_enrich_unit_metadata_activity with the commit decision ID (the Python step refuses a
+// publish without Matt's stored commit) and, for a verified ChatGPT JSON generation,
+// package_recover_context_products_activity. Returns false when the publish failed (the file is failed, its
+// generation still unpublished).
+func (r *reviewRun) publishFile(ctx workflow.Context, f *fileState) bool {
+	in := r.in
+	f.stage = StagePublishing
+	r.sync(f)
+	if f.commitActorKind != "owner" {
+		f.outputState = OutputTestNoPublish
+		f.stageNote = "committed by the test client: nothing published (parity run)"
+		r.sync(f)
+		return true
+	}
+	request := PublishRequest{Subject: in.Subject, MatterID: in.MatterID, UnitID: in.PackageID, OccurrenceID: f.occurrenceID, VersionID: f.versionID,
+		GenerationID: f.generationID, WorkflowID: r.workflowID, FileKey: f.key, CommitDecisionID: f.commitDecision}
+	enrichCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: enrichCeiling, HeartbeatTimeout: pythonStepHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
+	if err := workflow.ExecuteActivity(enrichCtx, EnrichUnitMetadataActivityName, request).Get(ctx, nil); err != nil {
+		r.fail(f, "publish after commit: "+failureMessage(err))
+		return false
+	}
+	f.outputState, f.committedBy = OutputCurrent, f.commitDecision
+	r.sync(f)
+	if in.ContextProductsVersion == "retained-context-products/v1" && f.route == RouteDuckDB && f.template == "chatgpt_json_array" && f.verifyResult == VerifyVerified {
+		pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(30, 10*time.Second, 2*time.Minute)})
+		products := ContextProductsRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: f.occurrenceID, VersionID: f.versionID, GenerationID: f.generationID}
+		m := &r.progress.Members[f.index]
+		var receipt ContextProductsReceipt
+		if err := workflow.ExecuteActivity(pythonLong, RecoverContextProductsActivityName, products).Get(ctx, &receipt); err != nil {
+			m.ContextProductsError = failureMessage(err)
+		} else {
+			m.ContextProducts = &receipt
+		}
+	}
+	return true
+}
+
+// applicationErrorType returns the type of the ApplicationError inside err, or "".
+func applicationErrorType(err error) string {
+	var app *temporal.ApplicationError
+	if err != nil && errors.As(err, &app) {
+		return app.Type()
+	}
+	return ""
 }
 
 // brainStages runs S3c, S4, P3 and S5 for one file. It is reached only when the Brain stages are switched on.
@@ -467,8 +666,16 @@ func (r *reviewRun) registerDecisionHandlers(ctx workflow.Context) error {
 		workflow.UpdateHandlerOptions{Validator: r.validateChunks, Description: "P2: Matt's decision on one file's chunk plan"}); err != nil {
 		return err
 	}
-	return workflow.SetUpdateHandlerWithOptions(ctx, CandidateDecisionUpdate, r.handleCandidates,
-		workflow.UpdateHandlerOptions{Validator: r.validateCandidates, Description: "P3: Matt's decision on one batch of held Brain candidates"})
+	if err := workflow.SetUpdateHandlerWithOptions(ctx, CandidateDecisionUpdate, r.handleCandidates,
+		workflow.UpdateHandlerOptions{Validator: r.validateCandidates, Description: "P3: Matt's decision on one batch of held Brain candidates"}); err != nil {
+		return err
+	}
+	if err := workflow.SetUpdateHandlerWithOptions(ctx, CommitDecisionUpdate, r.handleCommit,
+		workflow.UpdateHandlerOptions{Validator: r.validateCommit, Description: "Commit: Matt's final commit or reject of one file's context output"}); err != nil {
+		return err
+	}
+	return workflow.SetUpdateHandlerWithOptions(ctx, RestartStageUpdate, r.handleRestart,
+		workflow.UpdateHandlerOptions{Validator: r.validateRestart, Description: "Restart: re-run a rejected file's stage and pause for Matt again (not a commit)"})
 }
 
 // validDecisionID refuses an empty, overlong or whitespace-bearing decision ID.
@@ -525,6 +732,12 @@ func (r *reviewRun) validateMetadata(d MetadataDecision) error {
 func checkMetadata(f *fileState, d MetadataDecision) error {
 	if d.Revision != f.metaRevision {
 		return reviewError("ReviewStale", "file %q is at metadata revision %d, the decision carries %d", f.key, f.metaRevision, d.Revision)
+	}
+	if d.Reject {
+		if len(d.ApprovedFields) > 0 || len(d.Corrections) > 0 {
+			return reviewError("ReviewDecisionInvalid", "a reject carries no approved fields and no corrections")
+		}
+		return checkRelevance(d.Relevance)
 	}
 	proposed := map[string]ProposedField{}
 	if f.proposal != nil {
@@ -619,6 +832,9 @@ func checkChunks(f *fileState, d ChunkDecision) error {
 	if d.PlanRevision != f.planRevision {
 		return reviewError("ReviewStale", "file %q is at plan revision %d, the decision carries %d", f.key, f.planRevision, d.PlanRevision)
 	}
+	if d.Reject && (d.Approve || len(d.Corrections) > 0) {
+		return reviewError("ReviewDecisionInvalid", "a reject carries no approval and no corrections")
+	}
 	rerun := false
 	for _, c := range d.Corrections {
 		scopes, ok := p2Scopes[c.Kind]
@@ -638,8 +854,8 @@ func checkChunks(f *fileState, d ChunkDecision) error {
 			return reviewError("ReviewDecisionInvalid", "relevance marks need a target and relevant, irrelevant or unmarked")
 		}
 	}
-	if !d.Approve && !rerun {
-		return reviewError("ReviewDecisionInvalid", "the decision neither approves the plan nor corrects a boundary")
+	if !d.Approve && !rerun && !d.Reject {
+		return reviewError("ReviewDecisionInvalid", "the decision neither approves the plan, corrects a boundary nor rejects it")
 	}
 	return nil
 }
@@ -787,8 +1003,13 @@ func (r *reviewRun) handleMetadata(ctx workflow.Context, d MetadataDecision) (De
 	if err := checkMetadata(f, applied); err != nil {
 		return DecisionResult{}, err
 	}
-	f.metadataDecision, f.relevance = applied.DecisionID, applied.Relevance
 	f.decisions = append(f.decisions, applied.DecisionID)
+	if applied.Reject {
+		result := r.reject(f, applied.DecisionID, applied.Reason, PauseMetadata, f.metaRevision, stored)
+		r.applied[applied.DecisionID] = result
+		return result, nil
+	}
+	f.metadataDecision, f.relevance = applied.DecisionID, applied.Relevance
 	f.released = true
 	r.sync(f)
 	result := DecisionResult{DecisionID: applied.DecisionID, Pause: PauseMetadata, FileKey: f.key, Revision: f.metaRevision, Outcome: "released",
@@ -826,6 +1047,12 @@ func (r *reviewRun) handleChunks(ctx workflow.Context, d ChunkDecision) (Decisio
 	if err := checkChunks(f, applied); err != nil {
 		return DecisionResult{}, err
 	}
+	if applied.Reject {
+		f.decisions = append(f.decisions, applied.DecisionID)
+		result := r.reject(f, applied.DecisionID, applied.Reason, PauseChunks, f.planRevision, stored)
+		r.applied[applied.DecisionID] = result
+		return result, nil
+	}
 	rerun := false
 	for _, c := range applied.Corrections {
 		rerun = rerun || rerunKinds[c.Kind]
@@ -842,10 +1069,8 @@ func (r *reviewRun) handleChunks(ctx workflow.Context, d ChunkDecision) (Decisio
 		f.pendingRechunk = applied.DecisionID
 		result.Outcome, result.NextStage = "rechunk", StageChunking
 	} else {
-		result.Outcome, result.NextStage = "released", StageBrainStagesOff
-		if r.bindings.BrainStagesEnabled {
-			result.NextStage = StageBrainDocuments
-		}
+		// The approved plan is still a draft: the file goes on to the commit pause (task gates, 2026-11-16).
+		result.Outcome, result.NextStage = "released", StageAwaitingCommit
 	}
 	f.released = true
 	r.sync(f)
@@ -894,6 +1119,149 @@ func (r *reviewRun) handleCandidates(ctx workflow.Context, d CandidateDecision) 
 	result := DecisionResult{DecisionID: applied.DecisionID, Pause: PauseCandidates, FileKey: f.key, BatchKey: f.batchKey, Revision: f.batchRev, Outcome: "committing",
 		NextStage: StageCommitting, Actor: stored.ActorSubject, ActorKind: stored.ActorKind}
 	r.applied[applied.DecisionID] = result
+	return result, nil
+}
+
+// reject records Matt's rejection of a file at a pause and releases the file's coroutine, which parks it at
+// StageRejected until restart_stage. Nothing is deleted and nothing is published. Byline: Claude Code · Opus 5.5 ·
+// 2026-11-16 (task gates).
+func (r *reviewRun) reject(f *fileState, decisionID, reason, pause string, revision int, stored StoredDecision) DecisionResult {
+	f.rejected, f.rejectDecision, f.rejectReason = true, decisionID, reason
+	f.released = true
+	r.sync(f)
+	return DecisionResult{DecisionID: decisionID, Pause: pause, FileKey: f.key, Revision: revision, Outcome: "rejected", NextStage: StageRejected,
+		Actor: stored.ActorSubject, ActorKind: stored.ActorKind}
+}
+
+// validateCommit is the commit pause's validator. It reads state only. Refuses: a bad decision ID; an unknown file;
+// a file not at the commit pause; a decision in flight; a stale revision; a decision that is not exactly one of
+// commit and reject; a bad relevance.
+func (r *reviewRun) validateCommit(d CommitDecision) error {
+	if err := validDecisionID(d.DecisionID); err != nil {
+		return err
+	}
+	if _, done := r.repeat(d.DecisionID); done {
+		return nil
+	}
+	f, err := r.waitingFile(d.FileKey, StageAwaitingCommit)
+	if err != nil {
+		return err
+	}
+	return checkCommit(f, d)
+}
+
+// checkCommit applies the commit pause's revision and shape rules to one decision (body or stored payload).
+func checkCommit(f *fileState, d CommitDecision) error {
+	if d.Revision != f.commitRevision {
+		return reviewError("ReviewStale", "file %q is at commit revision %d, the decision carries %d", f.key, f.commitRevision, d.Revision)
+	}
+	if d.Commit == d.Reject {
+		return reviewError("ReviewDecisionInvalid", "a commit decision either commits or rejects the file, exactly one")
+	}
+	return checkRelevance(d.Relevance)
+}
+
+// handleCommit applies Matt's commit decision from the stored record: commit sends the file on to publishing (the
+// final commit to the stores); reject parks it, drafts unpublished, until restart_stage. Effects: one lookup Activity.
+// The actor is the stored decision's; a decision the test client stored commits without publishing (parity run).
+func (r *reviewRun) handleCommit(ctx workflow.Context, d CommitDecision) (DecisionResult, error) {
+	if result, done := r.repeat(d.DecisionID); done {
+		return result, nil
+	}
+	f, err := r.waitingFile(d.FileKey, StageAwaitingCommit)
+	if err != nil {
+		return DecisionResult{}, err
+	}
+	if err := begin(f); err != nil {
+		return DecisionResult{}, err
+	}
+	defer func() { f.inFlight = false }()
+	stored, err := r.lookupStored(ctx, d.DecisionID, PauseCommit, f.key, "", f.commitRevision)
+	if err != nil {
+		return DecisionResult{}, err
+	}
+	var applied CommitDecision
+	if err := decodeStored(stored, &applied, func() string { return applied.DecisionID }); err != nil {
+		return DecisionResult{}, err
+	}
+	if applied.FileKey != f.key {
+		return DecisionResult{}, reviewError("ReviewDecisionMismatch", "stored payload names file %q", applied.FileKey)
+	}
+	if err := checkCommit(f, applied); err != nil {
+		return DecisionResult{}, err
+	}
+	f.decisions = append(f.decisions, applied.DecisionID)
+	if applied.Relevance != "" {
+		f.relevance = applied.Relevance
+	}
+	if applied.Reject {
+		result := r.reject(f, applied.DecisionID, applied.Reason, PauseCommit, f.commitRevision, stored)
+		r.applied[applied.DecisionID] = result
+		return result, nil
+	}
+	f.commitDecision, f.commitActorKind = applied.DecisionID, stored.ActorKind
+	f.released = true
+	r.sync(f)
+	result := DecisionResult{DecisionID: applied.DecisionID, Pause: PauseCommit, FileKey: f.key, Revision: f.commitRevision, Outcome: "committing",
+		NextStage: StagePublishing, Actor: stored.ActorSubject, ActorKind: stored.ActorKind}
+	r.applied[applied.DecisionID] = result
+	return result, nil
+}
+
+// restartTarget resolves the stage a restart re-runs: the requested one, or the file's default. A P1 reject can only
+// re-run the metadata proposal; a P2 reject the proposal or the chunk plan; a commit reject the proposal, or the chunk
+// plan when the file was chunked.
+func restartTarget(f *fileState, stage string) (string, error) {
+	switch {
+	case stage == "":
+		return f.restartDefault, nil
+	case stage == RestartMetadata:
+		return stage, nil
+	case stage == RestartChunks && (f.rejectedPause == PauseChunks || (f.rejectedPause == PauseCommit && f.chunked)):
+		return stage, nil
+	}
+	return "", reviewError("ReviewRestartStageNotAllowed", "file %q rejected at %s cannot restart at %q", f.key, f.rejectedPause, stage)
+}
+
+// validateRestart is restart_stage's validator. It reads state only. Refuses: a bad request ID; an unknown file; a
+// file that is not rejected; a restart already being applied; a stage the rejection does not allow.
+func (r *reviewRun) validateRestart(q RestartRequest) error {
+	if q.RequestID == "" || len(q.RequestID) > 200 || strings.ContainsAny(q.RequestID, " \t\r\n/") {
+		return reviewError("ReviewDecisionInvalid", "request_id is required and must be a single token")
+	}
+	if _, done := r.restarted[q.RequestID]; done {
+		return nil
+	}
+	f := r.byKey[q.FileKey]
+	if f == nil {
+		return reviewError("ReviewUnknownFile", "no file %q in this run", q.FileKey)
+	}
+	if f.stage != StageRejected {
+		return reviewError("ReviewNotRejected", "file %q is at stage %q; only a rejected file restarts", f.key, f.stage)
+	}
+	if f.restartID != "" {
+		return reviewError("ReviewBusy", "a restart for file %q is being applied", f.key)
+	}
+	_, err := restartTarget(f, q.Stage)
+	return err
+}
+
+// handleRestart applies restart_stage: the rejected file re-runs the named stage, reusing everything upstream of it,
+// and then pauses for Matt again. It is not a decision and never commits; RequestedBy is recorded as sent.
+func (r *reviewRun) handleRestart(ctx workflow.Context, q RestartRequest) (RestartResult, error) {
+	if result, done := r.restarted[q.RequestID]; done {
+		return result, nil
+	}
+	if err := r.validateRestart(q); err != nil {
+		return RestartResult{}, err
+	}
+	f := r.byKey[q.FileKey]
+	stage, _ := restartTarget(f, q.Stage)
+	f.restartStage, f.restartID = stage, q.RequestID
+	f.restarts = append(f.restarts, q.RequestID)
+	r.sync(f)
+	result := RestartResult{RequestID: q.RequestID, FileKey: f.key, Outcome: "restarting", Stage: stage, RequestedBy: q.RequestedBy}
+	r.restarted[q.RequestID] = result
 	return result, nil
 }
 

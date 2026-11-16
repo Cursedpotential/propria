@@ -196,3 +196,64 @@ def test_intake_paths_skip_workbench_identity_and_keep_intake_identity(app):
         # The WebDAV view is mounted (its own Basic check answers 401, not a 404/405 from the SPA).
         assert client.request("PROPFIND", "/surrealfs-dav/").status_code == 401
     assert "/context/" in INTAKE_OPEN_PREFIXES
+
+
+def _bare_request(state: dict, headers: dict[str, str]):
+    """A request with the given Workbench middleware state and headers (no app round trip)."""
+    from starlette.requests import Request
+
+    scope = {"type": "http", "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()], "state": state}
+    return Request(scope)
+
+
+def test_package_start_and_progress_take_only_a_verified_identity(app, monkeypatch):
+    """Task gates (owner 2026-11-16 11:13): an agent's verified token or Matt's session, never identity headers.
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    from app.service import matter_mode
+    from casebible_index import identity as intake_identity
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda *_: MATTER)
+    verified = app.dependency_overrides[intake_identity.verified_caller]
+    agent = verified(_bare_request({"subject_uid": "keycloak-sa:5f0c", "principal": "keycloak-sa:propria-agents"}, {}))
+    assert tuple(agent) == ("keycloak-sa:5f0c", MATTER), "the matter is the one approved case identity"
+    matt = verified(_bare_request({"subject_uid": "keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620"}, {}))
+    assert matt.matter == MATTER
+    for headers in ({"X-Propria-Subject": "go-worker", "X-Propria-Matter-Id": "m-1"}, {}):
+        with pytest.raises(HTTPException) as refused:
+            verified(_bare_request({}, headers))
+        assert refused.value.status_code == 401
+
+
+def test_unit_registration_and_native_run_take_only_matts_session(app, monkeypatch):
+    """Task gates: membership outside Container Studio and unreviewed commits stop at Matt."""
+    from app.service import matter_mode
+    from casebible_index import identity as intake_identity
+    from fastapi import HTTPException
+
+    monkeypatch.setattr(matter_mode, "configured_matter_id", lambda *_: MATTER)
+    monkeypatch.delenv("CS_OWNER_SUBJECTS", raising=False)
+    owner = app.dependency_overrides[intake_identity.owner_caller]
+    assert owner(_bare_request({"subject_uid": "tailscale:matt.salemnet@gmail.com", "principal": "matt"}, {})).matter == MATTER
+    for state in ({"subject_uid": "keycloak-sa:5f0c", "principal": "keycloak-sa:propria-agents"},
+                  {"subject_uid": "tailscale-device:tag:devbox", "principal": "tag:devbox"}):
+        with pytest.raises(HTTPException) as refused:
+            owner(_bare_request(state, {}))
+        assert refused.value.status_code == 403
+    with pytest.raises(HTTPException) as headers_only:
+        owner(_bare_request({}, {"X-Propria-Subject": "matt", "X-Propria-Matter-Id": MATTER}))
+    assert headers_only.value.status_code == 401
+
+
+def test_header_identity_is_refused_on_the_open_process_routes(app):
+    """Over HTTP: the tailnet-open start and progress routes answer 401 to header identity and start nothing."""
+    headers = {"X-Propria-Subject": "go-worker", "X-Propria-Matter-Id": MATTER}
+    with TestClient(app) as client:
+        start = client.post("/context/packages/pkg_x/process", json={"request_key": "k"}, headers=headers)
+        assert start.status_code == 401 and "/api/intake/packages" in start.json()["detail"]
+        progress = client.get("/context/packages/pkg_x/process/package-process-x", headers=headers)
+        assert progress.status_code == 401
+        register = client.post("/context/unit-catalog/commands/register", json={}, headers=headers)
+        assert register.status_code == 401

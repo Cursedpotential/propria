@@ -20,7 +20,7 @@ from temporalio import activity
 
 from ..context.models import SourceVersion
 from ..context.store import source_key
-from ..identity import Identity, caller_with_matter
+from ..identity import Identity, caller_with_matter, owner_caller
 from .synapse import MAX_PAYLOAD_BYTES, canonical, operation_key
 from .synapse_activity import graph_session
 from .unit_models import RegisterUnitCommand
@@ -29,6 +29,9 @@ SCOPE = "intake-probata-rebuild-20261029"
 FIELDS = ("source_kind", "platform", "medium", "device", "account", "category")
 router = APIRouter(prefix="/context/unit-catalog", tags=["logical-units"])
 Caller = Annotated[Identity, Depends(caller_with_matter)]
+# Routes that create a unit or commit output without a review: Matt's own session only
+# (task gates, 2026-11-16).
+Owner = Annotated[Identity, Depends(owner_caller)]
 
 
 async def schema(store) -> None:
@@ -159,6 +162,9 @@ async def project(request: dict, *, enrich: bool) -> dict:
                    "selection": {k: request.get(k) for k in ("unit_id", "occurrence_id", "version_id", "generation_id")},
                    "generation": generation.model_dump(mode="json") if generation else None,
                    "metadata_state": "enriched_from_retained_generation" if enrich else "registered_before_extraction"}
+        if enrich and request.get("commit_decision_id"):
+            # task gates, 2026-11-16: the catalog entry names the commit that made it current
+            version["committed_by_decision"] = request["commit_decision_id"]
         key = identity([SCOPE, request["matter_id"], request["unit_id"]])
         selection_key = identity([request["occurrence_id"], request["version_id"], request.get("generation_id") or ""])
         old = (await store._query("SELECT * FROM ONLY $id;", {"id": RecordID("context_unit_catalog", key)}))[0]
@@ -217,13 +223,75 @@ async def register_unit(request: dict) -> dict:
     return await project(request, enrich=False)
 
 
+async def require_owner_commit(request: dict) -> str:
+    """Confirm the publish is authorised by Matt's own stored commit for this run and file.
+
+    Owner, 2026-11-16 11:13: "final commit to stores stops at me." Inputs: the publish request with
+    ``commit_decision_id``, ``workflow_id`` and ``file_key`` (the Go PublishRequest). Output: the
+    decision ID. Effects: one GET {PROPRIA_PLACEMENT_PLATFORM_URL}/v1/reviews/decisions/{id} (the
+    review journal's read-only lookup). Refuses, non-retryable: no decision ID; a decision that is
+    not a commit, not Matt's (a test-client or agent decision never publishes), for another run or
+    file, or whose payload is not ``commit: true``. A 5xx or unreachable API is retryable. This is
+    the write-side guard: a workflow or child started outside the reviewed path cannot make a
+    generation current. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+    """
+    import httpx
+    from temporalio.exceptions import ApplicationError
+
+    def refuse(message: str) -> ApplicationError:
+        return ApplicationError(message, type="PublishNotCommitted", non_retryable=True)
+
+    decision = str(request.get("commit_decision_id") or "").strip()
+    if not decision:
+        raise refuse(
+            "Publishing a generation needs Matt's commit decision (commit_decision_id); "
+            "start PackageProcessWorkflow and commit the file at its commit pause"
+        )
+    base = os.environ.get("PROPRIA_PLACEMENT_PLATFORM_URL", "").strip().rstrip("/")
+    if not base.startswith(("http://", "https://")):
+        raise refuse(
+            "Set PROPRIA_PLACEMENT_PLATFORM_URL so the publish can check Matt's commit decision"
+        )
+    timeout = httpx.Timeout(15, connect=5)
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
+            response = await client.get(f"{base}/v1/reviews/decisions/{decision}")
+    except httpx.HTTPError as exc:
+        raise ApplicationError(
+            f"Review decision lookup failed: {exc}", type="PublishLookupUnavailable"
+        ) from None
+    if response.status_code == 404:
+        raise refuse(f"Commit decision {decision} is not stored")
+    if response.status_code != 200:
+        raise ApplicationError(
+            f"Review decision lookup answered HTTP {response.status_code}",
+            type="PublishLookupUnavailable",
+            non_retryable=400 <= response.status_code < 500,
+        )
+    stored = response.json()
+    payload = stored.get("payload") or {}
+    if stored.get("pause") != "commit" or payload.get("commit") is not True:
+        raise refuse(f"Decision {decision} is not a commit")
+    if stored.get("actor_kind") != "owner":
+        raise refuse(f"Decision {decision} was not made by Matt; only his commit publishes")
+    same_run = stored.get("workflow_id") == request.get("workflow_id")
+    if not same_run or stored.get("file_key") != request.get("file_key"):
+        raise refuse(f"Decision {decision} commits another run or file")
+    return decision
+
+
 @activity.defn(name="context_enrich_unit_metadata_activity")
 async def enrich_unit(request: dict) -> dict:
     """Enrich logical metadata from a retained generation after verification.
 
-    Inputs: exact source/generation refs. Output: metadata receipt. Effects: projection
-    write only; this does not assert full extraction or independent verification succeeded.
+    Inputs: exact source/generation refs plus ``commit_decision_id``, ``workflow_id`` and
+    ``file_key``. Output: metadata receipt. Effects: projection write only; this does not assert
+    full extraction or independent verification succeeded. This write is what makes a generation
+    current (the reader, read_package_context, created works and search all read the catalog
+    entry), so it runs only on Matt's stored commit (``require_owner_commit``, task gates,
+    2026-11-16); the catalog entry records the decision as ``committed_by_decision``.
     """
+    request = {**request, "commit_decision_id": await require_owner_commit(request)}
     return await project(request, enrich=True)
 
 
@@ -331,13 +399,16 @@ ACTIVITIES = [register_unit, enrich_unit, register_declaration]
 
 
 @router.post("/commands/register", status_code=202)
-async def start_registration(request: Request, who: Caller) -> dict:
+async def start_registration(request: Request, who: Owner) -> dict:
     """Start the Go-owned whole-unit workflow with bounded metadata and no HTTP writes.
 
     Inputs: caller identity, approved matter and explicit declaration.
     Output: workflow ID plus unit_id (declared, or the Go-assigned ID when expected_revision
     is 0). Effects: Temporal dispatch only; registration never
     starts extraction, guesses folders, duplicates bytes or requires evidence admission.
+
+    Matt's own session only (task gates, 2026-11-16): a unit declares its members, which is
+    package membership outside Container Studio, and membership stops at Matt (owner 11:13).
     """
     from pydantic import ValidationError
     from temporalio.client import Client

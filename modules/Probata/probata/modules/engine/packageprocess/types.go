@@ -195,6 +195,16 @@ type MemberProgress struct {
 	Relevance    string     `json:"relevance,omitempty"`
 	Decisions    []string   `json:"decisions,omitempty"`
 	StageError   string     `json:"stage_error,omitempty"`
+	// OutputState (task gates, 2026-11-16) is draft until Matt's commit decision publishes the file's generation,
+	// then current (test_commit_not_published for a parity-run commit by the test client). Draft rows are readable
+	// at /context/generation and /context/records with this member's occurrence, version and generation IDs while the
+	// run goes on. CommittedBy is the commit decision ID; StageNote says why a stage was skipped (a source type the
+	// chunk plan does not chunk); Restarts lists the restart_stage request IDs applied to the file. Byline: Claude
+	// Code · Opus 5.5 · 2026-11-16.
+	OutputState string   `json:"output_state,omitempty"`
+	CommittedBy string   `json:"committed_by,omitempty"`
+	StageNote   string   `json:"stage_note,omitempty"`
+	Restarts    []string `json:"restarts,omitempty"`
 }
 
 // Progress is both the `progress` query answer and the workflow result.
@@ -218,6 +228,7 @@ func (p *Progress) snapshot() Progress {
 		PlatformStore: p.PlatformStore, RegistryVersion: p.RegistryVersion, BrainStagesEnabled: p.BrainStagesEnabled, ReminderError: p.ReminderError}
 	for i, m := range p.Members {
 		m.Decisions = append([]string(nil), m.Decisions...)
+		m.Restarts = append([]string(nil), m.Restarts...)
 		if m.WaitingSince != nil {
 			since := *m.WaitingSince
 			m.WaitingSince = &since
@@ -261,6 +272,10 @@ type MemberRequest struct {
 	// RegistryVersion is the registry version the E1 parent pinned. Byline: Claude Code · Opus 5.5 · 2026-11-16.
 	Pipeline        string `json:"pipeline,omitempty"`
 	RegistryVersion string `json:"registry_version,omitempty"`
+	// HoldDrafts (task gates, 2026-11-16) keeps the child's output a draft: it skips the catalog publish
+	// (context_enrich_unit_metadata_activity) and created-works recovery, which the parent runs only after Matt's
+	// commit decision. Only the E1 parent sets it; a legacy child keeps publishing, so its history replays unchanged.
+	HoldDrafts bool `json:"hold_drafts,omitempty"`
 }
 
 // MemberUpdate is both the child's step signal and its final result.
@@ -284,6 +299,9 @@ type MemberUpdate struct {
 	ContextProductsError string                  `json:"context_products_error,omitempty"`
 	// SourceType is the registry's source type (E1 path only). Byline: Claude Code · Opus 5.5 · 2026-11-16.
 	SourceType string `json:"source_type,omitempty"`
+	// Template is the DuckDB template the member was parsed with, so the E1 parent can recover created works after
+	// Matt's commit exactly when the child would have (task gates, 2026-11-16).
+	Template string `json:"template,omitempty"`
 }
 
 // ContextProductsRequest selects an already verified generation for deterministic context publication.
