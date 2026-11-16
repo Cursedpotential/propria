@@ -16,7 +16,7 @@ import {
   findUniqueFilePath,
   type ClipboardState,
 } from '@/lib/file-operation-helpers';
-import { executePaste, showPasteResultToast } from '@/lib/paste-helpers';
+import { clipboardAfterPaste, executePaste, showPasteResultToast } from '@/lib/paste-helpers';
 import type { BottomPanelTabId } from '@/hooks/use-layout-state';
 import type { SortField } from '@/lib/utils';
 
@@ -204,9 +204,14 @@ export const useFileOperations = (deps: UseFileOperationsDeps) => {
           emitFilesChanged,
         });
 
-        if (isCut && result.succeeded > 0) {
+        // A mixed cut keeps the skipped and failed entries on the clipboard.
+        const next = clipboardAfterPaste(result);
+        if (next === null) {
           setClipboardBoth(null);
           contextMenuFactoryRef.current.clearClipboard();
+        } else if (next) {
+          setClipboardBoth(next);
+          contextMenuFactoryRef.current.updateClipboard(next.files, next.operation);
         }
 
         showPasteResultToast(result, toastRef.current);
