@@ -1,6 +1,6 @@
 # Repair tools: inventory and wiring as Go-engine Activities
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-16. Read-only inventory by an Explore subagent; nothing was run. Owner request 2026-11-16 10:33: "Make sure that all of the repair tools are available and callable as Activities." Owner rules applied: one engine, Go wraps other languages as child processes (09:32–09:33); tools in any language callable (10:35); the platform is a toolbox, keep every tool._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-16. Read-only inventory by an Explore subagent; nothing was run. Owner request 2026-11-16 10:33: "Make sure that all of the repair tools are available and callable as Activities." Owner rules applied: one engine, Go wraps other languages as child processes (09:32–09:33); tools in any language callable (10:35); no overlapping functionality, each capability built once as an engine feature (10:44)._
 
 `P` = `modules/Probata/probata`, `E` = `P/modules/engine`.
 
@@ -35,7 +35,7 @@ Open: whether pikepdf, lxml, ijson and clevercsv are installed in the proffer-wo
 
 `modules/Consignatio/casebible/tools/` one-shot custody and B2 fixers (`filename_repair.py`, `catalog_pointer_repair_20261011.*`, `restoration_*_repair_20261006.*`), `Intake/docs/repair_relocated_index.py`, the Workbench repair UI, and the progress-board job queue. No JavaScript/TypeScript file-repair tool exists; no external repair binary is used in code.
 
-## Overlaps (kept; the toolbox keeps every tool)
+## Overlaps (to consolidate: one feature each, owner 2026-11-16 10:44)
 
 - Truncated XML: Go `repair.salvage_truncated_xml`, DuckDB `elt_xml_sanitize_v2.sql`, Python lxml-recover.
 - SMS XML: Go `repair.lenient_decode` and the DuckDB sanitizer.
