@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { StringRecordId } from 'surrealdb';
-import { SurrealService, queryFirst, queryRows } from '../db/surreal.service';
+import { SurrealService, queryFirst, queryRows, runTransaction } from '../db/surreal.service';
 import { idTailOf } from '../ingest/ingest-utils';
 import type { CandidateRow } from './candidate-store.service';
 import { DocumentStoreService, type StoredDocument } from './document-store.service';
@@ -42,6 +42,22 @@ export interface Reviewer {
   userId?: string | undefined;
   /** The deciding person as the calling service asserts it (e.g. Matt's Keycloak subject). */
   asserted?: string | undefined;
+}
+
+/**
+ * What an earlier call with the same decision id left behind (s3fix).
+ * `applied` is false when its approver rows exist but the commit did not
+ * finish, which the reviewed commit resumes rather than replays.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16.
+ */
+export interface PriorDecision {
+  counts: Record<string, number>;
+  applied: boolean;
+  rows: Array<{
+    candidateId: string;
+    verdict: ReviewRecord['verdict'];
+    decidedBy: Record<string, unknown>;
+  }>;
 }
 
 /** A page of held candidates for the review list (P3). */
@@ -211,19 +227,31 @@ export class CandidateReviewService {
   }
 
   /**
-   * Whether a decision id was already applied to this document, and how.
+   * What an earlier call with this decision id left on this document.
    *
-   * Output: null when new; else the counts by verdict of what it recorded.
+   * Inputs: tenant, document, decision id. Output: null when the id is
+   * new; else its rows (candidate, verdict, decider), the counts by
+   * verdict, and `applied` — true only when the reviewed commit finished
+   * (every row carries appliedAt, 0176). A decision whose approver rows
+   * were written but whose graph write or finish step failed reads
+   * `applied: false`, and the reviewed commit resumes it instead of
+   * answering `replayed`. Read-only.
+   * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix: recorded vs applied).
    */
   async priorDecision(
     companyId: string,
     docId: string,
     decisionId: string,
-  ): Promise<Record<string, number> | null> {
+  ): Promise<PriorDecision | null> {
     const rows = await this.surreal.withCompany(companyId, (db) =>
-      queryRows<{ verdict?: unknown }>(
+      queryRows<{
+        candidateId?: unknown;
+        verdict?: unknown;
+        decidedBy?: Record<string, unknown>;
+        appliedAt?: unknown;
+      }>(
         db,
-        `SELECT verdict FROM candidate_review
+        `SELECT candidateId, verdict, decidedBy, appliedAt FROM candidate_review
            WHERE docId = type::record('source_document', $doc) AND decisionId = $d`,
         { doc: idTailOf(docId), d: decisionId },
       ),
@@ -234,33 +262,38 @@ export class CandidateReviewService {
       const v = String(r.verdict);
       counts[v] = (counts[v] ?? 0) + 1;
     }
-    return counts;
+    return {
+      counts,
+      applied: rows.every((r) => r.appliedAt !== undefined && r.appliedAt !== null),
+      rows: rows.map((r) => ({
+        candidateId: String(r.candidateId),
+        verdict: String(r.verdict) as ReviewRecord['verdict'],
+        decidedBy: r.decidedBy ?? {},
+      })),
+    };
   }
 
   /**
-   * Record a decision: one candidate_review row per reviewed candidate,
-   * and the review overlay (plus any corrected payload) on each row.
+   * Write a decision's approver rows — BEFORE anything reaches the graph.
    *
-   * Inputs: tenant, document, decision id, reviewer, the records, and the
-   * corrected payloads of rows that stay held. Side effects: INSERT into
-   * candidate_review; UPDATE of each candidate's `review` (and payload /
-   * span where a correction left the row held).
+   * Inputs: tenant, document, decision id, reviewer and the records (one
+   * per reviewed candidate). Output: none. Side effect: one INSERT into
+   * candidate_review (a single statement, so all rows or none) with
+   * appliedAt unset. The reviewed commit calls this first, so a graph
+   * write can never exist without the reviewer's row behind it; a failure
+   * after it leaves a recorded-but-unapplied decision that a retry with
+   * the same decision id resumes (see priorDecision / finishDecision).
+   * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix: approver row first).
    */
-  async record(p: {
+  async recordDecision(p: {
     companyId: string;
     docId: string;
     decisionId: string;
     reviewer: Reviewer;
     records: ReviewRecord[];
-    stillHeld: Array<{ id: string; payload: Record<string, unknown>; span?: CandidateSpan }>;
   }): Promise<void> {
     if (p.records.length === 0) return;
-    const decidedBy = {
-      keyRef: p.reviewer.keyRef,
-      ...(p.reviewer.actorId ? { actorId: p.reviewer.actorId } : {}),
-      ...(p.reviewer.userId ? { userId: p.reviewer.userId } : {}),
-      ...(p.reviewer.asserted ? { asserted: p.reviewer.asserted } : {}),
-    };
+    const decidedBy = decidedByOf(p.reviewer);
     const docRef = new StringRecordId(`source_document:${idTailOf(p.docId)}`);
     const rows = p.records.map((r) => ({
       docId: docRef,
@@ -273,9 +306,38 @@ export class CandidateReviewService {
       decidedBy,
       ...(r.note ? { note: r.note } : {}),
     }));
-    const overlays = p.records.map((r) => ({
-      id: `candidate:${idTailOf(r.candidateId)}`,
-      review: { decisionId: p.decisionId, verdict: r.verdict, decidedBy },
+    await this.surreal.withCompany(p.companyId, async (db) => {
+      await db.query(`INSERT INTO candidate_review $rows RETURN NONE;`, { rows });
+    });
+  }
+
+  /**
+   * Finish a decision after its graph write: overlays, held payloads and
+   * the applied stamp, in one transaction.
+   *
+   * Inputs: tenant, document, decision id, the review overlay per
+   * candidate (verdict and decider), and the corrected payloads of rows
+   * that stay held. Output: none. Side effects, all or nothing (BEGIN …
+   * COMMIT): each candidate's `review` overlay; payload/span of rows a
+   * correction left held; appliedAt on every candidate_review row of the
+   * decision, which is what turns a later call with the same id into a
+   * `replayed` answer.
+   * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix).
+   */
+  async finishDecision(p: {
+    companyId: string;
+    docId: string;
+    decisionId: string;
+    overlays: Array<{
+      candidateId: string;
+      verdict: ReviewRecord['verdict'];
+      decidedBy: Record<string, unknown>;
+    }>;
+    stillHeld: Array<{ id: string; payload: Record<string, unknown>; span?: CandidateSpan }>;
+  }): Promise<void> {
+    const overlays = p.overlays.map((o) => ({
+      id: `candidate:${idTailOf(o.candidateId)}`,
+      review: { decisionId: p.decisionId, verdict: o.verdict, decidedBy: o.decidedBy },
     }));
     const held = p.stillHeld.map((h) => ({
       id: `candidate:${idTailOf(h.id)}`,
@@ -283,13 +345,24 @@ export class CandidateReviewService {
       span: h.span ?? null,
     }));
     await this.surreal.withCompany(p.companyId, async (db) => {
-      await db.query(
-        `INSERT INTO candidate_review $rows;
-         FOR $o IN $overlays { UPDATE type::record($o.id) SET review = $o.review; };
-         FOR $h IN $held {
-           UPDATE type::record($h.id) SET payload = $h.payload, span = $h.span ?? span;
-         };`,
-        { rows, overlays, held },
+      await runTransaction(db, (tx) =>
+        tx
+          .add(`FOR $o IN $overlays { UPDATE type::record($o.id) SET review = $o.review; }`)
+          .add(
+            `FOR $h IN $held {
+               UPDATE type::record($h.id) SET payload = $h.payload, span = $h.span ?? span;
+             }`,
+          )
+          .add(
+            `UPDATE candidate_review SET appliedAt = time::now()
+               WHERE docId = type::record('source_document', $doc)
+                 AND decisionId = $d AND appliedAt = NONE RETURN NONE`,
+          )
+          .add('RETURN true')
+          .bind('overlays', overlays)
+          .bind('held', held)
+          .bind('doc', idTailOf(p.docId))
+          .bind('d', p.decisionId),
       );
     });
   }
@@ -408,6 +481,22 @@ export class CandidateReviewService {
       };
     });
   }
+}
+
+/**
+ * The decider object stored on candidate_review rows and overlays.
+ *
+ * Input: the reviewer (calling key reference plus the asserted decider).
+ * Output: only the fields that are set. Pure.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix: shared by record and finish).
+ */
+export function decidedByOf(reviewer: Reviewer): Record<string, unknown> {
+  return {
+    keyRef: reviewer.keyRef,
+    ...(reviewer.actorId ? { actorId: reviewer.actorId } : {}),
+    ...(reviewer.userId ? { userId: reviewer.userId } : {}),
+    ...(reviewer.asserted ? { asserted: reviewer.asserted } : {}),
+  };
 }
 
 /** A raw candidate row → CandidateRow (the store's mapping, for the review list). */

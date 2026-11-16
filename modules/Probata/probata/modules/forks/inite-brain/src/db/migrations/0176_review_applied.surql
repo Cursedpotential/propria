@@ -1,0 +1,23 @@
+-- 0176_review_applied — the reviewed commit records before it writes (Propria B3 fix).
+-- Byline: Claude Code · Opus 5.5 · 2026-11-16 (task s3fix).
+--
+-- The reviewed commit (POST /v1/documents/:id/review) now writes a
+-- decision's candidate_review rows BEFORE any graph write, so no fact can
+-- reach the graph without the reviewer's row behind it. The graph write
+-- cannot share one transaction with those rows (it runs the entity
+-- ladder with LLM judge calls and per-fact fn::resolve_fact calls), so a
+-- failure between the two must stay visible:
+--
+--   * candidate_review.appliedAt — set, in one transaction with the review
+--     overlays, only after the decision's graph write and status marks
+--     finished. NONE = recorded but not applied: a retry with the same
+--     decisionId resumes the decision (skipping what the earlier attempt
+--     settled) instead of answering `replayed`.
+--
+-- Additive and option<…>, so it applies on any tenant whether or not
+-- 0175 rows exist. 0175 shipped in the same unreleased change (95956fc9e,
+-- never deployed), so no candidate_review row predates this field; a row
+-- that did would read as not applied, which is the safe reading (a retry
+-- resumes and finishes it). No index: the field is only read alongside
+-- the existing (docId, decisionId) index.
+DEFINE FIELD IF NOT EXISTS appliedAt ON candidate_review TYPE option<datetime>;
