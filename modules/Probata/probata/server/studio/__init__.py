@@ -44,6 +44,10 @@ def register_studio(app: FastAPI) -> None:
     from server.studio.placement import register_internal_placement
 
     register_internal_placement(app, studio)
+    # The approval workflow's Activities call back here (Claude Code · Opus 5.5 · 2026-11-16).
+    from server.studio.approvals import register_internal_approvals
+
+    register_internal_approvals(app, studio)
     app.mount("/api/studio", studio.app, name="container-studio")
     register_live_routes(app, hub)
     chain_lifespan(app, studio, hub)

@@ -3,26 +3,40 @@
 > _Byline: SurrealFS view on commit and POST /api/containers/{id}/surrealfs: Claude Code · Opus 5.5 · 2026-11-11;
 > proposals and Matt's approval (owner, 23:31): Claude Code · Opus 5.5 · 2026-11-11;
 > approving part of an adoption (``ApproveSelection``; owner 2026-11-13 02:17): Claude Code · Opus 5.5 · 2026-11-13;
-> ``placement`` on the proposal detail: Claude Code · Opus 5.5 · 2026-11-13_
+> ``placement`` on the proposal detail: Claude Code · Opus 5.5 · 2026-11-13;
+> block proposals, stored decisions and the Temporal approval workflow (``ProposalRunner``, ``proposal_workflow``):
+> Claude Code · Opus 5.5 · 2026-11-16_
 
 Nothing takes effect until Matt approves it (owner, 2026-11-11 23:31). ``POST /api/containers`` and the adopt, edit
 and reassign routes are Matt's own propose-and-approve in one step and require his identity. Anyone else (an agent)
 proposes the same command under ``/api/proposals/...``; it is recorded in ``cs_proposal`` and runs only when Matt calls
 ``POST /api/proposals/{id}/approve``. Matt's identity is a signed-in subject named in ``CS_OWNER_SUBJECTS``
 (comma-separated), by default ``DEFAULT_OWNER_SUBJECTS``; a Keycloak service account (``keycloak-sa:``) never is.
+
+Block proposals (owner, 2026-11-16 00:22, C1): ``POST /api/proposals/blocks`` records one container block and any
+number of package blocks; one approval covers them all (``proposals.validate_blocks`` has the shape).
+
+Temporal (owner, 2026-11-15 23:58: "Needs to be a temporal activity. That way it can be paused, it can wait, it can wait
+for me for three days"): the host may set ``app.state.proposal_workflow`` (the Platform API does, in
+``server/studio/approvals.py``). Then proposing starts ``ContainerStudioProposalWorkflow``, which waits for Matt with no
+timeout and a reminder every 24 hours, and approving stores Matt's decision first and then sends it to that run as a
+Temporal Update; the run carries it out as an Activity that calls ``ProposalRunner.execute`` through the Platform API's
+private route. A host without that service (the desktop's embedded store, the tests) calls the same
+``ProposalRunner.execute`` in the request. The kit itself never imports Temporal.
 """
 from __future__ import annotations
 
 import json
 import os
-from typing import Literal
+from dataclasses import dataclass
+from typing import Annotated, Any, Callable, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_serializer, model_validator
 
 from .membership import MembershipError, MembershipStore, fingerprint
-from .workspace import digest_id
+from .workspace import digest_id, utcnow
 
 # Matt's signed-in subjects (keycloak-cutover, 2026-11-12): his Tailscale login and his Keycloak user. Machine and
 # device subjects (an agent's service account, a tailnet device) can never create, adopt or approve, whatever the
@@ -75,10 +89,27 @@ class EnumerateScope(Command):
 
 
 class SelectedPackage(BaseModel):
-    """Pin an existing saved proposal by its canonical metadata fingerprint."""
+    """Pin an existing saved proposal by its canonical metadata fingerprint.
+
+    ``label`` (2026-11-16): the package/folder name Matt approved; the package's files land under that folder and it
+    becomes the package's name (``membership.package_folder`` checks it). ``exclude_member_ids``: files of the package
+    he unticked (``membership.member_key``); they are recorded as excluded and do not land.
+    """
     model_config = ConfigDict(extra="forbid")
     proposal_id: str
     proposal_revision: str
+    label: str | None = Field(default=None, max_length=200)
+    exclude_member_ids: list[str] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def _omit_defaults(self, handler):
+        """Leave the two new fields out when unused, so older request keys keep their exact fingerprints."""
+        data = handler(self)
+        if data.get("label") is None:
+            data.pop("label", None)
+        if not data.get("exclude_member_ids"):
+            data.pop("exclude_member_ids", None)
+        return data
 
 
 class Decision(BaseModel):
@@ -144,12 +175,71 @@ class ReassignPackage(Command):
     reason: str = ""
 
 
+class ContainerBlock(BaseModel):
+    """The container block of a block proposal: create a new container (``label``) or use an existing one.
+
+    Create: ``mode`` 'create', ``label`` (the suggested name, Matt's template C4: ``SMS-K_KINZEL``), optional
+    ``basis_enumeration_id``. Existing: ``mode`` 'existing', ``container_id``, ``expected_membership_revision``.
+    Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    model_config = ConfigDict(extra="forbid")
+    block: Literal["container"]
+    mode: Literal["create", "existing"]
+    label: str | None = Field(default=None, max_length=512)
+    basis_enumeration_id: str | None = None
+    container_id: str | None = None
+    expected_membership_revision: StrictInt | None = Field(default=None, ge=1)
+
+
+class PackageBlock(BaseModel):
+    """One package block: a candidate package pinned by fingerprint, with its suggested package/folder name.
+
+    ``label`` follows Matt's template (C4: ``SMS-KK-8102689630-021825``); he can edit it at approval.
+    Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    model_config = ConfigDict(extra="forbid")
+    block: Literal["package"]
+    proposal_id: str = Field(min_length=1)
+    proposal_revision: str = Field(min_length=1)
+    label: str | None = Field(default=None, max_length=200)
+
+
+class BlockProposal(Command):
+    """A proposal made of blocks: the container block first, then one package block per package (owner C1)."""
+    blocks: list[Annotated[ContainerBlock | PackageBlock, Field(discriminator="block")]] = Field(min_length=1)
+
+
 class ApproveSelection(BaseModel):
-    """What Matt keeps of an adoption when he approves it: a subset of its pinned packages, and excludes on files it
-    includes. Never widens the proposal; omit it (or send ``{}``) to approve the proposal as proposed."""
+    """What Matt approves. Never widens the proposal; omit it (or send ``{}``) to approve it as proposed.
+
+    Older adoption proposals: ``packages`` (a subset of the pinned packages) and ``member_decisions`` (excludes on files
+    the request includes). Block proposals: ``blocks``, each ``{"block": "container", "label"}`` or ``{"block":
+    "package", "proposal_id", "label", "adopt", "exclude_member_ids"}``: the names he typed, the packages he unticked and
+    the files he unticked (``proposals.approve_blocks``).
+    """
     model_config = ConfigDict(extra="forbid")
     packages: list[str] | None = None
     member_decisions: list[Decision] = Field(default_factory=list)
+    blocks: list[dict[str, Any]] | None = None
+
+
+@dataclass
+class ProposalRunner:
+    """Carry out a stored decision and count reminders: the two calls the approval workflow's Activities make.
+
+    ``execute(proposal_id, decision_id) -> (http_status, body)`` runs the approved command (or blocks) exactly once
+    per decision and records the outcome on the ``cs_proposal`` row; a repeat returns the recorded outcome.
+    ``remind(proposal_id) -> dict`` counts a 24-hour reminder. Built by ``membership_router``; the host reaches it as
+    ``app.state.proposal_runner`` (the Platform API's private ``/v1/studio/proposals/...`` routes call it). Byline:
+    Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    execute: Callable[[str, str], tuple[int, dict]]
+    remind: Callable[[str], dict]
+
+
+def _body(response: JSONResponse) -> dict:
+    """The JSON body of an error response the membership code returned. Pure."""
+    return json.loads(bytes(response.body).decode("utf-8"))
 
 
 def membership_router(available, config, roots, home_writer=None, volumes=None) -> APIRouter:
@@ -161,6 +251,8 @@ Unity, such as the desktop).
 Output: router. Effects occur only on explicit commands; hosted writes use the existing signed-in subject, desktop
 uses local owner. Creating a container also checks the one Unity volume and writes its ``.propria/``; every later
 committed revision rewrites ``.propria/``. The response's ``home`` says whether that write happened.
+The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``create_app`` puts on
+``app.state.proposal_runner`` for the host's approval workflow (2026-11-16).
 """
     router = APIRouter(prefix="/api", tags=["membership"])
 
@@ -249,8 +341,12 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         from .membership_enumeration import MembershipEnumeration
         return invoke(MembershipEnumeration(available()).page_enumeration, enumeration_id, after, limit)
 
-    def create_flow(command: dict, subject: str, proposal_id: str | None = None):
-        """Create the container Matt approved: database row, Unity check, ``.propria/`` (see ``create_container``)."""
+    def create_flow(command: dict, subject: str, proposal_id: str | None = None, project_view: bool = True):
+        """Create the container Matt approved: database row, Unity check, ``.propria/`` (see ``create_container``).
+
+        ``project_view`` False skips the SurrealFS view, for a block approval whose adoption step writes it right after
+        (2026-11-16).
+        """
         store = MembershipStore(available())
         created = invoke(store.create, command, actor=subject, approved_by="matt", proposal_id=proposal_id)
         if not isinstance(created, dict):
@@ -285,11 +381,75 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
                         pass
                 undone.append("b2_home_keys_hidden")
             return fail("b2_home", home.get("error") or "B2 home write failed")
-        return created | {"home": home, "homes": {cid: home}, "unity": volume, "surrealfs": project(cid)}
+        view = project(cid) if project_view else {"state": "deferred_to_adoption"}
+        return created | {"home": home, "homes": {cid: home}, "unity": volume, "surrealfs": view}
+
+    def undo_create(created: dict) -> list[str]:
+        """Undo a container this approval just created, when a later block of the same approval failed.
+
+        Same steps as ``create_flow``'s own rollback: hide the ``.propria/`` keys it wrote in B2, then discard the
+        first-revision container row (``MembershipStore.discard_new``). Output: what was undone, or why not. Byline:
+        Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        undone = []
+        home = created.get("home") or {}
+        if home_writer is not None and home.get("keys"):
+            for key in home["keys"]:
+                try:
+                    home_writer.delete(home["bucket"], key)
+                except Exception:
+                    pass
+            undone.append("b2_home_keys_hidden")
+        try:
+            MembershipStore(available()).discard_new(created)
+            undone.append("container_row")
+        except Exception as exc:
+            undone.append(f"container_row_not_removed: {exc}")
+        return undone
+
+    def run_blocks(request: dict, subject: str, proposal_id: str):
+        """Carry out an approved block proposal: create or use the container, then adopt every kept package block.
+
+        Input: the approved request (``proposals.approve_blocks`` output: names resolved). Request keys are derived
+        from the proposal ID, so an Activity retry replays the committed steps instead of repeating them. The
+        container is created with the name Matt approved; each package lands under the folder name he approved, with
+        his unticked files excluded, in one membership revision. If the adoption fails after this approval created the
+        container, the container is undone (``undo_create``) and the error names ``rolled_back``, so nothing half-made
+        stays and a new approval starts clean. Output: the adoption's result (or the create's, with no package blocks)
+        plus ``container_id``; or an error JSONResponse. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        head, packages = request["blocks"][0], request["blocks"][1:]
+        created = None
+        if head["mode"] == "create":
+            command = {"request_key": f"{proposal_id}:container", "label": head["label"],
+                       "basis_enumeration_id": head.get("basis_enumeration_id")}
+            created = create_flow(command, subject, proposal_id, project_view=not packages)
+            if not isinstance(created, dict) or not packages:
+                return created
+            cid, expected = created["container_id"], created["membership_revision"]
+        else:
+            cid, expected = head["container_id"], head["expected_membership_revision"]
+        adopt = {"request_key": f"{proposal_id}:adopt", "expected_membership_revision": expected,
+                 "member_decisions": [], "edits": [],
+                 "packages": [{"proposal_id": b["proposal_id"], "proposal_revision": b["proposal_revision"],
+                               **({"label": b["label"]} if b.get("label") else {}),
+                               **({"exclude_member_ids": b["exclude_member_ids"]}
+                                  if b.get("exclude_member_ids") else {})} for b in packages]}
+        outcome = with_home(invoke(MembershipStore(available()).edit, cid, adopt, accept=True, actor=subject,
+                                   approved_by="matt", proposal_id=proposal_id))
+        if isinstance(outcome, JSONResponse):
+            body = _body(outcome)
+            if created is not None and not created.get("idempotent"):
+                body["error"] = (body.get("error") or {}) | {"step": "adopt", "container_id": cid,
+                                                           "rolled_back": undo_create(created)}
+            return JSONResponse(body, status_code=outcome.status_code)
+        return outcome | {"container_id": cid}
 
     def run_command(kind: str, target: str, command: dict, subject: str, proposal_id: str | None = None):
         """Run one approved command through the same code the direct route uses."""
         approved = {"actor": subject, "approved_by": "matt", "proposal_id": proposal_id}
+        if kind == "blocks":
+            return run_blocks(command, subject, proposal_id or "")
         if kind == "create_container":
             return create_flow(command, subject, proposal_id)
         if kind == "adopt_packages":
@@ -391,12 +551,118 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         """
         return run_command("reassign_package", package_id, body.model_dump(), owner(request))
 
+    def workflow_service(request: Request):
+        """The host's Temporal approval service (``app.state.proposal_workflow``), or None where the host has none.
+
+        The service is duck-typed so the kit never imports Temporal: ``start(proposal_id) -> dict`` starts (or finds)
+        the proposal's ``ContainerStudioProposalWorkflow``; ``decide(proposal_id, decision_id, action) -> dict`` sends
+        the stored decision as an Update and returns ``{"status": int, "body": dict}`` once the run has carried it out,
+        or ``{"status": 202, "body": {...}}`` while it is still running. It raises MembershipError (503 when Temporal
+        cannot be reached, 409 when the run refuses the decision). Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        return getattr(request.app.state, "proposal_workflow", None)
+
+    def start_workflow(service, store, proposal_id: str) -> dict:
+        """Start the proposal's approval workflow and note it on the row; a failure is noted, never raised.
+
+        A proposal whose workflow did not start is still recorded; approving it starts the workflow then.
+        """
+        try:
+            info = service.start(proposal_id)
+        except MembershipError as exc:
+            info = {"state": "not_started", "error": exc.error}
+        except Exception as exc:  # the proposal is recorded either way; the reason is shown on it
+            info = {"state": "not_started", "error": {"code": "workflow_start_failed",
+                                                      "message": f"{type(exc).__name__}: {exc}"}}
+        store.note(proposal_id, workflow=info)
+        return info
+
     def propose(kind: str, target: str, body: BaseModel, request: Request):
-        """Record one proposal from the signed-in caller (an agent or Matt); nothing else changes."""
+        """Record one proposal from the signed-in caller (an agent or Matt), and start its approval workflow.
+
+        Effects: one ``cs_proposal`` row; where the host runs Temporal, one ``ContainerStudioProposalWorkflow`` that
+        waits for Matt (no container or package is written). The response's ``workflow`` says whether it started.
+        """
         from .proposals import ProposalStore
-        result = invoke(ProposalStore(available()).propose, kind, target, body.model_dump(),
+        store = ProposalStore(available())
+        result = invoke(store.propose, kind, target, body.model_dump(exclude_none=kind == "blocks"),
                         proposed_by=actor(request))
-        return result if not isinstance(result, dict) else JSONResponse(result, status_code=202)
+        if not isinstance(result, dict):
+            return result
+        service = workflow_service(request)
+        if service is not None and result.get("state") in ("pending", "approving", "failed"):
+            result = result | {"workflow": start_workflow(service, store, result["proposal_id"])}
+        return JSONResponse(result, status_code=202)
+
+    def owner_decision(decision: dict) -> bool:
+        """Whether a stored decision was made by Matt (checked again before it is carried out)."""
+        subject = decision.get("decided_by") or ""
+        if config.mode == "embedded" and subject == "desktop-owner":
+            return True
+        return is_owner(subject, decision.get("decided_principal") or "")
+
+    def execute(proposal_id: str, decision_id: str) -> tuple[int, dict]:
+        """Carry out one stored approval exactly once and record the outcome on the proposal row.
+
+        Inputs: the proposal ID and the ID of Matt's stored decision (the workflow passes only these references).
+        Output: ``(http_status, body)``: 200 with the command's result and ``proposal`` when every step landed, or the
+        failing step's status and error with ``proposal`` (then the row is ``failed`` and Matt can approve again). The
+        actor is the stored decision's ``decided_by``, never the caller. Refuses (MembershipError) a decision that is
+        not an approval, was not Matt's, or belongs to a rejected proposal. A repeat for an already approved decision
+        returns the recorded outcome. Effects: the approved command (create, adopt, edit, move or blocks) and the
+        ``cs_proposal`` row. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        from .proposals import ProposalStore
+        store = ProposalStore(available())
+        row, decision = store.decision(proposal_id, decision_id)
+        if decision.get("action") != "approve":
+            raise MembershipError("not_an_approval", "This decision is not an approval", 409)
+        if not owner_decision(decision):
+            raise MembershipError("approval_required", "Only a decision Matt made can be carried out", 403)
+        if row["state"] == "approved":
+            if (row.get("result") or {}).get("decision_id") == decision_id:
+                return 200, dict(row.get("result") or {}) | {"proposal": row, "idempotent": True}
+            raise MembershipError("proposal_decided", "This proposal was already approved by another decision")
+        if row["state"] == "rejected":
+            raise MembershipError("proposal_decided", "This proposal is rejected")
+        subject = decision["decided_by"]
+        command = decision.get("approved_request") or row["request"]
+        outcome = run_command(row["kind"], row["target"], command, subject, proposal_id)
+        if isinstance(outcome, JSONResponse):
+            body = _body(outcome)
+            decided = store.decide(proposal_id, state="failed", decided_by=subject,
+                                   approved_request=decision.get("approved_request"),
+                                   error=(body.get("error") or body) | {"decision_id": decision_id})
+            return outcome.status_code, body | {"proposal": decided}
+        decided = store.decide(proposal_id, state="approved", decided_by=subject,
+                               approved_request=decision.get("approved_request"),
+                               result={k: outcome.get(k) for k in ("container_id", "membership_revision",
+                                                                   "membership_revision_id", "receipt_id")}
+                               | {"decision_id": decision_id})
+        return 200, outcome | {"proposal": decided}
+
+    def remind(proposal_id: str) -> dict:
+        """Count one 24-hour reminder (``ProposalStore.remind``); ``waiting`` False tells the workflow to stop."""
+        from .proposals import ProposalStore
+        return ProposalStore(available()).remind(proposal_id)
+
+    router.proposal_runner = ProposalRunner(execute=execute, remind=remind)
+
+    @router.post("/proposals/blocks", status_code=202, tags=["proposals"])
+    def propose_blocks(body: BlockProposal, request: Request):
+        """Propose a container and its packages as blocks; nothing changes until Matt approves all of it at once.
+
+        Input (``BlockProposal``): ``request_key`` and ``blocks``: first ``{"block": "container", "mode": "create",
+        "label"}`` or ``{"block": "container", "mode": "existing", "container_id", "expected_membership_revision"}``,
+        then any number of ``{"block": "package", "proposal_id", "proposal_revision", "label"}``. Labels are the
+        suggested names (Matt's template C4: container ``SMS-K_KINZEL``, package and folder
+        ``SMS-KK-8102689630-021825``); Matt edits them on the approval page. Output: the proposal (``state`` pending,
+        ``blocks``) and ``workflow``. Effects: one ``cs_proposal`` row and, where the host runs Temporal, its approval
+        workflow. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        head = body.blocks[0]
+        target = head.container_id if isinstance(head, ContainerBlock) and head.mode == "existing" else ""
+        return propose("blocks", target or "", body, request)
 
     @router.post("/proposals/containers", status_code=202, tags=["proposals"])
     def propose_container(body: CreateContainer, request: Request):
@@ -454,38 +720,92 @@ committed revision rewrites ``.propria/``. The response's ``home`` says whether 
         excluding files it includes. It only narrows: a package or file the proposal does not name, an include, or an
         empty subset is a 422 (reject instead). The narrowed request runs, with the kept packages' fingerprint checks,
         and is stored on the proposal as ``approved_request`` beside the original ``request``. No body: unchanged.
+        A block proposal takes ``blocks`` instead (``proposals.approve_blocks``): the container and package names Matt
+        typed (used exactly), packages and files he unticked; the resolved request is stored as ``approved_request``.
+
+        Order (2026-11-16, owner 2026-11-15 23:58): Matt's decision is stored on the row first (state ``approving``),
+        then carried out. Where the host runs Temporal it is sent to the proposal's workflow as an Update and an
+        Activity carries it out (``ProposalRunner.execute``); the answer is the outcome, or 202 with the proposal still
+        ``approving`` when the run has not finished within the host's wait. Without Temporal the same function runs in
+        this request. Temporal unreachable: 503 and the stored decision stays; approve again to resend.
         """
-        from .proposals import ProposalStore, narrow_request
+        from .proposals import OPEN_STATES, ProposalStore, approve_blocks, narrow_request
         subject = owner(request)
         store = ProposalStore(available())
         found = store.get(proposal_id)
         if found is None:
             raise HTTPException(404, "Unknown proposal")
-        if found["state"] not in ("pending", "failed"):
+        if found["state"] not in OPEN_STATES:
             return JSONResponse({"error": {"code": "proposal_decided",
                                            "message": f"This proposal is already {found['state']}"}}, status_code=409)
+        selection = body.model_dump(exclude_none=True) if body else {}
         try:
-            narrowed = narrow_request(found["kind"], found["request"],
-                                      body.model_dump(exclude_none=True) if body else None)
+            if found["kind"] == "blocks":
+                if selection.get("packages") is not None or selection.get("member_decisions"):
+                    raise MembershipError("invalid_approval", "A block proposal is approved with 'blocks'", 422)
+                known = {b["proposal_id"]: {f.get("member_id") for f in b.get("files") or []}
+                         for b in found["blocks"] if b.get("block") == "package"}
+                approved = approve_blocks(found["request"], selection, known)
+            else:
+                if selection.get("blocks"):
+                    raise MembershipError("invalid_approval", "Only a block proposal takes 'blocks'", 422)
+                approved = narrow_request(found["kind"], found["request"],
+                                          {k: v for k, v in selection.items() if k != "blocks"} or None)
         except MembershipError as exc:
             return JSONResponse({"error": exc.error}, status_code=exc.status)
-        command = narrowed or found["request"]
-        outcome = run_command(found["kind"], found["target"], command, subject, proposal_id)
-        if isinstance(outcome, JSONResponse):
-            decided = store.decide(proposal_id, state="failed", decided_by=subject, approved_request=narrowed,
-                                   error=json.loads(bytes(outcome.body).decode("utf-8")))
-            return JSONResponse(json.loads(bytes(outcome.body).decode("utf-8")) | {"proposal": decided},
-                                status_code=outcome.status_code)
-        decided = store.decide(proposal_id, state="approved", decided_by=subject, approved_request=narrowed,
-                               result={k: outcome.get(k) for k in ("container_id", "membership_revision",
-                                                                   "membership_revision_id", "receipt_id")})
-        return outcome | {"proposal": decided}
+        decision = {"decision_id": "dec_" + digest_id(proposal_id, subject, utcnow(), fingerprint(approved or {})),
+                    "action": "approve", "decided_by": subject,
+                    "decided_principal": str(getattr(request.state, "principal", "") or ""),
+                    "approved_request": approved}
+        recorded = invoke(store.record_decision, proposal_id, decision)  # stored first, then carried out
+        if not isinstance(recorded, dict):
+            return recorded
+        service = workflow_service(request)
+        try:
+            if service is None:
+                status, out = execute(proposal_id, decision["decision_id"])
+            else:
+                sent = service.decide(proposal_id, decision["decision_id"], "approve")
+                # The run returns references only (Temporal history carries no payloads); the row is read back here.
+                status, out = int(sent.get("status") or 502), dict(sent.get("body") or {})
+                out = out | {"proposal": store.get(proposal_id), "decision_id": decision["decision_id"]}
+        except MembershipError as exc:
+            return JSONResponse({"error": exc.error | {"decision_id": decision["decision_id"]},
+                                 "proposal": store.get(proposal_id)}, status_code=exc.status)
+        return out if status == 200 else JSONResponse(out, status_code=status)
 
     @router.post("/proposals/{proposal_id}/reject", tags=["proposals"])
     def reject_proposal(proposal_id: str, request: Request):
-        """Matt rejects a proposal; nothing it named is written. Requires Matt's identity."""
+        """Matt rejects a proposal; nothing it named is written. Requires Matt's identity.
+
+        The rejection is stored first. Where the host runs Temporal it is then sent to the proposal's workflow, which
+        ends; while an approval is being carried out the workflow refuses it (409) and nothing changes. If Temporal
+        cannot be reached, a waiting proposal is still rejected (its workflow stops at its next reminder) and
+        ``workflow`` names the error; a proposal whose approval is running is not (503). Output: the proposal row.
+        """
         from .proposals import ProposalStore
-        return invoke(ProposalStore(available()).decide, proposal_id, state="rejected", decided_by=owner(request))
+        subject = owner(request)
+        store = ProposalStore(available())
+        decision_id = "dec_" + digest_id(proposal_id, subject, utcnow(), "reject")
+        recorded = invoke(store.record_decision, proposal_id,
+                          {"decision_id": decision_id, "action": "reject", "decided_by": subject,
+                           "decided_principal": str(getattr(request.state, "principal", "") or "")})
+        if not isinstance(recorded, dict):
+            return recorded
+        service, sent = workflow_service(request), None
+        if service is not None:
+            try:
+                sent = service.decide(proposal_id, decision_id, "reject")
+            except MembershipError as exc:
+                if exc.status != 503 or recorded["state"] == "approving":
+                    return JSONResponse({"error": exc.error, "proposal": store.get(proposal_id)},
+                                        status_code=exc.status)
+                sent = {"status": 503, "body": {"error": exc.error}}
+        decided = invoke(store.decide, proposal_id, state="rejected", decided_by=subject,
+                         result={"decision_id": decision_id})
+        if isinstance(decided, dict) and sent is not None:
+            decided = decided | {"workflow": sent}
+        return decided
 
     @router.post("/containers/{container_id}/home")
     def rewrite_home(container_id: str, request: Request):

@@ -2,7 +2,14 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11; narrowing approve (``narrow_request``, ``approved_request`` on the
 > row; owner 2026-11-13 02:17: "the point in the check boxes is to be able to modify and approve"): 2026-11-13;
-> ``placement`` on an adoption proposal (where its files land, collisions flagged), 2026-11-13_
+> ``placement`` on an adoption proposal (where its files land, collisions flagged), 2026-11-13; block proposals
+> (``validate_blocks``, ``approve_blocks``, ``blocks_of``), stored decisions and reminders for the Temporal approval
+> workflow (owner 2026-11-15 23:58 and 2026-11-16 00:22, C1), 2026-11-16_
+
+Since 2026-11-16 an approval is a decision Matt stores first (``record_decision``); where the host runs Temporal, a
+``ContainerStudioProposalWorkflow`` waits for it with no timeout (a reminder every 24 hours) and carries it out as an
+Activity, which records the outcome here with ``decide``. Existing rows of the older kinds stay readable and are shown
+as blocks (``blocks_of``) without being rewritten.
 
 Owner, 2026-11-11 23:31: agents may PROPOSE creating a container or adopting a package through a route; nothing takes
 effect until Matt approves it, after reviewing the containers, packages and contents. His own create or adopt in the
@@ -17,12 +24,155 @@ from __future__ import annotations
 
 import json
 
-from .membership import MembershipError, fingerprint
+from .membership import MembershipError, fingerprint, package_folder
 from .workspace import digest_id, utcnow
 
-KINDS = ("create_container", "adopt_packages", "edit_membership", "reassign_package")
-STATES = ("pending", "approved", "rejected", "failed")
+# ``blocks`` (owner, 2026-11-16 00:22, C1: "Just add more blocks to it. Do it block based"): one proposal made of one
+# container block (create a new container, or name an existing one) and any number of package blocks; one approval
+# covers every block. See ``validate_blocks`` for the exact shape. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+KINDS = ("create_container", "adopt_packages", "edit_membership", "reassign_package", "blocks")
+# ``approving``: Matt's decision is stored and the run that carries it out has not finished yet (2026-11-16).
+STATES = ("pending", "approving", "approved", "rejected", "failed")
+OPEN_STATES = ("pending", "approving", "failed")
 TABLE = "cs_proposal"
+
+
+def validate_blocks(request: dict) -> dict:
+    """Check a block proposal's request and return it in its stored form; refuse anything malformed with 422.
+
+    Shape (``kind`` ``blocks``)::
+
+        {"request_key": str,
+         "blocks": [
+           {"block": "container", "mode": "create", "label": str, "basis_enumeration_id": str | null}
+             | {"block": "container", "mode": "existing", "container_id": str, "expected_membership_revision": int},
+           {"block": "package", "proposal_id": str, "proposal_revision": str, "label": str | null}, ...]}
+
+    Exactly one container block, first. ``label`` on a create block is the container name the agent suggests (Matt's
+    template, C4: ``SMS-K_KINZEL``); on a package block it is the suggested package and folder name
+    (``SMS-KK-8102689630-021825``). Matt edits every name at approval. Package blocks name distinct packages and, when
+    named, distinct folders. Names must be valid as typed (``package_folder``; a container label is 1-512 characters);
+    the template itself is not enforced. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    blocks = request.get("blocks")
+    if not isinstance(blocks, list) or not blocks:
+        raise MembershipError("invalid_blocks", "A block proposal needs a container block and its package blocks", 422)
+    head, packages = blocks[0], blocks[1:]
+    if not isinstance(head, dict) or head.get("block") != "container":
+        raise MembershipError("invalid_blocks", "The first block must be the container block", 422)
+    if head.get("mode") == "create":
+        _container_label(head.get("label"))
+    elif head.get("mode") == "existing":
+        if not isinstance(head.get("container_id"), str) or not head["container_id"].strip():
+            raise MembershipError("invalid_blocks", "An existing-container block names its container_id", 422)
+        revision = head.get("expected_membership_revision")
+        if type(revision) is not int or revision < 1:
+            raise MembershipError("invalid_blocks", "An existing-container block names the revision it expects", 422)
+    else:
+        raise MembershipError("invalid_blocks", "A container block's mode is 'create' or 'existing'", 422)
+    if head.get("mode") == "existing" and not packages:
+        raise MembershipError("invalid_blocks", "Name at least one package block for an existing container", 422)
+    seen, names = set(), set()
+    for block in packages:
+        if not isinstance(block, dict) or block.get("block") != "package":
+            raise MembershipError("invalid_blocks", "Only the first block is a container block; the rest are packages",
+                                  422)
+        pid = block.get("proposal_id")
+        if not isinstance(pid, str) or not pid or not isinstance(block.get("proposal_revision"), str):
+            raise MembershipError("invalid_blocks", "A package block names proposal_id and proposal_revision", 422)
+        if pid in seen:
+            raise MembershipError("invalid_blocks", f"Package {pid} appears in two blocks", 422)
+        seen.add(pid)
+        name = package_folder(block.get("label"))
+        if name and name in names:
+            raise MembershipError("duplicate_package_name", f"Two package blocks share the name {name}", 422)
+        if name:
+            names.add(name)
+    return request
+
+
+def _container_label(value) -> str:
+    """A container name as typed: 1-512 characters after stripping; 422 otherwise. Pure."""
+    label = value.strip() if isinstance(value, str) else ""
+    if not label or len(label) > 512:
+        raise MembershipError("invalid_container_name", "A container name is 1-512 characters", 422, name=value)
+    return label
+
+
+def approve_blocks(request: dict, selection: dict | None, known_files: dict[str, set] | None = None) -> dict:
+    """Apply Matt's approval to a block proposal and return exactly what will run; never widen it.
+
+    Inputs: the stored request (``validate_blocks`` shape) and the approve body's ``blocks``: a list of
+    ``{"block": "container", "label": str}`` and ``{"block": "package", "proposal_id": str, "label": str,
+    "adopt": bool, "exclude_member_ids": [str]}``. A block he did not send is approved as proposed. He may rename the
+    new container and every package (the name he types is the one used), untick a package (``adopt`` false) or files
+    of a package (``exclude_member_ids``, keys from the proposal's ``blocks[].files[].member_id``). He may not add a
+    package, change which existing container is used, or rename an existing container (renaming is not built).
+    Output: the effective request: the container label and every kept package's label resolved, dropped packages
+    removed. ``known_files`` (package ID -> its ``member_id`` keys, from the proposal's blocks) lets an unknown file
+    key be refused here, before anything runs. Raises MembershipError 422 for anything the proposal does not name, a
+    bad name, two packages sharing a folder name, or nothing left to do. Pure. Byline: Claude Code · Opus 5.5 ·
+    2026-11-16.
+    """
+    edits = list((selection or {}).get("blocks") or [])
+    head = dict(request["blocks"][0])
+    packages = {b["proposal_id"]: dict(b) for b in request["blocks"][1:]}
+    kept = dict.fromkeys(packages, True)
+    for edit in edits:
+        if not isinstance(edit, dict):
+            raise MembershipError("invalid_approval", "Each approved block is an object", 422)
+        if edit.get("block") == "container":
+            if "label" in edit:
+                if head.get("mode") != "create":
+                    raise MembershipError("rename_not_built", "An existing container cannot be renamed here", 422)
+                head["label"] = _container_label(edit.get("label"))
+            continue
+        pid = edit.get("proposal_id")
+        if edit.get("block") != "package" or pid not in packages:
+            raise MembershipError("not_in_proposal", f"Not part of this proposal: {pid}", 422, packages=[pid])
+        if "label" in edit:
+            packages[pid]["label"] = package_folder(edit.get("label"))
+        if edit.get("adopt") is False:
+            kept[pid] = False
+        excluded = edit.get("exclude_member_ids")
+        if excluded is not None:
+            if not isinstance(excluded, list) or not all(isinstance(m, str) and m for m in excluded):
+                raise MembershipError("invalid_approval", "exclude_member_ids is a list of file keys", 422)
+            unknown = sorted(set(excluded) - known_files.get(pid, set())) if known_files is not None else []
+            if unknown:
+                raise MembershipError("not_in_package", "These files are not members of the package", 422,
+                                      package_id=pid, member_ids=unknown)
+            packages[pid]["exclude_member_ids"] = sorted(set(excluded))
+    if head.get("mode") == "create":
+        head["label"] = _container_label(head.get("label"))
+    blocks = [head] + [block for pid, block in packages.items() if kept[pid]]
+    if head.get("mode") == "existing" and len(blocks) == 1:
+        raise MembershipError("nothing_to_approve", "No package is left to approve; reject the proposal instead", 422)
+    names = [b.get("label") for b in blocks[1:] if b.get("label")]
+    if len(names) != len(set(names)):
+        raise MembershipError("duplicate_package_name", "Two packages cannot share a folder name", 422)
+    return {**request, "blocks": blocks}
+
+
+def blocks_of(kind: str, target: str, request: dict) -> list[dict]:
+    """Read any proposal, old or new, as blocks so one page template renders all of them (read-only, pure).
+
+    ``blocks``: the stored blocks. ``create_container``: one create block. ``adopt_packages``: an existing-container
+    block plus one package block per pin. ``edit_membership`` and ``reassign_package`` have no package to preview: one
+    ``change`` block carrying the request, which the page shows with the containers it names. Stored rows are never
+    rewritten. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    if kind == "blocks":
+        return [dict(b) for b in request.get("blocks") or []]
+    if kind == "create_container":
+        return [{"block": "container", "mode": "create", "label": request.get("label"),
+                 "basis_enumeration_id": request.get("basis_enumeration_id")}]
+    if kind == "adopt_packages":
+        return [{"block": "container", "mode": "existing", "container_id": target,
+                 "expected_membership_revision": request.get("expected_membership_revision")}] + [
+            {"block": "package", "proposal_id": pin.get("proposal_id"), "proposal_revision": pin.get("proposal_revision"),
+             "label": pin.get("label")} for pin in request.get("packages") or []]
+    return [{"block": "change", "kind": kind, "target": target, "request": request}]
 
 
 def narrow_request(kind: str, request: dict, selection: dict | None) -> dict | None:
@@ -97,6 +247,8 @@ class ProposalStore:
             raise MembershipError(
                 "invalid_proposal", "A request key and the proposer's identity are required", 422
             )
+        if kind == "blocks":
+            validate_blocks(request)
         pid = "prop_" + digest_id("proposal", kind, target, key, proposed_by)
         digest = fingerprint({"kind": kind, "target": target, "request": request})
         old = self.ws._read(TABLE, pid)
@@ -133,15 +285,85 @@ class ProposalStore:
             return None
         row = self.ws._strip(row)
         out = row | _decoded(row)
-        if out.get("kind") == "adopt_packages":
+        out["blocks"] = blocks_of(out.get("kind") or "", out.get("target") or "", out.get("request") or {})
+        pins = [{"proposal_id": b.get("proposal_id"), "proposal_revision": b.get("proposal_revision"),
+                 "label": b.get("label")} for b in out["blocks"] if b.get("block") == "package"]
+        if pins:
             from .membership import MembershipStore
             try:
                 out["placement"] = MembershipStore(self.ws).adoption_placement(out.get("target") or "",
-                                                                               out.get("request") or {})
+                                                                               {**(out.get("request") or {}),
+                                                                                "packages": pins})
             except Exception as exc:  # the proposal stays readable; the reason is shown instead of the layout
                 out["placement"] = []
                 out["placement_error"] = f"{type(exc).__name__}: {exc}"
+            for block in out["blocks"]:
+                if block.get("block") == "package":
+                    block["files"] = [p for p in out["placement"] if p.get("package_id") == block.get("proposal_id")]
         return out
+
+    def record_decision(self, proposal_id: str, decision: dict) -> dict:
+        """Store Matt's decision on a proposal before anything runs; the run reads it back by ``decision_id``.
+
+        Inputs: the proposal ID and the decision (``decision_id``, ``action`` 'approve' or 'reject', ``decided_by``,
+        ``approved_request`` for an approval). Output: the updated row. Effects: the ``cs_proposal`` row only: the
+        decision is appended to ``decisions_json`` (every decision is kept, so the record outlives the run),
+        ``decision_id`` names the latest, and an approval moves the row to ``approving``. Only a pending, approving or
+        failed proposal takes a decision (409 otherwise). Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        row = self.get(proposal_id)
+        if row is None:
+            raise MembershipError("proposal_not_found", "Unknown proposal", 404)
+        if row["state"] not in OPEN_STATES:
+            raise MembershipError("proposal_decided", f"This proposal is already {row['state']}")
+        decisions = json.loads(row.get("decisions_json") or "[]") + [decision | {"decided_at": utcnow()}]
+        stored = _stored(row) | {"decisions_json": json.dumps(decisions, sort_keys=True, ensure_ascii=False),
+                                 "decision_id": decision["decision_id"]}
+        if decision.get("action") == "approve":
+            stored["state"] = "approving"
+        self.ws._query("UPSERT $r CONTENT $doc;", {"r": self.ws._rid(TABLE, proposal_id), "doc": stored})
+        return stored | _decoded(stored)
+
+    def decision(self, proposal_id: str, decision_id: str) -> tuple[dict, dict]:
+        """The proposal row and one of its stored decisions, by ID; MembershipError 404 when either is missing."""
+        row = self.get(proposal_id)
+        if row is None:
+            raise MembershipError("proposal_not_found", "Unknown proposal", 404)
+        for item in json.loads(row.get("decisions_json") or "[]"):
+            if item.get("decision_id") == decision_id:
+                return row, item
+        raise MembershipError("decision_not_found", "No stored decision has that ID on this proposal", 404,
+                              decision_id=decision_id)
+
+    def note(self, proposal_id: str, **fields) -> dict:
+        """Record workflow facts on the row (``workflow``, ``reminders``, ``last_reminded_at``, ``progress``).
+
+        Effects: the ``cs_proposal`` row only; never changes ``state`` or a decision. Byline: Claude Code · Opus 5.5 ·
+        2026-11-16.
+        """
+        row = self.get(proposal_id)
+        if row is None:
+            raise MembershipError("proposal_not_found", "Unknown proposal", 404)
+        stored = _stored(row) | fields
+        self.ws._query("UPSERT $r CONTENT $doc;", {"r": self.ws._rid(TABLE, proposal_id), "doc": stored})
+        return stored | _decoded(stored)
+
+    def remind(self, proposal_id: str) -> dict:
+        """Count one 24-hour reminder on a proposal still waiting for Matt; a decided proposal is left alone.
+
+        Output: ``{proposal_id, state, reminders, last_reminded_at, waiting}``. Effects: the row's ``reminders`` and
+        ``last_reminded_at`` while it is open. A push notification is later (owner, 2026-11-16 C6: "send links for
+        now"). Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        row = self.get(proposal_id)
+        if row is None:
+            raise MembershipError("proposal_not_found", "Unknown proposal", 404)
+        if row["state"] not in OPEN_STATES:
+            return {"proposal_id": proposal_id, "state": row["state"], "reminders": row.get("reminders") or 0,
+                    "last_reminded_at": row.get("last_reminded_at"), "waiting": False}
+        stored = self.note(proposal_id, reminders=(row.get("reminders") or 0) + 1, last_reminded_at=utcnow())
+        return {"proposal_id": proposal_id, "state": stored["state"], "reminders": stored["reminders"],
+                "last_reminded_at": stored["last_reminded_at"], "waiting": True}
 
     def list(self, *, state: str | None = None, after: str = "", limit: int = 100) -> dict:
         """A page of proposals ordered by ID, optionally of one state. Read-only."""
@@ -162,7 +384,11 @@ class ProposalStore:
             )
             or []
         )
-        items = [self.ws._strip(r) | _decoded(r) for r in rows[:limit]]
+        items = []
+        for r in rows[:limit]:
+            item = self.ws._strip(r) | _decoded(r)
+            item["blocks"] = blocks_of(item.get("kind") or "", item.get("target") or "", item.get("request") or {})
+            items.append(item)
         return {
             "proposals": items,
             "next_cursor": items[-1]["proposal_id"] if len(rows) > limit else None,
@@ -180,7 +406,7 @@ class ProposalStore:
     ) -> dict:
         """Record Matt's decision on a proposal: approved (with the result), rejected, or failed (with the error).
 
-        Only a pending or failed proposal can be decided; an approved or rejected one is final (409). Effects: the
+        Only a pending, approving or failed proposal can be decided; an approved or rejected one is final (409). Effects: the
         ``cs_proposal`` row only. ``approved_by`` is 'matt' for an approval, as the platform store requires.
         ``approved_request`` is what Matt approved when he narrowed the proposal; the original stays in
         ``request_json``, so the row shows both.
@@ -188,7 +414,7 @@ class ProposalStore:
         row = self.get(proposal_id)
         if row is None:
             raise MembershipError("proposal_not_found", "Unknown proposal", 404)
-        if row["state"] not in ("pending", "failed"):
+        if row["state"] not in OPEN_STATES:
             raise MembershipError("proposal_decided", f"This proposal is already {row['state']}")
         update = {
             "state": state,
@@ -200,16 +426,27 @@ class ProposalStore:
         }
         if approved_request is not None:
             update["approved_request_json"] = json.dumps(approved_request, sort_keys=True, ensure_ascii=False)
-        stored = {k: v for k, v in row.items() if k not in ("request", "approved_request")} | update
+        stored = _stored(row) | update
         self.ws._query(
             "UPSERT $r CONTENT $doc;", {"r": self.ws._rid(TABLE, proposal_id), "doc": stored}
         )
         return stored | _decoded(stored)
 
 
+# Keys ``get`` adds for reading; they are never written back to the row.
+_READ_ONLY = ("request", "approved_request", "decisions", "blocks", "placement", "placement_error", "idempotent")
+
+
+def _stored(row: dict) -> dict:
+    """The row as stored: without the decoded and derived keys ``get`` adds. Pure."""
+    return {k: v for k, v in row.items() if k not in _READ_ONLY}
+
+
 def _decoded(row: dict) -> dict:
-    """The stored request, and what Matt approved when he narrowed it, as objects."""
+    """The stored request, what Matt approved when he changed it, and his stored decisions, as objects."""
     out = {"request": json.loads(row.get("request_json") or "{}")}
     if row.get("approved_request_json"):
         out["approved_request"] = json.loads(row["approved_request_json"])
+    if row.get("decisions_json"):
+        out["decisions"] = json.loads(row["decisions_json"])
     return out

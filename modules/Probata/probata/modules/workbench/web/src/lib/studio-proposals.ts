@@ -1,9 +1,13 @@
 /** Plain-words reading of Container Studio proposals for Matt's review screen (`/proposals`).
  * Pure functions only: no fetch, no React, so the smoke tests load them directly. The server decides who may
  * approve (Matt only); nothing here grants or infers permission.
- * Byline: Claude Code · Opus 5.5 · 2026-11-12.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-12. Blocks (one template for every proposal, names Matt types, unticked
+ * files; owner 2026-11-16 C1/C4): Claude Code · Opus 5.5 · 2026-11-16.
  */
 import type {
+  BlockApproval,
+  PackageBlock,
+  ProposalBlock,
   StudioProposal,
   StudioProposalKind,
   StudioProposalState,
@@ -20,17 +24,20 @@ export interface ProposalErrorLike {
 const STATE_ORDER: Record<StudioProposalState, number> = {
   pending: 0,
   failed: 1,
-  approved: 2,
-  rejected: 3,
+  approving: 2,
+  approved: 3,
+  rejected: 4,
 };
 export const KIND_LABELS: Record<StudioProposalKind, string> = {
   create_container: "Create container",
   adopt_packages: "Adopt packages",
   edit_membership: "Edit membership",
   reassign_package: "Move package",
+  blocks: "Container and packages",
 };
 export const STATE_LABELS: Record<StudioProposalState, string> = {
   pending: "Waiting for you",
+  approving: "Being carried out",
   failed: "Failed, can retry",
   approved: "Approved",
   rejected: "Rejected",
@@ -76,6 +83,15 @@ export function proposalSummary(proposal: StudioProposal): string {
       return `Change what container ${proposal.target} holds: ${changeCounts(request) || "no changes listed"}. Excluded files stay where they are.`;
     case "reassign_package":
       return `Move package ${proposal.target} from container ${text(request.source_container_id)} to container ${text(request.target_container_id)}${text(request.reason) ? ` (“${text(request.reason)}”)` : ""}.`;
+    case "blocks": {
+      const blocks = list(request.blocks) as Array<Record<string, unknown>>;
+      const head = blocks[0] ?? {};
+      const packages = blocks.length - 1;
+      const where = head.mode === "create" ? `a new container “${text(head.label) || "(no name)"}”` : `container ${text(head.container_id)}`;
+      return packages
+        ? `Adopt ${plural(packages, "package")} into ${where}. Files stay where they are.`
+        : `Create ${where}. No files are adopted or moved.`;
+    }
     default:
       return `Unknown proposal kind “${String((proposal as { kind?: unknown }).kind)}”.`;
   }
@@ -211,51 +227,6 @@ export function readErrorText(error: unknown): string {
   return text(e.message) ? `Container Studio could not be reached: ${text(e.message)}` : "Container Studio could not be reached.";
 }
 
-/** One line of the adoption review: a ZIP (one checkbox for the whole archive, its conversations listed under it), a
- * loose package (its own checkbox), or a conversation inside a ZIP (listed and previewable, no checkbox of its own).
- * Owner, 2026-11-12 23:25: "zip would be a zip level checkbox". */
-export interface AdoptionRow {
-  id: string;
-  kind: "zip" | "package" | "conversation";
-  label: string;
-  /** The packages this row adopts: every package from the ZIP, or the one package. */
-  packageIds: string[];
-  /** The package and ZIP entry the preview opens; for a ZIP, the first package with the whole archive listed. */
-  previewPackageId: string;
-  previewEntry?: string;
-  candidate?: { title: string | null; kind: string | null; platform: string | null; source_uri: string | null; record_pointer: string | null; members?: Array<{ path: string }>; stats?: Record<string, unknown> };
-  subRows?: AdoptionRow[];
-}
-
-/** Group an adoption's pinned packages: packages naming a record inside the same ZIP share one ZIP row; others stand alone.
- * Inputs: pinned package IDs in proposal order and the candidates read so far (missing ones become plain package rows).
- * Output: rows in proposal order of first appearance. Pure. */
-export function adoptionRows(packageIds: readonly string[], candidates: ReadonlyMap<string, AdoptionRow["candidate"] | undefined>): AdoptionRow[] {
-  const rows: AdoptionRow[] = [];
-  const zips = new Map<string, AdoptionRow>();
-  for (const id of packageIds) {
-    const c = candidates.get(id);
-    const pointer = c?.record_pointer ?? "";
-    const archive = pointer.startsWith("zip:/") ? c?.source_uri ?? c?.members?.[0]?.path ?? "" : "";
-    const label = c?.title || id;
-    if (!archive) {
-      rows.push({ id: `package:${id}`, kind: "package", label, packageIds: [id], previewPackageId: id, candidate: c });
-      continue;
-    }
-    let zip = zips.get(archive);
-    if (!zip) {
-      const name = decodeURIComponent(archive.split("/").at(-1) || archive);
-      zip = { id: `zip:${archive}`, kind: "zip", label: name, packageIds: [], previewPackageId: id, subRows: [] };
-      zips.set(archive, zip);
-      rows.push(zip);
-    }
-    zip.packageIds.push(id);
-    zip.subRows!.push({ id: `conversation:${id}`, kind: "conversation", label, packageIds: [id], previewPackageId: id,
-      previewEntry: pointer.slice("zip:/".length), candidate: c });
-  }
-  return rows;
-}
-
 /** What Approve sends for an adoption Matt narrowed: the pinned packages he kept, in proposal order; undefined when he
  * kept them all (approve as proposed). Owner, 2026-11-13 02:17: "the point in the check boxes is to be able to modify
  * and approve". The server only narrows: it refuses a package the proposal does not pin, and an empty subset. */
@@ -263,6 +234,90 @@ export function approveSelection(pinned: readonly string[], unticked: readonly s
   if (!unticked.length) return undefined;
   const dropped = new Set(unticked);
   return { packages: pinned.filter((id) => !dropped.has(id)) };
+}
+
+/** What Matt changed on the page, block by block: the names he typed, the packages and files he unticked.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (owner C1: "Just add more blocks to it"). */
+export interface BlockEdits {
+  container?: string;
+  packages: Record<string, { label?: string; adopt?: boolean; excluded?: string[] }>;
+}
+export const NO_EDITS: BlockEdits = { packages: {} };
+
+/** The proposal's blocks: the server's `blocks`, or (an older server) blocks read from the request. Pure. */
+export function proposalBlocks(proposal: StudioProposal): ProposalBlock[] {
+  if (Array.isArray(proposal.blocks) && proposal.blocks.length) return proposal.blocks;
+  const r = proposal.request ?? {};
+  if (proposal.kind === "create_container")
+    return [{ block: "container", mode: "create", label: text(r.label), basis_enumeration_id: text(r.basis_enumeration_id) || null }];
+  if (proposal.kind === "adopt_packages")
+    return [
+      { block: "container", mode: "existing", container_id: proposal.target, expected_membership_revision: typeof r.expected_membership_revision === "number" ? r.expected_membership_revision : null },
+      ...list(r.packages).map((pin) => {
+        const p = (pin ?? {}) as Record<string, unknown>;
+        return { block: "package" as const, proposal_id: text(p.proposal_id), proposal_revision: text(p.proposal_revision) };
+      }),
+    ];
+  return [{ block: "change", kind: proposal.kind, target: proposal.target, request: r }];
+}
+
+/** Whether Matt can type names and untick single files on this proposal (block proposals only; older adoptions keep
+ * their package checkboxes). Pure. */
+export function namesEditable(proposal: StudioProposal): boolean {
+  return proposal.kind === "blocks";
+}
+
+/** The package blocks Matt is keeping, and how many there are in all. Pure. */
+export function keptPackages(blocks: readonly ProposalBlock[], edits: BlockEdits): { kept: string[]; total: number } {
+  const ids = blocks.filter((b): b is PackageBlock => b.block === "package").map((b) => b.proposal_id);
+  return { kept: ids.filter((id) => edits.packages[id]?.adopt !== false), total: ids.length };
+}
+
+/** What Approve sends: for a block proposal only what Matt changed (names typed, packages and files unticked); for an
+ * older adoption the packages he kept; undefined when nothing changed (approve as proposed). Pure. */
+export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { packages: string[] } | { blocks: BlockApproval[] } | undefined {
+  const blocks = proposalBlocks(proposal);
+  if (proposal.kind === "adopt_packages") {
+    const { kept, total } = keptPackages(blocks, edits);
+    const pinned = blocks.filter((b): b is PackageBlock => b.block === "package").map((b) => b.proposal_id);
+    return kept.length === total ? undefined : approveSelection(pinned, pinned.filter((id) => !kept.includes(id)));
+  }
+  if (proposal.kind !== "blocks") return undefined;
+  const out: BlockApproval[] = [];
+  const head = blocks[0];
+  if (head?.block === "container" && head.mode === "create" && edits.container !== undefined && edits.container !== (head.label ?? ""))
+    out.push({ block: "container", label: edits.container });
+  for (const b of blocks) {
+    if (b.block !== "package") continue;
+    const e = edits.packages[b.proposal_id];
+    if (!e) continue;
+    const item: Extract<BlockApproval, { block: "package" }> = { block: "package", proposal_id: b.proposal_id };
+    if (e.label !== undefined && e.label !== (b.label ?? "")) item.label = e.label;
+    if (e.adopt === false) item.adopt = false;
+    if (e.excluded?.length) item.exclude_member_ids = [...e.excluded].sort();
+    if (Object.keys(item).length > 2) out.push(item);
+  }
+  return out.length ? { blocks: out } : undefined;
+}
+
+/** Where a file lands once Matt renames its package: the server computed `path` with the proposed name as the first
+ * folder; a typed name replaces that folder. Pure. */
+export function landingPath(path: string | null | undefined, proposedName: string | null | undefined, typedName: string | undefined): string | null {
+  if (!path) return null;
+  if (typedName === undefined || !proposedName || typedName === proposedName) return path;
+  return path.startsWith(proposedName + "/") ? `${typedName}/${path.slice(proposedName.length + 1)}` : path;
+}
+
+/** Why a typed package/folder name would be refused, in words, or null when it is usable (the server checks again). Pure. */
+export function nameProblem(name: string | undefined, kind: "container" | "package"): string | null {
+  if (name === undefined) return null;
+  const n = name.trim();
+  if (!n) return "Type a name.";
+  if (kind === "container") return n.length > 512 ? "Up to 512 characters." : null;
+  if (n.length > 200) return "Up to 200 characters.";
+  if (/[/\\:]/.test(n) || [...n].some((c) => c.charCodeAt(0) < 32)) return "No slashes, colons or control characters.";
+  if (n === "." || n === ".." || n === ".propria") return "Not a usable folder name.";
+  return null;
 }
 
 /** The Approve button's words: "Approve", or "Approve 1 of 2" when Matt kept part of an adoption. */

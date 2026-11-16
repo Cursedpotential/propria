@@ -1,0 +1,222 @@
+"""Run Container Studio approvals as a Temporal workflow from the Platform API.
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-16 (task S4 of E1; owner 2026-11-15 23:58 and 2026-11-16 00:22, C1)_
+
+Owner, 2026-11-15 23:58: "Needs to be a temporal activity. That way it can be paused, it can wait, it can wait for me
+for three days. And then it's tracked and traced and everything else. So just adopt the process that we have. But in
+temporal."
+
+The shape copies container placement (``server/studio/placement.py``): the Go workflow ``ContainerStudioProposalWorkflow``
+runs on the Go proffer worker (``PROPRIA_WORKSPACE_WORKFLOW_QUEUE``); its two Activities run on the Intake Python worker
+(queue ``superindex``, ``casebible_index.investigation.container_proposal_activities``) and call back into this API's
+private ``/v1/studio/proposals/...`` routes, where the Container Studio kit is mounted and ``ProposalRunner`` carries out
+the stored decision. Nothing here writes a container or package itself.
+
+- ``ProposalWorkflowService`` is what the kit's routes see as ``app.state.proposal_workflow``: ``start`` and ``decide``.
+- ``register_internal_approvals`` adds the two private routes the Activities call.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from typing import Any
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+
+WORKFLOW = "ContainerStudioProposalWorkflow"
+UPDATE = "proposal_decision"
+# How long Approve waits for the run to carry the decision out before answering 202 (the run continues and the
+# proposal row shows the outcome when it lands).
+DECIDE_WAIT_SECONDS = 90.0
+# What the run passes back through Temporal: references only, never the command's payload.
+OUTCOME_KEYS = ("state", "container_id", "membership_revision", "membership_revision_id", "receipt_id", "error",
+                "idempotent")
+
+
+def workflow_id(proposal_id: str) -> str:
+    """The proposal's workflow ID; one workflow per proposal. Pure."""
+    return "container-studio-proposal-" + proposal_id
+
+
+class ProposalWorkflowService:
+    """Start a proposal's approval workflow and send Matt's stored decisions to it (synchronous, for the kit's routes).
+
+    Inputs: environment (``TEMPORAL_ADDRESS``, ``TEMPORAL_NAMESPACE``, ``PROPRIA_WORKSPACE_WORKFLOW_QUEUE``). Each call
+    connects, does one thing and returns; the kit's route handlers run in worker threads, so ``asyncio.run`` is safe
+    there. Errors are the kit's ``MembershipError``: 503 when Temporal is not configured or cannot be reached, 409 when
+    the workflow refuses the decision.
+    """
+
+    def __init__(self, env: dict[str, str]):
+        self.env = env
+
+    def _error(self, code: str, message: str, status: int):
+        """A kit MembershipError (imported lazily: the kit is optional in this image)."""
+        from propria_containerkit.membership import MembershipError
+
+        return MembershipError(code, message, status)
+
+    async def _client(self):
+        """Connect to the existing Temporal frontend, or raise 503 naming the missing setting."""
+        if not self.env.get("TEMPORAL_ADDRESS") or not self.env.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE"):
+            raise self._error("workflow_not_configured", "Set TEMPORAL_ADDRESS and PROPRIA_WORKSPACE_WORKFLOW_QUEUE "
+                              "on the Platform API so approvals run as a Temporal workflow", 503)
+        try:
+            from temporalio.client import Client
+        except ImportError:
+            raise self._error("workflow_unavailable", "The temporalio package is not installed in this image",
+                              503) from None
+        try:
+            return await Client.connect(self.env["TEMPORAL_ADDRESS"],
+                                        namespace=self.env.get("TEMPORAL_NAMESPACE", "default"))
+        except Exception as exc:  # noqa: BLE001 - any connect failure is reported to Matt as 503, never hidden
+            raise self._error("workflow_unavailable", f"Temporal cannot be reached: {type(exc).__name__}: {exc}",
+                              503) from None
+
+    async def _start(self, client, proposal_id: str) -> dict:
+        """Start the workflow, or find the one already running (``USE_EXISTING``). No execution timeout: it waits."""
+        from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+
+        handle = await client.start_workflow(
+            WORKFLOW,
+            {"proposal_id": proposal_id},
+            id=workflow_id(proposal_id),
+            task_queue=self.env["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+        )
+        return {"state": "started", "workflow_id": handle.id, "run_id": handle.result_run_id}
+
+    def start(self, proposal_id: str) -> dict:
+        """Start (or find) the proposal's approval workflow. Output: ``{state, workflow_id, run_id}``."""
+
+        async def run():
+            """Connect and start in one event loop."""
+            try:
+                return await self._start(await self._client(), proposal_id)
+            except Exception as exc:
+                if type(exc).__name__ == "MembershipError":
+                    raise
+                raise self._error("workflow_start_failed", f"{type(exc).__name__}: {exc}", 503) from None
+
+        return asyncio.run(run())
+
+    def decide(self, proposal_id: str, decision_id: str, action: str) -> dict:
+        """Send one stored decision to the proposal's workflow and wait for the run to carry it out.
+
+        Inputs: proposal ID, the stored decision's ID, ``action`` 'approve' or 'reject'. An approval starts the workflow
+        first if it is missing (an older proposal, or Temporal was down when it was proposed); a rejection of a
+        proposal that has no workflow answers ``{"status": 200, "body": {"state": "no_workflow"}}``. Output:
+        ``{"status", "body"}`` from the run (references only), or ``{"status": 202, ...}`` when the run has not
+        finished within ``DECIDE_WAIT_SECONDS``. Raises 409 when the workflow refuses the decision (another one is
+        being carried out, or it is already decided), 503 when Temporal cannot be reached.
+        """
+
+        async def run():
+            """Connect, make sure the workflow exists, send the Update and wait for its result."""
+            client = await self._client()  # refuses first when Temporal is not configured
+            from temporalio.client import WorkflowUpdateFailedError, WorkflowUpdateStage
+            from temporalio.service import RPCError, RPCStatusCode
+
+            try:
+                if action == "approve":
+                    await self._start(client, proposal_id)
+                handle = client.get_workflow_handle(workflow_id(proposal_id))
+                update = await handle.start_update(UPDATE, {"decision_id": decision_id, "action": action},
+                                                   wait_for_stage=WorkflowUpdateStage.ACCEPTED)
+                try:
+                    outcome = await asyncio.wait_for(update.result(), timeout=DECIDE_WAIT_SECONDS)
+                except TimeoutError:
+                    return {"status": 202, "body": {"state": "approving", "message": "The run is carrying the "
+                                                    "decision out; the proposal shows the outcome when it lands"}}
+            except WorkflowUpdateFailedError as exc:
+                cause = getattr(exc, "cause", None)
+                raise self._error("decision_refused", f"The approval workflow refused the decision: "
+                                  f"{getattr(cause, 'message', None) or exc}", 409) from None
+            except RPCError as exc:
+                if exc.status == RPCStatusCode.NOT_FOUND and action == "reject":
+                    return {"status": 200, "body": {"state": "no_workflow"}}
+                raise self._error("workflow_unavailable", f"Temporal refused the call: {exc.message}", 503) from None
+            except Exception as exc:
+                if type(exc).__name__ == "WorkflowAlreadyStartedError":
+                    # The proposal's run has already closed (approved or rejected there); nothing is sent again.
+                    raise self._error("decision_refused", "The approval workflow for this proposal has ended", 409) \
+                        from None
+                if type(exc).__name__ == "MembershipError":
+                    raise
+                raise self._error("workflow_unavailable", f"{type(exc).__name__}: {exc}", 503) from None
+            return {"status": int(outcome.get("status") or 502), "body": dict(outcome.get("body") or {})}
+
+        return asyncio.run(run())
+
+
+def register_proposal_workflow(studio_app: FastAPI, env: dict[str, str] | None = None) -> ProposalWorkflowService:
+    """Give the mounted kit its Temporal approval service (``app.state.proposal_workflow``).
+
+    Inputs: the kit app and the environment (default ``os.environ``). Output: the service. Effects: none until a
+    proposal is made or decided. A missing ``TEMPORAL_ADDRESS`` or queue is not hidden: proposing notes it on the
+    proposal, and approving answers 503 naming the setting.
+    """
+    service = ProposalWorkflowService(dict(os.environ) if env is None else env)
+    studio_app.state.proposal_workflow = service
+    return service
+
+
+def register_internal_approvals(app: FastAPI, studio: Any) -> None:
+    """Add the two private routes the approval workflow's Activities call, on the existing private ``/v1`` surface.
+
+    ``POST /v1/studio/proposals/{proposal_id}/decisions/{decision_id}/execute``: carry out Matt's stored decision once
+    (``ProposalRunner.execute``). It runs only a decision already stored on the row by Matt's own approve call; the
+    actor is the stored decision's, never the caller's, so a caller on this surface cannot approve anything itself.
+    Output: 200 ``{"status", "body"}`` with the command's outcome as references (a failed command is an outcome, not an
+    error), or the refusal's status (404 unknown decision, 403 not Matt's, 409 not an approval or already decided) and
+    503 while the kit or its database is unavailable.
+
+    ``POST /v1/studio/proposals/{proposal_id}/reminders``: count one 24-hour reminder; ``waiting`` False tells the
+    workflow the proposal was decided elsewhere and it can end.
+    """
+
+    def runner():
+        """The kit's ``ProposalRunner``, or None while the kit is not mounted."""
+        return getattr(getattr(studio, "app", None) and studio.app.state, "proposal_runner", None)
+
+    async def call(operation):
+        """Run one kit call in a thread and map its refusals to HTTP statuses."""
+        from fastapi import HTTPException
+
+        if runner() is None:
+            return JSONResponse({"error": {"code": "studio_unavailable", "message": studio.error or
+                                           "Container Studio is not mounted"}}, status_code=503)
+        try:
+            return await asyncio.to_thread(operation)
+        except HTTPException as exc:
+            return JSONResponse({"error": {"code": "studio_unavailable", "message": str(exc.detail)}},
+                                status_code=exc.status_code)
+        except Exception as exc:
+            if type(exc).__name__ == "MembershipError":
+                return JSONResponse({"error": exc.error}, status_code=exc.status)  # type: ignore[attr-defined]
+            raise
+
+    @app.post("/v1/studio/proposals/{proposal_id}/decisions/{decision_id}/execute")
+    async def execute(proposal_id: str, decision_id: str):
+        """Carry out Matt's stored decision once and return its outcome as references (Activity callback)."""
+
+        def run():
+            """Execute, then keep only references for Temporal history."""
+            status, body = runner().execute(proposal_id, decision_id)
+            proposal = body.get("proposal") or {}
+            refs = {k: body[k] for k in OUTCOME_KEYS if k in body}
+            refs.update(state=proposal.get("state"), proposal_id=proposal_id, decision_id=decision_id)
+            return {"status": status, "body": refs}
+
+        return await call(run)
+
+    @app.post("/v1/studio/proposals/{proposal_id}/reminders")
+    async def reminders(proposal_id: str):
+        """Count one 24-hour reminder on a waiting proposal (Activity callback)."""
+        return await call(lambda: runner().remind(proposal_id))
+
+
+__all__ = ["ProposalWorkflowService", "register_internal_approvals", "register_proposal_workflow", "workflow_id"]

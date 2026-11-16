@@ -100,6 +100,10 @@ class StudioMount:
             from server.studio.filesystem import register_filesystem
 
             register_filesystem(app, placement)
+            # Approvals run as a Temporal workflow (S4, Claude Code · Opus 5.5 · 2026-11-16).
+            from server.studio.approvals import register_proposal_workflow
+
+            register_proposal_workflow(app, env)
         except ValueError as exc:
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"

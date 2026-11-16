@@ -3,6 +3,7 @@
  * writes use the existing same-origin Studio mount; nothing here dispatches processing or moves source bytes.
  * Agent proposals and Matt's approve/reject (`proposalApi`, the reads it resolves targets with): Claude Code · Opus 5.5 · 2026-11-12.
  * Proposal `placement` (where an adoption's files land): Claude Code · Opus 5.5 · 2026-11-13.
+ * Block proposals, the `approving` state and block approvals (S4): Claude Code · Opus 5.5 · 2026-11-16.
  */
 import { STUDIO_API_BASE, StudioApiError, type StudioPackage } from "./studio-client";
 
@@ -317,9 +318,36 @@ export const membershipApi = {
   bundle: (id: string, revision: number, signal?: AbortSignal) => request<MembershipBundle>(`/containers/${pathId(id)}/membership/${revision}/bundle`, undefined, signal),
 };
 
-/** What an agent (or Matt) asked Container Studio to do; it runs only when Matt approves it (`cs_proposal`). */
-export type StudioProposalKind = "create_container" | "adopt_packages" | "edit_membership" | "reassign_package";
-export type StudioProposalState = "pending" | "approved" | "rejected" | "failed";
+/** What an agent (or Matt) asked Container Studio to do; it runs only when Matt approves it (`cs_proposal`).
+ * `blocks` (2026-11-16, owner C1): one container block plus any number of package blocks, approved together. */
+export type StudioProposalKind = "create_container" | "adopt_packages" | "edit_membership" | "reassign_package" | "blocks";
+/** `approving`: Matt's decision is stored and the approval workflow is carrying it out (2026-11-16). */
+export type StudioProposalState = "pending" | "approving" | "approved" | "rejected" | "failed";
+/** The container block: create a new container (named) or use an existing one. Byline: Claude Code · Opus 5.5 · 2026-11-16. */
+export interface ContainerBlock {
+  block: "container";
+  mode: "create" | "existing";
+  label?: string | null;
+  basis_enumeration_id?: string | null;
+  container_id?: string | null;
+  expected_membership_revision?: number | null;
+}
+/** One package block: a candidate package, its suggested package/folder name and (on read) the files it would land. */
+export interface PackageBlock {
+  block: "package";
+  proposal_id: string;
+  proposal_revision: string;
+  label?: string | null;
+  exclude_member_ids?: string[];
+  files?: ProposalPlacement[];
+}
+/** An older edit or move proposal, shown as text inside the one template. */
+export interface ChangeBlock { block: "change"; kind: StudioProposalKind; target: string; request: Record<string, unknown> }
+export type ProposalBlock = ContainerBlock | PackageBlock | ChangeBlock;
+/** What Approve sends for a block proposal: only the names Matt changed and what he unticked. */
+export type BlockApproval =
+  | { block: "container"; label: string }
+  | { block: "package"; proposal_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[] };
 export interface StudioProposal {
   proposal_id: string;
   kind: StudioProposalKind;
@@ -341,12 +369,26 @@ export interface StudioProposal {
   /** Adoption only: where each file of each package would land in the container, and collisions (2026-11-13). */
   placement?: ProposalPlacement[];
   placement_error?: string;
+  /** Every proposal read as blocks, older kinds included; the page renders only these (2026-11-16). */
+  blocks?: ProposalBlock[];
+  /** Matt's stored decisions, oldest first; each one is carried out by the approval workflow. */
+  decisions?: Array<{ decision_id: string; action: "approve" | "reject"; decided_by: string; decided_at?: string }>;
+  /** The approval workflow as last noted on the proposal (started, or why not). */
+  workflow?: Record<string, unknown> | null;
+  /** 24-hour reminders counted while it waited. */
+  reminders?: number;
+  last_reminded_at?: string | null;
 }
 /** One file of an adoption proposal: its container path (the package's own name, no scan folders) and its source.
  * `collisions` names every other source that would sit at the same path; placement refuses those until one is renamed.
  * Byline: Claude Code · Opus 5.5 · 2026-11-13. */
 export interface ProposalPlacement {
   package_id: string;
+  /** The file's key: what Approve names when Matt unticks it (2026-11-16). */
+  member_id?: string;
+  /** The package/folder name the path was computed with. */
+  label?: string | null;
+  excluded?: boolean;
   container_id: string;
   container_relative_path: string | null;
   source_path: string | null;
@@ -424,9 +466,9 @@ export const proposalApi = {
   },
   /** One proposal with the command it would run. */
   get: (id: string, signal?: AbortSignal) => request<StudioProposal>(`/proposals/${pathId(id)}`, undefined, signal),
-  /** Matt approves: the command runs as his direct route would. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts).
-   * `selection` approves an adoption in part (the pinned packages he kept); the server only narrows, never widens. */
-  approve: (id: string, selection?: { packages?: string[] }) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, selection ?? {}),
+  /** Matt approves: his decision is stored, then the approval workflow carries it out. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts).
+   * `selection` approves an older adoption in part (`packages`), or a block proposal with the names he typed and what he unticked (`blocks`); the server only narrows, never widens. */
+  approve: (id: string, selection?: { packages?: string[] } | { blocks: BlockApproval[] }) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, selection ?? {}),
   /** Matt rejects: nothing the proposal named is written. */
   reject: (id: string) => request<StudioProposal>(`/proposals/${pathId(id)}/reject`, {}),
   /** A detector's suggested package with up to `memberLimit` members. */
