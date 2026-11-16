@@ -23,6 +23,7 @@ Matt: "If we find an original XML. That has all of the exact same messages as th
 - An older XML is superseded only when **every** one of its messages is present in a newer original XML. That comparison runs in processing, on parsed messages, never at detection.
 - The superseded binary can then be removed. The normalized table gains the newer file's extra messages. No message is ever lost.
 - If an older file has even one message the newer one lacks, both stay.
+- **One normalized row per message per side (Matt, 02:12):** "even if we [are] storing more than one backup and we have multiple copies of the same message physically. We're only normalizing one version. Per side of the conversation." Kept duplicate binaries never produce duplicate normalized messages.
 - Removal follows the verified-move rule: B2 keeps old versions, and Matt removes hidden versions himself.
 - **How "the same" is decided (Matt, 02:11): "fucking hash them. I'm talking about a file that's literally bite for byte identical, just with a couple extra days. Few extra records … They're literally the exact same … shit."** Hash each record's original bytes. An older backup is superseded only when every one of its record hashes appears in the newer backup from the same device. Nothing is matched by meaning or by normalized fields.
 
