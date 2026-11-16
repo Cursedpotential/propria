@@ -107,7 +107,7 @@ def test_the_private_routes_refuse_what_matt_did_not_decide(platform):
     assert reminded.status_code == 200 and reminded.json()["waiting"] is True and reminded.json()["reminders"] == 1
 
 
-def test_without_temporal_configured_approval_fails_closed_and_keeps_the_decision(platform):
+def test_without_temporal_configured_approval_fails_closed_and_can_be_approved_again(platform):
     client, kit, ws = platform
     kit.state.proposal_workflow = ProposalWorkflowService({})
     made = client.post("/api/studio/api/proposals/blocks", headers=AGENT, json=BLOCKS)
@@ -116,5 +116,12 @@ def test_without_temporal_configured_approval_fails_closed_and_keeps_the_decisio
     refused = client.post(f"/api/studio/api/proposals/{pid}/approve", headers=MATT, json={})
     assert refused.status_code == 503 and refused.json()["error"]["code"] == "workflow_not_configured"
     stored = refused.json()["proposal"]
-    assert stored["state"] == "approving" and stored["decisions"][-1]["decided_by"] == "matt-uid"
+    # The decision is kept, and the row is retryable rather than stuck in "approving".
+    assert stored["state"] == "failed" and stored["decisions"][-1]["decided_by"] == "matt-uid"
     assert ws._query("RETURN count(SELECT VALUE id FROM container);") == 0  # nothing ran
+    standin = ActivityStandIn()
+    standin.client = client
+    kit.state.proposal_workflow = standin  # Temporal is back
+    again = client.post(f"/api/studio/api/proposals/{pid}/approve", headers=MATT, json={})
+    assert again.status_code == 200, again.text
+    assert again.json()["proposal"]["state"] == "approved" and len(again.json()["proposal"]["decisions"]) == 2

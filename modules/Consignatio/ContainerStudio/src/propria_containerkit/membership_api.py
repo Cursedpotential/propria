@@ -727,7 +727,9 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
         then carried out. Where the host runs Temporal it is sent to the proposal's workflow as an Update and an
         Activity carries it out (``ProposalRunner.execute``); the answer is the outcome, or 202 with the proposal still
         ``approving`` when the run has not finished within the host's wait. Without Temporal the same function runs in
-        this request. Temporal unreachable: 503 and the stored decision stays; approve again to resend.
+        this request. If the decision never reaches the run (Temporal unreachable, or the Activity fails before the
+        Platform answers), the row is marked ``failed`` with the error, the stored decision stays, and Matt can
+        approve again. A decision refused because another one is being carried out (409) changes nothing.
         """
         from .proposals import OPEN_STATES, ProposalStore, approve_blocks, narrow_request
         subject = owner(request)
@@ -768,11 +770,29 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
                 sent = service.decide(proposal_id, decision["decision_id"], "approve")
                 # The run returns references only (Temporal history carries no payloads); the row is read back here.
                 status, out = int(sent.get("status") or 502), dict(sent.get("body") or {})
+                if status not in (200, 202):
+                    stuck(store, proposal_id, decision, out.get("error") or out)
                 out = out | {"proposal": store.get(proposal_id), "decision_id": decision["decision_id"]}
         except MembershipError as exc:
+            if exc.error.get("code") != "decision_refused":  # a refused decision leaves the running one alone
+                stuck(store, proposal_id, decision, exc.error)
             return JSONResponse({"error": exc.error | {"decision_id": decision["decision_id"]},
                                  "proposal": store.get(proposal_id)}, status_code=exc.status)
         return out if status == 200 else JSONResponse(out, status_code=status)
+
+    def stuck(store, proposal_id: str, decision: dict, error) -> None:
+        """Mark a stored approval that never reached the run as failed, so Matt can approve again.
+
+        Applies only while the row is still ``approving`` on this decision (the run never recorded an outcome:
+        Temporal unreachable, or the Activity failed before the Platform answered). Byline: Claude Code · Opus 5.5 ·
+        2026-11-16.
+        """
+        row = store.get(proposal_id) or {}
+        if row.get("state") == "approving" and row.get("decision_id") == decision["decision_id"]:
+            store.decide(proposal_id, state="failed", decided_by=decision["decided_by"],
+                         approved_request=decision.get("approved_request"),
+                         error=(error if isinstance(error, dict) else {"message": str(error)})
+                         | {"decision_id": decision["decision_id"], "step": "workflow"})
 
     @router.post("/proposals/{proposal_id}/reject", tags=["proposals"])
     def reject_proposal(proposal_id: str, request: Request):
