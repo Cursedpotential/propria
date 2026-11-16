@@ -2,6 +2,31 @@
 
 Propria monorepo root contract. One Git repository, modules under `modules/`. Read the selected module's own `AGENTS.md` before editing it.
 
+## Architecture Reference
+
+**Unified API Layer** — Single entry point (REST + GraphQL + MCP + WebSocket) for all surfaces. See [docs/blueprint/architecture.md](docs/blueprint/architecture.md) and [docs/blueprint/features.md](docs/blueprint/features.md).
+
+**Owner Preference**: "My preference is a unified API. Across all the surfaces."
+
+## Required Reading Before Beginning Work
+
+Before starting any work, agents **must** read both:
+
+1. **Blueprint** (synthesized architecture + features): [docs/blueprint/](docs/blueprint/)
+   - `architecture.md` — System context, DFDs, service topology, deployment
+   - `structure.md` — ERD, component tree, agent topology, design patterns
+   - `features.md` — Feature hierarchy, user flows, status matrix, wireframes
+
+2. **Intermediate Intelligence Handoff** (source material): [docs/planning/intermediate-intelligence-20261113/](docs/planning/intermediate-intelligence-20261113/)
+   - `LIVE-READBACK-20261114.md` — **Live proof** (225 canonical records, 4 conversations, 217 messages)
+   - `PIPELINE.md` — Architecture pipeline, phase ownership, model assignments
+   - `RECONCILIATION.md` — Contract/component/lifecycle reconciliation (31 variants)
+   - `GAPS.md` — 16 gap closures with acceptance tests (G01-G20)
+   - `IMPLEMENTATION.md` — Implementation receipt (225 canonical records, 4 publications)
+   - `PHASES.backend.md` / `PHASES.frontend.md` — Integration phases (B0-B6, F0-F8)
+
+The blueprint was synthesized **from** the intermediate intelligence documents. Both are required reading; the blueprint provides the synthesized view, the intermediate documents provide the source evidence and live verification receipts.
+
 ## RUN ON THE VPS DEVBOX — NOT THE OWNER'S WORKSTATION
 
 **Owner directive, 2026-11-13: sync or copy the code to the existing VPS devbox and run it there.**
@@ -166,16 +191,20 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 
 ## 3. Agent Communication & Behavioral Guidelines
 
-- Confirm and discuss before changing. Sprint mode was removed by owner order on 2026-08-25.
+- Confirm and discuss before changing. Sprint mode is removed (owner; date and wording in the global `~/.claude/AGENTS.md`).
 - Run the decision preflight before any design, dispatch or scope decision (below).
 - Read the latest owner conversation and its complete scoped handoff before using a search result or old bookmark.
 
 ### Never in this repository
 
-- Never stage broadly (`git add -A`, `-am`). Stage explicit paths only; other sessions share the index. Other sessions' changes in the index are not authorization to stage them.
+- Never stage broadly (`git add -A`, `-am`). Stage explicit paths only; other sessions share the index. Other sessions' changes in the index are not authorization to stage them blindly.
+- **Never ignore uncommitted work (owner, 2026-11-16).** Work left uncommitted is work the next agent never sees, which is how finished changes keep getting lost. When you find uncommitted or untracked changes in the area you are working in:
+  1. Read them. Check whether they are part of the task you are already doing.
+  2. Find the session that wrote them (Claude session logs, Codex rollouts) and whether it is still running. Usually it has ended and been archived.
+  3. If it is still running, coordinate with it. If it has ended, take the work over: review it, fix what is broken, commit what is sound and move what is not under `to_be_deleted/`.
+  4. Tell the owner what you committed and what you set aside.
 - Never reset, clean, stash, overwrite or hard-delete concurrent work. Quarantine under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
 - A programmatic, server-side B2 move (a prefix change), verified before the old copy is removed, is not an agent delete; it's the owner's cleanup and goes ahead (owner, 2026-11-02). The forbidden thing is an agent deleting without the owner knowing.
-- Never run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion or a hash-mandatory context table (owner, 2026-10-08).
 - Never select, mint or restore a placeholder or alternate case because Dev or an authentication flag is enabled (owner, 2026-10-05).
 - Never restore an old snapshot over the shared Live database or erase concurrent Live changes.
 - Never commit, push or quote into a published document anything from `dev-resources/` or `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` (especially `Secrets/`).
@@ -188,28 +217,36 @@ Stack and module detail: [docs/agents/tech_stack.md](docs/agents/tech_stack.md).
 - Never recreate `the-platform-workspace` or use external `Projects/_worktrees` for Propria worktrees.
 - Never deploy from any branch but `main` (owner, 2026-11-04: "Everything always gets deployed off Main... Stop deploying from other goddamn branches"). Every session commits to `main` (pull before push); every Coolify app builds from `main`. No feature-branch deploys. Retiring worktrees is a separate, later task.
 - Never work without a task list (owner, 2026-11-04, hard rule for every chat and sub-agent): put every task, including ones the owner mentions in passing, on the session's task list (TaskCreate/TaskUpdate) as soon as it comes up. Keep its status current. Mark it done only after a live check.
-- Never search with grep when a search tool can answer (owner, 2026-11-04). Use the semantic and structural search tools first: propria-search (`semantic_code_search`, `structural_search`, `structural_grep`), Docstore search, memsearch, Superindex search, Context7 for library docs. Fall back to the Grep tool only when no search tool covers the question. Never cap results at 3; ask for 10 or more.
+- Never search with grep when a search tool can answer (owner, 2026-11-04). Use the semantic and structural search tools first: propria-search (`semantic_code_search`, `structural_search`, `structural_grep`), Docstore search, memsearch, Context7 for library docs. Fall back to the Grep tool only when no search tool covers the question. Never cap results at 3; ask for 10 or more.
 
-### Context-first ingestion is the current operating rule (owner, 2026-10-08)
+### The current workflow, start to finish
 
-**Every source enters context first, without an admission, approval, custody, evidence-promotion, or hashing gate.** Context is usable and searchable before optional review or deeper analysis.
+This is how a source gets from Matt's files to evidence today. It replaces the 2026-10-08 "context first, no gate" section and every older hash-first, custody-first or evidence-first description. Where any other document says otherwise, this section and `docs/OWNER-RULES.md` win (newest owner ruling wins). Details and status: `docs/OWNER-RULES.md` and `docs/planning/intermediate-intelligence-20261113/E1-ENGINE-DESIGN.md` (signed off 2026-11-16). This is the design Matt approved; what is deployed is tracked in those files, not here.
 
-- Keep three distinct source types and parser contracts: first-party human messaging, second-party human messaging, and the owner's conversations with AI.
-- Preserve each complete conversation or export package and navigable source locators. Extract created works and topic chunks from AI chats as additional searchable records.
-- Search has no source-type barrier (owner correction, 2026-10-31; supersedes the 2026-10-08 wording that kept individual AI messages out of search results). Every record is searchable by any query: human messages, individual AI messages, whole chats, created works, chunks, documents. Source type (SMS, AI chat assistant/user, work product, etc.) is a label and a filter on results, never an exclusion. AI-chat hits are labelled as context, not evidence; each hit opens in its full conversation at that exact message and links to its exact original locator. Applies both before intake (SuperIndex discovery over the vault) and after intake (parsed context).
-- All three types can feed context analysis. Only qualifying real messages, documents, media or other primary material may later enter a **separate, owner-directed evidence-promotion process**. AI chats remain context and are never evidence.
-- Do not run current ingestion through `evidence.*`, custody H1/H2/H3, evidence admission/promotion, or a hash-mandatory context table merely to reuse an older workflow.
-- Uncertainty becomes context metadata for later work, not a reason to withhold the source from context/search.
-- Keep the older evidence code intact for the later phase; do not invoke it during context ingestion.
-- The Go engine owns ingestion orchestration through Temporal; each processing operation is an Activity on the server.
-- Current AI-chat sequence: scan and tag, then split, then chunk using Chonkie. Neural chunking is task-specific where justified, not the general default (owner correction independently verified 2026-10-21; see `docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md`).
-- n8n may coordinate peripheral image or notification work. It is not the ingestion authority or a prerequisite.
-- Supersedes older hash-first, custody-first, evidence-first and approval-before-context instructions throughout this repository. Records the owner's rule, not a claim the runtime is corrected or deployed.
-- Fresh-start correction (owner, 2026-10-29): the rebuild starts fresh, with the same case identity and the active scope `intake-probata-rebuild-20261029`. Legacy processing output is reference material only and must not appear as newly processed context, completed intake, active units, search results, claims, timeline events or graph results. Do not bulk-enroll historical catalog rows or silently backfill processing states. Newly derived works belong in SurrealDB, viewable through SurrealFS; original package bytes remain in B2; no new infrastructure containers. Source: `docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTION-20261029-FRESH-ACTIVE-CATALOG.md`. The SurrealFS pivot is in flight, not deployed; the SurrealDB layout is in `docs/OWNER-RULES.md`.
-- Desktop simplification (owner, 2026-10-28): desktop first; mobile/phone work is stopped and is the lowest priority. Create no new containers or helper databases just to run tests; reuse existing services and stores. Source: `docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261028-DESKTOP-SIMPLIFICATION.md`.
-- Intake detail: `modules/Consignatio/Intake/AGENTS.md` (2026-10-28) supersedes older Weaviate-first wording inside Intake only.
+1. **Discover.** Files are found by vector search plus filename and path search over the one shared index (`propria.index`) and the Unity catalog (`casevault.index.files`). Before intake nothing is parsed, normalized, chunked, summarized or full-text indexed; that would mean normalizing terabytes Matt never chose (owner, 2026-11-09, 2026-11-13).
+2. **Detect.** A Container Studio detector fingerprints a file, says what it is, and recommends a candidate package (one set of dependent files about one topic, discussion or person) and the larger set it may belong to (candidate container). Then it stops. See the hard rule under "Product ownership".
+3. **Approve and adopt.** Matt approves the container and the packages he adopts into it in one block-based approval: one block for the container, one block per package with a file preview and checkboxes (owner, 2026-11-16). He reshapes candidates as he likes. A candidate is not a member until he adopts it.
+4. **Consolidate (any time after the container exists).** Member packages can move whole into `vault/propria-containers/<ctr_id>/` in B2, verified before the old copy goes. This neither waits for processing nor holds it up (owner, 2026-11-13).
+5. **Process.** The Go engine runs `PackageProcessWorkflow` on Temporal for each adopted package; each operation is an Activity on the server. In order:
+   - resolve members from the catalog, then detect each file's format from the one format and schema registry;
+   - parse: SBV for SMS Backup & Restore and call-log XML, DuckDB reading B2 directly for other text formats; then verify by independent readback;
+   - recover created works from AI chats, and propose labels (times, device holder, named people, parties);
+   - **pause 1:** Matt approves or corrects each file's metadata (creation date, time zone, source, device holder, people per identifier, relevance);
+   - segment, then chunk with Chonkie (neural chunking for AI chats, owner 2026-11-15);
+   - **pause 2:** Matt checks each file's chunk boundaries and the speaker and dates on each chunk;
+   - Brain documents, then multipass extraction, all held;
+   - **pause 3:** Matt ticks the held entities, claims, events and behaviour labels; only what he ticks is committed;
+   - outputs: data to SurrealDB, derived documents to the container store, created files to the case vault; one PostgreSQL journal row per stage.
 
-_Byline: Codex · GPT-6 · 2026-10-08; direct owner correction in this chat._
+   Pauses never time out (a reminder every 24 hours), and nothing commits automatically. Splitting, extraction and normalization happen only here. First-party messaging, second-party messaging and Matt's AI chats keep their own parser contracts. Something uncertain becomes metadata to review, never a reason to hold a file back. n8n may handle peripheral image or notification work; it is not part of this flow.
+6. **Search.** After intake, search is hybrid full-text and semantic over containers, packages, documents, chunks and derived works. Source type (SMS, AI-chat user or assistant, work product…) is a label and a filter, never an exclusion. An AI-chat hit is labelled context and opens in its full conversation at that exact message (owner, 2026-10-31).
+7. **Context → analysis → evidence.** Each move is Matt's approval. Relevance is a flag he sets on the review surfaces. Analysis is where agents cross-reference and build the graph and timelines. Evidence is the separate `evidence` namespace, empty until he promotes something. AI chats are context and never evidence. The older evidence code (`evidence.*`, custody H1/H2/H3 hash chains, admission and promotion) is kept for that last step only; processing does not use it.
+
+**Legacy output (owner, 2026-10-29):** the rebuild started fresh under the same case identity. Earlier processing output is reference material only; it is not shown as newly processed context, search results, claims, timeline events or graph results, and historical catalog rows are not bulk-enrolled.
+
+**Desktop first (owner, 2026-10-28):** mobile work is stopped. Tests reuse existing services and stores; no new containers or helper databases for them.
+
+_Byline: Claude Code · Opus 5.5 · 2026-11-16, at Matt's request ("reiterate the overall workflow … and make sure that we don't have anything that states otherwise"); replaces Codex · GPT-6 · 2026-10-08._
 
 ### One case identity; independent operating and feature flags (owner, 2026-10-05)
 
@@ -238,7 +275,7 @@ _Byline: Codex · GPT-6 · 2026-10-04; owner messages in this session._
 - Case/corpus search excludes Docstore and development material; keep their indexes and results separate (owner clarification, 2026-10-11).
 - Owner scope: preserve original sources, lossless package membership and provenance. Context processing and search do not imply formal evidence promotion; promotion remains an explicit owner action.
 - Keep as-lived and hindsight views distinct. Never invent discovery times or identifiers.
-- Store roles (owner, 2026-10-30; catalog and vectors updated 2026-11-08/09; newest wins): PostgreSQL holds process and metadata journaling; actual and normalized data, and the platform's vectors (owner, 2026-11-09 10:47), go into SurrealDB. The catalogs and indexes are unified in Unity Catalog (owner, 2026-11-08); the Superindex (`si`) is retired (owner, 2026-11-11 22:11, restated 2026-11-12 12:05). See "Catalog and index" in `docs/OWNER-RULES.md`. Weaviate is retired for the platform. DuckDB is now a separate server. Chonkie remains in play for chunking (neural chunking task-specific, not default, per 2026-10-21). Neo4j is sidelined and not part of the current flow. Evidence promotion remains a separate owner-directed step. No new global gate.
+- Store roles: see the essentials under "Product ownership" below and "Catalog and index" in `docs/OWNER-RULES.md`. Facts kept only here: DuckDB is now a separate server; Chonkie does the chunking (neural for AI chats, owner 2026-11-15; see "The current workflow"). Evidence promotion remains a separate owner-directed step. No new global gate.
 - Persist material findings with exact source/version/locator references.
 - Accepted designs, source commits, tests, deployment, indexing and live acceptance are separate states.
 
@@ -305,9 +342,7 @@ Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipe
 1. Run `git rev-parse --show-toplevel` from the target path before staging or committing.
 2. Imported product changes commit from this Propria root under their current `modules/` paths. Read the module contract and check the actual Git root; unrelated external tooling repositories keep their own boundaries. Do not recreate retired child `.git` directories.
 3. Root governance and migration files commit from this directory with an explicit path allowlist.
-4. Other sessions' changes in the shared index are not authorization to stage or commit those paths.
-5. Never reset, clean, stash, overwrite, or hard-delete concurrent work. Quarantine files under the owning repository's `to_be_deleted/`; only the owner deletes from quarantine.
-6. Create Propria-owned worktrees under `E:\AI_Workspace\Projects\Propria\_worktrees\` (machine-local, ignored). Move an existing linked worktree only with `git worktree move`, after its owner is paused and its branch, dirty state, `.git` pointer, common directory and representative hashes are captured.
+4. Create Propria-owned worktrees under `E:\AI_Workspace\Projects\Propria\_worktrees\` (machine-local, ignored). Move an existing linked worktree only with `git worktree move`, after its owner is paused and its branch, dirty state, `.git` pointer, common directory and representative hashes are captured.
 
 - Folder notes live in each folder's `AGENTS.md` (the per-folder `AGENT_MEMORY.md` files were folded in on 2026-11-12). `docs/monorepo-migration-manifest.json` and the routing table below record the shared root boundary. Dated pre-import boundary maps are historical evidence.
 
@@ -392,7 +427,7 @@ execution boundary corrected by Codex · 2026-11-13, owner directive._
 - Worktrees: `E:\AI_Workspace\Projects\Propria\_worktrees`.
 - TODO and handoffs: choose the task's current scoped handoff and owner from the reconciliation report. Newest dated general Probata TODO found 2026-10-11: `modules/Probata/probata/docs/planning/2026-09-30-TODO.md`. It is a dated backlog, not authority to replace a newer lane handoff.
 - Handoffs: `modules\Probata\probata\docs\handoffs\HANDOFF-<date>-<topic>.md`.
-- Secrets: `C:\Users\matts\.secrets`. Parse with a regex; never `source`.
+- Secrets: `C:\Users\matts\.secrets` (handling: "Never in this repository" above).
 - rclone: binary `C:\Users\matts\scoop\shims\rclone.exe`, config `C:\Users\matts\scoop\apps\rclone\current\rclone.conf`.
 - **memsearch (shared agent memory):** ONE folder `C:\Users\matts\.memsearch\memory`, ONE Milvus collection `agent_session_memory_nemotron3`, pinned by `C:\Users\matts\.memsearch\.collection`. Claude Code and Codex install ONE plugin, `memsearch@propria-plugins` (source `E:\AI_Workspace\plugins\forks\memsearch\plugins\claude-code`); the `memsearch` CLI is the private fork `E:\AI_Workspace\plugins\forks\memsearch` (`0.4.19+propria8`). Never install from PyPI (drops the fork's NIM fixes). The collection is also served as MCP tools by Coolify app `memsearch-mcp` on ovh-files, federated by ContextForge as virtual server `memsearch`. Wiring, hooks and reinstall steps: the plugin's `UPSTREAM.md` and the fork's `propria/README.md`; the detail block is in [docs/decisions/2026-11-12-agents-md-history.md](docs/decisions/2026-11-12-agents-md-history.md).
 - **ccc (local code indexes):** every local patch to `cocoindex-code` lives in the private fork `E:\AI_Workspace\plugins\forks\cocoindex-code`. Never install from PyPI. Reinstall: the fork's `propria/README.md`.
@@ -430,7 +465,7 @@ execution boundary corrected by Codex · 2026-11-13, owner directive._
 | [docs/MONOREPO-COOLIFY-CUTOVER-PLAN-2026-09-26.md](docs/MONOREPO-COOLIFY-CUTOVER-PLAN-2026-09-26.md) | Coolify cutover plan |
 | [docs/MONOREPO-MIGRATION-PLAN-2026-09-12.md](docs/MONOREPO-MIGRATION-PLAN-2026-09-12.md) | Historical migration plan |
 | [docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md](docs/ROOT-SOURCE-RECONCILIATION-2026-09-20.md) | Historical root source note (superseded) |
-| [docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md](docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md) | Chunking owner correction |
+| [docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md](docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261021.md) | Chunking owner correction (2026-10-21; AI-chat chunking is now neural, owner 2026-11-15) |
 | [docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261028-DESKTOP-SIMPLIFICATION.md](docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTIONS-20261028-DESKTOP-SIMPLIFICATION.md) | Desktop first, mobile stopped, no new test infrastructure (2026-10-28) |
 | [docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTION-20261029-FRESH-ACTIVE-CATALOG.md](docs/planning/workbench-rebuild-20261018/dispatch/OWNER-CORRECTION-20261029-FRESH-ACTIVE-CATALOG.md) | Fresh start, active scope, legacy output reference only (2026-10-29) |
 | `docs/monorepo-migration-manifest.json` | Authoritative transition state |
