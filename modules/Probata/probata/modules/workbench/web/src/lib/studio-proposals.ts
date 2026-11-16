@@ -248,13 +248,27 @@ export interface BlockEdits {
 }
 export const NO_EDITS: BlockEdits = { packages: {} };
 
-/** Folders that hold what the files beside them depend on; the same list as `membership.DEPENDENT_FOLDERS`. */
-const DEPENDENT_FOLDERS = new Set(["attachments", ".derived", "derived", "media", "photos", "videos", "audio", "gifs", "files", "images", "stickers", "voice_messages"]);
+/** Folders that, by name alone, hold what every file beside them depends on; the same list as
+ * `membership.DEPENDENT_FOLDERS`. Generic content names (photos, media, files ...) are not here (S5b). */
+const DEPENDENT_FOLDERS = new Set(["attachments", ".derived"]);
+/** Media folders inside a thread folder: they bind only to the message files beside them (`membership.THREAD_MEDIA_FOLDERS`). */
+const THREAD_MEDIA_FOLDERS = new Set(["photos", "videos", "audio", "gifs", "files", "images", "stickers", "media", "voice_messages"]);
+const MESSAGE_FILE = /^messages?[_-]?\d*\.(?:json|html?)$/i;
+const ARCHIVE_SUFFIXES = [".tar.gz", ".tgz", ".zip", ".tar", ".7z", ".rar"];
 
-/** Files that depend on each other and must stay in one package; the same rule as `membership.dependency_groups`.
- * HARD RULES (owner 2026-11-16, docs/OWNER-RULES.md top): never split a file; never rip apart a dependent file
- * structure (a file and the folders that depend on it stay in the same package). A folder beside a file named after
- * the file's stem, and an attachments/media-type folder, bind their files to the files beside them. Pure. */
+/** An archive's name without its suffix (`mydata~1.zip` -> `mydata~1`), or null for a non-archive. */
+function archiveStem(name: string): string | null {
+  const suffix = ARCHIVE_SUFFIXES.find((s) => name.toLowerCase().endsWith(s));
+  return suffix ? name.slice(0, -suffix.length) : null;
+}
+
+/** Files that depend on each other and must stay in one package; the same rules as `membership.dependency_groups`.
+ * HARD RULES (owner 2026-11-16 02:05, docs/OWNER-RULES.md top): never split a file; never rip apart a dependent file
+ * structure (a file and the folders that depend on it stay in the same package). (a) A folder beside a file named
+ * after the file's stem binds to that file, except an archive's extracted copy (`mydata~1.zip` beside `mydata~1/`, a
+ * second representation, not a dependency); (b) `attachments/` and `.derived/` bind to every file beside them;
+ * (c) a media folder binds only to the message files beside it. Pure. Narrowed in S5b, Claude Code · Opus 5.5 ·
+ * 2026-11-16. */
 export function dependencyGroups(paths: readonly string[]): string[][] {
   const files = [...new Set(paths.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean))].sort();
   const parent = new Map(files.map((p) => [p, p]));
@@ -275,11 +289,14 @@ export function dependencyGroups(paths: readonly string[]): string[][] {
   }
   for (const { dir, folder, files: below } of under.values()) {
     const beside = byDir.get(dir) ?? [];
+    const low = folder.toLowerCase();
     for (const path of beside) {
       const name = path.split("/").at(-1) ?? "";
       const stem = name.startsWith(".") ? name : name.split(".")[0];
-      const bound = DEPENDENT_FOLDERS.has(folder.toLowerCase())
-        || (!!stem && (folder === stem || [".", "_", " ", "-"].some((sep) => folder.startsWith(stem + sep))));
+      const bound = DEPENDENT_FOLDERS.has(low) ? true
+        : THREAD_MEDIA_FOLDERS.has(low) ? MESSAGE_FILE.test(name)
+        : archiveStem(name) === folder ? false
+        : !!stem && (folder === stem || [".", "_", " ", "-"].some((sep) => folder.startsWith(stem + sep)));
       if (bound) for (const other of below) union(path, other);
     }
   }

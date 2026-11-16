@@ -289,6 +289,17 @@ def test_sms_backups_sharing_one_attachments_folder_are_one_dependent_package(tm
     assert note["informational"] is True and note["package_id"] == shared.id and note["files"] == 1
 
 
+def test_sms_backup_with_a_non_standard_name_is_still_its_own_package(tmp_path):
+    """A file recognized by its <smses> header, whatever its name, is a backup package (as in S5)."""
+    root = tmp_path / "sms"
+    root.mkdir()
+    (root / "sms-20250101000000.xml").write_text('<smses backup_set="x"></smses>')
+    (root / "messages-backup.xml").write_text('<smses backup_set="y"></smses>')
+    report = discover(LocalStorage(root), provider="sms_backup")
+    assert _partition(report, "sms_backup") == {"sms-20250101000000.xml": ["sms-20250101000000.xml"],
+                                                "messages-backup.xml": ["messages-backup.xml"]}
+
+
 def test_sms_detector_reads_only_the_first_bytes(tmp_path):
     """A broken record far past the header changes nothing: the body is never parsed."""
     root = tmp_path / "sms"

@@ -371,3 +371,16 @@ test("Matt reshapes candidates at approval; the page refuses a split file or rip
   assert.equal(p.composedPath("sms/sms-1.xml", ["sms/sms-1.xml"], "ONE"), "ONE/sms-1.xml");
   assert.deepEqual([...p.folderChoices(["a/b/c.txt", "a/d.txt"])], ["a", "a/b"]);
 });
+
+test("the page's dependency rules match the server's narrowed ones (S5b, 2026-11-16)", () => {
+  // An archive's extracted copy and a generic content folder bind nothing; a thread's media binds to its messages;
+  // attachments/ binds every backup beside it. Same expectations as tests/test_detector_hard_rule.py (Container Studio).
+  const groups = p.dependencyGroups([
+    "mydata~1.zip", "mydata~1/json/chat_history.json",
+    "Takeout/archive_browser.html", "Takeout/Photos/2020/c.jpg",
+    "fb/inbox/a_1/message_1.json", "fb/inbox/a_1/photos/x.jpg",
+    "sms/sms-1.xml", "sms/calls-1.xml", "sms/attachments/p.jpg"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(groups.map((g) => [...g].sort()))).sort(), [
+    ["fb/inbox/a_1/message_1.json", "fb/inbox/a_1/photos/x.jpg"],
+    ["sms/attachments/p.jpg", "sms/calls-1.xml", "sms/sms-1.xml"]]);
+});

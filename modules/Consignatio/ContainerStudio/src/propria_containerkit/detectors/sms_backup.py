@@ -113,7 +113,7 @@ def _folder(path: str) -> str:
     return path[:path.rfind('/') + 1]
 
 
-def dependents(paths) -> list[dict]:
+def dependents(paths, recognized=()) -> list[dict]:
     """Group backup XMLs with their dependent files, from names only: ``<xml>.derived/`` and a beside ``attachments/``.
 
     HARD RULES (Matt, 2026-11-16 02:05): never split a file; never rip apart a dependent file structure.
@@ -125,11 +125,13 @@ def dependents(paths) -> list[dict]:
     duplicating"), so those XMLs, the shared folder and each ``.derived/`` are ONE candidate package and
     ``shared_attachments`` names the folder and the backups. A ``calls-*`` backup beside the folder joins too, because
     the adoption check binds every file beside a dependent folder (``membership.dependency_groups``). Pure: reads no
-    file. Used by ``detect`` and catalog-only discovery, so both agree.
+    file. ``recognized`` adds XMLs that ``detect`` recognized by their header although their name is not
+    ``sms-*``/``calls-*``. Used by ``detect`` and catalog-only discovery (names only), so both agree.
     """
     from ..grouping import SMS_BACKUP
     paths = sorted(set(paths))
-    xmls = [p for p in paths if SMS_BACKUP.match(PurePosixPath(p).name) and '.derived/' not in p]
+    extra = set(recognized)
+    xmls = [p for p in paths if (SMS_BACKUP.match(PurePosixPath(p).name) or p in extra) and '.derived/' not in p]
     derived = {x: [p for p in paths if p.startswith(x + '.derived/')] for x in xmls}
     joined: set[str] = set()
     groups = []
@@ -199,7 +201,7 @@ class SmsBackupDetector:
         owners = sorted(container.metadata.get('sms_owner_numbers') or [])
         packages = []
 
-        for group in dependents(container.members):
+        for group in dependents(container.members, backups):
             xmls = [x for x in group['xmls'] if x in backups]
             if not xmls:
                 continue  # no readable backup header in this group: its files stay in the companions finding
