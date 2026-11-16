@@ -27,7 +27,7 @@ def rows_for(root: Path) -> list:
     for f in sorted(p for p in root.rglob("*") if p.is_file()):
         rel = f.relative_to(root).as_posix()
         records.append({"uri": "b2://salem-data/v1/" + rel, "path": rel, "size": f.stat().st_size,
-                        "version_id": "v-" + rel, "metadata": {"source": "superindex"}})
+                        "version_id": "v-" + rel, "metadata": {"source": "mount_scan"}})
     return inventory_from_records(records)
 
 
@@ -44,7 +44,7 @@ def test_reassembly_no_longer_reads_the_transcript_for_names(tmp_path):
         return []
 
     report, stats = reassemble(rows_for(root), opener=lambda p: open(root / p, "rb"), lookup=lookup,
-                               scope="superindex:v1/Phone Records/")
+                               scope="vault-scan:v1/Phone Records/")
     assert asked == [] and not [r for r in report.relationships if r["type"] == "FOUND_ELSEWHERE_CANDIDATE"]
     assert len(report.packages) == 1 and len(report.packages[0].members) == 3
     assert stats["objects_read"] == 1 and stats["expected_not_found"] == 0

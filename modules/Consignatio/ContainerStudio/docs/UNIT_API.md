@@ -47,7 +47,7 @@ Everything is **source-preserving and provider-neutral**. Embedded and hosted mo
 - `GET /api/packages?container_id=...`, `GET /api/packages/{package_id}` and `/manifest` — candidate package rows for
   triage. `POST /api/triage` — Matt's Keep/Exclude/Review/Priority/Pending on candidate packages.
 - `GET /api/roster`, `GET /api/findings`, `GET /api/settings`, `GET /api/scan-roots`.
-- `GET /api/sms/sets` reads only what a census already read; `POST /api/sms/sets/census` starts the reading.
+- `GET /api/sms/sets` reads only what a census already read; `POST /api/sms/sets/census` starts the directory walk and the header reading (owner number, message count, backup date from each backup's own root element). `GET /api/takeout/sets` walks the root's folder for `takeout-*` names once per process (`?refresh=true` walks again). File lists come from the mount, never a catalog; elsewhere-lookups use `/v1/search` (names, at most 100 rows, reported `truncated`).
 
 The legacy Accept is removed (owner approved retiring it, 2026-11-11): `GET /api/units/{id}/bundle`,
 `POST /api/platform/stage/{id}`, `GET /api/platform/outbox[/{id}]`, `POST /api/platform/accept/{id}`, the Platform

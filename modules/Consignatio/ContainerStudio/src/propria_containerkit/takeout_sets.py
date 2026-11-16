@@ -10,10 +10,11 @@ never split a file; dependent files stay with their file; Claude Code · Opus 5.
 highly supervised flow: the app
 proposes a set (parts present, parts missing, tiny/suspect parts, account to be confirmed) and nothing runs until
 the owner confirms it. The parts of one export were scattered across many vault/v1 folders, so a folder scan only
-ever sees part of a set. This module reads the Superindex instead.
+ever sees part of a set. This module takes the directory walk of the whole vault root instead (``VaultListing``);
+parts that sit outside the root are found by name through the shared search module.
 
 Two steps, both read-only on sources:
-* ``takeout_census`` lists every set from catalog rows alone (no bytes read).
+* ``takeout_census`` lists every set from the directory-walk rows alone (no bytes read).
 * ``propose_takeout_set`` builds the one container for a chosen set by running the owner's grouping (B) and
   Takeout detector over that set's rows; only each part's ZIP central directory and export index are read.
 """
@@ -45,7 +46,7 @@ def part_name(stem: str, job: str, number: int, width: int = 3) -> str:
 def takeout_census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str = "") -> list[dict]:
     """Every Takeout part set in catalog rows, with what is present, missing and suspect.
 
-    Inputs: Superindex rows ({key, size, ...}); ``key_prefix`` is stripped for display. Output: one dict per
+    Inputs: directory-walk rows ({key, size, ...}); ``key_prefix`` is stripped for display. Output: one dict per
     set, sorted by set: ``stem``, ``job``, ``set``, ``parts`` (distinct part numbers present), ``copies``
     (extra copies of a part), ``highest_part``, ``missing_parts`` (names), ``suspect_parts`` (keys under
     SUSPECT_PART_BYTES), ``folders`` (where its parts sit), ``bytes`` (one copy of each part), ``keys``.
@@ -84,7 +85,7 @@ def set_finding(entry: Mapping[str, Any], container_id: str) -> dict:
               f"{f', {len(entry['missing_parts'])} missing' if entry['missing_parts'] else ''}"
               f"{f', {len(entry['suspect_parts'])} suspect (under {SUSPECT_PART_BYTES} bytes)' if entry['suspect_parts'] else ''}"
               f"{f', {entry['copies']} extra copies' if entry['copies'] else ''}. "
-              "Parts are matched by name across the whole vault (Superindex listing); confirm the account and "
+              "Parts are matched by name across the vault root's directory listing; confirm the account and "
               "the parts before anything runs.")
     return {"code": "takeout_set", "container_id": container_id, "set": entry["set"], "stem": entry["stem"],
             "job": entry["job"], "parts_found": entry["parts"], "highest_part": entry["highest_part"],
@@ -96,7 +97,7 @@ def set_finding(entry: Mapping[str, Any], container_id: str) -> dict:
 def propose_takeout_set(rows: list[Mapping[str, Any]], *, set_name: str, key_prefix: str, bucket: str,
                         opener: Callable[[str], contextlib.AbstractContextManager[BinaryIO]], lookup: Lookup,
                         identity: str) -> tuple[DiscoveryReport, dict[str, Any]]:
-    """Build the one container for a Takeout set from the Superindex rows of all its parts.
+    """Build the one container for a Takeout set from the directory-walk rows of all its parts.
 
     Inputs: catalog rows (every Takeout part under ``key_prefix``), the chosen ``set_name`` (``<stamp>-<job>``),
     the bucket, an opener for a path relative to ``key_prefix`` (the read-only vault mount), the bucket-wide
@@ -113,7 +114,7 @@ def propose_takeout_set(rows: list[Mapping[str, Any]], *, set_name: str, key_pre
     wanted = set(entry["keys"])
     records = [{"uri": f"b2://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
                 "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
-                "metadata": {"source": "superindex", "provider": "b2", "bucket": bucket, "key": r["key"],
+                "metadata": {"source": "mount_scan", "provider": "b2", "bucket": bucket, "key": r["key"],
                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime")}}
                for r in rows if r["key"] in wanted]
     report, stats = reassemble(inventory_from_records(records), opener=opener, lookup=lookup, scope=key_prefix,

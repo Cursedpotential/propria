@@ -334,18 +334,20 @@ def test_tree_and_subpath_scan_stay_inside_the_root(phone_files, tmp_path):
         )
 
 
-def test_reassemble_route_needs_a_superindex_login(phone_files, tmp_path, monkeypatch):
-    """Catalog-first discovery refuses clearly when no si login or prefix is configured.
+def test_reassemble_route_scans_the_folder_and_needs_only_a_key_prefix(phone_files, tmp_path, monkeypatch):
+    """Reassembly lists the folder from its mount (no catalog login) and refuses clearly when no B2 key prefix is set.
 
-    The /api/superindex endpoint now checks the Workbench API (Find-5) instead of local Superindex.
-    The /api/reassemble route still requires Superindex DSN for Takeout-specific operations.
+    The /api/superindex endpoint checks the platform's search module. /api/reassemble needs no database login: its file
+    list is a directory walk and its elsewhere-lookups use the shared search (stubbed here: no network in a unit test).
     """
     from propria_containerkit.api import superindex_prefixes
+    from propria_containerkit.mount_listing import VaultListing
 
     assert superindex_prefixes({"CS_SUPERINDEX_PREFIXES_JSON": '{"vault":"archive/vault/v1"}'}) == {
         "vault": "archive/vault/v1/"
     }
-    monkeypatch.delenv("CS_SUPERINDEX_DSN", raising=False)
+    monkeypatch.delenv("CS_SUPERINDEX_PREFIXES_JSON", raising=False)
+    monkeypatch.setattr(VaultListing, "find_name", lambda self, name, limit=20: [])
     ws, _ = store(tmp_path)
     app = create_app(config=config(tmp_path), workspace=ws, scan_roots={"vault": phone_files})
     with TestClient(app) as client:
@@ -354,11 +356,14 @@ def test_reassemble_route_needs_a_superindex_login(phone_files, tmp_path, monkey
         # Should be True if Workbench API is reachable, False otherwise
         assert "configured" in superindex_status
         assert "backend" in superindex_status
-        # /api/reassemble still requires Superindex DSN for Takeout operations
         r = client.post("/api/reassemble", json={"root_id": "vault"})
-        assert r.status_code == 503 and "CS_SUPERINDEX_DSN" in r.json()["detail"]
-        monkeypatch.setenv("CS_SUPERINDEX_DSN", "postgresql://unused")
-        assert client.post("/api/reassemble", json={"root_id": "vault"}).status_code == 409
+        assert r.status_code == 409 and "key prefix" in r.json()["detail"]
+        monkeypatch.setenv("CS_SUPERINDEX_PREFIXES_JSON", '{"vault": "archive/vault/v1"}')
+        done = client.post("/api/reassemble", json={"root_id": "vault"})
+        assert done.status_code == 200, done.text
+        assert done.json()["source_files_modified"] is False
+        assert done.json()["source_label"] == "scan:vault"
+        assert done.json()["stats"]["rows"] > 0
         assert (
             client.post("/api/reassemble", json={"root_id": "vault", "subpath": "../x"}).status_code
             == 403
@@ -417,7 +422,7 @@ def test_unreachable_hosted_database_names_the_endpoint():
 
 
 def test_catalog_scan_and_folder_scan_share_container_ids(phone_files):
-    """A Superindex (catalog) scan and a mount scan of one folder give the same container and package IDs."""
+    """A reassembly scan (rows from a directory listing) and a mount scan of one folder give the same container and package IDs."""
     from propria_containerkit.api import location_identity
     from propria_containerkit.inventory import scan_storage
     from propria_containerkit.reassembly import reassemble

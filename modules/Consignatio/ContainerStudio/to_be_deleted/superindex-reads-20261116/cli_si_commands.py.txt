@@ -1,0 +1,50 @@
+# cli.py: catalog-scan --superindex and reassemble command, a9d8e4c8b
+    d.add_argument('--superindex',action='store_true',help='Read the live Superindex (si.si_catalog_current); DSN from CS_SUPERINDEX_DSN')
+    d.add_argument('--prefix',default='archive/vault/v1/',help='Superindex key prefix to scan (default: the vault/v1 origin)')
+    d.add_argument('--save',action='store_true',help='Save the proposals to the configured workspace database')
+    d.add_argument('--provider',default='auto');d.add_argument('--limit',type=int,default=100000)
+    ra=sub.add_parser('reassemble',help='Confirm Superindex proposals from their own indexes and look bucket-wide for what they expect')
+    ra.add_argument('--prefix',required=True,help='Superindex key prefix, e.g. archive/vault/v1/Evidence/Phone Records/')
+    ra.add_argument('--provider',default='auto');ra.add_argument('--details',action='store_true')
+    ra.add_argument('--save',action='store_true',help='Save the confirmed proposals to the configured workspace')
+        elif args.cmd=='catalog-scan':
+            if sum(map(bool,(args.parquet,args.jsonl,args.superindex)))!=1:raise ValueError('Choose exactly one of --parquet, --jsonl or --superindex')
+            if args.superindex:
+                import os
+                from .catalog import SuperindexCatalog
+                dsn=os.environ.get('CS_SUPERINDEX_DSN','')
+                if not dsn:raise ValueError('Set CS_SUPERINDEX_DSN (read-only catalog login); it is never taken from the command line')
+                store=SuperindexCatalog(dsn=dsn,key_prefix=args.prefix)
+            elif args.parquet:store=DuckDBIndex(args.parquet) if args.use_duckdb else ParquetIndex(args.parquet)
+            else:
+                records=[json.loads(line) for line in Path(args.jsonl).read_text(encoding='utf-8').splitlines() if line.strip()]
+                store=MemoryIndex(inventory_from_records(records))
+            report=discover_from_catalog(store,CatalogQuery(limit=args.limit),provider=args.provider,
+                                         source_id='superindex:'+args.prefix if args.superindex else 'catalog')
+            saved=None
+            if args.save:
+                from .workspace import SurrealWorkspace,WorkspaceConfig
+                with SurrealWorkspace(WorkspaceConfig.load()) as ws:
+                    saved=ws.save_report(report,source_label='superindex-catalog-scan')['saved']
+            _dump({'summary':_summary(report),'saved':saved,'note':'Content and package bytes were not inspected'})
+        elif args.cmd=='reassemble':
+            import os
+            from .catalog import SuperindexCatalog
+            from .reassembly import reassemble
+            from .storage import S3Storage
+            dsn=os.environ.get('CS_SUPERINDEX_DSN','')
+            region=os.environ.get('CS_B2_REGION','')
+            if not dsn or not region:raise ValueError('Set CS_SUPERINDEX_DSN and CS_B2_REGION; B2 keys come from the AWS_* credential chain')
+            cat=SuperindexCatalog(dsn=dsn,key_prefix=args.prefix)
+            rows=list(cat.scan(CatalogQuery(limit=10_000_000)))
+            b2=S3Storage.b2(bucket=cat.bucket,region=region,prefix=args.prefix.rstrip('/'))
+            report,stats=reassemble(rows,opener=b2.open,lookup=cat.find_name,scope='superindex:'+args.prefix,
+                                    provider=args.provider,identity='superindex:'+args.prefix)
+            saved=None
+            if args.save:
+                from .workspace import SurrealWorkspace,WorkspaceConfig
+                with SurrealWorkspace(WorkspaceConfig.load()) as ws:
+                    saved=ws.save_report(report,source_label='superindex-reassemble')['saved']
+            found=[r for r in report.relationships if r.get('type')=='FOUND_ELSEWHERE_CANDIDATE']
+            _dump({'stats':stats,'summary':_summary(report),'saved':saved,
+                   'found_elsewhere':found if args.details else found[:20],

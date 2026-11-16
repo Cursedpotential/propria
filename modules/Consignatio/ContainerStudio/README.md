@@ -200,7 +200,7 @@ Catalog-only discovery (`engine.discover_from_catalog`) uses the same names-only
 and a scan recommend the same candidates.
 
 **Stale candidate locations (Matt C5, 2026-11-16).** A saved candidate's location is its scan root plus its path,
-resolved against the root configuration (`CS_SCAN_ROOTS_JSON`, `CS_SUPERINDEX_PREFIXES_JSON`,
+resolved against the root configuration (`CS_SCAN_ROOTS_JSON`, `CS_SUPERINDEX_PREFIXES_JSON` (a root-to-B2-key-prefix map, not a catalog; the name is historical),
 `CS_MOUNT_ALIASES_JSON`, `CS_RETIRED_KEY_PREFIXES_JSON`) when it is read, checked or rescanned; the stored URI is a
 hint. `container-studio candidates check-sources` streams the rows with progress on stderr and exits 3 when any
 candidate source does not resolve; `container-studio candidates rescan [--apply] [--no-unity]` re-runs today's detectors

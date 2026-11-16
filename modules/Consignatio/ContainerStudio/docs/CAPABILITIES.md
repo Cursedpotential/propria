@@ -18,7 +18,6 @@
 | PostgreSQL catalog | IMPLEMENTED / UNVERIFIED | preapproved SELECT and server-side cursor, read-only; live schema mapping not negotiated yet |
 | Parquet catalog | IMPLEMENTED / UNVERIFIED | PyArrow optional; cannot exercise until dependency installed |
 | DuckDB catalog | IMPLEMENTED / UNVERIFIED | DuckDB read Parquet; package not installed in build environment |
-| SuperIndex adapter | PARTIAL | Function-based plug-in into existing MCP/HTTP reader; no actual tool contract configured |
 | Source catalog-only detection | RUNNABLE / PARTIAL | Phone, Facebook, Snapchat, Takeout and SMS candidates from the same names-only boundary functions the detectors use; Takeout ZIP parts are whole packages without product names (no bytes read) |
 | Manifest JSON + YAML | RUNNABLE | Only kept packages registered; container inventory includes all source objects; stable IDs and external-only sidecars |
 | Parquet inventory | IMPLEMENTED / UNVERIFIED | PyArrow-backed generator; if PyArrow absent honest JSONL fallback; do not claim Parquet generated |

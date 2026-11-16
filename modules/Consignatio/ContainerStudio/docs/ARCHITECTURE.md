@@ -56,7 +56,7 @@ The current detector uses explicit `code`/`scoped` findings and `verification.js
 - `S3Storage`: boto3-compatible AWS S3, Backblaze B2 and Cloudflare R2. Paginates complete object listings and supports a bounded-memory, cached Range-seek reader for remote ZIP central-directory access. ETag is not SHA-256. Remote bulk promotion is not part of CLI 0.1.
 - `GoogleDriveStorage`: optional ADC/Drive API read-only folder walker, preserves provider file IDs and paginates. Small content hydration only (bounded); huge archives stay catalog-only until staged or range capability is added. Adapter not live-verified against personal Drive credentials in the build environment.
 - `PostgresIndex`: read-only server-side cursor over a user-configured, approved SELECT with column mapping, rather than assuming the current Propria schema. Not live-verified.
-- `ParquetIndex`/`DuckDBIndex`: optional Parquet source catalogs, DuckDB read queries; `MemoryIndex` and `SuperIndexAdapter` for pre-existing tool/catalog data.
+- `ParquetIndex`/`DuckDBIndex`: optional Parquet source catalogs, DuckDB read queries; `MemoryIndex` for pre-existing tool/catalog data. The detectors' file list is a read-only directory walk of the mounted root (`mount_listing.VaultListing`); copies and expected files elsewhere come from the platform's one search module (`WorkbenchSearchClient`, `/v1/search`). No Superindex reader exists (Matt 2026-11-16).
 
 ### Vault layout
 

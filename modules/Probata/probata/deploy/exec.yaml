@@ -134,10 +134,6 @@ services:
       - /data/probata/secrets/vestigia-geo/password:/run/secrets/vestigia-geo-password:ro
       # Intake's /context/duckdb routes call the DuckDB ELT server (CP step 3; same token file as the Superindex).
       - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
-      # Container Studio catalog-first discovery (/api/reassemble, Takeout part sets): read-only si login
-      # container_studio_si_ro (SELECT on si.si_catalog_current only). On ovh-app the DSN points at
-      # casebible-pg over the tailnet (100.91.190.107:5433), not the ovh-files Docker name.
-      - /data/probata/secrets/container-studio/si-reader-dsn:/run/secrets/si-reader-dsn:ro
       # Find-6 search: the LiteLLM virtual key and the surreal-analysis (propria.index) password (the secret file keeps its old name surreal-case-pass).
       - /data/probata/secrets/search/litellm-key:/run/secrets/search-litellm-key:ro
       - /data/probata/secrets/search/surreal-case-pass:/run/secrets/search-surreal-pass:ro
@@ -313,7 +309,6 @@ services:
       # CS_RETIRED_KEY_PREFIXES_JSON (ContainerStudio locations.py). Claude Code · Opus 5.5 · 2026-11-16 (task S5, C5).
       CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/"}'
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
-      CS_SUPERINDEX_DSN_FILE: /run/secrets/si-reader-dsn
       # Unity Catalog on ovh-files. Fixed here, not taken from the Coolify env, which still held the
       # retired trial address (100.84.202.29:18880) on 2026-11-09; no trial hosts (owner, 2026-11-09).
       PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078

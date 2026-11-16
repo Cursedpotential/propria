@@ -75,9 +75,8 @@ def test_no_internal_service_token_or_bearer_is_mounted() -> None:
         # Container Studio (D9) and the intake/context login the Intake routes use (CP step 3).
         "/run/secrets/container-studio-password",
         "/run/secrets/propria-workspace-password",
-        # Purge receipts (intake.unit_purge_receipt) and the CS read-only Superindex reader.
+        # Purge receipts (intake.unit_purge_receipt). The CS read-only Superindex reader was removed 2026-11-16.
         "/run/secrets/platform-database-url",
-        "/run/secrets/si-reader-dsn",
         # Outbound credential for the DuckDB ELT service, carried over from the Superindex with Intake's
         # duckdb_api routes (2026-11-05). It is presented to that service; nothing calls this app with it.
         "/run/secrets/duckdb-elt-token",

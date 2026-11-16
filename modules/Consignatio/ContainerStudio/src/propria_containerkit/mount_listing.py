@@ -1,0 +1,169 @@
+"""The file list Container Studio's detectors work from: a read-only walk of the mounted vault folder.
+
+> _Byline: Claude Code · Sonnet 5.5 · 2026-11-16 (task nosi; the brief and builder-common name Opus 5.5, the model that
+> actually ran was Sonnet 5.5)._
+
+Matt, 2026-11-16 ~13:09: "the workflow is scan a directory, identify by signatures incrementally ... then it reads through
+to validate the file itself, figure out how many messages, who it's from, makes a suggestion that it should be a package
+... it was looking up Superindex when the agent decided to index every conversation and parse every conversation into
+individual messages, but we're not doing that, so that call itself is just entirely unnecessary."
+
+So no catalog query decides what a detector sees. ``VaultListing`` lists the files of one authorized scan root by walking
+its mount folder (the same folder ``POST /api/scans`` reads), and returns the row shape the SMS, Takeout and reassembly
+code already consumed: ``{key, size, modtime, sha1, md5, object_version_id}``. ``key`` is the root's B2 key prefix plus the
+path under the mount, so ``b2://bucket/key`` URIs and container and package IDs stay what they were. A mount cannot say a
+file's SHA-1, MD5 or B2 version, so those are None; adoption pins them from the shared search through ``pins.py``.
+
+Looking for a file or copies *elsewhere* (a Takeout part, a file an export's index expects) goes to the platform's one
+search module (``WorkbenchSearchClient`` -> ``/v1/search``, names), never to a database. The search returns at most
+100 rows per call and is a substring match, so a lookup that returns the cap is reported ``truncated`` by its caller.
+
+Read-only: nothing is written and no file is opened for its bytes here.
+"""
+from __future__ import annotations
+
+import os
+import re
+import stat as statmod
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from .catalog import WorkbenchSearchClient
+from .inventory import inventory_from_records
+from .models import InventoryRow
+
+BUCKET = "salem-data"
+SEARCH_CAP = 100  # the search module's per-call maximum (GET /v1/search, limit <= 100)
+
+# Names Matt's SMS Backup & Restore flow produces, ported verbatim from the retired catalog query: the backups
+# (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``), the engine's ``<xml>.derived/`` output, a backup's Drive comments
+# export, and the export app's own resource files (sms.js, *.css, *.xsl), which are flagged, never packaged.
+SMS_BACKUP_PATH = re.compile(
+    r"(^|/)(sms|calls)-[0-9]{8,}[^/]*\.xml(\.derived/.*|-drive-comments\.html)?$"
+    r"|(^|/)(sms|calls)(_[a-z0-9]+)*\.(js|css|xsl)$"
+)
+
+
+def sms_backup_path(relative: str) -> bool:
+    """True when a path under the vault is an SMS Backup & Restore file, its ``.derived/`` output or a resource beside it."""
+    return bool(SMS_BACKUP_PATH.search(relative.lower()))
+
+
+def takeout_part_path(relative: str) -> bool:
+    """True when a path's file name starts with ``takeout-`` (a Google Takeout part)."""
+    return PurePosixPath(relative.lower()).name.startswith("takeout-")
+
+
+def _modtime(seconds: float) -> str:
+    """An ISO-8601 UTC time for a file's modification time."""
+    return datetime.fromtimestamp(seconds, tz=timezone.utc).isoformat()
+
+
+class VaultListing:
+    """List one scan root's folder from the mount and look elsewhere through the shared search.
+
+    Inputs: the mount ``folder`` (already resolved against the authorized roots), the B2 ``key_prefix`` that folder
+    stands for (ends with ``/``), the bucket, and optionally a ``search`` client (default ``WorkbenchSearchClient``).
+    Output: rows keyed ``key_prefix + path under folder``. Effects: directory reads and one ``lstat`` per matching file
+    (parallel, because each stat on the B2 mount is a round trip); symlinks are skipped, never followed; nothing is
+    written. Pick it over a catalog reader for every detector input: it is the directory scan Matt described.
+    """
+
+    def __init__(self, folder: Path, *, key_prefix: str, bucket: str = BUCKET,
+                 search: WorkbenchSearchClient | None = None):
+        if not key_prefix.endswith("/"):
+            raise ValueError("key_prefix must end with /")
+        self.folder = Path(folder)
+        self.key_prefix, self.bucket = key_prefix, bucket
+        self._search = search
+
+    @property
+    def search(self) -> WorkbenchSearchClient:
+        """The platform's one search module client, created on first use."""
+        if self._search is None:
+            self._search = WorkbenchSearchClient()
+        return self._search
+
+    def rows(self, match: Callable[[str], bool] | None = None, *, limit: int | None = None) -> list[dict[str, Any]]:
+        """Every file under the folder whose relative path satisfies ``match`` (all files when None), as rows.
+
+        Output: [{key, size, modtime, sha1, md5, object_version_id}] sorted by key; hashes and version are None (a
+        mount knows neither). ``limit`` raises RuntimeError when reached, so a listing is never silently partial.
+        Effects: one directory walk and one lstat per match; no bytes are read.
+        """
+        wanted: list[tuple[str, Path]] = []
+        for directory, _folders, files in os.walk(self.folder, followlinks=False):
+            base = Path(directory)
+            for name in files:
+                relative = (base / name).relative_to(self.folder).as_posix()
+                if match is None or match(relative):
+                    wanted.append((relative, base / name))
+
+        def lstat(item: tuple[str, Path]):
+            try:
+                return item[0], item[1].lstat()
+            except OSError:
+                return item[0], None
+
+        out = []
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            for relative, info in pool.map(lstat, wanted):
+                if info is None or statmod.S_ISLNK(info.st_mode):
+                    continue
+                out.append({"key": self.key_prefix + relative, "size": info.st_size,
+                            "modtime": _modtime(info.st_mtime), "sha1": None, "md5": None,
+                            "object_version_id": None})
+        out.sort(key=lambda row: row["key"])
+        if limit is not None and len(out) >= limit:
+            raise RuntimeError(f"More than {limit} files under {self.key_prefix}; raise the limit")
+        return out
+
+    def records(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Map rows to inventory records: path relative to the prefix and the ``b2://bucket/key`` URI."""
+        return [{"uri": f"b2://{self.bucket}/{r['key']}", "path": r["key"][len(self.key_prefix):],
+                 "size": r.get("size"), "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
+                 "metadata": {"source": "mount_scan", "provider": "b2", "bucket": self.bucket, "key": r["key"],
+                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime")}}
+                for r in rows]
+
+    def scan(self, *, limit: int = 2_000_000) -> list[InventoryRow]:
+        """Every file under the folder as inventory rows, for the reassembly and selected-AI-chat routes."""
+        return list(inventory_from_records(self.records(self.rows(limit=limit + 1))))
+
+    def takeout_parts(self, *, limit: int = 20_000) -> list[dict[str, Any]]:
+        """Every file under the folder whose name starts with ``takeout-``; RuntimeError at ``limit`` (never silently partial)."""
+        return self.rows(takeout_part_path, limit=limit)
+
+    def sms_backups(self, *, limit: int = 50_000) -> list[dict[str, Any]]:
+        """Every SMS Backup & Restore file, ``.derived/`` output, Drive comments export and resource file under the folder."""
+        return self.rows(sms_backup_path, limit=limit)
+
+    def _names(self, words: str, limit: int) -> list[dict[str, Any]]:
+        """One names search; rows as {key, size, object_version_id, sha1} with the B2 key (or the full path off this bucket)."""
+        out = []
+        for item in self.search.search(words, "names", min(limit, SEARCH_CAP), "file_system"):
+            path = str(item.get("path") or "")
+            head = f"b2:{self.bucket}/"
+            out.append({"key": path[len(head):] if path.startswith(head) else path, "size": item.get("size"),
+                        "object_version_id": None, "sha1": item.get("sha1")})
+        return out
+
+    def find_name(self, name: str, *, limit: int = 20) -> list[dict[str, Any]]:
+        """Every indexed file named exactly ``name`` (case-insensitive), by the shared search; at most ``limit``."""
+        if not name or "/" in name:
+            raise ValueError("a bare file name is required")
+        return [r for r in self._names(name, SEARCH_CAP) if PurePosixPath(r["key"]).name.lower() == name.lower()][:limit]
+
+    def find_name_prefix(self, prefix: str, *, limit: int = SEARCH_CAP) -> list[dict[str, Any]]:
+        """Every indexed file whose name starts with ``prefix`` (case-insensitive), by the shared search.
+
+        At most ``min(limit, 100)`` rows come back (the search module's cap); a caller that receives that many must
+        report the answer ``truncated``.
+        """
+        if not prefix or "/" in prefix:
+            raise ValueError("a bare file name prefix is required")
+        return [r for r in self._names(prefix, limit)
+                if PurePosixPath(r["key"]).name.lower().startswith(prefix.lower())]
