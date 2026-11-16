@@ -107,7 +107,7 @@ func (g *currentTestGraph) ListApprovedProjections(context.Context, surrealsink.
 
 // TestCurrentReaderRejectsSupersessionBeforeAndDuringGraphRead verifies stale native decisions never escape the guarded query.
 // Inputs: exact approved native receipt and concurrent owner revision. Outputs: rejection before/after graph read.
-// Effects: fixture state only; choose for query/walk reuse and original source-pin integrity.
+// Effects: fixture state only; choose for query reuse and original source-pin integrity.
 func TestCurrentReaderRejectsSupersessionBeforeAndDuringGraphRead(t *testing.T) {
 	q, row, target, source := currentFixture(t)
 	db := &currentTestDB{scope: q, target: target, source: source}

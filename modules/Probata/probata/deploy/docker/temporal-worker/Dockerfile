@@ -12,7 +12,7 @@
 # Needs the SAME application env as agentos-api (DB_*, LITELLM_*,
 # etc.) because Activities call the EXISTING pipeline code unchanged
 # (custody.py, store.py, workflows.py's Step logic wrapped as Activities) —
-# see plan §1: custody hashing and walk derivation stay platform-side,
+# see plan §1: custody hashing and derivation stay platform-side,
 # invoked FROM Activities, never reimplemented as workflow code.
 #
 # Base image matches every other docker/*/Dockerfile in this repo
@@ -79,11 +79,8 @@ COPY server/ ./server/
 COPY scripts/ ./scripts/
 COPY sql/ ./sql/
 
-# Validate the bounded walk in this image's real dependency environment, with no live data/provider calls.
-# Inputs: exact focused unittest fixture and installed LangGraph/OpenAI/B2 libraries. Outputs: test receipt.
-# Effects: build-only in-memory tests; missing dependencies, skipped tests or assertion failures reject the image.
-# Byline: Codex · GPT-6 · 2026-10-11.
-COPY tests/unit/test_approved_walk.py ./tests/unit/test_approved_walk.py
-RUN python -c "import boto3, langgraph, openai, unittest; suite = unittest.defaultTestLoader.discover('tests/unit', pattern='test_approved_walk.py'); assert suite.countTestCases() >= 2, 'walk tests not discovered'; result = unittest.TextTestRunner(verbosity=2).run(suite); raise SystemExit(0 if result.wasSuccessful() and not result.skipped else 1)"
+# Fail the build if the worker module or its Activity imports are broken (no Temporal connection is opened).
+# Replaces the retired walk unit-test gate (walks retired by the owner 2026-11-15). Byline: Claude Code · Opus 5.5 · 2026-11-16
+RUN python -c "import server.temporal.worker"
 
 CMD ["python", "-m", "server.temporal.worker"]

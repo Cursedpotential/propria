@@ -44,12 +44,6 @@ modules/workbench/web/node_modules/
 docs/
 tests/
 
-# Managed worker tests need only this inert walk contract fixture.
-!tests/
-tests/*
-!tests/unit/
-tests/unit/*
-!tests/unit/test_approved_walk.py
 # Brain is built inside the existing tool runtime. Include only its build inputs.
 !modules/forks/
 modules/forks/*

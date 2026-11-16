@@ -21,7 +21,7 @@ var ErrSupersededApprovedDecision = approvedgraphai.ErrSupersededDecision
 
 // ApprovedCurrentReader binds analytical reads to the existing PostgreSQL owner-decision ledger.
 // Inputs: existing platform DB and graph sink. Outputs: current-decision reader and lister.
-// Effects: read-only when called; choose for approved queries, walk preparation/finalization and display freshness.
+// Effects: read-only when called; choose for approved queries and display freshness.
 type ApprovedCurrentReader struct {
 	db     DB
 	Graph  ApprovedGraphQueries
@@ -113,7 +113,7 @@ func (r *ApprovedCurrentReader) currentClaim(ctx context.Context, q surrealsink.
 
 // CheckCurrentApprovedProjection validates the selected owner approval without reading analytical claim bodies.
 // Inputs: fixed selected revision metadata. Outputs: nil when still current. Effects: PostgreSQL/source-pin reads.
-// Choose immediately before displaying a stored query/walk artifact; old artifacts remain preserved.
+// Choose immediately before displaying a stored query artifact; old artifacts remain preserved.
 func (r *ApprovedCurrentReader) CheckCurrentApprovedProjection(ctx context.Context, q surrealsink.ApprovedQueryScope) error {
 	_, err := r.currentClaim(ctx, q)
 	return err
@@ -121,7 +121,7 @@ func (r *ApprovedCurrentReader) CheckCurrentApprovedProjection(ctx context.Conte
 
 // QueryApprovedClaims checks current approval before retrieval and rechecks it before releasing any claims.
 // Inputs: bounded selected historical/hindsight graph scope. Outputs: cited current claims or error.
-// Effects: PostgreSQL and analytical reads only; choose for every walk step and final source-pin revalidation.
+// Effects: PostgreSQL and analytical reads only; choose for every approved query and final source-pin revalidation.
 func (r *ApprovedCurrentReader) QueryApprovedClaims(ctx context.Context, q surrealsink.ApprovedQueryScope) (surrealsink.ApprovedQueryResult, error) {
 	before, err := r.currentClaim(ctx, q)
 	if err != nil {

@@ -41,7 +41,6 @@ from temporalio.worker import Worker
 
 from server.temporal.ai_content_activities import AI_CONTENT_ACTIVITIES, AI_CONTEXT_ACTIVITIES
 from server.temporal.ai_context_graph_activities import AI_CONTEXT_GRAPH_ACTIVITIES
-from server.temporal.approved_walk_activities import APPROVED_WALK_ACTIVITIES
 from server.temporal.chunk_activities import (
     chunk_context_threads_activity,
     publish_call_log_files_activity,
@@ -97,8 +96,6 @@ def worker_activities() -> list[Callable[..., Any]]:
         *DOCUMENT_CONTEXT_ACTIVITIES,
         *PORTABLE_AI_ACTIVITIES,
         *AI_CONTEXT_GRAPH_ACTIVITIES,
-        # One reference-only reasoning step; Go owns walk sequencing and final validation.
-        *APPROVED_WALK_ACTIVITIES,
         n8n_webhook_activity,
         # build_timeline_generation_activity: projection step of the Go
         # extraction_commit_workflow (Claude Code · Opus 5.5 · 2026-09-25).

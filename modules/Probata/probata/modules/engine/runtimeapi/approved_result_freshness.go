@@ -10,7 +10,7 @@ import (
 
 // ApprovedProjectionFreshness checks live owner-decision metadata before exposing a stored result reference.
 // Inputs: workflow-selected projection scope. Outputs: current approval or error. Effects: read-only.
-// Choose for existing actor-bound query/walk status; historical artifacts remain preserved.
+// Choose for existing actor-bound query status; historical artifacts remain preserved.
 type ApprovedProjectionFreshness interface {
 	CheckCurrentApprovedProjection(context.Context, surrealsink.ApprovedQueryScope) error
 }

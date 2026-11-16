@@ -141,10 +141,6 @@
   },
   {
     "kind": "activity",
-    "name": "finalize_approved_walk_activity"
-  },
-  {
-    "kind": "activity",
     "name": "finalize_extraction_commit_activity"
   },
   {
@@ -250,10 +246,6 @@
   {
     "kind": "activity",
     "name": "plan_surreal_send_activity"
-  },
-  {
-    "kind": "activity",
-    "name": "prepare_approved_walk_step_activity"
   },
   {
     "kind": "activity",
@@ -590,10 +582,6 @@
   {
     "kind": "workflow",
     "name": "approved_context_graph_query_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "approved_context_walk_workflow"
   },
   {
     "kind": "workflow",

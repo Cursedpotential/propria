@@ -113,8 +113,6 @@ RUN pip install --no-cache-dir --no-deps /opt/intake /opt/containerstudio \
 COPY modules/Probata/probata/server/ ./server/
 COPY modules/Probata/probata/scripts/ ./scripts/
 COPY modules/Probata/probata/sql/ ./sql/
-COPY modules/Probata/probata/tests/unit/test_approved_walk.py ./tests/unit/test_approved_walk.py
-RUN python -c "import boto3, langgraph, openai, unittest; suite = unittest.defaultTestLoader.discover('tests/unit', pattern='test_approved_walk.py'); assert suite.countTestCases() >= 2, 'walk tests not discovered'; result = unittest.TextTestRunner(verbosity=2).run(suite); raise SystemExit(0 if result.wasSuccessful() and not result.skipped else 1)"
 # Fail the build if the worker module or its Activity imports are broken (no Temporal connection is opened).
 RUN PYTHONPATH=/app python -c "import server.temporal.worker"
 # Fail the build if any Python step the Go worker runs cannot be imported or carries the wrong Activity name, or if
