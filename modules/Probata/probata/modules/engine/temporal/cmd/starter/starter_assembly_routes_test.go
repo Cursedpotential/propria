@@ -24,7 +24,6 @@ func TestStarterAssemblyRoutePrecedence(t *testing.T) {
 		{"conversation", mountConversationExtractionRoutes},
 		{"atomic", mountAtomicToolRoutes},
 		{"query", mountApprovedGraphQueryRoutes},
-		{"walk", mountApprovedWalkRoutes},
 		{"projections", mountApprovedGraphProjectionsRoutes},
 	} {
 		routes, err = mount.apply(routes, marker(mount.owner))
@@ -44,7 +43,6 @@ func TestStarterAssemblyRoutePrecedence(t *testing.T) {
 		{"GET", "/reference-import/extractors", "conversation"},
 		{"POST", "/reference-import/atomic-tools/actions", "atomic"},
 		{"POST", "/reference-import/analysis/queries", "query"},
-		{"POST", "/reference-import/analysis/walks", "walk"},
 		{"GET", "/reference-import/analysis/projections", "projections"},
 		{"POST", "/reference-import/context/sources", "context"},
 		{"POST", "/reference-import/context/workflows/context-source:actual/document/resume", "context"},

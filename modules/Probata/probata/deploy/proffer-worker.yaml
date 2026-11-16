@@ -6,7 +6,7 @@
 #                    queue; the Go worker refuses evidence-pipeline at startup.
 #   platform-python  the Python platform worker (server.temporal.worker) on evidence-pipeline: the Python
 #                    Activities the Go workflows schedule there (context chunks, timeline projection, discovery,
-#                    context graph, approved walk, AI content/context, entity/event extractors). It replaces the
+#                    context graph, AI content/context, entity/event extractors). It replaces the
 #                    former temporal-worker app and the stopped temporal-workers-consolidated service.
 #
 # Coolify watch paths (module prefix):

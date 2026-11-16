@@ -72,10 +72,10 @@ _Figure 2 — Intake flow with failure paths. Provenance: `vendored/sbv/internal
 ```mermaid
 flowchart LR
     Select["Select corpus and horizon"] --> Freeze["Freeze base version"]
-    Freeze --> WalkA["Query without hindsight (tri-temporal filter)"]
-    Freeze --> WalkH["Query with hindsight (no time filter)"]
-    WalkA --> BeliefA["Append belief events"]
-    WalkH --> BeliefH["Append belief events"]
+    Freeze --> QueryA["Query without hindsight (tri-temporal filter)"]
+    Freeze --> QueryH["Query with hindsight (no time filter)"]
+    QueryA --> BeliefA["Append belief events"]
+    QueryH --> BeliefH["Append belief events"]
     BeliefA --> Compare
     BeliefH --> Compare["Diff beliefs, claims, confidence, omissions"]
     Compare --> Export["Evidence-linked delta report"]

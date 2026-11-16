@@ -125,7 +125,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +1 Container Studio approval workflow (S4, 2026-11-16) and +2 Go Activities for it
 	// (execute_container_studio_proposal, remind_container_studio_proposal), moved off the retired Intake worker
 	// (task s4move, Claude Code · Opus 5.5 · 2026-11-16).
-	if counts["workflow"] != 51 || counts["activity"] != 154 {
+	// -1 workflow and -2 Activities: the retired approved context walk (owner 2026-11-15, no walks; removed 2026-11-16).
+	if counts["workflow"] != 50 || counts["activity"] != 152 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
