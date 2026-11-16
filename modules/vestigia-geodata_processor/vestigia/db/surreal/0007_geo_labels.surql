@@ -53,15 +53,13 @@ DEFINE FIELD IF NOT EXISTS end_address       ON geo_activity_d TYPE option<strin
 DEFINE FIELD IF NOT EXISTS end_place_name    ON geo_activity_d TYPE option<string>;
 
 DEFINE FUNCTION OVERWRITE fn::geo_place_name($r: option<record<geo_radar>>) {
-    RETURN IF $r = NONE THEN NONE
-           ELSE $r.place_label ?? $r.address_label ?? (IF $r.formatted_address != NONE
-                THEN string::trim(string::split($r.formatted_address, ',')[0]) ELSE NONE END) END;
-} COMMENT 'Place name from a Radar record: its place label, else its short street address';
+    RETURN IF $r = NONE THEN NONE ELSE $r.place_label ?? $r.address_label END;
+} COMMENT 'Place name from one cached call: its place label, else its address label (both as the provider returned them; nothing is split out of a formatted string)';
 
 DEFINE FUNCTION OVERWRITE fn::geo_label_visits($src: record<geo_source>) {
     UPDATE geo_visit_d SET
-        address = radar_exact.formatted_address ?? radar.formatted_address,
-        place_name = fn::geo_place_name(IF radar_exact.formatted_address != NONE THEN radar_exact ELSE radar END),
+        address = radar.formatted_address,
+        place_name = fn::geo_place_name(radar),
         google_place_name = place.name, google_address = place.address, google_place_url = place.url,
         map_link = fn::geo_map_link(of.location)
         WHERE source = $src RETURN NONE;
@@ -75,8 +73,8 @@ DEFINE FUNCTION OVERWRITE fn::geo_label_visits($src: record<geo_source>) {
 
 DEFINE FUNCTION OVERWRITE fn::geo_label_points($src: record<geo_source>) {
     UPDATE geo_point_d SET
-        address = radar_exact.formatted_address ?? radar.formatted_address,
-        place_name = fn::geo_place_name(IF radar_exact.formatted_address != NONE THEN radar_exact ELSE radar END),
+        address = radar.formatted_address,
+        place_name = fn::geo_place_name(radar),
         map_link = fn::geo_map_link(of.location)
         WHERE source = $src RETURN NONE;
     RETURN {
@@ -88,20 +86,14 @@ DEFINE FUNCTION OVERWRITE fn::geo_label_points($src: record<geo_source>) {
 -- One transaction per call: call it for one stretch of time at a time ($from inclusive, $to exclusive, by
 -- start_utc). A single call over all 6,379 activities ran 25 minutes without committing (2026-11-10).
 DEFINE FUNCTION OVERWRITE fn::geo_label_activities($src: record<geo_source>, $from: datetime, $to: datetime) {
-    FOR $a IN (SELECT id, of.start_location AS s, of.end_location AS e FROM geo_activity_d
-               WHERE source = $src AND of.start_utc >= $from AND of.start_utc < $to) {
-        LET $rs = IF $a.s != NONE THEN fn::geo_radar_for($a.s) ELSE NONE END;
-        LET $re = IF $a.e != NONE THEN fn::geo_radar_for($a.e) ELSE NONE END;
-        LET $bs = $rs.exact ?? $rs.radar;
-        LET $be = $re.exact ?? $re.radar;
-        UPDATE $a.id SET start_radar = $rs.radar, end_radar = $re.radar,
-            start_address = $bs.formatted_address ?? $rs.radar.formatted_address,
-            start_place_name = fn::geo_place_name(IF $bs.formatted_address != NONE THEN $bs ELSE $rs.radar END),
-            end_address = $be.formatted_address ?? $re.radar.formatted_address,
-            end_place_name = fn::geo_place_name(IF $be.formatted_address != NONE THEN $be ELSE $re.radar END),
-            start_map_link = fn::geo_map_link($a.s), end_map_link = fn::geo_map_link($a.e)
-            RETURN NONE;
-    };
+    UPDATE geo_activity_d SET
+        start_radar = fn::geo_match_of(of, 'activity_start').out, end_radar = fn::geo_match_of(of, 'activity_end').out
+        WHERE source = $src AND of.start_utc >= $from AND of.start_utc < $to RETURN NONE;
+    UPDATE geo_activity_d SET
+        start_address = start_radar.formatted_address, start_place_name = fn::geo_place_name(start_radar),
+        end_address = end_radar.formatted_address, end_place_name = fn::geo_place_name(end_radar),
+        start_map_link = fn::geo_map_link(of.start_location), end_map_link = fn::geo_map_link(of.end_location)
+        WHERE source = $src AND of.start_utc >= $from AND of.start_utc < $to RETURN NONE;
     RETURN {
         window: [$from, $to],
         activities: (SELECT count() AS n FROM geo_activity_d WHERE source = $src GROUP ALL)[0].n,
