@@ -101,8 +101,17 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
-    # deltalake 0.22.3's tokio worker threads keep the interpreter from exiting after a filtered pyarrow read
-    # (seen on ovh-files 2026-11-16: the answer printed, then the process hung); leave once the output is flushed.
-    sys.stdout.flush()
-    os._exit(0)
+    code = 1
+    try:
+        main()
+        code = 0
+    finally:
+        # deltalake 0.22.3's tokio worker threads keep the interpreter from exiting after a filtered pyarrow read
+        # (seen on ovh-files 2026-11-16: the answer printed, then the process hung); leave once output is flushed,
+        # also after an error (its traceback is printed first).
+        if code:
+            import traceback
+            traceback.print_exc()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(code)
