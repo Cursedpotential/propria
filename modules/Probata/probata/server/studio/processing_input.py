@@ -21,6 +21,10 @@ class ProcessingInput:
         membership revision and engine-shaped member pins. Effects: hosted
         metadata reads only. Pick before package processing or source registration;
         no legacy candidate rows, new adoption, byte copy, hashing or custody gate.
+        Refuses (409) a package with any member that has no exact B2 version through
+        its placement record or the Unity index, naming each member and its reason
+        (``original_sources``; the reason adoption recorded when it could not pin it).
+        Claude Code · Opus 5.5 · 2026-11-16 (task studio).
         """
         studio = self.studio
         if studio.workspace is None or getattr(studio.app.state, "database_error", None):
@@ -32,6 +36,9 @@ class ProcessingInput:
         filesystem = getattr(studio.app.state, "container_filesystem", None)
         if filesystem is None:
             raise HTTPException(503, "Container source-location resolver is unavailable")
+        # A member with no exact B2 version anywhere (placement record or Unity row) is refused by original_sources
+        # with each member's reason, including the reason adoption recorded (``unpinned_reason``). A member adopted
+        # before pinning existed but located through its placement record is processed (task studio, 2026-11-16).
         selected = await filesystem.original_sources(cid, package_id)
         members = []
         async with filesystem.placement.object_store() as objects:

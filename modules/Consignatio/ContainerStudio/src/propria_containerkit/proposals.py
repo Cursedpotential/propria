@@ -30,7 +30,10 @@ from .workspace import digest_id, utcnow
 # ``blocks`` (owner, 2026-11-16 00:22, C1: "Just add more blocks to it. Do it block based"): one proposal made of one
 # container block (create a new container, or name an existing one) and any number of package blocks; one approval
 # covers every block. See ``validate_blocks`` for the exact shape. Byline: Claude Code · Opus 5.5 · 2026-11-16.
-KINDS = ("create_container", "adopt_packages", "edit_membership", "reassign_package", "blocks")
+KINDS = ("create_container", "adopt_packages", "edit_membership", "reassign_package", "blocks",
+         # task studioproc (Matt 2026-11-16 10:30-10:31): a rename of an adopted container or its package folders goes
+         # through Matt's approval too. There is no location-repair apply kind (task studio: "No apply").
+         "rename")
 # ``approving``: Matt's decision is stored and the run that carries it out has not finished yet (2026-11-16).
 STATES = ("pending", "approving", "approved", "rejected", "failed")
 OPEN_STATES = ("pending", "approving", "failed")
@@ -61,7 +64,8 @@ def validate_blocks(request: dict) -> dict:
     if not isinstance(head, dict) or head.get("block") != "container":
         raise MembershipError("invalid_blocks", "The first block must be the container block", 422)
     if head.get("mode") == "create":
-        _container_label(head.get("label"))
+        if head.get("label") or not (head.get("name_suggestion") or {}).get("gaps"):
+            _container_label(head.get("label"))  # a template gap is filled by Matt at approval (prefill_blocks)
     elif head.get("mode") == "existing":
         if not isinstance(head.get("container_id"), str) or not head["container_id"].strip():
             raise MembershipError("invalid_blocks", "An existing-container block names its container_id", 422)
@@ -85,21 +89,115 @@ def validate_blocks(request: dict) -> dict:
         seen.add(pid)
         name = package_folder(block.get("label"))
         if not name:
-            # Every package gets its own folder, named; the page's "Lands at" is computed from this name.
+            # Every package gets its own folder, named. A name the template could not fill (``prefill_blocks``) is a
+            # listed gap Matt fills at approval; a block with neither a name nor its gaps is refused.
+            if (block.get("name_suggestion") or {}).get("gaps"):
+                continue
             raise MembershipError("invalid_package_name", f"Package block {pid} needs its suggested name (label)", 422)
-        if name in names:
+        if name.casefold() in names:
             raise MembershipError("duplicate_package_name", f"Two package blocks share the name {name}", 422)
-        if name:
-            names.add(name)
+        names.add(name.casefold())
     return request
 
 
+def prefill_blocks(ws, request: dict) -> dict:
+    """Fill each unnamed block of a block proposal from Matt's naming template, and attach what the template says.
+
+    Task studioproc (Matt 2026-11-16 10:27-10:30): proposals pre-fill container and package names from detector
+    metadata (``naming.suggest_for_package``: holder from the device or account, the identifier, the date). Each
+    package block gets ``name_suggestion`` ``{value, gaps, inputs}`` and, when it has no ``label`` and the template is
+    complete, ``label`` = the suggestion. A create-container block without a label takes the first package's container
+    suggestion (its ``name_suggestion`` too). Missing inputs stay listed in ``gaps``; nothing is guessed. Labels an
+    agent sent are kept as sent. Output: a new request (the input is not changed). Reads candidate rows only.
+    Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    from .naming import suggest_for_package
+
+    blocks = [dict(b) for b in request.get("blocks") or []]
+    first = None
+    for block in blocks[1:]:
+        if block.get("block") != "package" or not block.get("proposal_id"):
+            continue
+        suggestion = suggest_for_package(ws, block["proposal_id"])
+        block["name_suggestion"] = {"value": suggestion["package"]["value"], "gaps": suggestion["package"]["gaps"],
+                                    "inputs": suggestion.get("inputs") or {}}
+        if not block.get("label") and suggestion["package"]["value"]:
+            block["label"] = suggestion["package"]["value"]
+        first = first or suggestion
+    head = blocks[0] if blocks else {}
+    if head.get("block") == "container" and head.get("mode") == "create" and first is not None:
+        head["name_suggestion"] = {"value": first["container"]["value"], "gaps": first["container"]["gaps"]}
+        if not head.get("label") and first["container"]["value"]:
+            head["label"] = first["container"]["value"]
+    return {**request, "blocks": blocks}
+
+
 def _container_label(value) -> str:
-    """A container name as typed: 1-512 characters after stripping; 422 otherwise. Pure."""
+    """A container name as typed (surrounding spaces stripped) that passes the name guard; 422 otherwise. Pure.
+
+    Guard (task studioproc, Matt 2026-11-16 10:29-10:30): ``naming.name_problem``: only ``A-Z a-z 0-9 _ -`` and at
+    most ``naming.MAX_LENGTH`` characters.
+    """
+    from .naming import name_problem
+
     label = value.strip() if isinstance(value, str) else ""
-    if not label or len(label) > 512:
-        raise MembershipError("invalid_container_name", "A container name is 1-512 characters", 422, name=value)
+    problem = name_problem(label)
+    if problem:
+        raise MembershipError("invalid_container_name", f"The container name {value!r} cannot be used: {problem}", 422,
+                              name=value, reason=problem)
     return label
+
+
+def validate_rename(request: dict) -> dict:
+    """Check a rename proposal's request and return it; 422 for anything malformed. Pure.
+
+    Shape (``kind`` ``rename``, target = the container ID): ``{"request_key", "expected_membership_revision": int,
+    "container_label"?: str, "packages"?: [{"package_id", "label"}]}``. At least one name; every name passes the name
+    guard; package names differ ignoring case. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    revision = request.get("expected_membership_revision")
+    if type(revision) is not int or revision < 1:
+        raise MembershipError("invalid_rename", "Name the membership revision the rename expects", 422)
+    if request.get("container_label") is not None:
+        _container_label(request["container_label"])
+        if request["container_label"] != request["container_label"].strip():
+            raise MembershipError("invalid_container_name", "A container name has no surrounding spaces", 422)
+    seen = set()
+    for item in request.get("packages") or []:
+        if not isinstance(item, dict) or not item.get("package_id"):
+            raise MembershipError("invalid_rename", "Each package rename names package_id and label", 422)
+        name = package_folder(item.get("label"))
+        if not name or name != item.get("label"):
+            raise MembershipError("invalid_package_name", f"Package {item['package_id']} needs a name with no "
+                                  "surrounding spaces", 422)
+        if name.casefold() in seen:
+            raise MembershipError("duplicate_package_name", f"Two packages share the name {name}", 422)
+        seen.add(name.casefold())
+    if request.get("container_label") is None and not seen:
+        raise MembershipError("invalid_rename", "A rename names a new container name or package names", 422)
+    return request
+
+
+def approve_rename(request: dict, selection: dict | None) -> dict:
+    """Apply the names Matt typed on the approval page to a rename proposal; never adds a package. Pure.
+
+    Selection ``blocks``: ``{"block": "container", "label"}`` and ``{"block": "package", "proposal_id", "label"}``
+    (the page's shape; ``proposal_id`` is the package ID). Output: the request to run, validated again.
+    """
+    out = {**request, "packages": [dict(p) for p in request.get("packages") or []]}
+    by_id = {p["package_id"]: p for p in out["packages"]}
+    for edit in (selection or {}).get("blocks") or []:
+        if not isinstance(edit, dict):
+            raise MembershipError("invalid_approval", "Each approved block is an object", 422)
+        if edit.get("block") == "container" and "label" in edit:
+            out["container_label"] = edit["label"].strip() if isinstance(edit["label"], str) else edit["label"]
+        elif edit.get("block") == "package" and "label" in edit:
+            pid = edit.get("proposal_id")
+            if pid not in by_id:
+                raise MembershipError("not_in_proposal", f"Not part of this rename: {pid}", 422, packages=[pid])
+            by_id[pid]["label"] = edit["label"].strip() if isinstance(edit["label"], str) else edit["label"]
+    return validate_rename(out)
+
 
 
 def approve_blocks(request: dict, selection: dict | None, known_files: dict[str, dict] | None = None) -> dict:
@@ -190,7 +288,16 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
         if known.get(pid) and gone >= set(known[pid]):
             kept[pid] = False
     if head.get("mode") == "create":
+        if not head.get("label"):
+            gaps = (head.get("name_suggestion") or {}).get("gaps") or []
+            raise MembershipError("name_required", "Type the container name" + (
+                f" (the template is missing: {', '.join(gaps)})" if gaps else ""), 422)
         head["label"] = _container_label(head.get("label"))
+    for pid, block in packages.items():
+        if kept[pid] and not block.get("label"):
+            gaps = (block.get("name_suggestion") or {}).get("gaps") or []
+            raise MembershipError("name_required", f"Type the package and folder name for {pid}" + (
+                f" (the template is missing: {', '.join(gaps)})" if gaps else ""), 422, package_id=pid)
     blocks = [head] + [block for pid, block in packages.items() if kept[pid]] + composes
     if head.get("mode") == "existing" and len(blocks) == 1:
         raise MembershipError("nothing_to_approve", "No package is left to approve; reject the proposal instead", 422)
@@ -228,6 +335,13 @@ def blocks_of(kind: str, target: str, request: dict) -> list[dict]:
                  "expected_membership_revision": request.get("expected_membership_revision")}] + [
             {"block": "package", "proposal_id": pin.get("proposal_id"), "proposal_revision": pin.get("proposal_revision"),
              "label": pin.get("label")} for pin in request.get("packages") or []]
+    if kind == "rename":
+        # Old names are read by the page from the container and its packages; these blocks carry the new ones.
+        return [{"block": "rename", "target": "container", "container_id": target,
+                 "expected_membership_revision": request.get("expected_membership_revision"),
+                 "label": request.get("container_label")}] + [
+            {"block": "rename", "target": "package", "container_id": target, "proposal_id": item.get("package_id"),
+             "label": item.get("label")} for item in request.get("packages") or []]
     return [{"block": "change", "kind": kind, "target": target, "request": request}]
 
 
@@ -303,10 +417,15 @@ class ProposalStore:
             raise MembershipError(
                 "invalid_proposal", "A request key and the proposer's identity are required", 422
             )
-        if kind == "blocks":
-            validate_blocks(request)
-        pid = "prop_" + digest_id("proposal", kind, target, key, proposed_by)
+        # The fingerprint is of the request as sent, so a retry with the same body replays; the stored request is the
+        # one with the template's names filled in (task studioproc, 2026-11-16).
         digest = fingerprint({"kind": kind, "target": target, "request": request})
+        if kind == "blocks":
+            request = prefill_blocks(self.ws, request)
+            validate_blocks(request)
+        elif kind == "rename":
+            validate_rename(request)
+        pid = "prop_" + digest_id("proposal", kind, target, key, proposed_by)
         old = self.ws._read(TABLE, pid)
         if old:
             if old.get("fingerprint") != digest:

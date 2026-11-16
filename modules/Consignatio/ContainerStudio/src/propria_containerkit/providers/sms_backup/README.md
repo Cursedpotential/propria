@@ -8,7 +8,9 @@
 > A detector reads names and headers, recommends candidates and stops; Matt reshapes them at approval.
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-05; header-only, detector 2.0.0: Claude Code · Opus 5.5 · 2026-11-16
-> (S5); beside `attachments/` joins its backup, detector 2.1.0: Claude Code · Opus 5.5 · 2026-11-16 (S5b)._
+> (S5); beside `attachments/` joins its backup, detector 2.1.0: Claude Code · Opus 5.5 · 2026-11-16 (S5b); viewer
+> files (sms.js, *.css, *.xsl) flagged as resources, never members, and `<file>-drive-comments.html` its own
+> candidate, detector 2.2.0: Claude Code · Opus 5.5 · 2026-11-16 (task studio)._
 
 Android "SMS Backup & Restore" exports: `sms-*.xml` (`<smses>`) and `calls-*.xml` (`<calls>`).
 

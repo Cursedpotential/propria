@@ -65,7 +65,7 @@ def client(workspace, unity, b2):
 def test_create_checks_volume_and_writes_propria(workspace):
     unity, b2 = FakeUnity(), FakeB2()
     with client(workspace, unity, b2) as c:
-        response = c.post("/api/containers", json={"request_key": "k1", "label": "B3 test"})
+        response = c.post("/api/containers", json={"request_key": "k1", "label": "B3-test"})
         assert response.status_code == 201, response.text
         body = response.json()
         cid = body["container_id"]
@@ -82,7 +82,7 @@ def test_create_checks_volume_and_writes_propria(workspace):
 def test_unity_failure_names_step_and_leaves_nothing(workspace):
     b2 = FakeB2()
     with client(workspace, FakeUnity(fail=True), b2) as c:
-        response = c.post("/api/containers", json={"request_key": "k2", "label": "Fails at Unity"})
+        response = c.post("/api/containers", json={"request_key": "k2", "label": "Fails-at-Unity"})
         assert response.status_code == 502
         error = response.json()["error"]
         assert error["step"] == "unity" and "container_row" in error["rolled_back"]
@@ -92,7 +92,7 @@ def test_unity_failure_names_step_and_leaves_nothing(workspace):
 
 def test_b2_failure_names_step_and_removes_row(workspace):
     with client(workspace, FakeUnity(), FakeB2(fail=True)) as c:
-        response = c.post("/api/containers", json={"request_key": "k3", "label": "Fails at B2"})
+        response = c.post("/api/containers", json={"request_key": "k3", "label": "Fails-at-B2"})
         assert response.status_code == 502
         error = response.json()["error"]
         assert error["step"] == "b2_home"

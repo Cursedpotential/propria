@@ -15,11 +15,19 @@ Its current location is computed from the root configuration whenever it is read
 * ``CS_RETIRED_KEY_PREFIXES_JSON``: retired B2 key prefix -> current prefix (old ``b2://`` rows), e.g.
   ``{"consignatio/vault/v1/": "archive/vault/v1/"}``.
 
-When files move again, only that configuration changes. ``check_candidate_sources`` fails loudly (a non-zero CLI exit)
-when a candidate's source does not resolve to a present file, and ``rescan_candidates`` re-runs today's detectors on
-each stored candidate container over the resolved files and rewrites its candidate rows with current locations. The
-rescan is a dry run unless ``apply`` is set. It never touches a created (working) container, an adopted package or
+When files move again, only that configuration changes. ``check_candidate_sources`` reports every candidate source as
+current, stale or unresolved (CLI exit 3 when any is unresolved: it is a check), streaming the occurrence rows page by
+page with progress on stderr and resolving each distinct file once (a ZIP's thousands of member rows share one stat).
+``rescan_candidates`` re-runs today's detectors on each stored candidate container over the resolved files and
+rewrites its candidate rows with current locations. **A source that does not resolve never blocks anything** (Matt
+2026-11-16 11:18: "Blocked from what? They should just be candidates anyways, flags in a DB"): the rescan first looks
+for the file in Unity ``casevault.index.files`` by its stored hash and size (the one search module's
+``/v1/search/copies``), and a source still not found stays on the candidate as a flag (``source_state``
+``unresolved``, the reason, the last-known path and URI) instead of holding back its container or failing the run.
+The rescan is a dry run unless ``apply`` is set. It never touches a created (working) container, an adopted package or
 a source file. Detectors follow the HARD RULE (``docs/OWNER-RULES.md``): they only detect; packages stay whole.
+Byline for the never-blocks rescan, the Unity re-find, streaming and ZIP-member handling: Claude Code · Opus 5.5 ·
+2026-11-16 (task studio).
 """
 from __future__ import annotations
 
@@ -92,13 +100,35 @@ def current_key(key: str, retired: Mapping[str, str]) -> str:
 
 @dataclass
 class SourceLocations:
-    """Resolve candidate sources against the configured roots. Read-only: it only stats files under those roots."""
+    """Resolve candidate sources against the configured roots. Read-only: it only stats files under those roots.
+
+    Each distinct file is resolved once per instance (``_memo``): a ZIP's member rows, the same file in several
+    packages and repeated stats of a root folder all reuse the first answer, which is what made ``check-sources``
+    take about 40 ms a row on the live store (receipt 2026-11-16). One instance per run; files moving mid-run are not
+    seen until the next run. Claude Code · Opus 5.5 · 2026-11-16 (task studio).
+    """
 
     roots: Mapping[str, Path]
     prefixes: Mapping[str, str] = field(default_factory=dict)
     mount_aliases: Mapping[str, str] = field(default_factory=dict)
     retired_prefixes: Mapping[str, str] = field(default_factory=dict)
     bucket: str = DEFAULT_BUCKET
+    _memo: dict = field(default_factory=dict, repr=False, compare=False)
+
+    def _cached(self, key: tuple, compute):
+        """Memoize one pure-per-run lookup (stats, root matches, prefixes) under ``key``."""
+        if key not in self._memo:
+            self._memo[key] = compute()
+        return self._memo[key]
+
+    def _roots_deepest_first(self) -> list[tuple[str, Path]]:
+        """The roots, deepest folder first, sorted once per instance."""
+        return self._cached(("roots",), lambda: sorted(self.roots.items(), key=lambda kv: len(str(kv[1])),
+                                                        reverse=True))
+
+    def _is_file(self, path: Path) -> bool:
+        """``path.is_file()``, once per path per run."""
+        return self._cached(("is_file", str(path)), path.is_file)
 
     @classmethod
     def from_environment(cls, environ: Mapping[str, str] | None = None) -> "SourceLocations":
@@ -118,19 +148,46 @@ class SourceLocations:
                 "bucket": self.bucket}
 
     # -- the pieces --------------------------------------------------------------------------------------------
+    def _resolved(self, path: Path) -> Path:
+        """``path.resolve()`` (symlinks followed), once per path per run."""
+        return self._cached(("resolve", str(path)), path.resolve)
+
     def _inside(self, path: Path) -> tuple[str, Path] | None:
         """The (root ID, root folder) that holds ``path``, deepest root first; None when no root holds it."""
-        resolved = path.resolve()
-        for root_id, base in sorted(self.roots.items(), key=lambda kv: len(str(kv[1])), reverse=True):
-            if resolved == base or resolved.is_relative_to(base):
-                return root_id, base
-        return None
+        def compute():
+            """Match the resolved path against the roots."""
+            resolved = self._resolved(path)
+            for root_id, base in self._roots_deepest_first():
+                if resolved == base or resolved.is_relative_to(base):
+                    return root_id, base
+            return None
+        return self._cached(("inside", str(path)), compute)
 
     def _key_prefix(self, root_id: str) -> str | None:
         """The current B2 key prefix of a root (or of its expanded child root), or None."""
         from .api import superindex_prefix
 
-        return superindex_prefix(root_id, self.roots, self.prefixes)
+        return self._cached(("key_prefix", root_id), lambda: superindex_prefix(root_id, self.roots, self.prefixes))
+
+    def _prefix_base(self, root_id: str) -> Path | None:
+        """``preview.prefix_base`` for a root ID, once per run."""
+        from .preview import prefix_base
+
+        return self._cached(("prefix_base", root_id), lambda: prefix_base(self.roots, root_id))
+
+    def local_for_key(self, key: str) -> tuple[str, Path, str] | None:
+        """(root ID, local file, path relative to that root) for a current B2 key under a configured prefix, or None.
+
+        Used to read a file the Unity index found by hash: the key names where it is now; the roots say which folder
+        shows it. Pure apart from cached lookups; does not stat.
+        """
+        for root_id, prefix in sorted(self.prefixes.items(), key=lambda kv: len(kv[1]), reverse=True):
+            base = self._prefix_base(root_id) if key.startswith(prefix) else None
+            if base is not None:
+                rel = key[len(prefix):]
+                if rel and not any(part in ("", ".", "..") for part in rel.split("/")):
+                    return root_id, base.joinpath(*rel.split("/")), rel
+        return None
 
     def _from_identity(self, identity: str | None, path: str) -> tuple[str, Path, str] | None:
         """(root ID, local file, path relative to that root) from a ``vault:<root>/<sub>`` identity and a member path."""
@@ -150,20 +207,15 @@ class SourceLocations:
         """(root ID, local file, relative path) from a stored ``file://`` or ``b2://`` URI, through aliases and prefixes."""
         if not uri:
             return None
-        from .preview import aliased, prefix_base
+        from .preview import aliased
 
         parsed = urlparse(uri)
         if parsed.scheme == "file":
             local = Path(url2pathname(aliased(parsed.path, self.mount_aliases)))
             hit = self._inside(local)
-            return (hit[0], local, local.resolve().relative_to(hit[1]).as_posix()) if hit else None
+            return (hit[0], local, self._resolved(local).relative_to(hit[1]).as_posix()) if hit else None
         if parsed.scheme in ("b2", "s3"):
-            key = current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes)
-            for root_id, prefix in sorted(self.prefixes.items(), key=lambda kv: len(kv[1]), reverse=True):
-                base = prefix_base(self.roots, root_id) if key.startswith(prefix) else None
-                if base is not None:
-                    rel = key[len(prefix):]
-                    return root_id, base.joinpath(*rel.split("/")), rel
+            return self.local_for_key(current_key(unquote(parsed.path).lstrip("/"), self.retired_prefixes))
         return None
 
     def _uri_for(self, root_id: str, relative: str, local: Path, scheme: str) -> str:
@@ -181,9 +233,26 @@ class SourceLocations:
         Inputs: the member ``path`` (relative to its scan), the stored ``uri`` (a hint) and the container's
         ``source_identity``. Tries the identity first (root + path, independent of any prefix), then the stored URI
         through the mount aliases and retired key prefixes. A location counts only when the file exists under an
-        authorized root. Output: Resolved with ``stale`` True when the current URI differs from the stored one.
-        Reads: one ``stat`` per try. Writes nothing.
+        authorized root. A row of a member inside an archive (``<archive uri>#member=<name>``, ``inventory.py``) is the
+        archive's location plus the same fragment: its ``path`` is the member's name inside the archive, so only the
+        archive is looked for (2026-11-16, task studio; before, the member name was stat'ed as a file and the
+        fragment was dropped from the current URI). Output: Resolved with ``stale`` True when the current URI differs
+        from the stored one. Reads: one ``stat`` per distinct file per run (memoized). Writes nothing.
         """
+        base_uri, _, fragment = (uri or "").partition("#")
+        key = (base_uri, None if fragment else path, None if fragment else source_identity)
+        outcome = self._cached(("resolve",) + key, lambda: self._locate(path=path, uri=base_uri or None,
+                                                                         source_identity=None if fragment
+                                                                         else source_identity))
+        if isinstance(outcome, SourceUnresolved):
+            raise SourceUnresolved(path, uri, outcome.tried)
+        if not fragment:
+            return outcome
+        current = f"{outcome.uri}#{fragment}"
+        return Resolved(outcome.root_id, outcome.relative_path, outcome.local, current, outcome.basis, current != uri)
+
+    def _locate(self, *, path: str, uri: str | None, source_identity: str | None) -> Resolved | SourceUnresolved:
+        """One uncached resolution (``resolve`` without the archive fragment); a miss is returned, not raised."""
         scheme = urlparse(uri or "").scheme or "file"
         tried: list[str] = []
         for basis, hit in (("scan_root_and_path", self._from_identity(source_identity, path)),
@@ -193,11 +262,11 @@ class SourceLocations:
             root_id, local, relative = hit
             tried.append(str(local))
             inside = self._inside(local)
-            if inside is None or not local.is_file():
+            if inside is None or not self._is_file(local):
                 continue
             current = self._uri_for(root_id, relative, local, scheme)
-            return Resolved(root_id, relative, local.resolve(), current, basis, current != uri)
-        raise SourceUnresolved(path, uri, tried)
+            return Resolved(root_id, relative, self._resolved(local), current, basis, current != uri)
+        return SourceUnresolved(path, uri, tried)
 
 
 # -- workspace checks and the rescan ---------------------------------------------------------------------------
@@ -215,17 +284,27 @@ def _candidate_containers(ws, container_ids: list[str] | None) -> list[dict]:
         after = page[-1]["unit_id"]
 
 
-def _occurrences(ws, container_id: str) -> list[dict]:
-    """Every stored occurrence row of one container (package members and container sources), paged."""
-    rows: list[dict] = []
+def _occurrence_pages(ws, container_id: str, columns: str = "unit_id, package_id, uri, path, role, payload",
+                      page: int = 5000):
+    """Yield one container's stored occurrence rows a page at a time (keyset paging on ``unit_id``).
+
+    ``columns`` names what to read: the source check reads ``unit_id, uri, path`` only, because decoding every row's
+    ``payload`` was most of its cost on containers with tens of thousands of rows (2026-11-16, task studio).
+    """
     after = ""
     while True:
-        page = ws._query("SELECT unit_id, package_id, uri, path, role, payload FROM cs_occurrence WHERE container_id = $c "
-                         "AND unit_id > $after ORDER BY unit_id LIMIT 5000;", {"c": container_id, "after": after}) or []
-        rows += page
-        if len(page) < 5000:
-            return rows
-        after = page[-1]["unit_id"]
+        rows = ws._query(f"SELECT {columns} FROM cs_occurrence WHERE container_id = $c AND unit_id > $after "
+                         f"ORDER BY unit_id LIMIT {int(page)};", {"c": container_id, "after": after}) or []
+        if rows:
+            yield rows
+        if len(rows) < page:
+            return
+        after = rows[-1]["unit_id"]
+
+
+def _occurrences(ws, container_id: str) -> list[dict]:
+    """Every stored occurrence row of one container (package members and container sources), paged."""
+    return [row for rows in _occurrence_pages(ws, container_id) for row in rows]
 
 
 def _identity(row: dict) -> str | None:
@@ -234,37 +313,137 @@ def _identity(row: dict) -> str | None:
 
 
 def check_candidate_sources(ws, locations: SourceLocations, *, container_ids: list[str] | None = None,
-                            examples: int = 50) -> dict:
+                            examples: int = 50, progress=None) -> dict:
     """Resolve every stored candidate source and report which are current, stale or missing. Fails loudly via ``ok``.
 
-    Inputs: an open SurrealWorkspace, the SourceLocations and optional container IDs. Output: ``{ok, containers,
-    sources, current, stale, unresolved, unresolved_examples, stale_examples, configuration}``; ``ok`` is False when
-    any source does not resolve (the CLI exits 3). Read-only: database SELECTs and one ``stat`` per source.
+    Inputs: an open SurrealWorkspace, the SourceLocations, optional container IDs and an optional ``progress``
+    callable that receives one line of text per container and every 20,000 rows (the CLI prints it to stderr).
+    Output: ``{ok, containers, sources, distinct_sources, current, stale, unresolved, unresolved_examples,
+    stale_examples, configuration}``; ``sources`` counts occurrence rows, ``distinct_sources`` the distinct
+    (URI, path) pairs actually resolved; ``ok`` is False when any source does not resolve (the CLI exits 3: this is
+    a check, the rescan never blocks). Streams the rows page by page and reads no payload; each distinct file is
+    stat'ed once (``SourceLocations``). Read-only: database SELECTs and stats. Streaming, progress and the
+    distinct count: Claude Code · Opus 5.5 · 2026-11-16 (task studio).
     """
-    out = {"containers": 0, "sources": 0, "current": 0, "stale": 0, "unresolved": 0,
+    import time
+
+    out = {"containers": 0, "sources": 0, "distinct_sources": 0, "current": 0, "stale": 0, "unresolved": 0,
            "unresolved_examples": [], "stale_examples": [], "configuration": locations.public()}
-    for container in _candidate_containers(ws, container_ids):
+    containers = _candidate_containers(ws, container_ids)
+    started = time.monotonic()
+    for number, container in enumerate(containers, 1):
         out["containers"] += 1
         identity = _identity(container)
-        for row in _occurrences(ws, container["unit_id"]):
-            out["sources"] += 1
-            try:
-                hit = locations.resolve(path=row.get("path") or "", uri=row.get("uri"), source_identity=identity)
-            except SourceUnresolved as exc:
-                out["unresolved"] += 1
-                if len(out["unresolved_examples"]) < examples:
-                    out["unresolved_examples"].append({"container_id": container["unit_id"], "path": exc.path,
-                                                       "stored_uri": exc.stored_uri, "tried": exc.tried})
-                continue
-            if hit.stale:
-                out["stale"] += 1
-                if len(out["stale_examples"]) < examples:
-                    out["stale_examples"].append({"container_id": container["unit_id"], "path": row.get("path"),
-                                                  "stored_uri": row.get("uri"), "current_uri": hit.uri})
-            else:
-                out["current"] += 1
+        seen: set[tuple] = set()
+        counts = {"rows": 0, "current": 0, "stale": 0, "unresolved": 0}
+        for rows in _occurrence_pages(ws, container["unit_id"], columns="unit_id, uri, path"):
+            for row in rows:
+                out["sources"] += 1
+                counts["rows"] += 1
+                pair = (row.get("uri"), row.get("path"))
+                if pair not in seen:
+                    seen.add(pair)
+                    out["distinct_sources"] += 1
+                try:
+                    hit = locations.resolve(path=row.get("path") or "", uri=row.get("uri"), source_identity=identity)
+                except SourceUnresolved as exc:
+                    out["unresolved"] += 1
+                    counts["unresolved"] += 1
+                    if len(out["unresolved_examples"]) < examples:
+                        out["unresolved_examples"].append({"container_id": container["unit_id"], "path": exc.path,
+                                                           "stored_uri": exc.stored_uri, "tried": exc.tried})
+                    continue
+                if hit.stale:
+                    out["stale"] += 1
+                    counts["stale"] += 1
+                    if len(out["stale_examples"]) < examples:
+                        out["stale_examples"].append({"container_id": container["unit_id"], "path": row.get("path"),
+                                                      "stored_uri": row.get("uri"), "current_uri": hit.uri})
+                else:
+                    out["current"] += 1
+                    counts["current"] += 1
+            if progress and counts["rows"] % 20000 < len(rows):
+                progress(f"  {container['unit_id']}: {counts['rows']} rows so far")
+        if progress:
+            progress(f"[{number}/{len(containers)}] {container['unit_id']} ({container.get('provider')}): "
+                     f"{counts['rows']} rows, {counts['current']} current, {counts['stale']} stale, "
+                     f"{counts['unresolved']} unresolved; {time.monotonic() - started:.0f} s elapsed")
     out["ok"] = out["unresolved"] == 0
     return out
+
+
+def unity_copies_finder(client=None):
+    """The rescan's Unity lookup: every copy of a content in ``casevault.index.files``, by sha1 or md5.
+
+    Built on the one search module's copies lookup (``GET /v1/search/copies`` through
+    ``catalog.WorkbenchSearchClient``; base URL ``WORKBENCH_API_BASE``), so the kit opens no second Delta reader.
+    Output: ``find(sha1=None, md5=None) -> [{"provider", "bucket", "key", "size", "sha1"}]``. Raises what the client
+    raises (the rescan records it as the source's reason). Claude Code · Opus 5.5 · 2026-11-16 (task studio).
+    """
+    from .catalog import WorkbenchSearchClient
+
+    client = client or WorkbenchSearchClient()
+
+    def find(sha1: str | None = None, md5: str | None = None) -> list[dict]:
+        """Every recorded copy of one content, as provider/bucket/key/size rows."""
+        rows = []
+        for item in client.copies(sha1=sha1, md5=md5, limit=200):
+            provider, _, rest = str(item.get("path") or "").partition(":")
+            bucket, _, key = rest.partition("/")
+            if provider and bucket and key:
+                rows.append({"provider": provider, "bucket": bucket, "key": key, "size": item.get("size"),
+                             "sha1": item.get("sha1")})
+        return rows
+
+    return find
+
+
+def stored_hashes(row: dict) -> dict:
+    """The content hashes a stored candidate source carries (``payload.sha256`` and ``payload.metadata.sha1/md5``)."""
+    payload = row.get("payload") or {}
+    meta = payload.get("metadata") or {}
+    return {k: v for k, v in (("sha1", meta.get("sha1") or payload.get("sha1")),
+                              ("md5", meta.get("md5") or payload.get("md5")),
+                              ("sha256", payload.get("sha256") or meta.get("sha256"))) if v}
+
+
+def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) -> Resolved | str:
+    """Look for a moved source in Unity by its stored hash and size; the Resolved location or the reason it failed.
+
+    Inputs: the SourceLocations, the ``finder`` (``unity_copies_finder``), the stored occurrence row (hashes, size,
+    URI) and the member path. A copy counts when its size equals the stored size (when one is stored), its key sits
+    under a configured root's prefix and that file exists. One copy wins; with several, the one with the same file
+    name as the stored path wins; otherwise the reason names how many copies were found, because the copy beside
+    its dependent folders is not known (nothing is guessed). Read-only: one lookup and a stat per copy.
+    """
+    hashes = stored_hashes(row)
+    if not hashes.get("sha1") and not hashes.get("md5"):
+        return "no stored sha1 or md5 to look up in Unity (the copies lookup takes sha1 or md5)"
+    try:
+        copies = finder(sha1=hashes.get("sha1"), md5=hashes.get("md5") if not hashes.get("sha1") else None)
+    except Exception as exc:  # noqa: BLE001 - a failed lookup is this source's reason, never a failed rescan
+        return f"Unity copies lookup failed: {exc}"
+    size = (row.get("payload") or {}).get("size")
+    found = []
+    for copy in copies:
+        if copy.get("provider") not in (None, "b2") or copy.get("bucket") != locations.bucket:
+            continue
+        if size is not None and copy.get("size") is not None and copy["size"] != size:
+            continue
+        hit = locations.local_for_key(copy["key"])
+        if hit and locations._is_file(hit[1]):
+            found.append((copy, hit))
+    if len(found) > 1:
+        name = path.rsplit("/", 1)[-1]
+        found = [f for f in found if f[0]["key"].rsplit("/", 1)[-1] == name] or found
+    if len(found) != 1:
+        return (f"Unity has {len(copies)} cop{'y' if len(copies) == 1 else 'ies'} with this hash; "
+                + ("none under a configured root at the stored size" if not found else
+                   f"{len(found)} under the roots, so which one sits beside its dependent files is not known"))
+    copy, (root_id, local, relative) = found[0]
+    uri = f"b2://{locations.bucket}/{copy['key']}" if (row.get("uri") or "").startswith(("b2://", "s3://")) \
+        else locations._resolved(local).as_uri()
+    return Resolved(root_id, relative, locations._resolved(local), uri, "unity_hash_and_size", True)
 
 
 def _adopted(ws, container_id: str) -> bool:
@@ -291,19 +470,28 @@ def _container_from_payload(payload: dict):
 
 
 def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str] | None = None,
-                      apply: bool = False, examples: int = 50) -> dict:
-    """Re-run today's detectors on stored candidate containers over their sources' current locations.
+                      apply: bool = False, examples: int = 50, finder=None, progress=None) -> dict:
+    """Re-run today's detectors on stored candidate containers over their sources' current locations; never blocks.
 
-    Inputs: an open SurrealWorkspace, the SourceLocations, optional container IDs and ``apply``. For each candidate
-    container: skip it when its provider is not in ``RESCANNED_PROVIDERS`` or any of its packages was adopted (a
-    ``package_revision`` or a ``package`` document naming it); carry the ``ROUTE_FINDINGS`` over; resolve every member;
-    when any member does not resolve, block that container (its old rows stay) and list the misses; otherwise run
-    ``engine.redetect`` over a read-only CatalogStorage of the resolved files. Output: per-container rows and totals:
-    packages before and after, stale and unresolved sources, triage selections that would be lost (package IDs that
-    the new detector no longer produces), and pending proposals that mention an old package ID. Side effects: none
-    unless ``apply``; with ``apply`` each unblocked container's candidate rows are replaced through
-    ``SurrealWorkspace.save_report`` (same container ID, same source label). Never writes a source file.
+    Inputs: an open SurrealWorkspace, the SourceLocations, optional container IDs, ``apply``, the Unity ``finder``
+    (``unity_copies_finder``; None skips the Unity lookup) and an optional ``progress`` callable (one line per
+    container). For each candidate container: skip it when its provider is not in ``RESCANNED_PROVIDERS`` or any of
+    its packages was adopted (a ``package_revision`` or a ``package`` document naming it); carry the
+    ``ROUTE_FINDINGS`` over; resolve every member through the root configuration, then, for a member that does not
+    resolve, through Unity by its stored hash and size (``refind_in_unity``). A member still not found is a **flag,
+    never a block** (Matt 2026-11-16 11:18: "Blocked from what? They should just be candidates anyways, flags in a
+    DB"): the detectors run over the members that were found, and each unresolved member stays a source of its
+    candidate container with ``source_state`` ``unresolved``, ``source_reason``, ``last_known_path`` and
+    ``last_known_uri`` in its row's metadata, plus one ``source_unresolved`` finding listing them; the container's
+    metadata carries ``source_state`` (``unresolved_sources`` count). Output: per-container rows and totals: packages
+    before and after, stale, re-found and unresolved sources, triage selections that would be lost (package IDs the
+    new detector no longer produces), and pending proposals that mention an old package ID. Side effects: none unless
+    ``apply``; with ``apply`` each container's candidate rows are replaced through ``SurrealWorkspace.save_report``
+    (same container ID, same source label). Never writes a source file. Never-blocks, Unity re-find and flags:
+    Claude Code · Opus 5.5 · 2026-11-16 (task studio).
     """
+    import dataclasses
+
     from .engine import redetect
     from .models import DiscoveryReport, InventoryRow
     from .reader import SourceReader
@@ -311,13 +499,14 @@ def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str
 
     proposals = ws._query("SELECT * FROM cs_proposal LIMIT 5000;") or []
     pending = [p for p in proposals if (p.get("state") or p.get("status")) == "pending"]
-    totals = {"containers": 0, "rescanned": 0, "blocked_unresolved": 0, "skipped_adopted": 0,
-              "skipped_detector_unchanged": 0, "packages_before": 0,
-              "packages_after": 0, "sources": 0, "stale_sources": 0, "unresolved_sources": 0, "selections_lost": 0,
+    totals = {"containers": 0, "rescanned": 0, "with_unresolved_sources": 0, "skipped_adopted": 0,
+              "skipped_detector_unchanged": 0, "packages_before": 0, "packages_after": 0, "sources": 0,
+              "stale_sources": 0, "refound_in_unity": 0, "unresolved_sources": 0, "selections_lost": 0,
               "pending_proposals_affected": 0}
     rows_out: list[dict] = []
     affected_proposals: set[str] = set()
-    for container_row in _candidate_containers(ws, container_ids):
+    containers = _candidate_containers(ws, container_ids)
+    for number, container_row in enumerate(containers, 1):
         cid = container_row["unit_id"]
         totals["containers"] += 1
         old_packages = ws._query("SELECT unit_id, selection, package_revision FROM cs_package WHERE container_id = $c;",
@@ -340,41 +529,79 @@ def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str
         identity = _identity(container_row)
         stored: dict[str, dict] = {}
         for occ in _occurrences(ws, cid):
-            stored.setdefault(occ.get("path") or "", occ)
-        resolved, missing = {}, []
+            # The container-source row carries the catalog metadata (hashes); prefer it over a package-member row.
+            key = occ.get("path") or ""
+            if key not in stored or occ.get("role") == "container_source":
+                stored[key] = occ
+        resolved: dict[str, Resolved] = {}
+        flags: list[dict] = []
+        refound = 0
         for path in container.members:
             hint = stored.get(path) or {}
             try:
                 resolved[path] = locations.resolve(path=path, uri=hint.get("uri"), source_identity=identity)
+                continue
             except SourceUnresolved as exc:
-                missing.append({"path": path, "stored_uri": exc.stored_uri, "tried": exc.tried})
+                tried = exc.tried
+            outcome = refind_in_unity(locations, finder, hint, path) if finder is not None else \
+                "not found under the configured roots (Unity lookup not run)"
+            if isinstance(outcome, Resolved):
+                resolved[path] = outcome
+                refound += 1
+                continue
+            flags.append({"path": path, "source_state": "unresolved",
+                          "source_reason": f"not found under the configured roots; {outcome}",
+                          "last_known_path": path, "last_known_uri": hint.get("uri"), "tried": tried})
         stale = sum(1 for r in resolved.values() if r.stale)
         totals["sources"] += len(container.members)
         totals["stale_sources"] += stale
-        totals["unresolved_sources"] += len(missing)
-        row.update(sources=len(container.members), stale_sources=stale, unresolved_sources=len(missing))
-        if missing:
-            row.update(status="blocked_unresolved", unresolved_examples=missing[:examples])
-            totals["blocked_unresolved"] += 1
-            rows_out.append(row)
-            continue
+        totals["refound_in_unity"] += refound
+        totals["unresolved_sources"] += len(flags)
+        row.update(sources=len(container.members), stale_sources=stale, refound_in_unity=refound,
+                   unresolved_sources=len(flags), unresolved_examples=flags[:examples])
+        if flags:
+            totals["with_unresolved_sources"] += 1
+            container.metadata["source_state"] = "unresolved" if not resolved else "partially_unresolved"
+            container.metadata["unresolved_sources"] = len(flags)
+        else:
+            container.metadata.pop("source_state", None)
+            container.metadata.pop("unresolved_sources", None)
         inventory = []
         for path, hit in sorted(resolved.items()):
             meta = dict(((stored.get(path) or {}).get("payload") or {}).get("metadata") or {})
             # A carried catalog key must follow the current location too, or the old prefix survives the rescan.
             meta.pop("key", None)
+            for stale_flag in ("source_state", "source_reason", "last_known_path", "last_known_uri"):
+                meta.pop(stale_flag, None)
             if hit.uri.startswith("b2://"):
-                meta["bucket"], _, meta["key"] = hit.uri[len("b2://"):].partition("/")
+                meta["bucket"], _, meta["key"] = hit.uri[len("b2://"):].partition("#")[0].partition("/")
             meta.update(resolved_from=hit.basis, root_id=hit.root_id, relative_path=hit.relative_path)
             version = ((stored.get(path) or {}).get("payload") or {}).get("version_id")
             inventory.append(InventoryRow(uri=hit.uri, path=path, size=hit.local.stat().st_size,
                                           version_id=None if hit.stale else version, metadata=meta))
-        storage = CatalogStorage(inventory, lambda rel: open(resolved[rel].local, "rb"), identity=identity or cid)
-        packages, issues = redetect(container, SourceReader(storage),
-                                    sniff_ai_chats=container.provider == "generic")
+        for flag in flags:
+            hint = stored.get(flag["path"]) or {}
+            meta = dict((hint.get("payload") or {}).get("metadata") or {})
+            meta.update({k: flag[k] for k in ("source_state", "source_reason", "last_known_path", "last_known_uri")})
+            inventory.append(InventoryRow(uri=hint.get("uri") or flag["path"], path=flag["path"],
+                                          size=(hint.get("payload") or {}).get("size"), version_id=None,
+                                          metadata=meta))
+        # The detectors read only the members that were found; the unresolved ones stay sources of the container.
+        found = dataclasses.replace(container, members=[p for p in container.members if p in resolved])
+        storage = CatalogStorage([i for i in inventory if i.path in resolved],
+                                 lambda rel: open(resolved[rel].local, "rb"), identity=identity or cid)
+        packages, issues = (redetect(found, SourceReader(storage), sniff_ai_chats=container.provider == "generic")
+                            if found.members else ([], []))
         report = DiscoveryReport(containers=[container], packages=packages, inventory=inventory,
                                  source_observations=len(inventory), status="rescan_proposal",
                                  unresolved=[{**i, "container_id": cid} for i in issues])
+        if flags:
+            report.unresolved.append({"code": "source_unresolved", "container_id": cid, "count": len(flags),
+                                      "sources": [{k: f[k] for k in ("path", "source_reason", "last_known_uri")}
+                                                  for f in flags],
+                                      "detail": "These files were not found under the configured roots or in Unity "
+                                                "by hash and size. They stay sources of this candidate, flagged; "
+                                                "nothing was held back or moved."})
         carried = [f["payload"] for f in ws._query("SELECT payload FROM cs_finding WHERE container_id = $c;",
                                                    {"c": cid}) or []
                    if (f.get("payload") or {}).get("code") in ROUTE_FINDINGS]
@@ -398,6 +625,10 @@ def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str
             row["saved"] = ws.save_report(report, source_label=container_row.get("source_label") or "rescan")["saved"]
             totals["rescanned"] += 1
         rows_out.append(row)
+        if progress:
+            progress(f"[{number}/{len(containers)}] {cid} ({row['provider']}): {row['status']}, "
+                     f"{row['packages_before']} -> {len(packages)} packages, {stale} stale, {refound} re-found in "
+                     f"Unity, {len(flags)} unresolved (flagged)")
     totals["pending_proposals_affected"] = len(affected_proposals)
     return {"applied": apply, "totals": totals, "containers": rows_out, "configuration": locations.public(),
             "source_files_modified": False}

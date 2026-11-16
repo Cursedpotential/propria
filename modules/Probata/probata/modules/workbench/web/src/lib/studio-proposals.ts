@@ -2,7 +2,8 @@
  * Pure functions only: no fetch, no React, so the smoke tests load them directly. The server decides who may
  * approve (Matt only); nothing here grants or infers permission.
  * Byline: Claude Code · Opus 5.5 · 2026-11-12. Blocks (one template for every proposal, names Matt types, unticked
- * files; owner 2026-11-16 C1/C4): Claude Code · Opus 5.5 · 2026-11-16.
+ * files; owner 2026-11-16 C1/C4): Claude Code · Opus 5.5 · 2026-11-16. Name template gaps, the name guard (A-Z a-z 0-9 _ -),
+ * rename proposals and resource-file exemptions: Claude Code · Opus 5.5 · 2026-11-16 (task studio).
  */
 import type {
   BlockApproval,
@@ -34,6 +35,7 @@ export const KIND_LABELS: Record<StudioProposalKind, string> = {
   edit_membership: "Edit membership",
   reassign_package: "Move package",
   blocks: "Container and packages",
+  rename: "Rename",
 };
 export const STATE_LABELS: Record<StudioProposalState, string> = {
   pending: "Waiting for you",
@@ -91,6 +93,13 @@ export function proposalSummary(proposal: StudioProposal): string {
       return packages
         ? `Adopt ${plural(packages, "package")} into ${where}. Files stay where they are.`
         : `Create ${where}. No files are adopted or moved.`;
+    }
+    case "rename": {
+      const parts = [
+        text(request.container_label) ? `name container ${proposal.target} “${text(request.container_label)}”` : "",
+        list(request.packages).length ? `rename ${plural(list(request.packages).length, "package folder")}` : "",
+      ].filter(Boolean);
+      return `${parts.join(" and ").replace(/^./, (c) => c.toUpperCase()) || "Rename nothing"}. File names stay as they are; no file moves.`;
     }
     default:
       return `Unknown proposal kind “${String((proposal as { kind?: unknown }).kind)}”.`;
@@ -288,7 +297,8 @@ export function dependencyGroups(paths: readonly string[]): string[][] {
     }
   }
   for (const { dir, folder, files: below } of under.values()) {
-    const beside = byDir.get(dir) ?? [];
+    // Resource files and own-candidate companions are never bound (`membership.dependency_groups`, task studio).
+    const beside = (byDir.get(dir) ?? []).filter((p) => !isResourceOrCompanion(p));
     const low = folder.toLowerCase();
     for (const path of beside) {
       const name = path.split("/").at(-1) ?? "";
@@ -388,7 +398,7 @@ export function proposalBlocks(proposal: StudioProposal): ProposalBlock[] {
 /** Whether Matt can type names and untick single files on this proposal (block proposals only; older adoptions keep
  * their package checkboxes). Pure. */
 export function namesEditable(proposal: StudioProposal): boolean {
-  return proposal.kind === "blocks";
+  return proposal.kind === "blocks" || proposal.kind === "rename";
 }
 
 /** The package blocks Matt is keeping, and how many there are in all. Pure. */
@@ -405,6 +415,19 @@ export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { pac
     const { kept, total } = keptPackages(blocks, edits);
     const pinned = blocks.filter((b): b is PackageBlock => b.block === "package").map((b) => b.proposal_id);
     return kept.length === total ? undefined : approveSelection(pinned, pinned.filter((id) => !kept.includes(id)));
+  }
+  if (proposal.kind === "rename") {
+    // The names Matt typed over the proposed ones (`proposals.approve_rename`); nothing else changes on a rename.
+    const renamed: BlockApproval[] = [];
+    for (const b of blocks) {
+      if (b.block !== "rename") continue;
+      if (b.target === "container" && edits.container !== undefined && edits.container !== (b.label ?? ""))
+        renamed.push({ block: "container", label: edits.container });
+      const typed = b.target === "package" && b.proposal_id ? edits.packages[b.proposal_id]?.label : undefined;
+      if (b.target === "package" && b.proposal_id && typed !== undefined && typed !== (b.label ?? ""))
+        renamed.push({ block: "package", proposal_id: b.proposal_id, label: typed });
+    }
+    return renamed.length ? { blocks: renamed } : undefined;
   }
   if (proposal.kind !== "blocks") return undefined;
   const out: BlockApproval[] = [];
@@ -436,19 +459,54 @@ export function landingPath(path: string | null | undefined, proposedName: strin
   return path.startsWith(proposedName + "/") ? `${typedName}/${path.slice(proposedName.length + 1)}` : path;
 }
 
-/** Why a typed package/folder name would be refused, in words, or null when it is usable (the server checks again). Pure. */
+/** The longest container or package/folder name (`name_templates.json` `max_length`, read by `naming.py`). */
+export const NAME_MAX_LENGTH = 100;
+
+/** Why a typed container or package/folder name would be refused, in words, or null when it is usable. Pure.
+ * The same guard as the server's `naming.name_problem` (Matt 2026-11-16 10:29-10:30: '.' becomes '_'; names never
+ * break a file system): only letters, digits, `_` and `-`, at most `NAME_MAX_LENGTH` characters. Surrounding spaces
+ * are trimmed (the server strips them too); a name that differs from another only by letter case is refused by the
+ * server (409 `name_taken`). The `kind` argument is kept for callers; both kinds follow one rule. */
 export function nameProblem(name: string | undefined, kind: "container" | "package"): string | null {
+  void kind;
   if (name === undefined) return null;
   const n = name.trim();
   if (!n) return "Type a name.";
-  if (kind === "container") return n.length > 512 ? "Up to 512 characters." : null;
-  if (n.length > 200) return "Up to 200 characters.";
-  if (/[/\\:]/.test(n) || [...n].some((c) => c.charCodeAt(0) < 32)) return "No slashes, colons or control characters.";
-  if (n === "." || n === ".." || n === ".propria") return "Not a usable folder name.";
-  return null;
+  if (n.length > NAME_MAX_LENGTH) return `Up to ${NAME_MAX_LENGTH} characters (this one has ${n.length}).`;
+  const bad = [...new Set(n.replace(/[A-Za-z0-9_-]/g, ""))].map((c) => (c === " " ? "space" : `'${c}'`));
+  return bad.length ? `Only letters, digits, '_' and '-' are allowed; not ${bad.join(", ")}. Use '_' in place of '.'.` : null;
+}
+
+/** Export-app resource files and own-candidate companions, by name (the same table as the kit's
+ * `resource_files.json`): never bound to a folder beside them, never members of the backup's package. Pure. */
+const RESOURCE_NAMES = new Set(["sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl"]);
+const RESOURCE_PATTERN = /^(?:sms|calls)(?:_[A-Za-z0-9]+)*\.(?:js|css|xsl)$/i;
+const OWN_CANDIDATE_PATTERN = /^.+-drive-comments\.html$/i;
+export function isResourceOrCompanion(path: string): boolean {
+  const name = path.split("/").at(-1) ?? "";
+  return RESOURCE_NAMES.has(name.toLowerCase()) || RESOURCE_PATTERN.test(name) || OWN_CANDIDATE_PATTERN.test(name);
 }
 
 /** The Approve button's words: "Approve", or "Approve 1 of 2" when Matt kept part of an adoption. */
 export function approveLabel(kept: number, total: number): string {
   return kept < total ? `Approve ${kept} of ${total}` : "Approve";
+}
+
+/** The name of the file a container entry stands for: the last segment of its current container path, else of its
+ * source locator's path (decoded). Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studio). */
+export function sourceFileName(containerPath: string | null | undefined, sourceLocator: string | null | undefined): string {
+  const from = (p: string) => p.replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").at(-1) ?? "";
+  if (containerPath) return from(containerPath);
+  const raw = from(sourceLocator ?? "");
+  try { return decodeURIComponent(raw); } catch { return raw; }
+}
+
+/** Why a typed container path would rename the file, or null when only its folder part changes (an empty path keeps
+ * the layout rule). Matt 2026-11-16 11:24: "You don't rename the files. You make the folder you are creating for the
+ * package." The server refuses the same (`file_rename_refused`). Pure. */
+export function fileRenameProblem(path: string | undefined, originalName: string): string | null {
+  const p = (path ?? "").trim().replace(/\/+$/, "");
+  if (!p || !originalName) return null;
+  const name = p.split("/").at(-1) ?? "";
+  return name === originalName ? null : `A file keeps its own name (${originalName}); change only the folder above it.`;
 }

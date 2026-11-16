@@ -146,3 +146,37 @@ def test_an_xml_that_is_not_a_backup_is_not_forced(tmp_path):
     report = discover(LocalStorage(root))
     assert report.packages == []
     assert {u["code"] for u in report.unresolved} >= {"xml_not_sms_backup", "no_sms_backup_xml"}
+
+
+def test_viewer_files_are_resources_and_a_drive_comments_export_is_its_own_candidate(tmp_path):
+    """Matt 2026-11-16 11:20-11:22: sms.js, *.css, *.xsl beside an SMS Backup & Restore XML are resources (the parse
+    and extract key), never package members, with no home decided; ``<file>-drive-comments.html`` is its own
+    candidate. Nothing moves. Claude Code · Opus 5.5 · 2026-11-16 (task studio)."""
+    from propria_containerkit.membership import dependency_groups
+
+    root = _vault(tmp_path)
+    for name in ("sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl"):
+        (root / name).write_text("/* viewer */", encoding="utf-8")
+    (root / "sms-20260609173028.xml-drive-comments.html").write_text("<html></html>", encoding="utf-8")
+    before = sorted(p.name for p in root.rglob("*"))
+    report = discover(LocalStorage(root))
+    members = {m.path for p in report.packages for m in p.members}
+    assert not members & {"sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl"}
+    comments = [p for p in report.packages if p.group_key == "sms-20260609173028.xml-drive-comments.html"]
+    assert len(comments) == 1 and [m.path for m in comments[0].members] == ["sms-20260609173028.xml-drive-comments.html"]
+    assert comments[0].identity["comments_on"] == "sms-20260609173028.xml"
+    xml_package = next(p for p in report.packages if "sms-20260609173028.xml" in {m.path for m in p.members})
+    assert "sms-20260609173028.xml-drive-comments.html" not in {m.path for m in xml_package.members}
+    found = [u for u in report.unresolved if u.get("code") == "resource_files"]
+    assert len(found) == 1 and found[0]["home"] is None
+    assert {r["path"]: r["kind"] for r in found[0]["resources"]} == {
+        "sms.js": "viewer_script", "sms_bc.css": "stylesheet", "sms_bubble.css": "stylesheet",
+        "sms_themes.xsl": "xslt_transform"}
+    assert all(r["keys"] == ["parse", "extract"] for r in found[0]["resources"])
+    companions = [u for u in report.unresolved if u.get("code") == "candidate_companions"]
+    assert all(not {"sms.js", "sms_themes.xsl"} & set(c["paths"]) for c in companions)
+    assert sorted(p.name for p in root.rglob("*")) == before  # nothing moved, nothing written
+    # After processing writes attachments/ beside the XML (S1b), the viewer files and the comments export stay unbound.
+    groups = dependency_groups(["sms-1.xml", "attachments/p.jpg", "sms.js", "sms_bc.css",
+                                "sms-1.xml-drive-comments.html", "sms-1.xml.derived/m.json"])
+    assert [sorted(g) for g in groups] == [["attachments/p.jpg", "sms-1.xml", "sms-1.xml.derived/m.json"]]

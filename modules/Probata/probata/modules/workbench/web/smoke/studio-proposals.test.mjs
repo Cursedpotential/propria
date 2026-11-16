@@ -320,7 +320,12 @@ test("every proposal reads as blocks; a block proposal sends only the names Matt
   assert.equal(p.proposalBlocks({ ...created, kind: "edit_membership", target: "ctr_2", request: {} })[0].block, "change");
   assert.equal(p.landingPath("SMS-KK-1/sms.xml", "SMS-KK-1", "Typed"), "Typed/sms.xml");
   assert.equal(p.landingPath("SMS-KK-1/sms.xml", "SMS-KK-1", undefined), "SMS-KK-1/sms.xml");
-  assert.equal(p.nameProblem("a/b", "package"), "No slashes, colons or control characters.");
+  // Name guard (task studio, Matt 2026-11-16 10:29-10:30): A-Z a-z 0-9 _ - only, at most 100 characters.
+  assert.match(p.nameProblem("a/b", "package"), /^Only letters, digits/);
+  assert.match(p.nameProblem("CHATGPT-MS-matt.salemnet-122025", "package"), /not '.'/);
+  assert.match(p.nameProblem("B3 test", "container"), /not space/);
+  assert.match(p.nameProblem("x".repeat(101), "container"), /^Up to 100 characters/);
+  assert.equal(p.nameProblem("CHATGPT-M_SALEM", "container"), null);
   assert.equal(p.nameProblem("SMS-KK-8102689630-021825", "package"), null);
   assert.equal(p.nameProblem(" ", "container"), "Type a name.");
   assert.equal(p.STATE_LABELS.approving, "Being carried out");
@@ -383,4 +388,35 @@ test("the page's dependency rules match the server's narrowed ones (S5b, 2026-11
   assert.deepEqual(JSON.parse(JSON.stringify(groups.map((g) => [...g].sort()))).sort(), [
     ["fb/inbox/a_1/message_1.json", "fb/inbox/a_1/photos/x.jpg"],
     ["sms/attachments/p.jpg", "sms/calls-1.xml", "sms/sms-1.xml"]]);
+});
+
+test("Resource files and drive-comments exports are never bound to the backup beside them (task studio, 2026-11-16)", () => {
+  // Matt 11:20-11:22: an export app's viewer files are resources, never package members; a drive-comments export is
+  // its own candidate. Once processing writes attachments/ beside the XML, neither may be bound to it.
+  const groups = p.dependencyGroups(["sms/sms-1.xml", "sms/attachments/p.jpg", "sms/sms.js", "sms/sms_bc.css",
+    "sms/sms_themes.xsl", "sms/sms-1.xml-drive-comments.html", "sms/sms-1.xml.derived/m.json"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(groups.map((g) => [...g].sort()))),
+    [["sms/attachments/p.jpg", "sms/sms-1.xml", "sms/sms-1.xml.derived/m.json"]]);
+  assert.equal(p.isResourceOrCompanion("a/sms_bubble.css"), true);
+  assert.equal(p.isResourceOrCompanion("a/sms-1.xml"), false);
+});
+
+test("A rename proposal reads as rename blocks, and Approve sends only the names Matt changed (task studio)", () => {
+  const rename = { proposal_id: "prop_r", kind: "rename", target: "ctr_c", state: "pending", request: {
+    container_label: "CHATGPT-M_SALEM", packages: [{ package_id: "pkg_1", label: "CHATGPT-MS-matt_salemnet-122025" }] },
+    blocks: [{ block: "rename", target: "container", container_id: "ctr_c", label: "CHATGPT-M_SALEM" },
+      { block: "rename", target: "package", container_id: "ctr_c", proposal_id: "pkg_1", label: "CHATGPT-MS-matt_salemnet-122025" }] };
+  assert.equal(p.namesEditable(rename), true);
+  assert.match(p.proposalSummary(rename), /File names stay as they are/);
+  assert.equal(p.approvalBody(rename, p.NO_EDITS), undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.approvalBody(rename, { packages: { pkg_1: { label: "CHATGPT-MS-typed-122025" } } }))),
+    { blocks: [{ block: "package", proposal_id: "pkg_1", label: "CHATGPT-MS-typed-122025" }] });
+});
+
+test("A container path may change only the folder, never the file's own name (Matt 2026-11-16 11:24, task studio)", () => {
+  assert.equal(p.sourceFileName(null, "b2://salem-data/a/export%202025.zip"), "export 2025.zip");
+  assert.equal(p.sourceFileName("OLD/x.zip", "file:///mnt/y.zip"), "x.zip");
+  assert.equal(p.fileRenameProblem("CHATGPT-MS-matt_salemnet-122025/x.zip", "x.zip"), null);
+  assert.match(p.fileRenameProblem("CHATGPT-MS-matt_salemnet-122025/renamed.zip", "x.zip"), /keeps its own name/);
+  assert.equal(p.fileRenameProblem("", "x.zip"), null);
 });
