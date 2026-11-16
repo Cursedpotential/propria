@@ -13,6 +13,17 @@
 
 Matt's current product and data rules, newest wins. Read before any store, catalog, container, storage or pipeline work.
 
+## Cumulative SMS backups: keep the most complete original (owner, 2026-11-16 02:08)
+
+Matt: "If we find an original XML. That has all of the exact same messages as the [previous] … XML. But has some extra ones. Then the … older superseded one. Can be removed binarywise. Update the. Normalized table with the new extra messages … The backup type was … an additive back up but the old backups didn't get removed. So there's like … a backup today that includes January 1st through today. And then tomorrow is January 1st through tomorrow … So there's a lot of duplication … As long as we have an original export. We're only gonna keep one … copy. The most complete one. Don't lose any messages. But that's the rule."
+
+- Applies between original exports of the same device (SMS Backup & Restore XML backups that each repeat everything before them).
+- An older XML is superseded only when **every** one of its messages is present in a newer original XML. That comparison runs in processing, on parsed messages, never at detection.
+- The superseded binary can then be removed. The normalized table gains the newer file's extra messages. No message is ever lost.
+- If an older file has even one message the newer one lacks, both stay.
+- Removal follows the verified-move rule: B2 keeps old versions, and Matt removes hidden versions himself.
+- **[Claude]** Message identity for the comparison (the fields that make two messages the same) is a design step for this task, written with its proof before anything is removed.
+
 ## AI chats: one container, service/account folders, one package per export
 
 _Owner ruling, 2026-11-13 23:21 EST. Recorded by Codex. Engram:
