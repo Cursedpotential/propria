@@ -258,7 +258,9 @@ def register_review_routes(
         """P1: Matt's file-metadata decision for one file of a package run.
 
         Inputs: JSON ``{request_key, file_key, revision, approved_fields[], corrections[{field, value, target?,
-        note?}], relevance}``; the run in the path; Matt's identity. Output: the stored decision with
+        raw_id?, note?}], relevance}``; the run in the path; Matt's identity. ``source_type`` takes the registry's kinds
+        (messaging, ai_chat, document, media, other); ``source_party`` takes first, second, third or unresolved (with
+        ``raw_id``). Output: the stored decision with
         ``delivery_state`` (``applied`` 200, ``rejected`` 409, ``send_failed`` 404/503 with ``retry``). Effects: one
         ``intake.package_review_decision`` row, then the ``metadata_decision`` Update. Pick it at P1; the run then
         releases that file to chunking. 403 for anyone but Matt (test mode aside).

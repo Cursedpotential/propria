@@ -299,15 +299,68 @@ def test_test_client_cannot_resend_matts_decision(harness):
         {**P1, "decided_by": "someone-else"},
         {**P1, "corrections": [{"field": "identifier_person", "value": "Katrina Kinzel"}]},
         {**P1, "corrections": [{"field": "source_party", "value": "fourth"}]},
+        {**P1, "corrections": [{"field": "source_type", "value": "first_party_messaging"}]},
+        {**P1, "corrections": [{"field": "source_party", "value": "unresolved"}]},
+        {**P1, "corrections": [{"field": "source_party", "value": "first", "raw_id": "+18102689630"}]},
+        {**P1, "corrections": [{"field": "device_holder", "value": "Katrina Kinzel", "raw_id": "+18102689630"}]},
         {**P1, "approved_fields": ["platform"], "corrections": [{"field": "platform", "value": "Android"}]},
         {"request_key": "e", "file_key": "f1", "revision": 1},
         {**P1, "revision": "3"},
     ],
-    ids=["parser", "route", "format-id", "body-actor", "person-no-target", "bad-party", "both", "empty", "str-rev"],
+    ids=[
+        "parser",
+        "route",
+        "format-id",
+        "body-actor",
+        "person-no-target",
+        "bad-party",
+        "party-in-type",
+        "unresolved-no-raw-id",
+        "raw-id-on-resolved",
+        "raw-id-on-other-field",
+        "both",
+        "empty",
+        "str-rev",
+    ],
 )
 def test_metadata_body_refusals(harness, body):
+    """Refuse format/parser/route fields, a body actor, a party folded into source_type and misplaced raw IDs."""
     assert post(harness, "metadata-decision", body, MATT).status_code == 422
     assert harness["journal"].rows == {}
+
+
+@pytest.mark.parametrize("kind", ["messaging", "ai_chat", "document", "media", "other"])
+def test_source_type_takes_the_registry_kinds(harness, kind):
+    """Accept exactly the format registry's source_type values (the kind of source only)."""
+    body = {
+        "request_key": f"st-{kind}",
+        "file_key": "f1",
+        "revision": 1,
+        "corrections": [{"field": "source_type", "value": kind}],
+    }
+    assert post(harness, "metadata-decision", body, MATT).status_code == 200
+
+
+def test_source_party_unresolved_carries_the_raw_id(harness):
+    """Accept source_party unresolved with its raw identifier, and send the raw_id to the run."""
+    body = {
+        "request_key": "sp-u",
+        "file_key": "f1",
+        "revision": 1,
+        "corrections": [
+            {"field": "source_party", "value": "unresolved", "raw_id": "+18102689630", "note": "holder not named yet"}
+        ],
+    }
+    r = post(harness, "metadata-decision", body, MATT)
+    assert r.status_code == 200, r.text
+    sent = harness["temporal"].sent[0][2]["corrections"][0]
+    assert sent == {
+        "field": "source_party",
+        "value": "unresolved",
+        "raw_id": "+18102689630",
+        "target": None,
+        "note": "holder not named yet",
+    }
 
 
 def test_chunk_decision_with_speaker_and_date_corrections(harness):

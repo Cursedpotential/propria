@@ -1,6 +1,7 @@
 """Request bodies for Matt's three review decisions (E1 §2c) and the Update payloads built from them.
 
-Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 task S2, the review decision API)
+Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 task S2, the review decision API; source_type = the registry's kinds,
+source_party unresolved + raw_id, per ADR-0101)
 
 One body per pause. The field lists are the definitive "What Matt can adjust at each pause" in
 ``docs/planning/intermediate-intelligence-20261113/WORK-PRODUCTS.md``; the payload shapes are E1 §2c. Every model is
@@ -51,8 +52,11 @@ P1Field = Literal[
     "document_court",
     "document_type",
 ]
-SOURCE_TYPES = frozenset({"first_party_messaging", "second_party_messaging", "ai_chat", "document", "media"})
-SOURCE_PARTIES = frozenset({"first", "second", "third"})
+# source_type is the kind of source only, exactly the format registry's values (registry/formats.yaml header). The
+# party is a separate field, set from the device holder (ADR-0101): first, second or third, or ``unresolved`` with the
+# raw identifier it could not be resolved from in ``raw_id`` (ADR-0101 "unresolved: <raw id>").
+SOURCE_TYPES = frozenset({"messaging", "ai_chat", "document", "media", "other"})
+SOURCE_PARTIES = frozenset({"first", "second", "third", "unresolved"})
 
 # P2: what a chunk-plan correction can touch, and the scopes each kind allows (WORK-PRODUCTS.md, P2 list).
 P2Kind = Literal["segment_boundary", "chunk_boundary", "speaker", "occurred_at", "route_label", "created_work"]
@@ -109,24 +113,34 @@ class _Decision(_Strict):
 
 
 class MetadataCorrection(_Strict):
-    """One P1 correction: a field, Matt's value, an optional note; ``target`` is the raw identifier for a person."""
+    """One P1 correction: a field, Matt's value, an optional note.
+
+    ``target`` is the raw identifier a person stands behind (``identifier_person`` only). ``raw_id`` is the raw
+    identifier an unresolved source party came from (``source_party`` = ``unresolved`` only, where it is required).
+    """
 
     field: P1Field
     value: Any
     target: str | None = Field(default=None, min_length=1, max_length=1024)
+    raw_id: str | None = Field(default=None, min_length=1, max_length=1024)
     note: str | None = _NOTE
 
     @model_validator(mode="after")
     def _check(self) -> MetadataCorrection:
-        """Require a target for ``identifier_person`` only, and a known value for the two enumerated fields."""
+        """Require ``target`` and ``raw_id`` only where they belong, and a known value for the enumerated fields."""
         if self.field == "identifier_person" and not self.target:
             raise ValueError("identifier_person needs target: the raw identifier the person stands behind")
         if self.field != "identifier_person" and self.target is not None:
             raise ValueError("target is only for identifier_person")
         if self.field == "source_type" and self.value not in SOURCE_TYPES:
-            raise ValueError(f"source_type must be one of {sorted(SOURCE_TYPES)}")
+            raise ValueError(f"source_type is the kind only, one of {sorted(SOURCE_TYPES)}; the party is source_party")
         if self.field == "source_party" and self.value not in SOURCE_PARTIES:
             raise ValueError(f"source_party must be one of {sorted(SOURCE_PARTIES)}")
+        unresolved = self.field == "source_party" and self.value == "unresolved"
+        if unresolved and not self.raw_id:
+            raise ValueError("source_party unresolved needs raw_id: the raw identifier it could not be resolved from")
+        if not unresolved and self.raw_id is not None:
+            raise ValueError("raw_id is only for source_party unresolved")
         return self
 
 
