@@ -24,7 +24,7 @@ Matt: "If we find an original XML. That has all of the exact same messages as th
 - The superseded binary can then be removed. The normalized table gains the newer file's extra messages. No message is ever lost.
 - If an older file has even one message the newer one lacks, both stay.
 - Removal follows the verified-move rule: B2 keeps old versions, and Matt removes hidden versions himself.
-- **[Claude]** Message identity for the comparison (the fields that make two messages the same) is a design step for this task, written with its proof before anything is removed.
+- **How "the same" is decided (Matt, 02:11): "fucking hash them. I'm talking about a file that's literally bite for byte identical, just with a couple extra days. Few extra records … They're literally the exact same … shit."** Hash each record's original bytes. An older backup is superseded only when every one of its record hashes appears in the newer backup from the same device. Nothing is matched by meaning or by normalized fields.
 
 ## AI chats: one container, service/account folders, one package per export
 
