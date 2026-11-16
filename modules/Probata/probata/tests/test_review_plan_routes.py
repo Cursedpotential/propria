@@ -1,6 +1,6 @@
 """Unit checks for the chunk-plan and decision read routes (task p2read).
 
-Byline: Claude Code · Opus 5.5 · 2026-11-16
+Byline: Claude Code · Opus 5.5 · 2026-11-16 (stored revision: task surrealfix)
 
 The Workbench identity middleware is replaced by two test headers, as in test_review_decisions.py. The store opener
 and journal are recorders behind the routes' own injection points; the read of a real stored plan is the parent's
@@ -36,18 +36,27 @@ class _Result:
 
 
 class FakeClient:
-    """Answers PlanStore.get's SELECT from a dict of plan documents keyed by record ID."""
+    """Answers PlanStore.read's one SELECT from plan documents keyed by record ID, each with its stored revision."""
 
     def __init__(self, plans: dict[str, dict[str, Any]]) -> None:
         self.plans = plans
 
     def query(self, _sql: str, params: dict[str, Any]) -> _Result:
         doc = self.plans.get("package_chunk_plan:" + params["id"].id)
-        return _Result(None if doc is None else {"payload_json": json.dumps(doc)})
+        if doc is None:
+            return _Result(None)
+        body = {k: v for k, v in doc.items() if k != "_revision"}
+        return _Result({"payload_json": json.dumps(body), "revision": doc["_revision"]})
 
 
-def plan(ref: str, previous: str | None) -> dict[str, Any]:
-    return {"plan_ref": ref, "file_key": "f1", "basis": {"previous_plan_ref": previous}, "chunks": [{"chunk_id": "c"}]}
+def plan(ref: str, previous: str | None, revision: int = 1) -> dict[str, Any]:
+    return {
+        "plan_ref": ref,
+        "file_key": "f1",
+        "basis": {"previous_plan_ref": previous},
+        "chunks": [{"chunk_id": "c"}],
+        "_revision": revision,
+    }
 
 
 def client(plans: dict[str, dict[str, Any]], rows: dict[str, dict[str, Any]] | None = None) -> TestClient:
@@ -74,8 +83,9 @@ def client(plans: dict[str, dict[str, Any]], rows: dict[str, dict[str, Any]] | N
 URL = f"/api/review/runs/{RUN}/chunk-plan"
 
 
-def test_plan_read_with_revision_chain() -> None:
-    c = client({A: plan(A, None), B: plan(B, A)})
+def test_plan_read_with_stored_revision() -> None:
+    """The revision is the stored one, read in one SELECT (task surrealfix: no chain walk)."""
+    c = client({A: plan(A, None), B: plan(B, A, 2)})
     ok = c.get(URL, params={"file_key": "f1", "plan_ref": B, "revision": 2}, headers=MATT)
     assert ok.status_code == 200 and ok.json()["plan_revision"] == 2 and ok.json()["chunks"]
     assert c.get(URL, params={"file_key": "f1", "plan_ref": A}, headers=MATT).json()["plan_revision"] == 1

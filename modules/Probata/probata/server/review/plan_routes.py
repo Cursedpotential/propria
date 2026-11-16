@@ -12,9 +12,12 @@ any signed-in caller may read; deciding stays Matt's, see ``routes.py``):
 The plan is read by ``PlanStore.get`` (server/temporal/package_chunk_plan_activities.py) from the platform store, as
 soon as the Activity has stored it, so it is readable while the run still waits at P2. A plan record is never
 changed once written; its ``plan_ref`` hashes everything it depends on, so the ref names one exact revision. The
-revision number the workflow counts (a first plan is 1, each boundary re-chunk adds 1) is derived here by walking
-``basis.previous_plan_ref`` back to the first plan; passing ``revision`` makes the read refuse (409) when the stored
-plan is at another revision, so the browser never decides on a stale plan.
+revision number the workflow counts (a first plan is 1, each boundary re-chunk adds 1) is stored on the plan row at
+write (``previous_plan`` link, ``revision``; task surrealfix, Claude Code · Opus 5.5 · 2026-11-16) and read here in one
+SELECT; passing ``revision`` makes the read refuse (409) when the stored plan is at another revision, so the browser
+never decides on a stale plan. The route checks ``file_key`` against the plan; it cannot check ``workflow_id``,
+because the Go ``ChunkPlanRequest`` does not carry it into the plan (adding it changes reviews_types.go and
+workflow_reviews.go, owned by the gates task).
 """
 
 from __future__ import annotations
@@ -30,7 +33,6 @@ from fastapi.concurrency import run_in_threadpool
 from .journal import DecisionJournal, JournalUnavailable, PostgresDecisionJournal
 from .routes import PREFIX, _check_workflow_id, decision_view, lookup_view
 
-MAX_CHAIN = 100
 StoreOpener = Callable[[str], AbstractContextManager[Any]]
 
 
@@ -48,28 +50,22 @@ def _require_identity(request: Request) -> None:
 
 
 def read_plan(platform_store: str, plan_ref: str, opener: StoreOpener) -> tuple[dict[str, Any], int]:
-    """Return the stored plan named by ``plan_ref`` and its revision number (first plan = 1).
+    """Return the stored plan named by ``plan_ref`` and its stored revision number (first plan = 1).
 
-    Inputs: ``namespace/database``, the ref, a store opener. Output: (plan document, revision). Effects: one SELECT
-    per plan in the chain, read-only. Raises HTTPException 400 (malformed ref), 404 (not stored), 500 (broken or
-    over-long chain) or 503 (store unreachable or unconfigured). Pick it from the chunk-plan route; the Activity
-    reads plans through ``PlanStore.get`` itself.
+    Inputs: ``namespace/database``, the ref, a store opener. Output: (plan document, revision). Effects: one SELECT,
+    read-only: the revision is stored on the plan row when it is written (``PlanStore.put``: previous plan's revision
+    + 1), so no chain walk (Surreal advisor review 2026-11-16; task surrealfix, Claude Code · Opus 5.5). Raises
+    HTTPException 400 (malformed ref), 404 (not stored) or 503 (store unreachable or unconfigured). Pick it from the
+    chunk-plan route; the Activity reads plans through ``PlanStore.read`` itself.
     """
     from server.temporal.package_chunk_plan_activities import PlanStore
 
     try:
         with opener(platform_store) as client:
-            store = PlanStore(client)
-            plan = store.get(plan_ref)
-            if plan is None:
+            found = PlanStore(client).read(plan_ref)
+            if found is None:
                 raise HTTPException(404, f"No stored chunk plan {plan_ref}")
-            revision, cursor = 1, plan
-            while (previous := (cursor.get("basis") or {}).get("previous_plan_ref")) is not None:
-                cursor = store.get(previous)
-                if cursor is None or revision >= MAX_CHAIN:
-                    raise HTTPException(500, f"Plan {plan_ref} has a broken or over-long revision chain at {previous}")
-                revision += 1
-            return plan, revision
+            return found
     except HTTPException:
         raise
     except Exception as exc:  # ApplicationError from the Activity module (bad ref, unconfigured store), driver errors

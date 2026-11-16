@@ -52,10 +52,29 @@ from server.context_chunks import package_plan as pp
 
 ACTIVITY_NAME = "package_chunk_plan_activity"
 TABLE = "package_chunk_plan"
-# The plan table's one schema statement. The Go worker's schema setup step (server/temporal/platform_schema.py) runs
-# it once per schema version as the part named SCHEMA_PART; a prepared child step skips it (task steps,
-# Claude Code · Opus 5.5 · 2026-11-16).
-TABLE_DDL = f"DEFINE TABLE IF NOT EXISTS {TABLE} SCHEMALESS;"
+# The plan table's schema statements. The Go worker's schema setup step (server/temporal/platform_schema.py) runs
+# them once per schema version as the part named SCHEMA_PART; a prepared child step skips them (task steps,
+# Claude Code · Opus 5.5 · 2026-11-16). SCHEMAFULL per the Surreal advisor review of 2026-11-16 (task surrealfix):
+# every stored field is defined (a SCHEMAFULL table drops undefined ones), fields OVERWRITE so a corrected definition
+# applies, revision is stored at write (previous plan's revision + 1) so a reader needs one SELECT. The index is not
+# UNIQUE yet: a redone P1 could produce two first plans for one file (deferred until the workflow owner confirms one
+# chain per file).
+_TABLE_COMMENT = "id = sha256 plan key; immutable; one row per plan revision"
+TABLE_DDL = (
+    f"DEFINE TABLE IF NOT EXISTS {TABLE} SCHEMAFULL COMMENT '{_TABLE_COMMENT}' PERMISSIONS NONE;",
+    f"DEFINE FIELD OVERWRITE plan_ref ON {TABLE} TYPE string;",
+    f"DEFINE FIELD OVERWRITE matter_id ON {TABLE} TYPE string;",
+    f"DEFINE FIELD OVERWRITE package_id ON {TABLE} TYPE string;",
+    f"DEFINE FIELD OVERWRITE file_key ON {TABLE} TYPE string;",
+    f"DEFINE FIELD OVERWRITE generation_id ON {TABLE} TYPE string;",
+    f"DEFINE FIELD OVERWRITE previous_plan ON {TABLE} TYPE option<record<{TABLE}>>;",
+    f"DEFINE FIELD OVERWRITE revision ON {TABLE} TYPE int ASSERT $value >= 1;",
+    f"DEFINE FIELD OVERWRITE created_at ON {TABLE} TYPE datetime READONLY;",
+    f"DEFINE FIELD OVERWRITE contract ON {TABLE} TYPE string;",
+    f"DEFINE FIELD OVERWRITE digest ON {TABLE} TYPE string;",
+    f"DEFINE FIELD OVERWRITE payload_json ON {TABLE} TYPE string;",
+    f"DEFINE INDEX IF NOT EXISTS {TABLE}_file ON {TABLE} FIELDS package_id, file_key, revision;",
+)
 SCHEMA_PART = "chunk_plan"
 PAGE = 500
 DEFAULT_MAX_INPUT_CHARS = 2_000_000
@@ -338,13 +357,14 @@ class PlanStore:
         self.client = client
 
     def initialize(self, prepared: bool = False) -> None:
-        """Define the plan table if it is missing (schemaless, additive), unless the worker already did.
+        """Define the plan table and its fields (``TABLE_DDL``), unless the worker already did.
 
         Inputs: ``prepared``, True when the Go worker's schema setup covered this store (``schema_prepared``).
-        Effects: one DEFINE TABLE IF NOT EXISTS, or nothing when prepared.
+        Effects: the TABLE_DDL statements, or nothing when prepared.
         """
         if not prepared:
-            self.client.query(TABLE_DDL).execute()
+            for statement in TABLE_DDL:
+                self.client.query(statement).execute()
 
     @staticmethod
     def _record(plan_ref: str) -> Any:
@@ -355,45 +375,73 @@ class PlanStore:
             raise _refuse(f"plan_ref {plan_ref!r} is not {TABLE}:<sha256>", "ChunkPlanInvalid")
         return RecordID(TABLE, plan_ref[len(prefix) :])
 
-    def get(self, plan_ref: str) -> dict[str, Any] | None:
-        """The stored plan document named by ``plan_ref``, or None. Effects: one SELECT."""
-        row = self.client.query("SELECT * FROM ONLY $id;", {"id": self._record(plan_ref)}).first()
+    def read(self, plan_ref: str) -> tuple[dict[str, Any], int] | None:
+        """The stored plan named by ``plan_ref`` and its stored revision (first plan = 1), or None. One SELECT.
+
+        Byline: Claude Code · Opus 5.5 · 2026-11-16 (task surrealfix: the revision is stored, so no chain walk).
+        """
+        row = self.client.query("SELECT payload_json, revision FROM ONLY $id;", {"id": self._record(plan_ref)}).first()
         if not isinstance(row, dict):
             return None
         plan: dict[str, Any] = json.loads(row["payload_json"])
-        return plan
+        return plan, int(row["revision"])
 
-    def put(self, plan: dict[str, Any]) -> None:
-        """Write a plan once; an identical plan already stored is a no-op (retries), a different one refuses.
+    def get(self, plan_ref: str) -> dict[str, Any] | None:
+        """The stored plan document named by ``plan_ref``, or None. Effects: one SELECT."""
+        found = self.read(plan_ref)
+        return found[0] if found else None
 
-        Effects: one SELECT, at most one CREATE and one read-back SELECT. Two retries racing on the same key both end
-        with the same stored plan: the loser's CREATE fails as already existing and it compares digests instead.
+    def put(self, plan: dict[str, Any]) -> int:
+        """Write a plan once and return its stored revision; an identical stored plan is a no-op, a different refuses.
+
+        Effects: one SELECT, at most one CREATE and one read-back SELECT. The CREATE links ``previous_plan`` (the
+        plan named by ``basis.previous_plan_ref``, which ``make_plan`` already read) and stores ``revision`` as that
+        plan's revision + 1, or 1 for a first plan, computed by the database at write; ``created_at`` is cast to a
+        datetime there. The revision is kept out of ``payload_json`` and the digest, which stay exactly the plan.
+        Two retries racing on the same key both end with the same stored plan: the loser's CREATE fails as already
+        existing and it compares digests instead. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task surrealfix:
+        SCHEMAFULL row, stored revision).
         """
         from surrealdb import AlreadyExistsError
 
-        existing = self.get(plan["plan_ref"])
-        if existing is None:
+        found = self.read(plan["plan_ref"])
+        if found is None:
             document = {
                 "plan_ref": plan["plan_ref"],
-                "contract": plan["contract"],
-                "file_key": plan["file_key"],
+                "matter_id": plan["matter_id"],
                 "package_id": plan["package_id"],
+                "file_key": plan["file_key"],
                 "generation_id": plan["generation_id"],
-                "digest": plan["digest"],
                 "created_at": plan["created_at"],
+                "contract": plan["contract"],
+                "digest": plan["digest"],
                 "payload_json": pp.canonical(plan),
             }
+            variables: dict[str, Any] = {"id": self._record(plan["plan_ref"]), "doc": document}
+            previous = (plan.get("basis") or {}).get("previous_plan_ref")
+            if previous:
+                variables["prev"] = self._record(previous)
             try:
                 self.client.query(
-                    "CREATE $id CONTENT $doc;", {"id": self._record(plan["plan_ref"]), "doc": document}
+                    """CREATE $id CONTENT {
+                        plan_ref: $doc.plan_ref, matter_id: $doc.matter_id, package_id: $doc.package_id,
+                        file_key: $doc.file_key, generation_id: $doc.generation_id,
+                        previous_plan: $prev,
+                        revision: IF $prev = NONE { 1 } ELSE { $prev.revision + 1 },
+                        created_at: <datetime>$doc.created_at,
+                        contract: $doc.contract, digest: $doc.digest, payload_json: $doc.payload_json
+                    } RETURN NONE;""",
+                    variables,
                 ).execute()
             except AlreadyExistsError:
                 pass
-            existing = self.get(plan["plan_ref"])
-            if existing is None:
+            found = self.read(plan["plan_ref"])
+            if found is None:
                 raise RuntimeError(f"{plan['plan_ref']} did not read back after CREATE")
+        existing, revision = found
         if existing["digest"] != plan["digest"]:
             raise _refuse(f"{plan['plan_ref']} already holds a different plan", "ChunkPlanConflict")
+        return revision
 
 
 def schema_prepared(platform_store: str, env: Mapping[str, str] | None = None) -> bool:
@@ -414,7 +462,7 @@ def schema_prepared(platform_store: str, env: Mapping[str, str] | None = None) -
         namespace,
         database,
         SCHEMA_PART,
-        schema_digest([TABLE_DDL]),
+        schema_digest(list(TABLE_DDL)),
     )
 
 
@@ -475,9 +523,9 @@ def make_plan(
     chunk_recipe = recipe(max_chars)
     plan_ref = f"{TABLE}:{plan_key(params, chunk_recipe)}"
     identity = [params.matter_id, params.occurrence_id, params.version_id, params.generation_id]
-    existing = store.get(plan_ref)
-    if existing is not None:
-        return answer(existing)
+    stored = store.read(plan_ref)
+    if stored is not None:
+        return answer(*stored)
     if params.previous_plan_ref:
         previous = store.get(params.previous_plan_ref)
         if previous is None:
@@ -553,13 +601,17 @@ def make_plan(
     }
     plan["digest"] = pp.digest(plan)
     plan["created_at"] = datetime.now(UTC).isoformat()
-    store.put(plan)
-    return answer(plan)
+    revision = store.put(plan)
+    return answer(plan, revision)
 
 
-def answer(plan: dict[str, Any]) -> dict[str, Any]:
-    """The Go ``ChunkPlan`` (plan_ref, chunker, segment_count, chunk_count, max_chunk_chars) plus counts Go ignores."""
+def answer(plan: dict[str, Any], revision: int) -> dict[str, Any]:
+    """The Go ``ChunkPlan`` (plan_ref, chunker, segment_count, chunk_count, max_chunk_chars) plus counts Go ignores.
+
+    ``plan_revision`` is the stored revision (first plan = 1; task surrealfix, Claude Code · Opus 5.5 · 2026-11-16).
+    """
     return {
+        "plan_revision": revision,
         "plan_ref": plan["plan_ref"],
         "chunker": plan["chunker"],
         "segment_count": len(plan["segments"]),

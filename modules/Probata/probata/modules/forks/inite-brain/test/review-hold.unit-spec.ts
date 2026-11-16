@@ -22,7 +22,11 @@
  */
 import { ConflictException, Logger } from '@nestjs/common';
 import { CandidateCommitService, withoutSettled } from '../src/documents/candidate-commit.service';
-import { CandidateReviewService } from '../src/documents/candidate-review.service';
+import {
+  CandidateReviewService,
+  DECISION_INDEX,
+  DecisionRecordedElsewhere,
+} from '../src/documents/candidate-review.service';
 import { CandidateStoreService, type CandidateRow } from '../src/documents/candidate-store.service';
 import { CandidateSweeperService } from '../src/documents/candidate-sweeper.service';
 import { DocumentIngestService } from '../src/documents/document-ingest.service';
@@ -116,7 +120,12 @@ type FailPoint = 'write' | 'mark' | 'finish';
  */
 function commitFixture(
   initial: CandidateRow[],
-  opts: { stored?: StoredReview[]; fail?: Partial<Record<FailPoint, number>> } = {},
+  opts: {
+    stored?: StoredReview[];
+    fail?: Partial<Record<FailPoint, number>>;
+    /** Another process records the same decision first (0177's unique index refuses this one). */
+    raceLostTo?: { applied: boolean };
+  } = {},
 ) {
   let rows = initial.map((r) => ({ ...r }));
   const stored: StoredReview[] = (opts.stored ?? []).map((s) => ({ ...s }));
@@ -213,6 +222,20 @@ function commitFixture(
     }),
     recordDecision: async (p: (typeof recorded)[number] & { decisionId: string }) => {
       if (p.records.length === 0) return;
+      if (opts.raceLostTo) {
+        // The other writer's rows are what the store now holds; ours never landed.
+        for (const r of p.records) {
+          stored.push({
+            decisionId: p.decisionId,
+            candidateId: r.candidateId,
+            verdict: r.verdict,
+            decidedBy: { keyRef: 'other-process' },
+            applied: opts.raceLostTo.applied,
+          });
+        }
+        events.push('record-refused');
+        throw new DecisionRecordedElsewhere(p.decisionId);
+      }
       events.push('record');
       recorded.push(p);
       for (const r of p.records) {
@@ -502,6 +525,32 @@ describe('the reviewed commit records the approver rows before the graph write (
     },
   );
 
+  // surrealfix (Claude Code · Opus 5.5 · 2026-11-16): 0177's unique index is
+  // the authority across processes; the loser re-reads once and never runs
+  // the graph write.
+  it('losing the record race to an applied decision answers replayed and writes nothing', async () => {
+    const f = commitFixture([E1, F1, E2, F2].map(held), { raceLostTo: { applied: true } });
+    const res = await call(f);
+    expect(res).toMatchObject({ replayed: true, decisionId: 'dec-9', committed: false });
+    expect(f.events).toEqual(['record-refused']);
+    expect(f.writes).toEqual([]);
+    expect(f.finished).toEqual([]);
+  });
+
+  it('losing the record race to a decision still being applied is a retryable 409, nothing written', async () => {
+    const f = commitFixture([E1, F1, E2, F2].map(held), { raceLostTo: { applied: false } });
+    const err = await call(f).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ConflictException);
+    expect((err as ConflictException).getResponse()).toMatchObject({
+      code: 'decision_in_progress',
+      retryable: true,
+    });
+    expect(f.events).toEqual(['record-refused']);
+    expect(f.writes).toEqual([]);
+    expect(f.marked).toEqual([]);
+    expect(f.finished).toEqual([]);
+  });
+
   it('withoutSettled drops only ids the earlier attempt recorded that are no longer held', () => {
     const prior = {
       counts: { approved: 1 },
@@ -614,6 +663,40 @@ describe('holding re-applies corrections after a re-extraction', () => {
     const svc = new CandidateReviewService(surreal, { getChunks: async () => [] } as never);
     await svc.hold('co', DOC, [{ ...F1, heldAt: '2026-11-16T00:00:00Z' }]);
     expect(issued.some((q) => q.sql.includes('heldAt = time::now()'))).toBe(false);
+  });
+});
+
+describe('recording a decision against the 0177 unique index (surrealfix)', () => {
+  const records = [
+    { candidateId: F1.id, kind: 'fact', matchKey: 'k-f1', verdict: 'approved' as const },
+  ];
+  const record = (svc: CandidateReviewService) =>
+    svc.recordDecision({
+      companyId: 'co',
+      docId: DOC.id,
+      decisionId: 'dec-race',
+      reviewer: { keyRef: 'k' },
+      records,
+    });
+
+  it('a unique violation on the decision index becomes DecisionRecordedElsewhere', async () => {
+    const { surreal } = surrealStub(() => {
+      throw new Error(
+        `Database index \`${DECISION_INDEX}\` already contains [source_document:d1, 'dec-race', '${F1.id}']`,
+      );
+    });
+    const svc = new CandidateReviewService(surreal, {} as never);
+    await expect(record(svc)).rejects.toBeInstanceOf(DecisionRecordedElsewhere);
+  });
+
+  it('any other error is thrown as it is', async () => {
+    const { surreal } = surrealStub(() => {
+      throw new Error('Database index `candidate_review_match_idx` already contains x');
+    });
+    const svc = new CandidateReviewService(surreal, {} as never);
+    const err = await record(svc).catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(DecisionRecordedElsewhere);
+    expect(String((err as Error).message)).toContain('candidate_review_match_idx');
   });
 });
 

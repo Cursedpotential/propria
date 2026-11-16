@@ -1213,6 +1213,9 @@ untouched) and ``package_refs`` record links on each committed revision header (
                                 or current.get("owner_container_id") != original.get("owner_container_id")
                                 or current.get("payload") != original.get("payload")):
                     raise MembershipError("package_owner_changed", "Package changed during membership commit") from exc
+            taken = self._name_taken(exc, prepared, owner_rows)
+            if taken is not None:
+                raise taken from exc
             if any(word in str(exc).lower() for word in ("stale_membership", "package_owner", "conflict", "already exists")):
                 raise MembershipError("stale_membership_revision", "Membership changed; reload before retrying") from exc
             raise
@@ -1224,6 +1227,38 @@ untouched) and ``package_refs`` record links on each committed revision header (
             self.ws._apply_tags([("package", row["doc"]["unit_id"], docs.package_tags(row["doc"]))
                                  for row in owner_rows if row.get("adopted")], "adoption")
         return saved["result"]
+
+    def _name_taken(self, exc: Exception, prepared: list[dict], owner_rows: list[dict]) -> MembershipError | None:
+        """Map a failed commit to 409 ``name_taken`` when a name it writes is already used, ignoring case.
+
+        Inputs: the commit's error, its container changes and package rows. Output: the MembershipError to raise, or
+        None when the failure is not about a name. The unique ``name_key`` indexes (workspace.NAME_KEY_DDL) are the
+        authority: another process (a Go child step, the API) can take a name after ``naming.check_unique`` read it.
+        The error names the index, unless the SDK reports only that the transaction failed; then the names this
+        commit writes are read again (``naming.name_collisions``). Read-only. Byline: Claude Code · Opus 5.5 ·
+        2026-11-16 (task surrealfix).
+        """
+        from .naming import name_collisions
+        from .workspace import NAME_KEY_INDEXES
+
+        text = str(exc)
+        index_kind = next((kind for index, kind in NAME_KEY_INDEXES.items() if index in text), None)
+        wanted = [("container", change["head"].get("label"), change["head"].get("container_id"))
+                  for change in prepared if change["head"].get("record_kind") == "working"]
+        wanted += [("package", row["doc"].get("group_key"), row["doc"].get("unit_id"))
+                   for row in owner_rows if row["doc"].get("owner_container_id")]
+        for kind, name, own_id in wanted:
+            if index_kind not in (None, kind) or not isinstance(name, str):
+                continue
+            hits = name_collisions(self.ws, name, kind, {own_id} if own_id else set())
+            if hits:
+                return MembershipError("name_taken", f"The {kind} name {name!r} is already used by {hits[0]['kind']} "
+                                       f"{hits[0]['id']} ({hits[0]['name']!r}); names must differ by more than "
+                                       "letter case", 409, name=name, taken_by=hits)
+        if index_kind:
+            return MembershipError("name_taken", f"A {index_kind} name in this change is already used, ignoring case",
+                                   409, index=next(i for i, k in NAME_KEY_INDEXES.items() if k == index_kind))
+        return None
 
     def bundle(self, container_id: str, revision: int) -> dict:
         """Return accepted members of an exact revision, independently of Seal and Move."""

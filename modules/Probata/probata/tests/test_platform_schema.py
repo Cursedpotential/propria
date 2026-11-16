@@ -31,19 +31,19 @@ class _Client:
 def _marker(store: str = "propria/platform", digest: str | None = None, url: str = "ws://surreal-case:8000/rpc") -> str:
     namespace, database = store.split("/")
     return ready_marker(
-        url, namespace, database, {"intake": "x" * 24, SCHEMA_PART: digest or schema_digest([TABLE_DDL])}
+        url, namespace, database, {"intake": "x" * 24, SCHEMA_PART: digest or schema_digest(list(TABLE_DDL))}
     )
 
 
 def test_prepared_store_runs_no_ddl_across_many_calls() -> None:
-    """Twenty prepared chunk-plan calls send no DEFINE; an unprepared one sends exactly its one statement."""
+    """Twenty prepared chunk-plan calls send no DEFINE; an unprepared one sends exactly its table statements."""
     env = {"PROPRIA_SCHEMA_READY": _marker(), "PROPRIA_PLATFORM_SURREAL_URL": URL}
     client = _Client()
     for _ in range(20):
         PlanStore(client).initialize(prepared=schema_prepared("propria/platform", env))
     assert client.sent == []
     PlanStore(client).initialize(prepared=schema_prepared("propria/platform", {"PROPRIA_PLATFORM_SURREAL_URL": URL}))
-    assert client.sent == [TABLE_DDL]
+    assert client.sent == list(TABLE_DDL)
 
 
 def test_marker_must_name_this_store_server_and_digest() -> None:

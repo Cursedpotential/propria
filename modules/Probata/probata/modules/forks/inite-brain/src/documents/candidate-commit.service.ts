@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
 import { KeyedMutex } from '../common/keyed-mutex';
 import { FactEmbeddingService } from '../ingest/fact-embedding.service';
 import { factIndexText } from '../ingest/fact-index-text';
@@ -19,6 +19,7 @@ import type { CandidateRow } from './candidate-store.service';
 import {
   CandidateReviewService,
   decidedByOf,
+  DecisionRecordedElsewhere,
   type PriorDecision,
   type ReviewRecord,
   type Reviewer,
@@ -296,16 +297,8 @@ export class CandidateCommitService {
     const { review } = p;
     const prior = await review.priorDecision(companyId, doc.id, p.decision.decisionId);
     if (prior?.applied) {
-      return {
-        ...emptyResult(),
-        decisionId: p.decision.decisionId,
-        replayed: true,
-        approved: prior.counts['approved'] ?? 0,
-        rejected: prior.counts['rejected'] ?? 0,
-        corrected: prior.counts['corrected'] ?? 0,
-        autoIncluded: [],
-        held: await review.refreshHold(companyId, doc.id),
-      };
+      const decisionId = p.decision.decisionId;
+      return replayedResult(review, { companyId, docId: doc.id, decisionId, prior });
     }
     const all = await this.candidates.listByDoc(companyId, doc.id);
     const held = all.filter((r) => r.status === 'pending' && r.heldAt !== undefined);
@@ -375,13 +368,19 @@ export class CandidateCommitService {
     // capture as many separate queries. On resume, rows the earlier
     // attempt recorded are not written twice.
     const recordedIds = new Set(prior?.rows.map((r) => r.candidateId) ?? []);
-    await review.recordDecision({
-      companyId,
-      docId: doc.id,
-      decisionId: decision.decisionId,
-      reviewer,
-      records: records.filter((r) => !recordedIds.has(r.candidateId)),
-    });
+    try {
+      await review.recordDecision({
+        companyId,
+        docId: doc.id,
+        decisionId: decision.decisionId,
+        reviewer,
+        records: records.filter((r) => !recordedIds.has(r.candidateId)),
+      });
+    } catch (e) {
+      if (!(e instanceof DecisionRecordedElsewhere)) throw e;
+      const decisionId = decision.decisionId;
+      return lostRecordRace(review, { companyId, docId: doc.id, decisionId });
+    }
 
     const approvedRows = plan.approved.map(corrected);
     const toWrite = [...approvedRows, ...plan.autoIncluded.map(corrected)];
@@ -616,6 +615,50 @@ function envFloat(key: string, fallback: number): number {
   if (v === undefined) return fallback;
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+/**
+ * The answer to a decision id that is already applied: nothing written again.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (surrealfix: shared by the
+ * replay check and the lost-race path).
+ */
+async function replayedResult(
+  review: CandidateReviewService,
+  p: { companyId: string; docId: string; decisionId: string; prior: PriorDecision },
+): Promise<ReviewedCommitResult> {
+  return {
+    ...emptyResult(),
+    decisionId: p.decisionId,
+    replayed: true,
+    approved: p.prior.counts['approved'] ?? 0,
+    rejected: p.prior.counts['rejected'] ?? 0,
+    corrected: p.prior.counts['corrected'] ?? 0,
+    autoIncluded: [],
+    held: await review.refreshHold(p.companyId, p.docId),
+  };
+}
+
+/**
+ * This request lost the race to record its decision (0177's unique index):
+ * another Brain process wrote the reviewer rows first. Re-read the decision
+ * once. Applied → answer `replayed`. Not applied → the other writer is most
+ * likely still running its graph write; resuming here would run that write
+ * twice at once, so answer a retryable 409 instead. The caller's retry then
+ * takes the normal resume path, which also covers a writer that crashed
+ * after recording (Surreal advisor review, 2026-11-16).
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (task surrealfix).
+ */
+async function lostRecordRace(
+  review: CandidateReviewService,
+  p: { companyId: string; docId: string; decisionId: string },
+): Promise<ReviewedCommitResult> {
+  const prior = await review.priorDecision(p.companyId, p.docId, p.decisionId);
+  if (prior?.applied) return replayedResult(review, { ...p, prior });
+  throw new ConflictException({
+    code: 'decision_in_progress',
+    message: `review decision ${p.decisionId} is being applied by another request; retry it`,
+    retryable: true,
+  });
 }
 
 function emptyResult(): CommitResult {

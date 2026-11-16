@@ -93,7 +93,13 @@ def name_collisions(ws, name: str, kind: str, exclude: frozenset[str] | set[str]
 
 
 def check_unique(ws, name: str, what: str, *, kind: str, exclude: frozenset[str] | set[str] = frozenset()) -> None:
-    """Raise MembershipError 409 ``name_taken`` when another record of ``kind`` already has ``name`` ignoring case."""
+    """Raise MembershipError 409 ``name_taken`` when another record of ``kind`` already has ``name`` ignoring case.
+
+    This is the early check that gives the helpful message before anything is staged. The authority is the database:
+    the unique ``name_key`` indexes (``workspace.NAME_KEY_DDL``) refuse a name another process took after this read,
+    and ``MembershipStore._name_taken`` maps that refusal to the same 409 (task surrealfix, Claude Code · Opus 5.5 ·
+    2026-11-16).
+    """
     from .membership import MembershipError
 
     hits = name_collisions(ws, name, kind, exclude)

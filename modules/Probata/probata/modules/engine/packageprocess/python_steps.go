@@ -64,7 +64,8 @@ var duckdbEnv = append([]steprunner.EnvBinding{
 // never held: every graph_session re-ran every DEFINE and REMOVE INDEX statement, and the chunk plan its DEFINE TABLE.
 // Now SchemaSetupStepName (server/temporal/platform_schema.py) runs once per worker, at worker start
 // (profferworker.prepareStepSetups) or before the first store step, applies each schema part only when its version is
-// not yet recorded in the store (platform_schema_setup:<part>-<digest>), and every store step gets its marker as
+// not yet recorded in the store's ledger (schema_migrations:[part, digest]; renamed from platform_schema_setup in task
+// surrealfix, Claude Code · Opus 5.5 · 2026-11-16), refreshes schema_catalog, and every store step gets its marker as
 // SchemaReadyEnv and runs no DDL (steprunner.Step.Setup).
 const (
 	SchemaSetupStepName = "platform_schema_setup_activity"

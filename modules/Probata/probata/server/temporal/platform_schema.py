@@ -20,11 +20,13 @@ async def platform_schema_setup_activity(request: dict[str, Any]) -> dict[str, A
     """Apply the platform store's schema parts once per schema version and return the ready marker.
 
     Inputs: an empty object (nothing is chosen by the caller; the store is the worker's PROPRIA_PLATFORM_SURREAL_*
-    login, pinned to propria/platform). Output: ``{"ready", "store", "parts": {part: {"digest", "applied"}}}`` from
-    Intake's ``setup_schemas``; the parts are Intake's tables and indexes and the chunk plan table. Effects: one
-    connection; DDL only for a part whose ``platform_schema_setup:<part>-<digest>`` row is missing, then that row; a
-    second run at the same code applies nothing. Pick it only through the Go runner's setup hook or by an operator;
-    the store steps never call it themselves.
+    login, pinned to propria/platform). Output: ``{"ready", "store", "parts": {part: {"digest", "applied"}},
+    "catalog"}`` from Intake's ``setup_schemas``; the parts are the ledger itself, Intake's tables and indexes and the
+    chunk plan table. Effects: one connection; DDL only for a part whose ``schema_migrations:[part, digest]`` row is
+    missing, then that row; then the ``schema_catalog`` rows of every table, read from INFO; a second run at the same
+    code applies no DDL and only moves the catalog's ``last_seen_at``. Pick it only through the Go runner's setup hook
+    or by an operator; the store steps never call it themselves. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task
+    surrealfix: ledger renamed, catalog).
     """
     from casebible_index.investigation.synapse_activity import setup_schemas
     from temporalio.exceptions import ApplicationError
@@ -35,4 +37,4 @@ async def platform_schema_setup_activity(request: dict[str, Any]) -> dict[str, A
         raise ApplicationError(
             "platform_schema_setup_activity takes an empty object", type="SchemaSetupInvalid", non_retryable=True
         )
-    return await setup_schemas({SCHEMA_PART: [TABLE_DDL]})
+    return await setup_schemas({SCHEMA_PART: list(TABLE_DDL)})

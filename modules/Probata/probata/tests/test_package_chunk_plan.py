@@ -300,6 +300,7 @@ def test_fixture_plan_follows_the_chain_tiles_every_turn_and_stays_under_the_cei
         answer = cpa.make_plan(params(), reader, store, None, cap=1_000_000)
         again = cpa.make_plan(params(), reader, store, None, cap=1_000_000)
     assert again == answer, "a retried Activity returns the plan it already stored"
+    assert answer["plan_revision"] == 1, "a first plan is revision 1 (task surrealfix)"
     assert set(answer) >= {"plan_ref", "chunker", "segment_count", "chunk_count", "max_chunk_chars"}  # Go's ChunkPlan
     assert answer["chunker"].startswith("chonkie-neural:mirth/chonky_distilbert_base_uncased_1")
     plan = store.get(answer["plan_ref"])
@@ -408,6 +409,15 @@ def test_p2_correction_rerun_applies_carries_forward_and_lists_refusals(store: c
         third = cpa.make_plan(rechunk("d-p2b", second["plan_ref"]), reader, store, no_model, cap=1_000_000)
         plan3 = store.get(third["plan_ref"])
         assert plan3 is not None
+        # The revision is stored at write from the previous plan's (task surrealfix, Claude Code · Opus 5.5 ·
+        # 2026-11-16): 1, 2, 3 down the chain, read back in one SELECT, and kept out of the plan's own payload.
+        assert [store.read(r)[1] for r in (second["plan_ref"], third["plan_ref"])] == [2, 3]  # type: ignore[index]
+        assert third["plan_revision"] == 3 and "revision" not in plan3
+        row = store.client.query(
+            "SELECT previous_plan, created_at FROM ONLY $id;", {"id": store._record(third["plan_ref"])}
+        ).first()
+        assert row["previous_plan"].id == second["plan_ref"].split(":", 1)[1]
+        assert not isinstance(row["created_at"], str), "created_at is stored as a datetime"
         assert [c["chunk_id"] for c in plan3["chunks"]] == ids1, "merging back restores the original chunk IDs"
         assert len(plan3["corrections"]["applied"]) == len(plan2["corrections"]["applied"]) + 1
         assert all(t["speaker"] == "Matt Salem (corrected)" for t in plan3["turns"] if t["role"] == "user")

@@ -38,7 +38,30 @@ from .sessions import DatastoreBusy, ReentrantReadWriteLock, SessionLease, Sessi
 from .workspace_lock import EmbeddedWorkspaceLock, WorkspaceLocked
 
 SCHEMA_VERSION = "1.0.0"
+# The workspace store's own schema version, recorded in cs_meta:schema as ``store_schema_version``. Kept apart from
+# SCHEMA_VERSION, which is the manifest and snapshot contract (schemas/*.schema.json pin it as a const and
+# import_snapshot refuses any other), so a store change does not break existing manifests and snapshots.
+# 1.1.0: the name_key fields and their unique indexes (NAME_KEY_DDL). Byline: Claude Code · Opus 5.5 · 2026-11-16
+# (task surrealfix).
+STORE_SCHEMA_VERSION = "1.1.0"
 UNIT_CONTRACT = "container-studio.unit/v1"
+# Names are unique ignoring case (Matt 2026-11-16 10:30: names must never break a file system; two names differing only
+# by case collide on a case-insensitive one). naming.check_unique reads every name first and gives the helpful
+# message; these unique indexes are the authority across processes (the per-process writer lock does not cover the Go
+# worker's child steps). name_key is NONE for candidates (a candidate container has no record_kind 'working', a
+# candidate package no owner_container_id), and a UNIQUE index skips NONE, so only created containers and adopted
+# packages take part. lowercase() equals casefold for the ASCII names the guard allows. Surreal advisor review,
+# 2026-11-16. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task surrealfix).
+NAME_KEY_DDL = (
+    "DEFINE FIELD OVERWRITE name_key ON cs_container "
+    "VALUE IF record_kind = 'working' AND label { label.lowercase() } ELSE { NONE };",
+    "DEFINE INDEX IF NOT EXISTS cs_container_name_key ON cs_container FIELDS name_key UNIQUE;",
+    "DEFINE FIELD OVERWRITE name_key ON cs_package "
+    "VALUE IF (owner_container_id ?? '') != '' AND group_key { group_key.lowercase() } ELSE { NONE };",
+    "DEFINE INDEX IF NOT EXISTS cs_package_name_key ON cs_package FIELDS name_key UNIQUE;",
+)
+# The name_key indexes, by the kind of record they name (the message names the index that refused a write).
+NAME_KEY_INDEXES = {"cs_container_name_key": "container", "cs_package_name_key": "package"}
 # cs_outbox belonged to the retired legacy Accept; it stays in the snapshot contract so the existing table and old
 # snapshots stay readable, and nothing writes it any more (owner approved retiring Accept, 2026-11-11).
 # cs_proposal holds what an agent proposes (create a container, adopt packages) until Matt approves or rejects it
@@ -475,7 +498,10 @@ class SurrealWorkspace:
                         "FIELDS revision_id, unit_id;")
             self._query("DEFINE INDEX IF NOT EXISTS cs_occurrence_enumeration ON cs_occurrence "
                         "FIELDS enumeration_id, unit_id;")
-            self._write("cs_meta", "schema", {"schema_version": SCHEMA_VERSION, "unit_contract": UNIT_CONTRACT})
+            for statement in NAME_KEY_DDL:
+                self._query(statement)
+            self._write("cs_meta", "schema", {"schema_version": SCHEMA_VERSION, "unit_contract": UNIT_CONTRACT,
+                                              "store_schema_version": STORE_SCHEMA_VERSION})
             self._connected = True
             self._lifecycle = "ready"
             if self.config.mode == "hosted":

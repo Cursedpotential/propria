@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { StringRecordId } from 'surrealdb';
 import { SurrealService, queryFirst, queryRows, runTransaction } from '../db/surreal.service';
+import { isUniqueViolation } from '../db/surreal-retry';
+import { DecisionRecordedElsewhere } from './decision-recorded-elsewhere';
+
+export { DecisionRecordedElsewhere };
 import { idTailOf } from '../ingest/ingest-utils';
 import type { CandidateRow } from './candidate-store.service';
 import { DocumentStoreService, type StoredDocument } from './document-store.service';
@@ -13,6 +17,9 @@ import {
   matchKeyOf,
   type StoredCorrection,
 } from './review-corrections';
+
+/** The unique index that makes one decision's reviewer rows unique per candidate (0177). */
+export const DECISION_INDEX = 'candidate_review_decision_candidate';
 
 /** A stored candidate_review row, as the re-apply step reads it. */
 interface ReviewDbRow {
@@ -283,7 +290,10 @@ export class CandidateReviewService {
    * write can never exist without the reviewer's row behind it; a failure
    * after it leaves a recorded-but-unapplied decision that a retry with
    * the same decision id resumes (see priorDecision / finishDecision).
-   * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix: approver row first).
+   * Throws DecisionRecordedElsewhere when 0177's unique index shows
+   * another writer recorded the same decision first.
+   * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix: approver row first;
+   * surrealfix: the unique index is the authority across processes).
    */
   async recordDecision(p: {
     companyId: string;
@@ -306,9 +316,20 @@ export class CandidateReviewService {
       decidedBy,
       ...(r.note ? { note: r.note } : {}),
     }));
-    await this.surreal.withCompany(p.companyId, async (db) => {
-      await db.query(`INSERT INTO candidate_review $rows RETURN NONE;`, { rows });
-    });
+    try {
+      await this.surreal.withCompany(p.companyId, async (db) => {
+        await db.query(`INSERT INTO candidate_review $rows RETURN NONE;`, { rows });
+      });
+    } catch (e) {
+      // 0177's candidate_review_decision_candidate index: another writer
+      // (another Brain process — the commit lock is per process) recorded
+      // this decision first. The INSERT is one statement, so none of these
+      // rows landed; the caller decides between replayed and "retry".
+      if (isUniqueViolation(e) && String((e as Error).message).includes(DECISION_INDEX)) {
+        throw new DecisionRecordedElsewhere(p.decisionId);
+      }
+      throw e;
+    }
   }
 
   /**

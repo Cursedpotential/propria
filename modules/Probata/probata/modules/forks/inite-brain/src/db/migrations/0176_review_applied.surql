@@ -15,9 +15,13 @@
 --     settled) instead of answering `replayed`.
 --
 -- Additive and option<…>, so it applies on any tenant whether or not
--- 0175 rows exist. 0175 shipped in the same unreleased change (95956fc9e,
--- never deployed), so no candidate_review row predates this field; a row
--- that did would read as not applied, which is the safe reading (a retry
--- resumes and finishes it). No index: the field is only read alongside
--- the existing (docId, decisionId) index.
+-- 0175 rows exist. 0175 shipped in the same change (95956fc9e). Both have
+-- since been applied to the live brain databases (schema_migrations held
+-- 176 rows and candidate_review held 0 rows on 2026-11-16, per the Surreal
+-- advisor's read-only check; header corrected by task surrealfix, comment
+-- only), so no candidate_review row predates this field; a row that did
+-- would read as not applied, which is the safe reading (a retry resumes and
+-- finishes it). No index: the field is only read alongside the existing
+-- (docId, decisionId) index; 0177 adds the unique (docId, decisionId,
+-- candidateId) index.
 DEFINE FIELD IF NOT EXISTS appliedAt ON candidate_review TYPE option<datetime>;

@@ -1,0 +1,30 @@
+-- 0177_candidate_review_decision_unique — one reviewer row per candidate per decision (Propria B3, Surreal review).
+-- Byline: Claude Code · Opus 5.5 · 2026-11-16 (task surrealfix; Surreal advisor review of 2026-11-16, Matt 16:45
+-- "get everything reviewed").
+--
+-- The reviewed commit (POST /v1/documents/:id/review) serializes calls with
+-- a per-process lock (CandidateCommitService.commitLock). Two Brain
+-- processes, or a retry that lands on another replica, could both read
+-- "no prior decision" and both INSERT the decision's candidate_review rows,
+-- so one decision would carry every reviewer row twice. This index makes
+-- the database the authority: the second INSERT fails as a unique-index
+-- violation (one statement, so none of its rows land). The reviewed commit
+-- then re-reads the decision once: applied → it answers `replayed`; not yet
+-- applied → the other writer is probably mid graph-write, so it answers a
+-- retryable 409 `decision_in_progress`, and the caller's retry resumes the
+-- decision on the normal path (candidate-commit.service.ts lostRecordRace).
+--
+-- Fields are left to right as the row is read: the document, the decision,
+-- then the candidate. The existing (docId, decisionId) index stays: it is
+-- the one priorDecision and finishDecision read through, and dropping it is
+-- not part of this change.
+--
+-- Applies on a tenant with existing rows only when no decision already holds
+-- the same candidate twice; a duplicate fails this migration and names the
+-- rows. candidate_review held 0 rows in both live brain databases on
+-- 2026-11-16 (Surreal advisor, read-only). Check again before deploy
+-- (read-only, per tenant database):
+--   SELECT docId, decisionId, candidateId, count() AS n FROM candidate_review
+--     GROUP BY docId, decisionId, candidateId;   -- every n must be 1
+DEFINE INDEX IF NOT EXISTS candidate_review_decision_candidate ON candidate_review
+  FIELDS docId, decisionId, candidateId UNIQUE;
