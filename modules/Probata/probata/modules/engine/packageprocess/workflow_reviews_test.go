@@ -166,6 +166,10 @@ func e1Env(t *testing.T, store *reviewStore) (*testsuite.TestWorkflowEnvironment
 	}, activity.RegisterOptions{Name: ReviewReminderActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in ChunkPlanRequest) (ChunkPlan, error) {
 		calls.add("chunk:" + in.FileKey + ":" + in.MetadataDecisionID + ":" + in.RechunkDecisionID)
+		// The real step's pairing rule (package_chunk_plan_activities.py): previous plan and re-chunk decision together.
+		if (in.RechunkDecisionID == "") != (in.PreviousPlanRef == "") {
+			return ChunkPlan{}, temporal.NewNonRetryableApplicationError("a re-chunk names both rechunk_decision_id and previous_plan_ref", "ChunkPlanInvalid", nil)
+		}
 		if p.chunkUnsupported {
 			return ChunkPlan{}, temporal.NewNonRetryableApplicationError("only ai_chat files are chunked", chunkUnsupportedType, nil)
 		}

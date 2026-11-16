@@ -284,6 +284,11 @@ async def test_the_reader_opens_a_verified_generation_only_after_catalog_enrichm
     assert uncommitted.value.type == "PublishNotCommitted" and uncommitted.value.non_retryable
     with pytest.raises(HTTPException):
         await _authorize(store, MATTER, pinned)
+    # Viewable as it processes (owner 11:15): the uncommitted draft rows read by exact pins, as the
+    # tailnet-open /context/records route reads them, while the catalog still lists no generation.
+    pins = (MATTER, registered["occurrence_id"], registered["version_id"], "gen-1")
+    draft = await store.list_records(*pins, after_ordinal=-1, limit=10)
+    assert [record["content"] for record in draft["items"]] == ["hello"]
 
     async def matts_commit(request):
         """Stand in for the review journal (Matt's stored commit); its checks run elsewhere."""

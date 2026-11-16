@@ -488,7 +488,14 @@ func (r *reviewRun) chunkAndReview(ctx workflow.Context, f *fileState) (string, 
 		r.sync(f)
 		planRequest := ChunkPlanRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, FileKey: f.key, OccurrenceID: f.occurrenceID, VersionID: f.versionID,
 			GenerationID: f.generationID, SourceType: f.sourceType, PlatformStore: r.bindings.PlatformStore, MetadataDecisionID: f.metadataDecision,
-			RechunkDecisionID: f.pendingRechunk, PreviousPlanRef: f.planRef}
+			RechunkDecisionID: f.pendingRechunk}
+		// The chunk plan refuses a previous plan without the re-chunk decision that applies to it (and the reverse), so
+		// the previous plan goes only with a boundary correction. A restart after a reject plans afresh from the
+		// generation; with unchanged inputs the plan step finds and returns the same stored plan (its record ID is a
+		// hash of its inputs), which then waits at P2 under a new revision.
+		if f.pendingRechunk != "" {
+			planRequest.PreviousPlanRef = f.planRef
+		}
 		var plan ChunkPlan
 		if err := workflow.ExecuteActivity(chunkCtx, ChunkPlanActivityName, planRequest).Get(ctx, &plan); err != nil {
 			if applicationErrorType(err) == chunkUnsupportedType {

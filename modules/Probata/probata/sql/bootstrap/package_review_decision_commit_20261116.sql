@@ -22,4 +22,17 @@ ALTER TABLE intake.package_review_decision ADD CONSTRAINT package_review_decisio
   OR (pause = 'chunks' AND update_name = 'chunk_decision')
   OR (pause = 'candidates' AND update_name = 'candidate_decision')
   OR (pause = 'commit' AND update_name = 'commit_decision'));
+-- Self-check: the constraint names above were read from the live table on 2026-11-16 (pg_constraint). If any CHECK
+-- that mentions pause or update_name still refuses 'commit', a differently named old CHECK survived: roll back.
+DO $$
+DECLARE stale text;
+BEGIN
+  SELECT string_agg(conname, ', ') INTO stale FROM pg_constraint
+   WHERE conrelid = 'intake.package_review_decision'::regclass AND contype = 'c'
+     AND (pg_get_constraintdef(oid) LIKE '%pause%' OR pg_get_constraintdef(oid) LIKE '%update_name%')
+     AND pg_get_constraintdef(oid) NOT LIKE '%commit%';
+  IF stale IS NOT NULL THEN
+    RAISE EXCEPTION 'CHECK constraints still refuse the commit pause: %', stale;
+  END IF;
+END $$;
 COMMIT;
