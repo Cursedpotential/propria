@@ -90,10 +90,13 @@ class StudioMount:
             config = WorkspaceConfig.load(env)
             workspace = SurrealWorkspace(config)
             from server.studio.documents import decode_conversation
+            from server.studio.source_index import unity_source_resolver
 
+            # source_resolver (Claude Code · Opus 5.5 · 2026-11-16, task studioproc): adoption and the location repair
+            # pin members to their real B2 key and version through Unity's file index, never a mount path.
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
                              home_writer=home_writer(), volumes=volume_from_environment(env),
-                             package_decoder=decode_conversation)
+                             package_decoder=decode_conversation, source_resolver=unity_source_resolver(env))
             from server.studio.placement import register_placement
 
             placement = register_placement(app, workspace, env)

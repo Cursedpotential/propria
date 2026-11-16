@@ -252,7 +252,36 @@ def _body(response: JSONResponse) -> dict:
     return json.loads(bytes(response.body).decode("utf-8"))
 
 
-def membership_router(available, config, roots, home_writer=None, volumes=None) -> APIRouter:
+class RenamePackage(BaseModel):
+    """One adopted package's new name (also its folder name), passing the name guard (``naming.check_name``)."""
+    model_config = ConfigDict(extra="forbid")
+    package_id: str = Field(min_length=1)
+    label: str = Field(min_length=1, max_length=200)
+
+
+class RenameRequest(Command):
+    """Rename an adopted container and/or its packages (task studioproc, Matt 2026-11-16 10:30).
+
+    ``expected_membership_revision`` is the head the names were chosen against; ``container_label`` the container's
+    new name (omit to keep it); ``packages`` the packages' new names. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    expected_membership_revision: StrictInt = Field(ge=1)
+    container_label: str | None = Field(default=None, max_length=512)
+    packages: list[RenamePackage] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def _omit_unset(self, handler):
+        """Leave out an unset container name and an empty package list so the request key's fingerprint is stable."""
+        data = handler(self)
+        if data.get("container_label") is None:
+            data.pop("container_label", None)
+        if not data.get("packages"):
+            data.pop("packages", None)
+        return data
+
+
+def membership_router(available, config, roots, home_writer=None, volumes=None, *,
+                      source_resolver=None) -> APIRouter:
     """Build in-process membership routes on the existing workspace.
 
 Inputs: workspace accessor/config, the host's ``home_writer`` (B2 put/delete/list for ``.propria/``; None in
@@ -263,8 +292,14 @@ uses local owner. Creating a container also checks the one Unity volume and writ
 committed revision rewrites ``.propria/``. The response's ``home`` says whether that write happened.
 The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``create_app`` puts on
 ``app.state.proposal_runner`` for the host's approval workflow (2026-11-16).
+``source_resolver`` (task studioproc, 2026-11-16): the host's Unity file-index resolver; every MembershipStore here
+gets it, so adoption pins members to their real B2 key and version and the location repair dry run (read-only; no apply) can run.
 """
     router = APIRouter(prefix="/api", tags=["membership"])
+
+    def members() -> MembershipStore:
+        """The membership store on the current workspace, with the host's source resolver."""
+        return MembershipStore(available(), resolver=source_resolver)
 
     def unity_record():
         """The one external containers volume, or None (not configured or Unity down)."""
@@ -454,7 +489,7 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
                                **({"label": b["label"]} if b.get("label") else {}),
                                **({"exclude_member_ids": b["exclude_member_ids"]}
                                   if b.get("exclude_member_ids") else {})} for b in packages]}
-        outcome = with_home(invoke(MembershipStore(available()).edit, cid, adopt, accept=True, actor=subject,
+        outcome = with_home(invoke(members().edit, cid, adopt, accept=True, actor=subject,
                                    approved_by="matt", proposal_id=proposal_id))
         if isinstance(outcome, JSONResponse):
             body = _body(outcome)
@@ -472,10 +507,12 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
         if kind == "create_container":
             return create_flow(command, subject, proposal_id)
         if kind == "adopt_packages":
-            return with_home(invoke(MembershipStore(available()).edit, target, command, accept=True, **approved))
+            return with_home(invoke(members().edit, target, command, accept=True, **approved))
         if kind == "edit_membership":
-            return with_home(invoke(MembershipStore(available()).edit, target, command, **approved))
-        return with_home(invoke(MembershipStore(available()).reassign, target, command, **approved))
+            return with_home(invoke(members().edit, target, command, **approved))
+        if kind == "rename":
+            return with_home(invoke(members().rename, target, command, **approved))
+        return with_home(invoke(members().reassign, target, command, **approved))
 
     @router.post("/containers", status_code=201)
     def create_container(body: CreateContainer, request: Request):
@@ -707,6 +744,44 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
         """Propose moving an adopted package between Matt's containers; nothing changes until he approves."""
         return propose("reassign_package", package_id, body, request)
 
+    @router.post("/proposals/containers/{container_id}/rename", status_code=202, tags=["proposals"])
+    def propose_rename(container_id: str, body: RenameRequest, request: Request):
+        """Propose new names for an adopted container and its packages; nothing changes until Matt approves.
+
+        Input (``RenameRequest``): ``request_key``, ``expected_membership_revision``, optional ``container_label`` and
+        ``packages`` ``[{package_id, label}]``. Every name passes the name guard (only ``A-Z a-z 0-9 _ -``, at most
+        100 characters; 422 otherwise). On approval (``POST /api/proposals/{id}/approve``, Matt may change the names
+        with ``blocks``) one membership revision renames the container and moves each renamed package's files under its
+        new folder (``MembershipStore.rename``); B2 bytes do not move until a new placement. Output: the proposal.
+        Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studioproc).
+        """
+        return propose("rename", container_id, body, request)
+
+    @router.get("/containers/{container_id}/location-repair", tags=["proposals"])
+    def location_repair_dry_run(container_id: str):
+        """The dry run of a location repair: each adopted member's current record and the B2 pin it would get.
+
+        Output: ``MembershipStore.location_repair_plan``: ``{container_id, membership_revision, resolver, rows,
+        counts}``; each row ``already_pinned``, ``pin`` (``after``: ``b2://`` locator, version, ``pinned``) or
+        ``unresolved`` (``reason``). Resolves through this container's placement records and the host's Unity file
+        index. Read-only. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studioproc).
+        """
+        def plan():
+            """Run the dry run and drop the full new sources (the rows carry what Matt reads)."""
+            result = members().location_repair_plan(container_id)
+            return result | {"rows": [{k: v for k, v in row.items() if k != "source"} for row in result["rows"]]}
+        return invoke(plan)
+
+    @router.get("/packages/{package_id}/name-suggestion", tags=["proposals"])
+    def name_suggestion(package_id: str):
+        """What Matt's naming template makes of one package: container and package names, or the missing inputs.
+
+        Output: ``naming.suggest_for_package``: ``{container: {value, gaps}, package: {value, gaps}, template,
+        inputs}``. Read-only. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studioproc).
+        """
+        from .naming import suggest_for_package
+        return suggest_for_package(available(), package_id)
+
     @router.get("/proposals", tags=["proposals"])
     def proposals(state: str | None = None, after: str = "", limit: int = Query(100, ge=1, le=500)):
         """List proposals for Matt to review (pending, approved, rejected, failed), ordered by ID. Read-only."""
@@ -768,6 +843,12 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
                                             for f in b.get("files") or [] if f.get("member_id")}
                          for b in found["blocks"] if b.get("block") == "package"}
                 approved = approve_blocks(found["request"], selection, known)
+            elif found["kind"] == "rename":
+                # Matt may change any proposed name before approving (task studioproc, 2026-11-16).
+                if selection.get("packages") is not None or selection.get("member_decisions"):
+                    raise MembershipError("invalid_approval", "A rename is approved with 'blocks' names", 422)
+                from .proposals import approve_rename
+                approved = approve_rename(found["request"], selection) if selection.get("blocks") else None
             else:
                 if selection.get("blocks"):
                     raise MembershipError("invalid_approval", "Only a block proposal takes 'blocks'", 422)

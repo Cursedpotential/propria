@@ -328,3 +328,23 @@ def test_fingerprinting_never_calls_record_parsers(tmp_path):
     assert not issues and len(packages) == 2
     assert all(p.identity['platform'] == 'chatgpt' and len(p.members) == 1 for p in packages)
     assert all(p.members[0].record_pointer is None for p in packages)
+
+
+def test_chatgpt_zip_carries_the_account_and_export_date_that_name_it(tmp_path):
+    """Matt 2026-11-16 10:27 "use the account and date": the detector reads the ZIP's user.json email and the time the
+    ZIP records for conversations.json (metadata only), and the template names the package from them
+    (task studio, Claude Code · Opus 5.5 · 2026-11-16)."""
+    from propria_containerkit.naming import name_inputs, suggest_names
+
+    conversations = [{'title': 'One', 'create_time': 1700000000.0, 'conversation_id': 'c-1',
+                      'mapping': {'a': {'message': {'author': {'role': 'user'}}}}}]
+    with zipfile.ZipFile(tmp_path / 'export_2025-12-20_hash.zip', 'w') as z:
+        z.writestr(zipfile.ZipInfo('conversations.json', date_time=(2025, 12, 20, 14, 5, 0)), json.dumps(conversations))
+        z.writestr('user.json', json.dumps({'id': 'user-x', 'email': 'matt.salemnet@gmail.com'}))
+    _, packages, issues = _run(tmp_path, ['export_2025-12-20_hash.zip'])
+    assert not issues and len(packages) == 1
+    identity = packages[0].identity
+    assert identity['account'] == 'matt.salemnet@gmail.com' and identity['export_date'] == '2025-12-20'
+    names = suggest_names(name_inputs({'kind': packages[0].kind, 'payload': {'identity': identity}}, None))
+    assert names['container']['value'] == 'CHATGPT-M_SALEM'
+    assert names['package']['value'] == 'CHATGPT-MS-matt_salemnet-122025'

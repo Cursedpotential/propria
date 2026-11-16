@@ -1,0 +1,13 @@
+{
+  "_byline": "Claude Code · Opus 5.5 · 2026-11-16",
+  "_source": "Matt's naming template, the one place it is kept. OWNER-ANSWERS-20261116.md C4 (example SMS-K_KINZEL / SMS-KK-8102689630-021825); 2026-11-16 10:27 'use the account and date'; 10:29 replace '.' with '_'; 10:30 names must never break a file system. Edit this file to change a template or add a source; naming.py reads it.",
+  "allowed": "A-Z a-z 0-9 _ -",
+  "max_length": 100,
+  "container": "{SOURCE}-{HOLDER_FIRST_INITIAL}_{HOLDER_LAST}",
+  "package": "{SOURCE}-{HOLDER_INITIALS}-{IDENTIFIER}-{DATE_MMDDYY}",
+  "date_timezone": "America/Detroit",
+  "sources": {
+    "sms_backup": {"code": "SMS", "identifier": "device_number"},
+    "ai_chat": {"code_from": "platform", "identifier": "account"}
+  }
+}

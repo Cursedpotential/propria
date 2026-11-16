@@ -4,5 +4,9 @@
   "people": {
     "Matt Salem": ["+18102594380", "+18103535467", "+18102959302"],
     "Katrina Kinzel": ["+18102689630"]
+  },
+  "_accounts_source": "Claude Code · Opus 5.5 · 2026-11-16 (studioproc): account -> person, read by naming.py for the name template's holder (Matt 2026-11-16 10:27 'use the account and date'). matt.salemnet@gmail.com is Matt's own sign-in (membership_api DEFAULT_OWNER_SUBJECTS) and the ChatGPT export's user.json account. Edit this file to add an account.",
+  "accounts": {
+    "Matt Salem": ["matt.salemnet@gmail.com"]
   }
 }

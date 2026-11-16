@@ -167,6 +167,39 @@ def _zip_member_head(reader, key: str, member: str, n: int = HEAD_BYTES) -> byte
             return raw.read(n)
 
 
+def _export_signals(reader, key: str, conversations_member: str) -> dict:
+    """The account and export date a ZIP export carries, for naming the package (detector metadata only).
+
+    Matt 2026-11-16 10:27: name the package by "the account and date" (``naming.py``). Reads the ZIP's directory and,
+    when present beside ``conversations.json``, its small ``user.json`` (ChatGPT's account file, at most 64 KiB): its
+    ``email`` becomes ``account``. ``export_date`` is the date the ZIP records for ``conversations.json`` (the time the
+    export was written, as stored in the archive, no time zone conversion). Never reads conversations, never extracts;
+    a missing or unreadable signal is simply absent (the name shows it as a gap). Byline: Claude Code · Opus 5.5 ·
+    2026-11-16 (task studioproc).
+    """
+    out: dict = {}
+    folder = conversations_member.rsplit('/', 1)[0] + '/' if '/' in conversations_member else ''
+    try:
+        with reader.zip_open(key) as archive:
+            info = archive.getinfo(conversations_member)
+            year, month, day = info.date_time[:3]
+            if year >= 2000:
+                out['export_date'] = f'{year:04d}-{month:02d}-{day:02d}'
+                out['export_date_basis'] = 'zip_member_time:' + conversations_member
+            names = {i.filename: i for i in archive.infolist()}
+            user = names.get(folder + 'user.json')
+            if user is not None and user.file_size <= 65536:
+                with archive.open(user) as raw:
+                    data = json.loads(raw.read(65537).decode('utf-8-sig', errors='replace'))
+                email = data.get('email') if isinstance(data, dict) else None
+                if isinstance(email, str) and '@' in email:
+                    out['account'] = email.strip()
+                    out['account_basis'] = 'zip_member:' + user.filename
+    except Exception:  # noqa: BLE001 - a missing signal is a gap in the name, never a failed detection
+        return out
+    return out
+
+
 def _is_json_doc(head: bytes) -> bool:
     """True when the bytes open as a JSON array or object (after a BOM and whitespace)."""
     return head.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] in (b"[", b"{")
@@ -516,8 +549,10 @@ class AiChatDetector:
             used.append(member)
         if not used:
             return [], issues
-        return [self._export_package(container, reader, path, fmt=fmt, platform=platform, why=why,
-                                     export_members=used)], issues
+        package = self._export_package(container, reader, path, fmt=fmt, platform=platform, why=why,
+                                       export_members=used)
+        package.identity.update(_export_signals(reader, path, used[0]))
+        return [package], issues
 
     def _chat_memo(self, container, reader, path, why):
         """Retain the detected Chat Memo file whole; do not split Title blocks into line ranges."""

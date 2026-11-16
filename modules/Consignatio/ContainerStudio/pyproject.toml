@@ -27,6 +27,7 @@ container-studio = "propria_containerkit.cli:main"
 propria-container-kit = "propria_containerkit.cli:main"
 
 [tool.setuptools.package-data]
+"propria_containerkit" = ["name_templates.json", "resource_files.json"]
 "propria_containerkit.providers.generic_phone_messages" = ["plugin.json", "README.md"]
 "propria_containerkit.providers.snapchat" = ["plugin.json", "README.md"]
 "propria_containerkit.providers.facebook_meta" = ["plugin.json", "README.md"]

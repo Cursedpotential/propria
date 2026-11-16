@@ -428,9 +428,13 @@ class SuperindexCatalog:
     SMS_BACKUP_SQL = (
         "SELECT key, size, modtime::text AS modtime, sha1, md5, object_version_id FROM si.si_catalog_current"
         " WHERE bucket = %(bucket)s AND key >= %(lo)s AND key < %(hi)s"
-        " AND lower(key COLLATE \"default\") ~ '(^|/)(sms|calls)-[0-9]{8,}[^/]*\\.xml(\\.derived/.*)?$'"
+        " AND lower(key COLLATE \"default\") ~ ('(^|/)(sms|calls)-[0-9]{8,}[^/]*\\.xml(\\.derived/.*|-drive-comments\\.html)?$'"
+        " || '|(^|/)(sms|calls)(_[a-z0-9]+)*\\.(js|css|xsl)$')"
         " ORDER BY key LIMIT %(limit)s"
     )
+    # The second alternative and ``-drive-comments.html`` (task studio, Claude Code · Opus 5.5 · 2026-11-16): the
+    # backup app's resource files and each backup's Drive comments export, so the person-set route can flag them
+    # (``sms_sets.propose_person``, ``resources.py``). The census reads only names matching ``sms_sets.NAME``.
 
     def sms_backups(self, *, limit: int = 50_000) -> list[dict]:
         """Every SMS Backup & Restore file (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``) under this reader's prefix,
