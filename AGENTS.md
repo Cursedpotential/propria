@@ -203,6 +203,7 @@ Hard rules (Matt confirmed on 2026-11-16 that these four stay "never"):
 - Never deploy from any branch but `main` (owner, 2026-11-04: "Everything always gets deployed off Main... Stop deploying from other goddamn branches"). Every session commits to `main` (pull before push); every Coolify app builds from `main`. Retiring worktrees is a separate, later task.
 - Never commit, push or quote into a published document anything from `dev-resources/` or `dev-resources/Archives/OTHER_RESOURCES_TO_SORT/` (especially `Secrets/`), the evidence corpora (listed under Routing below) or `modules/Probata/probata_build_crew/.env`.
 - Never restore an old snapshot over the shared Live database or erase concurrent Live changes.
+- **Pull the index first (owner, 2026-11-16 09:44, hard rule):** "And before working on any function or. Schedule or code or. Feature you pull the … index first." ("Schedule" is likely "schema", by voice.) The index is the Unity catalog `platform_bldr`: modules, functions, workflows and Activities with their queues, routes, MCP tools, plugins, deploy apps and tables, each with `path:line` and its docstring. Until it is loaded, search the code instead and say in your reply that the index was empty.
 
 Guidance:
 
