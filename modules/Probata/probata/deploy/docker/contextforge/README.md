@@ -12,7 +12,8 @@ the `WWW-Authenticate` metadata URL; patching only the body leaves native client
 following a challenge to an unrelated canonical path and rejecting OAuth before login.
 
 `propria_resource_aliases.json` mirrors the explicit `X-MCP-Resource` declarations
-and corresponding server IDs in `deploy/contextforge.yaml`. The regression suite
+and corresponding server IDs in `deploy/contextforge.yaml` and
+`deploy/devbox/remote-worker/gateway/propria-agent-workers.yaml`. The regression suite
 requires exact equality. Update both whenever a route is added or renamed. The
 helper accepts only an allowlisted alias for the same server and public HTTPS
 origin, with no credentials, query, fragment, control characters, or traversal.

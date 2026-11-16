@@ -7,6 +7,7 @@ the release receipt must additionally include the live HTTP/client-SDK matrix.
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import json
 import re
 import unittest
 from urllib.parse import urlsplit
@@ -23,7 +24,17 @@ class ResourceIdentityTests(unittest.TestCase):
         urls = dict(re.findall(r"middlewares\.(.+)-hdr\.headers\.customrequestheaders\.X-MCP-Resource=(\S+)", text))
         ids = dict(re.findall(r"middlewares\.(.+)-mcp\.replacepathregex\.replacement=/servers/([a-f0-9]+)/mcp", text))
         self.assertGreater(len(urls), 20)
-        self.assertEqual(dict(RESOURCE_ALIASES), {url: ids[key] for key, url in urls.items()})
+        declared = {url: ids[key] for key, url in urls.items()}
+        extra = json.loads((composition.parent / "devbox/remote-worker/gateway/propria-agent-workers.yaml").read_text(encoding="utf-8"))
+        middleware = extra["http"]["middlewares"]
+        worker_id = middleware["mcp-path-agent-workers-rewrite"]["replacePathRegex"]["replacement"].split("/")[2]
+        worker_url = middleware["mcp-path-agent-workers-resource"]["headers"]["customRequestHeaders"]["X-MCP-Resource"]
+        expected_metadata = "/.well-known/oauth-protected-resource/servers/" + worker_id + "/mcp"
+        self.assertEqual(middleware["mcp-path-agent-workers-metadata"]["replacePathRegex"]["replacement"], expected_metadata)
+        self.assertEqual(middleware["mcp-path-agent-workers-canonical-discovery-rewrite"]["replacePath"]["path"], expected_metadata)
+        self.assertEqual(middleware["mcp-path-agent-workers-canonical-discovery-resource"]["headers"]["customRequestHeaders"]["X-MCP-Resource"], "")
+        declared[worker_url] = worker_id
+        self.assertEqual(dict(RESOURCE_ALIASES), declared)
 
     def test_all_aliases_use_the_same_public_identity_in_metadata_and_challenge(self):
         """Path and subdomain aliases produce their own RFC 9728 discovery paths."""
