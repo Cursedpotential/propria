@@ -18,6 +18,8 @@ import type { CandidateKind } from '../indexers/candidate.types';
 import type { CandidateRow } from './candidate-store.service';
 import {
   CandidateReviewService,
+  decidedByOf,
+  type PriorDecision,
   type ReviewRecord,
   type Reviewer,
 } from './candidate-review.service';
@@ -252,15 +254,21 @@ export class CandidateCommitService {
    * committed, approved, rejected and corrected, which subject entities
    * were pulled in, and how many candidates still wait.
    *
-   * Side effects, under the same per-document lock as every commit:
-   * corrections are checked against the stored text and applied; the
-   * approved rows (plus the entity rows they need) are written through the
-   * conflict engine; rejected rows are marked `rejected`
-   * (reviewer_rejected); every reviewed candidate gets a candidate_review
-   * row keyed by its matchKey, so the correction is re-applied after a
-   * reindex or relearn; rows corrected but neither approved nor rejected
-   * stay held with the corrected payload. A decision id already applied
-   * to the document is answered `replayed` and nothing is written again.
+   * Side effects, under the same per-document lock as every commit, in
+   * this order: corrections are checked against the stored text and
+   * applied in memory; every reviewed candidate gets a candidate_review
+   * row keyed by its matchKey (BEFORE any graph write, so no fact exists
+   * without its approver row; the correction is re-applied after a reindex
+   * or relearn); the approved rows (plus the entity rows they need) are
+   * written through the conflict engine; rejected rows are marked
+   * `rejected` (reviewer_rejected); then, in one transaction, the review
+   * overlays, the payloads of rows corrected but neither approved nor
+   * rejected (they stay held), and appliedAt on the decision's rows. A
+   * decision id already applied is answered `replayed` and nothing is
+   * written again; one recorded but not applied (a failure after the
+   * approver rows) is resumed: what the earlier attempt settled is
+   * skipped, the rest is written, and the decision is then finished.
+   * s3fix ordering: Claude Code · Opus 5.5 · 2026-11-16.
    *
    * Throws 409 when a listed candidate is not held (stale), and 400 for a
    * bad correction or a contradictory decision.
@@ -285,22 +293,27 @@ export class CandidateCommitService {
     doc: StoredDocument,
     p: { decision: ReviewDecisionInput; reviewer: Reviewer; review: CandidateReviewService },
   ): Promise<ReviewedCommitResult> {
-    const { decision, review } = p;
-    const prior = await review.priorDecision(companyId, doc.id, decision.decisionId);
-    if (prior) {
+    const { review } = p;
+    const prior = await review.priorDecision(companyId, doc.id, p.decision.decisionId);
+    if (prior?.applied) {
       return {
         ...emptyResult(),
-        decisionId: decision.decisionId,
+        decisionId: p.decision.decisionId,
         replayed: true,
-        approved: prior['approved'] ?? 0,
-        rejected: prior['rejected'] ?? 0,
-        corrected: prior['corrected'] ?? 0,
+        approved: prior.counts['approved'] ?? 0,
+        rejected: prior.counts['rejected'] ?? 0,
+        corrected: prior.counts['corrected'] ?? 0,
         autoIncluded: [],
         held: await review.refreshHold(companyId, doc.id),
       };
     }
     const all = await this.candidates.listByDoc(companyId, doc.id);
     const held = all.filter((r) => r.status === 'pending' && r.heldAt !== undefined);
+    const heldIds = new Set(held.map((r) => r.id));
+    // A decision recorded but not finished (s3fix): ids the earlier attempt
+    // already settled are no longer held — drop them from the request, so
+    // a retry with the same decision id resumes instead of answering 409.
+    const decision = prior ? withoutSettled(p.decision, prior, heldIds) : p.decision;
     const plan = planReview({ decision, held, all });
 
     // Corrections: checked against the stored text, applied in memory.
@@ -336,9 +349,42 @@ export class CandidateCommitService {
         : r;
     };
 
+    const recordOf = (r: CandidateRow, verdict: ReviewRecord['verdict'], note?: string) => ({
+      candidateId: r.id,
+      kind: r.kind,
+      matchKey: r.matchKey ?? '',
+      verdict,
+      corrections: corrections.get(r.id),
+      ...(note ? { note } : {}),
+    });
+    const decidedIds = new Set([...plan.approved, ...plan.rejected].map((r) => r.id));
+    const correctedOnly = held.filter((r) => corrections.has(r.id) && !decidedIds.has(r.id));
+    const autoHeld = plan.autoIncluded.filter((r) => heldIds.has(r.id));
+    const records: ReviewRecord[] = [
+      ...plan.approved.map((r) => recordOf(r, 'approved', decision.note)),
+      ...autoHeld.map((r) => recordOf(r, 'approved', 'subject of an approved candidate')),
+      ...plan.rejected.map((r) => recordOf(r, 'rejected', decision.note)),
+      ...correctedOnly.map((r) => recordOf(r, 'corrected', decision.note)),
+    ];
+    const reviewer = { ...p.reviewer, asserted: decision.decidedBy };
+    // The approver rows go in FIRST (s3fix, 2026-11-16): the graph write
+    // below can then never leave a fact without the reviewer's row behind
+    // it. One transaction around both is not possible — writeMerged runs
+    // the entity-resolution ladder (LLM judge calls), per-fact
+    // fn::resolve_fact calls with per-fact error isolation, and turn
+    // capture as many separate queries. On resume, rows the earlier
+    // attempt recorded are not written twice.
+    const recordedIds = new Set(prior?.rows.map((r) => r.candidateId) ?? []);
+    await review.recordDecision({
+      companyId,
+      docId: doc.id,
+      decisionId: decision.decisionId,
+      reviewer,
+      records: records.filter((r) => !recordedIds.has(r.candidateId)),
+    });
+
     const approvedRows = plan.approved.map(corrected);
     const toWrite = [...approvedRows, ...plan.autoIncluded.map(corrected)];
-    const heldIds = new Set(held.map((r) => r.id));
     const result =
       toWrite.length > 0
         ? await this.writeRows(companyId, doc, { rows: toWrite, markable: heldIds })
@@ -362,28 +408,14 @@ export class CandidateCommitService {
     }));
     await this.candidates.markStatuses(companyId, rejectUpdates);
 
-    const recordOf = (r: CandidateRow, verdict: ReviewRecord['verdict'], note?: string) => ({
-      candidateId: r.id,
-      kind: r.kind,
-      matchKey: r.matchKey ?? '',
-      verdict,
-      corrections: corrections.get(r.id),
-      ...(note ? { note } : {}),
-    });
-    const decidedIds = new Set([...plan.approved, ...plan.rejected].map((r) => r.id));
-    const correctedOnly = held.filter((r) => corrections.has(r.id) && !decidedIds.has(r.id));
-    const autoHeld = plan.autoIncluded.filter((r) => heldIds.has(r.id));
-    await review.record({
+    // Finish: overlays (the earlier attempt's rows too, on a resume), held
+    // payloads and the applied stamp, in one transaction. Only after this
+    // does a repeat of the decision id answer `replayed`.
+    await review.finishDecision({
       companyId,
       docId: doc.id,
       decisionId: decision.decisionId,
-      reviewer: { ...p.reviewer, asserted: decision.decidedBy },
-      records: [
-        ...plan.approved.map((r) => recordOf(r, 'approved', decision.note)),
-        ...autoHeld.map((r) => recordOf(r, 'approved', 'subject of an approved candidate')),
-        ...plan.rejected.map((r) => recordOf(r, 'rejected', decision.note)),
-        ...correctedOnly.map((r) => recordOf(r, 'corrected', decision.note)),
-      ],
+      overlays: overlaysOf(prior, records, decidedByOf(reviewer)),
       stillHeld: correctedOnly.map((r) => {
         const c = corrections.get(r.id);
         return {
@@ -520,6 +552,63 @@ function relationUpdates(ro: RelationWriteOutcome): StatusUpdate[] {
     commitRef: ro.edgeId ?? undefined,
   }));
   return [leaderUpdate, ...dupUpdates];
+}
+
+/**
+ * The request of a decision id that was recorded but not finished, minus
+ * the candidates the earlier attempt already settled.
+ *
+ * Inputs: the decision as sent, what the earlier attempt recorded, and the
+ * ids still held. Output: the same decision with every listed id that the
+ * earlier attempt recorded and that is no longer held removed from
+ * approve, reject and corrections, so the retry resumes instead of
+ * answering 409 stale_review for its own work. `approve: 'all'` stays
+ * 'all' (it already means "every held candidate"). Pure.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix).
+ */
+export function withoutSettled(
+  decision: ReviewDecisionInput,
+  prior: PriorDecision,
+  heldIds: Set<string>,
+): ReviewDecisionInput {
+  const settled = new Set(prior.rows.map((r) => r.candidateId).filter((id) => !heldIds.has(id)));
+  const keep = (id: string) => !settled.has(id);
+  return {
+    ...decision,
+    approve: decision.approve === 'all' ? 'all' : decision.approve.filter(keep),
+    ...(decision.reject ? { reject: decision.reject.filter(keep) } : {}),
+    ...(decision.corrections
+      ? { corrections: decision.corrections.filter((c) => keep(c.candidateId)) }
+      : {}),
+  };
+}
+
+/**
+ * The review overlay for every candidate of a decision.
+ *
+ * Inputs: the earlier attempt's stored rows (on a resume), this attempt's
+ * records and this attempt's decider. Output: one overlay per candidate;
+ * a stored row wins over this attempt's record of the same candidate,
+ * because the stored row is what candidate_review holds. Pure.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix).
+ */
+function overlaysOf(
+  prior: PriorDecision | null,
+  records: ReviewRecord[],
+  decider: Record<string, unknown>,
+): PriorDecision['rows'] {
+  const out = new Map<string, PriorDecision['rows'][number]>();
+  for (const r of prior?.rows ?? []) out.set(r.candidateId, r);
+  for (const r of records) {
+    if (!out.has(r.candidateId)) {
+      out.set(r.candidateId, {
+        candidateId: r.candidateId,
+        verdict: r.verdict,
+        decidedBy: decider,
+      });
+    }
+  }
+  return [...out.values()];
 }
 
 function envFloat(key: string, fallback: number): number {

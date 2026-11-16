@@ -8,6 +8,10 @@
  *  - the reviewed commit writes exactly the approved rows (plus the
  *    subject entity they need), rejects the rejected ones, records who
  *    decided, and a replayed decision id writes nothing;
+ *  - the reviewer's candidate_review rows are written BEFORE the graph
+ *    write, and a failure at the write, the status marks or the finish
+ *    step leaves recorded-not-applied rows that a retry with the same
+ *    decision id resumes (s3fix, Claude Code · Opus 5.5 · 2026-11-16);
  *  - holding re-applies a correction a reviewer made to the same target
  *    before a re-extraction;
  *  - the sweeper's TTL and the re-commit reconciler skip held rows;
@@ -17,7 +21,7 @@
  * Byline: Claude Code · Opus 5.5 · 2026-11-16.
  */
 import { ConflictException, Logger } from '@nestjs/common';
-import { CandidateCommitService } from '../src/documents/candidate-commit.service';
+import { CandidateCommitService, withoutSettled } from '../src/documents/candidate-commit.service';
 import { CandidateReviewService } from '../src/documents/candidate-review.service';
 import { CandidateStoreService, type CandidateRow } from '../src/documents/candidate-store.service';
 import { CandidateSweeperService } from '../src/documents/candidate-sweeper.service';
@@ -92,7 +96,38 @@ const F2 = cand({
   payload: { entityIndex: 1, predicate: 'works_at', object: 'Acme' },
 });
 
-function commitFixture(rows: CandidateRow[], opts: { prior?: Record<string, number> | null } = {}) {
+/** A candidate_review row as the review fake stores it (s3fix). */
+interface StoredReview {
+  decisionId: string;
+  candidateId: string;
+  verdict: 'approved' | 'rejected' | 'corrected';
+  decidedBy: Record<string, unknown>;
+  applied: boolean;
+}
+
+type FailPoint = 'write' | 'mark' | 'finish';
+
+/**
+ * The commit service over in-memory candidates and an in-memory
+ * candidate_review table. `fail` makes the named step throw that many
+ * times (s3fix failure injection); `unapproved` counts graph writes of a
+ * candidate that had no candidate_review row at that moment.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16 (s3fix: stateful, ordered).
+ */
+function commitFixture(
+  initial: CandidateRow[],
+  opts: { stored?: StoredReview[]; fail?: Partial<Record<FailPoint, number>> } = {},
+) {
+  let rows = initial.map((r) => ({ ...r }));
+  const stored: StoredReview[] = (opts.stored ?? []).map((s) => ({ ...s }));
+  const fails = { ...opts.fail };
+  const maybeFail = (point: FailPoint) => {
+    if ((fails[point] ?? 0) > 0) {
+      fails[point] = (fails[point] ?? 0) - 1;
+      throw new Error(`injected ${point} failure`);
+    }
+  };
+  const events: string[] = [];
   const marked: Array<Array<{ id: string; status: string; statusReason?: string }>> = [];
   const candidates = {
     loadPending: async () => rows.filter((r) => r.status === 'pending'),
@@ -101,15 +136,21 @@ function commitFixture(rows: CandidateRow[], opts: { prior?: Record<string, numb
       _c: string,
       u: Array<{ id: string; status: string; statusReason?: string }>,
     ) => {
-      if (u.length) marked.push(u);
+      if (!u.length) return;
+      maybeFail('mark');
+      events.push('mark');
+      marked.push(u);
+      const next = new Map(u.map((x) => [x.id, x.status]));
+      rows = rows.map((r) => (next.has(r.id) ? { ...r, status: next.get(r.id) ?? r.status } : r));
     },
     countNonTerminalRuns: async () => 0,
   };
   const writes: Array<{ entities: string[]; facts: string[] }> = [];
   const spans = new Map<string, Record<string, unknown> | undefined>();
+  let unapproved = 0;
   const writer = {
     writeMerged: async (p: {
-      merge: { entities: Array<{ key: string; name: string }> };
+      merge: { entities: Array<{ key: string; name: string; candidateIds: string[] }> };
       factsToWrite: Array<{
         object: string;
         leaderId: string;
@@ -117,6 +158,19 @@ function commitFixture(rows: CandidateRow[], opts: { prior?: Record<string, numb
         span?: Record<string, unknown>;
       }>;
     }) => {
+      maybeFail('write');
+      events.push('write');
+      const ids = [
+        ...p.merge.entities.flatMap((e) => e.candidateIds),
+        ...p.factsToWrite.flatMap((f) => [f.leaderId, ...f.mergedIds]),
+      ];
+      // Only held rows are under review; an already-committed subject is not.
+      const heldNow = new Set(
+        rows.filter((r) => r.heldAt && r.status === 'pending').map((r) => r.id),
+      );
+      unapproved += ids.filter(
+        (id) => heldNow.has(id) && !stored.some((s) => s.candidateId === id),
+      ).length;
       writes.push({
         entities: p.merge.entities.map((e) => e.name),
         facts: p.factsToWrite.map((f) => f.object),
@@ -134,21 +188,48 @@ function commitFixture(rows: CandidateRow[], opts: { prior?: Record<string, numb
     },
   };
   const embed = { embedMany: async (t: string[]) => t.map(() => [0]) };
-  const recorded: unknown[] = [];
+  const recorded: Array<{
+    reviewer: Record<string, unknown>;
+    records: Array<{ candidateId: string; verdict: StoredReview['verdict'] }>;
+  }> = [];
+  const finished: Array<{ decisionId: string; overlays: Array<{ candidateId: string }> }> = [];
   const holds: CandidateRow[][] = [];
   const review = {
     hold: async (_c: string, _d: StoredDocument, pending: CandidateRow[]) => {
       holds.push(pending);
       return pending.length;
     },
-    priorDecision: async () => opts.prior ?? null,
+    priorDecision: async (_c: string, _d: string, decisionId: string) => {
+      const mine = stored.filter((s) => s.decisionId === decisionId);
+      if (mine.length === 0) return null;
+      const counts: Record<string, number> = {};
+      for (const s of mine) counts[s.verdict] = (counts[s.verdict] ?? 0) + 1;
+      return { counts, applied: mine.every((s) => s.applied), rows: mine };
+    },
     refreshHold: async () => rows.filter((r) => r.status === 'pending').length,
     text: async () => ({
       chunks: [{ seq: 0, text: TEXT, charStart: 0, charEnd: TEXT.length }],
       docText: TEXT,
     }),
-    record: async (p: unknown) => {
+    recordDecision: async (p: (typeof recorded)[number] & { decisionId: string }) => {
+      if (p.records.length === 0) return;
+      events.push('record');
       recorded.push(p);
+      for (const r of p.records) {
+        stored.push({
+          decisionId: p.decisionId,
+          candidateId: r.candidateId,
+          verdict: r.verdict,
+          decidedBy: p.reviewer,
+          applied: false,
+        });
+      }
+    },
+    finishDecision: async (p: (typeof finished)[number]) => {
+      maybeFail('finish');
+      events.push('finish');
+      finished.push(p);
+      for (const s of stored) if (s.decisionId === p.decisionId) s.applied = true;
     },
   };
   const svc = new CandidateCommitService(
@@ -159,7 +240,19 @@ function commitFixture(rows: CandidateRow[], opts: { prior?: Record<string, numb
     undefined,
     review as never,
   );
-  return { svc, writes, marked, recorded, holds, spans };
+  return {
+    svc,
+    writes,
+    marked,
+    recorded,
+    finished,
+    holds,
+    spans,
+    events,
+    stored,
+    rowsNow: () => rows,
+    unapproved: () => unapproved,
+  };
 }
 
 describe('the hold switch', () => {
@@ -315,7 +408,16 @@ describe('the reviewed commit', () => {
   });
 
   it('a replayed decision id writes nothing again', async () => {
-    const f = commitFixture([E1, F1].map(held), { prior: { approved: 2 } });
+    const applied = (candidateId: string): StoredReview => ({
+      decisionId: 'dec-1',
+      candidateId,
+      verdict: 'approved',
+      decidedBy: { keyRef: 'k' },
+      applied: true,
+    });
+    const f = commitFixture([E1, F1].map(held), {
+      stored: [applied(E1.id), applied(F1.id)],
+    });
     const res = await f.svc.commitReviewed('co', DOC, {
       decision: { decisionId: 'dec-1', approve: 'all' },
       reviewer: { keyRef: 'k' },
@@ -323,6 +425,109 @@ describe('the reviewed commit', () => {
     expect(res).toMatchObject({ replayed: true, approved: 2, committed: false });
     expect(f.writes).toEqual([]);
     expect(f.recorded).toEqual([]);
+    expect(f.finished).toEqual([]);
+  });
+});
+
+describe('the reviewed commit records the approver rows before the graph write (s3fix)', () => {
+  const held = (r: CandidateRow): CandidateRow => ({
+    ...r,
+    heldAt: '2026-11-16T00:00:00Z',
+    matchKey: `k-${r.id}`,
+  });
+  const decision = {
+    decisionId: 'dec-9',
+    approve: [F1.id],
+    reject: [F2.id, E2.id],
+    decidedBy: 'matt',
+  };
+  const call = (f: ReturnType<typeof commitFixture>) =>
+    f.svc.commitReviewed('co', DOC, { decision, reviewer: { keyRef: 'abcd' } });
+
+  it('orders record → write → marks → finish, and every written row had its approver row', async () => {
+    const f = commitFixture([E1, F1, E2, F2].map(held));
+    await call(f);
+    expect(f.events).toEqual(['record', 'write', 'mark', 'mark', 'finish']);
+    expect(f.unapproved()).toBe(0);
+    expect(f.stored.every((s) => s.applied)).toBe(true);
+    expect(f.finished[0]?.overlays.map((o) => o.candidateId).sort()).toEqual(
+      [E1.id, E2.id, F1.id, F2.id].sort(),
+    );
+  });
+
+  it.each<[FailPoint, string[]]>([
+    // The graph write itself fails: nothing written, rows recorded, not applied.
+    ['write', ['record']],
+    // The graph write lands, the status marks fail: the write had its rows.
+    ['mark', ['record', 'write']],
+    // Everything lands but the finish step: statuses are final, not applied.
+    ['finish', ['record', 'write', 'mark', 'mark']],
+  ])(
+    'a %s failure leaves approved-not-applied rows, and a retry with the same id converges',
+    async (point, before) => {
+      const f = commitFixture([E1, F1, E2, F2].map(held), { fail: { [point]: 1 } });
+      await expect(call(f)).rejects.toThrow(`injected ${point} failure`);
+      expect(f.events).toEqual(before);
+      expect(f.unapproved()).toBe(0);
+      expect(f.stored.length).toBe(4);
+      expect(f.stored.some((s) => s.applied)).toBe(false);
+
+      // Same decision id again: resumed, not replayed, no 409, no duplicate rows.
+      const res = await call(f);
+      expect(res.replayed).toBe(false);
+      expect(f.unapproved()).toBe(0);
+      expect(f.stored.length).toBe(4);
+      expect(f.stored.every((s) => s.applied)).toBe(true);
+      expect(f.recorded.length).toBe(1);
+      const byId = new Map(f.rowsNow().map((r) => [r.id, r.status]));
+      expect([...byId.entries()].sort()).toEqual(
+        [
+          [E1.id, 'committed'],
+          [E2.id, 'rejected'],
+          [F1.id, 'committed'],
+          [F2.id, 'rejected'],
+        ].sort(),
+      );
+      // The finish overlays cover every candidate of the decision.
+      expect(
+        f.finished
+          .at(-1)
+          ?.overlays.map((o) => o.candidateId)
+          .sort(),
+      ).toEqual([E1.id, E2.id, F1.id, F2.id].sort());
+
+      // A third call is the replay.
+      const again = await call(f);
+      expect(again).toMatchObject({ replayed: true, approved: 2, rejected: 2 });
+    },
+  );
+
+  it('withoutSettled drops only ids the earlier attempt recorded that are no longer held', () => {
+    const prior = {
+      counts: { approved: 1 },
+      applied: false,
+      rows: [{ candidateId: F1.id, verdict: 'approved' as const, decidedBy: {} }],
+    };
+    const out = withoutSettled(
+      {
+        decisionId: 'd',
+        approve: [F1.id, F2.id],
+        reject: [E2.id],
+        corrections: [{ candidateId: F1.id, set: { object: 'x' } }],
+      },
+      prior,
+      new Set([F2.id, E2.id]),
+    );
+    expect(out.approve).toEqual([F2.id]);
+    expect(out.reject).toEqual([E2.id]);
+    expect(out.corrections).toEqual([]);
+    // Still held → kept, even though recorded.
+    expect(
+      withoutSettled({ decisionId: 'd', approve: [F1.id] }, prior, new Set([F1.id])).approve,
+    ).toEqual([F1.id]);
+    expect(withoutSettled({ decisionId: 'd', approve: 'all' }, prior, new Set()).approve).toBe(
+      'all',
+    );
   });
 });
 

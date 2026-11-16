@@ -1510,6 +1510,13 @@
           },
           "entityId": {
             "type": "string"
+          },
+          "temporal": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
           }
         },
         "required": [
@@ -1586,6 +1593,13 @@
           "mergedInto": {
             "type": "string"
           },
+          "temporal": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "type": {
             "type": "string"
           }
@@ -1632,6 +1646,13 @@
               ]
             },
             "type": "array"
+          },
+          "temporal": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
           }
         },
         "required": [
@@ -3515,6 +3536,14 @@
             ],
             "type": "string"
           },
+          "objectMeta": {
+            "additionalProperties": {},
+            "description": "Typed object metadata (Propria B3): record_locator, container_id, package_id, generation_id, conversation_id, chunk_id, device_holder, source_party (first|second|third|unknown), occurred_at, discovered_at, recorded_at. Unknown keys 400; a record_locator salts the dedupe hash. Stored on the document and on committed facts.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "occurredAt": {
             "description": "ISO 8601 — becomes the derived facts' validFrom.",
             "format": "date-time",
@@ -5135,6 +5164,9 @@
           "asOf": {
             "type": "string"
           },
+          "atInstant": {
+            "type": "string"
+          },
           "confidenceFloor": {
             "maximum": 1,
             "minimum": 0,
@@ -5163,6 +5195,9 @@
           },
           "includeStale": {
             "type": "boolean"
+          },
+          "knownAt": {
+            "type": "string"
           },
           "limit": {
             "maximum": 100,
@@ -5297,6 +5332,13 @@
               "answer",
               "citations"
             ],
+            "type": "object"
+          },
+          "temporal": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
             "type": "object"
           }
         },
@@ -7018,6 +7060,9 @@
           "asOf": {
             "type": "string"
           },
+          "atInstant": {
+            "type": "string"
+          },
           "confidenceFloor": {
             "maximum": 1,
             "minimum": 0,
@@ -7046,6 +7091,9 @@
           },
           "includeStale": {
             "type": "boolean"
+          },
+          "knownAt": {
+            "type": "string"
           },
           "limit": {
             "maximum": 100,
@@ -7176,6 +7224,13 @@
               "$ref": "#/components/schemas/SearchHit"
             },
             "type": "array"
+          },
+          "temporal": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
           }
         },
         "required": [
@@ -9694,6 +9749,9 @@
           "asOf": {
             "type": "string"
           },
+          "atInstant": {
+            "type": "string"
+          },
           "confidenceFloor": {
             "maximum": 1,
             "minimum": 0,
@@ -9725,6 +9783,9 @@
           },
           "includeStale": {
             "type": "boolean"
+          },
+          "knownAt": {
+            "type": "string"
           },
           "limit": {
             "maximum": 100,
@@ -9833,6 +9894,13 @@
               "$ref": "#/components/schemas/SearchHit"
             },
             "type": "array"
+          },
+          "temporal": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
           },
           "tokenUsage": {
             "$ref": "#/components/schemas/TokenUsage"
