@@ -57,8 +57,9 @@ dependencies = [
   # prod ingest touching an HTML export would have raised ImportError. It is a
   # runtime dependency of shipped parsers, so it belongs in base.
   "beautifulsoup4>=4.12",
-  # D-046: CPU-only chunkers in the live ingest path. These exact extras add
-  # model2vec/tree-sitter/table support without Chonkie's neural/torch extra.
+  # D-046: CPU-only chunkers in the base install. These exact extras add
+  # model2vec/tree-sitter/table support without Chonkie's neural/torch extra; the
+  # platform worker adds the neural stack on top (the `neural` extra below, E1 S6).
   "chonkie[semantic,code,table]==1.7.0",
   # Every persisted-row id in sql/bootstrap/schema_snapshot_20260907.sql defaults to
   # PG18's native uuidv7() (167 columns, vs. 10 legacy gen_random_uuid() holdouts).
@@ -105,6 +106,19 @@ document-ai = ["docling>=2.119,<3"]
 # Compatibility extra retained for existing install commands; Chonkie is now
 # also pinned in base because the production ingest path executes it.
 chunking = ["chonkie[semantic,code,table]==1.7.0"]
+# Chonkie's NeuralChunker for E1's AI-chat chunking (owner 2026-11-15 16:50; package_chunk_plan_activity). The pins
+# are deploy/docker/temporal-worker/requirements-chunking.txt's, the lockfile of record for this stack, which the
+# platform worker image installs with PyTorch's CPU index (torch 2.14.1+cpu there). Change both together.
+# Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S6)
+neural = [
+  "chonkie[neural]==1.7.0",
+  "torch==2.14.1",
+  "transformers==4.57.6",
+  "tokenizers==0.22.2",
+  "huggingface-hub==0.36.2",
+  "safetensors==0.8.0",
+  "accelerate==1.15.0",
+]
 # CPU-first, multi-label chat routing challenger. Kept optional until owner-
 # labeled calibration proves its thresholds; production safely falls back to
 # keyword-v1 when this extra is absent.

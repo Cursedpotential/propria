@@ -88,9 +88,13 @@ RUN python -c "from huggingface_hub import snapshot_download; snapshot_download(
     && printf '%s' 01d8aae08726368a1b1645de2a7086610f2e86a5 > /opt/hf-cache/hub/models--mirth--chonky_distilbert_base_uncased_1/refs/main \
     && chmod -R a+rX /opt/hf-cache
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-RUN python -c "import chonkie; c = chonkie.NeuralChunker(model='mirth/chonky_distilbert_base_uncased_1', min_characters_per_chunk=1); print('neural chunker ok,', len(c.chunk('see you at six sounds good did you eat yes thanks')), 'chunk(s)')"
 COPY modules/Probata/probata/requirements-discovery.txt ./
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-discovery.txt
+# Check the neural stack AFTER the last pip install of this stage, so it checks what ships: the discovery install used
+# to downgrade transformers below the chunking pins after an earlier check had passed (found by E1 S6, 2026-11-16).
+# The check fails the build when an installed version differs from requirements-chunking.txt or the model cannot chunk.
+# Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S6)
+RUN python -c "import importlib.metadata as m, re; pins = dict(re.findall(r'^([A-Za-z0-9_.-]+)==(\S+)', open('requirements-chunking.txt').read(), re.M)); bad = {n: (v, m.version(n)) for n, v in pins.items() if m.version(n) != v}; assert not bad, f'neural stack drifted from requirements-chunking.txt: {bad}'; import chonkie; c = chonkie.NeuralChunker(model='mirth/chonky_distilbert_base_uncased_1', min_characters_per_chunk=1); print('neural chunker ok,', len(c.chunk('see you at six sounds good did you eat yes thanks')), 'chunk(s)', pins)"
 COPY modules/Probata/probata/server/ ./server/
 COPY modules/Probata/probata/scripts/ ./scripts/
 COPY modules/Probata/probata/sql/ ./sql/

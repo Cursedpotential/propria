@@ -544,13 +544,12 @@ def test_the_worker_registers_the_three_chunk_activities_once_each():
         "publish_context_chunks_activity",
         "publish_call_log_files_activity",
     )
-    import inspect
-
     from server.temporal import worker
 
-    source = inspect.getsource(worker)
+    # Read the list the worker registers (worker_activities(), E1 S6 2026-11-16), not the module's source text.
+    registered = [fn.__name__ for fn in worker.worker_activities()]
     for fn in ("chunk_context_threads_activity", "publish_context_chunks_activity", "publish_call_log_files_activity"):
-        assert source.count(f"                {fn},") == 1  # in the Worker(activities=[...]) list, once
+        assert registered.count(fn) == 1
     for fn in (
         ca.chunk_context_threads_activity,
         ca.publish_context_chunks_activity,
@@ -952,17 +951,15 @@ def test_the_starter_builds_the_workflow_inputs_the_go_structs_decode(monkeypatc
 
 def test_the_worker_registers_the_backfill_and_removal_activities_once_each():
     pytest.importorskip("temporalio")
-    import inspect
-
     from server.temporal import chunk_backfill_activities as ba
     from server.temporal import worker
 
-    source = inspect.getsource(worker)
+    registered = [fn.__name__ for fn in worker.worker_activities()]  # the list the worker registers (E1 S6)
     for fn in (
         ba.list_context_threads_activity,
         ba.estimate_context_chunks_activity,
         ba.verify_chunk_coverage_activity,
         ba.remove_per_message_objects_activity,
     ):
-        assert source.count(f"                {fn.__name__},") == 1
+        assert registered.count(fn.__name__) == 1
         assert fn.__temporal_activity_definition.name in ba.CHUNK_BACKFILL_ACTIVITY_NAMES

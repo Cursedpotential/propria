@@ -1,6 +1,6 @@
 # Build phases: backend
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-15; order corrected the same day; pauses, B3 gate and removals per Matt's 16:46–17:04 answers the same day._
+> _Byline: Claude Code · Opus 5.5 · 2026-11-15; order corrected the same day; pauses, B3 gate and removals per Matt's 16:46–17:04 answers the same day. E1 exit's neural line corrected by Claude Code · Opus 5.5 · 2026-11-16 (S6)._
 >
 > **Order.** Matt's direction of 2026-11-15 14:17: Brain contract changes → chunks into Brain documents → router and LangExtract beside the Brain's own ai_chat extractor → compare → review, plus model reviews and multipass. Then his 14:53 instruction to verify intake earlier.
 >
@@ -58,7 +58,7 @@
   - `imessage_*`, `google_voice_html` and `google_chat_json` route to their SBV adapters.
   - One format and schema registry, kept as data, is read by Container Studio detectors, DuckDB templates, SBV, engine routes and extractors **[owner 2026-11-15 15:44]**.
   - The langchaingo agent, inside the rebuilt `proffer-worker` **[owner 16:50]**, starts the workflow and reads its status.
-  - Chonkie's `neural` extra is installed on the Python worker from a tracked `uv.lock`.
+  - Chonkie's neural stack is installed on the Python worker from `deploy/docker/temporal-worker/requirements-chunking.txt`, and the image's build check confirms the installed versions match it (S6, 2026-11-16).
   - Every step streams; Python steps have a checked memory bound.
   - The old workflows follow `E1-ENGINE-DESIGN.md` §4a:
     - each removed one had no open run, and was copied into `docs/archive/ARCHIVED-CODE-SNIPPETS.md` before it was deleted;

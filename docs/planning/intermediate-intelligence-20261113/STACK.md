@@ -1,6 +1,6 @@
 # Stack decision: intermediate intelligence
 
-> _Byline: Claude Code · Opus 5.5 · 2026-11-15._ Decision record: [REEVALUATION-20261115.md](REEVALUATION-20261115.md).
+> _Byline: Claude Code · Opus 5.5 · 2026-11-15; Chunking row corrected 2026-11-16 (S6)._ Decision record: [REEVALUATION-20261115.md](REEVALUATION-20261115.md).
 
 ## Application type
 
@@ -18,7 +18,7 @@ A layer inside the existing Propria platform: a durable processing pipeline (ser
 | Front door and loaders | **langchaingo** inside the engine **[owner 2026-11-15 14:39]** | not yet a dependency. Loaders, per the Context7 parity matrix only and unverified: CSV, HTML, Markdown, Notion, PDF and text. Added in E1 | One agent endpoint that starts workflows and calls the Brain; loaders for formats the decoders lack |
 | Extraction and knowledge store | **INITE Brain** (fork), tenant `context`, namespace `brain` **[owner 2026-11-09, 2026-11-11, 2026-11-15 14:17]** | package `2.5.1`, upstream `inite-ai/inite-brain-service` rev `5ee96b1` | Holds documents, chunks, candidates, grounding, conflicts, supersession, temporal reads; packs carry the vocabulary |
 | External extractors | LangExtract and GLiNER as Brain **external-mode indexers**, run as Temporal Activities on the Python worker | `langextract==1.7.0`, `pyproject.toml`; GLiNER not pinned (to choose in B8) | LangExtract gives source-aligned spans; the Brain's own extractor runs beside it for comparison **[owner 14:17]** |
-| Chunking | Chonkie, neural, task-specific **[owner 2026-11-13 12:15 "stick with neural"]**, as a **step of the same E1 workflow** (a Python Activity on the Python worker, streaming, memory-bounded) **[owner 2026-11-15 15:39]** | `chonkie[semantic,code,table]==1.7.0` | Already pinned; chunks of 16,000 characters or fewer for the Brain. Matt previews the chunks **[owner 2026-11-14 11:22]** |
+| Chunking | Chonkie, neural, task-specific **[owner 2026-11-13 12:15 "stick with neural"]**, as a **step of the same E1 workflow** (a Python Activity on the Python worker, streaming, memory-bounded) **[owner 2026-11-15 15:39]** | `chonkie[semantic,code,table]==1.7.0` in `requirements.txt`; the neural stack (torch 2.14.1+cpu, transformers 4.57.6, model `mirth/chonky_distilbert_base_uncased_1`) in `deploy/docker/temporal-worker/requirements-chunking.txt` | Pinned; served by `package_chunk_plan_activity` (S6, 2026-11-16); chunks of 16,000 characters or fewer for the Brain. Matt previews the chunks **[owner 2026-11-14 11:22]** |
 | Full records | Namespace `propria`, database `platform`, immutable revisions (created works, the full records in `RELATIONSHIPS.md`), each with a JSONL copy in the case vault **[owner 2026-11-14 16:23–16:25]** | SurrealDB `4.0.1` live at `100.91.190.107:8479` (A2 review) | Holds what the Brain's 2,000-character string facts cannot |
 | Models | LiteLLM proxy, route per task **[owner rule: model calls go through LiteLLM]** | `http://100.72.169.40:4110/v1`; Brain route `brain-extract` | Model per task by measured misses, never by aggregate agreement |
 | API | The one Platform API (FastAPI) **[owner rule]** | repo pins | Generated OpenAPI is the contract for the cards |

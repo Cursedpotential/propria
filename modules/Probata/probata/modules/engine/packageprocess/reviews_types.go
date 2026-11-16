@@ -40,7 +40,8 @@ const (
 	// ReviewReminderActivityName (Go) records the 24-hour reminder of what is still waiting.
 	ReviewReminderActivityName = "package_review_reminder_activity"
 	// ChunkPlanActivityName (Python, evidence-pipeline) segments and neurally chunks one verified generation (S3a/S3b).
-	// Not served by any worker yet: PY/worker.py registers it later (another session owns that file).
+	// Served by server/temporal/package_chunk_plan_activities.py, registered in PY/worker.py (E1 S6, 2026-11-16). It
+	// answers ChunkPlan plus applied_corrections and refused_corrections, which this struct does not read yet.
 	ChunkPlanActivityName = "package_chunk_plan_activity"
 	// BrainDocumentsActivityName, HeldCandidatesActivityName and CommitCandidatesActivityName are S3c, S4 and S5.
 	// They run only when the Brain stages are switched on, which waits for B3's hold-for-review; no worker serves

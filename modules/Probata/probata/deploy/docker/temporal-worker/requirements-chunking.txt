@@ -1,17 +1,28 @@
 # Byline: Claude Code · Sonnet 5.5 · 2026-10-02
-# What the conversation chunker needs beyond requirements.txt (which already pins chonkie==1.7.0,
-# chonkie-core, httpx and numpy): Chonkie's Neural chunker (mirth/chonky_distilbert_base_uncased_1) runs on
-# transformers + torch. Installed here, not in requirements.txt, so agentos-api's image does not grow.
+# Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S6: pinned to what the platform worker actually ships)
+# What Chonkie's Neural chunker needs beyond requirements.txt (which already pins chonkie==1.7.0, chonkie-core, httpx
+# and numpy): the NeuralChunker model mirth/chonky_distilbert_base_uncased_1 runs on transformers + torch. The platform
+# worker image (deploy/docker/proffer-worker/Dockerfile) installs this file on top of requirements.txt and bakes the
+# model in. The Platform API image builds from requirements.txt alone, so torch stays out of requirements.txt and that
+# image does not grow. This file is the lockfile of record for the neural stack; pyproject.toml's `neural` extra lists
+# the same pins, so change both together.
+#
+# These pins are what the live worker runs (read inside proffer-worker on 2026-11-16). Until then this file pinned
+# transformers 5.18.0, tokenizers 0.23.2 and huggingface-hub 1.33.0, and the later requirements-discovery.txt install
+# (sentence-transformers[onnx] 5.7.0, through optimum 2.1.0) downgraded all three, after the Dockerfile's NeuralChunker
+# check had already passed. The check now runs after the last pip install and fails on any drift from this file.
+# tokenizers and huggingface-hub here override requirements.txt's pins inside the worker image only.
+#
+# Users: package_chunk_plan_activity (E1 S3b, server/temporal/package_chunk_plan_activities.py) and the conversation
+# chunker in server/context_chunks/chunker.py.
 #
 # torch is the CPU-only build (no CUDA wheels; the VPS has no GPU). It exists only on PyTorch's CPU index, so the
-# Dockerfile installs this file with --extra-index-url https://download.pytorch.org/whl/cpu; the exact
-# `+cpu` pin cannot resolve to the CUDA wheel on PyPI.
-# Versions are the ones the 2026-10-02 head-to-head ran on (the ovh-files devbox: transformers 5.17, torch 2.14.0+cpu,
-# chonkie 1.7.0) moved to the current patch releases, tested together on 2026-10-02.
+# Dockerfile installs this file with --extra-index-url https://download.pytorch.org/whl/cpu; the exact `+cpu` pin
+# cannot resolve to the CUDA wheel on PyPI.
 torch==2.14.1+cpu
-transformers==5.18.0
-tokenizers==0.23.2
-huggingface-hub==1.33.0
+transformers==4.57.6
+tokenizers==0.22.2
+huggingface-hub==0.36.2
 safetensors==0.8.0
-# transformers 5.x refuses any device_map (Chonkie's NeuralChunker passes device_map="auto") without accelerate.
+# Chonkie's NeuralChunker passes device_map="auto" to transformers, which needs accelerate for it.
 accelerate==1.15.0

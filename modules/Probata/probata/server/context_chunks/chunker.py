@@ -1,6 +1,8 @@
 """Chonkie chunking of a message thread into message spans, with at least ``overlap`` messages shared.
 
 Byline: Claude Code · Sonnet 5.5 · 2026-10-02
+Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S6: built() shares one model per worker; neural_text_spans takes the
+inference lock and a heartbeat)
 
 The default is Chonkie's Neural chunker on ``mirth/chonky_distilbert_base_uncased_1`` with
 ``min_characters_per_chunk=1``: exactly the model and settings of scripts/jev_eval/chunk_all.py (the 25-stretch
@@ -22,6 +24,7 @@ splits from the middle of each overlap, so every part of the thread is classifie
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import importlib.metadata
 import math
@@ -36,6 +39,10 @@ NEURAL_DISTILBERT_MODEL = "mirth/chonky_distilbert_base_uncased_1"
 NEURAL_MODERNBERT_MODEL = "mirth/chonky_modernbert_large_1"
 MAX_AI_NEURAL_WINDOWS = 1024
 TEXT_FORMAT = "line-v1"  # the chunk-text construction (render.render_line); part of the chunker version
+
+
+class NeuralWindowLimit(ValueError):
+    """A text needs more NeuralChunker windows than MAX_AI_NEURAL_WINDOWS allows (an input-size refusal)."""
 
 
 def _chonkie():
@@ -166,6 +173,22 @@ def _built(name: str):
     return CHUNKERS[name]()
 
 
+# Guards the first build of a chunker: lru_cache alone lets two Activity threads load the same model twice.
+_BUILD_LOCK = threading.Lock()
+
+
+def built(name: str) -> Any:
+    """Return the worker's one shared instance of a registered chunker, building it once.
+
+    Inputs: a CHUNKERS name. Output: the cached engine (for a neural name, a WindowedNeural whose ``neural`` is the
+    Chonkie NeuralChunker and whose ``_lock`` serialises inference). Effects: the first call loads the model; every
+    Activity thread of the worker then shares it (one model per worker, E1 §2h). Choose it over ``_built`` from any
+    code that can run on more than one thread. Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S6).
+    """
+    with _BUILD_LOCK:
+        return _built(name)
+
+
 def spans_from_firsts(firsts: list[int], n: int) -> list[tuple[int, int]]:
     return [(first, (firsts[i + 1] - 1) if i + 1 < len(firsts) else n - 1) for i, first in enumerate(firsts)]
 
@@ -219,7 +242,7 @@ def chunk_spans(
         return []
     if n == 1:
         return [(0, 0)]
-    engine = chunker if chunker is not None else _built(name)
+    engine = chunker if chunker is not None else built(name)
     if not hasattr(engine, "firsts"):
         engine = TextEngine(engine)
     spans = split_oversize(spans_from_firsts(engine.firsts(lines, beat), n), lines, max_chars)
@@ -231,20 +254,28 @@ def neural_text_spans(
     *,
     max_chars: int = MAX_CHUNK_CHARS,
     neural: Any = None,
+    beat: Callable[[str], None] | None = None,
 ) -> list[tuple[int, int]]:
     """Partition one native text, including a long single turn, at NeuralChunker topic boundaries.
 
     Inputs: source text, maximum returned characters, optional injected Chonkie
-    NeuralChunker. Outputs: adjacent code-point spans covering the exact text.
-    Effects: model inference only when no chunker is injected; choose for AI
-    export prose rather than message-boundary thread chunking. The bounded
-    windows avoid NeuralChunker's first-token-window truncation.
+    NeuralChunker, optional ``beat`` (the Activity heartbeat, called every 20 windows).
+    Outputs: adjacent code-point spans covering the exact text.
+    Effects: model inference only when no chunker is injected; the worker's shared
+    model is then used under its inference lock, so concurrent Activity threads never
+    run it at once. Choose for AI export prose rather than message-boundary thread
+    chunking. The bounded windows avoid NeuralChunker's first-token-window truncation.
+    Raises NeuralWindowLimit (a ValueError) when the text needs more than MAX_AI_NEURAL_WINDOWS windows.
     """
     if not text:
         return []
     if max_chars <= 0:
         raise ValueError("max_chars must be positive")
-    engine = neural if neural is not None else _built("neural_distilbert").neural
+    if neural is not None:
+        engine, lock = neural, contextlib.nullcontext()
+    else:
+        shared = built("neural_distilbert")
+        engine, lock = shared.neural, shared._lock
     # Classify short windows with context on both sides; a long message must not
     # bypass inference merely because there is only one message in its thread.
     # Chonkie's model sees a bounded token prefix, so token-count each proposed
@@ -255,18 +286,28 @@ def neural_text_spans(
         end = min(len(text), start + min(max_chars, 1500))
         tokenizer = getattr(engine, "tokenizer", None)
         if tokenizer is not None:
-            while end > start + 1 and tokenizer.count_tokens_batch([text[start:end]])[0] > NEURAL_WINDOW_TOKENS:
+            while end > start + 1:
+                with lock:
+                    tokens = tokenizer.count_tokens_batch([text[start:end]])[0]
+                if tokens <= NEURAL_WINDOW_TOKENS:
+                    break
                 end = start + max(1, (end - start) // 2)
         windows.append((start, end))
         if len(windows) > MAX_AI_NEURAL_WINDOWS:
-            raise ValueError("AI conversation exceeds bounded NeuralChunker windows")
+            raise NeuralWindowLimit(
+                f"AI conversation exceeds bounded NeuralChunker windows ({MAX_AI_NEURAL_WINDOWS} windows, "
+                f"stopped at character {end:,} of {len(text):,})"
+            )
         if end == len(text):
             break
         start += max(1, (end - start) * 3 // 4)
     cuts_between = [(windows[i][1] + windows[i + 1][0]) // 2 for i in range(len(windows) - 1)]
     cuts = {0, len(text)}
     for index, (start, end) in enumerate(windows):
-        chunks = engine.chunk(text[start:end])
+        if beat and index % 20 == 0:
+            beat(f"neural window {index}/{len(windows)}")
+        with lock:
+            chunks = engine.chunk(text[start:end])
         keep_low = 0 if index == 0 else cuts_between[index - 1]
         keep_high = len(text) if index == len(windows) - 1 else cuts_between[index]
         for chunk in chunks:

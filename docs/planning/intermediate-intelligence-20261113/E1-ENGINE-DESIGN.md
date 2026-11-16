@@ -2,6 +2,7 @@
 
 _Byline: Claude Code · Opus · 2026-11-15 (E1 design, for Matt's sign-off)_
 _Byline: Claude Code · Opus 5.5 · 2026-11-15 (body conformed to Matt's §6b answers of 16:46–16:53 and his rulings of 16:59, 17:00 and 17:04)_
+_Byline: Claude Code · Opus 5.5 · 2026-11-16 (S6: the neural stack was already in the worker image; pins and the chunk-plan Activity corrected in §0c, §2b, §3, §5, R9 and §6b)_
 
 > **Status:** design only. No engine code has changed and nothing is committed by this file. What happens to each old workflow follows Matt's 16:59 ruling (`REEVALUATION-20261115.md` §5d): sections 1 and 4.
 >
@@ -30,7 +31,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15 (body conformed to Matt's §6b an
 - **One format and schema registry, as data** **[owner 2026-11-15 15:44]**. Container Studio detectors, DuckDB templates, SBV adapters, engine routes and extractors all read it. Adding a format means editing the registry.
 - **Chonkie stays a Python Activity.**
   - No Go port exists (section 3). Its splitting core is already Rust. Chonkie is already wired as Activities on the Python worker.
-  - This workflow's AI-chat chunking is neural **[owner 16:50]**. Installing Chonkie's `neural` extra is E1 scope.
+  - This workflow's AI-chat chunking is neural **[owner 16:50]**. The neural stack (torch CPU, transformers, the baked distilbert model) was already in the platform worker image; E1 S6 pinned it to what ships and serves `package_chunk_plan_activity` on it.
 - **Inventory:** 61 workflows on four workers, and 14 binaries.
   - Workflows: **28 keep, 6 fold**. The other 27 follow Matt's 16:59 ruling: **9 remove (old ingest), 3 remove (retired), 7 Brain failover, 4 tool or remove (1 tool, 3 remove), 4 for Matt to place** (section 4).
   - Binaries: **9 keep, 1 fold, 2 Brain failover, 1 remove (retired), 1 for Matt to place**.
@@ -107,7 +108,7 @@ LiteLLM routes as given by the parent session: `default` = `nvidia/nemotron-3-ul
 |---|---|---|---|---|
 | Parse, normalize, dates, phones, URLs, code detection, message metrics | 0 | Go `proffer-v1` (SBV) and the DuckDB-ELT server (templates); new metrics Activities in Go | SBV, DuckDB, regex | parse decided **[owner 2026-11-14 11:26 "duckdb handles all text based extraction"; 12:28 SBV "Keep it"]**; metrics proposed |
 | Chunking: today's code (Sentence or Recursive, through the Rust core) | 0 | Python `evidence-pipeline`: `document_context_chunk_activity` (`PY/document_context_activities.py:77`), `chunk_context_threads_activity` (`PY/chunk_activities.py:115`) | Chonkie 1.7.0 | Chonkie in the workflow decided **[owner 15:39]**. Not this workflow's AI-chat chunker (next row) |
-| Neural chunking for this workflow's AI-chat chunking | 1 | same queue | Chonkie `NeuralChunker`. The `neural` extra is **not** installed today (`pyproject.toml:62` pins `chonkie[semantic,code,table]`); installing it is E1 scope | decided **[owner 16:50]**; settings tuned in B6. Root `AGENTS.md` (neural chunking chosen per task, 2026-10-21) is unchanged |
+| Neural chunking for this workflow's AI-chat chunking | 1 | same queue | Chonkie `NeuralChunker` on `mirth/chonky_distilbert_base_uncased_1`. The platform worker image installs the neural stack from `deploy/docker/temporal-worker/requirements-chunking.txt` (torch 2.14.1+cpu, transformers 4.57.6) and bakes the model in; `pyproject.toml` lists the same pins as its `neural` extra (S6, 2026-11-16) | decided **[owner 16:50]**; settings tuned in B6. Root `AGENTS.md` (neural chunking chosen per task, 2026-10-21) is unchanged |
 | Topic router | 1 | Python `evidence-pipeline`, new Activity | zero-shot router, retrained as SetFit from Matt's corrections | proposed (SPLIT §10); B8 measures |
 | NER (people, places, dates) | 1 | Python, new Activity; GLiNER as a Brain external indexer | GLiNER | external indexer decided **[owner 14:17]**; model proposed |
 | Quick sentiment | 1 | Python, new Activity | small sentiment model | proposed; mood is undefined (GAPS Q9) |
@@ -296,7 +297,7 @@ The workflow is `PackageProcessWorkflow`, evolved in place under its current nam
 | S2g labels (B4) | Three clocks, holder, named people, parties, `unresolved: <raw id>` | new Go Activity | Key: generation + label-rule version | proposed labels, never final |
 | **P1 file metadata** | Per file. Shows each proposed value and where it came from; Matt approves, corrects or changes it **[owner 14:21]**. The fields are the P1 list in `WORK-PRODUCTS.md` ("What Matt can adjust at each pause"), plus the relevance checkbox | wait in the **parent** (2c) | decision ID from the API | approved labels; no file goes on without them; each file goes on as soon as it is approved |
 | S3a segment | By subject (messaging); conversation boundaries already exist for AI chats | new Python Activity (`evidence-pipeline`) | Key: generation + segmenter version | segment ranges |
-| S3b chunk | Chonkie `NeuralChunker` inside segments for AI chats **[owner 16:50]**; chunks of 16,000 characters or fewer; headers `[#n · date · role · speaker]`. Needs Chonkie's `neural` extra on the Python worker, installed in E1 | Python Activity (`evidence-pipeline`), extending `document_context_chunk_activity` / `chunk_context_threads_activity` | Key: chunk ID = hash(generation, segment, chunker recipe, turn range) | chunk plan |
+| S3b chunk | Chonkie `NeuralChunker` inside segments for AI chats **[owner 16:50]**; chunks of 16,000 characters or fewer; headers `[#n · date · role · speaker]`. Runs on the neural stack the platform worker image already installs | Python Activity `package_chunk_plan_activity` (`evidence-pipeline`, `PY/package_chunk_plan_activities.py`, S6); it reuses `server/context_chunks/chunker.py`'s windowed `neural_text_spans` | Key: chunk ID = hash(generation, segment, chunker recipe, turn range) | chunk plan |
 | **P2 chunks** | Per file. Matt checks and corrects the chunk and segment boundaries, plus the speaker and dates on each chunk **[owner 2026-11-14 11:22; 2026-11-15 16:46]**. The fields are the P2 list in `WORK-PRODUCTS.md`, plus the relevance checkbox | wait in the parent | a boundary correction reruns S3a/S3b, then waits again | approved chunk plan |
 | S3c Brain documents | One Brain document per chunk and per created work, tenant `context`, `meta` per `IDENTITY.md`. **Switched off until B3's hold-for-review is live** | new Go Activity (HTTP to the Brain) | **10 per minute** throttle (GOTCHAS A-5); rate-limited queue; key: chunk ID in `meta`; look up before create | Brain document IDs |
 | S4 extract, multipass | (1) router and deterministic facts; (2) GLiNER external indexer; (3) LangExtract external indexer **and** the Brain's ai_chat extractor; (4) episode `ep_*` pass. All candidates **held**. Switched off until B3, like S3c | Python Activities (`evidence-pipeline`) for 1, 2, 3a and 4; the Brain itself for 3b (the engine starts it and polls the run ledger) | Brain `indexer_run` is unique per (document, pack, version); at most 200 items per batch | held candidates per extractor |
@@ -504,7 +505,7 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 - **Evidence [code]:**
   - Chonkie runs today as Python Activities called by the Go workflows: `document_context_chunk_activity` (`PY/document_context_activities.py:77`, recipe `document-scan-split-chonkie/v2`, `ENG/proffer/context_document.go:15`) and `chunk_context_threads_activity` (`PY/chunk_activities.py:115`).
   - The pin is `chonkie[semantic,code,table]==1.7.0` (`pyproject.toml:62`) with `chonkie-core 0.10.2` (`uv.lock:638`).
-  - The code uses `SentenceChunker` and `RecursiveChunker` (`server/analysis/ai_context_segments.py:394-405`), not `NeuralChunker`. The `neural` extra is not installed.
+  - `server/analysis/ai_context_segments.py:394-405` uses `SentenceChunker` and `RecursiveChunker`. `NeuralChunker` is used by `server/context_chunks/chunker.py` (windowed, `mirth/chonky_distilbert_base_uncased_1`), and the platform worker image installs its stack from `deploy/docker/temporal-worker/requirements-chunking.txt` with the model baked in (checked by S6, 2026-11-16).
 - **Evidence [web, 2026-11-15, two searches; a third errored]:**
   - Chonkie is Python with the full feature set.
   - There is a TypeScript port (`@chonkiejs/core`, no local Neural chunker; Neural only through their cloud API) and a third-party .NET port (Chonkie.Net).
@@ -512,10 +513,10 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
   - **No Go port was found.** The nearest Go library (`go-chunker`) is a LangChain-style recursive splitter with no Chonkie parity.
 - **Decided [owner 16:50]**, dictation read as: "It was never sentence and recursive. It was neural from the beginning. That was my decision."
   - This workflow's AI-chat chunking is neural. Root `AGENTS.md` (neural chunking chosen per task, 2026-10-21) is unchanged.
-  - Installing Chonkie's `neural` extra on the Python worker is E1 scope. B6 tunes the chunker's settings.
+  - The neural stack was already on the Python worker; S6 pinned it to what ships. B6 tunes the chunker's settings.
 - **What follows [Claude]:**
-  - Chonkie stays a Python Activity on `evidence-pipeline`, with an input-size cap and a heartbeat. Neural chunking needs a model, so it stays Python.
-  - The extra goes in with the tracked `uv.lock` (R9), so the worker build is reproducible.
+  - Chonkie stays a Python Activity on `evidence-pipeline` (`package_chunk_plan_activity`, S6), with an input-size cap and a heartbeat. Neural chunking needs a model, so it stays Python.
+  - The neural pins live in `deploy/docker/temporal-worker/requirements-chunking.txt`, the lockfile of record for that stack (Probata's lockfile of record is `requirements.txt`, the file the images build from); `pyproject.toml`'s `neural` extra repeats them. The worker Dockerfile fails the build when an installed version drifts from that file.
 
 ## 4. Migration
 
@@ -599,7 +600,7 @@ Run on the existing VPS devbox, from a copy of the exact source, against the liv
    - `imessage_*`, `google_voice_html` and `google_chat_json` route to SBV, proved on real files if any are adopted, otherwise recorded as not run.
    - Container Studio and the engine resolve the same `format_id` for the `chatgpt` package.
 5. **Agent.** The langchaingo agent inside `proffer-worker` starts the run and reads `progress` and `pending_reviews`. ContextForge lists it.
-6. **Neural chunking.** The Python worker image has Chonkie's `neural` extra, from the tracked `uv.lock`, and P2 shows neural chunk plans.
+6. **Neural chunking.** The Python worker image has the neural stack pinned in `requirements-chunking.txt` (its build check passes after the last install), and P2 shows neural chunk plans.
 7. **Purge.**
    - Delete only the parity generation's rows and the test decisions.
    - Read back that the kept 225 rows and the four publications still match the receipt.
@@ -622,7 +623,7 @@ Run on the existing VPS devbox, from a copy of the exact source, against the liv
 | R6 | **Retired model in a kept path.** The default extractor ID is `go-kimi-k3` | `extraction/flow/conversation.go:96` | The path is a Brain failover (4a). It moves onto a LiteLLM route before it can serve |
 | R7 | **Uncommitted work under the design** | `PY/worker.py` (2-line diff), `PY/intermediate_chunk_activities.py` (untracked), `deploy/duckdb-elt/server.py` (modified), `INTAKE/investigation/message_review.py` (untracked) | Don't build on them until Matt rules (GAPS Q10) |
 | R8 | **Staging on server disk**, against "no staging": the server's temp-file mode is still on `main`, and the Python Activity spools rows to temp files | commit `c5824c81d`; review G §E3; `INTAKE/investigation/duckdb_context.py:445-460` | Find which mode runs; remove byte mode and the spool only with Matt's yes, after parity |
-| R9 | **Python steps are not reproducible.** No tracked `uv.lock`; pytest baseline 92 failed and 108 errors. Adding Chonkie's `neural` extra (E1 scope) without a tracked lock would make the chunker unpinned | TASKS "B0 baseline"; `pyproject.toml:62` | Track the lock first, then add the extra, then run any memory check |
+| R9 | **Python steps are not reproducible.** No tracked `uv.lock`; pytest baseline 92 failed and 108 errors. Until S6, a later install in the worker image silently downgraded the neural stack below its pins | TASKS "B0 baseline"; `deploy/docker/proffer-worker/Dockerfile` | `requirements.txt` stays the lockfile of record (owner E3, 2026-11-16, Claude's call); S6 pinned `requirements-chunking.txt` to what ships and moved the build check after the last install. The memory check ran on that stack |
 | R10 | **History growth on big packages** | — | Batch Activities and continue-as-new (2e) |
 | R11 | **Update support** on server 1.29.7 not confirmed | `deploy/temporal/compose.temporal.yaml:48` | Signal-plus-reference fallback (2c) |
 | R12 | **Agent drift**: the agent becomes an orchestrator or approves for Matt | — | Tool list is fixed (0a); no decision tool |
@@ -660,7 +661,7 @@ Matt answered on 2026-11-15, 16:46–16:53. His words are quoted. Decisions he h
    - **Later:** the Workbench `/proposals` page and the review cards call the same API. That follows "agents propose, Matt approves" (owner 2026-11-11 23:31). Not checked that the committed page works today; Container Studio's working tree is broken (review A2).
 8. **Chunking.** **[owner 16:50]** Dictation read as: "It was never sentence and recursive. It was neural from the beginning. That was my decision."
    - Neural chunking for this workflow's AI-chat chunking. It does not change root `AGENTS.md`, which says neural chunking is chosen per task (2026-10-21).
-   - Installing Chonkie's `neural` extra on the Python worker is now E1 scope. B6 tunes its settings.
+   - The neural stack on the Python worker is E1 scope; S6 found it already installed and pinned it to what ships. B6 tunes its settings.
 9. **The old workflows.** **[owner 16:53]** "Why are we discussing those works? What's wrong with them? Why are they up for removal?" Then **[owner 16:59]** he ruled on them by group (`REEVALUATION-20261115.md` §5d):
    - older versions of the same ingest job: "These don't stay. These get removed.";
    - tied to retired things: "These as well.";
