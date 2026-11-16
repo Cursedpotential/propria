@@ -285,6 +285,7 @@ Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipe
 - **Consolidation starts at container creation (owner, 2026-11-13 14:32):** member packages can move into the new container-vault prefix `vault/propria-containers/<ctr_id>/`, still in B2, to sort and clean storage while the container is assembled. Consolidation and processing are independent; neither waits for the other or for closing.
 - Stage order is context → analysis → evidence, with an owner approval at each step; AI chats are never evidence.
 - Model calls go through the LiteLLM proxy.
+- Shared tools (pandoc and the like) are platform-wide services every module can call, never a feature inside one module (owner, 2026-11-10 20:06: "It's a … tool. It could shared across the entire application.").
 - The Probata Platform API is the one backend.
 - Retired words: unit, accept, seal, kit and mark.
 
