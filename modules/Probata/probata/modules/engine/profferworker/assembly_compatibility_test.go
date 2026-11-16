@@ -118,14 +118,16 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// MemberExtractWorkflow, detect_member_format_activity and sbv_extract_context_activity.
 	// +2 Accept workflows: keep legacy histories replayable and register V2 for Case Vault moves.
 	// +1 native ChatGPT export workflow; its three Python Activities use superindex.
-	// +1 copy-only placement workflow; its four Python Activities use superindex.
+	// +1 copy-only placement workflow; its four Python steps run on this Go worker (pymove).
 	// +5 Go Activities for E1 (2026-11-16, Claude Code · Opus 5.5): detect_member_registry_activity,
 	// package_process_bindings_activity, package_file_metadata_proposal_activity, review_decision_lookup_activity
 	// and package_review_reminder_activity. PackageProcessWorkflow was evolved in place, so no workflow is added.
 	// +1 Container Studio approval workflow (S4, 2026-11-16) and +2 Go Activities for it
 	// (execute_container_studio_proposal, remind_container_studio_proposal), moved off the retired Intake worker
 	// (task s4move, Claude Code · Opus 5.5 · 2026-11-16).
-	if counts["workflow"] != 51 || counts["activity"] != 154 {
+	// +13 Python steps run on this Go worker as capped child processes (task pymove, Claude Code · Opus 5.5 ·
+	// 2026-11-16): the eight Intake steps of package processing, the chunk plan and the four placement steps.
+	if counts["workflow"] != 51 || counts["activity"] != 167 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -174,6 +176,10 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: studioproposal.ExecuteActivity},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.RemindActivity},
 	)
+	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
+	for _, step := range allPythonSteps() {
+		expected = append(expected, assemblyRegistration{Kind: "activity", Name: step.Name})
+	}
 	if len(expected) != len(r.entries) {
 		t.Fatalf("expected %d names, observed %d", len(expected), len(r.entries))
 	}

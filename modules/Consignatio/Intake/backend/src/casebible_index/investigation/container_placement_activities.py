@@ -63,11 +63,16 @@ async def _invoke(command: dict, stage: str) -> dict:
         )
 
     async def heartbeat():
-        """Keep one long-running HTTP Activity observable without sending source payloads."""
+        """Keep one long-running HTTP Activity observable without sending source payloads.
+
+        Outside a Temporal Activity (a Go python-step child, engine/pystep, which heartbeats for the
+        child) there is nothing to report to, so it only waits. Claude Code · Opus 5.5 · 2026-11-16.
+        """
         while True:
-            activity.heartbeat(
-                {"plan_id": plan, "stage": stage, "member_index": body.get("member_index")}
-            )
+            if activity.in_activity():
+                activity.heartbeat(
+                    {"plan_id": plan, "stage": stage, "member_index": body.get("member_index")}
+                )
             await asyncio.sleep(15)
 
     pulse = asyncio.create_task(heartbeat())

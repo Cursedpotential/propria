@@ -3,7 +3,9 @@
 #
 # supervisord (deploy/docker/proffer-worker/supervisord.conf) runs two processes and restarts each on its own:
 #   proffer-go       the Go engine worker on ${TEMPORAL_TASK_QUEUE} (proffer-desktop-v1), a dedicated proffer
-#                    queue; the Go worker refuses evidence-pipeline at startup.
+#                    queue; the Go worker refuses evidence-pipeline at startup. It is the one engine (owner
+#                    2026-11-16 09:32): the Python steps of package processing and container placement run inside its
+#                    Activities as memory-capped child processes (`python -m server.pystep`, engine/pystep).
 #   platform-python  the Python platform worker (server.temporal.worker) on evidence-pipeline: the Python
 #                    Activities the Go workflows schedule there (context chunks, timeline projection, discovery,
 #                    context graph, approved walk, AI content/context, entity/event extractors). It replaces the
@@ -19,6 +21,10 @@
 #   modules/Probata/probata/scripts/**
 #   modules/Probata/probata/sql/**
 #   modules/Probata/probata/requirements*.txt
+#   modules/Consignatio/Intake/backend/src/**      (the Python steps' code, pymove 2026-11-16)
+#   modules/Consignatio/Intake/backend/pyproject.toml
+#   modules/Consignatio/ContainerStudio/src/**     (propria_containerkit path rules used by the archive step)
+#   modules/Consignatio/ContainerStudio/pyproject.toml
 # modules/forks/sbv/** is a watch path: the engine vendor/ folder was dropped (owner 2026-11-12) and the
 # build copies the SBV fork beside the engine for go.mod's `replace => ../forks/sbv` (deploy/WATCH-PATHS.md).
 #
@@ -157,6 +163,18 @@ services:
       PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: database
       PROPRIA_PLATFORM_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
       PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE: /run/secrets/analysis-surreal-password
+      # Python steps (one engine, owner 2026-11-16 09:32): the Go worker runs every Python step of package processing
+      # and container placement as a memory-capped child process (engine/pystep, server/pystep.py). Each child sees
+      # only the settings its step lists (packageprocess/python_steps.go): the propria/platform login above, B2
+      # (OBJECT_STORES_JSON), SOURCE_ROOTS_JSON and PLATFORM_API_URL, plus for the two DuckDB steps the extraction
+      # server below. Those two settings carry a PACKAGE_STEP_ prefix so the Go worker's own structured ELT client
+      # (which reads PROPRIA_DUCKDB_ELT_*) stays as it is. PYTHON_STEPS_BUDGET_MB is the memory all running children may
+      # hold at once, as the sum of their caps: 6 GiB mem_limit less 512 MiB for the Go worker and 1.5 GiB for the
+      # legacy platform-python program. Per step: PYTHON_STEP_<NAME>_MEMORY_MB / _MAX_PARALLEL / _TIMEOUT_SECONDS.
+      # Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove).
+      PACKAGE_STEP_DUCKDB_ELT_URL: ${PACKAGE_STEP_DUCKDB_ELT_URL:-http://100.91.190.107:9495}
+      PACKAGE_STEP_DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
+      PYTHON_STEPS_BUDGET_MB: ${PYTHON_STEPS_BUDGET_MB:-4096}
       # Native ZIP inventory on this worker (Codex, 2026-10-04): opt-in absolute
       # container root; unset fails closed. Existing derive-scratch mount maps
       # /data/probata/volumes/proffer/derive-scratch on the host. Stage sources
@@ -290,6 +308,9 @@ services:
       - /data/probata/secrets/platform/database-url:/run/secrets/platform-database-url:ro
       - /data/probata/secrets/intake-engine/metabase-ro:/run/secrets/intake-catalog-readonly:ro
       - /data/probata/secrets/intake-engine/litellm-api-key:/run/secrets/litellm-api-key:ro
+      # The dedicated DuckDB extraction server's token, for the two DuckDB Python steps (the Superindex worker mounted
+      # the same host file). Claude Code · Opus 5.5 · 2026-11-16 (pymove).
+      - /data/probata/secrets/duckdb-elt/token:/run/secrets/duckdb-elt-token:ro
       - /data/probata/secrets/surreal-case/user:/run/secrets/surreal-case-user:ro
       - /data/probata/secrets/surreal-case/password:/run/secrets/surreal-case-password:ro
       # Tool gateway service token (D-132): the worker calls platform-tools ONLY through

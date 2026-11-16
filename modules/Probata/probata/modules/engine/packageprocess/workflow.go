@@ -23,14 +23,10 @@ func terminalStep(step string) bool {
 }
 
 // failureMessage reduces a (possibly wrapped) Temporal failure to its application message, bounded for the card.
+// Inputs: the error. Outputs: the bounded message; a schedule-to-start timeout (a run still waiting on a task the
+// retired Python queues held) says that no worker polled it. Effects: none.
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (pymove: every step now runs on the Go worker that runs the workflow).
 func failureMessage(err error) string {
-	return failureMessageOn(err, superindex.TaskQueue, "casebible_index.temporal_worker")
-}
-
-// failureMessageOn is failureMessage for an Activity on a named queue served by a named worker.
-// Inputs: the error, the task queue and the worker module that should poll it. Outputs: the bounded message; a
-// schedule-to-start timeout names that queue and worker. Effects: none. Byline: Claude Code · Opus 5.5 · 2026-11-16.
-func failureMessageOn(err error, queue, worker string) string {
 	message := err.Error()
 	var app *temporal.ApplicationError
 	if errors.As(err, &app) && app.Message() != "" {
@@ -38,7 +34,7 @@ func failureMessageOn(err error, queue, worker string) string {
 	}
 	var timeout *temporal.TimeoutError
 	if errors.As(err, &timeout) && timeout.TimeoutType() == enumspb.TIMEOUT_TYPE_SCHEDULE_TO_START {
-		message = "no worker polling " + queue + " within " + superindex.PythonScheduleToStart.String() + ": start the Python worker (" + worker + ") on that queue"
+		message = "no worker polled this task in time; Python steps now run on the Go worker, so start the run again"
 	}
 	if len(message) > 500 {
 		message = message[:500]
@@ -99,11 +95,10 @@ func packageProcessLegacy(ctx workflow.Context, in ProcessRequest) (Progress, er
 		progress.State, progress.Error = StateFailed, err.Error()
 		return progress.snapshot(), temporal.NewNonRetryableApplicationError("Exact package processing command required: "+err.Error(), "PackageProcessSelection", nil)
 	}
+	// Python steps run on this Go worker (pymove); the request's activity_task_queue is kept only so older payloads
+	// still decode, and is passed to the children unchanged.
 	queue := in.ActivityTaskQueue
-	if queue == "" {
-		queue = pythonTaskQueueDefault
-	}
-	resolveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: queue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+	resolveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: pythonStepBudget, HeartbeatTimeout: pythonStepHeartbeat, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 	var resolved ResolveResult
 	if err := workflow.ExecuteActivity(resolveCtx, ResolveMembersActivityName, ResolveRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID}).Get(ctx, &resolved); err != nil {
 		progress.State, progress.Error = StateFailed, failureMessage(err)
@@ -297,7 +292,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		}
 		detection = ApplySourceKind(detection, kind)
 		update.Route = detection.Route
-		pythonShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+		pythonShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: pythonStepBudget, HeartbeatTimeout: pythonStepHeartbeat, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 		var registered RegisterSourceResult
 		registerRequest := RegisterSourceRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Path: in.Member.Path, B2Version: in.Member.B2Version, SourceRef: in.Member.SourceRef, ByteLength: in.Member.ByteLength, SourceKind: kind, ArchiveMember: detection.ArchiveMember, ArchiveMemberBytes: detection.ArchiveMemberBytes}
 		if err := workflow.ExecuteActivity(pythonShort, RegisterMemberSourceActivityName, registerRequest).Get(ctx, &registered); err != nil {
@@ -310,12 +305,12 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	goLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
 	// The DuckDB server answers 429 "no free slot" when both extraction slots are busy. That must not fail a member, so the
 	// Python long Activities retry on a long backoff schedule (30 attempts, up to 2 minutes apart) instead of 5 tries.
-	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(30, 10*time.Second, 2*time.Minute)})
+	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(30, 10*time.Second, 2*time.Minute)})
 	// publish makes the verified generation readable: it enriches the unit catalog entry for this exact member and
 	// generation. A failure here fails the member, so a member is never reported verified while the reader would
 	// refuse its generation.
 	publish := func() error {
-		enrichCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: enrichCeiling, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
+		enrichCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: enrichCeiling, HeartbeatTimeout: pythonStepHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
 		return workflow.ExecuteActivity(enrichCtx, EnrichUnitMetadataActivityName, selection).Get(ctx, nil)
 	}
 	switch detection.Route {
@@ -361,7 +356,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		report(StepExtracting)
 		if detection.ArchiveMember != "" {
 			var prepared superindex.PreparedArchive
-			if err := workflow.ExecuteActivity(pythonLong, "package_materialize_archive_activity", selection).Get(ctx, &prepared); err != nil {
+			if err := workflow.ExecuteActivity(pythonLong, MaterializeArchiveActivityName, selection).Get(ctx, &prepared); err != nil {
 				return fail(err)
 			}
 			request.PreparedArchive = &prepared
@@ -397,7 +392,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	if in.ContextProductsVersion == "retained-context-products/v1" && detection.Route == RouteDuckDB && detection.Template == "chatgpt_json_array" && update.VerifyResult == VerifyVerified && workflow.GetVersion(ctx, "retained-context-products-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		var products ContextProductsReceipt
 		request := ContextProductsRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: selection.OccurrenceID, VersionID: selection.VersionID, GenerationID: selection.GenerationID}
-		if err := workflow.ExecuteActivity(pythonLong, "package_recover_context_products_activity", request).Get(ctx, &products); err != nil {
+		if err := workflow.ExecuteActivity(pythonLong, RecoverContextProductsActivityName, request).Get(ctx, &products); err != nil {
 			update.ContextProductsError = failureMessage(err)
 		} else {
 			update.ContextProducts = &products

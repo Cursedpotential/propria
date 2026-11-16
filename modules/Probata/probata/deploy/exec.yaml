@@ -331,8 +331,10 @@ services:
       PROPRIA_WORKSPACE_DATABASE: context
       PROPRIA_WORKSPACE_USERNAME: propria_workspace
       PROPRIA_WORKSPACE_PASSWORD_FILE: /run/secrets/propria-workspace-password
-      # Go workflow starts (workspace prepare, package process); their activities still run on the Superindex
-      # worker's queue. The Workbench /workspaces routes call Intake's workspace code in this process.
+      # Go workflow starts (workspace prepare, package process). Package processing and container placement run
+      # their Python steps on the Go worker itself (pymove, 2026-11-16) and ignore TEMPORAL_TASK_QUEUE; the Intake
+      # unit registration workflow still names this queue, whose Superindex worker is gone (owner 2026-11-16 09:19).
+      # The Workbench /workspaces routes call Intake's workspace code in this process.
       TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-100.91.190.107:7233}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       PROPRIA_WORKSPACE_WORKFLOW_QUEUE: ${PROPRIA_WORKSPACE_WORKFLOW_QUEUE:-proffer-desktop-v1}

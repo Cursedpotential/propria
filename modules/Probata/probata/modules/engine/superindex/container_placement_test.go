@@ -12,9 +12,15 @@ func placementTestRequest() ContainerPlacementRequest {
 
 func TestContainerPlacementRequestAndContinuation(t *testing.T) {
 	base := placementTestRequest()
+	// The steps run on the Go worker (pymove): no queue, and the retired "superindex" value is accepted and dropped.
 	got, err := base.normalized(false)
-	if err != nil || got.ActivityTaskQueue != TaskQueue {
-		t.Fatalf("default queue: got=%+v error=%v", got, err)
+	if err != nil || got.ActivityTaskQueue != "" {
+		t.Fatalf("no queue: got=%+v error=%v", got, err)
+	}
+	legacy := base
+	legacy.ActivityTaskQueue = TaskQueue
+	if got, err := legacy.normalized(false); err != nil || got.ActivityTaskQueue != "" {
+		t.Fatalf("retired queue value: got=%+v error=%v", got, err)
 	}
 	cases := []struct {
 		name   string

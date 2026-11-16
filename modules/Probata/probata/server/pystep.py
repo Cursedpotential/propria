@@ -1,0 +1,212 @@
+"""Run one Python step for the Go engine's step runner, as a short-lived child process.
+
+Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove; Matt 09:32: "I WANT ONE ENGINE ... Go is supposed to work in
+concert and wrap the Python processes to keep it memory safe").
+
+The Go Proffer worker is the one engine. For a Python step it starts ``python -m server.pystep <activity name>`` under
+``prlimit`` (modules/engine/pystep), writes the Activity's JSON input on stdin and reads this module's answer from the
+file named by ``PYSTEP_RESULT_FILE``. The process exits after the one call, so its memory always returns.
+
+STEPS maps each Activity name to the existing Activity function, which is called unchanged: the step's code is the
+same code the retired Python workers ran, only the process around it changed. The table is the only thing this module
+will run; an unknown name is refused.
+
+Answer file: ``{"ok": true, "result": ...}`` or ``{"ok": false, "error": {"message", "type", "non_retryable"}}``.
+Classification mirrors what the Python Temporal worker reported: an ``ApplicationError`` keeps its type and retry flag;
+an ``HTTPException`` is non-retryable below 500; a ``MemoryError`` or an allocation failure is
+``PythonStepOutOfMemory`` (non-retryable); anything else is retryable under its exception class name.
+Exit codes: 0 answered ok, 2 answered with an error, 3 out of memory, 64 usage error.
+
+``python -m server.pystep --check`` imports every step and the modules they import lazily (LAZY_IMPORTS), and confirms
+each function carries its Activity name (the image build runs it).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import dataclasses
+import datetime
+import errno
+import importlib
+import inspect
+import json
+import os
+import sys
+import typing
+from typing import Any
+
+# Activity name -> (module, function). The Go tables (packageprocess.PythonSteps and
+# superindex.ContainerPlacementPythonSteps) list the same names; the Go test TestPythonStepTablesMatch checks it.
+STEPS: dict[str, tuple[str, str]] = {
+    "package_resolve_members_activity": ("casebible_index.investigation.package_process", "resolve_members"),
+    "package_register_member_source_activity": (
+        "casebible_index.investigation.package_process",
+        "register_member_source",
+    ),
+    "context_enrich_unit_metadata_activity": ("casebible_index.investigation.unit_catalog", "enrich_unit"),
+    "sbv_verify_context_activity": ("casebible_index.investigation.sbv_context", "verify_sbv_context"),
+    "package_materialize_archive_activity": (
+        "casebible_index.investigation.archive_materialization",
+        "materialize_archive",
+    ),
+    "package_recover_context_products_activity": (
+        "casebible_index.investigation.context_products",
+        "recover_context_products",
+    ),
+    "duckdb_extract_context_activity": ("casebible_index.investigation.duckdb_context", "extract_context"),
+    "duckdb_verify_context_activity": ("casebible_index.investigation.duckdb_context", "verify_context"),
+    "package_chunk_plan_activity": (
+        "server.temporal.package_chunk_plan_activities",
+        "package_chunk_plan_activity",
+    ),
+    # ContainerPlacementWorkflow (superindex.ContainerPlacementPythonSteps).
+    **{
+        name: ("casebible_index.investigation.container_placement_activities", name)
+        for name in (
+            "prepare_container_placement",
+            "copy_container_placement_member",
+            "verify_container_placement_member",
+            "publish_container_placement",
+        )
+    },
+}
+
+OUT_OF_MEMORY = "PythonStepOutOfMemory"
+
+# Modules the steps import only inside their functions; --check imports them too, so a missing package fails the
+# image build rather than a run.
+LAZY_IMPORTS = (
+    "casebible_index.investigation.native_elt",
+    "casebible_index.investigation.attachments",
+    "casebible_index.investigation.container_catalog",
+    "casebible_index.projections.surrealfs_runtime",
+    "casebible_index.context.sources",
+    "propria_containerkit.paths",
+    "surrealfs",
+    "surrealdb",
+    "server.context_chunks.chunker",
+)
+
+
+def resolve(name: str):
+    """Import and return the function behind one step name.
+
+    Inputs: an Activity name. Output: the callable. Effects: imports its module. Raises KeyError for an unknown name
+    and ValueError when the function's own Activity name differs from the key.
+    """
+    module, function = STEPS[name]
+    fn = getattr(importlib.import_module(module), function)
+    definition = getattr(fn, "__temporal_activity_definition", None)
+    if definition is not None and getattr(definition, "name", name) != name:
+        raise ValueError(f"step {name} maps to Activity {definition.name}")
+    return fn
+
+
+def coerce(fn, request: dict) -> Any:
+    """Shape the JSON request as the function's first parameter expects: a dataclass is built from its fields.
+
+    Inputs: the function and the decoded request object. Output: the argument. Effects: none. Unknown keys are
+    ignored for a dataclass, as the Temporal Python converter did.
+    """
+    params = list(inspect.signature(fn).parameters.values())
+    if not params:
+        return request
+    try:
+        hint = typing.get_type_hints(fn).get(params[0].name)
+    except Exception:  # an unresolvable annotation means "pass the dict", as for a plain ``dict`` hint
+        hint = None
+    if isinstance(hint, type) and dataclasses.is_dataclass(hint):
+        names = {f.name for f in dataclasses.fields(hint)}
+        return hint(**{k: v for k, v in request.items() if k in names})
+    return request
+
+
+def to_jsonable(value: Any) -> Any:
+    """JSON default hook: dataclasses, pydantic models, dates and sets as the Temporal converter would encode them."""
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return dataclasses.asdict(value)
+    if hasattr(value, "model_dump"):
+        return value.model_dump(mode="json")
+    if isinstance(value, datetime.datetime | datetime.date):
+        return value.isoformat()
+    if isinstance(value, set | frozenset | tuple):
+        return list(value)
+    raise TypeError(f"{type(value).__name__} is not JSON serializable")
+
+
+def classify(exc: BaseException) -> tuple[str, str, bool]:
+    """Map an exception to (message, type, non_retryable) as the Python Temporal worker reported it.
+
+    Inputs: the exception. Output: the triple. Effects: none.
+    """
+    if isinstance(exc, MemoryError):
+        return "Python step ran out of memory under its cap", OUT_OF_MEMORY, True
+    text = str(exc)
+    if (isinstance(exc, OSError) and exc.errno == errno.ENOMEM) or "can't allocate memory" in text.lower():
+        return text or "allocation failed under the memory cap", OUT_OF_MEMORY, True
+    try:
+        from temporalio.exceptions import ApplicationError
+    except ImportError:  # pragma: no cover - temporalio is installed beside every step
+        ApplicationError = ()  # type: ignore[assignment]  # noqa: N806
+    if ApplicationError and isinstance(exc, ApplicationError):
+        return exc.message or text, exc.type or type(exc).__name__, bool(exc.non_retryable)
+    status = getattr(exc, "status_code", None)
+    if isinstance(status, int) and hasattr(exc, "detail"):
+        return str(exc.detail), "HTTPException", status < 500
+    return text or type(exc).__name__, type(exc).__name__, False
+
+
+def write_answer(path: str, answer: dict) -> None:
+    """Write the answer file in one piece. Inputs: path and answer. Effects: one file write."""
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(answer, handle, default=to_jsonable, ensure_ascii=False)
+
+
+def run(name: str, result_path: str) -> int:
+    """Run one step: read the request on stdin, call the step, write the answer. Output: the exit code."""
+    try:
+        request = json.load(sys.stdin)
+        if not isinstance(request, dict):
+            raise ValueError("a step takes one JSON object")
+        fn = resolve(name)
+        out = fn(coerce(fn, request))
+        if inspect.isawaitable(out):
+            out = asyncio.run(out)
+        write_answer(result_path, {"ok": True, "result": out})
+        return 0
+    except BaseException as exc:  # every failure becomes an answer; the Go runner classifies a missing one
+        if isinstance(exc, KeyboardInterrupt | SystemExit):
+            raise
+        message, kind, non_retryable = classify(exc)
+        error = {"message": message[:4000], "type": kind, "non_retryable": non_retryable}
+        try:
+            write_answer(result_path, {"ok": False, "error": error})
+        except MemoryError:
+            return 3
+        print(f"python step {name} failed: {kind}: {message[:500]}", file=sys.stderr)
+        return 3 if kind == OUT_OF_MEMORY else 2
+
+
+def check() -> int:
+    """Import every step and confirm each Activity name; print the names. Output: exit code (0 when all import)."""
+    for name in STEPS:
+        resolve(name)
+    for module in LAZY_IMPORTS:
+        importlib.import_module(module)
+    print(json.dumps(sorted(STEPS)))
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    """Entrypoint. Inputs: ``<activity name>`` or ``--check``. Output: the exit code."""
+    if argv[1:] == ["--check"]:
+        return check()
+    result_path = os.environ.get("PYSTEP_RESULT_FILE", "")
+    if len(argv) != 2 or argv[1] not in STEPS or not result_path:
+        print("usage: PYSTEP_RESULT_FILE=<path> python -m server.pystep <activity name> | --check", file=sys.stderr)
+        return 64
+    return run(argv[1], result_path)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
