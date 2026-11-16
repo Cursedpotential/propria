@@ -5,7 +5,7 @@
 This is the read contract the Go engine and the Studio UI share (``container-studio.listing/v1``). It reads
 only committed membership revisions of working containers: discovery proposals and excluded members are never
 listed. Each file carries its B2 locator (bucket, key, version, size) and the hashes the catalog row had when
-it was observed (SHA-1 and MD5 from the Superindex; SHA-256 when known). Read-only; no source bytes are read.
+it was observed (SHA-1 and MD5 from the Unity file index at adoption; SHA-256 when known). Read-only; no source bytes are read.
 """
 from __future__ import annotations
 

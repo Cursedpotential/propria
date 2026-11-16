@@ -155,8 +155,7 @@ def test_missing_optional_hash_does_not_block_context(tmp_path):
 
 
 def test_http_selection_validation_does_not_open_a_workspace(tmp_path, monkeypatch):
-    monkeypatch.delenv("CS_SUPERINDEX_DSN", raising=False)
-    monkeypatch.delenv("CS_SUPERINDEX_DSN_FILE", raising=False)
+    monkeypatch.delenv("CS_SUPERINDEX_PREFIXES_JSON", raising=False)
     root = tmp_path / "root"
     root.mkdir()
     config = WorkspaceConfig(data_dir=tmp_path / "workspace")
@@ -165,7 +164,8 @@ def test_http_selection_validation_does_not_open_a_workspace(tmp_path, monkeypat
     client = TestClient(app)
     valid = {"root_id": "vault-v1", "subpath": "transcript/mattsalem85",
              "selected_paths": ["conversations.json"]}
-    assert client.post("/api/reassemble/ai-chat", json=valid).status_code == 503
+    # A valid request on a root with no B2 key prefix refuses before it lists or opens anything (no catalog login exists).
+    assert client.post("/api/reassemble/ai-chat", json=valid).status_code == 409
     assert client.post("/api/reassemble/ai-chat", json={**valid, "subpath": ".."}).status_code == 403
     for changes in ({"subpath": ""}, {"subpath": "."}, {"selected_paths": []},
                     {"selected_paths": ["conversations.zip"]}, {"provider": "ai_chat"}):

@@ -38,8 +38,8 @@
 
 ## Owner questions (default in brackets)
 
-1. **Relevance flag: what each choice does** **[owner 14:32: "We'll figure that out"]**. [Relevant moves the item to the analysis stage. Irrelevant hides it from views; it is kept and reversible, never deleted.]
-2. **Context to analysis.** [A flag on the item, in Brain tenant `context`; one tenant.]
+1. **Relevance flag: what each choice does** **[owner 14:32: "We'll figure that out"]**. Partly answered 2026-11-16 (`ANALYSIS-DISCUSSION.md` Q1, Q22): for AI-chat context, relevant items go onto the timeline, the claim sheet and the knowledge base (13:43); the noise filter is Matt's own relevance decision (16:30); messages are filtered by his conversation selection instead (16:33). Still open: what "irrelevant" does. [Irrelevant hides the item from views; it is kept and reversible, never deleted.]
+2. **Context to analysis.** [A flag on the item, in Brain tenant `context`; one tenant.] Messages and Geo do not use this path: they go straight into the analysis tables **[owner 2026-11-16 13:46]**.
 3. **The [Claude] rows in `VOCABULARY.md`** (B2). [As written.]
 4. **Where package metadata lives.** [Namespace `propria`, database `platform`, in its `container` and `package` tables (they exist and are empty); Container Studio writes them.]
 5. **Timesketch: whole (A) or part plus likeness over Surreal (B).** [B, as recommended 2026-10-30.]

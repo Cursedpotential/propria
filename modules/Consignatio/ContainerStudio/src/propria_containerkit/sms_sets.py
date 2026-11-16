@@ -97,16 +97,27 @@ def read_backup(handle: BinaryIO, *, whole: bool) -> dict[str, Any]:
     return info
 
 
+def _header_count(root: Mapping[str, Any] | None) -> int | None:
+    """The record count a backup's root element declares (``count="12345"``), or None when absent or not a number."""
+    try:
+        return int((root or {}).get("count"))
+    except (TypeError, ValueError):
+        return None
+
+
 def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener,
            people: Mapping[str, list[str]] | None = None,
            reads: dict[tuple, dict[str, Any]] | None = None) -> dict[str, Any]:
     """Find each backup's owner and person from its own fields.
 
-    Inputs: Superindex rows (``SuperindexCatalog.sms_backups``), the root's key prefix, an opener for a path relative to
-    the prefix (the read-only vault mount) and the people map. Output: {files: [...], people: {person: {...}}}; each
-    file carries its owner number, how it was found and its person. Effects: reads at most ``HEAD`` bytes of each sms
-    backup and the whole of each calls backup; nothing is written. ``reads`` is an optional cache of each file's own
-    fields keyed by (key, size, sha1, version): a file already read is not read again.
+    Inputs: the rows of the directory walk (``VaultListing.sms_backups``: {key, size, modtime, ...}), the root's key
+    prefix, an opener for a path relative to the prefix (the read-only vault mount) and the people map. Output:
+    {files: [...], people: {person: {...}}}; each file carries its owner number, how it was found, its person, and
+    what its own header says: ``message_count`` (the root ``count`` attribute) and ``backup_date`` (``backup_date``).
+    Effects: reads at most ``HEAD`` bytes of each sms backup and the whole of each calls backup; nothing is written.
+    ``reads`` is an optional cache of each file's own fields keyed by (key, size, modtime): a file already read is
+    not read again. Detectors fingerprint, validate and recommend; no message is parsed out or stored here (Matt
+    2026-11-16 ~13:09). Byline: Claude Code · Sonnet 5.5 · 2026-11-16 (rows from the directory walk, header fields added)
     """
     people = load_people() if people is None else people
     person_of = {n: p for p, numbers in people.items() for n in numbers}
@@ -117,7 +128,7 @@ def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener
         if not match or ".derived/" in path:
             continue
         kind, stamp = match.group(1).lower(), match.group(2)
-        ident = (row["key"], row.get("size"), row.get("sha1"), row.get("object_version_id"))
+        ident = (row["key"], row.get("size"), row.get("modtime"))
         info = reads.get(ident) if reads is not None else None
         if info is None:
             try:
@@ -130,7 +141,9 @@ def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener
         files.append({"path": path, "key": row["key"], "size": row.get("size"), "sha1": row.get("sha1"),
                       "kind": kind, "stamp": stamp, "owner": info.get("owner"),
                       "how": "sent MMS FROM address" if info.get("owner") else None,
-                      "root": info.get("root"), "error": info.get("error"), "_calls": info.get("calls") or []})
+                      "root": info.get("root"), "error": info.get("error"), "_calls": info.get("calls") or [],
+                      "message_count": _header_count(info.get("root")),
+                      "backup_date": (info.get("root") or {}).get("backup_date")})
     by_stamp = defaultdict(set)
     for f in files:
         if f["kind"] == "sms" and f["owner"]:
@@ -163,11 +176,13 @@ def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener
             f["person"] = person_of.get(f["owner"]) or "Owner " + f["owner"]
         else:
             f["person"] = UNDETERMINED
-        entry = summary.setdefault(f["person"], {"person": f["person"], "numbers": set(), "files": 0, "bytes": 0,
+        entry = summary.setdefault(f["person"], {"person": f["person"], "numbers": set(), "files": 0, "messages": 0,
+                                                 "bytes": 0,
                                                  "folders": set(), "in_people_map": f["person"] in people})
         if f["owner"]:
             entry["numbers"].add(f["owner"])
         entry["files"] += 1
+        entry["messages"] += f.get("message_count") or 0
         entry["bytes"] += f.get("size") or 0
         entry["folders"].add(str(PurePosixPath(f["path"]).parent))
     for entry in summary.values():
@@ -180,7 +195,7 @@ def propose_person(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, 
                    people: Mapping[str, list[str]] | None = None) -> tuple[DiscoveryReport, dict[str, Any]]:
     """Build the one sms_backup container for ``person`` from the census and run the SMS Backup detector on it.
 
-    Inputs: the Superindex rows, a ``census`` result, the person, the key prefix and bucket, the vault opener and the scan
+    Inputs: the directory-walk rows, a ``census`` result, the person, the key prefix and bucket, the vault opener and the scan
     identity (the same every time, so a person always gets the same container ID). Output: (report, stats). Members are
     the person's backups from every folder plus the engine's ``<xml>.derived/`` output beside them. Effects: the detector
     streams each backup once; nothing is written to a source. Raises KeyError for a person the census does not know.
@@ -204,7 +219,7 @@ def propose_person(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, 
     derived |= beside
     records = [{"uri": f"b2://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
                 "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
-                "metadata": {"source": "superindex", "provider": "b2", "bucket": bucket, "key": r["key"],
+                "metadata": {"source": "mount_scan", "provider": "b2", "bucket": bucket, "key": r["key"],
                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime")}}
                for r in rows if r["key"] in keep or r["key"] in derived]
     inventory = inventory_from_records(records)

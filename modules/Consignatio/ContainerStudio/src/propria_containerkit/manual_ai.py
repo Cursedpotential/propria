@@ -60,7 +60,7 @@ def reassemble_selected_ai_chat(
     root_name: str,
     scope: str,
 ) -> tuple[DiscoveryReport, dict]:
-    """Detect only selected native ChatGPT JSON exports inside one intact catalog scope.
+    """Detect only selected native ChatGPT JSON exports inside one intact folder scope.
 
     Inputs: all catalog rows for one explicitly selected export folder, exact relative
     JSON paths, and a read-only byte opener. Output: a complete container inventory and

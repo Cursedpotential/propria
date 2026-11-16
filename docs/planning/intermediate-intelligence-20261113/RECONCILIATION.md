@@ -39,7 +39,7 @@
   - The plan follows the newer one: names are suggested, and Matt edits and approves.
   - Nothing is ever derived without his approval.
 - **K3.** The relevance step "is going to get a new namespace or something, some shape we haven't gotten there yet" (2026-11-14 15:02) against "It's really just to filter noise" (15:02:38).
-  - The plan's default is a flag (GAPS Q1–Q2).
+  - Answered by Matt, 2026-11-16 16:30: "The noise filter is me deciding what is actually relevant and leaving the rest behind when we move into analysis". For messages it is his conversation selection in the SBV preview (16:33); for AI-chat context it is the relevance flag (GAPS Q1–Q2). _(Claude Code · Opus 5.5 · 2026-11-16)_
 - **K4.** "Once it's processed though, all of those files should be for the most part independent and will move into the structure that the platform is going to use it in" (2026-11-14 15:04) against the owner rules that every derived record keeps its container, package, source-version and generation links.
   - The plan keeps the links. Where files physically move is open.
 - **K5.** "AI chats go to Weaviate (context)" (2026-11-14 11:19:03) against "Weaviate is retired for the platform" (OWNER-RULES, 2026-10-31 and 2026-11-09). The same message ends "all surreal / unity".

@@ -59,10 +59,10 @@ def kind_of(name: str) -> str:
 
 
 def prefix_base(roots: Mapping[str, Path], root_id: str) -> Path | None:
-    """The mount folder a Superindex prefix maps to: the root itself, or the folder its per-subfolder roots share.
+    """The mount folder a configured B2 key prefix maps to: the root itself, or the folder its per-subfolder roots share.
 
     A scan root given as ``/mnt/b2-vault-v1/*`` becomes one root per subfolder (``vault-v1/<folder>``); the
-    Superindex prefix is still keyed ``vault-v1``. Their common parent is the vault mount, which also holds
+    key prefix is still keyed ``vault-v1``. Their common parent is the vault mount, which also holds
     files that sit directly in vault/v1 (Takeout parts among them). None when nothing matches.
     """
     if root_id in roots:
