@@ -1,4 +1,7 @@
-"""Invoke atomic placement steps on the existing Platform from the Python worker.
+"""Invoke atomic placement steps on the existing Platform, as child-process steps of the Go worker.
+
+Since 2026-11-16 (task pymove) the Go worker runs each function below as a capped child process
+(``python -m server.pystep <name>``, engine/steprunner); the Intake Python worker is gone.
 
 The Go workflow supplies frozen plan references only. The existing Platform owns
 membership and B2 placement; these Activities do not infer source membership,
@@ -63,11 +66,16 @@ async def _invoke(command: dict, stage: str) -> dict:
         )
 
     async def heartbeat():
-        """Keep one long-running HTTP Activity observable without sending source payloads."""
+        """Keep one long-running HTTP Activity observable without sending source payloads.
+
+        Outside a Temporal Activity (a Go python-step child, engine/pystep, which heartbeats for the
+        child) there is nothing to report to, so it only waits. Claude Code · Opus 5.5 · 2026-11-16.
+        """
         while True:
-            activity.heartbeat(
-                {"plan_id": plan, "stage": stage, "member_index": body.get("member_index")}
-            )
+            if activity.in_activity():
+                activity.heartbeat(
+                    {"plan_id": plan, "stage": stage, "member_index": body.get("member_index")}
+                )
             await asyncio.sleep(15)
 
     pulse = asyncio.create_task(heartbeat())

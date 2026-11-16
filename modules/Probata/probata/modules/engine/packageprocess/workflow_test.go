@@ -697,10 +697,10 @@ func TestVerifyActivitiesReturningMismatchAreRecordedNeverAsSuccess(t *testing.T
 	}
 }
 
-// TestScheduleToStartTimeoutReadsAsNoWorkerPolling proves a missing Python worker is a visible, named failure.
+// TestScheduleToStartTimeoutReadsAsNoWorkerPolling proves a task left on a retired queue is a visible, named failure.
 func TestScheduleToStartTimeoutReadsAsNoWorkerPolling(t *testing.T) {
 	err := temporal.NewTimeoutError(enumspb.TIMEOUT_TYPE_SCHEDULE_TO_START, nil)
-	if got := failureMessage(err); !strings.Contains(got, "no worker polling superindex") {
+	if got := failureMessage(err); !strings.Contains(got, "no worker polled this task") {
 		t.Fatalf("failureMessage = %q", got)
 	}
 }

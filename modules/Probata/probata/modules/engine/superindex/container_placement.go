@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/steprunner"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -19,6 +20,20 @@ const (
 	publishContainerPlacementActivity       = "publish_container_placement"
 	placementMembersPerRun            int64 = 100
 )
+
+// ContainerPlacementPythonSteps is the four placement steps as Python steps of the Go worker (engine/steprunner). Each is
+// one HTTP call to the Platform API's placement routes; the child sees only the Platform origin, which the Python code
+// reads as PROPRIA_PLACEMENT_PLATFORM_URL and the Go worker holds as PLATFORM_API_URL. Caps are MiB of RLIMIT_DATA
+// (each step is one HTTP call; it imports in about 55 MiB RSS).
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove).
+var ContainerPlacementPythonSteps = func() []steprunner.Step {
+	env := []steprunner.EnvBinding{{Child: "PROPRIA_PLACEMENT_PLATFORM_URL", Parent: "PLATFORM_API_URL"}}
+	steps := []steprunner.Step{}
+	for _, name := range []string{prepareContainerPlacementActivity, copyContainerPlacementActivity, verifyContainerPlacementActivity, publishContainerPlacementActivity} {
+		steps = append(steps, steprunner.Step{Name: name, MemoryMB: 512, MaxParallel: 2, Env: env})
+	}
+	return steps
+}()
 
 // ContainerPlacementRequest identifies one reviewed immutable plan, never source bodies.
 // Inputs: plan ID/digest and optional Python queue. NextMember/ExpectedMemberCount are
@@ -96,12 +111,13 @@ func (in ContainerPlacementRequest) normalized(continued bool) (ContainerPlaceme
 	if _, err := hex.DecodeString(in.PlanDigest); err != nil {
 		return in, errors.New("plan_digest must be hexadecimal")
 	}
-	if in.ActivityTaskQueue == "" {
-		in.ActivityTaskQueue = TaskQueue
+	// The four steps run on the Go worker that runs this workflow, as capped Python children (engine/steprunner; task
+	// pymove, Claude Code · Opus 5.5 · 2026-11-16). activity_task_queue is accepted empty or as the retired
+	// "superindex" (older and continued runs carry it) and is then dropped; any other value is refused.
+	if in.ActivityTaskQueue != "" && in.ActivityTaskQueue != TaskQueue {
+		return in, errors.New("activity_task_queue is retired: omit it")
 	}
-	if in.ActivityTaskQueue != TaskQueue {
-		return in, errors.New("activity_task_queue must be superindex")
-	}
+	in.ActivityTaskQueue = ""
 	if in.NextMember < 0 || in.ExpectedMemberCount < 0 || in.NextMember > in.ExpectedMemberCount {
 		return in, errors.New("invalid placement continuation cursor")
 	}
@@ -143,9 +159,10 @@ func (in ContainerPlacementRequest) checkPublication(receipt ContainerPlacementR
 }
 
 // ContainerPlacementWorkflow copies, verifies and publishes one immutable container placement.
-// Inputs: exact saved plan ID/digest; activity queue defaults to superindex. Output:
-// complete publication receipt. Effects: separate Python prepare, copy, verify and
-// publish Activities; originals are retained and no legacy Accept/removal runs.
+// Inputs: exact saved plan ID/digest. Output: complete publication receipt. Effects:
+// separate Python prepare, copy, verify and publish steps, run on this Go worker as capped
+// child processes (ContainerPlacementPythonSteps); originals are retained and no legacy
+// Accept/removal runs.
 // Progress is queryable and history continues as new after at most 100 verified
 // members per run. Choose this only after the owner starts a reviewed placement.
 func ContainerPlacementWorkflow(ctx workflow.Context, request ContainerPlacementRequest) (ContainerPlacementReceipt, error) {
@@ -168,7 +185,6 @@ func ContainerPlacementWorkflow(ctx workflow.Context, request ContainerPlacement
 		return fail(err, true)
 	}
 	options := workflow.ActivityOptions{
-		TaskQueue: in.ActivityTaskQueue, ScheduleToStartTimeout: PythonScheduleToStart,
 		StartToCloseTimeout: 6 * time.Hour, HeartbeatTimeout: 2 * time.Minute,
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute,
 			MaximumAttempts: 5, NonRetryableErrorTypes: []string{"ContainerPlacementRefused", "ContainerPlacementContract"}},

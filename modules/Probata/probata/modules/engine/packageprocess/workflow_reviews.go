@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Cursedpotential/probata/engine/superindex"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -161,10 +160,10 @@ func reviewError(kind, format string, args ...any) error {
 // three pauses held in the parent so one file waiting on Matt never blocks another.
 // Inputs: the ProcessRequest. Outputs: the final Progress (also the `progress` query); `pending_reviews` lists what
 // waits on Matt. Effects, in order: package_process_bindings_activity (Go) pins PLATFORM_STORE, the registry version
-// and the Brain switch; package_resolve_members_activity (Python, superindex queue); per member one
+// and the Brain switch; package_resolve_members_activity (a Python step); per member one
 // MemberExtractWorkflow child (parse only, at most memberConcurrency at a time) on the registry route; then per
-// verified file package_file_metadata_proposal_activity (Go) and P1; package_chunk_plan_activity (Python,
-// evidence-pipeline) and P2, re-chunking on a boundary correction; then, only when the Brain stages are switched on,
+// verified file package_file_metadata_proposal_activity (Go) and P1; package_chunk_plan_activity (a Python step)
+// and P2, re-chunking on a boundary correction; then, only when the Brain stages are switched on,
 // package_brain_documents_activity, package_extract_held_activity, P3 and package_commit_candidates_activity.
 // Each file goes on as soon as Matt decides it. Pauses never time out: a reminder Activity runs every 24 hours (or
 // ReviewReminderSeconds) while anything waits, and the run ends only when every file is done or a cancel_request
@@ -189,10 +188,8 @@ func packageProcessReviews(ctx workflow.Context, in ProcessRequest) (Progress, e
 		progress.State, progress.Error = StateFailed, err.Error()
 		return progress.snapshot(), temporal.NewNonRetryableApplicationError("Exact package processing command required: "+err.Error(), "PackageProcessSelection", nil)
 	}
+	// Python steps run on this Go worker (pymove); activity_task_queue only passes through to the children.
 	queue := in.ActivityTaskQueue
-	if queue == "" {
-		queue = pythonTaskQueueDefault
-	}
 	goShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 	if err := workflow.ExecuteActivity(goShort, BindingsActivityName, BindingsRequest{PackageID: in.PackageID}).Get(ctx, &run.bindings); err != nil {
 		progress.State, progress.Error = StateFailed, failureMessage(err)
@@ -200,7 +197,7 @@ func packageProcessReviews(ctx workflow.Context, in ProcessRequest) (Progress, e
 		return progress.snapshot(), err
 	}
 	progress.PlatformStore, progress.RegistryVersion, progress.BrainStagesEnabled = run.bindings.PlatformStore, run.bindings.RegistryVersion, run.bindings.BrainStagesEnabled
-	resolveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: queue, ScheduleToStartTimeout: superindex.PythonScheduleToStart, StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+	resolveCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: pythonStepBudget, HeartbeatTimeout: pythonStepHeartbeat, RetryPolicy: retry(3, time.Second, 10*time.Second)})
 	var resolved ResolveResult
 	resolveRequest := ResolveRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID}
 	if err := workflow.ExecuteActivity(resolveCtx, ResolveMembersActivityName, resolveRequest).Get(ctx, &resolved); err != nil {
@@ -354,7 +351,8 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 	if !r.waitFor(ctx, f, PauseMetadata, StageAwaitingMetadata, f.metaRevision) {
 		return
 	}
-	chunkCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: evidencePipelineQueue, ScheduleToStartTimeout: superindex.PythonScheduleToStart,
+	// The chunk plan runs on this Go worker as a capped Python child (pymove); it was on the evidence-pipeline queue.
+	chunkCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 10*time.Second, 2*time.Minute)})
 	for {
 		f.stage = StageChunking
@@ -364,7 +362,7 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 			RechunkDecisionID: f.pendingRechunk, PreviousPlanRef: f.planRef}
 		var plan ChunkPlan
 		if err := workflow.ExecuteActivity(chunkCtx, ChunkPlanActivityName, planRequest).Get(ctx, &plan); err != nil {
-			r.fail(f, "S3 chunk plan: "+failureMessageOn(err, evidencePipelineQueue, "server.temporal.worker"))
+			r.fail(f, "S3 chunk plan: "+failureMessage(err))
 			return
 		}
 		f.planRef, f.pendingRechunk = plan.PlanRef, ""

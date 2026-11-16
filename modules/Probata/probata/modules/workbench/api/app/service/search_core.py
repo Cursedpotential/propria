@@ -5,7 +5,11 @@ through the LiteLLM proxy and asks SurrealDB's ``fn::vector_search``; the name s
 ``casevault.index.files`` (a Delta table on B2) for a case-insensitive substring of the file key. Settings are the
 ``search_*`` fields in ``app.config.settings`` plus the LiteLLM fields; secret files are re-read on every call.
 
-Byline: Claude Code · Sonnet 5.5 · 2026-11-10; Claude Code · Opus 5.5 · 2026-11-12 (exact names first, content-backed copies)
+Since 2026-11-16 it is the platform-wide search module (Matt: "Everybody can call it"): ``scope`` picks the stage
+(``app.service.search_scopes``), and the Platform API serves it to every module and agent at ``GET /v1/search``.
+
+Byline: Claude Code · Sonnet 5.5 · 2026-11-10; Claude Code · Opus 5.5 · 2026-11-12 (exact names first, content-backed copies);
+Claude Code · Opus 5.5 · 2026-11-16 (stage scopes)
 """
 
 from __future__ import annotations
@@ -19,10 +23,13 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.service import search_code, search_scopes
 from app.service.search_catalog import (
     _TIMEOUT,
+    _delta_options,
     _read_secret,
     _required,
+    _table_location,
     copies_sync,
     name_rows_sync,
 )
@@ -31,10 +38,12 @@ from app.service.search_vector_paths import current_locations_sync
 _KINDS = ("vectors", "names", "both")
 
 
-async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
+async def _vector_rows(words: str, limit: int, within: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Embed *words* via LiteLLM, run ``fn::vector_search`` in SurrealDB and return rows in the one result shape.
 
-    Inputs: the query words and a row cap. Output: rows with match="vector" and score=distance, built from each hit's
+    Inputs: the query words, a row cap and optionally ``within`` (platform members from
+    ``search_scopes.platform_members``): then only those files' vectors are ranked, exactly, instead of the
+    approximate nearest neighbours over the whole index (2026-11-16). Output: rows with match="vector" and score=distance, built from each hit's
     first locator; ``path`` is where the file is now (resolved through the catalog by the rename-stable keys
     ``fn::vector_search`` returns), ``recorded_path`` is the key recorded at embed time, ``resolved`` says how
     (original_location, sha1, or unresolved, which keeps the recorded path). Side effects: one embeddings call, one
@@ -74,7 +83,8 @@ async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
         except (ValueError, KeyError, IndexError, TypeError):
             raise RuntimeError(f"{label}: embeddings body is not an OpenAI embedding: {response.text[:200]}") from None
 
-        sql = f"RETURN fn::vector_search({json.dumps(embedding)}, {int(limit)});"
+        sql = (f"RETURN fn::vector_search({json.dumps(embedding)}, {int(limit)});" if within is None
+               else search_scopes.member_vector_sql(embedding, within, limit))
         try:
             answer = await client.post(
                 f"{surreal}/sql",
@@ -94,7 +104,7 @@ async def _vector_rows(words: str, limit: int) -> list[dict[str, Any]]:
     if answer.status_code >= 400:
         raise RuntimeError(f"{label}: SurrealDB answered {answer.status_code}: {answer.text[:300]}")
     try:
-        statement = answer.json()[0]
+        statement = answer.json()[-1]  # the member query sets variables first; its answer is the last statement
     except (ValueError, IndexError, KeyError, TypeError):
         raise RuntimeError(f"{label}: SurrealDB body is not a statement list: {answer.text[:200]}") from None
     if statement.get("status") != "OK":
@@ -151,19 +161,78 @@ async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 2
     return await asyncio.to_thread(copies_sync, sha1, md5, limit)
 
 
-async def search(words: str, kind: str = "both", limit: int = 20) -> list[dict[str, Any]]:
+def _code_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
+    """scope=code: rows of the platform code index (Unity platform_bldr.code.entries) in the one search shape.
+
+    Inputs: the words (every word must match) and the row cap. Output: rows ``{match: "code", score, path
+    (repo:path#line), filename (the entry's name), sha1/size/media_type None, source}`` with the code fields kept
+    (``code_kind``, ``qualified_name``, ``summary``, ``signature``, ``task_queue``, ``route_path``, ``commit``,
+    ``match_count``). Side effects: one Unity GET and a read of the Delta table on B2 (search_code.code_rows_sync).
+    Raises RuntimeError naming the setting when Unity or the table is missing. Byline: Claude Code · Opus 5.5 · 2026-11-16
+    """
+    unity = _required(settings.search_unity_url, "code side", "search_unity_url")
+    location = _table_location(unity, "entries", "code side", schema="platform_bldr.code")
+    if location is None:
+        raise RuntimeError("code side: Unity table platform_bldr.code.entries is not registered; run "
+                           "modules/Consignatio/casebible/tools/platform_bldr_refresh_20261116.sh on ovh-files")
+    rows = search_code.code_rows_sync(words, limit, location, _delta_options())
+    return [{"match": "code", "score": None, "path": f"{r['repo']}:{r['path']}#{r['line']}", "filename": r["name"],
+             "sha1": None, "size": None, "media_type": None, "source": "platform_bldr.code.entries",
+             "code_kind": r["kind"], **{k: r[k] for k in ("qualified_name", "language", "module", "summary", "signature",
+                                                          "task_queue", "http_method", "route_path", "path_label",
+                                                          "commit", "indexed_at", "match_count")}} for r in rows]
+
+
+async def _code_rows(words: str, limit: int) -> list[dict[str, Any]]:
+    """Run ``_code_rows_sync`` in a thread (deltalake reads block)."""
+    return await asyncio.to_thread(_code_rows_sync, words, limit)
+
+
+async def _platform_rows(words: str, kind: str, limit: int) -> list[dict[str, Any]]:
+    """Platform search: the same two sides, restricted to files container placement registered.
+
+    Names match *words* inside the placed members' catalog paths; vectors rank only the placed files' stored chunks
+    (exact distance, no cut-off; a placed file without vectors simply has no vector rows). Rows carry ``container_id``.
+    Side effects: one read of Container Studio's placement publications (``search_scopes.platform_members``) plus the
+    calls of the sides asked for. No placement yet returns no rows. Byline: Claude Code · Opus 5.5 · 2026-11-16
+    """
+    members = await search_scopes.platform_members()
+    if not members["locations"] and not members["sha1"]:
+        return []
+    exact: list[dict[str, Any]] = []
+    partial: list[dict[str, Any]] = []
+    if kind in ("names", "both"):
+        for row in await asyncio.to_thread(search_scopes.member_rows_sync, members):
+            flag = search_scopes.name_match(row, words)
+            if flag is not None:
+                (exact if flag else partial).append({**row, "exact": flag})
+    vectors: list[dict[str, Any]] = []
+    if kind in ("vectors", "both"):
+        vectors = [search_scopes.with_container(row, members) for row in await _vector_rows(words, limit, members)]
+    return [*exact[:limit], *vectors, *partial[: max(0, limit - len(exact))]]
+
+
+async def search(words: str, kind: str = "both", limit: int = 20, scope: str = "file_system") -> list[dict[str, Any]]:
     """Search the index for *words* by meaning, by file name, or both, and return one uniform list of rows.
 
-    Inputs: free text, ``kind`` in {"vectors", "names", "both"} (anything else raises ValueError) and a per-side row
-    cap. Output: rows ``{match, score, path, filename, sha1, size, media_type, source}`` (name rows also carry
-    ``exact``). Order: exact file-name matches first, then vector rows (score = distance, lower is closer), then the
-    other name rows (score None). Side effects: HTTP calls to LiteLLM,
+    Inputs: free text, ``kind`` in {"vectors", "names", "both"} (anything else raises ValueError), a per-side row
+    cap and ``scope`` in ``search_scopes.SCOPES`` (Matt 2026-11-16: file_system = every file, the default; platform =
+    files container placement registered; analysis and evidence raise ``search_scopes.ScopeNotAvailable`` until their stage
+    records exist). Output: rows ``{match, score, path, filename, sha1, size, media_type, source}`` (name rows also
+    carry ``exact``). Order: exact file-name matches first, then vector rows (score = distance, lower is closer), then
+    the other name rows (score None). Side effects: HTTP calls to LiteLLM,
     SurrealDB and Unity, and a read of the Delta table on B2; secret files are re-read each call. Raises RuntimeError
     naming the failing side and the setting to fix. Pick this over the stores' own APIs whenever a caller just needs
     "find this" without knowing which store holds the answer.
+    Byline: scope added by Claude Code · Opus 5.5 · 2026-11-16
     """
     if kind not in _KINDS:
         raise ValueError(f"kind must be one of {_KINDS}, got {kind!r}")
+    search_scopes.check(scope)
+    if scope == "platform":
+        return await _platform_rows(words, kind, limit)
+    if scope == "code":
+        return await _code_rows(words, limit)
     if kind == "vectors":
         return await _vector_rows(words, limit)
     if kind == "names":

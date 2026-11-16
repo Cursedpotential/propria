@@ -39,7 +39,7 @@ const (
 	ReviewLookupActivityName = "review_decision_lookup_activity"
 	// ReviewReminderActivityName (Go) records the 24-hour reminder of what is still waiting.
 	ReviewReminderActivityName = "package_review_reminder_activity"
-	// ChunkPlanActivityName (Python, evidence-pipeline) segments and neurally chunks one verified generation (S3a/S3b).
+	// ChunkPlanActivityName (a Python step on the Go worker) segments and neurally chunks one verified generation (S3a/S3b).
 	// Served by server/temporal/package_chunk_plan_activities.py, registered in PY/worker.py (E1 S6, 2026-11-16). It
 	// answers ChunkPlan plus applied_corrections and refused_corrections, which this struct does not read yet.
 	ChunkPlanActivityName = "package_chunk_plan_activity"
@@ -50,8 +50,6 @@ const (
 	HeldCandidatesActivityName   = "package_extract_held_activity"
 	CommitCandidatesActivityName = "package_commit_candidates_activity"
 
-	// evidencePipelineQueue is the Probata Python worker's queue (PY/worker.py), where Chonkie runs.
-	evidencePipelineQueue = "evidence-pipeline"
 	// defaultReminderInterval is the reminder period while anything waits on Matt (E1 §2c). There is no timeout.
 	defaultReminderInterval = 24 * time.Hour
 )
@@ -296,7 +294,7 @@ type MetadataProposalRequest struct {
 	RegistryVersion string `json:"registry_version"`
 }
 
-// ChunkPlanRequest is the input of package_chunk_plan_activity (Python, evidence-pipeline; S3a segment and S3b
+// ChunkPlanRequest is the input of package_chunk_plan_activity (a Python step on the Go worker; S3a segment and S3b
 // Chonkie NeuralChunker). It carries references only: the verified generation, the P1 decision that released the
 // file, and on a re-run the P2 decision whose boundary corrections must be applied.
 type ChunkPlanRequest struct {

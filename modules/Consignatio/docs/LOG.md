@@ -4055,3 +4055,21 @@ _Claude Code · Opus 5.5 with Sonnet subagents · 2026-11-12._
 - **Verified live (probe through `mcp.mitechconsult.com`):** depth-3 `_meta` to `docstore-capabilities` now 200 with a result (was -32602). A 6 MB and a 20 MB call now pass the gateway; memsearch's own server answers `413 Content Too Large`, so the next limit is the upstream, not ContextForge. 70 MiB is cut off (over the 64 MiB limit, as intended).
 - **Not verified yet:** a real Codex session calling Docstore and memsearch.
 - **Also:** dead `octopoda` entry removed from `~/.claude.json`; it is still in `~/.codex/config.toml`. Stale "needs auth" entries cleared from `~/.claude/mcp-needs-auth-cache.json`.
+
+## 2026-11-16 — The one search module, shared: stage scopes and /v1/search (unitysearch)
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-16. Matt 09:24–09:40: "I need a search service built on Unity index and catalog", "Everybody can call it", "I want one built and one shared"._
+
+- **What existed:** the Find-1..9 search function (`modules/Probata/probata/modules/workbench/api/app/service/search_core.py`, names over Unity `casevault.index.files`, vectors over SurrealDB `propria.index`), live behind the Workbench door at `/api/intake/discovery/search`. Checked live: `sms-20250218025955.xml` → 200, exact hit first, 16.0 s.
+- **Extended in place:** `scope` = file_system (default) | platform | analysis | evidence (`search_scopes.py`); `GET /v1/search`, `/v1/search/copies`, `/v1/search/status` on the Platform API (tailnet, no identity); Container Studio's `WorkbenchSearchClient` now calls `/v1/search` and unwraps `items` (it had returned the whole response, so `count` was the number of keys); ContextForge registration script `modules/tool-runner/register_unity_search.py` (plan mode only).
+- **Platform scope reads what placement registers (Matt 10:23, via the parent session):** the `cs_audit` `placement_publication` records `PlacementStore.publish` writes in Container Studio's store (`container_studio`/`workspace`). One exists, the chatgpt container `ctr_b13dad3e16caf1f2af7e7d6d6632b8f1` (2026-11-13, 1 file); it is to be re-placed once placement runs on the Go engine. Analysis and Evidence answer 501 (STUB; no stage record exists).
+- **Verified on the devbox** against live Unity, B2 Delta, SurrealDB and LiteLLM (production secret files, removed after): see the unitysearch report. Not deployed.
+
+## 2026-11-16 10:45 EST — Unity code index `platform_bldr.code` loaded (bldrindex)
+
+> _Byline: Claude Code · Opus 5.5 · 2026-11-16. Matt 09:41-09:44: catalog "platform_bldr" for functions, modules and plugins; "before working on any function or schema or code or feature you pull the index first."_
+
+- **Tables** (external Delta on B2, registered in Unity schema `platform_bldr.code`): `entries` 86,509 rows (functions 47,546, methods 10,251, files 9,034, classes 5,101, Temporal Activities 308 and workflows 92 with task queues, routes 1,323, MCP tools 257, skills 269, plugins 32, compose services 217, Coolify apps 45, DB tables 2,837, migrations 376, registries 9 …), `calls` 441,715 edges (519 Temporal targets by registered name, the rest lexical name matches), `runs` (commit and completeness counts per run). Built from propria `28ba0ab1d` and propria-plugins `368560f18`.
+- **Writer:** `casebible/tools/platform_bldr_index_20261116.py` via `platform_bldr_refresh_20261116.sh` on ovh-files (git fetch as root with read-only deploy keys in `/data/probata/secrets/platform-bldr-git/`, index as ubuntu); 3 min 19 s, 695 MB peak. Reuses smart-explore's tree-sitter walker and `generate_wiki_inventory.py`. Refresh is a manual run, like `unity_files_refresh_b2.py`.
+- **Reader:** `casebible/tools/platform_bldr_query.py "<topic>"` (`--kind`, `--callers`, `--callees`), and `app/service/search_code.py`, wired as `scope=code` of the one search (`search_core.search`, `/v1/search`, `/api/intake/discovery/search`). Built and checked live by calling `search_core.search(..., scope="code")` on ovh-files against Unity and B2; **not deployed** (the Platform API image still serves the four stage scopes only).
+- **Verified:** Unity GET of all three tables; DuckDB `delta_scan` read-back of counts; CLI answers for "search", "PackageProcessWorkflow", "container proposal", "chunk", `--callers PackageProcessWorkflow` (3-4 s each).

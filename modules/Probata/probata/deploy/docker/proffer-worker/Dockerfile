@@ -21,6 +21,8 @@ COPY modules/Probata/probata/deploy/proffer-worker.yaml /src/modules/Probata/pro
 COPY modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile /src/modules/Probata/probata/deploy/docker/proffer-worker/Dockerfile
 COPY modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf /src/modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf
 COPY modules/Probata/probata/server/__init__.py /src/modules/Probata/probata/server/__init__.py
+# The Python step table, which profferworker's TestPythonStepTablesMatch checks against the Go step tables (pymove).
+COPY modules/Probata/probata/server/pystep.py /src/modules/Probata/probata/server/pystep.py
 COPY modules/Probata/probata/server/tools/__init__.py modules/Probata/probata/server/tools/registry.py /src/modules/Probata/probata/server/tools/
 COPY modules/Probata/probata/server/tools/extractors/__init__.py modules/Probata/probata/server/tools/extractors/extract_text.py /src/modules/Probata/probata/server/tools/extractors/
 COPY modules/Probata/probata/server/tools/extractors/html_text/__init__.py modules/Probata/probata/server/tools/extractors/html_text/_common.py modules/Probata/probata/server/tools/extractors/html_text/_ranks.py modules/Probata/probata/server/tools/extractors/html_text/lxml_html.py /src/modules/Probata/probata/server/tools/extractors/html_text/
@@ -90,6 +92,19 @@ RUN python -c "from huggingface_hub import snapshot_download; snapshot_download(
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 COPY modules/Probata/probata/requirements-discovery.txt ./
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-discovery.txt
+# Intake (casebible_index): the code of the package processing and container placement Python steps, which the Go
+# worker runs as capped child processes (`python -m server.pystep <step>`, engine/steprunner; one engine, owner
+# 2026-11-16 09:32). Installed as a library, exactly as the Platform API image does: --no-deps because its third-party
+# imports are pinned in requirements.txt above, and surrealfs from the commit Intake pins (its own surrealdb==3.0.0b8
+# pin is overridden by the platform's 3.0.0b10, as in Intake's uv.lock). Container Studio's propria_containerkit
+# (path rules the archive step imports; its one dependency, PyYAML, is in requirements.txt) is installed the same way.
+# Kept before the neural-stack check below so that check still sees the last install. Claude Code · Opus 5.5 · 2026-11-16.
+COPY modules/Consignatio/Intake/backend/pyproject.toml modules/Consignatio/Intake/backend/README.md /opt/intake/
+COPY modules/Consignatio/Intake/backend/src /opt/intake/src
+COPY modules/Consignatio/ContainerStudio/pyproject.toml /opt/containerstudio/pyproject.toml
+COPY modules/Consignatio/ContainerStudio/src /opt/containerstudio/src
+RUN pip install --no-cache-dir --no-deps /opt/intake /opt/containerstudio \
+        "surrealfs @ https://github.com/surrealdb/surrealfs/archive/0b031af1d26248117a9776d37e0702f33fb61684.tar.gz"
 # Check the neural stack AFTER the last pip install of this stage, so it checks what ships: the discovery install used
 # to downgrade transformers below the chunking pins after an earlier check had passed (found by E1 S6, 2026-11-16).
 # The check fails the build when an installed version differs from requirements-chunking.txt or the model cannot chunk.
@@ -100,6 +115,9 @@ COPY modules/Probata/probata/scripts/ ./scripts/
 COPY modules/Probata/probata/sql/ ./sql/
 # Fail the build if the worker module or its Activity imports are broken (no Temporal connection is opened).
 RUN PYTHONPATH=/app python -c "import server.temporal.worker"
+# Fail the build if any Python step the Go worker runs cannot be imported or carries the wrong Activity name, or if
+# prlimit (which caps each step child's memory) is missing (pymove, 2026-11-16).
+RUN PYTHONPATH=/app python -m server.pystep --check && prlimit --version
 
 # --- Go proffer-worker and its library-validation runtime ---
 COPY modules/Probata/probata/modules/engine/extraction/libraryvalidation/runtime/requirements.txt /opt/library-validation/requirements.txt

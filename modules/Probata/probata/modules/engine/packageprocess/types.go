@@ -10,7 +10,8 @@ import (
 )
 
 // Workflow, Activity, query and signal names. The progress contract served to the Workbench is documented on
-// Progress; the names below are the Temporal-level contract between Go and the Python worker.
+// Progress; the names below are the Temporal-level contract between the workflows and their Go and Python steps
+// (the Python steps run on the Go worker as capped child processes, python_steps.go).
 const (
 	// PackageProcessWorkflowName is the registered name of PackageProcessWorkflow.
 	PackageProcessWorkflowName = "PackageProcessWorkflow"
@@ -34,11 +35,10 @@ const (
 	// MemberStepSignal is the signal a member child sends its parent whenever its step changes.
 	MemberStepSignal = "member_step"
 
-	// SBVVerifyActivityName and the two DuckDB names are the existing Python Activities this pipeline reuses.
+	// SBVVerifyActivityName and the two DuckDB names are the existing Python steps this pipeline reuses.
 	SBVVerifyActivityName    = "sbv_verify_context_activity"
 	DuckDBExtractActivity    = "duckdb_extract_context_activity"
 	DuckDBVerifyActivity     = "duckdb_verify_context_activity"
-	pythonTaskQueueDefault   = "superindex"
 	generationIdentityMarker = "package-process-v1"
 )
 

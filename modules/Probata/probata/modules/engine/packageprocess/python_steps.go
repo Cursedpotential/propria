@@ -1,0 +1,92 @@
+package packageprocess
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task pymove). Matt, 09:25-09:36: one engine per need; "Go is supposed to
+// work in concert and wrap the Python processes to keep it memory safe"; parallel Python children, not one at a time.
+//
+// The Python steps of PackageProcessWorkflow and MemberExtractWorkflow run on the Go worker that runs the workflows,
+// each call as a capped child process (engine/steprunner). They used to be scheduled on the retired Superindex worker's
+// "superindex" queue (the eight Intake steps) and on the Python worker's "evidence-pipeline" queue (the chunk plan).
+
+import (
+	"time"
+
+	"github.com/Cursedpotential/probata/engine/steprunner"
+)
+
+// Timing of the short Python steps (resolve, register, enrich). A call may wait, heartbeating, for room in the worker's
+// Python memory budget before its child starts, so it gets a longer ceiling than shortActivityBudget; the runner's
+// heartbeat every 10 seconds lets a lost worker show within pythonStepHeartbeat instead.
+const (
+	pythonStepBudget    = 30 * time.Minute
+	pythonStepHeartbeat = 2 * time.Minute
+)
+
+// The two Python steps that had no named constant (workflow.go called them by literal).
+const (
+	MaterializeArchiveActivityName     = "package_materialize_archive_activity"
+	RecoverContextProductsActivityName = "package_recover_context_products_activity"
+)
+
+// Settings the Go worker holds for the DuckDB steps under its own names, so setting them does not also switch on the
+// Go worker's dedicated structured ELT client, which reads PROPRIA_DUCKDB_ELT_URL / _TOKEN_FILE itself.
+const (
+	StepDuckDBURLEnv       = "PACKAGE_STEP_DUCKDB_ELT_URL"
+	StepDuckDBTokenFileEnv = "PACKAGE_STEP_DUCKDB_ELT_TOKEN_FILE"
+)
+
+// platformStoreEnv is the login every step that opens SurrealDB gets: the propria/platform login
+// (PROPRIA_PLATFORM_SURREAL_*). Intake's platform_connection() reads these first and always pins propria/platform; no
+// step is given PROPRIA_WORKSPACE_* or SEARCH_SURREAL_*, so no step can fall back to another login.
+var platformStoreEnv = []steprunner.EnvBinding{
+	{Child: "PROPRIA_PLATFORM_SURREAL_URL"},
+	{Child: "PROPRIA_PLATFORM_SURREAL_USER_FILE"},
+	{Child: "PROPRIA_PLATFORM_SURREAL_PASSWORD_FILE"},
+	{Child: "PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL"},
+}
+
+// intakeEnv is what the Intake steps read besides the store: B2 credentials (OBJECT_STORES_JSON), the readable roots
+// (SOURCE_ROOTS_JSON) and the Platform origin for Container Studio membership and context products, which Intake
+// calls PROPRIA_PLACEMENT_PLATFORM_URL and the Go worker already holds as PLATFORM_API_URL.
+var intakeEnv = append([]steprunner.EnvBinding{
+	{Child: "OBJECT_STORES_JSON"},
+	{Child: "SOURCE_ROOTS_JSON"},
+	{Child: "PROPRIA_PLACEMENT_PLATFORM_URL", Parent: ReviewAPIURLEnv},
+}, platformStoreEnv...)
+
+// duckdbEnv adds the dedicated DuckDB extraction server for the two DuckDB steps.
+var duckdbEnv = append([]steprunner.EnvBinding{
+	{Child: "PROPRIA_DUCKDB_ELT_URL", Parent: StepDuckDBURLEnv},
+	{Child: "PROPRIA_DUCKDB_ELT_TOKEN_FILE", Parent: StepDuckDBTokenFileEnv},
+}, intakeEnv...)
+
+// PythonSteps is every Python step these workflows call, with its default cap and parallel limit. Caps are MiB of
+// RLIMIT_DATA (heap and private writable memory; steprunner.ConfigFromEnv) and each can be changed with
+// STEP_<NAME>_MEMORY_MB and _MAX_PARALLEL. Measured on the devbox, 2026-11-16 (task pymove): the chunk plan on
+// the real chatgpt generation (153 turns, 4 conversations, 63 chunks) peaked at 916 MiB data / 842 MiB RSS, so its cap
+// is 1536; every Intake step imports in under 90 MiB RSS but was not run on real data (that writes the live store), so
+// those caps are generous guesses: they stream in 16 MiB batches and spool to disk.
+var PythonSteps = []steprunner.Step{
+	{Name: ResolveMembersActivityName, MemoryMB: 1024, MaxParallel: 4, Env: intakeEnv},
+	{Name: RegisterMemberSourceActivityName, MemoryMB: 1024, MaxParallel: 4, Env: intakeEnv},
+	{Name: EnrichUnitMetadataActivityName, MemoryMB: 1024, MaxParallel: 4, Env: intakeEnv},
+	{Name: SBVVerifyActivityName, MemoryMB: 1024, MaxParallel: 2, Env: intakeEnv},
+	{Name: MaterializeArchiveActivityName, MemoryMB: 1024, MaxParallel: 2, Env: intakeEnv},
+	{Name: RecoverContextProductsActivityName, MemoryMB: 512, MaxParallel: 2, Env: intakeEnv},
+	// The DuckDB server has two extraction slots; a third call would only wait there.
+	{Name: DuckDBExtractActivity, MemoryMB: 1536, MaxParallel: 2, Env: duckdbEnv},
+	{Name: DuckDBVerifyActivity, MemoryMB: 1024, MaxParallel: 2, Env: duckdbEnv},
+	// The chunk plan loads the neural chunker in each child; two threads per child keep parallel children from
+	// oversubscribing the CPUs.
+	{Name: ChunkPlanActivityName, MemoryMB: 1536, MaxParallel: 2,
+		Env:   append([]steprunner.EnvBinding{{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"}}, platformStoreEnv...),
+		Fixed: map[string]string{"OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false"}},
+}
+
+// PythonStepNames lists the step names in table order (registration and tests read it).
+func PythonStepNames() []string {
+	names := make([]string, len(PythonSteps))
+	for i, s := range PythonSteps {
+		names[i] = s.Name
+	}
+	return names
+}

@@ -55,8 +55,9 @@ type Registrar interface {
 // package_process_bindings_activity, package_file_metadata_proposal_activity, review_decision_lookup_activity,
 // package_review_reminder_activity and package_process_receipt_activity. Effects: registry mutation only. A nil
 // Activities registers fail-closed Activities, so a member never waits unclaimed; each names the missing setting.
-// The Python Activities (resolve, register, verify, DuckDB, publish on superindex; package_chunk_plan_activity on
-// evidence-pipeline) and the Brain stages are served elsewhere. Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1).
+// The Python steps (PythonSteps: resolve, register, enrich, verify, archive, context products, DuckDB, chunk plan) are
+// registered on this same Go worker by profferworker.registerPythonSteps and run as capped child processes
+// (engine/steprunner); the Brain stages are served elsewhere. Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1; pymove).
 func Register(r Registrar, a *Activities, receipts ReceiptActivities) {
 	if a == nil {
 		a = &Activities{}

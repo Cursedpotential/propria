@@ -232,6 +232,15 @@ def copies(cur: Any, sha1: str | None, md5: str | None, limit: int) -> list[dict
     return list(best.values())[:limit]
 
 
+def by_location(cur: Any, locations: list[str], hashes: list[str]) -> list[dict[str, Any]]:
+    """Catalog rows whose current_location is in *locations* or whose sha1 is in *hashes* (Platform search scope).
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-16
+    """
+    return _items(cur, f"SELECT {_ITEM} FROM files WHERE current_location IN (SELECT unnest(?::VARCHAR[])) "
+                       "OR sha1 IN (SELECT unnest(?::VARCHAR[]))", [locations, hashes])
+
+
 def current_locations(cur: Any, originals: list[str], hashes: list[str]) -> list[dict[str, Any]]:
     """Catalog rows whose original_location is in *originals* or whose sha1 is in *hashes*."""
     return _items(cur, f"SELECT {_ITEM} FROM files WHERE original_location IN (SELECT unnest(?::VARCHAR[])) "
