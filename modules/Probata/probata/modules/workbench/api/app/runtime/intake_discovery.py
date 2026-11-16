@@ -145,7 +145,7 @@ async def search_endpoint(
     cursor: str | None = Query(None, max_length=8192),
     atomic_unit: str | None = None,
     file_type: str | None = None,
-    scope: Literal["file_system", "platform", "analysis", "evidence"] = "file_system",
+    scope: Literal["file_system", "platform", "analysis", "evidence", "code"] = "file_system",
 ):
     """Search the Unity index by meaning, by file name, or both, in one of the four stage scopes.
 
@@ -153,7 +153,7 @@ async def search_endpoint(
     every module and agent calls the same function at ``GET /v1/search`` (tailnet, no identity). Inputs: the words,
     a kind (or a legacy ``mode``, mapped), a per-side row cap and ``scope``: file_system (every file, default),
     platform (files container placement registered; rows carry container_id), analysis and evidence (501 until their stage records
-    exist). Output: rows in the one search shape plus legacy aliases (``id``/``rel``/``name``), the scope and a
+    exist), code (the platform code index, Unity platform_bldr.code.entries; rows carry code_kind, summary, commit). Output: rows in the one search shape plus legacy aliases (``id``/``rel``/``name``), the scope and a
     ``scope_note`` on what a scoped result can leave out. Side effects: read-only calls to LiteLLM, SurrealDB, Unity
     and the Delta table on B2. No read of the Superindex service, PostgreSQL ``si`` or Weaviate. Folder, cursor,
     unit and type filters are not supported yet. Byline: Find-6 2026-11-10; scopes Claude Code · Opus 5.5 · 2026-11-16

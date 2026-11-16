@@ -37,7 +37,10 @@ from app.service.search_catalog import (
     _table_location,
 )
 
-SCOPES = ("file_system", "platform", "analysis", "evidence")
+# "code" (bldrindex, 2026-11-16) is not a stage: it searches the platform's own code index, Unity
+# platform_bldr.code.entries (Matt 09:44: "before working on any function or schema or code or feature you pull the
+# index first"), through app.service.search_code.
+SCOPES = ("file_system", "platform", "analysis", "evidence", "code")
 
 
 class ScopeNotAvailable(RuntimeError):
@@ -67,6 +70,9 @@ def note(scope: str, kind: str) -> str | None:
     """A plain sentence on what a scoped result can leave out, for the response envelope; None when nothing."""
     if scope == "platform" and kind in ("vectors", "both"):
         return "Vector rows come only from placed files that have stored vectors; most files have none yet."
+    if scope == "code":
+        return ("Code index (Unity platform_bldr.code.entries): every word must match a name, path, kind or first "
+                "docstring line; each row names the commit it was indexed from. kind is ignored.")
     return None
 
 

@@ -71,19 +71,21 @@ def _b2_credentials() -> tuple[str, str]:
     return account.group(1), key.group(1)
 
 
-def _table_location(unity: str, name: str, label: str) -> str | None:
-    """Return the storage location of Unity table ``casevault.index.<name>``, or None when it is not registered."""
+def _table_location(unity: str, name: str, label: str, schema: str = "casevault.index") -> str | None:
+    """Return the storage location of Unity table ``<schema>.<name>`` (default ``casevault.index``), or None when it
+    is not registered. ``schema="platform_bldr.code"`` serves the code index (scope=code; bldrindex 2026-11-16)."""
+    full = f"{schema}.{name}"
     try:
-        reply = httpx.get(f"{unity}/tables/casevault.index.{name}", timeout=_TIMEOUT)
+        reply = httpx.get(f"{unity}/tables/{full}", timeout=_TIMEOUT)
     except httpx.HTTPError as error:
-        raise RuntimeError(f"{label}: Unity table casevault.index.{name} lookup failed at {unity}: {error}") from error
+        raise RuntimeError(f"{label}: Unity table {full} lookup failed at {unity}: {error}") from error
     if reply.status_code == 404:
         return None
     try:
         reply.raise_for_status()
         return reply.json()["storage_location"]
     except (httpx.HTTPError, KeyError, ValueError) as error:
-        raise RuntimeError(f"{label}: Unity table casevault.index.{name} lookup failed at {unity}: {error}") from error
+        raise RuntimeError(f"{label}: Unity table {full} lookup failed at {unity}: {error}") from error
 
 
 def _delta_options() -> dict[str, str]:
