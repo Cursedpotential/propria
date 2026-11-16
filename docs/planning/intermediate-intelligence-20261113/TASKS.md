@@ -80,6 +80,13 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
   - **Throttle:** the 10/min is a literal in the code.
   - **Port:** Brain uses 8473, an alias of 8479 on the same server; the docs disagree.
   - **Deployed version:** the Brain runs commit `8ead7d188`, not `b53ea2a86`.
+- **D1 partly done 19:15.** Receipt: `docs/receipts/2026-11-15-mvp-wave1-D1.md`.
+  - **Adoption:** only the chatgpt package is adopted (`ctr_b13dad3e…` / `pkg_b0acbecd…`). No SMS XML or Facebook Messenger package is adopted. The 1,618 packages are detector candidates (1 adopted). Resolve on a candidate returns 404 `Package is not adopted into a current working container`.
+  - **Matt's step:** create a working container and adopt one SMS XML package and one Facebook Messenger package. Until he does, the MVP can run end to end on chatgpt only.
+  - **How resolve works:** it reads the Platform route `/v1/studio/packages/{id}/processing-input`, not SurrealDB.
+  - **chatgpt:** it has no container or package row in `propria.platform` because Container Studio keeps membership in `container_studio.workspace`. Only the retired accept path ever wrote those rows.
+  - **Not run:** the SurrealDB SELECTs (no credential on the devbox) and the real resolve code (no Python deps on the devbox).
+- **D2 dispatched 19:20** on a Facebook *candidate* export (read-only, stops over 1 GB). **D3 brief written;** it starts when D5 finishes, keeping heavy jobs to two.
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.
