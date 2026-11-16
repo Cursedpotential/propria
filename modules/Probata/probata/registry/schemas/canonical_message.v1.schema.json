@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://propria.local/registry/schemas/canonical_message.v1.schema.json",
+  "title": "canonical_message.v1",
+  "description": "One message record that SBV records and DuckDB rows both map into, so the SBV viewer previews every messaging source (E1-ENGINE-DESIGN.md section 2i). Go type: modules/engine/packageprocess/message_record.go MessageRecord. It carries what the parser read only: no named person, device holder, source party or became-known date; those are P1 labels. Byline: Claude Code · Opus 5.5 · 2026-11-16.",
+  "type": "object",
+  "required": ["schema_version", "source_format", "parser", "native_id", "ordinal", "kind", "status", "body", "occurred_at", "attachments", "native"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "canonical_message.v1"},
+    "source_format": {"type": "string", "description": "Format ID from registry/formats.yaml."},
+    "parser": {"enum": ["sbv", "duckdb"]},
+    "native_id": {"type": "string", "description": "The parser's own record locator (SBV source position such as element:12, or /@duckdb/records/<n>)."},
+    "ordinal": {"type": "integer", "minimum": 0},
+    "kind": {"type": "string", "description": "message, call, other, or the parser's own record kind."},
+    "status": {"enum": ["parsed", "rejected"]},
+    "status_reason": {"type": "string"},
+    "conversation_id": {"type": "string"},
+    "sender": {"type": "string", "description": "Raw sender identifier as the source wrote it."},
+    "recipients": {"type": "array", "items": {"type": "string"}},
+    "participants": {"type": "array", "items": {"type": "string"}},
+    "speaker_role": {"type": "string", "description": "AI chats only: user, assistant, system or tool. An assistant turn is never a person."},
+    "body": {"type": ["string", "null"]},
+    "occurred_at": {"type": ["string", "null"], "format": "date-time"},
+    "raw_time": {"type": "string", "description": "The source's own time text, verbatim."},
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ordinal"],
+        "additionalProperties": false,
+        "properties": {
+          "ordinal": {"type": "integer", "minimum": 0},
+          "name": {"type": "string"},
+          "mime": {"type": "string"},
+          "byte_count": {"type": "integer", "minimum": 0},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "relative_path": {"type": "string", "description": "Relative to the source file's own folder: <source stem>.attachments/<record locator>/<part file name> for MMS."},
+          "uri": {"type": "string"},
+          "missing": {"type": "boolean", "description": "The source names this part but carries no bytes for it."}
+        }
+      }
+    },
+    "native": {"description": "The parser's complete original record or row, unchanged."}
+  }
+}

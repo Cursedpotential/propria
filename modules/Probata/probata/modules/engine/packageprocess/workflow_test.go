@@ -181,12 +181,19 @@ func mixedPipeline() *pipeline {
 	}
 }
 
+// legacyRun makes PackageProcessWorkflow take its pre-E1 path, as a run started before the E1 change replays, so
+// these tests keep proving the legacy body unchanged. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+func legacyRun(env *testsuite.TestWorkflowEnvironment) {
+	env.OnGetVersion(reviewsChangeID, workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+}
+
 func run(t *testing.T, p *pipeline, in ProcessRequest) (Progress, error, *testsuite.TestWorkflowEnvironment) {
 	t.Helper()
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflowWithOptions(MemberExtractWorkflow, workflowOptions(MemberExtractWorkflowName))
 	p.register(env)
+	legacyRun(env)
 	env.ExecuteWorkflow(PackageProcessWorkflow, in)
 	var out Progress
 	if err := env.GetWorkflowError(); err != nil {
@@ -368,6 +375,7 @@ func TestParentProgressIsLiveWhileAMemberRuns(t *testing.T) {
 	p := mixedPipeline()
 	p.members = p.members[1:2]
 	p.register(env)
+	legacyRun(env)
 	var seen Progress
 	env.SetOnActivityStartedListener(func(info *activity.Info, _ context.Context, _ converter.EncodedValues) {
 		if info.ActivityType.Name != DuckDBVerifyActivity {

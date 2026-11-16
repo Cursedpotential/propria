@@ -66,7 +66,7 @@ func (r ReceiptRequest) Validate() error {
 		return errors.New("package process receipt requires workflow id, run id and package id")
 	}
 	switch r.State {
-	case StateCompleted, StateCompletedWithIssues, StateFailed:
+	case StateCompleted, StateCompletedWithIssues, StateFailed, StateCancelled: // cancelled: E1 runs (2026-11-16)
 		return nil
 	}
 	return fmt.Errorf("package process receipt has an unfinished state %q", r.State)

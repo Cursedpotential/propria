@@ -116,6 +116,10 @@ COPY --from=builder /out/derive-sms /usr/local/bin/derive-sms
 COPY --from=builder /out/toolkit-currency-review /usr/local/bin/toolkit-currency-review
 COPY --from=builder /out/context-graph /usr/local/bin/context-graph
 COPY modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf /etc/platform-worker/supervisord.conf
+# The format registry the Go worker reads at start (E1 §2g; FORMAT_REGISTRY_FILE). The tracked file is the one
+# source; this is the image's copy of it. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+COPY modules/Probata/probata/registry/formats.yaml /opt/propria/registry/formats.yaml
+COPY modules/Probata/probata/registry/schemas/ /opt/propria/registry/schemas/
 # Fail the build if supervisord cannot parse the two-process config (both programs, per-child autorestart).
 RUN TEMPORAL_HOST_PORT=x ANALYSIS_GRAPH_MATTER_ID=x python -c "from supervisor.options import ServerOptions; o = ServerOptions(); o.configfile = '/etc/platform-worker/supervisord.conf'; o.process_config(do_usage=False); names = sorted(p.name for g in o.process_group_configs for p in g.process_configs); assert names == ['platform-python', 'proffer-go'], names; print('supervisord config ok', names)"
 
@@ -127,7 +131,8 @@ ENV SOURCE_OBJECT_DIR=/data/proffer/source-objects \
     TOOLKIT_VALIDATION_PYTHON=/opt/library-validation/venv/bin/python \
     TOOLKIT_VALIDATION_PROJECT_ROOT=/opt/library-validation/project \
     TOOLKIT_VALIDATION_BRIDGE_FILE=/opt/library-validation/project/modules/engine/extraction/libraryvalidation/extractor_bridge.py \
-    TOOLKIT_VALIDATION_SCRATCH_ROOT=/data/proffer/library-validation
+    TOOLKIT_VALIDATION_SCRATCH_ROOT=/data/proffer/library-validation \
+    FORMAT_REGISTRY_FILE=/opt/propria/registry/formats.yaml
 
 # Fail the image build if the non-root runtime cannot import the pinned existing parsers.
 RUN PYTHONPATH=/opt/library-validation/project /opt/library-validation/venv/bin/python -B \

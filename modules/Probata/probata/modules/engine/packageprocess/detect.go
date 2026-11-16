@@ -32,6 +32,12 @@ type Detection struct {
 	// It is selected from actual member bytes, never the original filename.
 	ArchiveMember      string `json:"archive_member,omitempty"`
 	ArchiveMemberBytes int64  `json:"archive_member_bytes,omitempty"`
+	// E1 registry detection only (empty from the legacy detect Activity). SourceKind is the kind an unregistered
+	// member is registered with; SourceType and RegistryVersion come from the format registry.
+	// Byline: Claude Code · Opus 5.5 · 2026-11-16.
+	SourceKind      string `json:"source_kind,omitempty"`
+	SourceType      string `json:"source_type,omitempty"`
+	RegistryVersion string `json:"registry_version,omitempty"`
 }
 
 // smsRootCount reads the `count` attribute of the <smses> root element.

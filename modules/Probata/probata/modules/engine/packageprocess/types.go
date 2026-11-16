@@ -86,6 +86,10 @@ type ProcessRequest struct {
 	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
 	// ContextProductsVersion is server-selected stage metadata; absent in historical starts.
 	ContextProductsVersion string `json:"context_products_version,omitempty"`
+	// ReviewReminderSeconds overrides the 24-hour reminder period of the E1 pauses. Zero (every production start)
+	// means 24 hours; tests set a short period (E1 §5 step 3). It never times a pause out.
+	// Byline: Claude Code · Opus 5.5 · 2026-11-16.
+	ReviewReminderSeconds int `json:"review_reminder_seconds,omitempty"`
 }
 
 // Validate rejects a command without every identity present.
@@ -177,22 +181,47 @@ type MemberProgress struct {
 	Error                string                  `json:"error,omitempty"`
 	ContextProducts      *ContextProductsReceipt `json:"context_products,omitempty"`
 	ContextProductsError string                  `json:"context_products_error,omitempty"`
+	// E1 per-file state (empty on legacy runs). FileKey names the file in decisions and pending_reviews; Stage is
+	// the file's E1 stage (reviews_types.go); Pause is P1, P2 or P3 while it waits on Matt; Revision is the revision
+	// a decision for that pause must carry; Decisions lists the decision IDs applied to the file, in order.
+	// Byline: Claude Code · Opus 5.5 · 2026-11-16.
+	FileKey      string     `json:"file_key,omitempty"`
+	Stage        string     `json:"stage,omitempty"`
+	Pause        string     `json:"pause,omitempty"`
+	Revision     int        `json:"revision,omitempty"`
+	WaitingSince *time.Time `json:"waiting_since,omitempty"`
+	SourceType   string     `json:"source_type,omitempty"`
+	PlanRef      string     `json:"plan_ref,omitempty"`
+	Relevance    string     `json:"relevance,omitempty"`
+	Decisions    []string   `json:"decisions,omitempty"`
+	StageError   string     `json:"stage_error,omitempty"`
 }
 
 // Progress is both the `progress` query answer and the workflow result.
 // Inputs: workflow bookkeeping. Outputs: {package_id, state, members[]}; the Intake API adds temporal_status.
-// Effects: none. Error is set only when the package failed before any member ran.
+// Effects: none. Error is set only when the package failed before any member ran. The E1 fields (PlatformStore,
+// RegistryVersion, BrainStagesEnabled, ReminderError) are empty on legacy runs.
 type Progress struct {
-	PackageID string           `json:"package_id"`
-	State     string           `json:"state"`
-	Members   []MemberProgress `json:"members"`
-	Error     string           `json:"error,omitempty"`
+	PackageID          string           `json:"package_id"`
+	State              string           `json:"state"`
+	Members            []MemberProgress `json:"members"`
+	Error              string           `json:"error,omitempty"`
+	PlatformStore      string           `json:"platform_store,omitempty"`
+	RegistryVersion    string           `json:"registry_version,omitempty"`
+	BrainStagesEnabled bool             `json:"brain_stages_enabled,omitempty"`
+	ReminderError      string           `json:"reminder_error,omitempty"`
 }
 
 // snapshot copies progress so a query never aliases state the workflow goes on mutating.
 func (p *Progress) snapshot() Progress {
-	out := Progress{PackageID: p.PackageID, State: p.State, Error: p.Error, Members: make([]MemberProgress, len(p.Members))}
+	out := Progress{PackageID: p.PackageID, State: p.State, Error: p.Error, Members: make([]MemberProgress, len(p.Members)),
+		PlatformStore: p.PlatformStore, RegistryVersion: p.RegistryVersion, BrainStagesEnabled: p.BrainStagesEnabled, ReminderError: p.ReminderError}
 	for i, m := range p.Members {
+		m.Decisions = append([]string(nil), m.Decisions...)
+		if m.WaitingSince != nil {
+			since := *m.WaitingSince
+			m.WaitingSince = &since
+		}
 		if m.RecordCount != nil {
 			n := *m.RecordCount
 			m.RecordCount = &n
@@ -227,6 +256,11 @@ type MemberRequest struct {
 	ParentWorkflowID       string `json:"parent_workflow_id"`
 	ActivityTaskQueue      string `json:"activity_task_queue"`
 	ContextProductsVersion string `json:"context_products_version,omitempty"`
+	// Pipeline is PipelineReviewsV1 when the E1 parent started this child, and empty from a legacy parent. The
+	// child branches on it (an input, so replay-safe): only the E1 path detects through the format registry.
+	// RegistryVersion is the registry version the E1 parent pinned. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+	Pipeline        string `json:"pipeline,omitempty"`
+	RegistryVersion string `json:"registry_version,omitempty"`
 }
 
 // MemberUpdate is both the child's step signal and its final result.
@@ -248,6 +282,8 @@ type MemberUpdate struct {
 	Error                string                  `json:"error,omitempty"`
 	ContextProducts      *ContextProductsReceipt `json:"context_products,omitempty"`
 	ContextProductsError string                  `json:"context_products_error,omitempty"`
+	// SourceType is the registry's source type (E1 path only). Byline: Claude Code · Opus 5.5 · 2026-11-16.
+	SourceType string `json:"source_type,omitempty"`
 }
 
 // ContextProductsRequest selects an already verified generation for deterministic context publication.
