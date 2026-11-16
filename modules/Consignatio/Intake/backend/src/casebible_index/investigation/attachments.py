@@ -1,15 +1,17 @@
 """Publish streamed SBV artifacts as verified binary chunks in hosted SurrealFS.
 
 Inputs: authenticated source selection, artifact metadata and bounded binary chunks.
-Outputs: immutable manifests and exact-byte/range streams. Effects: existing hosted
-SurrealDB only; original B2 objects and source-adjacent folders are never modified.
+Outputs: immutable manifests and exact-byte/range streams; also verifies b2_beside_source locators.
+Effects: existing hosted SurrealDB only; original B2 objects and source-adjacent folders are never modified.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
+from collections.abc import Iterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 from urllib.parse import quote, urlsplit
@@ -191,13 +193,127 @@ async def verify_chunks(fs, directory: str, expected: Complete) -> list[dict]:
     return chunks
 
 
-async def verify_reference(fs, binding, uri: str, sha256: str, byte_count: int | None) -> dict:
+SURREALFS_STORAGE_CLASS = "surrealfs_chunked"
+BESIDE_SOURCE_STORAGE_CLASS = "b2_beside_source"  # Go: adapters/sbv/beside_source_sink.go BesideSourceStorageClass
+B2_BUCKET = "salem-data"  # same bucket container_move.BUCKET names; kept local so this module stays import-light
+CONTAINER_HOME_PREFIX = "vault/propria-containers/"  # Go: sbv.ContainerHomePrefix
+READ_CHUNK_BYTES = 1024 * 1024
+
+
+class PinnedObject:
+    """One B2 object version opened for a streamed read.
+
+    Inputs: the version ID, byte length and an iterator of byte chunks. Output: the same
+    three fields. Effects: none; the iterator reads from the store as it is consumed.
+    """
+
+    def __init__(self, version_id: str, size: int, chunks: Iterator[bytes]) -> None:
+        self.version_id, self.size, self.chunks = version_id, size, chunks
+
+
+def open_b2_object(bucket: str, key: str) -> PinnedObject:
+    """Open the current version of one B2 object with a version-pinned GET, streaming.
+
+    Inputs: bucket and key. Output: a PinnedObject; HEAD names the version, then GET pins it
+    and the answer must name the same version. Effects: two B2 requests on the existing
+    credential binding; nothing is written to disk and the body is read 1 MiB at a time.
+    This is the one function tests replace with a fake reader.
+    """
+    from .elt_rows_artifact import existing_b2_client
+
+    client = existing_b2_client()
+    head = client.head_object(Bucket=bucket, Key=key)
+    version, size = head.get("VersionId"), head.get("ContentLength")
+    if not version or version == "null" or type(size) is not int:
+        raise HTTPException(409, "Beside-source attachment has no immutable B2 version")
+    answer = client.get_object(Bucket=bucket, Key=key, VersionId=version)
+    if answer.get("VersionId") != version:
+        raise HTTPException(409, "Beside-source attachment version changed during the read")
+
+    def chunks() -> Iterator[bytes]:
+        body = answer["Body"]
+        try:
+            yield from body.iter_chunks(READ_CHUNK_BYTES)
+        finally:
+            body.close()
+
+    return PinnedObject(version, size, chunks())
+
+
+def beside_source_parts(uri: str) -> tuple[str, str, str]:
+    """Split and validate a beside-source locator into (bucket, key, relative path).
+
+    Inputs: the URI the Go sink emitted, ``b2://<bucket>/<key>`` with the key written literally
+    (the sink does not percent-encode). Output: bucket, key and the last three key segments
+    (``<stem>.attachments/<record locator>/<part name>``). Effects: none; raises HTTPException 409
+    for any other bucket, any key outside ``vault/propria-containers/<ctr>/`` (archive prefixes
+    included), any ``.``/``..``/empty segment, or a key without the attachments layout.
+    """
+    if not uri.startswith("b2://"):
+        raise HTTPException(409, "Unsupported attachment locator")
+    bucket, _, key = uri[len("b2://"):].partition("/")
+    if bucket != B2_BUCKET:
+        raise HTTPException(409, f"Beside-source attachment must be in bucket {B2_BUCKET}")
+    if not key.startswith(CONTAINER_HOME_PREFIX):
+        raise HTTPException(409, f"Refused: beside-source attachments live only under {CONTAINER_HOME_PREFIX}<ctr_id>/ (archive and every other prefix are refused)")
+    pieces = key.split("/")
+    if any(p in ("", ".", "..") or "\\" in p or "\x00" in p for p in pieces) or len(pieces) < 6:
+        raise HTTPException(409, "Beside-source attachment key is malformed")
+    if not pieces[-3].endswith(".attachments") or pieces[-3] == ".attachments":
+        raise HTTPException(409, "Beside-source attachment is not under <source stem>.attachments/<record>/<part>")
+    return bucket, key, "/".join(pieces[-3:])
+
+
+async def verify_beside_source(uri: str, sha256: str, byte_count: int | None,
+                               relative_path: str | None = None, reader=None) -> dict:
+    """Verify a b2_beside_source locator by a version-pinned streamed GET and SHA-256.
+
+    Inputs: locator URI, DigestSHA256, ByteCount (required), optional relative_path the record
+    carries, optional reader (default open_b2_object). Output: proof with version, size, digest and
+    relative path. Effects: one streamed B2 read, hashed in 1 MiB steps, no disk staging; a size or
+    digest mismatch, or a relative_path that is not the key's own tail, raises HTTPException 409.
+    """
+    bucket, key, derived = beside_source_parts(uri)
+    if byte_count is None or not re.fullmatch(r"[0-9a-f]{64}", sha256 or ""):
+        raise HTTPException(409, "Beside-source attachment needs DigestSHA256 and ByteCount")
+    if relative_path is not None and relative_path != derived:
+        raise HTTPException(409, "Attachment relative_path differs from its locator")
+    opened = await asyncio.to_thread(reader or open_b2_object, bucket, key)
+    if opened.size != byte_count:
+        raise HTTPException(409, "Beside-source attachment length differs from the emitted ByteCount")
+
+    def hash_stream() -> tuple[str, int]:
+        digest, size = hashlib.sha256(), 0
+        for chunk in opened.chunks:
+            size += len(chunk)
+            if size > byte_count:
+                break
+            digest.update(chunk)
+        return digest.hexdigest(), size
+
+    actual, size = await asyncio.to_thread(hash_stream)
+    if size != byte_count or actual != sha256:
+        raise HTTPException(409, "Beside-source attachment bytes differ from the emitted digest")
+    return {"storage_class": BESIDE_SOURCE_STORAGE_CLASS, "uri": uri, "version_id": opened.version_id,
+            "sha256": actual, "byte_count": size, "relative_path": derived, "status": "verified"}
+
+
+async def verify_reference(fs, binding, uri: str, sha256: str, byte_count: int | None,
+                           storage_class: str | None = None, relative_path: str | None = None,
+                           reader=None) -> dict:
     """Independently verify a typed SBV artifact locator against its stored binary stream.
 
-    Inputs: actor binding, emitted locator/digest/length. Output: compact binary proof.
+    Inputs: actor binding, emitted locator/digest/length, and optionally the locator's storage
+    class, the record's relative_path and an object reader. Output: compact binary proof.
     Effects: cold hosted reads; choose from the separate Go-scheduled verification
-    Activity, never trust a ready manifest or a decoder's success flag alone.
+    Activity, never trust a ready manifest or a decoder's success flag alone. A
+    ``b2_beside_source`` locator is verified in B2 (see verify_beside_source) and never
+    touches SurrealFS; the scheme and storage class must agree or the locator is refused.
     """
+    if storage_class == BESIDE_SOURCE_STORAGE_CLASS or uri.startswith("b2://"):
+        if storage_class != BESIDE_SOURCE_STORAGE_CLASS or not uri.startswith("b2://"):
+            raise HTTPException(409, "Unsupported attachment locator")
+        return await verify_beside_source(uri, sha256, byte_count, relative_path, reader)
     parsed = urlsplit(uri)
     pieces = parsed.path.split("/")
     if (parsed.scheme != "surrealfs+chunks" or parsed.netloc or parsed.query or parsed.fragment

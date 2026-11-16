@@ -26,6 +26,9 @@ from .synapse_api import Selection
 router = APIRouter(prefix="/context/sbv", tags=["streaming-sbv-context"])
 Caller = Annotated[Identity, Depends(caller)]
 PARSER_ID = "sbv_streaming_sms"
+# Bump PARSER_VERSION and WireBatch.parser_version together with the Go string "sbv_streaming_sms:1.4.0" in
+# packageprocess/workflow.go and superindex/sbv_context.go when the live Activity switches sinks: that Go
+# string feeds GenerationID, so a one-sided bump splits or collides generations.
 PARSER_VERSION = "1.4.0"
 ALGORITHM = "sbv-wire-ndjson-v1"
 MALFORMED_KIND = "sbv.malformed"
@@ -46,6 +49,8 @@ class WireBatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     selection: Selection
     parser_id: Literal["sbv_streaming_sms"] = PARSER_ID
+    # Bump with PARSER_VERSION and the Go "sbv_streaming_sms:1.4.0" string (packageprocess/workflow.go,
+    # superindex/sbv_context.go) when the live Activity switches sinks; that string feeds GenerationID.
     parser_version: Literal["1.4.0"] = PARSER_VERSION
     wire_records: list[str] = Field(min_length=1, max_length=500)
 
@@ -107,11 +112,16 @@ def context_record(wire: str) -> ContextRecord:
     no sender-to-role guess, timestamp inference, attachment suppression or evidence admission.
     """
     value, ordinal = parse_wire(wire)
+    native = {"sbv_record": value, "sbv_wire_json": wire}
+    paths = [{"attachment_ordinal": a["AttachmentOrdinal"], "relative_path": p}
+             for a in value["Attachments"] or [] if (p := attachment_relative_path(a))]
+    if paths:  # only beside-source records carry it, so records without it project exactly as before
+        native["sbv_attachment_relative_paths"] = paths
     return ContextRecord(native_id=value["SourcePos"], ordinal=ordinal,
         locator={"kind": "sbv_source_position", "source_pos": value["SourcePos"],
                  "parser_id": PARSER_ID, "parser_version": PARSER_VERSION},
         kind=value["Kind"] or "sbv.rejected", content=value["Content"],
-        occurred_at=value["OccurredAt"], native={"sbv_record": value, "sbv_wire_json": wire})
+        occurred_at=value["OccurredAt"], native=native)
 
 
 def flagged_record(wire: str, ordinal: int, error: str) -> ContextRecord:
@@ -241,12 +251,45 @@ def _heartbeat(count: int) -> None:
         activity.heartbeat({"verified_records": count})
 
 
+def attachment_relative_path(attachment: dict) -> str | None:
+    """Return the beside-source relative_path an attachment entry carries, if any.
+
+    Inputs: one Go Attachment entry (key ``relative_path``, or Go-style ``RelativePath``).
+    Output: the string, or None. Effects: none; a non-string value raises ValueError.
+    """
+    value = attachment.get("relative_path", attachment.get("RelativePath"))
+    if value is not None and (not isinstance(value, str) or not value):
+        raise ValueError("SBV attachment relative_path differs from the parser contract")
+    return value
+
+
 async def _artifact(fs, binding, selection: Selection, value: dict, locator: dict,
-                    *, kind: str, ordinal: int, byte_count: int | None, sha256: str) -> None:
-    """Reopen every typed raw/decoded artifact and bind its manifest back to source and parent."""
-    from .attachments import verify_reference
-    if locator.get("StorageClass") != "surrealfs_chunked" or not _SHA.fullmatch(sha256 or ""):
+                    *, kind: str, ordinal: int, byte_count: int | None, sha256: str,
+                    relative_path: str | None = None, reader=None) -> None:
+    """Reopen every typed raw/decoded artifact and bind it back to source and parent.
+
+    Inputs: one locator routed by its StorageClass: ``surrealfs_chunked`` (manifest reopened in
+    SurrealFS) or ``b2_beside_source`` (attachments only; version-pinned B2 read and SHA-256, and the
+    record folder in its key must be this record's SourcePos). Effects: cold reads; ValueError on any mismatch.
+    """
+    from .attachments import BESIDE_SOURCE_STORAGE_CLASS, verify_reference
+    storage_class = locator.get("StorageClass")
+    if not _SHA.fullmatch(sha256 or "") or storage_class not in ("surrealfs_chunked", BESIDE_SOURCE_STORAGE_CLASS):
         raise ValueError("SBV artifact locator contract differs")
+    if storage_class == BESIDE_SOURCE_STORAGE_CLASS:
+        if kind != "attachment":
+            raise ValueError("SBV raw records are never stored beside the source")
+        try:
+            result = await verify_reference(fs, binding, locator.get("URI", ""), sha256, byte_count,
+                                            storage_class=storage_class, relative_path=relative_path, reader=reader)
+        except HTTPException as exc:
+            raise ValueError(f"SBV beside-source attachment refused: {exc.detail}") from None
+        record_folder = result["relative_path"].split("/")[1]
+        if record_folder != re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", value["SourcePos"].strip()):
+            raise ValueError("SBV attachment source/parent scope differs")
+        if locator.get("ContentHash") != sha256:
+            raise ValueError("SBV attachment integrity differs")
+        return
     result = await verify_reference(fs, binding, locator.get("URI", ""), sha256, byte_count)
     descriptor = result["descriptor"]
     if descriptor.get("selection") != selection.model_dump() or descriptor.get("kind") != kind or descriptor.get("parent_native_id") != value["SourcePos"] or descriptor.get("attachment_ordinal") != ordinal:
@@ -303,7 +346,8 @@ async def scan_generation(store, fs, binding, selection: Selection, *, artifacts
                     if attachment.get("SourceAssociation") != selection.version_id or attachment.get("ParentSourcePos") != value["SourcePos"]:
                         raise ValueError("SBV decoded attachment parent/source association differs")
                     await _artifact(fs, binding, selection, value, attachment["Locator"], kind="attachment",
-                        ordinal=attachment["AttachmentOrdinal"], byte_count=attachment["ByteCount"], sha256=attachment["DigestSHA256"])
+                        ordinal=attachment["AttachmentOrdinal"], byte_count=attachment["ByteCount"], sha256=attachment["DigestSHA256"],
+                        relative_path=attachment_relative_path(attachment))
             _heartbeat(count)
         after = page["next_after_ordinal"]
         if after is None:
