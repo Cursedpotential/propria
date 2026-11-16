@@ -263,6 +263,15 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 
 ### Product ownership
 
+> ## ⛔ HARD RULE — DETECTORS ONLY DETECT. PACKAGES STAY WHOLE. (owner 2026-11-16 00:22, "Make that real fucking big … Put in every … note, every … agent file. Every … doc string.")
+>
+> - **A detector reads a file, fingerprints it, says what it is, and recommends a package. Then it stops.** Matt: "It reads the file. It gets a fingerprinted, detects what it is. And it makes the recommendation … It … stops there."
+> - **It never splits a file. It never extracts members. It never stores normalized messages, parsed text or chunks.** Matt: "Nothing gets … stored as far as normalized messages. Nothing gets extracted. … Nothing gets split. It gets … detected. … The detector detects."
+> - **A package keeps its files, its folders, its ZIPs and its folder structure together, exactly as they arrived.** Matt: "The whole … point of the … containers and the … packages is to keep the … files and the folders in the … zips and the … folder structures to … gather."
+> - **One source file or one export is one package.** Never one package per thread, contact, conversation or message. An SMS Backup & Restore XML is one package, not 300.
+> - Splitting, extraction and normalization happen only in processing, after Matt adopts the package into a container.
+> - Verbatim answer: `docs/planning/intermediate-intelligence-20261113/OWNER-ANSWERS-20261116.md` (C3). _Recorded by Claude Code · Opus 5.5 · 2026-11-16._
+
 Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipeline work. Essentials:
 
 - **Intake boundary (owner clarified 2026-11-13):** before intake, discover source files using vectors plus filename/path search; retain no parsed text, extracted chunks or summaries for that scope. After Matt creates a working container and adopts packages, process those packages into the container's SurrealDB document store and expose originals and results together through SurrealFS. Catalog/index presence or detector candidacy is not container membership or processing. Read the before/after table in [OWNER-RULES.md](docs/OWNER-RULES.md#intake-is-the-boundary-discovery-first-container-document-store-after-intake).

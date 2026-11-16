@@ -1,5 +1,14 @@
 # Owner rules: product, data and storage
 
+> ## ⛔ HARD RULE — DETECTORS ONLY DETECT. PACKAGES STAY WHOLE. (owner 2026-11-16 00:22, "Make that real fucking big … Put in every … note, every … agent file. Every … doc string.")
+>
+> - **A detector reads a file, fingerprints it, says what it is, and recommends a package. Then it stops.** Matt: "It reads the file. It gets a fingerprinted, detects what it is. And it makes the recommendation … It … stops there."
+> - **It never splits a file. It never extracts members. It never stores normalized messages, parsed text or chunks.** Matt: "Nothing gets … stored as far as normalized messages. Nothing gets extracted. … Nothing gets split. It gets … detected. … The detector detects."
+> - **A package keeps its files, its folders, its ZIPs and its folder structure together, exactly as they arrived.** Matt: "The whole … point of the … containers and the … packages is to keep the … files and the folders in the … zips and the … folder structures to … gather."
+> - **One source file or one export is one package.** Never one package per thread, contact, conversation or message. An SMS Backup & Restore XML is one package, not 300.
+> - Splitting, extraction and normalization happen only in processing, after Matt adopts the package into a container.
+> - Verbatim answer: `docs/planning/intermediate-intelligence-20261113/OWNER-ANSWERS-20261116.md` (C3). _Recorded by Claude Code · Opus 5.5 · 2026-11-16._
+
 Matt's current product and data rules, newest wins. Read before any store, catalog, container, storage or pipeline work.
 
 ## AI chats: one container, service/account folders, one package per export
