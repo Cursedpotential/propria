@@ -114,6 +114,22 @@ _Byline: Claude Code · Opus 5.5 · 2026-11-15._
 - **Container proposal:** filed through Container Studio as the `propria-agents` client. Proposal `prop_ed842deb60491d993bf88cec1adba523`, label "SMS - Katrina Kinzel phone +18102689630 (backup 2025-02-18)", **pending Matt's approval**.
 - **Adoption proposal:** filed after the container exists. It covers the file's 300 thread candidates (candidate container `ctr_beb06b3c…`), each pinned to its saved fingerprint. The 301st candidate with that file name is a different copy inside a Takeout ZIP (`pkg_166f7aa0…`) and is left out.
 - **Processing:** left pending (owner 23:54). Adoption only.
+- **Container proposal rejected** by Matt at 00:0x: it was create-only, with no files to preview. Replaced by C1 below.
+
+**After Matt's answers (2026-11-16 00:22; verbatim in `OWNER-ANSWERS-20261116.md`)**
+
+| Item | State |
+|---|---|
+| C3 HARD RULE: detectors only detect, packages stay whole | Written into root `AGENTS.md`, `docs/OWNER-RULES.md`, the global `~/.claude/AGENTS.md` and memory (`fc895c39d`). The sweep through module docs and docstrings is not done. |
+| C2 orphaned Container Studio diff (OpenCode session `ses_e24f3b395ffd…`, 11-14/15) | Review done: keep only the `package_count` fix (set A, semantic hunks), drop the rest. Base is 3 failed / 327 passed; patched is 4 / 326. Not yet applied. The diff is saved for `to_be_deleted/`. |
+| C1 block-based create-and-adopt approval | Goes into S4. Waits on the C2 cleanup. |
+| C4 names | Container `SMS-K_KINZEL`; package and folder `SMS-KK-8102689630-021825`. |
+| C5 rescan with the new root | Not started. Note: the 300 per-thread SMS rows are stale saved candidates. HEAD's SMS detector has made one package per file since `158384b1e`. HEAD's Facebook, Snapchat, Takeout and phone detectors still split, and SMS still parses records at detection (review §rule); all break C3. |
+| E1 sign-off | Given. S1 (workflow), S2 (review API) and S3 (Brain B3) dispatched 00:40 to Opus builders, each in its own worktree. |
+| E4 Brain ingest off | `deploy/brain.yaml` `DOCUMENT_INGEST_ENABLED: "0"` (`7b6cddf4f`). **Not deployed:** the coolify-write tool needs Matt's `/mcp` sign-in. |
+| A1 Codex bridge on NIM | LiteLLM's NIM route is `reasoning/nvidia/nvidia/nemotron-3-ultra-550b-a55b`; where the bridge sets its model is not found yet. Codex device sign-in (ChatGPT) started on the devbox; Matt has not finished it yet. |
+| A3 swap | `surreal-analysis` (production SurrealDB 4.0.1) holds 4.96 GB of swap; the Brain 0.56 GB. A restart clears it; that's Matt's call. |
+| Devbox browser login | KasmVNC user `msalem85` added to `~/.kasmpasswd` (backup `.kasmpasswd.bak-20261116`). It takes effect after the devbox restarts; `kasm_user` with `VNC_PW` works now. |
 - **D7 done 18:49:** `modules/Probata/probata/registry/formats.yaml` (30 formats, 15 aliases, 16 unplaced detector IDs). `registry/check_formats.sh` passes on the devbox. Receipt: `docs/receipts/2026-11-15-mvp-wave1-D7.md`, which lists the parent session's edits.
 
 D2 and D3 start once D1 reports.
