@@ -23,7 +23,8 @@ def test_snapchat_41_expected_16_present_25_scoped(tmp_path):
     r=discover(LocalStorage(d),provider='snapchat')
     issue=next(x for x in r.unresolved if x['code']=='subpages_unresolved_in_scope')
     assert issue['expected_count']==41 and issue['unresolved_count']==25
-    assert len(issue['references'])==25
+    # Counts only since the HARD RULE (2026-11-16, S5): subpage names carry usernames and are not stored.
+    assert 'references' not in issue
     assert issue['scoped'] is True
 
 
