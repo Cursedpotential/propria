@@ -8,6 +8,9 @@ Routes (Platform API, behind the Workbench identity middleware, which sets ``req
 - ``POST /api/review/runs/{workflow_id}/metadata-decision``  P1 file metadata  → Update ``metadata_decision``
 - ``POST /api/review/runs/{workflow_id}/chunk-decision``     P2 chunks         → Update ``chunk_decision``
 - ``POST /api/review/runs/{workflow_id}/candidate-decision`` P3 candidates     → Update ``candidate_decision``
+- ``POST /api/review/runs/{workflow_id}/commit-decision``    final commit or reject of one file → ``commit_decision``
+- ``POST /api/review/runs/{workflow_id}/restart``            restart a rejected file's stage → ``restart_stage``
+  (any signed-in caller, agent or Matt; not a decision, not stored, never a commit)
 - ``POST /api/review/decisions/{decision_id}/send``          resend a stored decision (the retry path)
 - ``GET  /api/review/pending[?workflow_id=…&limit=…]``       what waits, from the run's ``pending_reviews`` query
 - ``GET  /v1/reviews/decisions/{decision_id}``               the stored decision, read by the workflow's own lookup
@@ -38,7 +41,17 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from .journal import DecisionJournal, JournalUnavailable, PostgresDecisionJournal
-from .models import BODIES, UPDATE_NAMES, content_sha256, decision_content, decision_id, update_payload
+from .models import (
+    BODIES,
+    RESTART_UPDATE,
+    UPDATE_NAMES,
+    RestartRequest,
+    content_sha256,
+    decision_content,
+    decision_id,
+    restart_id,
+    update_payload,
+)
 from .temporal_client import ReviewTemporal, SendError, TemporalReviewClient
 
 log = logging.getLogger(__name__)
@@ -46,7 +59,12 @@ log = logging.getLogger(__name__)
 WORKFLOW_PREFIX = "package-process-"
 PREFIX = "/api/review"
 LOOKUP_PREFIX = "/v1/reviews/decisions"
-ROUTE_PAUSES = {"metadata-decision": "metadata", "chunk-decision": "chunks", "candidate-decision": "candidates"}
+ROUTE_PAUSES = {
+    "metadata-decision": "metadata",
+    "chunk-decision": "chunks",
+    "candidate-decision": "candidates",
+    "commit-decision": "commit",
+}
 SEND_STATUS = {"rejected": 409, "not_found": 404, "unavailable": 503}
 MAX_PENDING_LIMIT = 200
 
@@ -287,6 +305,73 @@ def register_review_routes(
         ``candidate_decision`` Update. Unticked items stay held.
         """
         return await decide("candidates", workflow_id, request)
+
+    @app.post(PREFIX + "/runs/{workflow_id}/commit-decision", tags=["review"])
+    async def commit_decision(workflow_id: str, request: Request) -> JSONResponse:
+        """The final commit: Matt commits (or rejects) one file's context output.
+
+        Inputs: JSON ``{request_key, file_key, revision, commit | reject, reason?, relevance?}`` (exactly one of commit
+        and reject); ``revision`` is the commit-pause revision from ``pending_reviews``. Output and effects as the P1
+        route, with the ``commit_decision`` Update. Commit makes the file current: the run publishes its verified
+        generation to the catalog and recovers its created works (nothing about the file is current before this).
+        Reject keeps every draft unpublished; the file is listed under ``restartable`` until a restart. Only Matt
+        decides (403 for agents and service accounts); a test-client commit on the parity run publishes nothing.
+        Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+        """
+        return await decide("commit", workflow_id, request)
+
+    @app.post(PREFIX + "/runs/{workflow_id}/restart", tags=["review"])
+    async def restart(workflow_id: str, request: Request) -> JSONResponse:
+        """Restart a rejected file's stage once its cause is corrected; the file then pauses for Matt again.
+
+        Inputs: JSON ``{request_key, file_key, stage?, reason?}`` (``stage`` metadata or chunks; empty = the stage that
+        was rejected). Any signed-in caller may send it: an agent with its verified Keycloak token, or Matt. Output:
+        ``{restart_id, workflow_id, file_key, requested_by, outcome}`` with the run's answer (``restarting`` and the
+        stage). Effects: one ``restart_stage`` Update whose ID is ``rst_`` + a hash of the run and request key, so a
+        resend is idempotent; nothing is stored here and nothing is committed: the re-run output is a draft again.
+        409 when the file is not rejected or the stage is not allowed; 404 when the run is gone.
+        Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+        """
+        _check_workflow_id(workflow_id)
+        subject = str(getattr(request.state, "subject_uid", "") or "")
+        if not subject:
+            raise HTTPException(403, "A restart needs a signed-in identity")
+        try:
+            body = RestartRequest.model_validate_json(await request.body())
+        except ValidationError as exc:
+            raise HTTPException(422, "Invalid restart: " + str(exc)) from None
+        update_id = restart_id(workflow_id, body.request_key)
+        payload = {
+            "request_id": update_id,
+            "file_key": body.file_key,
+            "stage": body.stage or "",
+            "reason": body.reason or "",
+            "requested_by": subject,
+        }
+        try:
+            result = await temporal().send_decision(workflow_id, RESTART_UPDATE, payload, update_id)
+        except SendError as exc:
+            return JSONResponse(
+                status_code=SEND_STATUS.get(exc.kind, 503),
+                content={
+                    "restart_id": update_id,
+                    "workflow_id": workflow_id,
+                    "file_key": body.file_key,
+                    "requested_by": subject,
+                    "error": exc.message,
+                },
+            )
+        return JSONResponse(
+            status_code=200,
+            content={
+                "restart_id": update_id,
+                "workflow_id": workflow_id,
+                "file_key": body.file_key,
+                "requested_by": subject,
+                "outcome": result.outcome,
+                "run_id": result.run_id,
+            },
+        )
 
     @app.post(PREFIX + "/decisions/{decision_id}/send", tags=["review"])
     async def resend(decision_id: str, request: Request) -> JSONResponse:

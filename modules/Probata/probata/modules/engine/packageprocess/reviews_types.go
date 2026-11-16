@@ -24,6 +24,13 @@ const (
 	ChunkDecisionUpdate = "chunk_decision"
 	// CandidateDecisionUpdate is P3: Matt's decision on one batch of held Brain candidates.
 	CandidateDecisionUpdate = "candidate_decision"
+	// CommitDecisionUpdate is the commit pause: Matt's final commit (or reject) of one file's context output. Only
+	// after it is the file's generation published to the catalog and its created works recovered (owner 2026-11-16
+	// 11:13: "final commit to stores stops at me"). Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+	CommitDecisionUpdate = "commit_decision"
+	// RestartStageUpdate re-runs a rejected file's stage and pauses for Matt again. An agent or Matt may send it; it
+	// is never a commit (owner 2026-11-16 11:16: "reject should be restartable if its conditions are corrected").
+	RestartStageUpdate = "restart_stage"
 	// PendingReviewsQuery lists what waits on Matt, per file and pause.
 	PendingReviewsQuery = "pending_reviews"
 	// CancelRequestSignal is the existing engine cancel signal name (proffer.CancelRequestSignalName).
@@ -70,17 +77,39 @@ const (
 	StageCommitted          = "committed"
 	StageFailed             = "failed"
 	StageCancelled          = "cancelled"
+	// Commit pause and reject (task gates, 2026-11-16). StageAwaitingCommit: the file's output is a draft and waits
+	// for Matt's final commit. StagePublishing: his commit is being carried out (catalog publish, created works).
+	// StageRejected: Matt rejected the file at a pause; its drafts stay unpublished and it waits for restart_stage.
+	StageAwaitingCommit = "awaiting_commit"
+	StagePublishing     = "publishing"
+	StageRejected       = "rejected"
 
 	PauseMetadata   = "P1"
 	PauseChunks     = "P2"
 	PauseCandidates = "P3"
+	// PauseCommit is the per-file final commit, reached by every parse-verified file after its last runnable stage.
+	PauseCommit = "commit"
+
+	// Output states of a file (MemberProgress.OutputState): its parsed generation and plan are drafts until Matt's
+	// commit decision publishes them; a commit stored by the test client never publishes (the parity run).
+	OutputDraft         = "draft"
+	OutputCurrent       = "current"
+	OutputTestNoPublish = "test_commit_not_published"
+
+	// Restart targets: the stage a restart_stage Update re-runs, reusing everything upstream of it.
+	RestartMetadata = "metadata"
+	RestartChunks   = "chunks"
+
+	// chunkUnsupportedType is the chunk plan's non-retryable refusal for a source type it does not chunk (only ai_chat
+	// is chunked today); such a file goes straight from P1 to the commit pause.
+	chunkUnsupportedType = "ChunkPlanSourceTypeUnsupported"
 
 	// StateCancelled is the package state of a run ended by a cancel_request signal.
 	StateCancelled = "cancelled"
 )
 
 // lookupPause maps the workflow's pause labels to the names the review API stores (S2: metadata, chunks, candidates).
-var lookupPause = map[string]string{PauseMetadata: "metadata", PauseChunks: "chunks", PauseCandidates: "candidates"}
+var lookupPause = map[string]string{PauseMetadata: "metadata", PauseChunks: "chunks", PauseCandidates: "candidates", PauseCommit: "commit"}
 
 // FileKey derives the stable key of one package member in decisions and pending_reviews.
 // Inputs: the package ID and the member path. Outputs: "f" plus the first 24 hex characters of
@@ -146,9 +175,13 @@ type MetadataDecision struct {
 	ApprovedFields []string          `json:"approved_fields"`
 	Corrections    []FieldCorrection `json:"corrections"`
 	Relevance      string            `json:"relevance"`
-	DecidedBy      string            `json:"decided_by,omitempty"`
-	DecidedAt      string            `json:"decided_at,omitempty"`
-	TestMode       bool              `json:"test_mode,omitempty"`
+	// Reject (task gates, 2026-11-16) rejects the proposal instead: the file's drafts stay unpublished and it waits
+	// for restart_stage, which re-runs the proposal. A reject carries no approved fields and no corrections.
+	Reject    bool   `json:"reject,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+	DecidedBy string `json:"decided_by,omitempty"`
+	DecidedAt string `json:"decided_at,omitempty"`
+	TestMode  bool   `json:"test_mode,omitempty"`
 }
 
 // ChunkCorrection is one P2 correction of a segment or chunk boundary, a speaker, a date, a route label or a
@@ -178,9 +211,64 @@ type ChunkDecision struct {
 	Approve      bool              `json:"approve"`
 	Corrections  []ChunkCorrection `json:"corrections"`
 	Relevance    []TargetRelevance `json:"relevance"`
-	DecidedBy    string            `json:"decided_by,omitempty"`
-	DecidedAt    string            `json:"decided_at,omitempty"`
-	TestMode     bool              `json:"test_mode,omitempty"`
+	// Reject (task gates) rejects the plan: it stays an unpublished draft and restart_stage re-runs chunking. A
+	// reject carries no approve and no corrections.
+	Reject    bool   `json:"reject,omitempty"`
+	Reason    string `json:"reason,omitempty"`
+	DecidedBy string `json:"decided_by,omitempty"`
+	DecidedAt string `json:"decided_at,omitempty"`
+	TestMode  bool   `json:"test_mode,omitempty"`
+}
+
+// CommitDecision is the commit_decision Update argument: Matt's final commit of one file's context output, or its
+// rejection. Exactly one of Commit and Reject is true. Commit publishes the file's verified generation to the catalog
+// (context_enrich_unit_metadata_activity, given this decision ID) and recovers its created works; nothing about the
+// file is current for search, analysis or the Brain before it. Reject leaves every draft in place, unpublished, and
+// the file waits for restart_stage. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+type CommitDecision struct {
+	DecisionID string `json:"decision_id"`
+	FileKey    string `json:"file_key"`
+	Revision   int    `json:"revision"`
+	Commit     bool   `json:"commit,omitempty"`
+	Reject     bool   `json:"reject,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	Relevance  string `json:"relevance,omitempty"`
+	DecidedBy  string `json:"decided_by,omitempty"`
+	DecidedAt  string `json:"decided_at,omitempty"`
+	TestMode   bool   `json:"test_mode,omitempty"`
+}
+
+// RestartRequest is the restart_stage Update argument. An agent or Matt sends it for a rejected file once the cause
+// is corrected. Stage is the stage to re-run (metadata or chunks); empty means the stage that was rejected, or for a
+// rejected commit the file's last stage before it. It is not a decision and not a commit: the re-run output is a
+// draft again and the file pauses for Matt again. RequestID makes a resend idempotent. RequestedBy is recorded as
+// given (the review API sets it from the caller's verified identity).
+type RestartRequest struct {
+	RequestID   string `json:"request_id"`
+	FileKey     string `json:"file_key"`
+	Stage       string `json:"stage,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+	RequestedBy string `json:"requested_by,omitempty"`
+}
+
+// RestartResult is what restart_stage returns: the stage that re-runs and who asked.
+type RestartResult struct {
+	RequestID   string `json:"request_id"`
+	FileKey     string `json:"file_key"`
+	Outcome     string `json:"outcome"`
+	Stage       string `json:"stage"`
+	RequestedBy string `json:"requested_by,omitempty"`
+}
+
+// RestartableFile is one rejected file in pending_reviews: it waits for restart_stage, not for Matt's decision.
+type RestartableFile struct {
+	FileKey       string    `json:"file_key"`
+	Path          string    `json:"path"`
+	RejectedPause string    `json:"rejected_pause"`
+	Reason        string    `json:"reason,omitempty"`
+	DecisionID    string    `json:"decision_id"`
+	DefaultStage  string    `json:"default_stage"`
+	Since         time.Time `json:"since"`
 }
 
 // CandidateCorrection is one P3 correction of one held candidate's field.
@@ -372,11 +460,28 @@ type PendingReview struct {
 	PlanRef       string            `json:"plan_ref,omitempty"`
 }
 
-// PendingReviews is the pending_reviews query answer.
+// PendingReviews is the pending_reviews query answer. Restartable lists the files Matt rejected, which wait for
+// restart_stage (task gates, 2026-11-16).
 type PendingReviews struct {
-	WorkflowID string          `json:"workflow_id"`
-	PackageID  string          `json:"package_id"`
-	Reviews    []PendingReview `json:"reviews"`
+	WorkflowID  string            `json:"workflow_id"`
+	PackageID   string            `json:"package_id"`
+	Reviews     []PendingReview   `json:"reviews"`
+	Restartable []RestartableFile `json:"restartable"`
+}
+
+// PublishRequest is the input of context_enrich_unit_metadata_activity on the E1 path: the exact source and
+// generation (superindex.SynapseRequest's fields) plus Matt's commit decision that authorises the publish. The Python
+// step refuses a publish whose decision is not Matt's stored commit for this run and file (task gates).
+type PublishRequest struct {
+	Subject          string `json:"subject"`
+	MatterID         string `json:"matter_id"`
+	UnitID           string `json:"unit_id"`
+	OccurrenceID     string `json:"occurrence_id"`
+	VersionID        string `json:"version_id"`
+	GenerationID     string `json:"generation_id"`
+	WorkflowID       string `json:"workflow_id"`
+	FileKey          string `json:"file_key"`
+	CommitDecisionID string `json:"commit_decision_id"`
 }
 
 // ReminderRequest is the input of package_review_reminder_activity.

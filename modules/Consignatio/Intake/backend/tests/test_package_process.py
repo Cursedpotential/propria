@@ -5,17 +5,19 @@ from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from httpx import ASGITransport, AsyncClient
 from temporalio.client import WorkflowExecutionStatus
 from temporalio.exceptions import ApplicationError
 
+from casebible_index import identity
+from casebible_index.identity import Identity
 from casebible_index.investigation import duckdb_api, package_process
 
-HEADERS = {
-    "X-Propria-Subject": "owner",
-    "X-Propria-Matter-Id": "m1",
-}
+# The rig's stand-in for the Platform API's verified identity (task gates, 2026-11-16): start and
+# progress take only a verified caller with the approved case's matter; headers are refused.
+VERIFIED_HEADER = "x-test-verified-subject"
+HEADERS = {VERIFIED_HEADER: "owner"}
 START = "/context/packages/pkg-1/process"
 
 
@@ -97,6 +99,15 @@ async def rig(tmp_path, monkeypatch):
     monkeypatch.setattr(package_process, "temporal_client", temporal_client)
     app = FastAPI()
     app.include_router(package_process.router)
+
+    def verified(request: Request) -> Identity:
+        """Stand in for the Platform API's verified identity, marked explicitly by the test."""
+        subject = request.headers.get(VERIFIED_HEADER)
+        if not subject:
+            return identity.verified_caller(request)  # the real dependency: 401
+        return Identity(subject, "m1")
+
+    app.dependency_overrides[identity.verified_caller] = verified
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as session:
         yield session, state
 
@@ -143,14 +154,17 @@ async def test_resolve_activity_returns_members_and_refuses_bad_selection(monkey
 
 
 @pytest.mark.asyncio
-async def test_subject_and_matter_headers_are_required(rig):
+async def test_identity_headers_are_refused_without_a_verified_identity(rig):
+    """Header identity, even complete, starts and reads nothing: 401 (task gates, 2026-11-16)."""
     client, state = rig
     poll = START + "/package-process-x"
-    for headers in ({}, {"X-Propria-Subject": "owner"}):
+    for headers in ({}, {"X-Propria-Subject": "owner"},
+                    {"X-Propria-Subject": "owner", "X-Propria-Matter-Id": "m1"},
+                    {"X-authentik-uid": "owner", "X-Propria-Matter-Id": "m1"}):
         assert (
             await client.post(START, json={"request_key": "k"}, headers=headers)
-        ).status_code == 403
-        assert (await client.get(poll, headers=headers)).status_code == 403
+        ).status_code == 401
+        assert (await client.get(poll, headers=headers)).status_code == 401
     assert state.reads == 0 and state.temporal.started == []
 
 
@@ -183,13 +197,15 @@ async def test_start_dispatches_one_workflow_with_the_exact_payload(rig):
     assert name == "PackageProcessWorkflow" and kwargs["id"] == workflow_id
     assert kwargs["task_queue"] == "proffer-desktop-v1"
     assert "execution_timeout" not in kwargs
+    # Subject and matter are the verified identity's (task gates); the payload is the route's today
+    # (no mode field since dev mode was removed; created works versioned).
     assert payload == {
-        "mode": "LIVE",
         "subject": "owner",
         "matter_id": "m1",
         "request_key": "run-1",
         "package_id": "pkg-1",
         "activity_task_queue": "superindex",
+        "context_products_version": "retained-context-products/v1",
     }
 
 

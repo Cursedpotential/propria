@@ -250,11 +250,12 @@ This is how a source gets from Matt's files to evidence today. It replaces the 2
 5. **Process.** The Go engine runs `PackageProcessWorkflow` on Temporal for each adopted package; each operation is an Activity on the server. In order:
    - resolve members from the catalog, then detect each file's format from the one format and schema registry;
    - parse: SBV for SMS Backup & Restore and call-log XML, DuckDB reading B2 directly for other text formats; then verify by independent readback;
-   - recover created works from AI chats, and propose labels (times, device holder, named people, parties);
+   - propose labels (times, device holder, named people, parties);
    - **pause 1:** Matt approves or corrects each file's metadata (creation date, time zone, source, device holder, people per identifier, relevance);
    - **messages (SMS/MMS XML) stop here:** after the per-device message index, Matt selects in the SBV preview which conversations go to analysis, and those go whole into the analysis tables, never through the Brain (owner 2026-11-16 13:46, 15:54, 16:33; `docs/OWNER-RULES.md` "Messages go straight into analysis"). The steps below are for AI chats and documents;
    - segment, then chunk with Chonkie (neural chunking for AI chats, owner 2026-11-15);
    - **pause 2:** Matt checks each file's chunk boundaries and the speaker and dates on each chunk;
+   - **commit:** until here everything is a draft, readable as it runs; Matt's commit decision on each file publishes it and recovers created works from AI chats; a reject keeps the drafts unpublished and a restart (an agent or Matt may send it) re-runs that stage and pauses again (owner, 2026-11-16 11:13–11:16; built by task gates, not deployed);
    - Brain documents, then multipass extraction, all held;
    - **pause 3:** Matt ticks the held entities, claims, events and behaviour labels; only what he ticks is committed;
    - outputs: data to SurrealDB, derived documents to the container store, created files to the case vault; one PostgreSQL journal row per stage.

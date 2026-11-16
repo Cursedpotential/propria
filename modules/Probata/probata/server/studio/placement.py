@@ -489,6 +489,21 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
             raise HTTPException(403, "Placement writes require the existing signed-in Workbench session")
         return value
 
+    def owner(request: Request) -> str:
+        """Matt's own session, or 403: starting a placement moves files, and moves happen only when Matt says.
+
+        Task gates (owner 2026-11-16 11:13 and 11:22, "NOTHING MOVES" until he says move): the one owner check is
+        Container Studio's ``is_owner``; a Keycloak service account or a tailnet device is never Matt. Saving and
+        reading a plan stay open to any signed-in caller (an agent may prepare a plan; only Matt starts it).
+        Byline: Claude Code · Opus 5.5 · 2026-11-16.
+        """
+        from propria_containerkit.membership_api import is_owner
+
+        subject = actor(request)
+        if not is_owner(subject, str(getattr(request.state, "principal", "") or "")):
+            raise HTTPException(403, "Only Matt starts a placement (it moves files); an agent may save the plan")
+        return subject
+
     async def invoke(operation):
         """Map scoped validation/provider failures without exposing credentials or provider bodies."""
         try:
@@ -533,8 +548,11 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
 
     @router.post("/placement/plans/{plan_id}/start", status_code=202)
     async def start(plan_id: str, body: PlacementStartRequest, request: Request):
-        """Start the reviewed copy/validate/publish workflow; source removal remains a separate action."""
-        return await invoke(service.start(plan_id, body.plan_digest, actor(request)))
+        """Start the reviewed copy/validate/publish workflow; source removal remains a separate action.
+
+        Matt's own session only (task gates, 2026-11-16): 403 for agents, service accounts and devices.
+        """
+        return await invoke(service.start(plan_id, body.plan_digest, owner(request)))
 
     @router.post("/placement/plans/{plan_id}/activities/{stage}")
     async def activity(

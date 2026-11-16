@@ -19,6 +19,23 @@ MAX_BODY_BYTES = 2 * 1024 * 1024
 READ_PARAMS = {"root", "prefix", "cursor", "q", "members_cursor"}
 
 
+def _require_owner(request: Request) -> None:
+    """Refuse anyone but Matt on the relays that create a container or a package (403; 503 when the check is missing).
+
+    Owner, 2026-11-16 11:13: "Just container creation, package membership and final commit to stores stops at me."
+    These relays mark containers and packages outside Container Studio's proposal flow, so only Matt's own session may
+    use them (Container Studio's ``is_owner``: a Keycloak service account or a tailnet device never is). Agents propose
+    through ``/api/studio/api/proposals/...``. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+    """
+    try:
+        from propria_containerkit.membership_api import is_owner
+    except ImportError as exc:
+        raise HTTPException(503, f"the owner check (propria_containerkit) is not installed: {exc}") from None
+    subject = str(getattr(request.state, "subject_uid", "") or "")
+    if not is_owner(subject, str(getattr(request.state, "principal", "") or "")):
+        raise HTTPException(403, "Only Matt creates containers and packages; propose it through Container Studio")
+
+
 def _ref(value: str) -> str:
     """Validate and percent-encode one path identity before it joins an upstream path."""
     if not value.strip() or len(value) > 256:
@@ -115,6 +132,7 @@ async def create_container(request: Request) -> Response:
     {container_id, workflow_id}. Effects: one hosted call that starts pinning, inventory, the manifest
     write and the catalog mark. Marking moves, copies and deletes nothing.
     """
+    _require_owner(request)
     return await _relay(request, "POST", "/context/containers", body=await _body(request))
 
 
@@ -146,6 +164,7 @@ async def create_package(container_id: str, request: Request) -> Response:
     it. Output: {package_id, workflow_id}; 422 when a member lies outside the container. Effects: one
     hosted call.
     """
+    _require_owner(request)
     return await _relay(request, "POST", "/context/containers/" + _ref(container_id) + "/packages",
                         body=await _body(request))
 
@@ -160,6 +179,7 @@ async def republish_package_manifest(container_id: str, package_id: str, request
     written, 404 when the package is not in that container. Effects: one hosted call. Choose it for a
     package whose manifest is blocked or failed; marking it again with a new key would 409 on the name.
     """
+    _require_owner(request)
     return await _relay(request, "POST", "/context/containers/" + _ref(container_id) + "/packages/"
                         + _ref(package_id) + "/manifest")
 

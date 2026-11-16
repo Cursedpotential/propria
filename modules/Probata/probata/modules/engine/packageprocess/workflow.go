@@ -243,6 +243,9 @@ type sbvVerifyReceipt struct {
 // Every step change is signalled to the parent so its `progress` query is live. It never fails the parent: errors
 // become a failed step with the message. Choose it only as a child of PackageProcessWorkflow.
 //
+// HoldDrafts (set only by the E1 parent; task gates, 2026-11-16): the child parses and verifies but neither publishes
+// the generation nor recovers created works; its output is a draft until Matt's commit decision in the parent.
+//
 // A member of a package marked in a container arrives unregistered (empty OccurrenceID): the detect Activity reads
 // it through its recorded B2 pins, SourceKindFor derives the source kind from the detected format, ApplySourceKind
 // re-checks the route with it, and package_register_member_source_activity (Python queue) registers the source
@@ -280,7 +283,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		return fail(err)
 	}
 	update.DetectedFormat, update.Route, update.NativeCount = detection.DetectedFormat, detection.Route, detection.NativeCount
-	update.SourceType = detection.SourceType
+	update.SourceType, update.Template = detection.SourceType, detection.Template
 	if in.Member.OccurrenceID == "" {
 		// A container member is not a registered source yet. Its kind comes from what was detected in its bytes,
 		// the guards are re-applied with that kind, and only then is the source registered (a deferred or
@@ -308,8 +311,12 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	pythonLong := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(30, 10*time.Second, 2*time.Minute)})
 	// publish makes the verified generation readable: it enriches the unit catalog entry for this exact member and
 	// generation. A failure here fails the member, so a member is never reported verified while the reader would
-	// refuse its generation.
+	// refuse its generation. On the E1 path (HoldDrafts) it does nothing: the generation stays a draft and the parent
+	// publishes it only after Matt's commit decision (task gates, Claude Code · Opus 5.5 · 2026-11-16).
 	publish := func() error {
+		if in.HoldDrafts {
+			return nil
+		}
 		enrichCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: enrichCeiling, HeartbeatTimeout: pythonStepHeartbeat, RetryPolicy: retry(3, 5*time.Second, time.Minute)})
 		return workflow.ExecuteActivity(enrichCtx, EnrichUnitMetadataActivityName, selection).Get(ctx, nil)
 	}
@@ -389,7 +396,8 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		update.Error = detection.Reason
 		report(StepNeedsParser)
 	}
-	if in.ContextProductsVersion == "retained-context-products/v1" && detection.Route == RouteDuckDB && detection.Template == "chatgpt_json_array" && update.VerifyResult == VerifyVerified && workflow.GetVersion(ctx, "retained-context-products-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+	// Created works need a published generation and publish themselves, so on the E1 path they wait for Matt's commit.
+	if !in.HoldDrafts && in.ContextProductsVersion == "retained-context-products/v1" && detection.Route == RouteDuckDB && detection.Template == "chatgpt_json_array" && update.VerifyResult == VerifyVerified && workflow.GetVersion(ctx, "retained-context-products-v1", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		var products ContextProductsReceipt
 		request := ContextProductsRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: selection.OccurrenceID, VersionID: selection.VersionID, GenerationID: selection.GenerationID}
 		if err := workflow.ExecuteActivity(pythonLong, RecoverContextProductsActivityName, request).Get(ctx, &products); err != nil {

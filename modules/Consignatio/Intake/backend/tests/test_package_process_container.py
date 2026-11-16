@@ -269,20 +269,44 @@ async def test_the_reader_opens_a_verified_generation_only_after_catalog_enrichm
         await _authorize(store, MATTER, pinned)
     assert refused.value.status_code == 404, "registration alone does not list the generation"
 
-    receipt = await unit_catalog.enrich_unit(
-        {
-            "mode": "LIVE",
-            "subject": "owner",
-            "matter_id": MATTER,
-            "unit_id": "pkg-1",
-            "occurrence_id": registered["occurrence_id"],
-            "version_id": registered["version_id"],
-            "generation_id": "gen-1",
-        }
-    )
+    publish = {
+        "mode": "LIVE",
+        "subject": "owner",
+        "matter_id": MATTER,
+        "unit_id": "pkg-1",
+        "occurrence_id": registered["occurrence_id"],
+        "version_id": registered["version_id"],
+        "generation_id": "gen-1",
+    }
+    # Task gates (2026-11-16): without Matt's commit the publish is refused; nothing is current.
+    with pytest.raises(ApplicationError) as uncommitted:
+        await unit_catalog.enrich_unit(publish)
+    assert uncommitted.value.type == "PublishNotCommitted" and uncommitted.value.non_retryable
+    with pytest.raises(HTTPException):
+        await _authorize(store, MATTER, pinned)
+    # Viewable as it processes (owner 11:15): the uncommitted draft rows read by exact pins, as the
+    # tailnet-open /context/records route reads them, while the catalog still lists no generation.
+    pins = (MATTER, registered["occurrence_id"], registered["version_id"], "gen-1")
+    draft = await store.list_records(*pins, after_ordinal=-1, limit=10)
+    assert [record["content"] for record in draft["items"]] == ["hello"]
+
+    async def matts_commit(request):
+        """Stand in for the review journal (Matt's stored commit); its checks run elsewhere."""
+        return "dec_" + "0" * 32
+
+    monkeypatch_commit = pytest.MonkeyPatch()
+    monkeypatch_commit.setattr(unit_catalog, "require_owner_commit", matts_commit)
+    try:
+        receipt = await unit_catalog.enrich_unit(
+            {**publish, "workflow_id": "package-process-x", "file_key": "fkey",
+             "commit_decision_id": "dec_" + "0" * 32}
+        )
+    finally:
+        monkeypatch_commit.undo()
     assert receipt["metadata_state"] == "enriched_from_retained_generation"
     projection, matches = await _authorize(store, MATTER, pinned)
     assert [m["selection"]["generation_id"] for m in matches] == ["gen-1"]
+    assert matches[0]["committed_by_decision"] == "dec_" + "0" * 32
     assert matches[0]["temporal_bounds"]["start"] == "2026-01-02T03:04:05+00:00"
     # The unversioned selection still resolves, and enrichment kept the package under its container.
     await _authorize(

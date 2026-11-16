@@ -24,7 +24,11 @@ Not mounted yet:
 
 Identity: these paths are tailnet-open like ``/v1`` (owner, 2026-10-31: internal calls trust the private tailnet).
 They keep Intake's own header identity (X-Propria-Subject / X-Propria-Matter-Id), exactly as on the Superindex port
-today. The Workbench identity middleware does not run on them.
+today. The Workbench identity middleware does not run on them. Exceptions (task gates, Claude Code · Opus 5.5 ·
+2026-11-16; owner 11:13 "Just container creation, package membership and final commit to stores stops at me"):
+starting package processing and reading its progress take only a verified identity (``verified_caller``: an agent's
+Keycloak token or Matt's session, on ``/api/intake/packages/...``), and unit registration and the native ChatGPT run
+take only Matt's own session (``owner_caller``); header identity is refused on all four.
 
 Startup: Intake's ``prepare_schemas`` (idempotent DDL) runs in the background after the app starts; a database
 that is down is logged and retried by the next request, as on the Superindex.
@@ -162,8 +166,41 @@ def _map_workbench_identity(app: FastAPI) -> None:
         """Workbench sign-in on Workbench paths, else Intake's header identity with a required matter."""
         return workbench_identity(request) or intake_identity.caller_with_matter(request)
 
+    def verified_caller(request: Request) -> Any:
+        """Only the Workbench middleware's verified identity, with the approved matter; never identity headers.
+
+        Task gates (owner 2026-11-16 11:13: agents start flows): an agent's verified Keycloak service-account token
+        (principal ``keycloak-sa:<client>``, client on KEYCLOAK_JWT_ALLOWED_CLIENTS) or Matt's session. On the
+        tailnet-open ``/context`` paths no middleware ran, so this answers 401 naming the ``/api`` path.
+        """
+        return workbench_identity(request) or intake_identity.verified_caller(request)
+
+    def owner_caller(request: Request) -> Any:
+        """Only Matt's own verified session (Container Studio's ``is_owner``); agents, devices and headers get 401/403.
+
+        Task gates: for the older routes that create unit membership or commit output without a review pause.
+        """
+        verified = workbench_identity(request)
+        if verified is None:
+            return intake_identity.owner_caller(request)
+        from fastapi import HTTPException
+
+        try:
+            from propria_containerkit.membership_api import is_owner  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise HTTPException(503, f"the owner check (propria_containerkit) is not installed: {exc}") from None
+        if not is_owner(verified.subject, str(getattr(request.state, "principal", "") or "")):
+            raise HTTPException(
+                403,
+                "Only Matt may do this; agents propose through Container Studio or start "
+                "package processing, whose output waits for his commit",
+            )
+        return verified
+
     app.dependency_overrides[intake_identity.caller] = caller
     app.dependency_overrides[intake_identity.caller_with_matter] = caller_with_matter
+    app.dependency_overrides[intake_identity.verified_caller] = verified_caller
+    app.dependency_overrides[intake_identity.owner_caller] = owner_caller
 
 
 async def _prepare_schemas() -> None:

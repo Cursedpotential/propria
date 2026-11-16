@@ -21,15 +21,27 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
 
-Pause = Literal["metadata", "chunks", "candidates"]
+Pause = Literal["metadata", "chunks", "candidates", "commit"]
 Relevance = Literal["relevant", "irrelevant", "unmarked"]
 
-# Pause -> the Temporal Update name the workflow registers (E1 §2c; task S1 builds the handlers).
+# Pause -> the Temporal Update name the workflow registers (E1 §2c; task S1 builds the handlers). ``commit`` is the
+# per-file final commit (task gates, Claude Code · Opus 5.5 · 2026-11-16; owner 11:13 "final commit to stores stops at
+# me"): only Matt's commit publishes a file's output.
 UPDATE_NAMES: dict[str, str] = {
     "metadata": "metadata_decision",
     "chunks": "chunk_decision",
     "candidates": "candidate_decision",
+    "commit": "commit_decision",
 }
+
+# The restart Update (task gates): any signed-in caller, agent or Matt, may send it for a rejected file. It is not a
+# decision, is not stored in the decision journal and never commits anything.
+RESTART_UPDATE = "restart_stage"
+RestartStage = Literal["metadata", "chunks"]
+
+# Optional reject fields added by task gates. They are dropped from the stored content when unset, so a decision body
+# stored before they existed hashes the same and a resend of it is still idempotent.
+_OPTIONAL_WHEN_UNSET = ("reject", "reason")
 
 # P1: the file-metadata fields Matt can correct (WORK-PRODUCTS.md, P1 list). ``identifier_person`` is "the person
 # behind each raw identifier"; its correction names the raw identifier in ``target``.
@@ -152,10 +164,20 @@ class MetadataDecision(_Decision):
     approved_fields: list[P1Field] = Field(default_factory=list, max_length=64)
     corrections: list[MetadataCorrection] = Field(default_factory=list, max_length=1000)
     relevance: Relevance = "unmarked"
+    # Reject the proposal (task gates): the file's drafts stay unpublished and it waits for a restart.
+    reject: StrictBool | None = None
+    reason: str | None = _NOTE
 
     @model_validator(mode="after")
     def _check(self) -> MetadataDecision:
-        """Refuse a field that is both approved as proposed and corrected, and a decision that says nothing."""
+        """Refuse a field that is both approved as proposed and corrected, and a decision that says nothing.
+
+        A reject carries no approved fields and no corrections.
+        """
+        if self.reject:
+            if self.approved_fields or self.corrections:
+                raise ValueError("a reject carries no approved fields and no corrections")
+            return self
         corrected = {c.field for c in self.corrections if c.field != "identifier_person"}
         both = corrected & set(self.approved_fields)
         if both:
@@ -208,10 +230,17 @@ class ChunkDecision(_Decision):
     approve: StrictBool = False
     corrections: list[ChunkCorrection] = Field(default_factory=list, max_length=5000)
     relevance: list[ChunkRelevance] = Field(default_factory=list, max_length=5000)
+    # Reject the plan (task gates): it stays an unpublished draft and the file waits for a restart.
+    reject: StrictBool | None = None
+    reason: str | None = _NOTE
 
     @model_validator(mode="after")
     def _check(self) -> ChunkDecision:
-        """Approve or correct; a boundary correction reruns chunking, so it cannot ride on an approval."""
+        """Approve, correct or reject; a boundary correction reruns chunking, so it cannot ride on an approval."""
+        if self.reject:
+            if self.approve or self.corrections:
+                raise ValueError("a reject carries no approval and no corrections")
+            return self
         if not self.approve and not self.corrections and not self.relevance:
             raise ValueError("an empty decision: approve the plan, correct it or set relevance")
         if self.approve and any(c.kind in BOUNDARY_KINDS for c in self.corrections):
@@ -295,10 +324,64 @@ class CandidateDecision(_Decision):
         return self.revision
 
 
+class CommitDecision(_Decision):
+    """The commit pause, per file: Matt's final commit of the file's context output, or its rejection.
+
+    Inputs: ``{request_key, file_key, revision, commit | reject, reason?, relevance?}``; exactly one of ``commit`` and
+    ``reject`` is true. Commit publishes the file's verified generation to the catalog and recovers its created works;
+    before it the output is a draft (readable, never current). Reject leaves the drafts unpublished and the file waits
+    for a restart. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+    """
+
+    file_key: str = _KEY
+    revision: StrictInt = Field(ge=0)
+    commit: StrictBool = False
+    reject: StrictBool = False
+    reason: str | None = _NOTE
+    relevance: Relevance | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> CommitDecision:
+        """Refuse a decision that is not exactly one of commit and reject."""
+        if self.commit == self.reject:
+            raise ValueError("a commit decision either commits or rejects the file, exactly one")
+        return self
+
+    @property
+    def target_key(self) -> str:
+        """The key the stored row is indexed by (the file)."""
+        return self.file_key
+
+    @property
+    def revision_value(self) -> int:
+        """The commit-pause revision this decision answers."""
+        return self.revision
+
+
+class RestartRequest(_Strict):
+    """Restart a rejected file's stage (task gates): any signed-in caller may send it; it is never a commit.
+
+    Inputs: ``{request_key, file_key, stage?, reason?}``. ``stage`` is ``metadata`` or ``chunks``; empty means the
+    stage that was rejected (for a rejected commit, the file's last stage). ``request_key`` makes a resend idempotent.
+    """
+
+    request_key: str = Field(min_length=1, max_length=256)
+    file_key: str = _KEY
+    stage: RestartStage | None = None
+    reason: str | None = _NOTE
+
+
+def restart_id(workflow_id: str, request_key: str) -> str:
+    """Name a restart from its run and the caller's request key (``rst_`` plus 32 hex); it is the Update ID."""
+    digest = hashlib.sha256(canonical_json(["restart-stage/v1", workflow_id, request_key]).encode()).hexdigest()
+    return "rst_" + digest[:32]
+
+
 BODIES: dict[str, type[_Decision]] = {
     "metadata": MetadataDecision,
     "chunks": ChunkDecision,
     "candidates": CandidateDecision,
+    "commit": CommitDecision,
 }
 
 
@@ -326,7 +409,11 @@ def decision_content(body: _Decision) -> dict[str, Any]:
     Inputs: a validated body. Output: a JSON-ready dict. Effects: none. This is what is hashed and sent; the
     request key only names the decision.
     """
-    return body.model_dump(mode="json", exclude={"request_key"})
+    content = body.model_dump(mode="json", exclude={"request_key"})
+    for name in _OPTIONAL_WHEN_UNSET:
+        if name in content and content[name] is None:
+            del content[name]
+    return content
 
 
 def content_sha256(content: dict[str, Any]) -> str:

@@ -458,3 +458,95 @@ def test_pending_lists_for_any_signed_in_caller(harness):
     }
     assert harness["client"].get("/api/review/pending").status_code == 403
     assert harness["client"].get("/api/review/pending", params={"workflow_id": "x"}, headers=MATT).status_code == 400
+
+
+# --- the final commit, reject and restart (task gates, Claude Code · Opus 5.5 · 2026-11-16) -------------------------
+
+COMMIT = {"request_key": "c-1", "file_key": "f0123456789abcdef01234567", "revision": 1, "commit": True}
+
+
+def test_commit_decision_is_matts_and_is_stored_then_sent(harness):
+    """Owner 2026-11-16 11:13: "final commit to stores stops at me": Matt's commit is stored, then sent."""
+    r = post(harness, "commit-decision", COMMIT, MATT)
+    assert r.status_code == 200, r.text
+    assert r.json()["pause"] == "commit" and r.json()["update_name"] == "commit_decision"
+    assert harness["events"][:2] == ["insert", "send:stored"]
+    _, name, payload, _ = harness["temporal"].sent[0]
+    assert name == "commit_decision" and payload["commit"] is True and payload["file_key"] == COMMIT["file_key"]
+
+
+@pytest.mark.parametrize("who", [AGENT, WORKBENCH_SA, DEVICE])
+def test_agents_never_commit_or_reject(harness, who):
+    for body in (COMMIT, {**COMMIT, "commit": False, "reject": True, "request_key": "c-2"}):
+        assert post(harness, "commit-decision", body, who).status_code == 403
+    assert harness["temporal"].sent == [] and harness["journal"].rows == {}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {**COMMIT, "commit": False},
+        {**COMMIT, "reject": True},
+        {**COMMIT, "format": "sms_xml"},
+    ],
+)
+def test_commit_body_is_exactly_one_of_commit_and_reject(harness, body):
+    assert post(harness, "commit-decision", body, MATT).status_code == 422
+
+
+def test_reject_at_p1_and_p2_carries_nothing_else(harness):
+    reject_p1 = {
+        "request_key": "r-1",
+        "file_key": P1["file_key"],
+        "revision": 3,
+        "reject": True,
+        "reason": "wrong holder",
+    }
+    assert post(harness, "metadata-decision", reject_p1, MATT).status_code == 200
+    assert (
+        post(
+            harness, "metadata-decision", {**reject_p1, "request_key": "r-2", "approved_fields": ["platform"]}, MATT
+        ).status_code
+        == 422
+    )
+    reject_p2 = {"request_key": "r-3", "file_key": P1["file_key"], "plan_revision": 1, "reject": True}
+    assert post(harness, "chunk-decision", reject_p2, MATT).status_code == 200
+    assert (
+        post(harness, "chunk-decision", {**reject_p2, "request_key": "r-4", "approve": True}, MATT).status_code == 422
+    )
+
+
+def test_a_p1_body_without_reject_hashes_as_before(harness):
+    """Bodies stored before the reject field existed must still resend idempotently: unset reject is not stored."""
+    from server.review.models import BODIES, decision_content
+
+    content = decision_content(BODIES["metadata"].model_validate(P1))
+    assert "reject" not in content and "reason" not in content
+
+
+def test_restart_is_open_to_agents_and_never_stored(harness):
+    """Owner 11:16: "reject should be restartable if its conditions are corrected"; an agent may restart."""
+    body = {"request_key": "rs-1", "file_key": P1["file_key"], "stage": "chunks", "reason": "segmenter fixed"}
+    r = harness["client"].post(f"/api/review/runs/{RUN}/restart", json=body, headers=AGENT)
+    assert r.status_code == 200, r.text
+    assert r.json()["requested_by"] == AGENT["x-test-subject"] and r.json()["restart_id"].startswith("rst_")
+    _, name, payload, update_id = harness["temporal"].sent[0]
+    assert name == "restart_stage" and payload["stage"] == "chunks" and payload["request_id"] == update_id
+    assert payload["requested_by"] == AGENT["x-test-subject"]
+    assert harness["journal"].rows == {}, "a restart is not a decision and is not stored"
+    again = harness["client"].post(f"/api/review/runs/{RUN}/restart", json=body, headers=AGENT)
+    assert again.json()["restart_id"] == r.json()["restart_id"], "a resend reuses the Update ID"
+
+
+def test_restart_refusals(harness):
+    body = {"request_key": "rs-2", "file_key": P1["file_key"]}
+    client = harness["client"]
+    assert client.post(f"/api/review/runs/{RUN}/restart", json=body).status_code == 403
+    assert (
+        client.post(f"/api/review/runs/{RUN}/restart", json={**body, "stage": "parse"}, headers=AGENT).status_code
+        == 422
+    )
+    assert client.post("/api/review/runs/container-x/restart", json=body, headers=AGENT).status_code == 400
+    harness["temporal"].fail = SendError("rejected", "file is not rejected")
+    refused = client.post(f"/api/review/runs/{RUN}/restart", json=body, headers=MATT)
+    assert refused.status_code == 409 and "not rejected" in refused.json()["error"]

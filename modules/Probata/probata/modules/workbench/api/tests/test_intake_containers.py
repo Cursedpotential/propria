@@ -79,6 +79,17 @@ def intake(monkeypatch):
         return real(*args, **kwargs)
 
     bff = FastAPI()
+
+    @bff.middleware("http")
+    async def identity(request: Request, call_next):
+        """Set the Workbench identity: Matt's session, or an agent's service account when the test asks for one."""
+        if request.headers.get("x-test-agent"):
+            request.state.subject_uid, request.state.principal = "keycloak-sa:5f0c", "keycloak-sa:propria-agents"
+        else:
+            request.state.subject_uid = "keycloak:b9da3042-31cb-4f82-84b9-5e3f29290620"
+            request.state.principal = "msalem85"
+        return await call_next(request)
+
     bff.include_router(intake_containers.router)
     browser = real(transport=httpx.ASGITransport(app=bff), base_url="http://bff.test")
     monkeypatch.setenv("INTAKE_DISCOVERY_INDEX_URL", "http://intake.test")
@@ -173,3 +184,21 @@ async def test_identities_are_validated_before_they_join_an_upstream_path(intake
     assert calls[0][1] == "/context/containers/c 1"  # decoded by the upstream app: it was encoded on the wire
     assert (await client.get("/api/intake/containers/%20")).status_code == 422
     assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_only_matt_creates_containers_and_packages(intake, monkeypatch):
+    """Task gates (owner 2026-11-16 11:13): an agent's service account is refused before any upstream call.
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    """
+    monkeypatch.delenv("CS_OWNER_SUBJECTS", raising=False)
+    calls, client = intake
+    agent = {"x-test-agent": "1"}
+    for path in ("/api/intake/containers", "/api/intake/containers/c1/packages",
+                 "/api/intake/containers/c1/packages/p1/manifest"):
+        assert (await client.post(path, content=b"{}", headers=agent)).status_code == 403
+    assert calls == []
+    guard = await client.post("/api/intake/containers/guard", content=b'{"root":"r","paths":[],"operation":"move"}',
+                              headers=agent)
+    assert guard.status_code != 403, "the read-only guard stays open"

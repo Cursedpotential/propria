@@ -166,6 +166,13 @@ func e1Env(t *testing.T, store *reviewStore) (*testsuite.TestWorkflowEnvironment
 	}, activity.RegisterOptions{Name: ReviewReminderActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in ChunkPlanRequest) (ChunkPlan, error) {
 		calls.add("chunk:" + in.FileKey + ":" + in.MetadataDecisionID + ":" + in.RechunkDecisionID)
+		// The real step's pairing rule (package_chunk_plan_activities.py): previous plan and re-chunk decision together.
+		if (in.RechunkDecisionID == "") != (in.PreviousPlanRef == "") {
+			return ChunkPlan{}, temporal.NewNonRetryableApplicationError("a re-chunk names both rechunk_decision_id and previous_plan_ref", "ChunkPlanInvalid", nil)
+		}
+		if p.chunkUnsupported {
+			return ChunkPlan{}, temporal.NewNonRetryableApplicationError("only ai_chat files are chunked", chunkUnsupportedType, nil)
+		}
 		return ChunkPlan{PlanRef: "plan:" + in.FileKey + ":" + in.RechunkDecisionID, Chunker: "chonkie-neural", ChunkCount: 3, SegmentCount: 1}, nil
 	}, activity.RegisterOptions{Name: ChunkPlanActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in LookupRequest) (StoredDecision, error) {
@@ -267,6 +274,25 @@ func TestE1PackageThroughP1AndP2WithUpdatesRemindersAndPerFileRelease(t *testing
 		store.put(t, workflowID, "chunks", keyB, 1, "owner", body)
 		approveB = sendUpdate(t, env, ChunkDecisionUpdate, "u-b-p2", body)
 	}, 50*time.Hour)
+	// Task gates: after P2 both files wait at the commit pause with draft output; Matt's commit publishes each.
+	var at28h PendingReviews
+	var progress28h Progress
+	var enrichedBeforeCommit int
+	var commitA, commitB *outcome
+	env.RegisterDelayedCallback(func() {
+		at28h, progress28h = pendingNow(t, env), progressNow(t, env)
+		p.mu.Lock()
+		enrichedBeforeCommit = len(p.enriched)
+		p.mu.Unlock()
+		body := CommitDecision{DecisionID: "d-a-commit", FileKey: keyA, Revision: 1, Commit: true}
+		store.put(t, workflowID, "commit", keyA, 1, "owner", body)
+		commitA = sendUpdate(t, env, CommitDecisionUpdate, "u-a-commit", body)
+	}, 28*time.Hour)
+	env.RegisterDelayedCallback(func() {
+		body := CommitDecision{DecisionID: "d-b-commit", FileKey: keyB, Revision: 1, Commit: true}
+		store.put(t, workflowID, "commit", keyB, 1, "owner", body)
+		commitB = sendUpdate(t, env, CommitDecisionUpdate, "u-b-commit", body)
+	}, 51*time.Hour)
 
 	env.ExecuteWorkflow(PackageProcessWorkflow, request())
 	if err := env.GetWorkflowError(); err != nil {
@@ -323,8 +349,19 @@ func TestE1PackageThroughP1AndP2WithUpdatesRemindersAndPerFileRelease(t *testing
 	if calls.count("chunk:"+keyA+":d-a-p1:d-a-p2-boundary") != 1 {
 		t.Fatalf("re-chunk did not carry the boundary decision: %v", calls.names)
 	}
-	if approveA.err != nil || approveA.result.Outcome != "released" || approveA.result.NextStage != StageBrainStagesOff {
+	if approveA.err != nil || approveA.result.Outcome != "released" || approveA.result.NextStage != StageAwaitingCommit {
 		t.Fatalf("P2 approval for A: %+v", approveA)
+	}
+	// Before Matt's commit nothing is published: A waits at the commit pause, its output a draft.
+	if a28, ok := reviewFor(at28h, keyA); !ok || a28.Pause != PauseCommit || a28.Revision != 1 || enrichedBeforeCommit != 0 ||
+		progress28h.Members[0].OutputState != OutputDraft || progress28h.Members[0].GenerationID == "" {
+		t.Fatalf("A before commit: pending=%+v enriched=%d progress=%+v", at28h, enrichedBeforeCommit, progress28h.Members[0])
+	}
+	if progress26h.Members[0].OutputState != OutputDraft {
+		t.Fatalf("A at P2 is not a draft: %+v", progress26h.Members[0])
+	}
+	if commitA.err != nil || commitA.result.Outcome != "committing" || commitA.result.NextStage != StagePublishing || commitB.err != nil {
+		t.Fatalf("commits: A=%+v B=%+v", commitA, commitB)
 	}
 	if p3.rejected == nil || errorType(p3.rejected) != "ReviewBrainStagesOff" {
 		t.Fatalf("P3 while Brain stages are off: %+v", p3)
@@ -337,12 +374,16 @@ func TestE1PackageThroughP1AndP2WithUpdatesRemindersAndPerFileRelease(t *testing
 		t.Fatalf("final progress = %+v", final)
 	}
 	for _, m := range final.Members {
-		if m.Stage != StageBrainStagesOff || m.Pause != "" || m.Step != StepVerified || m.SourceType != "ai_chat" {
+		if m.Stage != StageBrainStagesOff || m.Pause != "" || m.Step != StepVerified || m.SourceType != "ai_chat" || m.OutputState != OutputCurrent || m.CommittedBy == "" {
 			t.Fatalf("final member = %+v", m)
 		}
 	}
-	if got := final.Members[0].Decisions; len(got) != 3 || got[0] != "d-a-p1" || got[1] != "d-a-p2-boundary" || got[2] != "d-a-p2-approve" {
+	if got := final.Members[0].Decisions; len(got) != 4 || got[0] != "d-a-p1" || got[1] != "d-a-p2-boundary" || got[2] != "d-a-p2-approve" || got[3] != "d-a-commit" {
 		t.Fatalf("decisions applied to A = %v", got)
+	}
+	// Each file was published exactly once, after its commit; the children published nothing.
+	if len(p.enriched) != 2 || p.enriched[0].OccurrenceID != "occ-chat-a" || p.enriched[1].OccurrenceID != "occ-chat-b" {
+		t.Fatalf("published = %+v", p.enriched)
 	}
 	if calls.count("registry_detect:registry-test") != 2 {
 		t.Fatalf("children did not detect through the pinned registry: %v", calls.names)

@@ -50,6 +50,8 @@ type pipeline struct {
 	// verifyMessage, when set, makes both verify Activities answer status "mismatch" with this message (the Intake contract).
 	verifyMessage string
 	duckdbVersion string
+	// chunkUnsupported makes the E1 chunk-plan stand-in refuse every file as an unsupported source type (task gates).
+	chunkUnsupported bool
 }
 
 // containerMember is a member as the resolve Activity returns it for a package marked in a container: pins only,
