@@ -1,9 +1,10 @@
-"""Let the reverse proxy name the public resource URL in RFC 9728 metadata (image build time).
+"""Keep RFC 9728 metadata and its authentication challenge on the same public alias.
 
 Byline: Claude Code · Fable 5.1 · 2026-11-09.
 
-Inputs: none; finds the installed mcpgateway package. Output: routers/well_known.py rewritten.
-Side effects: writes that one file. Raises if the expected line is absent, since the pinned image would then differ.
+Inputs: installed mcpgateway package and adjacent resource_identity.py helper.
+Outputs: metadata route and Streamable HTTP challenge builder patched at image build.
+Fails closed if expected source anchors differ. No issuer/audience validation is changed.
 
 Why: v1.1.0 builds the metadata's `resource` as `<base_url>/servers/<uuid>/mcp`, the gateway's internal path. Our
 Traefik routers publish each virtual server at a clean address (`https://<name>.mcp.mitechconsult.com/mcp`, later
@@ -19,7 +20,7 @@ import importlib.util
 from pathlib import Path
 
 OLD = '    resource_url = f"{base_url}/servers/{server_id}/mcp"\n'
-NEW = (
+PREVIOUS_NEW = (
     '    resource_url = f"{base_url}/servers/{server_id}/mcp"\n'
     '    # Propria: the reverse proxy names the public address it serves this server at (see deploy/contextforge.yaml).\n'
     '    forwarded_resource = request.headers.get("x-mcp-resource", "").strip()\n'
@@ -27,16 +28,50 @@ NEW = (
     '        resource_url = forwarded_resource\n'
 )
 
+NEW = (
+    OLD
+    + '    # Propria: metadata and WWW-Authenticate must identify the same external MCP URL.\n'
+    + '    from mcpgateway.propria_resource_identity import public_resource_url\n'
+    + '    resource_url = public_resource_url(request.headers.get("x-mcp-resource", ""), base_url, resource_url, server_id)\n'
+)
+
+CHALLENGE_OLD = '    return f"{base}/.well-known/oauth-protected-resource/servers/{server_id}/mcp"\n'
+CHALLENGE_NEW = (
+    '    # Propria: follow the ingress alias in the challenge, not the rewritten internal path.\n'
+    '    from mcpgateway.propria_resource_identity import public_resource_url, public_resource_metadata_url\n'
+    '    resource_url = public_resource_url(Headers(scope=scope).get("x-mcp-resource", ""), base, "", server_id)\n'
+    '    if resource_url:\n'
+    '        return public_resource_metadata_url(resource_url)\n'
+    + CHALLENGE_OLD
+)
+
+
+def replace_once(source: str, old: str, new: str, label: str) -> str:
+    """Apply one source-anchored patch, accepting an already-patched source unchanged."""
+    if new in source:
+        return source
+    if source.count(old) != 1:
+        raise SystemExit(f"expected one {label} anchor, found {source.count(old)}")
+    return source.replace(old, new)
+
 
 def main() -> None:
-    """Apply the patch and report the file changed."""
+    """Patch discovery identity only, preserving all authentication and audience checks."""
     spec = importlib.util.find_spec("mcpgateway")
-    target = Path(next(iter(spec.submodule_search_locations))) / "routers" / "well_known.py"
-    source = target.read_text(encoding="utf-8")
-    if source.count(OLD) != 1:
-        raise SystemExit(f"expected one resource_url line in {target}, found {source.count(OLD)}")
-    target.write_text(source.replace(OLD, NEW), encoding="utf-8")
-    print(f"metadata resource now honours X-MCP-Resource in {target}")
+    package = Path(next(iter(spec.submodule_search_locations)))
+    metadata = package / "routers" / "well_known.py"
+    transport = package / "transports" / "streamablehttp_transport.py"
+    metadata_source = metadata.read_text(encoding="utf-8").replace(PREVIOUS_NEW, OLD)
+    metadata_source = replace_once(metadata_source, OLD, NEW, "metadata resource")
+    transport_source = replace_once(transport.read_text(encoding="utf-8"), CHALLENGE_OLD, CHALLENGE_NEW, "metadata challenge")
+    helper = Path(__file__).with_name("resource_identity.py").read_text(encoding="utf-8")
+    aliases = Path(__file__).with_name("propria_resource_aliases.json").read_text(encoding="utf-8")
+    # Resolve every anchor before writing any file.
+    (package / "propria_resource_identity.py").write_text(helper, encoding="utf-8")
+    (package / "propria_resource_aliases.json").write_text(aliases, encoding="utf-8")
+    metadata.write_text(metadata_source, encoding="utf-8")
+    transport.write_text(transport_source, encoding="utf-8")
+    print("Public resource metadata and challenge URLs now share validated ingress identity")
 
 
 if __name__ == "__main__":

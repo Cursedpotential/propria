@@ -4,6 +4,36 @@
 
 `deploy/contextforge.yaml` builds this overlay on upstream v1.1.0, pinned by digest. The Coolify application `exec-contextforge` owns deployment and persistence. No credentials belong in this folder.
 
+## OAuth resource identity
+
+The proxy publishes clean aliases and rewrites them to `/servers/<id>/mcp`.
+`patch_resource_header.py` patches both the protected-resource metadata body and
+the `WWW-Authenticate` metadata URL; patching only the body leaves native clients
+following a challenge to an unrelated canonical path and rejecting OAuth before login.
+
+`propria_resource_aliases.json` mirrors the explicit `X-MCP-Resource` declarations
+and corresponding server IDs in `deploy/contextforge.yaml`. The regression suite
+requires exact equality. Update both whenever a route is added or renamed. The
+helper accepts only an allowlisted alias for the same server and public HTTPS
+origin, with no credentials, query, fragment, control characters, or traversal.
+Unrecognized headers retain canonical behavior. No token issuer, audience, PKCE,
+account mapping, or private entity access check is changed.
+
+Run `python3 -m unittest -v test_resource_identity.py` in the VPS devbox after
+copying this directory and the canonical compose file with their relative paths.
+Before release, run the real HTTP challenge-follow/client-SDK matrix for every
+declared alias and direct canonical URL, including interleaved clients and forged
+headers. A 401 or a separately working metadata URL alone is not sufficient.
+
+`metadata_http_fixture.py` runs real patched ContextForge handlers in a network-disabled
+container with only a disposable SQLite metadata fixture. Its probe follows the actual
+advertised challenge URL; it translates network destinations/declared ingress rewrites,
+not response identities. `validate_captured_discovery.mjs` validates those untouched
+responses with a separately supplied, private installed-client SDK fixture (never
+included in this repository or runtime image). `verify_resource_discovery.mjs` then
+performs the equivalent live check; pass `-` instead of a candidate map and optionally
+an active-server-ID JSON file as its fifth argument. Root behavior is checked separately.
+
 ## Plugins
 
 > _Bind-mounted plugin folder: Claude Code · Opus 5.5 · 2026-11-09 (owner)._
