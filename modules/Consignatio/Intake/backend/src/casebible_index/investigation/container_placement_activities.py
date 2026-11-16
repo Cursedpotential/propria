@@ -1,4 +1,7 @@
-"""Invoke atomic placement steps on the existing Platform from the Python worker.
+"""Invoke atomic placement steps on the existing Platform, as child-process steps of the Go worker.
+
+Since 2026-11-16 (task pymove) the Go worker runs each function below as a capped child process
+(``python -m server.pystep <name>``, engine/steprunner); the Intake Python worker is gone.
 
 The Go workflow supplies frozen plan references only. The existing Platform owns
 membership and B2 placement; these Activities do not infer source membership,

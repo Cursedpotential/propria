@@ -33,8 +33,11 @@ func TestPythonStepTablesMatch(t *testing.T) {
 
 // TestPythonStepRunnerFailsClosedWhenUnconfigured proves a worker without the interpreter still starts, with a reason.
 func TestPythonStepRunnerFailsClosedWhenUnconfigured(t *testing.T) {
+	self, _ := os.Executable()
+	scratch := t.TempDir()
 	runner, reason := buildStepRunner(func(k string) string {
-		return map[string]string{"STEP_RUNNER_PYTHON": "/nonexistent/python", "DERIVE_SCRATCH_DIR": t.TempDir()}[k]
+		// prlimit is pointed at this test binary so the check that fails is the interpreter, on any build image.
+		return map[string]string{"STEP_RUNNER_PYTHON": "/nonexistent/python", "STEP_RUNNER_PRLIMIT": self, "DERIVE_SCRATCH_DIR": scratch}[k]
 	})
 	if runner != nil || !strings.Contains(reason, "STEP_RUNNER_PYTHON") {
 		t.Fatalf("runner=%v reason=%q", runner, reason)

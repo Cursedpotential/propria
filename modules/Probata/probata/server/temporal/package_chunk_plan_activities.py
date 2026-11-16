@@ -2,7 +2,9 @@
 
 Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 task S6; stages S3a segment and S3b chunk, E1-ENGINE-DESIGN.md §2b)
 
-``package_chunk_plan_activity`` runs on the Probata Python worker's ``evidence-pipeline`` queue. The Go
+``package_chunk_plan_activity`` runs as a memory-capped child-process step of the Go worker (``engine/steprunner``,
+``python -m server.pystep package_chunk_plan_activity``; task pymove, Claude Code · Opus 5.5 · 2026-11-16); it stays
+registered on the legacy ``evidence-pipeline`` worker only for tasks scheduled there before that change. The Go
 ``PackageProcessWorkflow`` (modules/engine/packageprocess/workflow_reviews.go) calls it after Matt releases a file at
 P1, and again after each P2 decision that corrects a boundary. Its contract with Go is
 ``packageprocess.ChunkPlanRequest`` in and ``packageprocess.ChunkPlan`` out (reviews_types.go): references only, never
