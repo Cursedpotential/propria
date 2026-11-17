@@ -338,16 +338,69 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 
 ### Product ownership
 
-> ## ⛔ HARD RULE — DETECTORS ONLY DETECT. PACKAGES STAY WHOLE. (owner 2026-11-16 00:22, "Make that real fucking big … Put in every … note, every … agent file. Every … doc string.")
+> ## ⛔ HARD RULE — DETECT, RECOMMEND, STOP. FILES STAY WHOLE AND STAY WHERE THEY ARE.
 >
-> - **A detector reads a file, fingerprints it, says what it is, and recommends a package. Then it stops.** Matt: "It reads the file. It gets a fingerprinted, detects what it is. And it makes the recommendation … It … stops there."
-> - **It never splits a file. It never extracts members. It never stores normalized messages, parsed text or chunks.** Matt: "Nothing gets … stored as far as normalized messages. Nothing gets extracted. … Nothing gets split. It gets … detected. … The detector detects."
-> - **A package keeps its files, its folders, its ZIPs and its folder structure together, exactly as they arrived.** Matt: "The whole … point of the … containers and the … packages is to keep the … files and the folders in the … zips and the … folder structures to … gather."
-> - **A file is never cut into several packages.** A package keeps **dependent files** together: a file and the folders that depend on it. Examples: an SMS Backup & Restore XML with its `attachments/` folder beside it (there is no `.derived/` folder; owner 2026-11-17 05:49: "It was made up and unneeded … It's just fucking attachments"); an HTML export with its attachments folder; message JSON with its media; a Facebook thread folder with its media. Matt, 2026-11-16 02:02: "It only becomes part of the package because it is dependent. That is the whole … boundary."
-> - **A container holds the packages of one export or a collection** (owner 2026-11-09 12:48–12:50, below). Facebook: the export is the container, and each thread folder with its media is a package (owner 2026-11-01). Takeout: the parts of one Takeout are stitched into one container, and files and directories (for example a product folder) become packages; no byte-joining (owner 2026-09-20, 2026-11-09). SMS: one XML is one package, never 300 per-thread record packages.
-> - **What a detector recommends (Matt, 2026-11-16 02:06):** "one conversation thread or one directory or one zip. Ultimately, one set of interconnected dependent files of a singular … topic or discussion or person. Which may or may not be part of a larger set." That set is the candidate package; the larger set is the candidate container. Matt reshapes both at approval.
-> - Splitting, extraction and normalization happen only in processing, after Matt adopts the package into a container.
-> - Verbatim answer: `docs/planning/intermediate-intelligence-20261113/OWNER-ANSWERS-20261116.md` (C3). _Recorded by Claude Code · Opus 5.5 · 2026-11-16._
+> _Matt's rule, restated plainly at his request (2026-11-17 06:06). This box goes in every agent file, note and docstring that touches detectors, containers or packages. His original words are in Engram and in `docs/planning/intermediate-intelligence-20261113/OWNER-ANSWERS-20261116.md`. Claude Code · Fable 5.2 · 2026-11-17._
+>
+> **Three words, one meaning each**
+>
+> | Word | Meaning |
+> |---|---|
+> | Candidate | What a detector recommends. It is not a package and not a container. |
+> | Container | A working set that Matt created. |
+> | Package | A candidate that Matt adopted into a container he created. One set of dependent files, kept whole. |
+>
+> **The order never changes**
+>
+> 1. A detector reads a file and recommends a candidate.
+> 2. Matt creates the container.
+> 3. Matt adopts the package into that container.
+> 4. Processing runs on the adopted package.
+>
+> No step runs before the one above it. Only Matt does steps 2 and 3.
+>
+> **A detector does exactly this, then stops**
+>
+> 1. Reads the file.
+> 2. Records a fingerprint: what kind of file it is, its hash, its size, the first and last date in it, and how many records it holds.
+> 3. For a messaging or call file, indexes every message and call by its metadata only: who it is from, who it is to, and its timestamp (plus the export's own message ID where it has one). Never the message text. This index is how the next backup of the same device is compared: it shows which messages are already held, and so which older backup files a newer one fully covers.
+> 4. Recommends a candidate package, and the larger candidate container it may belong to.
+>
+> **A detector never**
+>
+> - stores message text, parsed text or chunks;
+> - splits a file or extracts anything from it;
+> - renames, moves, copies or deletes a file;
+> - creates a container or a package;
+> - records an approval.
+>
+> **A package**
+>
+> - keeps its files, folders, ZIPs and folder structure together, exactly as they arrived;
+> - keeps dependent files together: a file plus the folders that depend on it (an HTML export and its attachments folder, message JSON and its media, a Facebook thread folder and its media);
+> - never shares a file with another package, and a file is never cut into several packages.
+>
+> **A container** holds the packages of one export or one collection.
+>
+> | Source | Container | Package |
+> |---|---|---|
+> | SMS Backup & Restore | The backups of one person's device | One whole XML. Never one per thread. |
+> | Facebook | The export | Each thread folder with its media |
+> | Google Takeout | The parts of one Takeout, stitched (no byte-joining) | Its files and folders, such as a product folder. Nothing is pulled out of a Takeout. |
+> | AI chats | One container for every service | One complete export |
+>
+> **SMS XML packages**
+>
+> - The only folder that belongs with the XML is `attachments/`, right next to it. Processing creates it when it decodes the MMS attachments. There is no `.derived/` folder.
+> - The viewer files (`sms.xsl`, `sms.js`, the CSS) are parse keys. They are not package members.
+>
+> **Moving and naming**
+>
+> - Files are never renamed. A template name goes only on the new folder made for a package or container.
+> - A file moves only through the program's fixed route, after Matt approves that move. A model or agent never decides to cut, rename or move anything.
+> - Until Matt says moves may start, nothing moves at all. Every file stays where it is in the bucket.
+>
+> **Splitting, extracting and normalizing happen only in processing**, after Matt has adopted the package.
 
 Read `docs/OWNER-RULES.md` before any store, catalog, container, storage or pipeline work. Essentials:
 
