@@ -47,9 +47,11 @@ Read in full by the main session: `05` only. `03`, `04` and `06` were not read l
 
 **Mismatch 1, parties (Matt, 2026-11-17 00:00 EST, verbatim):** "ok My preference would be to be as unambiguous as possible. So using fucking actual God damn names would be ideal. Maybe we add a flag for first party devices. Just so it's easier to query later."
 
+**Which way the flag points (Matt, 2026-11-17 00:01 EST, verbatim):** "Or rather 3rd party. Access Katrina's devices. As if they're not mine. There's fewer of those. There's fewer instances of. Potential evidence that. Did not belong to me that I now have. Does that make sense?"
+
 How the design changes (Claude's application, not his words):
 - No `first_party | second_party | third_party` label is stored anywhere. Every source, device, thread and message names the actual person: the device holder as `person:matt_salem` or `person:katrina_kinzel`, and senders and receivers as named people (or the raw number when unnamed).
-- A device carries one boolean flag, proposed name `first_party_device` (true when Matt Salem holds it), for easy queries.
+- A device or account carries one boolean flag, proposed name `third_party_device`: true when it did not belong to Matt Salem and he now has it (Katrina Kinzel's devices, for example). Unflagged means his own. The flagged ones are the few.
 - `source_file.source_party` and `message.source_party` in `05` §1.3 are dropped; `holder` (a person link) and the device flag replace them.
 
 ## Not done
