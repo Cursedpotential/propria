@@ -1,0 +1,47 @@
+# Dead / Pivoted Systems Registry
+
+**Do not resurrect these systems. Check this file before using any legacy system name.**
+
+## Killed / Dead
+
+| System | Status | Date Killed | Replacement | Notes |
+|--------|--------|-------------|-------------|-------|
+| **Superindex** | DEAD | 2026-11-17 09:18 | Holdings (Unity-based) | Owner: "Kill the Super index. It needs to just go." Coolify app stopped, containers gone. Intake `temporal_worker.py` "superindex" queue has no live worker. |
+| **Walk process / as-live walks** | DEAD | 2026-11-17 | Tri-temporal system | Owner: "Get rid of references to the walk situation through the walk process or the walk steps... We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter." |
+| **Agno** | RETIRED | 2026-10-31 | — | Platform orchestration retired. Agent stack and settings in Git history only. |
+| **AgentOS** | RETIRED | 2026-10-31 | — | Platform orchestration retired. |
+| **Weaviate** | RETIRED for platform | 2026-11-09 | Unity Catalog | Retired for platform use. Still used by memsearch (separate lane). |
+| **Neo4j** | DEAD | 2026-11-09 | SurrealDB graph | Graph database replaced by SurrealDB. |
+| **Old evidence-pipeline tables** | SUPERSEDED | 2026-10-08 | Context-first intake | Custody/hash/approval gates removed from context ingestion. Evidence admission is separate later phase. |
+| **Sprint mode** | REMOVED | 2026-09-26 | — | Owner: "you're grounded — remove it entirely" |
+| **D-159 step 3 (custody-first)** | SUPERSEDED | 2026-10-08 | Context-first | Hash-first ELT guidance and approval-before-context instructions superseded. |
+
+## Pivoted
+
+| Old Name | New Name | Date | Notes |
+|----------|----------|------|-------|
+| Superindex | **Holdings** | 2026-11-17 | "The Unity based search system. Will be called holding." New system, not a rename. |
+| `uiw` | **`proffer`** | D-140 | Workflow engine rename |
+| `artifact_*` tables | **`claim_candidate`** | ADR-0052 | "Artifact" = created WORKS (AI chats, generated documents). Fact-claims are `claim_candidate`. |
+
+## Still Active (do not kill)
+
+| System | Status |
+|--------|--------|
+| Tri-temporal system | ACTIVE — query filter with/without hindsight |
+| Context-first intake | ACTIVE — no custody/hash/approval gate |
+| Container Studio | ACTIVE — detectors, packages, containers |
+| Go engine | ACTIVE — Temporal Activities orchestration |
+| LiteLLM proxy | ACTIVE — model calls |
+| SurrealDB | ACTIVE — data, vectors, graph, evidence |
+| PostgreSQL 18 | ACTIVE — process journaling |
+| Temporal | ACTIVE — durability |
+| n8n | ACTIVE — visual business/agent flow |
+| DuckDB | ACTIVE — bulk scans |
+| memsearch | ACTIVE — shared agent memory (Milvus) |
+| CCC / CocoIndex Code | ACTIVE — local code indexes |
+| Docstore | ACTIVE — project documentation |
+
+---
+
+_Last updated: 2026-11-17. Source: owner rulings in sessions 874cc2e7, 294667b2, 2f281dcf._
