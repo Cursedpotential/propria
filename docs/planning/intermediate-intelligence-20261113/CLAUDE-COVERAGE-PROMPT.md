@@ -21,6 +21,7 @@ Matt's instruction, from Micah (Letta coordinator). Planning only. No build, no 
   - Location timelines, three, combinable on one axis: (1) believed — where she told him she was, from their messages at the time; (2) actual — from her phone and the records; (3) GPS — his own, plus the GPS that turned out to be hers.
   - Event timelines likewise. Plus an as-lived vs hindsight view by known date.
   - Relative dates: "a lot of it being relative and has to be sorted out or compared against screen conversations to extract actual dates." Relative times are resolved to actual dates by anchoring against the conversations and screenshots. Each resolution keeps the original wording, its anchor and a precision. Matt approves resolutions.
+  - Matt 20:15: "The AI chats will provide a lot of. Relative dates for a lot of events and timelines that have to go on the timeline. They're not going to be exact. We'll have to review. Conversation logs and SMS and things. To try and find those events in discussions to assign exact dates." The AI chats are a main source of events with relative or approximate dates. Each one goes on the timeline as approximate, and becomes a search task: find the same event in the conversation logs, SMS and other records, and assign the exact date from there (source cited, Matt approves).
 
 ## STEP 1 — Put the original handoff in the repo, word for word
 
