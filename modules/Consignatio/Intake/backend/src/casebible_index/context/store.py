@@ -144,8 +144,15 @@ class ContextStore:
     async def _query(self, sql: str, variables: dict[str, Any] | None = None) -> list[Any]:
         """Execute parameterized SQL and check every raw statement, including rollback errors."""
         response = await self._db.query_raw(sql, variables or {})
-        if not isinstance(response, dict) or response.get("error"):
+        if not isinstance(response, dict):
             raise ContextStoreError("Invalid context database response")
+        if response.get("error"):
+            # Keep the database's own message: callers branch on it (for example the schema ledger's
+            # "table 'schema_migrations' does not exist" on first setup). SurrealDB error text carries no
+            # credentials. Claude Code · Opus 5.5 · 2026-11-16.
+            error = response["error"]
+            detail = error.get("message") if isinstance(error, dict) else error
+            raise ContextStoreError(f"Invalid context database response: {detail}")
         statements = response.get("result")
         if not isinstance(statements, list):
             raise ContextStoreError("Missing context database statement results")

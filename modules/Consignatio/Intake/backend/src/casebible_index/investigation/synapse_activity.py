@@ -355,13 +355,10 @@ async def write_catalog(catalog_store, read: tuple[list[dict], list[str]], appli
     result = {"tables": len(rows), "new": 0, "skipped": skipped, "run_at": now.isoformat()}
     if not rows:
         return result
-    items = [
-        {
-            "id": RecordID(SCHEMA_CATALOG_TABLE, row["key"]),
-            "doc": {**row["doc"], "first_seen_at": now, "last_seen_at": now},
-        }
-        for row in rows
-    ]
+    # The times are stamped by the database (time::now()), never sent as variables: the Python SDK
+    # (surrealdb 3.0.0b10) sends a datetime as CBOR tag 0, which SurrealDB 4.0.1 refuses ("send tag 12").
+    # Seen live 2026-11-16 at the first worker start. Claude Code · Opus 5.5 · 2026-11-16.
+    items = [{"id": RecordID(SCHEMA_CATALOG_TABLE, row["key"]), "doc": row["doc"]} for row in rows]
     found = (
         await catalog_store._query("SELECT VALUE id FROM $ids;", {"ids": [i["id"] for i in items]})
     )[0] or []
@@ -370,11 +367,25 @@ async def write_catalog(catalog_store, read: tuple[list[dict], list[str]], appli
     await catalog_store._query(
         """
         BEGIN TRANSACTION;
-        FOR $item IN $new { CREATE $item.id CONTENT $item.doc RETURN NONE; };
+        LET $now = time::now();
+        FOR $item IN $new {
+            CREATE $item.id SET
+                namespace = $item.doc.namespace,
+                database = $item.doc.database,
+                table_name = $item.doc.table_name,
+                first_seen_at = $now,
+                last_seen_at = $now,
+                definition = $item.doc.definition,
+                fields = $item.doc.fields,
+                indexes = $item.doc.indexes,
+                events = $item.doc.events,
+                definition_digest = $item.doc.definition_digest
+            RETURN NONE;
+        };
         UPDATE $seen SET last_seen_at = $now RETURN NONE;
         COMMIT TRANSACTION;
         """,
-        {"new": new, "seen": [i["id"] for i in items if str(i["id"]) in known], "now": now},
+        {"new": new, "seen": [i["id"] for i in items if str(i["id"]) in known]},
     )
     return {**result, "new": len(new)}
 
