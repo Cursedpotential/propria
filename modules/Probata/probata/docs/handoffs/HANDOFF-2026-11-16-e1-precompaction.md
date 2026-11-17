@@ -6,7 +6,7 @@
 
 - **Project:** Propria — Matt Salem's platform for his custody case (Salem v. Kinzel). Turns his files (SMS backups, AI chats, Facebook, Takeout, GPS) into reviewed context, then analysis, then evidence. Today's work: E1 — one Go/Temporal engine (proffer-worker) processing adopted packages with Matt's review pauses.
 - **What Matt needs now:** processing real data with him approving each step; nothing moved or renamed; agents start flows but container creation, package membership and the final commit are his.
-- **Stage:** E1 is deployed live. First live run on the `chatgpt` package is waiting at **P1** (metadata review). Two defects in that run are being fixed by builder `datesfix` (running, code only).
+- **Stage:** E1 is deployed live. First live run on the `chatgpt` package is waiting at **P1** (metadata review). One defect in that run (P1 dates from the B2 copy) is being fixed by builder `datesfix` (running, code only). The suspected text mojibake was a false alarm: a read-only probe of all 225 records found correct UTF-8 (0 mojibake fields, 156 proper U+2014/U+2019); the garbling was the Windows console decoding curl output (22:30).
 - **Latest user request:** a pre-compaction handoff (this file) saved to the doc stores and Engram, verified. A prior Engram write was interrupted by Matt (22:26) and its landing is unverified.
 - **In progress:** builder `datesfix` (agent id `a293872e87da2de49`, background); Codex (separate app, A2A `agent-pid11196`, `http://127.0.0.1:5821`) fixing front-end cards per a quality review.
 - **Most important settled decisions:** one Go engine with child-process steps; engine = langchaingo agent that runs the whole process; nothing moves yet; files never renamed; detectors only detect; Superindex is dead; search is one Unity-based module; Surreal DDL reviewed before commit; prove live on real data, no throwaway.
@@ -41,7 +41,7 @@
 | Platform API | Verified complete (live, routes) | Deployed main after `6daec2304`; `/health`, `/api/review/pending`, `/api/studio/api/containers`, `/v1/search/status` = 200 | Visual check of cards not done by me | curl 200s | Deploy after datesfix |
 | Gates (agent start, drafts, commit pause, restart) | Deployed; agent start verified live | Agent token start → 202; run shows `output_state: draft` | Commit/restart/agent-403 paths not exercised live | run `package-process-2137f48…` | Exercise on P1 decision |
 | First E1 run (chatgpt) | In progress — waiting on Matt at P1 | 225 records verified, draft | P1 → P2 → commit by Matt | progress/pending JSON | Restart P1 after datesfix |
-| datesfix builder | In progress (running) | — | content dates per conversation; encoding fix; OWNER-RULES words | agent `a293872e87da2de49` | Await report, deploy |
+| datesfix builder | In progress (running) | Encoding verified fine (no change) | content dates per conversation; OWNER-RULES words | agent `a293872e87da2de49` | Await report, deploy |
 | Codex front end | In progress (Codex) | F1/F2A/F2B on main and deployed | Fix per review `docs/reviews/2026-11-16-codex-frontend-review.md` | A2A | Await Codex receipt |
 | Rescan apply | Blocked on Matt (re-ask) | Dry run receipt `docs/receipts/2026-11-16-detector-rescan-dry-run.md`; second dry run started 22:17 and was interrupted (read-only) | `--apply` | — | Ask Matt |
 | SMS container SMS-K_KINZEL | Not started (proposal) | Names/template decided | Proposal → Matt approves | — | After rescan |
@@ -90,7 +90,7 @@
 10. **`coolify-write-restart-application` rebuilds from main HEAD** (deployer finding).
 11. **Mount-app redeploy leaves Platform API with a dead `/srv/openlist` mount** until Platform API restarts (deployer). Unfixed.
 12. **This session's MCP tools for Coolify are read-only**; write tools reached via ContextForge directly with scratchpad `cw.py` (bearer `CF_MCP_CLIENT_TOKEN` env); `coolify-write-*` tool names.
-13. **First-run data issues:** P1 proposed `file_created_at`/`discovered_at` = `2026-11-13T21:12:46Z` (B2 copy); message content mojibake; 5 of 217 messages undated (system messages). datesfix addresses dates + encoding.
+13. **First-run data issues:** P1 proposed `file_created_at`/`discovered_at` = `2026-11-13T21:12:46Z` (B2 copy); 5 of 217 messages undated (system messages). datesfix addresses dates. NOT a defect: stored text is correct UTF-8; any "â€" seen in a terminal is the Windows console decoding (never change the parse for it — it would change record digests and raise context_record_conflict).
 14. **A2A:** this session is `agent-pid8492` at `http://127.0.0.1:1992` only after the restart; Codex is `agent-pid11196` (ports 5821/4654/6678/6809). Micah (Letta) posts via A2A with an empty sender — reply through Engram `conv_ijQJ3txhfp5dMcu3t5Sov`.
 15. **Surreal review findings** applied (`c025d7932`, `dd2699004`): `schema_migrations` typed, `schema_catalog`, typed `package_chunk_plan` with stored revision, Brain 0177 unique index (retryable 409 `decision_in_progress`), Container Studio `name_key` unique indexes; `STORE_SCHEMA_VERSION 1.1.0` (SCHEMA_VERSION stays 1.0.0).
 16. **Security gap (gates finding):** `TAILNET_AUTH_BYPASS_ENABLED=true`, `CS_OWNER_SUBJECTS` unset → any desktop browser passes "Matt only" checks. Unfixed; lockout risk; ask Matt.
@@ -115,7 +115,7 @@
 | surrealreview | Review today's Surreal DDL | Done | Advisory (see F15) | Applied by surrealfix |
 | surrealfix | Implement review | Done | `c025d7932`, `dd2699004` | Deployed (Brain 0177 not yet) |
 | micahplan | Fold M1–M5, check G1–G9 | Done | `53c5e4685`, `e98a354cb` | Reply posted to Micah in Engram |
-| datesfix | P1 content dates, encoding fix | **Running** (`a293872e87da2de49`) | — | No |
+| datesfix | P1 content dates (encoding checked: fine) | **Running** (`a293872e87da2de49`) | — | No |
 | Explore agents | Repair inventory; PackageProcess deps | Done | `REPAIR-TOOLS-INVENTORY.md` (`4bb500146`, `bd2c3780c`) | Yes |
 | Codex (external) | Front-end wiring | In progress | F1 `c295d041b`, F2A `305347b78`, F2B `3fd8edbe5`; review says fix first/redo F2B | Deployed; fixes pending |
 
@@ -143,7 +143,7 @@ Stopped/limit-hit agents were resumed and finished; old worktrees `_worktrees/*-
 | P | Task | Blocker | Owner | Done when |
 |---|---|---|---|---|
 | 1 | Verify/complete Engram continuity record | interrupted write | Claude | read back in conv_X-QQ… |
-| 1 | Deploy datesfix (proffer-worker, then Platform API) | datesfix running | Claude | P1 proposal shows content dates; text not mojibake |
+| 1 | Deploy datesfix (proffer-worker, then Platform API) | datesfix running | Claude | P1 proposal shows content dates |
 | 1 | Restart chatgpt P1 (`POST /api/review/runs/{wf}/restart`) or new run; send Codex | after deploy | Claude | pending shows new revision |
 | 2 | Rescan `--apply` | Matt re-approval | Matt | candidates re-detected, flags set |
 | 2 | SMS-K_KINZEL proposal (adopt only) | after rescan + Matt | Matt approves | membership recorded |
@@ -166,7 +166,7 @@ Must not run in parallel: two builders on the same files; deploys while a builde
 
 - Verified live: proffer-worker startup + schema setup; ledger/catalog read back; Platform API routes 200; agent-token start 202; run reaches P1 with draft output; commit-pause SQL constraints; name_key backfill.
 - Not verified live: P1/P2/commit decisions, restart, agent-403 on decisions, Container Studio rename proposal, rescan apply, repair steps (writes off), approvals execute via child step, front-end cards visually (by me).
-- Known defects: P1 dates, mojibake (datesfix); mount-app redeploy dead mount; security bypass.
+- Known defects: P1 dates (datesfix); mount-app redeploy dead mount; security bypass.
 
 ## L. Resumption point
 
