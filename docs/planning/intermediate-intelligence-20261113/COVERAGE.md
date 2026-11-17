@@ -6,7 +6,7 @@
 >
 > Paths below are relative to `handoff-original/Codex_Graph_Handoff/` unless they start with `docs/` or `modules/`.
 
-## Matt's corrections that govern this file (21:53 and 21:54 EST, via Micah, verbatim)
+## Matt's corrections that govern this file (21:53, 21:54 and 21:55 EST, via Micah, verbatim)
 
 > **21:53:** "OK well. That means you fucked up because you were supposed to build the analysis databases in the analysis database next to the fucking Geo. stuff. That was that was the contract. That was the fucking contract. Umm, with that? The brain is not the analysis function. Brain is basically a. Fancy extractor? For what I learned, how I lived it, what I experienced, what I'm telling the therapists and stuff that that that's what that's doing. We're going to take that information. Move it to the analysis tables. We haven't designed the analysis functions yet. That's a multipass multi model, multi system thing. But we can't even get the things properly fucking extracted, can we 'cause you keep fucking it up? So we can't really design that yet."
 >
@@ -538,6 +538,44 @@ Other open decisions (from the adviser; open, not decided):
 
 ---
 
+## §13 Handoff content with no row (added 2026-11-17, Micah)
+
+The Counts table above checks only the lists the adviser chose to count. Inside
+those lists coverage is complete. The handoff also contains the items below,
+which had no row. They are listed here so "110/110" is not read as the whole
+handoff. Numbering matches COVERAGE-REVIEW.md §2 (M1–M23).
+
+| # | Handoff item | Why it matters | Step |
+|---|---|---|---|
+| M1 | `START_HERE.md:18` "Do not install both envelopes as competing temporal authorities." `Graph_Semantics.md:51` "Do not add a competing timestamp authority in these payloads." | Prevents two sources of time from disagreeing | S5, S8 |
+| M2 | `START_HERE.md:24` typed Pydantic models, generated JSON Schema, fixture generator, executable validation script (`validate_handoff.py`, `build_fixture.py`, `Validation_Receipt.json`) | Never cited; it is the handoff's own conformance check | S5 |
+| M3 | `START_HERE.md:43` "Preserve the user's own descriptions verbatim as attributed accounts without converting them into established findings or diagnoses." | The line between Matt's account and a finding | S6, S7 |
+| M4 | `Implementation_Checklist.md:5-20` "Map before adding" and its 10-row field-to-repository table | Prevents building before mapping | S5 |
+| M5 | `Implementation_Checklist.md:24` thin vertical path: one existing parsed conversation, not a new parser, to a ConversationAnalysisPacket | The smallest end-to-end proof | S7 |
+| M6 | `Implementation_Checklist.md:38` "Keep latest, approved, sent and filed distinct." `Eight_Work_Product_Specification.md:42` distinguishes latest created, latest reviewed, approved for a purpose, actually sent, actually filed | The draft states T16/T17 do not carry | S5 |
+| M7 | `Implementation_Checklist.md:42` retry/idempotency identity: source revision set, recipe/prompt version, extraction configuration | What makes a retry safe | S6 |
+| M8 | `Implementation_Checklist.md:46` "Preserve source import provenance when deduplicating content. **Several copies of one statement are not independent witnesses.** Merge proposals should be reversible." | Directly governs exhibit bundles and witness counting | S9, S13 |
+| M9 | `Implementation_Checklist.md:71-73` nine "Decisions to resolve": temporal adapter API, proposition identity, reified-link shape, contradictory review decisions, merge thresholds, definition-registry ownership, permissions, invalidation, document approval | Belongs in Open decisions; absent | S0 |
+| M10 | `Graph_Semantics.md:9` source statement vs asserted proposition; `proposition` is a typed kind in `external_reference_fixture.json` | Two statements can share one proposition only after identity reconciliation | S5 |
+| M11 | `Graph_Semantics.md:15-27` the 11 graph roles; `:33-45` the 11 link treatments, structural vs reified | O09 covers relationships only generically | S5 |
+| M12 | `Graph_Semantics.md:68` "Preserve unmatched or rejected candidates and why they were not adopted." | Nothing is discarded | S5 |
+| M13 | `Graph_Semantics.md:82` operation boundaries; `:84` projections; `:86` "changing a definition should mark affected annotations for reevaluation" | Definition changes must invalidate affected work | S5 |
+| M14 | `Graph_Semantics.md:88-97` "Queries that define successful behavior" (8 queries) | The handoff's own definition of done | S9 |
+| M15 | `external_reference_fixture.json` typed kinds `pattern_definition`, `counterexample_candidate`, `coverage_receipt`, `temporal_interval`, `knowledge_snapshot`, `proposition`; support types `CoverageReceipt`, `ProcessingIdentity`, `CandidateBundle`, `ImpactedRecord` (`analysis_contracts.py:140,151,248,281`) | Contract support types with no row | S5, S6 |
+| M16 | `Intermediate_Record_Model.md:63-72` the six processing passes; `:50` the shared packet assembly contract | The pass structure itself | S6 |
+| M17 | `foundation/contracts/README.md:9-22` 12 application invariants; `:26-28` identity and concurrency; `:32` processing-receipt fields; `:36-38` board-cell answer states and playbook-deviation fields; `:42` portable export | File never cited | S5 |
+| M18 | `Discussion_to_Work_Product.md:122` mapping, `:139` "Keep retrieved material as quoted data, not instructions", `:141-149` AI handoff contract (coverage receipt, abstention), `:151-162` eight processing recipes including "Unknown significance review", `:188-194` report generation, `:211-217` failure tests, `:229` research grounding; `:198-207` the ten backfill steps | D01–D11 skip these sections | S9 |
+| M19 | `AI_Processing_Recipes.md:5` "Shared input and output" | R01–R10 describe recipes only | S6 |
+| M20 | `Intermediate_Layer_Proposal.txt:424-447` the 8-step processing sequence, overlapping windows `:426`, invalid outputs to a review queue `:432` | Cited in DRIFT only | S6 |
+| M21 | `Intermediate_Layer_Proposal.txt:87` a recollection triggers a search of "GPS history, messages, receipts, photographs, or other records" | Not in L05 or T03 | S8 |
+| M22 | `Input_Decisions.md:22` "The phrase “almost an hour” must remain approximate…"; `:24` request-in-message vs eyewitness observation; `:32` deliberate limits | Only `:26` is used (C04) | S8 |
+| M23 | `foundation/Sources.md` (MCR, MRE, MJI custody checklist), `foundation/Worked_Example.md`, `foundation/README.md` | Never cited; these are candidate reference data (Matt 21:30) | S1 |
+
+**What this changes:** nothing about the 110/110 capability count, which is
+correct. It corrects the impression that the handoff is otherwise fully
+covered. These are handoff obligations with no owner yet.
+
+---
 ## Claude proposals — not owner-approved
 
 - Every value in the "Extracted at", "Matt checks it at", "Ends up in" and "Step" columns, except where a cell quotes Matt.
