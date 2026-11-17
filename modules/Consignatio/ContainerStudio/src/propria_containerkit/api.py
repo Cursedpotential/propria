@@ -793,8 +793,7 @@ def create_app(
         pending = [
             r
             for r in rows
-            if ".derived/" not in r["key"]
-            and NAME.match(r["key"].rsplit("/", 1)[-1])
+            if NAME.match(r["key"].rsplit("/", 1)[-1])
             and (r["key"], r.get("size"), r.get("modtime")) not in sms_reads
         ]
         return rows, pending, prefix, base

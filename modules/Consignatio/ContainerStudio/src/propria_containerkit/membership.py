@@ -3,7 +3,8 @@
 > _Byline: Claude Code · Opus 5.5 · 2026-11-11 (the only writer of the container and package tables); container paths
 > without scan folders (``container_path``), 2026-11-13; package/folder names Matt types and unticked files at a block
 > approval (``package_folder``, ``member_key``), 2026-11-16; dependency rules narrowed (an archive's extracted copy is
-> not a dependency; only ``attachments/``, ``.derived/``, stem-named folders and a thread's media bind), S5b 2026-11-16_
+> not a dependency; only ``attachments/``, stem-named folders and a thread's media bind), S5b 2026-11-16; no
+> ``.derived/`` folder (owner 2026-11-17), Claude Code · Opus · 2026-11-17_
 
 HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``): 1) never split a file; 2) never rip apart a dependent
 file structure. ``check_package_boundaries`` enforces both at approval.
@@ -89,10 +90,11 @@ def package_folder(value) -> str | None:
 
 
 # Folders that, by their name alone, hold what every file beside them depends on (owner 2026-11-16 02:02: an SMS XML
-# with its ``attachments/`` and ``.derived/`` folders; an HTML export with its attachments folder). Generic content
-# names (photos, media, files, audio ...) are NOT here: a Takeout product folder named ``Photos`` binds nothing beside
-# it (S5b, at the main session's direction). A stem-named folder beside a file is covered by rule (a).
-DEPENDENT_FOLDERS = frozenset({"attachments", ".derived"})
+# with its ``attachments/`` folder; an HTML export with its attachments folder). There is no ``.derived/`` folder
+# (owner rule, 2026-11-17). Generic content names
+# (photos, media, files, audio ...) are NOT here: a Takeout product folder named ``Photos`` binds nothing beside it
+# (S5b, at the main session's direction). A stem-named folder beside a file is covered by rule (a).
+DEPENDENT_FOLDERS = frozenset({"attachments"})
 # Media folders inside a message thread folder (Matt's example "message JSON with its media"): they bind only to the
 # message files beside them, never to other files.
 THREAD_MEDIA_FOLDERS = frozenset({"photos", "videos", "audio", "gifs", "files", "images", "stickers", "media",
@@ -128,7 +130,7 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
         folder is the archive's extracted copy, a second representation of the same export (ADR-0101 §1 as amended:
         "archives, extracted trees and sibling representations"), not a dependency. Both stay in one candidate
         container; detectors link them ``SAME_EXPORT_FORM``.
-    (b) an ``attachments/`` or ``.derived/`` folder binds every file under it to every file directly beside it.
+    (b) an ``attachments/`` folder binds every file under it to every file directly beside it.
     (c) a media folder (``photos/``, ``videos/``, ``audio/`` ...) binds every file under it only to the message files
         directly beside it (``message_1.json``, ``message_1.html``): a thread folder's messages and their media. A
         folder with a generic content name beside other files (a Takeout ``Photos`` product) binds nothing.

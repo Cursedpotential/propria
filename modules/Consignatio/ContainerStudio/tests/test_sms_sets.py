@@ -38,7 +38,7 @@ FILES = {
     "other/sms-20240101000000.xml": _sms("+13135550100", "+18108695919", "who", 1704000000000),
     "a/calls-20250625003455.xml": '<calls count="1"><call number="+15550001111" date="1" type="1" duration="1"/></calls>',
     "b/calls-20250703043408.xml": '<calls count="1"><call number="+15550002222" date="2" type="1" duration="1"/></calls>',
-    "sms/sms-20260609173028.xml.derived/threads/8103533592.0001.ndjson": "{}\n",
+    "sms/attachments/1/IMG.jpg": "jpg",
 }
 
 
@@ -68,7 +68,7 @@ def test_census_groups_by_person_across_numbers_and_folders(tmp_path):
     assert how["sms/calls-20260609173028.xml"] == "same stamp as an sms backup of that phone"
     assert how["moved/Evidence/calls-20251105000000.xml"].startswith("call records shared with")
     assert people["Owner +13135550100"]["in_people_map"] is False
-    assert not any(".derived/" in f["path"] for f in result["files"])
+    assert not any("attachments/" in f["path"] for f in result["files"])
 
 
 def test_person_container_keeps_own_numbers_out_of_counterparts(tmp_path):
@@ -81,14 +81,16 @@ def test_person_container_keeps_own_numbers_out_of_counterparts(tmp_path):
     assert container.metadata["sms_owner_numbers"] == ["+18102594380", "+18103535467"]
     # One package per backup file (owner 2026-11-09); Matt's own numbers never appear as counterparts.
     keys = {p.group_key for p in report.packages}
-    assert keys == {"sms-20251102230302.xml", "sms-20260609173028.xml",
-                    "calls-20251105000000.xml", "calls-20260609173028.xml"}
+    # The two backups beside sms/attachments/ share that folder, so they and it are one package.
+    assert keys == {"sms-20251102230302.xml", "calls-20260609173028 to sms-20260609173028",
+                    "calls-20251105000000.xml"}
     # HARD RULE (2026-11-16, S5): the detector stores no counterpart rows; the owner numbers ride on each package.
     assert all("counterparts" not in p.stats for p in report.packages)
     assert all(p.identity["owner_numbers"] == ["+18102594380", "+18103535467"] for p in report.packages)
-    derived_pkg = next(p for p in report.packages if p.group_key == "sms-20260609173028.xml")
-    assert any(m.role == "derived_output" for m in derived_pkg.members)
-    assert stats["files"] == 4 and stats["derived"] == 1
+    # The backup's one dependent folder is attachments/ beside it (no .derived/, Matt 2026-11-17 05:49).
+    shared = next(p for p in report.packages if p.group_key == "calls-20260609173028 to sms-20260609173028")
+    assert {m.path: m.role for m in shared.members}["sms/attachments/1/IMG.jpg"] == "attachment"
+    assert stats["files"] == 4 and stats["attachments"] == 1
     assert any(u["code"] == "sms_backup_person_set" for u in report.unresolved)
     again, _ = propose_person(rows, result, person="Matt Salem", key_prefix=PREFIX, bucket="salem-data",
                               opener=opener, identity="vault:vault-v1#sms-sets", people=PEOPLE)

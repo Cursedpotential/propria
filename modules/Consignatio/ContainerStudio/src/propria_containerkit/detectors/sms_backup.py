@@ -1,4 +1,4 @@
-"""Android "SMS Backup & Restore" exports: each backup XML with its dependent folders is one candidate package.
+"""Android "SMS Backup & Restore" exports: each backup XML with its ``attachments/`` folder is one candidate package.
 
 > **HARD RULES (Matt, 2026-11-16 02:05; ``docs/OWNER-RULES.md``).** 1. **Never split a file**: one file is never cut
 > into several packages or turned into many files (C3: an SMS Backup & Restore XML is never 300 packages).
@@ -6,17 +6,16 @@
 > A detector reads names and headers, recommends candidates and stops; Matt reshapes them at approval, keeping every
 > dependency intact.
 
-A backup XML and its dependents beside it are one package (Matt, 02:02: "Add a folder called attachments right next
-to it. And yes, it's part of the package ... because it is dependent"):
+A backup XML and the ``attachments/`` folder right next to it are one package (Matt, 02:02: "Add a folder called
+attachments right next to it. And yes, it's part of the package ... because it is dependent"). ``attachments/`` is the
+only dependent folder. There is no ``.derived/`` folder (owner rule, 2026-11-17).
 
-- ``<xml>.derived/``: the engine's derived output for that backup.
-- ``attachments/``: the plain attachments folder in the same folder as the XML(s). With one backup in that folder it
-  joins that backup's package. **Shared folder:** when several backups sit beside one ``attachments/`` folder, their
-  XMLs reference files in it, stored once (Matt, 02:08: "Do not want to be duplicating"), so those XMLs, the shared
-  ``attachments/`` and each ``.derived/`` are ONE dependent structure and ONE candidate package;
-  ``identity.shared_attachments`` names the folder and the backups. A ``calls-*`` backup beside the folder joins too,
-  the same reading as the adoption check (``membership.dependency_groups``), so the candidate is never refused there.
-  Without an ``attachments/`` folder, each XML with its own ``.derived/`` is its own package.
+- With one backup in that folder, ``attachments/`` joins that backup's package. **Shared folder:** when several
+  backups sit beside one ``attachments/`` folder, their XMLs reference files in it, stored once (Matt, 02:08: "Do not
+  want to be duplicating"), so those XMLs and the shared ``attachments/`` are ONE dependent structure and ONE candidate
+  package; ``identity.shared_attachments`` names the folder and the backups. A ``calls-*`` backup beside the folder
+  joins too, the same reading as the adoption check (``membership.dependency_groups``), so the candidate is never
+  refused there. Without an ``attachments/`` folder, each XML is its own package of one file.
 
 The detector reads only the first bytes of each XML: the content signature (``<smses``/``<calls``) and the root
 element's ``backup_set``, ``backup_date`` and ``type`` attributes. It never streams the records, so it stores no
@@ -33,7 +32,7 @@ reuse; the detector itself does not call them.
 > ``attachments/`` joins its backup(s), a shared folder makes one package, version 2.1.0: Claude Code · Opus 5.5 ·
 > 2026-11-16 (task S5b); export-app resource files flagged as the parse/extract key (never members) and
 > ``<file>-drive-comments.html`` as its own candidate, version 2.2.0: Claude Code · Opus 5.5 · 2026-11-16 (task
-> studio)._
+> studio); no ``.derived/`` folder, version 3.0.0: Claude Code · Opus · 2026-11-17._
 
 The ``attachments/`` folder of MMS parts is written beside the XML by processing (E1 §2i, S1b), so a backup seen
 before processing normally has none; its absence at detection is not a finding.
@@ -119,25 +118,25 @@ def _folder(path: str) -> str:
 
 
 def dependents(paths, recognized=()) -> list[dict]:
-    """Group backup XMLs with their dependent files, from names only: ``<xml>.derived/`` and a beside ``attachments/``.
+    """Group backup XMLs with their one dependent folder, from names only: the ``attachments/`` folder beside them.
 
-    HARD RULES (Matt, 2026-11-16 02:05): never split a file; never rip apart a dependent file structure.
+    HARD RULES (Matt, 2026-11-16 02:05): never split a file; never rip apart a dependent file structure. There is no
+    ``.derived/`` folder (Matt, 2026-11-17 05:49); a folder of that name is not grouped here.
 
     Input: every member path of one candidate container. Output: one dict per candidate package, ``{'key', 'xmls',
-    'paths', 'shared_attachments'}``. Each XML goes with its own ``<xml>.derived/``. A plain ``attachments/`` folder
-    beside the XMLs joins the backups in that folder: with one backup, that backup's package; with several, the
-    folder is shared by them (the XMLs reference files in it, stored once; Matt 02:08: "Do not want to be
-    duplicating"), so those XMLs, the shared folder and each ``.derived/`` are ONE candidate package and
-    ``shared_attachments`` names the folder and the backups. A ``calls-*`` backup beside the folder joins too, because
-    the adoption check binds every file beside a dependent folder (``membership.dependency_groups``). Pure: reads no
-    file. ``recognized`` adds XMLs that ``detect`` recognized by their header although their name is not
+    'paths', 'shared_attachments'}``. A plain ``attachments/`` folder beside the XMLs joins the backups in that folder:
+    with one backup, that backup's package; with several, the folder is shared by them (the XMLs reference files in
+    it, stored once; Matt 02:08: "Do not want to be duplicating"), so those XMLs and the shared folder are ONE
+    candidate package and ``shared_attachments`` names the folder and the backups. A ``calls-*`` backup beside the
+    folder joins too, because the adoption check binds every file beside a dependent folder
+    (``membership.dependency_groups``). An XML with no ``attachments/`` beside it is a package of that one file. Pure:
+    reads no file. ``recognized`` adds XMLs that ``detect`` recognized by their header although their name is not
     ``sms-*``/``calls-*``. Used by ``detect`` and catalog-only discovery (names only), so both agree.
     """
     from ..grouping import SMS_BACKUP
     paths = sorted(set(paths))
     extra = set(recognized)
-    xmls = [p for p in paths if (SMS_BACKUP.match(PurePosixPath(p).name) or p in extra) and '.derived/' not in p]
-    derived = {x: [p for p in paths if p.startswith(x + '.derived/')] for x in xmls}
+    xmls = [p for p in paths if SMS_BACKUP.match(PurePosixPath(p).name) or p in extra]
     joined: set[str] = set()
     groups = []
     for folder in sorted({_folder(x) for x in xmls}):
@@ -154,20 +153,20 @@ def dependents(paths, recognized=()) -> list[dict]:
             shared = {'code': 'shared_attachments_folder', 'folder': folder + 'attachments/', 'files': len(attached),
                       'backups': [PurePosixPath(x).name for x in owners],
                       'detail': 'One attachments/ folder beside several SMS backups is referenced by all of them, so '
-                                'the backups, the shared folder and each .derived/ are one dependent structure.'}
+                                'the backups and the shared folder are one dependent structure.'}
         groups.append({'key': owners[0], 'xmls': owners, 'shared_attachments': shared,
-                       'paths': sorted(owners + attached + [d for x in owners for d in derived[x]])})
+                       'paths': sorted(owners + attached)})
     for x in xmls:
         if x not in joined:
-            groups.append({'key': x, 'xmls': [x], 'shared_attachments': None, 'paths': sorted([x] + derived[x])})
+            groups.append({'key': x, 'xmls': [x], 'shared_attachments': None, 'paths': [x]})
     return sorted(groups, key=lambda g: g['key'])
 
 
 class SmsBackupDetector:
     name = 'sms_backup'
-    version = '2.2.0'
+    version = '3.0.0'
     capabilities = {'kinds': ['human_conversation', 'call_log'], 'representation_types': ['xml'],
-                    'packages': 'one_per_backup_xml_with_its_dependents_shared_attachments_join_their_backups',
+                    'packages': 'one_per_backup_xml_with_its_attachments_folder_shared_attachments_join_their_backups',
                     'reads': 'first_bytes_header_only', 'auto_rules': False, 'rule': RULE}
 
     def detect(self, container, reader):
@@ -178,10 +177,10 @@ class SmsBackupDetector:
         never cut into per-thread packages.
 
         Inputs: the container (its members) and a read-only source reader. Output: packages and findings. A package is
-        one backup XML with its ``<xml>.derived/`` (role ``derived_output``) and, when it alone sits beside it, the
-        ``attachments/`` folder (role ``attachment``); when several ``sms-*`` backups share one ``attachments/``
-        folder, those XMLs, the shared folder and each ``.derived/`` are ONE package and ``identity.shared_attachments``
-        (also an informational ``shared_attachments_folder`` finding) names them (see ``dependents``). Kind
+        one backup XML and, when it alone sits beside it, the ``attachments/`` folder (role ``attachment``); when
+        several backups share one ``attachments/`` folder, those XMLs and the shared folder are ONE package and
+        ``identity.shared_attachments`` (also an informational ``shared_attachments_folder`` finding) names them (see
+        ``dependents``). Any other file beside them stays in the ``candidate_companions`` finding. Kind
         ``human_conversation`` for ``<smses>``, ``call_log`` for ``<calls>``. ``identity`` carries the file names, the
         headers' ``backup_set``/``backup_date``/``type`` and the container's owner numbers; ``identity.fingerprint``
         sizes and catalog hashes. Reads at most ``HEAD_BYTES`` of each XML; never streams records; writes nothing.
@@ -189,7 +188,7 @@ class SmsBackupDetector:
         issues: list[dict] = []
         backups: dict[str, dict] = {}
         for path in container.members:
-            if not path.lower().endswith('.xml') or '.derived/' in path:
+            if not path.lower().endswith('.xml'):
                 continue
             try:
                 start = head(reader, path)
@@ -213,11 +212,10 @@ class SmsBackupDetector:
             xml_set = set(group['xmls'])
 
             def role(p, xml_set=xml_set):
-                """Role of one package member: a backup XML, derived output or the attachments folder."""
-                return 'sms_backup_xml' if p in xml_set else 'derived_output' if '.derived/' in p else 'attachment'
+                """Role of one package member: a backup XML or a file in its ``attachments/`` folder."""
+                return 'sms_backup_xml' if p in xml_set else 'attachment'
 
             members, fingerprint = whole_members(reader, group['paths'], role)
-            derived = sum(m.role == 'derived_output' for m in members)
             roots = {backups[x].get('root') for x in xmls}
             # Each XML's own fingerprint, even when its dependents share the package (catalog hashes when known).
             own = {PurePosixPath(x).name: {k: v for k, v in whole_members(reader, [x], lambda p: 'sms_backup_xml')[1]
@@ -244,7 +242,7 @@ class SmsBackupDetector:
                 evidence=[Evidence('sms_backup_file', x, PurePosixPath(x).name, .9) for x in xmls],
                 identity=identity,
                 stats={'files': fingerprint['files'], 'bytes': fingerprint['bytes'], 'backup_files': len(names),
-                       'derived_files': derived, 'attachment_files': fingerprint['files'] - derived - len(names)}))
+                       'attachment_files': fingerprint['files'] - len(names)}))
         container.metadata['sms_backup'] = {'backups': len(backups), 'owner_numbers': owners}
         used = {m.path for p in packages for m in p.members}
         rest = [m for m in container.members if m not in used]
@@ -266,13 +264,7 @@ class SmsBackupDetector:
                 evidence=[Evidence('own_candidate_companion', path, hit['label'], .8)],
                 identity={'comments_on': hit['about'], 'companion_type': hit['type'], 'fingerprint': fingerprint},
                 stats={'files': fingerprint['files'], 'bytes': fingerprint['bytes']}))
-        rest = [m for m in rest if classify(m) is None]
-        derived_rest = [m for m in rest if '.derived/' in m]
-        if derived_rest:
-            issues.append({'code': 'engine_derived_output_present', 'count': len(derived_rest), 'paths': derived_rest[:50],
-                           'detail': 'Media and manifests the engine derived from a backup (<xml>.derived/). Machine '
-                                     'output beside the original, not a separate source.'})
-        other = [m for m in rest if '.derived/' not in m]
+        other = [m for m in rest if classify(m) is None]
         if other:
             issues.append({'code': 'candidate_companions', 'paths': other,
                            'classification': 'container_only_until_review'})

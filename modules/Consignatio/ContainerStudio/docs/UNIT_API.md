@@ -17,7 +17,7 @@ Everything is **source-preserving and provider-neutral**. Embedded and hosted mo
   candidate container is the larger set. Matt reshapes candidates at approval (takes files out, splits, merges,
   packages at a higher folder level). The approval refuses a reshape that splits a file (`file_split`) or rips a
   dependent structure apart (`dependent_files_split`, `membership.dependency_groups`). Dependencies are read from
-  names: `attachments/` and `.derived/` bind every file beside them; a folder named as a file's stem binds to that
+  names: `attachments/` binds every file beside it (there is no `.derived/`, Matt 2026-11-17); a folder named as a file's stem binds to that
   file (`page.html` + `page_files/`), except an archive's extracted copy (`mydata~1.zip` + `mydata~1/`), which is a
   second representation linked `SAME_EXPORT_FORM`; media folders bind only to the message files beside them.
   _(Claude Code · Opus 5.5 · 2026-11-16, S5b.)_

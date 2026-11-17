@@ -225,7 +225,7 @@ def test_the_hard_rules_refuse_a_split_file_and_ripped_dependent_files(proposed)
 def test_dependency_groups_follow_matts_examples():
     groups = dependency_groups([
         "sms/sms-20250218025955.xml", "sms/sms-20250218025955.attachments/1/IMG.jpg",
-        "sms/.derived/threads.ndjson", "sms/other.xml",
+        "sms/attachments/1.jpg", "sms/.derived/threads.ndjson", "sms/other.xml",
         "fb/inbox/alice_123/message_1.json", "fb/inbox/alice_123/photos/a.jpg",
         "fb/inbox/bob_456/message_1.json",
         "web/page.html", "web/page_files/style.css", "web/notes.txt",
@@ -234,7 +234,9 @@ def test_dependency_groups_follow_matts_examples():
     assert ["fb/inbox/alice_123/message_1.json", "fb/inbox/alice_123/photos/a.jpg"] in as_sets
     assert ["web/page.html", "web/page_files/style.css"] in as_sets
     sms = next(g for g in groups if "sms/sms-20250218025955.xml" in g)
-    assert {"sms/sms-20250218025955.attachments/1/IMG.jpg", "sms/.derived/threads.ndjson"} <= sms
+    assert {"sms/sms-20250218025955.attachments/1/IMG.jpg", "sms/attachments/1.jpg"} <= sms
+    # There is no .derived/ folder (Matt 2026-11-17 05:49): a folder of that name binds nothing beside it.
+    assert "sms/.derived/threads.ndjson" not in sms
     assert not any("web/notes.txt" in g or "fb/inbox/bob_456/message_1.json" in g for g in groups)
     with pytest.raises(MembershipError) as split:
         check_package_boundaries({"A": {"k1"}, "B": {"k2"}},

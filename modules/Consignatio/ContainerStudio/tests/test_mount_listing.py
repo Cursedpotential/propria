@@ -35,8 +35,10 @@ class FakeSearch:
 def build(vault: Path) -> None:
     (vault / "Phone Records").mkdir(parents=True)
     (vault / "Phone Records" / "sms-20250218101010.xml").write_bytes(SMS)
-    (vault / "Phone Records" / "sms-20250218101010.xml.derived").mkdir()
-    (vault / "Phone Records" / "sms-20250218101010.xml.derived" / "threads.json").write_text("{}")
+    (vault / "Phone Records" / "attachments").mkdir()
+    (vault / "Phone Records" / "attachments" / "p.jpg").write_bytes(b"jpg")
+    (vault / "Elsewhere" / "attachments").mkdir(parents=True)
+    (vault / "Elsewhere" / "attachments" / "x.jpg").write_bytes(b"jpg")
     (vault / "Phone Records" / "sms-20250218101010.xml-drive-comments.html").write_text("<p>c</p>")
     (vault / "Phone Records" / "sms.js").write_text("x")
     (vault / "Phone Records" / "sms_bubble.css").write_text("x")
@@ -44,11 +46,12 @@ def build(vault: Path) -> None:
     (vault / "takeout-20250604T201016Z-1-001.zip").write_bytes(b"zip")
 
 
-def test_name_patterns_cover_backups_derived_comments_and_resources():
-    for path in ("a/sms-20250218101010.xml", "calls-20250218101010-01.xml", "a/sms-20250218101010.xml.derived/x.json",
+def test_name_patterns_cover_backups_comments_and_resources():
+    for path in ("a/sms-20250218101010.xml", "calls-20250218101010-01.xml",
                  "a/sms-20250218101010.xml-drive-comments.html", "a/sms.js", "sms_themes.xsl", "a/sms_bc.css"):
         assert sms_backup_path(path), path
-    for path in ("a/notes.txt", "a/sms-1.xml", "a/smsx.js", "a/messages.xml"):
+    # There is no .derived/ folder (Matt 2026-11-17 05:49); attachments/ is matched beside a backup by sms_backups().
+    for path in ("a/notes.txt", "a/sms-1.xml", "a/smsx.js", "a/messages.xml", "a/sms-20250218101010.xml.derived/x.json"):
         assert not sms_backup_path(path), path
     assert takeout_part_path("x/Takeout-2025-001.zip") and not takeout_part_path("x/mytakeout-1.zip")
 
@@ -59,13 +62,14 @@ def test_rows_keep_b2_keys_and_carry_no_hashes_or_versions(tmp_path):
     rows = listing.sms_backups()
     keys = [r["key"] for r in rows]
     assert PREFIX + "Phone Records/sms-20250218101010.xml" in keys
-    assert PREFIX + "Phone Records/sms-20250218101010.xml.derived/threads.json" in keys
+    # The backup's one dependent folder comes with it; an attachments/ folder with no backup beside it does not.
+    assert PREFIX + "Phone Records/attachments/p.jpg" in keys and PREFIX + "Elsewhere/attachments/x.jpg" not in keys
     assert PREFIX + "Phone Records/sms.js" in keys and PREFIX + "Phone Records/notes.txt" not in keys
     assert all(r["sha1"] is None and r["md5"] is None and r["object_version_id"] is None for r in rows)
     assert [r["key"] for r in listing.takeout_parts()] == [PREFIX + "takeout-20250604T201016Z-1-001.zip"]
     record = listing.records(rows[:1])[0]
     assert record["uri"] == "b2://salem-data/" + rows[0]["key"] and record["metadata"]["source"] == "mount_scan"
-    assert len(listing.scan()) == 7  # every file, for the reassembly routes
+    assert len(listing.scan()) == 8  # every file, for the reassembly routes
 
 
 def test_listing_refuses_a_partial_answer(tmp_path):
@@ -97,7 +101,8 @@ def test_census_reads_owner_message_count_and_backup_date_from_the_files_own_hea
     assert backup["message_count"] == 3 and backup["backup_date"] == "1708000000000"
     assert result["people"]["Matt Salem"]["messages"] == 3
     # The read cache is keyed (key, size, modtime): a mount gives no hash or B2 version to key on.
-    assert list(reads) == [(PREFIX + "Phone Records/sms-20250218101010.xml", backup["size"], rows[0]["modtime"])]
+    xml = next(r for r in rows if r["key"].endswith("sms-20250218101010.xml"))
+    assert list(reads) == [(PREFIX + "Phone Records/sms-20250218101010.xml", backup["size"], xml["modtime"])]
 
 
 def test_lookup_elsewhere_uses_the_shared_search_and_reports_the_cap(tmp_path):

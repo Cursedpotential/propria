@@ -2,8 +2,8 @@
 
 > _Byline: Claude Code · Opus 5.5 · 2026-11-05_
 
-Fixtures follow the real vault-v1/sms layout: several dated backups, calls beside them, and the engine's
-``<xml>.derived/`` output next to one backup. Record shapes come from Probata's tests/test_sms_xml.py.
+Fixtures follow the real vault-v1/sms layout: several dated backups and calls beside them. There is no
+``<xml>.derived/`` folder (Matt 2026-11-17 05:49). Record shapes come from Probata's tests/test_sms_xml.py.
 """
 from __future__ import annotations
 
@@ -52,13 +52,6 @@ def _vault(tmp_path):
     (root / "sms-20260609173028.xml").write_text(SMS, encoding="utf-8")
     (root / "sms-20260709205641.xml").write_text(LATER, encoding="utf-8")
     (root / "calls-20260709205641.xml").write_text(CALLS, encoding="utf-8")
-    derived = root / "sms-20260609173028.xml.derived"
-    (derived / "threads").mkdir(parents=True)
-    (derived / "media").mkdir()
-    (derived / "manifest.json").write_text('{"schema": "smsthreads/v2"}', encoding="utf-8")
-    (derived / "threads" / "2152850413.0001.ndjson").write_text("{}\n", encoding="utf-8")
-    (derived / "threads" / "2152850413_8102594380.0001.ndjson").write_text("{}\n", encoding="utf-8")
-    (derived / "media" / "abc.jpeg").write_bytes(b"jpeg")
     (root / "new_calls-20250703043408 (2).html").write_text("<html></html>", encoding="utf-8")
     return root
 
@@ -73,7 +66,7 @@ def test_ported_normalizers_match_the_engine():
     assert conversation_key(["+12152850413", "+12152850413", "self"]) == ("2152850413", ["2152850413"])
 
 
-def test_one_container_with_derived_output_and_companions(tmp_path):
+def test_one_container_with_backups_and_companions(tmp_path):
     root = _vault(tmp_path)
     keys = [str(p.relative_to(root)).replace("\\", "/") for p in root.rglob("*") if p.is_file()]
     result = group_containers(keys, provider="auto", source_identity="t", root_name="sms")
@@ -95,17 +88,11 @@ def test_one_whole_package_per_backup_file_and_no_record_fields(tmp_path):
 
     first = by_key["sms-20260609173028.xml"]
     assert first.kind == "human_conversation" and first.identity["backup_file"] == "sms-20260609173028.xml"
-    # The XML and everything under its .derived/ folder are one package.
-    assert [(m.role, m.path) for m in first.members] == [
-        ("sms_backup_xml", "sms-20260609173028.xml"),
-        ("derived_output", "sms-20260609173028.xml.derived/manifest.json"),
-        ("derived_output", "sms-20260609173028.xml.derived/media/abc.jpeg"),
-        ("derived_output", "sms-20260609173028.xml.derived/threads/2152850413.0001.ndjson"),
-        ("derived_output", "sms-20260609173028.xml.derived/threads/2152850413_8102594380.0001.ndjson")]
+    # No attachments/ folder beside it: the XML alone is the package (there is no .derived/ folder, 2026-11-17).
+    assert [(m.role, m.path) for m in first.members] == [("sms_backup_xml", "sms-20260609173028.xml")]
     # HARD RULE (Matt, 2026-11-16; S5 rewrite by Claude Code · Opus 5.5): header only, no record streaming, so no
     # counts, counterpart rows, contact names or numbers are stored; the root "count" is not kept either.
-    assert first.stats == {"files": 5, "bytes": first.stats["bytes"], "backup_files": 1, "derived_files": 4,
-                           "attachment_files": 0}
+    assert first.stats == {"files": 1, "bytes": first.stats["bytes"], "backup_files": 1, "attachment_files": 0}
     assert first.identity["root_element"] == "smses" and "count" not in first.identity["header"]
     assert first.identity["fingerprint"]["format"] == "smsbackuprestore_xml"
     assert all(m.record_pointer is None for m in first.members)
@@ -117,8 +104,8 @@ def test_one_whole_package_per_backup_file_and_no_record_fields(tmp_path):
     assert calls.kind == "call_log" and calls.identity["fingerprint"]["format"] == "callsbackuprestore_xml"
 
     dump = json.dumps(report.as_dict(), default=str)
-    # (2152850413 is not a canary: the engine's derived file names carry it, and those are whole member paths.)
-    for canary in ("Kristen", "why are you late", "PIN has been reset", "3135550100", "8108695919", "group hello"):
+    for canary in ("Kristen", "why are you late", "PIN has been reset", "3135550100", "8108695919", "group hello",
+                   "2152850413"):
         assert canary not in dump, canary
     assert "candidate_companions" in {u["code"] for u in report.unresolved}
 
@@ -178,5 +165,5 @@ def test_viewer_files_are_resources_and_a_drive_comments_export_is_its_own_candi
     assert sorted(p.name for p in root.rglob("*")) == before  # nothing moved, nothing written
     # After processing writes attachments/ beside the XML (S1b), the viewer files and the comments export stay unbound.
     groups = dependency_groups(["sms-1.xml", "attachments/p.jpg", "sms.js", "sms_bc.css",
-                                "sms-1.xml-drive-comments.html", "sms-1.xml.derived/m.json"])
-    assert [sorted(g) for g in groups] == [["attachments/p.jpg", "sms-1.xml", "sms-1.xml.derived/m.json"]]
+                                "sms-1.xml-drive-comments.html"])
+    assert [sorted(g) for g in groups] == [["attachments/p.jpg", "sms-1.xml"]]

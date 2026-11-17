@@ -3,7 +3,7 @@
 > **HARD RULES (Matt, 2026-11-16 02:05; full text at the top of ``docs/OWNER-RULES.md``).**
 > 1. **Never split a file.** One file is never cut into several packages or turned into many files.
 > 2. **Dependent files stay with their file.** A package is a file plus the files and folders that depend on it
->    (an SMS XML with its ``attachments/`` and ``.derived/``; a thread folder with its media; an HTML page with
+>    (an SMS XML with its ``attachments/`` folder, and no ``.derived/``; a thread folder with its media; an HTML page with
 >    its folder of subpages). Matt, 02:02: "It only becomes part of the package because it is dependent."
 >
 > A detector reads names and a bounded header, fingerprints, says what it is, recommends CANDIDATES and stops: no

@@ -143,7 +143,7 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
     number set is one package; Facebook gives one per thread folder, activity folder, loose file or ZIP
     (``facebook.boundaries``); Snapchat one per file or folder with its dependents (``snapchat.boundaries``); Takeout
     one per whole ZIP part or extracted product folder (``takeout.boundaries``); SMS Backup & Restore one per XML
-    with its ``<xml>.derived/`` and beside ``attachments/``; backups sharing one ``attachments/`` folder are one
+    with the ``attachments/`` folder beside it; backups sharing one ``attachments/`` folder are one
     package (``sms_backup.dependents``). AI-chat and generic
     containers get no catalog-only package. Never asserts message contents, completeness, confirmed aliases or
     hashes. Inputs: a catalog index, a query, a provider and a source identity. Output: a DiscoveryReport with status

@@ -13,8 +13,8 @@ How a backup's owner is found, from the file itself (folder names never decide):
 * A number becomes a person through ``providers/sms_backup/people.json``. A number not in that file is its own person,
   ``Owner +1…``, with a finding. A backup whose owner is not found goes to one staging container, ``Owner not determined``.
 
-The detector (detectors/sms_backup.py) then recommends one package per backup file with its dependents (its
-``.derived/`` output and the ``attachments/`` folder beside it), carrying the person's owner numbers read here; it
+The detector (detectors/sms_backup.py) then recommends one package per backup file with its one dependent folder
+(the ``attachments/`` folder beside it; there is no ``.derived/``, Matt 2026-11-17), carrying the person's owner numbers read here; it
 reads only each file's first bytes and stores no record, counterpart or count (HARD RULES, Matt 2026-11-16 02:05,
 ``docs/OWNER-RULES.md``: never split a file; dependent files stay with their file; Claude Code · Opus 5.5, tasks S5
 and S5b). Nothing is written to a source.
@@ -125,7 +125,7 @@ def census(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, opener: Opener
     for row in rows:
         path = row["key"][len(key_prefix):]
         match = NAME.match(PurePosixPath(path).name)
-        if not match or ".derived/" in path:
+        if not match:
             continue
         kind, stamp = match.group(1).lower(), match.group(2)
         ident = (row["key"], row.get("size"), row.get("modtime"))
@@ -197,8 +197,9 @@ def propose_person(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, 
 
     Inputs: the directory-walk rows, a ``census`` result, the person, the key prefix and bucket, the vault opener and the scan
     identity (the same every time, so a person always gets the same container ID). Output: (report, stats). Members are
-    the person's backups from every folder plus the engine's ``<xml>.derived/`` output beside them. Effects: the detector
-    streams each backup once; nothing is written to a source. Raises KeyError for a person the census does not know.
+    the person's backups from every folder plus the ``attachments/`` folder beside them and the app's resource files.
+    Effects: the detector reads the first bytes of each backup; nothing is written to a source. Raises KeyError for a
+    person the census does not know.
     """
     people = load_people() if people is None else people
     entry = result["people"].get(person)
@@ -206,22 +207,23 @@ def propose_person(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, 
         raise KeyError(person)
     paths = {f["path"] for f in result["files"] if f["person"] == person}
     keep = {key_prefix + p for p in paths}
-    derived = {r["key"] for r in rows if any(r["key"].startswith(k + ".derived/") for k in keep)}
+    folders = {k.rsplit("/", 1)[0] + "/" if "/" in k else "" for k in keep}
+    # A backup's one dependent folder: the ``attachments/`` folder in the same folder as the XML (Matt 2026-11-16
+    # 02:02; there is no ``.derived/`` folder, 2026-11-17 05:49). Claude Code · Opus · 2026-11-17.
+    attached = {r["key"] for r in rows if any(r["key"].startswith(f + "attachments/") for f in folders)}
     # The backup app's resource files (sms.js, *.css, *.xsl) and ``<xml>-drive-comments.html`` sitting directly in a
     # backup's folder join the person's candidate container by name only, so the detector can flag the resources and
     # offer each comments export as its own candidate (Matt 2026-11-16 11:20-11:22; task studio, Claude Code · Opus
     # 5.5 · 2026-11-16). No bytes are read for them; nothing moves.
     from .resources import classify
 
-    folders = {k.rsplit("/", 1)[0] + "/" if "/" in k else "" for k in keep}
     beside = {r["key"] for r in rows
               if (r["key"].rsplit("/", 1)[0] + "/" if "/" in r["key"] else "") in folders and classify(r["key"])}
-    derived |= beside
     records = [{"uri": f"b2://{bucket}/{r['key']}", "path": r["key"][len(key_prefix):], "size": r.get("size"),
                 "sha256": None, "version_id": r.get("object_version_id"), "kind": "file",
                 "metadata": {"source": "mount_scan", "provider": "b2", "bucket": bucket, "key": r["key"],
                              "sha1": r.get("sha1"), "md5": r.get("md5"), "modtime": r.get("modtime")}}
-               for r in rows if r["key"] in keep or r["key"] in derived]
+               for r in rows if r["key"] in keep or r["key"] in attached or r["key"] in beside]
     inventory = inventory_from_records(records)
     storage = CatalogStorage(inventory, opener, identity=identity)
     numbers = sorted(set(people.get(person, [])) | set(entry["numbers"]))
@@ -251,6 +253,6 @@ def propose_person(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, 
         report.unresolved.append({"code": "owner_not_in_people_map", "container_id": container.id, "person": person,
                                   "detail": "This owner number is not in providers/sms_backup/people.json; "
                                             "the owner says whose it is."})
-    stats = {"person": person, "files": len(paths), "derived": len(derived), "numbers": numbers,
+    stats = {"person": person, "files": len(paths), "attachments": len(attached), "numbers": numbers,
              "opened": len(storage.opened)}
     return report, stats

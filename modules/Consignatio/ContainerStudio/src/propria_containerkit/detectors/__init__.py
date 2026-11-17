@@ -4,7 +4,7 @@
 > 1. **Never split a file.** "Don't split a ... file. ... Don't take one file and turn into a bunch of ... files.
 >    Don't rip apart." One file is never cut into several packages.
 > 2. **Dependent files stay with their file.** "Dependent ... file structure." A package is a file plus the files
->    and folders that depend on it: an SMS XML with its ``attachments/`` and ``.derived/``; an HTML export with its
+>    and folders that depend on it: an SMS XML with its ``attachments/`` folder (no ``.derived/``, Matt 2026-11-17); an HTML export with its
 >    attachments folder; message JSON with its media; a Facebook thread folder with its media.
 >
 > **What a detector recommends (Matt, 2026-11-16 02:06):** "one conversation thread or one directory or one zip.
