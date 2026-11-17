@@ -273,7 +273,7 @@ XML is most likely.
   runner must not accidentally point an AI-chat file at the evidence-side
   parser registry, since `registry.resolve()` matches on capability string,
   not on "is this evidence" — a mis-tagged capability could cross the line.
-- **No silent substitution.** `sms_xml`'s existing behavior — primary (~~SBV~~ pure-Python; SBV DEMOTED 2026-08-02 (gap-review P0-1: unscoped /api/activity))
+- **No silent substitution.** `sms_xml`'s existing behavior — primary (SBV, D-040)
   parser failure **pauses** the run with explicit options rather than
   auto-falling-back — must be preserved in batch mode. A batch runner must
   default `allow_fallback=False` across the whole corpus; a backup parse must
