@@ -1,9 +1,9 @@
 # 05 Graph adviser, revision 1: §3 DDL and §4 queries with the 4.0.1 specialist's verdicts applied
 
-> Byline: Claude Code · Opus 5.5 (surreal-graph-adviser) · 2026-11-16
+> Byline: Claude Code · Opus 5.5 (surreal-graph-adviser) · 2026-11-16. Matt's 2026-11-17 rulings folded in: Claude Code · Opus · 2026-11-17 (still advice; nothing parse-checked, nothing applied)
 >
 > - **Advice only.** No DDL was applied and nothing was written to any database. Engram was not written.
-> - **One revision, no redesign.** This replaces §3 and §4 of `03-graph-adviser.md`. Every other section stands, except where §3 below names a change.
+> - **One revision, no redesign.** This replaces §3 and §4 of `03-graph-adviser.md`. Every other section stands, except where §3 or §4 below names a change.
 > - **Ground truth:** `04-specialist.md`, whose sources are server-emitted 4.0.1 DDL and the 4.0.1 docs. Its fetched copies are in `docs/` in this folder.
 > - **Disagreements:** none rejected. Where the specialist offered two fixes, the one I picked is named in the change log (§3 of this file).
 
@@ -25,7 +25,63 @@
    - every node position is written `(?)`;
    - `anchors` uses the live nested-field house style, so `anchors.*.source` can be collected and indexed.
 3. **The hash premise changes (A26).** `source_file` is keyed by the catalog's initial file hash, **whatever algorithm the catalog holds**; the live hints say sha1. Geo's `export` (keyed by sha256) is joined through a link, not through equal IDs. New lettered decision D13; D5 is restated.
-4. **What is still untested:** 9 forms, each with the exact later check (§1 legend, and §3 "Still UNTESTED").
+4. **What is still untested:** 10 forms, each with the exact later check (§1 legend, and §3 "Still UNTESTED").
+5. **Matt's rulings of 2026-11-17 are part of this design** (next section). They override `03` wherever `03` says otherwise (§4 lists each override).
+
+## Matt's rulings in this design
+
+Matt's words are verbatim, copied from `README.md`. Everything after "Here:" is how this design applies them; choices that are Claude's and not his are labelled **[Claude]**.
+
+**1. Parties: actual names, one flag for devices that were not his.**
+- Matt, 2026-11-17 00:00 EST: "ok My preference would be to be as unambiguous as possible. So using fucking actual God damn names would be ideal. Maybe we add a flag for first party devices. Just so it's easier to query later."
+- 00:01: "Or rather 3rd party. Access Katrina's devices. As if they're not mine. There's fewer of those. There's fewer instances of. Potential evidence that. Did not belong to me that I now have. Does that make sense?"
+- 00:02: "It would just be easier to flag the few instances of hers rather than flagging 85% of the corpus. That's mine'" and "Because it triggers all kinds of different things anyways down the road. Explanations on how I got it, extra legal steps, there's all kinds of shit. So it it. It's best to flag those anyways."
+- Here:
+  - No first-party, second-party or third-party label is stored anywhere. Every device names its holder through `holder_of` (`person:matt_salem`, `person:katrina_kinzel`); every `source_file` and `message` carries `holder` as a person link; senders and receivers are `identifier` rows, named through `identifies` (§1.1, §1.3).
+  - One flag on `device` (a phone, a computer or an account export): `third_party_device`, true when the device or account did not belong to Matt Salem and he now has it (Katrina Kinzel's devices). Unflagged means his own. **[Claude]** the name `third_party_device`; one flag, on `device` only, read through `message.device` and `source_file.device`.
+  - A flagged source needs how and when Matt got it: `source_file.acquired_at` and `source_file.acquisition_method` (§1.3). The extra legal steps it triggers are not designed here.
+  - An unknown number stays the raw number: an `identifier` row with no `identifies` edge, never a placeholder person (Matt 19:41: "or you just use the number").
+  - The one reference table of his and her numbers and aliases (Matt 19:42) is `identifier` in `reference/case`. **[Claude]** the person behind each number is the edge `identifies` (with `valid_from`/`valid_to`, because a number can change hands), not a column on `identifier`.
+
+**2. AI chats: only the kept derivative works go to analysis.**
+- Matt, 2026-11-17 05:24 EST: "The only thing that really goes into analysis. AI chats is the derivative works, the things that we're creating in the. Intermediate fucking creations plan. It's the works. That make it. To the next step. I don't need the fucking chats. The knowledge within them, that's fucking it."
+- Here:
+  - From AI chats the analysis home holds only the kept typed objects and Conversation Analysis Packets the handoff defines (`../handoff-original/Codex_Graph_Handoff/`, mapped in `../COVERAGE.md`): the knowledge tables of §1.4. No chat turns and no conversation text. The `chat_turn` table is gone from this design.
+  - Each kept item carries a pointer back to its words in the context store: `context_anchors.*` = platform, account, export, conversation, turn, span (§1.4). Plain values, because a link cannot cross databases.
+  - The full export, every field, stays in the context store the Brain reads (`propria/platform`). No table there holds every field today: the populated AI-chat rows are typed intermediate records (`context_record` 225, `source_account` 153, `source_span` 214, in `intermediate_revision`; `01-analyst.md`, `../COVERAGE.md` T01), and the defined `conversation` and `turn` tables are empty and keep only role, content, time, attachments and `native_json_pointer`. So the all-fields table is a new one, named **`ai_chat_record`** **[Claude: name and shape]**: one row per JSON object in the export (each conversation, each mapping node, `user.json`, each shared conversation and group chat), every field verbatim, id = `[export initial hash, archive member path, JSON pointer]`, with `export`, `conversation_id` and `node_id` also stored as fields and indexed together, so a `context_anchors` pointer (export, conversation, turn) resolves to exactly one row. `turn.native_json_pointer` points into it. Its DDL belongs to the context store's schema (`modules/Consignatio/ContainerStudio/schema/platform_store.surql`), not to this design.
+  - **[Claude]** a kept item keeps its own contract fields, including the span's `exact_text` (required by `analytical_record.schema.json`) and `claim.quote`. Those are the words the knowledge was taken from, not the chat. If Matt wants no chat words in analysis at all, both fields drop and the pointer alone remains.
+  - Created works (letters, motions, drafts) go to reference: `draft_work` and `draft_revision` (§1.1), each pointing back with the same pointer values.
+
+**3. Hashes.**
+- Matt, 2026-11-16 02:11 (`docs/OWNER-RULES.md` "Cumulative SMS backups"): "fucking hash them. I'm talking about a file that's literally bite for byte identical, just with a couple extra days." 02:12: "We're only normalizing one version. Per side of the conversation." 02:13: "Just index that shit. If it's a … same. Hash it to be sure, and then … get rid of it."
+- Here:
+  - `record_sha256` on each raw SMS, MMS and call record stands: it is how a record is confirmed identical across cumulative backups.
+  - A decoded MMS attachment is a file of its own; its sha256 is that file's initial hash (D11, §4).
+  - The body sha256 inside `match_key` (D4b) is kept: **[Claude] default under Matt's 02:11–02:13 ruling; vetoable** (§4).
+
+**4. Home: `analysis/main`.**
+- Matt, 2026-11-17 03:2x EST: "What the fuck did the fucking surreal specialist fuck? Fucking recommend." The recommendation (this adviser, confirmed by the specialist) is `analysis/main`.
+- His earlier words on the home stay in view, because they point at geo: 2026-11-16 21:53, "you were supposed to build the analysis databases in the analysis database next to the fucking Geo. stuff. That was … the contract." `analysis/main` sits in the same `analysis` namespace as geo, and geo moves into it once the hold lifts.
+- Here: every table in §1.2–§1.7 is built in `analysis/main`. Moving geo into it waits on Matt's hold (2026-11-16 11:22, "nothing moves yet"). Nothing here needs the move first: geo endpoints are added later by widening (C15), and until then the GPS lane is read from the geo database by a second statement (§2 (c), (h)).
+
+**5. SMS Backup & Restore fields come from SyncTech's field page, not from memory or a file scan.**
+- Matt, 2026-11-17 03:2x EST: "Do you have the schema? You have a code, a key, you have every fucking field that there is without anything in it. You literally have it defined. That's what's pissing me the fuck off. It's not a question. There's no analysis needed. You have the fucking shit from the fucking company. So no, you don't have the fucking permission."
+- Here: §1.3 "Where the SMS Backup & Restore fields come from".
+
+**[Claude] choices made while applying these rulings (each vetoable by Matt):**
+- the flag's name `third_party_device`, on `device` only;
+- `holder` (a person link) on `source_file` and `message`, and `acquisition_method` on `source_file`;
+- `identifies` as an edge, not a column on `identifier`;
+- the context store's all-fields table `ai_chat_record`, its id and its `(export, conversation_id, node_id)` lookup;
+- `context_anchors` as a second array beside `anchors`, the `*_context_conv` index, and the array-keyed ID for AI-chat items (`claim:[[platform, account, conversation, turn], …]`);
+- the `recovered_from.*` pointer fields on `draft_work` and `draft_revision`;
+- keeping `claim.quote` and the span's `exact_text`;
+- `source_file.xml_root_element`, `xml_root`, `xml_prolog` as the home of root attributes, the leading comment and the stylesheet line;
+- `part.data` kept as the decoded file (`parts.*.file`, `parts.*.relative_path`), not repeated as a base64 string, and counted as captured on that basis;
+- the "Other columns" in `extra` or the FLEXIBLE part and address objects, not as declared fields;
+- the name "completeness check" for the per-ingest attribute check;
+- D1 option (C), building in geo or geo2, is no longer offered;
+- in `06`: the geo move as the last build step, and D13 added to Matt's open decisions. Messages go in raw with all data; `source_provenance` holds who and when (file, person, alias, time, sender, receivers, known date); `message` and `call` are the basics, one row per message per side, projected from raw + provenance + identity. Only conversations Matt selects in the SBV preview get rows here (`thread.selection`). Messages never go through the Brain.
 
 ## Tag legend
 
@@ -81,7 +137,7 @@ DEFINE FIELD OVERWRITE changed_at ON person TYPE datetime VALUE time::now();   -
 DEFINE FIELD OVERWRITE changed_by ON person TYPE none | string;
 DEFINE FIELD OVERWRITE retired    ON person TYPE bool DEFAULT false;     -- [SEEN LIVE: geo2 review_flag.reviewed DEFAULT false]
 
-DEFINE TABLE OVERWRITE identifier TYPE NORMAL SCHEMAFULL COMMENT 'One way to reach or name someone; an unknown number is just this row (Matt 19:41). id = [kind, normalized_value]' PERMISSIONS NONE;
+DEFINE TABLE OVERWRITE identifier TYPE NORMAL SCHEMAFULL COMMENT 'The one table of Matt Salem''s and Katrina Kinzel''s numbers and aliases (Matt 19:42); an unknown number is just this row, with no identifies edge (Matt 19:41). id = [kind, normalized_value]' PERMISSIONS NONE;
 DEFINE FIELD OVERWRITE kind             ON identifier TYPE 'phone' | 'email' | 'account' | 'handle' | 'short_code' | 'device_line' | 'ai_assistant';
 DEFINE FIELD OVERWRITE normalized_value ON identifier TYPE string;     -- renamed from `value` (C7)
 DEFINE FIELD OVERWRITE platform         ON identifier TYPE none | string;
@@ -103,6 +159,8 @@ DEFINE FIELD OVERWRITE kind       ON device TYPE 'phone' | 'computer' | 'account
 DEFINE FIELD OVERWRITE native_key ON device TYPE string;
 DEFINE FIELD OVERWRITE line       ON device TYPE none | record<identifier>;     -- [SEEN LIVE: geo2 export.person TYPE none | record<person>]
 DEFINE FIELD OVERWRITE model_name ON device TYPE none | string;
+DEFINE FIELD OVERWRITE third_party_device ON device TYPE bool DEFAULT false
+  COMMENT 'True when the device or account did not belong to Matt Salem and he now has it (Katrina Kinzel''s devices); unflagged = his own (Matt 2026-11-17 00:00-00:02). [Claude] name';   -- same form as person.retired [SEEN LIVE: geo2 review_flag.reviewed DEFAULT false]
 DEFINE FIELD OVERWRITE ref_rev    ON device TYPE int DEFAULT 1;
 
 DEFINE TABLE OVERWRITE holder_of TYPE RELATION IN person OUT device ENFORCED SCHEMAFULL PERMISSIONS NONE;
@@ -139,10 +197,15 @@ DEFINE FIELD OVERWRITE audience     ON draft_work TYPE string;
 DEFINE FIELD OVERWRITE work_kind    ON draft_work TYPE string;
 DEFINE FIELD OVERWRITE branch_names ON draft_work TYPE array<string>;     -- [SEEN LIVE: geo2 export.file_names]
 DEFINE FIELD OVERWRITE recovered_from ON draft_work TYPE array<object> DEFAULT [];                    -- nested house style [SEEN LIVE: platform package.members.*]
-DEFINE FIELD OVERWRITE recovered_from.*.source     ON draft_work TYPE record;
-DEFINE FIELD OVERWRITE recovered_from.*.cp_start   ON draft_work TYPE none | int;
-DEFINE FIELD OVERWRITE recovered_from.*.cp_end     ON draft_work TYPE none | int;
-DEFINE FIELD OVERWRITE recovered_from.*.generation ON draft_work TYPE none | string;
+   -- pointer into the context store (ai_chat_record in propria/platform): plain values, a link cannot cross databases [DOCUMENTED: record-links]
+DEFINE FIELD OVERWRITE recovered_from.*.platform     ON draft_work TYPE string;
+DEFINE FIELD OVERWRITE recovered_from.*.account      ON draft_work TYPE none | string;
+DEFINE FIELD OVERWRITE recovered_from.*.export       ON draft_work TYPE string COMMENT 'The export file''s catalog initial hash';
+DEFINE FIELD OVERWRITE recovered_from.*.conversation ON draft_work TYPE string;
+DEFINE FIELD OVERWRITE recovered_from.*.turn         ON draft_work TYPE string COMMENT 'Native node id';
+DEFINE FIELD OVERWRITE recovered_from.*.cp_start     ON draft_work TYPE none | int;
+DEFINE FIELD OVERWRITE recovered_from.*.cp_end       ON draft_work TYPE none | int;
+DEFINE FIELD OVERWRITE recovered_from.*.generation   ON draft_work TYPE none | string;
 
 DEFINE TABLE OVERWRITE draft_revision TYPE NORMAL SCHEMAFULL PERMISSIONS NONE;
 DEFINE FIELD OVERWRITE work   ON draft_revision TYPE record<draft_work> REFERENCE ON DELETE REJECT;  -- [SEEN LIVE: platform chunk.package … REFERENCE ON DELETE REJECT]
@@ -153,9 +216,7 @@ DEFINE FIELD OVERWRITE status  ON draft_revision TYPE 'rough' | 'working' | 'rev
 DEFINE FIELD OVERWRITE strategy_basis ON draft_revision TYPE array<record> DEFAULT [];   -- untyped array<record> [DOCUMENTED: record-ids option<array<record>>]
 DEFINE FIELD OVERWRITE approval_refs  ON draft_revision TYPE array<record> DEFAULT [];
 DEFINE FIELD OVERWRITE recovered_from ON draft_revision TYPE array<object> DEFAULT [];
-DEFINE FIELD OVERWRITE recovered_from.*.source   ON draft_revision TYPE record;
-DEFINE FIELD OVERWRITE recovered_from.*.cp_start ON draft_revision TYPE none | int;
-DEFINE FIELD OVERWRITE recovered_from.*.cp_end   ON draft_revision TYPE none | int;
+-- recovered_from.*.platform / .account / .export / .conversation / .turn / .cp_start / .cp_end / .generation: as on draft_work
 DEFINE INDEX OVERWRITE draft_revision_content ON draft_revision FIELDS content FULLTEXT ANALYZER case_text BM25(1.2,0.75);   -- [SEEN LIVE: platform created_work_content]
 -- content_sha256 (models.py:178) not defined: D4a
 
@@ -173,7 +234,7 @@ DEFINE EVENT OVERWRITE ref_rev_monotonic ON person WHEN $event = 'UPDATE' AND $a
 COMMIT;
 ```
 
-### 1.2 Analysis home (`analysis/main` under D1-A): types, analyzer and reference copies
+### 1.2 Analysis home (`analysis/main`): types, analyzer and reference copies
 
 ```surql
 USE NS analysis DB main;
@@ -226,79 +287,100 @@ DEFINE FIELD OVERWRITE fs_modified_at ON source_file TYPE none | datetime;
 DEFINE FIELD OVERWRITE fs_accessed_at ON source_file TYPE none | datetime;
 DEFINE FIELD OVERWRITE embedded       ON source_file TYPE object FLEXIBLE DEFAULT {};   -- [SEEN LIVE: geo2 visited.raw object FLEXIBLE]
 DEFINE FIELD OVERWRITE embedded_extra ON source_file TYPE object FLEXIBLE DEFAULT {};
+-- SMS Backup & Restore XML file level. [Claude] home and names; values verbatim
+DEFINE FIELD OVERWRITE xml_root_element ON source_file TYPE none | string COMMENT 'smses or calls';
+DEFINE FIELD OVERWRITE xml_root       ON source_file TYPE none | object FLEXIBLE
+  COMMENT 'Every root-element attribute verbatim under its own name';   -- [SEEN LIVE: geo2 visited.derived none | object FLEXIBLE]
+   -- declared sub-fields under a `none | object FLEXIBLE` parent: [UNTESTED: U10]
+DEFINE FIELD OVERWRITE xml_root.count       ON source_file TYPE none | string COMMENT 'Records the file declares; reconciled on every ingest';
+DEFINE FIELD OVERWRITE xml_root.backup_set  ON source_file TYPE none | string COMMENT 'Shared by every file of one backup run';
+DEFINE FIELD OVERWRITE xml_root.backup_date ON source_file TYPE none | string COMMENT 'Java date, milliseconds';
+DEFINE FIELD OVERWRITE xml_root.type        ON source_file TYPE none | string COMMENT 'archive, on Archive backups only';
+DEFINE FIELD OVERWRITE xml_prolog ON source_file TYPE none | object FLEXIBLE COMMENT 'The leading XML comment (app version, creation time) and the xml-stylesheet line, verbatim';   -- sub-fields [UNTESTED: U10]
+DEFINE FIELD OVERWRITE xml_prolog.comment    ON source_file TYPE none | string;
+DEFINE FIELD OVERWRITE xml_prolog.stylesheet ON source_file TYPE none | string;
 DEFINE FIELD OVERWRITE parent_file    ON source_file TYPE none | record<source_file> REFERENCE ON DELETE REJECT;   -- [SEEN LIVE: geo2 track_point.track none | record<track> … REFERENCE ON DELETE REJECT]
 DEFINE FIELD OVERWRITE parent_relation ON source_file TYPE none | 'mms_part' | 'sidecar' | 'archive_member';
 DEFINE FIELD OVERWRITE geo_export     ON source_file TYPE none | record COMMENT 'export:<sha256> after the geo move (then narrow to record<export>)';
-DEFINE FIELD OVERWRITE device         ON source_file TYPE none | record<device>;
-DEFINE FIELD OVERWRITE source_party   ON source_file TYPE none | 'first_party' | 'third_party';
+DEFINE FIELD OVERWRITE device         ON source_file TYPE none | record<device>;   -- device.third_party_device is the one party flag
+DEFINE FIELD OVERWRITE holder         ON source_file TYPE none | record<person> COMMENT 'Whose device or account the file came from, by name (decided at P1; aspect device_holder)';   -- [SEEN LIVE: geo2 export.person none | record<person>]
 DEFINE FIELD OVERWRITE platform       ON source_file TYPE none | string;
 DEFINE FIELD OVERWRITE account        ON source_file TYPE none | record<identifier>;
 DEFINE FIELD OVERWRITE device_timezone ON source_file TYPE none | string;
 DEFINE FIELD OVERWRITE tz_source      ON source_file TYPE none | string;
 DEFINE FIELD OVERWRITE acquired_at    ON source_file TYPE none | datetime;
+DEFINE FIELD OVERWRITE acquisition_method ON source_file TYPE none | string COMMENT 'How Matt got it; needed for every flagged (third_party_device) source';
 DEFINE FIELD OVERWRITE discovered_at  ON source_file TYPE none | datetime;
 DEFINE FIELD OVERWRITE superseded_by  ON source_file TYPE none | record<source_file> REFERENCE ON DELETE REJECT;
 DEFINE INDEX OVERWRITE source_file_geo_export ON source_file FIELDS geo_export;
 
 DEFINE TABLE OVERWRITE sms_backup_sms TYPE NORMAL SCHEMAFULL COMMENT 'One distinct <sms> record of one device in a chosen thread; every attribute verbatim; id = [device, record_sha256]' PERMISSIONS NONE;
 DEFINE FIELD OVERWRITE device        ON sms_backup_sms TYPE record<device>;
-DEFINE FIELD OVERWRITE record_sha256 ON sms_backup_sms TYPE string;      -- Matt 02:11 exception
+DEFINE FIELD OVERWRITE record_sha256 ON sms_backup_sms TYPE string;      -- Matt 2026-11-16 02:11 "fucking hash them": confirms identical records across cumulative backups
 DEFINE FIELD OVERWRITE package_id    ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE generation    ON sms_backup_sms TYPE string;
 DEFINE FIELD OVERWRITE kept_in ON sms_backup_sms TYPE array<object> DEFAULT [];                 -- C1 [SEEN LIVE: platform package.members + members.*]
 DEFINE FIELD OVERWRITE kept_in.*.file      ON sms_backup_sms TYPE record<source_file>;       -- nested link: no REFERENCE (refused on nested fields) [DOCUMENTED: record-references]
 DEFINE FIELD OVERWRITE kept_in.*.positions ON sms_backup_sms TYPE array<string>;
 DEFINE FIELD OVERWRITE multiplicity ON sms_backup_sms TYPE int DEFAULT 1;
--- verbatim attributes (registry-generated); `read` back-quoted, not renamed, because it is the attribute's own name (C7)
+-- verbatim attributes: exactly the <sms> attributes SyncTech's field page names
+--   (docs/references/files/sms-backup-restore/synctech-xml-fields.md "SMS messages"), in its order, each verbatim under its own name.
+--   `read` back-quoted, not renamed, because it is the attribute's own name (C7)
+DEFINE FIELD OVERWRITE protocol       ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE address        ON sms_backup_sms TYPE none | string;     -- [SEEN LIVE: geo2 lived_at.address as a field name]
 DEFINE FIELD OVERWRITE date           ON sms_backup_sms TYPE none | string;     -- `date` seen unquoted live (C7)
 DEFINE FIELD OVERWRITE date_sent      ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE type           ON sms_backup_sms TYPE none | string;     -- `type` seen unquoted live (C7)
-DEFINE FIELD OVERWRITE body           ON sms_backup_sms TYPE none | string;
-DEFINE FIELD OVERWRITE `read`         ON sms_backup_sms TYPE none | string;     -- [UNTESTED: back-quoted `read`; read INFO FOR TABLE after define]
-DEFINE FIELD OVERWRITE seen           ON sms_backup_sms TYPE none | string;
-DEFINE FIELD OVERWRITE status         ON sms_backup_sms TYPE none | string;
-DEFINE FIELD OVERWRITE thread_id      ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE subject        ON sms_backup_sms TYPE none | string;     -- [SEEN LIVE: geo2 export.subject]
-DEFINE FIELD OVERWRITE protocol       ON sms_backup_sms TYPE none | string;
+DEFINE FIELD OVERWRITE body           ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE toa            ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE sc_toa         ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE service_center ON sms_backup_sms TYPE none | string;
+DEFINE FIELD OVERWRITE `read`         ON sms_backup_sms TYPE none | string;     -- [UNTESTED: back-quoted `read`; read INFO FOR TABLE after define]
+DEFINE FIELD OVERWRITE status         ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE locked         ON sms_backup_sms TYPE none | string;
-DEFINE FIELD OVERWRITE error_code     ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE sub_id         ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE readable_date  ON sms_backup_sms TYPE none | string;
 DEFINE FIELD OVERWRITE contact_name   ON sms_backup_sms TYPE none | string;
-DEFINE FIELD OVERWRITE extra          ON sms_backup_sms TYPE object FLEXIBLE DEFAULT {};
+DEFINE FIELD OVERWRITE s_chat         ON sms_backup_sms TYPE none | string;
+DEFINE FIELD OVERWRITE extra          ON sms_backup_sms TYPE object FLEXIBLE DEFAULT {}
+  COMMENT 'Every attribute the page does not name (a newer app version, a phone-specific column), verbatim under its own name (capture guarantee)';
 DEFINE FIELD OVERWRITE message ON sms_backup_sms TYPE none | record<message> REFERENCE ON DELETE REJECT;   -- [SEEN LIVE: geo2 track_point.track]
 DEFINE INDEX OVERWRITE sms_backup_sms_message   ON sms_backup_sms FIELDS message;
 DEFINE INDEX OVERWRITE sms_backup_sms_kept_file ON sms_backup_sms FIELDS kept_in.*.file;   -- A5/C1 [DOCUMENTED: define/indexes "Indexing an array field"]
 
 DEFINE TABLE OVERWRITE sms_backup_mms TYPE NORMAL SCHEMAFULL COMMENT 'One distinct <mms> record; id = [device, record_sha256]' PERMISSIONS NONE;
 -- device, record_sha256, package_id, generation, kept_in (+ .*.file, .*.positions), multiplicity, extra, message, both indexes: as sms_backup_sms
--- verbatim attributes, each `none | string`: address, date, date_sent, msg_box, `read`, seen, locked, thread_id, sub, sub_cs, ct_t, ct_l, m_id, m_size,
---   m_type, tr_id, rr, read_status, d_rpt, pri, exp, v, resp_st, resp_txt, retr_st, retr_txt, st, text_only, sim_slot, readable_date, contact_name
-DEFINE FIELD OVERWRITE parts ON sms_backup_mms TYPE array<object> FLEXIBLE DEFAULT [];          -- C1: unknown part attributes kept [DOCUMENTED: define/field FLEXIBLE]
-DEFINE FIELD OVERWRITE parts.*.seq  ON sms_backup_mms TYPE none | string;
-DEFINE FIELD OVERWRITE parts.*.ct   ON sms_backup_mms TYPE none | string;
-DEFINE FIELD OVERWRITE parts.*.file ON sms_backup_mms TYPE none | record<source_file>;       -- decoded attachment
+-- verbatim attributes, each `none | string`, exactly the <mms> attributes the page names, in its order:
+--   address, date, date_sent, msg_box, m_type, `read`, status, locked, sub_id, ct_t, text_only, m_size, m_id, tr_id, restricted,
+--   readable_date, contact_name
+--   the page's "Other columns" (the phone's own MMS columns, for example sub, sub_cs, ct_l, exp, pri, rr, resp_st) go to `extra`,
+--   verbatim under their own names
+DEFINE FIELD OVERWRITE parts ON sms_backup_mms TYPE array<object> FLEXIBLE DEFAULT [];          -- C1: the part's "Other columns" (name, chset, cid …) stay in the part, under their own names [DOCUMENTED: define/field FLEXIBLE]
+DEFINE FIELD OVERWRITE parts.*.seq   ON sms_backup_mms TYPE none | string;     -- the <part> attributes the page names: seq, ct, cl, text, data
+DEFINE FIELD OVERWRITE parts.*.ct    ON sms_backup_mms TYPE none | string;
+DEFINE FIELD OVERWRITE parts.*.cl    ON sms_backup_mms TYPE none | string;
+DEFINE FIELD OVERWRITE parts.*.text  ON sms_backup_mms TYPE none | string;     -- the message text, for text/plain parts; kept as `text`, the attribute's own name [UNTESTED: U2]
+   -- `data` (base64): decoded in processing to attachments/<name> beside the XML (E1-ENGINE-DESIGN §2i); the bytes are kept as that file,
+   --   not repeated here as a string. [Claude] For the completeness check, `data` counts as captured when `file` and `relative_path` are set
+DEFINE FIELD OVERWRITE parts.*.file          ON sms_backup_mms TYPE none | record<source_file>;   -- the decoded attachment; its id is its own initial hash (sha256, D11)
+DEFINE FIELD OVERWRITE parts.*.relative_path ON sms_backup_mms TYPE none | string;               -- 'attachments/<name>', relative to the XML's folder (E1 §2i)
 DEFINE FIELD OVERWRITE addrs ON sms_backup_mms TYPE array<object> FLEXIBLE DEFAULT [];
+DEFINE FIELD OVERWRITE addrs.*.address ON sms_backup_mms TYPE none | string;   -- the <addr> attributes the page names: address, type, charset
+DEFINE FIELD OVERWRITE addrs.*.type    ON sms_backup_mms TYPE none | string;   -- 137 from, 151 to, 130 cc, 129 bcc (page)
+DEFINE FIELD OVERWRITE addrs.*.charset ON sms_backup_mms TYPE none | string;
 DEFINE FIELD OVERWRITE attachment_files ON sms_backup_mms TYPE array<record<source_file>>
   VALUE parts.*.file.filter(|$f| $f != NONE) ?? [] REFERENCE ON DELETE REJECT;   -- [DOCUMENTED: define/field caption_objects VALUE … REFERENCE]; filter [UNTESTED: closure inside VALUE on 4.0.1]
--- sms_backup_call: same link fields with `call` instead of `message`; attributes number, duration, date, type, presentation, subscription_id,
---   post_dial_digits, features, is_read, geocoded_location, phone_account_component_name, phone_account_id, readable_date, contact_name + extra
+-- sms_backup_call: same link fields with `call` instead of `message`; verbatim attributes exactly as the page's "Call logs" names them:
+--   number, duration, date, type, presentation, subscription_id, subscription_component_name, post_dial_digits, readable_date,
+--   contact_name; any other <call> attribute goes to `extra`
 
-DEFINE TABLE OVERWRITE chat_turn TYPE NORMAL SCHEMAFULL COMMENT 'One native AI-chat node that anchors a kept item; id = [platform, account, conversation_id, node_id]' PERMISSIONS NONE;
-DEFINE FIELD OVERWRITE files              ON chat_turn TYPE array<record<source_file>> DEFAULT [];   -- [SEEN LIVE: platform brain_link.chunks]
-DEFINE FIELD OVERWRITE conversation_title ON chat_turn TYPE none | string;
-DEFINE FIELD OVERWRITE role               ON chat_turn TYPE 'user' | 'assistant' | 'system' | 'tool';
-DEFINE FIELD OVERWRITE said_at            ON chat_turn TYPE none | datetime;
-DEFINE FIELD OVERWRITE turn_text          ON chat_turn TYPE none | string;   -- renamed from `text` (C7)
-DEFINE FIELD OVERWRITE node               ON chat_turn TYPE object FLEXIBLE;
+-- AI chats: no table here. Chat turns and chat text stay in the context store (propria/platform, all fields in ai_chat_record);
+--   analysis holds only the kept derivative works (§1.4), each with context_anchors pointing back (Matt 2026-11-17 05:24)
 
 DEFINE TABLE OVERWRITE source_provenance TYPE NORMAL SCHEMAFULL COMMENT 'Matt 19:38 provenance table; id = [subject, aspect, rev]; ordinary data' PERMISSIONS NONE;
 DEFINE FIELD OVERWRITE subject ON source_provenance TYPE record;              -- [SEEN LIVE: geo2 review_flag.about]
-DEFINE FIELD OVERWRITE aspect  ON source_provenance TYPE 'device' | 'device_holder' | 'source_party' | 'discovered_at' | 'device_timezone' | 'platform'
+DEFINE FIELD OVERWRITE aspect  ON source_provenance TYPE 'device' | 'device_holder' | 'third_party_device' | 'discovered_at' | 'device_timezone' | 'platform'
   | 'account' | 'acquired_at' | 'acquisition_method' | 'thread_counterparts' | 'message_sender' | 'message_recipients' | 'message_thread';
 DEFINE FIELD OVERWRITE fact ON source_provenance TYPE object FLEXIBLE COMMENT '{ v: <the value> }; renamed from `value`, wrapped because an object in `any` on SCHEMAFULL is unproven (C2, C7)';
 DEFINE FIELD OVERWRITE basis       ON source_provenance TYPE string;
@@ -316,7 +398,8 @@ DEFINE FIELD OVERWRITE selection    ON thread TYPE record<review_decision>;
 DEFINE INDEX OVERWRITE thread_counterparts ON thread FIELDS counterparts.*;    -- A5/C4 [DOCUMENTED: define/indexes]
 
 DEFINE TABLE OVERWRITE message TYPE NORMAL SCHEMAFULL COMMENT 'One message per side; id = [device, match_key] (match_key from source-written values only)' PERMISSIONS NONE;
-DEFINE FIELD OVERWRITE device          ON message TYPE record<device>;
+DEFINE FIELD OVERWRITE device          ON message TYPE record<device>;   -- device.third_party_device is the one party flag
+DEFINE FIELD OVERWRITE holder          ON message TYPE none | record<person> COMMENT 'Who held the device when the message occurred, by name; projected from holder_of';
 DEFINE FIELD OVERWRITE thread          ON message TYPE record<thread> REFERENCE ON DELETE REJECT;
 DEFINE FIELD OVERWRITE platform        ON message TYPE string;
 DEFINE FIELD OVERWRITE kind            ON message TYPE 'sms' | 'mms' | 'chat' | 'email' | 'other';
@@ -326,7 +409,6 @@ DEFINE FIELD OVERWRITE tz_offset_min   ON message TYPE none | int;           -- 
 DEFINE FIELD OVERWRITE tz_source       ON message TYPE none | string;
 DEFINE FIELD OVERWRITE discovered_at   ON message TYPE none | datetime;
 DEFINE FIELD OVERWRITE direction       ON message TYPE 'sent' | 'received';
-DEFINE FIELD OVERWRITE source_party    ON message TYPE 'first_party' | 'third_party';
 DEFINE FIELD OVERWRITE sender          ON message TYPE record<identifier>;
 DEFINE FIELD OVERWRITE recipients      ON message TYPE array<record<identifier>> DEFAULT [];
 DEFINE FIELD OVERWRITE counterpart     ON message TYPE none | record<identifier>;
@@ -341,7 +423,7 @@ DEFINE INDEX OVERWRITE message_counterpart_time ON message FIELDS counterpart, o
 DEFINE INDEX OVERWRITE message_sender_time      ON message FIELDS sender, occurred_at;
 DEFINE INDEX OVERWRITE message_discovered       ON message FIELDS discovered_at;
 DEFINE INDEX OVERWRITE message_body ON message FIELDS body FULLTEXT ANALYZER case_text BM25(1.2,0.75);   -- [SEEN LIVE: platform turn_content]
--- call: same shape (device, thread, occurred_at, occurred_native, tz fields, discovered_at, direction, source_party, counterpart,
+-- call: same shape (device, holder, thread, occurred_at, occurred_native, tz fields, discovered_at, direction, counterpart,
 --   duration_s, call_type verbatim, copies, records COMPUTED <~(sms_backup_call FIELD call)) and the same time indexes.
 
 DEFINE TABLE OVERWRITE same_message TYPE RELATION IN message OUT message ENFORCED SCHEMAFULL COMMENT 'Same communication from the other side or another form; in = lower id; Matt decides' PERMISSIONS NONE;
@@ -358,16 +440,35 @@ COMMIT;
 - `msg_index` and `msg_occurrence` stay in `propria/platform`, as in 03 §3d.
 - Their `device` and `message` become plain key values, not links. A link cannot point into another database [DOCUMENTED: record-links "Links stay within one database"].
 
+**Where the SMS Backup & Restore fields come from** (Matt's ruling 5 above):
+- **Source.** The declared fields of `source_file`'s XML fields, `sms_backup_sms`, `sms_backup_mms` (with `parts.*` and `addrs.*`) and `sms_backup_call` are exactly the attributes SyncTech's official field page names, saved word for word from Matt's paste at `docs/references/files/sms-backup-restore/synctech-xml-fields.md`, together with the export's own key files (`sms.xsl` / `calls.xsl`, the parse keys). They are generated from those files, never from memory, and never by scanning a real export (Matt refused that permission, 2026-11-17). The older mapping, `modules/Probata/probata/docs/reference/sms-backup-restore-xml-fields.md`, defers to that page; this design uses only the page's names and meanings.
+- **Fields the page names:**
+
+  | Element | Attributes |
+  |---|---|
+  | root `<smses>` / `<calls>` (4) | `count`, `backup_set`, `backup_date`, `type` |
+  | `<sms>` (17) | `protocol`, `address`, `date`, `date_sent`, `type`, `subject`, `body`, `toa`, `sc_toa`, `service_center`, `read`, `status`, `locked`, `sub_id`, `readable_date`, `contact_name`, `s_chat` |
+  | `<mms>` (17) | `address`, `date`, `date_sent`, `msg_box`, `m_type`, `read`, `status`, `locked`, `sub_id`, `ct_t`, `text_only`, `m_size`, `m_id`, `tr_id`, `restricted`, `readable_date`, `contact_name` |
+  | `<part>` (5) | `seq`, `ct`, `cl`, `text`, `data` |
+  | `<addr>` (3) | `address`, `type`, `charset` |
+  | `<call>` (10) | `number`, `duration`, `date`, `type`, `presentation`, `subscription_id`, `subscription_component_name`, `post_dial_digits`, `readable_date`, `contact_name` |
+
+- **"Other columns" (the page's own words).** The app also writes every other column of the phone's MMS table (the page's examples: `sub`, `sub_cs`, `ct_l`, `exp`, `pri`, `rr`, `resp_st`) and of its part table (`name`, `chset`, `cid`); they vary between phones and Android versions, and newer app versions may add attributes. None of these is a declared field. Each is kept verbatim under its original name: `extra` on the `<mms>`, `<sms>` or `<call>` row, or the part or address object itself (`parts`, `addrs` are FLEXIBLE).
+- **Capture guarantee.** Every attribute of every element lands verbatim under its original name: a declared field when the page names it, otherwise as above; root attributes in `source_file.xml_root`, the leading comment and stylesheet line in `source_file.xml_prolog`. The typed values (direction from `type`/`msg_box`, a datetime from Java-millisecond `date` and `date_sent`, read state, delivery status, call type) are in addition, on the basics tables `message` and `call`, never in place of the verbatim attribute.
+- **Completeness check per ingest:** attributes present in the source = declared fields set + `extra` keys (or object keys), per element type, zero missing; the root `count` (`source_file.xml_root.count`) is reconciled against the records parsed. This runs on the export Matt adopted, during its ingest; it is not a scan to find fields.
+- **Raw, provenance, basics.** Messages go in raw with all data (the three raw tables). `source_provenance` records file, person, alias, time, sender, receivers and known date, proposed and decided. `message` and `call` are the basics, one row per message per side, projected from raw + provenance + identity and rebuildable. SBV is the parser and the viewer (D-040). Only conversations Matt selects in the SBV preview get a `thread` row and raw rows here (`thread.selection`). Messages never go through the Brain.
+
 ### 1.4 Approved knowledge
 
 **Envelope on every knowledge node table** (shown on `claim`; generated identically for every table in 03 §3e):
 
 ```surql
 BEGIN;
-DEFINE TABLE OVERWRITE claim TYPE NORMAL SCHEMAFULL COMMENT 'One attributed statement as made; id = [anchor_source, cp_start, cp_end, ordinal]' PERMISSIONS NONE;
+DEFINE TABLE OVERWRITE claim TYPE NORMAL SCHEMAFULL COMMENT 'One attributed statement as made; id = [anchor_key, cp_start, cp_end, ordinal]; anchor_key = the anchoring record in this database (message, call, source_file), or for an AI-chat item the array [platform, account, conversation, turn]' PERMISSIONS NONE;
 -- identifiers
 DEFINE FIELD OVERWRITE container_id ON claim TYPE none | string;
 DEFINE FIELD OVERWRITE package_id   ON claim TYPE none | string;
+-- anchors: records in this database (messages, calls, documents)
 DEFINE FIELD OVERWRITE anchors ON claim TYPE array<object> DEFAULT [];          -- nested house style instead of array<source_anchor> [SEEN LIVE: platform package.members.*]
 DEFINE FIELD OVERWRITE anchors.*.source     ON claim TYPE record;
 DEFINE FIELD OVERWRITE anchors.*.generation ON claim TYPE none | string;
@@ -377,6 +478,18 @@ DEFINE FIELD OVERWRITE anchors.*.exact_text ON claim TYPE none | string;
 DEFINE FIELD OVERWRITE anchors.*.locator    ON claim TYPE none | string;
 DEFINE FIELD OVERWRITE anchor_sources ON claim TYPE array<record> VALUE anchors.*.source ?? [] REFERENCE ON DELETE REJECT;
    -- A4 [DOCUMENTED: define/field caption_objects pattern; record-references "array of records"]
+-- context_anchors: pointers back into the context store for an item kept from an AI chat (Matt 2026-11-17 05:24); plain values,
+--   because a link cannot cross databases [DOCUMENTED: record-links]. The chat itself is never copied here
+DEFINE FIELD OVERWRITE context_anchors ON claim TYPE array<object> DEFAULT [];   -- [SEEN LIVE: platform package.members.*]
+DEFINE FIELD OVERWRITE context_anchors.*.platform     ON claim TYPE string;
+DEFINE FIELD OVERWRITE context_anchors.*.account      ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.export       ON claim TYPE string COMMENT 'The export file''s catalog initial hash';
+DEFINE FIELD OVERWRITE context_anchors.*.conversation ON claim TYPE string;
+DEFINE FIELD OVERWRITE context_anchors.*.turn         ON claim TYPE string COMMENT 'Native node id';
+DEFINE FIELD OVERWRITE context_anchors.*.generation   ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.cp_start     ON claim TYPE none | int;
+DEFINE FIELD OVERWRITE context_anchors.*.cp_end       ON claim TYPE none | int;
+DEFINE FIELD OVERWRITE context_anchors.*.exact_text   ON claim TYPE none | string COMMENT '[Claude] kept: the source-span contract requires it; drops if Matt wants no chat words in analysis';
 -- times
 DEFINE FIELD OVERWRITE occurred_stated ON claim TYPE time_bound;          -- named type as field type [SEEN LIVE: geo2 place.source TYPE provenance]
 DEFINE FIELD OVERWRITE occurred        ON claim TYPE time_bound;
@@ -411,10 +524,11 @@ DEFINE FIELD OVERWRITE place            ON claim TYPE none | place_ref;        -
 DEFINE INDEX OVERWRITE claim_occurred   ON claim FIELDS occurred_start;         -- A6/C5
 DEFINE INDEX OVERWRITE claim_discovered ON claim FIELDS discovered_at;
 DEFINE INDEX OVERWRITE claim_anchor_src ON claim FIELDS anchor_sources.*;       -- A5/C4 [DOCUMENTED: define/indexes "Indexing an array field"]
+DEFINE INDEX OVERWRITE claim_context_conv ON claim FIELDS context_anchors.*.conversation;   -- same form as sms_backup_sms_kept_file (kept_in.*.file)
 DEFINE INDEX OVERWRITE claim_quote ON claim FIELDS quote FULLTEXT ANALYZER case_text BM25(1.2,0.75);   -- [SEEN LIVE: platform chunk_content]
 ```
 
-**The same envelope** (anchors and `anchors.*`, `anchor_sources`, `occurred*`, the `occurred_start`/`occurred_end` VALUE fields, states, provenance, `provenance_brain`, and the `*_occurred`, `*_discovered` and `*_anchor_src` indexes) applies to every knowledge table: `recollection`, `event`, `issue`, `interest`, `lead`, `question`, `interpretation`, `theory`, `condition`, `assessment`, `strategy`, `decision`, `task`, `report`, `behavior_observation`, `behavior_annotation`, `association_candidate`, `pattern_hypothesis`, `conversation_analysis_packet`, `event_reconciliation`, `evidence_assessment`, `issue_analysis`, `investigation_gap`, `change_impact`.
+**The same envelope** (anchors and `anchors.*`, `anchor_sources`, `context_anchors` and `context_anchors.*`, `occurred*`, the `occurred_start`/`occurred_end` VALUE fields, states, provenance, `provenance_brain`, and the `*_occurred`, `*_discovered`, `*_anchor_src` and `*_context_conv` indexes) applies to every knowledge table: `recollection`, `event`, `issue`, `interest`, `lead`, `question`, `interpretation`, `theory`, `condition`, `assessment`, `strategy`, `decision`, `task`, `report`, `behavior_observation`, `behavior_annotation`, `association_candidate`, `pattern_hypothesis`, `conversation_analysis_packet`, `event_reconciliation`, `evidence_assessment`, `issue_analysis`, `investigation_gap`, `change_impact`.
 
 **Payload changes forced by the verdicts** (all other payload fields are as in 03 §3e):
 
@@ -490,7 +604,7 @@ DEFINE FIELD OVERWRITE reconciliation ON same_event_as TYPE record<event_reconci
 -- evidence_relation: geo endpoints (visited, position) are added by DEFINE TABLE OVERWRITE after the geo move (C15).
 -- Until then:
 DEFINE TABLE OVERWRITE evidence_relation TYPE RELATION
-  IN message | call | chat_turn | source_file | claim | recollection | event
+  IN message | call | source_file | claim | recollection | event
   OUT claim | event | recollection | condition | interpretation | assessment ENFORCED SCHEMAFULL
   COMMENT 'Reified evidentiary link; one row per (in, out, evaluated_question)' PERMISSIONS NONE;
 -- after the geo move: IN … | visited | position   (visited as IN is the live-proven side [SEEN LIVE: geo2 flagged IN visited])
@@ -617,14 +731,15 @@ COMMIT;
 | # | Form | Exact check (authorized fixture, then `INFO FOR TABLE`) |
 |---|---|---|
 | U1 | `DEFINE TYPE` object with a `record` member (`time_bound.relative_anchor`, `place_ref.location`) | Define the type, then a field using it; write `{relative_anchor: event:x}`; read it back |
-| U2 | Back-quoted `` `read` `` as a field name, and bare `scope` | Define; `INFO FOR TABLE`; `SELECT `read` FROM …` |
+| U2 | Back-quoted `` `read` `` as a field name, bare `scope`, and `text` as a nested key (`parts.*.text`, the SMS Backup & Restore attribute's own name) | Define; `INFO FOR TABLE`; `SELECT `read`, parts.*.text FROM …` |
 | U3 | A closure inside a field `VALUE` (`attachment_files`) | Define; write one MMS with one NONE `file`; read `attachment_files` |
 | U4 | `record<review_decision>` named before `review_decision` is defined, inside one transaction | Apply 1.3 in a transaction; if refused, move 1.6 first |
-| U5 | Nested array-ID records (`claim:[chat_turn:[…], 120, 188, 1]`) | `CREATE` one; then the range `claim:[chat_turn:[…], NONE]..=[chat_turn:[…], ..]` |
+| U5 | Array IDs whose first element is an array (`claim:[['chatgpt', '<account>', '<conv>', '<node>'], 120, 188, 1]`) or a record (`claim:[message:[…], 120, 188, 1]`) | `CREATE` one of each; then the range `claim:[[…], NONE]..=[[…], ..]` |
 | U6 | `lane_mismatch` widened to `OUT … \| visited` | Only if wanted (§1.5) |
 | U7 | An UPDATE that changes nothing firing the lock event | Harmless either way (specialist A11) |
 | U8 | Plans for every query in §2 | `EXPLAIN` on real data, top level |
 | U9 | `@.{1..3+collect}(<-depends_on<-(?))` | [DOCUMENTED: idioms]; run on a 3-hop fixture |
+| U10 | Declared sub-fields under a `none \| object FLEXIBLE` parent (`source_file.xml_root.count`, `xml_prolog.comment`) | Define; write a row with the parent NONE and one with extra keys; read both back |
 
 ---
 
@@ -656,7 +771,7 @@ LET $k_ids = (SELECT VALUE in FROM identifies WHERE out = person:katrina_kinzel 
 LET $m_ids = (SELECT VALUE in FROM identifies WHERE out = person:matt_salem AND state != 'proposed');
 LET $m_dev = person:matt_salem->holder_of->device;
 LET $k_dev = person:katrina_kinzel->holder_of->device;
-SELECT id, occurred_at, tz_offset_min, platform, device, source_party, direction, sender, body, thread
+SELECT id, occurred_at, tz_offset_min, platform, device, holder, device.third_party_device AS third_party_device, direction, sender, body, thread
 FROM message
 WHERE ((counterpart INSIDE $k_ids AND device INSIDE $m_dev) OR (counterpart INSIDE $m_ids AND device INSIDE $k_dev))
   AND occurred_at >= $from AND occurred_at < $to
@@ -682,7 +797,7 @@ RETURN { believed_literal: $entries, gps: $gps, mismatches: $mismatch, undated: 
 **(d) Candidate messages for one AI-chat claim.** Uses `identifies_person`, `message_counterpart_time` and `message_body`.
 
 ```surql
-LET $c = claim:[chat_turn:['chatgpt', 'user-iVsF…', $conv, $node], 120, 188, 1];
+LET $c = claim:[['chatgpt', 'user-iVsF…', $conv, $node], 120, 188, 1];   -- an item kept from an AI chat; its words stay in context (U5)
 LET $who = $c->(mentions WHERE status != 'rejected')->person;
 LET $ids = (SELECT VALUE in FROM identifies WHERE out INSIDE $who);
 LET $t0 = $c.occurred_start ?? $c.occurred.relative_anchor.occurred_start ?? $c.occurred.relative_anchor.occurred_at ?? $c.said_at;
@@ -712,7 +827,7 @@ WHERE item_table = 'claim' AND recorded_at <= $system_time AND (superseded_at = 
 
 ```surql
 LET $m = message:[device:['phone','8102689630'], $match_key];
-SELECT id, occurred_at, occurred_native, body, source_party,
+SELECT id, occurred_at, occurred_native, body, holder, device.third_party_device AS third_party_device,
   sms_records.{ id, record_sha256, multiplicity, kept_in: kept_in.{ file: file.{ id, initial_hash_algo, b2_bucket, b2_key, b2_version_id, file_name, size_bytes, discovered_at }, positions } },
   (SELECT in.name AS holder, valid_from, valid_to, basis, decision FROM holder_of
      WHERE out = $parent.device AND (valid_from = NONE OR valid_from <= $parent.occurred_at)
@@ -764,6 +879,8 @@ SELECT id, occurred_at, body,
   (SELECT id, start, end, place_name FROM visited WHERE in = person:katrina_kinzel
      AND start >= $parent.occurred_at - $w AND start <= $parent.occurred_at + $w) AS gps_near
 FROM $msgs;
+-- gps_near works only after the geo move (Matt's hold); before it, drop gps_near here and read visited
+--   by a second statement after USE NS analysis DB <geo>, as in (c)
 ```
 
 The two `behavior_annotation` reads would use an index on `(definition, classification)`. Add `DEFINE INDEX behavior_annotation_def ON behavior_annotation FIELDS definition, classification;` (C13-style addition).
@@ -799,7 +916,7 @@ The two `behavior_annotation` reads would use an index on `(definition, classifi
 | C1 | `kept_in`, `members`, `affected`, `anchors`, `recovered_from`, `checks`, `locator` and `anchor` use nested `DEFINE FIELD x.*.y` or `x.y`. `parts`, `addrs`, `parse_key.entries`, `condition_expression` and `provenance_brain` are FLEXIBLE where all-data catch-all is intended |
 | C2 | `item_provenance.brain` → `provenance_brain object FLEXIBLE`; `claim.place` → `place_ref` type; `any` value fields → `object FLEXIBLE` holding `{ v: … }` |
 | C3 | Analysis `person` copy: every added field is an option type (works in any order against geo's populated row); `MIGRATE EXISTING ROWS` is noted as the alternative. Reference `person` is new and empty, so plain fields are fine |
-| C7 | `value` → `normalized_value`, `fact`, `decided_value`; `field` → `target_field`; `action` → `verdict`; `when` → `when_stated`; `text` → `stated_words`, `turn_text`; `row` → `ref_row`; `function` → `thought_function`; `scope` → `decision_scope` on `review_decision`; `record` as a key → `member`; `model` → `model_name`. **`read` is back-quoted, not renamed,** because it is the SMS Backup & Restore attribute's own name (U2) |
+| C7 | `value` → `normalized_value`, `fact`, `decided_value`; `field` → `target_field`; `action` → `verdict`; `when` → `when_stated`; `text` → `stated_words` (`parts.*.text` keeps the attribute's own name, U2); `row` → `ref_row`; `function` → `thought_function`; `scope` → `decision_scope` on `review_decision`; `record` as a key → `member`; `model` → `model_name`. **`read` is back-quoted, not renamed,** because it is the SMS Backup & Restore attribute's own name (U2) |
 | C8 | `$before` and `$after` → `$lead` and `$lag` |
 | C9 | (f) reads `same_message` both ways with nested `array::union` |
 | C12 | Every `array::union` takes exactly two arrays (nested) |
@@ -807,7 +924,7 @@ The two `behavior_annotation` reads would use an index on `(definition, classifi
 | C15 | Geo endpoints are added later by `DEFINE TABLE OVERWRITE` (widening) after the geo move; noted at each table |
 | C16 | Read-back expectations listed in the tag legend |
 | C17 | `??` chains are whole `LET` values; none sits inside AND/OR |
-| D1–D5 | No change; the specialist confirms the adviser's choices on capability grounds |
+| D1–D5 | The specialist confirmed the adviser's choices on capability grounds. D1, D3, D4b and D11 are now set by Matt's rulings or under them (§4) |
 | E1–E6 | Script rules in the legend: OVERWRITE / IF NOT EXISTS, a transaction per layer, under 1 MiB, the applying user's role confirmed first, the explicit `DEFINE NAMESPACE` / `DATABASE`, a pre-DDL export waiting for Matt's go, read-back per E6 |
 
 **Rejected:** none.
@@ -830,7 +947,23 @@ The two `behavior_annotation` reads would use an index on `(definition, classifi
 
 The check that settles it: list Unity `casevault.index.files` columns (outside SurrealDB; specialist A26). If the catalog holds sha256 for every file, (A) and (B) are the same, and the `export` join could use equal IDs again.
 
-**D1–D4, D6–D12:** unchanged.
+**D1 (home): `analysis/main`.** The adviser's default (A), confirmed by the specialist, is the design's home, per Matt's ruling 4. Moving geo into it (with D2, the source of the move) waits on Matt's 11:22 hold; nothing in §1 or §2 needs the move first. Building inside `analysis/geo` or `geo2` is not an option this design offers.
+
+**D3 (device side): replaced by Matt's ruling 1.** One `message` table, one `call` table. No party label on any table; `holder` names the person and `device.third_party_device` is the one flag.
+
+**D4a:** unchanged (A, `draft_revision.content_sha256` not computed).
+
+**D4b (body sha256 inside `match_key`): kept. [Claude] default under Matt's 02:11–02:13 ruling; vetoable.** His words: 02:11 "fucking hash them", 02:12 "We're only normalizing one version. Per side of the conversation.", 02:13 "Just index that shit. If it's a … same. Hash it to be sure". The body hash is what keeps one normalized row per message per side when the same message sits in several backups. The alternative, if Matt vetoes it: native time + sender + rank only, no hash.
+
+**D11 (MMS attachment sha256): settled.** A decoded attachment is a file of its own (`attachments/<name>` beside the XML, E1 §2i); its sha256 is that file's initial hash, which the owner rule allows. It is the attachment's `source_file` id.
+
+**D2, D5, D6–D10, D12:** unchanged. D2 waits on the hold with the geo move.
+
+**What this revision overrides in `03`** (`03` stays as written; where it disagrees with this file, this file wins):
+- every `chat_turn` (the §2 diagram, the table list, the ID row, the `claim:[chat_turn:[…]]` ID example, T01 "The 153 live rows become `chat_turn` copies", the re-export scenario, `evidence_relation` IN): replaced by `context_anchors` pointers and the context store's `ai_chat_record`;
+- `source_party` everywhere, and D3 "required `source_party` from the holder": replaced by `holder` and `device.third_party_device`;
+- the typed SMS Backup & Restore attribute lists: replaced by the lists generated from SyncTech's field page in §1.3;
+- D1 option (C), building in geo or geo2: not offered.
 
 **Reminders that still hold:**
 - Nothing moves until Matt lifts the 11:22 hold. That includes the pre-DDL export, which counts as a copy (specialist E, accepted).
