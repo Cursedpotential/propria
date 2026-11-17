@@ -147,18 +147,24 @@ class VaultListing:
         Output: rows as ``rows`` gives them: the backups, Drive comments exports and resource files, plus every file of
         an ``attachments/`` folder that sits in the same folder as an ``sms-*``/``calls-*`` XML (the backup's one
         dependent folder, Matt 2026-11-16 02:02; no ``.derived/``, 2026-11-17). An ``attachments/`` folder with no
-        backup beside it is left out. Raises RuntimeError when ``limit`` rows are reached, so the listing is never
+        backup beside it is left out, and nothing inside an extracted Takeout folder is listed (a Takeout stays
+        whole; its files are the Takeout candidate's). Raises RuntimeError when ``limit`` rows are reached, so the listing is never
         silently partial. Effects: one directory walk; no bytes are read. Claude Code · Opus · 2026-11-17.
         """
-        rows = self.rows(lambda relative: sms_backup_path(relative) or bool(ATTACHMENTS.match(relative.lower())))
+        def in_takeout(relative: str) -> bool:
+            """True inside an extracted Takeout tree (a folder named Takeout...), which stays whole (2026-11-17)."""
+            return any(part.startswith("takeout") for part in relative.split("/")[:-1])
+
+        rows = [row for row in self.rows(lambda relative: sms_backup_path(relative)
+                                         or bool(ATTACHMENTS.match(relative.lower())))
+                if not in_takeout(row["key"][len(self.key_prefix):].lower())]
         prefix = len(self.key_prefix)
         folders = {row["key"][prefix:].lower().rsplit("/", 1)[0] + "/" if "/" in row["key"][prefix:] else ""
                    for row in rows if SMS_XML.search(row["key"][prefix:].lower())}
         out = []
         for row in rows:
             relative = row["key"][prefix:].lower()
-            attached = None if sms_backup_path(relative) else ATTACHMENTS.match(relative)
-            if attached is None or (attached.group(1) or "") in folders:
+            if sms_backup_path(relative) or any(relative.startswith(f + "attachments/") for f in folders):
                 out.append(row)
         if len(out) >= limit:
             raise RuntimeError(f"{len(out)} SMS backup rows reach the limit of {limit}; the listing would be partial")

@@ -17,7 +17,9 @@ only dependent folder. There is no ``.derived/`` folder (owner rule, 2026-11-17)
   joins too, the same reading as the adoption check (``membership.dependency_groups``), so the candidate is never
   refused there. Without an ``attachments/`` folder, each XML is its own package of one file.
 
-The detector reads only the first bytes of each XML: the content signature (``<smses``/``<calls``) and the root
+Current behaviour, which falls short of the detector rule in ``docs/OWNER-RULES.md`` (2026-11-17): that rule asks
+for the file hash, the first and last date, the record count and a per-message metadata index (from, to, timestamp,
+message ID; never text); none of these is built yet. Today the detector reads only the first bytes of each XML: the content signature (``<smses``/``<calls``) and the root
 element's ``backup_set``, ``backup_date`` and ``type`` attributes. It never streams the records, so it stores no
 contact name, counterpart number, message or call count, or date range; the root ``count`` attribute is not kept
 either. Those belong to processing after Matt adopts the package. The phone owner's numbers come from the container

@@ -39,6 +39,10 @@ def build(vault: Path) -> None:
     (vault / "Phone Records" / "attachments" / "p.jpg").write_bytes(b"jpg")
     (vault / "Elsewhere" / "attachments").mkdir(parents=True)
     (vault / "Elsewhere" / "attachments" / "x.jpg").write_bytes(b"jpg")
+    (vault / "Phone Records" / "attachments" / "a" / "attachments").mkdir(parents=True)
+    (vault / "Phone Records" / "attachments" / "a" / "attachments" / "n.jpg").write_bytes(b"jpg")
+    (vault / "Takeout" / "Drive").mkdir(parents=True)
+    (vault / "Takeout" / "Drive" / "sms-20240101000000.xml").write_bytes(SMS)
     (vault / "Phone Records" / "sms-20250218101010.xml-drive-comments.html").write_text("<p>c</p>")
     (vault / "Phone Records" / "sms.js").write_text("x")
     (vault / "Phone Records" / "sms_bubble.css").write_text("x")
@@ -64,12 +68,15 @@ def test_rows_keep_b2_keys_and_carry_no_hashes_or_versions(tmp_path):
     assert PREFIX + "Phone Records/sms-20250218101010.xml" in keys
     # The backup's one dependent folder comes with it; an attachments/ folder with no backup beside it does not.
     assert PREFIX + "Phone Records/attachments/p.jpg" in keys and PREFIX + "Elsewhere/attachments/x.jpg" not in keys
+    # A nested folder inside attachments/ stays with it; nothing is pulled out of an extracted Takeout.
+    assert PREFIX + "Phone Records/attachments/a/attachments/n.jpg" in keys
+    assert not any("/Takeout/" in k for k in keys)
     assert PREFIX + "Phone Records/sms.js" in keys and PREFIX + "Phone Records/notes.txt" not in keys
     assert all(r["sha1"] is None and r["md5"] is None and r["object_version_id"] is None for r in rows)
     assert [r["key"] for r in listing.takeout_parts()] == [PREFIX + "takeout-20250604T201016Z-1-001.zip"]
     record = listing.records(rows[:1])[0]
     assert record["uri"] == "b2://salem-data/" + rows[0]["key"] and record["metadata"]["source"] == "mount_scan"
-    assert len(listing.scan()) == 8  # every file, for the reassembly routes
+    assert len(listing.scan()) == 10  # every file, for the reassembly routes
 
 
 def test_listing_refuses_a_partial_answer(tmp_path):
