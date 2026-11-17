@@ -62,11 +62,17 @@ _Owner 2026-11-16 23:56._
 
 _Owner 2026-11-17 03:17._
 
-## ⛔ DISK HEADS-UP AND REAL DELETES
+## ⛔ READ DOCS AND MEMORIES FIRST. ENGRAM IS CROSS-PLATFORM.
 
-Tell Matt, with a quick size, when agent leftovers pile up (96 GB sat in `to_be_deleted` unannounced). Stale agent leftovers whose work is already on main (worktrees, caches, repo copies) are actually deleted when he says delete, not quarantined. Never say a cleanup happened without checking (`git worktree list`). Owner data and unique uncommitted work still follow the quarantine rule.
+**Read the fucking documentation. Check the memories.** Engram is cross-platform — commit to Engram with the naming convention. **Don't wait until after you've completed the work to then read the documentation and the memories.** Read them BEFORE starting work, not after.
 
-_Owner 2026-11-17 05:06-05:10._
+_Owner 2026-11-17 08:16._
+
+## ⛔ FIX THE PROBLEM IN THE CODE. DON'T SIDESTEP THE WORKFLOW.
+
+When correcting something wrong in the code, or when building things: **don't sidestep the workflow to make it work one time. Fix the fucking problem in the code** so that we don't have to do it again.
+
+_Owner 2026-11-17 08:16._
 
 ---
 

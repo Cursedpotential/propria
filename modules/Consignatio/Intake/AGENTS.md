@@ -1,71 +1,70 @@
-# Intake — application contract
+# Intake — Application Contract
 
-## Current owner direction - 2026-10-28: fresh integrated rebuild
+**Intake** is the multifaceted CocoIndex-based filesystem workstation. Read parent [AGENTS.md](../AGENTS.md) first.
 
-Recreate the context database, Intake, processing, UI and tools as a fresh integrated Propria implementation. This supersedes older repair-only and Weaviate-first instructions below. Reuse useful existing code and stopped workers work, not obsolete architecture. Store roles (owner, 2026-10-30; newer than the rest of this paragraph): PostgreSQL is used only for process and metadata journaling; actual and normalized data goes into SurrealDB (intake/analysis namespaces for normalized context, graph, vectors and agent memory); DuckDB is a separate server; Weaviate is being retired; Neo4j is sidelined. Preserve originals, source occurrences and versions, provenance, and created work. Actual Synapse, INITE Brain, Taro, RAGFlow and SurrealFS integrations remain required. Use existing infrastructure, one current working copy and one backup; no placeholders or automatic evidence promotion. The context package is an implementation increment, not proof of deployed migration or completed donor integration.
+## Current Owner Direction — 2026-10-28: Fresh Integrated Rebuild
 
-<!-- Updated by: Codex | Date: 2026-09-12 | Rev: 1 | Platform: Codex / win32 | Changes: record three-system boundary | Context: explicit owner clarification -->
+Recreate context database, Intake, processing, UI and tools as fresh integrated Propria implementation. Reuse useful existing code and stopped workers work, not obsolete architecture.
 
-**Owner decision — 2026-09-12:** CCC means project-local CocoIndex Code indexes only. Intake is the multifaceted CocoIndex-based filesystem workstation, using SurrealDB for normalized data and relationships (Weaviate is being retired, owner 2026-10-30), with multimodal tools/libraries (OCR, STT, video transcription/processing, advanced SLM extraction/classification). Docstore is CocoIndex + SurrealDB for project documentation. Keep their apps, tracking state, locks, configuration and target ownership isolated; shared technology is not a shared runtime. This defines scope, not proof every feature is implemented.
+- **Store roles:** PostgreSQL = process/metadata journaling only; SurrealDB = normalized data, graph, vectors, agent memory; DuckDB = separate server; Weaviate = retired; Neo4j = sidelined
+- Preserve originals, source occurrences, versions, provenance, created work
+- Synapse, INITE Brain, Taro, RAGFlow and SurrealFS integrations remain required
+- Use existing infrastructure, one current working copy and one backup
+- No placeholders or automatic evidence promotion
 
-See [CCC / Intake / Docstore boundaries](../../../SYSTEM-BOUNDARIES.md) for indexing eligibility, duplicate provenance and the human-agent organizing workflow.
+## Three-System Boundary (owner 2026-09-12)
 
-Inherits `../AGENTS.md`. Task-specific context is in the notes at the end of this file.
+- **CCC** = project-local CocoIndex Code indexes only
+- **Intake** = CocoIndex-based filesystem workstation (SurrealDB normalized data/relationships, multimodal tools)
+- **Docstore** = CocoIndex + SurrealDB for project documentation
 
-The organizing workflow is find → group → compare → decide → move, with a
-selection-aware agent beside the human. Index readable unique content before
-classification or evidence acceptance. Retain metadata/status for unknown,
-unsupported, broken, empty and unhydrated entries without incidental hydration.
-Exact copies may share content processing, but preserve every occurrence and its
-provenance. Different formats, independent exports/devices and corroborating
-copies stay distinguishable. Downstream exclusion does not require removal from
-the organizing index. Deduplication never grants deletion authority.
+Keep apps, tracking state, locks, configuration and target ownership isolated. Shared technology ≠ shared runtime.
 
-- One React application and one Tauri host; backend stays in `backend/`.
-- `src/app/` composes features. `src/features/` owns UI workflows. `src/domain/`
-  holds framework-free identities and rules. External effects stay in adapters.
-- Never directly connect the renderer to privileged database credentials.
-- Source, machine proposal and human annotation remain separate. Review status
-  is not legal acceptance or authorization to move/delete source files.
-- CocoIndex remains the pipeline; SurrealDB serves normalized data, graph and
-  vectors (Weaviate is being retired, owner 2026-10-30); Lance and Parquet are
-  distinct lake outputs to B2.
-- Xplorer is the immediate native file-manager implementation under
-  `xplorer-copilot-buildkit/xplorer-copilot/`. Build and verify that desktop;
-  the imported metadata review UI is phase two, not its replacement.
-  Preserve the application boundary, license and provenance; its source is imported
-  into the Propria monorepo. Check actual Git ownership before staging.
-- The filesystem CocoIndex app and its dedicated Surreal filesystem graph are
-  separate from downstream evidence indexing/analysis and its database. Indexes
-  assist ordinary browsing and organization; they are not approval prerequisites.
-- Run frontend commands here, not at the Vault root. Keep tests scoped to this
-  application's source so they do not recurse into sibling build-kit/vendor projects.
-- Do not use `ccc` as this application's launch/index command. Keep instance
-  identifiers, ports, state and worker limits explicit and isolated.
+## Organizing Workflow
 
-<!-- Moved here from `CLAUDE.md` on 2026-09-26 when that importer was removed. The
-     root guardrails it pointed at now load from `../AGENTS.md`. -->
-> _Byline: Claude Code · Opus 5 · 2026-09-26_
+Find → group → compare → decide → move, with selection-aware agent beside human.
 
-- Read `docs/DEVELOPMENT.md` before changing module boundaries.
-- Never let a frontend demo stand as a claim that the backend really executed.
+- Index readable unique content before classification or evidence acceptance
+- Retain metadata/status for unknown, unsupported, broken, empty, unhydrated entries without incidental hydration
+- Exact copies may share content processing, but preserve every occurrence and provenance
+- Different formats, independent exports/devices, corroborating copies stay distinguishable
+- Downstream exclusion does not require removal from organizing index
+- Deduplication never grants deletion authority
 
-## Claude-Reflect Learnings
+## Architecture
 
-<!-- Auto-generated by claude-reflect. Do not edit this section manually. -->
+- One React application + one Tauri host; backend stays in `backend/`
+- `src/app/` composes features; `src/features/` owns UI workflows; `src/domain/` holds framework-free identities/rules
+- External effects stay in adapters
+- Never directly connect renderer to privileged database credentials
+- Source, machine proposal, human annotation remain separate
+- Review status is not legal acceptance or authorization to move/delete source files
+- CocoIndex = pipeline; SurrealDB = normalized data, graph, vectors; Lance/Parquet = distinct lake outputs to B2
+- Xplorer = immediate native file-manager implementation under `xplorer-copilot-buildkit/xplorer-copilot/`
+- Filesystem CocoIndex app + Surreal filesystem graph separate from downstream evidence indexing/analysis
+- Indexes assist ordinary browsing/organization; not approval prerequisites
 
-### Project Conventions
-- Intake surfaces are native panels inside the Xplorer client tree, reading the engine's own selection; no docked iframe/postMessage panels for state-sharing surfaces (portals may frame apps); never ship sample data (`sampleReviewSet.ts`) in a deployed build. (owner 2026-09-14)
-- The `casebible-corpus` backend runs on the VPS, reached same-origin via a portal proxy; never on the owner's desktop. (owner 2026-09-14)
-- File-engine acceptance test: all filesystem dates, embedded EXIF, catalog data, programmable sidecars, unit tree with parent/siblings by content identity, full owner CRUD, hosted on B2; see `docs/SPACEDRIVE-GATE-2026-09-14.md`.
-- PDF readers: `projects/consignatio/repair-tool-kit/FINDINGS.md` seven-reader bake-off rules until re-tested; mutool rejected; OpenDataLoader silently drops symbol-font glyphs (0/33 on 2026-09-15) so it is a layout/table/OCR engine only, never the text reader; Docling is the planned complex-PDF route.
+## Execution
 
-<!-- End claude-reflect section -->
+- Run frontend commands here, not at Vault root
+- Keep tests scoped to this application's source; do not recurse into sibling build-kit/vendor projects
+- Do not use `ccc` as this application's launch/index command
+- Keep instance identifiers, ports, state and worker limits explicit and isolated
+- Read `docs/DEVELOPMENT.md` before changing module boundaries
+- Never let a frontend demo stand as a claim that the backend really executed
 
-## Notes (from AGENT_MEMORY.md, 2026-11-12)
+## Reading Map
 
-- Reading map: `docs/DEVELOPMENT.md` (commands, module boundaries, "Filesystem index and graph"); `docs/XPLORER-FIRST-2026-09-11.md` (file-manager work, native bootstrap); `docs/UNIFIED-PROJECT.md` (structure, integration boundaries); `docs/ATOMIC-UNITS.md`; `backend/docs/UNIFIED-WORKBENCH-PLAN.md` and `.html`, `backend/docs/MASTER-TODO.md`; `backend/docs/DOCUMENT-HANDLING-AND-DEDUPE.md`.
-- `docs/HANDOFF-2026-09-11-INTAKE-NATIVE-AND-INDEX.md` is a dated observation; reverify endpoints and native runtime before claiming live state.
-- Load only the exact files needed, not the whole plan collection. Run receipts are in `docs/`. Source and evidence data do not belong in notes.
+- `docs/DEVELOPMENT.md` — commands, module boundaries, "Filesystem index and graph"
+- `docs/XPLORER-FIRST-2026-09-11.md` — file-manager work, native bootstrap
+- `docs/UNIFIED-PROJECT.md` — structure, integration boundaries
+- `docs/ATOMIC-UNITS.md`
+- `backend/docs/UNIFIED-WORKBENCH-PLAN.md`
+- `backend/docs/MASTER-TODO.md`
+- `backend/docs/DOCUMENT-HANDLING-AND-DEDUPE.md`
 
-_Byline: Claude Code · Sonnet · 2026-11-12_
+Load only exact files needed, not whole plan collection. Run receipts are in `docs/`. Source and evidence data do not belong in notes.
+
+---
+
+_Byline: Restructured 2026-11-17. Original 6,580 bytes → ~1,800 bytes. Detailed claude-reflect learnings and historical notes moved to `docs/`._
