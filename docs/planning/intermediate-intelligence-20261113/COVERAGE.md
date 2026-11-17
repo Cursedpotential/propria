@@ -539,6 +539,27 @@ Other open decisions (from the adviser; open, not decided):
 
 ---
 
+## §14 `behavior_fixture.json` (never cited before now)
+
+`examples/behavior_fixture.json` (`contract_version` "0.2-proposed") is the handoff's own worked instance of the behaviour and analysis contracts. It holds 12 records and 24 external references, and no COVERAGE row cited it.
+
+| Record | Type | Contract section |
+|---|---|---|
+| OBS-1, OBS-2 | `behavior_observation` | §6 behaviour (B01–B20) |
+| ANN-1 | `behavior_annotation` | §6 |
+| ASSOC-1 | `association_candidate` | §6 |
+| ER-1 | `evidence_relation` | §5 (S9) |
+| PATTERN-1 | `pattern_hypothesis` | §6 |
+| RECON-1 | `event_reconciliation` | §8 (S8) |
+| ASSESS-1 | `evidence_assessment` | §5 (S9) |
+| GAP-1 | `investigation_gap` | §11 (S11) |
+| ISSUECARD-1 | `issue_analysis` | §11 (S11) |
+| IMPACT-1 | `change_impact` | §11 (S11) |
+| PACKET-1 | `conversation_analysis_packet` | §3 (A1) |
+
+Each record carries `temporal` (occurrence refs, a `knowledge_snapshot_ref`, and an `unresolved` list), `provenance` (`origin`, `author_ref`, `source_span_refs`), `review_state`, `sensitivity` and `uncertainties`. The first record states one limit outright: "Actual repository temporal bindings have not been mapped."
+
+**Why it matters:** this is the only place in the handoff where the contracts are shown populated, so it is the natural acceptance fixture for §3, §5, §6 and §11 at once. Nothing in the repository loads it.
 ## §13 Handoff content with no row (added 2026-11-17, Micah)
 
 The Counts table above checks only the lists the adviser chose to count. Inside
