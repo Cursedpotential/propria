@@ -245,3 +245,13 @@ This boundary governs the broad “SurrealDB holds chunks and derived works” a
 - Neither a search result nor a draft is an evidence-promotion decision.
 
 _Byline: Claude Code · Sonnet · 2026-11-12 (moved verbatim from root AGENTS.md section Product ownership)_
+
+## Owner corrections, 2026-11-16 23:49 to 2026-11-17 07:10 (reflect, session 874cc2e7)
+
+> _Byline: Claude Code · Fable 5.2 · 2026-11-17. Matt's words are quoted; the rest is application. The code does not yet follow these: see the audit findings (grouping.py:145-160, workspace.py:1118-1150, sms_sets.py:76-88, container_move.py:331-332, cli.py:207-216, forks/sbv/internal/parser.go:35-100)._
+
+- **Packages and package-like things stay whole; nothing in the corpus moves without Matt's explicit instruction (2026-11-17 07:10):** "All packages and. Package like things stay fucking whole. As a matter of fact, you don't fucking move anything without my explicit fucking instruction. Nothing in the corpus gets fucking moved. That's the fucking point of the packages. ... The whole fucking point of the fucking thing the last fucking week is to stop you from destroying my fucking file structures. ... Stop destroying my fucking files."
+- **Container, then package (2026-11-16 23:49):** "The container gets fucking created, then the package gets fucking added to it. That's the fucking route. ... You don't change the fucking order. That's why you do things programmatically." Detector output is a candidate, never called or stored as a container or package.
+- **A Takeout is not pulled apart (2026-11-16 23:55):** a file ripped out of a Drive Takeout is "antithetical" to a Takeout, "the dead ass opposite".
+- **Code never alters his originals (2026-11-17 04:07):** our code created or changed files in his file system; "Make sure it stops fucking doing that." Resource files (`sms.js`, css, `.xsl`): "That's a resource file / It has a different home" and "the parse key and extract key for any other process" (2026-11-16 11:20, 11:22). The `-drive-comments.html` files are undecided (he is looking into them); agents do not inspect or classify them.
+- **SBV is the parser and viewer for all human messaging** (13 owner statements, 2026-11-14 to 11-16; "It's the viewing application for every human fucking communication that we have on the fucking system", 2026-11-17 03:56). "SBV DEMOTED 2026-08-02" was an agent's commit: "I never fucking said this." (03:54). The SMS field key is SyncTech's official field page plus the export's `sms.xsl` plus the existing parsers he supplied (`devadvance/sms-backup-reader-2`, `sbr`); nothing hand-rolled.
