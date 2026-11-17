@@ -290,7 +290,7 @@ DEFINE TABLE IF NOT EXISTS msg_supersession SCHEMAFULL COMMENT 'id = [device_key
     - Port its key construction and its device rule (`/sms-backup-restore/<number>/`).
     - Do not run S8 through `working.*`.
     - Its `pairLockKey` advisory lock maps to the per-device workflow serialization.
-11. **The detector boundary is respected.** Everything above runs after adoption, inside `PackageProcessWorkflow` processing. No file is split, and the XML plus its `.attachments/` and `.derived/` folders stay one package.
+11. **The detector boundary is respected.** Everything above runs after adoption, inside `PackageProcessWorkflow` processing. No file is split, and the XML plus its `attachments/` folder stay one package.
 
 ## Blocking design points
 
