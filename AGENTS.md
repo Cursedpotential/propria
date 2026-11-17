@@ -8,6 +8,17 @@ Propria monorepo root contract. One Git repository, modules under `modules/`. Re
 
 **Owner Preference**: "My preference is a unified API. Across all the surfaces."
 
+## ⛔ THE GOAL: THE INTERMEDIATE WORK PRODUCTS
+
+Containers, packages, detectors, parsers, the engine and the tables are plumbing. They exist to produce the intermediate work products in Matt's original handoff. Those are the centre of this project. Judge every task by one question: does it move a typed record, tied to its source words, toward them?
+
+- **Typed objects from every conversation** (messages and AI chats): assertion, event candidate, observation, recollection, thought, question, evidence lead.
+- **Six intermediate artifacts:** Conversation Analysis Packet, Event Reconciliation Record, Evidence Assessment Card, Issue Analysis Card, Investigation Gap Ticket, Change Impact Record.
+- **Behaviour records, good and bad**, with contradictions and changed stories.
+- **Eight living outputs they feed:** Evidence and Assertions; Chronology and Events; People and Witnesses; Parenting and Orders; Issues and Proof; Investigation and Discovery; Case Strategy; Litigation and Hearing Package.
+
+The specification is fixed: `docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/` (start with `START_HERE.md`), mapped in `COVERAGE.md`. The code is brought to the specification. The specification is never cut down to fit the code. _Claude Code · Fable 5.2 · 2026-11-17, at Matt's request._
+
 ## Required Reading Before Beginning Work
 
 Before starting any work, agents **must** read both:

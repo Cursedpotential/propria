@@ -2,6 +2,19 @@
 
 > _Byline: Claude Code · Fable 5.2 · 2026-11-17._ Session 294667b2, Propria `main`. Written at Matt's request. Continues `HANDOFF-2026-11-16-e1-deploy-first-run.md` (same folder). The plan below is not new: it is already in `docs/planning/intermediate-intelligence-20261113/E1-ENGINE-DESIGN.md` (answer first, §0a, §2f, §2j) and in Engram `conv_X-QQmtKiywxvEYoU5v0vB` (Matt's 2026-11-16 morning rulings, message 57). This file says what is built, what is not, and the order to finish it.
 
+## THE GOAL: THE INTERMEDIATE WORK PRODUCTS
+
+Everything in this handoff is plumbing. The plumbing exists for one reason: to produce the intermediate work products from Matt's original handoff. They are the centre of the project. Any step that does not move a typed record, tied to its source words, toward them is not progress.
+
+- **Typed objects from every conversation** (messages and AI chats): assertion, event candidate, observation, recollection, thought, question, evidence lead. Each tied to the exact words it came from.
+- **Six intermediate artifacts:** Conversation Analysis Packet, Event Reconciliation Record, Evidence Assessment Card, Issue Analysis Card, Investigation Gap Ticket, Change Impact Record.
+- **Behaviour records, good and bad:** source-grounded observation, versioned classification, cross-event association candidate, pattern hypothesis, evidentiary relationship. Contradictions and changed stories.
+- **Eight living outputs they feed:** Evidence and Assertions; Chronology and Events; People and Witnesses; Parenting and Orders; Issues and Proof; Investigation and Discovery; Case Strategy; Litigation and Hearing Package.
+
+The specification is fixed: `docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/` (start with `START_HERE.md`), mapped in `COVERAGE.md`. The code is brought to it. The specification is never cut down to fit the code.
+
+As of 2026-11-17 none of these has been produced from real data. One package has reached pause 1.
+
 ## Read first
 
 1. `docs/OWNER-RULES.md`, the top rule box (corrected 2026-11-17; edited on disk, not committed).
@@ -30,6 +43,14 @@
 | Block proposal (container block plus package blocks) and `/proposals` page | Deployed | `ContainerStudio/.../proposals.py` |
 | Package processing workflow with pauses | Deployed; one run waiting at pause 1 | `engine/packageprocess` |
 | Container Studio fixes: no `.derived/`, a Takeout stays whole, `attachments/` stays with its XML, `promote-local` removed | Built, devbox-tested (4 failed / 396 passed, same 4 as before), not merged | branch `csfix-20261117`, last commit `ecefd330e` |
+
+## Update 07:01 EST: built on the branch, not merged
+
+- `45e638f52`: the SMS detector reads only the file name and the `<smses>`/`<calls>` root element (first 64 KB). No hash, no index, no owner lookup, no placeholder people. Backups are grouped by folder; `propose_person` is now `propose_group(group=<folder>)`. Devbox: 4 failed / 393 passed, the same 4 as before.
+- `157206aba`: step `container_studio_sms_propose_step` (`server/studio/steps.py`, registered in `server/pystep.py`) and Go Activity `propose_container_studio_sms` in `engine/studioproposal`. Built, not run: no workflow schedules the Activity yet.
+- Still to do before it can run: a workflow (or the agent) that schedules the Activity; the web UI still sends `person` where the route now takes `folder`; the rescan step; confirm the live folder of the SMS backups (the path in the tests is from fixtures, not the bucket).
+
+The first two rows of the table below are superseded by this update.
 
 ## What is not built
 
