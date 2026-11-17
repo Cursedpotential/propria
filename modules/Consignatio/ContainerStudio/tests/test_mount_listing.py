@@ -96,17 +96,17 @@ def test_a_symlinked_file_is_not_listed(tmp_path):
     assert PREFIX + "sms-20990101000000.xml" not in [r["key"] for r in VaultListing(tmp_path, key_prefix=PREFIX).rows()]
 
 
-def test_census_reads_owner_message_count_and_backup_date_from_the_files_own_header(tmp_path):
+def test_census_reads_message_count_and_backup_date_from_the_root_element_only(tmp_path):
     build(tmp_path)
     listing = VaultListing(tmp_path, key_prefix=PREFIX)
     rows = listing.sms_backups()
     reads: dict = {}
-    result = census(rows, key_prefix=PREFIX, opener=lambda rel: open(tmp_path / rel, "rb"), reads=reads,
-                    people={"Matt Salem": ["+19062044529"]})
+    result = census(rows, key_prefix=PREFIX, opener=lambda rel: open(tmp_path / rel, "rb"), reads=reads)
     (backup,) = result["files"]
-    assert backup["owner"] == "+19062044529" and backup["person"] == "Matt Salem"
+    # No record is read, so the owner number stays unknown; the backup is grouped by its folder.
+    assert backup["owner"] is None and backup["group"] == "Phone Records"
     assert backup["message_count"] == 3 and backup["backup_date"] == "1708000000000"
-    assert result["people"]["Matt Salem"]["messages"] == 3
+    assert result["groups"]["Phone Records"]["messages"] == 3
     # The read cache is keyed (key, size, modtime): a mount gives no hash or B2 version to key on.
     xml = next(r for r in rows if r["key"].endswith("sms-20250218101010.xml"))
     assert list(reads) == [(PREFIX + "Phone Records/sms-20250218101010.xml", backup["size"], xml["modtime"])]
