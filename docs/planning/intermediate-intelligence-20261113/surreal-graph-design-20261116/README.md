@@ -72,6 +72,13 @@ How the design changes (Claude's application):
 
 **Mismatch 4, the home (Matt, same reply, verbatim):** "What the fuck did the fucking surreal specialist fuck? Fucking recommend." Answer: the reviewed recommendation (graph adviser, confirmed by the specialist; `05` §1.2, decision D1 default A) is **`analysis/main`, with geo moved into it once**. The main session's "build inside `analysis/geo`" option was the superseded first draft, and labelling it recommended was the main session's error. The geo move still waits on Matt's 11:22 hold.
 
+**Mismatch 2 settled (Matt, 2026-11-17 05:24 EST, verbatim):** "The only thing that really goes into analysis. AI chats is the derivative works, the things that we're creating in the. Intermediate fucking creations plan. It's the works. That make it. To the next step. I don't need the fucking chats. The knowledge within them, that's fucking it."
+
+How the design changes (Claude's application):
+- From AI chats, analysis receives only the derivative works: the intermediate work products the handoff defines (claims, recollections, events, questions, leads, strategy and the rest) that Matt kept. The knowledge, not the chats.
+- No chat text or chat turns are stored in analysis. The `chat_turn` table in `05` §1.3 is dropped from the analysis home. Each kept item carries a pointer (export, conversation, turn, span) back to where its words sit in the context store, so the source can still be opened.
+- The chats themselves, with all their data, stay in context (the store the Brain reads).
+
 ## Not done
 - No DDL parse check (the devbox client is 1.2.0).
 - The identity registry has no export: it is not in Unity or B2, only in live PostgreSQL.
