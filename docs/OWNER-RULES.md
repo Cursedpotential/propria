@@ -13,6 +13,17 @@
 
 Matt's current product and data rules, newest wins. Read before any store, catalog, container, storage or pipeline work.
 
+## All data is captured, recorded and kept, always (owner, restated 2026-11-16 19:03)
+
+Matt, 2026-11-16 19:03, verbatim: "ALL DATA IS CAPTURED AND RECORDED AND KEPT ALLWAYS! INCLUDIG FILE META AND MIME DATA IF ITS PDF OR XML I WANT THE EMBEDDED DATA AND !!% TIMES THROUGH THIS PROCESS IVE SPECIFICALLY SAID THAT ALL THE FUCKING SMS BACKUP AND RESTORE DATA EVERY GODDAMN FIELD IS EXTRACTED AND PUT IN THE DATA BASE!!! WE HHAVE A NORMQALIZED TABLE THAT IS THE BASICS TO MORE EASILY REASSEMBLE PLATFORM HOPPED CONVOS BUT ALL DATA ALWAYS !!!"
+
+- **Every field of every SMS Backup & Restore record (sms, mms, parts, addresses, call log) is extracted into the database.** No field is dropped, and no field lives only inside an opaque `native` blob.
+- **File metadata and MIME data are captured for every file:** filesystem dates, MIME type, sizes, hashes.
+- **Embedded data is extracted:** PDF metadata and embedded content, XML attributes and embedded attachments, EXIF and similar (see also 2026-09-14 file-engine acceptance: "all filesystem dates, embedded EXIF").
+- **The normalized table is the basics only.** It exists to make reassembling platform-hopped conversations easier. It is not a replacement for the full record.
+- Applies to every lane and every review gap. A proposal that lists "fields to add" is wrong in kind: the rule is all fields.
+- **Earlier statement of the same rule:** D-136, 2026-09-02 (`modules/Probata/probata/docs/DECISION_LOG.md:327`): "Ensure that every last bit of data is extracted. Don't modify the messages and the timestamps. Let me do what the fuck else I want. That's all it is." Matt says he has given this order many times; search the conversation logs (Engram, `docs/transcripts`, DECISION_LOG) before proposing any field subset.
+
 ## Messages go straight into analysis, not through the Brain (owner, 2026-11-16 13:43–16:34)
 
 _Recorded by Claude Code · Opus 5.5 · 2026-11-16 from `docs/planning/intermediate-intelligence-20261113/ANALYSIS-DISCUSSION.md` (Matt's words relayed by Micah). Stage-1 decisions M1–M3 and M5 there._
