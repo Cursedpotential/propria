@@ -73,8 +73,24 @@ the two. Governing convention: Engram `conv_YpcMrCPvDxf07nbSPrHiy`, including it
 
 At each material decision/correction, completed increment, blocker or handoff,
 commit the relevant result through Engram `append_messages` (use
-`create_conversation` only when a suitable topic does not exist). Preserve the
-owner's wording and distinguish it from agent interpretation. Include the date,
+`create_conversation` only when a suitable topic does not exist).
+
+**Engram records verbatim, not summaries (owner, 2026-11-16 19:46: "Engram. It's
+supposed to record verbatim. It's not. In the summaries are shit.").**
+- Every owner message relevant to the record is saved as its own `role: "user"`
+  message, copied exactly as Matt sent it (dictation errors, profanity and all),
+  prefixed only with `[Matt, YYYY-MM-DD HH:MM TZ, verbatim, via <agent>]`. Never
+  paraphrase, trim, merge or "clean up" his words.
+- The agent's actual reply or receipt is saved as `role: "assistant"`, verbatim,
+  prefixed `[<agent id>, YYYY-MM-DD HH:MM TZ, verbatim]`.
+- A summary or interpretation may be added only as a separate assistant message
+  labelled `[<agent id> SUMMARY — not verbatim]`, after the verbatim messages. It
+  never replaces them.
+- Engram's own `chunk_summary` in search results is machine-made; read the full
+  conversation with `get_conversation` before relying on any record.
+- Readback check: after saving, `get_conversation` and confirm the owner text is
+  byte-for-byte what he said (whitespace aside; owner 2026-11-05: losing only
+  whitespace "is still verbatim"). Include the date,
 responsible chat/agent, scope, evidence/commit or receipt references, verified
 status, remaining work and next owner so another chat can act on it. Keep secrets
 out of searchable memory. Read the saved conversation back and retain its ID
