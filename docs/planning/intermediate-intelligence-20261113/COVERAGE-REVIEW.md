@@ -139,3 +139,30 @@ Not checked (not possible read-only and offline): SurrealDB live counts (153 sou
 | Code "exists" claims opened | 14/14 true | DB counts unverified |
 | Matt rulings (12) | 5 fully | 7 partly or deferred |
 
+
+---
+
+## Status as of 2026-11-17 01:30 (Micah)
+
+Every item below was applied directly to `COVERAGE.md` and pushed to main, except where noted. This section is the record; the review above is unchanged.
+
+| Item | Commit | State |
+|---|---|---|
+| Handoff stored bytes (item 5, Q1 of this section) | `c9f67104e` | **Fixed.** `handoff-original/** -text`; both blobs re-added and verified equal to SOURCE.md (47723/5df2be8a, 24242/5ac848a9) |
+| L07 misquote, 21:53 opening, K07 elision, 21:53–21:55 header (Q1–Q4) | `c9f67104e` | **Fixed**, with both timestamps restored |
+| "Just use the number" contradiction; when-he-knew frame rule; forensic confirmed/contradicted/unproven | `21e19aca8` | **Fixed** in K06/K09/K10 and Open decisions |
+| 23 handoff groups with no row (M1–M23) | `699125f59` | **Listed** as §13. No step assigned beyond the suggested one; owner decisions still needed |
+| The four closes deferred inside SA (timeline overlay, bundles, relative dates, parenting-time ledger) | `0fa173530` | **Named** as SA-x. Still not designed |
+| W1–W8 contents; W9 off-by-one; W10 clocks citation | `eb6ecd97a` | **Fixed** |
+| Row zero elision and the D-136 attachment (W6); 21 "adviser read" cells (W4) | `79fa5268a` | **Fixed** for the quote and the labels. Live row counts still not reproducible from the repo |
+| `behavior_fixture.json` | `072b74a0a` | **Cited** as §14 |
+
+**Still open after these fixes**
+
+| Item | Why |
+|---|---|
+| Live DB row counts (153, 214, 61, 4, 39,974, 0) | No database access in the review; still unverified |
+| M1–M23 step ownership | Listed, not assigned. Most land in S5–S8 |
+| W7 (the "Concern" item in `Eight_Work_Product_Specification.md:35`) | Not addressed |
+| W8 (the owner tag on the derived `WORK-PRODUCTS.md:143`) | Not addressed |
+| Interpretive bullets at `:17-22` | Claude inferences presented close to Matt's words; left as written |
