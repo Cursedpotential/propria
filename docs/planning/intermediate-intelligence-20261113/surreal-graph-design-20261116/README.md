@@ -57,6 +57,13 @@ How the design changes (Claude's application, not his words):
 - A device or account carries one boolean flag, proposed name `third_party_device`: true when it did not belong to Matt Salem and he now has it (Katrina Kinzel's devices, for example). Unflagged means his own. The flagged ones are the few.
 - `source_file.source_party` and `message.source_party` in `05` §1.3 are dropped; `holder` (a person link) and the device flag replace them.
 
+**Mismatch 3, hashes: mostly not a mismatch (checked 2026-11-17 against `docs/OWNER-RULES.md:57`).**
+- The per-record hash is Matt's own ruling for telling identical records apart across cumulative backups (2026-11-16 02:11): "fucking hash them. I'm talking about a file that's literally bite for byte identical, just with a couple extra days." So `record_sha256` stands.
+- A decoded MMS attachment is a file of its own, and its sha256 is that file's initial hash, which the rule allows.
+- Still open: the body sha256 inside `match_key` (decision D4b in `05`). Matt has not ruled on it.
+
+**Mismatch 2, AI-chat all data (Claude's application of Matt's 21:54–21:56 words, not a new ruling):** the full AI-chat export, every field of every node, is kept in the context store that the Brain reads from. The analysis home holds only the items Matt kept, each pointing back to its exact turn. The design must name that all-fields context table; `05` does not.
+
 ## Not done
 - No DDL parse check (the devbox client is 1.2.0).
 - The identity registry has no export: it is not in Unity or B2, only in live PostgreSQL.
