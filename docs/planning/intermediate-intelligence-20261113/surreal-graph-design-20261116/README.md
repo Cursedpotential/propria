@@ -64,6 +64,14 @@ How the design changes (Claude's application, not his words):
 
 **Mismatch 2, AI-chat all data (Claude's application of Matt's 21:54–21:56 words, not a new ruling):** the full AI-chat export, every field of every node, is kept in the context store that the Brain reads from. The analysis home holds only the items Matt kept, each pointing back to its exact turn. The design must name that all-fields context table; `05` does not.
 
+**Mismatch 5, the SMS field list (Matt, 2026-11-17 03:2x EST, verbatim, answering a request to count attribute names in a real file):** "Do you have the schema? You have a code, a key, you have every fucking field that there is without anything in it. You literally have it defined. That's what's pissing me the fuck off. It's not a question. There's no analysis needed. You have the fucking shit from the fucking company. So no, you don't have the fucking permission."
+
+How the design changes (Claude's application):
+- The field list is not guessed and no file is scanned for it. The source is the authoritative reference already in the repo, built from SyncTech's official field documentation that Matt provided on 2026-07-02: `modules/Probata/probata/docs/reference/sms-backup-restore-xml-fields.md`, plus the export's own key files (`sms.xsl` and the like, the parse keys).
+- That reference already states the capture guarantee ("every XML attribute lands … verbatim under its original name") and the acceptance check per ingest (attributes in the source = keys stored, per element type; and the root `count` reconciled). The typed fields in `05` §1.3 must be generated from it, not from memory.
+
+**Mismatch 4, the home (Matt, same reply, verbatim):** "What the fuck did the fucking surreal specialist fuck? Fucking recommend." Answer: the reviewed recommendation (graph adviser, confirmed by the specialist; `05` §1.2, decision D1 default A) is **`analysis/main`, with geo moved into it once**. The main session's "build inside `analysis/geo`" option was the superseded first draft, and labelling it recommended was the main session's error. The geo move still waits on Matt's 11:22 hold.
+
 ## Not done
 - No DDL parse check (the devbox client is 1.2.0).
 - The identity registry has no export: it is not in Unity or B2, only in live PostgreSQL.
