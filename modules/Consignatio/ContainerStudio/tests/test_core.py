@@ -16,7 +16,6 @@ from propria_containerkit.manifest import write_sidecars
 from propria_containerkit.paths import safe_key
 from propria_containerkit.compare import compare_message_docs
 from propria_containerkit.rules import propose_rule,test_rule as evaluate_rule,approve_rule
-from propria_containerkit.vault import copy_verified_container
 
 
 def test_catalog_only_never_claims_packages():
@@ -48,15 +47,10 @@ def test_sidecars_external_and_no_source_writes(snapchat_files,tmp_path):
     assert original==after
 
 
-def test_source_copy_verified(phone_files,tmp_path):
-    report=discover(LocalStorage(phone_files),provider='phone')
-    vault=tmp_path/'vault'
-    with pytest.raises(PermissionError):copy_verified_container(report.containers[0],phone_files,vault)
-    r=copy_verified_container(report.containers[0],phone_files,vault,explicit=True)
-    assert len(r['files'])==len(report.containers[0].members)
-    assert (vault/'containers'/report.containers[0].id/'+19062044529.zip').exists()  # no subfolders (owner 2026-11-13)
-    assert (vault/'containers'/report.containers[0].id/'+19062044529.txt').exists()
-    assert all(x['status']=='already_verified' for x in copy_verified_container(report.containers[0],phone_files,vault,explicit=True)['files'])
+def test_cli_has_no_copy_of_detector_candidates():
+    """promote-local is gone (2026-11-17): no command copies a detector candidate's originals anywhere."""
+    from propria_containerkit.cli import parser
+    with pytest.raises(SystemExit):parser().parse_args(['promote-local','--root','x','--destination','y'])
 
 
 def test_unsafe_keys():

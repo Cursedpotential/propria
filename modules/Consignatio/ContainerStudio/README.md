@@ -6,7 +6,8 @@
 >    Don't rip apart." One file is never cut into several packages. An SMS Backup & Restore XML is one package, not
 >    300; a ZIP is one package, never cut up or pointed into.
 > 2. **Dependent files stay with their file.** "Dependent ... file structure." A package is a file plus the files
->    and folders that depend on it: an SMS XML with its `attachments/` and `.derived/`; an HTML export with its
+>    and folders that depend on it: an SMS XML with its `attachments/` folder (there is no `.derived/` folder;
+>    owner rule 2026-11-17); an HTML export with its
 >    attachments folder; message JSON with its media; a Facebook thread folder with its media.
 >
 > **What a detector recommends (Matt, 02:06):** "one conversation thread or one directory or one zip. Ultimately,
@@ -22,7 +23,7 @@
 
 > _Byline: Vault copy layout without compressed/uncompressed (owner 2026-11-13): Claude Code · Opus 5.5 · 2026-11-13;
 > stale-path checks: Claude Code · Opus 5.5 · 2026-11-16 (task S5); HARD RULES block and dependency-boundary
-> providers: Claude Code · Opus 5.5 · 2026-11-16 (task S5b)_
+> providers: Claude Code · Opus 5.5 · 2026-11-16 (task S5b); no `.derived/` folder: Claude Code · Opus · 2026-11-17_
 
 **Version 0.3.2a1 · Optional Tauri desktop + single-owner workspace · Python 3.11+**
 
@@ -118,14 +119,11 @@ container-studio scan --root /path/to/multipart/takeout --provider google_takeou
 
 ZIP header parsing uses seekable local files or S3 ranged reads. It does **not** extract archive members onto disk. Malicious traversal member names are rejected/flagged.
 
-### Optional, explicit local-only Vault copy
+### No copy of candidates
 
-```bash
-container-studio promote-local --root /path/to/export --provider phone \
-  --destination /separate/vault --approve-copy
-```
-
-Copies every source member of the recognized logical container under `containers/{id}/` by its own name, without the scan folders above it (no `compressed/` or `uncompressed/`; owner 2026-11-13), hashes both source and destination, and writes `.propria/transfer-receipt.json`. **No original is deleted.** The current CLI does not support remote B2 promotion; S3/B2/R2 can be read as storage inputs, and remote promotion remains an integration seam.
+The CLI copies nothing. The former `promote-local` command, which copied a detector candidate's originals into a
+vault folder before any container existed, is removed (2026-11-17, Claude Code · Opus). Bytes move only through
+placement of a container Matt created, started by him (`POST /api/placement/plans/{id}/start`).
 
 ## Buildkit CLI
 
@@ -140,7 +138,6 @@ Copies every source member of the recognized logical container under `containers
 | `rule` | Draft, test, optionally approve a *scoped* heuristic; never installs globally | No |
 | `new-provider` | Generate an inert new provider module template | Only specified output |
 | `plugins` | List implemented provider plugins and planned future ones | No |
-| `promote-local` | Explicit byte-verified COPY-only Vault placement | Yes, only on `--approve-copy` |
 
 Use `container-studio COMMAND --help` to see exact parameters. All scanning commands are also available through `python -m propria_containerkit` without installing a console entry point.
 
@@ -182,10 +179,9 @@ a bounded header where noted). The export is the candidate container. No provide
   is one whole package, with the products inside it named from its central directory as metadata; an extracted tree
   (`Takeout/`, `Takeout (1)/`, or a scan from inside it) gives one package per product folder. The export-wide `archive_browser.html` index is checked;
   account-email signals.
-- `sms_backup` — one package per `sms-*.xml`/`calls-*.xml` file with its `<xml>.derived/` output and the plain
-  `attachments/` folder beside it; when several backups share one `attachments/` folder (stored once,
-  referenced by all), those XMLs, the shared folder and each `.derived/` are ONE package, with an informational
-  `shared_attachments_folder` note; first bytes only.
+- `sms_backup` — one package per `sms-*.xml`/`calls-*.xml` file with the plain `attachments/` folder beside it, its
+  only dependent folder; when several backups share one `attachments/` folder (stored once, referenced by all), those
+  XMLs and the shared folder are ONE package, with an informational `shared_attachments_folder` note; first bytes only.
 - `ai_chat` — one context-only package per export file with its companions (owner 2026-11-13); bounded head reads only.
 - `generic_unknown` — bounded unclassified inventory, no aggressive automatic grouping.
 

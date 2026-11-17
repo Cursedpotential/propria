@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import BinaryIO, Iterator, Protocol, runtime_checkable
 
 from .models import ObjectInfo
-from .paths import safe_key, sha256_stream
+from .paths import safe_key
 
 
 @runtime_checkable
@@ -114,15 +114,6 @@ class LocalStorage:
         if copied != length:
             raise IOError(f"Short input: expected {length}, got {copied}")
         return self.stat(key)  # type: ignore[return-value]
-
-    def remove_verified(self, key: str, expected_sha256: str, *, explicit: bool = False) -> None:
-        """Remove only with explicit authorization and a full matching source hash."""
-        if not explicit:
-            raise PermissionError("Source removal requires explicit authorization")
-        with self.open(key) as reader:
-            if sha256_stream(reader) != expected_sha256:
-                raise ValueError("Source bytes changed; refusing removal")
-        self._path(key).unlink()
 
 
 class S3Storage:

@@ -13,7 +13,6 @@ from .manifest import write_sidecars,validate_report
 from .compare import compare_json_files
 from .rules import propose_rule,test_rule,approve_rule
 from .detectors import DETECTORS
-from .vault import copy_verified_container
 from .triage import apply_triage
 
 
@@ -92,9 +91,8 @@ def parser():
     d.add_argument('--use-duckdb',action='store_true')
     d.add_argument('--save',action='store_true',help='Save the proposals to the configured workspace database')
     d.add_argument('--provider',default='auto');d.add_argument('--limit',type=int,default=100000)
-    p=sub.add_parser('promote-local',help='Explicit COPY-only verified promotion into a new Vault')
-    _add_source(p);p.add_argument('--destination',required=True)
-    p.add_argument('--approve-copy',action='store_true',help='Explicit copy and SHA-256 verification; never delete source')
+    # promote-local is removed (2026-11-17): it copied every detector candidate's originals into a vault folder before
+    # Matt created a container. Bytes move only through placement of a container he created, started by him.
     st=sub.add_parser('plugins',help='Show implemented detectors and declared capabilities')
     new=sub.add_parser('new-provider',help='Generate a new inert provider plugin template in an external dir')
     new.add_argument('name');new.add_argument('--output',required=True)
@@ -204,17 +202,9 @@ def main(argv=None):
             try:import uvicorn
             except ImportError as exc:raise RuntimeError('Install container-studio-buildkit[ui]') from exc
             uvicorn.run('propria_containerkit.api:create_app',factory=True,host=args.host,port=args.port,log_level='info')
-        elif args.cmd in ('scan','roster','promote-local'):
-            if args.cmd=='promote-local' and (not args.root or args.bucket or args.drive_folder):
-                raise ValueError('Only --root local source is supported for this copy-only promoter')
+        elif args.cmd in ('scan','roster'):
             report=_discover(args)
             if args.cmd=='roster':_dump(roster(report))
-            elif args.cmd=='promote-local':
-                if not args.approve_copy:raise PermissionError('Supply --approve-copy after reviewing the destination')
-                receipt=[]
-                for cont in report.containers:
-                    receipt.append(copy_verified_container(cont,args.root,args.destination,explicit=True))
-                _dump({'status':'copy_verified','receipts':receipt})
             else:
                 if args.write_sidecars:
                     if not args.output:raise ValueError('--write-sidecars requires --output')
