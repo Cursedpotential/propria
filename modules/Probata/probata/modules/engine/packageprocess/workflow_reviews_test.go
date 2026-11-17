@@ -308,7 +308,7 @@ func TestE1PackageThroughP1AndP2WithUpdatesRemindersAndPerFileRelease(t *testing
 		t.Fatalf("pending at 25h = %+v", at25h)
 	}
 	for _, review := range at25h.Reviews {
-		if review.Pause != PauseMetadata || review.Revision != 1 || review.RemindersSent != 1 || review.Proposal == nil || len(review.Proposal.Fields) != 12 {
+		if review.Pause != PauseMetadata || review.Revision != 1 || review.RemindersSent != 1 || review.Proposal == nil || len(review.Proposal.Fields) != 13 { // 12 + content_dates (ai_chat, task datesfix)
 			t.Fatalf("P1 review at 25h = %+v", review)
 		}
 	}

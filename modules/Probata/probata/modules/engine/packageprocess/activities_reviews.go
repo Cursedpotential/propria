@@ -1,6 +1,7 @@
 package packageprocess
 
 // Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1 S1: the Go Activities of the evolved package workflow).
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (task datesfix: AI-chat P1 dates come from the chats, not the file).
 
 import (
 	"context"
@@ -101,11 +102,19 @@ const notProposedYet = "not proposed yet: the B4 labels Activity (D9) fills it; 
 
 // ProposeFileMetadata builds one file's P1 proposal: each adjustable value, what is proposed and where it came from.
 // Inputs: the member's pins, detection, generation and the pinned bindings. Outputs: a MetadataProposal at revision 1
-// listing every P1 field that applies (document fields only for documents; identifier_person only once raw
-// identifiers are known, which B4 provides). Effects: at most one version-pinned B2 HEAD, for the file creation date
-// (the object's last-modified time). A failed HEAD leaves that value null with the reason; it never fails the file.
-// Proposed values are never final: Matt approves, corrects or changes them at P1. Choose it once per verified file.
-// The B4 labels Activity (D9) extends this answer with real labels behind the same field names.
+// listing every P1 field that applies (document fields only for documents; content_dates only for AI chats;
+// identifier_person only once raw identifiers are known, which B4 provides). Effects: at most one version-pinned B2
+// HEAD, for the file creation date (the object's last-modified time); for an AI-chat file, GETs of its parsed records
+// at {PLATFORM_API_URL}/context/records (readContentDates). A failed HEAD or read leaves the value null with the
+// reason; it never fails the file. Proposed values are never final: Matt approves, corrects or changes them at P1.
+// Choose it once per verified file. The B4 labels Activity (D9) extends this answer with real labels behind the same
+// field names.
+//
+// AI chats (Matt 2026-11-16 22:15–22:16, task datesfix, Claude Code · Opus 5.5): the file's own date is kept as
+// file_created_at, provenance only ("when it got created that should still be there"), and is never proposed as when
+// anything happened or became known. content_dates carries the dates inside the chats, per conversation; discovered_at
+// is proposed provisionally from the chats' own first and last message times, never from the file date; with no dated
+// message it stays null (Matt 22:20: record the dates provisionally; the horizon is resolved later).
 func (a *Activities) ProposeFileMetadata(ctx context.Context, in MetadataProposalRequest) (MetadataProposal, error) {
 	if strings.TrimSpace(in.FileKey) == "" || strings.TrimSpace(in.PackageID) == "" {
 		return MetadataProposal{}, temporal.NewNonRetryableApplicationError("file key and package required", "PackageProcessSelection", nil)
@@ -117,7 +126,27 @@ func (a *Activities) ProposeFileMetadata(ctx context.Context, in MetadataProposa
 	}
 	sourceType, sourceTypeSource := p1SourceType(in.SourceType)
 	discovered, discoveredSource := null, "no file creation date to propose from"
-	if string(created) != "null" {
+	var content *ContentDates
+	contentValue, contentSource := null, ""
+	if in.SourceType == "ai_chat" {
+		createdSource += "; provenance only: when this copy of the file was written, not when anything in the chats happened (Matt 2026-11-16 22:15)"
+		discoveredSource = "not proposed from the file date for an AI chat (Matt 2026-11-16 22:15)"
+		if a == nil {
+			contentSource = "the parsed records cannot be read: no worker settings"
+		} else if dates, err := a.readContentDates(ctx, in); err != nil {
+			contentSource = "the chats' own dates could not be read: " + err.Error()
+		} else {
+			content, contentSource = &dates, dates.Source
+			contentValue, _ = json.Marshal(dates)
+			if dates.FirstMessageAt != "" {
+				discovered, _ = json.Marshal(map[string]string{"from": dates.FirstMessageAt, "to": dates.LastMessageAt})
+				discoveredSource = "provisional, from the chats' own first and last message times (each conversation's own dates are in " +
+					"content_dates); not from the file date (Matt 2026-11-16 22:15); the horizon is settled later (Matt 22:20)"
+			} else {
+				discoveredSource += "; no message in the chats carries its own time"
+			}
+		}
+	} else if string(created) != "null" {
 		discovered, discoveredSource = created, "proposed from the file creation date (owner 2026-11-15 14:21)"
 	}
 	fields := []ProposedField{
@@ -139,7 +168,15 @@ func (a *Activities) ProposeFileMetadata(ctx context.Context, in MetadataProposa
 			fields = append(fields, ProposedField{Field: name, Value: null, Source: notProposedYet})
 		}
 	}
-	return MetadataProposal{FileKey: in.FileKey, Revision: 1, Fields: fields}, nil
+	proposal := MetadataProposal{FileKey: in.FileKey, Revision: 1}
+	if in.SourceType == "ai_chat" {
+		fields = append(fields, ProposedField{Field: "content_dates", Value: contentValue, Source: contentSource})
+		if content != nil {
+			proposal.ContentRange = content.Range()
+		}
+	}
+	proposal.Fields = fields
+	return proposal, nil
 }
 
 // objectCreated reads the version-pinned last-modified time of a B2 object.

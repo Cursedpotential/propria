@@ -13,7 +13,7 @@
 | Clock | Meaning | Who writes it | Source |
 |---|---|---|---|
 | `occurred_at` | When the thing happened. For a claim: when it was said; the event it describes has its own `occurred_at` | S2 for sources, S4 for events | name and claim rule [Claude·plan] |
-| `discovered_at` | When it became known to Matt. Proposed from the source's dates and the file creation date; Matt approves it per file | S2 proposes, S2b approves | [owner 2026-11-15 14:21] |
+| `discovered_at` | When it became known to Matt. Proposed from the source's dates and the file creation date; Matt approves it per file. For AI chats it is proposed from the chats' own message times and never from the file date, which stays provenance only | S2 proposes, S2b approves | [owner 2026-11-15 14:21; AI chats owner 2026-11-16 22:15, `docs/OWNER-RULES.md`] |
 | `recorded_at` | When the system wrote it | Each writer, automatically | name [Claude·plan] |
 
 ## Rules

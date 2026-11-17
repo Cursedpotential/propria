@@ -104,6 +104,11 @@ func (r *reviewRun) sync(f *fileState) {
 	m.Decisions = append([]string(nil), f.decisions...)
 	m.OutputState, m.CommittedBy, m.StageNote = f.outputState, f.committedBy, f.stageNote
 	m.Restarts = append([]string(nil), f.restarts...)
+	m.ContentRange = nil
+	if f.proposal != nil && f.proposal.ContentRange != nil {
+		dates := *f.proposal.ContentRange
+		m.ContentRange = &dates
+	}
 	if f.pause != "" {
 		since := f.waitingSince
 		m.WaitingSince = &since
@@ -455,7 +460,10 @@ func (r *reviewRun) reviewFile(ctx workflow.Context, f *fileState) {
 // file failed.
 func (r *reviewRun) proposeMetadata(ctx workflow.Context, f *fileState) bool {
 	in := r.in
-	goShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+	// An AI-chat proposal pages through the file's parsed records for the chats' own dates (task datesfix), so it gets
+	// the Python steps' ceiling and a heartbeat (one per page) instead of the 5-minute short budget.
+	goShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: pythonStepBudget, HeartbeatTimeout: pythonStepHeartbeat,
+		RetryPolicy: retry(3, time.Second, 10*time.Second)})
 	f.stage = StageProposingMetadata
 	r.sync(f)
 	var proposal MetadataProposal

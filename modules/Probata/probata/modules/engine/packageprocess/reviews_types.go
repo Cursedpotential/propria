@@ -125,6 +125,9 @@ var P1FieldNames = []string{
 	"file_created_at", "device_timezone", "tz_source", "discovered_at", "source_type", "source_party",
 	"device_holder", "device_id", "platform", "export_tool", "acquired_at", "acquisition_method",
 	"identifier_person", "document_author", "document_date", "document_court", "document_type",
+	// content_dates (AI chats only): the dates inside the chats, per conversation, from the parsed records; the file
+	// date is never used for them (Matt 2026-11-16 22:15; task datesfix, Claude Code · Opus 5.5 · 2026-11-16).
+	"content_dates",
 }
 
 // p2Scopes lists, per P2 correction kind, the scopes it may use (WORK-PRODUCTS.md P2 list).
@@ -355,11 +358,14 @@ type ProposedField struct {
 }
 
 // MetadataProposal is one file's P1 proposal. Revision starts at 1 and rises when a P2 correction with scope
-// identifier or file changes the file's labels.
+// identifier or file changes the file's labels. ContentRange (AI chats only) is the file's "when" as the chats
+// themselves give it: first and last message times and counts; the file date never stands in for it (task datesfix,
+// Claude Code · Opus 5.5 · 2026-11-16).
 type MetadataProposal struct {
-	FileKey  string          `json:"file_key"`
-	Revision int             `json:"revision"`
-	Fields   []ProposedField `json:"fields"`
+	FileKey      string          `json:"file_key"`
+	Revision     int             `json:"revision"`
+	Fields       []ProposedField `json:"fields"`
+	ContentRange *ContentRange   `json:"content_range,omitempty"`
 }
 
 // MetadataProposalRequest is the input of package_file_metadata_proposal_activity.

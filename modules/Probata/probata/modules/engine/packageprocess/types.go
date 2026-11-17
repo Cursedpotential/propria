@@ -205,6 +205,9 @@ type MemberProgress struct {
 	CommittedBy string   `json:"committed_by,omitempty"`
 	StageNote   string   `json:"stage_note,omitempty"`
 	Restarts    []string `json:"restarts,omitempty"`
+	// ContentRange (AI chats) is the file's "when" in the run summary: the chats' own first and last message times,
+	// from the P1 proposal; the file date is never shown as when (task datesfix, Claude Code · Opus 5.5 · 2026-11-16).
+	ContentRange *ContentRange `json:"content_range,omitempty"`
 }
 
 // Progress is both the `progress` query answer and the workflow result.
@@ -236,6 +239,10 @@ func (p *Progress) snapshot() Progress {
 		if m.RecordCount != nil {
 			n := *m.RecordCount
 			m.RecordCount = &n
+		}
+		if m.ContentRange != nil {
+			dates := *m.ContentRange
+			m.ContentRange = &dates
 		}
 		if m.NativeCount != nil {
 			n := *m.NativeCount

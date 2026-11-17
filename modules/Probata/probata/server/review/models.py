@@ -63,6 +63,10 @@ P1Field = Literal[
     "document_date",
     "document_court",
     "document_type",
+    # AI chats only: the dates inside the chats, per conversation, from the parsed records, never the file date (Matt
+    # 2026-11-16 22:15; task datesfix, Claude Code · Opus 5.5 · 2026-11-16). Proposed by the Go engine's
+    # ProposeFileMetadata; a correction's value is free JSON like the other date fields.
+    "content_dates",
 ]
 # source_type is the kind of source only, exactly the format registry's values (registry/formats.yaml header). The
 # party is a separate field, set from the device holder (ADR-0101): first, second or third, or ``unresolved`` with the
