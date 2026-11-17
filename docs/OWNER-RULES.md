@@ -89,25 +89,27 @@ _Recorded by Claude Code · Opus 5.5 · 2026-11-16 from `docs/planning/intermedi
 - **Court documents we create are never evidence.** Matt, 15:29: "In a court document that we create in the chat would never be evidence anyways it might be a document that I use it might be a brief or a motion but it's not evidence we have to make sure that we use evidence very carefully that word".
 - The detailed design of message analysis (lead-up windows, cycles, mismatch search, apology pairing) is stage 2 (Matt, 13:52, 14:18).
 
-## Cumulative SMS backups: keep the most complete original (owner, 2026-11-16 02:08)
+## Cumulative SMS backups: keep the one complete file, remove the pure duplicates
 
-_Byline: Claude Code · Opus 5.5 · 2026-11-16 (Matt's 15:58 and 16:29–16:31 answers added from `ANALYSIS-DISCUSSION.md`, stage-1 decision M4)._
+_Matt's rule (2026-11-16 02:08–02:14, 15:58, 16:29–16:31; confirmed 2026-11-17 06:07–06:08), restated plainly at his request. His original words are in Engram and in `docs/planning/intermediate-intelligence-20261113/ANALYSIS-DISCUSSION.md`. Claude Code · Fable 5.2 · 2026-11-17._
 
-Matt: "If we find an original XML. That has all of the exact same messages as the [previous] … XML. But has some extra ones. Then the … older superseded one. Can be removed binarywise. Update the. Normalized table with the new extra messages … The backup type was … an additive back up but the old backups didn't get removed. So there's like … a backup today that includes January 1st through today. And then tomorrow is January 1st through tomorrow … So there's a lot of duplication … As long as we have an original export. We're only gonna keep one … copy. The most complete one. Don't lose any messages. But that's the rule."
+**The situation.** Matt's own phone made a full backup every day or two. Each backup repeats everything in the one before it and adds the new messages. So there are many files: one holds everything, and the rest are duplicates of part of it.
 
-- Applies between original exports of the same device (SMS Backup & Restore XML backups that each repeat everything before them).
-- **Different device, different user (Matt, 02:10):** "If it's from a different device. And a different user. But the same message from the other side. Technically, it's a different message.'cause it's from the other side." Those binaries are two different files and stay as they are: "They are unique. They're going to be different containers even." Nothing is superseded across devices.
-  - How the normalized tables link the two sides is a table-design choice; Matt: "I'm not the designer here of the tables." Sharing common fields and keeping each side's own fields is acceptable.
-- An older XML is superseded only when **every** one of its messages is present in a newer original XML. That comparison uses the per-message metadata index the detector builds (who from, who to, timestamp; no message text).
-- The superseded binary can then be removed. The normalized table gains the newer file's extra messages. No message is ever lost.
-- If an older file has even one message the newer one lacks, both stay.
-- **A message index table, filled at intake (Matt, 02:14):** "on intake you scan all the metadata from the messages anyways … Make a … table of it. That way you're able to compare whether or not that … data is in that table yet. And you only have to extract the messages that aren't there." The detector builds this index when it reads the file (Matt, 2026-11-17 06:07): each message's metadata (date and time, sender, receivers, the export's message identifier, the record's byte hash, device) goes into one index table, never the message text. A later backup from the same device is checked against that table, so it is known which messages are already held and which older files a newer one fully covers. Extracting and normalizing the messages that are not already held happens later, in processing, after adoption.
-- **One normalized row per message per side (Matt, 02:12):** "even if we [are] storing more than one backup and we have multiple copies of the same message physically. We're only normalizing one version. Per side of the conversation." Kept duplicate binaries never produce duplicate normalized messages.
-- **Only Matt's own device has these duplicates; her messages are single copies and always kept (Matt, 15:58):** "I only have one copy of the stuff from her the backups that are going to end up being dropped are the backups for my device because instead of doing an incremental or a differential backup it did daily fall backups … when you get to the one that has all of the messages drop the ones that are simply straight duplicate".
-- **Per-message check, restated (Matt, 16:31):** "The system judges by doing a a read and a index of the individual messages based on receiver ID and hash and timestamp validates that all of the messages are the same processes only the changed messages and then in the event that a subsequent backup completely covers every last bit of data in a previous backup the old bits can be deleted if the if the old backup has even a single message that is not in the subsequent backup it is preserved". Claude's reading: the index covers every record of every backup (that is what proves coverage); only messages not already in it are processed further.
-- **The deleted file keeps its catalog record (Matt, 16:29):** "if it's in a backup in which a superseding backup carries all of the same data it's going to be deleted but we will have a record of the other files and it's metadata that could be referenced but those files are all my personal files anyways". Claude's reading: the Unity catalog row and its metadata stay, marked superseded, and point at the B2 version that was removed. Matt, 16:30: "B2 keeps everything every revision until I delete it".
-- **How a removal happens** (Claude's reconciliation of Micah's note "agents never delete; deletion is Matt's action" with the verified-move rule; Matt can correct it). Supersession ends in a proposal to Matt, because package membership stops at him (owner 11:13; `platform_store.surql` refuses an Activity delete). Once he approves, the removal runs as a verified move under the verified-move rule; B2 keeps the old version, and Matt removes hidden versions himself. **Nothing moves yet** (owner 2026-11-16 11:22): no removal runs until Matt says moves may start.
-- **How "the same" is decided (Matt, 02:11): "fucking hash them. I'm talking about a file that's literally bite for byte identical, just with a couple extra days. Few extra records … They're literally the exact same … shit."** Index each message by its date and time, sender and receivers (and the message's own identifier where the export has one) to find matches fast, then confirm each match by hashing the record's original bytes. Matt, 02:13: "Just index that shit. If it's a … same. Hash it to be sure, and then … get rid of it." An older backup is superseded only when every one of its records is confirmed by hash in the newer backup from the same device.
+**The rule.**
+
+1. The detector indexes every message and call in each backup by metadata only: who from, who to, timestamp, the export's own message ID where it has one, and a hash of the record's original bytes. Never the message text.
+2. Two records are the same message when their metadata matches and their record hashes match.
+3. An older backup is a pure duplicate only when every single record in it is found, by hash, in a newer backup from the same device.
+4. A pure duplicate is proposed to Matt for removal. If an older backup holds even one record the newer one lacks, it stays.
+5. No message is ever lost. Keep the most complete original, and keep any file that holds something unique.
+6. Only one copy of each message is normalized per side of a conversation, however many backup files hold it.
+
+**Limits.**
+
+- This applies only between backups of the same device. The same message seen from another person's device is a different record, lives in a different container, and is never treated as a duplicate.
+- Only Matt's own device has these repeating backups. Katrina Kinzel's material exists as single copies and is always kept.
+- A removed file keeps its catalog record and metadata, marked superseded. B2 keeps the old version until Matt deletes it.
+- Removal is a proposal that Matt approves, then a verified move. Code never deletes on its own, and nothing moves until Matt says moves may start.
 
 ## AI chats: one container, service/account folders, one package per export
 
