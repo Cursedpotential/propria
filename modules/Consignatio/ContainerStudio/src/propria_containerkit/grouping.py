@@ -91,12 +91,13 @@ def provider_for_root(root_name: str) -> str | None:
 def infer_provider(keys: list[str]) -> str:
     """Infer one provider for a scan from structural signatures; 'generic' when none match."""
     paths = [x.lower() for x in keys]
+    # A Takeout is recognized first: phone-named or SMS backup files inside it stay part of it (2026-11-17).
+    if any('archive_browser.html' in x or TAKEOUT.match(PurePosixPath(x).name) for x in paths):
+        return 'google_takeout'
     if any(_phone_key(x) for x in keys):
         return 'phone'
     if any(SMS_BACKUP.match(PurePosixPath(x).name) for x in keys):
         return 'sms_backup'
-    if any('archive_browser.html' in x or TAKEOUT.match(PurePosixPath(x).name) for x in paths):
-        return 'google_takeout'
     if any(((d := _dir_prefix(x)) and SNAP_ROOT.match(d)) or any(x == m or x.endswith('/' + m) for m in SNAP_MARKERS)
            for x in paths):
         return 'snapchat'
@@ -134,34 +135,10 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
         reasons[item] = (reason, export_key)
         assigned.add(path)
 
-    # Use exact E.164 stem and parent-context for one *whole* phone group.
-    if provider in ('auto','phone','generic'):
-        for path in keys:
-            match = _phone_key(path)
-            if match:
-                parent, phone = match
-                add('phone:'+parent+'/'+phone, path, 'phone', 'matching_phone_stem', phone)
-
-    if provider in ('auto','sms_backup','generic'):
-        # One container per folder of backups. A backup's dependents go with it (HARD RULES, Matt 2026-11-16 02:05:
-        # never split a file; dependent files stay with their file): the engine's <xml>.derived/ output and the plain
-        # attachments/ folder beside the XMLs (Matt 02:02; S5b, Claude Code · Opus 5.5 · 2026-11-16).
-        backups = {path for path in keys if SMS_BACKUP.match(PurePosixPath(path).name)}
-        backup_folders = {b[:b.rfind('/') + 1] for b in backups}
-        for path in keys:
-            if path in assigned: continue
-            parent = str(PurePosixPath(path).parent)
-            derived_of = next((b for b in backups if path.startswith(b + '.derived/')), None)
-            attached_to = next((f for f in backup_folders if path.startswith(f + 'attachments/')), None)
-            if path in backups or derived_of or attached_to is not None:
-                folder = (str(PurePosixPath(derived_of).parent) if derived_of
-                          else (attached_to.rstrip('/') or '.') if attached_to is not None else parent)
-                add('sms_backup:' + folder, path, 'sms_backup', 'sms_backup_filename',
-                    root_name if folder == '.' and root_name else PurePosixPath(folder).name or 'source-root')
-
+    # A Takeout stays whole: its parts and its extracted tree are claimed first, so no later pass (phone, SMS
+    # backup) pulls a file out of it. Claude Code · Opus · 2026-11-17.
     if provider in ('auto','google_takeout','generic'):
         for path in keys:
-            if path in assigned: continue
             basename=PurePosixPath(path).name
             match=TAKEOUT.match(basename)
             if match:
@@ -173,6 +150,30 @@ def group_containers(keys: list[str], *, provider: str = 'auto', source_identity
             elif basename.lower() == 'archive_browser.html' or path.split('/')[0].lower().startswith('takeout'):
                 prefix=path.split('/')[0] if '/' in path else (root_name or 'source-root')
                 add('takeout-extracted:'+prefix, path, 'google_takeout', 'takeout_extracted_candidate', prefix)
+
+    # Use exact E.164 stem and parent-context for one *whole* phone group.
+    if provider in ('auto','phone','generic'):
+        for path in keys:
+            if path in assigned: continue
+            match = _phone_key(path)
+            if match:
+                parent, phone = match
+                add('phone:'+parent+'/'+phone, path, 'phone', 'matching_phone_stem', phone)
+
+    if provider in ('auto','sms_backup','generic'):
+        # One container per folder of backups. A backup's one dependent folder goes with it (HARD RULES, Matt
+        # 2026-11-16 02:05: never split a file; dependent files stay with their file): the attachments/ folder beside
+        # the XMLs (Matt 02:02). There is no .derived/ folder (Matt 2026-11-17 05:49). Claude Code · Opus · 2026-11-17.
+        backups = {path for path in keys if SMS_BACKUP.match(PurePosixPath(path).name)}
+        backup_folders = {b[:b.rfind('/') + 1] for b in backups}
+        for path in keys:
+            if path in assigned: continue
+            parent = str(PurePosixPath(path).parent)
+            attached_to = next((f for f in backup_folders if path.startswith(f + 'attachments/')), None)
+            if path in backups or attached_to is not None:
+                folder = (attached_to.rstrip('/') or '.') if attached_to is not None else parent
+                add('sms_backup:' + folder, path, 'sms_backup', 'sms_backup_filename',
+                    root_name if folder == '.' and root_name else PurePosixPath(folder).name or 'source-root')
 
     if provider in ('auto','snapchat','generic'):
         for path in keys:
