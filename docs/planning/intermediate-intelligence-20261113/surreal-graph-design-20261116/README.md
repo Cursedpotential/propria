@@ -1,0 +1,49 @@
+# Analysis graph design for SurrealDB 4.0.1 (advice, not applied)
+
+> _Byline: Claude Code · Fable 5.2 · 2026-11-16._ Saved at Matt's go-ahead (23:38 EST, "Yes, save it"). Produced by the Surreal orchestrator (analyst → graph adviser → specialist → readiness review) on Matt's request of 21:58–21:59 EST for "this is how you should design the graph".
+
+**Status: advice only.** No DDL was applied, nothing was written to any database, nothing moved. Nothing here is approved by Matt. Target and rulings: `../COVERAGE.md` and `../handoff-original/`.
+
+## Files, in reading order
+
+| File | What it is |
+|---|---|
+| `DISCUSSION-NOTES-20261116.md` | Matt's words from 19:12–21:32 EST and the session's notes. Later rulings (21:53–21:56) are at the top of `../COVERAGE.md` |
+| `00-common-constraints.md` | The brief every specialist got |
+| `01-analyst.md` | Evidence on what exists (Sonnet) |
+| `02-orchestrator-live-read.md` | Read-only live INFO and counts |
+| `03-graph-adviser.md` | The design: graph model, IDs, DDL, queries, temporal, revisions, copies, performance, decisions (Opus) |
+| `04-specialist.md` | 4.0.1 verdicts on every form, with corrections (Opus). Its fetched doc pages were not copied into the repo |
+| `05-graph-adviser-rev.md` | **The corrected DDL and queries.** Replaces §3 and §4 of `03` |
+| `06-readiness.md` | What must be true before any DDL is applied |
+| `first-draft-superseded.md` | The earlier single-adviser draft, kept for history. Superseded by `03` + `05` |
+
+## Main session's check of `05` against Matt's rulings
+
+Read in full by the main session: `05` only. `03`, `04` and `06` were not read line by line by the main session.
+
+**Matches his rulings**
+- Unknown number is just an `identifier` row; a person appears only through `identifies` (19:41, 19:42).
+- Aliases, identities, parse keys and created works live in a reference home; created works are never removed (21:30, 19:58).
+- SMS, MMS and call records keep every attribute as its own field, verbatim, with an `extra` catch-all for attributes nobody listed (19:03, 19:36).
+- Only threads Matt selected get a `thread` row (`thread.selection` is required) (19:36).
+- A provenance table with proposed values beside decided ones (19:38).
+- Normalized `message` is rebuildable from raw + provenance + identity.
+- Three timeline lanes: believed, literal, and GPS read from geo (19:57).
+- `review_decision.decided_by` can only be `matt`; corrections are re-applied over every re-extraction.
+- No person-to-person edges such as "manipulated"; behaviour is observation + versioned definition + hypothesis (handoff `Graph_Semantics.md`).
+- The pre-DDL export is treated as a copy and waits for Matt (11:22 hold).
+
+**Does not match, or is open (fix before use)**
+1. **No second party.** `source_party` is `'first_party' | 'third_party'`. ADR-0101 §7 has first, second (Katrina Kinzel) and third. Her phone backup would be mislabelled.
+2. **AI-chat all-data home is not stated.** `chat_turn` holds only the turns that anchor an item Matt kept. Where every field of the full AI-chat export lands is not designed here.
+3. **Hashes in working steps.** `record_sha256` on raw records, the body sha256 inside `match_key`, and the MMS attachment sha256 are used. The owner rule allows only the original file's initial hash unless Matt's cited 02:11 exception covers these (D4b, D11).
+4. **Home needs a geo move.** The default is `analysis/main` with geo moved in. Matt said "in the analysis database next to the … Geo" (21:53). A move is blocked by the 11:22 hold; building inside the geo database needs no move. Decision D1 is Matt's.
+5. **The typed SMS field list is not from a real file.** Nothing is lost because of `extra`, but the row-zero test (every attribute in a real XML = fields stored, zero missing) has not run.
+6. **Nine syntax forms are untested on 4.0.1** (U1–U9 in `05` §1.8), and no query plan has been checked.
+7. **What Matt's tick means (Q26b)** is still open with Micah.
+
+## Not done
+- No DDL parse check (the devbox client is 1.2.0).
+- The identity registry has no export: it is not in Unity or B2, only in live PostgreSQL.
+- Which hash Unity holds per file (sha1 or sha256) is unread.
