@@ -89,6 +89,16 @@ See module AGENTS.md for commands. All run on VPS devbox.
 - [docs/DONORS.md](docs/DONORS.md) — donor decisions (mandatory before UI work)
 - [ADR-0101](docs/decisions/2026-10-30-adr-0101-containers-packages-conversations.md) — container/package definitions
 
+## Handoffs — One Place, One Name
+
+Full convention: [docs/handoffs/HANDOFF-CONVENTION.md](docs/handoffs/HANDOFF-CONVENTION.md)
+
+- **File:** `<module>/docs/handoffs/HANDOFF-YYYY-MM-DD-<topic>.md`, or `docs/handoffs/` for cross-module work. The `HANDOFF-` prefix is required — `~/.claude/hooks/sessionstart_compact_handoff.py` globs `HANDOFF-*.md` in cwd and `cwd/docs`, so any other name is dark to the next session.
+- **Index:** Engram, title `Propria | YYYY-MM-DD | <topic>`, tags `propria`, `handoff`, `session-end`. Verbatim owner messages and verbatim replies; summary only as a separate labelled message.
+- **Must carry:** DEAD, PIVOTED, RULINGS, UNCOMMITTED, BLOCKED ON OWNER — then objective, evidenced state, references, blockers, resumption plan. A handoff missing DEAD, PIVOTED or RULINGS is how Superindex got resurrected and the 05:24 ruling was violated within the hour.
+- Written in the same turn it is asked for. Chat-only reporting is not a handoff.
+- Same obligation in Claude Code, Codex and OpenCode — see each harness's global `AGENTS.md`. No preflight gate by owner decision.
+
 ## AGENT_MEMORY.md
 
 When present in a directory, read `AGENT_MEMORY.md` for additional context. It is not auto-loaded by any harness; treat it as supplementary notes.
