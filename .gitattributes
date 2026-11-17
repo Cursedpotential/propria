@@ -50,3 +50,10 @@
 # Extensionless files that are actually binary (verified by NUL bytes, 2026-09-26).
 modules/vestigia-geodata_processor/03_Evidence_Analysis/ConflictAnalysisApp/data -text
 modules/vestigia-geodata_processor/05_Installers_Zips -text
+
+# Added 2026-11-17 (Micah, COVERAGE-REVIEW.md item 1): the original handoff must be
+# stored byte-for-byte. With * text=auto these .txt/.md inputs were committed as LF,
+# so the stored blob differed from the owner's zip (Capability_Proposal.txt: stored
+# 47068 bytes / ccf2e533, zip 47723 / 5df2be8a) and only matched on Windows via autocrlf.
+# -text disables all conversion, so the blob equals the working file on every machine.
+docs/planning/intermediate-intelligence-20261113/handoff-original/** -text
