@@ -160,3 +160,5 @@ Copied word for word from Claude session ef369fee (transcript C:\Users\matts\.cl
 - **2026-11-16 20:02 EST:** That was the point in reconciliation. Figuring out how to take what we had. And what we needed. And fucking get there. And fucking get there.
 - **2026-11-16 21:30 EST:** And I'm not sure what the fuck your prompt was to that thing or what it reviewed, but I expected it to come back with a lot more than that. I have IT review. Need what you just reviewed? Where we're at, where we need to be. And ask it how the fuck to get there? Based on. My expected deliverables.
 - **2026-11-16 21:32 EST:** And our notes here. It needs to read our fucking notes.
+
+- **2026-11-16 23:04 EST (on the E1 deploy, verbatim, via Micah):** It had started way earlier. Today I just let it keep going. It's either gonna fuck shit up and we're gonna learn from it, or it's gonna do it right and we're gonna learn from it and we just have to work around it. Either way, I think it'll be educational.
