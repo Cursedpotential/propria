@@ -14,27 +14,32 @@
 >
 > **The order never changes**
 >
-> 1. A detector reads a file and recommends a candidate.
-> 2. Matt creates the container.
-> 3. Matt adopts the package into that container.
-> 4. Processing runs on the adopted package.
+> 1. A detector matches a pattern and suggests a candidate. Then it stops.
+> 2. Matt looks at the candidate, fixes it if it is wrong, creates the container and puts the package in it.
+> 3. Only then can the package be hashed, indexed, processed and moved.
 >
-> No step runs before the one above it. Only Matt does steps 2 and 3.
+> No step runs before the one above it. Only Matt does step 2. Before step 2 the file has not been touched and nothing is recorded about it except the suggestion.
 >
 > **A detector does exactly this, then stops**
 >
-> 1. Reads the file.
-> 2. Records a fingerprint: what kind of file it is, its hash, its size, the first and last date in it, and how many records it holds.
-> 3. For a messaging or call file, indexes every message and call by its metadata only: who it is from, who it is to, and its timestamp (plus the export's own message ID where it has one). Never the message text. This index is how the next backup of the same device is compared: it shows which messages are already held, and so which older backup files a newer one fully covers.
-> 4. Recommends a candidate package, and the larger candidate container it may belong to.
+> 1. Looks for a file-name pattern, a file type and a structural pattern (for example: this is an SMS Backup & Restore XML).
+> 2. When the pattern matches, suggests a candidate package, and the larger candidate container it may belong to.
 >
 > **A detector never**
 >
+> - hashes a file;
+> - indexes messages or reads through the records;
 > - stores message text, parsed text or chunks;
 > - splits a file or extracts anything from it;
 > - renames, moves, copies or deletes a file;
 > - creates a container or a package;
 > - records an approval.
+>
+> **After Matt has created the container and put the package in it**
+>
+> - The file is hashed.
+> - For a messaging or call file, every message and call is indexed by metadata only: who it is from, who it is to, its timestamp, the export's own message ID where it has one, and a hash of the record. Never the message text. This index is how a later backup of the same device is compared against it.
+> - The package can be processed, and it can be moved to the container's home when Matt says move.
 >
 > **A package**
 >
@@ -97,7 +102,7 @@ _Matt's rule (2026-11-16 02:08–02:14, 15:58, 16:29–16:31; confirmed 2026-11-
 
 **The rule.**
 
-1. The detector indexes every message and call in each backup by metadata only: who from, who to, timestamp, the export's own message ID where it has one, and a hash of the record's original bytes. Never the message text.
+1. Once Matt has created the container and put the backup in it, every message and call in the backup is indexed by metadata only: who from, who to, timestamp, the export's own message ID where it has one, and a hash of the record's original bytes. Never the message text.
 2. Two records are the same message when their metadata matches and their record hashes match.
 3. An older backup is a pure duplicate only when every single record in it is found, by hash, in a newer backup from the same device.
 4. A pure duplicate is proposed to Matt for removal. If an older backup holds even one record the newer one lacks, it stays.

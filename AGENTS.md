@@ -260,7 +260,7 @@ This is how a source gets from Matt's files to evidence today. It replaces the 2
 | File system / Platform / Analysis / Evidence search | The search module's four scopes, each a filter over the same Unity index to the files at that stage: every file; packages adopted into containers (context); what Matt approved into analysis; what he promoted to evidence (owner, 2026-11-16). |
 
 1. **Discover (File system search).** Files are found by vector search plus filename and path search over the one shared index (`propria.index`) and the Unity catalog (`casevault.index.files`). Before intake nothing is parsed, normalized, chunked, summarized or full-text indexed; that would mean normalizing terabytes Matt never chose (owner, 2026-11-09, 2026-11-13).
-2. **Detect.** A Container Studio detector fingerprints a file, says what it is, and recommends a candidate package (one set of dependent files about one topic, discussion or person) and the larger set it may belong to (candidate container). Then it stops. See the hard rule under "Product ownership".
+2. **Detect.** A Container Studio detector matches a file-name pattern, a file type and a structural pattern, says what the file is, and suggests a candidate package (one set of dependent files about one topic, discussion or person) and the larger set it may belong to (candidate container). Then it stops. See the hard rule under "Product ownership".
 3. **Approve and adopt.** Matt approves the container and the packages he adopts into it in one block-based approval: one block for the container, one block per package with a file preview and checkboxes (owner, 2026-11-16). He reshapes candidates as he likes. A candidate is not a member until he adopts it.
 4. **Consolidate (any time after the container exists).** Member packages can move whole into `vault/propria-containers/<ctr_id>/` in B2, verified before the old copy goes. This neither waits for processing nor holds it up (owner, 2026-11-13).
 5. **Process.** The Go engine runs `PackageProcessWorkflow` on Temporal for each adopted package; each operation is an Activity on the server. In order:
@@ -352,27 +352,32 @@ Byline: Codex · GPT-6 · 2026-10-11; current owner request and linked source-tr
 >
 > **The order never changes**
 >
-> 1. A detector reads a file and recommends a candidate.
-> 2. Matt creates the container.
-> 3. Matt adopts the package into that container.
-> 4. Processing runs on the adopted package.
+> 1. A detector matches a pattern and suggests a candidate. Then it stops.
+> 2. Matt looks at the candidate, fixes it if it is wrong, creates the container and puts the package in it.
+> 3. Only then can the package be hashed, indexed, processed and moved.
 >
-> No step runs before the one above it. Only Matt does steps 2 and 3.
+> No step runs before the one above it. Only Matt does step 2. Before step 2 the file has not been touched and nothing is recorded about it except the suggestion.
 >
 > **A detector does exactly this, then stops**
 >
-> 1. Reads the file.
-> 2. Records a fingerprint: what kind of file it is, its hash, its size, the first and last date in it, and how many records it holds.
-> 3. For a messaging or call file, indexes every message and call by its metadata only: who it is from, who it is to, and its timestamp (plus the export's own message ID where it has one). Never the message text. This index is how the next backup of the same device is compared: it shows which messages are already held, and so which older backup files a newer one fully covers.
-> 4. Recommends a candidate package, and the larger candidate container it may belong to.
+> 1. Looks for a file-name pattern, a file type and a structural pattern (for example: this is an SMS Backup & Restore XML).
+> 2. When the pattern matches, suggests a candidate package, and the larger candidate container it may belong to.
 >
 > **A detector never**
 >
+> - hashes a file;
+> - indexes messages or reads through the records;
 > - stores message text, parsed text or chunks;
 > - splits a file or extracts anything from it;
 > - renames, moves, copies or deletes a file;
 > - creates a container or a package;
 > - records an approval.
+>
+> **After Matt has created the container and put the package in it**
+>
+> - The file is hashed.
+> - For a messaging or call file, every message and call is indexed by metadata only: who it is from, who it is to, its timestamp, the export's own message ID where it has one, and a hash of the record. Never the message text. This index is how a later backup of the same device is compared against it.
+> - The package can be processed, and it can be moved to the container's home when Matt says move.
 >
 > **A package**
 >
