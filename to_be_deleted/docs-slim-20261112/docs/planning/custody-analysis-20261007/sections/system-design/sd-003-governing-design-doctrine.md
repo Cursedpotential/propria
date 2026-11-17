@@ -1,2 +1,0 @@
-## Governing design doctrine
-

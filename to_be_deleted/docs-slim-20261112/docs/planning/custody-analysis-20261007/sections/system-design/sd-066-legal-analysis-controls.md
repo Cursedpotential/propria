@@ -1,2 +1,0 @@
-## Legal analysis controls
-

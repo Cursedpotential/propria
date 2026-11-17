@@ -1,2 +1,0 @@
-## Complete graph catalog
-
