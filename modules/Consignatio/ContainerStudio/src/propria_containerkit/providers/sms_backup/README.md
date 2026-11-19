@@ -32,9 +32,11 @@ Android "SMS Backup & Restore" exports: `sms-*.xml` (`<smses>`) and `calls-*.xml
 - The viewer files beside a backup (`sms.js`, `*.css`, `*.xsl`) are resources: Matt, 2026-11-16 11:20, "That's a
   resource file / It has a different home", and 11:22, "That's also the parse key and extract key for any other
   process that needs it". They are recorded in a `resource_files` finding and are never package members.
-- `<file>-drive-comments.html` files are not classified by this detector: Matt has not decided what they are
-  (`docs/OWNER-RULES.md`, 2026-11-17 04:07 entry). They are not a resource, not a candidate and not listed with the
-  backups.
+- `<file>-drive-comments.html` files are not classified by this detector: they are undecided
+  (`docs/OWNER-RULES.md:256`). They are not a resource and not a candidate, and the SMS folder route
+  (`mount_listing.sms_backups`, `sms_sets.propose_group`) does not list them. A whole-folder scan
+  (`grouping.py`) still puts a loose file beside a lone backup group into that candidate container, where the
+  detector names it in the `candidate_companions` finding, like any other unrecognized file.
 - `grouping.py` puts the XMLs and the beside `attachments/` folder in one candidate container.
 - Rules: `detectors/sms_backup.py` docstring. Tests: `tests/test_sms_backup_detector.py`,
   `tests/test_detector_hard_rule.py`.

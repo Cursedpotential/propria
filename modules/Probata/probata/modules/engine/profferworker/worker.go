@@ -300,8 +300,9 @@ func RegisterAll(registrar interface {
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	// The legacy Container Studio Accept (ContainerAcceptWorkflow / V2), whose move deleted the source versions, is no
-	// longer registered and its code is removed; the one move is the approved placement workflow (owner 2026-11-18
-	// 08:54). Claude Code · Fable 5.2 · 2026-11-19.
+	// longer registered and its code is removed. Matt's rule for moving a package (docs/OWNER-RULES.md, 2026-11-18
+	// 08:54): it is done "by a switch which is pre programmed into the workflow which has to be done with approval".
+	// Claude Code · Fable 5.2 · 2026-11-19.
 	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.
 	packageprocess.Register(registrar, registrations.PackageProcess, registrations.PackageReceipts)
 	// Their Python steps, and container placement's, run here as capped child processes (pymove, 2026-11-16).

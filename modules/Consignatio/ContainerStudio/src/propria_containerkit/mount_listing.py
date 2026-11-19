@@ -42,7 +42,7 @@ SEARCH_CAP = 100  # the search module's per-call maximum (GET /v1/search, limit 
 # export app's own resource files (sms.js, *.css, *.xsl), which are flagged, never packaged. A backup's one dependent
 # folder, ``attachments/`` beside it, is matched by ``ATTACHMENTS`` and kept only beside a backup (``sms_backups``).
 # There is no ``.derived/`` folder (Matt 2026-11-17 05:49). ``<file>-drive-comments.html`` files are not listed here:
-# Matt has not decided what they are (docs/OWNER-RULES.md, 2026-11-17 04:07 entry). Claude Code · Fable 5.2 · 2026-11-19.
+# those files are undecided (docs/OWNER-RULES.md:256). Claude Code · Fable 5.2 · 2026-11-19.
 SMS_BACKUP_PATH = re.compile(
     r"(^|/)(sms|calls)-[0-9]{8,}[^/]*\.xml$"
     r"|(^|/)(sms|calls)(_[a-z0-9]+)*\.(js|css|xsl)$"

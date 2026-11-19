@@ -8,8 +8,8 @@ It has a different home" (11:20) and "That's also the parse key and extract key 
 (11:22). So these are **resources**: never members of a package; they have their own home, which is not yet named;
 detectors flag them and nothing moves.
 
-A ``<file>-drive-comments.html`` file is not classified here at all: Matt has not decided what those files are
-(``docs/OWNER-RULES.md``, 2026-11-17 04:07 entry), so this module says nothing about them.
+A ``<file>-drive-comments.html`` file is not classified here at all: those files are undecided
+(``docs/OWNER-RULES.md:256``), so this module says nothing about them.
 
 The names and patterns are data (``resource_files.json``). ``classify`` says whether one file name is a resource;
 detectors record resources in a ``resource_files`` finding (``resource_finding``) that a processing step looks up by

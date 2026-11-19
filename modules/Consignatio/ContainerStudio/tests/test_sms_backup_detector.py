@@ -150,7 +150,7 @@ def test_viewer_files_are_resources_and_never_package_members(tmp_path):
     report = discover(LocalStorage(root))
     members = {m.path for p in report.packages for m in p.members}
     assert not members & {"sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl"}
-    # Matt has not decided what a ``<file>-drive-comments.html`` is (docs/OWNER-RULES.md, 2026-11-17 04:07): no
+    # ``<file>-drive-comments.html`` files are undecided (docs/OWNER-RULES.md:256): no
     # classification of any kind.
     assert classify("sms-20260609173028.xml-drive-comments.html") is None
     found = [u for u in report.unresolved if u.get("code") == "resource_files"]

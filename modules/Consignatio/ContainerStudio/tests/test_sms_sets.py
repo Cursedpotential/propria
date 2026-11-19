@@ -101,7 +101,7 @@ def test_census_reads_each_file_once_with_a_cache(tmp_path):
 def test_folder_set_flags_the_viewer_files_and_leaves_a_comments_export_out(tmp_path):
     """Viewer files beside a backup are flagged as resources, never members ("That's a resource file / It has a
     different home", Matt 2026-11-16 11:20). A ``<file>-drive-comments.html`` beside it is not brought into the
-    candidate container at all: Matt has not decided what it is (docs/OWNER-RULES.md, 2026-11-17 04:07). Claude
+    candidate container at all: those files are undecided (docs/OWNER-RULES.md:256). Claude
     Code · Fable 5.2 · 2026-11-19."""
     rows, opener = _vault(tmp_path)
     folder = KATRINA + "/"

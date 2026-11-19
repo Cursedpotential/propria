@@ -55,7 +55,7 @@ def test_name_patterns_cover_backups_and_resources():
                  "a/sms.js", "sms_themes.xsl", "a/sms_bc.css"):
         assert sms_backup_path(path), path
     # There is no .derived/ folder (Matt 2026-11-17 05:49); attachments/ is matched beside a backup by sms_backups().
-    # A Drive comments export is not listed: Matt has not decided what it is (OWNER-RULES 2026-11-17 04:07; Claude
+    # A Drive comments export is not listed: those files are undecided (docs/OWNER-RULES.md:256; Claude
     # Code · Fable 5.2 · 2026-11-19).
     for path in ("a/notes.txt", "a/sms-1.xml", "a/smsx.js", "a/messages.xml", "a/sms-20250218101010.xml.derived/x.json",
                  "a/sms-20250218101010.xml-drive-comments.html"):
