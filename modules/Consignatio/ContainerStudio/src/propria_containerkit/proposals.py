@@ -209,7 +209,7 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
 
     HARD RULES enforced here, with a clear refusal (owner 2026-11-16, ``docs/OWNER-RULES.md`` top): (1) never split a
     file: one file always stays whole in one package; (2) never rip apart a dependent file structure: a file and the
-    folders that depend on it (an SMS XML with its ``attachments/`` and ``.derived/``, an HTML export with its
+    folders that depend on it (an SMS XML with its ``attachments/`` folder, an HTML export with its
     attachments folder, a thread folder with its media) stay in the same package
     (``membership.check_package_boundaries``).
 

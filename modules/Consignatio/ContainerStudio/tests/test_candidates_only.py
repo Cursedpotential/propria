@@ -310,7 +310,7 @@ DETECTORS = (
     "reassemble",
     "reassemble_selected_ai_chat",
     "propose_takeout_set",
-    "propose_person",
+    "propose_group",
     "census",
     "takeout_census",
     "save_report",
@@ -337,7 +337,7 @@ def _app(tmp_path, phone_files, monkeypatch):
         (manual_ai, "reassemble_selected_ai_chat"),
         (takeout_sets, "propose_takeout_set"),
         (takeout_sets, "takeout_census"),
-        (sms_sets, "propose_person"),
+        (sms_sets, "propose_group"),
         (sms_sets, "census"),
     ):
         monkeypatch.setattr(module, name, tripwire(name))

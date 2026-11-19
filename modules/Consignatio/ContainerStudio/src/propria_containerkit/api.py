@@ -219,10 +219,10 @@ class TakeoutSetRequest(BaseModel):
 
 
 class SmsSetRequest(BaseModel):
-    """Propose one person's SMS Backup & Restore container (sms_sets.py), from the whole root."""
+    """Propose one folder of SMS Backup & Restore backups as one candidate container (sms_sets.py)."""
 
     root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
-    person: str = Field(min_length=1, max_length=300)
+    folder: str = Field(default="", max_length=2000)
 
 
 class TriageRequest(BaseModel):
@@ -793,8 +793,7 @@ def create_app(
         pending = [
             r
             for r in rows
-            if ".derived/" not in r["key"]
-            and NAME.match(r["key"].rsplit("/", 1)[-1])
+            if NAME.match(r["key"].rsplit("/", 1)[-1])
             and (r["key"], r.get("size"), r.get("modtime")) not in sms_reads
         ]
         return rows, pending, prefix, base
@@ -869,31 +868,31 @@ def create_app(
             "prefix": prefix,
             "state": "ready",
             "files": len(result["files"]),
-            "people": sorted(result["people"].values(), key=lambda p: -p["bytes"]),
+            "groups": sorted(result["groups"].values(), key=lambda p: -p["bytes"]),
             "backups": result["files"],
         }
 
     @app.post("/api/sms/sets/propose", status_code=202)
     def sms_set_propose(request: SmsSetRequest):
-        """Suggest one person Matt picked as one candidate container, in the background: every backup of theirs.
+        """Suggest one folder of SMS backups Matt picked as one candidate container, in the background.
 
         Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reuses the census's directory
-        walk (or walks the folder itself when the census has not run), groups the backups by the owner each header
-        names, then the SMS Backup detector reads the first bytes of each of the person's backups (HARD RULE
-        2026-11-16: detectors only detect; no record is streamed or stored). One whole candidate package per backup
-        file. Side effect: writes the candidate tables only; never moves a source. The candidate's ID is the same each
-        time the person is proposed. Jobs live in this process only.
+        walk (or walks the folder itself when the census has not run), takes the backups in the named folder, then the
+        SMS Backup detector reads the root element of each one. No record is read, hashed or indexed. One whole
+        candidate package per backup file with its ``attachments/`` folder. Side effect: writes the candidate tables
+        only; never moves a source. The candidate's ID is the same each time the folder is proposed. Jobs live in this
+        process only. The Go engine runs the same detection as the ``sms_backup_propose`` child step (no HTTP).
         """
         import threading
         import uuid
         from datetime import datetime, timezone
-        from .sms_sets import census, propose_person
+        from .sms_sets import census, propose_group
 
         catalog, prefix, base = vault_listing(request.root_id)
         job_id = uuid.uuid4().hex[:16]
         job = sms_jobs[job_id] = {
             "id": job_id,
-            "person": request.person,
+            "folder": request.folder,
             "root_id": request.root_id,
             "state": "running",
             "started_at": datetime.now(timezone.utc).isoformat(),
@@ -905,22 +904,22 @@ def create_app(
                 if rows is None:
                     rows = sms_listings[request.root_id] = catalog.sms_backups()
                 result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
-                report, stats = propose_person(
+                report, stats = propose_group(
                     rows,
                     result,
-                    person=request.person,
+                    group=request.folder,
                     key_prefix=prefix,
                     bucket=catalog.bucket,
                     opener=vault_opener(base),
                     identity=location_identity(request.root_id, "") + "#sms-sets",
                 )
-                label = f"scan:{request.root_id} SMS Backup & Restore {request.person}"
+                label = f"scan:{request.root_id} SMS Backup & Restore {request.folder or '(root)'}"
                 outcome = available().save_report(report, source_label=label)
                 job.update(state="finished", **found(report, outcome, label, stats=stats))
             except KeyError:
                 job.update(
                     state="failed",
-                    error=f"No SMS Backup & Restore files for {request.person!r} under {prefix}",
+                    error=f"No SMS Backup & Restore files in folder {request.folder!r} under {prefix}",
                 )
             except (
                 Exception

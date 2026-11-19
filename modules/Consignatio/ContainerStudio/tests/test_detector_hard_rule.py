@@ -195,11 +195,11 @@ def test_approval_dependency_rules_follow_the_dependency_boundary():
         "mydata~1.zip", "mydata~1/json/chat_history.json",
         "Takeout/archive_browser.html", "Takeout/Photos/2020/c.jpg",
         "fb/inbox/a_1/message_1.json", "fb/inbox/a_1/photos/x.jpg",
-        "sms/sms-1.xml", "sms/calls-1.xml", "sms/attachments/p.jpg", "sms/sms-1.xml.derived/m.json",
+        "sms/sms-1.xml", "sms/calls-1.xml", "sms/attachments/p.jpg",
         "web/page.html", "web/page_files/s.css",
         "+19062044529.txt", "+19062044529 - Contact/attachments/i.png"])]
     assert ["fb/inbox/a_1/message_1.json", "fb/inbox/a_1/photos/x.jpg"] in groups
-    assert ["sms/attachments/p.jpg", "sms/calls-1.xml", "sms/sms-1.xml", "sms/sms-1.xml.derived/m.json"] in groups
+    assert ["sms/attachments/p.jpg", "sms/calls-1.xml", "sms/sms-1.xml"] in groups
     assert ["web/page.html", "web/page_files/s.css"] in groups
     assert ["+19062044529 - Contact/attachments/i.png", "+19062044529.txt"] in groups
     flat = {p for g in groups for p in g}
@@ -233,23 +233,22 @@ def test_phone_one_set_one_package_transcript_never_read(phone_files):
     assert "Transcriptcanary" not in _dump(report) and "X.PNG" not in _dump(report)
 
 
-def test_sms_backup_one_xml_one_package_with_attachments_and_derived(tmp_path):
+def test_sms_backup_one_xml_one_package_with_its_attachments(tmp_path):
     root = tmp_path / "sms"
     root.mkdir()
     body = "".join(f'<sms address="+1313555{n:04d}" contact_name="Person {n}" date="17000000{n:05d}" type="1" '
                    f'body="message {n} smscanary"/>' for n in range(300))
     xml = "sms-20250218025955.xml"
     (root / xml).write_text(f'<smses count="300" backup_set="abc" backup_date="1">{body}</smses>')
-    (root / (xml + ".derived")).mkdir()
-    (root / (xml + ".derived") / "manifest.json").write_text("{}")
     (root / "attachments").mkdir()
     (root / "attachments" / "photo.jpg").write_bytes(b"jpg")
     report = discover(LocalStorage(root))
     by_key = _partition(report, "sms_backup")
-    # Rule 1: one XML is one package, not 300. Rule 2: its .derived/ and the beside attachments/ go with it.
-    assert by_key == {xml: ["attachments/photo.jpg", xml, xml + ".derived/manifest.json"]}
+    # Rule 1: one XML is one package, not 300. Rule 2: the beside attachments/, its only dependent folder, goes with it
+    # (there is no .derived/ folder, Matt 2026-11-17 05:49).
+    assert by_key == {xml: ["attachments/photo.jpg", xml]}
     roles = {m.path: m.role for m in report.packages[0].members}
-    assert roles["attachments/photo.jpg"] == "attachment" and roles[xml + ".derived/manifest.json"] == "derived_output"
+    assert roles == {"attachments/photo.jpg": "attachment", xml: "sms_backup_xml"}
     dump = _dump(report)
     for canary in ("smscanary", "Person 1", "3135550001", '"count"'):
         assert canary not in dump, canary
@@ -266,8 +265,6 @@ def test_sms_backups_sharing_one_attachments_folder_are_one_dependent_package(tm
     for name in ("sms-20250101000000.xml", "sms-20250201000000.xml"):
         (root / name).write_text('<smses backup_set="x"></smses>')
     (root / "calls-20250201000000.xml").write_text('<calls backup_set="y"></calls>')
-    (root / "sms-20250101000000.xml.derived").mkdir()
-    (root / "sms-20250101000000.xml.derived" / "manifest.json").write_text("{}")
     (root / "attachments").mkdir()
     (root / "attachments" / "a.jpg").write_bytes(b"a")
     (root / "older").mkdir()
@@ -275,16 +272,14 @@ def test_sms_backups_sharing_one_attachments_folder_are_one_dependent_package(tm
     report = discover(LocalStorage(root))
     xmls = ["calls-20250201000000.xml", "sms-20250101000000.xml", "sms-20250201000000.xml"]
     by_key = {p.group_key: sorted(m.path for m in p.members) for p in report.packages}
-    assert by_key == {"calls-20250201000000 to sms-20250201000000": sorted(
-                          ["attachments/a.jpg", "sms-20250101000000.xml.derived/manifest.json"] + xmls),
+    assert by_key == {"calls-20250201000000 to sms-20250201000000": sorted(["attachments/a.jpg"] + xmls),
                       "calls-20240101000000.xml": ["older/calls-20240101000000.xml"]}
     seen = [m.path for p in report.packages for m in p.members]
     assert len(seen) == len(set(seen)) and all(m.record_pointer is None for p in report.packages for m in p.members)
     shared = next(p for p in report.packages if p.identity["backup_files"] == xmls)
     assert shared.kind == "human_conversation" and shared.identity["root_element"] == ["calls", "smses"]
     assert shared.identity["shared_attachments"]["backups"] == xmls
-    assert shared.stats == {"files": 5, "bytes": shared.stats["bytes"], "backup_files": 3, "derived_files": 1,
-                            "attachment_files": 1}
+    assert shared.stats == {"files": 4, "bytes": shared.stats["bytes"], "backup_files": 3, "attachment_files": 1}
     note = next(x for x in report.unresolved if x["code"] == "shared_attachments_folder")
     assert note["informational"] is True and note["package_id"] == shared.id and note["files"] == 1
 
@@ -344,12 +339,12 @@ def test_catalog_only_discovery_uses_the_same_boundaries(provider, paths, expect
 
 
 def test_catalog_only_sms_backup_files_with_their_dependents():
-    paths = ["attachments/a.jpg", "sms-20250101000000.xml", "sms-20250101000000.xml.derived/manifest.json",
+    paths = ["attachments/a.jpg", "sms-20250101000000.xml",
              "calls-20250101000000.xml", "old/sms-20240101000000.xml", "old/calls-20240101000000.xml"]
     rows = [InventoryRow(uri="s3://bucket/" + p, path=p, size=1) for p in paths]
     report = discover_from_catalog(MemoryIndex(rows), CatalogQuery(), provider="sms_backup")
     by_key = {p.group_key: sorted(m.path for m in p.members) for p in report.packages}
     # Beside attachments/, every XML is bound to the folder; without one, each XML is its own package.
-    assert by_key == {"calls-20250101000000.xml": sorted(paths[:4]),
+    assert by_key == {"calls-20250101000000.xml": sorted(paths[:3]),
                       "sms-20240101000000.xml": ["old/sms-20240101000000.xml"],
                       "calls-20240101000000.xml": ["old/calls-20240101000000.xml"]}

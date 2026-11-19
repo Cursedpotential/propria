@@ -34,6 +34,11 @@ const (
 const (
 	ExecuteStep = "container_studio_proposal_execute_step"
 	RemindStep  = "container_studio_proposal_remind_step"
+	// SmsProposeStep suggests one folder of SMS Backup & Restore backups as one candidate container (names and root
+	// elements only; server/studio/steps.py). Claude Code · Opus · 2026-11-17.
+	SmsProposeStep = "container_studio_sms_propose_step"
+	// SmsProposeActivity runs SmsProposeStep (Activities.ProposeSms).
+	SmsProposeActivity = "propose_container_studio_sms"
 )
 
 // stepEnv is exactly what the two steps may see: Container Studio's hosted working database login (as the Platform
@@ -54,6 +59,8 @@ var stepEnv = []steprunner.EnvBinding{
 var Steps = []steprunner.Step{
 	{Name: ExecuteStep, MemoryMB: 1024, MaxParallel: 2, Env: stepEnv},
 	{Name: RemindStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// One directory walk of the vault mount plus 64 KB per backup and one candidate write; cap not measured.
+	{Name: SmsProposeStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
 }
 
 // StepRunner is the part of the worker's step runner the Activities use (*steprunner.Runner).
@@ -82,6 +89,33 @@ type Registrar interface {
 func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.Execute, activity.RegisterOptions{Name: ExecuteActivity})
 	registrar.RegisterActivityWithOptions(a.Remind, activity.RegisterOptions{Name: RemindActivity})
+	registrar.RegisterActivityWithOptions(a.ProposeSms, activity.RegisterOptions{Name: SmsProposeActivity})
+}
+
+// ProposeSms suggests one folder of SMS Backup & Restore backups as one candidate container (Activity
+// propose_container_studio_sms).
+// Inputs: {"root_id", "folder"}: a configured scan root and the folder of backups under it ("" for the root), nothing
+// else. Outputs: references only (candidate container ID, package IDs, counts). Effects: one child step
+// (container_studio_sms_propose_step) that matches file names and root elements on the read-only vault mount and
+// writes candidate rows only; it reads no record and hashes, indexes, moves, copies or renames nothing. Choose it to
+// detect SMS backups from the Go engine; container creation and adoption stay Matt's.
+func (a *Activities) ProposeSms(ctx context.Context, raw json.RawMessage) (map[string]any, error) {
+	var command map[string]any
+	if err := json.Unmarshal(raw, &command); err != nil || command == nil {
+		return nil, temporal.NewNonRetryableApplicationError("the SMS propose Activity takes {root_id, folder}", ErrorInvalid, nil)
+	}
+	root, _ := command["root_id"].(string)
+	folder, folderOK := command["folder"].(string)
+	_, hasFolder := command["folder"]
+	for key := range command {
+		if key != "root_id" && key != "folder" {
+			return nil, temporal.NewNonRetryableApplicationError("the SMS propose Activity takes only root_id and folder", ErrorInvalid, nil)
+		}
+	}
+	if root == "" || (hasFolder && !folderOK) {
+		return nil, temporal.NewNonRetryableApplicationError("a scan root ID is required and folder must be text", ErrorInvalid, nil)
+	}
+	return a.run(ctx, SmsProposeStep, map[string]string{"root_id": root, "folder": folder})
 }
 
 // ProposalReference checks a workflow's reference and returns the proposal ID and, when decision is true, the

@@ -10,23 +10,24 @@
 > _Byline: Claude Code · Opus 5.5 · 2026-11-05; header-only, detector 2.0.0: Claude Code · Opus 5.5 · 2026-11-16
 > (S5); beside `attachments/` joins its backup, detector 2.1.0: Claude Code · Opus 5.5 · 2026-11-16 (S5b); viewer
 > files (sms.js, *.css, *.xsl) flagged as resources, never members, and `<file>-drive-comments.html` its own
-> candidate, detector 2.2.0: Claude Code · Opus 5.5 · 2026-11-16 (task studio)._
+> candidate, detector 2.2.0: Claude Code · Opus 5.5 · 2026-11-16 (task studio); no `.derived/` folder, detector
+> 3.0.0: Claude Code · Opus · 2026-11-17._
 
 Android "SMS Backup & Restore" exports: `sms-*.xml` (`<smses>`) and `calls-*.xml` (`<calls>`).
 
-- **One package per backup file, with its dependents**: kind `human_conversation` for `<smses>`, `call_log` for
-  `<calls>`.
-- Members are the XML (role `sms_backup_xml`), the engine's derived output beside it (`<xml>.derived/`, role
-  `derived_output`) and the plain `attachments/` folder in the same folder (role `attachment`; Matt 02:02: "it's part
-  of the package ... because it is dependent"). **Shared folder:** when several backups share one
-  `attachments/` folder, their XMLs reference files in it, stored once (Matt 02:08: "Do not want to be duplicating"),
-  so those XMLs, the shared folder and each `.derived/` are ONE candidate package; `identity.shared_attachments` and
-  an informational `shared_attachments_folder` finding name the folder and the backups. Without a shared folder each
-  XML with its own `.derived/` is its own package. A `calls-*` backup beside the folder joins too (the adoption check binds every file beside a dependent folder). Matt can split a
-  package at approval only where every dependency stays intact. No record pointers.
+- **One package per backup file, with its `attachments/` folder**: kind `human_conversation` for `<smses>`,
+  `call_log` for `<calls>`.
+- Members are the XML (role `sms_backup_xml`) and the plain `attachments/` folder in the same folder (role
+  `attachment`; Matt 02:02: "it's part of the package ... because it is dependent"). `attachments/` is the only
+  dependent folder. There is no `.derived/` folder (owner rule, 2026-11-17). **Shared folder:** when several backups share one `attachments/` folder, their XMLs reference
+  files in it, stored once (Matt 02:08: "Do not want to be duplicating"), so those XMLs and the shared folder are ONE
+  candidate package; `identity.shared_attachments` and an informational `shared_attachments_folder` finding name the
+  folder and the backups. Without an `attachments/` folder each XML is its own package. A `calls-*` backup beside the
+  folder joins too (the adoption check binds every file beside a dependent folder). Matt can split a package at
+  approval only where every dependency stays intact. No record pointers.
 - The detector reads only the first bytes: the content signature and the root element's `backup_set`,
   `backup_date` and `type`. It never streams records, so it stores no contact names, counterpart numbers, message
   or call counts, or dates. The phone owner's numbers come from the container (`sms_sets.py`).
-- `grouping.py` puts the XMLs, their `.derived/` and the beside `attachments/` folder in one candidate container.
+- `grouping.py` puts the XMLs and the beside `attachments/` folder in one candidate container.
 - Rules: `detectors/sms_backup.py` docstring. Tests: `tests/test_sms_backup_detector.py`,
   `tests/test_detector_hard_rule.py`.

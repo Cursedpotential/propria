@@ -171,4 +171,80 @@ def container_studio_proposal_remind_step(request: dict[str, Any]) -> dict[str, 
             raise
 
 
-__all__ = ["container_studio_proposal_execute_step", "container_studio_proposal_remind_step"]
+SMS_PROPOSE_STEP = "container_studio_sms_propose_step"
+_ROOT_ID = re.compile(r"[A-Za-z0-9_.-]{1,200}")
+
+
+def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Suggest one folder of SMS Backup & Restore backups as one candidate container (Go propose_container_studio_sms).
+
+    Detector rule (docs/OWNER-RULES.md, 2026-11-17): match the file name, type and root element, suggest a candidate,
+    stop. This step reads no record and hashes, indexes, moves, copies or renames nothing.
+
+    Inputs: ``{"root_id", "folder"}``: a configured scan root (``CS_SCAN_ROOTS_JSON`` with its B2 key prefix in
+    ``CS_SUPERINDEX_PREFIXES_JSON``) and the folder of backups under it ("" for the root itself). Output: references
+    only: ``{candidate_container_id, packages, files, attachments, saved}``. Effects: one directory walk of the
+    read-only vault mount for SMS backup names, the first 64 KB of each backup in that folder, and one ``save_report``
+    into the candidate tables (``cs_*``) of Container Studio's hosted working database. Never writes a container or a
+    package Matt owns. Errors: ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing setting,
+    ``ProposalActivityFailed`` (final) when the folder holds no backup, retried when the database is unavailable.
+    The same detection as POST /api/sms/sets/propose, without HTTP.
+    """
+    root_id, folder = request.get("root_id"), request.get("folder", "")
+    if (set(request) - {"root_id", "folder"} or not isinstance(root_id, str) or not _ROOT_ID.fullmatch(root_id)
+            or not isinstance(folder, str) or len(folder) > 2000 or ".." in folder.split("/")):
+        raise _error("the SMS propose step accepts only a scan root ID and a folder under it", ERROR_INVALID, True)
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ))
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.api import configured_roots, location_identity, superindex_prefix, superindex_prefixes
+        from propria_containerkit.mount_listing import VaultListing
+        from propria_containerkit.preview import prefix_base
+        from propria_containerkit.sms_sets import census, propose_group
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        roots = configured_roots(env)
+        prefix = superindex_prefix(root_id, roots, superindex_prefixes(env))
+        base = prefix_base(roots, root_id)
+        config = WorkspaceConfig.load(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    if not prefix or base is None:
+        raise _error(f"root {root_id} has no B2 key prefix or no vault mount folder", ERROR_CONFIGURATION, True)
+    base = base.resolve()
+
+    def opener(rel: str):
+        """Open a path under the root's mount folder, refusing any path that leaves it."""
+        path = base.joinpath(*rel.split("/")).resolve()
+        if path != base and not path.is_relative_to(base):
+            raise PermissionError("path leaves the vault mount: " + rel)
+        return open(path, "rb")
+
+    listing = VaultListing(base, key_prefix=prefix)
+    rows = listing.sms_backups()
+    result = census(rows, key_prefix=prefix, opener=opener)
+    try:
+        report, stats = propose_group(rows, result, group=folder, key_prefix=prefix, bucket=listing.bucket,
+                                      opener=opener, identity=location_identity(root_id, "") + "#sms-sets")
+    except KeyError:
+        raise _error(f"no SMS Backup & Restore files in folder {folder!r} of root {root_id}", ERROR_FAILED, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        workspace.connect()
+    except WorkspaceUnavailable as exc:
+        raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+    try:
+        outcome = workspace.save_report(report, source_label=f"scan:{root_id} SMS Backup & Restore {folder or '(root)'}")
+    finally:
+        workspace.close()
+    return {"candidate_container_id": report.containers[0].id, "packages": [p.id for p in report.packages],
+            "files": stats["files"], "attachments": stats["attachments"], "saved": outcome["saved"]}
+
+
+__all__ = ["container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
+           "container_studio_sms_propose_step"]
