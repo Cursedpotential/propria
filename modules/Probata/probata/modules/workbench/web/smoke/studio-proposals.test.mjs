@@ -390,15 +390,17 @@ test("the page's dependency rules match the server's narrowed ones (S5b, 2026-11
     ["sms/attachments/p.jpg", "sms/calls-1.xml", "sms/sms-1.xml"]]);
 });
 
-test("Resource files and drive-comments exports are never bound to the backup beside them (task studio, 2026-11-16)", () => {
-  // Matt 11:20-11:22: an export app's viewer files are resources, never package members; a drive-comments export is
-  // its own candidate. Once processing writes attachments/ beside the XML, neither may be bound to it.
+test("Resource files are never bound to the backup beside them (task studio, 2026-11-16)", () => {
+  // Matt 2026-11-16 11:20: "That's a resource file / It has a different home"; 11:22: "the parse key and extract key".
+  // Once processing writes attachments/ beside the XML, a viewer file may not be bound to it. The invented
+  // drive-comments "own candidate" rule is gone (Claude Code · Fable 5.2 · 2026-11-19).
   const groups = p.dependencyGroups(["sms/sms-1.xml", "sms/attachments/p.jpg", "sms/sms.js", "sms/sms_bc.css",
-    "sms/sms_themes.xsl", "sms/sms-1.xml-drive-comments.html", "sms/sms-1.xml.derived/m.json"]);
+    "sms/sms_themes.xsl", "sms/sms-1.xml.derived/m.json"]);
   assert.deepEqual(JSON.parse(JSON.stringify(groups.map((g) => [...g].sort()))),
     [["sms/attachments/p.jpg", "sms/sms-1.xml", "sms/sms-1.xml.derived/m.json"]]);
-  assert.equal(p.isResourceOrCompanion("a/sms_bubble.css"), true);
-  assert.equal(p.isResourceOrCompanion("a/sms-1.xml"), false);
+  assert.equal(p.isResource("a/sms_bubble.css"), true);
+  assert.equal(p.isResource("a/sms-1.xml"), false);
+  assert.equal(p.isResource("a/sms-1.xml-drive-comments.html"), false);
 });
 
 test("A rename proposal reads as rename blocks, and Approve sends only the names Matt changed (task studio)", () => {

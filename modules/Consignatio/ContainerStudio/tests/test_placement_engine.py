@@ -61,13 +61,13 @@ def accept(store, target, key, *packages):
     return store.membership.edit(target["container_id"], {
         "request_key": key, "expected_membership_revision": target["membership_revision"],
         "packages": [{"proposal_id": pid, "proposal_revision": fingerprint(store.ws.get_package(pid)["payload"])}
-                     for pid in packages]}, actor="owner", accept=True)
+                     for pid in packages]}, actor="owner", approved_by="matt", accept=True)
 
 
 def target(store, name="one", paths=("kept.txt",)):
     """Create a working container and accept one synthetic package without moving bytes."""
     pid = proposal(store, name, paths)
-    created = store.membership.create({"request_key": name, "label": name}, actor="owner")
+    created = store.membership.create({"request_key": name, "label": name}, actor="owner", approved_by="matt")
     return accept(store, created, "accept-" + name, pid)
 
 
@@ -105,7 +105,8 @@ def test_plan_retry_and_reopen_preserve_frozen_membership(placement):
     assert saved["status"]["state"] == "planned"
     assert placement.ws._read("cs_outbox", saved["plan_id"]) is None
     placement.membership.edit(head["container_id"], {"request_key": "later",
-        "expected_membership_revision": head["membership_revision"], "member_decisions": []}, actor="owner")
+        "expected_membership_revision": head["membership_revision"], "member_decisions": []}, actor="owner",
+        approved_by="matt")
     assert plan(placement, head) == saved
     with pytest.raises(MembershipError, match="another placement"):
         plan(placement, head, directory="different/home")
@@ -120,7 +121,8 @@ def test_stale_start_leaves_no_reservation_or_outbox(placement):
     head = target(placement)
     saved = plan(placement, head)
     placement.membership.edit(head["container_id"], {"request_key": "later",
-        "expected_membership_revision": head["membership_revision"], "member_decisions": []}, actor="owner")
+        "expected_membership_revision": head["membership_revision"], "member_decisions": []}, actor="owner",
+        approved_by="matt")
     with pytest.raises(MembershipError, match="Reload"):
         reserve(placement, saved)
     assert placement.ws._read("cs_outbox", saved["plan_id"]) is None
@@ -179,7 +181,8 @@ def test_publication_retry_preserves_exclusions_membership_and_terminal_state(pl
                     if row["source"]["source_locator"].endswith("excluded.txt"))
     head = placement.membership.edit(cid, {"request_key": "exclude",
         "expected_membership_revision": head["membership_revision"], "member_decisions": [
-            {"association_id": excluded["association_id"], "decision": "exclude"}]}, actor="owner")
+            {"association_id": excluded["association_id"], "decision": "exclude"}]}, actor="owner",
+        approved_by="matt")
     before = placement.membership.bundle(cid, head["membership_revision"])
     saved = plan(placement, head)
     assert saved["counts"]["objects"] == 1 and saved["counts"]["excluded"] == 1

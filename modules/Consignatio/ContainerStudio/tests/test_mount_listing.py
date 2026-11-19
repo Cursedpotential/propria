@@ -50,12 +50,15 @@ def build(vault: Path) -> None:
     (vault / "takeout-20250604T201016Z-1-001.zip").write_bytes(b"zip")
 
 
-def test_name_patterns_cover_backups_comments_and_resources():
+def test_name_patterns_cover_backups_and_resources():
     for path in ("a/sms-20250218101010.xml", "calls-20250218101010-01.xml",
-                 "a/sms-20250218101010.xml-drive-comments.html", "a/sms.js", "sms_themes.xsl", "a/sms_bc.css"):
+                 "a/sms.js", "sms_themes.xsl", "a/sms_bc.css"):
         assert sms_backup_path(path), path
     # There is no .derived/ folder (Matt 2026-11-17 05:49); attachments/ is matched beside a backup by sms_backups().
-    for path in ("a/notes.txt", "a/sms-1.xml", "a/smsx.js", "a/messages.xml", "a/sms-20250218101010.xml.derived/x.json"):
+    # A Drive comments export is not listed: those files are undecided (docs/OWNER-RULES.md:256; Claude
+    # Code · Fable 5.2 · 2026-11-19).
+    for path in ("a/notes.txt", "a/sms-1.xml", "a/smsx.js", "a/messages.xml", "a/sms-20250218101010.xml.derived/x.json",
+                 "a/sms-20250218101010.xml-drive-comments.html"):
         assert not sms_backup_path(path), path
     assert takeout_part_path("x/Takeout-2025-001.zip") and not takeout_part_path("x/mytakeout-1.zip")
 
@@ -72,6 +75,7 @@ def test_rows_keep_b2_keys_and_carry_no_hashes_or_versions(tmp_path):
     assert PREFIX + "Phone Records/attachments/a/attachments/n.jpg" in keys
     assert not any("/Takeout/" in k for k in keys)
     assert PREFIX + "Phone Records/sms.js" in keys and PREFIX + "Phone Records/notes.txt" not in keys
+    assert PREFIX + "Phone Records/sms-20250218101010.xml-drive-comments.html" not in keys
     assert all(r["sha1"] is None and r["md5"] is None and r["object_version_id"] is None for r in rows)
     assert [r["key"] for r in listing.takeout_parts()] == [PREFIX + "takeout-20250604T201016Z-1-001.zip"]
     record = listing.records(rows[:1])[0]

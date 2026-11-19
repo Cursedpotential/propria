@@ -254,7 +254,8 @@ def test_an_adopted_candidate_is_never_rescanned(tmp_path):
         ws.enable_documents()
         assert ws.documents_ready, ws.document_error
         package_id = ws._query("SELECT VALUE unit_id FROM cs_package;")[0]
-        cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner")["container_id"]
+        cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner",
+                                         approved_by="matt")["container_id"]
         adopt(ws, cid, package_id)
         before = uris(ws)
         result = rescan_candidates(ws, locations_for(new), apply=True)

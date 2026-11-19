@@ -44,11 +44,12 @@ def test_the_index_refuses_a_case_twin_that_got_past_the_read_check(adopted, mon
     monkeypatch.setattr(naming, "check_unique", lambda *args, **kwargs: None)
     before = ws._query("SELECT VALUE unit_id FROM cs_container WHERE record_kind = 'working';")
     with pytest.raises(MembershipError) as refused:
-        MembershipStore(ws).create({"request_key": "twin", "label": "CHATGPT"}, actor="matt-uid")
+        MembershipStore(ws).create({"request_key": "twin", "label": "CHATGPT"}, actor="matt-uid", approved_by="matt")
     assert refused.value.status == 409
     assert refused.value.error["code"] == "name_taken"
     assert [hit["id"] for hit in refused.value.error.get("taken_by", [])] in ([cid], [])
     after = ws._query("SELECT VALUE unit_id FROM cs_container WHERE record_kind = 'working';")
     assert sorted(after) == sorted(before), "nothing of the refused container was written"
-    other = MembershipStore(ws).create({"request_key": "other", "label": "CHATGPT-2"}, actor="matt-uid")
+    other = MembershipStore(ws).create({"request_key": "other", "label": "CHATGPT-2"}, actor="matt-uid",
+                                       approved_by="matt")
     assert other["container_id"] != cid

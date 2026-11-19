@@ -159,11 +159,10 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	if registered[activities.SelectStructuredELTActivityName] != 1 {
 		t.Errorf("standalone structured ELT activity %q registered %d times", activities.SelectStructuredELTActivityName, registered[activities.SelectStructuredELTActivityName])
 	}
-	// The derive route's Activity is a standalone optional-stage body: a new
-	// capability gets its own Activity, never a widened existing one.
-	// Byline: Claude Code · Opus 5 · 2026-09-20
-	if registered[string(stagegraph.DeriveSMSThreads)] != 1 {
-		t.Errorf("derive activity %q registered %d times", stagegraph.DeriveSMSThreads, registered[string(stagegraph.DeriveSMSThreads)])
+	// The old SMS thread cutter (it wrote <xml>.derived/ beside the original) is no longer registered: there is no
+	// .derived/ folder (owner 2026-11-17). Claude Code · Fable 5.2 · 2026-11-19.
+	if registered[string(stagegraph.DeriveSMSThreads)] != 0 {
+		t.Errorf("the SMS thread cutter is removed but %q is registered", stagegraph.DeriveSMSThreads)
 	}
 	if registered["publish_context_search_activity"] != 0 {
 		t.Errorf("the Weaviate search stage is removed but publish_context_search_activity is registered")

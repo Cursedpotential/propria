@@ -262,7 +262,9 @@ async def superindex_image_publish_activity(request: StageRequest) -> dict[str, 
 from .investigation.synapse_activity import project_context, verify_context
 
 from .investigation.container_activities import ACTIVITIES as CONTAINER_ACTIVITIES
-from .investigation.container_accept import ACTIVITIES as CONTAINER_ACCEPT_ACTIVITIES
+# The legacy Container Studio Accept Activities (intake_accept_container_rows,
+# intake_accept_superindex_mark, intake_accept_container_move), whose move deleted the source
+# versions, are removed with their module (Claude Code · Fable 5.2 · 2026-11-19).
 from .investigation.container_placement_activities import ACTIVITIES as CONTAINER_PLACEMENT_ACTIVITIES
 from .investigation.duckdb_context import ACTIVITIES as DUCKDB_ACTIVITIES
 from .investigation.native_chatgpt_delta import ACTIVITIES as NATIVE_CHATGPT_DELTA_ACTIVITIES
@@ -277,7 +279,6 @@ ACTIVITIES = [*DUCKDB_ACTIVITIES,
     *PACKAGE_PROCESS_ACTIVITIES,
     *UNIT_CATALOG_ACTIVITIES,
     *CONTAINER_ACTIVITIES,
-    *CONTAINER_ACCEPT_ACTIVITIES,
     *CONTAINER_PLACEMENT_ACTIVITIES,
     project_context,
     verify_context,

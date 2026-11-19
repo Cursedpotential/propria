@@ -297,8 +297,8 @@ export function dependencyGroups(paths: readonly string[]): string[][] {
     }
   }
   for (const { dir, folder, files: below } of under.values()) {
-    // Resource files and own-candidate companions are never bound (`membership.dependency_groups`, task studio).
-    const beside = (byDir.get(dir) ?? []).filter((p) => !isResourceOrCompanion(p));
+    // Resource files are never bound (`membership.dependency_groups`, task studio).
+    const beside = (byDir.get(dir) ?? []).filter((p) => !isResource(p));
     const low = folder.toLowerCase();
     for (const path of beside) {
       const name = path.split("/").at(-1) ?? "";
@@ -477,14 +477,15 @@ export function nameProblem(name: string | undefined, kind: "container" | "packa
   return bad.length ? `Only letters, digits, '_' and '-' are allowed; not ${bad.join(", ")}. Use '_' in place of '.'.` : null;
 }
 
-/** Export-app resource files and own-candidate companions, by name (the same table as the kit's
- * `resource_files.json`): never bound to a folder beside them, never members of the backup's package. Pure. */
+/** Export-app resource files, by name (the same table as the kit's `resource_files.json`): never bound to a folder
+ * beside them, never members of the backup's package (Matt 2026-11-16 11:20: "That's a resource file / It has a
+ * different home"). Pure. The invented drive-comments "own candidate" pattern was removed (Matt never said it; those
+ * files are undecided): Claude Code · Fable 5.2 · 2026-11-19. */
 const RESOURCE_NAMES = new Set(["sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl"]);
 const RESOURCE_PATTERN = /^(?:sms|calls)(?:_[A-Za-z0-9]+)*\.(?:js|css|xsl)$/i;
-const OWN_CANDIDATE_PATTERN = /^.+-drive-comments\.html$/i;
-export function isResourceOrCompanion(path: string): boolean {
+export function isResource(path: string): boolean {
   const name = path.split("/").at(-1) ?? "";
-  return RESOURCE_NAMES.has(name.toLowerCase()) || RESOURCE_PATTERN.test(name) || OWN_CANDIDATE_PATTERN.test(name);
+  return RESOURCE_NAMES.has(name.toLowerCase()) || RESOURCE_PATTERN.test(name);
 }
 
 /** The Approve button's words: "Approve", or "Approve 1 of 2" when Matt kept part of an adoption. */

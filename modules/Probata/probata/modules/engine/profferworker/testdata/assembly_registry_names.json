@@ -117,10 +117,6 @@
   },
   {
     "kind": "activity",
-    "name": "derive_sms_threads_activity"
-  },
-  {
-    "kind": "activity",
     "name": "execute_parser_activity"
   },
   {

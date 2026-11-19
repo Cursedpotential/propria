@@ -32,9 +32,10 @@ reuse; the detector itself does not call them.
 > _Byline: Claude Code · Opus 5.5 · 2026-11-05; one package per file 2026-11-09; header-only detection, no
 > record streaming or counterpart rows, version 2.0.0: Claude Code · Opus 5.5 · 2026-11-16 (task S5); beside
 > ``attachments/`` joins its backup(s), a shared folder makes one package, version 2.1.0: Claude Code · Opus 5.5 ·
-> 2026-11-16 (task S5b); export-app resource files flagged as the parse/extract key (never members) and
-> ``<file>-drive-comments.html`` as its own candidate, version 2.2.0: Claude Code · Opus 5.5 · 2026-11-16 (task
-> studio); no ``.derived/`` folder, version 3.0.0: Claude Code · Opus · 2026-11-17._
+> 2026-11-16 (task S5b); export-app resource files flagged as the parse/extract key (never members), version 2.2.0:
+> Claude Code · Opus 5.5 · 2026-11-16 (task studio); no ``.derived/`` folder, version 3.0.0: Claude Code · Opus ·
+> 2026-11-17; the invented "drive-comments export is its own candidate" package removed (Matt never said it; those
+> files are undecided and left unclassified), version 4.0.0: Claude Code · Fable 5.2 · 2026-11-19._
 
 The ``attachments/`` folder of MMS parts is written beside the XML by processing (E1 §2i, S1b), so a backup seen
 before processing normally has none; its absence at detection is not a finding.
@@ -166,7 +167,7 @@ def dependents(paths, recognized=()) -> list[dict]:
 
 class SmsBackupDetector:
     name = 'sms_backup'
-    version = '3.0.0'
+    version = '4.0.0'
     capabilities = {'kinds': ['human_conversation', 'call_log'], 'representation_types': ['xml'],
                     'packages': 'one_per_backup_xml_with_its_attachments_folder_shared_attachments_join_their_backups',
                     'reads': 'first_bytes_header_only', 'auto_rules': False, 'rule': RULE}
@@ -248,24 +249,14 @@ class SmsBackupDetector:
         container.metadata['sms_backup'] = {'backups': len(backups), 'owner_numbers': owners}
         used = {m.path for p in packages for m in p.members}
         rest = [m for m in container.members if m not in used]
-        # Resources and own-candidate companions (Matt 2026-11-16 11:20-11:22; resources.py, task studio): the app's
-        # viewer files (sms.js, *.css, *.xsl) are the parse/extract key, recorded in one ``resource_files`` finding and
-        # never a package member; a ``<file>-drive-comments.html`` is its own candidate package of one file.
+        # The app's viewer files (sms.js, *.css, *.xsl) are resources: "That's a resource file / It has a different
+        # home" (Matt 2026-11-16 11:20) and "the parse key and extract key for any other process that needs it" (11:22).
+        # They are recorded in one ``resource_files`` finding and are never a package member (resources.py).
         from ..resources import classify, resource_finding
         resources = [m for m in rest if (classify(m) or {}).get('role') == 'resource']
         finding = resource_finding(container.id, resources, [PurePosixPath(x).name for x in backups])
         if finding:
             issues.append(finding)
-        for path in [m for m in rest if (classify(m) or {}).get('role') == 'own_candidate']:
-            hit = classify(path)
-            members, fingerprint = whole_members(reader, [path], lambda p: 'document')
-            fingerprint['format'] = hit['format']
-            packages.append(Package(
-                id=stable_id('pkg', container.id, 'sms_backup', path), container_id=container.id, kind=hit['kind'],
-                group_key=PurePosixPath(path).name, confidence='probable', members=members, representation='html',
-                evidence=[Evidence('own_candidate_companion', path, hit['label'], .8)],
-                identity={'comments_on': hit['about'], 'companion_type': hit['type'], 'fingerprint': fingerprint},
-                stats={'files': fingerprint['files'], 'bytes': fingerprint['bytes']}))
         other = [m for m in rest if classify(m) is None]
         if other:
             issues.append({'code': 'candidate_companions', 'paths': other,

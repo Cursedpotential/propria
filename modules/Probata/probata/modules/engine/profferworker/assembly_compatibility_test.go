@@ -135,7 +135,11 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// Claude Code · Opus 5.5 · 2026-11-16; REPAIR-TOOLS-INVENTORY.md).
 	// +1 Activity: propose_container_studio_sms, SMS detection for one folder run as a child step (Claude Code · Opus ·
 	// 2026-11-17).
-	if counts["workflow"] != 50 || counts["activity"] != 178 {
+	// -2 workflows: the legacy Accept (ContainerAcceptWorkflow and V2), whose move deleted source versions, is
+	// unregistered and removed (Claude Code · Fable 5.2 · 2026-11-19).
+	// -1 Activity: derive_sms_threads_activity, the old SMS thread cutter that wrote <xml>.derived/, is unregistered
+	// (no .derived/ folder, owner 2026-11-17; Claude Code · Fable 5.2 · 2026-11-19).
+	if counts["workflow"] != 48 || counts["activity"] != 177 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -163,8 +167,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "workflow", Name: "SynapseContextWorkflow"},
 		assemblyRegistration{Kind: "workflow", Name: superindex.IntakeUnitWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: superindex.ContainerWorkflowName},
-		assemblyRegistration{Kind: "workflow", Name: superindex.ContainerAcceptWorkflowName},
-		assemblyRegistration{Kind: "workflow", Name: superindex.ContainerAcceptV2WorkflowName},
+		// ContainerAcceptWorkflow / V2 unregistered and removed (Claude Code · Fable 5.2 · 2026-11-19).
 		// STEP 2 package processing, 2026-10-31.
 		assemblyRegistration{Kind: "workflow", Name: packageprocess.PackageProcessWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: packageprocess.MemberExtractWorkflowName},

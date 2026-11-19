@@ -37,7 +37,8 @@ def proposal(tmp_path, phone_files, monkeypatch):
     ws = connected(tmp_path)
     report = scan(ws, phone_files)
     assert len(report.packages) >= 2
-    cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner")["container_id"]
+    cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner",
+                                     approved_by="matt")["container_id"]
     app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"phone": phone_files})
 
     @app.middleware("http")

@@ -77,6 +77,7 @@ def adopt(ws, target: str, package_id: str, key: str = "adopt"):
             ],
         },
         actor="owner",
+        approved_by="matt",
         accept=True,
     )
 
@@ -112,7 +113,8 @@ def test_create_writes_one_container_and_adopt_copies_the_package_with_its_owner
     ws = connected(tmp_path)
     try:
         report = scan(ws, phone_files)
-        created = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner")
+        created = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner",
+                                             approved_by="matt")
         cid = created["container_id"]
         assert count(ws, "container") == 1 and count(ws, "package") == 0
         row = ws._query("SELECT * FROM ONLY $r;", {"r": ws._doc_rid("container", cid)})
@@ -158,6 +160,7 @@ def test_create_writes_one_container_and_adopt_copies_the_package_with_its_owner
                 "edits": [{"operation": "remove_package", "package_id": candidate.id}],
             },
             actor="owner",
+            approved_by="matt",
         )
         assert count(ws, "package") == 0 and ws.package_summaries()["packages"] == []
     finally:
@@ -170,12 +173,10 @@ def test_the_database_refuses_a_package_without_a_created_container_or_adoption(
     ws = connected(tmp_path)
     try:
         scan(ws, phone_files)
-        cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner")[
-            "container_id"
-        ]
-        other = MembershipStore(ws).create({"request_key": "c2", "label": "Other"}, actor="owner")[
-            "container_id"
-        ]
+        cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner",
+                                         approved_by="matt")["container_id"]
+        other = MembershipStore(ws).create({"request_key": "c2", "label": "Other"}, actor="owner",
+                                           approved_by="matt")["container_id"]
         candidate_cid = ws.candidate_container_summaries()["candidate_containers"][0][
             "candidate_container_id"
         ]
@@ -282,8 +283,8 @@ def test_adopting_over_an_old_candidate_copy_with_the_same_id(tmp_path, phone_fi
                   {"p": ws._doc_rid("package", candidate.id), "c": ws._doc_rid("container", candidate.container_id)})
         ws.define_document_schema()
         store = MembershipStore(ws)
-        first = store.create({"request_key": "a", "label": "A"}, actor="owner")["container_id"]
-        second = store.create({"request_key": "b", "label": "B"}, actor="owner")["container_id"]
+        first = store.create({"request_key": "a", "label": "A"}, actor="owner", approved_by="matt")["container_id"]
+        second = store.create({"request_key": "b", "label": "B"}, actor="owner", approved_by="matt")["container_id"]
         adopt(ws, first, candidate.id)
         doc = ws._query("SELECT * FROM ONLY $r;", {"r": ws._doc_rid("package", candidate.id)})
         assert str(doc["container"]) == str(doc["owner"]) == f"container:{first}" and doc["stage"] == "created"
@@ -293,12 +294,14 @@ def test_adopting_over_an_old_candidate_copy_with_the_same_id(tmp_path, phone_fi
         store.reassign(candidate.id, {"request_key": "move", "source_container_id": first,
                                       "target_container_id": second, "expected_source_revision": 2,
                                       "expected_target_revision": 1,
-                                      "expected_package_revision": row["package_revision"]}, actor="owner")
+                                      "expected_package_revision": row["package_revision"]}, actor="owner",
+                       approved_by="matt")
         doc = ws._query("SELECT * FROM ONLY $r;", {"r": ws._doc_rid("package", candidate.id)})
         assert str(doc["container"]) == str(doc["owner"]) == f"container:{second}"
         assert ws.package_summaries(container_id=second)["packages"][0]["package_id"] == candidate.id
         store.edit(second, {"request_key": "release", "expected_membership_revision": 2,
-                            "edits": [{"operation": "remove_package", "package_id": candidate.id}]}, actor="owner")
+                            "edits": [{"operation": "remove_package", "package_id": candidate.id}]}, actor="owner",
+                   approved_by="matt")
         assert ws._query("SELECT * FROM ONLY $r;", {"r": ws._doc_rid("package", candidate.id)}) in (None, [])
         assert count(ws, "container") == 3  # the old candidate copy and Matt's two containers
     finally:

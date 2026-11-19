@@ -42,7 +42,7 @@ def seed(store):
 
 def create(store, key="one"):
     """Create one named working target through the public membership command."""
-    return store.create({"request_key": key, "label": key}, actor="owner")
+    return store.create({"request_key": key, "label": key}, actor="owner", approved_by="matt")
 
 
 def accept(store, target, *packages):
@@ -50,7 +50,7 @@ def accept(store, target, *packages):
     return store.edit(target["container_id"], {
         "request_key": "accept", "expected_membership_revision": target["membership_revision"],
         "packages": [{"proposal_id": pid, "proposal_revision": fingerprint(store.ws.get_package(pid)["payload"])}
-                     for pid in packages]}, actor="owner", accept=True)
+                     for pid in packages]}, actor="owner", approved_by="matt", accept=True)
 
 
 def test_saved_membership_same_names_exclusion_and_legacy_guard(membership):
@@ -64,7 +64,7 @@ def test_saved_membership_same_names_exclusion_and_legacy_guard(membership):
     original = copy.deepcopy(membership.bundle(cid, 2))
     entry = page["entries"][0]
     changed = membership.edit(cid, {"request_key": "exclude", "expected_membership_revision": 2,
-        "member_decisions": [{"association_id": entry["association_id"], "decision": "exclude"}]}, actor="owner")
+        "member_decisions": [{"association_id": entry["association_id"], "decision": "exclude"}]}, actor="owner", approved_by="matt")
     assert changed["counts"]["excluded"] == 1
     assert changed["findings"][0]["code"] == "required_member_excluded"
     assert len(membership.bundle(cid, 3)["included_associations"]) == 1
@@ -75,16 +75,16 @@ def test_saved_membership_same_names_exclusion_and_legacy_guard(membership):
 def test_retry_conflict_and_restart_readback(membership):
     """An identical retry survives a later head, but stale writes and changed reuse fail."""
     command = {"request_key": "one", "label": "one"}
-    target = membership.create(command, actor="owner")
+    target = membership.create(command, actor="owner", approved_by="matt")
     cid = target["container_id"]
     edit = {"request_key": "edit", "expected_membership_revision": 1, "member_decisions": []}
-    first = membership.edit(cid, edit, actor="owner")
-    assert membership.edit(cid, edit, actor="owner") == first | {"idempotent": True}
-    assert membership.create(command, actor="owner")["membership_revision"] == 1
+    first = membership.edit(cid, edit, actor="owner", approved_by="matt")
+    assert membership.edit(cid, edit, actor="owner", approved_by="matt") == first | {"idempotent": True}
+    assert membership.create(command, actor="owner", approved_by="matt")["membership_revision"] == 1
     with pytest.raises(MembershipError, match="different input"):
-        membership.create(command | {"label": "changed"}, actor="owner")
+        membership.create(command | {"label": "changed"}, actor="owner", approved_by="matt")
     with pytest.raises(MembershipError, match="Reload"):
-        membership.edit(cid, edit | {"request_key": "stale"}, actor="owner")
+        membership.edit(cid, edit | {"request_key": "stale"}, actor="owner", approved_by="matt")
     cfg = membership.ws.config
     membership.ws.close()
     with SurrealWorkspace(cfg) as reopened:
@@ -100,9 +100,9 @@ def test_reassignment_checks_both_heads_and_preserves_history(membership):
                "target_container_id": target["container_id"], "expected_source_revision": 2,
                "expected_target_revision": 1, "expected_package_revision": 1}
     with pytest.raises(MembershipError):
-        membership.reassign("p1", request | {"expected_target_revision": 0}, actor="owner")
+        membership.reassign("p1", request | {"expected_target_revision": 0}, actor="owner", approved_by="matt")
     assert membership.ws.get_package("p1")["owner_container_id"] == source["container_id"]
-    result = membership.reassign("p1", request, actor="owner")
+    result = membership.reassign("p1", request, actor="owner", approved_by="matt")
     assert len(result["heads"]) == 2
     assert membership.ws.get_package("p1")["owner_container_id"] == target["container_id"]
     assert membership.page(source["container_id"])["counts"]["packages"] == 0
@@ -117,7 +117,7 @@ def test_rescan_preserves_owned_packages_and_explicit_exclusions(membership):
     cid = target["container_id"]
     aid = membership.page(cid)["entries"][0]["association_id"]
     membership.edit(cid, {"request_key": "exclude", "expected_membership_revision": 2,
-                          "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner")
+                          "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner", approved_by="matt")
     saved = membership.bundle(cid, 3)
     report.packages[0].group_key = "new detector proposal"
     membership.ws.save_report(report)
@@ -206,7 +206,7 @@ def test_complete_membership_pages_and_revision_bound_cursor(membership):
     assert len(page["entries"]) == 500 and len(tail["entries"]) == 101
     assert tail["next_cursor"] is None
     assert len(membership.bundle(cid, 2)["included_associations"]) == 601
-    membership.edit(cid, {"request_key": "next", "expected_membership_revision": 2}, actor="owner")
+    membership.edit(cid, {"request_key": "next", "expected_membership_revision": 2}, actor="owner", approved_by="matt")
     with pytest.raises(MembershipError, match="another membership revision"):
         membership.page(cid, 3, after=page["next_cursor"])
 
@@ -216,7 +216,7 @@ def test_database_cas_rejects_a_prepared_stale_writer(membership):
     target = create(membership)
     cid = target["container_id"]
     stale_head = membership._head(cid)
-    membership.edit(cid, {"request_key": "winner", "expected_membership_revision": 1}, actor="owner")
+    membership.edit(cid, {"request_key": "winner", "expected_membership_revision": 1}, actor="owner", approved_by="matt")
     with pytest.raises(MembershipError, match="new head"):
         membership._commit([(stale_head, [], {})], [], "loser-receipt", "loser-digest", "owner",
                            approved={"approved_by": "matt", "proposal_id": None})
@@ -242,10 +242,10 @@ def test_removed_package_readopts_frozen_sources_after_rescan(membership):
     cid = target["container_id"]
     aid = membership.page(cid)["entries"][0]["association_id"]
     membership.edit(cid, {"request_key": "exclude", "expected_membership_revision": 2,
-                         "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner")
+                         "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner", approved_by="matt")
     prior = membership.page(cid)["entries"]
     membership.edit(cid, {"request_key": "remove", "expected_membership_revision": 3,
-                         "edits": [{"operation": "remove_package", "package_id": "p1"}]}, actor="owner")
+                         "edits": [{"operation": "remove_package", "package_id": "p1"}]}, actor="owner", approved_by="matt")
     report.inventory[0] = replace(report.inventory[0], version_id="changed-v1")
     report.packages[0].members[0] = replace(report.packages[0].members[0], record_pointer="/changed")
     membership.ws.save_report(report)
@@ -284,7 +284,7 @@ def test_whole_file_correction_preserves_prior_revision(membership):
                        approved={"approved_by": "matt", "proposal_id": None})
     prior = copy.deepcopy(membership.bundle(cid, 3))
     result = membership.edit(cid, {"request_key": "whole-file-correction", "expected_membership_revision": 3,
-                                  "edits": [{"operation": "whole_files", "package_id": "p1"}]}, actor="owner")
+                                  "edits": [{"operation": "whole_files", "package_id": "p1"}]}, actor="owner", approved_by="matt")
     assert result["counts"]["included_associations"] == 1
     assert membership.bundle(cid, 3) == prior and len(prior["included_associations"]) == 5
     row = membership.ws.get_package("p1")
@@ -293,7 +293,7 @@ def test_whole_file_correction_preserves_prior_revision(membership):
     assert row["representation"] == "file"
     assert row["member_count"] == 1
     again = membership.edit(cid, {"request_key": "whole-file-refresh", "expected_membership_revision": 4,
-                                  "edits": [{"operation": "whole_files", "package_id": "p1"}]}, actor="owner")
+                                  "edits": [{"operation": "whole_files", "package_id": "p1"}]}, actor="owner", approved_by="matt")
     assert again["counts"]["included_associations"] == 1
     assert membership.ws.get_package("p1")["member_count"] == 1
 
@@ -355,7 +355,7 @@ def test_listing_shows_null_when_no_layout_is_set(membership):
     aid = membership.page(cid)["entries"][0]["association_id"]
     membership.edit(cid, {"request_key": "clear", "expected_membership_revision": 2,
                           "edits": [{"operation": "set_relative_path", "association_id": aid, "path": None}]},
-                    actor="owner")
+                    actor="owner", approved_by="matt")
     files = ContainerListing(membership.ws).container(cid)["files"]
     assert [f["relative_path"] for f in files] == [None]
 

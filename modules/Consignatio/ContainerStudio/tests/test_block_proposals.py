@@ -372,7 +372,8 @@ def test_reminders_count_while_waiting_and_stop_after_a_decision(proposed):
 
 def test_older_proposals_stay_readable_as_blocks(tmp_path, phone_files, monkeypatch):
     app, ws, ids, _ = build(tmp_path, phone_files, monkeypatch)
-    cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner")["container_id"]
+    cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner",
+                                     approved_by="matt")["container_id"]
     pins = [{"proposal_id": i, "proposal_revision": fingerprint(ws.get_package(i)["payload"])} for i in ids]
     with TestClient(app) as client:
         made = client.post(f"/api/proposals/containers/{cid}/accept-packages", headers=AGENT,

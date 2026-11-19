@@ -135,12 +135,12 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
         directly beside it (``message_1.json``, ``message_1.html``): a thread folder's messages and their media. A
         folder with a generic content name beside other files (a Takeout ``Photos`` product) binds nothing.
 
-    No rule binds an export app's resource file or an own-candidate companion (``resources.is_unbound``: ``sms.js``,
-    ``*.css``, ``*.xsl`` beside an SMS backup; ``<file>-drive-comments.html``).
+    No rule binds an export app's resource file (``resources.is_unbound``: ``sms.js``, ``*.css``, ``*.xsl`` beside an
+    SMS backup; Matt 2026-11-16 11:20 "That's a resource file / It has a different home").
 
     Over-grouping only makes Matt keep more together; it never splits anything. Pure: names only. Byline: Claude
-    Code · Opus 5.5 · 2026-11-16 (S4; rules (a) archive exception, (b) narrowed and (c) added in S5b; resources and
-    companions exempt: task studio).
+    Code · Opus 5.5 · 2026-11-16 (S4; rules (a) archive exception, (b) narrowed and (c) added in S5b; resources
+    exempt: task studio); the invented own-candidate exemption removed: Claude Code · Fable 5.2 · 2026-11-19.
     """
     files = sorted({p.strip("/") for p in paths if p and p.strip("/")})
     parent = {p: p for p in files}
@@ -168,9 +168,9 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
     from .resources import is_unbound
 
     for (directory, folder), below in under.items():
-        # An export app's resource files (sms.js, *.css, *.xsl) and own-candidate companions
-        # (``<file>-drive-comments.html``) are never bound to a folder beside them (Matt 2026-11-16 11:20-11:22;
-        # ``resources.py``, task studio): they are not package members of the backup they sit beside.
+        # An export app's resource files (sms.js, *.css, *.xsl) are never bound to a folder beside them: "That's a
+        # resource file / It has a different home" (Matt 2026-11-16 11:20; ``resources.py``). They are not package
+        # members of the backup they sit beside.
         beside = [p for p in by_dir.get(directory, []) if not is_unbound(p)]
         if folder.lower() in DEPENDENT_FOLDERS:
             for path in beside:
@@ -407,12 +407,14 @@ class MembershipStore:
         return rid, digest, (old["result"] | {"idempotent": True} if old else None)
 
     @serialized
-    def create(self, request: dict, *, actor: str, approved_by: str = docs.APPROVER,
+    def create(self, request: dict, *, actor: str, approved_by: str,
                proposal_id: str | None = None) -> dict:
         """Create an empty logical container and initial revision, with a replayable receipt.
 
-Input: label/request key and optional saved enumeration basis. Output: committed head.
+Input: label/request key and optional saved enumeration basis; ``approved_by`` is required and comes from Matt's own
+action (the caller that checked his identity passes it), never from a default. Output: committed head.
 Effects: metadata only; the basis never automatically adopts its files.
+Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-11-19.
 """
         approved = approval(approved_by, proposal_id)
         rid, digest, replay = self._receipt("create", "", request, actor)
@@ -625,10 +627,11 @@ Effects: metadata only; the basis never automatically adopts its files.
                 "container_relative_path": path}
 
     def edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False,
-             approved_by: str = docs.APPROVER, proposal_id: str | None = None) -> dict:
+             approved_by: str, proposal_id: str | None = None) -> dict:
         """Adopt saved package proposals or edit associations, pinning each new member to its real B2 version first.
 
-        Same inputs, output and effects as ``_edit`` (below). Before the writer lock is taken, every observation the
+        Same inputs, output and effects as ``_edit`` (below); ``approved_by`` is required (no default) and comes from
+        Matt's own action (Claude Code · Fable 5.2 · 2026-11-19). Before the writer lock is taken, every observation the
         request would newly associate (package pins, ``create_package`` and ``member_decisions`` entries) is resolved
         once, in one batch, through the host resolver and this container's placement records (``pins.resolve_pins``);
         ``_decision`` then writes the real ``b2://`` key and version (``version_state`` ``pinned``) or keeps the source
@@ -694,14 +697,15 @@ Effects: metadata only; the basis never automatically adopts its files.
 
     @serialized
     def _edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False,
-              approved_by: str = docs.APPROVER, proposal_id: str | None = None) -> dict:
+              approved_by: str, proposal_id: str | None = None) -> dict:
         """Adopt saved package proposals or edit explicit associations in one membership revision.
 
 Inputs: expected head, request key, package fingerprints and member edits. Each package pin may carry ``label`` (the
 package/folder name Matt approved: it becomes the package's ``group_key`` and the folder its files land in; the
 detector's key is kept as ``detected_group_key``) and ``exclude_member_ids`` (``member_key`` of files he unticked: they
 are recorded as excluded associations and do not land). Output: committed receipt. No movement, processing, sealing or
-evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 2026-11-16.
+evidence promotion occurs. ``approved_by`` is required (no default): it comes from Matt's own action. Names and
+unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
 """
         approved = approval(approved_by, proposal_id)
         rid, digest, replay = self._receipt("accept" if accept else "edit", container_id, request, actor)
@@ -912,12 +916,14 @@ evidence promotion occurs. Names and unticked files: Claude Code · Opus 5.5 · 
                             approved=approved)
 
     @serialized
-    def reassign(self, package_id: str, request: dict, *, actor: str, approved_by: str = docs.APPROVER,
+    def reassign(self, package_id: str, request: dict, *, actor: str, approved_by: str,
                  proposal_id: str | None = None) -> dict:
         """Atomically reassign one package between two revision-checked logical containers.
 
-Inputs: both owners/heads and package revision. Output: one receipt with both new heads.
+Inputs: both owners/heads and package revision; ``approved_by`` is required (no default) and comes from Matt's own
+action. Output: one receipt with both new heads.
 Effects: associations and ownership only; source bytes and old snapshots stay intact.
+Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
 """
         approved = approval(approved_by, proposal_id)
         rid, digest, replay = self._receipt("reassign", package_id, request, actor)
@@ -962,12 +968,13 @@ Effects: associations and ownership only; source bytes and old snapshots stay in
 
     # -- rename (task studioproc, Matt 2026-11-16 10:30: names are set by the process, never by hand) ---------------
     @serialized
-    def rename(self, container_id: str, request: dict, *, actor: str, approved_by: str = docs.APPROVER,
+    def rename(self, container_id: str, request: dict, *, actor: str, approved_by: str,
                proposal_id: str | None = None) -> dict:
         """Rename an adopted container and/or its packages in one new membership revision, after Matt approves it.
 
         Inputs: ``request`` ``{request_key, expected_membership_revision, container_label?, packages?: [{package_id,
-        label}]}`` (``proposals.validate_rename`` shape) and Matt's approval. Each name passes the guard
+        label}]}`` (``proposals.validate_rename`` shape) and Matt's approval (``approved_by``, required, no default:
+        Claude Code · Fable 5.2 · 2026-11-19). Each name passes the guard
         (``naming.check_name``) and differs, ignoring case, from every other container's or package's name
         (``naming.check_unique``). A package's name is also its folder (OWNER-ANSWERS C4): its ``group_key`` and
         ``folder`` become the name, the previous key is kept once as ``detected_group_key``, and each of its

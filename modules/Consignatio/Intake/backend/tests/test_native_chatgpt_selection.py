@@ -196,7 +196,9 @@ def test_real_studio_revision_remains_selectable_after_exclusion(embedded_db):
             )
         )
         studio = MembershipStore(workspace)
-        created = studio.create({"request_key": "create", "label": "Target"}, actor="owner")
+        created = studio.create(
+            {"request_key": "create", "label": "Target"}, actor="owner", approved_by="matt"
+        )
         container_id = created["container_id"]
         studio.edit(
             container_id,
@@ -213,6 +215,7 @@ def test_real_studio_revision_remains_selectable_after_exclusion(embedded_db):
                 ],
             },
             actor="owner",
+            approved_by="matt",
             accept=True,
         )
         bundle = studio.bundle(container_id, 2)
@@ -233,6 +236,7 @@ def test_real_studio_revision_remains_selectable_after_exclusion(embedded_db):
                 "member_decisions": [{"association_id": association, "decision": "exclude"}],
             },
             actor="owner",
+            approved_by="matt",
         )
         assert not studio.bundle(container_id, 3)["included_associations"]
         assert studio_selection(studio.bundle(container_id, 2), command, *selection) == (pins, frozen)
