@@ -131,8 +131,9 @@ def propose_group(rows: list[Mapping[str, Any]], result: Mapping[str, Any], *, g
     folders = {k.rsplit("/", 1)[0] + "/" if "/" in k else "" for k in keep}
     # The backup's one dependent folder: ``attachments/`` in the same folder as the XML.
     attached = {r["key"] for r in rows if any(r["key"].startswith(f + "attachments/") for f in folders)}
-    # The app's resource files (sms.js, *.css, *.xsl) and ``<xml>-drive-comments.html`` beside a backup join the candidate
-    # container by name only, so the detector flags the resources and offers each comments export on its own.
+    # The app's resource files (sms.js, *.css, *.xsl) beside a backup join the candidate container by name only, so the
+    # detector flags them as resources ("That's a resource file / It has a different home", Matt 2026-11-16 11:20).
+    # No other file is brought in (Claude Code · Fable 5.2 · 2026-11-19: the drive-comments carry-in removed).
     from .resources import classify
 
     beside = {r["key"] for r in rows

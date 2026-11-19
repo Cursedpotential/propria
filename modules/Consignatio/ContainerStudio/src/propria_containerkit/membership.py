@@ -135,12 +135,12 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
         directly beside it (``message_1.json``, ``message_1.html``): a thread folder's messages and their media. A
         folder with a generic content name beside other files (a Takeout ``Photos`` product) binds nothing.
 
-    No rule binds an export app's resource file or an own-candidate companion (``resources.is_unbound``: ``sms.js``,
-    ``*.css``, ``*.xsl`` beside an SMS backup; ``<file>-drive-comments.html``).
+    No rule binds an export app's resource file (``resources.is_unbound``: ``sms.js``, ``*.css``, ``*.xsl`` beside an
+    SMS backup; Matt 2026-11-16 11:20 "That's a resource file / It has a different home").
 
     Over-grouping only makes Matt keep more together; it never splits anything. Pure: names only. Byline: Claude
-    Code · Opus 5.5 · 2026-11-16 (S4; rules (a) archive exception, (b) narrowed and (c) added in S5b; resources and
-    companions exempt: task studio).
+    Code · Opus 5.5 · 2026-11-16 (S4; rules (a) archive exception, (b) narrowed and (c) added in S5b; resources
+    exempt: task studio); the invented own-candidate exemption removed: Claude Code · Fable 5.2 · 2026-11-19.
     """
     files = sorted({p.strip("/") for p in paths if p and p.strip("/")})
     parent = {p: p for p in files}
@@ -168,9 +168,9 @@ def dependency_groups(paths: list[str]) -> list[set[str]]:
     from .resources import is_unbound
 
     for (directory, folder), below in under.items():
-        # An export app's resource files (sms.js, *.css, *.xsl) and own-candidate companions
-        # (``<file>-drive-comments.html``) are never bound to a folder beside them (Matt 2026-11-16 11:20-11:22;
-        # ``resources.py``, task studio): they are not package members of the backup they sit beside.
+        # An export app's resource files (sms.js, *.css, *.xsl) are never bound to a folder beside them: "That's a
+        # resource file / It has a different home" (Matt 2026-11-16 11:20; ``resources.py``). They are not package
+        # members of the backup they sit beside.
         beside = [p for p in by_dir.get(directory, []) if not is_unbound(p)]
         if folder.lower() in DEPENDENT_FOLDERS:
             for path in beside:

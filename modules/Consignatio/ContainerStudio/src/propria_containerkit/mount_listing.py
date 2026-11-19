@@ -38,12 +38,13 @@ from .models import InventoryRow
 BUCKET = "salem-data"
 SEARCH_CAP = 100  # the search module's per-call maximum (GET /v1/search, limit <= 100)
 
-# Names Matt's SMS Backup & Restore flow produces: the backups (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``), a
-# backup's Drive comments export, and the export app's own resource files (sms.js, *.css, *.xsl), which are flagged,
-# never packaged. A backup's one dependent folder, ``attachments/`` beside it, is matched by ``ATTACHMENTS`` and kept
-# only beside a backup (``sms_backups``). There is no ``.derived/`` folder (Matt 2026-11-17 05:49).
+# Names Matt's SMS Backup & Restore flow produces: the backups (``sms-<stamp>*.xml``, ``calls-<stamp>*.xml``) and the
+# export app's own resource files (sms.js, *.css, *.xsl), which are flagged, never packaged. A backup's one dependent
+# folder, ``attachments/`` beside it, is matched by ``ATTACHMENTS`` and kept only beside a backup (``sms_backups``).
+# There is no ``.derived/`` folder (Matt 2026-11-17 05:49). ``<file>-drive-comments.html`` files are not listed here:
+# Matt has not decided what they are (docs/OWNER-RULES.md, 2026-11-17 04:07 entry). Claude Code · Fable 5.2 · 2026-11-19.
 SMS_BACKUP_PATH = re.compile(
-    r"(^|/)(sms|calls)-[0-9]{8,}[^/]*\.xml(-drive-comments\.html)?$"
+    r"(^|/)(sms|calls)-[0-9]{8,}[^/]*\.xml$"
     r"|(^|/)(sms|calls)(_[a-z0-9]+)*\.(js|css|xsl)$"
 )
 SMS_XML = re.compile(r"(^|/)(sms|calls)-[0-9]{8,}[^/]*\.xml$")
@@ -52,7 +53,7 @@ ATTACHMENTS = re.compile(r"^(.*/)?attachments/.+$")
 
 
 def sms_backup_path(relative: str) -> bool:
-    """True when a path under the vault is an SMS Backup & Restore file, its Drive comments export or a resource beside it."""
+    """True when a path under the vault is an SMS Backup & Restore file or an export-app resource file beside it."""
     return bool(SMS_BACKUP_PATH.search(relative.lower()))
 
 
@@ -144,12 +145,13 @@ class VaultListing:
     def sms_backups(self, *, limit: int = 50_000) -> list[dict[str, Any]]:
         """Every SMS Backup & Restore file under the folder, with the ``attachments/`` folder beside each backup.
 
-        Output: rows as ``rows`` gives them: the backups, Drive comments exports and resource files, plus every file of
+        Output: rows as ``rows`` gives them: the backups and resource files, plus every file of
         an ``attachments/`` folder that sits in the same folder as an ``sms-*``/``calls-*`` XML (the backup's one
         dependent folder, Matt 2026-11-16 02:02; no ``.derived/``, 2026-11-17). An ``attachments/`` folder with no
         backup beside it is left out, and nothing inside an extracted Takeout folder is listed (a Takeout stays
         whole; its files are the Takeout candidate's). Raises RuntimeError when ``limit`` rows are reached, so the listing is never
-        silently partial. Effects: one directory walk; no bytes are read. Claude Code · Opus · 2026-11-17.
+        silently partial. Effects: one directory walk; no bytes are read. Claude Code · Opus · 2026-11-17; Drive
+        comments exports no longer listed, Claude Code · Fable 5.2 · 2026-11-19.
         """
         def in_takeout(relative: str) -> bool:
             """True inside an extracted Takeout tree (a folder named Takeout...), which stays whole (2026-11-17)."""

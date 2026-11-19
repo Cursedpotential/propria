@@ -98,8 +98,11 @@ def test_census_reads_each_file_once_with_a_cache(tmp_path):
     assert first["groups"].keys() == second["groups"].keys()
 
 
-def test_folder_set_flags_the_viewer_files_and_offers_the_comments_export_beside_a_backup(tmp_path):
-    """Viewer files beside a backup are flagged as resources, never members; a comments export is its own candidate."""
+def test_folder_set_flags_the_viewer_files_and_leaves_a_comments_export_out(tmp_path):
+    """Viewer files beside a backup are flagged as resources, never members ("That's a resource file / It has a
+    different home", Matt 2026-11-16 11:20). A ``<file>-drive-comments.html`` beside it is not brought into the
+    candidate container at all: Matt has not decided what it is (docs/OWNER-RULES.md, 2026-11-17 04:07). Claude
+    Code · Fable 5.2 · 2026-11-19."""
     rows, opener = _vault(tmp_path)
     folder = KATRINA + "/"
     for name in ("sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl", "sms-20250218025955.xml-drive-comments.html"):
@@ -116,5 +119,6 @@ def test_folder_set_flags_the_viewer_files_and_offers_the_comments_export_beside
     assert not members & {folder + n for n in ("sms.js", "sms_bc.css", "sms_bubble.css", "sms_themes.xsl")}
     found = [u for u in report.unresolved if u.get("code") == "resource_files"]
     assert len(found) == 1 and len(found[0]["resources"]) == 4 and found[0]["home"] is None
-    comments = [p for p in report.packages if p.group_key == "sms-20250218025955.xml-drive-comments.html"]
-    assert len(comments) == 1 and comments[0].identity["comments_on"] == "sms-20250218025955.xml"
+    comments = folder + "sms-20250218025955.xml-drive-comments.html"
+    assert comments not in container.members and comments not in members
+    assert not [p for p in report.packages if p.group_key == "sms-20250218025955.xml-drive-comments.html"]

@@ -1,6 +1,6 @@
 {
-  "_byline": "Claude Code · Opus 5.5 · 2026-11-16 (task studio)",
-  "_source": "Matt 2026-11-16 11:20-11:22: an export app's viewer files (sms.js, *.css, *.xsl beside an SMS Backup & Restore XML) are resources, 'the parse key and extract key for any other process that needs it'; never package members; their home is not decided; flag them, move nothing. Names seen beside sms-20250218025955.xml in archive/vault/v1/Evidence/Call data/SMS Backup & Restore Data/ (docs/receipts/2026-11-16-detector-rescan-dry-run.md). The patterns beyond those four names are Claude's reading of the same app's file family. Edit this file to add an app or a name; resources.py reads it, and the Workbench page's isResourceOrCompanion (studio-proposals.ts) mirrors it.",
+  "_byline": "Claude Code · Opus 5.5 · 2026-11-16 (task studio); own_candidates removed and Matt's words restored: Claude Code · Fable 5.2 · 2026-11-19",
+  "_source": "Matt 2026-11-16, on sms.js / *.css / *.xsl beside an SMS Backup & Restore XML: 'That's a resource file / It has a different home' (11:20) and 'That's also the parse key and extract key for any other process that needs it' (11:22). So: never package members; their own home, not yet named; flag them, move nothing. Names seen beside sms-20250218025955.xml in archive/vault/v1/Evidence/Call data/SMS Backup & Restore Data/ (docs/receipts/2026-11-16-detector-rescan-dry-run.md). The patterns beyond those four names are Claude's reading of the same app's file family. Edit this file to add an app or a name; resources.py reads it, and the Workbench page's isResource (studio-proposals.ts) mirrors it.",
   "apps": {
     "sms_backup_restore": {
       "label": "SMS Backup & Restore viewer",
@@ -8,14 +8,6 @@
       "patterns": ["^(?:sms|calls)(?:_[A-Za-z0-9]+)*\\.(?:js|css|xsl)$"],
       "kinds": {"js": "viewer_script", "css": "stylesheet", "xsl": "xslt_transform"},
       "keys": ["parse", "extract"]
-    }
-  },
-  "own_candidates": {
-    "drive_comments_html": {
-      "label": "Google Drive comments export of a file",
-      "pattern": "^(?P<about>.+)-drive-comments\\.html$",
-      "kind": "document",
-      "format": "google_drive_comments_html"
     }
   }
 }
