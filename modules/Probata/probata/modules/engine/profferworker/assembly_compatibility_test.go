@@ -137,7 +137,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// 2026-11-17).
 	// -2 workflows: the legacy Accept (ContainerAcceptWorkflow and V2), whose move deleted source versions, is
 	// unregistered and removed (Claude Code · Fable 5.2 · 2026-11-19).
-	if counts["workflow"] != 48 || counts["activity"] != 178 {
+	// -1 Activity: derive_sms_threads_activity, the old SMS thread cutter that wrote <xml>.derived/, is unregistered
+	// (no .derived/ folder, owner 2026-11-17; Claude Code · Fable 5.2 · 2026-11-19).
+	if counts["workflow"] != 48 || counts["activity"] != 177 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {

@@ -101,7 +101,6 @@ type Registrations struct {
 	// Byline: Codex, 2026-10-06.
 	Integrity        activities.SourceIntegrityActivities
 	StructuredELT    activities.StructuredELTActivities
-	DeriveSMSThreads activities.DeriveSMSThreadsActivities
 	HandlerSelection HandlerSelectionActivities
 	Raw              activities.RawPipelineActivities
 	Normalized       activities.NormalizedPipelineActivities
@@ -319,7 +318,10 @@ func RegisterAll(registrar interface {
 	registrar.RegisterActivityWithOptions(registrations.N8N.SelectParser, activity.RegisterOptions{Name: string(stagegraph.SelectParser)})
 	registrar.RegisterActivityWithOptions(registrations.N8N.ExecuteParser, activity.RegisterOptions{Name: string(stagegraph.ExecuteParser)})
 	activities.RegisterStructuredELTActivities(registrar, registrations.StructuredELT)
-	activities.RegisterDeriveSMSThreadsActivity(registrar, registrations.DeriveSMSThreads)
+	// derive_sms_threads_activity (the old SMS thread cutter, which wrote <xml>.derived/ beside the original) is no
+	// longer registered: there is no .derived/ folder (owner 2026-11-17) and nothing on the package-processing path
+	// uses it. ProfferWorkflow's derive route still names the stage and is left unserved. Claude Code · Fable 5.2 ·
+	// 2026-11-19.
 	if (registrations.HandlerSelection.Recommend == nil) != (registrations.HandlerSelection.Validate == nil) {
 		slog.Error("handler recommendation and validation must be supplied together; neither is registered")
 		registrations.HandlerSelection = HandlerSelectionActivities{}
@@ -850,14 +852,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	// The derive route streams from, and republishes into, the source's own
-	// object store — the same OBJECT_STORES_JSON configuration the
-	// acquisition resolvers above use. No provider is named in code.
-	// Byline: Claude Code · Opus 5 · 2026-09-20
-	deriveStore, err := platformpostgres.NewDeriveStore(pool)
-	if err != nil {
-		return Registrations{}, err
-	}
 	// Bind only the already-retained source version through the existing original opener.
 	// Byline: Codex, 2026-10-06.
 	integrityStore, err := platformpostgres.NewSourceIntegrityStore(pool, hashRepo)
@@ -991,10 +985,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		Hash:                    activities.NewHashActivities(hashRepo),
 		Integrity:               activities.NewSourceIntegrityActivities(integrityStore),
 		StructuredELT:           activities.NewStructuredELTActivities(structuredELTRepo, parserStore, handlerSelectionStore),
-		DeriveSMSThreads: activities.NewDeriveSMSThreadsActivities(
-			deriveStore, objectStores, deriveStore,
-			derivedRoots, cfg.DeriveScratchDir, cfg.DeriveMaxChunkBytes,
-		),
 		HandlerSelection: HandlerSelectionActivities{
 			Recover: handlerSelectionStore.RecoverHandler,
 			Recommend: func(ctx context.Context, req proffer.StageRequest) (proffer.HandlerRecommendationResult, error) {
