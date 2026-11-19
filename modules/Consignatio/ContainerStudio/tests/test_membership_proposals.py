@@ -22,7 +22,7 @@ def test_rescan_http_diff_preserves_accepted_sources_and_exclusion(membership):
     cid = target["container_id"]
     aid = membership.page(cid)["entries"][0]["association_id"]
     membership.edit(cid, {"request_key": "exclude", "expected_membership_revision": 2,
-                         "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner")
+                         "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner", approved_by="matt")
     before = membership.snapshot(cid)
     report.packages[0].group_key = "New proposal"
     report.packages[0].members[0] = replace(report.packages[0].members[0], path="renamed.json")
@@ -71,7 +71,7 @@ def test_rescan_paging_scopes_and_stale_comparison(membership):
     assert compared["counts"]["added"] == compared["counts"]["removed"] == 1
     aid = membership.page(cid)["entries"][0]["association_id"]
     membership.edit(cid, {"request_key": "exclude", "expected_membership_revision": 2,
-                         "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner")
+                         "member_decisions": [{"association_id": aid, "decision": "exclude"}]}, actor="owner", approved_by="matt")
     with pytest.raises(MembershipError, match="Comparison changed"):
         store.compare("p1", proposal, after=compared["next_cursor"])
     with pytest.raises(MembershipError, match="Unknown rescan"):
@@ -87,7 +87,7 @@ def test_removed_package_keeps_exact_accepted_baseline(membership):
     cid = target["container_id"]
     old_revision = membership.page(cid)["membership_revision_id"]
     membership.edit(cid, {"request_key": "remove", "expected_membership_revision": 2,
-                         "edits": [{"operation": "remove_package", "package_id": "p1"}]}, actor="owner")
+                         "edits": [{"operation": "remove_package", "package_id": "p1"}]}, actor="owner", approved_by="matt")
     report.packages[0].members = []
     membership.ws.save_report(report)
     store = MembershipProposals(membership.ws)

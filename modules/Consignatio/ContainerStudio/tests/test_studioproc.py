@@ -215,7 +215,7 @@ def test_rename_goes_through_matts_approval_and_moves_files_under_the_new_folder
     assert sorted(f["relative_path"].rsplit("/", 1)[-1] for f in listing["files"] if f["package_id"] == pid) == names_before
     _, _, packages = MembershipStore(ws).snapshot(cid)
     assert packages[pid]["definition"]["detected_group_key"]  # the detector's key is kept
-    other = MembershipStore(ws).create({"request_key": "c2", "label": "Other"}, actor="matt-uid")
+    other = MembershipStore(ws).create({"request_key": "c2", "label": "Other"}, actor="matt-uid", approved_by="matt")
     case_only = client.post(f"/api/proposals/containers/{other['container_id']}/rename", headers=AGENT, json={
         "request_key": "n2", "expected_membership_revision": 1, "container_label": "chatgpt-m_salem"})
     assert case_only.status_code == 202
