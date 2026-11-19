@@ -1,4 +1,12 @@
-"""Move a marked Container Studio bundle into its Case Vault home with versioned proof.
+"""The Case Vault B2 store: exact-version head, copy, digest and sidecar reads and writes.
+
+``CaseVaultStore``, ``BUCKET``, ``HOME_PREFIX`` and ``json_bytes`` are what the placement
+transfer (``container_placement_transfer``) and the Probata Studio home and placement code use.
+The legacy Container Studio Accept move that lived here (``move``, ``validate_plan``,
+``receipt_key``, ``receipt_members``, ``archive_protected`` and
+``CaseVaultStore.remove_moved_version``) deleted the source versions after copying them; it is
+removed with the Accept workflow (Claude Code · Fable 5.2 · 2026-11-19). Nothing here deletes a
+source.
 
 Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
@@ -8,55 +16,18 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
-from email.utils import parsedate_to_datetime
 from urllib.parse import quote
 from xml.etree import ElementTree
 
 from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
 BUCKET = "salem-data"
-SOURCE_PREFIX = "archive/vault/v1/"
-# Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
-LEGACY_SOURCE_PREFIX = "consignatio/vault/v1/"
 HOME_PREFIX = "vault/propria-containers/"
 
 
 def json_bytes(value: dict) -> bytes:
     """Encode an immutable receipt or manifest deterministically."""
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-
-
-def receipt_key(home: str) -> str:
-    """Return the canonical transfer receipt location inside one container."""
-    return home + ".propria/transfer-receipt.json"
-
-
-def validate_plan(home: str, members: list[dict]) -> None:
-    """Check scope and exact pins before any copy, journal mark or source removal."""
-    if not home.startswith(HOME_PREFIX) or not members:
-        raise ValueError("Move requires a classified Case Vault home and every container member")
-    for field in ("key", "path", "destination"):
-        values = [m[field] for m in members]
-        if len(set(values)) != len(values) or any(
-            not value or "\\" in value or any(part in {"", ".", ".."} for part in value.split("/"))
-            for value in values
-        ):
-            raise ValueError(f"Container has an unsafe or repeated member {field}")
-    for member in members:
-        key = member["key"]
-        target = member["destination"]
-        if (
-            member["bucket"] != BUCKET
-            or not member["b2_version"]
-            or type(member["size"]) is not int
-            or member["size"] < 0
-            or not target.startswith((home + "compressed/", home + "uncompressed/"))
-            or not (key.startswith((SOURCE_PREFIX, LEGACY_SOURCE_PREFIX)) or key == target)
-        ):
-            raise ValueError(
-                "Move requires pinned B2 members from the vault or their exact canonical home"
-            )
 
 
 class CaseVaultStore(ObjectStore):
@@ -228,107 +199,3 @@ class CaseVaultStore(ObjectStore):
             if next_marker == (key_marker, version_marker):
                 raise ObjectStoreError("B2 returned an unchanged version listing cursor")
             key_marker, version_marker = next_marker
-
-    async def remove_moved_version(self, member: dict) -> None:
-        """Remove only the exact source version after the full container receipt exists."""
-        source = member["key"]
-        version = member["b2_version"]
-        if source == member["destination"] or not await self.head_optional(source, version):
-            return
-        response = await self.request("DELETE", source, params={"versionId": version})
-        if response.status_code not in (200, 204) or await self.head_optional(source, version):
-            raise ObjectStoreError(
-                f"B2 did not confirm removal of the copied version (HTTP {response.status_code})"
-            )
-
-
-def receipt_members(receipt: dict, identity: dict, members: list[dict]) -> list[dict]:
-    """Validate receipt identity, complete source membership and all canonical version pins."""
-    if any(receipt.get(field) != value for field, value in identity.items()):
-        raise ValueError("Case Vault receipt belongs to a different bundle")
-    rows = receipt.get("members", [])
-    sources = ("path", "key", "b2_version", "size", "destination")
-    if len(rows) != len(members) or any(
-        any(row.get(field) != member[field] for field in sources)
-        or not row.get("destination_version")
-        or len(row.get("sha256", "")) != 64
-        for row, member in zip(rows, members, strict=True)
-    ):
-        raise ValueError("Case Vault receipt does not cover the exact marked container")
-    return rows
-
-
-def archive_protected(meta: dict) -> bool:
-    """Require a legal hold or unexpired retention on a canonical archive."""
-    if meta.get("hold") == "ON":
-        return True
-    date = meta.get("retain_until")
-    if not date:
-        return False
-    try:
-        expiry = datetime.fromisoformat(date.replace("Z", "+00:00"))
-    except ValueError:
-        expiry = parsedate_to_datetime(date)
-    return expiry.tzinfo is not None and expiry > datetime.now(UTC)
-
-
-async def move(
-    store: CaseVaultStore, identity: dict, members: list[dict], bundle: dict, heartbeat: Callable
-) -> str:
-    """Copy and verify the whole container, persist proof, then remove exact old versions."""
-    home = identity["home"]
-    operation = identity["outbox_id"]
-    validate_plan(home, members)
-    key = receipt_key(home)
-    existing = await store.head_optional(key)
-    if existing:
-        version = existing["version"]
-        if existing["operation"] != operation:
-            raise ValueError("Case Vault transfer receipt belongs to a different operation")
-        rows = receipt_members(await store.read_document(key, version), identity, members)
-    else:
-        # Read all exact source versions before the first copy. This also fails early on stale pins.
-        hashes = []
-        for member in members:
-            latest = await store.head_optional(member["key"])
-            if not latest or latest["version"] != member["b2_version"]:
-                raise ValueError("Refresh the Studio inventory: the current source version changed")
-            sha256, sha1 = await store.digest(
-                member["key"], member["b2_version"], member["size"], heartbeat
-            )
-            if member["sha1"] and sha1 != member["sha1"].lower():
-                raise ValueError("Source bytes no longer match the Superindex checksum")
-            hashes.append(sha256)
-        rows = []
-        for member, sha256 in zip(members, hashes, strict=True):
-            dest_version = await store.copy_version(member, operation)
-            rows.append({**member, "sha256": sha256, "destination_version": dest_version})
-        version = ""
-    for row in rows:
-        current = await store.head_optional(row["destination"])
-        if not current or current["version"] != row["destination_version"]:
-            raise ObjectStoreError(
-                "Canonical key no longer resolves to its verified destination version"
-            )
-        if row["destination"].startswith(home + "compressed/") and not archive_protected(current):
-            raise ValueError(
-                "Canonical archive must have B2 retention or a legal hold before removal"
-            )
-        sha256, _ = await store.digest(
-            row["destination"], row["destination_version"], row["size"], heartbeat
-        )
-        if sha256 != row["sha256"]:
-            raise ObjectStoreError("Case Vault copy failed independent SHA-256 verification")
-    if not version:
-        manifest = await store.put_document(
-            home + ".propria/manifest.json",
-            {**identity, "bundle": bundle, "members": rows},
-            operation,
-        )
-        version = await store.put_document(
-            key, {**identity, "members": rows, "manifest_version": manifest}, operation
-        )
-    for row in rows:
-        await store.remove_moved_version(row)
-        heartbeat()
-    return version
