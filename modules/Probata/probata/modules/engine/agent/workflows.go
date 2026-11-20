@@ -31,7 +31,8 @@ const (
 )
 
 // toolActivities is the closed list of Activities ToolWorkflow may run, with their timeouts. Anything else is
-// refused: the agent cannot reach a decision, membership, container or commit Activity through it.
+// refused: the agent cannot reach a decision, membership write, container or commit Activity through it (the
+// membership entry below is the read-only read).
 var toolActivities = map[string]workflow.ActivityOptions{
 	superindex.SBVExtractContextActivityName: {
 		StartToCloseTimeout: 72 * time.Hour, HeartbeatTimeout: 10 * time.Minute,

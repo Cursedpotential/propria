@@ -15,6 +15,10 @@
 -- unqueue_from_processing; both need Matt's identity at the route). They are not in documents.PACKAGE_FIELDS, so a
 -- membership commit, rename or rescan never clears them; releasing a package deletes its document and the mark.
 --
+-- Proven only on the embedded engine the SDK pin ships (SurrealDB 3.2.4, tests/test_processing_queue.py): the asserts
+-- refuse a one-field partial mark and a cleared field of a set mark, and accept setting or clearing all three. Not
+-- run on 4.0.1; the Surreal adviser should confirm ASSERT on option<> fields still skips NONE there.
+--
 -- Rehearse first: run steps 1-2 inside BEGIN TRANSACTION ... CANCEL TRANSACTION and read the results.
 
 -- Step 0 (read-only): the table exists and holds no field of these names yet.

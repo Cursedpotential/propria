@@ -199,9 +199,11 @@ type QueueEntryState struct {
 // QueueRunResult is a queue run's answer and its progress query.
 // Batch lists the packages this run started, in queue order; Capacity is how many queued runs may be busy at once;
 // Busy is how many were running (not waiting on Matt) before this batch started; Defined is false while the queue
-// fields are not in the store yet (nothing is queued then).
+// fields are not in the store yet (nothing is queued then); Truncated is true when the queue read held more marks
+// than it returns (1000), so the packages after them wait until earlier ones are unqueued.
 type QueueRunResult struct {
-	Defined  bool              `json:"defined"`
+	Defined   bool              `json:"defined"`
+	Truncated bool              `json:"truncated"`
 	Capacity int               `json:"capacity"`
 	Busy     int               `json:"busy"`
 	Batch    []string          `json:"batch"`
@@ -279,7 +281,7 @@ func ProcessingQueueWorkflow(ctx workflow.Context, _ QueueRequest) (QueueRunResu
 		return result, err
 	}
 	queue, entries, subject, err := readQueue(ctx)
-	result.Defined, result.Entries = queue.Defined, entries
+	result.Defined, result.Truncated, result.Entries = queue.Defined, queue.Truncated, entries
 	if err != nil {
 		result.State = "failed"
 		return result, err
@@ -337,7 +339,7 @@ func ProcessingQueueWorkflow(ctx workflow.Context, _ QueueRequest) (QueueRunResu
 // ProcessingQueueWorkflow. Choose it for the queue_status tool; it can never start a run.
 func QueueStatusWorkflow(ctx workflow.Context, _ QueueRequest) (QueueRunResult, error) {
 	queue, entries, _, err := readQueue(ctx)
-	result := QueueRunResult{Defined: queue.Defined, Entries: entries, Batch: []string{}, State: "read",
+	result := QueueRunResult{Defined: queue.Defined, Truncated: queue.Truncated, Entries: entries, Batch: []string{}, State: "read",
 		Capacity: BatchCapacity(queue.StepBudgetMB)}
 	for i := range result.Entries {
 		switch {
