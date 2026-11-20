@@ -32,6 +32,34 @@ type SMSBackup struct {
 	Calls    []CallEntry `xml:"call"`
 }
 
+// Field key for every entry struct below: SyncTech's official attribute page,
+// saved at docs/references/files/sms-backup-restore/synctech-xml-fields.md in
+// the Propria repository. Named fields cover every attribute that page names;
+// Attributes holds every attribute actually present on the element, under its
+// original name with its original (entity-decoded) string value, including the
+// phone-specific "other columns" the page does not list. Owner rule (Matt,
+// 2026-11-16): every SMS Backup & Restore field is extracted.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20 (named fields + Attributes added).
+
+// BackupRoot is the file's root element (<smses> or <calls>) plus the app's
+// header comment. The importer copies it into every record's Metadata under
+// "BackupRoot", because the root is not itself a record.
+type BackupRoot struct {
+	Element    string            // "smses" or "calls"
+	Count      string            // count
+	BackupSet  string            // backup_set
+	BackupDate string            // backup_date (Java milliseconds)
+	Type       string            // type ("archive" for archive backups)
+	Attributes map[string]string // every root attribute, original name -> value
+	// HeaderComment is the text of the first XML comment before the root
+	// element (the app version and creation time), exactly as written
+	// between <!-- and -->. Empty when the bounded file head holds none.
+	HeaderComment string
+	// Error is set when the root start tag could not be decoded; the named
+	// fields and Attributes are then empty and the original file is the record.
+	Error string `json:",omitempty"`
+}
+
 type SMSEntry struct {
 	Address       string `xml:"address,attr"`
 	Date          string `xml:"date,attr"`
@@ -48,6 +76,46 @@ type SMSEntry struct {
 	SubID         string `xml:"sub_id,attr"`
 	ReadableDate  string `xml:"readable_date,attr"`
 	ContactName   string `xml:"contact_name,attr"`
+	DateSent      string `xml:"date_sent,attr"`
+	Locked        string `xml:"locked,attr"`
+	SChat         string `xml:"s_chat,attr"`
+	// Attributes is every attribute on the <sms> start tag (see field key above).
+	Attributes map[string]string `xml:"-"`
+}
+
+// UnmarshalXML decodes the named fields as before and also keeps every
+// start-tag attribute in Attributes under its original name.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func (e *SMSEntry) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	type plain SMSEntry
+	var decoded plain
+	if err := d.DecodeElement(&decoded, &start); err != nil {
+		return err
+	}
+	*e = SMSEntry(decoded)
+	e.Attributes = attributeMap(start.Attr)
+	return nil
+}
+
+// attributeMap returns every attribute of one start tag keyed by its original
+// name ("prefix:local" when the attribute carries a namespace, which SMS Backup
+// & Restore files do not use) with its entity-decoded string value. Empty values
+// are kept. Inputs: the decoder's attribute list. Output: a new map (nil when
+// the tag has no attributes). Effects: none.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func attributeMap(attrs []xml.Attr) map[string]string {
+	if len(attrs) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(attrs))
+	for _, attr := range attrs {
+		name := attr.Name.Local
+		if attr.Name.Space != "" {
+			name = attr.Name.Space + ":" + name
+		}
+		out[name] = attr.Value
+	}
+	return out
 }
 
 type MMSEntry struct {
@@ -70,6 +138,33 @@ type MMSEntry struct {
 	Parts        []MMSPart `xml:"parts>part"`
 	Addrs        []MMSAddr `xml:"addrs>addr"`
 	Body         string    `xml:"body,attr"`
+	DateSent     string    `xml:"date_sent,attr"`
+	Status       string    `xml:"status,attr"`
+	Locked       string    `xml:"locked,attr"`
+	SubID        string    `xml:"sub_id,attr"`
+	TextOnly     string    `xml:"text_only,attr"`
+	Restricted   string    `xml:"restricted,attr"`
+	SubCS        string    `xml:"sub_cs,attr"`
+	CTL          string    `xml:"ct_l,attr"`
+	Exp          string    `xml:"exp,attr"`
+	Pri          string    `xml:"pri,attr"`
+	RespSt       string    `xml:"resp_st,attr"`
+	// Attributes is every attribute on the <mms> start tag (see field key above).
+	Attributes map[string]string `xml:"-"`
+}
+
+// UnmarshalXML decodes the named fields, parts and addrs as before and also
+// keeps every <mms> start-tag attribute in Attributes under its original name.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func (e *MMSEntry) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	type plain MMSEntry
+	var decoded plain
+	if err := d.DecodeElement(&decoded, &start); err != nil {
+		return err
+	}
+	*e = MMSEntry(decoded)
+	e.Attributes = attributeMap(start.Attr)
+	return nil
 }
 
 type MMSPart struct {
@@ -80,23 +175,81 @@ type MMSPart struct {
 	CL          string `xml:"cl,attr"`
 	Text        string `xml:"text,attr"`
 	Data        string `xml:"data,attr"`
+	CID         string `xml:"cid,attr"`
+	// Attributes is every attribute on the <part> start tag (see field key
+	// above), except that the value of "data" is always "": the payload is the
+	// attachment artifact (or source-reported-missing reference) the importer
+	// records for this part, and is never held a second time here.
+	Attributes map[string]string `xml:"-"`
+}
+
+// UnmarshalXML decodes the named fields as before and keeps every <part>
+// start-tag attribute in Attributes, with the "data" key present but its
+// value emptied (the payload is handled only through Data and the attachment
+// artifacts). Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func (e *MMSPart) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	type plain MMSPart
+	var decoded plain
+	if err := d.DecodeElement(&decoded, &start); err != nil {
+		return err
+	}
+	*e = MMSPart(decoded)
+	e.Attributes = attributeMap(start.Attr)
+	if _, present := e.Attributes["data"]; present {
+		e.Attributes["data"] = ""
+	}
+	return nil
 }
 
 type MMSAddr struct {
 	Address string `xml:"address,attr"`
 	Type    string `xml:"type,attr"`
 	Charset string `xml:"charset,attr"`
+	// Attributes is every attribute on the <addr> start tag (see field key above).
+	Attributes map[string]string `xml:"-"`
+}
+
+// UnmarshalXML decodes the named fields as before and also keeps every <addr>
+// start-tag attribute in Attributes under its original name.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func (e *MMSAddr) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	type plain MMSAddr
+	var decoded plain
+	if err := d.DecodeElement(&decoded, &start); err != nil {
+		return err
+	}
+	*e = MMSAddr(decoded)
+	e.Attributes = attributeMap(start.Attr)
+	return nil
 }
 
 type CallEntry struct {
-	Number         string `xml:"number,attr"`
-	Duration       string `xml:"duration,attr"`
-	Date           string `xml:"date,attr"`
-	Type           string `xml:"type,attr"`
-	Presentation   string `xml:"presentation,attr"`
-	SubscriptionID string `xml:"subscription_id,attr"`
-	ReadableDate   string `xml:"readable_date,attr"`
-	ContactName    string `xml:"contact_name,attr"`
+	Number                    string `xml:"number,attr"`
+	Duration                  string `xml:"duration,attr"`
+	Date                      string `xml:"date,attr"`
+	Type                      string `xml:"type,attr"`
+	Presentation              string `xml:"presentation,attr"`
+	SubscriptionID            string `xml:"subscription_id,attr"`
+	ReadableDate              string `xml:"readable_date,attr"`
+	ContactName               string `xml:"contact_name,attr"`
+	SubscriptionComponentName string `xml:"subscription_component_name,attr"`
+	PostDialDigits            string `xml:"post_dial_digits,attr"`
+	// Attributes is every attribute on the <call> start tag (see field key above).
+	Attributes map[string]string `xml:"-"`
+}
+
+// UnmarshalXML decodes the named fields as before and also keeps every <call>
+// start-tag attribute in Attributes under its original name.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func (e *CallEntry) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	type plain CallEntry
+	var decoded plain
+	if err := d.DecodeElement(&decoded, &start); err != nil {
+		return err
+	}
+	*e = CallEntry(decoded)
+	e.Attributes = attributeMap(start.Attr)
+	return nil
 }
 
 type ParseResult struct {

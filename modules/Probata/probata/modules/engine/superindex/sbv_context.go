@@ -181,7 +181,9 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if err != nil {
 		return empty, err
 	}
-	batch := sbvBatch{Selection: selection, ParserID: "sbv_streaming_sms", ParserVersion: "1.4.0", WireRecords: []string{}}
+	// 1.5.0 (Claude Code · Opus 5.5 · 2026-11-20): full attribute capture; keep in step with
+	// packageprocess/workflow.go and Intake investigation/sbv_context.py PARSER_VERSION.
+	batch := sbvBatch{Selection: selection, ParserID: "sbv_streaming_sms", ParserVersion: "1.5.0", WireRecords: []string{}}
 	digest := sha256.New()
 	flush := func() error {
 		if len(batch.WireRecords) == 0 {
@@ -246,6 +248,6 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 		return empty, fmt.Errorf("SBV extraction completion readback differs")
 	}
 	complete.ParserID = "sbv_streaming_sms"
-	complete.ParserVersion = "1.4.0"
+	complete.ParserVersion = "1.5.0"
 	return complete, nil
 }

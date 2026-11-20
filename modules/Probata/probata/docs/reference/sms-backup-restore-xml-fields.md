@@ -13,6 +13,21 @@ The contract for every SMS-XML parser. SBV is the parser and the viewer (D-040, 
 Matt, 2026-11-14 12:28: "OK. Good. Keep it."):
 **every XML attribute lands in `raw_data` verbatim under its original name** (the
 capture guarantee), and the fields below additionally map to typed columns.
+
+> **How the SBV parser meets the capture guarantee today** (SBV streaming parser
+> `sbv_streaming_sms` **1.5.0**, engine adapter 1.5.0; _Claude Code · Opus 5.5 · 2026-11-20_):
+> each record's `Metadata` carries `Attributes`, every attribute on the `<sms>`, `<mms>` or
+> `<call>` start tag under its original name with its string value, including phone-specific
+> columns SyncTech does not list. An MMS also carries `Parts[].Attributes` and
+> `Addrs[].Attributes` the same way. The one exception is `part.data`: its key is kept but its
+> value is `""`, because the payload is the attachment artifact. The root `<smses>`/`<calls>`
+> attributes (`count`, `backup_set`, `backup_date`, `type` and any others) and the app's header
+> comment are copied into every record as `Metadata.BackupRoot`. Every attribute the SyncTech
+> page names is also a named field (`DateSent`, `Locked`, `SChat`, `TextOnly`, `Restricted`,
+> `SubscriptionComponentName`, `PostDialDigits`, `CID`, …). The exact raw element bytes stay in
+> `Raw` (sms, call) or the `RawLocator` artifact (mms). Code:
+> `modules/forks/sbv/internal/parser.go`, `internal/sms_xml_importer.go`; test:
+> `modules/forks/sbv/pkg/parseonly/sms_fields_test.go`.
 Java `date` values are **epoch milliseconds** → `to_timestamp(date/1000.0)`.
 
 ## `<sms>` → `working.message` (platform='sms')
@@ -75,6 +90,9 @@ Java `date` values are **epoch milliseconds** → `to_timestamp(date/1000.0)`.
 3. **Acceptance check per ingest batch**: count of XML attributes present in source
    vs keys present in `raw_data` must match, per element type — "did we capture
    everything" is verified, not assumed.
+   _As of 2026-11-20 this attribute-set equality is checked by the SBV fork's tests
+   (`pkg/parseonly/sms_fields_test.go`), not by a per-batch check at ingest. Claude Code ·
+   Opus 5.5._
 4. **Parser contract**: SBV is primary (D-040), fallback only via `allow_fallback=True`, and
    any fallback run + its records are flagged `alt_parse` (+`alt_parse_detail`)
    — no silent substitution (owner mandate 2026-07-02).
