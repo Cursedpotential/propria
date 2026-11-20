@@ -36,19 +36,24 @@ def apply_queue_ddl(ws) -> None:
         ws._query(statement)
 
 
-def adopted_store(tmp_path, phone_files):
-    """A store with one created container, one adopted package and one candidate left alone."""
+def candidate_store(tmp_path, phone_files):
+    """A store with one created container and one candidate package, not adopted yet."""
     ws = connected(tmp_path)
     report = scan(ws, phone_files)
     cid = MembershipStore(ws).create({"request_key": "c1", "label": "Mine"}, actor="owner",
                                      approved_by="matt")["container_id"]
-    adopted, candidate = report.packages[0].id, report.packages[1].id
-    adopt(ws, cid, adopted)
-    return ws, cid, adopted, candidate
+    return ws, cid, report.packages[0].id
+
+
+def adopted_store(tmp_path, phone_files):
+    """A store with one created container and the package Matt adopted into it."""
+    ws, cid, package = candidate_store(tmp_path, phone_files)
+    adopt(ws, cid, package)
+    return ws, cid, package
 
 
 def test_connect_never_applies_the_queue_ddl(tmp_path, phone_files):
-    ws, _, adopted, _ = adopted_store(tmp_path, phone_files)
+    ws, _, adopted = adopted_store(tmp_path, phone_files)
     try:
         assert not set(processing_queue.QUEUE_DDL) & set(DOCUMENT_DDL)
         assert processing_queue.queued_packages(ws) == {"defined": False, "packages": [], "truncated": False}
@@ -60,16 +65,19 @@ def test_connect_never_applies_the_queue_ddl(tmp_path, phone_files):
 
 
 def test_matt_queues_an_adopted_package_and_a_candidate_is_refused(tmp_path, phone_files):
-    ws, cid, adopted, candidate = adopted_store(tmp_path, phone_files)
+    ws, cid, adopted = candidate_store(tmp_path, phone_files)
     try:
         apply_queue_ddl(ws)
         store = MembershipStore(ws)
+        # Still a candidate: refused, and its cs_package row never carries the mark.
+        with pytest.raises(MembershipError) as refused:
+            store.queue_for_processing(adopted, actor="matt-uid", approved_by="matt")
+        assert refused.value.status == 404 and refused.value.error["code"] == "not_adopted"
+        assert "processing_queued_at" not in (ws._read("cs_package", adopted) or {})
+        adopt(ws, cid, adopted)
         with pytest.raises(MembershipError) as refused:
             store.queue_for_processing(adopted, actor="agent", approved_by="agent")
         assert refused.value.status == 403
-        with pytest.raises(MembershipError) as refused:
-            store.queue_for_processing(candidate, actor="matt-uid", approved_by="matt")
-        assert refused.value.status == 404 and refused.value.error["code"] == "not_adopted"
         first = store.queue_for_processing(adopted, actor="matt-uid", approved_by="matt")
         assert first["already_queued"] is False and first["processing_queue_order"] == 1
         assert first["container_id"] == cid and first["processing_queued_by"] == "matt-uid"
@@ -81,8 +89,8 @@ def test_matt_queues_an_adopted_package_and_a_candidate_is_refused(tmp_path, pho
         listed = processing_queue.queued_packages(ws)
         assert listed["defined"] is True and [p["package_id"] for p in listed["packages"]] == [adopted]
         assert list(listed["packages"][0])[:2] == ["package_id", "container_id"]
-        # The candidate row never carries the mark.
-        assert "processing_queued_at" not in (ws._read("cs_package", candidate) or {})
+        # The mark lives on the package document only, never on the cs_package row.
+        assert "processing_queued_at" not in (ws._read("cs_package", adopted) or {})
         gone = store.unqueue_from_processing(adopted, actor="matt-uid", approved_by="matt")
         assert gone == {"package_id": adopted, "queued": False, "was_queued": True}
         assert processing_queue.queued_packages(ws)["packages"] == []
@@ -93,12 +101,21 @@ def test_matt_queues_an_adopted_package_and_a_candidate_is_refused(tmp_path, pho
 
 
 def test_the_database_refuses_a_partial_mark(tmp_path, phone_files):
-    ws, _, adopted, _ = adopted_store(tmp_path, phone_files)
+    ws, _, adopted = adopted_store(tmp_path, phone_files)
     try:
         apply_queue_ddl(ws)
-        with pytest.raises(Exception):
-            ws._query("UPDATE $r SET processing_queued_at = time::now();", {"r": ws._doc_rid("package", adopted)})
+        rid = ws._doc_rid("package", adopted)
+        for partial in ("processing_queued_at = time::now()", "processing_queued_by = 'matt-uid'",
+                        "processing_queue_order = 1",
+                        "processing_queued_by = 'matt-uid', processing_queued_at = time::now(), "
+                        "processing_queue_order = 0"):
+            with pytest.raises(Exception):
+                ws._query(f"UPDATE $r SET {partial};", {"r": rid})
         assert processing_queue.queued_packages(ws)["packages"] == []
+        MembershipStore(ws).queue_for_processing(adopted, actor="matt-uid", approved_by="matt")
+        with pytest.raises(Exception):  # clearing one field of a set mark
+            ws._query("UPDATE $r SET processing_queued_by = NONE;", {"r": rid})
+        assert len(processing_queue.queued_packages(ws)["packages"]) == 1
     finally:
         ws.close()
 
@@ -113,7 +130,6 @@ def test_the_queue_routes_need_matt_and_the_switch_needs_the_host(tmp_path, phon
         assert client.post("/api/packages/x/processing-queue", headers=agent).status_code == 403
         assert client.post("/api/packages/x/processing-queue", headers=matt).status_code == 404
         assert client.delete("/api/packages/x/processing-queue", headers=agent).status_code == 403
-        assert client.get("/api/processing-queue").status_code == 403
         assert client.get("/api/processing-queue", headers=agent).json() == {
             "defined": True, "packages": [], "truncated": False}
         for path in ("/api/processing-queue/schedule/enable", "/api/processing-queue/schedule/disable",

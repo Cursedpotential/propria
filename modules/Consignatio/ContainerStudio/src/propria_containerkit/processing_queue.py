@@ -32,13 +32,16 @@ from . import documents as docs
 # Identifiers first, then the time (brief 2026-11-20: a row reads identifiers, then times together).
 QUEUE_FIELDS = docs.QUEUE_FIELDS
 
-# The three fields, all set or all NONE. Not applied by connect(); see the module docstring and the proposal file.
+# The three fields, all set or all NONE: each one that is set asserts the other two are set too (an ASSERT is not
+# checked on a NONE value, so the check sits on every field). Not applied by connect(); see the module docstring and
+# the proposal file.
 QUEUE_DDL = (
     "DEFINE FIELD OVERWRITE processing_queued_by ON package TYPE option<string> "
-    "ASSERT ($value = NONE) = ($this.processing_queued_at = NONE);",
+    "ASSERT string::len($value) > 0 AND $this.processing_queue_order != NONE AND $this.processing_queued_at != NONE;",
     "DEFINE FIELD OVERWRITE processing_queue_order ON package TYPE option<int> "
-    "ASSERT ($value = NONE) = ($this.processing_queued_at = NONE) AND ($value = NONE OR $value >= 1);",
-    "DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime>;",
+    "ASSERT $value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE;",
+    "DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime> "
+    "ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;",
     "DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;",
 )
 

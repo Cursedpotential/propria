@@ -1055,7 +1055,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         Output: the schedule state. Effects: creates the schedule if it does not exist yet, then unpauses it with a
         note naming him. Each run starts a batch of queued packages up to their next pause.
         """
-        return queue_schedule(request).enable(owner(request))
+        subject = owner(request)
+        return queue_schedule(request).enable(subject)
 
     @router.post("/processing-queue/schedule/disable", tags=["processing-queue"])
     def disable_processing_queue(request: Request):
@@ -1064,7 +1065,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         Output: the schedule state. Effects: pauses the schedule, so it starts nothing and costs nothing; runs already
         started go on and wait on him at their pauses.
         """
-        return queue_schedule(request).disable(owner(request))
+        subject = owner(request)
+        return queue_schedule(request).disable(subject)
 
     @router.post("/processing-queue/run-now", status_code=202, tags=["processing-queue"])
     def run_processing_queue_now(request: Request):
@@ -1073,6 +1075,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         Output: ``{triggered, schedule}``. Effects: one Temporal schedule trigger with overlap SKIP, so it never runs
         while another queue run is going; the run starts the next batch of queued packages.
         """
-        return queue_schedule(request).run_now(owner(request))
+        subject = owner(request)
+        return queue_schedule(request).run_now(subject)
 
     return router

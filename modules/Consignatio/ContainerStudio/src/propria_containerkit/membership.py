@@ -1103,8 +1103,9 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
             # The guard on processing_queued_at keeps a second call from moving a mark the first one set.
             self.ws._query(
                 "UPDATE $r SET processing_queued_by = $by, "
-                "processing_queue_order = $order ?? ((math::max((SELECT VALUE processing_queue_order FROM package "
-                "WHERE processing_queue_order != NONE)) ?? 0) + 1), processing_queued_at = time::now() "
+                "processing_queue_order = $order ?? (((SELECT VALUE processing_queue_order FROM package "
+                "WHERE processing_queue_order != NONE ORDER BY processing_queue_order DESC LIMIT 1)[0] ?? 0) + 1), "
+                "processing_queued_at = time::now() "
                 f"WHERE processing_queued_at = NONE AND {docs.ADOPTED} RETURN NONE;",
                 {"r": rid, "by": actor, "order": order})
         current = self.ws._query(QUEUE_ONE, {"r": rid})
