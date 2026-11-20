@@ -161,8 +161,8 @@ def test_where_the_host_runs_temporal_the_propose_route_starts_the_engine_workfl
             assert started.status_code == 202 and started.json()["workflow_id"] == "container-studio-sms-propose-x"
             read = client.get("/api/sms/sets/jobs/container-studio-sms-propose-x")
             assert read.status_code == 200 and read.json()["result"]["candidate_container_id"] == "ctr_1"
+            assert not ws._query("SELECT unit_id FROM cs_container;")  # the route itself wrote nothing
         assert calls == [("start", "vault-v1", KATRINA), ("status", "container-studio-sms-propose-x")]
-        assert not ws._query("SELECT unit_id FROM cs_container;")  # the route itself wrote nothing
     finally:
         ws.close()
         SessionManager.reset()
