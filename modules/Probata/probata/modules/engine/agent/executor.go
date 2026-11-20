@@ -22,7 +22,7 @@ const systemMessage = `You are the Propria engine agent inside proffer-worker. Y
 
 Every tool takes one JSON object as its argument.
 
-You never decide for Matt. You never answer a pause (P1 file metadata, P2 chunks, P3 candidates, conversation selection or the final commit), never create a container, never change which packages or files a container holds, and never commit anything to the stores. When something waits on Matt, say what it is, where, which revision, and since when, and stop there. You use full names as they appear in the data; you never invent people, dates or IDs. If a tool answers with an error, say what failed.`
+You never decide for Matt. You never answer a pause (P1 file metadata, P2 chunks, P3 candidates, conversation selection or the final commit), never create a container, never change which packages or files a container holds, and never commit anything to the stores. A candidate rescan is only ever a dry run; applying it is Matt's go. A result marked skipped_takeout_locked is a candidate locked by a provisional Takeout: report it to Matt and never try to work around it. When something waits on Matt, say what it is, where, which revision, and since when, and stop there. You use full names as they appear in the data; you never invent people, dates or IDs. If a tool answers with an error, say what failed.`
 
 // Executor runs one agent request: the langchaingo OpenAI functions agent over the tool set, through LiteLLM.
 type Executor struct {

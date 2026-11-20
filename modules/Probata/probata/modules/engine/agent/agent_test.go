@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,7 +13,9 @@ import (
 	"testing"
 
 	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
+	"go.temporal.io/sdk/client"
 )
 
 // TestPackageWorkflowIDMatchesIntake checks the ID against vectors computed by the Intake starter's own Python
@@ -113,7 +117,10 @@ func TestToolInputRefusals(t *testing.T) {
 		{"brain_facts", `{"id": "a/b"}`, "fact or entity id"},
 		{"brain_facts", `{"id": "f1", "kind": "search"}`, "fixed"},
 		{"sbv_parse_member", `{"workflow_id": "x", "path": "p"}`, "package run ID"},
-		{"propose_container_studio_sms", `{}`, "smsflow"},
+		{"propose_container_studio_sms", `{}`, "root_id"},
+		{"propose_container_studio_sms", `{"root_id": "r", "folder": "f", "create": true}`, "unknown field"},
+		{"rescan_candidates", `{"apply": true}`, "unknown field"},
+		{"studio_detection_status", `{"workflow_id": "package-process-x"}`, "detection run"},
 	}
 	for _, c := range cases {
 		answer, err := byName[c.tool].Call(context.Background(), c.input)
@@ -145,6 +152,59 @@ func TestSBVSelection(t *testing.T) {
 		if _, err := sbvSelection(progress, path, settings); err == nil {
 			t.Fatalf("member %s accepted", path)
 		}
+	}
+}
+
+// TestDetectionIDsMatchPlatform checks the detection workflow IDs against server/studio/detection.py's own functions
+// (run on the devbox, 2026-11-20), so the agent and the page join the same runs.
+func TestDetectionIDsMatchPlatform(t *testing.T) {
+	for got, want := range map[string]string{
+		smsProposeWorkflowID("vault", "SMS/K Kinzel"):         "container-studio-sms-propose-179e05f1d8a4e95e10ab660e3740db48",
+		smsProposeWorkflowID("vault", ""):                     "container-studio-sms-propose-8b4010b39a8635ff5cdfe9d487143f74",
+		rescanWorkflowID(nil, false):                          "container-studio-candidates-rescan-3e333ae0032d0893f56cc0de849850dc",
+		rescanWorkflowID([]string{"ctr_b", "ctr_a"}, true):    "container-studio-candidates-rescan-68d0c495b90cd810315badbbf4484067",
+	} {
+		if got != want {
+			t.Fatalf("got %s, Platform gives %s", got, want)
+		}
+	}
+}
+
+// recordingTemporal records workflow starts and refuses them, so a test can read exactly what a tool would send
+// without any run happening.
+type recordingTemporal struct {
+	TemporalAPI
+	name string
+	args []interface{}
+}
+
+func (r *recordingTemporal) ExecuteWorkflow(_ context.Context, _ client.StartWorkflowOptions, workflow interface{}, args ...interface{}) (client.WorkflowRun, error) {
+	r.name, _ = workflow.(string)
+	r.args = args
+	return nil, errors.New("recorded, not started")
+}
+
+// TestRescanIsAlwaysADryRun checks the agent's rescan sends apply=false, whatever it is asked.
+func TestRescanIsAlwaysADryRun(t *testing.T) {
+	recorder := &recordingTemporal{}
+	set := &Tools{Temporal: recorder, Settings: Settings{TaskQueue: "q", Subject: "agent", MatterID: "m", MaxIterations: 3}}
+	for _, tool := range set.All() {
+		if tool.Name() == "rescan_candidates" {
+			_, _ = tool.Call(context.Background(), `{"container_ids": ["ctr_a"]}`)
+		}
+	}
+	request, ok := recorder.args[0].(studioproposal.RescanRequest)
+	if recorder.name != studioproposal.RescanWorkflowName || !ok || request.Apply == nil || *request.Apply {
+		t.Fatalf("rescan start was %s %+v; want the rescan workflow with apply=false", recorder.name, recorder.args)
+	}
+}
+
+// TestTakeoutLockIsSurfaced checks a skipped_takeout_locked row reaches the model flagged.
+func TestTakeoutLockIsSurfaced(t *testing.T) {
+	answer, err := (&Tools{}).detectionAnswer(json.RawMessage(`{"rows":[{"status":"skipped_takeout_locked"}]}`), nil)
+	flagged, ok := answer.(map[string]any)
+	if err != nil || !ok || flagged["takeout_locked"] == nil {
+		t.Fatalf("takeout lock not surfaced: %#v %v", answer, err)
 	}
 }
 

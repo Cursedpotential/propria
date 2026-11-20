@@ -115,7 +115,7 @@ func (t *Tools) All() []Tool {
 		t.brainTool("brain_timeline", BrainTimeline, "Reads one Brain entity's timeline, optionally between since and until."),
 		t.brainTool("brain_connections", BrainConnections, "Reads one Brain entity's connections in the graph."),
 		t.brainTool("brain_search", BrainSearch, "Searches the Brain's facts for a question or phrase."),
-		proposeContainerStudioSMS(),
+		t.proposeContainerStudioSMS(), t.rescanCandidates(), t.studioDetectionStatus(),
 	}
 }
 
@@ -404,22 +404,6 @@ func (t *Tools) brainTool(name, kind, sentence string) Tool {
 				return nil, err
 			}
 			return t.runTool(ctx, BrainReadActivityName, request)
-		},
-	}
-}
-
-// proposeContainerStudioSMS is the propose_container_studio_sms tool.
-//
-// STUB: not available until branch smsflow-20261120 merges to origin/main. That branch builds the workflow that
-// schedules propose_container_studio_sms; once it is on main this tool starts that workflow (and nothing else).
-// Tracked in docs/URGENT-TODO.md (2026-11-20, goagent).
-func proposeContainerStudioSMS() Tool {
-	return Tool{
-		name: "propose_container_studio_sms",
-		description: "Not available yet: will start Container Studio's SMS detect-and-propose workflow, which suggests candidates for Matt and creates nothing. " +
-			"Input: {}. Output: an error saying it is not available until the smsflow branch merges. Effects: none.",
-		run: func(context.Context, json.RawMessage) (any, error) {
-			return nil, errors.New("propose_container_studio_sms is not available until branch smsflow-20261120 merges")
 		},
 	}
 }
