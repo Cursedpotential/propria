@@ -1073,6 +1073,79 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
                 "membership_revision_id": header["unit_id"], "resolver": self.resolver is not None,
                 "rows": rows, "counts": counts}
 
+    def queue_for_processing(self, package_id: str, *, actor: str, approved_by: str, order: int | None = None) -> dict:
+        """Put one package Matt adopted on the processing queue (his action only; processing_queue.py).
+
+        Inputs: the package ID, Matt's signed-in subject (``actor``, checked by the route), ``approved_by`` ('matt',
+        the same approval every package write carries) and an optional queue place ``order`` (1 or more; default:
+        after the last queued package). Output: the queue entry (``processing_queue.queue_entry``) plus ``queued``
+        (True) and ``already_queued`` (True when it was queued before: the mark, its time and place are kept, so the
+        engine's run of it keeps its name). Effects: one ``UPDATE`` of the ``package`` document's three queue fields,
+        only where it is adopted (``documents.ADOPTED``), and one ``cs_audit`` row. Never touches ``cs_package``, the
+        membership or a source. Errors: 403 without Matt's approval, 404 ``not_adopted`` for a candidate or an
+        unknown ID, 422 for a bad order, 503 when the queue fields are not defined yet (``QUEUE_DDL`` not applied).
+        """
+        from .processing_queue import QUEUE_ONE, queue_defined, queue_entry
+        approval(approved_by, None)
+        if order is not None and (not isinstance(order, int) or isinstance(order, bool) or not 1 <= order <= 10**9):
+            raise MembershipError("invalid_queue_order", "The queue place must be a whole number of 1 or more", 422)
+        self.ws._require_documents()
+        if not queue_defined(self.ws):
+            raise MembershipError("queue_not_defined", "The processing queue fields are not defined in this store yet "
+                                  "(schema/2026-11-20-processing-queue.surql is waiting for review)", 503)
+        rid = self.ws._doc_rid("package", package_id)
+        adopted = self.ws._query(f"SELECT VALUE processing_queued_at != NONE FROM ONLY $r WHERE {docs.ADOPTED};",
+                                 {"r": rid})
+        if not isinstance(adopted, bool):
+            raise MembershipError("not_adopted", "Only a package Matt adopted into a container he created can be "
+                                  "queued for processing", 404, package_id=package_id)
+        if not adopted:
+            # The guard on processing_queued_at keeps a second call from moving a mark the first one set.
+            self.ws._query(
+                "UPDATE $r SET processing_queued_by = $by, "
+                "processing_queue_order = $order ?? ((math::max((SELECT VALUE processing_queue_order FROM package "
+                "WHERE processing_queue_order != NONE)) ?? 0) + 1), processing_queued_at = time::now() "
+                f"WHERE processing_queued_at = NONE AND {docs.ADOPTED} RETURN NONE;",
+                {"r": rid, "by": actor, "order": order})
+        current = self.ws._query(QUEUE_ONE, {"r": rid})
+        entry = queue_entry(current if isinstance(current, dict) else {"id": rid})
+        self._queue_audit("processing_queue", package_id, actor, entry | {"already_queued": adopted})
+        return entry | {"queued": True, "already_queued": adopted}
+
+    def unqueue_from_processing(self, package_id: str, *, actor: str, approved_by: str) -> dict:
+        """Take one package off the processing queue (Matt's action only).
+
+        Inputs: the package ID, Matt's subject and ``approved_by`` ('matt'). Output: ``{package_id, queued: False,
+        was_queued}``. Effects: one ``UPDATE`` that sets the three queue fields to NONE on the adopted package
+        document, and one ``cs_audit`` row. A run the queue already started is not stopped (ask for that with the
+        run's cancel). Errors: 403 without Matt's approval, 404 ``not_adopted``, 503 before ``QUEUE_DDL`` is applied.
+        """
+        from .processing_queue import queue_defined
+        approval(approved_by, None)
+        self.ws._require_documents()
+        if not queue_defined(self.ws):
+            raise MembershipError("queue_not_defined", "The processing queue fields are not defined in this store yet",
+                                  503)
+        rid = self.ws._doc_rid("package", package_id)
+        before = self.ws._query(f"SELECT VALUE processing_queued_at != NONE FROM ONLY $r WHERE {docs.ADOPTED};",
+                                {"r": rid})
+        if not isinstance(before, bool):
+            raise MembershipError("not_adopted", "Only a package Matt adopted can be taken off the queue", 404,
+                                  package_id=package_id)
+        self.ws._query("UPDATE $r SET processing_queued_by = NONE, processing_queue_order = NONE, "
+                       f"processing_queued_at = NONE WHERE {docs.ADOPTED} RETURN NONE;", {"r": rid})
+        result = {"package_id": package_id, "queued": False, "was_queued": bool(before)}
+        self._queue_audit("processing_unqueue", package_id, actor, result)
+        return result
+
+    def _queue_audit(self, kind: str, package_id: str, actor: str, result: dict) -> None:
+        """Record one queue action in ``cs_audit`` (kind, target, actor, time, result). One CREATE."""
+        at = utcnow()
+        self.ws._query("CREATE $r CONTENT $doc RETURN NONE;",
+                       {"r": self.ws._rid("cs_audit", digest_id(kind, package_id, actor, at)),
+                        "doc": {"unit_id": digest_id(kind, package_id, actor, at), "kind": kind, "target": package_id,
+                                "actor": actor, "at": at, "result": result}})
+
     def _commit(self, changes, owners, receipt_id, request_digest, actor, *, creating=False, approved=None):
         """Stage immutable pages, then CAS all heads/owners and the receipt in one transaction.
 

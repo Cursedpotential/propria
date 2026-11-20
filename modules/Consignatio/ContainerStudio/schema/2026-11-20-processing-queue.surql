@@ -1,0 +1,33 @@
+-- Container Studio workspace store: Matt's processing queue mark on an adopted package (DDL PROPOSAL).
+-- _Byline: Claude Code · Opus 5.5 · 2026-11-20 (task queuebuild; Matt 2026-11-20 16:42-16:43, option A: "the queue
+-- mark is a field on the adopted package record, set only by his action")_
+--
+-- Target: surreal-analysis (SurrealDB 4.0.1), namespace container_studio, database workspace, table `package` (the
+-- adopted-package documents; workspace.DOCUMENT_DDL). A candidate lives only in cs_package and has no `package`
+-- document, so it can never carry the mark.
+--
+-- NOT APPLIED. Not run by any commit, deploy or connect: SurrealWorkspace.connect() does not run these statements
+-- (processing_queue.QUEUE_DDL is a separate tuple on purpose). It goes to the Surreal adviser and Matt first. Until it
+-- is applied the queue routes answer 503 queue_not_defined and the engine's queue read answers an empty queue.
+--
+-- Column order: identifiers first (who queued it, its place), then the time.
+-- The three fields are all set or all NONE (set by MembershipStore.queue_for_processing, cleared by
+-- unqueue_from_processing; both need Matt's identity at the route). They are not in documents.PACKAGE_FIELDS, so a
+-- membership commit, rename or rescan never clears them; releasing a package deletes its document and the mark.
+--
+-- Rehearse first: run steps 1-2 inside BEGIN TRANSACTION ... CANCEL TRANSACTION and read the results.
+
+-- Step 0 (read-only): the table exists and holds no field of these names yet.
+INFO FOR TABLE package;
+
+-- Step 1 (DDL). Same text as processing_queue.QUEUE_DDL.
+DEFINE FIELD OVERWRITE processing_queued_by ON package TYPE option<string>
+    ASSERT ($value = NONE) = ($this.processing_queued_at = NONE);
+DEFINE FIELD OVERWRITE processing_queue_order ON package TYPE option<int>
+    ASSERT ($value = NONE) = ($this.processing_queued_at = NONE) AND ($value = NONE OR $value >= 1);
+DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime>;
+DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;
+
+-- Step 2 (read-only readback): the three fields and the index are defined; no package is queued yet.
+INFO FOR TABLE package;
+SELECT count() AS queued FROM package WHERE processing_queued_at != NONE GROUP ALL;
