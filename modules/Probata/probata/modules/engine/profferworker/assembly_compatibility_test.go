@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Cursedpotential/probata/engine/activities"
+	"github.com/Cursedpotential/probata/engine/agent"
 	"github.com/Cursedpotential/probata/engine/extraction/librarysync"
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 	"github.com/Cursedpotential/probata/engine/humancontext"
@@ -143,7 +144,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// 2026-11-20, task smsflow).
 	// +1 workflow and +1 Activity: ContainerStudioCandidatesRescanWorkflow and rescan_container_studio_candidates, the
 	// rescan that replaces the CLI command (same task). Its Python step is internal (no own registration).
-	if counts["workflow"] != 50 || counts["activity"] != 178 {
+	// +2 workflows and +1 Activity: the engine agent's agent_run_container_workflow, agent_tool_workflow and
+	// agent_brain_read_activity (Claude Code · Opus 5.5 · 2026-11-20, task goagent).
+	if counts["workflow"] != 52 || counts["activity"] != 179 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -195,6 +198,10 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "workflow", Name: studioproposal.SmsProposeWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: studioproposal.RescanWorkflowName},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.RescanActivity},
+		// The engine agent (Claude Code · Opus 5.5 · 2026-11-20, task goagent).
+		assemblyRegistration{Kind: "workflow", Name: agent.RunContainerWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: agent.ToolWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: agent.BrainReadActivityName},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {

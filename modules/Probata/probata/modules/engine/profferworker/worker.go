@@ -20,6 +20,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/acquisition"
 	"github.com/Cursedpotential/probata/engine/activities"
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
+	"github.com/Cursedpotential/probata/engine/agent"
 	"github.com/Cursedpotential/probata/engine/atomictool"
 	"github.com/Cursedpotential/probata/engine/contacts"
 	"github.com/Cursedpotential/probata/engine/contextgraphflow"
@@ -55,6 +56,9 @@ import (
 // implement all 26 Proffer stages. Filesystem and embedded observation bodies are
 // separate values so extractor provenance cannot cross activity boundaries.
 type Registrations struct {
+	// AgentBrain serves the engine agent's read-only Brain Activity (engine/agent); nil when BRAIN_BASE_URL or
+	// BRAIN_API_KEY_FILE is unset, and the Activity then fails naming them (Claude Code · Opus 5.5 · 2026-11-20).
+	AgentBrain *agent.BrainReader
 	// PortableTransport holds optional bounded exact-version transport on shared scratch.
 	// Inputs: explicit root/limits/native resolver; outputs: receipts; effects only when invoked.
 	PortableTransport *portabletransport.Activities
@@ -303,6 +307,9 @@ func RegisterAll(registrar interface {
 	// The stored-candidate rescan (replaces the CLI command), run by rescan_container_studio_candidates.
 	registrar.RegisterWorkflowWithOptions(studioproposal.RescanWorkflow, workflow.RegisterOptions{Name: studioproposal.RescanWorkflowName})
 	studioproposal.RegisterActivities(registrar, studioProposalActivities())
+	// The engine agent's two workflows (agent_run_container_workflow, agent_tool_workflow) and its Brain read
+	// Activity; the agent itself runs in cmd/proffer-worker (E1 §0a/§2f; Claude Code · Opus 5.5 · 2026-11-20).
+	agent.RegisterWorkflows(registrar, registrations.AgentBrain)
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
 	// The legacy Container Studio Accept (ContainerAcceptWorkflow / V2), whose move deleted the source versions, is no
@@ -580,6 +587,12 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	defer closePlacement()
 	registrations.SourcePlacement = placementService
+	agentBrain, err := agent.NewBrainReaderFromEnv(os.Getenv)
+	if err != nil {
+		skipLane("engine agent Brain reads ("+agent.BrainBaseURLEnv+", "+agent.BrainKeyFileEnv+")", err)
+		agentBrain = nil
+	}
+	registrations.AgentBrain = agentBrain
 	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, workerOptions(cfg))
 	RegisterAll(temporalWorker, registrations)
 	RegisterExtraction(temporalWorker, registrations.Extraction)
