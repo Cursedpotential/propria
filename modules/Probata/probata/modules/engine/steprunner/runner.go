@@ -349,6 +349,16 @@ func (s *setupState) value() string {
 	return s.ready
 }
 
+// BudgetMB returns the runner's memory budget (STEP_RUNNER_BUDGET_MB): the most MiB, summed over the caps of the
+// running children, the worker gives to steps at once. Inputs: none. Outputs: the budget, 0 for a nil runner. Effects:
+// none. The agent's processing-queue loop sizes its batch by it (Claude Code · Opus 5.5 · 2026-11-20, task queuebuild).
+func (r *Runner) BudgetMB() int {
+	if r == nil {
+		return 0
+	}
+	return r.cfg.BudgetMB
+}
+
 // Step returns the effective definition of one step (after overrides) and whether it exists.
 func (r *Runner) Step(name string) (Step, bool) {
 	if r == nil {

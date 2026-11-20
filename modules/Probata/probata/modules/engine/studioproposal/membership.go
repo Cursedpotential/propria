@@ -1,0 +1,139 @@
+package studioproposal
+
+// Byline: Claude Code · Opus 5.5 · 2026-11-20 (task queuebuild). The engine's Go read of Matt's containers, the
+// packages he adopted into them, and his processing queue (Matt 2026-11-20 16:42-16:43: the agent checks for packages
+// he approved and queued, and processes them). Same shape as the detections (detection.go): a Go Activity that runs
+// Container Studio as a child step of this worker (server/studio/steps.py container_studio_membership_read_step), no
+// HTTP hop. Read-only: it never writes a container, a package, a membership revision or the queue mark.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"go.temporal.io/sdk/temporal"
+)
+
+const (
+	// MembershipReadStep reads containers, adopted packages or the processing queue (server/studio/steps.py).
+	MembershipReadStep = "container_studio_membership_read_step"
+	// MembershipReadActivity runs MembershipReadStep (Activities.ReadMembership).
+	MembershipReadActivity = "read_container_studio_membership"
+	// MembershipReadQueue, MembershipReadContainers and MembershipReadContainer are the three reads.
+	MembershipReadQueue      = "queue"
+	MembershipReadContainers = "containers"
+	MembershipReadContainer  = "container"
+)
+
+// MembershipReadRequest is the Activity's input: which read, and that read's own fields.
+// Read "queue" takes nothing else; "containers" takes After (the previous page's next_cursor) and Limit (1-1000,
+// default 100); "container" takes ContainerID.
+type MembershipReadRequest struct {
+	Read        string `json:"read"`
+	ContainerID string `json:"container_id,omitempty"`
+	After       string `json:"after,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
+}
+
+// Validate refuses any request the step would refuse, so nothing malformed reaches the child.
+// Inputs: none. Outputs: an error naming the problem. Effects: none.
+func (r MembershipReadRequest) Validate() error {
+	switch r.Read {
+	case MembershipReadQueue:
+		if r.ContainerID != "" || r.After != "" || r.Limit != 0 {
+			return errors.New("the queue read takes no other field")
+		}
+	case MembershipReadContainers:
+		if r.ContainerID != "" || len(r.After) > 200 || r.Limit < 0 || r.Limit > 1000 {
+			return errors.New("the containers read takes after (at most 200 characters) and limit (1-1000)")
+		}
+	case MembershipReadContainer:
+		if !containerIDPattern.MatchString(r.ContainerID) || r.After != "" || r.Limit != 0 {
+			return errors.New("the container read takes one container_id")
+		}
+	default:
+		return errors.New("read must be queue, containers or container")
+	}
+	return nil
+}
+
+// stepInput is the exact JSON object the step accepts (omitted fields stay out).
+func (r MembershipReadRequest) stepInput() map[string]any {
+	input := map[string]any{"read": r.Read}
+	switch r.Read {
+	case MembershipReadContainer:
+		input["container_id"] = r.ContainerID
+	case MembershipReadContainers:
+		if r.After != "" {
+			input["after"] = r.After
+		}
+		if r.Limit != 0 {
+			input["limit"] = r.Limit
+		}
+	}
+	return input
+}
+
+// budgetReporter is the part of the step runner that reports its memory budget (*steprunner.Runner.BudgetMB).
+type budgetReporter interface {
+	BudgetMB() int
+}
+
+// ReadMembership reads Matt's containers, adopted packages or processing queue (Activity
+// read_container_studio_membership).
+// Inputs: a MembershipReadRequest. Outputs: the step's JSON object: for "queue" {defined, packages: [{package_id,
+// container_id, group_key, kind, processing_queued_by, processing_queue_order, processing_queued_at}], truncated} plus
+// step_budget_mb (the worker's step-runner memory budget, which the queue loop sizes its batch by; 0 when the runner
+// does not report one); for "containers" {containers, next_cursor}; for "container" {container, packages,
+// packages_truncated}. Effects: one read-only child step (container_studio_membership_read_step) on Container
+// Studio's hosted working database. Errors keep the proposal error classes (ProposalInvalid final, ProposalActivityFailed
+// retried when the database is down). Choose it from the agent's queue loop and its read tools; it never writes.
+func (a *Activities) ReadMembership(ctx context.Context, request MembershipReadRequest) (map[string]any, error) {
+	if err := request.Validate(); err != nil {
+		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
+	}
+	result, err := a.run(ctx, MembershipReadStep, request.stepInput())
+	if err != nil {
+		return nil, err
+	}
+	if request.Read == MembershipReadQueue {
+		budget := 0
+		if reporter, ok := a.Runner.(budgetReporter); ok {
+			budget = reporter.BudgetMB()
+		}
+		result["step_budget_mb"] = budget
+	}
+	return result, nil
+}
+
+// QueueEntry is one queued package as the queue read returns it: identifiers first, then the time.
+type QueueEntry struct {
+	PackageID            string `json:"package_id"`
+	ContainerID          string `json:"container_id"`
+	GroupKey             string `json:"group_key,omitempty"`
+	Kind                 string `json:"kind,omitempty"`
+	ProcessingQueuedBy   string `json:"processing_queued_by"`
+	ProcessingQueueOrder int    `json:"processing_queue_order"`
+	ProcessingQueuedAt   string `json:"processing_queued_at"`
+}
+
+// QueueRead is the queue read's answer, decoded.
+type QueueRead struct {
+	Defined      bool         `json:"defined"`
+	Packages     []QueueEntry `json:"packages"`
+	Truncated    bool         `json:"truncated"`
+	StepBudgetMB int          `json:"step_budget_mb"`
+}
+
+// DecodeQueueRead decodes ReadMembership's "queue" answer. Pure. Errors for a shape it cannot read.
+func DecodeQueueRead(raw map[string]any) (QueueRead, error) {
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return QueueRead{}, err
+	}
+	var out QueueRead
+	if err := json.Unmarshal(encoded, &out); err != nil {
+		return QueueRead{}, err
+	}
+	return out, nil
+}

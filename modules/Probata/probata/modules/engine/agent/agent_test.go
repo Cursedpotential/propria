@@ -77,8 +77,8 @@ func TestNoDecisionPath(t *testing.T) {
 		}
 	}
 	for name := range toolActivities {
-		if name != superindex.SBVExtractContextActivityName && name != BrainReadActivityName {
-			t.Fatalf("tool workflow may run %s; only the SBV parse and Brain reads are allowed", name)
+		if name != superindex.SBVExtractContextActivityName && name != BrainReadActivityName && name != studioproposal.MembershipReadActivity {
+			t.Fatalf("tool workflow may run %s; only the SBV parse, Brain reads and the read-only membership read are allowed", name)
 		}
 	}
 	for _, tool := range (&Tools{}).All() {
@@ -121,6 +121,10 @@ func TestToolInputRefusals(t *testing.T) {
 		{"propose_container_studio_sms", `{"root_id": "r", "folder": "f", "create": true}`, "unknown field"},
 		{"rescan_candidates", `{"apply": true}`, "unknown field"},
 		{"studio_detection_status", `{"workflow_id": "package-process-x"}`, "detection run"},
+		{"list_queue", `{"package_id": "pkg_a"}`, "unknown field"},
+		{"queue_status", `{"enable": true}`, "unknown field"},
+		{"run_queue_now", `{"order": 1}`, "unknown field"},
+		{"run_queue_now", `{}`, "not wired"},
 	}
 	for _, c := range cases {
 		answer, err := byName[c.tool].Call(context.Background(), c.input)

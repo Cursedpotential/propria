@@ -102,6 +102,9 @@ func requirePackageRun(workflowID string) error {
 type Tools struct {
 	Temporal TemporalAPI
 	Settings Settings
+	// Schedule reads and triggers the processing queue's schedule (NewQueueSchedule); nil, the queue tools that need
+	// it say so.
+	Schedule QueueSchedule
 }
 
 // All returns every tool, in the order the model sees them.
@@ -116,6 +119,7 @@ func (t *Tools) All() []Tool {
 		t.brainTool("brain_connections", BrainConnections, "Reads one Brain entity's connections in the graph."),
 		t.brainTool("brain_search", BrainSearch, "Searches the Brain's facts for a question or phrase."),
 		t.proposeContainerStudioSMS(), t.rescanCandidates(), t.studioDetectionStatus(),
+		t.listQueue(), t.queueStatus(), t.runQueueNow(),
 	}
 }
 
