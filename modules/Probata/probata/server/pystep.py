@@ -122,6 +122,11 @@ LAZY_IMPORTS = (
     "server.studio.live",
     "server.studio.approvals",
     "server.studio.source_index",
+    # The SMS folder detection and the candidate rescan (task smsflow, Claude Code · Opus 5.5 · 2026-11-20).
+    "propria_containerkit.locations",
+    "propria_containerkit.sms_sets",
+    "propria_containerkit.mount_listing",
+    "propria_containerkit.preview",
     "deltalake",
     # The repair steps' tool registry and the engines their tools import inside the call (pinned in requirements.txt:
     # lxml 6.1.1, ijson 3.5.1, json-repair 0.62.0, clevercsv 0.8.5, pikepdf 10.11.0; task steps, 2026-11-16).

@@ -188,7 +188,11 @@ def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]
     into the candidate tables (``cs_*``) of Container Studio's hosted working database. Never writes a container or a
     package Matt owns. Errors: ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing setting,
     ``ProposalActivityFailed`` (final) when the folder holds no backup, retried when the database is unavailable.
-    The same detection as POST /api/sms/sets/propose, without HTTP.
+    The same detection as POST /api/sms/sets/propose, without HTTP. Run by ContainerStudioSmsProposeWorkflow.
+
+    A file of a provisional Takeout is never read (Matt 2026-11-18 08:50-08:52, "you don't run detectors inside of
+    a takeout"): before the census, every file a stored Takeout candidate holds is dropped from the listing
+    (``locations.takeout_locked_files``, ``sms_sets.outside_takeouts``; Claude Code · Opus 5.5 · 2026-11-20).
     """
     root_id, folder = request.get("root_id"), request.get("folder", "")
     if (set(request) - {"root_id", "folder"} or not isinstance(root_id, str) or not _ROOT_ID.fullmatch(root_id)
@@ -201,15 +205,17 @@ def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]
         raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
     try:
         from propria_containerkit.api import configured_roots, location_identity, superindex_prefix, superindex_prefixes
+        from propria_containerkit.locations import SourceLocations, takeout_locked_files
         from propria_containerkit.mount_listing import VaultListing
         from propria_containerkit.preview import prefix_base
-        from propria_containerkit.sms_sets import census, propose_group
+        from propria_containerkit.sms_sets import census, outside_takeouts, propose_group
         from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
 
         roots = configured_roots(env)
         prefix = superindex_prefix(root_id, roots, superindex_prefixes(env))
         base = prefix_base(roots, root_id)
         config = WorkspaceConfig.load(env)
+        locations = SourceLocations.from_environment(env)
     except ImportError as exc:
         raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
     except (ValueError, OSError) as exc:
@@ -226,19 +232,21 @@ def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]
         return open(path, "rb")
 
     listing = VaultListing(base, key_prefix=prefix)
-    rows = listing.sms_backups()
-    result = census(rows, key_prefix=prefix, opener=opener)
-    try:
-        report, stats = propose_group(rows, result, group=folder, key_prefix=prefix, bucket=listing.bucket,
-                                      opener=opener, identity=location_identity(root_id, "") + "#sms-sets")
-    except KeyError:
-        raise _error(f"no SMS Backup & Restore files in folder {folder!r} of root {root_id}", ERROR_FAILED, True) from None
     workspace = SurrealWorkspace(config)
     try:
         workspace.connect()
     except WorkspaceUnavailable as exc:
         raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
     try:
+        rows = outside_takeouts(listing.sms_backups(), key_prefix=prefix, base=base,
+                                locked=takeout_locked_files(workspace, locations))
+        result = census(rows, key_prefix=prefix, opener=opener)
+        try:
+            report, stats = propose_group(rows, result, group=folder, key_prefix=prefix, bucket=listing.bucket,
+                                          opener=opener, identity=location_identity(root_id, "") + "#sms-sets")
+        except KeyError:
+            raise _error(f"no SMS Backup & Restore files in folder {folder!r} of root {root_id} (outside any "
+                         "provisional Takeout)", ERROR_FAILED, True) from None
         outcome = workspace.save_report(report, source_label=f"scan:{root_id} SMS Backup & Restore {folder or '(root)'}")
     finally:
         workspace.close()

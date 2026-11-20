@@ -68,7 +68,8 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		contacts.WorkflowName, dedupe.WorkflowName, superindex.WorkflowName, superindex.IntakeUnitWorkflowName,
 		superindex.NativeChatGPTExportWorkflowName,
 		superindex.ContainerPlacementWorkflowName,
-		studioproposal.WorkflowName, // S4, 2026-11-16
+		studioproposal.WorkflowName,           // S4, 2026-11-16
+		studioproposal.SmsProposeWorkflowName, // task smsflow, 2026-11-20
 	} {
 		if workflowSeen[name] != 1 {
 			t.Errorf("workflow %q registered %d times", name, workflowSeen[name])

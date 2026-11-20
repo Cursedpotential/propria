@@ -296,6 +296,10 @@ func RegisterAll(registrar interface {
 	// worker (S4; moved off the retired Intake worker by task s4move; no HTTP hop since task steps, S4 option B,
 	// Claude Code · Opus 5.5 · 2026-11-16).
 	registrar.RegisterWorkflowWithOptions(studioproposal.Workflow, workflow.RegisterOptions{Name: studioproposal.WorkflowName})
+	// Container Studio's SMS Backup & Restore folder detection, started by the Platform API's SMS sets route; it runs
+	// propose_container_studio_sms (registered below) and writes candidates only (Claude Code · Opus 5.5 · 2026-11-20,
+	// task smsflow).
+	registrar.RegisterWorkflowWithOptions(studioproposal.SmsProposeWorkflow, workflow.RegisterOptions{Name: studioproposal.SmsProposeWorkflowName})
 	studioproposal.RegisterActivities(registrar, studioProposalActivities())
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})
