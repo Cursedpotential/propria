@@ -122,3 +122,46 @@ def test_folder_set_flags_the_viewer_files_and_leaves_a_comments_export_out(tmp_
     comments = folder + "sms-20250218025955.xml-drive-comments.html"
     assert comments not in container.members and comments not in members
     assert not [p for p in report.packages if p.group_key == "sms-20250218025955.xml-drive-comments.html"]
+
+
+def test_where_the_host_runs_temporal_the_propose_route_starts_the_engine_workflow(tmp_path):
+    """The route starts ContainerStudioSmsProposeWorkflow through the host's service and does no work itself.
+
+    The service stands in for the Platform API's (server/studio/detection.py), as test_block_proposals.py does for the
+    approval service. The job route reads the run through the same service. Claude Code · Opus 5.5 · 2026-11-20
+    (task smsflow)."""
+    import pytest
+    pytest.importorskip("surrealdb")
+    pytest.importorskip("surrealdb_embedded")
+    from fastapi.testclient import TestClient
+    from propria_containerkit.api import create_app
+    from propria_containerkit.sessions import SessionManager
+    from test_candidates_only import cfg, connected
+
+    calls = []
+
+    class Service:
+        def start_sms(self, root_id, folder):
+            calls.append(("start", root_id, folder))
+            return {"state": "started", "workflow_id": "container-studio-sms-propose-x", "run_id": "r1",
+                    "root_id": root_id, "folder": folder}
+
+        def status(self, workflow_id):
+            calls.append(("status", workflow_id))
+            return {"workflow_id": workflow_id, "state": "completed", "result": {"candidate_container_id": "ctr_1"}}
+
+    SessionManager.reset()
+    ws = connected(tmp_path)
+    try:
+        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": tmp_path})
+        app.state.detection_workflow = Service()
+        with TestClient(app) as client:
+            started = client.post("/api/sms/sets/propose", json={"root_id": "vault-v1", "folder": KATRINA})
+            assert started.status_code == 202 and started.json()["workflow_id"] == "container-studio-sms-propose-x"
+            read = client.get("/api/sms/sets/jobs/container-studio-sms-propose-x")
+            assert read.status_code == 200 and read.json()["result"]["candidate_container_id"] == "ctr_1"
+        assert calls == [("start", "vault-v1", KATRINA), ("status", "container-studio-sms-propose-x")]
+        assert not ws._query("SELECT unit_id FROM cs_container;")  # the route itself wrote nothing
+    finally:
+        ws.close()
+        SessionManager.reset()
