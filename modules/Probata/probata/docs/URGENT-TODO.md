@@ -19,6 +19,8 @@
 
 | # | Item | File / location | Why it is a stub | Blocking on |
 |---|------|-----------------|------------------|-------------|
+| G4 | Agent tool `propose_container_studio_sms` (Claude Code · Opus 5.5 · 2026-11-20, task goagent) | `modules/engine/agent/tools.go` (`proposeContainerStudioSMS`, `// STUB:`) | The workflow that schedules the `propose_container_studio_sms` Activity is being built on branch `smsflow-20261120`, not on origin/main yet; the tool answers "not available until smsflow merges" | smsflow merge; then the tool starts that workflow (nothing else) and this row goes |
+| G5 | Agent workflows not registered (Claude Code · Opus 5.5 · 2026-11-20, task goagent) | `modules/engine/agent/workflows.go` `RegisterWorkflows`; call site `profferworker/worker.go` `Run()` | `run_container`, `sbv_parse_member` and the `brain_*` tools start `agent_run_container_workflow` / `agent_tool_workflow`, which no worker runs until `Run()` calls `agent.RegisterWorkflows`. worker.go belongs to the smsflow session until it merges | smsflow merge; then one call in `Run()`, own commit, on branch goagent-20261120 |
 | G3 | Source-derived P1/P2 review TypeScript types | `modules/workbench/web/src/lib/review-client.ts` | Review routes manually parse Request; OpenAPI has no request bodies. Functional client is real HTTP, types are hand-written and source-cited | Claude/backend supplies requestBody schemas; then generate types and remove this row/header |
 
 ## Known broken / deferred
