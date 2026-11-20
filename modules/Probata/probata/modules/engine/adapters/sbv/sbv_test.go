@@ -160,6 +160,30 @@ func TestAdapterPreservesActualSMSXMLCallSemantics(t *testing.T) {
 		fields.Call.DurationSeconds == nil || *fields.Call.DurationSeconds != 17 {
 		t.Fatalf("actual XML call fields = %+v; metadata=%s", fields, records[0].NativeMetadata)
 	}
+	// Every source attribute and the root reach source_metadata through the linked fork
+	// (Claude Code · Opus 5.5 · 2026-11-20).
+	var metadata struct {
+		Source struct {
+			Attributes map[string]string `json:"Attributes"`
+			BackupRoot struct {
+				Element    string            `json:"Element"`
+				Attributes map[string]string `json:"Attributes"`
+			} `json:"BackupRoot"`
+		} `json:"source_metadata"`
+	}
+	if err := json.Unmarshal(records[0].NativeMetadata, &metadata); err != nil {
+		t.Fatal(err)
+	}
+	wantCall := map[string]string{"number": "+15551234567", "duration": "17", "date": "1700000000000", "type": "3"}
+	if len(metadata.Source.Attributes) != len(wantCall) || metadata.Source.BackupRoot.Element != "smses" ||
+		metadata.Source.BackupRoot.Attributes["count"] != "1" {
+		t.Fatalf("source_metadata attributes/root = %s", records[0].NativeMetadata)
+	}
+	for key, value := range wantCall {
+		if metadata.Source.Attributes[key] != value {
+			t.Fatalf("source_metadata attribute %s = %q, want %q", key, metadata.Source.Attributes[key], value)
+		}
+	}
 }
 
 func TestAdapterPreservesEveryRetainedXMLMMSAttachment(t *testing.T) {
