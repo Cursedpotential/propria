@@ -786,6 +786,24 @@ def create_app(
     sms_census_runs: dict[str, dict] = {}
     sms_listings: dict[str, list] = {}  # each root's SMS file names from one directory walk, per process
 
+    def unlocked(rows: list, prefix: str, base: Path) -> list:
+        """The listed SMS files minus every file of a provisional Takeout, before the detector reads any of them.
+
+        Matt 2026-11-18 08:50-08:52: "you don't run detectors inside of a takeout"; "while it's provisionally a
+        takeout. Nothing else scans it." Inputs: the walk's rows, the root's key prefix and mount folder. Output: the
+        rows outside every stored Takeout candidate (``locations.takeout_locked_files``). Reads the candidate rows
+        and stats their files; writes nothing. Used by the census and the in-process proposal. Claude Code · Opus
+        5.5 · 2026-11-20 (task smsflow).
+        """
+        from .locations import SourceLocations, retired_key_prefixes, takeout_locked_files
+        from .preview import mount_aliases
+        from .sms_sets import outside_takeouts
+
+        locations = SourceLocations(roots=roots, prefixes=superindex_prefixes(), mount_aliases=mount_aliases(),
+                                    retired_prefixes=retired_key_prefixes())
+        return outside_takeouts(rows, key_prefix=prefix, base=Path(base).resolve(),
+                                locked=takeout_locked_files(available(), locations))
+
     def sms_pending(root_id: str):
         """The cached directory listing of a root's SMS backups and those whose header this process has not read yet.
 
@@ -813,7 +831,8 @@ def create_app(
         In the background: walk the root's mount folder for ``sms-*.xml`` / ``calls-*.xml`` names (the detector's own
         directory scan, no catalog), then read each backup's own header on the read-only vault mount (the backup's
         root attributes, and for the owner at most 16 MB of an sms backup, the whole of a calls backup), once per
-        process. Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people. Nothing
+        process. Files of a provisional Takeout are left out before anything is read (``unlocked``; Matt 2026-11-18
+        08:52). Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people. Nothing
         is written. Detection runs only when Matt starts it (owner, 2026-11-11 22:59), so this POST is the only way
         the walk and the reading start.
         """
@@ -827,7 +846,7 @@ def create_app(
 
             def read_owners():
                 try:
-                    sms_listings[root_id] = catalog.sms_backups()
+                    sms_listings[root_id] = unlocked(catalog.sms_backups(), prefix, base)
                     rows, pending, _, _ = sms_pending(root_id)
                     run.update(to_read=len(pending))
                     census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
@@ -913,9 +932,7 @@ def create_app(
         import threading
         import uuid
         from datetime import datetime, timezone
-        from .locations import SourceLocations, retired_key_prefixes, takeout_locked_files
-        from .preview import mount_aliases
-        from .sms_sets import census, outside_takeouts, propose_group
+        from .sms_sets import census, propose_group
 
         catalog, prefix, base = vault_listing(request.root_id)
         job_id = uuid.uuid4().hex[:16]
@@ -932,11 +949,9 @@ def create_app(
                 rows = sms_listings.get(request.root_id)
                 if rows is None:
                     rows = sms_listings[request.root_id] = catalog.sms_backups()
-                # A provisional Takeout is locked from every other detector (Matt 2026-11-18 08:52).
-                locations = SourceLocations(roots=roots, prefixes=superindex_prefixes(), mount_aliases=mount_aliases(),
-                                            retired_prefixes=retired_key_prefixes())
-                rows = outside_takeouts(rows, key_prefix=prefix, base=base.resolve(),
-                                        locked=takeout_locked_files(available(), locations))
+                # A provisional Takeout is locked from every other detector (Matt 2026-11-18 08:52); checked again
+                # here because a Takeout candidate may have been saved since the census walked the folder.
+                rows = unlocked(rows, prefix, base)
                 result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
                 report, stats = propose_group(
                     rows,

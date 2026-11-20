@@ -319,6 +319,107 @@ def test_a_provisional_takeout_is_locked_from_every_other_detector(tmp_path):
         ws.close()
 
 
+def _wait(client, url, done, seconds=20.0):
+    """GET ``url`` until ``done(response)`` or the time is up; return the last response."""
+    import time
+    deadline = time.monotonic() + seconds
+    while True:
+        response = client.get(url)
+        if done(response) or time.monotonic() > deadline:
+            return response
+        time.sleep(0.1)
+
+
+def test_the_rescan_route_starts_the_engine_workflow_where_the_host_has_one(tmp_path):
+    """POST /api/candidates/rescan goes to the host's service and does no work itself; the GET reads the run.
+
+    The service stands in for the Platform API's (server/studio/detection.py). Claude Code · Opus 5.5 · 2026-11-20."""
+    from fastapi.testclient import TestClient
+    from propria_containerkit.api import create_app
+
+    calls = []
+
+    class Service:
+        def start_rescan(self, apply, container_ids, unity):
+            calls.append(("start", apply, container_ids, unity))
+            return {"state": "started", "workflow_id": "container-studio-candidates-rescan-x", "apply": apply}
+
+        def status(self, workflow_id):
+            calls.append(("status", workflow_id))
+            return {"workflow_id": workflow_id, "state": "running"}
+
+    ws, old, new = scanned_then_moved(tmp_path)
+    try:
+        before = uris(ws)
+        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": new})
+        app.state.detection_workflow = Service()
+        with TestClient(app) as client:
+            assert client.post("/api/candidates/rescan", json={}).status_code == 422  # apply has no default
+            started = client.post("/api/candidates/rescan", json={"apply": True, "container_ids": ["ctr_a"]})
+            assert started.status_code == 202 and started.json()["workflow_id"].startswith("container-studio-")
+            assert client.get("/api/candidates/rescan/container-studio-candidates-rescan-x").json()["state"] == "running"
+            assert uris(ws) == before  # the route itself wrote nothing
+        assert calls == [("start", True, ["ctr_a"], True), ("status", "container-studio-candidates-rescan-x")]
+    finally:
+        ws.close()
+
+
+def test_without_temporal_the_rescan_route_runs_the_library_in_the_request(tmp_path, monkeypatch):
+    """A host with no detection service (desktop, tests): a dry run in the request writes nothing."""
+    from fastapi.testclient import TestClient
+    from propria_containerkit.api import create_app
+
+    monkeypatch.setenv("CS_SUPERINDEX_PREFIXES_JSON", json.dumps({"vault-v1": "archive/vault/v1/"}))
+    ws, old, new = scanned_then_moved(tmp_path)
+    try:
+        before = uris(ws)
+        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": new})
+        with TestClient(app) as client:
+            dry = client.post("/api/candidates/rescan", json={"apply": False, "unity": False})
+            assert dry.status_code == 202, dry.text
+            assert dry.json()["applied"] is False and dry.json()["containers"][0]["status"] == "would_rescan"
+            assert uris(ws) == before
+            assert client.get("/api/candidates/rescan/container-studio-candidates-rescan-x").status_code == 404
+    finally:
+        ws.close()
+
+
+def test_the_census_and_the_in_process_proposal_never_read_a_provisional_takeout(tmp_path, monkeypatch):
+    """An extracted Takeout under a folder not named Takeout… is locked once it is a stored Takeout candidate.
+
+    The census lists only the backup outside it, and proposing the Takeout's folder finds no backup. Claude Code ·
+    Opus 5.5 · 2026-11-20 (task smsflow)."""
+    from fastapi.testclient import TestClient
+    from propria_containerkit.api import create_app
+
+    vault = tmp_path / "archive" / "vault" / "v1"
+    inside = vault / "Google Export" / "Drive"
+    inside.mkdir(parents=True)
+    (vault / "Google Export" / "archive_browser.html").write_text("<html></html>", encoding="utf8")
+    (inside / "sms-20240101000000.xml").write_text('<?xml version="1.0"?><smses count="0"></smses>', encoding="utf8")
+    phones = vault / "Phones"
+    phones.mkdir()
+    (phones / "sms-20250101000000.xml").write_text('<?xml version="1.0"?><smses count="0"></smses>', encoding="utf8")
+    takeout = discover(LocalStorage(vault / "Google Export"), source_id=location_identity("vault-v1", "Google Export"),
+                       root_name="Takeout-2024")
+    assert {c.provider for c in takeout.containers} == {"google_takeout"}
+    monkeypatch.setenv("CS_SUPERINDEX_PREFIXES_JSON", json.dumps({"vault-v1": "archive/vault/v1/"}))
+    ws = SurrealWorkspace(cfg(tmp_path)).connect()
+    try:
+        ws.save_report(takeout, source_label="vault-v1/Google Export")
+        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": vault})
+        with TestClient(app) as client:
+            assert client.post("/api/sms/sets/census?root_id=vault-v1").status_code == 202
+            listed = _wait(client, "/api/sms/sets?root_id=vault-v1", lambda r: r.status_code == 200)
+            assert listed.status_code == 200, listed.text
+            assert [b["path"] for b in listed.json()["backups"]] == ["Phones/sms-20250101000000.xml"]
+            job = client.post("/api/sms/sets/propose", json={"root_id": "vault-v1", "folder": "Google Export/Drive"})
+            final = _wait(client, "/api/sms/sets/jobs/" + job.json()["id"], lambda r: r.json()["state"] != "running")
+            assert final.json()["state"] == "failed" and "No SMS Backup" in final.json()["error"]
+    finally:
+        ws.close()
+
+
 def test_catalog_made_takeout_set_keeps_its_route_finding_and_loses_the_old_prefix(tmp_path):
     """A Takeout set proposed from catalog rows under consignatio/vault/v1/ is rescanned onto archive/vault/v1/."""
     from propria_containerkit.takeout_sets import propose_takeout_set
