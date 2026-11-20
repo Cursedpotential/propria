@@ -25,9 +25,17 @@ const (
 	SmsProposeWorkflowName = "ContainerStudioSmsProposeWorkflow"
 	// smsProposeTimeout bounds one detection: a directory walk of the vault mount and 64 KB per backup.
 	smsProposeTimeout = 30 * time.Minute
+	// RescanWorkflowName is the registered type of the stored-candidate rescan (replaces the CLI command).
+	RescanWorkflowName = "ContainerStudioCandidatesRescanWorkflow"
+	// rescanTimeout bounds one rescan of every stored candidate (92 containers on 2026-11-17, with Unity lookups for
+	// sources not found under the roots); the step heartbeats throughout, so a stall is seen within two minutes.
+	rescanTimeout = 4 * time.Hour
 )
 
-var rootIDPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,200}$`)
+var (
+	rootIDPattern      = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,200}$`)
+	containerIDPattern = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,200}$`)
+)
 
 // SmsProposeRequest names one folder of SMS Backup & Restore backups under a configured scan root.
 // RootID is a key of CS_SCAN_ROOTS_JSON; Folder is the folder under it ("" for the root itself).
@@ -79,5 +87,55 @@ func SmsProposeWorkflow(ctx workflow.Context, request SmsProposeRequest) (map[st
 	var summary map[string]any
 	err := workflow.ExecuteActivity(actx, SmsProposeActivity,
 		map[string]string{"root_id": request.RootID, "folder": request.Folder}).Get(ctx, &summary)
+	return summary, err
+}
+
+// RescanRequest says whether a rescan writes, which candidates it covers and whether it looks for missing sources in
+// Unity. Apply has no default: a nil Apply is refused.
+type RescanRequest struct {
+	Apply        *bool    `json:"apply"`
+	ContainerIDs []string `json:"container_ids,omitempty"`
+	Unity        *bool    `json:"unity,omitempty"`
+}
+
+func (in RescanRequest) activityInput() (map[string]any, error) {
+	if in.Apply == nil {
+		return nil, errors.New("apply is required: true replaces the candidate rows, false is a dry run")
+	}
+	if len(in.ContainerIDs) > 1000 {
+		return nil, errors.New("at most 1000 container IDs")
+	}
+	for _, id := range in.ContainerIDs {
+		if !containerIDPattern.MatchString(id) {
+			return nil, errors.New("each container ID must be a candidate container ID")
+		}
+	}
+	input := map[string]any{"apply": *in.Apply}
+	if len(in.ContainerIDs) > 0 {
+		input["container_ids"] = in.ContainerIDs
+	}
+	if in.Unity != nil {
+		input["unity"] = *in.Unity
+	}
+	return input, nil
+}
+
+// RescanWorkflow re-runs today's detectors on stored candidate containers over their sources' current locations.
+//
+// Inputs: RescanRequest (apply required; optional container IDs and Unity lookup). Output: the step's totals and one
+// compact row per container (status and counts). Effects: one Activity, rescan_container_studio_candidates, which
+// runs container_studio_candidates_rescan_step (Container Studio's locations.rescan_candidates): a dry run writes
+// nothing; with apply each rescanned candidate's rows are replaced. A provisional Takeout is re-detected only by the
+// Takeout detector, and a candidate with a file inside one is left as it is (Matt 2026-11-18 08:52). Adopted
+// packages, created containers and source files are never touched. Choose it instead of the removed CLI command
+// `container-studio candidates rescan`; the Platform API's POST /api/studio/api/candidates/rescan starts it.
+func RescanWorkflow(ctx workflow.Context, request RescanRequest) (map[string]any, error) {
+	input, err := request.activityInput()
+	if err != nil {
+		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
+	}
+	actx := workflow.WithActivityOptions(ctx, detectionActivityOptions(rescanTimeout))
+	var summary map[string]any
+	err = workflow.ExecuteActivity(actx, RescanActivity, input).Get(ctx, &summary)
 	return summary, err
 }

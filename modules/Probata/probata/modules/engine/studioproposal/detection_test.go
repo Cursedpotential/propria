@@ -53,3 +53,46 @@ func TestSmsProposeWorkflowRefusesABadRequestWithoutRunningAnything(t *testing.T
 		}
 	}
 }
+
+func TestRescanWorkflowPassesApplyAndRefusesARequestWithoutIt(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	var got map[string]any
+	env.RegisterActivityWithOptions(func(_ context.Context, in map[string]any) (map[string]any, error) {
+		got = in
+		return map[string]any{"applied": false, "totals": map[string]any{"containers": 1}}, nil
+	}, activity.RegisterOptions{Name: RescanActivity})
+	dry := false
+	env.ExecuteWorkflow(RescanWorkflow, RescanRequest{Apply: &dry, ContainerIDs: []string{"ctr_abc"}})
+	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+		t.Fatalf("workflow did not complete: %v", env.GetWorkflowError())
+	}
+	if got["apply"] != false || len(got["container_ids"].([]any)) != 1 || got["unity"] != nil {
+		t.Fatalf("activity input %v", got)
+	}
+
+	env = suite.NewTestWorkflowEnvironment()
+	ran := false
+	env.RegisterActivityWithOptions(func(_ context.Context, _ map[string]any) (map[string]any, error) {
+		ran = true
+		return nil, nil
+	}, activity.RegisterOptions{Name: RescanActivity})
+	env.ExecuteWorkflow(RescanWorkflow, RescanRequest{})
+	if env.GetWorkflowError() == nil || ran {
+		t.Fatalf("a rescan without apply must be refused before anything runs (ran %v)", ran)
+	}
+}
+
+func TestRescanReferenceAcceptsOnlyTheRescanShape(t *testing.T) {
+	for _, good := range []string{`{"apply":true}`, `{"apply":false,"container_ids":["ctr_1"],"unity":false}`} {
+		if _, err := RescanReference([]byte(good)); err != nil {
+			t.Errorf("%s: %v", good, err)
+		}
+	}
+	for _, bad := range []string{`{}`, `{"apply":"yes"}`, `{"apply":true,"unity":1}`, `{"apply":true,"other":1}`,
+		`{"apply":true,"container_ids":"ctr_1"}`, `{"apply":true,"container_ids":["a b"]}`, `null`} {
+		if _, err := RescanReference([]byte(bad)); err == nil {
+			t.Errorf("%s was accepted", bad)
+		}
+	}
+}

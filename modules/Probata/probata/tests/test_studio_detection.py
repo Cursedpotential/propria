@@ -39,3 +39,14 @@ def test_registration_puts_the_service_on_the_kit_app() -> None:
     app = FastAPI()
     service = register_detection_workflow(app, {"TEMPORAL_ADDRESS": "x"})
     assert app.state.detection_workflow is service
+
+
+def test_one_rescan_request_has_one_workflow_id_and_needs_temporal() -> None:
+    from server.studio.detection import RESCAN_PREFIX, rescan_workflow_id
+
+    first = rescan_workflow_id(False, ["ctr_b", "ctr_a"], True)
+    assert first.startswith(RESCAN_PREFIX) and first == rescan_workflow_id(False, ["ctr_a", "ctr_b"], True)
+    assert first != rescan_workflow_id(True, ["ctr_a", "ctr_b"], True)
+    with pytest.raises(HTTPException) as refused:
+        DetectionWorkflowService({}).start_rescan(False, [], True)
+    assert refused.value.status_code == 503

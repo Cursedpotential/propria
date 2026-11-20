@@ -39,6 +39,11 @@ const (
 	SmsProposeStep = "container_studio_sms_propose_step"
 	// SmsProposeActivity runs SmsProposeStep (Activities.ProposeSms).
 	SmsProposeActivity = "propose_container_studio_sms"
+	// RescanStep re-runs today's detectors on stored candidate containers (locations.rescan_candidates;
+	// server/studio/steps.py). Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
+	RescanStep = "container_studio_candidates_rescan_step"
+	// RescanActivity runs RescanStep (Activities.RescanCandidates).
+	RescanActivity = "rescan_container_studio_candidates"
 )
 
 // stepEnv is exactly what the two steps may see: Container Studio's hosted working database login (as the Platform
@@ -61,7 +66,13 @@ var Steps = []steprunner.Step{
 	{Name: RemindStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// One directory walk of the vault mount plus 64 KB per backup and one candidate write; cap not measured.
 	{Name: SmsProposeStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
+	// Every stored candidate's rows, one container at a time, and the detectors over its files; cap not measured
+	// (the 2026-11-17 hand run covered 92 containers). WORKBENCH_API_BASE is the search module for the Unity re-find.
+	{Name: RescanStep, MemoryMB: 2048, MaxParallel: 1, Env: rescanEnv},
 }
+
+// rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
+var rescanEnv = append(append([]steprunner.EnvBinding{}, stepEnv...), steprunner.EnvBinding{Child: "WORKBENCH_API_BASE"})
 
 // StepRunner is the part of the worker's step runner the Activities use (*steprunner.Runner).
 type StepRunner interface {
@@ -90,6 +101,59 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.Execute, activity.RegisterOptions{Name: ExecuteActivity})
 	registrar.RegisterActivityWithOptions(a.Remind, activity.RegisterOptions{Name: RemindActivity})
 	registrar.RegisterActivityWithOptions(a.ProposeSms, activity.RegisterOptions{Name: SmsProposeActivity})
+	registrar.RegisterActivityWithOptions(a.RescanCandidates, activity.RegisterOptions{Name: RescanActivity})
+}
+
+// RescanCandidates re-runs today's detectors on stored candidate containers (Activity
+// rescan_container_studio_candidates).
+// Inputs: {"apply": bool (required), "container_ids": [string] (optional), "unity": bool (optional)}, nothing else.
+// Outputs: the step's totals and one compact row per container (counts and status, no example paths). Effects: one
+// child step (container_studio_candidates_rescan_step) that reads the candidate rows and, with apply true, replaces
+// each rescanned candidate's rows; a provisional Takeout is re-detected only by the Takeout detector and any other
+// candidate with a file inside one is left as it is. Never touches a created container, an adopted package or a
+// source file. Choose it from ContainerStudioCandidatesRescanWorkflow; it replaces the CLI command.
+func (a *Activities) RescanCandidates(ctx context.Context, raw json.RawMessage) (map[string]any, error) {
+	request, err := RescanReference(raw)
+	if err != nil {
+		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
+	}
+	return a.run(ctx, RescanStep, request)
+}
+
+// RescanReference checks the rescan Activity's input and returns it unchanged in shape. Pure.
+// Errors for an unknown key, a missing or non-boolean apply, a non-boolean unity, or container IDs that are not a
+// list of at most 1000 short IDs.
+func RescanReference(raw json.RawMessage) (map[string]any, error) {
+	var command map[string]any
+	if err := json.Unmarshal(raw, &command); err != nil || command == nil {
+		return nil, errors.New("the rescan Activity takes {apply, container_ids, unity}")
+	}
+	for key := range command {
+		if key != "apply" && key != "container_ids" && key != "unity" {
+			return nil, errors.New("the rescan Activity takes only apply, container_ids and unity")
+		}
+	}
+	if _, ok := command["apply"].(bool); !ok {
+		return nil, errors.New("apply is required and must be true or false")
+	}
+	if unity, present := command["unity"]; present {
+		if _, ok := unity.(bool); !ok {
+			return nil, errors.New("unity must be true or false")
+		}
+	}
+	if ids, present := command["container_ids"]; present {
+		list, ok := ids.([]any)
+		if !ok || len(list) > 1000 {
+			return nil, errors.New("container_ids must be a list of at most 1000 IDs")
+		}
+		for _, id := range list {
+			text, ok := id.(string)
+			if !ok || !containerIDPattern.MatchString(text) {
+				return nil, errors.New("each container ID must be a candidate container ID")
+			}
+		}
+	}
+	return command, nil
 }
 
 // ProposeSms suggests one folder of SMS Backup & Restore backups as one candidate container (Activity
@@ -180,7 +244,7 @@ func (a *Activities) Remind(ctx context.Context, raw json.RawMessage) (map[strin
 // ProposalActivityFailed / ProposalConfiguration / ProposalInvalid pass through; a runner that is not configured is
 // a final ProposalConfiguration; a crash or timeout of the child is a retried ProposalActivityFailed, an
 // out-of-memory one a final ProposalActivityFailed; anything else from the step is a retried ProposalActivityFailed.
-func (a *Activities) run(ctx context.Context, step string, reference map[string]string) (map[string]any, error) {
+func (a *Activities) run(ctx context.Context, step string, reference any) (map[string]any, error) {
 	if a == nil || a.Runner == nil {
 		reason := "the step runner is not configured on this worker"
 		if a != nil && a.Reason != "" {

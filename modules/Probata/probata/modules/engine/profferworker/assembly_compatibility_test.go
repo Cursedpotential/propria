@@ -141,7 +141,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// (no .derived/ folder, owner 2026-11-17; Claude Code · Fable 5.2 · 2026-11-19).
 	// +1 workflow: ContainerStudioSmsProposeWorkflow, which runs propose_container_studio_sms (Claude Code · Opus 5.5 ·
 	// 2026-11-20, task smsflow).
-	if counts["workflow"] != 49 || counts["activity"] != 177 {
+	// +1 workflow and +1 Activity: ContainerStudioCandidatesRescanWorkflow and rescan_container_studio_candidates, the
+	// rescan that replaces the CLI command (same task). Its Python step is internal (no own registration).
+	if counts["workflow"] != 50 || counts["activity"] != 178 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -191,6 +193,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: studioproposal.SmsProposeActivity},
 		// The SMS folder detection as a workflow (Claude Code · Opus 5.5 · 2026-11-20, task smsflow).
 		assemblyRegistration{Kind: "workflow", Name: studioproposal.SmsProposeWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: studioproposal.RescanWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.RescanActivity},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {

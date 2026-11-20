@@ -70,6 +70,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 		superindex.ContainerPlacementWorkflowName,
 		studioproposal.WorkflowName,           // S4, 2026-11-16
 		studioproposal.SmsProposeWorkflowName, // task smsflow, 2026-11-20
+		studioproposal.RescanWorkflowName,     // task smsflow, 2026-11-20
 	} {
 		if workflowSeen[name] != 1 {
 			t.Errorf("workflow %q registered %d times", name, workflowSeen[name])

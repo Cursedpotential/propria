@@ -212,9 +212,10 @@ def test_cli_check_sources_exits_3_on_a_miss(tmp_path, monkeypatch, capsys):
     assert out["unresolved"] == 2 and out["ok"] is False
     assert {e["path"] for e in out["unresolved_examples"]} == {STEM + ".txt"}
     SessionManager.reset()
-    # The rescan never blocks (Matt 2026-11-16 11:18): the miss is a flag, the run exits 0 (task studio).
-    assert main(["candidates", "rescan", "--no-unity"]) == 0
-    assert "flagged on their candidates" in capsys.readouterr().err
+    # The rescan is no longer a CLI command: it runs as a workflow on the Go engine (task smsflow, Claude Code ·
+    # Opus 5.5 · 2026-11-20); its never-blocks rule is tested on the library below.
+    with pytest.raises(SystemExit):
+        main(["candidates", "rescan", "--no-unity"])
 
 
 def test_retired_b2_prefix_resolves_only_through_the_configured_map(tmp_path, monkeypatch):

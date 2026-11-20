@@ -254,5 +254,69 @@ def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]
             "files": stats["files"], "attachments": stats["attachments"], "saved": outcome["saved"]}
 
 
-__all__ = ["container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
-           "container_studio_sms_propose_step"]
+RESCAN_STEP = "container_studio_candidates_rescan_step"
+_CONTAINER_ID = re.compile(r"[A-Za-z0-9_.:-]{1,200}")
+# What one rescanned container reports through Temporal history: counts and status, never the example lists.
+_RESCAN_ROW_KEYS = ("container_id", "provider", "status", "packages_before", "packages_after", "sources",
+                    "stale_sources", "refound_in_unity", "unresolved_sources", "takeout_locked_sources",
+                    "route_findings_carried", "saved")
+
+
+def container_studio_candidates_rescan_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Re-run today's detectors on stored candidate containers over their current locations (Go rescan Activity).
+
+    The library is Container Studio's ``locations.rescan_candidates``; this step replaces the CLI command
+    ``container-studio candidates rescan``, which was hand-run on 2026-11-17 (handoff 2026-11-17). Detector rule
+    (docs/OWNER-RULES.md): candidates only. A provisional Takeout is re-detected only by the Takeout detector, and a
+    candidate with a file inside a provisional Takeout is left as it is (``skipped_takeout_locked``; Matt 2026-11-18
+    08:52). An adopted candidate and a created container are never touched; no source file is written.
+
+    Inputs: ``{"apply": bool, "container_ids": [str], "unity": bool}``. ``apply`` is required: False is a dry run that
+    writes nothing, True replaces each rescanned candidate's rows. ``container_ids`` (optional, default every
+    candidate) narrows the run. ``unity`` (optional, default True, as the CLI's default was) looks up a source that
+    does not resolve under the roots in Unity by hash and size (``WORKBENCH_API_BASE``'s ``/v1/search/copies``).
+    Output: ``{applied, totals, containers: [{container_id, provider, status, counts…, saved}],
+    source_files_modified}``, counts only (no example paths) to keep Temporal history small. Effects: database reads;
+    with ``apply``, ``save_report`` per rescanned candidate in Container Studio's hosted working database. Errors:
+    ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing setting, ``ProposalActivityFailed``
+    retried when the database is unavailable. Run by ContainerStudioCandidatesRescanWorkflow.
+    Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
+    """
+    apply, ids, unity = request.get("apply"), request.get("container_ids", []), request.get("unity", True)
+    if (set(request) - {"apply", "container_ids", "unity"} or not isinstance(apply, bool)
+            or not isinstance(unity, bool) or not isinstance(ids, list) or len(ids) > 1000
+            or not all(isinstance(i, str) and _CONTAINER_ID.fullmatch(i) for i in ids)):
+        raise _error("the rescan step accepts apply (true or false, required), container_ids and unity",
+                     ERROR_INVALID, True)
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ))
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.locations import SourceLocations, rescan_candidates, unity_copies_finder
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        locations = SourceLocations.from_environment(env)
+        config = WorkspaceConfig.load(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        workspace.connect()
+    except WorkspaceUnavailable as exc:
+        raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+    try:
+        result = rescan_candidates(workspace, locations, apply=apply, container_ids=ids or None, examples=0,
+                                   finder=unity_copies_finder() if unity else None)
+    finally:
+        workspace.close()
+    rows = [{k: row[k] for k in _RESCAN_ROW_KEYS if k in row} for row in result["containers"]]
+    return {"applied": result["applied"], "totals": result["totals"], "containers": rows,
+            "source_files_modified": result["source_files_modified"]}
+
+
+__all__ = ["container_studio_candidates_rescan_step", "container_studio_proposal_execute_step",
+           "container_studio_proposal_remind_step", "container_studio_sms_propose_step"]

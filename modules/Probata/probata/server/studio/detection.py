@@ -16,6 +16,8 @@ check is added here.
 
 - ``POST /api/studio/api/sms/sets/propose`` → ``start_sms`` → ``ContainerStudioSmsProposeWorkflow``
 - ``GET  /api/studio/api/sms/sets/jobs/{workflow_id}`` → ``status``
+- ``POST /api/studio/api/candidates/rescan`` → ``start_rescan`` → ``ContainerStudioCandidatesRescanWorkflow``
+- ``GET  /api/studio/api/candidates/rescan/{workflow_id}`` → ``status``
 """
 
 from __future__ import annotations
@@ -30,7 +32,9 @@ from fastapi import FastAPI, HTTPException
 
 SMS_WORKFLOW = "ContainerStudioSmsProposeWorkflow"
 SMS_PREFIX = "container-studio-sms-propose-"
-PREFIXES = (SMS_PREFIX,)
+RESCAN_WORKFLOW = "ContainerStudioCandidatesRescanWorkflow"
+RESCAN_PREFIX = "container-studio-candidates-rescan-"
+PREFIXES = (SMS_PREFIX, RESCAN_PREFIX)
 
 
 def sms_workflow_id(root_id: str, folder: str) -> str:
@@ -38,6 +42,13 @@ def sms_workflow_id(root_id: str, folder: str) -> str:
     runs joins it. Pure."""
     digest = hashlib.sha256(f"{root_id}\0{folder}".encode()).hexdigest()[:32]
     return SMS_PREFIX + digest
+
+
+def rescan_workflow_id(apply: bool, container_ids: list[str], unity: bool) -> str:
+    """The workflow ID of one rescan request: the same request gives the same ID, so a second start while one runs
+    joins it instead of running twice. Pure."""
+    key = "\0".join([str(bool(apply)), str(bool(unity)), *sorted(container_ids)])
+    return RESCAN_PREFIX + hashlib.sha256(key.encode()).hexdigest()[:32]
 
 
 class DetectionWorkflowService:
@@ -97,10 +108,25 @@ class DetectionWorkflowService:
                                           sms_workflow_id(root_id, folder)))
         return started | {"root_id": root_id, "folder": folder}
 
+    def start_rescan(self, apply: bool, container_ids: list[str], unity: bool) -> dict[str, Any]:
+        """Start ContainerStudioCandidatesRescanWorkflow (the rescan that replaces the CLI command).
+
+        Inputs: ``apply`` (False is a dry run), the candidate container IDs (empty: every candidate) and whether to
+        look up unresolved sources in Unity. Output: ``{state, workflow, workflow_id, run_id, apply}``. Effects: one
+        workflow start; the run replaces candidate rows only when ``apply``. Read the run with ``status``.
+        """
+        payload: dict[str, Any] = {"apply": bool(apply), "unity": bool(unity)}
+        if container_ids:
+            payload["container_ids"] = list(container_ids)
+        started = asyncio.run(self._start(RESCAN_WORKFLOW, payload,
+                                          rescan_workflow_id(apply, list(container_ids), unity)))
+        return started | {"apply": bool(apply)}
+
     def status(self, workflow_id: str) -> dict[str, Any]:
         """Read one detection run: its state and, once it has ended, its result or error.
 
-        Input: a workflow ID this service starts (``container-studio-sms-propose-…``); any other is 400. Output:
+        Input: a workflow ID this service starts (``container-studio-sms-propose-…``,
+        ``container-studio-candidates-rescan-…``); any other is 400. Output:
         ``{workflow_id, run_id, workflow, state, result | error}``, ``state`` being Temporal's status in lower case
         (``running``, ``completed``, ``failed``, ``timed_out``, ``terminated``, ``canceled``) or ``not_found``.
         Effects: one describe and, for an ended run, one result fetch; nothing is replayed or started.
@@ -149,4 +175,4 @@ def register_detection_workflow(studio_app: FastAPI, env: dict[str, str] | None 
     return service
 
 
-__all__ = ["DetectionWorkflowService", "register_detection_workflow", "sms_workflow_id"]
+__all__ = ["DetectionWorkflowService", "register_detection_workflow", "rescan_workflow_id", "sms_workflow_id"]

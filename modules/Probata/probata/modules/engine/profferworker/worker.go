@@ -300,6 +300,8 @@ func RegisterAll(registrar interface {
 	// propose_container_studio_sms (registered below) and writes candidates only (Claude Code · Opus 5.5 · 2026-11-20,
 	// task smsflow).
 	registrar.RegisterWorkflowWithOptions(studioproposal.SmsProposeWorkflow, workflow.RegisterOptions{Name: studioproposal.SmsProposeWorkflowName})
+	// The stored-candidate rescan (replaces the CLI command), run by rescan_container_studio_candidates.
+	registrar.RegisterWorkflowWithOptions(studioproposal.RescanWorkflow, workflow.RegisterOptions{Name: studioproposal.RescanWorkflowName})
 	studioproposal.RegisterActivities(registrar, studioProposalActivities())
 	// Select and mark (ADR-0101 step 1): pin members, inventory, write the manifest, record the mark.
 	registrar.RegisterWorkflowWithOptions(superindex.ContainerWorkflow, workflow.RegisterOptions{Name: superindex.ContainerWorkflowName})

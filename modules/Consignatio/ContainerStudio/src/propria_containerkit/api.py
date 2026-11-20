@@ -10,7 +10,7 @@ reverse proxy.
 Detection runs only when Matt starts it (owner, 2026-11-11 22:59: "Studio shouldn't be detecting until I point it at
 a root to detect. Or send it on a search for a particular pattern."): a POST naming the root or the pattern he picked
 (``/api/scans``, ``/api/reassemble``, ``/api/reassemble/ai-chat``, ``/api/takeout/sets/propose``,
-``/api/sms/sets/propose``, ``/api/sms/sets/census``). Starting the app and every GET detect, reassemble, propose and
+``/api/sms/sets/propose``, ``/api/sms/sets/census``, ``/api/candidates/rescan``). Starting the app and every GET detect, reassemble, propose and
 read source bytes for detection never. What a detection finds is a candidate (owner, 22:52-22:55): it is written to
 the candidate tables only and its results are named candidates.
 """
@@ -223,6 +223,14 @@ class SmsSetRequest(BaseModel):
 
     root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
     folder: str = Field(default="", max_length=2000)
+
+
+class CandidateRescanRequest(BaseModel):
+    """Re-run today's detectors on stored candidates (locations.rescan_candidates). ``apply`` has no default."""
+
+    apply: bool
+    container_ids: list[str] = Field(default_factory=list, max_length=1000)
+    unity: bool = True
 
 
 class TriageRequest(BaseModel):
@@ -877,7 +885,8 @@ def create_app(
 
         Duck-typed so the kit never imports Temporal (the same arrangement as ``app.state.proposal_workflow``,
         membership_api.py): ``start_sms(root_id, folder) -> dict`` starts ContainerStudioSmsProposeWorkflow on the Go
-        engine and returns ``{state, workflow_id, run_id, root_id, folder}``; ``status(workflow_id) -> dict`` reads the
+        engine and returns ``{state, workflow_id, run_id, root_id, folder}``; ``start_rescan(apply, container_ids,
+        unity) -> dict`` starts ContainerStudioCandidatesRescanWorkflow; ``status(workflow_id) -> dict`` reads the
         run (``state`` and, once finished, ``result`` or ``error``). It raises HTTPException (503 when Temporal is not
         configured or cannot be reached, 400 for a workflow ID it does not own). The Platform API sets it
         (server/studio/detection.py). Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
@@ -969,6 +978,44 @@ def create_app(
         if service is not None:
             return service.status(job_id)
         raise HTTPException(404, detail="No such SMS set job in this process (jobs end with a restart)")
+
+    @app.post("/api/candidates/rescan", status_code=202)
+    def candidates_rescan(request: CandidateRescanRequest, http: Request):
+        """Re-run today's detectors on stored candidate containers over their sources' current locations.
+
+        This route replaces the CLI command ``container-studio candidates rescan`` (hand-run on 2026-11-17). Where the
+        host runs Temporal (the Platform API) it starts ContainerStudioCandidatesRescanWorkflow on the Go engine and
+        returns ``{state, workflow, workflow_id, run_id}``; GET /api/candidates/rescan/{workflow_id} reads the run.
+        Elsewhere (desktop, tests) it runs the same library call in this request and returns its result.
+        Input: ``apply`` (required: False is a dry run that writes nothing), ``container_ids`` (default every
+        candidate), ``unity`` (look up unresolved sources in Unity; default True). Effects with ``apply``: each
+        rescanned candidate's rows are replaced. A provisional Takeout is re-detected only by the Takeout detector
+        and a candidate with a file inside one is left as it is (Matt 2026-11-18 08:52). Created containers, adopted
+        packages and source files are never touched. Agents may start it (owner 2026-11-16 11:13). Claude Code ·
+        Opus 5.5 · 2026-11-20 (task smsflow).
+        """
+        service = detection_workflow(http)
+        if service is not None:
+            return service.start_rescan(request.apply, request.container_ids, request.unity)
+        from .locations import SourceLocations, rescan_candidates, retired_key_prefixes, unity_copies_finder
+        from .preview import mount_aliases
+
+        locations = SourceLocations(roots=roots, prefixes=superindex_prefixes(), mount_aliases=mount_aliases(),
+                                    retired_prefixes=retired_key_prefixes())
+        return rescan_candidates(available(), locations, apply=request.apply,
+                                 container_ids=request.container_ids or None,
+                                 finder=unity_copies_finder() if request.unity else None)
+
+    @app.get("/api/candidates/rescan/{workflow_id}")
+    def candidates_rescan_run(workflow_id: str, http: Request):
+        """The state of one rescan run on the Go engine: ``{workflow_id, run_id, state, result | error}``. Read-only.
+
+        Only where the host runs Temporal; elsewhere the rescan answered in its own request and this is 404.
+        """
+        service = detection_workflow(http)
+        if service is None:
+            raise HTTPException(404, detail="This host runs the rescan in the request; there is no run to read")
+        return service.status(workflow_id)
 
     @app.post("/api/reassemble")
     def reassemble_scope(request: ReassembleRequest):
