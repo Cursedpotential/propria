@@ -87,7 +87,7 @@ def test_moved_vault_resolves_from_root_and_path_and_rescan_rewrites(tmp_path):
         loc = locations_for(new)  # no alias at all: the scan root + path alone finds the files
         check = check_candidate_sources(ws, loc)
         assert check["ok"] and check["unresolved"] == 0 and check["stale"] == check["sources"] > 0
-        dry = rescan_candidates(ws, loc)
+        dry = rescan_candidates(ws, loc, apply=False)
         assert dry["applied"] is False and dry["totals"]["stale_sources"] == 3
         assert dry["containers"][0]["status"] == "would_rescan" and uris(ws) == before  # dry run wrote nothing
         done = rescan_candidates(ws, loc, apply=True)
@@ -262,6 +262,58 @@ def test_an_adopted_candidate_is_never_rescanned(tmp_path):
         candidate = next(r for r in result["containers"] if r["container_id"] != cid)
         assert candidate["status"] == "skipped_adopted" and result["totals"]["rescanned"] == 0
         assert uris(ws) == before
+    finally:
+        ws.close()
+
+
+def test_a_provisional_takeout_is_locked_from_every_other_detector(tmp_path):
+    """No detector but the Takeout detector reads a file a stored Takeout candidate holds (Matt 2026-11-18 08:50-08:52).
+
+    Two scans name the same file differently: the vault scan claims ``Takeout/`` as one Takeout candidate, and an
+    older scan of the subfolder ``Takeout/Drive`` made an SMS Backup candidate of the backup inside it. The rescan
+    re-detects the Takeout with its own detector only and leaves the SMS candidate as it is (no detector reads it,
+    nothing is written); the SMS folder proposal's listing filter drops the locked file. Claude Code · Opus 5.5 ·
+    2026-11-20 (task smsflow).
+    """
+    from propria_containerkit.locations import takeout_locked_files
+    from propria_containerkit.sms_sets import outside_takeouts
+
+    vault = tmp_path / "archive" / "vault" / "v1"
+    drive = vault / "Takeout" / "Drive"
+    drive.mkdir(parents=True)
+    (vault / "Takeout" / "archive_browser.html").write_text("<html></html>", encoding="utf8")
+    (drive / "sms-20240101000000.xml").write_text('<?xml version="1.0"?><smses count="0"></smses>', encoding="utf8")
+    outside = vault / "Phones"
+    outside.mkdir()
+    (outside / "sms-20250101000000.xml").write_text('<?xml version="1.0"?><smses count="0"></smses>', encoding="utf8")
+    takeout = discover(LocalStorage(vault / "Takeout"), source_id=location_identity("vault-v1", "Takeout"))
+    sms = discover(LocalStorage(drive), source_id=location_identity("vault-v1", "Takeout/Drive"))
+    assert {c.provider for c in takeout.containers} == {"google_takeout"}
+    assert {c.provider for c in sms.containers} == {"sms_backup"}
+    ws = SurrealWorkspace(cfg(tmp_path)).connect()
+    try:
+        ws.save_report(takeout, source_label="vault-v1/Takeout")
+        ws.save_report(sms, source_label="vault-v1/Takeout/Drive")
+        sms_id = sms.containers[0].id
+        before = sorted(r["uri"] for r in ws._query("SELECT uri FROM cs_occurrence WHERE container_id = $c;",
+                                                     {"c": sms_id}))
+        loc = locations_for(vault)
+        result = rescan_candidates(ws, loc, apply=True)
+        by_id = {r["container_id"]: r for r in result["containers"]}
+        assert by_id[sms_id]["status"] == "skipped_takeout_locked"
+        assert by_id[sms_id]["takeout_locked_sources"] == 1
+        assert by_id[takeout.containers[0].id]["status"] == "rescanned"
+        assert result["totals"]["skipped_takeout_locked"] == 1 and result["totals"]["rescanned"] == 1
+        after = sorted(r["uri"] for r in ws._query("SELECT uri FROM cs_occurrence WHERE container_id = $c;",
+                                                    {"c": sms_id}))
+        assert after == before  # nothing written for the locked candidate
+
+        locked = takeout_locked_files(ws, loc)
+        assert str((drive / "sms-20240101000000.xml").resolve()) in locked
+        rows = [{"key": "archive/vault/v1/Takeout/Drive/sms-20240101000000.xml"},
+                {"key": "archive/vault/v1/Phones/sms-20250101000000.xml"}]
+        kept = outside_takeouts(rows, key_prefix="archive/vault/v1/", base=vault.resolve(), locked=locked)
+        assert [r["key"] for r in kept] == ["archive/vault/v1/Phones/sms-20250101000000.xml"]
     finally:
         ws.close()
 
