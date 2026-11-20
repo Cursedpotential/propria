@@ -9,6 +9,7 @@ package internal
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -41,13 +42,32 @@ func (smsXMLImporter) Detect(head []byte, filename string) bool {
 	return ext == ".xml" && (strings.Contains(text, "<smses") || strings.Contains(text, "<calls"))
 }
 
+// Run streams every <sms>, <mms> and <call> record to the sink. The root
+// element's attributes and the app's header comment are captured once (the
+// comment from the bounded head peek, the root start tag in stream order) and
+// copied into every record's Metadata under "BackupRoot"; the root never
+// counts as a record, so element:N positions are unchanged.
+// Byline amendment: Claude Code · Opus 5.5 · 2026-11-20 (BackupRoot capture).
 func (smsXMLImporter) Run(sink ImportSink, r *bufio.Reader) error {
+	headerComment := ""
 	if head, _ := r.Peek(detectPeekBytes); len(head) > 0 {
 		if match := xmlCountRE.FindSubmatch(head); len(match) == 2 {
 			if n, err := strconv.Atoi(string(match[1])); err == nil {
 				sink.Claim(n)
 			}
 		}
+		headerComment = xmlHeaderComment(head)
+	}
+	// rootMetadata is built once and shared, read-only, by every record.
+	var rootMetadata map[string]interface{}
+	withRoot := func(rec *SourceRecord) *SourceRecord {
+		if rootMetadata != nil {
+			if rec.Metadata == nil {
+				rec.Metadata = map[string]interface{}{}
+			}
+			rec.Metadata["BackupRoot"] = rootMetadata
+		}
+		return rec
 	}
 	recordNo := 0
 	var offset int64
@@ -72,6 +92,19 @@ func (smsXMLImporter) Run(sink ImportSink, r *bufio.Reader) error {
 			if err != nil {
 				return err
 			}
+		}
+		if name == "smses" || name == "calls" {
+			raw, tooLong, readErr := readXMLStartElement(r, prefix, maxStartElementBytes, &offset)
+			if readErr != nil && readErr != io.EOF {
+				return readErr
+			}
+			if rootMetadata == nil {
+				rootMetadata = structMetadata(decodeBackupRoot(name, raw, tooLong || readErr == io.EOF, headerComment))
+			}
+			if readErr == io.EOF {
+				return nil
+			}
+			continue
 		}
 		elementStart := offset - int64(len(prefix))
 		recordNo++
@@ -118,7 +151,7 @@ func (smsXMLImporter) Run(sink ImportSink, r *bufio.Reader) error {
 				continue
 			}
 			offset += span.consumed() - int64(len(prefix))
-			if err := sink.Record(rec); err != nil {
+			if err := sink.Record(withRoot(rec)); err != nil {
 				return err
 			}
 			continue
@@ -166,7 +199,7 @@ func (smsXMLImporter) Run(sink ImportSink, r *bufio.Reader) error {
 				}
 				continue
 			}
-			if err := sink.Record(messageSourceRecord(raw, pos, &msg, entry)); err != nil {
+			if err := sink.Record(withRoot(messageSourceRecord(raw, pos, &msg, entry))); err != nil {
 				return err
 			}
 		case "call":
@@ -184,7 +217,7 @@ func (smsXMLImporter) Run(sink ImportSink, r *bufio.Reader) error {
 				}
 				continue
 			}
-			if err := sink.Record(callSourceRecord(raw, pos, &call, entry)); err != nil {
+			if err := sink.Record(withRoot(callSourceRecord(raw, pos, &call, entry))); err != nil {
 				return err
 			}
 		}
@@ -216,8 +249,64 @@ func nextXMLRecordStart(r *bufio.Reader, offset *int64) (string, []byte, error) 
 			}
 		}
 		name := strings.ToLower(strings.Trim(string(prefix[1:]), " \t\r\n>/"))
-		if name == "sms" || name == "mms" || name == "call" {
+		// The root start tags are returned too, so Run can keep their
+		// attributes (Claude Code · Opus 5.5 · 2026-11-20).
+		if name == "sms" || name == "mms" || name == "call" || name == "smses" || name == "calls" {
 			return name, prefix, nil
+		}
+	}
+}
+
+// decodeBackupRoot turns the root start tag (<smses ...> or <calls ...>) into
+// a BackupRoot: every attribute under its original name, the SyncTech-named
+// ones also as named fields, plus the header comment. Inputs: the root element
+// name, its raw start-tag bytes, whether the tag was cut off, and the comment
+// text. Output: the BackupRoot (Error set, other fields empty, when the tag
+// could not be decoded). Effects: none.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func decodeBackupRoot(name string, raw []byte, incomplete bool, headerComment string) BackupRoot {
+	root := BackupRoot{Element: name, HeaderComment: headerComment}
+	if incomplete {
+		root.Error = "root start tag did not terminate"
+		return root
+	}
+	token, err := xml.NewDecoder(bytes.NewReader(raw)).RawToken()
+	if err != nil {
+		root.Error = "decode root start tag: " + err.Error()
+		return root
+	}
+	start, ok := token.(xml.StartElement)
+	if !ok {
+		root.Error = "root start tag is not an element"
+		return root
+	}
+	root.Attributes = attributeMap(start.Attr)
+	root.Count = root.Attributes["count"]
+	root.BackupSet = root.Attributes["backup_set"]
+	root.BackupDate = root.Attributes["backup_date"]
+	root.Type = root.Attributes["type"]
+	return root
+}
+
+// xmlHeaderComment returns the text of the first XML comment that comes before
+// the first element in head (SMS Backup & Restore writes its version and the
+// creation time there), exactly as written between <!-- and -->. Inputs: the
+// bounded head bytes Run already peeks. Output: the comment text, or "" when
+// head holds none or cannot be tokenized (for example a non-UTF-8 encoding
+// declaration). Effects: none; no extra read of the source.
+// Byline: Claude Code · Opus 5.5 · 2026-11-20.
+func xmlHeaderComment(head []byte) string {
+	decoder := xml.NewDecoder(bytes.NewReader(head))
+	for {
+		token, err := decoder.RawToken()
+		if err != nil {
+			return ""
+		}
+		switch value := token.(type) {
+		case xml.Comment:
+			return string(value)
+		case xml.StartElement:
+			return ""
 		}
 	}
 }

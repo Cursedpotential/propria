@@ -18,7 +18,10 @@ import (
 // 1.4.0 adds explicit Workbench SMS declared-format aliases and promotes call
 // kind/direction/disposition/duration into typed native fields. Pinning the
 // change prevents retries from silently claiming the prior generic projection.
-const adapterVersion = "1.4.0"
+// 1.5.0 (Claude Code · Opus 5.5 · 2026-11-20): SMS Backup & Restore records carry
+// every source attribute (Attributes maps, newly named fields, BackupRoot) in
+// source_metadata, so the projection changed again.
+const adapterVersion = "1.5.0"
 
 const (
 	formatWorkbenchSMSExportXML parser.FormatID = "sms_export_xml"

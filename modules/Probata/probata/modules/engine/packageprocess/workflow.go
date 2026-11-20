@@ -322,7 +322,10 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	}
 	switch detection.Route {
 	case RouteSBV:
-		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "sbv_streaming_sms:1.4.0")
+		// 1.5.0 (Claude Code · Opus 5.5 · 2026-11-20): every SMS Backup & Restore attribute and the
+		// BackupRoot reach the record, so the wire changed and needs its own generation. Keep in step
+		// with superindex/sbv_context.go and Intake investigation/sbv_context.py PARSER_VERSION.
+		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "sbv_streaming_sms:1.5.0")
 		update.GenerationID = selection.GenerationID
 		report(StepExtracting)
 		var extracted superindex.SBVContextReceipt

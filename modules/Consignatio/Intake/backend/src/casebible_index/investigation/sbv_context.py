@@ -26,10 +26,12 @@ from .synapse_api import Selection
 router = APIRouter(prefix="/context/sbv", tags=["streaming-sbv-context"])
 Caller = Annotated[Identity, Depends(caller)]
 PARSER_ID = "sbv_streaming_sms"
-# Bump PARSER_VERSION and WireBatch.parser_version together with the Go string "sbv_streaming_sms:1.4.0" in
+# Bump PARSER_VERSION and WireBatch.parser_version together with the Go string "sbv_streaming_sms:1.5.0" in
 # packageprocess/workflow.go and superindex/sbv_context.go when the live Activity switches sinks: that Go
 # string feeds GenerationID, so a one-sided bump splits or collides generations.
-PARSER_VERSION = "1.4.0"
+# 1.5.0 (Claude Code · Opus 5.5 · 2026-11-20): every SMS Backup & Restore attribute and the BackupRoot are in
+# each record's Metadata, so the wire differs from 1.4.0 and lands as a new generation.
+PARSER_VERSION = "1.5.0"
 ALGORITHM = "sbv-wire-ndjson-v1"
 MALFORMED_KIND = "sbv.malformed"
 SCOPE = "intake-probata-rebuild-20261029"
@@ -49,9 +51,9 @@ class WireBatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     selection: Selection
     parser_id: Literal["sbv_streaming_sms"] = PARSER_ID
-    # Bump with PARSER_VERSION and the Go "sbv_streaming_sms:1.4.0" string (packageprocess/workflow.go,
+    # Bump with PARSER_VERSION and the Go "sbv_streaming_sms:1.5.0" string (packageprocess/workflow.go,
     # superindex/sbv_context.go) when the live Activity switches sinks; that string feeds GenerationID.
-    parser_version: Literal["1.4.0"] = PARSER_VERSION
+    parser_version: Literal["1.5.0"] = PARSER_VERSION
     wire_records: list[str] = Field(min_length=1, max_length=500)
 
 
