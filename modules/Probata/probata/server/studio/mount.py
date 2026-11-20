@@ -107,6 +107,10 @@ class StudioMount:
             from server.studio.approvals import register_proposal_workflow
 
             register_proposal_workflow(app, env)
+            # Detections (the SMS folder proposal) run as Go workflows too (Claude Code · Opus 5.5 · 2026-11-20).
+            from server.studio.detection import register_detection_workflow
+
+            register_detection_workflow(app, env)
         except ValueError as exc:
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"

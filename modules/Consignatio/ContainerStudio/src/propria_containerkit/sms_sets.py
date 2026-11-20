@@ -57,6 +57,28 @@ def read_backup(handle: BinaryIO) -> dict[str, Any]:
     return info
 
 
+def outside_takeouts(rows: Iterable[Mapping[str, Any]], *, key_prefix: str, base: Any,
+                     locked: set[str]) -> list[Mapping[str, Any]]:
+    """Drop every listed file that belongs to a provisional Takeout, before the SMS detector reads anything.
+
+    Matt, 2026-11-18 08:50-08:52: "you don't run detectors inside of a takeout"; "while it's provisionally a takeout.
+    Nothing else scans it." ``VaultListing.sms_backups`` already skips folders named ``Takeout…``; this also covers
+    an extracted Takeout under any folder name and any file a stored Takeout candidate holds.
+
+    Inputs: the directory-walk rows ({key, ...}), the root's key prefix, the root's mount folder (a ``Path``) and
+    ``locations.takeout_locked_files`` (resolved local paths). Output: the rows whose file is not locked. Pure apart
+    from resolving each row's mount path (no bytes read). Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
+    """
+    if not locked:
+        return list(rows)
+    out = []
+    for row in rows:
+        relative = row["key"][len(key_prefix):]
+        if str(base.joinpath(*relative.split("/")).resolve()) not in locked:
+            out.append(row)
+    return out
+
+
 def _header_count(root: Mapping[str, Any] | None) -> int | None:
     """The record count a backup's root element declares (``count="12345"``), or None when absent or not a number."""
     try:

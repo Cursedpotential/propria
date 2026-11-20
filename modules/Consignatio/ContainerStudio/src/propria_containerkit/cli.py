@@ -111,14 +111,13 @@ def parser():
     imp.add_argument('--apply',action='store_true',help='Actually write to configured backend (default dry-run)')
     imp.add_argument('--allow-replace',action='store_true',help='Allow replacement of IDs existing in destination')
     # Stale candidate sources (Matt C5, 2026-11-16; locations.py). Claude Code · Opus 5.5 · 2026-11-16 (task S5).
-    cand=sub.add_parser('candidates',help='Check and rescan saved candidates against the current source roots')
+    # The rescan is not a CLI command: it runs as ContainerStudioCandidatesRescanWorkflow on the Go engine, started by
+    # POST /api/studio/api/candidates/rescan (removed code: docs/archive/ARCHIVED-CODE-SNIPPETS.md; Claude Code ·
+    # Opus 5.5 · 2026-11-20, task smsflow).
+    cand=sub.add_parser('candidates',help='Check saved candidates against the current source roots (read-only)')
     candsub=cand.add_subparsers(dest='cand_cmd',required=True)
     chk=candsub.add_parser('check-sources',help='Resolve every candidate source (progress on stderr); exit 3 when any does not resolve')
     chk.add_argument('--container',action='append',default=[],help='Candidate container ID; repeatable (default: all)')
-    res=candsub.add_parser('rescan',help='Re-run the detectors on saved candidates over their current locations; unresolved sources are flagged, never block (exit 0)')
-    res.add_argument('--container',action='append',default=[],help='Candidate container ID; repeatable (default: all)')
-    res.add_argument('--apply',action='store_true',help='Replace the candidate rows (default: dry run, writes nothing)')
-    res.add_argument('--no-unity',action='store_true',help='Skip the Unity hash-and-size lookup for sources not found under the roots')
     serve=sub.add_parser('serve',help='Run local Unit API and compiled TanStack React UI')
     serve.add_argument('--host',default='127.0.0.1')
     serve.add_argument('--port',type=int,default=8765)
@@ -165,7 +164,7 @@ def main(argv=None):
         elif args.cmd=='candidates':
             # Workspace from CS_DB_* (WorkspaceConfig.load); roots from CS_SCAN_ROOTS_JSON and friends (locations.py).
             from .workspace import WorkspaceConfig, SurrealWorkspace
-            from .locations import SourceLocations, check_candidate_sources, rescan_candidates, unity_copies_finder
+            from .locations import SourceLocations, check_candidate_sources
             import os
             env=dict(os.environ)
             if not env.get('CS_DB_PASSWORD') and env.get('CS_DB_PASSWORD_FILE'):
@@ -178,24 +177,11 @@ def main(argv=None):
                 print(line,file=sys.stderr,flush=True)
 
             with SurrealWorkspace(WorkspaceConfig.load(env)) as ws:
-                if args.cand_cmd=='check-sources':
-                    result=check_candidate_sources(ws,locations,container_ids=args.container or None,progress=progress)
-                    _dump(result)
-                    if not result['ok']:
-                        print(f"container-studio: {result['unresolved']} candidate source(s) do not resolve",file=sys.stderr)
-                        return 3
-                else:
-                    # A source not found is a flag on its candidate, never a blocked container or a failed run (Matt
-                    # 2026-11-16 11:18). Claude Code · Opus 5.5 · 2026-11-16 (task studio).
-                    finder=None if args.no_unity else unity_copies_finder()
-                    result=rescan_candidates(ws,locations,container_ids=args.container or None,apply=args.apply,
-                                             finder=finder,progress=progress)
-                    _dump(result)
-                    totals=result['totals']
-                    if totals['unresolved_sources']:
-                        print(f"container-studio: {totals['unresolved_sources']} source(s) in "
-                              f"{totals['with_unresolved_sources']} container(s) not found; flagged on their candidates "
-                              f"(source_state=unresolved){'' if args.apply else ' in this dry run'}",file=sys.stderr)
+                result=check_candidate_sources(ws,locations,container_ids=args.container or None,progress=progress)
+                _dump(result)
+                if not result['ok']:
+                    print(f"container-studio: {result['unresolved']} candidate source(s) do not resolve",file=sys.stderr)
+                    return 3
         elif args.cmd=='serve':
             if args.host not in ('127.0.0.1','localhost','::1') and not args.allow_remote:
                 raise PermissionError('Non-loopback listen requires --allow-remote and a trusted gateway')

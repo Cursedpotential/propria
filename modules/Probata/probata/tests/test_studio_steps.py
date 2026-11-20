@@ -133,3 +133,64 @@ def test_the_real_child_answers_with_the_error_class(tmp_path: Path) -> None:
     assert done.returncode == 2, done.stderr
     assert answer["ok"] is False
     assert answer["error"]["type"] == "ProposalConfiguration" and answer["error"]["non_retryable"] is True
+
+
+# The candidate rescan as a step (task smsflow, Claude Code · Opus 5.5 · 2026-11-20): it replaces the CLI command.
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [{}, {"apply": "yes"}, {"apply": True, "other": 1}, {"apply": True, "unity": 1},
+     {"apply": True, "container_ids": "ctr_1"}, {"apply": True, "container_ids": ["a b"]}],
+)
+def test_the_rescan_step_refuses_a_request_without_an_explicit_apply(request_: dict) -> None:
+    with pytest.raises(ApplicationError) as caught:
+        steps.container_studio_candidates_rescan_step(request_)
+    assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable
+
+
+def test_the_rescan_step_dry_run_writes_nothing_and_apply_rewrites_the_candidate(tmp_path, monkeypatch) -> None:
+    """The real step on a throwaway embedded store (purged with tmp_path): saved under an old folder, the folder moved,
+    a dry run reports would_rescan and writes nothing, apply rewrites the URIs; no source file changes."""
+    pytest.importorskip("surrealdb_embedded")
+    from propria_containerkit.api import location_identity
+    from propria_containerkit.engine import discover
+    from propria_containerkit.sessions import SessionManager
+    from propria_containerkit.storage import LocalStorage
+    from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
+
+    old = tmp_path / "old" / "vault" / "v1"
+    folder = old / "Phones"
+    folder.mkdir(parents=True)
+    backup = folder / "sms-20250101000000.xml"
+    backup.write_text('<?xml version="1.0"?><smses count="0"></smses>', encoding="utf8")
+    data = tmp_path / "db"
+    url = "surrealkv://" + (data / "surrealkv").as_posix()
+    config = WorkspaceConfig(url=url, data_dir=data, namespace="studio_test", database="workspace")
+    SessionManager.reset()
+    ws = SurrealWorkspace(config).connect()
+    report = discover(LocalStorage(folder), source_id=location_identity("vault-v1", "Phones"))
+    ws.save_report(report, source_label="vault-v1/Phones")
+    ws.close()
+    SessionManager.reset()
+    new = tmp_path / "new" / "vault" / "v1"
+    new.parent.mkdir(parents=True)
+    old.rename(new)
+    before = (new / "Phones" / backup.name).read_bytes()
+    for key, value in {"CS_DB_MODE": "embedded", "CS_DB_URL": url, "CS_DB_NAMESPACE": "studio_test",
+                       "CS_DB_DATABASE": "workspace", "CS_DATA_DIR": str(data),
+                       "CS_SCAN_ROOTS_JSON": json.dumps({"vault-v1": str(new)}),
+                       "CS_SUPERINDEX_PREFIXES_JSON": json.dumps({"vault-v1": "archive/vault/v1/"})}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("CS_DB_PASSWORD_FILE", raising=False)
+    try:
+        dry = steps.container_studio_candidates_rescan_step({"apply": False, "unity": False})
+        assert dry["applied"] is False and [r["status"] for r in dry["containers"]] == ["would_rescan"]
+        assert "unresolved_examples" not in dry["containers"][0]  # counts only through Temporal history
+        SessionManager.reset()
+        done = steps.container_studio_candidates_rescan_step({"apply": True, "unity": False})
+        assert done["applied"] is True and done["totals"]["rescanned"] == 1
+        assert done["source_files_modified"] is False
+        assert (new / "Phones" / backup.name).read_bytes() == before
+    finally:
+        SessionManager.reset()

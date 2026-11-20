@@ -69,6 +69,9 @@ STEPS: dict[str, tuple[str, str]] = {
     # SMS Backup & Restore detection for one folder of backups, run by the Go Activity propose_container_studio_sms
     # (studioproposal.SmsProposeStep): names and root elements only, candidates only (Claude Code · Opus · 2026-11-17).
     "container_studio_sms_propose_step": ("server.studio.steps", "container_studio_sms_propose_step"),
+    # The stored-candidate rescan, run by the Go Activity rescan_container_studio_candidates (studioproposal.RescanStep);
+    # replaces the CLI command `candidates rescan` (Claude Code · Opus 5.5 · 2026-11-20, task smsflow).
+    "container_studio_candidates_rescan_step": ("server.studio.steps", "container_studio_candidates_rescan_step"),
     # The repair tools, one step per tool id (engine/repairsteps; task steps, 2026-11-16). The step function is the
     # tool id without "repair." and with "-" as "_" (server/tools/repair/steps.step_attribute).
     **{
@@ -122,6 +125,12 @@ LAZY_IMPORTS = (
     "server.studio.live",
     "server.studio.approvals",
     "server.studio.source_index",
+    # The SMS folder detection and the candidate rescan (task smsflow, Claude Code · Opus 5.5 · 2026-11-20).
+    "propria_containerkit.locations",
+    "propria_containerkit.sms_sets",
+    "propria_containerkit.mount_listing",
+    "propria_containerkit.preview",
+    "propria_containerkit.catalog",
     "deltalake",
     # The repair steps' tool registry and the engines their tools import inside the call (pinned in requirements.txt:
     # lxml 6.1.1, ijson 3.5.1, json-repair 0.62.0, clevercsv 0.8.5, pikepdf 10.11.0; task steps, 2026-11-16).

@@ -312,6 +312,42 @@ def _identity(row: dict) -> str | None:
     return ((row.get("payload") or {}).get("metadata") or {}).get("source_identity")
 
 
+TAKEOUT_PROVIDER = "google_takeout"
+
+
+def takeout_locked_files(ws, locations: SourceLocations, *, containers: list[dict] | None = None) -> set[str]:
+    """Every file that belongs to a provisional Takeout, as its resolved local path: no other detector may read these.
+
+    Matt, 2026-11-18 08:50-08:52 (docs/OWNER-RULES.md): "you don't run detectors inside of a takeout ... Don't extract
+    shit out of my fucking takeouts." "Once it's provisionally detected as a takeout. It's locked from potential
+    extraction of other. Services or other detectors. ... while it's provisionally a takeout. Nothing else scans it."
+    A provisional Takeout is a stored candidate container whose provider is ``google_takeout``; the lock lifts when
+    Matt decides it is not a Takeout (that candidate is then no longer stored as one).
+
+    Inputs: an open SurrealWorkspace, the SourceLocations, and optionally the candidate container rows already read
+    (``_candidate_containers``; read here when None). Output: the set of ``str(Resolved.local)`` of every stored
+    occurrence of every Takeout candidate that resolves under the configured roots. Members are compared by where the
+    file is now, not by their stored path, because two scans of different folders name the same file differently.
+    Reads: occurrence rows (no payload) and one stat per distinct file. Writes nothing. Use it before any detector
+    other than the Takeout detector reads files (the candidate rescan and the SMS folder proposal).
+    Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
+    """
+    rows = _candidate_containers(ws, None) if containers is None else containers
+    locked: set[str] = set()
+    for row in rows:
+        if (row.get("provider") or "") != TAKEOUT_PROVIDER:
+            continue
+        identity = _identity(row)
+        for page in _occurrence_pages(ws, row["unit_id"], columns="unit_id, uri, path"):
+            for occ in page:
+                try:
+                    hit = locations.resolve(path=occ.get("path") or "", uri=occ.get("uri"), source_identity=identity)
+                except SourceUnresolved:
+                    continue
+                locked.add(str(hit.local))
+    return locked
+
+
 def check_candidate_sources(ws, locations: SourceLocations, *, container_ids: list[str] | None = None,
                             examples: int = 50, progress=None) -> dict:
     """Resolve every stored candidate source and report which are current, stale or missing. Fails loudly via ``ok``.
@@ -476,8 +512,8 @@ def _container_from_payload(payload: dict):
     return Container(**{k: v for k, v in data.items() if k in Container.__dataclass_fields__})
 
 
-def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str] | None = None,
-                      apply: bool = False, examples: int = 50, finder=None, progress=None) -> dict:
+def rescan_candidates(ws, locations: SourceLocations, *, apply: bool, container_ids: list[str] | None = None,
+                      examples: int = 50, finder=None, progress=None) -> dict:
     """Re-run today's detectors on stored candidate containers over their sources' current locations; never blocks.
 
     Inputs: an open SurrealWorkspace, the SourceLocations, optional container IDs, ``apply``, the Unity ``finder``
@@ -496,6 +532,13 @@ def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str
     ``apply``; with ``apply`` each container's candidate rows are replaced through ``SurrealWorkspace.save_report``
     (same container ID, same source label). Never writes a source file. Never-blocks, Unity re-find and flags:
     Claude Code · Opus 5.5 · 2026-11-16 (task studio).
+
+    A provisional Takeout is only ever re-detected by the Takeout detector (``redetect`` runs
+    ``detector_for(container.provider)``; the AI-chat sniff runs only for ``generic``). Any other candidate container
+    with a member that is also a file of a stored Takeout candidate (``takeout_locked_files``; candidates saved before
+    grouping claimed Takeouts first, 1598f562b) is left as it is, status ``skipped_takeout_locked``: no detector reads
+    its files and nothing is written (Matt 2026-11-18 08:52, "while it's provisionally a takeout. Nothing else scans
+    it."). ``apply`` has no default: a caller says whether it writes. Claude Code · Opus 5.5 · 2026-11-20 (smsflow).
     """
     import dataclasses
 
@@ -507,12 +550,14 @@ def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str
     proposals = ws._query("SELECT * FROM cs_proposal LIMIT 5000;") or []
     pending = [p for p in proposals if (p.get("state") or p.get("status")) == "pending"]
     totals = {"containers": 0, "rescanned": 0, "with_unresolved_sources": 0, "skipped_adopted": 0,
-              "skipped_detector_unchanged": 0, "packages_before": 0, "packages_after": 0, "sources": 0,
-              "stale_sources": 0, "refound_in_unity": 0, "unresolved_sources": 0, "selections_lost": 0,
+              "skipped_detector_unchanged": 0, "skipped_takeout_locked": 0, "packages_before": 0, "packages_after": 0,
+              "sources": 0, "stale_sources": 0, "refound_in_unity": 0, "unresolved_sources": 0, "selections_lost": 0,
               "pending_proposals_affected": 0}
     rows_out: list[dict] = []
     affected_proposals: set[str] = set()
-    containers = _candidate_containers(ws, container_ids)
+    every = _candidate_containers(ws, None)
+    containers = [r for r in every if not container_ids or r["unit_id"] in container_ids]
+    locked: set[str] | None = None  # read once, when the first non-Takeout container needs it
     for number, container_row in enumerate(containers, 1):
         cid = container_row["unit_id"]
         totals["containers"] += 1
@@ -561,6 +606,18 @@ def rescan_candidates(ws, locations: SourceLocations, *, container_ids: list[str
             flags.append({"path": path, "source_state": "unresolved",
                           "source_reason": f"not found under the configured roots; {outcome}",
                           "last_known_path": path, "last_known_uri": hint.get("uri"), "tried": tried})
+        if container.provider != TAKEOUT_PROVIDER:
+            if locked is None:
+                locked = takeout_locked_files(ws, locations, containers=every)
+            inside = sorted(p for p, hit in resolved.items() if str(hit.local) in locked)
+            if inside:
+                # A provisional Takeout is locked from every other detector (Matt 2026-11-18 08:52): no detector reads
+                # these files and the candidate is left as it is.
+                row.update(status="skipped_takeout_locked", takeout_locked_sources=len(inside),
+                           takeout_locked_examples=inside[:examples])
+                totals["skipped_takeout_locked"] += 1
+                rows_out.append(row)
+                continue
         stale = sum(1 for r in resolved.values() if r.stale)
         totals["sources"] += len(container.members)
         totals["stale_sources"] += stale

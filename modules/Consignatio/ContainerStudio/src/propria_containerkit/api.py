@@ -10,7 +10,7 @@ reverse proxy.
 Detection runs only when Matt starts it (owner, 2026-11-11 22:59: "Studio shouldn't be detecting until I point it at
 a root to detect. Or send it on a search for a particular pattern."): a POST naming the root or the pattern he picked
 (``/api/scans``, ``/api/reassemble``, ``/api/reassemble/ai-chat``, ``/api/takeout/sets/propose``,
-``/api/sms/sets/propose``, ``/api/sms/sets/census``). Starting the app and every GET detect, reassemble, propose and
+``/api/sms/sets/propose``, ``/api/sms/sets/census``, ``/api/candidates/rescan``). Starting the app and every GET detect, reassemble, propose and
 read source bytes for detection never. What a detection finds is a candidate (owner, 22:52-22:55): it is written to
 the candidate tables only and its results are named candidates.
 """
@@ -223,6 +223,14 @@ class SmsSetRequest(BaseModel):
 
     root_id: str = Field(default="vault-v1", min_length=1, max_length=200)
     folder: str = Field(default="", max_length=2000)
+
+
+class CandidateRescanRequest(BaseModel):
+    """Re-run today's detectors on stored candidates (locations.rescan_candidates). ``apply`` has no default."""
+
+    apply: bool
+    container_ids: list[str] = Field(default_factory=list, max_length=1000)
+    unity: bool = True
 
 
 class TriageRequest(BaseModel):
@@ -778,6 +786,24 @@ def create_app(
     sms_census_runs: dict[str, dict] = {}
     sms_listings: dict[str, list] = {}  # each root's SMS file names from one directory walk, per process
 
+    def unlocked(rows: list, prefix: str, base: Path) -> list:
+        """The listed SMS files minus every file of a provisional Takeout, before the detector reads any of them.
+
+        Matt 2026-11-18 08:50-08:52: "you don't run detectors inside of a takeout"; "while it's provisionally a
+        takeout. Nothing else scans it." Inputs: the walk's rows, the root's key prefix and mount folder. Output: the
+        rows outside every stored Takeout candidate (``locations.takeout_locked_files``). Reads the candidate rows
+        and stats their files; writes nothing. Used by the census and the in-process proposal. Claude Code · Opus
+        5.5 · 2026-11-20 (task smsflow).
+        """
+        from .locations import SourceLocations, retired_key_prefixes, takeout_locked_files
+        from .preview import mount_aliases
+        from .sms_sets import outside_takeouts
+
+        locations = SourceLocations(roots=roots, prefixes=superindex_prefixes(), mount_aliases=mount_aliases(),
+                                    retired_prefixes=retired_key_prefixes())
+        return outside_takeouts(rows, key_prefix=prefix, base=Path(base).resolve(),
+                                locked=takeout_locked_files(available(), locations))
+
     def sms_pending(root_id: str):
         """The cached directory listing of a root's SMS backups and those whose header this process has not read yet.
 
@@ -805,7 +831,8 @@ def create_app(
         In the background: walk the root's mount folder for ``sms-*.xml`` / ``calls-*.xml`` names (the detector's own
         directory scan, no catalog), then read each backup's own header on the read-only vault mount (the backup's
         root attributes, and for the owner at most 16 MB of an sms backup, the whole of a calls backup), once per
-        process. Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people. Nothing
+        process. Files of a provisional Takeout are left out before anything is read (``unlocked``; Matt 2026-11-18
+        08:52). Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people. Nothing
         is written. Detection runs only when Matt starts it (owner, 2026-11-11 22:59), so this POST is the only way
         the walk and the reading start.
         """
@@ -819,7 +846,7 @@ def create_app(
 
             def read_owners():
                 try:
-                    sms_listings[root_id] = catalog.sms_backups()
+                    sms_listings[root_id] = unlocked(catalog.sms_backups(), prefix, base)
                     rows, pending, _, _ = sms_pending(root_id)
                     run.update(to_read=len(pending))
                     census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
@@ -872,17 +899,36 @@ def create_app(
             "backups": result["files"],
         }
 
+    def detection_workflow(http: Request):
+        """The host's Temporal detection service (``app.state.detection_workflow``), or None where the host has none.
+
+        Duck-typed so the kit never imports Temporal (the same arrangement as ``app.state.proposal_workflow``,
+        membership_api.py): ``start_sms(root_id, folder) -> dict`` starts ContainerStudioSmsProposeWorkflow on the Go
+        engine and returns ``{state, workflow_id, run_id, root_id, folder}``; ``start_rescan(apply, container_ids,
+        unity) -> dict`` starts ContainerStudioCandidatesRescanWorkflow; ``status(workflow_id) -> dict`` reads the
+        run (``state`` and, once finished, ``result`` or ``error``). It raises HTTPException (503 when Temporal is not
+        configured or cannot be reached, 400 for a workflow ID it does not own). The Platform API sets it
+        (server/studio/detection.py). Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
+        """
+        return getattr(http.app.state, "detection_workflow", None)
+
     @app.post("/api/sms/sets/propose", status_code=202)
-    def sms_set_propose(request: SmsSetRequest):
+    def sms_set_propose(request: SmsSetRequest, http: Request):
         """Suggest one folder of SMS backups Matt picked as one candidate container, in the background.
 
-        Starts a job and returns its ID; GET /api/sms/sets/jobs/{id} reports it. The job reuses the census's directory
-        walk (or walks the folder itself when the census has not run), takes the backups in the named folder, then the
-        SMS Backup detector reads the root element of each one. No record is read, hashed or indexed. One whole
-        candidate package per backup file with its ``attachments/`` folder. Side effect: writes the candidate tables
-        only; never moves a source. The candidate's ID is the same each time the folder is proposed. Jobs live in this
-        process only. The Go engine runs the same detection as the ``sms_backup_propose`` child step (no HTTP).
+        Where the host runs Temporal (the Platform API), this starts ContainerStudioSmsProposeWorkflow on the Go
+        engine and returns ``{state, workflow_id, run_id, root_id, folder}``; nothing runs in this request. Elsewhere
+        (the desktop's embedded store, the tests) it starts a job in this process and returns its ID. Either way GET
+        /api/sms/sets/jobs/{id} reports it. The detection takes the backups in the named folder, skipping every file
+        of a provisional Takeout, then the SMS Backup detector reads the root element of each one. No record is read,
+        hashed or indexed. One whole candidate package per backup file with its ``attachments/`` folder. Side effect:
+        writes the candidate tables only; never moves a source. The candidate's ID is the same each time the folder
+        is proposed. Agents may start it (owner 2026-11-16 11:13: "You should be able to start a flow"); creating
+        the container and adopting stay Matt's. Workflow start: Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
         """
+        service = detection_workflow(http)
+        if service is not None:
+            return service.start_sms(request.root_id, request.folder)
         import threading
         import uuid
         from datetime import datetime, timezone
@@ -903,6 +949,9 @@ def create_app(
                 rows = sms_listings.get(request.root_id)
                 if rows is None:
                     rows = sms_listings[request.root_id] = catalog.sms_backups()
+                # A provisional Takeout is locked from every other detector (Matt 2026-11-18 08:52); checked again
+                # here because a Takeout candidate may have been saved since the census walked the folder.
+                rows = unlocked(rows, prefix, base)
                 result = census(rows, key_prefix=prefix, opener=vault_opener(base), reads=sms_reads)
                 report, stats = propose_group(
                     rows,
@@ -930,13 +979,58 @@ def create_app(
         return job
 
     @app.get("/api/sms/sets/jobs/{job_id}")
-    def sms_set_job(job_id: str):
-        """The state of one SMS set proposal job (running, finished with its candidate, or failed with the reason)."""
-        if job_id not in sms_jobs:
-            raise HTTPException(
-                404, detail="No such SMS set job in this process (jobs end with a restart)"
-            )
-        return sms_jobs[job_id]
+    def sms_set_job(job_id: str, http: Request):
+        """The state of one SMS set proposal: a job of this process, or the Go engine's workflow run.
+
+        Input: the ID the propose route returned (``workflow_id`` where the host runs Temporal). Output: for a
+        workflow, ``{workflow_id, run_id, state, result | error}`` read from Temporal (``state`` running, completed,
+        failed, ...; ``result`` is the step's summary of candidate references); for a job, the job (running, finished
+        with its candidate, or failed with the reason). Read-only.
+        """
+        if job_id in sms_jobs:
+            return sms_jobs[job_id]
+        service = detection_workflow(http)
+        if service is not None:
+            return service.status(job_id)
+        raise HTTPException(404, detail="No such SMS set job in this process (jobs end with a restart)")
+
+    @app.post("/api/candidates/rescan", status_code=202)
+    def candidates_rescan(request: CandidateRescanRequest, http: Request):
+        """Re-run today's detectors on stored candidate containers over their sources' current locations.
+
+        This route replaces the CLI command ``container-studio candidates rescan`` (hand-run on 2026-11-17). Where the
+        host runs Temporal (the Platform API) it starts ContainerStudioCandidatesRescanWorkflow on the Go engine and
+        returns ``{state, workflow, workflow_id, run_id}``; GET /api/candidates/rescan/{workflow_id} reads the run.
+        Elsewhere (desktop, tests) it runs the same library call in this request and returns its result.
+        Input: ``apply`` (required: False is a dry run that writes nothing), ``container_ids`` (default every
+        candidate), ``unity`` (look up unresolved sources in Unity; default True). Effects with ``apply``: each
+        rescanned candidate's rows are replaced. A provisional Takeout is re-detected only by the Takeout detector
+        and a candidate with a file inside one is left as it is (Matt 2026-11-18 08:52). Created containers, adopted
+        packages and source files are never touched. Agents may start it (owner 2026-11-16 11:13). Claude Code ·
+        Opus 5.5 · 2026-11-20 (task smsflow).
+        """
+        service = detection_workflow(http)
+        if service is not None:
+            return service.start_rescan(request.apply, request.container_ids, request.unity)
+        from .locations import SourceLocations, rescan_candidates, retired_key_prefixes, unity_copies_finder
+        from .preview import mount_aliases
+
+        locations = SourceLocations(roots=roots, prefixes=superindex_prefixes(), mount_aliases=mount_aliases(),
+                                    retired_prefixes=retired_key_prefixes())
+        return rescan_candidates(available(), locations, apply=request.apply,
+                                 container_ids=request.container_ids or None,
+                                 finder=unity_copies_finder() if request.unity else None)
+
+    @app.get("/api/candidates/rescan/{workflow_id}")
+    def candidates_rescan_run(workflow_id: str, http: Request):
+        """The state of one rescan run on the Go engine: ``{workflow_id, run_id, state, result | error}``. Read-only.
+
+        Only where the host runs Temporal; elsewhere the rescan answered in its own request and this is 404.
+        """
+        service = detection_workflow(http)
+        if service is None:
+            raise HTTPException(404, detail="This host runs the rescan in the request; there is no run to read")
+        return service.status(workflow_id)
 
     @app.post("/api/reassemble")
     def reassemble_scope(request: ReassembleRequest):

@@ -132,7 +132,7 @@ placement of a container Matt created, started by him (`POST /api/placement/plan
 | `scan` | Recognize containers/packages, findings, scoped unresolved links | No by default |
 | `scan --write-sidecars --output ...` | Write JSON/YAML sidecars, Parquet inventory (if PyArrow installed) or honest JSONL fallback | Only external output |
 | `roster` | List conversation packages by group key (export, number or backup file) | No |
-| `candidates check-sources` / `candidates rescan` | Resolve saved candidates against the current roots (progress on stderr, exit 3 on a miss); re-run detectors, re-find moved files in Unity by hash and size, flag the rest (never blocks, exit 0; `--apply` to write, `--no-unity` to skip the lookup) | Rescan with `--apply` only |
+| `candidates check-sources` | Resolve saved candidates against the current roots (progress on stderr, exit 3 on a miss). The rescan is not a CLI command: `POST /api/candidates/rescan` (2026-11-20) | No |
 | `compare-json` | Record fingerprint comparison between exports | No |
 | `catalog-scan` | Catalog-only candidate identification | No |
 | `rule` | Draft, test, optionally approve a *scoped* heuristic; never installs globally | No |
@@ -199,8 +199,10 @@ and a scan recommend the same candidates.
 resolved against the root configuration (`CS_SCAN_ROOTS_JSON`, `CS_SUPERINDEX_PREFIXES_JSON` (a root-to-B2-key-prefix map, not a catalog; the name is historical),
 `CS_MOUNT_ALIASES_JSON`, `CS_RETIRED_KEY_PREFIXES_JSON`) when it is read, checked or rescanned; the stored URI is a
 hint. `container-studio candidates check-sources` streams the rows with progress on stderr and exits 3 when any
-candidate source does not resolve; `container-studio candidates rescan [--apply] [--no-unity]` re-runs today's detectors
-on the saved candidates over their current locations (dry run by default). A source not found under the roots is
+candidate source does not resolve; the rescan (`POST /api/candidates/rescan` with `apply` true or false, required; on
+the Platform API it runs as `ContainerStudioCandidatesRescanWorkflow` on the Go engine, no longer a CLI command,
+2026-11-20) re-runs today's detectors on the saved candidates over their current locations; a candidate with a file
+inside a provisional Takeout is left as it is (Matt 2026-11-18 08:52). A source not found under the roots is
 looked up in Unity by its stored sha1/md5 and size; one still not found stays on its candidate as a flag
 (`source_state=unresolved`, reason, last-known path) and never blocks the container or the run (Matt 2026-11-16
 11:18; task studio, Claude Code · Opus 5.5). See `src/propria_containerkit/locations.py`.

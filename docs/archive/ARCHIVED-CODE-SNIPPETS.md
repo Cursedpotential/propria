@@ -18,6 +18,7 @@ This file holds code that has been removed from Propria, so it can be read or br
 |---|---|---|---|---|
 | Container Studio approval Activities' HTTP call (`post`, `client`, `ActivitiesFromEnvironment`) | `modules/Probata/probata/modules/engine/studioproposal/activities.go` | replaced (no HTTP hop) | 2026-11-16, task steps | `e4582e72b` |
 | `chunkers._json_repair_fallback`'s own json-repair call | `modules/Probata/probata/server/tools/repair/chunkers.py` | consolidated | 2026-11-16, task steps | `e4582e72b` |
+| Container Studio CLI `candidates rescan` | `modules/Consignatio/ContainerStudio/src/propria_containerkit/cli.py` | replaced (rescan as a step and workflow) | 2026-11-20, task smsflow | `2713af506` |
 
 ## Entry format
 
@@ -177,4 +178,33 @@ func (a *Activities) client() *http.Client {
     # document is valid but simply has no array to stream, and the repair parser
     # can mutate already-valid JSON.
     data = json_repair.loads(raw)
+```
+
+### Container Studio CLI `candidates rescan`
+
+- **Was at:** `modules/Consignatio/ContainerStudio/src/propria_containerkit/cli.py:118-121` (the subcommand and its flags) and `:187-198` (its branch); `check-sources` stays.
+- **Group:** replaced (rescan as a step and workflow).
+- **What it did:** ran `locations.rescan_candidates` from a shell, dry run unless `--apply`, with the Unity lookup unless `--no-unity`.
+- **Why removed:** it was hand-run against the live store on 2026-11-17 and rewrote 5 of 92 candidate containers before being stopped (`modules/Probata/probata/docs/handoffs/HANDOFF-2026-11-17-container-studio-into-the-go-agent.md`, "Rescan as a step"). Matt: "If something does not process correctly, you do not manually process it. You fix the process and fucking run it again." The rescan now runs as `container_studio_candidates_rescan_step` under `ContainerStudioCandidatesRescanWorkflow` on the proffer worker, started by `POST /api/studio/api/candidates/rescan`. The library function `rescan_candidates` stays.
+- **Removed in:** task smsflow on 2026-11-20 (Claude Code · Opus 5.5). **Last commit with it:** `2713af506`.
+- **Depended on:** `CS_DB_*`, `CS_SCAN_ROOTS_JSON` and the other location settings, `WORKBENCH_API_BASE` (Unity lookup).
+
+```python
+    res=candsub.add_parser('rescan',help='Re-run the detectors on saved candidates over their current locations; unresolved sources are flagged, never block (exit 0)')
+    res.add_argument('--container',action='append',default=[],help='Candidate container ID; repeatable (default: all)')
+    res.add_argument('--apply',action='store_true',help='Replace the candidate rows (default: dry run, writes nothing)')
+    res.add_argument('--no-unity',action='store_true',help='Skip the Unity hash-and-size lookup for sources not found under the roots')
+# ...
+                else:
+                    # A source not found is a flag on its candidate, never a blocked container or a failed run (Matt
+                    # 2026-11-16 11:18). Claude Code · Opus 5.5 · 2026-11-16 (task studio).
+                    finder=None if args.no_unity else unity_copies_finder()
+                    result=rescan_candidates(ws,locations,container_ids=args.container or None,apply=args.apply,
+                                             finder=finder,progress=progress)
+                    _dump(result)
+                    totals=result['totals']
+                    if totals['unresolved_sources']:
+                        print(f"container-studio: {totals['unresolved_sources']} source(s) in "
+                              f"{totals['with_unresolved_sources']} container(s) not found; flagged on their candidates "
+                              f"(source_state=unresolved){'' if args.apply else ' in this dry run'}",file=sys.stderr)
 ```

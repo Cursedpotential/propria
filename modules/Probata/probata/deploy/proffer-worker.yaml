@@ -196,6 +196,10 @@ services:
       CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/salem-data/archive/casevault"}'
       CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/"}'
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
+      # The candidate rescan step's Unity re-find calls the one search module's /v1/search/copies on the Platform API
+      # (studioproposal.rescanEnv; only that step sees it). Same host as PLATFORM_API_URL above. Claude Code · Opus
+      # 5.5 · 2026-11-20 (task smsflow).
+      WORKBENCH_API_BASE: ${WORKBENCH_API_BASE:-http://100.72.169.40:9071}
       PROPRIA_PLACEMENT_UNITY_URL: http://100.91.190.107:8078
       # Native ZIP inventory on this worker (Codex, 2026-10-04): opt-in absolute
       # container root; unset fails closed. Existing derive-scratch mount maps
