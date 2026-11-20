@@ -159,10 +159,10 @@ func TestSBVSelection(t *testing.T) {
 // (run on the devbox, 2026-11-20), so the agent and the page join the same runs.
 func TestDetectionIDsMatchPlatform(t *testing.T) {
 	for got, want := range map[string]string{
-		smsProposeWorkflowID("vault", "SMS/K Kinzel"):         "container-studio-sms-propose-179e05f1d8a4e95e10ab660e3740db48",
-		smsProposeWorkflowID("vault", ""):                     "container-studio-sms-propose-8b4010b39a8635ff5cdfe9d487143f74",
-		rescanWorkflowID(nil, false):                          "container-studio-candidates-rescan-3e333ae0032d0893f56cc0de849850dc",
-		rescanWorkflowID([]string{"ctr_b", "ctr_a"}, true):    "container-studio-candidates-rescan-68d0c495b90cd810315badbbf4484067",
+		smsProposeWorkflowID("vault", "SMS/K Kinzel"):      "container-studio-sms-propose-179e05f1d8a4e95e10ab660e3740db48",
+		smsProposeWorkflowID("vault", ""):                  "container-studio-sms-propose-8b4010b39a8635ff5cdfe9d487143f74",
+		rescanWorkflowID(nil, false):                       "container-studio-candidates-rescan-3e333ae0032d0893f56cc0de849850dc",
+		rescanWorkflowID([]string{"ctr_b", "ctr_a"}, true): "container-studio-candidates-rescan-68d0c495b90cd810315badbbf4484067",
 	} {
 		if got != want {
 			t.Fatalf("got %s, Platform gives %s", got, want)
