@@ -66,8 +66,15 @@ class QueueScheduleService:
 
     def schedule(self):
         """The schedule definition: every 15 minutes, overlap SKIP, created paused (off by default). Pure."""
-        from temporalio.client import (Schedule, ScheduleActionStartWorkflow, ScheduleIntervalSpec,
-                                       ScheduleOverlapPolicy, SchedulePolicy, ScheduleSpec, ScheduleState)
+        from temporalio.client import (
+            Schedule,
+            ScheduleActionStartWorkflow,
+            ScheduleIntervalSpec,
+            ScheduleOverlapPolicy,
+            SchedulePolicy,
+            ScheduleSpec,
+            ScheduleState,
+        )
 
         return Schedule(
             action=ScheduleActionStartWorkflow(WORKFLOW, {}, id=WORKFLOW_ID_PREFIX,

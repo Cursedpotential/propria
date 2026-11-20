@@ -11,7 +11,14 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI, HTTPException
 
-from server.studio.queue import EVERY, SCHEDULE_ID, WORKFLOW, WORKFLOW_ID_PREFIX, QueueScheduleService, register_queue_schedule
+from server.studio.queue import (
+    EVERY,
+    SCHEDULE_ID,
+    WORKFLOW,
+    WORKFLOW_ID_PREFIX,
+    QueueScheduleService,
+    register_queue_schedule,
+)
 
 
 def test_the_schedule_is_created_off_every_15_minutes_and_never_overlaps() -> None:

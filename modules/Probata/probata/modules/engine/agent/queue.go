@@ -204,11 +204,11 @@ type QueueEntryState struct {
 type QueueRunResult struct {
 	Defined   bool              `json:"defined"`
 	Truncated bool              `json:"truncated"`
-	Capacity int               `json:"capacity"`
-	Busy     int               `json:"busy"`
-	Batch    []string          `json:"batch"`
-	Entries  []QueueEntryState `json:"entries"`
-	State    string            `json:"state"`
+	Capacity  int               `json:"capacity"`
+	Busy      int               `json:"busy"`
+	Batch     []string          `json:"batch"`
+	Entries   []QueueEntryState `json:"entries"`
+	State     string            `json:"state"`
 }
 
 // QueueRequest is a queue run's input. The schedule sends {}; nothing in it is needed.

@@ -36,12 +36,12 @@ QUEUE_FIELDS = docs.QUEUE_FIELDS
 # checked on a NONE value, so the check sits on every field). Not applied by connect(); see the module docstring and
 # the proposal file.
 QUEUE_DDL = (
-    "DEFINE FIELD OVERWRITE processing_queued_by ON package TYPE option<string> "
-    "ASSERT string::len($value) > 0 AND $this.processing_queue_order != NONE AND $this.processing_queued_at != NONE;",
-    "DEFINE FIELD OVERWRITE processing_queue_order ON package TYPE option<int> "
-    "ASSERT $value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE;",
-    "DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime> "
-    "ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;",
+    ("DEFINE FIELD OVERWRITE processing_queued_by ON package TYPE option<string> "
+     "ASSERT string::len($value) > 0 AND $this.processing_queue_order != NONE AND $this.processing_queued_at != NONE;"),
+    ("DEFINE FIELD OVERWRITE processing_queue_order ON package TYPE option<int> "
+     "ASSERT $value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE;"),
+    ("DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime> "
+     "ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;"),
     "DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;",
 )
 

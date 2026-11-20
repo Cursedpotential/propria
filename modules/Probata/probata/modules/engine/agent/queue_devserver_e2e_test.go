@@ -82,7 +82,9 @@ func TestDevServerQueueScheduleBatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = c.ScheduleClient().GetHandle(context.Background(), QueueScheduleID).Delete(context.Background()) }()
+	defer func() {
+		_ = c.ScheduleClient().GetHandle(context.Background(), QueueScheduleID).Delete(context.Background())
+	}()
 	tools := &Tools{Temporal: c, Schedule: NewQueueSchedule(c), Settings: Settings{TaskQueue: queueName, Subject: "proffer-agent-e2e", MatterID: "m", MaxIterations: 3}}
 
 	runOnce := func(seen int) QueueRunResult {

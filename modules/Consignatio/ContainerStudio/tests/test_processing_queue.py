@@ -10,13 +10,12 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
+from test_candidates_only import _app, adopt, connected, scan
 
 from propria_containerkit import processing_queue
 from propria_containerkit.membership import MembershipError, MembershipStore
 from propria_containerkit.sessions import SessionManager
 from propria_containerkit.workspace import DOCUMENT_DDL
-
-from test_candidates_only import _app, adopt, connected, scan
 
 pytest.importorskip("surrealdb")
 pytest.importorskip("surrealdb_embedded")
@@ -107,13 +106,13 @@ def test_the_database_refuses_a_partial_mark(tmp_path, phone_files):
         rid = ws._doc_rid("package", adopted)
         for partial in ("processing_queued_at = time::now()", "processing_queued_by = 'matt-uid'",
                         "processing_queue_order = 1",
-                        "processing_queued_by = 'matt-uid', processing_queued_at = time::now(), "
-                        "processing_queue_order = 0"):
-            with pytest.raises(Exception):
+                        ("processing_queued_by = 'matt-uid', processing_queued_at = time::now(), "
+                         "processing_queue_order = 0")):
+            with pytest.raises(Exception, match="processing_queue"):
                 ws._query(f"UPDATE $r SET {partial};", {"r": rid})
         assert processing_queue.queued_packages(ws)["packages"] == []
         MembershipStore(ws).queue_for_processing(adopted, actor="matt-uid", approved_by="matt")
-        with pytest.raises(Exception):  # clearing one field of a set mark
+        with pytest.raises(Exception, match="processing_queue"):  # clearing one field of a set mark
             ws._query("UPDATE $r SET processing_queued_by = NONE;", {"r": rid})
         assert len(processing_queue.queued_packages(ws)["packages"]) == 1
     finally:
