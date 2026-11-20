@@ -13,7 +13,8 @@ import (
 
 // Environment names. The agent's HTTP listener is OFF unless ListenEnv is set.
 const (
-	// ListenEnv is the bind address of the agent endpoint (for example "100.91.190.107:8471"). Empty: no listener.
+	// ListenEnv is the bind address of the agent endpoint (for example ":8471", published on the tailnet IP only).
+	// Empty: no listener.
 	ListenEnv = "PROFFER_AGENT_LISTEN"
 	// TokenFileEnv is an absolute path to a file holding the bearer token every agent request must carry.
 	TokenFileEnv = "PROFFER_AGENT_TOKEN_FILE"
@@ -85,20 +86,18 @@ func SettingsFromEnv(taskQueue string, getenv func(string) string) (Settings, er
 }
 
 // ListenAddress returns the agent endpoint's bind address, or "" when the listener is off.
-// Inputs: an environment getter. Outputs: a host:port with an explicit host, or an error. Effects: none.
-// An address without a host (":8471") or with 0.0.0.0 is refused: the endpoint is tailnet only, so it binds the
-// node's tailnet address.
+// Inputs: an environment getter. Outputs: a host:port (":8471" inside the bridge-network container), or an error.
+// Effects: none. proffer-worker runs on a Docker bridge network (deploy/proffer-worker.yaml), where the node's
+// tailnet address cannot be bound, so the container binds its own interface and the compose file publishes the port
+// on the node's tailnet address only. Every request is still refused unless its peer is a tailnet address and it
+// carries the bearer token (Handler).
 func ListenAddress(getenv func(string) string) (string, error) {
 	raw := strings.TrimSpace(getenv(ListenEnv))
 	if raw == "" {
 		return "", nil
 	}
-	host, _, err := net.SplitHostPort(raw)
-	if err != nil {
+	if _, _, err := net.SplitHostPort(raw); err != nil {
 		return "", fmt.Errorf("agent: %s must be host:port", ListenEnv)
-	}
-	if host == "" || host == "0.0.0.0" || host == "::" {
-		return "", fmt.Errorf("agent: %s must name the node's tailnet address, not every interface", ListenEnv)
 	}
 	return raw, nil
 }

@@ -47,7 +47,19 @@ func NewExecutor(config model.Config, set *Tools) (*Executor, error) {
 	for _, tool := range set.All() {
 		list = append(list, tool)
 	}
-	return &Executor{llm: llm, tools: list, maxIterations: set.Settings.MaxIterations}, nil
+	return &Executor{llm: maxTokensModel{Model: llm, maxTokens: config.MaxTokens}, tools: list, maxIterations: set.Settings.MaxIterations}, nil
+}
+
+// maxTokensModel adds the configured max tokens to every model call. The primary model is a reasoning model and
+// answers with empty content below about 1,500 tokens (extraction/model.MinMaxTokens), so the cap is always sent.
+type maxTokensModel struct {
+	llms.Model
+	maxTokens int
+}
+
+// GenerateContent calls the wrapped model with the max tokens option first, so a caller's own option still wins.
+func (m maxTokensModel) GenerateContent(ctx context.Context, messages []llms.MessageContent, options ...llms.CallOption) (*llms.ContentResponse, error) {
+	return m.Model.GenerateContent(ctx, messages, append([]llms.CallOption{llms.WithMaxTokens(m.maxTokens)}, options...)...)
 }
 
 // Answer is one request's result: the model's final text and the tool calls it made, in order.

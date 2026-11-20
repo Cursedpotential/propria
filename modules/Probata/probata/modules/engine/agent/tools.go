@@ -126,7 +126,8 @@ func (t *Tools) startPackage() Tool {
 		description: "Starts (or joins) the package process for one package Matt has adopted into a container he created. " +
 			`Input: {"package_id": "pkg_…", "request_key": "…"}. Output: {"workflow_id", "run_id"}. ` +
 			"Effects: one Temporal start of PackageProcessWorkflow with the same workflow ID scheme, payload and reuse policy as the Workbench Process button; " +
-			"the same package and request key join the existing run instead of starting a second one. A package that is only a candidate fails at the run's own resolve step. " +
+			"the same package and request key join the existing run instead of starting a second one (a different request key starts a second run of the same package). " +
+			"Which members exist is decided by the run's own resolve step, which reads the Platform's committed members. " +
 			"Starting commits nothing: the run waits on Matt at each pause. Pick it to process one package; use run_container for a whole container.",
 		run: func(ctx context.Context, input json.RawMessage) (any, error) {
 			var in struct {
@@ -297,7 +298,7 @@ func (t *Tools) sbvParseMember() Tool {
 		description: "Runs the SBV streaming parser (Go library, engine/adapters/sbv through sbv_extract_context_activity) on one SMS Backup XML file of a package run. " +
 			`Input: {"workflow_id": "package-process-…", "path": "<member path from package_progress>"}. Output: the extraction receipt (status, generation_key, record_count, sha256) or {"workflow_id"} of the still-running tool workflow. ` +
 			"Effects: one agent_tool_workflow running sbv_extract_context_activity for that file's registered pins and the same generation ID the package run uses; streaming B2 read and hosted context rows, held as a draft until Matt's commit. " +
-			"It refuses a file the run has not registered (so a candidate, which never gets a run, is refused) and a file whose route is not sbv. Pick it to re-run the SBV parse of one file.",
+			"It refuses a file the run has not registered (so a candidate, which is never registered, is refused), a file whose route is not sbv, and any file that is not failed or is already committed. Pick it to re-run a failed SBV parse of one file.",
 		run: func(ctx context.Context, input json.RawMessage) (any, error) {
 			var in struct {
 				WorkflowID string `json:"workflow_id"`
@@ -322,10 +323,16 @@ func (t *Tools) sbvParseMember() Tool {
 	}
 }
 
+// sbvParserIdentity is the parser identity the package run hashes into an SBV member's generation ID. It must equal
+// the literal in packageprocess/workflow.go (RouteSBV branch); TestSBVParserIdentityMatchesWorkflow checks it.
+const sbvParserIdentity = "sbv_streaming_sms:1.5.0"
+
 // sbvSelection builds the SBV extraction selection for one member of a package run.
-// Inputs: the run's progress, the member path and the settings. Outputs: the exact SynapseRequest the package run
-// itself would send. Effects: none. It refuses an unknown path, a member not routed to sbv and a member the run has
-// not registered yet (no occurrence or version ID).
+// Inputs: the run's progress, the member path and the settings. Outputs: a SynapseRequest with the run's own package,
+// occurrence, version and generation IDs, and the agent's subject (the run's starter is not in its progress).
+// Effects: none. It refuses an unknown path, a member not routed to sbv, a member the run has not registered, and
+// any member that is not failed or whose output Matt has committed: the agent re-runs a failed parse only, so it
+// never rewrites a draft Matt may be reviewing or a generation he published.
 func sbvSelection(progress packageprocess.Progress, path string, settings Settings) (superindex.SynapseRequest, error) {
 	for _, member := range progress.Members {
 		if member.Path != path {
@@ -337,10 +344,13 @@ func sbvSelection(progress packageprocess.Progress, path string, settings Settin
 		if member.OccurrenceID == "" || member.VersionID == "" {
 			return superindex.SynapseRequest{}, errors.New("the run has not registered this member yet; wait for package_progress to show its occurrence and version")
 		}
+		if member.Step != packageprocess.StepFailed || member.OutputState == "current" {
+			return superindex.SynapseRequest{}, fmt.Errorf("only a failed, uncommitted SBV parse is re-run (step %q, output %q)", member.Step, member.OutputState)
+		}
 		return superindex.SynapseRequest{
 			Subject: settings.Subject, MatterID: settings.MatterID, UnitID: progress.PackageID,
 			OccurrenceID: member.OccurrenceID, VersionID: member.VersionID,
-			GenerationID: packageprocess.GenerationID(progress.PackageID, member.OccurrenceID, member.VersionID, "sbv_streaming_sms:1.4.0"),
+			GenerationID: packageprocess.GenerationID(progress.PackageID, member.OccurrenceID, member.VersionID, sbvParserIdentity),
 		}, nil
 	}
 	return superindex.SynapseRequest{}, errors.New("no member with that path in this run")
@@ -449,11 +459,22 @@ func (t *Tools) runTool(ctx context.Context, activityName string, argument any) 
 		ID:                       toolWorkflowID(activityName, encoded),
 		TaskQueue:                t.Settings.TaskQueue,
 		WorkflowIDConflictPolicy: enums.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
+		WorkflowExecutionTimeout: toolExecutionTimeout(activityName),
 	}, ToolWorkflowName, ToolRequest{Activity: activityName, Input: encoded})
 	if err != nil {
 		return nil, fmt.Errorf("tool workflow refused: %w", err)
 	}
 	return t.wait(ctx, run)
+}
+
+// toolExecutionTimeout bounds a tool workflow's whole life, so a call made while no worker runs it (for example before
+// RegisterWorkflows is wired) expires instead of running days later. Brain reads: 10 minutes; the SBV parse: its
+// Activity ceiling plus an hour.
+func toolExecutionTimeout(activityName string) time.Duration {
+	if options, ok := toolActivities[activityName]; ok && activityName != BrainReadActivityName {
+		return options.StartToCloseTimeout + time.Hour
+	}
+	return 10 * time.Minute
 }
 
 // wait reads a tool workflow's answer, giving up after toolWait with its ID so the model can come back for it.

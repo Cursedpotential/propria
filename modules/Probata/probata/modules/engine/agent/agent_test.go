@@ -127,22 +127,35 @@ func TestToolInputRefusals(t *testing.T) {
 func TestSBVSelection(t *testing.T) {
 	settings := Settings{Subject: "agent", MatterID: "matter"}
 	progress := packageprocess.Progress{PackageID: "pkg_1", Members: []packageprocess.MemberProgress{
-		{Path: "sms.xml", Route: packageprocess.RouteSBV, OccurrenceID: "occ", VersionID: "ver"},
-		{Path: "chat.json", Route: packageprocess.RouteDuckDB, OccurrenceID: "o", VersionID: "v"},
-		{Path: "new.xml", Route: packageprocess.RouteSBV},
+		{Path: "sms.xml", Route: packageprocess.RouteSBV, OccurrenceID: "occ", VersionID: "ver", Step: packageprocess.StepFailed},
+		{Path: "chat.json", Route: packageprocess.RouteDuckDB, OccurrenceID: "o", VersionID: "v", Step: packageprocess.StepFailed},
+		{Path: "new.xml", Route: packageprocess.RouteSBV, Step: packageprocess.StepFailed},
+		{Path: "draft.xml", Route: packageprocess.RouteSBV, OccurrenceID: "o2", VersionID: "v2", Step: packageprocess.StepVerified},
+		{Path: "done.xml", Route: packageprocess.RouteSBV, OccurrenceID: "o3", VersionID: "v3", Step: packageprocess.StepFailed, OutputState: "current"},
 	}}
 	selection, err := sbvSelection(progress, "sms.xml", settings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := packageprocess.GenerationID("pkg_1", "occ", "ver", "sbv_streaming_sms:1.4.0")
+	want := packageprocess.GenerationID("pkg_1", "occ", "ver", sbvParserIdentity)
 	if selection.GenerationID != want || selection.UnitID != "pkg_1" || selection.Subject != "agent" || selection.MatterID != "matter" {
 		t.Fatalf("selection differs from the package run's: %+v", selection)
 	}
-	for _, path := range []string{"chat.json", "new.xml", "missing.xml"} {
+	for _, path := range []string{"chat.json", "new.xml", "draft.xml", "done.xml", "missing.xml"} {
 		if _, err := sbvSelection(progress, path, settings); err == nil {
 			t.Fatalf("member %s accepted", path)
 		}
+	}
+}
+
+// TestSBVParserIdentityMatchesWorkflow checks the agent hashes the same parser identity as the package run.
+func TestSBVParserIdentityMatchesWorkflow(t *testing.T) {
+	source, err := os.ReadFile(filepath.Join("..", "packageprocess", "workflow.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(source), `"`+sbvParserIdentity+`"`) {
+		t.Fatalf("packageprocess/workflow.go no longer uses %q for SBV generations; update sbvParserIdentity", sbvParserIdentity)
 	}
 }
 
@@ -187,10 +200,11 @@ func TestSettingsAndListen(t *testing.T) {
 	if address, err := ListenAddress(env(nil)); address != "" || err != nil {
 		t.Fatal("listener must be off when PROFFER_AGENT_LISTEN is unset")
 	}
-	for _, bad := range []string{":8471", "0.0.0.0:8471", "nonsense"} {
-		if _, err := ListenAddress(env(map[string]string{ListenEnv: bad})); err == nil {
-			t.Fatalf("bind %q accepted", bad)
-		}
+	if _, err := ListenAddress(env(map[string]string{ListenEnv: "nonsense"})); err == nil {
+		t.Fatal("bind without a port accepted")
+	}
+	if address, err := ListenAddress(env(map[string]string{ListenEnv: ":8471"})); err != nil || address != ":8471" {
+		t.Fatalf("container bind refused: %q %v", address, err)
 	}
 	if _, err := SettingsFromEnv("q", env(nil)); err == nil {
 		t.Fatal("settings without the agent's own subject accepted")
