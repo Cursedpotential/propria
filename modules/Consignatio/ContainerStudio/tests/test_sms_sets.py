@@ -153,7 +153,8 @@ def test_where_the_host_runs_temporal_the_propose_route_starts_the_engine_workfl
     SessionManager.reset()
     ws = connected(tmp_path)
     try:
-        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": tmp_path})
+        (tmp_path / "vault").mkdir()
+        app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault-v1": tmp_path / "vault"})
         app.state.detection_workflow = Service()
         with TestClient(app) as client:
             started = client.post("/api/sms/sets/propose", json={"root_id": "vault-v1", "folder": KATRINA})
