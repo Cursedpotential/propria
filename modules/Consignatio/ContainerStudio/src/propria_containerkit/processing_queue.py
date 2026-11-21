@@ -44,8 +44,8 @@ QUEUE_DDL = (
      "ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;"),
     # The system's one write to the mark (Matt 2026-11-20 23:40, "Yes, automatically"): when a queued package's run
     # completes, the queue loop clears the mark and records the run that did it, and when.
-    "DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string> "
-    "ASSERT string::starts_with($value, 'package-process-');",
+    ("DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string> "
+     "ASSERT string::starts_with($value, 'package-process-');"),
     "DEFINE FIELD OVERWRITE processing_cleared_at ON package TYPE option<datetime>;",
     "DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;",
 )
