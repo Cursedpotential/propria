@@ -64,7 +64,7 @@ services:
       # (docs/receipts/2026-11-15-mvp-wave1-D6.md row 6). Every ingest route answers 503 feature_disabled.
       # The direct /v1/ingest/fact|mention|link routes are not covered by this flag (B3 decides them).
       # Byline: Claude Code · Opus 5.5 · 2026-11-16.
-      DOCUMENT_INGEST_ENABLED: "0"
+      DOCUMENT_INGEST_ENABLED: ${DOCUMENT_INGEST_ENABLED:-0}
     ports:
       - "100.91.190.107:8096:8091"   # tailnet only
     volumes:
