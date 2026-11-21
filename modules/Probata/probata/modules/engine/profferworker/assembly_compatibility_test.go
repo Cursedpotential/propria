@@ -216,6 +216,13 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: agent.QueueRunStatesActivityName},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.MembershipReadActivity},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.QueueRunActivity},
+		// The run clear and the go-live clean slate (Claude Code · Opus 5.5 · 2026-11-21, task runclear).
+		assemblyRegistration{Kind: "workflow", Name: packageprocess.PackageRunClearWorkflowName},
+		assemblyRegistration{Kind: "workflow", Name: packageprocess.PackageCleanSlateWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.RunClearInspectActivityName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.RunClearStopActivityName},
+		assemblyRegistration{Kind: "activity", Name: packageprocess.CleanSlateListActivityName},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.RunClearedActivity},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {
