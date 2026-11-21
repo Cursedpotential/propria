@@ -79,6 +79,12 @@ STEPS: dict[str, tuple[str, str]] = {
     # A queued package's closed run recorded on its mark, a completed one clearing it (Go
     # record_container_studio_queue_run; Matt 2026-11-20 23:40 "Yes, automatically"; task queuebuild).
     "container_studio_processing_queue_run_step": ("server.studio.steps", "container_studio_processing_queue_run_step"),
+    # A package run's drafts cleared, written to cs_audit (Go record_container_studio_run_cleared; task runclear,
+    # Claude Code · Opus 5.5 · 2026-11-21).
+    "container_studio_run_cleared_step": ("server.studio.steps", "container_studio_run_cleared_step"),
+    # Count or delete a package run's drafts, or every run's (clean slate): Go package_run_clear_workflow and
+    # package_clean_slate_workflow (Matt 2026-11-21 01:21; task runclear).
+    "package_run_clear_step": ("server.temporal.package_run_clear", "package_run_clear_step"),
     # The repair tools, one step per tool id (engine/repairsteps; task steps, 2026-11-16). The step function is the
     # tool id without "repair." and with "-" as "_" (server/tools/repair/steps.step_attribute).
     **{

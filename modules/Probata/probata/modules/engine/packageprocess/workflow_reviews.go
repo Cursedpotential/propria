@@ -297,6 +297,12 @@ func packageProcessReviews(ctx workflow.Context, in ProcessRequest) (Progress, e
 		finalCtx, _ = workflow.NewDisconnectedContext(ctx)
 	}
 	recordReceipt(finalCtx, progress)
+	// A run that closes in any state but completed starts its own clear (task runclear, Matt 2026-11-21 01:21 "Clear
+	// failed runs on each fail"); the clear does nothing while PROPRIA_CLEAR_FAILED_RUNS is off. Versioned, so runs
+	// that already passed this point replay unchanged.
+	if workflow.GetVersion(finalCtx, clearFailedChangeID, workflow.DefaultVersion, 1) == 1 {
+		startAutoClear(finalCtx, progress.State)
+	}
 	return progress.snapshot(), nil
 }
 

@@ -235,3 +235,18 @@ def test_the_queue_run_step_refuses_anything_but_a_closed_runs_reference(request
     with pytest.raises(ApplicationError) as caught:
         steps.container_studio_processing_queue_run_step(request_)
     assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [{"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t",
+      "status": "failed", "reset_mark": "yes"},
+     {"package_id": "pkg_a", "workflow_id": "agent-run", "actor": "x", "result": {}}],
+)
+def test_reset_mark_must_be_a_bool_and_the_run_cleared_step_checks_its_reference(request_: dict) -> None:
+    """Task runclear: reset_mark is optional but a bool; the cleared step takes a package run's exact reference."""
+    step = (steps.container_studio_run_cleared_step if "actor" in request_
+            else steps.container_studio_processing_queue_run_step)
+    with pytest.raises(ApplicationError) as caught:
+        step(request_)
+    assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable

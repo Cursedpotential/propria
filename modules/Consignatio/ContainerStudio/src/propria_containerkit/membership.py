@@ -1139,7 +1139,8 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
         self._queue_audit("processing_unqueue", package_id, actor, result)
         return result
 
-    def record_closed_run(self, package_id: str, *, workflow_id: str, queued_at: str, status: str) -> dict:
+    def record_closed_run(self, package_id: str, *, workflow_id: str, queued_at: str, status: str,
+                          reset_mark: bool = False) -> dict:
         """Record a queued package's closed run on its mark; a completed run also takes it off the queue.
 
         The system's only write to the mark, made by the engine's queue loop when it sees the run closed. Matt,
@@ -1170,7 +1171,12 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
         if not queue_defined(self.ws):
             raise MembershipError("queue_not_defined", "The processing queue fields are not defined in this store yet",
                                   503)
-        clear = status == "completed"
+        # reset_mark (task runclear, Matt 2026-11-21 01:21 "Clear failed runs on each fail"): with the engine's
+        # PROPRIA_CLEAR_FAILED_RUNS flag on, a run that closed any other way is also taken off the queue, so Matt can
+        # queue the package again (a new queue time names a new run); its outcome stays in processing_last_* and in
+        # the cs_audit row (kind processing_queue_reset).
+        reset = bool(reset_mark) and status != "completed"
+        clear = status == "completed" or reset
         sets = ("processing_last_run_id = $run, processing_last_status = $status, "
                 "processing_last_closed_at = time::now()")
         if clear:
@@ -1188,9 +1194,26 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
                                      f"processing_queued_at = <datetime> $at AND {docs.ADOPTED};",
                                      {"r": rid, "at": queued_at})
             return result | {"reason": "already_recorded" if current == workflow_id else "mark_changed_or_absent"}
-        self._queue_audit("processing_queue_cleared" if clear else "processing_queue_run_closed", package_id,
+        kind = "processing_queue_reset" if reset else "processing_queue_cleared" if clear else "processing_queue_run_closed"
+        self._queue_audit(kind, package_id,
                           "system:" + workflow_id, result | {"processing_queued_at": queued_at})
         return result
+
+    def record_run_cleared(self, package_id: str, *, workflow_id: str, actor: str, result: dict) -> dict:
+        """Record that a package run's drafts were cleared: one ``cs_audit`` row (kind ``package_run_cleared``).
+
+        Inputs: the package ID, the cleared run's workflow ID (``package-process-...``), who asked (``system:<clear
+        workflow>`` for the automatic clear, the agent or Matt's subject otherwise) and the clear's answer (counts by
+        table, kept generations, the run's closed state). Output: ``{package_id, workflow_id, recorded: True}``.
+        Effects: one CREATE in ``cs_audit``; never touches the package document, its mark, membership or a source.
+        Errors: 422 for a bad run ID or actor. Task runclear, Claude Code · Opus 5.5 · 2026-11-21.
+        """
+        if not (isinstance(workflow_id, str) and re.fullmatch(r"package-process-[0-9a-f]{64}", workflow_id)):
+            raise MembershipError("invalid_run", "A package run's workflow ID is required", 422)
+        if not isinstance(actor, str) or not 0 < len(actor) <= 512 or not isinstance(result, dict):
+            raise MembershipError("invalid_clear_record", "An actor and the clear's result are required", 422)
+        self._queue_audit("package_run_cleared", package_id, actor, {"workflow_id": workflow_id, **result})
+        return {"package_id": package_id, "workflow_id": workflow_id, "recorded": True}
 
     def _queue_audit(self, kind: str, package_id: str, actor: str, result: dict) -> None:
         """Record one queue action in ``cs_audit`` (kind, target, actor, time, result). One CREATE."""

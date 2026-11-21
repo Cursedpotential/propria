@@ -119,7 +119,49 @@ func (t *Tools) All() []Tool {
 		t.brainTool("brain_connections", BrainConnections, "Reads one Brain entity's connections in the graph."),
 		t.brainTool("brain_search", BrainSearch, "Searches the Brain's facts for a question or phrase."),
 		t.proposeContainerStudioSMS(), t.rescanCandidates(), t.studioDetectionStatus(),
-		t.listQueue(), t.queueStatus(), t.runQueueNow(),
+		t.listQueue(), t.queueStatus(), t.runQueueNow(), t.clearRun(),
+	}
+}
+
+// clearRun is the clear_run tool (task runclear, Matt 2026-11-21 01:21: "Clear failed runs on each fail").
+func (t *Tools) clearRun() Tool {
+	return Tool{
+		name: "clear_run",
+		description: "Clears what one FAILED or CANCELLED package run left as draft, so the package can be processed again. " +
+			`Input: {"workflow_id": "package-process-…", "dry_run": true|false, "reason": "…"}. ` +
+			"Output: {outcome (dry_run, cleared or refused), reason, run_status, step: {tables: counts by table, kept: published or shared generations and Matt's decisions}}. " +
+			"Effects: one package_run_clear_workflow: with dry_run true it only counts; otherwise it deletes the run's unpublished context records, generation rows, chunk plans and its receipt, " +
+			"and writes one cs_audit line. It never touches originals, published data, membership or Matt's decisions. " +
+			"It refuses a run that is still open (waiting on Matt or running) or that completed: only Matt's clear route can stop a waiting run. " +
+			"Pick it after a run failed or was cancelled, dry run first.",
+		run: func(ctx context.Context, input json.RawMessage) (any, error) {
+			var in struct {
+				WorkflowID string `json:"workflow_id"`
+				DryRun     *bool  `json:"dry_run"`
+				Reason     string `json:"reason"`
+			}
+			if err := decodeStrict(input, &in); err != nil {
+				return nil, err
+			}
+			if err := requirePackageRun(in.WorkflowID); err != nil {
+				return nil, err
+			}
+			reason := strings.TrimSpace(in.Reason)
+			if in.DryRun == nil || reason == "" || len(reason) > 1000 {
+				return nil, errors.New("dry_run (true or false) and reason (1-1000 characters) are required")
+			}
+			run, err := t.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+				ID:                       packageprocess.RunClearWorkflowID(in.WorkflowID, *in.DryRun),
+				TaskQueue:                t.Settings.TaskQueue,
+				WorkflowIDConflictPolicy: enums.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
+				WorkflowIDReusePolicy:    enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+			}, packageprocess.PackageRunClearWorkflowName, packageprocess.ClearRequest{
+				WorkflowID: in.WorkflowID, DryRun: *in.DryRun, Actor: "agent:" + t.Settings.Subject, Reason: reason})
+			if err != nil {
+				return nil, fmt.Errorf("start refused: %w", err)
+			}
+			return t.wait(ctx, run)
+		},
 	}
 }
 

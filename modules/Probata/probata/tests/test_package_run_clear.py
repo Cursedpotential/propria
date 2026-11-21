@@ -1,0 +1,127 @@
+"""The run clear step: what it counts and deletes, and what it keeps (task runclear).
+
+Byline: Claude Code · Opus 5.5 · 2026-11-21. The SurrealDB client is a recording stand-in that answers by statement;
+the live proof is the clear of a real run on the VPS after deploy.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+from temporalio.exceptions import ApplicationError
+
+from server.temporal import package_run_clear as clear
+
+RUN = "package-process-" + "a" * 64
+DRAFT, PUBLISHED, SHARED = "1" * 64, "2" * 64, "3" * 64
+
+
+class _Answer:
+    """One query's answer: ``first()`` and ``execute()`` as the SDK's sync builder gives them."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def first(self) -> Any:
+        return self.value
+
+    def execute(self) -> list[Any]:
+        return [self.value]
+
+
+class FakeClient:
+    """Answers the clear's SELECTs from fixed rows and records every statement."""
+
+    def __init__(self) -> None:
+        self.statements: list[tuple[str, dict]] = []
+        catalog_versions = {"v1": {"metadata_state": clear.ENRICHED, "selection": {"generation_id": PUBLISHED}},
+                            "v2": {"metadata_state": "registered_before_extraction", "selection": {"generation_id": ""}}}
+        self.catalog = [{"payload_json": json.dumps({"versions": catalog_versions})}]
+
+    def query(self, sql: str, variables: dict | None = None) -> _Answer:
+        variables = variables or {}
+        self.statements.append((sql, variables))
+        if "FROM context_unit_catalog" in sql:
+            return _Answer(self.catalog)
+        if "FROM context_record" in sql and "count()" in sql:
+            return _Answer([{"count": 225 * len(variables["gkeys"])}])
+        if "FROM context_generation WHERE id IN" in sql:
+            return _Answer([f"context_generation:{i}" for i in range(len(variables["gids"]))])
+        if "FROM context_generation" in sql:
+            return _Answer([{"key": "k" + g[:4], "generation_id": g} for g in (DRAFT, PUBLISHED, SHARED)])
+        if "FROM package_chunk_plan" in sql and "count()" in sql:
+            return _Answer([])
+        return _Answer(None)
+
+
+def request(**changes: Any) -> dict[str, Any]:
+    """A valid run-mode request with three files: a draft, a published and a shared generation."""
+    files = [{"file_key": f"f{i}", "occurrence_id": "occ", "version_id": "ver", "generation_id": g}
+             for i, g in enumerate((DRAFT, PUBLISHED, SHARED))]
+    base = {"mode": "run", "dry_run": True, "platform_store": "propria/platform", "matter_id": "matter",
+            "workflow_id": RUN, "package_id": "pkg_b0acbecdf0d6dcf6ec5f3edd", "files": files,
+            "protected_generation_ids": [SHARED]}
+    return base | changes
+
+
+@pytest.fixture(autouse=True)
+def _keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Intake's generation key is a hash of the four IDs; a readable stand-in keeps the assertions plain."""
+    monkeypatch.setattr(clear, "_generation_key", lambda m, o, v, g: "k" + g[:4])
+
+
+@pytest.mark.parametrize("bad", [{"mode": "all"}, {"dry_run": "yes"}, {"workflow_id": "agent-run"},
+                                 {"platform_store": "platform"}, {"protected_generation_ids": ["x"]}, {"x": 1}])
+def test_validate_refuses_a_bad_request(bad: dict) -> None:
+    with pytest.raises(ApplicationError) as caught:
+        clear.validate(request(**bad))
+    assert caught.value.type == clear.ERROR_INVALID and caught.value.non_retryable
+
+
+def test_published_generations_reads_only_enriched_versions() -> None:
+    assert clear.published_generations(FakeClient().catalog) == {PUBLISHED}
+    assert clear.published_generations([{"payload_json": "not json"}]) == set()
+
+
+def test_a_run_clear_keeps_published_and_shared_generations() -> None:
+    client = FakeClient()
+    plan = clear.plan_targets(client, clear.validate(request()))
+    assert [t["generation_id"] for t in plan["targets"]] == [DRAFT]
+    assert plan["kept"] == {"published_generation_ids": [PUBLISHED], "protected_generation_ids": [SHARED]}
+    assert plan["tables"] == {"context_record": 225, "context_generation": 1, "package_chunk_plan": 0}
+    assert not any(sql.lstrip().startswith(("DELETE", "BEGIN")) for sql, _ in client.statements)
+
+
+def test_the_delete_names_only_the_draft_generation() -> None:
+    client = FakeClient()
+    checked = clear.validate(request(dry_run=False))
+    plan = clear.plan_targets(client, checked)
+    clear.delete_targets(client, checked, plan)
+    deletes = [(sql, v) for sql, v in client.statements if "DELETE" in sql]
+    assert len(deletes) == 1
+    sql, variables = deletes[0]
+    assert sql == clear.DELETE_SQL
+    assert variables["gkeys"] == ["k" + DRAFT[:4]] and variables["gens"] == [DRAFT]
+    assert variables["package"] == "pkg_b0acbecdf0d6dcf6ec5f3edd"
+    assert "context_source" not in sql and "context_unit_catalog" not in sql
+
+
+def test_nothing_left_means_nothing_deleted() -> None:
+    client = FakeClient()
+    checked = clear.validate(request(dry_run=False, files=[]))
+    plan = clear.plan_targets(client, checked)
+    clear.delete_targets(client, checked, plan)
+    assert plan["targets"] == [] and not any("DELETE" in sql for sql, _ in client.statements)
+
+
+def test_the_clean_slate_starts_from_every_generation_and_keeps_published_ones() -> None:
+    client = FakeClient()
+    checked = clear.validate({"mode": "clean_slate", "dry_run": True, "platform_store": "propria/platform",
+                              "matter_id": "matter", "protected_generation_ids": []})
+    plan = clear.plan_targets(client, checked)
+    assert sorted(t["generation_id"] for t in plan["targets"]) == sorted([DRAFT, SHARED])
+    assert plan["kept"]["published_generation_ids"] == [PUBLISHED]
+    assert plan["keep"] == [PUBLISHED]
+    assert "package_chunk_plan_orphaned" in plan["tables"]

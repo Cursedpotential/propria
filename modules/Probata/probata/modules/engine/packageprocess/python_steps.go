@@ -98,6 +98,11 @@ var PythonSteps = []steprunner.Step{
 	{Name: ChunkPlanActivityName, MemoryMB: 1536, MaxParallel: 2, Setup: SchemaSetupStepName,
 		Env:   append([]steprunner.EnvBinding{{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"}}, platformStoreEnv...),
 		Fixed: map[string]string{"OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false"}},
+	// The run clear (clear.go; task runclear, 2026-11-21): SELECTs and one DELETE transaction in the platform store,
+	// one PostgreSQL DELETE of the receipt. It runs no DDL, so it has no Setup. Cap not measured (no rows are loaded:
+	// counts and IDs only), the short Intake steps' 1024.
+	{Name: RunClearStepName, MemoryMB: 1024, MaxParallel: 1,
+		Env: append([]steprunner.EnvBinding{{Child: "PLATFORM_DATABASE_URL_FILE"}}, platformStoreEnv...)},
 }
 
 // PythonStepNames lists the step names in table order (registration and tests read it).
