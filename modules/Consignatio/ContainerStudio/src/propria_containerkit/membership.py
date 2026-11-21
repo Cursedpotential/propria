@@ -1178,14 +1178,14 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
                      "processing_cleared_by_run = $run, processing_cleared_at = time::now()")
         rid = self.ws._doc_rid("package", package_id)
         rows = self.ws._query(
-            f"UPDATE $r SET {sets} WHERE <string> processing_queued_at = $at AND {docs.ADOPTED} "
+            f"UPDATE $r SET {sets} WHERE processing_queued_at = <datetime> $at AND {docs.ADOPTED} "
             "AND (processing_last_run_id != $run OR processing_last_status != $status OR $clear) RETURN VALUE id;",
             {"r": rid, "run": workflow_id, "status": status, "at": queued_at, "clear": clear}) or []
         result = {"package_id": package_id, "workflow_id": workflow_id, "status": status, "recorded": bool(rows),
                   "cleared": bool(rows) and clear}
         if not rows:
             current = self.ws._query("SELECT VALUE processing_last_run_id FROM ONLY $r WHERE "
-                                     f"<string> processing_queued_at = $at AND {docs.ADOPTED};",
+                                     f"processing_queued_at = <datetime> $at AND {docs.ADOPTED};",
                                      {"r": rid, "at": queued_at})
             return result | {"reason": "already_recorded" if current == workflow_id else "mark_changed_or_absent"}
         self._queue_audit("processing_queue_cleared" if clear else "processing_queue_run_closed", package_id,

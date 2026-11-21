@@ -25,29 +25,31 @@
 -- unqueue_from_processing; both need Matt's identity at the route). They are not in documents.PACKAGE_FIELDS, so a
 -- membership commit, rename or rescan never clears them; releasing a package deletes its document and the mark.
 --
--- Proven only on the embedded engine the SDK pin ships (SurrealDB 3.2.4, tests/test_processing_queue.py): the asserts
--- refuse a one-field partial mark and a cleared field of a set mark, and accept setting or clearing all three. Not
--- run on 4.0.1; the Surreal adviser should confirm ASSERT on option<> fields still skips NONE there.
+-- Proven on the embedded engine the SDK pin ships (SurrealDB 3.2.4, tests/test_processing_queue.py): the asserts
+-- refuse a one-field partial mark and a cleared field of a set mark, and accept setting or clearing all three. Every
+-- ASSERT passes NONE explicitly ($value = NONE OR ...), so clearing works whether or not an engine runs an ASSERT on
+-- NONE (Surreal adviser review, 2026-11-21). Step 1 rehearsed on surreal-analysis 4.0.1 inside a cancelled
+-- transaction, 2026-11-21 (see the queuebuild report).
 --
 -- Rehearse first: run steps 1-2 inside BEGIN TRANSACTION ... CANCEL TRANSACTION and read the results.
 
 -- Step 0 (read-only): the table exists and holds no field of these names yet.
 INFO FOR TABLE package;
 
--- Step 1 (DDL). Same text as processing_queue.QUEUE_DDL. An ASSERT is not checked on a NONE value, so each field that
--- is set asserts the other two are set too; clearing all three together passes.
+-- Step 1 (DDL). Same text as processing_queue.QUEUE_DDL. Each field that is set asserts the other two are set too;
+-- every ASSERT passes NONE explicitly, so clearing all three together passes.
 DEFINE FIELD OVERWRITE processing_queued_by ON package TYPE option<string>
-    ASSERT string::len($value) > 0 AND $this.processing_queue_order != NONE AND $this.processing_queued_at != NONE;
+    ASSERT $value = NONE OR (string::len($value) > 0 AND $this.processing_queue_order != NONE AND $this.processing_queued_at != NONE);
 DEFINE FIELD OVERWRITE processing_queue_order ON package TYPE option<int>
-    ASSERT $value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE;
+    ASSERT $value = NONE OR ($value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE);
 DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime>
-    ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;
+    ASSERT $value = NONE OR ($this.processing_queued_by != NONE AND $this.processing_queue_order != NONE);
 DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string>
-    ASSERT string::starts_with($value, 'package-process-');
+    ASSERT $value = NONE OR string::starts_with($value, 'package-process-');
 DEFINE FIELD OVERWRITE processing_cleared_at ON package TYPE option<datetime>;
 DEFINE FIELD OVERWRITE processing_last_run_id ON package TYPE option<string>
-    ASSERT string::starts_with($value, 'package-process-');
-DEFINE FIELD OVERWRITE processing_last_status ON package TYPE option<string> ASSERT string::len($value) > 0;
+    ASSERT $value = NONE OR string::starts_with($value, 'package-process-');
+DEFINE FIELD OVERWRITE processing_last_status ON package TYPE option<string> ASSERT $value = NONE OR string::len($value) > 0;
 DEFINE FIELD OVERWRITE processing_last_closed_at ON package TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;
 

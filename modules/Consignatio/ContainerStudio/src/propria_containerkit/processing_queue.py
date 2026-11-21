@@ -32,37 +32,42 @@ from . import documents as docs
 # Identifiers first, then the time (brief 2026-11-20: a row reads identifiers, then times together).
 QUEUE_FIELDS = docs.QUEUE_FIELDS
 
-# The three fields, all set or all NONE: each one that is set asserts the other two are set too (an ASSERT is not
-# checked on a NONE value, so the check sits on every field). Not applied by connect(); see the module docstring and
+# The three fields, all set or all NONE: each one that is set asserts the other two are set too, so the check sits
+# on every field. Every ASSERT passes NONE explicitly ($value = NONE OR ...), whether or not the engine runs an ASSERT
+# on NONE (Surreal adviser review, 2026-11-21). Not applied by connect(); see the module docstring and
 # the proposal file.
 QUEUE_DDL = (
     ("DEFINE FIELD OVERWRITE processing_queued_by ON package TYPE option<string> "
-     "ASSERT string::len($value) > 0 AND $this.processing_queue_order != NONE AND $this.processing_queued_at != NONE;"),
+     "ASSERT $value = NONE OR (string::len($value) > 0 AND $this.processing_queue_order != NONE "
+     "AND $this.processing_queued_at != NONE);"),
     ("DEFINE FIELD OVERWRITE processing_queue_order ON package TYPE option<int> "
-     "ASSERT $value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE;"),
+     "ASSERT $value = NONE OR ($value >= 1 AND $this.processing_queued_by != NONE "
+     "AND $this.processing_queued_at != NONE);"),
     ("DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime> "
-     "ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;"),
+     "ASSERT $value = NONE OR ($this.processing_queued_by != NONE AND $this.processing_queue_order != NONE);"),
     # The system's one write to the mark (Matt 2026-11-20 23:40, "Yes, automatically"): when a queued package's run
     # completes, the queue loop clears the mark and records the run that did it, and when.
     ("DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string> "
-     "ASSERT string::starts_with($value, 'package-process-');"),
+     "ASSERT $value = NONE OR string::starts_with($value, 'package-process-');"),
     "DEFINE FIELD OVERWRITE processing_cleared_at ON package TYPE option<datetime>;",
     # The last closed run of the mark (any outcome), so the loop never starts that package again for the same queue
     # time, whatever Temporal still remembers (history is kept 30 days).
     ("DEFINE FIELD OVERWRITE processing_last_run_id ON package TYPE option<string> "
-     "ASSERT string::starts_with($value, 'package-process-');"),
-    "DEFINE FIELD OVERWRITE processing_last_status ON package TYPE option<string> ASSERT string::len($value) > 0;",
+     "ASSERT $value = NONE OR string::starts_with($value, 'package-process-');"),
+    "DEFINE FIELD OVERWRITE processing_last_status ON package TYPE option<string> ASSERT $value = NONE OR string::len($value) > 0;",
     "DEFINE FIELD OVERWRITE processing_last_closed_at ON package TYPE option<datetime>;",
     "DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;",
 )
 
-# The queue read: adopted packages with a mark, in queue order (then by ID, so a tie is stable). The time is cast to
+# The queue read: adopted packages with a mark, in queue order (then by ID, so a tie is stable). The filter is on
+# processing_queue_order (set exactly when the mark is), so the package_processing_queue index serves both it and the
+# ORDER BY (Surreal adviser review, 2026-11-21). The time is cast to
 # the database's own string form, so the engine names a queue run by the same text every time it reads it.
 QUEUE_SELECT = (
     "SELECT id, owner, group_key, kind, processing_queued_by, processing_queue_order, processing_last_run_id, "
     "processing_last_status, <string> processing_queued_at AS processing_queued_at, "
-    "<string> processing_last_closed_at AS processing_last_closed_at FROM package "
-    f"WHERE processing_queued_at != NONE AND {docs.ADOPTED} "
+    "IF processing_last_closed_at != NONE THEN <string> processing_last_closed_at END AS processing_last_closed_at "
+    f"FROM package WHERE processing_queue_order >= 1 AND {docs.ADOPTED} "
     "ORDER BY processing_queue_order, id LIMIT $limit;"
 )
 # One package's mark (the same fields), for the queue write's answer.
