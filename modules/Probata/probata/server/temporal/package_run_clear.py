@@ -16,13 +16,15 @@ therefore computed from the generations its progress names, minus
 - every generation another open run names (``protected_generation_ids``, which the Go workflow collects).
 
 For what is left it deletes, in one SurrealDB transaction in the run's platform store (``propria/platform``):
-``context_record`` rows of the generation, the ``context_generation`` row and the ``package_chunk_plan`` rows of
-(package, generation). In PostgreSQL it deletes the run's ``intake.package_process_receipt`` row (the role needs the
+``context_record`` rows of the generation, the ``context_generation`` row, the ``package_chunk_plan`` rows of
+(package, generation) and the SBV ``context_stream_receipt`` of the generation. In PostgreSQL it deletes the run's
+``intake.package_process_receipt`` row unless the receipt names a published generation (the role needs the
 DELETE grant in ``sql/bootstrap/package_run_clear_20261121.sql``; until a DBA applies it the receipt is kept and the
 answer says so). It never touches the original (B2), ``context_source``, the registration's catalog version, the
 catalog lookups, Container Studio membership or Matt's stored review decisions (``intake.package_review_decision``:
-counted and kept, an audit trail). Files an archive run wrote to its container's B2 ``extracted`` area are not cleared
-here (counted as not covered). Held Brain candidates have no store yet (``package_extract_held_activity`` is not built).
+counted and kept, an audit trail). Not cleared here, and named in the answer's ``not_covered``: files an archive run
+wrote to its container's B2 ``extracted`` area, and the SBV route's raw/attachment artifacts (SurrealFS, B2 beside the
+source); a re-run rewrites them identically, so they never block one. Held Brain candidates have no store yet (``package_extract_held_activity`` is not built).
 """
 
 from __future__ import annotations
@@ -44,8 +46,8 @@ _RUN = re.compile(r"package-process-[0-9a-f]{64}")
 _ID = re.compile(r"[^\s/]{1,512}")
 _STORE = re.compile(r"[A-Za-z0-9_]+/[A-Za-z0-9_]+")
 
-RECEIPT_COUNT_SQL = "SELECT count(*) FROM intake.package_process_receipt WHERE workflow_id = ANY(%s)"
-RECEIPT_ALL_SQL = "SELECT workflow_id FROM intake.package_process_receipt"
+RECEIPT_ONE_SQL = "SELECT workflow_id, members FROM intake.package_process_receipt WHERE workflow_id = %s"
+RECEIPT_ALL_SQL = "SELECT workflow_id, members FROM intake.package_process_receipt"
 RECEIPT_DELETE_SQL = "DELETE FROM intake.package_process_receipt WHERE workflow_id = ANY(%s)"
 DECISION_COUNT_SQL = "SELECT count(*) FROM intake.package_review_decision WHERE workflow_id = ANY(%s)"
 DECISION_ALL_SQL = "SELECT count(*) FROM intake.package_review_decision"
@@ -54,6 +56,7 @@ DELETE_SQL = """BEGIN TRANSACTION;
 DELETE context_record WHERE generation_key IN $gkeys;
 DELETE context_generation WHERE id IN $gids;
 DELETE package_chunk_plan WHERE generation_id IN $gens AND ($package = NONE OR package_id = $package);
+DELETE context_stream_receipt WHERE id IN $rids;
 COMMIT TRANSACTION;"""
 
 
@@ -160,13 +163,31 @@ def _count(client: Any, sql: str, variables: dict[str, Any]) -> int:
     return int(rows[0].get("count", 0)) if rows and isinstance(rows[0], dict) else 0
 
 
+def stream_receipts(rows: list[dict[str, Any]], generations: set[str]) -> list[str]:
+    """The ``context_stream_receipt`` keys (SBV completion receipts) of the given generations. Pure.
+
+    Inputs: rows ``{key, payload_json}`` and generation IDs. Output: the keys whose ``selection.generation_id`` is one of
+    them (the receipt's payload is ``{selection: {..., generation_id}, ...}``, sbv_context.py).
+    """
+    keys = []
+    for row in rows:
+        try:
+            selection = json.loads(row.get("payload_json") or "{}").get("selection") or {}
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if str(selection.get("generation_id") or "") in generations:
+            keys.append(str(row.get("key")))
+    return sorted(keys)
+
+
 def plan_targets(client: Any, request: dict[str, Any]) -> dict[str, Any]:
     """Work out, read-only, which generations this clear deletes and how many rows each table loses.
 
     Inputs: an open platform-store client and the validated request. Output: ``{targets: [{generation_id,
-    generation_key}], kept: {published_generation_ids, protected_generation_ids}, tables: {context_record,
-    context_generation, package_chunk_plan}}``. Effects: SELECTs only. Mode ``run`` starts from the run's files; mode
-    ``clean_slate`` from every ``context_generation`` row in the store.
+    generation_key}], stream_receipts: [key], kept: {published_generation_ids, protected_generation_ids}, tables:
+    {context_record, context_generation, package_chunk_plan, context_stream_receipt[, package_chunk_plan_orphaned]},
+    keep, published}``. Effects: SELECTs only. Mode ``run`` starts from the run's files; mode ``clean_slate`` from every
+    ``context_generation`` row in the store.
     """
     from surrealdb import RecordID
 
@@ -184,6 +205,8 @@ def plan_targets(client: Any, request: dict[str, Any]) -> dict[str, Any]:
     gkeys = [k for _, k in targets]
     gens = sorted({g for g, _ in targets if g})
     package = request["package_id"] or None
+    receipts = stream_receipts(_rows(client, "SELECT meta::id(id) AS key, payload_json FROM context_stream_receipt;", {}),
+                               set(gens)) if gens else []
     tables = {
         "context_record": _count(client, "SELECT count() FROM context_record WHERE generation_key IN $gkeys GROUP ALL;",
                                  {"gkeys": gkeys}) if gkeys else 0,
@@ -192,98 +215,120 @@ def plan_targets(client: Any, request: dict[str, Any]) -> dict[str, Any]:
         "package_chunk_plan": _count(client, "SELECT count() FROM package_chunk_plan WHERE generation_id IN $gens "
                                      "AND ($package = NONE OR package_id = $package) GROUP ALL;",
                                      {"gens": gens, "package": package}) if gens else 0,
+        "context_stream_receipt": len(receipts),
     }
+    keep = sorted(published | protected)
     if request["mode"] == "clean_slate":
-        # Chunk plans whose generation row is already gone, and that no catalog version publishes.
+        # Chunk plans of no generation this clear keeps or deletes above (their generation row may already be gone).
         tables["package_chunk_plan_orphaned"] = _count(
             client, "SELECT count() FROM package_chunk_plan WHERE generation_id NOT IN $keep GROUP ALL;",
-            {"keep": sorted(published | protected | set(gens))})
-    return {"targets": [{"generation_id": g, "generation_key": k} for g, k in targets],
+            {"keep": sorted(set(keep) | set(gens))})
+    return {"targets": [{"generation_id": g, "generation_key": k} for g, k in targets], "stream_receipts": receipts,
             "kept": {"published_generation_ids": kept_published, "protected_generation_ids": kept_protected},
-            "tables": tables, "keep": sorted(published | protected)}
+            "tables": tables, "keep": keep, "published": sorted(published)}
 
 
 def delete_targets(client: Any, request: dict[str, Any], plan: dict[str, Any]) -> None:
-    """Delete the planned rows in one SurrealDB transaction. Effects: the three DELETEs of ``DELETE_SQL``."""
+    """Delete the planned rows in one SurrealDB transaction (``DELETE_SQL``; for the clean slate also the orphaned
+    chunk plans). Effects: nothing when nothing is planned."""
     from surrealdb import RecordID
 
     gkeys = [t["generation_key"] for t in plan["targets"]]
     gens = sorted({t["generation_id"] for t in plan["targets"] if t["generation_id"]})
     if gkeys:
         client.query(DELETE_SQL, {"gkeys": gkeys, "gids": [RecordID("context_generation", k) for k in gkeys],
-                                  "gens": gens, "package": request["package_id"] or None}).execute()
+                                  "gens": gens, "package": request["package_id"] or None,
+                                  "rids": [RecordID("context_stream_receipt", k) for k in plan["stream_receipts"]]}).execute()
     if request["mode"] == "clean_slate" and plan["tables"].get("package_chunk_plan_orphaned"):
         client.query("DELETE package_chunk_plan WHERE generation_id NOT IN $keep;", {"keep": plan["keep"]}).execute()
 
 
-def journal(request: dict[str, Any], env: Mapping[str, str]) -> dict[str, Any]:
-    """Count, and unless a dry run delete, the run's PostgreSQL receipt; count Matt's decisions (kept).
+def _receipt_generations(members: Any) -> set[str]:
+    """The generation IDs a receipt's ``members`` JSON names. Pure."""
+    if isinstance(members, str):
+        try:
+            members = json.loads(members)
+        except ValueError:
+            return set()
+    return {str(m.get("generation_id")) for m in members or [] if isinstance(m, dict) and m.get("generation_id")}
 
-    Inputs: the validated request and the environment (PLATFORM_DATABASE_URL or _FILE). Output:
-    ``{package_process_receipt, package_review_decision_kept, receipt_delete_error?}``. Effects: SELECTs and, when not
-    a dry run, one DELETE. A missing DELETE grant is reported, never hidden; the Surreal clear stands.
+
+def journal_plan(conn: Any, request: dict[str, Any], published: set[str]) -> dict[str, Any]:
+    """Count the receipts this clear deletes and Matt's decisions it keeps. Read-only.
+
+    Inputs: an open psycopg connection, the validated request and the published generation IDs. Output: ``{runs:
+    [workflow_id to delete], package_process_receipt, package_process_receipt_kept, package_review_decision_kept}``.
+    A receipt that names a published generation is kept (``server/catalog/purge.py`` reads it to know a unit was
+    processed); mode ``run`` looks at the run's own receipt, ``clean_slate`` at every receipt.
     """
-    url = _secret(env, "PLATFORM_DATABASE_URL")
-    if not url:
-        return {"journal_error": "PLATFORM_DATABASE_URL_FILE is not set on the step; receipts not counted"}
+    rows = (conn.execute(RECEIPT_ONE_SQL, (request["workflow_id"],)) if request["mode"] == "run"
+            else conn.execute(RECEIPT_ALL_SQL)).fetchall()
+    runs = [r[0] for r in rows if not (_receipt_generations(r[1]) & published)]
+    if request["mode"] == "run":
+        decisions = conn.execute(DECISION_COUNT_SQL, ([request["workflow_id"]],)).fetchone()[0]
+    else:
+        decisions = conn.execute(DECISION_ALL_SQL).fetchone()[0]
+    return {"runs": runs, "package_process_receipt": len(runs), "package_process_receipt_kept": len(rows) - len(runs),
+            "package_review_decision_kept": int(decisions)}
+
+
+def journal_delete(conn: Any, runs: list[str]) -> str | None:
+    """Delete the planned receipts; return the error text instead of raising (the Surreal clear already stands)."""
     import psycopg
 
-    out: dict[str, Any] = {}
-    with psycopg.connect(url) as conn:
-        if request["mode"] == "run":
-            runs = [request["workflow_id"]]
-        else:
-            runs = [r[0] for r in conn.execute(RECEIPT_ALL_SQL).fetchall()]
-        out["package_process_receipt"] = int(conn.execute(RECEIPT_COUNT_SQL, (runs,)).fetchone()[0]) if runs else 0
-        decisions = DECISION_COUNT_SQL if request["mode"] == "run" else DECISION_ALL_SQL
-        try:
-            row = conn.execute(decisions, (runs,) if request["mode"] == "run" else None).fetchone()
-            out["package_review_decision_kept"] = int(row[0])
-        except psycopg.Error as exc:
-            conn.rollback()
-            out["package_review_decision_kept"] = f"not counted: {type(exc).__name__}"
-        if not request["dry_run"] and out["package_process_receipt"]:
-            try:
-                conn.execute(RECEIPT_DELETE_SQL, (runs,))
-                conn.commit()
-            except psycopg.Error as exc:
-                conn.rollback()
-                out["receipt_delete_error"] = (f"{type(exc).__name__}: receipts kept; apply "
-                                               "sql/bootstrap/package_run_clear_20261121.sql (DELETE grant)")
-    return out
+    if not runs:
+        return None
+    try:
+        conn.execute(RECEIPT_DELETE_SQL, (runs,))
+        conn.commit()
+    except psycopg.Error as exc:
+        conn.rollback()
+        return f"{type(exc).__name__}: receipts kept (for a missing grant apply sql/bootstrap/package_run_clear_20261121.sql)"
+    return None
 
 
 def package_run_clear_step(request: dict[str, Any]) -> dict[str, Any]:
     """Count (dry run) or delete one run's drafts, or every run's drafts (clean slate). The step behind the Go clear.
 
     Inputs: see ``validate``. Output: ``{mode, dry_run, workflow_id, package_id, generations: [generation_id],
-    tables: {context_record, context_generation, package_chunk_plan, package_process_receipt, ...}, kept:
-    {published_generation_ids, protected_generation_ids, package_review_decision}, not_covered: [...]}``. Effects: with
-    ``dry_run`` reads only; otherwise one SurrealDB transaction of DELETEs and one PostgreSQL DELETE. Idempotent: a
-    second call finds nothing and deletes nothing. Errors: PackageRunClearInvalid (final) for a bad request,
-    PackageRunClearUnconfigured (final) for a missing login; a store error is retried by the Go Activity.
+    tables: {context_record, context_generation, package_chunk_plan, context_stream_receipt, package_process_receipt,
+    ...}, kept: {published_generation_ids, protected_generation_ids, package_process_receipt, package_review_decision},
+    not_covered: [...], receipt_delete_error?}``. Effects: both stores are opened and counted first; with ``dry_run``
+    nothing more. Otherwise one SurrealDB transaction of DELETEs, then one PostgreSQL DELETE. Idempotent: a second call
+    finds nothing and deletes nothing. Errors: PackageRunClearInvalid (final) for a bad request,
+    PackageRunClearUnconfigured (final) for a missing login; an unreachable store fails before anything is deleted and
+    is retried by the Go Activity.
     """
+    import psycopg
+
     from server.temporal.package_chunk_plan_activities import open_store
 
     checked = validate(request)
     env = os.environ
-    with open_store(checked["platform_store"], env) as client:
+    url = _secret(env, "PLATFORM_DATABASE_URL")
+    if not url:
+        raise _error("set PLATFORM_DATABASE_URL_FILE on the step so the run's receipt is counted and cleared",
+                     ERROR_CONFIGURATION)
+    receipt_error = None
+    with psycopg.connect(url) as conn, open_store(checked["platform_store"], env) as client:
         plan = plan_targets(client, checked)
+        journal = journal_plan(conn, checked, set(plan["published"]))
         if not checked["dry_run"]:
             delete_targets(client, checked, plan)
-    pg = journal(checked, env)
-    tables = dict(plan["tables"])
-    if "package_process_receipt" in pg:
-        tables["package_process_receipt"] = pg["package_process_receipt"]
-    kept = dict(plan["kept"], package_review_decision=pg.get("package_review_decision_kept"))
+            receipt_error = journal_delete(conn, journal["runs"])
+    tables = dict(plan["tables"], package_process_receipt=journal["package_process_receipt"])
+    kept = dict(plan["kept"], package_process_receipt=journal["package_process_receipt_kept"],
+                package_review_decision=journal["package_review_decision_kept"])
     answer = {"mode": checked["mode"], "dry_run": checked["dry_run"], "workflow_id": checked["workflow_id"],
               "package_id": checked["package_id"], "generations": [t["generation_id"] for t in plan["targets"]],
               "tables": tables, "kept": kept,
-              "not_covered": ["b2 extracted area of archive runs", "held Brain candidates (no store yet)"]}
-    for key in ("receipt_delete_error", "journal_error"):
-        if key in pg:
-            answer[key] = pg[key]
+              "not_covered": ["B2 'extracted' files of archive runs",
+                              "SBV raw/attachment artifacts (SurrealFS, B2 beside the source)",
+                              "held Brain candidates (no store yet)"]}
+    if receipt_error:
+        answer["receipt_delete_error"] = receipt_error
     return answer
 
 
-__all__ = ["STEP", "package_run_clear_step", "plan_targets", "published_generations", "validate"]
+__all__ = ["STEP", "delete_targets", "journal_plan", "package_run_clear_step", "plan_targets", "published_generations",
+           "stream_receipts", "validate"]

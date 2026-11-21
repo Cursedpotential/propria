@@ -395,11 +395,13 @@ def container_studio_processing_queue_run_step(request: dict[str, Any]) -> dict[
     record_container_studio_queue_run).
 
     Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. Any other closed
-    run keeps the mark, and its recorded outcome stops the engine's queue loop starting that package again for the
+    run keeps the mark (with ``reset_mark``, sent while the engine's PROPRIA_CLEAR_FAILED_RUNS is on, it is taken off
+    the queue too), and its recorded outcome stops the engine's queue loop starting that package again for the
     same queue time after Temporal's 30-day history is gone. The kit's ``MembershipStore.record_closed_run`` does the
     write. Task queuebuild, Claude Code · Opus 5.5 · 2026-11-20.
 
-    Inputs: ``{"package_id", "workflow_id", "processing_queued_at", "status"}``, nothing else. Output: ``{package_id,
+    Inputs: ``{"package_id", "workflow_id", "processing_queued_at", "status"}`` and optionally ``reset_mark`` (bool),
+    nothing else. Output: ``{package_id,
     workflow_id, status, recorded, cleared}`` plus ``reason`` when nothing was written. Effects: one guarded update of
     the adopted package document (``processing_last_run_id``, ``processing_last_status``,
     ``processing_last_closed_at``; for ``completed`` also the mark cleared and ``processing_cleared_by_run`` /

@@ -1145,7 +1145,8 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
 
         The system's only write to the mark, made by the engine's queue loop when it sees the run closed. Matt,
         2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. A run that closed
-        any other way (completed_with_issues, failed, cancelled...) keeps the mark so Matt sees it, and the recorded
+        any other way (completed_with_issues, failed, cancelled...) keeps the mark so Matt sees it, unless
+        ``reset_mark`` (the engine's PROPRIA_CLEAR_FAILED_RUNS is on; task runclear) takes it off the queue too, and the recorded
         outcome stops the loop starting that package again for the same queue time even after Temporal has forgotten
         the run (its history is kept 30 days).
 

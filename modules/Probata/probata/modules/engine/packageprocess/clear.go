@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -118,6 +119,8 @@ type ClearInspection struct {
 	Files         []ClearFile `json:"files"`
 	Protected     []string    `json:"protected_generation_ids"`
 	FlagOn        bool        `json:"flag_on"`
+	// Members is how many /member/N children the run has (its progress members), so the clear can wait for each.
+	Members int `json:"members"`
 }
 
 // StopRequest asks the stop Activity to end one open run: WaitOnly waits for it to close by itself (the automatic
@@ -126,6 +129,8 @@ type StopRequest struct {
 	WorkflowID string `json:"workflow_id"`
 	Reason     string `json:"reason"`
 	WaitOnly   bool   `json:"wait_only,omitempty"`
+	// Members is the run's member count: the stop waits until each /member/N child is closed (or unknown to Temporal).
+	Members int `json:"members,omitempty"`
 }
 
 // StopResult says how the run ended: closed_by_itself, cancelled, terminated or already_closed.
@@ -212,12 +217,14 @@ func PackageRunClearWorkflow(ctx workflow.Context, in ClearRequest) (ClearResult
 		result.Outcome, result.Reason = outcome, reason
 		return result, nil
 	}
-	if !in.DryRun && found.Open {
+	if !in.DryRun {
+		// Also for a closed run: the stop then only waits until its /member/N children are closed, so no step of the
+		// run writes after the delete.
 		reason := strings.TrimSpace("cleared by " + in.Actor + ": " + in.Reason)
 		stopCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 3*clearWait + time.Minute, HeartbeatTimeout: time.Minute,
 			RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 3, NonRetryableErrorTypes: []string{"RunClearInvalid"}}})
 		var stopped StopResult
-		if err := workflow.ExecuteActivity(stopCtx, RunClearStopActivityName, StopRequest{WorkflowID: in.WorkflowID, Reason: reason, WaitOnly: in.Auto}).Get(ctx, &stopped); err != nil {
+		if err := workflow.ExecuteActivity(stopCtx, RunClearStopActivityName, StopRequest{WorkflowID: in.WorkflowID, Reason: reason, WaitOnly: in.Auto, Members: found.Members}).Get(ctx, &stopped); err != nil {
 			return result, err
 		}
 		result.Stopped = stopped.Outcome
@@ -434,6 +441,7 @@ func (a *ClearActivities) Inspect(ctx context.Context, workflowID string) (Clear
 	if found.PlatformStore == "" {
 		return found, temporal.NewNonRetryableApplicationError("the run names no platform store and PLATFORM_STORE is not set on the worker", "RunClearInvalid", nil)
 	}
+	found.Members = len(progress.Members)
 	for _, m := range progress.Members {
 		if m.GenerationID != "" {
 			found.Files = append(found.Files, ClearFile{FileKey: m.FileKey, OccurrenceID: m.OccurrenceID, VersionID: m.VersionID, GenerationID: m.GenerationID})
@@ -542,8 +550,11 @@ func (a *ClearActivities) Stop(ctx context.Context, in StopRequest) (StopResult,
 		poll = a.Poll
 	}
 	open, err := runOpen(ctx, c, in.WorkflowID)
-	if err != nil || !open {
-		return StopResult{Outcome: "already_closed"}, err
+	if err != nil {
+		return StopResult{}, err
+	}
+	if !open {
+		return StopResult{Outcome: "already_closed"}, waitChildren(ctx, c, in.WorkflowID, in.Members, poll)
 	}
 	outcome := "closed_by_itself"
 	if !in.WaitOnly {
@@ -568,7 +579,7 @@ func (a *ClearActivities) Stop(ctx context.Context, in StopRequest) (StopResult,
 			return StopResult{}, fmt.Errorf("%s did not close after terminate: %v", in.WorkflowID, err)
 		}
 	}
-	return StopResult{Outcome: outcome}, waitChildren(ctx, c, in.WorkflowID, poll)
+	return StopResult{Outcome: outcome}, waitChildren(ctx, c, in.WorkflowID, in.Members, poll)
 }
 
 // runOpen reports whether a run is open; a run Temporal no longer has is closed.
@@ -606,24 +617,26 @@ func waitClosed(ctx context.Context, c runClient, workflowID string, poll, limit
 	}
 }
 
-// waitChildren waits until every /member/N child of a closed run is closed (a terminated parent's children are
-// terminated with it; a cancelled run's children have returned), so no step writes after the clear deletes.
-func waitChildren(ctx context.Context, c runClient, workflowID string, poll time.Duration) error {
-	for i := 0; i < 64; i++ {
-		described, err := c.DescribeWorkflowExecution(ctx, workflowID, "")
-		if err != nil {
-			return err
-		}
+// waitChildren waits until every /member/N child of a closed run is closed or unknown to Temporal (a terminated
+// parent's children are terminated with it; a cancelled run's children have returned), so no step writes after the
+// clear deletes. Each child is described by its ID (parent + "/member/" + N, N below members); heartbeats each round.
+func waitChildren(ctx context.Context, c runClient, workflowID string, members int, poll time.Duration) error {
+	for round := 0; round < 64; round++ {
 		open := 0
-		for _, child := range described.GetPendingChildren() {
-			if still, err := runOpen(ctx, c, child.GetWorkflowId()); err != nil {
+		for i := 0; i < members; i++ {
+			still, err := runOpen(ctx, c, workflowID+"/member/"+strconv.Itoa(i))
+			if err != nil {
 				return err
-			} else if still {
+			}
+			if still {
 				open++
 			}
 		}
 		if open == 0 {
 			return nil
+		}
+		if activity.IsActivity(ctx) {
+			activity.RecordHeartbeat(ctx, fmt.Sprintf("%d children of %s still open", open, workflowID))
 		}
 		select {
 		case <-ctx.Done():

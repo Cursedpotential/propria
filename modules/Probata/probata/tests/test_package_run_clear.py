@@ -90,7 +90,8 @@ def test_a_run_clear_keeps_published_and_shared_generations() -> None:
     plan = clear.plan_targets(client, clear.validate(request()))
     assert [t["generation_id"] for t in plan["targets"]] == [DRAFT]
     assert plan["kept"] == {"published_generation_ids": [PUBLISHED], "protected_generation_ids": [SHARED]}
-    assert plan["tables"] == {"context_record": 225, "context_generation": 1, "package_chunk_plan": 0}
+    assert plan["tables"] == {"context_record": 225, "context_generation": 1, "package_chunk_plan": 0,
+                              "context_stream_receipt": 0}
     assert not any(sql.lstrip().startswith(("DELETE", "BEGIN")) for sql, _ in client.statements)
 
 
@@ -125,3 +126,103 @@ def test_the_clean_slate_starts_from_every_generation_and_keeps_published_ones()
     assert plan["kept"]["published_generation_ids"] == [PUBLISHED]
     assert plan["keep"] == [PUBLISHED]
     assert "package_chunk_plan_orphaned" in plan["tables"]
+
+
+# ------------------------------------------------------------------------------------------ against a real engine
+def _embedded():
+    """An embedded in-memory SurrealDB (the worker's SDK and engine), seeded with two generations: DRAFT (records, a
+    chunk plan, an SBV stream receipt) and PUBLISHED (records, a plan and the enriched catalog version)."""
+    from surrealdb import RecordID, Surreal
+
+    from server.temporal.package_chunk_plan_activities import TABLE_DDL
+
+    client = Surreal("mem://")
+    client.__enter__()
+    client.use("propria", "platform")
+    for table in ("context_generation", "context_record", "context_unit_catalog", "context_stream_receipt",
+                  "context_source"):
+        client.query(f"DEFINE TABLE IF NOT EXISTS {table} SCHEMALESS;").execute()
+    for statement in TABLE_DDL:
+        client.query(statement).execute()
+    for generation in (DRAFT, PUBLISHED):
+        key = "k" + generation[:4]
+        client.query("CREATE $id CONTENT $doc;", {"id": RecordID("context_generation", key),
+                                                  "doc": {"payload": {"generation_id": generation}}}).execute()
+        for ordinal in range(3):
+            client.query("CREATE context_record CONTENT $doc;",
+                         {"doc": {"generation_key": key, "ordinal": ordinal, "generation_id": generation}}).execute()
+        client.query(
+            "CREATE package_chunk_plan CONTENT {plan_ref: 'p', matter_id: 'matter', package_id: $pkg, file_key: 'f', "
+            "generation_id: $g, revision: 1, created_at: time::now(), contract: 'c', digest: 'd', payload_json: '{}'};",
+            {"g": generation, "pkg": "pkg_b0acbecdf0d6dcf6ec5f3edd"}).execute()
+    client.query("CREATE context_stream_receipt:sbv1 CONTENT {payload_json: $p};",
+                 {"p": json.dumps({"selection": {"generation_id": DRAFT}})}).execute()
+    client.query("CREATE context_source:src1 CONTENT {unit_id: 'pkg_b0acbecdf0d6dcf6ec5f3edd'};").execute()
+    client.query("CREATE context_unit_catalog:cat1 CONTENT {payload_json: $p};",
+                 {"p": FakeClient().catalog[0]["payload_json"]}).execute()
+    return client
+
+
+def _count_rows(client: Any, table: str, where: str = "true") -> int:
+    rows = client.query(f"SELECT count() FROM {table} WHERE {where} GROUP ALL;").first()
+    rows = rows if isinstance(rows, list) else [rows] if rows else []
+    return int(rows[0]["count"]) if rows else 0
+
+
+def test_on_a_real_engine_the_run_clear_deletes_the_draft_and_keeps_the_published_generation() -> None:
+    client = _embedded()
+    try:
+        checked = clear.validate(request(dry_run=False, protected_generation_ids=[]))
+        plan = clear.plan_targets(client, checked)
+        assert plan["tables"] == {"context_record": 3, "context_generation": 1, "package_chunk_plan": 1,
+                                  "context_stream_receipt": 1}
+        assert plan["kept"]["published_generation_ids"] == [PUBLISHED]
+        clear.delete_targets(client, checked, plan)
+        assert _count_rows(client, "context_record", f"generation_id = '{DRAFT}'") == 0
+        assert _count_rows(client, "context_record", f"generation_id = '{PUBLISHED}'") == 3
+        assert _count_rows(client, "context_generation") == 1 and _count_rows(client, "package_chunk_plan") == 1
+        assert _count_rows(client, "context_stream_receipt") == 0
+        assert _count_rows(client, "context_source") == 1 and _count_rows(client, "context_unit_catalog") == 1
+        again = clear.plan_targets(client, checked)  # idempotent: a second clear finds nothing to delete
+        assert again["tables"]["context_record"] == 0 and again["tables"]["context_generation"] == 0
+    finally:
+        client.__exit__(None, None, None)
+
+
+def test_on_a_real_engine_the_clean_slate_keeps_published_data() -> None:
+    client = _embedded()
+    try:
+        checked = clear.validate({"mode": "clean_slate", "dry_run": False, "platform_store": "propria/platform",
+                                  "matter_id": "matter", "protected_generation_ids": []})
+        plan = clear.plan_targets(client, checked)
+        assert [t["generation_id"] for t in plan["targets"]] == [DRAFT]
+        assert plan["tables"]["context_record"] == 3 and plan["tables"]["package_chunk_plan_orphaned"] == 0
+        clear.delete_targets(client, checked, plan)
+        assert _count_rows(client, "context_record") == 3 and _count_rows(client, "context_generation") == 1
+        assert _count_rows(client, "package_chunk_plan", f"generation_id = '{PUBLISHED}'") == 1
+    finally:
+        client.__exit__(None, None, None)
+
+
+class FakeConn:
+    """Answers the journal's SELECTs: one receipt naming the given generations, two stored decisions."""
+
+    def __init__(self, generations: list[str]) -> None:
+        self.generations = generations
+
+    def execute(self, sql: str, params: Any = None) -> FakeConn:
+        return self
+
+    def fetchall(self) -> list[tuple]:
+        return [(RUN, json.dumps([{"generation_id": g} for g in self.generations]))]
+
+    def fetchone(self) -> tuple:
+        return (2,)
+
+
+def test_a_receipt_naming_a_published_generation_is_kept() -> None:
+    checked = clear.validate(request())
+    kept = clear.journal_plan(FakeConn([DRAFT, PUBLISHED]), checked, {PUBLISHED})
+    assert kept["runs"] == [] and kept["package_process_receipt_kept"] == 1 and kept["package_review_decision_kept"] == 2
+    gone = clear.journal_plan(FakeConn([DRAFT]), checked, {PUBLISHED})
+    assert gone["runs"] == [RUN] and gone["package_process_receipt"] == 1

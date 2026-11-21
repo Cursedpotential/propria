@@ -115,7 +115,7 @@ func TestClearFailedRunDeletesAndAudits(t *testing.T) {
 	h := &clearHarness{inspections: []ClearInspection{{Status: StateFailed, PackageID: "pkg_b0acbecdf0d6dcf6ec5f3edd", MatterID: "m",
 		PlatformStore: "propria/platform", Files: oneFile, Protected: []string{strings.Repeat("9", 64)}}}}
 	out := runClear(t, h, ClearRequest{WorkflowID: clearRun, Actor: "agent:test", Reason: "failed"})
-	if out.Outcome != "cleared" || len(h.stops) != 0 || len(h.steps) != 1 || len(h.audits) != 1 {
+	if out.Outcome != "cleared" || len(h.stops) != 1 || len(h.steps) != 1 || len(h.audits) != 1 {
 		t.Fatalf("outcome %q stops %d steps %d audits %d", out.Outcome, len(h.stops), len(h.steps), len(h.audits))
 	}
 	step := h.steps[0]
