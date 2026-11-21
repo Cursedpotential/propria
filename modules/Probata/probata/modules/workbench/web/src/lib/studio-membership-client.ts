@@ -487,6 +487,10 @@ export const proposalApi = {
   /** Matt approves: his decision is stored, then the approval workflow carries it out. Errors keep the server's code (403, proposal_decided, create_step_failed, conflicts).
    * `selection` approves an older adoption in part (`packages`), or a block proposal with the names he typed and what he unticked (`blocks`); the server only narrows, never widens. */
   approve: (id: string, selection?: { packages?: string[] } | { blocks: BlockApproval[] }) => request<StudioProposalApproval>(`/proposals/${pathId(id)}/approve`, selection ?? {}),
+  /** Propose a container block and its package blocks (`POST /proposals/blocks`); nothing changes until Matt approves.
+   * Package blocks name candidate packages by their membership proposal (`proposal_id`, `proposal_revision`); a block without a
+   * `label` takes Matt's naming template on the server. Sources region C, Claude Code · Opus 5.5 · 2026-11-21. */
+  proposeBlocks: (body: { request_key: string; blocks: Array<Record<string, unknown>> }) => request<StudioProposal>("/proposals/blocks", body),
   /** Matt rejects: nothing the proposal named is written. */
   reject: (id: string) => request<StudioProposal>(`/proposals/${pathId(id)}/reject`, {}),
   /** A detector's suggested package with up to `memberLimit` members. */

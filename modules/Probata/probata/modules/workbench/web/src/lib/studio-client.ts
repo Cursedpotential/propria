@@ -1,7 +1,7 @@
 /** Container Studio's Unit API as the Workbench reads and writes it (plan D9, phase C3).
  * The Probata Platform API mounts the kit at `/api/studio`, so every kit route `/api/<route>` answers at `/api/studio/api/<route>`,
  * same origin, no token (root AGENTS.md: internal calls trust the tailnet). The routes and shapes are the standalone app's
- * (`modules/Consignatio/ContainerStudio/web/src/api.ts`); only the base path differs. Writes here are scan, reassemble and triage:
+ * (`modules/Consignatio/ContainerStudio/web/src/api.ts`); only the base path differs. Writes here are detection (scan and the detection workflows):
  * all change Container Studio's working tables only, never a source file.
  * `packageTree(..., { archives })` (whole ZIP of a record-range package, for proposal review): Claude Code · Opus 5.5 · 2026-11-12.
  */
@@ -35,10 +35,8 @@ export interface StudioContainer {
     [key: string]: unknown;
   };
 }
-/** The triage choice on a package; `pending` until the owner decides. */
+/** The detector's triage value still carried on a candidate row (the triage screen was removed, Sources plan O3). */
 export type StudioSelection = "keep" | "exclude" | "review" | "priority" | "pending";
-/** The choices the triage buttons offer, in button order. */
-export const TRIAGE_ACTIONS: ReadonlyArray<Exclude<StudioSelection, "pending">> = ["keep", "priority", "review", "exclude"];
 /** One package inside a container (`cs_package`). */
 export interface StudioPackage {
   unit_id: string;
@@ -71,6 +69,26 @@ export interface StudioListedContainer {
   membership_revision: number;
   counts: { packages: number; files: number; bytes: number; loose_files: number };
 }
+/** One candidate package in the paged candidate read (`GET /candidates/candidate_packages`): what a detector suggested, never a
+ * package until Matt adopts it. `adopted_into` names his container once he has. Byline: Claude Code · Opus 5.5 · 2026-11-21. */
+export interface StudioCandidateSummary {
+  candidate_package_id: string;
+  candidate_container_id: string | null;
+  kind: string | null;
+  group_key: string | null;
+  title: string | null;
+  platform: string | null;
+  format: string | null;
+  source_uri: string | null;
+  members_total: number;
+  tags: string[];
+  adopted_into: string | null;
+}
+/** A detection workflow run (SMS propose, candidate rescan): `state` is Temporal's status in lower case (running, completed,
+ * failed, ...) or, on a host without Temporal, the in-process job's (running, finished, failed). */
+export interface StudioDetectionRun { workflow_id?: string; id?: string; run_id?: string; state: string; error?: unknown; result?: unknown; [key: string]: unknown }
+/** One page of candidate packages, ordered by ID; `next_cursor` is null on the last page. */
+export interface StudioCandidatePage { candidate_packages: StudioCandidateSummary[]; next_cursor: string | null }
 /** A container with its packages and findings (`GET /containers/{id}/view`). `merged_from` names the id that was opened when it was merged here. */
 export interface StudioContainerView { container: StudioContainer; packages: StudioPackage[]; findings: StudioFinding[]; merged_from?: string | null }
 /** An authorized scan root (`GET /scan-roots`). */
@@ -78,8 +96,6 @@ export interface StudioScanRoot { id: string; name: string; exists: boolean }
 /** One folder or file in a root (`GET /tree`). */
 export interface StudioTreeEntry { name: string; path: string; kind: "dir" | "file"; size: number | null }
 export interface StudioTreeListing { root: string; path: string; entries: StudioTreeEntry[]; truncated: boolean; count: number }
-/** Whether catalog-first discovery (the Superindex, with reassembly) is configured. */
-export interface StudioSuperindexStatus { configured: boolean; prefixes: Record<string, string> }
 /** A finding that belongs to no container, returned with a scan. */
 export interface StudioScopeFinding { code: string; count?: number; paths?: string[]; [key: string]: unknown }
 /** What a scan or a reassembly Matt started suggested (`POST /scans`, `POST /reassemble`): candidates only, never
@@ -89,10 +105,8 @@ export interface StudioScanResult {
   candidate_container_ids: string[]; scope_findings: StudioScopeFinding[];
   stats?: Record<string, unknown>;
 }
-/** How a folder is listed for a scan: from the Superindex catalog with reassembly, or from the read-only vault mount. */
-export type StudioListing = "si" | "mount";
-/** The scan form's choices. `recursive` and `inspectZip` apply to mount scans only (the kit's reassembly reads the whole folder). */
-export interface StudioScanRequest { rootId: string; subpath: string; provider: string; listing: StudioListing; recursive: boolean; inspectZip: boolean }
+/** The Detect choices for a mount scan (`POST /scans`). The Superindex listing is gone (dead 2026-11-17, Sources plan step 8). */
+export interface StudioScanRequest { rootId: string; subpath: string; provider: string; recursive: boolean; inspectZip: boolean }
 
 /** One person or group across the scanned packages (`GET /roster`). */
 export interface StudioRosterEntry { group_key: string; packages: number; containers: number; representations: string[]; message_records_observed: number; selection: string[] }
@@ -131,7 +145,7 @@ async function studioRequest<T>(path: string, init: { method?: "GET" | "POST"; b
   return body as T;
 }
 
-/** The kit's Unit API, one function per route. Every read is a GET; `scan`, `reassemble` and `triage` are the only writes. */
+/** The kit's Unit API, one function per route. Every read is a GET; the writes are `scan` and the detection workflow starts. */
 export const studioApi = {
   /** List the authorized scan roots. */
   roots: (signal?: AbortSignal) => studioRequest<StudioScanRoot[]>("/scan-roots", { signal }),
@@ -144,12 +158,9 @@ export const studioApi = {
   /** Preview an authorized vault file through the existing structured file handlers. */
   vaultPreview: (root: string, path: string, entry: string, page: number, signal?: AbortSignal) =>
     studioRequest<StudioTextPreview>(`/vault/preview?${new URLSearchParams({ root, path, entry, page: String(page) })}`, { signal }),
-  /** Say whether catalog-first discovery is configured. */
-  superindex: (signal?: AbortSignal) => studioRequest<StudioSuperindexStatus>("/superindex", { signal }),
-  /** Scan a folder: from the Superindex with reassembly (`POST /reassemble`) or from the mount (`POST /scans`). Writes cs_* rows only. */
-  scan: (request: StudioScanRequest) => request.listing === "si"
-    ? studioRequest<StudioScanResult>("/reassemble", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider } })
-    : studioRequest<StudioScanResult>("/scans", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider, inspect_zip: request.inspectZip, recursive: request.recursive } }),
+  /** Detect on a folder of the vault mount (`POST /scans`). Writes candidate rows only. */
+  scan: (request: StudioScanRequest) =>
+    studioRequest<StudioScanResult>("/scans", { method: "POST", body: { root_id: request.rootId, subpath: request.subpath, provider: request.provider, inspect_zip: request.inspectZip, recursive: request.recursive } }),
   /** List every container a person created (none until one is created). Detector output is not listed. */
   containers: (signal?: AbortSignal) => studioRequest<StudioContainer[]>("/containers", { signal }),
   /** List the created containers with their package and file counts (the listing contract the Go engine reads). */
@@ -157,14 +168,27 @@ export const studioApi = {
     studioRequest<{ contract: string; containers: StudioListedContainer[]; next_cursor: string | null }>("/listing/containers?limit=500", { signal }),
   /** Read a container with its packages and findings; 404 when it was removed. */
   containerView: (id: string, signal?: AbortSignal) => studioRequest<StudioContainerView>(`/containers/${encodeURIComponent(id)}/view`, { signal }),
-  /** List packages, optionally of one container. */
-  packages: (containerId?: string, signal?: AbortSignal) =>
-    studioRequest<StudioPackage[]>(`/packages${containerId ? `?${new URLSearchParams({ container_id: containerId })}` : ""}`, { signal }),
+  /** One page of candidate packages (`GET /candidates/candidate_packages`), optionally of one candidate container. Sources reads
+   * candidates only this way, a page at a time and only when they are shown; the whole-table `GET /packages` read was 81 MB live. */
+  candidatePackages: (options: { after?: string; limit?: number; candidateContainerId?: string } = {}, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ limit: String(options.limit ?? 50) });
+    if (options.after) query.set("after", options.after);
+    if (options.candidateContainerId) query.set("candidate_container_id", options.candidateContainerId);
+    return studioRequest<StudioCandidatePage>(`/candidates/candidate_packages?${query}`, { signal });
+  },
+  /** Start SMS Backup & Restore detection on one folder as a workflow (`POST /sms/sets/propose`). Writes candidate rows only;
+   * the same folder gives the same workflow ID. Sources plan step 6, Claude Code · Opus 5.5 · 2026-11-21. */
+  smsPropose: (rootId: string, folder: string) =>
+    studioRequest<StudioDetectionRun>("/sms/sets/propose", { method: "POST", body: { root_id: rootId, folder } }),
+  /** Read one SMS detection run (`GET /sms/sets/jobs/{id}`). */
+  smsRun: (id: string, signal?: AbortSignal) => studioRequest<StudioDetectionRun>(`/sms/sets/jobs/${encodeURIComponent(id)}`, { signal }),
+  /** Start the candidate rescan workflow (`POST /candidates/rescan`): today's detectors over every stored candidate, replacing
+   * candidate rows only (`apply` true). Created containers, adopted packages and source files are never touched. */
+  rescan: () => studioRequest<StudioDetectionRun>("/candidates/rescan", { method: "POST", body: { apply: true } }),
+  /** Read one rescan run (`GET /candidates/rescan/{workflow_id}`). */
+  rescanRun: (id: string, signal?: AbortSignal) => studioRequest<StudioDetectionRun>(`/candidates/rescan/${encodeURIComponent(id)}`, { signal }),
   /** List every unresolved finding. */
   findings: (signal?: AbortSignal) => studioRequest<StudioFinding[]>("/findings", { signal }),
-  /** Set the triage choice on packages. Reversible; never touches a source. */
-  triage: (packageIds: string[], action: StudioSelection) =>
-    studioRequest<{ changed_count: number }>("/triage", { method: "POST", body: { package_ids: packageIds, action, actor: "workbench-sources" } }),
   /** List the people and groups seen across every package. */
   roster: (signal?: AbortSignal) => studioRequest<StudioRosterEntry[]>("/roster", { signal }),
   /** Read one package; 404 when it was removed. */
@@ -195,12 +219,12 @@ export function studioPackageRawUrl(id: string, path: string, entry = ""): strin
 export const STUDIO_KEY = ["studio"] as const;
 export const studioKeys = {
   roots: () => [...STUDIO_KEY, "roots"] as const,
-  superindex: () => [...STUDIO_KEY, "superindex"] as const,
   tree: (root: string, path: string) => [...STUDIO_KEY, "tree", root, path] as const,
   containers: () => [...STUDIO_KEY, "containers"] as const,
   listing: () => [...STUDIO_KEY, "container-listing"] as const,
   containerView: (id: string) => [...STUDIO_KEY, "container-view", id] as const,
   packages: () => [...STUDIO_KEY, "packages"] as const,
+  candidates: (candidateContainerId = "") => [...STUDIO_KEY, "candidates", candidateContainerId] as const,
   findings: () => [...STUDIO_KEY, "findings"] as const,
   roster: () => [...STUDIO_KEY, "roster"] as const,
   package: (id: string) => [...STUDIO_KEY, "package", id] as const,
@@ -222,7 +246,7 @@ export interface StudioLiveEvent { source?: string; table?: string; action?: str
  */
 export function applyStudioLiveEvent(client: Pick<QueryClient, "invalidateQueries">, event: StudioLiveEvent): boolean {
   if (!event || typeof event.table !== "string" || !STUDIO_LIVE_TABLES.has(event.table)) return false;
-  for (const key of [studioKeys.containers(), studioKeys.listing(), studioKeys.packages(), studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
+  for (const key of [studioKeys.containers(), studioKeys.listing(), studioKeys.packages(), [...STUDIO_KEY, "candidates"], studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
   if (event.table === "cs_package") void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "package"] });
   const record = event.record ?? {};
   const containerId = typeof record.container_id === "string" ? record.container_id : event.table === "cs_container" && typeof record.unit_id === "string" ? record.unit_id : "";

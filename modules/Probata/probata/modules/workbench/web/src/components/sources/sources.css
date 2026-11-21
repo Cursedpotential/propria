@@ -12,7 +12,7 @@
 .src-module__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .src-header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-width: 0; }
-.src-header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+.src-header h1 { margin: 0; font-size: var(--pw-type-page-size); line-height: var(--pw-type-page-line); font-weight: var(--pw-type-page-weight); letter-spacing: -0.4px; }
 .src-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: #57b2ff; font-size: 12px; }
 .src-back:hover { color: #cfe6ff; }
 .src-modes { display: flex; border: 1px solid #323a43; border-radius: 6px; overflow: hidden; }
@@ -40,3 +40,51 @@
   .src-frame, .src-frame--two { grid-template-columns: minmax(0, 1fr); }
   .src-frame__left { border-right: 0; border-bottom: 1px solid #262b31; max-height: 40vh; }
 }
+
+/* The Sources screen (plan §5): regions A to E stacked, data on top. Claude Code · Opus 5.5 · 2026-11-21 */
+.src-module__body--scroll { overflow: auto; }
+.src-screen { display: grid; gap: 16px; min-width: 0; padding-bottom: 24px; }
+.src-region { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--pw-color-border-subtle); border-radius: var(--pw-radius-card, 8px); background: var(--pw-color-surface); }
+.src-region__bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.src-region__bar h2 { margin: 0; font-size: var(--pw-type-module-size); font-weight: 600; }
+.src-region .studio-assembly h3 { margin-top: 0; }
+.src-data { display: grid; gap: 12px; min-width: 0; }
+.src-search { display: flex; gap: 8px; min-width: 0; }
+.src-search input { flex: 1; min-width: 0; }
+.src-table-wrap { max-height: 420px; overflow: auto; }
+.src-table { width: 100%; }
+.src-browse { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 12px; min-height: 320px; max-height: 560px; }
+.src-browse__tree, .src-browse__list { min-width: 0; overflow: auto; }
+.src-browse__list .studio-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .src-region { padding: 12px; }
+  .src-browse { grid-template-columns: minmax(0, 1fr); max-height: none; }
+  .src-browse__tree { max-height: 240px; }
+  .src-table th:nth-child(2), .src-table td:nth-child(2) { display: none; }
+  .studio-ellipsis { max-width: 60vw; }
+}
+.src-screen :is(input[type="search"], input[type="text"], input:not([type]), select) { min-height: 32px; padding: 4px 10px; border: 1px solid var(--pw-color-border-control); border-radius: var(--pw-radius-control); background: var(--pw-color-canvas); color: var(--pw-color-text-primary); font: inherit; }
+.src-screen { font-size: var(--pw-type-body-size); color: var(--pw-color-text-primary); }
+.src-screen .studio-assembly { max-width: 720px; }
+.src-screen .studio-browser__files td, .src-screen .studio-browser__files th { padding: 4px 8px; text-align: left; }
+/* Preview beside the list (plan step 4): the list stays visible. Claude Code · Opus 5.5 · 2026-11-21 */
+.src-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.src-data--preview .src-split { grid-template-columns: minmax(0, 1fr) minmax(320px, 40%); }
+.src-browse--preview { grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) minmax(320px, 40%); }
+.src-preview { min-width: 0; max-height: 560px; overflow: auto; border-left: 1px solid var(--pw-color-border-subtle); padding-left: 12px; }
+.src-table tr[aria-selected="true"] td { background: var(--pw-color-surface-selected); }
+@media (max-width: 760px) {
+  .src-data--preview .src-split, .src-browse--preview { grid-template-columns: minmax(0, 1fr); }
+  .src-preview { border-left: 0; padding-left: 0; border-top: 1px solid var(--pw-color-border-subtle); padding-top: 12px; }
+}
+/* Region C, the block template (plan step 5). Claude Code · Opus 5.5 · 2026-11-21 */
+.src-create { display: grid; gap: 12px; min-width: 0; max-width: 960px; }
+.src-create__container { display: flex; gap: 12px; flex-wrap: wrap; }
+.src-create__container label { display: grid; gap: 4px; min-width: 220px; }
+.src-create__package { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.src-create .studio-candidates { max-height: 420px; overflow: auto; }
+.src-detect { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.src-detect label { display: flex; gap: 6px; align-items: center; }
+.src-screen table.src-table { table-layout: auto; }
+.src-screen table.src-table th { width: auto; }
+.src-container { display: grid; gap: 12px; min-width: 0; }

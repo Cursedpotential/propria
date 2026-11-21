@@ -49,6 +49,5 @@ export function B2Search() {
         {(items.length > SHOWN || result.data.has_more) && <li className="pw-container-meta">Showing {SHOWN} of {items.length.toLocaleString()}{result.data.has_more ? "+" : ""} matches. {result.data.coverage ?? ""}</li>}
       </ul>
       : <p className="pw-summary-description">No file name or path matches “{submitted}”. {result.data.coverage ?? ""}</p>)}
-    <p className="pw-container-meta">File names and paths only. Searching inside files is not wired yet.</p>
   </div>;
 }

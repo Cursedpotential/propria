@@ -229,3 +229,7 @@
   .studio-intake .src-frame__centre, .studio-intake__centre > .studio-scroll { overflow: visible; }
   .studio-intake .src-frame__right { grid-column: 1; border-left: 0; border-top: 1px solid #262b31; }
 }
+
+/* Long names truncate with an ellipsis and keep the full text in the title (Sources plan, phone rule). Claude Code · Opus 5.5 · 2026-11-21 */
+.studio-ellipsis { max-width: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-candidates { display: grid; gap: 8px; }

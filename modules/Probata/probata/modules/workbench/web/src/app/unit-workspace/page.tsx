@@ -7,7 +7,7 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
 import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Activity, Box, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Download, FileText, FolderOpen, GitBranch, HelpCircle, Home, Inbox, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
+import { Activity, Box, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Inbox, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -19,10 +19,8 @@ import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
 import { ContextSourceMetadataCard, contextSourceTitle } from "@/components/context/context-source-metadata";
 import { contextOriginalUrl, contextSelectionFromParams, readContextSource, type ContextSourceEnvelope } from "@/lib/context-reader-client";
-import { CatalogMode } from "@/components/catalog/catalog-mode";
-import { IntakeMode, IntakeToolbar } from "@/components/studio/intake-mode";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
-import { SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
+import { SourcesScreen } from "@/components/sources/sources-regions";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
@@ -38,21 +36,11 @@ import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
 
-/** Keep Sources browsing mode in the URL independently of the expanded workspace module. */
-function useSourcesMode(): [SourcesMode, (next: SourcesMode) => void] {
-  const params = useBrowserSearchParams();
-  const navigate = useAppNavigate();
-  return [params.get("source_mode") === "catalog" ? "catalog" : "intake",
-    next => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next }))];
-}
-
-/** Retain the real Sources workspace while its overview is shown; only the visible module streams live events. */
-function SourcesView({ onBack, active }: { onBack: () => void; active: boolean }) {
-  const [mode, setMode] = useSourcesMode();
+/** The expanded Sources card: the one Sources screen (plan §5, regions A to E). Only the visible module streams live events.
+ * Sources plan step 3, Claude Code · Opus 5.5 · 2026-11-21: the Intake | Catalog modes and their tabs are replaced by regions. */
+function SourcesView({ active }: { active: boolean }) {
   useSourcesLive(active);
-  return <SourcesModule mode={mode} onMode={setMode} onBack={onBack} toolbar={mode === "intake" ? <IntakeToolbar /> : undefined}>
-    {mode === "catalog" ? <CatalogMode /> : <IntakeMode showToolbar={false} />}
-  </SourcesModule>;
+  return <div className="src-module"><div className="src-module__body src-module__body--scroll"><SourcesScreen /></div></div>;
 }
 
 /** `compact` is the short name used on the overview card and in the menu when the full title is long (owner 2026-11-12: "Compact view can just be GPS"). */
@@ -189,11 +177,10 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
         {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
       </nav>
       <div className="pw-top-actions">
-        <button type="button" className="pw-icon-button" disabled title="First-class Search is not connected yet. Catalog search remains available in Sources." aria-label="Search unavailable"><Search size={18} /></button>
+        {/* O5 (Sources plan, default A): Search opens the search page; Review and Export are hidden until they work. Claude Code · Opus 5.5 · 2026-11-21 */}
+        <AppLink className="pw-icon-button" href="/search" title="Search" aria-label="Search"><Search size={18} /></AppLink>
         <button type="button" className="pw-button" onClick={() => open("package")}><FolderOpen size={16} />Open Source</button>
         {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original</a>}
-        <button type="button" className="pw-button" disabled title="Review is not connected for this scope yet."><ClipboardCheck size={16} />Review</button>
-        <button type="button" className="pw-export" disabled title="Export is not connected for this scope yet."><Download size={16} />Export</button>
         <span className="pw-avatar-chip" aria-label="Signed in as Matt Salem" title="Matt Salem">MS</span>
       </div>
     </header>
@@ -203,15 +190,15 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
         const Icon = section.icon;
         return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.compact ?? section.title}</span></button>;
       })}
-      <button type="button" disabled title="First-class Search is not connected yet. Use Sources for catalog search."><Search size={20} /><span>Search</span></button>
+      <AppLink href="/search" title="Search"><Search size={20} /><span>Search</span></AppLink>
       <AppLink href="/proposals" title="Review and approve what agents propose"><Inbox size={20} /><span>Proposals</span></AppLink>
       <div className="pw-sidebar-bottom">
         <AppLink href="/tools"><Settings2 size={20} /><span>Settings</span></AppLink>
-        <button type="button" disabled title="Help is not connected yet."><HelpCircle size={20} /><span>Help</span></button>
       </div>
     </aside>
     <main className="pw-main" id="workspace-content">
-      <div className="pw-heading">
+      {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
+      <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
         <div><h1 ref={heading} tabIndex={-1}>{(expanded === "chat" ? undefined : active?.title) ?? (containerId ? "Container Workspace" : "Workspace")}</h1>
           <p>{(expanded === "chat" ? undefined : active?.detail) ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
         <div className="pw-unit"><FolderOpen size={24} />
@@ -248,7 +235,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
               <MessagesSquare size={20} strokeWidth={1.75} aria-hidden="true" /><span>Agent Chat</span><ChevronLeft size={18} aria-hidden="true" />
             </button></h2></header><div className="pw-chat-mount" ref={setExpandedChatHost} />
           </section></div>
-            : section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} onBack={backToCards} />
+            : section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} />
             : <div className="pw-grid pw-expanded"><section className={"pw-card pw-" + section.id} aria-label={section.title}>
               <ExpandedModule {...summaryProps} section={section.id} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} onNativeSelectionChange={updateNativeSelection} onOpen={open} />
             </section></div>}
