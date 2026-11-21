@@ -85,3 +85,6 @@
 .src-create .studio-candidates { max-height: 420px; overflow: auto; }
 .src-detect { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .src-detect label { display: flex; gap: 6px; align-items: center; }
+.src-screen table.src-table { table-layout: auto; }
+.src-screen table.src-table th { width: auto; }
+.src-container { display: grid; gap: 12px; min-width: 0; }

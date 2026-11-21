@@ -258,7 +258,7 @@ export function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: st
   const title = (
     <div className="flex items-center gap-1 min-w-0">
       <PureEntityIcon entityType="HOME" style={{ width: 24, height: 24 }} />
-      <BreadCrumbs fullPath={["Intake", "Containers"]} />
+      <BreadCrumbs fullPath={["Containers"]} />
     </div>
   );
   return (

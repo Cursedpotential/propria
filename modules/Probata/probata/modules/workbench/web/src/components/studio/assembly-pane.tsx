@@ -38,7 +38,6 @@ export function AssemblyPane({ assembly, showTarget = true }: {
   const [conflict, setConflict] = useState(false);
   const [rejected, setRejected] = useState(false);
   const [message, setMessage] = useState("");
-  const [reassignTo, setReassignTo] = useState("");
   const [memberFilter, setMemberFilter] = useState("");
   const [memberLimit, setMemberLimit] = useState(100);
   const [pendingLimit, setPendingLimit] = useState(100);
@@ -129,18 +128,6 @@ export function AssemblyPane({ assembly, showTarget = true }: {
       setMessage("");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not release the rejected request"); }
   };
-  const reassign = async (packageId: string, revision: number) => {
-    if (!current.data || !reassignTo || locked) return;
-    setBusy(true); setError("");
-    try {
-      const other = await membershipApi.membership(reassignTo);
-      await execute({ kind: "reassign", packageId, body: {
-        request_key: crypto.randomUUID(), source_container_id: draft.target, target_container_id: reassignTo,
-        expected_source_revision: current.data.membership_revision, expected_target_revision: other.membership_revision, expected_package_revision: revision,
-      } });
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not read target revision"); }
-    finally { setBusy(false); }
-  };
   const filtered = (current.data?.entries ?? []).filter(e => `${e.source.source_locator} ${e.container_relative_path ?? ""}`.toLowerCase().includes(memberFilter.toLowerCase()));
   return <div className="studio-assembly" aria-label="Add files to container">
     <h3>Files</h3>
@@ -184,16 +171,6 @@ export function AssemblyPane({ assembly, showTarget = true }: {
     </section>}
 
     {current.data && <>
-      <section aria-label="Packages in this container"><h4>Packages · revision {current.data.membership_revision}</h4>
-        {current.data.packages.map(p => <div key={p.package_id} className="studio-assembly__member">
-          <strong>{p.label || p.package_id}</strong><small>Revision {p.package_revision}</small>
-          <label><input type="checkbox" disabled={locked} checked={changes.removed.includes(p.package_id)} onChange={e => change(c => ({ ...c, removed: e.target.checked ? [...c.removed, p.package_id] : c.removed.filter(id => id !== p.package_id) }))} />Remove</label>
-          <button type="button" className="pw-button" disabled={locked || !reassignTo || reassignTo === draft.target || pendingCount > 0} onClick={() => void reassign(p.package_id, p.package_revision)}>Move</button>
-        </div>)}
-        {!!current.data.packages.length && <label>Move to<select disabled={locked} value={reassignTo} onChange={e => setReassignTo(e.target.value)}>
-          <option value="">Choose…</option>{targetChoices.filter(c => c.unit_id !== draft.target).map(c => <option value={c.unit_id} key={c.unit_id}>{containerLabel(c)}</option>)}
-        </select></label>}
-      </section>
       <section aria-label="Files in this container">
         <h4>Files ({current.data.entries.length})</h4>
         <input type="search" aria-label="Filter files" placeholder="Filter" value={memberFilter} onChange={e => { setMemberFilter(e.target.value); setMemberLimit(100); }} />

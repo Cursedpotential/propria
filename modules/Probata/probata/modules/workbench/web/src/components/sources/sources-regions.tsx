@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import ResourceTree from "@/donors/dremio/resource-tree";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
-import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
+import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { studioApi, studioKeys } from "@/lib/studio-client";
 import { searchLane } from "@/lib/search-client";
@@ -18,7 +18,7 @@ import { AssemblyBrowser } from "@/components/studio/assembly-browser";
 import { AssemblyPane } from "@/components/studio/assembly-pane";
 import { CreateBlocks } from "./create-blocks";
 import { DetectFolder } from "./detect";
-import { StudioContainerPanel } from "@/components/studio/container-panel";
+import { ContainerDetail } from "./container-detail";
 import { ContainersScreen } from "@/components/studio/intake-mode";
 import { StudioVaultFile } from "@/components/studio/package-view";
 import { SearchInspector } from "@/app/search/search-inspector";
@@ -55,16 +55,12 @@ export function SourcesScreen() {
       <CreateBlocks target={assembly.draft.target} onTarget={(id) => assembly.update((draft) => ({ ...draft, target: id }))} />
       {assembly.draft.target && <AssemblyPane assembly={assembly} showTarget={false} />}
     </section>
-    <section className="src-region" aria-labelledby="src-containers-title">
-      <div className="src-region__bar"><h2 id="src-containers-title">Containers</h2></div>
+    <section className="src-region" aria-label="Containers">
       <ContainersScreen onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
     </section>
     {containerId && <section className="src-region" aria-label="Container">
-      <div className="src-region__bar">
-        <button type="button" className="pw-button" onClick={() => go({ [INTAKE_PARAMS.container]: null })}>Close</button>
-        <AppLink className="pw-button" href={intakeWorkspaceHref(params, { container: containerId, view: "overview" }, "/workspace")}>Open in Workspace</AppLink>
-      </div>
-      <StudioContainerPanel id={containerId} full />
+      <ContainerDetail key={containerId} id={containerId} onClose={() => go({ [INTAKE_PARAMS.container]: null })}
+        onAddPackages={() => { assembly.update((draft) => ({ ...draft, target: containerId })); document.getElementById("src-create-title")?.scrollIntoView({ block: "start" }); }} />
     </section>}
   </div>;
 }
