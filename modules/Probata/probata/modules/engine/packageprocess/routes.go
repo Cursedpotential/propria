@@ -10,7 +10,8 @@ import "fmt"
 
 // Routes a member can take after format detection. They are the only four values the progress contract carries.
 const (
-	// RouteSBV streams the member through the SBV SMS parser (Go Activity, then independent Python verification).
+	// RouteSBV streams the member through the SBV parser for its format (Go Activity, then independent Python
+	// verification). Every RouteSBV format is one sbvadapter.StreamingFormats() lists (routes_test.go checks it).
 	RouteSBV = "sbv"
 	// RouteDuckDB extracts text with a retained DuckDB template on the dedicated duckdb-elt service.
 	RouteDuckDB = "duckdb"
@@ -103,10 +104,12 @@ var routeTable = []RouteEntry{
 	{Format: "media_audio", Route: RouteDeferred, Note: "audio bytes; the embedded-material Activity is not built yet"},
 
 	{Format: "callsbackuprestore_xml", Route: RouteSBV, Note: "SMS Backup & Restore call log; handled by SBV SMS XML parser (same file format as smses)"},
-	{Format: "imessage_html", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
-	{Format: "imessage_txt", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
-	{Format: "google_voice_html", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
-	{Format: "google_chat_json", Route: RouteNeedsParser, Note: "SBV has an importer, but no streaming Activity exists for it yet"},
+	// Routed to SBV 2026-11-21 (Claude Code · Opus 5.5, task sbvroutes) after their completeness test passed:
+	// superindex/sbv_completeness_test.go finds every source field of the fixture in the stored record.
+	{Format: "imessage_html", Route: RouteSBV, Note: "iMessage HTML export streams through the SBV parser; every element, attribute and text is kept"},
+	{Format: "imessage_txt", Route: RouteSBV, Note: "iMessage TXT export streams through the SBV parser; every source line is kept"},
+	{Format: "google_voice_html", Route: RouteSBV, Note: "Google Voice HTML export streams through the SBV parser; every element, attribute and text is kept"},
+	{Format: "google_chat_json", Route: RouteNeedsParser, Note: "the SBV Google Chat importer drops file-level fields outside the messages array (superindex/sbv_completeness_test.go)"},
 	{Format: "chatgpt_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
 	{Format: "claude_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
 	{Format: "gemini_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},

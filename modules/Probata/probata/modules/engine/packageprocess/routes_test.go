@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Cursedpotential/probata/engine/activities"
+	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/postgres"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 )
@@ -188,5 +189,32 @@ func TestSourceKindForCoversEveryDetectedFormat(t *testing.T) {
 	}
 	if got := SourceKindFor(Detection{DetectedFormat: "a-future-format"}); got != "document" {
 		t.Errorf("an unknown format must be a document, got %q", got)
+	}
+}
+
+// TestSBVRoutesAreExactlyTheStreamingFormats requires the formats routed to SBV and the formats the SBV Extract
+// Activity parses to be the same set, so no format is routed to an Activity that refuses it and no streaming format
+// sits unrouted. Byline: Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes).
+func TestSBVRoutesAreExactlyTheStreamingFormats(t *testing.T) {
+	routed := map[string]bool{}
+	for _, row := range RouteTable() {
+		if row.Route == RouteSBV {
+			routed[row.Format] = true
+		}
+	}
+	streaming := map[string]bool{}
+	for _, format := range sbvadapter.StreamingFormats() {
+		streaming[format] = true
+		if !routed[format] {
+			t.Errorf("SBV streaming format %q is not routed to sbv", format)
+		}
+	}
+	for format := range routed {
+		if !streaming[format] {
+			t.Errorf("format %q is routed to sbv but the SBV Extract Activity does not parse it", format)
+		}
+		if SourceKindFor(Detection{DetectedFormat: format}) != "human_messaging" {
+			t.Errorf("SBV-routed format %q must register as human_messaging", format)
+		}
 	}
 }

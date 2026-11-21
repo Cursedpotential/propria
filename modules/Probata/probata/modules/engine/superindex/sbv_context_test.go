@@ -15,7 +15,7 @@ func TestSBVSourceBindingRequiresExactOriginalProviderAndUnit(t *testing.T) {
 	size := int64(9000000000)
 	source.Metadata.ByteLength = &size
 	source.Metadata.ETag = "opaque"
-	actual, err := sbvOriginal(source, in)
+	actual, err := sbvOriginal(source, in, "smsbackuprestore_xml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,12 +23,12 @@ func TestSBVSourceBindingRequiresExactOriginalProviderAndUnit(t *testing.T) {
 		t.Fatalf("provider pins changed: %#v", actual)
 	}
 	source.UnitID = "other"
-	if _, err := sbvOriginal(source, in); err == nil {
+	if _, err := sbvOriginal(source, in, "smsbackuprestore_xml"); err == nil {
 		t.Fatal("different unit accepted")
 	}
 	source.UnitID = in.UnitID
 	source.ProviderVersionID = ""
-	if _, err := sbvOriginal(source, in); err == nil {
+	if _, err := sbvOriginal(source, in, "smsbackuprestore_xml"); err == nil {
 		t.Fatal("latest provider version accepted")
 	}
 	in.GenerationID = ""
