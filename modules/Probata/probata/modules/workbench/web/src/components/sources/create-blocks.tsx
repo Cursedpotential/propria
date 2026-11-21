@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
 import { membershipApi, proposalApi, type SelectedItem, type StudioProposal } from "@/lib/studio-membership-client";
 import { formatSize } from "@/lib/search-model";
-import { NO_EDITS, PROPOSALS_KEY, nameProblem, proposalErrorText, type BlockEdits } from "@/lib/studio-proposals";
+import { NO_EDITS, PROPOSALS_KEY, nameProblem, proposalErrorText, readErrorText, type BlockEdits } from "@/lib/studio-proposals";
 import { PackageTypeField, ProposalBlocks } from "@/app/proposals/proposal-blocks";
 import { Decision } from "@/app/proposals/proposal-detail";
 import { CandidateList, candidateName } from "@/components/studio/candidate-list";
@@ -121,10 +121,10 @@ function DraftBlock({ draft, index, open, onOpen, onChange, onRemove }: {
   });
   const problem = draft.label ? nameProblem(draft.label, "package") : null;
   const data = expansion.data;
-  return <section className={"pp-card src-create__package" + (open ? " src-create__package--open" : "")} aria-label={`Package ${index + 1}`} onClick={onOpen}>
+  return <section className={"pp-card src-draft" + (open ? " src-draft--open" : "")} aria-label={`Package ${index + 1}`} onClick={onOpen}>
     <div className="pp-block-head">
       <h3>{draft.label || draft.items[0]?.path.split("/").at(-1) || `Package ${index + 1}`}</h3>
-      <button type="button" className="studio-link" onClick={(event) => { event.stopPropagation(); onRemove(); }}>Remove</button>
+      <button type="button" className="studio-link" onClick={(event) => { event.stopPropagation(); onRemove(); }}>Remove package</button>
     </div>
     <div className="pp-name">
       <label htmlFor={`src-draft-name-${draft.key}`}>Package and folder name</label>
@@ -133,20 +133,18 @@ function DraftBlock({ draft, index, open, onOpen, onChange, onRemove }: {
       {problem && <small className="pp-error" role="alert">{problem}</small>}
     </div>
     <PackageTypeField id={`src-draft-type-${draft.key}`} value={draft.package_format} editable onChange={(value) => onChange({ package_format: value })} />
-    <ul className="pp-adopt" role="list" aria-label="Selected">
-      {draft.items.map((item) => <li key={`${item.root_id}:${item.path}`} className="pp-adopt-row">
-        <div className="pp-adopt-text"><strong className="studio-mono">{item.root_id}/{item.path}</strong></div>
+    <ul className="src-draft__list" role="list" aria-label="Selected">
+      {draft.items.map((item) => <li key={`${item.root_id}:${item.path}`}>
+        <strong className="studio-mono">{item.root_id}/{item.path}</strong>
         <button type="button" className="studio-link" onClick={(event) => { event.stopPropagation(); onChange({ items: draft.items.filter((i) => i !== item) }); }}>Remove</button>
       </li>)}
     </ul>
     {expansion.isPending && draft.items.length > 0 && <p role="status" className="studio-muted">Listing files…</p>}
-    {expansion.isError && <p role="alert" className="studio-error">{proposalErrorText(expansion.error)}</p>}
+    {expansion.isError && <p role="alert" className="studio-error">{readErrorText(expansion.error)}</p>}
     {data && <>
       <p className="pp-note">{data.file_count.toLocaleString("en-US")} files · {formatSize(data.bytes)}</p>
-      <ul className="pp-adopt" role="list" aria-label="Files">
-        {data.files.map((f) => <li key={f.path} className="pp-adopt-row">
-          <div className="pp-adopt-text"><strong>{f.path}</strong>{f.dependent && <small className="pp-note">Dependent</small>}</div>
-        </li>)}
+      <ul className="src-draft__list src-draft__files" role="list" aria-label="Files">
+        {data.files.map((f) => <li key={f.path}><span>{f.path}</span>{f.dependent && <small className="pp-note">Dependent</small>}</li>)}
       </ul>
       {data.truncated && <p role="status" className="studio-muted">First {data.files.length.toLocaleString("en-US")} files shown.</p>}
     </>}
