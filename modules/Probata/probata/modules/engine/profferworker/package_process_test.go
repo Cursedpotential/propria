@@ -31,7 +31,7 @@ func TestBuildPackageProcessConfiguration(t *testing.T) {
 
 // TestUnconfiguredSBVExtractionFailsClosedAndNamesTheConfiguration proves the registered handler never skips silently.
 func TestUnconfiguredSBVExtractionFailsClosedAndNamesTheConfiguration(t *testing.T) {
-	_, err := Registrations{}.sbvExtractContext(t.Context(), superindex.SynapseRequest{})
+	_, err := Registrations{}.sbvExtractContext(t.Context(), superindex.SBVContextRequest{})
 	var app *temporal.ApplicationError
 	if !errors.As(err, &app) || !app.NonRetryable() || app.Type() != "SBVUnconfigured" {
 		t.Fatalf("expected a non-retryable SBVUnconfigured error, got %v", err)

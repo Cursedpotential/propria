@@ -72,12 +72,13 @@ func configureE1(a *packageprocess.Activities, clients map[string]acquisition.Ob
 }
 
 // sbvExtractContext is sbv_extract_context_activity as registered on the worker.
-// Inputs: the SBV extraction selection (exact LIVE refs and a deterministic generation ID). Outputs: the extraction
-// receipt. Effects: when SBV is configured, exactly those of SBVContextActivities.Extract (streaming B2 read, hosted
-// Surreal batch publication, completion readback); when it is not, none: it fails with a non-retryable error that
-// names the missing configuration. Choose it for SMS Backup XML only; independent verification is the Python
-// sbv_verify_context_activity.
-func (r Registrations) sbvExtractContext(ctx context.Context, in superindex.SynapseRequest) (superindex.SBVContextReceipt, error) {
+// Inputs: the SBV extraction request (exact LIVE refs, a deterministic generation ID, the member's registry format
+// and its parser ID). Outputs: the extraction receipt. Effects: when SBV is configured, exactly those of
+// SBVContextActivities.Extract (streaming B2 read, hosted Surreal batch publication, completion readback); when it
+// is not, none: it fails with a non-retryable error that names the missing configuration. Choose it for every
+// SBV-routed format; independent verification is the Python sbv_verify_context_activity. Format input added by
+// Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes).
+func (r Registrations) sbvExtractContext(ctx context.Context, in superindex.SBVContextRequest) (superindex.SBVContextReceipt, error) {
 	if r.SBVContext == nil {
 		return superindex.SBVContextReceipt{}, temporal.NewNonRetryableApplicationError(
 			"SBV streaming extraction is not configured: set "+intakeBackendURLEnv+" on the Go worker",

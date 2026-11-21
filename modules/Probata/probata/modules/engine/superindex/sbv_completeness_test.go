@@ -68,7 +68,33 @@ var completenessCases = []completenessCase{
 	{format: "messages_transcript", inline: completenessTranscript, kind: "txt"},
 	{format: "facebook_messenger_html", fixture: "testdata/sbv_completeness/facebook_messenger.html", kind: "html"},
 	{format: "facebook_messenger_json", fixture: forkTestdata + "/facebook_message_1.json", kind: "json", knownMissing: nil},
-	{format: "chatgpt_official_json", inline: completenessChatGPT, kind: "json", knownMissing: nil},
+	// The SBV ChatGPT importer keeps a typed subset under its own names (message_id, role, conversation_title, ...)
+	// and leaves the content parts only in Raw (chatgpt_json_importer.go:178-190), so no field is under its source
+	// path. Its route is DuckDB in this branch; listed for the report.
+	{format: "chatgpt_official_json", inline: completenessChatGPT, kind: "json", knownMissing: []string{
+		`(record 0) author.role="user"`,
+		`(record 0) content.content_type="text"`,
+		`(record 0) content.parts[0]="hello there"`,
+		`(record 0) create_time=1700000000.0`,
+		`(record 0) id="m1"`,
+		`(record 1) author.role="assistant"`,
+		`(record 1) content.content_type="text"`,
+		`(record 1) content.parts[0]="hi, how can I help"`,
+		`(record 1) create_time=1700000005.0`,
+		`(record 1) id="m2"`,
+		`(file) conversation[0].conversation_id="conv-1"`,
+		`(file) conversation[0].create_time=1700000000.0`,
+		`(file) conversation[0].mapping.n1.children[0]="n2"`,
+		`(file) conversation[0].mapping.n1.id="n1"`,
+		`(file) conversation[0].mapping.n1.parent="root"`,
+		`(file) conversation[0].mapping.n2.children=[]`,
+		`(file) conversation[0].mapping.n2.id="n2"`,
+		`(file) conversation[0].mapping.n2.parent="n1"`,
+		`(file) conversation[0].mapping.root.children[0]="n1"`,
+		`(file) conversation[0].mapping.root.id="root"`,
+		`(file) conversation[0].mapping.root.parent=null`,
+		`(file) conversation[0].title="Custody Test"`,
+	}},
 }
 
 // TestSBVEveryFormatKeepsEverySourceField runs every completeness case and reports, per format, the source
