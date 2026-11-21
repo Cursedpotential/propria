@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
@@ -322,19 +323,21 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	}
 	switch detection.Route {
 	case RouteSBV:
-		// 1.5.0 (Claude Code · Opus 5.5 · 2026-11-20): every SMS Backup & Restore attribute and the
-		// BackupRoot reach the record, so the wire changed and needs its own generation. Keep in step
-		// with superindex/sbv_context.go and Intake investigation/sbv_context.py PARSER_VERSION.
-		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, "sbv_streaming_sms:1.5.0")
+		// One parser identity per registry format, sbv_streaming:<format>:<version>, from the shared function that
+		// superindex/sbv_context.go and agent/tools.go also call; Intake investigation/sbv_context.py validates it.
+		// The registry format ID travels in the request because a container member registers no declared format.
+		// Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes; replaces the SMS-only "sbv_streaming_sms:1.5.0").
+		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, sbvadapter.StreamingParserIdentity(detection.DetectedFormat))
 		update.GenerationID = selection.GenerationID
+		sbvRequest := superindex.NewSBVContextRequest(selection, detection.DetectedFormat)
 		report(StepExtracting)
 		var extracted superindex.SBVContextReceipt
-		if err := workflow.ExecuteActivity(goLong, superindex.SBVExtractContextActivityName, selection).Get(ctx, &extracted); err != nil {
+		if err := workflow.ExecuteActivity(goLong, superindex.SBVExtractContextActivityName, sbvRequest).Get(ctx, &extracted); err != nil {
 			return fail(err)
 		}
 		report(StepVerifying)
 		var verified sbvVerifyReceipt
-		if err := workflow.ExecuteActivity(pythonLong, SBVVerifyActivityName, selection).Get(ctx, &verified); err != nil {
+		if err := workflow.ExecuteActivity(pythonLong, SBVVerifyActivityName, sbvRequest).Get(ctx, &verified); err != nil {
 			return fail(err)
 		}
 		count := int(verified.RecordCount)

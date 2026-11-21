@@ -23,7 +23,7 @@ import (
 const SBVExtractContextActivityName = "sbv_extract_context_activity"
 const sbvBatchBytes = 4 * 1024 * 1024
 
-// SBVContextActivities streams SMS Backup & Restore originals through the existing SBV parser.
+// SBVContextActivities streams one registered human-messaging original through the existing SBV parser for its format.
 // Inputs: authenticated selection and configured source opener. Outputs: bounded extraction receipts.
 // Effects: original GET, private scratch staging and hosted context publication; never custody or models.
 type SBVContextActivities struct {
@@ -78,7 +78,7 @@ func sbvSelection(in SynapseRequest) (sbvadapter.ContextSelection, error) {
 	}
 	return sbvadapter.ContextSelection{MatterID: in.MatterID, UnitID: in.UnitID, OccurrenceID: in.OccurrenceID, VersionID: in.VersionID, GenerationID: in.GenerationID}, nil
 }
-func sbvOriginal(source sbvSourceVersion, in SynapseRequest) (humancontext.Source, error) {
+func sbvOriginal(source sbvSourceVersion, in SynapseRequest, format string) (humancontext.Source, error) {
 	if source.MatterID != in.MatterID || source.UnitID != in.UnitID || source.OccurrenceID != in.OccurrenceID || source.VersionID != in.VersionID || source.SourceKind != "human_messaging" || source.SourceRef == "" || source.ProviderVersionID == "" {
 		return humancontext.Source{}, errors.New("SBV registered source selection or native provider version differs")
 	}
@@ -86,7 +86,7 @@ func sbvOriginal(source sbvSourceVersion, in SynapseRequest) (humancontext.Sourc
 	if err != nil || uri.Scheme != "b2" || uri.Host == "" {
 		return humancontext.Source{}, errors.New("SBV original must be the registered B2 source")
 	}
-	out := humancontext.Source{SourceRef: source.SourceRef, SourceVersionRef: source.VersionID, ProviderVersionID: source.ProviderVersionID, ETag: source.Metadata.ETag, Format: parseonly.FormatSMSBackupXML}
+	out := humancontext.Source{SourceRef: source.SourceRef, SourceVersionRef: source.VersionID, ProviderVersionID: source.ProviderVersionID, ETag: source.Metadata.ETag, Format: format}
 	if source.Metadata.ByteLength != nil {
 		out.ByteLength = *source.Metadata.ByteLength
 	} else if source.Metadata.Bytes != nil {
@@ -121,22 +121,54 @@ func (r *sbvProgressReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// SBVContextRequest selects one registered member and names its registry format.
+// Inputs: the exact source selection, the registry format ID the package run detected (for example
+// smsbackuprestore_xml, never an SBV importer ID) and that format's parser ID (sbvadapter.StreamingParserID).
+// Outputs: the Extract and sbv_verify_context_activity input. Effects: none. The format travels in the request
+// because a container member is registered with no declared format.
+// Byline: Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes).
+type SBVContextRequest struct {
+	SynapseRequest
+	Format   string `json:"format"`
+	ParserID string `json:"parser_id"`
+}
+
+// NewSBVContextRequest builds the request for one member and format, with the parser ID from the shared identity.
+// Inputs: the selection and the registry format ID. Outputs: the request. Effects: none.
+func NewSBVContextRequest(selection SynapseRequest, format string) SBVContextRequest {
+	return SBVContextRequest{SynapseRequest: selection, Format: format, ParserID: sbvadapter.StreamingParserID(format)}
+}
+
+// sbvBatch is one published wire batch. FirstOrdinal is the 1-based stream ordinal of its first wire record, so
+// the Intake side numbers records whose source position is not element:N (2026-11-21, task sbvroutes).
 type sbvBatch struct {
 	Selection     sbvadapter.ContextSelection `json:"selection"`
 	ParserID      string                      `json:"parser_id"`
 	ParserVersion string                      `json:"parser_version"`
+	FirstOrdinal  int64                       `json:"first_ordinal"`
 	WireRecords   []string                    `json:"wire_records"`
 }
 
-// Extract preserves every parseonly.Record field and complete wire JSON from streaming SMS parsing.
-// Inputs: exact authenticated SynapseRequest refs; original bytes never enter Temporal history.
-// Output: extracted receipt. Effects: B2 reads, owned scratch and hosted Surreal publications.
-// Choose only for the SBV SMS parser exception, followed by independent SBV verification.
-func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (SBVContextReceipt, error) {
+// Extract preserves every parseonly.Record field and complete wire JSON from streaming SBV parsing.
+// Inputs: exact authenticated refs plus the member's registry format and parser ID; original bytes never enter
+// Temporal history. Output: extracted receipt. Effects: B2 reads, owned scratch and hosted Surreal publications.
+// Choose it for every SBV-routed format, followed by independent SBV verification. It refuses a format with no
+// SBV streaming route, a parser ID that is not that format's, and bytes the format's own SBV importer does not
+// recognise. Generalised from SMS-only by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes); SMS behaviour,
+// including the 1.5.0 full-attribute wire, is unchanged apart from the parser identity.
+func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest) (SBVContextReceipt, error) {
 	var empty SBVContextReceipt
-	selection, err := sbvSelection(in)
+	selection, err := sbvSelection(in.SynapseRequest)
 	if err != nil {
 		return empty, err
+	}
+	importerFormat, hintName, err := sbvadapter.StreamingImporter(in.Format)
+	if err != nil {
+		return empty, err
+	}
+	parserID := sbvadapter.StreamingParserID(in.Format)
+	if in.ParserID != parserID {
+		return empty, fmt.Errorf("SBV parser ID %q is not %q for format %q", in.ParserID, parserID, in.Format)
 	}
 	backend, err := sbvadapter.NewContextBackend(a.backendURL, in.Subject)
 	if err != nil {
@@ -147,7 +179,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if err := backend.Call(ctx, http.MethodGet, "/context/source?"+query.Encode(), nil, &registered); err != nil {
 		return empty, err
 	}
-	original, err := sbvOriginal(registered, in)
+	original, err := sbvOriginal(registered, in.SynapseRequest, in.Format)
 	if err != nil {
 		return empty, err
 	}
@@ -169,21 +201,20 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if peekErr != nil && peekErr != io.EOF {
 		return empty, errors.New("SBV original prefix read failed")
 	}
-	format, ok := parseonly.DetectFormat(head, "source.xml")
-	if !ok || format != parseonly.FormatSMSBackupXML {
-		return empty, errors.New("registered source does not match the SBV SMS Backup grammar")
+	if detected, ok := parseonly.DetectFormat(head, hintName); !ok || detected != importerFormat {
+		return empty, fmt.Errorf("registered source does not match the SBV %s grammar", in.Format)
 	}
 	sink, err := sbvadapter.NewSurrealArtifactSink(a.scratchRoot, selection, backend)
 	if err != nil {
 		return empty, err
 	}
-	importer, err := parseonly.New(parseonly.FormatSMSBackupXML)
+	importer, err := parseonly.New(importerFormat)
 	if err != nil {
 		return empty, err
 	}
-	// 1.5.0 (Claude Code · Opus 5.5 · 2026-11-20): full attribute capture; keep in step with
-	// packageprocess/workflow.go and Intake investigation/sbv_context.py PARSER_VERSION.
-	batch := sbvBatch{Selection: selection, ParserID: "sbv_streaming_sms", ParserVersion: "1.5.0", WireRecords: []string{}}
+	// The parser ID and version come from the shared identity (sbvadapter.StreamingParserIdentity), which
+	// packageprocess/workflow.go and agent/tools.go also hash; Intake investigation/sbv_context.py validates it.
+	batch := sbvBatch{Selection: selection, ParserID: parserID, ParserVersion: sbvadapter.StreamingParserVersion, WireRecords: []string{}}
 	digest := sha256.New()
 	flush := func() error {
 		if len(batch.WireRecords) == 0 {
@@ -204,6 +235,10 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 		if err != nil {
 			return errors.New("SBV native record encoding failed")
 		}
+		ordinal := count + 1
+		if len(batch.WireRecords) == 0 {
+			batch.FirstOrdinal = ordinal
+		}
 		candidate := batch
 		candidate.WireRecords = append(append([]string{}, batch.WireRecords...), string(wire))
 		body, err := json.Marshal(candidate)
@@ -214,6 +249,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 			if err := flush(); err != nil {
 				return err
 			}
+			batch.FirstOrdinal = ordinal
 			candidate = batch
 			candidate.WireRecords = []string{string(wire)}
 			body, err = json.Marshal(candidate)
@@ -239,7 +275,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 		return empty, err
 	}
 	sha := hex.EncodeToString(digest.Sum(nil))
-	request := map[string]any{"selection": selection, "record_count": count, "sha256": sha, "algorithm": "sbv-wire-ndjson-v1"}
+	request := map[string]any{"selection": selection, "parser_id": parserID, "record_count": count, "sha256": sha, "algorithm": "sbv-wire-ndjson-v1"}
 	var complete SBVContextReceipt
 	if err := backend.Call(ctx, http.MethodPost, "/context/sbv/complete", request, &complete); err != nil {
 		return empty, err
@@ -247,7 +283,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SynapseRequest) (
 	if complete.Status != "extracted" || complete.RecordCount != count || complete.SHA256 != sha {
 		return empty, fmt.Errorf("SBV extraction completion readback differs")
 	}
-	complete.ParserID = "sbv_streaming_sms"
-	complete.ParserVersion = "1.5.0"
+	complete.ParserID = parserID
+	complete.ParserVersion = sbvadapter.StreamingParserVersion
 	return complete, nil
 }

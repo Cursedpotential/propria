@@ -77,10 +77,20 @@ type htmlCapture struct {
 // bounded logical message fragment. It never constructs a whole-file DOM and
 // never resolves src/href resources. Owner-custom iMessage bubbles and Facebook
 // cards linger through their following metadata/attachment sibling.
+//
+// Every element, text, comment and doctype the source holds outside a record
+// (the page head and title, the export's container elements, text between
+// records) is kept in order and attached to the next record that projects, as
+// Metadata["PrecedingElements"]; content after the last record has no record
+// to ride on and is only in the source bytes. Bounded by the same per-record
+// limit as a record's raw span. Raw-first rule (owner 2026-11-21 00:51);
+// Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes).
 func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 	z := html.NewTokenizer(r)
 	var current *htmlCapture
 	recordNo := 0
+	var preceding []map[string]interface{}
+	precedingBytes := 0
 	flush := func() error {
 		if current == nil {
 			return nil
@@ -92,6 +102,10 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 		rec, err := projectHTMLRecord(current.raw, current.pos, platform)
 		if err != nil {
 			return sink.Reject(current.pos, err.Error(), current.raw, true)
+		}
+		if len(preceding) > 0 {
+			rec.Metadata["PrecedingElements"] = preceding
+			preceding, precedingBytes = nil, 0
 		}
 		return sink.Record(rec)
 	}
@@ -122,6 +136,10 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 			current = &htmlCapture{pos: fmt.Sprintf("html-record:%d", recordNo+1), linger: linger}
 		}
 		if current == nil {
+			if item := htmlTokenItem(tok, tt); item != nil && precedingBytes+len(raw) <= maxRawRecordBytes {
+				preceding = append(preceding, item)
+				precedingBytes += len(raw)
+			}
 			continue
 		}
 		if !current.overflow {
@@ -170,18 +188,107 @@ func htmlRecordStart(tok html.Token, tt html.TokenType, platform string) (bool, 
 	return classes["message"] || classes["announcement"], false
 }
 
+// projectHTMLRecord parses one record's exact raw span and projects it for its
+// platform. Every projection also carries Metadata["Elements"]: every element
+// of the record with its tag and every attribute under its source name, and
+// every text and comment, in document order (htmlSourceItems), so no field of
+// the record is lost to the typed projection. Elements added by Claude Code ·
+// Opus 5.5 · 2026-11-21 (task sbvroutes; owner "every goddamn field").
 func projectHTMLRecord(raw []byte, pos, platform string) (*SourceRecord, error) {
 	root, err := html.Parse(bytes.NewReader(raw))
 	if err != nil || root == nil {
 		return nil, fmt.Errorf("invalid HTML record")
 	}
-	if platform == "facebook" {
-		return projectFacebookHTML(root, raw, pos)
+	var rec *SourceRecord
+	switch platform {
+	case "facebook":
+		rec, err = projectFacebookHTML(root, raw, pos)
+	case "google-voice":
+		rec, err = projectGoogleVoiceHTML(root, raw, pos)
+	default:
+		rec, err = projectIMessageHTML(root, raw, pos)
 	}
-	if platform == "google-voice" {
-		return projectGoogleVoiceHTML(root, raw, pos)
+	if err != nil {
+		return nil, err
 	}
-	return projectIMessageHTML(root, raw, pos)
+	rec.Metadata["Elements"] = htmlSourceItems(root)
+	return rec, nil
+}
+
+// htmlSourceItems lists every source item of a parsed record in document
+// order: an element as {"Tag", "Attributes"} (attribute names as the HTML
+// parser reports them, which lower-cases them; a namespaced attribute is
+// "namespace:name"), a non-blank text node as {"Text"} with its exact
+// decoded text, and a comment as {"Comment"}. The html/head/body wrappers the
+// parser adds around a fragment are not source items and are skipped.
+// Inputs: the parsed record. Outputs: the items. Effects: none.
+func htmlSourceItems(root *html.Node) []map[string]interface{} {
+	items := make([]map[string]interface{}, 0)
+	var walk func(*html.Node, bool)
+	walk = func(node *html.Node, wrapper bool) {
+		if !wrapper {
+			if item := htmlNodeItem(node); item != nil {
+				items = append(items, item)
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			childWrapper := child.Type == html.ElementNode && (child.Data == "html" || child.Data == "head" || child.Data == "body") && child.Parent != nil && (child.Parent.Type == html.DocumentNode || (child.Parent.Type == html.ElementNode && child.Parent.Data == "html"))
+			walk(child, childWrapper)
+		}
+	}
+	walk(root, true)
+	return items
+}
+
+// htmlNodeItem converts one parsed node into its source item, or nil for a
+// node that carries nothing (a blank text node, the document node).
+func htmlNodeItem(node *html.Node) map[string]interface{} {
+	switch node.Type {
+	case html.ElementNode:
+		return map[string]interface{}{"Tag": node.Data, "Attributes": htmlAttributes(node.Attr)}
+	case html.TextNode:
+		if strings.TrimSpace(node.Data) == "" {
+			return nil
+		}
+		return map[string]interface{}{"Text": node.Data}
+	case html.CommentNode:
+		return map[string]interface{}{"Comment": node.Data}
+	case html.DoctypeNode:
+		return map[string]interface{}{"Doctype": node.Data}
+	}
+	return nil
+}
+
+// htmlTokenItem converts one token seen outside any record into its source
+// item, or nil for an end tag or blank text.
+func htmlTokenItem(tok html.Token, tt html.TokenType) map[string]interface{} {
+	switch tt {
+	case html.StartTagToken, html.SelfClosingTagToken:
+		return map[string]interface{}{"Tag": tok.Data, "Attributes": htmlAttributes(tok.Attr)}
+	case html.TextToken:
+		if strings.TrimSpace(tok.Data) == "" {
+			return nil
+		}
+		return map[string]interface{}{"Text": tok.Data}
+	case html.CommentToken:
+		return map[string]interface{}{"Comment": tok.Data}
+	case html.DoctypeToken:
+		return map[string]interface{}{"Doctype": tok.Data}
+	}
+	return nil
+}
+
+// htmlAttributes maps every attribute to its value under its source name.
+func htmlAttributes(attrs []html.Attribute) map[string]string {
+	out := make(map[string]string, len(attrs))
+	for _, attr := range attrs {
+		key := attr.Key
+		if attr.Namespace != "" {
+			key = attr.Namespace + ":" + attr.Key
+		}
+		out[key] = attr.Val
+	}
+	return out
 }
 
 func projectFacebookHTML(root *html.Node, raw []byte, pos string) (*SourceRecord, error) {

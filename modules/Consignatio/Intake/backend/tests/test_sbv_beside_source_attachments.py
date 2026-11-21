@@ -24,6 +24,8 @@ from casebible_index.investigation.attachments import (
 )
 from casebible_index.investigation.sbv_context import Selection, _artifact
 
+SMS_PARSER = "sbv_streaming:smsbackuprestore_xml"
+
 BODY = b"jpeg-bytes-of-one-mms-part"
 SHA = hashlib.sha256(BODY).hexdigest()
 KEY = "vault/propria-containers/ctr_1/Messages/attachments/photo.jpg"
@@ -138,9 +140,9 @@ def test_context_record_carries_relative_path_only_when_the_entry_has_one():
                            "Metadata": None, "RawLocator": None, "Attachments": [attachment],
                            "AttachmentReferences": None, "AttachmentFailures": None, "CapturedAttachments": 1})
 
-    with_path = sbv_context.context_record(wire({"relative_path": REL}))
+    with_path = sbv_context.context_record(wire({"relative_path": REL}), SMS_PARSER)
     assert with_path.native["sbv_attachment_relative_paths"] == [{"attachment_ordinal": 1, "relative_path": REL}]
-    assert "sbv_attachment_relative_paths" not in sbv_context.context_record(wire({})).native
+    assert "sbv_attachment_relative_paths" not in sbv_context.context_record(wire({}), SMS_PARSER).native
 
 
 def test_relative_path_on_the_entrys_locator_is_read_too():

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -138,7 +139,7 @@ func TestToolInputRefusals(t *testing.T) {
 func TestSBVSelection(t *testing.T) {
 	settings := Settings{Subject: "agent", MatterID: "matter"}
 	progress := packageprocess.Progress{PackageID: "pkg_1", Members: []packageprocess.MemberProgress{
-		{Path: "sms.xml", Route: packageprocess.RouteSBV, OccurrenceID: "occ", VersionID: "ver", Step: packageprocess.StepFailed},
+		{Path: "sms.xml", DetectedFormat: "smsbackuprestore_xml", Route: packageprocess.RouteSBV, OccurrenceID: "occ", VersionID: "ver", Step: packageprocess.StepFailed},
 		{Path: "chat.json", Route: packageprocess.RouteDuckDB, OccurrenceID: "o", VersionID: "v", Step: packageprocess.StepFailed},
 		{Path: "new.xml", Route: packageprocess.RouteSBV, Step: packageprocess.StepFailed},
 		{Path: "draft.xml", Route: packageprocess.RouteSBV, OccurrenceID: "o2", VersionID: "v2", Step: packageprocess.StepVerified},
@@ -148,8 +149,9 @@ func TestSBVSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := packageprocess.GenerationID("pkg_1", "occ", "ver", sbvParserIdentity)
-	if selection.GenerationID != want || selection.UnitID != "pkg_1" || selection.Subject != "agent" || selection.MatterID != "matter" {
+	want := packageprocess.GenerationID("pkg_1", "occ", "ver", sbvadapter.StreamingParserIdentity("smsbackuprestore_xml"))
+	if selection.GenerationID != want || selection.UnitID != "pkg_1" || selection.Subject != "agent" || selection.MatterID != "matter" ||
+		selection.Format != "smsbackuprestore_xml" || selection.ParserID != "sbv_streaming:smsbackuprestore_xml" {
 		t.Fatalf("selection differs from the package run's: %+v", selection)
 	}
 	for _, path := range []string{"chat.json", "new.xml", "draft.xml", "done.xml", "missing.xml"} {
@@ -212,14 +214,16 @@ func TestTakeoutLockIsSurfaced(t *testing.T) {
 	}
 }
 
-// TestSBVParserIdentityMatchesWorkflow checks the agent hashes the same parser identity as the package run.
+// TestSBVParserIdentityMatchesWorkflow checks the agent and the package run hash the same parser identity: both call
+// sbvadapter.StreamingParserIdentity, and workflow.go holds no SBV identity literal of its own (task sbvroutes,
+// Claude Code · Opus 5.5 · 2026-11-21; the exact string is pinned in adapters/sbv streaming_identity_test.go).
 func TestSBVParserIdentityMatchesWorkflow(t *testing.T) {
 	source, err := os.ReadFile(filepath.Join("..", "packageprocess", "workflow.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(source), `"`+sbvParserIdentity+`"`) {
-		t.Fatalf("packageprocess/workflow.go no longer uses %q for SBV generations; update sbvParserIdentity", sbvParserIdentity)
+	if !strings.Contains(string(source), "sbvadapter.StreamingParserIdentity(detection.DetectedFormat)") || strings.Contains(string(source), `"sbv_streaming`) {
+		t.Fatal("packageprocess/workflow.go must hash sbvadapter.StreamingParserIdentity for SBV generations, with no literal of its own")
 	}
 }
 

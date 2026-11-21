@@ -3,6 +3,7 @@ package packageprocess
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -108,14 +109,21 @@ func (p *pipeline) register(env *testsuite.TestWorkflowEnvironment) {
 		p.registered[in.Path] = in
 		return RegisterSourceResult{OccurrenceID: "occ:" + in.Path, VersionID: in.B2Version}, nil
 	}, activity.RegisterOptions{Name: RegisterMemberSourceActivityName})
-	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.SynapseRequest) (superindex.SBVContextReceipt, error) {
+	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.SBVContextRequest) (superindex.SBVContextReceipt, error) {
+		// The run passes the member's registry format and that format's parser ID (task sbvroutes, 2026-11-21).
+		if in.Format == "" || in.ParserID != "sbv_streaming:"+in.Format {
+			return superindex.SBVContextReceipt{}, fmt.Errorf("sbv extract request format %q parser %q", in.Format, in.ParserID)
+		}
 		p.record("sbv_extract", in.OccurrenceID)
 		if err := fail("sbv_extract", in.OccurrenceID); err != nil {
 			return superindex.SBVContextReceipt{}, err
 		}
 		return superindex.SBVContextReceipt{Status: "extracted", GenerationKey: in.GenerationID, RecordCount: 40, SHA256: "s"}, nil
 	}, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})
-	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.SynapseRequest) (map[string]any, error) {
+	env.RegisterActivityWithOptions(func(_ context.Context, in superindex.SBVContextRequest) (map[string]any, error) {
+		if in.Format == "" || in.ParserID != "sbv_streaming:"+in.Format {
+			return nil, fmt.Errorf("sbv verify request format %q parser %q", in.Format, in.ParserID)
+		}
 		p.record("sbv_verify", in.OccurrenceID)
 		status := "verified"
 		if p.sbvStatus != "" {

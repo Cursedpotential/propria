@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	"go.temporal.io/api/enums/v1"
@@ -327,37 +328,35 @@ func (t *Tools) sbvParseMember() Tool {
 	}
 }
 
-// sbvParserIdentity is the parser identity the package run hashes into an SBV member's generation ID. It must equal
-// the literal in packageprocess/workflow.go (RouteSBV branch); TestSBVParserIdentityMatchesWorkflow checks it.
-const sbvParserIdentity = "sbv_streaming_sms:1.5.0"
-
 // sbvSelection builds the SBV extraction selection for one member of a package run.
-// Inputs: the run's progress, the member path and the settings. Outputs: a SynapseRequest with the run's own package,
-// occurrence, version and generation IDs, and the agent's subject (the run's starter is not in its progress).
+// Inputs: the run's progress, the member path and the settings. Outputs: an SBVContextRequest with the run's own package,
+// occurrence, version and generation IDs, the member's detected registry format, and the agent's subject (the run's
+// starter is not in its progress). The generation ID is hashed from sbvadapter.StreamingParserIdentity, the same
+// function the package run calls (Claude Code · Opus 5.5 · 2026-11-21, task sbvroutes).
 // Effects: none. It refuses an unknown path, a member not routed to sbv, a member the run has not registered, and
 // any member that is not failed or whose output Matt has committed: the agent re-runs a failed parse only, so it
 // never rewrites a draft Matt may be reviewing or a generation he published.
-func sbvSelection(progress packageprocess.Progress, path string, settings Settings) (superindex.SynapseRequest, error) {
+func sbvSelection(progress packageprocess.Progress, path string, settings Settings) (superindex.SBVContextRequest, error) {
 	for _, member := range progress.Members {
 		if member.Path != path {
 			continue
 		}
 		if member.Route != packageprocess.RouteSBV {
-			return superindex.SynapseRequest{}, fmt.Errorf("member route is %q, not sbv", member.Route)
+			return superindex.SBVContextRequest{}, fmt.Errorf("member route is %q, not sbv", member.Route)
 		}
 		if member.OccurrenceID == "" || member.VersionID == "" {
-			return superindex.SynapseRequest{}, errors.New("the run has not registered this member yet; wait for package_progress to show its occurrence and version")
+			return superindex.SBVContextRequest{}, errors.New("the run has not registered this member yet; wait for package_progress to show its occurrence and version")
 		}
 		if member.Step != packageprocess.StepFailed || member.OutputState == "current" {
-			return superindex.SynapseRequest{}, fmt.Errorf("only a failed, uncommitted SBV parse is re-run (step %q, output %q)", member.Step, member.OutputState)
+			return superindex.SBVContextRequest{}, fmt.Errorf("only a failed, uncommitted SBV parse is re-run (step %q, output %q)", member.Step, member.OutputState)
 		}
-		return superindex.SynapseRequest{
+		return superindex.NewSBVContextRequest(superindex.SynapseRequest{
 			Subject: settings.Subject, MatterID: settings.MatterID, UnitID: progress.PackageID,
 			OccurrenceID: member.OccurrenceID, VersionID: member.VersionID,
-			GenerationID: packageprocess.GenerationID(progress.PackageID, member.OccurrenceID, member.VersionID, sbvParserIdentity),
-		}, nil
+			GenerationID: packageprocess.GenerationID(progress.PackageID, member.OccurrenceID, member.VersionID, sbvadapter.StreamingParserIdentity(member.DetectedFormat)),
+		}, member.DetectedFormat), nil
 	}
-	return superindex.SynapseRequest{}, errors.New("no member with that path in this run")
+	return superindex.SBVContextRequest{}, errors.New("no member with that path in this run")
 }
 
 // toolRunResult is the tool_run_result tool.
