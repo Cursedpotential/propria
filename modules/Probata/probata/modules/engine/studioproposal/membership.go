@@ -162,6 +162,9 @@ type QueueRunRecord struct {
 	WorkflowID         string `json:"workflow_id"`
 	ProcessingQueuedAt string `json:"processing_queued_at"`
 	Status             string `json:"status"`
+	// ResetMark (task runclear, Matt 2026-11-21 01:21 "Clear failed runs on each fail") also takes a run that closed
+	// any other way than completed off the queue; the queue loop sets it while PROPRIA_CLEAR_FAILED_RUNS is on.
+	ResetMark bool `json:"reset_mark,omitempty"`
 }
 
 // Validate refuses anything the step would refuse, and any status that is not a closed one.
@@ -191,6 +194,38 @@ func (a *Activities) RecordQueueRun(ctx context.Context, request QueueRunRecord)
 	if err := request.Validate(); err != nil {
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
 	}
-	return a.run(ctx, QueueRunStep, map[string]string{"package_id": request.PackageID, "workflow_id": request.WorkflowID,
-		"processing_queued_at": request.ProcessingQueuedAt, "status": request.Status})
+	reference := map[string]any{"package_id": request.PackageID, "workflow_id": request.WorkflowID,
+		"processing_queued_at": request.ProcessingQueuedAt, "status": request.Status}
+	if request.ResetMark {
+		reference["reset_mark"] = true
+	}
+	return a.run(ctx, QueueRunStep, reference)
+}
+
+const (
+	// RunClearedStep records a cleared package run in cs_audit (server/studio/steps.py; task runclear).
+	RunClearedStep = "container_studio_run_cleared_step"
+	// RunClearedActivity runs RunClearedStep (Activities.RecordRunCleared).
+	RunClearedActivity = "record_container_studio_run_cleared"
+)
+
+// RunClearedRecord names a cleared run, who asked and the clear's answer (counts by table).
+type RunClearedRecord struct {
+	PackageID  string         `json:"package_id"`
+	WorkflowID string         `json:"workflow_id"`
+	Actor      string         `json:"actor"`
+	Result     map[string]any `json:"result"`
+}
+
+// RecordRunCleared writes the audit line of a cleared package run (Activity record_container_studio_run_cleared).
+// Inputs: a RunClearedRecord. Outputs: {package_id, workflow_id, recorded}. Effects: one child step
+// (container_studio_run_cleared_step): one cs_audit CREATE, kind package_run_cleared. Never touches the package
+// document, membership or a source. Called only by packageprocess.PackageRunClearWorkflow after a real clear.
+// Byline: Claude Code · Opus 5.5 · 2026-11-21 (task runclear).
+func (a *Activities) RecordRunCleared(ctx context.Context, request RunClearedRecord) (map[string]any, error) {
+	if !containerIDPattern.MatchString(request.PackageID) || !packageRunPattern.MatchString(request.WorkflowID) ||
+		request.Actor == "" || len(request.Actor) > 512 || request.Result == nil {
+		return nil, temporal.NewNonRetryableApplicationError("the run cleared record takes a package ID, a package run's workflow ID, an actor and the result", ErrorInvalid, nil)
+	}
+	return a.run(ctx, RunClearedStep, request)
 }

@@ -318,6 +318,13 @@ func RegisterAll(registrar interface {
 	// Claude Code · Fable 5.2 · 2026-11-19.
 	// STEP 2: package processing (resolve members, detect, route, extract, verify) with a progress query.
 	packageprocess.Register(registrar, registrations.PackageProcess, registrations.PackageReceipts)
+	// The run clear and the go-live clean slate (task runclear, Matt 2026-11-21 01:21): the worker's own Temporal
+	// client, PROPRIA_CLEAR_FAILED_RUNS read at each clear, PLATFORM_STORE for runs whose progress names none.
+	clearActivities := &packageprocess.ClearActivities{}
+	if registrations.PackageProcess != nil {
+		clearActivities.PlatformStore = registrations.PackageProcess.PlatformStore
+	}
+	packageprocess.RegisterClear(registrar, clearActivities)
 	// Their Python steps, and container placement's, run here as capped child processes (pymove, 2026-11-16).
 	registerSteps(registrar)
 	registrar.RegisterActivityWithOptions(registrations.sbvExtractContext, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})

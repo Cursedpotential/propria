@@ -10,7 +10,8 @@ package agent
 // read_container_studio_membership, reads each queued package's run through QueueRunStates, and starts the next batch
 // with the start_package workflow ID scheme; a package whose run completed is taken off the queue
 // and every closed run is recorded on the mark (record_container_studio_queue_run), so a failed or cancelled one keeps
-// its mark and is never started again for that queue time, even after Temporal forgets it. The Temporal schedule agent-processing-queue starts it every 15 minutes
+// its mark and is never started again for that queue time, even after Temporal forgets it (while
+// PROPRIA_CLEAR_FAILED_RUNS is on, task runclear 2026-11-21, such a mark is reset instead, so Matt can queue it again). The Temporal schedule agent-processing-queue starts it every 15 minutes
 // while Matt's switch is on (Temporal's own pause and unpause); his run-now and the agent's run_queue_now trigger the
 // same schedule. The Platform API creates and switches the schedule (server/studio/queue.py); nothing here can pause,
 // unpause, queue or unqueue. The loop never sends a pause decision, never changes membership and never commits. Its one
@@ -125,6 +126,9 @@ type QueueRunStatesRequest struct {
 type QueueRunStatesResult struct {
 	Subject string          `json:"subject"`
 	Runs    []QueueRunState `json:"runs"`
+	// ClearFailedRuns is PROPRIA_CLEAR_FAILED_RUNS as the worker reads it now (task runclear, Matt 2026-11-21 01:21):
+	// while on, a queued run that closed any other way than completed is also taken off the queue.
+	ClearFailedRuns bool `json:"clear_failed_runs"`
 }
 
 // QueueActivities reads queued packages' runs through the worker's own Temporal client (activity.GetClient).
@@ -151,7 +155,8 @@ func (q *QueueActivities) QueueRunStates(ctx context.Context, request QueueRunSt
 		return QueueRunStatesResult{}, temporal.NewNonRetryableApplicationError("at most 1000 runs per read", "AgentQueueRequest", nil)
 	}
 	temporalClient := activity.GetClient(ctx)
-	out := QueueRunStatesResult{Subject: subject, Runs: make([]QueueRunState, 0, len(request.Runs))}
+	out := QueueRunStatesResult{Subject: subject, Runs: make([]QueueRunState, 0, len(request.Runs)),
+		ClearFailedRuns: packageprocess.ClearFailedRunsOn(getenv(packageprocess.ClearFailedRunsEnv))}
 	for _, ref := range request.Runs {
 		if err := requirePackageRun(ref.WorkflowID); err != nil {
 			return out, temporal.NewNonRetryableApplicationError(err.Error(), "AgentQueueRequest", nil)
@@ -224,6 +229,8 @@ type QueueEntryState struct {
 	Waiting    int    `json:"waiting,omitempty"`
 	Outcome    string `json:"outcome"`
 	Error      string `json:"error,omitempty"`
+	// resetMark (task runclear): PROPRIA_CLEAR_FAILED_RUNS was on when this queue run read the run states.
+	resetMark bool
 }
 
 // QueueRunResult is a queue run's answer and its progress query.
@@ -291,6 +298,7 @@ func readQueue(ctx workflow.Context) (studioproposal.QueueRead, []QueueEntryStat
 		if found, ok := byID[entries[i].WorkflowID]; ok {
 			entries[i].RunState, entries[i].Waiting = found.State, found.Waiting
 		}
+		entries[i].resetMark = states.ClearFailedRuns
 		// The mark already records this run closed: trust it over Temporal, which forgets a closed run once its
 		// 30-day history retention ends (the run then reads as not started and would be started again).
 		if entries[i].Recorded() && entries[i].RunState == RunNotStarted {
@@ -309,7 +317,7 @@ func readQueue(ctx workflow.Context) (studioproposal.QueueRead, []QueueEntryStat
 // runs are busy (running, not waiting on Matt); the rest go in the next run. A package waiting at a pause stays
 // waiting; a package whose run completed (its own result says completed) is taken off the queue, the system's only
 // write to the mark (Matt 2026-11-20 23:40, "Yes, automatically"); a failed, cancelled or otherwise closed one is
-// skipped and keeps its mark for Matt to see. It never sends a pause decision, never changes membership, never sets
+// skipped and keeps its mark for Matt to see (reset instead while PROPRIA_CLEAR_FAILED_RUNS is on). It never sends a pause decision, never changes membership, never sets
 // a mark and never commits. Started by the schedule agent-processing-queue (every 15 minutes
 // while Matt's switch is on) or a trigger of it (Matt's run-now, the agent's run_queue_now).
 func ProcessingQueueWorkflow(ctx workflow.Context, _ QueueRequest) (QueueRunResult, error) {
@@ -390,15 +398,18 @@ func closedState(state string) bool {
 // package is never started again for this queue time), "record_skipped" (Matt changed the mark since) or
 // "record_failed" (Error set; the next run tries again, and the package is still not started). Effects: at most one
 // Activity, the system's only write to the mark; none when the mark already holds this outcome and it is not
-// completed.
+// completed. While PROPRIA_CLEAR_FAILED_RUNS is on (task runclear, Matt 2026-11-21 01:21), a run that closed any other
+// way is taken off the queue too (ResetMark), so Matt can queue the package again; the outcome stays on the mark's
+// processing_last_* fields and in cs_audit, and the run's drafts are cleared by its own clear workflow.
 func recordClosed(ctx workflow.Context, entry *QueueEntryState) string {
-	if entry.Recorded() && entry.ProcessingLastStatus == entry.RunState && entry.RunState != RunCompleted {
+	reset := entry.resetMark && entry.RunState != RunCompleted
+	if entry.Recorded() && entry.ProcessingLastStatus == entry.RunState && entry.RunState != RunCompleted && !reset {
 		return "has_run"
 	}
 	var answer map[string]any
 	err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, queueRecordOptions), studioproposal.QueueRunActivity,
 		studioproposal.QueueRunRecord{PackageID: entry.PackageID, WorkflowID: entry.WorkflowID,
-			ProcessingQueuedAt: entry.ProcessingQueuedAt, Status: entry.RunState}).Get(ctx, &answer)
+			ProcessingQueuedAt: entry.ProcessingQueuedAt, Status: entry.RunState, ResetMark: reset}).Get(ctx, &answer)
 	if err != nil {
 		entry.Error = err.Error()
 		return "record_failed"

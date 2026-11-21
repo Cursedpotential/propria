@@ -73,6 +73,8 @@ var Steps = []steprunner.Step{
 	{Name: MembershipReadStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// One connect and one guarded update (membership.go, RecordQueueRun); cap not measured, the remind step's 512.
 	{Name: QueueRunStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// One connect and one cs_audit CREATE (membership.go, RecordRunCleared; task runclear); the remind step's 512.
+	{Name: RunClearedStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 }
 
 // rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
@@ -108,6 +110,7 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.RescanCandidates, activity.RegisterOptions{Name: RescanActivity})
 	registrar.RegisterActivityWithOptions(a.ReadMembership, activity.RegisterOptions{Name: MembershipReadActivity})
 	registrar.RegisterActivityWithOptions(a.RecordQueueRun, activity.RegisterOptions{Name: QueueRunActivity})
+	registrar.RegisterActivityWithOptions(a.RecordRunCleared, activity.RegisterOptions{Name: RunClearedActivity})
 }
 
 // RescanCandidates re-runs today's detectors on stored candidate containers (Activity

@@ -137,6 +137,39 @@ def test_a_closed_run_is_recorded_and_only_a_completed_one_clears_the_mark(tmp_p
         ws.close()
 
 
+def test_reset_mark_takes_a_failed_run_off_the_queue_and_the_clear_is_audited(tmp_path, phone_files):
+    """Task runclear (Matt 2026-11-21 01:21): with the engine's flag on, a failed run's mark is reset and kept in audit."""
+    ws, _, adopted = adopted_store(tmp_path, phone_files)
+    try:
+        apply_queue_ddl(ws)
+        store = MembershipStore(ws)
+        run = "package-process-" + "c" * 64
+        at = store.queue_for_processing(adopted, actor="matt-uid", approved_by="matt")["processing_queued_at"]
+        reset = store.record_closed_run(adopted, workflow_id=run, queued_at=at, status="failed", reset_mark=True)
+        assert reset["recorded"] is True and reset["cleared"] is True
+        assert processing_queue.queued_packages(ws)["packages"] == []
+        doc = ws._query("SELECT processing_last_run_id, processing_last_status, processing_queued_at FROM ONLY $r;",
+                        {"r": ws._doc_rid("package", adopted)})
+        assert doc["processing_last_run_id"] == run and doc["processing_last_status"] == "failed"
+        assert doc.get("processing_queued_at") is None
+        # A completed run with reset_mark is the ordinary completed clear.
+        again = store.queue_for_processing(adopted, actor="matt-uid", approved_by="matt")["processing_queued_at"]
+        done = store.record_closed_run(adopted, workflow_id="package-process-" + "d" * 64, queued_at=again,
+                                       status="completed", reset_mark=True)
+        assert done["cleared"] is True
+        with pytest.raises(MembershipError):
+            store.record_run_cleared(adopted, workflow_id="agent-run", actor="x", result={})
+        audit = store.record_run_cleared(adopted, workflow_id=run, actor="system:" + run,
+                                         result={"tables": {"context_record": 225}})
+        assert audit == {"package_id": adopted, "workflow_id": run, "recorded": True}
+        rows = ws._query("SELECT * FROM cs_audit WHERE kind IN "
+                         "['processing_queue_reset', 'package_run_cleared', 'processing_queue_cleared'] ORDER BY at;")
+        assert [r["kind"] for r in rows] == ["processing_queue_reset", "processing_queue_cleared", "package_run_cleared"]
+        assert rows[2]["result"]["tables"] == {"context_record": 225} and rows[2]["result"]["workflow_id"] == run
+    finally:
+        ws.close()
+
+
 def test_the_database_refuses_a_partial_mark(tmp_path, phone_files):
     ws, _, adopted = adopted_store(tmp_path, phone_files)
     try:

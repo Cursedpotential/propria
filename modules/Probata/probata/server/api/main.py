@@ -91,6 +91,11 @@ def create_app() -> FastAPI:
 
     register_review_routes(app)
 
+    # Matt's clear of a package run and the go-live clean slate (task runclear; Claude Code · Opus 5.5 · 2026-11-21).
+    from server.review.clear_routes import register_clear_routes
+
+    register_clear_routes(app)
+
     # Read side of P2 and applied decisions (task p2read; Claude Code · Opus 5.5 · 2026-11-16).
     from server.review.plan_routes import register_plan_routes
 

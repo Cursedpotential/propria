@@ -193,6 +193,7 @@ func run(t *testing.T, p *pipeline, in ProcessRequest) (Progress, error, *testsu
 	t.Helper()
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
+	registerClearStub(env)
 	env.RegisterWorkflowWithOptions(MemberExtractWorkflow, workflowOptions(MemberExtractWorkflowName))
 	p.register(env)
 	legacyRun(env)
@@ -344,6 +345,7 @@ func TestPackageProgressQueryServesTheContractShape(t *testing.T) {
 func TestMemberExtractReportsEveryStepToItsParent(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
+	registerClearStub(env)
 	p := mixedPipeline()
 	p.register(env)
 	var mu sync.Mutex
@@ -373,6 +375,7 @@ func TestMemberExtractReportsEveryStepToItsParent(t *testing.T) {
 func TestParentProgressIsLiveWhileAMemberRuns(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
+	registerClearStub(env)
 	env.RegisterWorkflowWithOptions(MemberExtractWorkflow, workflowOptions(MemberExtractWorkflowName))
 	p := mixedPipeline()
 	p.members = p.members[1:2]

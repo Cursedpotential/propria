@@ -395,11 +395,13 @@ def container_studio_processing_queue_run_step(request: dict[str, Any]) -> dict[
     record_container_studio_queue_run).
 
     Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. Any other closed
-    run keeps the mark, and its recorded outcome stops the engine's queue loop starting that package again for the
+    run keeps the mark (with ``reset_mark``, sent while the engine's PROPRIA_CLEAR_FAILED_RUNS is on, it is taken off
+    the queue too), and its recorded outcome stops the engine's queue loop starting that package again for the
     same queue time after Temporal's 30-day history is gone. The kit's ``MembershipStore.record_closed_run`` does the
     write. Task queuebuild, Claude Code · Opus 5.5 · 2026-11-20.
 
-    Inputs: ``{"package_id", "workflow_id", "processing_queued_at", "status"}``, nothing else. Output: ``{package_id,
+    Inputs: ``{"package_id", "workflow_id", "processing_queued_at", "status"}`` and optionally ``reset_mark`` (bool),
+    nothing else. Output: ``{package_id,
     workflow_id, status, recorded, cleared}`` plus ``reason`` when nothing was written. Effects: one guarded update of
     the adopted package document (``processing_last_run_id``, ``processing_last_status``,
     ``processing_last_closed_at``; for ``completed`` also the mark cleared and ``processing_cleared_by_run`` /
@@ -409,7 +411,11 @@ def container_studio_processing_queue_run_step(request: dict[str, Any]) -> dict[
     """
     package_id, workflow_id = request.get("package_id"), request.get("workflow_id")
     queued_at, status = request.get("processing_queued_at"), request.get("status")
-    if (set(request) != {"package_id", "workflow_id", "processing_queued_at", "status"}
+    # reset_mark (optional, task runclear 2026-11-21): the engine's PROPRIA_CLEAR_FAILED_RUNS flag is on, so a run
+    # that closed any other way than completed is also taken off the queue (MembershipStore.record_closed_run).
+    reset_mark = request.get("reset_mark", False)
+    base = {"package_id", "workflow_id", "processing_queued_at", "status"}
+    if (set(request) not in (base, base | {"reset_mark"}) or not isinstance(reset_mark, bool)
             or not (isinstance(package_id, str) and _CONTAINER_ID.fullmatch(package_id))
             or not (isinstance(workflow_id, str) and _PACKAGE_RUN.fullmatch(workflow_id))
             or not (isinstance(queued_at, str) and 0 < len(queued_at) <= 64)
@@ -438,7 +444,8 @@ def container_studio_processing_queue_run_step(request: dict[str, Any]) -> dict[
         workspace.connect()
         try:
             return MembershipStore(workspace).record_closed_run(package_id, workflow_id=workflow_id,
-                                                                queued_at=queued_at, status=status)
+                                                                queued_at=queued_at, status=status,
+                                                                reset_mark=reset_mark)
         except Exception as exc:
             if _is_refusal(exc):
                 raise _refusal(exc) from None
@@ -449,7 +456,72 @@ def container_studio_processing_queue_run_step(request: dict[str, Any]) -> dict[
         workspace.close()
 
 
+RUN_CLEARED_STEP = "container_studio_run_cleared_step"
+
+
+@contextmanager
+def _membership_store():
+    """Connect Container Studio's hosted working database and yield its ``MembershipStore``; closes on exit.
+
+    Effects: reads the password file, one connection. Errors: ``ProposalConfiguration`` (final) for a missing or
+    invalid setting, ``ProposalActivityFailed`` (retried) when the database is unreachable.
+    """
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ))
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    if (env.get("CS_DB_MODE") or "").strip().lower() != "hosted":
+        raise _error("set CS_DB_MODE=hosted on the proffer worker so the engine reaches Container Studio's working "
+                     "database", ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.membership import MembershipStore
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        config = WorkspaceConfig.load(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        try:
+            workspace.connect()
+        except WorkspaceUnavailable as exc:
+            raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+        yield MembershipStore(workspace)
+    finally:
+        workspace.close()
+
+
+def container_studio_run_cleared_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Record a cleared package run in ``cs_audit`` (Go Activity record_container_studio_run_cleared).
+
+    Matt, 2026-11-21 01:21: "Clear failed runs on each fail". The engine's clear workflow calls this after it deleted
+    (or counted, on a dry run nothing is recorded) the run's drafts. Task runclear, Claude Code · Opus 5.5 · 2026-11-21.
+
+    Inputs: ``{"package_id", "workflow_id", "actor", "result"}``, nothing else; ``result`` is the clear's answer
+    (counts by table). Output: ``{package_id, workflow_id, recorded}``. Effects: one ``cs_audit`` CREATE through
+    ``MembershipStore.record_run_cleared``. Errors as the queue run step.
+    """
+    package_id, workflow_id = request.get("package_id"), request.get("workflow_id")
+    actor, result = request.get("actor"), request.get("result")
+    if (set(request) != {"package_id", "workflow_id", "actor", "result"}
+            or not (isinstance(package_id, str) and _CONTAINER_ID.fullmatch(package_id))
+            or not (isinstance(workflow_id, str) and _PACKAGE_RUN.fullmatch(workflow_id))
+            or not (isinstance(actor, str) and 0 < len(actor) <= 512) or not isinstance(result, dict)):
+        raise _error("the run cleared step accepts exactly package_id, a package run's workflow_id, actor and result",
+                     ERROR_INVALID, True)
+    with _membership_store() as store:
+        try:
+            return store.record_run_cleared(package_id, workflow_id=workflow_id, actor=actor, result=result)
+        except Exception as exc:
+            if _is_refusal(exc):
+                raise _refusal(exc) from None
+            raise
+
+
 __all__ = ["container_studio_candidates_rescan_step", "container_studio_membership_read_step",
-           "container_studio_processing_queue_run_step",
+           "container_studio_processing_queue_run_step", "container_studio_run_cleared_step",
            "container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
            "container_studio_sms_propose_step"]
