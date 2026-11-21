@@ -133,7 +133,7 @@ func ApplySourceKind(d Detection, sourceKind string) Detection {
 	switch {
 	case d.Route == RouteSBV && sourceKind != "human_messaging":
 		d.Route, d.Template = RouteNeedsParser, ""
-		d.Reason = "SMS Backup XML needs a human_messaging source; the registered source kind is " + quote(sourceKind)
+		d.Reason = "the SBV route needs a human_messaging source; the registered source kind is " + quote(sourceKind)
 	case d.Route == RouteDuckDB && sourceKind == "ai_conversation" && !aiChatTemplates[d.Template]:
 		d.Route, d.Template = RouteNeedsParser, ""
 		d.Reason = "an AI-conversation package member that is not a conversation export; the created-works Activity is not built yet"

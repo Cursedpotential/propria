@@ -21,7 +21,10 @@ import (
 // 1.5.0 (Claude Code · Opus 5.5 · 2026-11-20): SMS Backup & Restore records carry
 // every source attribute (Attributes maps, newly named fields, BackupRoot) in
 // source_metadata, so the projection changed again.
-const adapterVersion = "1.5.0"
+// 1.6.0 (Claude Code · Opus 5.5 · 2026-11-21, task sbvroutes): HTML records (iMessage, Google Voice, Facebook)
+// carry Elements and PrecedingElements, and TXT records (iMessage, messages transcript) carry Lines and
+// PrecedingLines, in source_metadata. SMS projection unchanged.
+const adapterVersion = "1.6.0"
 
 const (
 	formatWorkbenchSMSExportXML parser.FormatID = "sms_export_xml"

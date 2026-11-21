@@ -88,11 +88,22 @@ type textBlock struct {
 	sender    string
 	receipt   string
 	body      []string
+	lines     []string
 }
 
+// runTextBlocks splits a transcript into one record per header line. Every
+// record also carries Metadata["Lines"], each line of its block exactly as in
+// the source (line ending removed, nothing trimmed or dropped), and the first
+// record after any lines that precede every header carries them as
+// Metadata["PrecedingLines"], so no source line is lost to the typed
+// projection (Content trims, drops blank lines and moves attachment lines).
+// Lines and PrecedingLines added by Claude Code · Opus 5.5 · 2026-11-21 (task
+// sbvroutes; raw-first rule, owner 2026-11-21 00:51).
 func runTextBlocks(sink ImportSink, r *bufio.Reader, marker textMarker, platform string) error {
 	lineNo := 0
 	var current *textBlock
+	var preceding []string
+	precedingBytes := 0
 	flush := func() error {
 		if current == nil {
 			return nil
@@ -150,6 +161,11 @@ func runTextBlocks(sink ImportSink, r *bufio.Reader, marker textMarker, platform
 		if current.receipt != "" {
 			metadata["read_receipt"] = map[string]interface{}{"reader": current.receipt}
 		}
+		metadata["Lines"] = current.lines
+		if len(preceding) > 0 {
+			metadata["PrecedingLines"] = preceding
+			preceding, precedingBytes = nil, 0
+		}
 		attachmentRefs := make([]AttachmentReference, 0, len(attachmentLines))
 		attachmentMetadata := make([]map[string]interface{}, 0, len(attachmentLines))
 		for _, line := range attachmentLines {
@@ -190,8 +206,13 @@ func runTextBlocks(sink ImportSink, r *bufio.Reader, marker textMarker, platform
 				if flushErr := flush(); flushErr != nil {
 					return flushErr
 				}
-				current = &textBlock{raw: append([]byte(nil), raw...), pos: fmt.Sprintf("line:%d", lineNo), timestamp: ts, sender: sender, receipt: receipt}
-			} else if current != nil {
+				current = &textBlock{raw: append([]byte(nil), raw...), pos: fmt.Sprintf("line:%d", lineNo), timestamp: ts, sender: sender, receipt: receipt, lines: []string{line}}
+			} else if current == nil {
+				if precedingBytes+len(raw) <= maxRawRecordBytes {
+					preceding = append(preceding, line)
+					precedingBytes += len(raw)
+				}
+			} else {
 				if len(current.raw)+len(raw) > maxRawRecordBytes {
 					if rejectErr := sink.Reject(current.pos, "transcript block exceeds size bound", current.raw, false); rejectErr != nil {
 						return rejectErr
@@ -200,6 +221,7 @@ func runTextBlocks(sink ImportSink, r *bufio.Reader, marker textMarker, platform
 				} else {
 					current.raw = append(current.raw, raw...)
 					current.body = append(current.body, line)
+					current.lines = append(current.lines, line)
 				}
 			}
 		}
