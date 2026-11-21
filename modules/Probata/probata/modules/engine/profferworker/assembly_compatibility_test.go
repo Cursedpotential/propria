@@ -149,7 +149,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 workflows and +2 Activities: the processing queue, agent_processing_queue_workflow and
 	// agent_processing_queue_status_workflow, agent_queue_run_states_activity and read_container_studio_membership
 	// (its Python step is internal) (Claude Code · Opus 5.5 · 2026-11-20, task queuebuild).
-	if counts["workflow"] != 54 || counts["activity"] != 181 {
+	// +1 Activity: clear_container_studio_queue_mark, the queue loop's clear of a completed run's mark (Matt 23:40).
+	if counts["workflow"] != 54 || counts["activity"] != 182 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -210,6 +211,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "workflow", Name: agent.QueueStatusWorkflowName},
 		assemblyRegistration{Kind: "activity", Name: agent.QueueRunStatesActivityName},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.MembershipReadActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.QueueClearActivity},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {

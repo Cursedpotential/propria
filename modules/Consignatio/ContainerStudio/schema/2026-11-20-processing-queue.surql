@@ -10,6 +10,12 @@
 -- (processing_queue.QUEUE_DDL is a separate tuple on purpose). It goes to the Surreal adviser and Matt first. Until it
 -- is applied the queue routes answer 503 queue_not_defined and the engine's queue read answers an empty queue.
 --
+-- Clearing (Matt 2026-11-20 23:40, "Yes, automatically"): when a queued package's run COMPLETES, the engine's queue
+-- loop clears the mark through MembershipStore.clear_finished_from_queue, the system's only write to it. It needs two
+-- more fields, defined below: processing_cleared_by_run (the run's workflow ID) and processing_cleared_at. A failed or
+-- cancelled run keeps the mark. The clear is guarded on the queue time, so a mark Matt set again later is left alone,
+-- and it writes a cs_audit row with actor system:<workflow ID>.
+--
 -- Column order: identifiers first (who queued it, its place), then the time.
 -- The three fields are all set or all NONE (set by MembershipStore.queue_for_processing, cleared by
 -- unqueue_from_processing; both need Matt's identity at the route). They are not in documents.PACKAGE_FIELDS, so a
@@ -32,6 +38,9 @@ DEFINE FIELD OVERWRITE processing_queue_order ON package TYPE option<int>
     ASSERT $value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE;
 DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime>
     ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;
+DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string>
+    ASSERT string::starts_with($value, 'package-process-');
+DEFINE FIELD OVERWRITE processing_cleared_at ON package TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;
 
 -- Step 2 (read-only readback): the three fields and the index are defined; no package is queued yet.

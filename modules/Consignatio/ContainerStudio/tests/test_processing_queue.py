@@ -99,6 +99,33 @@ def test_matt_queues_an_adopted_package_and_a_candidate_is_refused(tmp_path, pho
         ws.close()
 
 
+def test_a_completed_run_clears_the_mark_once_and_never_a_newer_one(tmp_path, phone_files):
+    ws, _, adopted = adopted_store(tmp_path, phone_files)
+    try:
+        apply_queue_ddl(ws)
+        store = MembershipStore(ws)
+        run = "package-process-" + "a" * 64
+        with pytest.raises(MembershipError):
+            store.clear_finished_from_queue(adopted, workflow_id="agent-run", queued_at="x")
+        first = store.queue_for_processing(adopted, actor="matt-uid", approved_by="matt")
+        # A clear for another queue time (Matt re-queued since) leaves his mark alone.
+        stale = store.clear_finished_from_queue(adopted, workflow_id=run, queued_at="2000-01-01T00:00:00Z")
+        assert stale["cleared"] is False and stale["reason"] == "mark_changed_or_absent"
+        assert len(processing_queue.queued_packages(ws)["packages"]) == 1
+        done = store.clear_finished_from_queue(adopted, workflow_id=run, queued_at=first["processing_queued_at"])
+        assert done == {"package_id": adopted, "cleared": True, "workflow_id": run}
+        assert processing_queue.queued_packages(ws)["packages"] == []
+        doc = ws._query("SELECT processing_cleared_by_run, processing_cleared_at FROM ONLY $r;",
+                        {"r": ws._doc_rid("package", adopted)})
+        assert doc["processing_cleared_by_run"] == run and doc["processing_cleared_at"]
+        again = store.clear_finished_from_queue(adopted, workflow_id=run, queued_at=first["processing_queued_at"])
+        assert again["cleared"] is False
+        actors = ws._query("SELECT VALUE actor FROM cs_audit WHERE kind = 'processing_queue_cleared';")
+        assert actors == ["system:" + run]
+    finally:
+        ws.close()
+
+
 def test_the_database_refuses_a_partial_mark(tmp_path, phone_files):
     ws, _, adopted = adopted_store(tmp_path, phone_files)
     try:

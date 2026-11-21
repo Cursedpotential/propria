@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 
 	"go.temporal.io/sdk/temporal"
 )
@@ -136,4 +137,46 @@ func DecodeQueueRead(raw map[string]any) (QueueRead, error) {
 		return QueueRead{}, err
 	}
 	return out, nil
+}
+
+const (
+	// QueueClearStep takes a completed run's package off Matt's processing queue (server/studio/steps.py).
+	QueueClearStep = "container_studio_processing_queue_clear_step"
+	// QueueClearActivity runs QueueClearStep (Activities.ClearQueueMark).
+	QueueClearActivity = "clear_container_studio_queue_mark"
+)
+
+var packageRunPattern = regexp.MustCompile(`^package-process-[0-9a-f]{64}$`)
+
+// QueueClearRequest names a completed run and the queue mark it was started for.
+type QueueClearRequest struct {
+	PackageID          string `json:"package_id"`
+	WorkflowID         string `json:"workflow_id"`
+	ProcessingQueuedAt string `json:"processing_queued_at"`
+}
+
+// Validate refuses anything the step would refuse. Inputs: none. Outputs: an error. Effects: none.
+func (r QueueClearRequest) Validate() error {
+	if !containerIDPattern.MatchString(r.PackageID) || !packageRunPattern.MatchString(r.WorkflowID) ||
+		r.ProcessingQueuedAt == "" || len(r.ProcessingQueuedAt) > 64 {
+		return errors.New("the queue clear takes a package ID, a package run's workflow ID and the queue time")
+	}
+	return nil
+}
+
+// ClearQueueMark takes a package off Matt's processing queue because its run completed (Activity
+// clear_container_studio_queue_mark).
+// Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run finishes. This is the
+// system's only write to the mark; only the agent's queue loop calls it, and only for a run whose own result is
+// completed (a failed or cancelled run keeps the mark). Inputs: a QueueClearRequest. Outputs: {package_id, cleared,
+// workflow_id[, reason]}; cleared false with reason mark_changed_or_absent when Matt unqueued or re-queued since.
+// Effects: one child step (container_studio_processing_queue_clear_step): a guarded update of the adopted package
+// document and one cs_audit row with actor system:<workflow ID>. Never touches membership or a candidate. It is not
+// an agent tool.
+func (a *Activities) ClearQueueMark(ctx context.Context, request QueueClearRequest) (map[string]any, error) {
+	if err := request.Validate(); err != nil {
+		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
+	}
+	return a.run(ctx, QueueClearStep, map[string]string{"package_id": request.PackageID,
+		"workflow_id": request.WorkflowID, "processing_queued_at": request.ProcessingQueuedAt})
 }

@@ -42,6 +42,11 @@ QUEUE_DDL = (
      "ASSERT $value >= 1 AND $this.processing_queued_by != NONE AND $this.processing_queued_at != NONE;"),
     ("DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime> "
      "ASSERT $this.processing_queued_by != NONE AND $this.processing_queue_order != NONE;"),
+    # The system's one write to the mark (Matt 2026-11-20 23:40, "Yes, automatically"): when a queued package's run
+    # completes, the queue loop clears the mark and records the run that did it, and when.
+    "DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string> "
+    "ASSERT string::starts_with($value, 'package-process-');",
+    "DEFINE FIELD OVERWRITE processing_cleared_at ON package TYPE option<datetime>;",
     "DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;",
 )
 
@@ -78,7 +83,7 @@ def queue_defined(workspace) -> bool:
     """Whether ``QUEUE_DDL`` has been applied to this workspace's ``package`` table. Read-only (INFO FOR TABLE)."""
     info = workspace._query("INFO FOR TABLE package;") or {}
     fields = info.get("fields") or {} if isinstance(info, dict) else {}
-    return all(name in fields for name in QUEUE_FIELDS)
+    return all(name in fields for name in QUEUE_FIELDS + docs.QUEUE_CLEAR_FIELDS)
 
 
 def queued_packages(workspace, *, limit: int = 1000) -> dict[str, Any]:

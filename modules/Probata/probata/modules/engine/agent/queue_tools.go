@@ -113,7 +113,7 @@ func (t *Tools) listQueue() Tool {
 func (t *Tools) queueStatus() Tool {
 	return Tool{
 		name: "queue_status",
-		description: "Reports the processing queue: the switch, the current batch, and each queued package's run (not started, running, waiting on Matt, or closed). " +
+		description: "Reports the processing queue: the switch, the current batch, and each queued package's run (not started, running, waiting on Matt, failed, cancelled, or completed and about to leave the queue). " +
 			`Input: {}. Output: {"switch": {"exists", "enabled", "note", "next_runs", "recent_runs", "running"}, "current_batch": {"workflow_id", "state", "batch"} or null, "waiting_on_matt": ["pkg_…"], "queue": {capacity, busy, entries: [{package_id, …, workflow_id, run_state, waiting, outcome}]}}. ` +
 			"Effects: one schedule read, one progress query of the latest queue run, and one agent_processing_queue_status_workflow (read only; it starts no package). " +
 			"The agent can read the switch but never flips it: switching on or off is Matt's action. Pick it to tell Matt what is running and what waits on him.",

@@ -58,14 +58,20 @@ func TestDevServerQueueScheduleBatches(t *testing.T) {
 		return map[string]any{"defined": true, "packages": packages, "truncated": false, "step_budget_mb": PackageRunMemoryMB}, nil
 	}, activity.RegisterOptions{Name: studioproposal.MembershipReadActivity})
 	// The stand-in package run waits at one pause until it is told to finish.
-	w.RegisterWorkflowWithOptions(func(ctx workflow.Context, request packageprocess.ProcessRequest) error {
+	var cleared []string
+	w.RegisterActivityWithOptions(func(_ context.Context, request studioproposal.QueueClearRequest) (map[string]any, error) {
+		cleared = append(cleared, request.PackageID)
+		return map[string]any{"package_id": request.PackageID, "cleared": true}, nil
+	}, activity.RegisterOptions{Name: studioproposal.QueueClearActivity})
+	w.RegisterWorkflowWithOptions(func(ctx workflow.Context, request packageprocess.ProcessRequest) (packageprocess.Progress, error) {
 		if err := workflow.SetQueryHandler(ctx, packageprocess.PendingReviewsQuery, func() (packageprocess.PendingReviews, error) {
 			return packageprocess.PendingReviews{PackageID: request.PackageID, Reviews: []packageprocess.PendingReview{{FileKey: "f1", Pause: "P1"}}}, nil
 		}); err != nil {
-			return err
+			return packageprocess.Progress{}, err
 		}
-		workflow.GetSignalChannel(ctx, "e2e_done").Receive(ctx, nil)
-		return nil
+		var state string
+		workflow.GetSignalChannel(ctx, "e2e_done").Receive(ctx, &state)
+		return packageprocess.Progress{PackageID: request.PackageID, State: state}, nil
 	}, workflow.RegisterOptions{Name: packageprocess.PackageProcessWorkflowName})
 	if err := w.Start(); err != nil {
 		t.Fatal(err)
@@ -128,22 +134,34 @@ func TestDevServerQueueScheduleBatches(t *testing.T) {
 	if !reflect.DeepEqual(second.Batch, []string{"pkg_b"}) || outcomes(second)["pkg_a"] != "has_run/"+RunWaitingOnMatt {
 		t.Fatalf("second run %v batch %v; want pkg_a waiting on Matt and pkg_b started", outcomes(second), second.Batch)
 	}
-	if err := c.SignalWorkflow(ctx, first.Entries[0].WorkflowID, "", "e2e_done", nil); err != nil {
+	if err := c.SignalWorkflow(ctx, first.Entries[0].WorkflowID, "", "e2e_done", packageprocess.StateCompleted); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.GetWorkflow(ctx, first.Entries[0].WorkflowID, "").Get(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	third := runOnce(2)
-	if !reflect.DeepEqual(third.Batch, []string{"pkg_c"}) || outcomes(third)["pkg_a"] != "has_run/completed" {
-		t.Fatalf("third run %v batch %v; want pkg_a completed and pkg_c started", outcomes(third), third.Batch)
+	if !reflect.DeepEqual(third.Batch, []string{"pkg_c"}) || outcomes(third)["pkg_a"] != "cleared/completed" {
+		t.Fatalf("third run %v batch %v; want pkg_a completed and cleared, pkg_c started", outcomes(third), third.Batch)
+	}
+	// pkg_b is cancelled: it keeps its mark, shows as cancelled and is not started again.
+	if err := c.SignalWorkflow(ctx, second.Entries[1].WorkflowID, "", "e2e_done", packageprocess.StateCancelled); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.GetWorkflow(ctx, second.Entries[1].WorkflowID, "").Get(ctx, nil); err != nil {
+		t.Fatal(err)
 	}
 	fourth := runOnce(3)
-	if len(fourth.Batch) != 0 {
-		t.Fatalf("fourth run started %v; every queued package has a run", fourth.Batch)
+	if len(fourth.Batch) != 0 || outcomes(fourth)["pkg_b"] != "has_run/"+packageprocess.StateCancelled {
+		t.Fatalf("fourth run %v batch %v; want nothing started and pkg_b cancelled, kept", outcomes(fourth), fourth.Batch)
+	}
+	if !reflect.DeepEqual(cleared, []string{"pkg_a", "pkg_a"}) {
+		// The stand-in read keeps answering pkg_a as queued, so each later run clears it again; the real clear is
+		// guarded on the queue time and answers cleared=false the second time (tests/test_processing_queue.py).
+		t.Fatalf("cleared %v; want pkg_a in runs three and four", cleared)
 	}
 	t.Logf("runs: %v | %v | %v | %v", outcomes(first), outcomes(second), outcomes(third), outcomes(fourth))
-	for _, entry := range third.Entries[1:] {
+	for _, entry := range third.Entries[2:] {
 		_ = c.TerminateWorkflow(context.Background(), entry.WorkflowID, "", "e2e cleanup")
 	}
 }

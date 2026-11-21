@@ -217,3 +217,17 @@ def test_the_membership_read_step_needs_the_hosted_store(monkeypatch) -> None:
     with pytest.raises(ApplicationError) as caught:
         steps.container_studio_membership_read_step({"read": "queue"})
     assert caught.value.type == "ProposalConfiguration" and caught.value.non_retryable
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [{}, {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64},
+     {"package_id": "pkg_a", "workflow_id": "agent-run", "processing_queued_at": "t"},
+     {"package_id": "pkg a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t"},
+     {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t", "x": 1}],
+)
+def test_the_queue_clear_step_refuses_anything_but_a_completed_runs_reference(request_: dict) -> None:
+    """Task queuebuild: the system clear takes exactly the package, a package run's ID and the queue time."""
+    with pytest.raises(ApplicationError) as caught:
+        steps.container_studio_processing_queue_clear_step(request_)
+    assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable

@@ -385,6 +385,67 @@ def container_studio_membership_read_step(request: dict[str, Any]) -> dict[str, 
     return json_safe(result)
 
 
+QUEUE_CLEAR_STEP = "container_studio_processing_queue_clear_step"
+_PACKAGE_RUN = re.compile(r"package-process-[0-9a-f]{64}")
+
+
+def container_studio_processing_queue_clear_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Take a package off Matt's processing queue because its run completed (Go clear_container_studio_queue_mark).
+
+    Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run finishes. The engine's
+    queue loop calls this only for a run whose own result says completed; a failed or cancelled run keeps the mark.
+    The kit's ``MembershipStore.clear_finished_from_queue`` does the write. Task queuebuild, Claude Code · Opus 5.5 ·
+    2026-11-20.
+
+    Inputs: ``{"package_id", "workflow_id", "processing_queued_at"}``, nothing else. Output: ``{package_id, cleared,
+    workflow_id}`` plus ``reason`` when nothing was cleared (the mark changed since: Matt's newer mark stays). Effects:
+    one guarded update of the adopted package document (the mark cleared, ``processing_cleared_by_run`` and
+    ``processing_cleared_at`` set) and one ``cs_audit`` row, actor ``system:<workflow_id>``. Errors:
+    ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing setting, ``ProposalActivityFailed``
+    final for the kit's 4xx refusals (503 before the queue DDL is applied is retried), retried when the database is down.
+    """
+    package_id, workflow_id, queued_at = (request.get("package_id"), request.get("workflow_id"),
+                                          request.get("processing_queued_at"))
+    if (set(request) != {"package_id", "workflow_id", "processing_queued_at"}
+            or not (isinstance(package_id, str) and _CONTAINER_ID.fullmatch(package_id))
+            or not (isinstance(workflow_id, str) and _PACKAGE_RUN.fullmatch(workflow_id))
+            or not (isinstance(queued_at, str) and 0 < len(queued_at) <= 64)):
+        raise _error("the queue clear step accepts exactly package_id, a package run's workflow_id and "
+                     "processing_queued_at", ERROR_INVALID, True)
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ))
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    if (env.get("CS_DB_MODE") or "").strip().lower() != "hosted":
+        raise _error("set CS_DB_MODE=hosted on the proffer worker so the engine reaches Container Studio's working "
+                     "database", ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.membership import MembershipStore
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        config = WorkspaceConfig.load(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        workspace.connect()
+        try:
+            return MembershipStore(workspace).clear_finished_from_queue(package_id, workflow_id=workflow_id,
+                                                                        queued_at=queued_at)
+        except Exception as exc:
+            if _is_refusal(exc):
+                raise _refusal(exc) from None
+            raise
+    except WorkspaceUnavailable as exc:
+        raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+    finally:
+        workspace.close()
+
+
 __all__ = ["container_studio_candidates_rescan_step", "container_studio_membership_read_step",
+           "container_studio_processing_queue_clear_step",
            "container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
            "container_studio_sms_propose_step"]

@@ -8,10 +8,12 @@ package agent
 // The loop is deterministic workflow code, not the model deciding: ProcessingQueueWorkflow reads the queue (Matt's
 // mark on the packages he adopted, Container Studio's processing_queue.py) through the read-only Activity
 // read_container_studio_membership, reads each queued package's run through QueueRunStates, and starts the next batch
-// with the start_package workflow ID scheme. The Temporal schedule agent-processing-queue starts it every 15 minutes
+// with the start_package workflow ID scheme; a package whose run completed is taken off the queue
+// (clear_container_studio_queue_mark), while a failed or cancelled one keeps its mark. The Temporal schedule agent-processing-queue starts it every 15 minutes
 // while Matt's switch is on (Temporal's own pause and unpause); his run-now and the agent's run_queue_now trigger the
 // same schedule. The Platform API creates and switches the schedule (server/studio/queue.py); nothing here can pause,
-// unpause, queue or unqueue. The loop never sends a pause decision, never changes membership and never commits.
+// unpause, queue or unqueue. The loop never sends a pause decision, never changes membership and never commits. Its one
+// write is clearing the mark of a package whose run completed (Matt 2026-11-20 23:40, "Yes, automatically").
 
 import (
 	"context"
@@ -55,7 +57,19 @@ const (
 	RunNotStarted    = "not_started"
 	RunRunning       = "running"
 	RunWaitingOnMatt = "waiting_on_matt"
+	// RunCompleted is a closed run whose own result says completed (packageprocess.StateCompleted): the only state
+	// that takes the package off the queue (Matt 2026-11-20 23:40, "Yes, automatically").
+	RunCompleted = packageprocess.StateCompleted
+	// RunClosedUnknown is a closed run whose result carries no package state.
+	RunClosedUnknown = "closed_unknown"
 )
+
+// queueClearOptions bounds the clear of a completed run's mark: a bad request is final, the rest is retried.
+var queueClearOptions = workflow.ActivityOptions{
+	ScheduleToStartTimeout: 10 * time.Minute, StartToCloseTimeout: 5 * time.Minute, HeartbeatTimeout: 2 * time.Minute,
+	RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 5,
+		NonRetryableErrorTypes: []string{studioproposal.ErrorInvalid, studioproposal.ErrorConfiguration}},
+}
 
 // PackageRunMemoryMB is the largest memory cap of any step a package run uses (packageprocess.PythonSteps). The queue
 // sizes a batch as the step runner's budget divided by it, so the batch's busiest steps fit in the budget together.
@@ -91,8 +105,9 @@ type QueueRunRef struct {
 }
 
 // QueueRunState is one queued package's run as QueueRunStates saw it.
-// State is not_started, running, waiting_on_matt (open, with at least one pause waiting), or the closed run's Temporal
-// status in lower case (completed, failed, canceled, terminated, timedout, continuedasnew).
+// State is not_started, running, waiting_on_matt (open, with at least one pause waiting); for a run Temporal closed as
+// Completed, the run's own package state (completed, completed_with_issues, failed, cancelled; closed_unknown when
+// its result has none); otherwise Temporal's status in lower case (failed, canceled, terminated, timedout).
 type QueueRunState struct {
 	PackageID  string `json:"package_id"`
 	WorkflowID string `json:"workflow_id"`
@@ -163,8 +178,20 @@ func runState(ctx context.Context, temporalClient client.Client, ref QueueRunRef
 		return state, fmt.Errorf("describe %s: %w", ref.WorkflowID, err)
 	}
 	status := described.GetWorkflowExecutionInfo().GetStatus()
+	if status == enums.WORKFLOW_EXECUTION_STATUS_COMPLETED {
+		// A cancel_request or failed files still close the run as Completed; its result says which.
+		var progress packageprocess.Progress
+		if err := temporalClient.GetWorkflow(ctx, ref.WorkflowID, "").Get(ctx, &progress); err != nil {
+			return state, fmt.Errorf("result of %s: %w", ref.WorkflowID, err)
+		}
+		state.State = progress.State
+		if state.State == "" {
+			state.State = RunClosedUnknown
+		}
+		return state, nil
+	}
 	if status != enums.WORKFLOW_EXECUTION_STATUS_RUNNING {
-		// The API's enum names read "Completed", "Failed", "TimedOut"...; lower case for the answer.
+		// The API's enum names read "Failed", "Canceled", "TimedOut"...; lower case for the answer.
 		state.State = strings.ToLower(status.String())
 		return state, nil
 	}
@@ -185,8 +212,10 @@ func runState(ctx context.Context, temporalClient client.Client, ref QueueRunRef
 
 // QueueEntryState is one queued package in a queue run's answer: its mark, its run and what this run did with it.
 // Outcome is "started" (in this batch), "already_started" (its run existed when the start was made), "has_run" (its
-// run exists: waiting, running or closed; skipped), "next_run" (no room in this batch) or "failed" (the start was
-// refused; Error says why).
+// run exists: waiting, running or closed without completing; skipped and left on the queue), "cleared" (its run
+// completed, so this run took it off the queue), "clear_skipped" (completed, but Matt changed the mark since),
+// "clear_failed" (completed, the clear failed; tried again next run), "next_run" (no room in this batch) or "failed"
+// (the start was refused; Error says why).
 type QueueEntryState struct {
 	studioproposal.QueueEntry
 	WorkflowID string `json:"workflow_id"`
@@ -272,8 +301,10 @@ func readQueue(ctx workflow.Context) (studioproposal.QueueRead, []QueueEntryStat
 // (PackageWorkflowID over the package ID and QueueRunKey) and REJECT_DUPLICATE, so a package that has any run is never
 // started again. The batch: packages with no run, in queue order, while fewer than BatchCapacity(step budget) queued
 // runs are busy (running, not waiting on Matt); the rest go in the next run. A package waiting at a pause stays
-// waiting; finished, failed and waiting packages are skipped. It never sends a pause decision, never changes
-// membership or the queue mark, and never commits. Started by the schedule agent-processing-queue (every 15 minutes
+// waiting; a package whose run completed (its own result says completed) is taken off the queue, the system's only
+// write to the mark (Matt 2026-11-20 23:40, "Yes, automatically"); a failed, cancelled or otherwise closed one is
+// skipped and keeps its mark for Matt to see. It never sends a pause decision, never changes membership, never sets
+// a mark and never commits. Started by the schedule agent-processing-queue (every 15 minutes
 // while Matt's switch is on) or a trigger of it (Matt's run-now, the agent's run_queue_now).
 func ProcessingQueueWorkflow(ctx workflow.Context, _ QueueRequest) (QueueRunResult, error) {
 	result := QueueRunResult{State: "reading", Batch: []string{}}
@@ -297,6 +328,10 @@ func ProcessingQueueWorkflow(ctx workflow.Context, _ QueueRequest) (QueueRunResu
 	for i := range result.Entries {
 		entry := &result.Entries[i]
 		if entry.Outcome != "" {
+			continue
+		}
+		if entry.RunState == RunCompleted {
+			entry.Outcome = clearCompleted(ctx, entry)
 			continue
 		}
 		if entry.RunState != RunNotStarted {
@@ -331,6 +366,25 @@ func ProcessingQueueWorkflow(ctx workflow.Context, _ QueueRequest) (QueueRunResu
 	}
 	result.State = "done"
 	return result, nil
+}
+
+// clearCompleted takes a completed run's package off the queue (Activity clear_container_studio_queue_mark) and
+// returns the entry's outcome. Inputs: the workflow context and the entry (its run ID and queue time). Outputs:
+// "cleared", "clear_skipped" (Matt changed the mark since) or "clear_failed" (Error set; the next run tries again).
+// Effects: one Activity, the system's only write to the mark (Matt 2026-11-20 23:40).
+func clearCompleted(ctx workflow.Context, entry *QueueEntryState) string {
+	var answer map[string]any
+	err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx, queueClearOptions), studioproposal.QueueClearActivity,
+		studioproposal.QueueClearRequest{PackageID: entry.PackageID, WorkflowID: entry.WorkflowID,
+			ProcessingQueuedAt: entry.ProcessingQueuedAt}).Get(ctx, &answer)
+	if err != nil {
+		entry.Error = err.Error()
+		return "clear_failed"
+	}
+	if cleared, _ := answer["cleared"].(bool); cleared {
+		return "cleared"
+	}
+	return "clear_skipped"
 }
 
 // QueueStatusWorkflow reads the queue and each queued package's run, and starts nothing.
