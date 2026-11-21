@@ -142,6 +142,7 @@ func e1Env(t *testing.T, store *reviewStore) (*testsuite.TestWorkflowEnvironment
 	t.Helper()
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
+	registerClearStub(env)
 	env.RegisterWorkflowWithOptions(MemberExtractWorkflow, workflowOptions(MemberExtractWorkflowName))
 	p := &pipeline{members: []Member{member("chat-a"), member("chat-b")}, detect: map[string]Detection{
 		"occ-chat-a": {DetectedFormat: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},

@@ -151,7 +151,10 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// (its Python step is internal) (Claude Code · Opus 5.5 · 2026-11-20, task queuebuild).
 	// +1 Activity: record_container_studio_queue_run, the queue loop's record of a closed run; a completed one
 	// clears the mark (Matt 23:40).
-	if counts["workflow"] != 54 || counts["activity"] != 182 {
+	// +2 workflows and +5 Activities: package_run_clear_workflow, package_clean_slate_workflow, their inspect, stop and
+	// list Activities, the package_run_clear_step Python step and record_container_studio_run_cleared (Claude Code ·
+	// Opus 5.5 · 2026-11-21, task runclear).
+	if counts["workflow"] != 56 || counts["activity"] != 187 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {

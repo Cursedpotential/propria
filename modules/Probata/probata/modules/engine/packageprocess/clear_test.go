@@ -194,3 +194,11 @@ func TestCleanSlateIsADryRunByDefault(t *testing.T) {
 		t.Fatalf("clean slate default: %+v stops %d steps %+v", out, stops, steps)
 	}
 }
+
+// registerClearStub stands in for the clear a non-completed reviews run starts on itself, so the package workflow
+// tests run without it (the clear has its own tests above).
+func registerClearStub(env *testsuite.TestWorkflowEnvironment) {
+	env.RegisterWorkflowWithOptions(func(workflow.Context, ClearRequest) (ClearResult, error) {
+		return ClearResult{Outcome: "skipped"}, nil
+	}, workflow.RegisterOptions{Name: PackageRunClearWorkflowName})
+}

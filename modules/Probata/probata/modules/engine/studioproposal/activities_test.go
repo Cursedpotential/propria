@@ -219,7 +219,7 @@ func (r *registry) RegisterActivityWithOptions(_ interface{}, options activity.R
 func TestRegisterActivitiesUsesTheWorkflowNames(t *testing.T) {
 	r := &registry{}
 	RegisterActivities(r, nil)
-	if strings.Join(r.names, ",") != ExecuteActivity+","+RemindActivity+","+SmsProposeActivity+","+RescanActivity+","+MembershipReadActivity+","+QueueRunActivity {
+	if strings.Join(r.names, ",") != ExecuteActivity+","+RemindActivity+","+SmsProposeActivity+","+RescanActivity+","+MembershipReadActivity+","+QueueRunActivity+","+RunClearedActivity {
 		t.Fatalf("registered %v", r.names)
 	}
 }
