@@ -49,7 +49,8 @@ PROCESSING_FIELDS = ("extract_scope", "brain_processed_at", "brain_document_ids"
 # Matt's processing queue mark (processing_queue.py): on the package document only, never copied into a cs_* row.
 QUEUE_FIELDS = ("processing_queued_by", "processing_queue_order", "processing_queued_at")
 # Who took the mark off when the package's run completed (the system, naming the run), and when.
-QUEUE_CLEAR_FIELDS = ("processing_cleared_by_run", "processing_cleared_at")
+QUEUE_CLEAR_FIELDS = ("processing_cleared_by_run", "processing_cleared_at", "processing_last_run_id",
+                      "processing_last_status", "processing_last_closed_at")
 # Package row keys mapped onto document fields under another name, or derived from the record ID.
 _ROW_ONLY = {"unit_id", "container_id", "owner_container_id", "id", "processing", "_new"}
 

@@ -385,33 +385,37 @@ def container_studio_membership_read_step(request: dict[str, Any]) -> dict[str, 
     return json_safe(result)
 
 
-QUEUE_CLEAR_STEP = "container_studio_processing_queue_clear_step"
+QUEUE_RUN_STEP = "container_studio_processing_queue_run_step"
 _PACKAGE_RUN = re.compile(r"package-process-[0-9a-f]{64}")
+_RUN_STATUS = re.compile(r"[a-z_]{1,40}")
 
 
-def container_studio_processing_queue_clear_step(request: dict[str, Any]) -> dict[str, Any]:
-    """Take a package off Matt's processing queue because its run completed (Go clear_container_studio_queue_mark).
+def container_studio_processing_queue_run_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Record a queued package's closed run on its mark; a completed run takes it off the queue (Go Activity
+    record_container_studio_queue_run).
 
-    Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run finishes. The engine's
-    queue loop calls this only for a run whose own result says completed; a failed or cancelled run keeps the mark.
-    The kit's ``MembershipStore.clear_finished_from_queue`` does the write. Task queuebuild, Claude Code · Opus 5.5 ·
-    2026-11-20.
+    Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. Any other closed
+    run keeps the mark, and its recorded outcome stops the engine's queue loop starting that package again for the
+    same queue time after Temporal's 30-day history is gone. The kit's ``MembershipStore.record_closed_run`` does the
+    write. Task queuebuild, Claude Code · Opus 5.5 · 2026-11-20.
 
-    Inputs: ``{"package_id", "workflow_id", "processing_queued_at"}``, nothing else. Output: ``{package_id, cleared,
-    workflow_id}`` plus ``reason`` when nothing was cleared (the mark changed since: Matt's newer mark stays). Effects:
-    one guarded update of the adopted package document (the mark cleared, ``processing_cleared_by_run`` and
+    Inputs: ``{"package_id", "workflow_id", "processing_queued_at", "status"}``, nothing else. Output: ``{package_id,
+    workflow_id, status, recorded, cleared}`` plus ``reason`` when nothing was written. Effects: one guarded update of
+    the adopted package document (``processing_last_run_id``, ``processing_last_status``,
+    ``processing_last_closed_at``; for ``completed`` also the mark cleared and ``processing_cleared_by_run`` /
     ``processing_cleared_at`` set) and one ``cs_audit`` row, actor ``system:<workflow_id>``. Errors:
     ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing setting, ``ProposalActivityFailed``
-    final for the kit's 4xx refusals (503 before the queue DDL is applied is retried), retried when the database is down.
+    final for the kit's 4xx refusals, retried when the database is down or the queue DDL is not applied (503).
     """
-    package_id, workflow_id, queued_at = (request.get("package_id"), request.get("workflow_id"),
-                                          request.get("processing_queued_at"))
-    if (set(request) != {"package_id", "workflow_id", "processing_queued_at"}
+    package_id, workflow_id = request.get("package_id"), request.get("workflow_id")
+    queued_at, status = request.get("processing_queued_at"), request.get("status")
+    if (set(request) != {"package_id", "workflow_id", "processing_queued_at", "status"}
             or not (isinstance(package_id, str) and _CONTAINER_ID.fullmatch(package_id))
             or not (isinstance(workflow_id, str) and _PACKAGE_RUN.fullmatch(workflow_id))
-            or not (isinstance(queued_at, str) and 0 < len(queued_at) <= 64)):
-        raise _error("the queue clear step accepts exactly package_id, a package run's workflow_id and "
-                     "processing_queued_at", ERROR_INVALID, True)
+            or not (isinstance(queued_at, str) and 0 < len(queued_at) <= 64)
+            or not (isinstance(status, str) and _RUN_STATUS.fullmatch(status))):
+        raise _error("the queue run step accepts exactly package_id, a package run's workflow_id, "
+                     "processing_queued_at and the run's closed status", ERROR_INVALID, True)
     from server.studio.live import with_password_file
 
     env = with_password_file(dict(os.environ))
@@ -433,8 +437,8 @@ def container_studio_processing_queue_clear_step(request: dict[str, Any]) -> dic
     try:
         workspace.connect()
         try:
-            return MembershipStore(workspace).clear_finished_from_queue(package_id, workflow_id=workflow_id,
-                                                                        queued_at=queued_at)
+            return MembershipStore(workspace).record_closed_run(package_id, workflow_id=workflow_id,
+                                                                queued_at=queued_at, status=status)
         except Exception as exc:
             if _is_refusal(exc):
                 raise _refusal(exc) from None
@@ -446,6 +450,6 @@ def container_studio_processing_queue_clear_step(request: dict[str, Any]) -> dic
 
 
 __all__ = ["container_studio_candidates_rescan_step", "container_studio_membership_read_step",
-           "container_studio_processing_queue_clear_step",
+           "container_studio_processing_queue_run_step",
            "container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
            "container_studio_sms_propose_step"]

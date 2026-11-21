@@ -71,8 +71,8 @@ var Steps = []steprunner.Step{
 	{Name: RescanStep, MemoryMB: 2048, MaxParallel: 1, Env: rescanEnv},
 	// One connect and one capped page of document reads (membership.go); cap not measured, the remind step's 512.
 	{Name: MembershipReadStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
-	// One connect and one guarded update (membership.go, ClearQueueMark); cap not measured, the remind step's 512.
-	{Name: QueueClearStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// One connect and one guarded update (membership.go, RecordQueueRun); cap not measured, the remind step's 512.
+	{Name: QueueRunStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 }
 
 // rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
@@ -107,7 +107,7 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.ProposeSms, activity.RegisterOptions{Name: SmsProposeActivity})
 	registrar.RegisterActivityWithOptions(a.RescanCandidates, activity.RegisterOptions{Name: RescanActivity})
 	registrar.RegisterActivityWithOptions(a.ReadMembership, activity.RegisterOptions{Name: MembershipReadActivity})
-	registrar.RegisterActivityWithOptions(a.ClearQueueMark, activity.RegisterOptions{Name: QueueClearActivity})
+	registrar.RegisterActivityWithOptions(a.RecordQueueRun, activity.RegisterOptions{Name: QueueRunActivity})
 }
 
 // RescanCandidates re-runs today's detectors on stored candidate containers (Activity

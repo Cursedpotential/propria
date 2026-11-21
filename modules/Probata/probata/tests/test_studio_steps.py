@@ -221,13 +221,17 @@ def test_the_membership_read_step_needs_the_hosted_store(monkeypatch) -> None:
 
 @pytest.mark.parametrize(
     "request_",
-    [{}, {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64},
-     {"package_id": "pkg_a", "workflow_id": "agent-run", "processing_queued_at": "t"},
-     {"package_id": "pkg a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t"},
-     {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t", "x": 1}],
+    [{}, {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t"},
+     {"package_id": "pkg_a", "workflow_id": "agent-run", "processing_queued_at": "t", "status": "failed"},
+     {"package_id": "pkg a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t",
+      "status": "failed"},
+     {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t",
+      "status": "Failed!"},
+     {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t",
+      "status": "failed", "x": 1}],
 )
-def test_the_queue_clear_step_refuses_anything_but_a_completed_runs_reference(request_: dict) -> None:
-    """Task queuebuild: the system clear takes exactly the package, a package run's ID and the queue time."""
+def test_the_queue_run_step_refuses_anything_but_a_closed_runs_reference(request_: dict) -> None:
+    """Task queuebuild: the system write takes exactly the package, a package run's ID, the queue time, the status."""
     with pytest.raises(ApplicationError) as caught:
-        steps.container_studio_processing_queue_clear_step(request_)
+        steps.container_studio_processing_queue_run_step(request_)
     assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable

@@ -32,14 +32,18 @@ func TestQueueStartsABatchInOrderWithinTheBudget(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	packages := []any{queued("pkg_wait", 1), queued("pkg_busy", 2), queued("pkg_failed", 3), queued("pkg_b", 4),
-		queued("pkg_c", 5), queued("pkg_d", 6), queued("pkg_done", 7), queued("pkg_cancel", 8)}
+		queued("pkg_c", 5), queued("pkg_d", 6), queued("pkg_done", 7), queued("pkg_cancel", 8), queued("pkg_forgotten", 9)}
+	// Temporal has forgotten pkg_forgotten's failed run (history retention), but its mark records it.
+	forgotten := packages[8].(map[string]any)
+	forgottenID, _ := PackageWorkflowID("pkg_forgotten", QueueRequestKeyPrefix+forgotten["processing_queued_at"].(string))
+	forgotten["processing_last_run_id"], forgotten["processing_last_status"] = forgottenID, "failed"
 	states := map[string]string{"pkg_wait": RunWaitingOnMatt, "pkg_busy": RunRunning, "pkg_failed": "failed",
 		"pkg_done": RunCompleted, "pkg_cancel": "cancelled"}
-	var cleared []studioproposal.QueueClearRequest
-	env.RegisterActivityWithOptions(func(_ context.Context, request studioproposal.QueueClearRequest) (map[string]any, error) {
-		cleared = append(cleared, request)
-		return map[string]any{"package_id": request.PackageID, "cleared": true, "workflow_id": request.WorkflowID}, nil
-	}, activity.RegisterOptions{Name: studioproposal.QueueClearActivity})
+	var recorded []studioproposal.QueueRunRecord
+	env.RegisterActivityWithOptions(func(_ context.Context, request studioproposal.QueueRunRecord) (map[string]any, error) {
+		recorded = append(recorded, request)
+		return map[string]any{"package_id": request.PackageID, "recorded": true, "cleared": request.Status == RunCompleted}, nil
+	}, activity.RegisterOptions{Name: studioproposal.QueueRunActivity})
 	env.RegisterActivityWithOptions(func(_ context.Context, request studioproposal.MembershipReadRequest) (map[string]any, error) {
 		if request.Read != studioproposal.MembershipReadQueue {
 			t.Fatalf("queue loop read %q", request.Read)
@@ -74,7 +78,7 @@ func TestQueueStartsABatchInOrderWithinTheBudget(t *testing.T) {
 		t.Fatalf("batch %+v; want capacity 2, busy 1, batch [pkg_b]", result)
 	}
 	want := map[string]string{"pkg_wait": "has_run", "pkg_busy": "has_run", "pkg_failed": "has_run", "pkg_b": "started",
-		"pkg_c": "next_run", "pkg_d": "next_run", "pkg_done": "cleared", "pkg_cancel": "has_run"}
+		"pkg_c": "next_run", "pkg_d": "next_run", "pkg_done": "cleared", "pkg_cancel": "has_run", "pkg_forgotten": "has_run"}
 	for _, entry := range result.Entries {
 		if entry.Outcome != want[entry.PackageID] {
 			t.Fatalf("%s outcome %q; want %q", entry.PackageID, entry.Outcome, want[entry.PackageID])
@@ -85,9 +89,14 @@ func TestQueueStartsABatchInOrderWithinTheBudget(t *testing.T) {
 		t.Fatalf("started %+v; want pkg_b once, as the agent, with the queue key", started)
 	}
 	doneID, _ := PackageWorkflowID("pkg_done", QueueRequestKeyPrefix+"2026-11-20T16:50:07Z")
-	if len(cleared) != 1 || cleared[0].PackageID != "pkg_done" || cleared[0].WorkflowID != doneID ||
-		cleared[0].ProcessingQueuedAt != "2026-11-20T16:50:07Z" {
-		t.Fatalf("cleared %+v; want only pkg_done, naming its run and queue time", cleared)
+	byPackage := map[string]studioproposal.QueueRunRecord{}
+	for _, record := range recorded {
+		byPackage[record.PackageID] = record
+	}
+	if len(recorded) != 3 || byPackage["pkg_done"].WorkflowID != doneID || byPackage["pkg_done"].Status != RunCompleted ||
+		byPackage["pkg_done"].ProcessingQueuedAt != "2026-11-20T16:50:07Z" || byPackage["pkg_failed"].Status != "failed" ||
+		byPackage["pkg_cancel"].Status != "cancelled" {
+		t.Fatalf("recorded %+v; want pkg_failed, pkg_done and pkg_cancel with their run, queue time and status", recorded)
 	}
 	wantID, _ := PackageWorkflowID("pkg_b", started[0].RequestKey)
 	if result.Entries[3].WorkflowID != wantID || !strings.HasPrefix(wantID, PackageWorkflowPrefix) {

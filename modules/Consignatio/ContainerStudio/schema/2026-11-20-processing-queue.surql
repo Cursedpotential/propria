@@ -15,6 +15,10 @@
 -- more fields, defined below: processing_cleared_by_run (the run's workflow ID) and processing_cleared_at. A failed or
 -- cancelled run keeps the mark. The clear is guarded on the queue time, so a mark Matt set again later is left alone,
 -- and it writes a cs_audit row with actor system:<workflow ID>.
+-- Last closed run (technical default, coordinator 2026-11-21): every closed run of a queued package (completed,
+-- completed_with_issues, failed, cancelled, or a Temporal close) is recorded on the mark as processing_last_run_id,
+-- processing_last_status and processing_last_closed_at (same queue-time guard, cs_audit row), so the loop never starts
+-- that package again for the same queue time even after Temporal's 30-day history retention forgets the run.
 --
 -- Column order: identifiers first (who queued it, its place), then the time.
 -- The three fields are all set or all NONE (set by MembershipStore.queue_for_processing, cleared by
@@ -41,6 +45,10 @@ DEFINE FIELD OVERWRITE processing_queued_at ON package TYPE option<datetime>
 DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string>
     ASSERT string::starts_with($value, 'package-process-');
 DEFINE FIELD OVERWRITE processing_cleared_at ON package TYPE option<datetime>;
+DEFINE FIELD OVERWRITE processing_last_run_id ON package TYPE option<string>
+    ASSERT string::starts_with($value, 'package-process-');
+DEFINE FIELD OVERWRITE processing_last_status ON package TYPE option<string> ASSERT string::len($value) > 0;
+DEFINE FIELD OVERWRITE processing_last_closed_at ON package TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;
 
 -- Step 2 (read-only readback): the three fields and the index are defined; no package is queued yet.

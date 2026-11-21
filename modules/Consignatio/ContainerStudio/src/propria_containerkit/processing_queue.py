@@ -47,14 +47,21 @@ QUEUE_DDL = (
     ("DEFINE FIELD OVERWRITE processing_cleared_by_run ON package TYPE option<string> "
      "ASSERT string::starts_with($value, 'package-process-');"),
     "DEFINE FIELD OVERWRITE processing_cleared_at ON package TYPE option<datetime>;",
+    # The last closed run of the mark (any outcome), so the loop never starts that package again for the same queue
+    # time, whatever Temporal still remembers (history is kept 30 days).
+    ("DEFINE FIELD OVERWRITE processing_last_run_id ON package TYPE option<string> "
+     "ASSERT string::starts_with($value, 'package-process-');"),
+    "DEFINE FIELD OVERWRITE processing_last_status ON package TYPE option<string> ASSERT string::len($value) > 0;",
+    "DEFINE FIELD OVERWRITE processing_last_closed_at ON package TYPE option<datetime>;",
     "DEFINE INDEX IF NOT EXISTS package_processing_queue ON package FIELDS processing_queue_order;",
 )
 
 # The queue read: adopted packages with a mark, in queue order (then by ID, so a tie is stable). The time is cast to
 # the database's own string form, so the engine names a queue run by the same text every time it reads it.
 QUEUE_SELECT = (
-    "SELECT id, owner, group_key, kind, processing_queued_by, processing_queue_order, "
-    "<string> processing_queued_at AS processing_queued_at FROM package "
+    "SELECT id, owner, group_key, kind, processing_queued_by, processing_queue_order, processing_last_run_id, "
+    "processing_last_status, <string> processing_queued_at AS processing_queued_at, "
+    "<string> processing_last_closed_at AS processing_last_closed_at FROM package "
     f"WHERE processing_queued_at != NONE AND {docs.ADOPTED} "
     "ORDER BY processing_queue_order, id LIMIT $limit;"
 )
@@ -70,13 +77,16 @@ def queue_entry(row: dict[str, Any]) -> dict[str, Any]:
     """Shape one ``QUEUE_SELECT`` row: identifiers first, then the time. Pure.
 
     Output: ``{package_id, container_id, group_key, kind, processing_queued_by, processing_queue_order,
-    processing_queued_at}``.
+    processing_last_run_id, processing_last_status, processing_queued_at, processing_last_closed_at}``.
     """
     return {"package_id": docs.record_key(row.get("id")), "container_id": docs.record_key(row.get("owner")),
             "group_key": row.get("group_key"), "kind": row.get("kind"),
             "processing_queued_by": row.get("processing_queued_by"),
             "processing_queue_order": row.get("processing_queue_order"),
-            "processing_queued_at": row.get("processing_queued_at")}
+            "processing_last_run_id": row.get("processing_last_run_id"),
+            "processing_last_status": row.get("processing_last_status"),
+            "processing_queued_at": row.get("processing_queued_at"),
+            "processing_last_closed_at": row.get("processing_last_closed_at")}
 
 
 def queue_defined(workspace) -> bool:

@@ -99,29 +99,40 @@ def test_matt_queues_an_adopted_package_and_a_candidate_is_refused(tmp_path, pho
         ws.close()
 
 
-def test_a_completed_run_clears_the_mark_once_and_never_a_newer_one(tmp_path, phone_files):
+def test_a_closed_run_is_recorded_and_only_a_completed_one_clears_the_mark(tmp_path, phone_files):
     ws, _, adopted = adopted_store(tmp_path, phone_files)
     try:
         apply_queue_ddl(ws)
         store = MembershipStore(ws)
-        run = "package-process-" + "a" * 64
+        run, retry = "package-process-" + "a" * 64, "package-process-" + "b" * 64
         with pytest.raises(MembershipError):
-            store.clear_finished_from_queue(adopted, workflow_id="agent-run", queued_at="x")
+            store.record_closed_run(adopted, workflow_id="agent-run", queued_at="x", status="failed")
+        with pytest.raises(MembershipError):
+            store.record_closed_run(adopted, workflow_id=run, queued_at="x", status="running")
         first = store.queue_for_processing(adopted, actor="matt-uid", approved_by="matt")
-        # A clear for another queue time (Matt re-queued since) leaves his mark alone.
-        stale = store.clear_finished_from_queue(adopted, workflow_id=run, queued_at="2000-01-01T00:00:00Z")
-        assert stale["cleared"] is False and stale["reason"] == "mark_changed_or_absent"
-        assert len(processing_queue.queued_packages(ws)["packages"]) == 1
-        done = store.clear_finished_from_queue(adopted, workflow_id=run, queued_at=first["processing_queued_at"])
-        assert done == {"package_id": adopted, "cleared": True, "workflow_id": run}
+        at = first["processing_queued_at"]
+        # A record for another queue time (Matt re-queued since) leaves his mark alone.
+        stale = store.record_closed_run(adopted, workflow_id=run, queued_at="2000-01-01T00:00:00Z", status="failed")
+        assert stale["recorded"] is False and stale["reason"] == "mark_changed_or_absent"
+        failed = store.record_closed_run(adopted, workflow_id=run, queued_at=at, status="failed")
+        assert failed == {"package_id": adopted, "workflow_id": run, "status": "failed", "recorded": True,
+                          "cleared": False}
+        entry = processing_queue.queued_packages(ws)["packages"][0]
+        assert (entry["processing_last_run_id"], entry["processing_last_status"]) == (run, "failed")
+        assert entry["processing_last_closed_at"]
+        again = store.record_closed_run(adopted, workflow_id=run, queued_at=at, status="failed")
+        assert again["recorded"] is False and again["reason"] == "already_recorded"
+        # A completed outcome for the same mark clears it.
+        done = store.record_closed_run(adopted, workflow_id=retry, queued_at=at, status="completed")
+        assert done["recorded"] is True and done["cleared"] is True
         assert processing_queue.queued_packages(ws)["packages"] == []
-        doc = ws._query("SELECT processing_cleared_by_run, processing_cleared_at FROM ONLY $r;",
+        doc = ws._query("SELECT processing_cleared_by_run, processing_last_status FROM ONLY $r;",
                         {"r": ws._doc_rid("package", adopted)})
-        assert doc["processing_cleared_by_run"] == run and doc["processing_cleared_at"]
-        again = store.clear_finished_from_queue(adopted, workflow_id=run, queued_at=first["processing_queued_at"])
-        assert again["cleared"] is False
-        actors = ws._query("SELECT VALUE actor FROM cs_audit WHERE kind = 'processing_queue_cleared';")
-        assert actors == ["system:" + run]
+        assert doc == {"processing_cleared_by_run": retry, "processing_last_status": "completed"}
+        rows = ws._query("SELECT kind, actor, at FROM cs_audit WHERE kind IN "
+                         "['processing_queue_run_closed', 'processing_queue_cleared'] ORDER BY at;")
+        assert [(a["kind"], a["actor"]) for a in rows] == [("processing_queue_run_closed", "system:" + run),
+                                                           ("processing_queue_cleared", "system:" + retry)]
     finally:
         ws.close()
 

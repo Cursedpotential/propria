@@ -115,7 +115,11 @@ type QueueEntry struct {
 	Kind                 string `json:"kind,omitempty"`
 	ProcessingQueuedBy   string `json:"processing_queued_by"`
 	ProcessingQueueOrder int    `json:"processing_queue_order"`
+	ProcessingLastRunID  string `json:"processing_last_run_id,omitempty"`
+	ProcessingLastStatus string `json:"processing_last_status,omitempty"`
 	ProcessingQueuedAt   string `json:"processing_queued_at"`
+	// ProcessingLastClosedAt is when the queue loop recorded ProcessingLastRunID closed.
+	ProcessingLastClosedAt string `json:"processing_last_closed_at,omitempty"`
 }
 
 // QueueRead is the queue read's answer, decoded.
@@ -140,43 +144,53 @@ func DecodeQueueRead(raw map[string]any) (QueueRead, error) {
 }
 
 const (
-	// QueueClearStep takes a completed run's package off Matt's processing queue (server/studio/steps.py).
-	QueueClearStep = "container_studio_processing_queue_clear_step"
-	// QueueClearActivity runs QueueClearStep (Activities.ClearQueueMark).
-	QueueClearActivity = "clear_container_studio_queue_mark"
+	// QueueRunStep records a queued package's closed run on its mark, and clears a completed one
+	// (server/studio/steps.py).
+	QueueRunStep = "container_studio_processing_queue_run_step"
+	// QueueRunActivity runs QueueRunStep (Activities.RecordQueueRun).
+	QueueRunActivity = "record_container_studio_queue_run"
 )
 
-var packageRunPattern = regexp.MustCompile(`^package-process-[0-9a-f]{64}$`)
+var (
+	packageRunPattern = regexp.MustCompile(`^package-process-[0-9a-f]{64}$`)
+	runStatusPattern  = regexp.MustCompile(`^[a-z_]{1,40}$`)
+)
 
-// QueueClearRequest names a completed run and the queue mark it was started for.
-type QueueClearRequest struct {
+// QueueRunRecord names a closed run, the queue mark it was started for and how it closed.
+type QueueRunRecord struct {
 	PackageID          string `json:"package_id"`
 	WorkflowID         string `json:"workflow_id"`
 	ProcessingQueuedAt string `json:"processing_queued_at"`
+	Status             string `json:"status"`
 }
 
-// Validate refuses anything the step would refuse. Inputs: none. Outputs: an error. Effects: none.
-func (r QueueClearRequest) Validate() error {
+// Validate refuses anything the step would refuse, and any status that is not a closed one.
+// Inputs: none. Outputs: an error. Effects: none.
+func (r QueueRunRecord) Validate() error {
 	if !containerIDPattern.MatchString(r.PackageID) || !packageRunPattern.MatchString(r.WorkflowID) ||
-		r.ProcessingQueuedAt == "" || len(r.ProcessingQueuedAt) > 64 {
-		return errors.New("the queue clear takes a package ID, a package run's workflow ID and the queue time")
+		r.ProcessingQueuedAt == "" || len(r.ProcessingQueuedAt) > 64 || !runStatusPattern.MatchString(r.Status) {
+		return errors.New("the queue run record takes a package ID, a package run's workflow ID, the queue time and a status")
+	}
+	switch r.Status {
+	case "not_started", "running", "waiting_on_matt":
+		return errors.New("only a closed run is recorded")
 	}
 	return nil
 }
 
-// ClearQueueMark takes a package off Matt's processing queue because its run completed (Activity
-// clear_container_studio_queue_mark).
-// Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run finishes. This is the
-// system's only write to the mark; only the agent's queue loop calls it, and only for a run whose own result is
-// completed (a failed or cancelled run keeps the mark). Inputs: a QueueClearRequest. Outputs: {package_id, cleared,
-// workflow_id[, reason]}; cleared false with reason mark_changed_or_absent when Matt unqueued or re-queued since.
-// Effects: one child step (container_studio_processing_queue_clear_step): a guarded update of the adopted package
-// document and one cs_audit row with actor system:<workflow ID>. Never touches membership or a candidate. It is not
-// an agent tool.
-func (a *Activities) ClearQueueMark(ctx context.Context, request QueueClearRequest) (map[string]any, error) {
+// RecordQueueRun records a queued package's closed run on its mark; a completed run takes it off the queue
+// (Activity record_container_studio_queue_run).
+// Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. Any other closed
+// run keeps the mark for Matt to see, and the recorded outcome keeps the agent's queue loop from starting that package
+// again for the same queue time after Temporal's 30-day history retention forgets the run. The system's only write
+// to the mark; only the queue loop calls it. Inputs: a QueueRunRecord. Outputs: {package_id, workflow_id, status,
+// recorded, cleared[, reason]}. Effects: one child step (container_studio_processing_queue_run_step): a guarded
+// update of the adopted package document and one cs_audit row with actor system:<workflow ID>. Never touches
+// membership or a candidate. It is not an agent tool.
+func (a *Activities) RecordQueueRun(ctx context.Context, request QueueRunRecord) (map[string]any, error) {
 	if err := request.Validate(); err != nil {
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
 	}
-	return a.run(ctx, QueueClearStep, map[string]string{"package_id": request.PackageID,
-		"workflow_id": request.WorkflowID, "processing_queued_at": request.ProcessingQueuedAt})
+	return a.run(ctx, QueueRunStep, map[string]string{"package_id": request.PackageID, "workflow_id": request.WorkflowID,
+		"processing_queued_at": request.ProcessingQueuedAt, "status": request.Status})
 }

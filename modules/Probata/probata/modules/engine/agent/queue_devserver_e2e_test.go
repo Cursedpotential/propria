@@ -58,11 +58,11 @@ func TestDevServerQueueScheduleBatches(t *testing.T) {
 		return map[string]any{"defined": true, "packages": packages, "truncated": false, "step_budget_mb": PackageRunMemoryMB}, nil
 	}, activity.RegisterOptions{Name: studioproposal.MembershipReadActivity})
 	// The stand-in package run waits at one pause until it is told to finish.
-	var cleared []string
-	w.RegisterActivityWithOptions(func(_ context.Context, request studioproposal.QueueClearRequest) (map[string]any, error) {
-		cleared = append(cleared, request.PackageID)
-		return map[string]any{"package_id": request.PackageID, "cleared": true}, nil
-	}, activity.RegisterOptions{Name: studioproposal.QueueClearActivity})
+	var recorded []string
+	w.RegisterActivityWithOptions(func(_ context.Context, request studioproposal.QueueRunRecord) (map[string]any, error) {
+		recorded = append(recorded, request.PackageID+"/"+request.Status)
+		return map[string]any{"package_id": request.PackageID, "recorded": true, "cleared": request.Status == RunCompleted}, nil
+	}, activity.RegisterOptions{Name: studioproposal.QueueRunActivity})
 	w.RegisterWorkflowWithOptions(func(ctx workflow.Context, request packageprocess.ProcessRequest) (packageprocess.Progress, error) {
 		if err := workflow.SetQueryHandler(ctx, packageprocess.PendingReviewsQuery, func() (packageprocess.PendingReviews, error) {
 			return packageprocess.PendingReviews{PackageID: request.PackageID, Reviews: []packageprocess.PendingReview{{FileKey: "f1", Pause: "P1"}}}, nil
@@ -155,10 +155,11 @@ func TestDevServerQueueScheduleBatches(t *testing.T) {
 	if len(fourth.Batch) != 0 || outcomes(fourth)["pkg_b"] != "has_run/"+packageprocess.StateCancelled {
 		t.Fatalf("fourth run %v batch %v; want nothing started and pkg_b cancelled, kept", outcomes(fourth), fourth.Batch)
 	}
-	if !reflect.DeepEqual(cleared, []string{"pkg_a", "pkg_a"}) {
-		// The stand-in read keeps answering pkg_a as queued, so each later run clears it again; the real clear is
-		// guarded on the queue time and answers cleared=false the second time (tests/test_processing_queue.py).
-		t.Fatalf("cleared %v; want pkg_a in runs three and four", cleared)
+	want := []string{"pkg_a/completed", "pkg_a/completed", "pkg_b/cancelled"}
+	if !reflect.DeepEqual(recorded, want) {
+		// The stand-in read keeps answering pkg_a as queued, so run four records it again; the real write is guarded
+		// on the queue time and answers recorded=false then (tests/test_processing_queue.py).
+		t.Fatalf("recorded %v; want %v", recorded, want)
 	}
 	t.Logf("runs: %v | %v | %v | %v", outcomes(first), outcomes(second), outcomes(third), outcomes(fourth))
 	for _, entry := range third.Entries[2:] {

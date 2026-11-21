@@ -1139,39 +1139,57 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
         self._queue_audit("processing_unqueue", package_id, actor, result)
         return result
 
-    def clear_finished_from_queue(self, package_id: str, *, workflow_id: str, queued_at: str) -> dict:
-        """Take a package off the processing queue because its run completed: the system's only write to the mark.
+    def record_closed_run(self, package_id: str, *, workflow_id: str, queued_at: str, status: str) -> dict:
+        """Record a queued package's closed run on its mark; a completed run also takes it off the queue.
 
-        Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run finishes. Only a run that
-        COMPLETED clears it (the caller, the engine's queue loop, decides that from the run's own result); a failed or
-        cancelled run keeps the mark so Matt sees it. Inputs: the package ID, the completed run's workflow ID
-        (``package-process-...``) and the queue time the run was started for (the ``processing_queued_at`` text the
-        queue read gave). Output: ``{package_id, cleared, workflow_id}`` and, when nothing was cleared, ``reason``
-        (``mark_changed_or_absent``: Matt unqueued or re-queued it since, so his newer mark is left alone). Effects: one
-        guarded ``UPDATE`` of the adopted package document (the three mark fields to NONE, ``processing_cleared_by_run``
-        and ``processing_cleared_at`` set) and, when it cleared, one ``cs_audit`` row whose actor is
-        ``system:<workflow_id>``. Never touches membership, a candidate or a source. Errors: 422 for a bad workflow ID or
-        queue time, 503 before ``QUEUE_DDL`` is applied.
+        The system's only write to the mark, made by the engine's queue loop when it sees the run closed. Matt,
+        2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. A run that closed
+        any other way (completed_with_issues, failed, cancelled...) keeps the mark so Matt sees it, and the recorded
+        outcome stops the loop starting that package again for the same queue time even after Temporal has forgotten
+        the run (its history is kept 30 days).
+
+        Inputs: the package ID, the closed run's workflow ID (``package-process-...``), the queue time it was started
+        for (the ``processing_queued_at`` text the queue read gave) and its closed status (the run's own package state,
+        or Temporal's status). Output: ``{package_id, workflow_id, status, recorded, cleared}`` and, when nothing was
+        written, ``reason`` (``mark_changed_or_absent``: Matt unqueued or re-queued it since; ``already_recorded``).
+        Effects: one guarded ``UPDATE`` of the adopted package document setting ``processing_last_run_id``,
+        ``processing_last_status`` and ``processing_last_closed_at`` (and, for ``completed``, clearing the three mark
+        fields and setting ``processing_cleared_by_run`` / ``processing_cleared_at``), then one ``cs_audit`` row with
+        actor ``system:<workflow_id>``. Never touches membership, a candidate or a source. Errors: 422 for a bad run,
+        queue time or status; 503 before ``QUEUE_DDL`` is applied.
         """
         from .processing_queue import queue_defined
         if not (isinstance(workflow_id, str) and re.fullmatch(r"package-process-[0-9a-f]{64}", workflow_id)):
-            raise MembershipError("invalid_run", "A completed package run's workflow ID is required", 422)
+            raise MembershipError("invalid_run", "A closed package run's workflow ID is required", 422)
         if not isinstance(queued_at, str) or not queued_at or len(queued_at) > 64:
             raise MembershipError("invalid_queue_time", "The queue time the run was started for is required", 422)
+        if not (isinstance(status, str) and re.fullmatch(r"[a-z_]{1,40}", status)) or status in (
+                "not_started", "running", "waiting_on_matt"):
+            raise MembershipError("invalid_run_status", "A closed run's status is required", 422)
         self.ws._require_documents()
         if not queue_defined(self.ws):
             raise MembershipError("queue_not_defined", "The processing queue fields are not defined in this store yet",
                                   503)
+        clear = status == "completed"
+        sets = ("processing_last_run_id = $run, processing_last_status = $status, "
+                "processing_last_closed_at = time::now()")
+        if clear:
+            sets += (", processing_queued_by = NONE, processing_queue_order = NONE, processing_queued_at = NONE, "
+                     "processing_cleared_by_run = $run, processing_cleared_at = time::now()")
+        rid = self.ws._doc_rid("package", package_id)
         rows = self.ws._query(
-            "UPDATE $r SET processing_queued_by = NONE, processing_queue_order = NONE, processing_queued_at = NONE, "
-            "processing_cleared_by_run = $run, processing_cleared_at = time::now() "
-            f"WHERE <string> processing_queued_at = $at AND {docs.ADOPTED} RETURN VALUE id;",
-            {"r": self.ws._doc_rid("package", package_id), "run": workflow_id, "at": queued_at}) or []
-        result = {"package_id": package_id, "cleared": bool(rows), "workflow_id": workflow_id}
+            f"UPDATE $r SET {sets} WHERE <string> processing_queued_at = $at AND {docs.ADOPTED} "
+            "AND (processing_last_run_id != $run OR processing_last_status != $status OR $clear) RETURN VALUE id;",
+            {"r": rid, "run": workflow_id, "status": status, "at": queued_at, "clear": clear}) or []
+        result = {"package_id": package_id, "workflow_id": workflow_id, "status": status, "recorded": bool(rows),
+                  "cleared": bool(rows) and clear}
         if not rows:
-            return result | {"reason": "mark_changed_or_absent"}
-        self._queue_audit("processing_queue_cleared", package_id, "system:" + workflow_id,
-                          result | {"processing_queued_at": queued_at})
+            current = self.ws._query("SELECT VALUE processing_last_run_id FROM ONLY $r WHERE "
+                                     f"<string> processing_queued_at = $at AND {docs.ADOPTED};",
+                                     {"r": rid, "at": queued_at})
+            return result | {"reason": "already_recorded" if current == workflow_id else "mark_changed_or_absent"}
+        self._queue_audit("processing_queue_cleared" if clear else "processing_queue_run_closed", package_id,
+                          "system:" + workflow_id, result | {"processing_queued_at": queued_at})
         return result
 
     def _queue_audit(self, kind: str, package_id: str, actor: str, result: dict) -> None:

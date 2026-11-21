@@ -76,9 +76,9 @@ STEPS: dict[str, tuple[str, str]] = {
     # read_container_studio_membership (studioproposal.MembershipReadStep); read-only (Claude Code · Opus 5.5 ·
     # 2026-11-20, task queuebuild).
     "container_studio_membership_read_step": ("server.studio.steps", "container_studio_membership_read_step"),
-    # A completed queued run's mark cleared by the engine's queue loop (Go clear_container_studio_queue_mark; Matt
-    # 2026-11-20 23:40 "Yes, automatically"; Claude Code · Opus 5.5 · 2026-11-20, task queuebuild).
-    "container_studio_processing_queue_clear_step": ("server.studio.steps", "container_studio_processing_queue_clear_step"),
+    # A queued package's closed run recorded on its mark, a completed one clearing it (Go
+    # record_container_studio_queue_run; Matt 2026-11-20 23:40 "Yes, automatically"; task queuebuild).
+    "container_studio_processing_queue_run_step": ("server.studio.steps", "container_studio_processing_queue_run_step"),
     # The repair tools, one step per tool id (engine/repairsteps; task steps, 2026-11-16). The step function is the
     # tool id without "repair." and with "-" as "_" (server/tools/repair/steps.step_attribute).
     **{
