@@ -15,6 +15,8 @@ package superindex
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -174,7 +176,7 @@ func parsedWires(t *testing.T, format, data string) []map[string]any {
 		t.Fatal(err)
 	}
 	var wires []map[string]any
-	if err := importer.Parse(context.Background(), strings.NewReader(data), func(_ context.Context, record parseonly.Record) error {
+	if err := importer.ParseWithArtifacts(context.Background(), strings.NewReader(data), "source-version-test", tempArtifactSink{dir: t.TempDir()}, func(_ context.Context, record parseonly.Record) error {
 		wire, err := json.Marshal(record)
 		if err != nil {
 			return err
@@ -189,6 +191,22 @@ func parsedWires(t *testing.T, format, data string) []map[string]any {
 	}
 	return wires
 }
+
+// tempArtifactSink keeps parse outputs in a test directory and returns their digest as the locator, standing in for
+// the Surreal sink so formats that stream raw records (Facebook JSON) can be parsed for the report.
+type tempArtifactSink struct{ dir string }
+
+func (s tempArtifactSink) ArtifactDir(context.Context, string, string) (string, error) { return s.dir, nil }
+func (s tempArtifactSink) Store(_ context.Context, artifact parseonly.Artifact) (parseonly.ArtifactLocator, error) {
+	data, err := os.ReadFile(artifact.StagedPath)
+	if err != nil {
+		return parseonly.ArtifactLocator{}, err
+	}
+	sum := sha256.Sum256(data)
+	return parseonly.ArtifactLocator{StorageClass: "test", URI: "test://" + filepath.Base(artifact.StagedPath), ContentHash: hex.EncodeToString(sum[:])}, nil
+}
+func (tempArtifactSink) CompleteAttempt(context.Context, string, string) error           { return nil }
+func (tempArtifactSink) QuarantineAttempt(context.Context, string, string, string) error { return nil }
 
 func decodeWire(t *testing.T, wire string) map[string]any {
 	t.Helper()
