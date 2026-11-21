@@ -1147,6 +1147,13 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         except WorkspaceUnavailable as exc:
             raise HTTPException(503, str(exc)) from None
 
+    def with_queue_workflow_id(request: Request, entry: dict) -> dict:
+        """Add the host's stable workflow address for this mark, not proof that the run started."""
+        resolver = getattr(request.app.state, "processing_queue_workflow_id", None)
+        if resolver is None or not entry.get("package_id") or not entry.get("processing_queued_at"):
+            return entry
+        return entry | {"workflow_id": resolver(entry["package_id"], entry["processing_queued_at"])}
+
     @router.post("/packages/{package_id}/processing-queue", tags=["processing-queue"])
     def queue_package(package_id: str, request: Request, body: QueuePackage | None = None):
         """Matt puts one package he adopted on the processing queue. Requires Matt's identity (403 otherwise).
@@ -1168,7 +1175,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
             schedule = service.ensure() if service is not None else {"state": "not_available"}
         except HTTPException as exc:
             schedule = {"state": "error", "error": exc.detail}
-        return entry | {"schedule": schedule}
+        return with_queue_workflow_id(request, entry) | {"schedule": schedule}
 
     @router.delete("/packages/{package_id}/processing-queue", tags=["processing-queue"])
     def unqueue_package(package_id: str, request: Request):
@@ -1188,7 +1195,10 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         """
         actor(request)
         from .processing_queue import queued_packages
-        return queue_call(queued_packages, available(), limit=limit)
+        result = queue_call(queued_packages, available(), limit=limit)
+        if not isinstance(result, dict):
+            return result
+        return result | {"packages": [with_queue_workflow_id(request, entry) for entry in result["packages"]]}
 
     @router.get("/processing-queue/schedule", tags=["processing-queue"])
     def processing_queue_schedule(request: Request):

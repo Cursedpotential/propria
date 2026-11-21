@@ -138,6 +138,7 @@ func TestQueueNamesMatchThePlatformAPI(t *testing.T) {
 		`SCHEDULE_ID = "` + QueueScheduleID + `"`,
 		`WORKFLOW = "` + QueueWorkflowName + `"`,
 		`WORKFLOW_ID_PREFIX = "` + QueueWorkflowIDPrefix + `"`,
+		`QUEUE_REQUEST_KEY_PREFIX = "` + QueueRequestKeyPrefix + `"`,
 		"EVERY = timedelta(minutes=15)",
 	} {
 		if !strings.Contains(string(source), line) {

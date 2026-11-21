@@ -128,7 +128,8 @@ const unitWorkspaceRoute = createRoute({
 const proposalsPage = lazyRouteComponent(() => import("@/app/proposals/page"));
 const proposalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals", component: proposalsPage });
 const proposalRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals/$proposalId", component: proposalsPage });
-const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute]);
+const processingRoute = createRoute({ getParentRoute: () => rootRoute, path: "processing", component: lazyRouteComponent(() => import("@/app/processing/page")) });
+const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute, processingRoute]);
 
 export const router = createRouter({
   routeTree,

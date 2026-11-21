@@ -17,6 +17,7 @@ from server.studio.queue import (
     WORKFLOW,
     WORKFLOW_ID_PREFIX,
     QueueScheduleService,
+    queue_workflow_id,
     register_queue_schedule,
 )
 
@@ -44,3 +45,12 @@ def test_registration_puts_the_service_on_the_kit_app() -> None:
     app = FastAPI()
     service = register_queue_schedule(app, {"TEMPORAL_ADDRESS": "x"})
     assert app.state.processing_queue_schedule is service
+    assert app.state.processing_queue_workflow_id is queue_workflow_id
+
+
+def test_queue_link_preserves_the_exact_database_timestamp() -> None:
+    package_process = pytest.importorskip("casebible_index.investigation.package_process")
+
+    mark = "2026-11-21T05:01:02.012345678Z"
+    assert queue_workflow_id("pkg-a", mark) == package_process.workflow_id("pkg-a", "processing-queue:" + mark)
+    assert queue_workflow_id("pkg-a", mark) != queue_workflow_id("pkg-a", "2026-11-21T05:01:02.012Z")

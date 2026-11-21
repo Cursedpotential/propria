@@ -202,3 +202,15 @@ Gates for every step: the module commands run in the devbox (`web/AGENTS.md`), C
 - The exact deployed commit hash. Routes from `bf135c00c` are present in the deployed openapi.
 - Whether a folder-scoped candidate filter can be done inside the existing candidate routes without a new route.
 - The 2026-11-04 mockup image (`docs/planning/container-studio-20261104/PLAN.html`, D11) was not opened. O2 cites it from `sources-shell.tsx:2`.
+
+## 9. Sources → Processing handoff
+
+Sources ends at adopting and queueing a whole, typed package. Its adopted-package table uses the existing Container Studio queue routes for queue/unqueue, the recurring switch (off initially), and Run queue now, which triggers the global queue rather than only the displayed container. No new queue or bypass of owner authorization. Unqueue does not cancel a run.
+
+The queue response supplies the workflow address named by the **exact** package ID and stored queue timestamp. It is an address, not a start receipt. **Open processing** opens a separate tab pinned to that package and workflow, even before it has started. The Processing page makes read-only calls for progress, the exact source version, retained parser records and matching pending reviews. P1 decisions stay in the existing metadata editor, with the workflow and file pinned. A marked entry leaving the queue no longer has a link in Sources; an already-open Processing URL keeps its original address and never silently follows a newer mark.
+
+Both windows use the existing Platform API. Go/Temporal runs the worker as before, including the existing Container Studio child steps; the handoff adds no inter-module HTTP relay. WebMCP is a later browser-edge adapter, not part of this slice.
+
+**Devbox acceptance:** From Sources on the approved build, verify desktop and narrow widths, set one authorized test-package mark, open its Processing tab while the schedule is off, trigger the queue, and compare the reported workflow address, source occurrence/version, parser generation, and first review revision. Reload Processing; verify it reads the same run without starting another. Check the original and retained extraction side by side. Do not advance or reprocess real evidence to prove the handoff. Owner-session verification and deployment are separate from code/build verification.
+
+**Partial acceptance (2026-11-21):** The ovh-files devbox built the Workbench; eight Platform API and six Container Studio queue tests passed, as did the focused Go queue/identity tests. A devbox Workbench preview read a run already held at P1 from the real Platform API. It rendered the exact-original viewer and retained parser records, kept the workflow on reload, and navigated to the existing Metadata view with the same run and file pins. Chromium measured no horizontal overflow at 320, 390, 768, or 1440 px after fixing the file selector; comparison stacks on narrow screens. Live queue-list still returns `404`, so Sources queue controls could not be exercised against the deployed API. No new run, queue mutation, review decision, or deployment was made.

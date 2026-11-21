@@ -36,6 +36,15 @@ WORKFLOW = "agent_processing_queue_workflow"
 # Temporal appends the scheduled time to this ID for each run the schedule starts.
 WORKFLOW_ID_PREFIX = "agent-processing-queue-run"
 EVERY = timedelta(minutes=15)
+# Same request-key prefix as QueueRequestKeyPrefix in the Go queue; see TestQueueNamesMatchThePlatformAPI.
+QUEUE_REQUEST_KEY_PREFIX = "processing-queue:"
+
+
+def queue_workflow_id(package_id: str, queued_at: str) -> str:
+    """Name this queue mark's run using the existing package-process identity, without starting or querying it."""
+    from casebible_index.investigation.package_process import workflow_id
+
+    return workflow_id(package_id, QUEUE_REQUEST_KEY_PREFIX + queued_at)
 
 
 class QueueScheduleService:
@@ -207,6 +216,7 @@ def register_queue_schedule(studio_app: FastAPI, env: dict[str, str] | None = No
     """
     service = QueueScheduleService(dict(os.environ) if env is None else env)
     studio_app.state.processing_queue_schedule = service
+    studio_app.state.processing_queue_workflow_id = queue_workflow_id
     return service
 
 

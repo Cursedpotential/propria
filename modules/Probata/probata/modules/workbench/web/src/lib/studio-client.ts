@@ -119,6 +119,15 @@ export interface StudioPackageTree { entries: StudioPackageFile[]; truncated: bo
 /** One page of a file's text preview (`GET /packages/{id}/preview`). */
 export interface StudioTextPreview { kind: StudioPreviewKind; text: string; page: number; pages: number; size: number; name?: string }
 
+export interface StudioQueueEntry {
+  package_id: string; container_id: string; processing_queue_order: number;
+  processing_queued_at: string; workflow_id?: string;
+}
+export interface StudioQueueSchedule {
+  exists: boolean; enabled: boolean; every_minutes?: number; running?: string[];
+}
+export interface StudioQueueList { defined: boolean; truncated: boolean; packages: StudioQueueEntry[] }
+
 /** A failed Container Studio call with the server's status and its own detail text. */
 export class StudioApiError extends Error {
   readonly status: number;
@@ -126,7 +135,7 @@ export class StudioApiError extends Error {
 }
 
 /** Call one kit route under the mount and return its JSON. Errors carry the kit's own `detail`, which names what to fix. */
-async function studioRequest<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+async function studioRequest<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const response = await fetch(`${STUDIO_API_BASE}${path}`, {
     method,
@@ -147,6 +156,16 @@ async function studioRequest<T>(path: string, init: { method?: "GET" | "POST"; b
 
 /** The kit's Unit API, one function per route. Every read is a GET; the writes are `scan` and the detection workflow starts. */
 export const studioApi = {
+  processingQueue: (signal?: AbortSignal) => studioRequest<StudioQueueList>("/processing-queue", { signal }),
+  queuePackage: (id: string) => studioRequest<StudioQueueEntry & { schedule?: StudioQueueSchedule | { state: string; error?: string } }>(
+    `/packages/${encodeURIComponent(id)}/processing-queue`, { method: "POST" }),
+  unqueuePackage: (id: string) => studioRequest<{ package_id: string; queued: false }>(
+    `/packages/${encodeURIComponent(id)}/processing-queue`, { method: "DELETE" }),
+  queueSchedule: (signal?: AbortSignal) => studioRequest<StudioQueueSchedule>("/processing-queue/schedule", { signal }),
+  switchQueueSchedule: (enabled: boolean) => studioRequest<StudioQueueSchedule>(
+    `/processing-queue/schedule/${enabled ? "enable" : "disable"}`, { method: "POST" }),
+  runQueueNow: () => studioRequest<{ triggered: boolean; schedule: StudioQueueSchedule }>(
+    "/processing-queue/run-now", { method: "POST" }),
   /** List the authorized scan roots. */
   roots: (signal?: AbortSignal) => studioRequest<StudioScanRoot[]>("/scan-roots", { signal }),
   /** List one folder of a root, subfolders first. Read-only, one directory read. */
@@ -218,6 +237,8 @@ export function studioPackageRawUrl(id: string, path: string, entry = ""): strin
 /** TanStack Query key root for every Container Studio read; invalidating it refreshes the whole Intake mode. */
 export const STUDIO_KEY = ["studio"] as const;
 export const studioKeys = {
+  processingQueue: () => [...STUDIO_KEY, "processing-queue"] as const,
+  queueSchedule: () => [...STUDIO_KEY, "processing-queue", "schedule"] as const,
   roots: () => [...STUDIO_KEY, "roots"] as const,
   tree: (root: string, path: string) => [...STUDIO_KEY, "tree", root, path] as const,
   containers: () => [...STUDIO_KEY, "containers"] as const,

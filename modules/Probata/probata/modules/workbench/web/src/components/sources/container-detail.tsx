@@ -8,6 +8,8 @@ import { membershipApi, type MembershipCommand, type MembershipEntry, type Membe
 import { dependencyGroups, fileRenameProblem, sourceFileName } from "@/lib/studio-proposals";
 import { StudioFindingList } from "@/components/studio/findings";
 import { StudioConsolidation } from "@/components/studio/consolidation";
+import { PackageQueueActions, ProcessingQueueControls } from "./processing-queue";
+import { useProcessingQueue } from "./use-processing-queue";
 
 /** "1 package", "2 packages". Pure. */
 function plural(n: number, word: string): string { return `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`; }
@@ -26,6 +28,7 @@ function plural(n: number, word: string): string { return `${n.toLocaleString("e
 export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; onAddPackages: () => void; onClose: () => void }) {
   const params = useBrowserSearchParams();
   const client = useQueryClient();
+  const processingQueue = useProcessingQueue();
   const membership = useQuery({ queryKey: [...STUDIO_KEY, "membership", id], queryFn: () => membershipApi.allMembership(id), retry: false });
   const listing = useQuery({ queryKey: studioKeys.listing(), queryFn: () => studioApi.containerListing() });
   const view = useQuery({ queryKey: studioKeys.containerView(id), queryFn: () => studioApi.containerView(id), retry: false });
@@ -104,12 +107,14 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
     {membership.isPending && <p role="status" className="studio-muted">Loading…</p>}
     {membership.isError && <p role="alert" className="studio-error">{membership.error instanceof Error ? membership.error.message : "Request failed"}</p>}
     {error && <p role="alert" className="studio-error">{error}</p>}
-    {head && <table className="studio-browser__files src-table">
-      <thead><tr><th scope="col">Package</th><th scope="col">Files</th><th scope="col">Revision</th>{others.length > 0 && <th scope="col">Move to</th>}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+    {head && <ProcessingQueueControls controls={processingQueue} />}
+    {head && <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Adopted packages"><table className="studio-browser__files src-table">
+      <thead><tr><th scope="col">Package</th><th scope="col">Files</th><th scope="col">Revision</th><th scope="col">Processing</th>{others.length > 0 && <th scope="col">Move to</th>}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{head.packages.map((pkg) => <tr key={pkg.package_id}>
         <td className="studio-ellipsis" title={pkg.package_id}>{pkg.label || pkg.package_id}</td>
         <td>{files(pkg).toLocaleString("en-US")}</td>
         <td>{pkg.package_revision}</td>
+        <td><PackageQueueActions controls={processingQueue} packageId={pkg.package_id} label={pkg.label || pkg.package_id} /></td>
         {others.length > 0 && <td><span className="src-detect">
           <select aria-label={`Move ${pkg.label ?? pkg.package_id} to`} disabled={busy} value={moveTo[pkg.package_id] ?? ""} onChange={(event) => setMoveTo((m) => ({ ...m, [pkg.package_id]: event.target.value }))}>
             <option value="">Choose…</option>
@@ -121,7 +126,7 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
           ? <span className="src-detect"><button type="button" className="pw-button" disabled={busy} onClick={() => void remove(pkg)}>Confirm remove</button><button type="button" className="studio-link" onClick={() => setConfirm(null)}>Cancel</button></span>
           : <button type="button" className="pw-button" disabled={busy} onClick={() => setConfirm(pkg.package_id)}>Remove</button>}</td>
       </tr>)}</tbody>
-    </table>}
+    </table></div>}
     {head && !head.packages.length && <p className="studio-muted">No packages.</p>}
     {head && <details>
       <summary>Files ({head.entries.length.toLocaleString("en-US")})</summary>
