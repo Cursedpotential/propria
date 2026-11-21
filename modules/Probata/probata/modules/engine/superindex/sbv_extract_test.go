@@ -196,6 +196,37 @@ func TestSBVExtractIsFormatGeneric(t *testing.T) {
 	if err != nil || receipt.ParserID != "sbv_streaming:smsbackuprestore_xml" || len(batches) != 1 || batches[0].FirstOrdinal != 1 {
 		t.Fatalf("sms receipt %+v err %v batches %+v", receipt, err, batches)
 	}
+	// A call log is read by the SMS importer under its own identity, and keeps its element:N positions.
+	calls := `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><calls count="2"><call number="+15550100" duration="42" date="1700000000000" type="1" /><call number="+15550101" duration="0" date="1700000001000" type="3" /></calls>`
+	receipt, err, batches, _ = extractFormat(t, "callsbackuprestore_xml", calls, "sbv_streaming:callsbackuprestore_xml")
+	if err != nil || receipt.RecordCount != 2 || receipt.ParserID != "sbv_streaming:callsbackuprestore_xml" || len(batches) != 1 || batches[0].FirstOrdinal != 1 {
+		t.Fatalf("calls receipt %+v err %v batches %+v", receipt, err, batches)
+	}
+	var second struct{ SourcePos, Kind string }
+	if err := json.Unmarshal([]byte(batches[0].WireRecords[1]), &second); err != nil || second.SourcePos != "element:2" || second.Kind != "call" {
+		t.Fatalf("second call record %+v %v", second, err)
+	}
+}
+
+// TestSBVFirstOrdinalFollowsTheStreamAcrossBatches proves the second batch's first_ordinal is the 1-based stream
+// position of its first record, when a record too large for the first batch is published alone.
+func TestSBVFirstOrdinalFollowsTheStreamAcrossBatches(t *testing.T) {
+	big := strings.Repeat("x", 5<<20)
+	xml := `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><smses count="2">` +
+		`<sms protocol="0" address="+15550100" date="1700000000000" type="1" body="small" read="1" status="-1" />` +
+		`<sms protocol="0" address="+15550100" date="1700000001000" type="1" body="` + big + `" read="1" status="-1" />` +
+		`</smses>`
+	_, err, batches, _ := extractFormat(t, "smsbackuprestore_xml", xml, "sbv_streaming:smsbackuprestore_xml")
+	if err != nil || len(batches) != 2 || batches[0].FirstOrdinal != 1 || batches[1].FirstOrdinal != 2 ||
+		len(batches[0].WireRecords) != 1 || len(batches[1].WireRecords) != 1 {
+		t.Fatalf("err %v batches %d %+v", err, len(batches), func() []int64 {
+			out := []int64{}
+			for _, b := range batches {
+				out = append(out, b.FirstOrdinal)
+			}
+			return out
+		}())
+	}
 }
 
 // TestSBVExtractRefusesWrongFormatOrIdentity proves Extract refuses bytes its format's importer does not

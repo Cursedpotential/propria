@@ -36,8 +36,8 @@ func TestNewAllExcludesEmailFormatsAndUsesCanonicalIDs(t *testing.T) {
 		if len(capability.ParserID) < 4 || capability.ParserID[:4] != "sbv_" {
 			t.Fatalf("parser ID = %q", capability.ParserID)
 		}
-		if capability.ParserVersion != "1.5.0" {
-			t.Fatalf("parser version = %q, want 1.5.0", capability.ParserVersion)
+		if capability.ParserVersion != "1.6.0" {
+			t.Fatalf("parser version = %q, want 1.6.0", capability.ParserVersion)
 		}
 		if capability.SupportsAttachments {
 			t.Fatal("adapter without an immutable artifact sink claimed attachment support")
