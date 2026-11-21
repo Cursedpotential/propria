@@ -18,6 +18,9 @@ class MembershipEnumeration(MembershipStore):
 
 Input folder must already pass the app's authorized-root resolver. Output: stable
 enumeration header and first page. Effects: metadata only; no content reads or movement.
+Optional ``include`` (paths relative to ``folder``; ``selection.enumerate_expansion``, 2026-11-21): only entries
+equal to or under one of them are recorded, and only folders on the way to them are entered, so a package made
+from a selection lists exactly its files with paths relative to one folder.
 """
         key = request.get("request_key")
         if not key or not actor:
@@ -35,6 +38,15 @@ enumeration header and first page. Effects: metadata only; no content reads or m
                   "scope": request, "state": "listing", "started_at": utcnow(),
                   "observation_basis": "live_directory_listing_not_atomic_snapshot"}
         self.ws._write("cs_meta", eid, header)
+        include = [p.strip("/") for p in request.get("include") or [] if p.strip("/")]
+
+        def wanted(relative: str) -> tuple[bool, bool]:
+            """(record this entry, enter it if a folder) under ``include``; everything when no include is given."""
+            if not include:
+                return True, True
+            inside = any(relative == p or relative.startswith(p + "/") for p in include)
+            return inside, inside or any(p.startswith(relative + "/") for p in include)
+
         stack, pending, errors, count = [folder], [], [], 0
         while stack:
             directory = stack.pop()
@@ -58,6 +70,11 @@ enumeration header and first page. Effects: metadata only; no content reads or m
                             continue
                         kind = ("symlink" if stat.S_ISLNK(info.st_mode) else
                                 "directory" if stat.S_ISDIR(info.st_mode) else "file")
+                        record, enter = wanted(relative)
+                        if not record:
+                            if enter and kind == "directory":
+                                stack.append(path)
+                            continue
                         oid = digest_id("enumeration-entry", eid, relative)
                         row = {"unit_id": oid, "enumeration_id": eid, "container_id": None,
                                "package_id": None, "uri": path.as_uri(), "path": relative,

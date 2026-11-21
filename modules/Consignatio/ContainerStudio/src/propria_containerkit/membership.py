@@ -703,7 +703,9 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
 Inputs: expected head, request key, package fingerprints and member edits. Each package pin may carry ``label`` (the
 package/folder name Matt approved: it becomes the package's ``group_key`` and the folder its files land in; the
 detector's key is kept as ``detected_group_key``) and ``exclude_member_ids`` (``member_key`` of files he unticked: they
-are recorded as excluded associations and do not land). Output: committed receipt. No movement, processing, sealing or
+are recorded as excluded associations and do not land). A package pin or a ``create_package`` edit may carry
+``package_format`` (the package type Matt chose, a format registry ID; 2026-11-21): it is stored on the package
+definition, and a pin without one keeps the format its detector sniffed. Output: committed receipt. No movement, processing, sealing or
 evidence promotion occurs. ``approved_by`` is required (no default): it comes from Matt's own action. Names and
 unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
 """
@@ -794,6 +796,11 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 definition["detected_group_key"] = definition.get("group_key")
                 definition["group_key"] = folder
                 definition["folder"] = folder
+            # One field for the package type (2026-11-21): Matt's choice, else what the detector sniffed.
+            from .package_types import sniffed_format
+            chosen = selected.get("package_format") or sniffed_format(definition)
+            if chosen:
+                definition["package_format"] = chosen
             packages[pid] = {"package_id": pid, "package_revision": row.get("package_revision", 0) + 1,
                              "definition": definition}
             guards.append((row, container_id, packages[pid]["package_revision"]))
@@ -876,6 +883,9 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 if new_folder:
                     definition["folder"] = new_folder
                     folders[pid] = new_folder
+                if edit.get("package_format"):
+                    # The package type Matt chose (format registry ID); it decides the parse plan (owner 01:19).
+                    definition["package_format"] = edit["package_format"]
                 packages[pid] = {"package_id": pid, "package_revision": 1, "definition": definition}
                 guards.append(({"unit_id": pid, "container_id": container_id, "_new": True,
                                 "payload": definition, "selection": "keep"}, container_id, 1))

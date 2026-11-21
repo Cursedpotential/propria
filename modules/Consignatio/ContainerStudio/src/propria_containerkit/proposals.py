@@ -49,9 +49,14 @@ def validate_blocks(request: dict) -> dict:
          "blocks": [
            {"block": "container", "mode": "create", "label": str, "basis_enumeration_id": str | null}
              | {"block": "container", "mode": "existing", "container_id": str, "expected_membership_revision": int},
-           {"block": "package", "proposal_id": str, "proposal_revision": str, "label": str}, ...]}
+           {"block": "package", "proposal_id": str, "proposal_revision": str, "label": str}
+             | {"block": "selection", "selection_id": str, "enumeration_id": str, "root_id": str, "folder": str,
+                "items": [...], "label": str | null, "package_format": str | null, "file_count": int}, ...]}
 
-    Exactly one container block, first. ``label`` on a create block is the container name the agent suggests (Matt's
+    A ``selection`` block (2026-11-21, Matt 01:23: any file or directory he selects) is a package made from files and
+    folders he picked in Search or Browse, expanded by the route to include what depends on them
+    (``selection.expand``) and recorded as one saved enumeration; its name and package type may be left for him to
+    fill at approval. Exactly one container block, first. ``label`` on a create block is the container name the agent suggests (Matt's
     template, C4: ``SMS-K_KINZEL``); on a package block it is the suggested package and folder name
     (``SMS-KK-8102689630-021825``). Matt edits every name at approval. Package blocks name distinct packages and
     distinct folders; every package block carries its name (each package gets its own folder). Names must be valid as typed (``package_folder``; a container label is 1-512 characters);
@@ -78,6 +83,21 @@ def validate_blocks(request: dict) -> dict:
         raise MembershipError("invalid_blocks", "Name at least one package block for an existing container", 422)
     seen, names = set(), set()
     for block in packages:
+        if isinstance(block, dict) and block.get("block") == "selection":
+            # A package from files and folders Matt selected (2026-11-21): expanded by the route before it is stored.
+            sid = block.get("selection_id")
+            for key in ("selection_id", "enumeration_id", "root_id"):
+                if not isinstance(block.get(key), str) or not block[key]:
+                    raise MembershipError("invalid_blocks", f"A selection block names its {key}", 422)
+            if sid in seen:
+                raise MembershipError("invalid_blocks", f"Selection {sid} appears in two blocks", 422)
+            seen.add(sid)
+            name = package_folder(block.get("label"))
+            if name:
+                if name.casefold() in names:
+                    raise MembershipError("duplicate_package_name", f"Two package blocks share the name {name}", 422)
+                names.add(name.casefold())
+            continue
         if not isinstance(block, dict) or block.get("block") != "package":
             raise MembershipError("invalid_blocks", "Only the first block is a container block; the rest are packages",
                                   422)
@@ -200,7 +220,24 @@ def approve_rename(request: dict, selection: dict | None) -> dict:
 
 
 
-def approve_blocks(request: dict, selection: dict | None, known_files: dict[str, dict] | None = None) -> dict:
+def block_id(block: dict) -> str | None:
+    """The key of one package-like block: ``proposal_id`` for a candidate, ``selection_id`` for a selection. Pure."""
+    return block.get("selection_id") if block.get("block") == "selection" else block.get("proposal_id")
+
+
+def _package_format(value, types) -> str:
+    """The registry ID Matt chose (an ID or alias), or 422 / 503; ``types`` is a ``PackageTypes``. Pure after read."""
+    if types is None or not types.list()["configured"]:
+        raise MembershipError("package_types_unavailable", "The package type list is not configured on this host", 503)
+    chosen = types.resolve(value)
+    if chosen is None:
+        raise MembershipError("invalid_package_format", f"Not a package type in the format registry: {value!r}", 422,
+                              package_format=value)
+    return chosen
+
+
+def approve_blocks(request: dict, selection: dict | None, known_files: dict[str, dict] | None = None,
+                   types=None) -> dict:
     """Apply Matt's approval to a block proposal and return exactly what will run; never widen it.
 
     Detector output is only candidates until Matt decides (owner 2026-11-16 02:05). At approval he may take files out
@@ -223,16 +260,23 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
     container (renaming is not built). ``known_files``: package ID -> {member key -> ``{"path", "uri"}``}, read from
     the proposal; without it the file checks and the two hard rules cannot run, so the route always passes it.
 
+    Selection blocks (2026-11-21) take ``{"block": "selection", "selection_id": str, "label": str, "package_format":
+    str, "adopt": bool, "exclude_member_ids": [str]}``, keyed by ``selection_id`` in ``known_files`` too. A package
+    block may also carry ``package_format``. ``package_format`` is the package type Matt chose, a format registry ID
+    or alias (``types``: a ``package_types.PackageTypes``); it is stored as the registry ID. A kept selection block
+    needs a name and a type; a candidate keeps its detector's format when he chose none.
+
     Output: the effective request: the container label resolved, each kept candidate with its label and every file it
     no longer holds in ``exclude_member_ids``, candidates left with no file dropped, and ``compose`` blocks appended.
     Raises MembershipError 422 for anything the proposal does not name, a bad or duplicate name, a file in two new
-    packages, a hard-rule violation, or nothing left to do. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16.
+    packages, a hard-rule violation, or nothing left to do. Pure. Byline: Claude Code · Opus 5.5 · 2026-11-16;
+    selection blocks and ``package_format``: 2026-11-21.
     """
     from .membership import check_package_boundaries
 
     edits = list((selection or {}).get("blocks") or [])
     head = dict(request["blocks"][0])
-    packages = {b["proposal_id"]: dict(b) for b in request["blocks"][1:]}
+    packages = {block_id(b): dict(b) for b in request["blocks"][1:]}
     known = known_files or {}
     owner_of = {key: pid for pid, keys in known.items() for key in keys}
     kept = dict.fromkeys(packages, True)
@@ -259,11 +303,14 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
                                       member_ids=unknown)
             composes.append({"block": "compose", "label": name, "member_ids": sorted(set(ids))})
             continue
-        pid = edit.get("proposal_id")
-        if edit.get("block") != "package" or pid not in packages:
+        pid = block_id(edit)
+        if edit.get("block") not in ("package", "selection") or pid not in packages \
+                or packages[pid].get("block") != edit.get("block"):
             raise MembershipError("not_in_proposal", f"Not part of this proposal: {pid}", 422, packages=[pid])
         if "label" in edit:
             packages[pid]["label"] = package_folder(edit.get("label"))
+        if edit.get("package_format") is not None:
+            packages[pid]["package_format"] = _package_format(edit["package_format"], types)
         if edit.get("adopt") is False:
             kept[pid] = False
         excluded = edit.get("exclude_member_ids")
@@ -298,7 +345,12 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
             gaps = (block.get("name_suggestion") or {}).get("gaps") or []
             raise MembershipError("name_required", f"Type the package and folder name for {pid}" + (
                 f" (the template is missing: {', '.join(gaps)})" if gaps else ""), 422, package_id=pid)
-    blocks = [head] + [block for pid, block in packages.items() if kept[pid]] + composes
+        if kept[pid] and block.get("block") == "selection":
+            if not block.get("package_format"):
+                raise MembershipError("package_format_required", f"Choose the package type for {block['label']}",
+                                      422, package_id=pid)
+            block["package_format"] = _package_format(block["package_format"], types)
+    blocks =[head] + [block for pid, block in packages.items() if kept[pid]] + composes
     if head.get("mode") == "existing" and len(blocks) == 1:
         raise MembershipError("nothing_to_approve", "No package is left to approve; reject the proposal instead", 422)
     names = [b.get("label") for b in blocks[1:] if b.get("label")]
@@ -310,8 +362,8 @@ def approve_blocks(request: dict, selection: dict | None, known_files: dict[str,
             if block["block"] == "compose":
                 result[block["label"]] = set(block["member_ids"])
             else:
-                keep = set(known.get(block["proposal_id"], {})) - set(block.get("exclude_member_ids") or [])
-                result[block.get("label") or block["proposal_id"]] = keep
+                keep = set(known.get(block_id(block), {})) - set(block.get("exclude_member_ids") or [])
+                result[block.get("label") or block_id(block)] = keep
         files = {key: info for keys in known.values() for key, info in keys.items()}
         check_package_boundaries(result, files)
     return {**request, "blocks": blocks}
@@ -472,9 +524,16 @@ class ProposalStore:
             except Exception as exc:  # the proposal stays readable; the reason is shown instead of the layout
                 out["placement"] = []
                 out["placement_error"] = f"{type(exc).__name__}: {exc}"
+            from .package_types import sniffed_format
             for block in out["blocks"]:
                 if block.get("block") == "package":
                     block["files"] = [p for p in out["placement"] if p.get("package_id") == block.get("proposal_id")]
+                    # The detector's format, so the package type selector starts on it (one field: package_format).
+                    candidate = self.ws.get_package(block.get("proposal_id") or "") or {}
+                    block["sniffed_format"] = sniffed_format(candidate.get("payload"))
+        for block in out["blocks"]:
+            if block.get("block") == "selection":
+                block["files"] = selection_files(self.ws, block)
         return out
 
     def record_decision(self, proposal_id: str, decision: dict) -> dict:
@@ -606,6 +665,33 @@ class ProposalStore:
             "UPSERT $r CONTENT $doc;", {"r": self.ws._rid(TABLE, proposal_id), "doc": stored}
         )
         return stored | _decoded(stored)
+
+
+def selection_files(ws, block: dict) -> list[dict]:
+    """The files of a selection block, in the shape candidate blocks show (read-only).
+
+    One row per file of the block's saved enumeration: ``{package_id, member_id, source_path, source_uri,
+    container_relative_path, dependent, size}``. ``member_id`` is the ``cs_occurrence`` key an approval unticks;
+    ``source_path`` is root-relative (the block's ``folder`` plus the row's path), so the dependency check sees real
+    neighbours; ``dependent`` is True for a file that came in because a selected item depends on it; the container path
+    is where it lands under the block's name (``membership.container_path``). Byline: Claude Code · Opus 5.5 ·
+    2026-11-21.
+    """
+    from .membership import container_path
+    from .selection import enumeration_files
+
+    rows = enumeration_files(ws, block["enumeration_id"])
+    folder = block.get("folder") or ""
+    chosen = [(i.get("path") or "").strip("/") for i in block.get("items") or []]
+    paths = [r.get("path") for r in rows]
+    out = []
+    for row in rows:
+        rooted = "/".join(p for p in (folder, row.get("path") or "") if p)
+        out.append({"package_id": block.get("selection_id"), "member_id": row["unit_id"], "source_path": rooted,
+                    "source_uri": row.get("uri"), "size": (row.get("payload") or {}).get("size"),
+                    "dependent": not any(rooted == c or rooted.startswith(c + "/") for c in chosen),
+                    "container_relative_path": container_path(row.get("path"), paths, block.get("label") or None)})
+    return out
 
 
 # Keys ``get`` adds for reading; they are never written back to the row.

@@ -301,13 +301,15 @@ services:
       # PROPRIA_CONTEXT_SURREAL_* values come from the Coolify env.
       CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
       PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1/*","casevault":"/srv/openlist/b2/salem-data/archive/casevault/*","openlist":"/srv/openlist/*"}'
+      # "salem-data" is the whole bucket through the same OpenList mount, with key prefix "" below, so every search hit
+      # can be previewed and packaged (Matt 2026-11-21 01:23; task searchpkg, Claude Code · Opus 5.5).
+      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1/*","casevault":"/srv/openlist/b2/salem-data/archive/casevault/*","openlist":"/srv/openlist/*","salem-data":"/srv/openlist/b2/salem-data"}'
       # Saved rows found under the retired mounts keep their file:///mnt/b2-* URIs; they open through these aliases.
       CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/salem-data/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/salem-data/archive/casevault"}'
       # The root's CURRENT B2 key prefix, fixed here: the Coolify env still held consignatio/vault/v1/ on 2026-11-16,
       # a prefix that no longer exists. Saved b2:// rows under the retired prefix open through
       # CS_RETIRED_KEY_PREFIXES_JSON (ContainerStudio locations.py). Claude Code · Opus 5.5 · 2026-11-16 (task S5, C5).
-      CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/"}'
+      CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/","salem-data":""}'
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
       # Unity Catalog on ovh-files. Fixed here, not taken from the Coolify env, which still held the
       # retired trial address (100.84.202.29:18880) on 2026-11-09; no trial hosts (owner, 2026-11-09).

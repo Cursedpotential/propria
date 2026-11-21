@@ -16,6 +16,7 @@ import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI
@@ -27,6 +28,10 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 RETRY_DELAYS = (2.0, 5.0, 10.0, 30.0, 60.0)
+
+
+# The format registry this module tracks (E1 §2g); its IDs are the package types (task searchpkg, 2026-11-21).
+FORMAT_REGISTRY = str(Path(__file__).resolve().parents[2] / "registry" / "formats.yaml")
 
 
 def unavailable_app(error: str) -> FastAPI:
@@ -94,9 +99,12 @@ class StudioMount:
 
             # source_resolver (Claude Code · Opus 5.5 · 2026-11-16, task studioproc): adoption and the location repair
             # pin members to their real B2 key and version through Unity's file index, never a mount path.
+            # format_registry (Claude Code · Opus 5.5 · 2026-11-21, task searchpkg): the package types Matt assigns are
+            # the IDs of this module's format registry (registry/formats.yaml, in the image at /app/registry).
             app = create_app(config=config, workspace=workspace, scan_roots=configured_roots(env),
                              home_writer=home_writer(), volumes=volume_from_environment(env),
-                             package_decoder=decode_conversation, source_resolver=unity_source_resolver(env))
+                             package_decoder=decode_conversation, source_resolver=unity_source_resolver(env),
+                             format_registry=env.get("CS_FORMAT_REGISTRY_FILE") or FORMAT_REGISTRY)
             from server.studio.placement import register_placement
 
             placement = register_placement(app, workspace, env)
