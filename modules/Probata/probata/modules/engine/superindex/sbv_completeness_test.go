@@ -199,7 +199,9 @@ func parsedWires(t *testing.T, format, data string) []map[string]any {
 // the Surreal sink so formats that stream raw records (Facebook JSON) can be parsed for the report.
 type tempArtifactSink struct{ dir string }
 
-func (s tempArtifactSink) ArtifactDir(context.Context, string, string) (string, error) { return s.dir, nil }
+func (s tempArtifactSink) ArtifactDir(context.Context, string, string) (string, error) {
+	return s.dir, nil
+}
 func (s tempArtifactSink) Store(_ context.Context, artifact parseonly.Artifact) (parseonly.ArtifactLocator, error) {
 	data, err := os.ReadFile(artifact.StagedPath)
 	if err != nil {

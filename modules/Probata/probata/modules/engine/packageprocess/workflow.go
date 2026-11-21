@@ -326,7 +326,7 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		// One parser identity per registry format, sbv_streaming:<format>:<version>, from the shared function that
 		// superindex/sbv_context.go and agent/tools.go also call; Intake investigation/sbv_context.py validates it.
 		// The registry format ID travels in the request because a container member registers no declared format.
-		// Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes; replaces the SMS-only "sbv_streaming_sms:1.5.0").
+		// Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes; replaces the SMS-only sbv_streaming_sms identity).
 		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, sbvadapter.StreamingParserIdentity(detection.DetectedFormat))
 		update.GenerationID = selection.GenerationID
 		sbvRequest := superindex.NewSBVContextRequest(selection, detection.DetectedFormat)
