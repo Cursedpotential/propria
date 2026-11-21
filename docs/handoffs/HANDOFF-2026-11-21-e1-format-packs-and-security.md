@@ -45,7 +45,8 @@ Everything below is plumbing for the intermediate work products in `docs/plannin
 5. Save Matt's pasted `sms.xsl` and SyncTech page under `docs/references/files/sms-backup-restore/` (he asked; not done).
 6. Candidates in their own tables (they share `cs_container`/`cs_package` with real ones): Surreal adviser first, then Matt.
 7. Legacy `ProfferWorkflow` still routes SMS XML to the unregistered derive Activity; retiring it is Matt's call.
-8. Format packs steps 2–3: move existing formats into one-folder packs; new packs only as real files arrive.
+8. **One format ID and one schema end to end (Matt 2026-11-21 01:09 "YES!")**: the registry format pack is the single source; Container Studio detection writes the registry ID into member metadata (with byte-level sniffing, Matt 01:06); SBV importer IDs (`smsbackuprestore-xml`, `chatgpt-official-json`, ...) and Container Studio provider/fingerprint names map to it, then the `aliases` in `registry/formats.yaml` are removed; parser raw records, extraction and normalization read the same ID and schema.
+9. Format packs steps 2–3: move existing formats into one-folder packs; new packs only as real files arrive.
 
 ## SECURITY INCIDENT (2026-11-20) — read before using any credential
 - Desktop `cursed-ws-1` (`100.65.61.2`) was compromised since **2026-11-02 08:00 EST**: NetSupport RAT (`C:\ProgramData\Prodclear\...\client32.exe`, C2 `167.148.201.93:481`) + Lumma Stealer (hidden `node.exe` from `C:\ProgramData\NodeView` / `WebPackage_*` / `DesktopUI`) + a reinstaller (12 fake tasks, encoded PowerShell from `kefnart.com`). Entry: ad-redirect `sulphurises.motorcycles` 07:59. Attacker used Matt's logged-in browser 2026-11-20 14:29–16:16 (both Gmails, Walmart, PayPal, `mycvv.ru`); Amazon taken over twice the week before; fake "Windows Update" screens.
