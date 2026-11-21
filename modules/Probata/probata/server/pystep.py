@@ -72,6 +72,13 @@ STEPS: dict[str, tuple[str, str]] = {
     # The stored-candidate rescan, run by the Go Activity rescan_container_studio_candidates (studioproposal.RescanStep);
     # replaces the CLI command `candidates rescan` (Claude Code · Opus 5.5 · 2026-11-20, task smsflow).
     "container_studio_candidates_rescan_step": ("server.studio.steps", "container_studio_candidates_rescan_step"),
+    # The engine's read of Matt's containers, adopted packages and processing queue, run by the Go Activity
+    # read_container_studio_membership (studioproposal.MembershipReadStep); read-only (Claude Code · Opus 5.5 ·
+    # 2026-11-20, task queuebuild).
+    "container_studio_membership_read_step": ("server.studio.steps", "container_studio_membership_read_step"),
+    # A queued package's closed run recorded on its mark, a completed one clearing it (Go
+    # record_container_studio_queue_run; Matt 2026-11-20 23:40 "Yes, automatically"; task queuebuild).
+    "container_studio_processing_queue_run_step": ("server.studio.steps", "container_studio_processing_queue_run_step"),
     # The repair tools, one step per tool id (engine/repairsteps; task steps, 2026-11-16). The step function is the
     # tool id without "repair." and with "-" as "_" (server/tools/repair/steps.step_attribute).
     **{
@@ -127,6 +134,7 @@ LAZY_IMPORTS = (
     "server.studio.source_index",
     # The SMS folder detection and the candidate rescan (task smsflow, Claude Code · Opus 5.5 · 2026-11-20).
     "propria_containerkit.locations",
+    "propria_containerkit.processing_queue",
     "propria_containerkit.sms_sets",
     "propria_containerkit.mount_listing",
     "propria_containerkit.preview",

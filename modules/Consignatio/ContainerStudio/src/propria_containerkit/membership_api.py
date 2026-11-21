@@ -80,6 +80,12 @@ class CreateContainer(Command):
     basis_enumeration_id: str | None = None
 
 
+class QueuePackage(BaseModel):
+    """Matt's queue request for one adopted package: optionally its place in the queue (1 or more)."""
+    model_config = ConfigDict(extra="forbid")
+    order: StrictInt | None = Field(default=None, ge=1, le=10**9)
+
+
 class EnumerateScope(Command):
     """Name one authorized directory and explicit selection depth."""
     root_id: str
@@ -966,5 +972,110 @@ gets it, so adoption pins members to their real B2 key and version and the locat
     def bundle(container_id: str, revision: int):
         """Read the exact accepted manifest of a saved revision without invoking old Accept."""
         return invoke(MembershipStore(available()).bundle, container_id, revision)
+
+    # Matt's processing queue (Claude Code · Opus 5.5 · 2026-11-20, task queuebuild; Matt 16:42-16:45). The mark is a
+    # field on the package he adopted (processing_queue.py); the engine's queue loop reads it every 15 minutes while
+    # its switch is on, or at once when he asks, and starts a batch of queued packages up to their next pause. The
+    # switch and the on-demand run are the host's Temporal schedule service (``app.state.processing_queue_schedule``,
+    # server/studio/queue.py), duck-typed so the kit never imports Temporal: ``ensure()``, ``status()``,
+    # ``enable(subject)``, ``disable(subject)``, ``run_now(subject)``, each a dict or an HTTPException.
+
+    def queue_schedule(request: Request):
+        """The host's processing-queue schedule service, or 503 where the host has none (desktop, tests)."""
+        service = getattr(request.app.state, "processing_queue_schedule", None)
+        if service is None:
+            raise HTTPException(503, "This host runs no processing-queue schedule (Temporal is not configured here)")
+        return service
+
+    def queue_call(operation, *args, **kwargs):
+        """Run one queue write or read; a store without documents is a 503, a typed refusal its own status."""
+        from .workspace import WorkspaceUnavailable
+        try:
+            return invoke(operation, *args, **kwargs)
+        except WorkspaceUnavailable as exc:
+            raise HTTPException(503, str(exc)) from None
+
+    @router.post("/packages/{package_id}/processing-queue", tags=["processing-queue"])
+    def queue_package(package_id: str, request: Request, body: QueuePackage | None = None):
+        """Matt puts one package he adopted on the processing queue. Requires Matt's identity (403 otherwise).
+
+        Inputs: the package ID and ``{order?}`` (its queue place, 1 or more; default after the last one). Output: the
+        queue entry ``{package_id, container_id, group_key, kind, processing_queued_by, processing_queue_order,
+        processing_queued_at, queued, already_queued}`` plus ``schedule`` (the queue schedule's state, created switched
+        off the first time, or the error that kept it from being read). Effects: the three queue fields on the adopted
+        package document and one audit row; a candidate is refused (404 ``not_adopted``). Nothing starts here: the
+        engine's queue loop starts it, at its next 15-minute run while the switch is on, or when Matt runs it now.
+        """
+        subject = owner(request)
+        entry = queue_call(members().queue_for_processing, package_id, actor=subject, approved_by="matt",
+                           order=body.order if body else None)
+        if not isinstance(entry, dict):
+            return entry
+        service = getattr(request.app.state, "processing_queue_schedule", None)
+        try:
+            schedule = service.ensure() if service is not None else {"state": "not_available"}
+        except HTTPException as exc:
+            schedule = {"state": "error", "error": exc.detail}
+        return entry | {"schedule": schedule}
+
+    @router.delete("/packages/{package_id}/processing-queue", tags=["processing-queue"])
+    def unqueue_package(package_id: str, request: Request):
+        """Matt takes one package off the processing queue. Requires Matt's identity (403 otherwise).
+
+        Output: ``{package_id, queued: false, was_queued}``. Effects: the three queue fields set to NONE and one audit
+        row. A run the queue already started goes on; stop it with that run's cancel.
+        """
+        return queue_call(members().unqueue_from_processing, package_id, actor=owner(request), approved_by="matt")
+
+    @router.get("/processing-queue", tags=["processing-queue"])
+    def processing_queue(request: Request, limit: int = Query(1000, ge=1, le=1000)):
+        """List the packages Matt queued, in queue order. Requires a signed-in session; read-only.
+
+        Output: ``{defined, packages: [queue entry], truncated}`` (``defined`` false while the queue fields are not in
+        the store yet). Which of them has a run, and which waits on Matt, is the engine's ``queue_status``.
+        """
+        actor(request)
+        from .processing_queue import queued_packages
+        return queue_call(queued_packages, available(), limit=limit)
+
+    @router.get("/processing-queue/schedule", tags=["processing-queue"])
+    def processing_queue_schedule(request: Request):
+        """Read the queue's 15-minute switch. Requires a signed-in session; read-only.
+
+        Output: ``{schedule_id, exists, enabled, every_minutes, next_runs, recent_runs, running, note}``. Effects: one
+        Temporal describe.
+        """
+        actor(request)
+        return queue_schedule(request).status()
+
+    @router.post("/processing-queue/schedule/enable", tags=["processing-queue"])
+    def enable_processing_queue(request: Request):
+        """Matt switches the queue's 15-minute run on (Temporal unpause). Requires Matt's identity (403 otherwise).
+
+        Output: the schedule state. Effects: creates the schedule if it does not exist yet, then unpauses it with a
+        note naming him. Each run starts a batch of queued packages up to their next pause.
+        """
+        subject = owner(request)
+        return queue_schedule(request).enable(subject)
+
+    @router.post("/processing-queue/schedule/disable", tags=["processing-queue"])
+    def disable_processing_queue(request: Request):
+        """Matt switches the queue's 15-minute run off (Temporal pause). Requires Matt's identity (403 otherwise).
+
+        Output: the schedule state. Effects: pauses the schedule, so it starts nothing and costs nothing; runs already
+        started go on and wait on him at their pauses.
+        """
+        subject = owner(request)
+        return queue_schedule(request).disable(subject)
+
+    @router.post("/processing-queue/run-now", status_code=202, tags=["processing-queue"])
+    def run_processing_queue_now(request: Request):
+        """Matt runs the queue once, now, whether the switch is on or off. Requires Matt's identity (403 otherwise).
+
+        Output: ``{triggered, schedule}``. Effects: one Temporal schedule trigger with overlap SKIP, so it never runs
+        while another queue run is going; the run starts the next batch of queued packages.
+        """
+        subject = owner(request)
+        return queue_schedule(request).run_now(subject)
 
     return router

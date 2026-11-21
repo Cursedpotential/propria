@@ -46,6 +46,11 @@ PACKAGE_FIELDS = ("container", "members", "kind", "group_key", "representation",
 # The one approver (owner, 2026-11-11 23:31): nothing is written to these tables until Matt approves it.
 APPROVER = "matt"
 PROCESSING_FIELDS = ("extract_scope", "brain_processed_at", "brain_document_ids")
+# Matt's processing queue mark (processing_queue.py): on the package document only, never copied into a cs_* row.
+QUEUE_FIELDS = ("processing_queued_by", "processing_queue_order", "processing_queued_at")
+# Who took the mark off when the package's run completed (the system, naming the run), and when.
+QUEUE_CLEAR_FIELDS = ("processing_cleared_by_run", "processing_cleared_at", "processing_last_run_id",
+                      "processing_last_status", "processing_last_closed_at")
 # Package row keys mapped onto document fields under another name, or derived from the record ID.
 _ROW_ONLY = {"unit_id", "container_id", "owner_container_id", "id", "processing", "_new"}
 
@@ -144,7 +149,8 @@ def row_from_package(doc: dict, *, members: list | None = None) -> dict:
     row = {"unit_id": pid, "container_id": doc.get("candidate_container_id") or record_key(doc.get("container"))}
     for key, value in doc.items():
         if (key in ("id", "container", "members", "payload", "owner", "candidate_container_id", "stage")
-                or key in PROCESSING_FIELDS):
+                or key in PROCESSING_FIELDS or key in QUEUE_FIELDS
+                or key in QUEUE_CLEAR_FIELDS):
             continue
         row[key] = value
     if doc.get("owner"):

@@ -69,6 +69,10 @@ var Steps = []steprunner.Step{
 	// Every stored candidate's rows, one container at a time, and the detectors over its files; cap not measured
 	// (the 2026-11-17 hand run covered 92 containers). WORKBENCH_API_BASE is the search module for the Unity re-find.
 	{Name: RescanStep, MemoryMB: 2048, MaxParallel: 1, Env: rescanEnv},
+	// One connect and one capped page of document reads (membership.go); cap not measured, the remind step's 512.
+	{Name: MembershipReadStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// One connect and one guarded update (membership.go, RecordQueueRun); cap not measured, the remind step's 512.
+	{Name: QueueRunStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 }
 
 // rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
@@ -102,6 +106,8 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.Remind, activity.RegisterOptions{Name: RemindActivity})
 	registrar.RegisterActivityWithOptions(a.ProposeSms, activity.RegisterOptions{Name: SmsProposeActivity})
 	registrar.RegisterActivityWithOptions(a.RescanCandidates, activity.RegisterOptions{Name: RescanActivity})
+	registrar.RegisterActivityWithOptions(a.ReadMembership, activity.RegisterOptions{Name: MembershipReadActivity})
+	registrar.RegisterActivityWithOptions(a.RecordQueueRun, activity.RegisterOptions{Name: QueueRunActivity})
 }
 
 // RescanCandidates re-runs today's detectors on stored candidate containers (Activity

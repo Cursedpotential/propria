@@ -318,5 +318,138 @@ def container_studio_candidates_rescan_step(request: dict[str, Any]) -> dict[str
             "source_files_modified": result["source_files_modified"]}
 
 
-__all__ = ["container_studio_candidates_rescan_step", "container_studio_proposal_execute_step",
-           "container_studio_proposal_remind_step", "container_studio_sms_propose_step"]
+MEMBERSHIP_READ_STEP = "container_studio_membership_read_step"
+_READS = ("queue", "containers", "container")
+
+
+def container_studio_membership_read_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Read Matt's containers, the packages he adopted into them, or his processing queue (Go engine read; read-only).
+
+    The engine had no Go read of membership (task queuebuild, Claude Code · Opus 5.5 · 2026-11-20). This step is that
+    read, run by the Go Activity ``read_container_studio_membership`` (modules/engine/studioproposal/membership.go)
+    for the engine agent and its processing-queue loop. It reads the adopted-package documents only, never a candidate.
+
+    Inputs: ``{"read": "queue"}`` (Matt's processing queue, in queue order), ``{"read": "containers", "after"?,
+    "limit"?}`` (a page of the containers he created, with package counts) or ``{"read": "container",
+    "container_id"}`` (one container with its adopted packages). Nothing else. Outputs: ``queue`` →
+    ``{defined, packages: [{package_id, container_id, group_key, kind, processing_queued_by, processing_queue_order,
+    processing_queued_at}], truncated}``; ``containers`` → ``{containers: [...], next_cursor}``; ``container`` →
+    ``{container, packages: [package summary], packages_truncated}`` or ``{container: null}``. Effects: database reads
+    on Container Studio's hosted working database (its connect defines the cs_* and document tables, as for every
+    step here); no write. Errors: ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing
+    setting, ``ProposalActivityFailed`` retried when the database is unavailable.
+    """
+    read, container_id = request.get("read"), request.get("container_id")
+    after, limit = request.get("after", ""), request.get("limit", 100)
+    allowed = {"read"} | ({"container_id"} if read == "container" else {"after", "limit"} if read == "containers"
+                          else set())
+    if (read not in _READS or set(request) - allowed
+            or (read == "container" and not (isinstance(container_id, str) and _CONTAINER_ID.fullmatch(container_id)))
+            or not isinstance(after, str) or len(after) > 200
+            or not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000):
+        raise _error("the membership read step accepts read (queue, containers or container) and that read's own "
+                     "fields only", ERROR_INVALID, True)
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ))
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    if (env.get("CS_DB_MODE") or "").strip().lower() != "hosted":
+        raise _error("set CS_DB_MODE=hosted on the proffer worker so the engine reads Container Studio's working "
+                     "database", ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.processing_queue import queued_packages
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        config = WorkspaceConfig.load(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        workspace.connect()
+        if read == "queue":
+            result = queued_packages(workspace)
+        elif read == "containers":
+            result = workspace.container_summaries(after=after, limit=limit)
+        else:
+            result = workspace.container_document(container_id) or {"container": None, "packages": [],
+                                                                     "packages_truncated": False}
+    except WorkspaceUnavailable as exc:
+        raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+    finally:
+        workspace.close()
+    from propria_containerkit.workspace import json_safe
+
+    return json_safe(result)
+
+
+QUEUE_RUN_STEP = "container_studio_processing_queue_run_step"
+_PACKAGE_RUN = re.compile(r"package-process-[0-9a-f]{64}")
+_RUN_STATUS = re.compile(r"[a-z_]{1,40}")
+
+
+def container_studio_processing_queue_run_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Record a queued package's closed run on its mark; a completed run takes it off the queue (Go Activity
+    record_container_studio_queue_run).
+
+    Matt, 2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. Any other closed
+    run keeps the mark, and its recorded outcome stops the engine's queue loop starting that package again for the
+    same queue time after Temporal's 30-day history is gone. The kit's ``MembershipStore.record_closed_run`` does the
+    write. Task queuebuild, Claude Code · Opus 5.5 · 2026-11-20.
+
+    Inputs: ``{"package_id", "workflow_id", "processing_queued_at", "status"}``, nothing else. Output: ``{package_id,
+    workflow_id, status, recorded, cleared}`` plus ``reason`` when nothing was written. Effects: one guarded update of
+    the adopted package document (``processing_last_run_id``, ``processing_last_status``,
+    ``processing_last_closed_at``; for ``completed`` also the mark cleared and ``processing_cleared_by_run`` /
+    ``processing_cleared_at`` set) and one ``cs_audit`` row, actor ``system:<workflow_id>``. Errors:
+    ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing setting, ``ProposalActivityFailed``
+    final for the kit's 4xx refusals, retried when the database is down or the queue DDL is not applied (503).
+    """
+    package_id, workflow_id = request.get("package_id"), request.get("workflow_id")
+    queued_at, status = request.get("processing_queued_at"), request.get("status")
+    if (set(request) != {"package_id", "workflow_id", "processing_queued_at", "status"}
+            or not (isinstance(package_id, str) and _CONTAINER_ID.fullmatch(package_id))
+            or not (isinstance(workflow_id, str) and _PACKAGE_RUN.fullmatch(workflow_id))
+            or not (isinstance(queued_at, str) and 0 < len(queued_at) <= 64)
+            or not (isinstance(status, str) and _RUN_STATUS.fullmatch(status))):
+        raise _error("the queue run step accepts exactly package_id, a package run's workflow_id, "
+                     "processing_queued_at and the run's closed status", ERROR_INVALID, True)
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ))
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    if (env.get("CS_DB_MODE") or "").strip().lower() != "hosted":
+        raise _error("set CS_DB_MODE=hosted on the proffer worker so the engine reaches Container Studio's working "
+                     "database", ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.membership import MembershipStore
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        config = WorkspaceConfig.load(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        workspace.connect()
+        try:
+            return MembershipStore(workspace).record_closed_run(package_id, workflow_id=workflow_id,
+                                                                queued_at=queued_at, status=status)
+        except Exception as exc:
+            if _is_refusal(exc):
+                raise _refusal(exc) from None
+            raise
+    except WorkspaceUnavailable as exc:
+        raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+    finally:
+        workspace.close()
+
+
+__all__ = ["container_studio_candidates_rescan_step", "container_studio_membership_read_step",
+           "container_studio_processing_queue_run_step",
+           "container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
+           "container_studio_sms_propose_step"]

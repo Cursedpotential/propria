@@ -194,3 +194,44 @@ def test_the_rescan_step_dry_run_writes_nothing_and_apply_rewrites_the_candidate
         assert (new / "Phones" / backup.name).read_bytes() == before
     finally:
         SessionManager.reset()
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [{}, {"read": "all"}, {"read": "queue", "limit": 5}, {"read": "container"}, {"read": "container", "container_id": "a b"},
+     {"read": "containers", "limit": 0}, {"read": "containers", "limit": True}, {"read": "containers", "container_id": "c"},
+     {"read": "queue", "write": True}],
+)
+def test_the_membership_read_step_refuses_anything_but_its_three_reads(request_: dict) -> None:
+    """Claude Code · Opus 5.5 · 2026-11-20 (task queuebuild): the engine's read of containers, adopted packages and
+    the processing queue takes exactly its read and that read's fields."""
+    with pytest.raises(ApplicationError) as caught:
+        steps.container_studio_membership_read_step(request_)
+    assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable
+
+
+def test_the_membership_read_step_needs_the_hosted_store(monkeypatch) -> None:
+    """Adopted packages live in the hosted documents only; any other mode is a final configuration error."""
+    monkeypatch.setenv("CS_DB_MODE", "embedded")
+    monkeypatch.delenv("CS_DB_PASSWORD_FILE", raising=False)
+    with pytest.raises(ApplicationError) as caught:
+        steps.container_studio_membership_read_step({"read": "queue"})
+    assert caught.value.type == "ProposalConfiguration" and caught.value.non_retryable
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [{}, {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t"},
+     {"package_id": "pkg_a", "workflow_id": "agent-run", "processing_queued_at": "t", "status": "failed"},
+     {"package_id": "pkg a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t",
+      "status": "failed"},
+     {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t",
+      "status": "Failed!"},
+     {"package_id": "pkg_a", "workflow_id": "package-process-" + "a" * 64, "processing_queued_at": "t",
+      "status": "failed", "x": 1}],
+)
+def test_the_queue_run_step_refuses_anything_but_a_closed_runs_reference(request_: dict) -> None:
+    """Task queuebuild: the system write takes exactly the package, a package run's ID, the queue time, the status."""
+    with pytest.raises(ApplicationError) as caught:
+        steps.container_studio_processing_queue_run_step(request_)
+    assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable

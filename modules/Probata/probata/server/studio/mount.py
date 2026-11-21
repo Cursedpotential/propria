@@ -111,6 +111,11 @@ class StudioMount:
             from server.studio.detection import register_detection_workflow
 
             register_detection_workflow(app, env)
+            # The processing queue's 15-minute schedule: Matt's switch and run-now (Claude Code · Opus 5.5 ·
+            # 2026-11-20, task queuebuild).
+            from server.studio.queue import register_queue_schedule
+
+            register_queue_schedule(app, env)
         except ValueError as exc:
             return cls._failed(f"Container Studio configuration is invalid: {exc}")
         target = f"{config.url} ({config.namespace}/{config.database})"

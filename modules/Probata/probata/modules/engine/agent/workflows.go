@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/packageprocess"
+	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/activity"
@@ -30,7 +31,8 @@ const (
 )
 
 // toolActivities is the closed list of Activities ToolWorkflow may run, with their timeouts. Anything else is
-// refused: the agent cannot reach a decision, membership, container or commit Activity through it.
+// refused: the agent cannot reach a decision, membership write, container or commit Activity through it (the
+// membership entry below is the read-only read).
 var toolActivities = map[string]workflow.ActivityOptions{
 	superindex.SBVExtractContextActivityName: {
 		StartToCloseTimeout: 72 * time.Hour, HeartbeatTimeout: 10 * time.Minute,
@@ -39,6 +41,13 @@ var toolActivities = map[string]workflow.ActivityOptions{
 	BrainReadActivityName: {
 		StartToCloseTimeout: 2 * time.Minute,
 		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: 10 * time.Second, MaximumAttempts: 3},
+	},
+	// The read-only Container Studio read of Matt's containers, adopted packages and processing queue (list_queue;
+	// Claude Code · Opus 5.5 · 2026-11-20, task queuebuild).
+	studioproposal.MembershipReadActivity: {
+		StartToCloseTimeout: 10 * time.Minute, HeartbeatTimeout: 2 * time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 5 * time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3,
+			NonRetryableErrorTypes: []string{studioproposal.ErrorInvalid, studioproposal.ErrorConfiguration}},
 	},
 }
 
@@ -171,7 +180,8 @@ type Registrar interface {
 	RegisterActivityWithOptions(a interface{}, options activity.RegisterOptions)
 }
 
-// RegisterWorkflows registers the agent's two workflows and its Brain read Activity on the worker.
+// RegisterWorkflows registers the agent's workflows (run container, tool, processing queue and queue status), its Brain
+// read Activity and the queue's run-state Activity on the worker.
 // Inputs: the worker and the Brain reader (nil when BRAIN_BASE_URL is unset: the Activity then fails with a
 // non-retryable error naming the setting). Outputs: none. Effects: registration only. Call it once from
 // profferworker.Run, beside the other registrations; sbv_extract_context_activity is already registered there.
@@ -179,6 +189,7 @@ func RegisterWorkflows(registrar Registrar, brain *BrainReader) {
 	registrar.RegisterWorkflowWithOptions(RunContainerWorkflow, workflow.RegisterOptions{Name: RunContainerWorkflowName})
 	registrar.RegisterWorkflowWithOptions(ToolWorkflow, workflow.RegisterOptions{Name: ToolWorkflowName})
 	registrar.RegisterActivityWithOptions(brain.Read, activity.RegisterOptions{Name: BrainReadActivityName})
+	registerQueue(registrar)
 }
 
 // toolWorkflowID names one tool call: the tool, then a hash of its input, so the same call joins the same run.

@@ -102,6 +102,9 @@ func requirePackageRun(workflowID string) error {
 type Tools struct {
 	Temporal TemporalAPI
 	Settings Settings
+	// Schedule reads and triggers the processing queue's schedule (NewQueueSchedule); nil, the queue tools that need
+	// it say so.
+	Schedule QueueSchedule
 }
 
 // All returns every tool, in the order the model sees them.
@@ -116,6 +119,7 @@ func (t *Tools) All() []Tool {
 		t.brainTool("brain_connections", BrainConnections, "Reads one Brain entity's connections in the graph."),
 		t.brainTool("brain_search", BrainSearch, "Searches the Brain's facts for a question or phrase."),
 		t.proposeContainerStudioSMS(), t.rescanCandidates(), t.studioDetectionStatus(),
+		t.listQueue(), t.queueStatus(), t.runQueueNow(),
 	}
 }
 
@@ -163,7 +167,7 @@ func (t *Tools) runContainer() Tool {
 	return Tool{
 		name: "run_container",
 		description: "Starts every listed package of one container, in the given order, through a durable workflow. " +
-			`Input: {"container_id": "…", "package_ids": ["pkg_…", …], "request_key": "…"}; package_ids must come from Matt (the engine has no Go read of a container's packages yet). ` +
+			`Input: {"container_id": "…", "package_ids": ["pkg_…", …], "request_key": "…"}; package_ids are packages Matt adopted (read them with list_queue, or ask him). ` +
 			`Output: {"workflow_id"} of agent_run_container_workflow; read it with container_run_progress. ` +
 			"Effects: one workflow start; it starts each package's PackageProcessWorkflow with the start_package ID scheme and skips any package whose run already exists. " +
 			"It does not wait for the runs to finish (they wait on Matt) and never creates a container or changes membership. Pick it to run a container's packages in order.",

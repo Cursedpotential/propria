@@ -1073,6 +1073,133 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
                 "membership_revision_id": header["unit_id"], "resolver": self.resolver is not None,
                 "rows": rows, "counts": counts}
 
+    def queue_for_processing(self, package_id: str, *, actor: str, approved_by: str, order: int | None = None) -> dict:
+        """Put one package Matt adopted on the processing queue (his action only; processing_queue.py).
+
+        Inputs: the package ID, Matt's signed-in subject (``actor``, checked by the route), ``approved_by`` ('matt',
+        the same approval every package write carries) and an optional queue place ``order`` (1 or more; default:
+        after the last queued package). Output: the queue entry (``processing_queue.queue_entry``) plus ``queued``
+        (True) and ``already_queued`` (True when it was queued before: the mark, its time and place are kept, so the
+        engine's run of it keeps its name). Effects: one ``UPDATE`` of the ``package`` document's three queue fields,
+        only where it is adopted (``documents.ADOPTED``), and one ``cs_audit`` row. Never touches ``cs_package``, the
+        membership or a source. Errors: 403 without Matt's approval, 404 ``not_adopted`` for a candidate or an
+        unknown ID, 422 for a bad order, 503 when the queue fields are not defined yet (``QUEUE_DDL`` not applied).
+        """
+        from .processing_queue import QUEUE_ONE, queue_defined, queue_entry
+        approval(approved_by, None)
+        if order is not None and (not isinstance(order, int) or isinstance(order, bool) or not 1 <= order <= 10**9):
+            raise MembershipError("invalid_queue_order", "The queue place must be a whole number of 1 or more", 422)
+        self.ws._require_documents()
+        if not queue_defined(self.ws):
+            raise MembershipError("queue_not_defined", "The processing queue fields are not defined in this store yet "
+                                  "(schema/2026-11-20-processing-queue.surql is waiting for review)", 503)
+        rid = self.ws._doc_rid("package", package_id)
+        adopted = self.ws._query(f"SELECT VALUE processing_queued_at != NONE FROM ONLY $r WHERE {docs.ADOPTED};",
+                                 {"r": rid})
+        if not isinstance(adopted, bool):
+            raise MembershipError("not_adopted", "Only a package Matt adopted into a container he created can be "
+                                  "queued for processing", 404, package_id=package_id)
+        if not adopted:
+            # The guard on processing_queued_at keeps a second call from moving a mark the first one set.
+            self.ws._query(
+                "UPDATE $r SET processing_queued_by = $by, "
+                "processing_queue_order = $order ?? (((SELECT VALUE processing_queue_order FROM package "
+                "WHERE processing_queue_order != NONE ORDER BY processing_queue_order DESC LIMIT 1)[0] ?? 0) + 1), "
+                "processing_queued_at = time::now() "
+                f"WHERE processing_queued_at = NONE AND {docs.ADOPTED} RETURN NONE;",
+                {"r": rid, "by": actor, "order": order})
+        current = self.ws._query(QUEUE_ONE, {"r": rid})
+        entry = queue_entry(current if isinstance(current, dict) else {"id": rid})
+        self._queue_audit("processing_queue", package_id, actor, entry | {"already_queued": adopted})
+        return entry | {"queued": True, "already_queued": adopted}
+
+    def unqueue_from_processing(self, package_id: str, *, actor: str, approved_by: str) -> dict:
+        """Take one package off the processing queue (Matt's action only).
+
+        Inputs: the package ID, Matt's subject and ``approved_by`` ('matt'). Output: ``{package_id, queued: False,
+        was_queued}``. Effects: one ``UPDATE`` that sets the three queue fields to NONE on the adopted package
+        document, and one ``cs_audit`` row. A run the queue already started is not stopped (ask for that with the
+        run's cancel). Errors: 403 without Matt's approval, 404 ``not_adopted``, 503 before ``QUEUE_DDL`` is applied.
+        """
+        from .processing_queue import queue_defined
+        approval(approved_by, None)
+        self.ws._require_documents()
+        if not queue_defined(self.ws):
+            raise MembershipError("queue_not_defined", "The processing queue fields are not defined in this store yet",
+                                  503)
+        rid = self.ws._doc_rid("package", package_id)
+        before = self.ws._query(f"SELECT VALUE processing_queued_at != NONE FROM ONLY $r WHERE {docs.ADOPTED};",
+                                {"r": rid})
+        if not isinstance(before, bool):
+            raise MembershipError("not_adopted", "Only a package Matt adopted can be taken off the queue", 404,
+                                  package_id=package_id)
+        self.ws._query("UPDATE $r SET processing_queued_by = NONE, processing_queue_order = NONE, "
+                       f"processing_queued_at = NONE WHERE {docs.ADOPTED} RETURN NONE;", {"r": rid})
+        result = {"package_id": package_id, "queued": False, "was_queued": bool(before)}
+        self._queue_audit("processing_unqueue", package_id, actor, result)
+        return result
+
+    def record_closed_run(self, package_id: str, *, workflow_id: str, queued_at: str, status: str) -> dict:
+        """Record a queued package's closed run on its mark; a completed run also takes it off the queue.
+
+        The system's only write to the mark, made by the engine's queue loop when it sees the run closed. Matt,
+        2026-11-20 23:40 ("Yes, automatically"): a package leaves the queue when its run completes. A run that closed
+        any other way (completed_with_issues, failed, cancelled...) keeps the mark so Matt sees it, and the recorded
+        outcome stops the loop starting that package again for the same queue time even after Temporal has forgotten
+        the run (its history is kept 30 days).
+
+        Inputs: the package ID, the closed run's workflow ID (``package-process-...``), the queue time it was started
+        for (the ``processing_queued_at`` text the queue read gave) and its closed status (the run's own package state,
+        or Temporal's status). Output: ``{package_id, workflow_id, status, recorded, cleared}`` and, when nothing was
+        written, ``reason`` (``mark_changed_or_absent``: Matt unqueued or re-queued it since; ``already_recorded``).
+        Effects: one guarded ``UPDATE`` of the adopted package document setting ``processing_last_run_id``,
+        ``processing_last_status`` and ``processing_last_closed_at`` (and, for ``completed``, clearing the three mark
+        fields and setting ``processing_cleared_by_run`` / ``processing_cleared_at``), then one ``cs_audit`` row with
+        actor ``system:<workflow_id>``. Never touches membership, a candidate or a source. Errors: 422 for a bad run,
+        queue time or status; 503 before ``QUEUE_DDL`` is applied.
+        """
+        from .processing_queue import queue_defined
+        if not (isinstance(workflow_id, str) and re.fullmatch(r"package-process-[0-9a-f]{64}", workflow_id)):
+            raise MembershipError("invalid_run", "A closed package run's workflow ID is required", 422)
+        if not isinstance(queued_at, str) or not queued_at or len(queued_at) > 64:
+            raise MembershipError("invalid_queue_time", "The queue time the run was started for is required", 422)
+        if not (isinstance(status, str) and re.fullmatch(r"[a-z_]{1,40}", status)) or status in (
+                "not_started", "running", "waiting_on_matt"):
+            raise MembershipError("invalid_run_status", "A closed run's status is required", 422)
+        self.ws._require_documents()
+        if not queue_defined(self.ws):
+            raise MembershipError("queue_not_defined", "The processing queue fields are not defined in this store yet",
+                                  503)
+        clear = status == "completed"
+        sets = ("processing_last_run_id = $run, processing_last_status = $status, "
+                "processing_last_closed_at = time::now()")
+        if clear:
+            sets += (", processing_queued_by = NONE, processing_queue_order = NONE, processing_queued_at = NONE, "
+                     "processing_cleared_by_run = $run, processing_cleared_at = time::now()")
+        rid = self.ws._doc_rid("package", package_id)
+        rows = self.ws._query(
+            f"UPDATE $r SET {sets} WHERE processing_queued_at = <datetime> $at AND {docs.ADOPTED} "
+            "AND (processing_last_run_id != $run OR processing_last_status != $status OR $clear) RETURN VALUE id;",
+            {"r": rid, "run": workflow_id, "status": status, "at": queued_at, "clear": clear}) or []
+        result = {"package_id": package_id, "workflow_id": workflow_id, "status": status, "recorded": bool(rows),
+                  "cleared": bool(rows) and clear}
+        if not rows:
+            current = self.ws._query("SELECT VALUE processing_last_run_id FROM ONLY $r WHERE "
+                                     f"processing_queued_at = <datetime> $at AND {docs.ADOPTED};",
+                                     {"r": rid, "at": queued_at})
+            return result | {"reason": "already_recorded" if current == workflow_id else "mark_changed_or_absent"}
+        self._queue_audit("processing_queue_cleared" if clear else "processing_queue_run_closed", package_id,
+                          "system:" + workflow_id, result | {"processing_queued_at": queued_at})
+        return result
+
+    def _queue_audit(self, kind: str, package_id: str, actor: str, result: dict) -> None:
+        """Record one queue action in ``cs_audit`` (kind, target, actor, time, result). One CREATE."""
+        at = utcnow()
+        self.ws._query("CREATE $r CONTENT $doc RETURN NONE;",
+                       {"r": self.ws._rid("cs_audit", digest_id(kind, package_id, actor, at)),
+                        "doc": {"unit_id": digest_id(kind, package_id, actor, at), "kind": kind, "target": package_id,
+                                "actor": actor, "at": at, "result": result}})
+
     def _commit(self, changes, owners, receipt_id, request_digest, actor, *, creating=False, approved=None):
         """Stage immutable pages, then CAS all heads/owners and the receipt in one transaction.
 
