@@ -72,3 +72,56 @@ def test_batch_contract_requires_parser_id_and_first_ordinal():
     with pytest.raises(ValidationError):
         sbv_context.WireBatch.model_validate({"selection": selection, "parser_id": "sbv_streaming_sms", "parser_version": "1.5.0",
                                               "first_ordinal": 1, "wire_records": [wire("element:1")]})
+
+
+class FakeStore:
+    """Holds one generation's records the way context.store.list_records pages them."""
+
+    def __init__(self, generation, records):
+        self.generation = generation
+        self.records = sorted(records, key=lambda r: r["ordinal"])
+
+    async def get_generation(self, matter_id, occurrence_id, version_id, generation_id):
+        return self.generation
+
+    async def list_records(self, matter_id, occurrence_id, version_id, generation_id, *, after_ordinal=-1, limit=100):
+        items = [r for r in self.records if r["ordinal"] > after_ordinal][:limit]
+        more = len([r for r in self.records if r["ordinal"] > after_ordinal]) > limit
+        return {"items": items, "next_after_ordinal": items[-1]["ordinal"] if more else None}
+
+
+SELECTION = sbv_context.Selection(matter_id="m", unit_id="u", occurrence_id="o", version_id="v", generation_id="g")
+
+
+def scan(parser_id: str, records: list, generation_parser: str | None = None) -> dict:
+    """Run scan_generation over stored records without artifacts, on a fake store."""
+    import asyncio
+    store = FakeStore(sbv_context._generation(SELECTION, generation_parser or parser_id),
+                      [r.model_dump(mode="json") for r in records])
+    return asyncio.run(sbv_context.scan_generation(store, None, None, SELECTION, parser_id, artifacts=False))
+
+
+def test_scan_generation_accepts_opaque_positions_numbered_from_first_ordinal():
+    parser = "sbv_streaming:imessage_txt"
+    first = sbv_context.records_for_batch([wire("line:1"), wire("line:5")], parser, 1)
+    second = sbv_context.records_for_batch([wire("line:9")], parser, 3)
+    result = scan(parser, first + second)
+    assert result["record_count"] == 3 and result["parser_id"] == parser and result["flagged_records"] == 0
+
+
+def test_scan_generation_refuses_repeated_position_gap_and_other_parser():
+    parser = "sbv_streaming:imessage_txt"
+    with pytest.raises(ValueError, match="position repeated"):
+        scan(parser, sbv_context.records_for_batch([wire("line:1"), wire("line:1")], parser, 1))
+    with pytest.raises(ValueError, match="ordinal gap"):
+        scan(parser, sbv_context.records_for_batch([wire("line:1")], parser, 1) +
+             sbv_context.records_for_batch([wire("line:9")], parser, 3))
+    with pytest.raises(ValueError, match="generation parser"):
+        scan(parser, sbv_context.records_for_batch([wire("line:1")], parser, 1), generation_parser="sbv_streaming:imessage_html")
+
+
+def test_scan_generation_keeps_element_rules_for_sms():
+    parser = "sbv_streaming:smsbackuprestore_xml"
+    assert scan(parser, sbv_context.records_for_batch([wire("element:1"), wire("element:2")], parser, 1))["record_count"] == 2
+    with pytest.raises(ValueError, match="ordinal gap"):
+        scan(parser, sbv_context.records_for_batch([wire("element:1"), wire("element:3")], parser, 1))
