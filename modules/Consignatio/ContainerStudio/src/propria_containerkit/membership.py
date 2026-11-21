@@ -915,6 +915,7 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 decisions[aid]["container_relative_path"] = new_path
             else:
                 raise MembershipError("invalid_edit", "Unsupported membership edit", 422)
+        self._check_reshaped(request, decisions)
         for pid in packages.keys() & original_packages.keys():
             before = [item for item in original_entries if item["package_id"] == pid]
             after = [item for item in decisions.values() if item["package_id"] == pid]
@@ -924,6 +925,30 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 guards.append((self.ws.get_package(pid), container_id, packages[pid]["package_revision"]))
         return self._commit([(head, list(decisions.values()), packages)], guards, rid, digest, actor,
                             approved=approved)
+
+    @staticmethod
+    def _check_reshaped(request: dict, decisions: dict) -> None:
+        """Refuse an edit of an adopted package's files that breaks the two HARD RULES (``check_package_boundaries``).
+
+        Matt reshapes a package after its container exists: he leaves files out, takes them back, changes their folder
+        (2026-11-21, task searchpkg). Every package an association decision or path edit in ``request`` touches is checked
+        whole: a file and the files that depend on it (``dependency_groups``) are all included or all left out. Paths are
+        where each file sits at its source (the path of its source locator), so a folder change inside the container never
+        hides a dependency. Pure; raises MembershipError 422.
+        """
+        from urllib.parse import urlparse
+
+        named = [e.get("association_id") for e in request.get("member_decisions") or []] + [
+            e.get("association_id") for e in request.get("edits") or [] if e.get("operation") == "set_relative_path"]
+        touched = {decisions[a]["package_id"] for a in named if a in decisions} - {None}
+        for pid in sorted(touched):
+            items = [i for i in decisions.values() if i["package_id"] == pid]
+            files = {}
+            for i in items:
+                locator = (i.get("source") or {}).get("source_locator") or ""
+                files[i["association_id"]] = {"path": unquote(urlparse(locator).path) or i.get("container_relative_path"),
+                                              "uri": locator}
+            check_package_boundaries({pid: {i["association_id"] for i in items if i["decision"] == "include"}}, files)
 
     @serialized
     def reassign(self, package_id: str, request: dict, *, actor: str, approved_by: str,

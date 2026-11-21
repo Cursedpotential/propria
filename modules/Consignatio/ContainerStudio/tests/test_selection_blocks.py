@@ -157,6 +157,27 @@ def test_one_approval_makes_a_typed_package_from_a_selection(client):
     # The one field reaches the adopted package's document, where processing reads it.
     (package_id,) = list(packages)
     assert ws.package_document(package_id)["package_format"] == kind
+    # Reshaping after the container exists keeps the hard rules: the attachment alone cannot be left out ...
+    head = MembershipStore(ws).page(cid)["membership_revision"]
+    attachment = next(e for e in entries if e["container_relative_path"].endswith("IMG_1.jpg"))
+    alone = c.post(f"/api/containers/{cid}/membership", headers=MATT, json={
+        "request_key": "out-1", "expected_membership_revision": head,
+        "member_decisions": [{"association_id": attachment["association_id"], "decision": "exclude"}]})
+    assert alone.status_code == 422 and alone.json()["error"]["code"] == "dependent_files_split"
+    # ... the XML and its attachment leave together, and come back together; a folder change keeps the file's name.
+    both = [{"association_id": e["association_id"], "decision": "exclude"} for e in entries]
+    out = c.post(f"/api/containers/{cid}/membership", headers=MATT, json={
+        "request_key": "out-2", "expected_membership_revision": head, "member_decisions": both})
+    assert out.status_code == 200, out.text
+    back = c.post(f"/api/containers/{cid}/membership", headers=MATT, json={
+        "request_key": "in-1", "expected_membership_revision": out.json()["membership_revision"],
+        "member_decisions": [dict(d, decision="include") for d in both],
+        "edits": [{"operation": "set_relative_path", "association_id": attachment["association_id"],
+                   "path": "SMS-TEST/media/IMG_1.jpg"}]})
+    assert back.status_code == 200, back.text
+    assert c.post(f"/api/containers/{cid}/membership", headers=AGENT, json={
+        "request_key": "agent", "expected_membership_revision": back.json()["membership_revision"],
+        "member_decisions": [{"association_id": attachment["association_id"], "decision": "exclude"}]}).status_code == 403
 
 
 def test_one_file_in_two_selection_blocks_is_refused(client):
