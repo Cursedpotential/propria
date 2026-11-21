@@ -1,0 +1,54 @@
+// Byline: Claude Code · Opus 5.5 · 2026-11-21 (Sources plan step 1: candidates are read a page at a time, only when shown).
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
+
+const PAGE = 50;
+
+/** The name a person reads for a candidate: its detector title, then its group key, then its ID. */
+export function candidateName(candidate: StudioCandidateSummary): string {
+  return candidate.title?.trim() || candidate.group_key?.trim() || candidate.candidate_package_id;
+}
+
+/** Candidate packages a page at a time from `GET /candidates/candidate_packages`, for as long as `enabled` holds.
+ * Inputs: `enabled` (false until the list is shown) and an optional candidate container. Output: the TanStack infinite query and
+ * the flattened rows. Effects: one GET per page; nothing is read while hidden. Choose it instead of the whole-table `GET /packages` read.
+ */
+export function useCandidatePages(enabled: boolean, candidateContainerId = "") {
+  const query = useInfiniteQuery({
+    queryKey: studioKeys.candidates(candidateContainerId),
+    queryFn: ({ pageParam, signal }) => studioApi.candidatePackages({ after: pageParam, limit: PAGE, candidateContainerId: candidateContainerId || undefined }, signal),
+    initialPageParam: "",
+    getNextPageParam: (page) => page.next_cursor ?? undefined,
+    enabled,
+    staleTime: 30_000,
+  });
+  const rows = query.data?.pages.flatMap((page) => page.candidate_packages) ?? [];
+  return { query, rows };
+}
+
+/** A table of candidate packages with Name, Kind, Files and Adopted into, and More for the next page.
+ * Inputs: `enabled`; optional `isChecked`/`onToggle` add a checkbox column; `disabled` locks the checkboxes. Output: the table.
+ * Effects: the paged candidate read only. Detectors' suggestions only: nothing here adopts or writes.
+ */
+export function CandidateList({ enabled, isChecked, onToggle, disabled = false }: {
+  enabled: boolean; isChecked?: (id: string) => boolean; onToggle?: (id: string) => void; disabled?: boolean;
+}) {
+  const { query, rows } = useCandidatePages(enabled);
+  if (!enabled) return null;
+  if (query.isPending) return <p role="status" className="studio-muted">Loading…</p>;
+  if (query.isError) return <div role="alert"><p className="studio-error">{query.error instanceof Error ? query.error.message : "Request failed"}</p><button type="button" className="pw-button" onClick={() => void query.refetch()}>Retry</button></div>;
+  if (!rows.length) return <p className="studio-muted">No candidates.</p>;
+  return <div className="studio-candidates">
+    <table className="studio-browser__files">
+      <thead><tr>{onToggle && <th scope="col"><span className="sr-only">Select</span></th>}<th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Files</th><th scope="col">Adopted into</th></tr></thead>
+      <tbody>{rows.map((row) => <tr key={row.candidate_package_id}>
+        {onToggle && <td><input type="checkbox" aria-label={`Select ${candidateName(row)}`} disabled={disabled} checked={isChecked?.(row.candidate_package_id) ?? false} onChange={() => onToggle(row.candidate_package_id)} /></td>}
+        <td className="studio-ellipsis" title={row.source_uri ?? candidateName(row)}>{candidateName(row)}</td>
+        <td>{row.kind ?? "—"}</td>
+        <td>{row.members_total.toLocaleString("en-US")}</td>
+        <td className="studio-mono studio-ellipsis" title={row.adopted_into ?? undefined}>{row.adopted_into ?? "—"}</td>
+      </tr>)}</tbody>
+    </table>
+    {query.hasNextPage && <button type="button" className="pw-button" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Loading…" : "More"}</button>}
+  </div>;
+}

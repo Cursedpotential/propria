@@ -5,7 +5,7 @@
  * standalone app (`modules/Consignatio/ContainerStudio/web/src/components/ContainerCard.tsx`), its functional spec. No I/O.
  */
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
-import type { StudioContainer, StudioPackage, StudioScanResult, StudioScanRoot, StudioSelection, StudioTreeEntry } from "@/lib/studio-client";
+import type { StudioContainer, StudioListedContainer, StudioPackage, StudioScanResult, StudioScanRoot, StudioSelection, StudioTreeEntry } from "@/lib/studio-client";
 
 /** Display names of the kit's provider plugins. */
 export const PROVIDER_NAMES: Readonly<Record<string, string>> = {
@@ -181,6 +181,19 @@ export function containerRow(container: StudioContainer, packageCount: number | 
     id: `studio-container::${container.unit_id}`, name, type: "FOLDER", fullPath: [container.source_label ?? "Created containers", name],
     tags: [...(container.member_count === undefined ? [] : [`${container.member_count.toLocaleString("en-US")} members`]), ...(packageCount === undefined ? [] : [`${packageCount} packages`])],
     meta: { containerId: container.unit_id, typeLabel: container.provider ? providerName(container.provider) : "Container", status: container.confidence ?? "", modified: container.indexed_at ?? "", provider: container.provider ?? "", sourceLabel: container.source_label ?? "" },
+  };
+}
+
+/** One row of the Containers listing from the listing contract (`GET /listing/containers`): name, package and file counts,
+ * created time. Inputs: one listed container. Output: a Dremio listing row whose `meta.containerId` opens it. Pure.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-21 (Sources plan step 1). */
+export function listedContainerRow(container: StudioListedContainer): DremioNode {
+  const name = container.label?.trim() || container.container_id;
+  const { packages, files } = container.counts;
+  return {
+    id: `studio-container::${container.container_id}`, name, type: "FOLDER", fullPath: ["Containers", name],
+    tags: [`${packages.toLocaleString("en-US")} ${packages === 1 ? "package" : "packages"}`, `${files.toLocaleString("en-US")} ${files === 1 ? "file" : "files"}`],
+    meta: { containerId: container.container_id, typeLabel: "Container", status: `Revision ${container.membership_revision}`, modified: container.created_at ?? "" },
   };
 }
 

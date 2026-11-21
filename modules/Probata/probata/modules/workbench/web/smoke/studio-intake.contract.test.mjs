@@ -39,6 +39,19 @@ test("client calls the kit's own routes under /api/studio/api", async () => {
   assert.ok(seen.every((call) => call.method === "GET"), "reads are GETs");
 });
 
+test("Sources reads candidates a page at a time and never the whole candidate table (plan step 1)", async () => {
+  const seen = [];
+  const fetch = async (url) => { seen.push(url); return ok({ candidate_packages: [], next_cursor: null }); };
+  const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
+  await studioApi.candidatePackages({ after: "pkg_1", limit: 50 });
+  await studioApi.candidatePackages({ candidateContainerId: "cc1" });
+  assert.deepEqual(seen, ["/api/studio/api/candidates/candidate_packages?limit=50&after=pkg_1", "/api/studio/api/candidates/candidate_packages?limit=50&candidate_container_id=cc1"]);
+  for (const file of ["intake-mode.tsx", "assembly-pane.tsx", "candidate-list.tsx", "container-panel.tsx"]) {
+    assert.doesNotMatch(text(`../src/components/studio/${file}`), /studioApi\.packages\(/, `${file} does not read every candidate at once`);
+  }
+  assert.equal(adapter.listedContainerRow({ container_id: "ctr_1", label: "chatgpt", created_at: "2026-11-13", membership_revision: 5, counts: { packages: 1, files: 1, bytes: 9, loose_files: 0 } }).tags.join(" · "), "1 package · 1 file");
+});
+
 test("scan goes to /reassemble for the Superindex listing and /scans for the mount, with the kit's field names", async () => {
   const seen = [];
   const fetch = async (url, init) => { seen.push({ url, method: init.method, body: JSON.parse(init.body) }); return ok({ containers: 0 }); };
@@ -89,7 +102,7 @@ test("a pushed working-table change invalidates the Intake reads; occurrences an
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "context_unit_catalog" }), false);
   assert.equal(calls.length, 0);
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_package", record: { container_id: "c1" } }), true);
-  assert.deepEqual(calls, [["studio", "containers"], ["studio", "container-listing"], ["studio", "packages"], ["studio", "findings"], ["studio", "roster"], ["studio", "package"], ["studio", "container-view", "c1"]]);
+  assert.deepEqual(calls, [["studio", "containers"], ["studio", "container-listing"], ["studio", "packages"], ["studio", "candidates"], ["studio", "findings"], ["studio", "roster"], ["studio", "package"], ["studio", "container-view", "c1"]]);
   calls.length = 0;
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_outbox", record: { container_id: "c1" } }), false);
   const live = text("../src/components/studio/use-sources-live.ts");

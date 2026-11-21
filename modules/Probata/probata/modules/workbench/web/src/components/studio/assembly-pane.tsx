@@ -4,6 +4,7 @@ import { STUDIO_KEY, studioApi, studioKeys } from "@/lib/studio-client";
 import { membershipApi, MembershipApiError, type MembershipAcceptCommand, type MembershipCreateCommand, type MembershipReassignCommand, type MembershipEdit } from "@/lib/studio-membership-client";
 import { ASSEMBLY_STORAGE_EVENT, reconcileAcceptedDraft, type StudioAssembly } from "./use-studio-assembly";
 import { containerLabel } from "./studio-adapter";
+import { CandidateList } from "./candidate-list";
 // Files are never renamed (Matt 2026-11-16 11:24); the path field may change only the folder. Task studio, Claude Code
 // · Opus 5.5 · 2026-11-16.
 import { fileRenameProblem, sourceFileName } from "@/lib/studio-proposals";
@@ -17,17 +18,18 @@ function restoreCommand(key = REQUEST_KEY): Pending | null {
 const blankChanges = () => ({ decisions: {} as Record<string, "include" | "exclude">, paths: {} as Record<string, string>, removed: [] as string[] });
 
 /** Right-pane assembly decisions: explicit membership, grouping and proposed layout, never physical movement.
- * Inputs: persistent pending selection and optionally inspected discovery container.
+ * Inputs: the persistent pending selection.
  * Outputs: owner-reviewed revision commands and receipt/status. Effects: the membership API only;
  * the former move-first platform route is deliberately not used. Chunk C2 (Claude Code · Opus 5.5 · 2026-11-10): the retired
  * word is gone from what a person reads.
  */
-export function AssemblyPane({ assembly, inspectedContainer }: { assembly: StudioAssembly; inspectedContainer: string | null }) {
+export function AssemblyPane({ assembly }: { assembly: StudioAssembly }) {
   const { draft, update } = assembly;
   const client = useQueryClient();
   const containers = useQuery({ queryKey: studioKeys.containers(), queryFn: ({ signal }) => studioApi.containers(signal) });
   const current = useQuery({ queryKey: ["studio", "membership", draft.target], queryFn: ({ signal }) => membershipApi.allMembership(draft.target, signal), enabled: !!draft.target, retry: false });
-  const candidates = useQuery({ queryKey: studioKeys.packages(), queryFn: ({ signal }) => studioApi.packages(undefined, signal) });
+  // Candidates are read a page at a time, only once the list is opened (plan step 1: the whole-table read was 81 MB).
+  const [candidatesOpen, setCandidatesOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [pending, setPending] = useState<Pending | null>(() => restoreCommand());
   const [staged, setStaged] = useState<Pending | null>(() => restoreCommand(STAGE_KEY));
@@ -140,7 +142,6 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
     finally { setBusy(false); }
   };
   const filtered = (current.data?.entries ?? []).filter(e => `${e.source.source_locator} ${e.container_relative_path ?? ""}`.toLowerCase().includes(memberFilter.toLowerCase()));
-  const choices = (candidates.data ?? []).filter(p => !inspectedContainer || p.container_id === inspectedContainer);
   return <div className="studio-assembly" aria-label="Organize selection">
     <h3>Organize selection</h3>
     <p className="studio-muted">Choose what belongs together. Folder selection does not create a container.</p>
@@ -178,9 +179,8 @@ export function AssemblyPane({ assembly, inspectedContainer }: { assembly: Studi
       </fieldset>
     </section>
 
-    <details className="studio-assembly__proposals"><summary>Packages the detectors found ({choices.length})</summary>
-      {candidates.error && <p role="alert">{candidates.error.message}</p>}
-      {choices.map(p => <label key={p.unit_id}><input type="checkbox" disabled={locked} checked={draft.proposals.some(s => s.proposal_id === p.unit_id)} onChange={() => void assembly.toggleProposal(p.unit_id)} />{p.group_key} <small>{p.kind}</small></label>)}
+    <details className="studio-assembly__proposals" onToggle={e => setCandidatesOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>Candidates</summary>
+      <CandidateList enabled={candidatesOpen} disabled={locked} isChecked={id => draft.proposals.some(s => s.proposal_id === id)} onToggle={id => void assembly.toggleProposal(id)} />
     </details>
     {!!draft.proposals.length && <section aria-label="Packages waiting to be added"><h4>Packages waiting to be added ({draft.proposals.length})</h4>
       {draft.proposals.map(p => <div key={p.proposal_id} className="studio-assembly__member">

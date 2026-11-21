@@ -71,6 +71,23 @@ export interface StudioListedContainer {
   membership_revision: number;
   counts: { packages: number; files: number; bytes: number; loose_files: number };
 }
+/** One candidate package in the paged candidate read (`GET /candidates/candidate_packages`): what a detector suggested, never a
+ * package until Matt adopts it. `adopted_into` names his container once he has. Byline: Claude Code · Opus 5.5 · 2026-11-21. */
+export interface StudioCandidateSummary {
+  candidate_package_id: string;
+  candidate_container_id: string | null;
+  kind: string | null;
+  group_key: string | null;
+  title: string | null;
+  platform: string | null;
+  format: string | null;
+  source_uri: string | null;
+  members_total: number;
+  tags: string[];
+  adopted_into: string | null;
+}
+/** One page of candidate packages, ordered by ID; `next_cursor` is null on the last page. */
+export interface StudioCandidatePage { candidate_packages: StudioCandidateSummary[]; next_cursor: string | null }
 /** A container with its packages and findings (`GET /containers/{id}/view`). `merged_from` names the id that was opened when it was merged here. */
 export interface StudioContainerView { container: StudioContainer; packages: StudioPackage[]; findings: StudioFinding[]; merged_from?: string | null }
 /** An authorized scan root (`GET /scan-roots`). */
@@ -160,6 +177,14 @@ export const studioApi = {
   /** List packages, optionally of one container. */
   packages: (containerId?: string, signal?: AbortSignal) =>
     studioRequest<StudioPackage[]>(`/packages${containerId ? `?${new URLSearchParams({ container_id: containerId })}` : ""}`, { signal }),
+  /** One page of candidate packages (`GET /candidates/candidate_packages`), optionally of one candidate container. Sources reads
+   * candidates only this way, a page at a time and only when they are shown; the whole-table `packages()` read is 81 MB live. */
+  candidatePackages: (options: { after?: string; limit?: number; candidateContainerId?: string } = {}, signal?: AbortSignal) => {
+    const query = new URLSearchParams({ limit: String(options.limit ?? 50) });
+    if (options.after) query.set("after", options.after);
+    if (options.candidateContainerId) query.set("candidate_container_id", options.candidateContainerId);
+    return studioRequest<StudioCandidatePage>(`/candidates/candidate_packages?${query}`, { signal });
+  },
   /** List every unresolved finding. */
   findings: (signal?: AbortSignal) => studioRequest<StudioFinding[]>("/findings", { signal }),
   /** Set the triage choice on packages. Reversible; never touches a source. */
@@ -201,6 +226,7 @@ export const studioKeys = {
   listing: () => [...STUDIO_KEY, "container-listing"] as const,
   containerView: (id: string) => [...STUDIO_KEY, "container-view", id] as const,
   packages: () => [...STUDIO_KEY, "packages"] as const,
+  candidates: (candidateContainerId = "") => [...STUDIO_KEY, "candidates", candidateContainerId] as const,
   findings: () => [...STUDIO_KEY, "findings"] as const,
   roster: () => [...STUDIO_KEY, "roster"] as const,
   package: (id: string) => [...STUDIO_KEY, "package", id] as const,
@@ -222,7 +248,7 @@ export interface StudioLiveEvent { source?: string; table?: string; action?: str
  */
 export function applyStudioLiveEvent(client: Pick<QueryClient, "invalidateQueries">, event: StudioLiveEvent): boolean {
   if (!event || typeof event.table !== "string" || !STUDIO_LIVE_TABLES.has(event.table)) return false;
-  for (const key of [studioKeys.containers(), studioKeys.listing(), studioKeys.packages(), studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
+  for (const key of [studioKeys.containers(), studioKeys.listing(), studioKeys.packages(), [...STUDIO_KEY, "candidates"], studioKeys.findings(), studioKeys.roster()]) void client.invalidateQueries({ queryKey: key });
   if (event.table === "cs_package") void client.invalidateQueries({ queryKey: [...STUDIO_KEY, "package"] });
   const record = event.record ?? {};
   const containerId = typeof record.container_id === "string" ? record.container_id : event.table === "cs_container" && typeof record.unit_id === "string" ? record.unit_id : "";

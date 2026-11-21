@@ -16,8 +16,8 @@ import { STUDIO_KEY, studioApi, studioKeys, type StudioListing, type StudioScanR
 import { StudioVaultFile } from "./package-view";
 import { StudioContainerPanel } from "./container-panel";
 import { StudioFindingList } from "./findings";
-import { PackageTriageTable } from "./package-triage";
-import { containerLabel, containerRow, filterVaultNodes, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, providerName, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
+import { CandidateList } from "./candidate-list";
+import { filterVaultNodes, listedContainerRow, INTAKE_PARAMS, INTAKE_VIEWS, intakeView, PROVIDER_OPTIONS, scanSummary, scopeLabel, shortId, studioNodeId } from "./studio-adapter";
 import { useStudioTree } from "./use-studio-tree";
 import { useStudioAssembly, type StudioAssembly } from "./use-studio-assembly";
 import { AssemblyPane } from "./assembly-pane";
@@ -55,7 +55,7 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
           <AppLink className="pw-button" href={intakeWorkspaceHref(params, { container: containerId, view: "overview" }, "/workspace")}>Select for Workspace</AppLink>
           <StudioContainerPanel id={containerId} full /></div>
         : <ContainersScreen onOpenContainer={openContainer} />)}
-      {view === "packages" && <PackagesScreen onOpenContainer={openContainer} />}
+      {view === "packages" && <PackagesScreen />}
       {view === "findings" && <FindingsScreen onOpenContainer={openContainer} />}
     </div>
   );
@@ -65,7 +65,7 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
       <SourcesFrame
         left={<VaultTreePane assembly={assembly} />}
         centre={centre}
-        right={<AssemblyPane assembly={assembly} inspectedContainer={containerId} />}
+        right={<AssemblyPane assembly={assembly} />}
         labels={{ left: "Vault", centre: label, right: "Selection" }}
       />
     </div>
@@ -242,30 +242,21 @@ function DiscoverScreen() {
   );
 }
 
-/** Containers: every container a scan proposed, in the ported Dremio listing (Type = provider, Status = match), newest first.
- * Effects: `GET /containers` and `GET /packages` (for the package counts). Opening a row opens the container in place.
+/** Containers: every container Matt created, from the listing contract (`GET /listing/containers`) with its package and file
+ * counts, in the ported Dremio listing, newest first. Opening a row opens the container in place. Plan step 1 (Claude Code ·
+ * Opus 5.5 · 2026-11-21): the counts come with the listing; the 81 MB all-candidates read is gone.
  */
 function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
-  const containers = useQuery({ queryKey: studioKeys.containers(), queryFn: ({ signal }) => studioApi.containers(signal) });
-  const packages = useQuery({ queryKey: studioKeys.packages(), queryFn: ({ signal }) => studioApi.packages(undefined, signal) });
+  const listing = useQuery({ queryKey: studioKeys.listing(), queryFn: ({ signal }) => studioApi.containerListing(signal) });
   const [filter, setFilter] = useState("");
-  const [provider, setProvider] = useState("all");
-  const counts = useMemo(() => {
-    if (!packages.data) return undefined;
-    const byContainer = new Map<string, number>();
-    for (const pkg of packages.data) byContainer.set(pkg.container_id, (byContainer.get(pkg.container_id) ?? 0) + 1);
-    return byContainer;
-  }, [packages.data]);
-  const providers = useMemo(() => [...new Set((containers.data ?? []).map((container) => container.provider ?? "").filter(Boolean))].sort(), [containers.data]);
   const rows = useMemo(() => {
     const needle = filter.trim().toLowerCase();
-    return (containers.data ?? [])
-      .filter((container) => (provider === "all" || container.provider === provider)
-        && (!needle || `${containerLabel(container)} ${container.provider ?? ""} ${container.source_label ?? ""} ${container.account_id ?? ""} ${container.unit_id}`.toLowerCase().includes(needle)))
-      .sort((a, b) => (b.indexed_at || "").localeCompare(a.indexed_at || ""))
-      .map((container) => containerRow(container, counts ? counts.get(container.unit_id) ?? 0 : undefined));
-  }, [containers.data, provider, filter, counts]);
-  const error = containers.isError ? `Couldn't list containers: ${containers.error instanceof Error ? containers.error.message : "request failed"}` : undefined;
+    return (listing.data?.containers ?? [])
+      .filter((container) => !needle || `${container.label ?? ""} ${container.container_id}`.toLowerCase().includes(needle))
+      .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
+      .map(listedContainerRow);
+  }, [listing.data, filter]);
+  const error = listing.isError ? `Couldn't list containers: ${listing.error instanceof Error ? listing.error.message : "request failed"}` : undefined;
   const title = (
     <div className="flex items-center gap-1 min-w-0">
       <PureEntityIcon entityType="HOME" style={{ width: 24, height: 24 }} />
@@ -277,32 +268,21 @@ function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: string) =
       <CatalogListingView
         title={title}
         rows={rows}
-        isLoading={containers.isLoading}
+        isLoading={listing.isLoading}
         error={error}
-        onRetry={() => void containers.refetch()}
+        onRetry={() => void listing.refetch()}
         onFilter={setFilter}
-        leftHeaderButtons={(
-          <select value={provider} onChange={(event) => setProvider(event.target.value)} aria-label="Filter provider">
-            <option value="all">All providers</option>
-            {providers.map((value) => <option key={value} value={value}>{providerName(value)}</option>)}
-          </select>
-        )}
         onOpen={(node) => onOpenContainer(String(node.meta?.containerId ?? ""))}
-        typeOf={(node) => String(node.meta?.typeLabel ?? "")}
-        emptyTitle={filter || provider !== "all" ? "No matching containers." : "No containers created yet. A container exists only when you create one, in Organize selection."}
+        typeOf={() => "Container"}
+        emptyTitle={filter ? "No matching containers." : "No containers."}
       />
     </div>
   );
 }
 
-/** Packages & triage: every package across containers with search, a selection filter and Keep / Priority / Review / Exclude.
- * Effects: `GET /packages`; triage is `POST /triage`.
- */
-function PackagesScreen({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
-  const packages = useQuery({ queryKey: studioKeys.packages(), queryFn: ({ signal }) => studioApi.packages(undefined, signal) });
-  if (packages.isPending) return <p className="studio-muted" role="status">Loading packages…</p>;
-  if (packages.isError) return <div role="alert" className="studio-panel"><p className="studio-error">Couldn't list packages: {packages.error instanceof Error ? packages.error.message : "request failed"}</p><button type="button" className="pw-button" onClick={() => void packages.refetch()}>Retry</button></div>;
-  return <div className="studio-scroll"><PackageTriageTable packages={packages.data} filterable showContainer onOpenContainer={onOpenContainer} /></div>;
+/** Candidates: what the detectors suggested, a page at a time (`GET /candidates/candidate_packages`). Read-only. */
+function PackagesScreen() {
+  return <div className="studio-scroll"><CandidateList enabled /></div>;
 }
 
 /** Missing links: every unresolved finding, searchable, each with its container. Unresolved never means lost: every finding keeps
