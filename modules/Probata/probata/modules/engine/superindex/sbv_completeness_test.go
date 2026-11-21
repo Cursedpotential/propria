@@ -66,36 +66,39 @@ var completenessCases = []completenessCase{
 	{format: "google_voice_html", fixture: forkTestdata + "/google_voice_voicemail.html", kind: "html"},
 	// Not routed to SBV in this branch: listed so the report is complete. knownMissing is filled from the devbox run.
 	{format: "google_chat_json", fixture: forkTestdata + "/google_chat_messages.json", kind: "json",
-		knownMissing: []string{"(file) topic_read_time_usec=1704224000000000"}},
+		knownMissing: []string{"(file) topic_read_time_usec"}},
 	{format: "messages_transcript", inline: completenessTranscript, kind: "txt"},
 	{format: "facebook_messenger_html", fixture: "testdata/sbv_completeness/facebook_messenger.html", kind: "html"},
-	{format: "facebook_messenger_json", fixture: forkTestdata + "/facebook_message_1.json", kind: "json", knownMissing: nil},
+	// The SBV Facebook JSON importer keeps the whole message object under Metadata.raw_message and the thread
+	// object (without messages) under Metadata.raw_thread_context (facebook_json_importer.go:534), beside its
+	// renamed projections. Its route is DuckDB in this branch; listed for the report.
+	{format: "facebook_messenger_json", fixture: forkTestdata + "/facebook_message_1.json", kind: "json"},
 	// The SBV ChatGPT importer keeps a typed subset under its own names (message_id, role, conversation_title, ...)
 	// and leaves the content parts only in Raw (chatgpt_json_importer.go:178-190), so no field is under its source
 	// path. Its route is DuckDB in this branch; listed for the report.
 	{format: "chatgpt_official_json", inline: completenessChatGPT, kind: "json", knownMissing: []string{
-		`(record 0) author.role="user"`,
-		`(record 0) content.content_type="text"`,
-		`(record 0) content.parts[0]="hello there"`,
-		`(record 0) create_time=1700000000.0`,
-		`(record 0) id="m1"`,
-		`(record 1) author.role="assistant"`,
-		`(record 1) content.content_type="text"`,
-		`(record 1) content.parts[0]="hi, how can I help"`,
-		`(record 1) create_time=1700000005.0`,
-		`(record 1) id="m2"`,
-		`(file) conversation[0].conversation_id="conv-1"`,
-		`(file) conversation[0].create_time=1700000000.0`,
-		`(file) conversation[0].mapping.n1.children[0]="n2"`,
-		`(file) conversation[0].mapping.n1.id="n1"`,
-		`(file) conversation[0].mapping.n1.parent="root"`,
-		`(file) conversation[0].mapping.n2.children=[]`,
-		`(file) conversation[0].mapping.n2.id="n2"`,
-		`(file) conversation[0].mapping.n2.parent="n1"`,
-		`(file) conversation[0].mapping.root.children[0]="n1"`,
-		`(file) conversation[0].mapping.root.id="root"`,
-		`(file) conversation[0].mapping.root.parent=null`,
-		`(file) conversation[0].title="Custody Test"`,
+		`(record 0) author.role`,
+		`(record 0) content.content_type`,
+		`(record 0) content.parts[0]`,
+		`(record 0) create_time`,
+		`(record 0) id`,
+		`(record 1) author.role`,
+		`(record 1) content.content_type`,
+		`(record 1) content.parts[0]`,
+		`(record 1) create_time`,
+		`(record 1) id`,
+		`(file) conversation[0].conversation_id`,
+		`(file) conversation[0].create_time`,
+		`(file) conversation[0].mapping.n1.children[0]`,
+		`(file) conversation[0].mapping.n1.id`,
+		`(file) conversation[0].mapping.n1.parent`,
+		`(file) conversation[0].mapping.n2.children`,
+		`(file) conversation[0].mapping.n2.id`,
+		`(file) conversation[0].mapping.n2.parent`,
+		`(file) conversation[0].mapping.root.children[0]`,
+		`(file) conversation[0].mapping.root.id`,
+		`(file) conversation[0].mapping.root.parent`,
+		`(file) conversation[0].title`,
 	}},
 }
 
@@ -379,6 +382,14 @@ func jsonLeaves(prefix string, value any, out *[]string) {
 	}
 }
 
+// leafPath drops the value from a path=value leaf, so a missing field is named by its source path.
+func leafPath(leaf string) string {
+	if index := strings.Index(leaf, "="); index >= 0 {
+		return leaf[:index]
+	}
+	return leaf
+}
+
 func decodeJSON(t *testing.T, data string) any {
 	t.Helper()
 	decoder := json.NewDecoder(bytes.NewReader([]byte(data)))
@@ -391,7 +402,9 @@ func decodeJSON(t *testing.T, data string) any {
 }
 
 // jsonCompleteness lists every leaf of each source record and of the file-level object, independently of the
-// importer, and reports each leaf the stored Metadata does not hold at the same path with the same value. A record
+// importer, and reports each leaf the stored Metadata does not hold at the same path with the same value. The path
+// is the source path, under the raw map the importer names for the format (Facebook JSON: raw_message for a
+// message, raw_thread_context for the thread), or at Metadata's top level. A record
 // leaf is looked up in the record emitted for it (same index when every source record emitted one, otherwise in
 // any record); a file-level leaf in any record. Missing leaves are prefixed (record N) or (file).
 func jsonCompleteness(t *testing.T, format, data string, wires []map[string]any) ([]string, []string) {
@@ -399,8 +412,12 @@ func jsonCompleteness(t *testing.T, format, data string, wires []map[string]any)
 	root := decodeJSON(t, data)
 	var records []any
 	file := map[string]any{}
+	recordPrefix, filePrefix := "", ""
 	switch format {
 	case "google_chat_json", "facebook_messenger_json":
+		if format == "facebook_messenger_json" {
+			recordPrefix, filePrefix = "raw_message", "raw_thread_context"
+		}
 		object := root.(map[string]any)
 		records, _ = object["messages"].([]any)
 		for key, value := range object {
@@ -451,7 +468,7 @@ func jsonCompleteness(t *testing.T, format, data string, wires []map[string]any)
 	var source, missing []string
 	for index, record := range records {
 		var leaves []string
-		jsonLeaves("", record, &leaves)
+		jsonLeaves(recordPrefix, record, &leaves)
 		for _, leaf := range leaves {
 			source = append(source, leaf)
 			found := all[leaf]
@@ -459,7 +476,7 @@ func jsonCompleteness(t *testing.T, format, data string, wires []map[string]any)
 				found = stored[index][leaf]
 			}
 			if !found {
-				missing = append(missing, fmt.Sprintf("(record %d) %s", index, leaf))
+				missing = append(missing, fmt.Sprintf("(record %d) %s", index, strings.TrimPrefix(leafPath(leaf), recordPrefix+".")))
 			}
 		}
 	}
@@ -470,12 +487,16 @@ func jsonCompleteness(t *testing.T, format, data string, wires []map[string]any)
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		jsonLeaves(key, file[key], &fileLeaves)
+		path := key
+		if filePrefix != "" {
+			path = filePrefix + "." + key
+		}
+		jsonLeaves(path, file[key], &fileLeaves)
 	}
 	for _, leaf := range fileLeaves {
 		source = append(source, leaf)
 		if !all[leaf] {
-			missing = append(missing, "(file) "+leaf)
+			missing = append(missing, "(file) "+strings.TrimPrefix(leafPath(leaf), filePrefix+"."))
 		}
 	}
 	return source, missing
