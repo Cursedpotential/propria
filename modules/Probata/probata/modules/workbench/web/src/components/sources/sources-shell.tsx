@@ -6,7 +6,7 @@
  */
 import "./sources.css";
 import type { ReactNode } from "react";
-import { ChevronLeft, Database, FolderOpen } from "lucide-react";
+import { Database, FolderOpen } from "lucide-react";
 import { useSourcesCounts } from "./use-sources-counts";
 
 /** The two modes of the Sources card: Intake finds and accepts containers, Catalog shows what was accepted. */
@@ -41,14 +41,14 @@ export function SourcesCompactCard({ onOpen }: { onOpen: (mode: SourcesMode) => 
   );
 }
 
-/** The expanded Sources header: back to the workspace, the title, the Intake | Catalog tabs and the open mode's toolbar.
- * Inputs: the open `mode`, `onMode`, `onBack`, and an optional `toolbar` (mode-specific tabs, counts and actions, right of the tabs).
+/** The expanded Sources header: the one Sources title, the Intake | Catalog tabs and the open mode's toolbar. The top-bar
+ * breadcrumb returns to the workspace, so there is no second back link (Sources plan region A, 2026-11-21).
+ * Inputs: the open `mode`, `onMode`, and an optional `toolbar` (mode-specific tabs, right of the tabs).
  * Output: the header row. Effects: none; the caller owns navigation.
  */
-export function SourcesHeader({ mode, onMode, onBack, toolbar }: { mode: SourcesMode; onMode: (mode: SourcesMode) => void; onBack: () => void; toolbar?: ReactNode }) {
+export function SourcesHeader({ mode, onMode, toolbar }: { mode: SourcesMode; onMode: (mode: SourcesMode) => void; onBack: () => void; toolbar?: ReactNode }) {
   return (
     <div className="src-header">
-      <button type="button" className="src-back" onClick={onBack}><ChevronLeft size={15} /> Back to all cards</button>
       <h1>Sources</h1>
       <div role="tablist" aria-label="Sources mode" className="src-modes">
         {MODES.map((entry) => (

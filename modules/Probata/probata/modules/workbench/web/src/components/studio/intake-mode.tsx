@@ -48,7 +48,7 @@ export function IntakeMode({ showToolbar = true }: { showToolbar?: boolean }) {
       {showToolbar && <IntakeToolbar />}
       {view === "discover" && (vaultFile && vaultRoot
         ? <StudioVaultFile key={`${vaultRoot}:${vaultFile}`} root={vaultRoot} path={vaultFile} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
-        : <div className="studio-scroll"><AssemblyBrowser root={vaultRoot} path={params.get(INTAKE_PARAMS.path) ?? ""} assembly={assembly} onOpen={(path, file) => go({ [INTAKE_PARAMS.path]: file ? (path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "") : path, [INTAKE_PARAMS.file]: file ? path : null })} /><details className="studio-discovery-tools"><summary>Discover package suggestions in this folder</summary><DiscoverScreen /></details></div>)}
+        : <div className="studio-scroll"><AssemblyBrowser root={vaultRoot} path={params.get(INTAKE_PARAMS.path) ?? ""} assembly={assembly} onOpen={(path, file) => go({ [INTAKE_PARAMS.path]: file ? (path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "") : path, [INTAKE_PARAMS.file]: file ? path : null })} /><details className="studio-discovery-tools"><summary>Detect</summary><DiscoverScreen /></details></div>)}
       {view === "containers" && (containerId
         ? <div className="studio-scroll"><button type="button" className="pw-back" onClick={() => go({ [INTAKE_PARAMS.container]: null })}><ArrowLeft size={15} /> All containers</button>
           {/* Selects this container for the Workspace overview (`container=<id>`): URL state only, nothing is written. Chunk F1, 2026-11-09. */}
@@ -113,16 +113,14 @@ function VaultTreePane({ assembly }: { assembly: StudioAssembly }) {
     <div className="studio-vault-tree">
       <div className="studio-vault-filters">
         <h3>Vault</h3>
-        <input type="search" aria-label="Filter listed Vault names" placeholder="Filter listed names…" value={name} onChange={(event) => setName(event.target.value)} />
+        <input type="search" aria-label="Filter" placeholder="Filter" value={name} onChange={(event) => setName(event.target.value)} />
         <fieldset className="studio-vault-types">
           <legend>Show entries</legend>
           {(["folders", "archives", "files"] as const).map((type) => (
             <label key={type}><input type="checkbox" checked={types[type]} onChange={(event) => setTypes((current) => ({ ...current, [type]: event.target.checked }))} /> {type[0].toUpperCase() + type.slice(1)}</label>
           ))}
         </fieldset>
-        <label><input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} /> Show dot and underscore entries</label>
-        <small>Display filters do not limit folder selection. Folder scope includes underscore names; hidden files are included only when this option is on.</small>
-        {assembly.reviewLocked && <p role="status">Selection is staged or awaiting a result. Revise it in the right pane to change checkboxes.</p>}
+        <label><input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} /> Hidden files</label>
       </div>
       <ResourceTree
         heading="Vault"
@@ -130,7 +128,7 @@ function VaultTreePane({ assembly }: { assembly: StudioAssembly }) {
         isLoading={roots.isLoading}
         loadError={rootsError}
         onRetry={() => void roots.refetch()}
-        emptyText={tree.tree.length ? "No listed entries match these filters." : "No authorized scan roots. Set CS_SCAN_ROOTS_JSON on the Platform API to register folders."}
+        emptyText={tree.tree.length ? "No matches." : "No folders."}
         isNodeExpanded={tree.isExpanded}
         isNodeExpandable={(node) => node.meta?.kind !== "file"}
         formatIdFromNode={(node) => node.id}
@@ -195,9 +193,9 @@ function DiscoverScreen() {
         <form className="studio-scan-form" onSubmit={(event) => { event.preventDefault(); if (picked) scan.mutate(); }}>
           <div className="studio-scan-form__intro">
             <ScanLine size={20} aria-hidden />
-            <div><h3>Current folder</h3><p className="studio-mono">{picked ? scopeLabel(pickedRoot?.name ?? rootId, subpath) : "Click a folder in the tree"}</p></div>
+            <div><h3>Folder</h3><p className="studio-mono">{picked ? scopeLabel(pickedRoot?.name ?? rootId, subpath) : "No folder open"}</p></div>
           </div>
-          <label>Provider detector
+          <label>Detector
             <select value={provider} onChange={(event) => setProvider(event.target.value)}>
               {PROVIDER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
@@ -210,22 +208,20 @@ function DiscoverScreen() {
           </label>
           {listing === "mount" && (
             <>
-              <label className="studio-toggle"><input type="checkbox" checked={recursive} onChange={(event) => setRecursive(event.target.checked)} /><span><strong>Include subfolders</strong><small>Off scans only the loose files directly in this folder</small></span></label>
-              <label className="studio-toggle"><input type="checkbox" checked={inspectZip} onChange={(event) => setInspectZip(event.target.checked)} /><span><strong>Inspect archive directories</strong><small>List ZIP members without extracting the archive</small></span></label>
+              <label className="studio-toggle"><input type="checkbox" checked={recursive} onChange={(event) => setRecursive(event.target.checked)} /><span><strong>Subfolders</strong></span></label>
+              <label className="studio-toggle"><input type="checkbox" checked={inspectZip} onChange={(event) => setInspectZip(event.target.checked)} /><span><strong>Archive contents</strong></span></label>
             </>
           )}
-          {listing === "si" && <p className="studio-muted">The Superindex lists the folder with its sizes and pinned B2 versions; every file an export's own index expects is then looked for across the whole bucket.</p>}
-          <button type="submit" className="pw-button pw-primary" disabled={!picked || scan.isPending}>{scan.isPending ? "Scanning…" : "Scan this folder"}<ArrowRight size={16} /></button>
+          <button type="submit" className="pw-button pw-primary" disabled={!picked || scan.isPending}>{scan.isPending ? "Detecting…" : "Detect"}<ArrowRight size={16} /></button>
           {scanError && <p role="alert" className="studio-error">{scanError}</p>}
           {result && <p role="status" className="studio-success"><Check size={16} /><span><strong>Scanned {result.source_label}</strong> {scanSummary(result)}</span></p>}
         </form>
         {result && (
           <div className="studio-results" aria-label="Scan results">
-            {result.candidate_container_ids.length === 0 && <p className="studio-muted">Nothing was suggested. The findings below list the files that were seen.</p>}
+            {result.candidate_container_ids.length === 0 && <p className="studio-muted">No candidates.</p>}
             {result.candidate_container_ids.length > 0 && (
               <section className="studio-panel" aria-label="Candidates suggested">
                 <h4 className="studio-subtitle">Candidates suggested</h4>
-                <p className="studio-muted">Candidates are suggestions, not containers. Create a container and adopt the candidate packages you want into it.</p>
                 <ul>{result.candidate_container_ids.map((id) => <li key={id} className="studio-mono">{id}</li>)}</ul>
               </section>
             )}
@@ -299,7 +295,6 @@ function FindingsScreen({ onOpenContainer }: { onOpenContainer: (id: string) => 
   if (findings.isError) return <div role="alert" className="studio-panel"><p className="studio-error">Couldn't list findings: {findings.error instanceof Error ? findings.error.message : "request failed"}</p><button type="button" className="pw-button" onClick={() => void findings.refetch()}>Retry</button></div>;
   return (
     <div className="studio-scroll">
-      <p className="studio-note"><strong>Unresolved does not mean missing.</strong> Files may exist in other exports, archives or storage locations; every finding keeps the scope that was inspected.</p>
       <div className="studio-toolbar">
         <input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="Find by issue, source or container…" aria-label="Search findings" />
         <span className="studio-muted">{shown.length.toLocaleString("en-US")} findings</span>

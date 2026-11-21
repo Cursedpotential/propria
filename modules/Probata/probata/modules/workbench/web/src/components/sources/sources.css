@@ -12,7 +12,7 @@
 .src-module__body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
 .src-header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-width: 0; }
-.src-header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+.src-header h1 { margin: 0; font-size: var(--pw-type-page-size); line-height: var(--pw-type-page-line); font-weight: var(--pw-type-page-weight); letter-spacing: -0.4px; }
 .src-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: #57b2ff; font-size: 12px; }
 .src-back:hover { color: #cfe6ff; }
 .src-modes { display: flex; border: 1px solid #323a43; border-radius: 6px; overflow: hidden; }

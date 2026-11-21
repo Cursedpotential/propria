@@ -7,7 +7,7 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
 import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Activity, Box, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Download, FileText, FolderOpen, GitBranch, HelpCircle, Home, Inbox, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
+import { Activity, Box, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Inbox, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -189,11 +189,10 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
         {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
       </nav>
       <div className="pw-top-actions">
-        <button type="button" className="pw-icon-button" disabled title="First-class Search is not connected yet. Catalog search remains available in Sources." aria-label="Search unavailable"><Search size={18} /></button>
+        {/* O5 (Sources plan, default A): Search opens the search page; Review and Export are hidden until they work. Claude Code · Opus 5.5 · 2026-11-21 */}
+        <AppLink className="pw-icon-button" href="/search" title="Search" aria-label="Search"><Search size={18} /></AppLink>
         <button type="button" className="pw-button" onClick={() => open("package")}><FolderOpen size={16} />Open Source</button>
         {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original</a>}
-        <button type="button" className="pw-button" disabled title="Review is not connected for this scope yet."><ClipboardCheck size={16} />Review</button>
-        <button type="button" className="pw-export" disabled title="Export is not connected for this scope yet."><Download size={16} />Export</button>
         <span className="pw-avatar-chip" aria-label="Signed in as Matt Salem" title="Matt Salem">MS</span>
       </div>
     </header>
@@ -203,15 +202,15 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
         const Icon = section.icon;
         return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.compact ?? section.title}</span></button>;
       })}
-      <button type="button" disabled title="First-class Search is not connected yet. Use Sources for catalog search."><Search size={20} /><span>Search</span></button>
+      <AppLink href="/search" title="Search"><Search size={20} /><span>Search</span></AppLink>
       <AppLink href="/proposals" title="Review and approve what agents propose"><Inbox size={20} /><span>Proposals</span></AppLink>
       <div className="pw-sidebar-bottom">
         <AppLink href="/tools"><Settings2 size={20} /><span>Settings</span></AppLink>
-        <button type="button" disabled title="Help is not connected yet."><HelpCircle size={20} /><span>Help</span></button>
       </div>
     </aside>
     <main className="pw-main" id="workspace-content">
-      <div className="pw-heading">
+      {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
+      <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
         <div><h1 ref={heading} tabIndex={-1}>{(expanded === "chat" ? undefined : active?.title) ?? (containerId ? "Container Workspace" : "Workspace")}</h1>
           <p>{(expanded === "chat" ? undefined : active?.detail) ?? "Explore source content, generate knowledge, and build connections — all in one place."}</p></div>
         <div className="pw-unit"><FolderOpen size={24} />
