@@ -8,6 +8,7 @@ import { NO_EDITS, PROPOSALS_KEY, proposalErrorText, type BlockEdits } from "@/l
 import { ProposalBlocks } from "@/app/proposals/proposal-blocks";
 import { Decision } from "@/app/proposals/proposal-detail";
 import { CandidateList, candidateName } from "@/components/studio/candidate-list";
+import { RescanCandidates } from "./detect";
 
 /** Region C: create a container, or add to one, with one package block per candidate, in the block template from `/proposals`.
  * First the container block (a new container and its name, or an existing container from one dropdown) and the candidates
@@ -79,6 +80,7 @@ export function CreateBlocks({ target, onTarget }: { target: string; onTarget: (
     </div>)}
     <details onToggle={(event) => setListOpen((event.currentTarget as HTMLDetailsElement).open)}>
       <summary>Candidates</summary>
+      <RescanCandidates />
       <CandidateListPicker enabled={listOpen} picked={picked} onPick={setPicked} />
     </details>
     {error && <p role="alert" className="studio-error">{error}</p>}

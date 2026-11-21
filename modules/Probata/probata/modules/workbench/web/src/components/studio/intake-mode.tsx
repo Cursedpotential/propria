@@ -243,7 +243,9 @@ function DiscoverScreen() {
  * Opus 5.5 · 2026-11-21): the counts come with the listing; the 81 MB all-candidates read is gone.
  */
 export function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
-  const listing = useQuery({ queryKey: studioKeys.listing(), queryFn: ({ signal }) => studioApi.containerListing(signal) });
+  // No abort signal: the workspace remounts this panel about 0.75 s after load, and a cancelled first read could leave the
+  // query pending with no fetch running (the stalled "Loading…" of the plan's screenshots). The read is small; let it finish.
+  const listing = useQuery({ queryKey: studioKeys.listing(), queryFn: () => studioApi.containerListing() });
   const [filter, setFilter] = useState("");
   const rows = useMemo(() => {
     const needle = filter.trim().toLowerCase();

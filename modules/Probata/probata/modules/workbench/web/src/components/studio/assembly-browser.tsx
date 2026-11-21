@@ -13,7 +13,9 @@ export function AssemblyBrowser({ root, path, assembly, onOpen, filter = "", hid
   /** The one name filter and hidden-files toggle, owned by the caller (Sources plan: one of each). */
   filter?: string; hidden?: boolean;
 }) {
-  const listing = useQuery({ queryKey: studioKeys.tree(root, path), queryFn: ({ signal }) => studioApi.tree(root, path, signal), enabled: !!root });
+  // No abort signal: the workspace remounts this panel about 0.75 s after load, and a cancelled first read could leave the
+  // query pending with no fetch running (the stalled "Loading…" of the plan's screenshots). The read is small; let it finish.
+  const listing = useQuery({ queryKey: studioKeys.tree(root, path), queryFn: () => studioApi.tree(root, path), enabled: !!root });
   const [limit, setLimit] = useState(100);
   const entries = (listing.data?.entries ?? []).filter(e => (hidden || !e.name.startsWith(".")) && e.name.toLowerCase().includes(filter.toLowerCase()));
   const visible = new Set(entries.slice(0, limit).map(e => sourceKey(root, e.path)));

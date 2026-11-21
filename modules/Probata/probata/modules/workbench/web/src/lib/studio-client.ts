@@ -86,6 +86,9 @@ export interface StudioCandidateSummary {
   tags: string[];
   adopted_into: string | null;
 }
+/** A detection workflow run (SMS propose, candidate rescan): `state` is Temporal's status in lower case (running, completed,
+ * failed, ...) or, on a host without Temporal, the in-process job's (running, finished, failed). */
+export interface StudioDetectionRun { workflow_id?: string; id?: string; run_id?: string; state: string; error?: unknown; result?: unknown; [key: string]: unknown }
 /** One page of candidate packages, ordered by ID; `next_cursor` is null on the last page. */
 export interface StudioCandidatePage { candidate_packages: StudioCandidateSummary[]; next_cursor: string | null }
 /** A container with its packages and findings (`GET /containers/{id}/view`). `merged_from` names the id that was opened when it was merged here. */
@@ -185,6 +188,17 @@ export const studioApi = {
     if (options.candidateContainerId) query.set("candidate_container_id", options.candidateContainerId);
     return studioRequest<StudioCandidatePage>(`/candidates/candidate_packages?${query}`, { signal });
   },
+  /** Start SMS Backup & Restore detection on one folder as a workflow (`POST /sms/sets/propose`). Writes candidate rows only;
+   * the same folder gives the same workflow ID. Sources plan step 6, Claude Code · Opus 5.5 · 2026-11-21. */
+  smsPropose: (rootId: string, folder: string) =>
+    studioRequest<StudioDetectionRun>("/sms/sets/propose", { method: "POST", body: { root_id: rootId, folder } }),
+  /** Read one SMS detection run (`GET /sms/sets/jobs/{id}`). */
+  smsRun: (id: string, signal?: AbortSignal) => studioRequest<StudioDetectionRun>(`/sms/sets/jobs/${encodeURIComponent(id)}`, { signal }),
+  /** Start the candidate rescan workflow (`POST /candidates/rescan`): today's detectors over every stored candidate, replacing
+   * candidate rows only (`apply` true). Created containers, adopted packages and source files are never touched. */
+  rescan: () => studioRequest<StudioDetectionRun>("/candidates/rescan", { method: "POST", body: { apply: true } }),
+  /** Read one rescan run (`GET /candidates/rescan/{workflow_id}`). */
+  rescanRun: (id: string, signal?: AbortSignal) => studioRequest<StudioDetectionRun>(`/candidates/rescan/${encodeURIComponent(id)}`, { signal }),
   /** List every unresolved finding. */
   findings: (signal?: AbortSignal) => studioRequest<StudioFinding[]>("/findings", { signal }),
   /** Set the triage choice on packages. Reversible; never touches a source. */

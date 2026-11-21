@@ -17,6 +17,7 @@ import { useStudioAssembly, type StudioAssembly } from "@/components/studio/use-
 import { AssemblyBrowser } from "@/components/studio/assembly-browser";
 import { AssemblyPane } from "@/components/studio/assembly-pane";
 import { CreateBlocks } from "./create-blocks";
+import { DetectFolder } from "./detect";
 import { StudioContainerPanel } from "@/components/studio/container-panel";
 import { ContainersScreen } from "@/components/studio/intake-mode";
 import { StudioVaultFile } from "@/components/studio/package-view";
@@ -116,7 +117,9 @@ function SearchTable({ rows, open, onOpen }: { rows: SearchRow[]; open: SearchRo
 function DataBrowse({ assembly }: { assembly: StudioAssembly }) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
-  const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: ({ signal }) => studioApi.roots(signal) });
+  // No abort signal: the workspace remounts this panel about 0.75 s after load, and a cancelled first read could leave the
+  // query pending with no fetch running (the stalled "Loading…" of the plan's screenshots). The read is small; let it finish.
+  const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: () => studioApi.roots() });
   const tree = useStudioTree(roots.data);
   const [filter, setFilter] = useState("");
   const [hidden, setHidden] = useState(false);
@@ -154,6 +157,7 @@ function DataBrowse({ assembly }: { assembly: StudioAssembly }) {
         <div className="studio-toolbar">
           <input type="search" aria-label="Filter" placeholder="Filter" value={filter} onChange={(event) => setFilter(event.target.value)} />
           <label><input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Hidden files</label>
+          <DetectFolder key={`${rootId}:${path}`} root={rootId} folder={path} />
         </div>
         <AssemblyBrowser root={rootId} path={path} assembly={assembly} filter={filter} hidden={hidden}
           onOpen={(entryPath, file) => file ? go({ [INTAKE_PARAMS.file]: entryPath }) : openFolder(rootId, entryPath)} />
