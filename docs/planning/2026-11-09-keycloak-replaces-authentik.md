@@ -10,7 +10,7 @@ claude.ai, ChatGPT, **Meta Muse**, Claude Code, Codex. Muse adds a hard requirem
 
 ## Why Keycloak
 
-Authentik 2026.8 cannot do that: its DCR needs a Bearer token (no anonymous registration) and it has no CIMD. Keycloak 26.8.2 (2026-11-05) has RFC 7591 DCR **supported**, anonymous registration available through client-registration policies, CIMD **experimental** (`--features=cimd`), and an [official MCP authorization-server guide](https://www.keycloak.org/securing-apps/mcp-authz-server) with Claude Code and VS Code walk-throughs. Every client above falls back to DCR when CIMD is absent.
+Authentik 2026.8 cannot do that: its DCR needs a Bearer token (no anonymous registration) and it has no CIMD. Keycloak 26.8.2 (2026-11-05) has RFC 7591 DCR **supported**, anonymous registration available through client-registration policies, CIMD **experimental**, and an [official MCP authorization-server guide](https://www.keycloak.org/securing-apps/mcp-authz-server) with Claude Code and VS Code walk-throughs. Every client above falls back to DCR when CIMD is absent. **Amendment 2026-11-21:** CIMD is disabled in the deployed 26.8.2 configuration because its strict metadata parser rejects unknown extension properties, including Codex/ChatGPT's `token_endpoint_auth_methods_supported`, contrary to RFC 7591. Anonymous DCR remains the selected cross-client path until the upstream lenient-parser fix is available in a stable Keycloak release.
 
 ## Two things the owner must know
 
@@ -25,7 +25,7 @@ Authentik 2026.8 cannot do that: its DCR needs a Bearer token (no anonymous regi
 | Deployment | Coolify compose from Git, `modules/Probata/probata/deploy/keycloak.yaml`: `quay.io/keycloak/keycloak:26.8.2` + its own `postgres:18-alpine`, bind mounts under `/data/probata/volumes/keycloak/`, tailnet port `${BIND_IP}:9076`, credentials from the Coolify environment. |
 | Realm | `propria`. Users: Matt (`msalem85`), service accounts `propria-automation`, `devbox`. |
 | Audience | One stable audience, `https://mcp.mitechconsult.com`, emitted by a default client scope's Audience mapper so every dynamically registered client's token carries it; every ContextForge server's `oauth_config.resource` = that value. Resource Indicators stay off so Keycloak ignores the `resource` parameter instead of rejecting unknown values. |
-| Registration | DCR is the proven path; `cimd` enabled as a bonus with a client profile trusting `claude.ai`, `claude.com`, `chatgpt.com`, `meta.ai`. |
+| Registration | DCR is the proven and deployed path. CIMD is disabled on Keycloak 26.8.2 because its experimental parser rejects valid extension properties used by Codex/ChatGPT; automatic clients fall back to anonymous DCR. |
 | Forward-auth | `oauth2-proxy v7.15.6` (keycloak-oidc provider, cookie domain `.int.mitechconsult.com`) replaces the `authentik-forwardauth` middleware on the ~24 public routes; it sits on the Docker network, so the Tailscale-VIP raw-TCP hop in `propria-public-portal.yaml` goes away. |
 | Overlap | Keycloak and Authentik both run for hours, not days; Authentik is removed when the last consumer has moved. Stated exception to "no parallel stacks". |
 

@@ -9,7 +9,11 @@
 #   KEYCLOAK_ADMIN_PASSWORD     bootstrap admin for the master realm (rotate after the propria realm exists)
 #   BIND_IP                     100.72.169.40 (ovh-app's tailnet address)
 #   KC_HOSTNAME                 https://id.int.mitechconsult.com
-# Features: cimd (Client ID Metadata Documents, experimental in 26.8) on top of the supported RFC 7591 DCR.
+# Client registration: supported RFC 7591 DCR. Do not enable Keycloak 26.8's
+# experimental CIMD feature: its strict parser rejects otherwise valid client
+# metadata with extension properties (including Codex/ChatGPT) instead of
+# ignoring unknown properties as RFC 7591 requires. Automatic MCP clients fall
+# back to the anonymous DCR endpoint advertised by this realm.
 # Resource Indicators stay off on purpose: Keycloak then ignores the MCP client's `resource` parameter instead of
 # rejecting values it was not told about; the gateway audience is set by a default client scope's Audience mapper.
 #
@@ -38,7 +42,7 @@ services:
     image: quay.io/keycloak/keycloak:26.8.2
     container_name: keycloak
     restart: unless-stopped
-    command: ["start", "--features=cimd"]
+    command: ["start"]
     depends_on:
       keycloak-postgres:
         condition: service_healthy
