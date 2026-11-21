@@ -162,7 +162,7 @@ def test_reset_mark_takes_a_failed_run_off_the_queue_and_the_clear_is_audited(tm
         audit = store.record_run_cleared(adopted, workflow_id=run, actor="system:" + run,
                                          result={"tables": {"context_record": 225}})
         assert audit == {"package_id": adopted, "workflow_id": run, "recorded": True}
-        rows = ws._query("SELECT kind, actor, result FROM cs_audit WHERE kind IN "
+        rows = ws._query("SELECT * FROM cs_audit WHERE kind IN "
                          "['processing_queue_reset', 'package_run_cleared', 'processing_queue_cleared'] ORDER BY at;")
         assert [r["kind"] for r in rows] == ["processing_queue_reset", "processing_queue_cleared", "package_run_cleared"]
         assert rows[2]["result"]["tables"] == {"context_record": 225} and rows[2]["result"]["workflow_id"] == run
