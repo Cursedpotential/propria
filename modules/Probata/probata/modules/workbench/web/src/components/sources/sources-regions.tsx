@@ -18,6 +18,8 @@ import { AssemblyBrowser } from "@/components/studio/assembly-browser";
 import { AssemblyPane } from "@/components/studio/assembly-pane";
 import { StudioContainerPanel } from "@/components/studio/container-panel";
 import { ContainersScreen } from "@/components/studio/intake-mode";
+import { StudioVaultFile } from "@/components/studio/package-view";
+import { SearchInspector } from "@/app/search/search-inspector";
 
 /** URL parameter for region B's one selector: `search` (default) or `browse`. */
 export const DATA_MODE_PARAM = "src_data";
@@ -73,7 +75,8 @@ function DataSearch() {
     enabled: !!submitted, retry: false, staleTime: 30_000,
   });
   const rows = result.data?.items ?? [];
-  return <div className="src-data">
+  const [open, setOpen] = useState<SearchRow | null>(null);
+  return <div className={open ? "src-data src-data--preview" : "src-data"}>
     <form className="src-search" role="search" onSubmit={(event) => { event.preventDefault(); setSubmitted(text.trim()); }}>
       <input type="search" aria-label="Search" placeholder="Search" value={text} onChange={(event) => setText(event.target.value)} />
       <button type="submit" className="pw-button" disabled={!text.trim()}>Search</button>
@@ -81,16 +84,20 @@ function DataSearch() {
     {result.isFetching && <p role="status" className="studio-muted">Searching…</p>}
     {result.isError && <p role="alert" className="studio-error">{result.error instanceof Error ? result.error.message : "Search failed"}</p>}
     {result.data && !rows.length && <p className="studio-muted">No matches.</p>}
-    {rows.length > 0 && <SearchTable rows={rows} />}
+    {rows.length > 0 && <div className="src-split">
+      <SearchTable rows={rows} open={open} onOpen={setOpen} />
+      {open && <aside className="src-preview" aria-label="Preview"><SearchInspector key={open.path} entry={{ row: open, chunks: 1 }} lane="names" onClose={() => setOpen(null)} /></aside>}
+    </div>}
   </div>;
 }
 
-/** The search results table: Name, Path, Kind, Size; long values truncate with the full text in the title. */
-function SearchTable({ rows }: { rows: SearchRow[] }) {
+/** The search results table: Name, Path, Kind, Size; long values truncate with the full text in the title. A name opens the
+ * row in the preview beside the table (plan step 4); the table stays visible. */
+function SearchTable({ rows, open, onOpen }: { rows: SearchRow[]; open: SearchRow | null; onOpen: (row: SearchRow) => void }) {
   return <div className="src-table-wrap"><table className="studio-browser__files src-table">
     <thead><tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">Kind</th><th scope="col">Size</th></tr></thead>
-    <tbody>{rows.map((row) => <tr key={row.id ?? row.path}>
-      <td className="studio-ellipsis" title={row.filename}>{row.filename || row.name}</td>
+    <tbody>{rows.map((row) => <tr key={row.id ?? row.path} aria-selected={open?.path === row.path}>
+      <td className="studio-ellipsis" title={row.filename}><button type="button" className="studio-link" onClick={() => onOpen(row)}>{row.filename || row.name}</button></td>
       <td className="studio-ellipsis studio-mono" title={row.path}>{row.path}</td>
       <td>{row.kind === "directory" ? "Folder" : row.media_type ?? "File"}</td>
       <td>{row.size === null ? "—" : formatSize(row.size)}</td>
@@ -110,9 +117,10 @@ function DataBrowse({ assembly }: { assembly: StudioAssembly }) {
   const [hidden, setHidden] = useState(false);
   const rootId = params.get(INTAKE_PARAMS.root) ?? "";
   const path = params.get(INTAKE_PARAMS.path) ?? "";
+  const file = params.get(INTAKE_PARAMS.file);
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
   const openFolder = (root: string, folder: string) => go({ [INTAKE_PARAMS.root]: root, [INTAKE_PARAMS.path]: folder, [INTAKE_PARAMS.file]: null });
-  return <div className="src-browse">
+  return <div className={file && rootId ? "src-browse src-browse--preview" : "src-browse"}>
     <div className="src-browse__tree">
       <ResourceTree
         heading="Folders"
@@ -146,5 +154,8 @@ function DataBrowse({ assembly }: { assembly: StudioAssembly }) {
           onOpen={(entryPath, file) => file ? go({ [INTAKE_PARAMS.file]: entryPath }) : openFolder(rootId, entryPath)} />
       </> : <p className="studio-muted">No folder open.</p>}
     </div>
+    {file && rootId && <aside className="src-preview" aria-label="Preview">
+      <StudioVaultFile key={`${rootId}:${file}`} root={rootId} path={file} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
+    </aside>}
   </div>;
 }

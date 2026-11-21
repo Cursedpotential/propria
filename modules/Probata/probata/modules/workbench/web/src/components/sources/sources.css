@@ -67,3 +67,13 @@
 .src-screen { font-size: var(--pw-type-body-size); color: var(--pw-color-text-primary); }
 .src-screen .studio-assembly { max-width: 720px; }
 .src-screen .studio-browser__files td, .src-screen .studio-browser__files th { padding: 4px 8px; text-align: left; }
+/* Preview beside the list (plan step 4): the list stays visible. Claude Code · Opus 5.5 · 2026-11-21 */
+.src-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.src-data--preview .src-split { grid-template-columns: minmax(0, 1fr) minmax(320px, 40%); }
+.src-browse--preview { grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) minmax(320px, 40%); }
+.src-preview { min-width: 0; max-height: 560px; overflow: auto; border-left: 1px solid var(--pw-color-border-subtle); padding-left: 12px; }
+.src-table tr[aria-selected="true"] td { background: var(--pw-color-surface-selected); }
+@media (max-width: 760px) {
+  .src-data--preview .src-split, .src-browse--preview { grid-template-columns: minmax(0, 1fr); }
+  .src-preview { border-left: 0; padding-left: 0; border-top: 1px solid var(--pw-color-border-subtle); padding-top: 12px; }
+}
