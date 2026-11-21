@@ -154,6 +154,9 @@ def test_one_approval_makes_a_typed_package_from_a_selection(client):
     assert definition["package_format"] == kind and definition["folder"] == "SMS-TEST"
     assert sorted(e["container_relative_path"] for e in entries) == [
         "SMS-TEST/attachments/IMG_1.jpg", "SMS-TEST/sms-20250101120000.xml"]
+    # The one field reaches the adopted package's document, where processing reads it.
+    (package_id,) = list(packages)
+    assert ws.package_document(package_id)["package_format"] == kind
 
 
 def test_one_file_in_two_selection_blocks_is_refused(client):
@@ -182,3 +185,21 @@ def test_the_type_list_is_the_registry_and_aliases_resolve():
     assert PackageTypes(None).list()["configured"] is False or PackageTypes(None).path is not None
     assert sniffed_format({"identity": {"fingerprint": {"format": "x"}}}) == "x"
     assert sniffed_format({"package_format": "y", "identity": {"format": "x"}}) == "y"
+
+
+def test_items_named_under_two_roots_become_one_package_under_the_root_holding_both(source):
+    """A search hit under the whole-bucket root and a Browse row under a narrower root share one block."""
+    roots = {"src": source, "phone": source / "phone"}
+    both = expand(roots, [{"root_id": "src", "path": "phone/sms-20250101120000.xml"},
+                          {"root_id": "phone", "path": "attachments/IMG_1.jpg"}])
+    assert both["root_id"] == "phone" and both["folder"] == ""
+    assert sorted(f["path"] for f in both["files"]) == ["attachments/IMG_1.jpg", "sms-20250101120000.xml"]
+    wide = expand(roots, [{"root_id": "phone", "path": "attachments/IMG_1.jpg"}, {"root_id": "src", "path": "docs/report.txt"}])
+    assert wide["root_id"] == "src"
+
+
+def test_a_hidden_item_brings_its_hidden_files(source):
+    (source / ".hidden").mkdir()
+    (source / ".hidden" / "a.txt").write_text("a", encoding="utf8")
+    hidden = expand({"src": source}, [{"root_id": "src", "path": ".hidden"}])
+    assert [f["path"] for f in hidden["files"]] == [".hidden/a.txt"] and hidden["include_hidden"] is True

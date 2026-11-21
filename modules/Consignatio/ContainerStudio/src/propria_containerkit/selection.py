@@ -141,12 +141,14 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
            list_limit: int = LIST_LIMIT) -> dict:
     """What one package block made from ``items`` holds: the selected files and folders, and their dependents.
 
-    Inputs: the authorized roots and ``items`` ``[{"root_id", "path"}]`` (one root per package block; a path inside
-    it, not the root itself). Output: ``{root_id, folder, include, items, files, file_count, bytes, truncated}``:
+    Inputs: the authorized roots and ``items`` ``[{"root_id", "path"}]`` (a path inside a root, not the root itself).
+    Items named under different roots (a search hit under the whole-bucket root, a Browse row under ``casevault``) are
+    re-expressed under the deepest root that holds them all; items no one root holds are refused. A hidden item (a
+    name starting with ``.``) turns on hidden files for its package. Output: ``{root_id, folder, include, items, files, file_count, bytes, truncated}``:
     ``folder`` is the deepest folder holding everything (root-relative), ``include`` the paths under it that the
     package takes whole, ``files`` the first ``list_limit`` files ``{path, size, dependent}`` (``path`` relative to
     ``folder``; ``dependent`` True for a file that came in because the selection depends on it), ``file_count`` and
-    ``bytes`` over every file. Raises MembershipError 422 for an empty, mixed-root or out-of-root selection and 404 for
+    ``bytes`` over every file, and ``include_hidden``. Raises MembershipError 422 for an empty, mixed-root or out-of-root selection and 404 for
     a path that does not exist. Reads names and sizes only; writes nothing.
     """
     from .api import resolve_scoped
@@ -155,7 +157,7 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
         raise MembershipError("invalid_selection", "Select at least one file or folder", 422)
     if len(items) > MAX_ITEMS:
         raise MembershipError("invalid_selection", f"A package block takes at most {MAX_ITEMS} selected items", 422)
-    root_id, base, selected = None, None, []
+    located = []
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("root_id"), str) or \
                 not isinstance(item.get("path"), str):
@@ -169,13 +171,16 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
                                   422)
         if not local.exists():
             raise MembershipError("not_found", f"Not found: {rid}/{sub}", 404)
-        if root_id is None:
-            root_id, base = rid, roots[rid]
-        elif rid != root_id:
-            raise MembershipError("invalid_selection", "One package's files come from one source root; make a second "
-                                  "package for the other root", 422)
-        selected.append(sub)
-    assert base is not None and root_id is not None
+        located.append(local)
+    holders = [(rid, base) for rid, base in roots.items()
+               if all(p != base and p.is_relative_to(base) for p in located)]
+    if not holders:
+        raise MembershipError("invalid_selection", "No one source root holds every selected item; make a second "
+                              "package for the others", 422)
+    root_id, base = max(holders, key=lambda kv: (len(kv[1].parts), -len(kv[0])))
+    selected = [p.relative_to(base).as_posix() for p in located]
+    if any(part.startswith(".") for s in selected for part in s.split("/")):
+        include_hidden = True
     wanted = sorted({path for sub in selected for path in _closure(base, sub, include_hidden)})
     # A path inside another included folder adds nothing.
     wanted = [p for p in wanted if not any(p != q and p.startswith(q + "/") for q in wanted)]
@@ -213,7 +218,8 @@ def expand(roots: Mapping[str, Path], items: list[dict], *, include_hidden: bool
     return {"root_id": root_id, "folder": folder,
             "include": [p[len(folder) + 1:] if folder else p for p in wanted],
             "items": [{"root_id": root_id, "path": s} for s in chosen],
-            "files": files, "file_count": count, "bytes": total, "truncated": count > len(files)}
+            "files": files, "file_count": count, "bytes": total, "truncated": count > len(files),
+            "include_hidden": include_hidden}
 
 
 def enumerate_expansion(ws, roots: Mapping[str, Path], expanded: dict, *, actor: str, request_key: str) -> dict:
@@ -228,7 +234,8 @@ def enumerate_expansion(ws, roots: Mapping[str, Path], expanded: dict, *, actor:
     base = roots[expanded["root_id"]]
     folder = base.joinpath(*expanded["folder"].split("/")) if expanded["folder"] else base
     request = {"request_key": request_key, "root_id": expanded["root_id"], "subpath": expanded["folder"],
-               "scope": "recursive", "include_hidden": False, "include": list(expanded["include"])}
+               "scope": "recursive", "include_hidden": bool(expanded.get("include_hidden")),
+               "include": list(expanded["include"])}
     return MembershipEnumeration(ws).enumerate(request, folder, actor=actor)
 
 

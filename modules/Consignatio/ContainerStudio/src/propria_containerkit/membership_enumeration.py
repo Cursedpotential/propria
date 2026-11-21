@@ -60,6 +60,12 @@ from a selection lists exactly its files with paths relative to one folder.
                         relative = path.relative_to(folder).as_posix()
                         if not request.get("include_hidden", False) and any(part.startswith(".") for part in path.relative_to(folder).parts):
                             continue
+                        record, enter = wanted(relative)
+                        if not record:
+                            # Outside ``include``: never stat'ed, so an unrelated sibling cannot mark the listing partial.
+                            if enter and entry.is_dir(follow_symlinks=False):
+                                stack.append(path)
+                            continue
                         try:
                             info = entry.stat(follow_symlinks=False)
                         except OSError as exc:
@@ -70,11 +76,6 @@ from a selection lists exactly its files with paths relative to one folder.
                             continue
                         kind = ("symlink" if stat.S_ISLNK(info.st_mode) else
                                 "directory" if stat.S_ISDIR(info.st_mode) else "file")
-                        record, enter = wanted(relative)
-                        if not record:
-                            if enter and kind == "directory":
-                                stack.append(path)
-                            continue
                         oid = digest_id("enumeration-entry", eid, relative)
                         row = {"unit_id": oid, "enumeration_id": eid, "container_id": None,
                                "package_id": None, "uri": path.as_uri(), "path": relative,

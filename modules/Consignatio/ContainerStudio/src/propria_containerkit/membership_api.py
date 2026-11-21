@@ -465,7 +465,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         ``root_id``, ``folder``, ``items`` and ``file_count``. The request key derives the enumeration's key, so a
         retry with the same body records the same proposal. Raises MembershipError (422/404) for a bad selection.
         """
-        from .selection import enumerate_expansion, expand
+        from .selection import enumerate_expansion, enumeration_files, expand
         out = []
         for index, block in enumerate(request.get("blocks") or []):
             if block.get("block") != "selection":
@@ -474,6 +474,13 @@ gets it, so adoption pins members to their real B2 key and version and the locat
             expanded = expand(roots, block["items"])
             listed = enumerate_expansion(available(), roots, expanded, actor=subject,
                                          request_key=f"{request['request_key']}:selection:{index}")
+            # Every file the expansion found must be on the saved listing, or the package would silently lack some.
+            found = len(enumeration_files(available(), listed["enumeration_id"]))
+            if listed.get("coverage") != "complete" or found != expanded["file_count"]:
+                raise MembershipError("listing_incomplete", f"The listing of {expanded['root_id']}/"
+                                      f"{expanded['folder']} is incomplete ({found} of {expanded['file_count']} files)"
+                                      "; nothing was proposed. Try again.", 409,
+                                      findings=listed.get("findings") or [])
             stored = {"block": "selection", "selection_id": "sel_" + digest_id(request["request_key"], str(index)),
                       "enumeration_id": listed["enumeration_id"], "root_id": expanded["root_id"],
                       "folder": expanded["folder"], "items": expanded["items"],
@@ -980,12 +987,14 @@ gets it, so adoption pins members to their real B2 key and version and the locat
                 place = locations()
 
                 def same_file(uri):
-                    """One identity per file (the mount path), so a b2:// and a file:// URI of one file match."""
+                    """One identity per file (the mount path), so a b2:// and a file:// URI of one file match; a
+                    member inside an archive keeps its ``#member=`` fragment, so two members stay two files."""
+                    base_uri, _, fragment = (uri or "").partition("#")
                     try:
-                        hit = place._from_uri(uri)
+                        hit = place._from_uri(base_uri)
                     except (OSError, ValueError):
                         hit = None
-                    return str(hit[1]) if hit else uri
+                    return (str(hit[1]) + ("#" + fragment if fragment else "")) if hit else uri
 
                 known = {block_id(b): {f["member_id"]: {"path": f.get("source_path"),
                                                         "uri": same_file(f.get("source_uri"))}
