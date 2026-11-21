@@ -137,7 +137,8 @@ export function ProposalDetail({ id }: { id: string }) {
 }
 
 /** Approve and Reject, each confirmed with a second tap; the result or the refusal is shown in plain words. */
-function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockEdits }) {
+/** Approve and Reject for one proposal, with confirmation; exported so Sources region C shows the same decision (2026-11-21). */
+export function Decision({ proposal, edits }: { proposal: StudioProposal; edits: BlockEdits }) {
   const client = useQueryClient();
   const [confirming, setConfirming] = useState<"approve" | "reject" | null>(
     null,

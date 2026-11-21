@@ -4,7 +4,6 @@ import { STUDIO_KEY, studioApi, studioKeys } from "@/lib/studio-client";
 import { membershipApi, MembershipApiError, type MembershipAcceptCommand, type MembershipCreateCommand, type MembershipReassignCommand, type MembershipEdit } from "@/lib/studio-membership-client";
 import { ASSEMBLY_STORAGE_EVENT, reconcileAcceptedDraft, type StudioAssembly } from "./use-studio-assembly";
 import { containerLabel } from "./studio-adapter";
-import { CandidateList } from "./candidate-list";
 // Files are never renamed (Matt 2026-11-16 11:24); the path field may change only the folder. Task studio, Claude Code
 // · Opus 5.5 · 2026-11-16.
 import { fileRenameProblem, sourceFileName } from "@/lib/studio-proposals";
@@ -23,14 +22,15 @@ const blankChanges = () => ({ decisions: {} as Record<string, "include" | "exclu
  * the former move-first platform route is deliberately not used. Chunk C2 (Claude Code · Opus 5.5 · 2026-11-10): the retired
  * word is gone from what a person reads.
  */
-export function AssemblyPane({ assembly }: { assembly: StudioAssembly }) {
+export function AssemblyPane({ assembly, showTarget = true }: {
+  assembly: StudioAssembly;
+  /** False when the caller draws the one container selector (Sources region C) and sets `draft.target` itself. */
+  showTarget?: boolean;
+}) {
   const { draft, update } = assembly;
   const client = useQueryClient();
   const containers = useQuery({ queryKey: studioKeys.containers(), queryFn: ({ signal }) => studioApi.containers(signal) });
   const current = useQuery({ queryKey: ["studio", "membership", draft.target], queryFn: ({ signal }) => membershipApi.allMembership(draft.target, signal), enabled: !!draft.target, retry: false });
-  // Candidates are read a page at a time, only once the list is opened (plan step 1: the whole-table read was 81 MB).
-  const [candidatesOpen, setCandidatesOpen] = useState(false);
-  const [label, setLabel] = useState("");
   const [pending, setPending] = useState<Pending | null>(() => restoreCommand());
   const [staged, setStaged] = useState<Pending | null>(() => restoreCommand(STAGE_KEY));
   const [busy, setBusy] = useState(false);
@@ -69,7 +69,7 @@ export function AssemblyPane({ assembly }: { assembly: StudioAssembly }) {
         : command.kind === "accept" ? await membershipApi.accept(command.target, command.body)
         : await membershipApi.reassign(command.packageId, command.body);
       if (command.kind === "create") {
-        assembly.persistUpdate(d => ({ ...d, target: receipt.container_id })); setLabel("");
+        assembly.persistUpdate(d => ({ ...d, target: receipt.container_id }));
       } else if (command.kind === "accept") {
         assembly.persistUpdate(d => reconcileAcceptedDraft(d, command.target, command.body));
       }
@@ -142,17 +142,15 @@ export function AssemblyPane({ assembly }: { assembly: StudioAssembly }) {
     finally { setBusy(false); }
   };
   const filtered = (current.data?.entries ?? []).filter(e => `${e.source.source_locator} ${e.container_relative_path ?? ""}`.toLowerCase().includes(memberFilter.toLowerCase()));
-  return <div className="studio-assembly" aria-label="Add to container">
-    <h3>Add to container</h3>
-    <fieldset disabled={locked} className="studio-assembly__target">
+  return <div className="studio-assembly" aria-label="Add files to container">
+    <h3>Files</h3>
+    {showTarget && <fieldset disabled={locked} className="studio-assembly__target">
       <label>Container<select value={draft.target} onChange={e => update(d => ({ ...d, target: e.target.value }))}>
         <option value="">Choose…</option>
         {draft.target && !targetChoices.some(c => c.unit_id === draft.target) && <option value={draft.target}>{draft.target}</option>}
         {targetChoices.map(c => <option key={c.unit_id} value={c.unit_id}>{containerLabel(c)}</option>)}
       </select></label>
-      <label>Name<input value={label} maxLength={512} onChange={e => setLabel(e.target.value)} /></label>
-      <button className="pw-button" type="button" disabled={!label.trim()} onClick={() => void execute({ kind: "create", body: { request_key: crypto.randomUUID(), label: label.trim() } })}>Create</button>
-    </fieldset>
+    </fieldset>}
     {containers.error && <p role="alert" className="studio-error">{containers.error.message}</p>}
     {draft.target && current.isPending && <p role="status">Loading…</p>}
     {current.error && <p role="alert" className="studio-error">{current.error.message}</p>}
@@ -177,9 +175,6 @@ export function AssemblyPane({ assembly }: { assembly: StudioAssembly }) {
       </fieldset>
     </section>
 
-    <details className="studio-assembly__proposals" onToggle={e => setCandidatesOpen((e.currentTarget as HTMLDetailsElement).open)}><summary>Candidates</summary>
-      <CandidateList enabled={candidatesOpen} disabled={locked} isChecked={id => draft.proposals.some(s => s.proposal_id === id)} onToggle={id => void assembly.toggleProposal(id)} />
-    </details>
     {!!draft.proposals.length && <section aria-label="Packages waiting to be added"><h4>Candidates to add ({draft.proposals.length})</h4>
       {draft.proposals.map(p => <div key={p.proposal_id} className="studio-assembly__member">
         <strong>{p.package.group_key}</strong><small>{p.package.member_count} files</small>

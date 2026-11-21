@@ -77,3 +77,9 @@
   .src-data--preview .src-split, .src-browse--preview { grid-template-columns: minmax(0, 1fr); }
   .src-preview { border-left: 0; padding-left: 0; border-top: 1px solid var(--pw-color-border-subtle); padding-top: 12px; }
 }
+/* Region C, the block template (plan step 5). Claude Code · Opus 5.5 · 2026-11-21 */
+.src-create { display: grid; gap: 12px; min-width: 0; max-width: 960px; }
+.src-create__container { display: flex; gap: 12px; flex-wrap: wrap; }
+.src-create__container label { display: grid; gap: 4px; min-width: 220px; }
+.src-create__package { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.src-create .studio-candidates { max-height: 420px; overflow: auto; }

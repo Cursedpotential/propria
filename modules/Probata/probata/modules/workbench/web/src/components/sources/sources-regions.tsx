@@ -16,6 +16,7 @@ import { useStudioTree } from "@/components/studio/use-studio-tree";
 import { useStudioAssembly, type StudioAssembly } from "@/components/studio/use-studio-assembly";
 import { AssemblyBrowser } from "@/components/studio/assembly-browser";
 import { AssemblyPane } from "@/components/studio/assembly-pane";
+import { CreateBlocks } from "./create-blocks";
 import { StudioContainerPanel } from "@/components/studio/container-panel";
 import { ContainersScreen } from "@/components/studio/intake-mode";
 import { StudioVaultFile } from "@/components/studio/package-view";
@@ -48,7 +49,11 @@ export function SourcesScreen() {
       </div>
       {mode === "search" ? <DataSearch /> : <DataBrowse assembly={assembly} />}
     </section>
-    <section className="src-region" aria-label="Add to container"><AssemblyPane assembly={assembly} /></section>
+    <section className="src-region" aria-labelledby="src-create-title">
+      <div className="src-region__bar"><h2 id="src-create-title">Create container</h2></div>
+      <CreateBlocks target={assembly.draft.target} onTarget={(id) => assembly.update((draft) => ({ ...draft, target: id }))} />
+      {assembly.draft.target && <AssemblyPane assembly={assembly} showTarget={false} />}
+    </section>
     <section className="src-region" aria-labelledby="src-containers-title">
       <div className="src-region__bar"><h2 id="src-containers-title">Containers</h2></div>
       <ContainersScreen onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />

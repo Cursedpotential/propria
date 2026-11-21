@@ -27,11 +27,11 @@ export function useCandidatePages(enabled: boolean, candidateContainerId = "") {
 }
 
 /** A table of candidate packages with Name, Kind, Files and Adopted into, and More for the next page.
- * Inputs: `enabled`; optional `isChecked`/`onToggle` add a checkbox column; `disabled` locks the checkboxes. Output: the table.
- * Effects: the paged candidate read only. Detectors' suggestions only: nothing here adopts or writes.
+ * Inputs: `enabled`; optional `isChecked`/`onToggleRow` add a checkbox column; `isDisabled` locks a row's checkbox. Output:
+ * the table. Effects: the paged candidate read only. Detectors' suggestions only: nothing here adopts or writes.
  */
-export function CandidateList({ enabled, isChecked, onToggle, disabled = false }: {
-  enabled: boolean; isChecked?: (id: string) => boolean; onToggle?: (id: string) => void; disabled?: boolean;
+export function CandidateList({ enabled, isChecked, onToggleRow, isDisabled }: {
+  enabled: boolean; isChecked?: (id: string) => boolean; onToggleRow?: (row: StudioCandidateSummary) => void; isDisabled?: (row: StudioCandidateSummary) => boolean;
 }) {
   const { query, rows } = useCandidatePages(enabled);
   if (!enabled) return null;
@@ -40,9 +40,9 @@ export function CandidateList({ enabled, isChecked, onToggle, disabled = false }
   if (!rows.length) return <p className="studio-muted">No candidates.</p>;
   return <div className="studio-candidates">
     <table className="studio-browser__files">
-      <thead><tr>{onToggle && <th scope="col"><span className="sr-only">Select</span></th>}<th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Files</th><th scope="col">Adopted into</th></tr></thead>
+      <thead><tr>{onToggleRow && <th scope="col"><span className="sr-only">Select</span></th>}<th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Files</th><th scope="col">Adopted into</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.candidate_package_id}>
-        {onToggle && <td><input type="checkbox" aria-label={`Select ${candidateName(row)}`} disabled={disabled} checked={isChecked?.(row.candidate_package_id) ?? false} onChange={() => onToggle(row.candidate_package_id)} /></td>}
+        {onToggleRow && <td><input type="checkbox" aria-label={`Add ${candidateName(row)}`} disabled={isDisabled?.(row) ?? false} checked={isChecked?.(row.candidate_package_id) ?? false} onChange={() => onToggleRow(row)} /></td>}
         <td className="studio-ellipsis" title={row.source_uri ?? candidateName(row)}>{candidateName(row)}</td>
         <td>{row.kind ?? "—"}</td>
         <td>{row.members_total.toLocaleString("en-US")}</td>
