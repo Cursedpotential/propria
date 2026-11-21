@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { STUDIO_KEY, studioApi, studioKeys } from "@/lib/studio-client";
-import { membershipApi, type MembershipPackageSummary } from "@/lib/studio-membership-client";
+import { membershipApi, type MembershipCommand, type MembershipEntry, type MembershipPackageSummary } from "@/lib/studio-membership-client";
+import { dependencyGroups, fileRenameProblem, sourceFileName } from "@/lib/studio-proposals";
 import { StudioFindingList } from "@/components/studio/findings";
 import { StudioConsolidation } from "@/components/studio/consolidation";
 
@@ -17,6 +18,10 @@ function plural(n: number, word: string): string { return `${n.toLocaleString("e
  * Inputs: the container ID, `onAddPackages`, `onClose`. Effects: reads `/containers/{id}/membership`, `/listing/containers`
  * and `/containers/{id}/view`; Move is `POST /packages/{id}/reassign` and Remove is `POST /containers/{id}/membership`
  * (`remove_package`), both Matt's identity only on the server. No file moves; only which container holds a package.
+ * Reshaping a package after the container exists (task searchpkg, 2026-11-21): each file row has Leave out / Include and
+ * its folder path, sent as `POST /containers/{id}/membership` (`member_decisions`, `set_relative_path`), Matt's identity
+ * only. The two hard rules hold: a file and the files that depend on it are left out or kept together (checked here and
+ * by the server), and a file keeps its own name.
  */
 export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; onAddPackages: () => void; onClose: () => void }) {
   const params = useBrowserSearchParams();
@@ -33,6 +38,34 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
   const head = membership.data;
   const files = (pkg: MembershipPackageSummary) => head?.entries.filter((e) => e.package_id === pkg.package_id && e.decision === "include").length ?? 0;
   const done = async () => { setConfirm(null); await client.invalidateQueries({ queryKey: STUDIO_KEY }); };
+  const [paths, setPaths] = useState<Record<string, string>>({});
+
+  /** Send one membership edit against the head Matt is looking at. */
+  const send = async (body: Omit<MembershipCommand, "request_key" | "expected_membership_revision">) => {
+    if (!head) return;
+    setBusy(true); setError("");
+    try {
+      await membershipApi.edit(id, { request_key: crypto.randomUUID(), expected_membership_revision: head.membership_revision, ...body });
+      await done();
+    } catch (e) { setError(e instanceof Error ? e.message : "Change failed"); }
+    finally { setBusy(false); }
+  };
+  /** Why leaving a file out or taking it back would split a dependent set, or null. Same rule as the server. */
+  const splitProblem = (entry: MembershipEntry, decision: "include" | "exclude"): string | null => {
+    if (!head || !entry.package_id) return null;
+    const mine = head.entries.filter((e) => e.package_id === entry.package_id);
+    const state = new Map(mine.map((e) => [e.container_relative_path ?? "", e.association_id === entry.association_id ? decision : e.decision]));
+    for (const group of dependencyGroups([...state.keys()]))
+      if (new Set(group.map((p) => state.get(p))).size > 1)
+        return `These files depend on each other; leave them out or keep them together: ${group.slice(0, 4).join(", ")}${group.length > 4 ? " …" : ""}`;
+    return null;
+  };
+  /** Leave a file out, or take it back, as Matt chose. */
+  const decide = (entry: MembershipEntry, decision: "include" | "exclude") => {
+    const problem = splitProblem(entry, decision);
+    if (problem) { setError(problem); return; }
+    void send({ member_decisions: [{ association_id: entry.association_id, decision }] });
+  };
 
   /** Move one package to another of Matt's containers, against both heads and the package revision. */
   const move = async (pkg: MembershipPackageSummary) => {
@@ -93,13 +126,28 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
     {head && <details>
       <summary>Files ({head.entries.length.toLocaleString("en-US")})</summary>
       <div className="src-table-wrap"><table className="studio-browser__files src-table">
-        <thead><tr><th scope="col">Path</th><th scope="col">Package</th><th scope="col">Size</th><th scope="col">State</th></tr></thead>
-        <tbody>{head.entries.map((entry) => <tr key={entry.association_id}>
-          <td className="studio-ellipsis studio-mono" title={entry.source.source_locator}>{entry.container_relative_path || entry.source.source_locator}</td>
-          <td className="studio-ellipsis">{head.packages.find((p) => p.package_id === entry.package_id)?.label ?? "—"}</td>
-          <td>{entry.source.size === null ? "—" : entry.source.size.toLocaleString("en-US")}</td>
-          <td>{entry.decision === "exclude" ? "Left out" : entry.source.version_state.replaceAll("_", " ")}</td>
-        </tr>)}</tbody>
+        <thead><tr><th scope="col">Path</th><th scope="col">Package</th><th scope="col">Size</th><th scope="col">State</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+        <tbody>{head.entries.map((entry) => {
+          const typed = paths[entry.association_id];
+          const renames = typed !== undefined ? fileRenameProblem(typed, sourceFileName(entry.container_relative_path, entry.source.source_locator)) : null;
+          return <tr key={entry.association_id}>
+            <td className="studio-mono">
+              <input aria-label={`Path of ${entry.container_relative_path ?? entry.source.source_locator}`} value={typed ?? entry.container_relative_path ?? ""} disabled={busy}
+                onChange={(event) => setPaths((m) => ({ ...m, [entry.association_id]: event.target.value }))} />
+              {renames && <small className="studio-error" role="alert">{renames}</small>}
+            </td>
+            <td className="studio-ellipsis">{head.packages.find((p) => p.package_id === entry.package_id)?.label ?? "—"}</td>
+            <td>{entry.source.size === null ? "—" : entry.source.size.toLocaleString("en-US")}</td>
+            <td>{entry.decision === "exclude" ? "Left out" : entry.source.version_state.replaceAll("_", " ")}</td>
+            <td><span className="src-detect">
+              {typed !== undefined && typed !== (entry.container_relative_path ?? "") && <button type="button" className="pw-button" disabled={busy || !!renames}
+                onClick={() => void send({ edits: [{ operation: "set_relative_path", association_id: entry.association_id, path: typed.trim() || null }] })}>Save path</button>}
+              {entry.decision === "exclude"
+                ? <button type="button" className="pw-button" disabled={busy} onClick={() => decide(entry, "include")}>Include</button>
+                : <button type="button" className="pw-button" disabled={busy} onClick={() => decide(entry, "exclude")}>Leave out</button>}
+            </span></td>
+          </tr>;
+        })}</tbody>
       </table></div>
     </details>}
     <StudioConsolidation containerId={id} />

@@ -103,7 +103,9 @@ def superindex_prefixes(environ: Mapping[str, str] | None = None) -> dict[str, s
         raise ValueError(
             "CS_SUPERINDEX_PREFIXES_JSON must be an object of root ID to key prefix"
         ) from exc
-    return {str(k): str(v).rstrip("/") + "/" for k, v in obj.items() if str(v).strip("/")}
+    # An empty prefix names the whole bucket (a root mounted at the bucket's top, 2026-11-21: every search hit
+    # resolves through it). Longer prefixes still win wherever both match (``SourceLocations.local_for_key``).
+    return {str(k): (str(v).rstrip("/") + "/" if str(v).strip("/") else "") for k, v in obj.items()}
 
 
 def superindex_prefix(
@@ -397,6 +399,7 @@ def create_app(
     volumes=None,
     package_decoder=None,
     source_resolver=None,
+    format_registry=None,
 ) -> FastAPI:
     """Build the Container Studio API.
 
@@ -405,6 +408,8 @@ def create_app(
     ``decode_native_conversations`` wrapper; None answers 501 there). ``source_resolver`` (2026-11-16, task
     studioproc): the host's Unity file-index resolver (``pins`` module contract) that adoption and the location repair
     use to pin members to their real B2 key and version; None keeps members unpinned with the reason.
+    ``format_registry`` (2026-11-21): the format registry file whose IDs are the package types Matt assigns
+    (``package_types.PackageTypes``); None uses ``CS_FORMAT_REGISTRY_FILE``.
     Output: the FastAPI app. Side effects: none
     until the lifespan connects; connecting detects nothing. The legacy Accept (stage, outbox, platform accept) is
     retired (owner approved, 2026-11-11): a container comes into being only through ``POST /api/containers``.
@@ -471,7 +476,10 @@ def create_app(
 
     from .membership_api import membership_router
 
-    membership = membership_router(available, config, roots, home_writer, volumes, source_resolver=source_resolver)
+    from .package_types import PackageTypes
+
+    membership = membership_router(available, config, roots, home_writer, volumes, source_resolver=source_resolver,
+                                   package_types=PackageTypes(format_registry))
     app.include_router(membership)
     # The host's approval workflow reaches the stored-decision runner here (Claude Code · Opus 5.5 · 2026-11-16).
     app.state.proposal_runner = membership.proposal_runner
@@ -687,7 +695,7 @@ def create_app(
         from .preview import prefix_base
 
         prefix = superindex_prefix(root_id, roots, superindex_prefixes())
-        if not prefix:
+        if prefix is None:
             raise HTTPException(
                 409,
                 detail=f"No B2 key prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
@@ -1052,7 +1060,7 @@ def create_app(
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
         base = superindex_prefix(root_id, roots, superindex_prefixes())
-        if not base:
+        if base is None:
             raise HTTPException(
                 409,
                 detail=f"No B2 key prefix configured for root {root_id} (CS_SUPERINDEX_PREFIXES_JSON)",
@@ -1128,7 +1136,7 @@ def create_app(
         if not sub:
             raise HTTPException(422, detail="Choose one export folder, not the entire scan root")
         base = superindex_prefix(root_id, roots, superindex_prefixes())
-        if not base:
+        if base is None:
             raise HTTPException(409, detail="No B2 key prefix configured for root " + root_id)
         prefix = base + sub + "/"
         try:

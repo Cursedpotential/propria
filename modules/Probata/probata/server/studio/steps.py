@@ -220,7 +220,7 @@ def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]
         raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
     except (ValueError, OSError) as exc:
         raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
-    if not prefix or base is None:
+    if prefix is None or base is None:
         raise _error(f"root {root_id} has no B2 key prefix or no vault mount folder", ERROR_CONFIGURATION, True)
     base = base.resolve()
 

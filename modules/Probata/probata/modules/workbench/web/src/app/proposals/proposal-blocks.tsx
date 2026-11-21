@@ -10,7 +10,8 @@
  * (a higher folder level), then name each result. HARD RULES shown as a refusal before Approve and enforced again by
  * the server: (1) never split a file: one file stays whole in one package; (2) never rip apart a dependent file
  * structure: a file and the folders that depend on it stay in the same package (`boundaryProblem`).
- * Byline: Claude Code · Opus 5.5 · 2026-11-16.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-16. Selection blocks (a package from files and folders Matt selected, its
+ * dependents marked) and the package type selector on every package block: Claude Code · Opus 5.5 · 2026-11-21.
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -24,6 +25,7 @@ import {
   type ProposalPlacement,
   type ProposalBlock,
   type RenameBlock,
+  type SelectionBlock,
   type StudioProposal,
 } from "@/lib/studio-membership-client";
 import { boundaryProblem, composedPath, folderChoices, landingPath, messageCount, nameProblem, namesEditable, proposalBlocks, type BlockEdits } from "@/lib/studio-proposals";
@@ -52,7 +54,7 @@ export function ProposalBlocks({
   const containerLabel = container?.mode === "create" ? (edits.container ?? container.label ?? "") : container?.container_id ?? "";
   const composes = edits.composes ?? [];
   const moved = edits.moved ?? {};
-  const allFiles = blocks.flatMap((b) => (b.block === "package" ? (b.files ?? []) : []));
+  const allFiles = blocks.flatMap((b) => (b.block === "package" || b.block === "selection" ? (b.files ?? []) : []));
   const problem = names ? boundaryProblem(blocks, edits) : null;
   const move = (ids: string[], to: string | null) => {
     const next = { ...moved };
@@ -76,6 +78,14 @@ export function ProposalBlocks({
               nameEditable={names} adoptEditable={packages} filesEditable={names} edit={own}
               composes={names ? composes : []} moved={moved} onMove={move}
               onChange={(next) => onEdits({ ...edits, packages: { ...edits.packages, [block.proposal_id]: next } })} />
+          );
+        }
+        if (block.block === "selection") {
+          const own = edits.packages[block.selection_id] ?? {};
+          return (
+            <SelectionBlockCard key={block.selection_id} block={block} index={index} containerLabel={containerLabel}
+              editable={names} edit={own}
+              onChange={(next) => onEdits({ ...edits, packages: { ...edits.packages, [block.selection_id]: next } })} />
           );
         }
         if (block.block === "rename") {
@@ -108,6 +118,9 @@ export function ProposalBlocks({
     </div>
   );
 }
+
+/** What Matt changed on one package block: name, adopt, unticked files, package type. */
+type PackageEdit = { label?: string; adopt?: boolean; excluded?: string[]; package_format?: string };
 
 function NameField({ id, label, value, editable, kind, onChange }: {
   id: string; label: string; value: string; editable: boolean; kind: "container" | "package"; onChange: (value: string) => void;
@@ -200,8 +213,8 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
   nameEditable: boolean;
   adoptEditable: boolean;
   filesEditable: boolean;
-  edit: { label?: string; adopt?: boolean; excluded?: string[] };
-  onChange: (next: { label?: string; adopt?: boolean; excluded?: string[] }) => void;
+  edit: PackageEdit;
+  onChange: (next: PackageEdit) => void;
   /** New packages a file of this block can move to (empty: no move selector). */
   composes: Array<{ key: string; label: string }>;
   moved: Record<string, string>;
@@ -256,6 +269,8 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
           kind="package" onChange={(value) => onChange({ ...edit, label: value })} />
       )}
       <TemplateGaps gaps={block.name_suggestion?.gaps} />
+      <PackageTypeField id={`pp-package-type-${index}`} value={edit.package_format ?? block.package_format ?? block.sniffed_format ?? ""}
+        editable={nameEditable && adopting} onChange={(value) => onChange({ ...edit, package_format: value })} />
       {candidate.isError && <ReadError what={`package ${id}`} error={candidate.error} />}
       {c?.adopted_into && <p className="pp-warn">Already adopted into container {c.adopted_into}.</p>}
       {current.data && current.data.proposal_revision !== block.proposal_revision && (
@@ -331,6 +346,92 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
         </div>
       )}
       <Fields rows={[["Package ID", <code key="id">{id}</code>], ["Pinned fingerprint", <code key="p">{block.proposal_revision || "none"}</code>]]} />
+    </section>
+  );
+}
+
+/** The one package type selector: the format registry's IDs (`GET /package-types`), read when the page opens; the type
+ * decides the parse plan (owner 2026-11-21 01:19). A value the registry does not list (a detector's older name) is shown
+ * as it is. Read-only when not editable. Byline: Claude Code · Opus 5.5 · 2026-11-21. */
+export function PackageTypeField({ id, value, editable, onChange }: {
+  id: string; value: string; editable: boolean; onChange: (value: string) => void;
+}) {
+  const types = useQuery({ queryKey: ["studio", "package-types"], queryFn: ({ signal }) => proposalApi.packageTypes(signal), staleTime: 60_000, retry: false });
+  const ids = (types.data?.types ?? []).map((t) => t.id);
+  if (!editable) return <Fields rows={[["Package type", value || "(none)"]]} />;
+  return (
+    <div className="pp-name">
+      <label htmlFor={id}>Package type</label>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} disabled={!types.data?.configured}>
+        <option value="">Choose…</option>
+        {value && !ids.includes(value) && <option value={value}>{value}</option>}
+        {ids.map((t) => <option key={t} value={t}>{t}</option>)}
+      </select>
+      {types.isError && <ReadError what="the package types" error={types.error} />}
+      {types.data && !types.data.configured && <small className="pp-error" role="alert">{types.data.error ?? "No package types configured."}</small>}
+    </div>
+  );
+}
+
+/** A package made from files and folders Matt selected (Search or Browse): its name, its type, and its files, each
+ * with a checkbox and where it lands; files that came in because the selection depends on them are marked Dependent.
+ * Byline: Claude Code · Opus 5.5 · 2026-11-21. */
+function SelectionBlockCard({ block, index, containerLabel, editable, edit, onChange }: {
+  block: SelectionBlock;
+  index: number;
+  containerLabel: string;
+  editable: boolean;
+  edit: PackageEdit;
+  onChange: (next: PackageEdit) => void;
+}) {
+  const proposedName = block.label ?? "";
+  const name = edit.label ?? proposedName;
+  const adopting = edit.adopt !== false;
+  const excluded = new Set(edit.excluded ?? []);
+  const files = block.files ?? [];
+  const toggleFile = (memberId: string) => {
+    const next = new Set(excluded);
+    if (next.has(memberId)) next.delete(memberId); else next.add(memberId);
+    onChange({ ...edit, excluded: [...next] });
+  };
+  return (
+    <section className={"pp-card pp-block pp-package" + (adopting ? "" : " pp-block--off")} aria-label={`Package ${name || index}`}>
+      <div className="pp-block-head">
+        {editable && <input type="checkbox" className="pp-check" checked={adopting} aria-label={`Adopt package ${name || index}`}
+          onChange={() => onChange({ ...edit, adopt: !adopting })} />}
+        <h3>{name || block.items.map((i) => i.path.split("/").at(-1)).join(", ")}</h3>
+      </div>
+      <p className="pp-note">{block.root_id}/{block.folder} · {block.file_count.toLocaleString("en-US")} files</p>
+      <NameField id={`pp-selection-name-${index}`} label="Package and folder name" value={name} editable={editable && adopting}
+        kind="package" onChange={(value) => onChange({ ...edit, label: value })} />
+      <PackageTypeField id={`pp-selection-type-${index}`} value={edit.package_format ?? block.package_format ?? ""}
+        editable={editable && adopting} onChange={(value) => onChange({ ...edit, package_format: value })} />
+      {files.length > 0 && (
+        <ul className="pp-adopt" role="list" aria-label="Files">
+          {files.map((file) => {
+            const key = file.member_id ?? file.source_path ?? "";
+            const ticked = adopting && !excluded.has(file.member_id ?? "");
+            const path = landingPath(file.container_relative_path, proposedName, edit.label);
+            return (
+              <li key={key} className="pp-adopt-row pp-adopt-row--package">
+                <div className="pp-adopt-cell pp-adopt-cell--select">
+                  {editable && file.member_id ? (
+                    <input type="checkbox" className="pp-check" checked={ticked} disabled={!adopting}
+                      aria-label={`Adopt file ${file.source_path ?? key}`} onChange={() => toggleFile(file.member_id!)} />
+                  ) : <span className="pp-check-spacer" aria-hidden="true" />}
+                </div>
+                <div className="pp-adopt-text">
+                  <strong>{file.source_path ?? key}</strong>
+                  {file.dependent && <small className="pp-note">Dependent</small>}
+                  <small className="pp-lands-at">
+                    {ticked ? <>Lands at: {containerLabel || "(new container)"}/{path ?? "(no safe path)"}</> : "Not adopted"}
+                  </small>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

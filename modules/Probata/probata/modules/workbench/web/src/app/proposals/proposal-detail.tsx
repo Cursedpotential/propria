@@ -199,7 +199,11 @@ export function Decision({ proposal, edits }: { proposal: StudioProposal; edits:
     blocks.some((b) => b.block === "rename" && b.label !== null && b.label !== undefined && !!nameProblem(
       (b.target === "container" ? edits.container : edits.packages[b.proposal_id ?? ""]?.label) ?? b.label,
       b.target === "container" ? "container" : "package")) ||
-    usedComposes.some((c) => !!nameProblem(c.label, "package")));
+    usedComposes.some((c) => !!nameProblem(c.label, "package")) ||
+    // A package from Matt's selection needs a name and a package type (2026-11-21); the server refuses either missing.
+    blocks.some((b) => b.block === "selection" && edits.packages[b.selection_id]?.adopt !== false && (
+      !!nameProblem(edits.packages[b.selection_id]?.label ?? b.label ?? "", "package") ||
+      !(edits.packages[b.selection_id]?.package_format ?? b.package_format))));
   // HARD RULES (owner 2026-11-16): never split a file; never rip apart a dependent file structure. Approve stays off
   // while the layout breaks either; the reason is shown above the blocks, and the server refuses it again.
   const brokenRule = proposal.kind === "blocks" && !!boundaryProblem(blocks, edits);

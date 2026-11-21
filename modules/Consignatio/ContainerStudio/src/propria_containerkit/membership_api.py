@@ -220,9 +220,37 @@ class PackageBlock(BaseModel):
     label: str | None = Field(default=None, max_length=200)
 
 
+class SelectedItem(BaseModel):
+    """One file or folder Matt selected: an authorized root and the path inside it (a search hit is located first)."""
+    model_config = ConfigDict(extra="forbid")
+    root_id: str = Field(min_length=1)
+    path: str = Field(min_length=1)
+
+
+class SelectionBlock(BaseModel):
+    """A package made from files and folders Matt selected in Search or Browse (2026-11-21, Matt 01:23).
+
+    ``items``: what he selected; the route adds every file that depends on them (``selection.expand``). ``label``:
+    the package and folder name; ``package_format``: the package type (a format registry ID), both editable at
+    approval. Byline: Claude Code · Opus 5.5 · 2026-11-21.
+    """
+    model_config = ConfigDict(extra="forbid")
+    block: Literal["selection"]
+    items: list[SelectedItem] = Field(min_length=1, max_length=100)
+    label: str | None = Field(default=None, max_length=200)
+    package_format: str | None = Field(default=None, max_length=200)
+
+
+class ExpandSelection(BaseModel):
+    """The items of one package block, for the read-only expansion (``POST /api/selections/expand``)."""
+    model_config = ConfigDict(extra="forbid")
+    items: list[SelectedItem] = Field(min_length=1, max_length=100)
+
+
 class BlockProposal(Command):
     """A proposal made of blocks: the container block first, then one package block per package (owner C1)."""
-    blocks: list[Annotated[ContainerBlock | PackageBlock, Field(discriminator="block")]] = Field(min_length=1)
+    blocks: list[Annotated[ContainerBlock | PackageBlock | SelectionBlock, Field(discriminator="block")]] = \
+        Field(min_length=1)
 
 
 class ApproveSelection(BaseModel):
@@ -287,8 +315,11 @@ class RenameRequest(Command):
 
 
 def membership_router(available, config, roots, home_writer=None, volumes=None, *,
-                      source_resolver=None) -> APIRouter:
+                      source_resolver=None, package_types=None) -> APIRouter:
     """Build in-process membership routes on the existing workspace.
+
+``package_types`` (2026-11-21): a ``package_types.PackageTypes`` over the host's format registry; it lists the
+package types (``GET /api/package-types``) and checks the type Matt chooses at approval.
 
 Inputs: workspace accessor/config, the host's ``home_writer`` (B2 put/delete/list for ``.propria/``; None in
 a host without B2) and ``volumes`` (a ``unity.ContainersVolume``, the one external volume; None in a host without
@@ -372,6 +403,93 @@ gets it, so adoption pins members to their real B2 key and version and the locat
             return operation(*args, **kwargs)
         except MembershipError as exc:
             return JSONResponse({"error": exc.error}, status_code=exc.status)
+
+    from .package_types import PackageTypes
+    types = package_types if package_types is not None else PackageTypes()
+
+    def locations():
+        """Where a B2 key or stored URI sits under the authorized roots (``locations.SourceLocations``; read-only)."""
+        from .api import superindex_prefixes
+        from .locations import SourceLocations, retired_key_prefixes
+        from .preview import mount_aliases
+        return SourceLocations(roots=roots, prefixes=superindex_prefixes(), mount_aliases=mount_aliases(),
+                               retired_prefixes=retired_key_prefixes())
+
+    @router.get("/package-types", tags=["proposals"])
+    def list_package_types():
+        """The package types Matt can assign: the format registry's IDs, read from the file now (read-only).
+
+        Output: ``PackageTypes.list``: ``{configured, version, types: [{id, route, source_type, aliases}]}``.
+        Byline: Claude Code · Opus 5.5 · 2026-11-21.
+        """
+        return types.list()
+
+    @router.get("/vault/locate")
+    def locate_key(key: str = Query(min_length=1, max_length=4096)):
+        """Where one B2 key (a search hit) sits under the authorized roots, so it can be previewed and packaged.
+
+        Input: a key in the source bucket, bare or as ``b2:salem-data/<key>`` / ``b2://salem-data/<key>``. Output:
+        ``{root_id, path, kind}`` (``kind`` ``file`` or ``directory``). 404 when no configured root shows that key or
+        nothing is there now. Reads one ``stat``; writes nothing. Byline: Claude Code · Opus 5.5 · 2026-11-21.
+        """
+        from .locations import current_key, retired_key_prefixes
+        place = locations()
+        bare = key
+        for head in (f"b2://{place.bucket}/", f"b2:{place.bucket}/"):
+            if bare.startswith(head):
+                bare = bare[len(head):]
+        hit = place.local_for_key(current_key(bare.strip("/"), retired_key_prefixes()))
+        if hit is None:
+            raise HTTPException(404, "No source root shows this key")
+        root_id, local, rel = hit
+        if not local.exists():
+            raise HTTPException(404, "Nothing is at this key now")
+        return {"root_id": root_id, "path": rel, "kind": "directory" if local.is_dir() else "file"}
+
+    @router.post("/selections/expand", tags=["proposals"])
+    def expand_selection(body: ExpandSelection):
+        """What a package made from these items holds: the items, a folder's contents and every dependent file.
+
+        Output: ``selection.expand`` (``files`` capped for display; ``file_count`` and ``bytes`` complete; each file
+        says whether it is ``dependent``). Reads names and sizes only; writes nothing. Byline: Claude Code · Opus 5.5 ·
+        2026-11-21.
+        """
+        from .selection import expand
+        return invoke(expand, roots, [item.model_dump() for item in body.items])
+
+    def expand_blocks(request: dict, subject: str) -> dict:
+        """Turn each selection block of a block proposal into its stored shape before it is recorded.
+
+        Each block's items are expanded (``selection.expand``: dependents included) and listed as one saved
+        enumeration (``selection.enumerate_expansion``); the block keeps ``selection_id``, ``enumeration_id``,
+        ``root_id``, ``folder``, ``items`` and ``file_count``. The request key derives the enumeration's key, so a
+        retry with the same body records the same proposal. Raises MembershipError (422/404) for a bad selection.
+        """
+        from .selection import enumerate_expansion, enumeration_files, expand
+        out = []
+        for index, block in enumerate(request.get("blocks") or []):
+            if block.get("block") != "selection":
+                out.append(block)
+                continue
+            expanded = expand(roots, block["items"])
+            listed = enumerate_expansion(available(), roots, expanded, actor=subject,
+                                         request_key=f"{request['request_key']}:selection:{index}")
+            # Every file the expansion found must be on the saved listing, or the package would silently lack some.
+            found = len(enumeration_files(available(), listed["enumeration_id"]))
+            if listed.get("coverage") != "complete" or found != expanded["file_count"]:
+                raise MembershipError("listing_incomplete", f"The listing of {expanded['root_id']}/"
+                                      f"{expanded['folder']} is incomplete ({found} of {expanded['file_count']} files)"
+                                      "; nothing was proposed. Try again.", 409,
+                                      findings=listed.get("findings") or [])
+            stored = {"block": "selection", "selection_id": "sel_" + digest_id(request["request_key"], str(index)),
+                      "enumeration_id": listed["enumeration_id"], "root_id": expanded["root_id"],
+                      "folder": expanded["folder"], "items": expanded["items"],
+                      "file_count": expanded["file_count"]}
+            for key in ("label", "package_format"):
+                if block.get(key):
+                    stored[key] = block[key]
+            out.append(stored)
+        return {**request, "blocks": out}
 
     @router.post("/membership/enumerations")
     def enumerate_scope(body: EnumerateScope, request: Request):
@@ -475,6 +593,15 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         head = request["blocks"][0]
         packages = [b for b in request["blocks"][1:] if b.get("block") == "package"]
         composes = [b for b in request["blocks"][1:] if b.get("block") == "compose"]
+        # A package made from Matt's selection (2026-11-21) is a named create_package of its enumerated files, less
+        # the ones he unticked, carrying the package type he chose; the same path a composed package takes.
+        from .selection import enumeration_files
+        for block in [b for b in request["blocks"][1:] if b.get("block") == "selection"]:
+            gone = set(block.get("exclude_member_ids") or [])
+            composes.append({"block": "compose", "label": block["label"], "package_format": block["package_format"],
+                             "member_ids": [r["unit_id"] for r in enumeration_files(available(),
+                                                                                    block["enumeration_id"])
+                                            if r["unit_id"] not in gone]})
         created = None
         if head["mode"] == "create":
             command = {"request_key": f"{proposal_id}:container", "label": head["label"],
@@ -490,9 +617,12 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         adopt = {"request_key": f"{proposal_id}:adopt", "expected_membership_revision": expected,
                  "member_decisions": [],
                  "edits": [{"operation": "create_package", "label": b["label"], "folder": b["label"],
-                            "member_entry_ids": b["member_ids"]} for b in composes],
+                            "member_entry_ids": b["member_ids"],
+                            **({"package_format": b["package_format"]} if b.get("package_format") else {})}
+                           for b in composes],
                  "packages": [{"proposal_id": b["proposal_id"], "proposal_revision": b["proposal_revision"],
                                **({"label": b["label"]} if b.get("label") else {}),
+                               **({"package_format": b["package_format"]} if b.get("package_format") else {}),
                                **({"exclude_member_ids": b["exclude_member_ids"]}
                                   if b.get("exclude_member_ids") else {})} for b in packages]}
         outcome = with_home(invoke(members().edit, cid, adopt, accept=True, actor=subject,
@@ -644,11 +774,19 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
         Effects: one ``cs_proposal`` row; where the host runs Temporal, one ``ContainerStudioProposalWorkflow`` that
         waits for Matt (no container or package is written). The response's ``workflow`` says whether it started.
+        A block proposal's selection blocks are expanded first (``expand_blocks``: their files listed as saved
+        enumerations; 2026-11-21).
         """
         from .proposals import ProposalStore
         store = ProposalStore(available())
-        result = invoke(store.propose, kind, target, body.model_dump(exclude_none=kind == "blocks"),
-                        proposed_by=actor(request))
+        subject = actor(request)
+        command = body.model_dump(exclude_none=kind == "blocks")
+        if kind == "blocks":
+            try:
+                command = expand_blocks(command, subject)
+            except MembershipError as exc:
+                return JSONResponse({"error": exc.error}, status_code=exc.status)
+        result = invoke(store.propose, kind, target, command, proposed_by=subject)
         if not isinstance(result, dict):
             return result
         service = workflow_service(request)
@@ -845,10 +983,24 @@ gets it, so adoption pins members to their real B2 key and version and the locat
             if found["kind"] == "blocks":
                 if selection.get("packages") is not None or selection.get("member_decisions"):
                     raise MembershipError("invalid_approval", "A block proposal is approved with 'blocks'", 422)
-                known = {b["proposal_id"]: {f["member_id"]: {"path": f.get("source_path"), "uri": f.get("source_uri")}
-                                            for f in b.get("files") or [] if f.get("member_id")}
-                         for b in found["blocks"] if b.get("block") == "package"}
-                approved = approve_blocks(found["request"], selection, known)
+                from .proposals import block_id
+                place = locations()
+
+                def same_file(uri):
+                    """One identity per file (the mount path), so a b2:// and a file:// URI of one file match; a
+                    member inside an archive keeps its ``#member=`` fragment, so two members stay two files."""
+                    base_uri, _, fragment = (uri or "").partition("#")
+                    try:
+                        hit = place._from_uri(base_uri)
+                    except (OSError, ValueError):
+                        hit = None
+                    return (str(hit[1]) + ("#" + fragment if fragment else "")) if hit else uri
+
+                known = {block_id(b): {f["member_id"]: {"path": f.get("source_path"),
+                                                        "uri": same_file(f.get("source_uri"))}
+                                       for f in b.get("files") or [] if f.get("member_id")}
+                         for b in found["blocks"] if b.get("block") in ("package", "selection")}
+                approved = approve_blocks(found["request"], selection, known, types)
             elif found["kind"] == "rename":
                 # Matt may change any proposed name before approving (task studioproc, 2026-11-16).
                 if selection.get("packages") is not None or selection.get("member_decisions"):

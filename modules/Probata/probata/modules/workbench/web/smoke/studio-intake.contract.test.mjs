@@ -45,7 +45,7 @@ test("Sources reads candidates a page at a time and never the whole candidate ta
   await studioApi.candidatePackages({ candidateContainerId: "cc1" });
   assert.deepEqual(seen, ["/api/studio/api/candidates/candidate_packages?limit=50&after=pkg_1", "/api/studio/api/candidates/candidate_packages?limit=50&candidate_container_id=cc1"]);
   assert.equal(studioApi.packages, undefined, "the whole-table candidate read is gone from the client");
-  for (const file of ["studio/assembly-pane.tsx", "studio/candidate-list.tsx", "sources/sources-regions.tsx", "sources/create-blocks.tsx", "sources/container-detail.tsx"]) {
+  for (const file of ["studio/candidate-list.tsx", "sources/sources-regions.tsx", "sources/create-blocks.tsx", "sources/container-detail.tsx"]) {
     assert.doesNotMatch(text(`../src/components/${file}`), /studioApi\.packages\(/, `${file} does not read every candidate at once`);
   }
   assert.equal(adapter.listedContainerRow({ container_id: "ctr_1", label: "chatgpt", created_at: "2026-11-13", membership_revision: 5, counts: { packages: 1, files: 1, bytes: 9, loose_files: 0 } }).tags.join(" · "), "1 package · 1 file");
@@ -159,10 +159,37 @@ test("the card's Intake mode is Workbench components, not an iframe or a second 
   assert.match(screen, /@\/donors\/dremio\/resource-tree/, "the folder tree is the ported Dremio tree");
   assert.match(text("../src/components/sources/containers-listing.tsx"), /@\/donors\/dremio\/catalog-listing/, "the container list is the ported Dremio listing");
   assert.doesNotMatch(screen, /@\/components\/intake\//, "nothing calls the retiring marks screens");
-  for (const gone of ["studio/intake-mode.tsx", "studio/package-triage.tsx", "studio/container-panel.tsx", "catalog/catalog-mode.tsx", "sources/sources-shell.tsx"]) {
+  for (const gone of ["studio/intake-mode.tsx", "studio/package-triage.tsx", "studio/container-panel.tsx", "catalog/catalog-mode.tsx", "sources/sources-shell.tsx",
+    "studio/assembly-pane.tsx", "studio/use-studio-assembly.ts"]) {
     assert.throws(() => text(`../src/components/${gone}`), /ENOENT/, `${gone} was removed (Sources plan step 8)`);
   }
   for (const file of ["sources/sources-regions.tsx", "sources/create-blocks.tsx", "sources/container-detail.tsx", "sources/detect.tsx", "studio/use-studio-tree.ts"]) {
     assert.doesNotMatch(text(`../src/components/${file}`), /(?<![.\w])fetch\(/, `${file} reads only through the clients`);
   }
+});
+
+// Task searchpkg (Matt 2026-11-21 01:23-01:26): any search hit or browsed file or folder becomes a package block with a
+// package type; the loose-file accept chain is gone. Byline: Claude Code · Opus 5.5 · 2026-11-21.
+test("a package from any selected file or folder: locate, expand, package types; no accept-packages call from the web", async () => {
+  const seen = [];
+  const fetch = async (url, init) => { seen.push({ url, method: init.method, body: init.body ? JSON.parse(init.body) : undefined }); return ok({}); };
+  const client = load("../src/lib/studio-client.ts", { fetch });
+  const code = ts.transpileModule(text("../src/lib/studio-membership-client.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} };
+  runInNewContext(code, { module, exports: module.exports, URLSearchParams, JSON, fetch, require: (id) => { if (id === "./studio-client") return client; throw new Error(id); } });
+  const { proposalApi, membershipApi } = module.exports;
+  await proposalApi.packageTypes();
+  await proposalApi.locate("b2:salem-data/a b/c.xml");
+  await proposalApi.expandSelection([{ root_id: "salem-data", path: "a/b.xml" }]);
+  assert.deepEqual(plain(seen), [
+    { url: "/api/studio/api/package-types", method: "GET" },
+    { url: "/api/studio/api/vault/locate?key=b2%3Asalem-data%2Fa+b%2Fc.xml", method: "GET" },
+    { url: "/api/studio/api/selections/expand", method: "POST", body: { items: [{ root_id: "salem-data", path: "a/b.xml" }] } },
+  ]);
+  assert.equal(membershipApi.accept, undefined, "the web no longer adopts loose files outside the block approval");
+  const screen = text("../src/components/sources/sources-regions.tsx");
+  assert.match(screen, />Create package</, "a selected row offers Create package");
+  assert.doesNotMatch(screen, /AssemblyPane|useStudioAssembly/, "the separate loose-file chain is not on the screen");
+  assert.doesNotMatch(text("../src/components/studio/assembly-browser.tsx"), /type="checkbox"/, "Browse rows have no checkboxes");
+  assert.match(text("../src/components/sources/create-blocks.tsx"), /block: "selection"/, "Create sends selection blocks");
 });

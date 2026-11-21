@@ -1,4 +1,5 @@
-// Byline: Claude Code · Opus 5.5 · 2026-11-21 (Sources plan §5: one surface, regions A to E, data on top).
+// Byline: Claude Code · Opus 5.5 · 2026-11-21 (Sources plan §5: one surface, regions A to E, data on top). Create package
+// from any search hit or browsed file or folder, preview beside the list (Matt 2026-11-21 01:23-01:26): task searchpkg.
 import "@/donors/dremio/dremio.css";
 import "@/components/studio/studio.css";
 import "./sources.css";
@@ -9,14 +10,13 @@ import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { studioApi, studioKeys } from "@/lib/studio-client";
+import { proposalApi, type SelectedItem } from "@/lib/studio-membership-client";
 import { searchLane } from "@/lib/search-client";
 import { formatSize, type SearchRow } from "@/lib/search-model";
 import { INTAKE_PARAMS, studioNodeId } from "@/components/studio/studio-adapter";
 import { useStudioTree } from "@/components/studio/use-studio-tree";
-import { useStudioAssembly, type StudioAssembly } from "@/components/studio/use-studio-assembly";
 import { AssemblyBrowser } from "@/components/studio/assembly-browser";
-import { AssemblyPane } from "@/components/studio/assembly-pane";
-import { CreateBlocks } from "./create-blocks";
+import { CreateBlocks, type PackageDraft } from "./create-blocks";
 import { DetectFolder } from "./detect";
 import { ContainerDetail } from "./container-detail";
 import { ContainersListing } from "./containers-listing";
@@ -27,18 +27,43 @@ import { SearchInspector } from "@/app/search/search-inspector";
 export const DATA_MODE_PARAM = "src_data";
 type DataMode = "search" | "browse";
 
+/** What a data row offers once it is selected: Create package (a new package block in region C), and Add to package
+ * while a block is open. */
+export interface PackageActions {
+  create: (item: SelectedItem) => void;
+  add: ((item: SelectedItem) => void) | null;
+  /** The open package block's name, for the Add button's label. */
+  openName: string;
+}
+
 /** The Sources screen (plan §5): A the header, B the data (search or browse), C add to a container, D the containers,
  * E the open container. One surface and one layer; nothing above it changes when the card is expanded.
  * Inputs: URL state (`src_data`, `studio_root`, `studio_path`, `studio_file`, `studio_container`). Output: the screen.
- * Effects: the reads of each region; writes only through region C's own buttons.
+ * Effects: the reads of each region; writes only through region C's own buttons. The package blocks Matt is building
+ * (`drafts`) live here so a row in Search or Browse can start one or add to the open one.
  */
 export function SourcesScreen() {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
-  const assembly = useStudioAssembly();
   const containerId = params.get(INTAKE_PARAMS.container);
   const mode: DataMode = params.get(DATA_MODE_PARAM) === "browse" ? "browse" : "search";
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
+  const [target, setTarget] = useState("");
+  const [drafts, setDrafts] = useState<PackageDraft[]>([]);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const open = drafts.find((d) => d.key === openKey) ?? null;
+  const toCreate = () => document.getElementById("src-create-title")?.scrollIntoView({ block: "start" });
+  const actions: PackageActions = {
+    create: (item) => {
+      const key = crypto.randomUUID();
+      setDrafts((current) => [...current, { key, items: [item], label: "", package_format: "" }]);
+      setOpenKey(key);
+      toCreate();
+    },
+    add: open ? (item) => setDrafts((current) => current.map((d) => d.key === open.key && !d.items.some((i) => i.root_id === item.root_id && i.path === item.path)
+      ? { ...d, items: [...d.items, item] } : d)) : null,
+    openName: open?.label || open?.items[0]?.path.split("/").at(-1) || "",
+  };
   return <div className="src-screen dremio-ui" data-sources-mode="regions">
     <header className="src-header"><h1>Sources</h1></header>
     <section className="src-region" aria-labelledby="src-data-title">
@@ -48,27 +73,35 @@ export function SourcesScreen() {
           {(["search", "browse"] as const).map((entry) => <button key={entry} type="button" aria-pressed={mode === entry} onClick={() => go({ [DATA_MODE_PARAM]: entry === "search" ? null : entry })}>{entry === "search" ? "Search" : "Browse"}</button>)}
         </div>
       </div>
-      {mode === "search" ? <DataSearch /> : <DataBrowse assembly={assembly} />}
+      {mode === "search" ? <DataSearch actions={actions} /> : <DataBrowse actions={actions} />}
     </section>
     <section className="src-region" aria-labelledby="src-create-title">
       <div className="src-region__bar"><h2 id="src-create-title">Create container</h2></div>
-      <CreateBlocks target={assembly.draft.target} onTarget={(id) => assembly.update((draft) => ({ ...draft, target: id }))} />
-      {assembly.draft.target && <AssemblyPane assembly={assembly} showTarget={false} />}
+      <CreateBlocks target={target} onTarget={setTarget} drafts={drafts} onDrafts={setDrafts} openKey={openKey} onOpen={setOpenKey} />
     </section>
     <section className="src-region" aria-label="Containers">
       <ContainersListing onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
     </section>
     {containerId && <section className="src-region" aria-label="Container">
       <ContainerDetail key={containerId} id={containerId} onClose={() => go({ [INTAKE_PARAMS.container]: null })}
-        onAddPackages={() => { assembly.update((draft) => ({ ...draft, target: containerId })); document.getElementById("src-create-title")?.scrollIntoView({ block: "start" }); }} />
+        onAddPackages={() => { setTarget(containerId); toCreate(); }} />
     </section>}
   </div>;
 }
 
+/** The buttons on a selected row: Create package, and Add to the open package block. */
+function RowActions({ item, actions }: { item: SelectedItem; actions: PackageActions }) {
+  return <span className="src-row-actions">
+    <button type="button" className="pw-button pw-primary" onClick={(event) => { event.stopPropagation(); actions.create(item); }}>Create package</button>
+    {actions.add && <button type="button" className="pw-button" onClick={(event) => { event.stopPropagation(); actions.add?.(item); }}>Add to {actions.openName || "package"}</button>}
+  </span>;
+}
+
 /** Region B, Search: file names and paths through the search tool (`GET /api/intake/discovery/search`, names lane).
- * Inputs: the typed words. Output: a table of Name, Path, Kind and Size. Effects: one read per submit; read-only.
+ * Inputs: the typed words. Output: a table of Name, Path, Kind and Size; a selected row shows its preview beside the table
+ * and offers Create package. Effects: one read per submit; one locate read per selected row; read-only.
  */
-function DataSearch() {
+function DataSearch({ actions }: { actions: PackageActions }) {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState("");
   const result = useQuery({
@@ -77,9 +110,14 @@ function DataSearch() {
     enabled: !!submitted, retry: false, staleTime: 30_000,
   });
   const rows = result.data?.items ?? [];
-  const [open, setOpen] = useState<SearchRow | null>(null);
-  return <div className={open ? "src-data src-data--preview" : "src-data"}>
-    <form className="src-search" role="search" onSubmit={(event) => { event.preventDefault(); setSubmitted(text.trim()); }}>
+  const [selected, setSelected] = useState<SearchRow | null>(null);
+  const located = useQuery({
+    queryKey: ["studio", "locate", selected?.path ?? ""],
+    queryFn: ({ signal }) => proposalApi.locate(selected?.path ?? "", signal),
+    enabled: !!selected, retry: false, staleTime: 60_000,
+  });
+  return <div className={selected ? "src-data src-data--preview" : "src-data"}>
+    <form className="src-search" role="search" onSubmit={(event) => { event.preventDefault(); setSubmitted(text.trim()); setSelected(null); }}>
       <input type="search" aria-label="Search" placeholder="Search" value={text} onChange={(event) => setText(event.target.value)} />
       <button type="submit" className="pw-button" disabled={!text.trim()}>Search</button>
     </form>
@@ -87,30 +125,53 @@ function DataSearch() {
     {result.isError && <p role="alert" className="studio-error">{result.error instanceof Error ? result.error.message : "Search failed"}</p>}
     {result.data && !rows.length && <p className="studio-muted">No matches.</p>}
     {rows.length > 0 && <div className="src-split">
-      <SearchTable rows={rows} open={open} onOpen={setOpen} />
-      {open && <aside className="src-preview" aria-label="Preview"><SearchInspector key={open.path} entry={{ row: open, chunks: 1 }} lane="names" onClose={() => setOpen(null)} /></aside>}
+      <div className="src-table-wrap"><table className="studio-browser__files src-table">
+        <thead><tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">Kind</th><th scope="col">Size</th></tr></thead>
+        <tbody>{rows.map((row) => {
+          const isSelected = selected?.path === row.path;
+          return <tr key={row.id ?? row.path} aria-selected={isSelected} className="src-row" onClick={() => setSelected(row)}>
+            <td className="studio-ellipsis" title={row.filename}>
+              <button type="button" className="studio-link" onClick={(event) => { event.stopPropagation(); setSelected(row); }}>{row.filename || row.name}</button>
+              {isSelected && located.data && <RowActions item={{ root_id: located.data.root_id, path: located.data.path }} actions={actions} />}
+              {isSelected && located.isPending && <small role="status" className="studio-muted"> Locating…</small>}
+              {isSelected && located.isError && <small role="alert" className="studio-error"> {located.error instanceof Error ? located.error.message : "Not found under a source root"}</small>}
+            </td>
+            <td className="studio-ellipsis studio-mono" title={row.path}>{row.path}</td>
+            <td>{row.kind === "directory" ? "Folder" : row.media_type ?? "File"}</td>
+            <td>{row.size === null ? "—" : formatSize(row.size)}</td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      {selected && <aside className="src-preview" aria-label="Preview">
+        {located.data?.kind === "file" && <StudioVaultFile key={`${located.data.root_id}:${located.data.path}`} root={located.data.root_id} path={located.data.path} onClose={() => setSelected(null)} />}
+        {located.data?.kind === "directory" && <FolderPreview root={located.data.root_id} path={located.data.path} onClose={() => setSelected(null)} />}
+        {located.isError && <SearchInspector key={selected.path} entry={{ row: selected, chunks: 1 }} lane="names" onClose={() => setSelected(null)} />}
+      </aside>}
     </div>}
   </div>;
 }
 
-/** The search results table: Name, Path, Kind, Size; long values truncate with the full text in the title. A name opens the
- * row in the preview beside the table (plan step 4); the table stays visible. */
-function SearchTable({ rows, open, onOpen }: { rows: SearchRow[]; open: SearchRow | null; onOpen: (row: SearchRow) => void }) {
-  return <div className="src-table-wrap"><table className="studio-browser__files src-table">
-    <thead><tr><th scope="col">Name</th><th scope="col">Path</th><th scope="col">Kind</th><th scope="col">Size</th></tr></thead>
-    <tbody>{rows.map((row) => <tr key={row.id ?? row.path} aria-selected={open?.path === row.path}>
-      <td className="studio-ellipsis" title={row.filename}><button type="button" className="studio-link" onClick={() => onOpen(row)}>{row.filename || row.name}</button></td>
-      <td className="studio-ellipsis studio-mono" title={row.path}>{row.path}</td>
-      <td>{row.kind === "directory" ? "Folder" : row.media_type ?? "File"}</td>
-      <td>{row.size === null ? "—" : formatSize(row.size)}</td>
-    </tr>)}</tbody>
-  </table></div>;
+/** A folder's listing in the preview pane: names, kinds and sizes of its direct entries (`GET /tree`; read-only). */
+function FolderPreview({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
+  const listing = useQuery({ queryKey: studioKeys.tree(root, path), queryFn: () => studioApi.tree(root, path) });
+  return <div className="src-folder-preview">
+    <div className="studio-toolbar"><strong className="studio-ellipsis" title={`${root}/${path}`}>{path.split("/").at(-1) || root}</strong>
+      <button type="button" className="pw-button" onClick={onClose}>Close</button></div>
+    {listing.isPending && <p role="status">Loading…</p>}
+    {listing.error && <p role="alert" className="studio-error">{listing.error.message}</p>}
+    {listing.data && <table className="studio-browser__files">
+      <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Size</th></tr></thead>
+      <tbody>{listing.data.entries.map((e) => <tr key={e.path}><td className="studio-ellipsis" title={e.path}>{e.name}</td><td>{e.kind === "dir" ? "Folder" : "File"}</td><td>{e.size === null ? "—" : formatSize(e.size)}</td></tr>)}</tbody>
+    </table>}
+    {listing.data?.truncated && <p role="status" className="studio-muted">Listing truncated.</p>}
+  </div>;
 }
 
 /** Region B, Browse: the authorized roots as the ported Dremio tree beside the open folder's listing, with one filter and one
- * hidden-files toggle for the listing. Effects: `GET /scan-roots`, `GET /tree` per opened folder; URL state for the open folder.
+ * hidden-files toggle for the listing. A selected row shows its preview beside the list (a folder: its listing) and offers
+ * Create package. Effects: `GET /scan-roots`, `GET /tree` per opened folder; URL state for the open folder and file.
  */
-function DataBrowse({ assembly }: { assembly: StudioAssembly }) {
+function DataBrowse({ actions }: { actions: PackageActions }) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   // No abort signal: the workspace remounts this panel about 0.75 s after load, and a cancelled first read could leave the
@@ -119,12 +180,14 @@ function DataBrowse({ assembly }: { assembly: StudioAssembly }) {
   const tree = useStudioTree(roots.data);
   const [filter, setFilter] = useState("");
   const [hidden, setHidden] = useState(false);
+  const [folderPreview, setFolderPreview] = useState<string | null>(null);
   const rootId = params.get(INTAKE_PARAMS.root) ?? "";
   const path = params.get(INTAKE_PARAMS.path) ?? "";
   const file = params.get(INTAKE_PARAMS.file);
   const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
-  const openFolder = (root: string, folder: string) => go({ [INTAKE_PARAMS.root]: root, [INTAKE_PARAMS.path]: folder, [INTAKE_PARAMS.file]: null });
-  return <div className={file && rootId ? "src-browse src-browse--preview" : "src-browse"}>
+  const openFolder = (root: string, folder: string) => { setFolderPreview(null); go({ [INTAKE_PARAMS.root]: root, [INTAKE_PARAMS.path]: folder, [INTAKE_PARAMS.file]: null }); };
+  const previewing = !!rootId && (!!file || folderPreview !== null);
+  return <div className={previewing ? "src-browse src-browse--preview" : "src-browse"}>
     <div className="src-browse__tree">
       <ResourceTree
         heading="Folders"
@@ -155,12 +218,16 @@ function DataBrowse({ assembly }: { assembly: StudioAssembly }) {
           <label><input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Hidden files</label>
           <DetectFolder key={`${rootId}:${path}`} root={rootId} folder={path} />
         </div>
-        <AssemblyBrowser root={rootId} path={path} assembly={assembly} filter={filter} hidden={hidden}
-          onOpen={(entryPath, file) => file ? go({ [INTAKE_PARAMS.file]: entryPath }) : openFolder(rootId, entryPath)} />
+        <AssemblyBrowser root={rootId} path={path} filter={filter} hidden={hidden}
+          selected={file ?? folderPreview}
+          onSelect={(entryPath, isFile) => { if (isFile) { setFolderPreview(null); go({ [INTAKE_PARAMS.file]: entryPath }); } else { go({ [INTAKE_PARAMS.file]: null }); setFolderPreview(entryPath); } }}
+          actions={(entryPath) => <RowActions item={{ root_id: rootId, path: entryPath }} actions={actions} />}
+          onOpen={(entryPath) => openFolder(rootId, entryPath)} />
       </> : <p className="studio-muted">No folder open.</p>}
     </div>
-    {file && rootId && <aside className="src-preview" aria-label="Preview">
-      <StudioVaultFile key={`${rootId}:${file}`} root={rootId} path={file} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
+    {previewing && <aside className="src-preview" aria-label="Preview">
+      {file ? <StudioVaultFile key={`${rootId}:${file}`} root={rootId} path={file} onClose={() => go({ [INTAKE_PARAMS.file]: null })} />
+        : <FolderPreview root={rootId} path={folderPreview ?? ""} onClose={() => setFolderPreview(null)} />}
     </aside>}
   </div>;
 }

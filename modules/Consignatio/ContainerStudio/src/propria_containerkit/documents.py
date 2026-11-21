@@ -164,7 +164,7 @@ def row_from_package(doc: dict, *, members: list | None = None) -> dict:
 
 # Package fields a summary read selects: everything but the full member list (the first member is the locator).
 SUMMARY_SELECT = ("id, container, owner, kind, group_key, representation, confidence, selection, member_count, "
-                  "indexed_at, payload.identity AS identity, payload.stats AS stats, "
+                  "indexed_at, payload.identity AS identity, payload.stats AS stats, payload.package_format AS package_format, "
                   "array::slice(members, 0, 1) AS first_members, array::len(members) AS members_total, "
                   "extract_scope, brain_processed_at, brain_document_ids, ->tagged->tag.label AS tags, "
                   "candidate_container_id, owner.record_kind AS owner_kind, accepted_revision_id")
@@ -200,6 +200,8 @@ def package_summary(item: dict) -> dict:
             "representation": item.get("representation"), "confidence": item.get("confidence"),
             "selection": item.get("selection"), "title": identity.get("title"), "platform": identity.get("platform"),
             "format": identity.get("format"), "context_only": bool(identity.get("context_only")),
+            # The package type: Matt's choice, else the detector's format (one field; 2026-11-21, task searchpkg).
+            "package_format": item.get("package_format"),
             "record_pointer": first.get("record_pointer"), "source_uri": first.get("uri"),
             "members_total": item.get("members_total") or 0, "tags": sorted(item.get("tags") or []),
             "adopted": adopted, "processable": adopted,

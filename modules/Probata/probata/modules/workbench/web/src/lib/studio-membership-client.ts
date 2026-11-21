@@ -107,7 +107,6 @@ export interface MembershipCommand {
   member_decisions?: MembershipDecision[];
   edits?: MembershipEdit[];
 }
-export interface MembershipAcceptCommand extends MembershipCommand { packages?: Array<{ proposal_id: string; proposal_revision: string }> }
 export interface MembershipCreateCommand { request_key: string; label: string; basis_enumeration_id?: string }
 export interface MembershipReassignCommand {
   request_key: string;
@@ -308,8 +307,6 @@ export const membershipApi = {
     const first = await membershipApi.membership(id, { revision, limit: 1000 }, signal);
     return mergeMembershipPages(await collect(first, (after) => membershipApi.membership(id, { revision: first.membership_revision, after, limit: 1000 }, signal), (page) => checkMembership(first, page), signal));
   },
-  /** Accept explicit proposal fingerprints and individual decisions; never invokes legacy move-first Accept. */
-  accept: (id: string, body: MembershipAcceptCommand, signal?: AbortSignal) => request<MembershipWriteResult>(`/containers/${pathId(id)}/accept-packages`, body, signal),
   /** Save individual membership/layout edits against the caller's reviewed head. */
   edit: (id: string, body: MembershipCommand, signal?: AbortSignal) => request<MembershipWriteResult>(`/containers/${pathId(id)}/membership`, body, signal),
   /** Atomically transfer one package owner using both reviewed container heads and its package revision. */
@@ -345,6 +342,45 @@ export interface PackageBlock {
   exclude_member_ids?: string[];
   files?: ProposalPlacement[];
   name_suggestion?: NameSuggestion | null;
+  /** The format its detector recorded (read), so the package type selector starts on it; one field, `package_format`. */
+  sniffed_format?: string | null;
+  /** The package type Matt chose (a format registry ID). */
+  package_format?: string | null;
+}
+/** A package made from files and folders Matt selected in Search or Browse (`proposals.validate_blocks`, 2026-11-21):
+ * the server expanded the items to include every file that depends on them, and lists them in `files` (each marked
+ * `dependent` when it came in because of that). Byline: Claude Code · Opus 5.5 · 2026-11-21. */
+export interface SelectionBlock {
+  block: "selection";
+  selection_id: string;
+  enumeration_id: string;
+  root_id: string;
+  folder: string;
+  items: SelectedItem[];
+  file_count: number;
+  label?: string | null;
+  package_format?: string | null;
+  files?: Array<ProposalPlacement & { dependent?: boolean; size?: number | null }>;
+}
+/** One file or folder Matt selected: an authorized root and the path inside it. */
+export interface SelectedItem { root_id: string; path: string }
+/** What a package made from items holds (`POST /selections/expand`, read-only): files capped for display, counts complete. */
+export interface SelectionExpansion {
+  root_id: string;
+  folder: string;
+  include: string[];
+  items: SelectedItem[];
+  files: Array<{ path: string; size: number; dependent: boolean }>;
+  file_count: number;
+  bytes: number;
+  truncated: boolean;
+}
+/** The package types (`GET /package-types`): the format registry's IDs, read from the file when asked. */
+export interface PackageTypeList {
+  configured: boolean;
+  version: string | null;
+  types: Array<{ id: string; route: string | null; source_type: string | null; aliases: string[] }>;
+  error?: string;
 }
 /** An older edit or move proposal, shown as text inside the one template. */
 export interface ChangeBlock { block: "change"; kind: StudioProposalKind; target: string; request: Record<string, unknown> }
@@ -359,11 +395,13 @@ export interface RenameBlock {
   label?: string | null;
   expected_membership_revision?: number | null;
 }
-export type ProposalBlock = ContainerBlock | PackageBlock | ChangeBlock | RenameBlock;
+export type ProposalBlock = ContainerBlock | PackageBlock | SelectionBlock | ChangeBlock | RenameBlock;
 /** What Approve sends for a block proposal: only the names Matt changed and what he unticked. */
 export type BlockApproval =
   | { block: "container"; label: string }
-  | { block: "package"; proposal_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[] }
+  | { block: "package"; proposal_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[]; package_format?: string }
+  /** A package made from Matt's selection: its name, its type, unticked files. */
+  | { block: "selection"; selection_id: string; label?: string; adopt?: boolean; exclude_member_ids?: string[]; package_format?: string }
   /** A new package Matt makes from files of the proposal: a split, a merge, the whole export or a higher folder. */
   | { block: "compose"; label: string; member_ids: string[] };
 export interface StudioProposal {
@@ -491,6 +529,12 @@ export const proposalApi = {
    * Package blocks name candidate packages by their membership proposal (`proposal_id`, `proposal_revision`); a block without a
    * `label` takes Matt's naming template on the server. Sources region C, Claude Code · Opus 5.5 · 2026-11-21. */
   proposeBlocks: (body: { request_key: string; blocks: Array<Record<string, unknown>> }) => request<StudioProposal>("/proposals/blocks", body),
+  /** The package types Matt can assign (the format registry's IDs). Read-only. */
+  packageTypes: (signal?: AbortSignal) => request<PackageTypeList>("/package-types", undefined, signal),
+  /** Where a search hit's B2 key sits under the authorized roots (`{root_id, path, kind}`); 404 when no root shows it. */
+  locate: (key: string, signal?: AbortSignal) => request<{ root_id: string; path: string; kind: "file" | "directory" }>(`/vault/locate?${new URLSearchParams({ key })}`, undefined, signal),
+  /** What a package made from these items holds, dependents included. Read-only (names and sizes). */
+  expandSelection: (items: SelectedItem[], signal?: AbortSignal) => request<SelectionExpansion>("/selections/expand", { items }, signal),
   /** Matt rejects: nothing the proposal named is written. */
   reject: (id: string) => request<StudioProposal>(`/proposals/${pathId(id)}/reject`, {}),
   /** A detector's suggested package with up to `memberLimit` members. */
