@@ -9,11 +9,12 @@
 #   KEYCLOAK_ADMIN_PASSWORD     bootstrap admin for the master realm (rotate after the propria realm exists)
 #   BIND_IP                     100.72.169.40 (ovh-app's tailnet address)
 #   KC_HOSTNAME                 https://id.int.mitechconsult.com
-# Client registration: supported RFC 7591 DCR. Do not enable Keycloak 26.8's
-# experimental CIMD feature: its strict parser rejects otherwise valid client
-# metadata with extension properties (including Codex/ChatGPT) instead of
-# ignoring unknown properties as RFC 7591 requires. Automatic MCP clients fall
-# back to the anonymous DCR endpoint advertised by this realm.
+# Client registration: RFC 7591 anonymous DCR *and* CIMD are both intentionally
+# enabled. Keycloak 26.8.2's experimental CIMD parser rejected real client
+# metadata that carried extension properties (Codex/ChatGPT), which broke the
+# ChatGPT/Codex desktop CIMD-only clients, so this app runs a patched image built
+# from the upstream lenient-parser fix (77a491143b, PR #55366) instead of
+# disabling CIMD. Patch source: modules/Probata/probata/deploy/keycloak-cimd/.
 # Resource Indicators stay off on purpose: Keycloak then ignores the MCP client's `resource` parameter instead of
 # rejecting values it was not told about; the gateway audience is set by a default client scope's Audience mapper.
 #
@@ -39,10 +40,10 @@ services:
       - probata
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: ghcr.io/cursedpotential/propria-keycloak@sha256:69e0eb4f0b695cbf0931df0a68769adb4954d4ca98af868a2ddf5d1e5aac546a
     container_name: keycloak
     restart: unless-stopped
-    command: ["start"]
+    command: ["start", "--features=cimd"]
     depends_on:
       keycloak-postgres:
         condition: service_healthy
