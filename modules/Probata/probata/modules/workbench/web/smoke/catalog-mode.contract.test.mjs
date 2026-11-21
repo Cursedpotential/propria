@@ -100,19 +100,3 @@ test("opening a package selects it in the unit workspace URL with its exact coor
   assert.deepEqual(plain(adapter.packageWorkspaceParams({ unit_id: "bare", revision: 1 })), { context_unit: "bare", occurrence: null, version: null, generation: null });
 });
 
-test("Source Package card has Intake and Catalog modes, one tree, honest empty state, Type column", () => {
-  const page = text("../src/app/unit-workspace/page.tsx");
-  assert.match(page, /source_mode/);
-  assert.match(page, /<CatalogMode \/>/);
-  assert.match(page, /<IntakeMode showToolbar=\{false\} \/>/, "Intake mode is Container Studio's screens (phase C3), its tabs in the Sources header");
-  const mode = text("../src/components/catalog/catalog-mode.tsx");
-  assert.equal((mode.match(/<ResourceTree\b/g) ?? []).length, 1, "exactly one tree");
-  assert.doesNotMatch(mode, /FinderNav/, "no separate Roots/Containers navigation beside the tree");
-  assert.match(mode, /No containers yet/);
-  assert.doesNotMatch(mode, /No accepted containers yet|listAllCatalogUnits|accepted in Intake and moved/);
-  assert.match(mode, /typeOf=/);
-  assert.doesNotMatch(mode, /method: "(POST|PUT|PATCH|DELETE)"/);
-  assert.doesNotMatch(mode, /@\/components\/intake\//, "patterns are copied from the retiring marks screens, not imported");
-  const listing = text("../src/donors/dremio/catalog-listing.tsx");
-  assert.match(listing, /label: "Type"/);
-});

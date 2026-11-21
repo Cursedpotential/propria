@@ -27,14 +27,12 @@ test("client calls the kit's own routes under /api/studio/api", async () => {
   const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
   await studioApi.roots();
   await studioApi.tree("vault", "v1/_Incoming");
-  await studioApi.superindex();
   await studioApi.containers();
   await studioApi.containerView("c 1");
-  await studioApi.packages("c1");
   await studioApi.findings();
   assert.deepEqual(seen.map((call) => call.url), [
-    "/api/studio/api/scan-roots", "/api/studio/api/tree?root=vault&path=v1%2F_Incoming", "/api/studio/api/superindex", "/api/studio/api/containers",
-    "/api/studio/api/containers/c%201/view", "/api/studio/api/packages?container_id=c1", "/api/studio/api/findings",
+    "/api/studio/api/scan-roots", "/api/studio/api/tree?root=vault&path=v1%2F_Incoming", "/api/studio/api/containers",
+    "/api/studio/api/containers/c%201/view", "/api/studio/api/findings",
   ]);
   assert.ok(seen.every((call) => call.method === "GET"), "reads are GETs");
 });
@@ -46,23 +44,22 @@ test("Sources reads candidates a page at a time and never the whole candidate ta
   await studioApi.candidatePackages({ after: "pkg_1", limit: 50 });
   await studioApi.candidatePackages({ candidateContainerId: "cc1" });
   assert.deepEqual(seen, ["/api/studio/api/candidates/candidate_packages?limit=50&after=pkg_1", "/api/studio/api/candidates/candidate_packages?limit=50&candidate_container_id=cc1"]);
-  for (const file of ["intake-mode.tsx", "assembly-pane.tsx", "candidate-list.tsx", "container-panel.tsx"]) {
-    assert.doesNotMatch(text(`../src/components/studio/${file}`), /studioApi\.packages\(/, `${file} does not read every candidate at once`);
+  assert.equal(studioApi.packages, undefined, "the whole-table candidate read is gone from the client");
+  for (const file of ["studio/assembly-pane.tsx", "studio/candidate-list.tsx", "sources/sources-regions.tsx", "sources/create-blocks.tsx", "sources/container-detail.tsx"]) {
+    assert.doesNotMatch(text(`../src/components/${file}`), /studioApi\.packages\(/, `${file} does not read every candidate at once`);
   }
   assert.equal(adapter.listedContainerRow({ container_id: "ctr_1", label: "chatgpt", created_at: "2026-11-13", membership_revision: 5, counts: { packages: 1, files: 1, bytes: 9, loose_files: 0 } }).tags.join(" · "), "1 package · 1 file");
 });
 
-test("scan goes to /reassemble for the Superindex listing and /scans for the mount, with the kit's field names", async () => {
+test("Detect on the mount goes to /scans with the kit's field names; the Superindex listing and triage are gone", async () => {
   const seen = [];
   const fetch = async (url, init) => { seen.push({ url, method: init.method, body: JSON.parse(init.body) }); return ok({ containers: 0 }); };
   const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
-  await studioApi.scan({ rootId: "vault", subpath: "v1/x", provider: "auto", listing: "si", recursive: false, inspectZip: true });
-  await studioApi.scan({ rootId: "vault", subpath: "", provider: "phone", listing: "mount", recursive: false, inspectZip: true });
-  await studioApi.triage(["p1", "p2"], "keep");
+  await studioApi.scan({ rootId: "vault", subpath: "", provider: "phone", recursive: false, inspectZip: true });
+  assert.equal(studioApi.superindex, undefined);
+  assert.equal(studioApi.triage, undefined);
   assert.deepEqual(plain(seen), [
-    { url: "/api/studio/api/reassemble", method: "POST", body: { root_id: "vault", subpath: "v1/x", provider: "auto" } },
     { url: "/api/studio/api/scans", method: "POST", body: { root_id: "vault", subpath: "", provider: "phone", inspect_zip: true, recursive: false } },
-    { url: "/api/studio/api/triage", method: "POST", body: { package_ids: ["p1", "p2"], action: "keep", actor: "workbench-sources" } },
   ]);
 });
 
@@ -89,9 +86,9 @@ test("package tree, preview, raw and roster call the kit's own routes; the retir
 });
 
 test("client reports the kit's own error detail and status", async () => {
-  const fetch = async () => ({ ok: false, status: 503, text: async () => JSON.stringify({ detail: "Catalog-first discovery needs CS_SUPERINDEX_DSN" }) });
+  const fetch = async () => ({ ok: false, status: 503, text: async () => JSON.stringify({ detail: "Set TEMPORAL_ADDRESS on the Platform API" }) });
   const { studioApi } = load("../src/lib/studio-client.ts", { fetch });
-  await assert.rejects(studioApi.scan({ rootId: "v", subpath: "", provider: "auto", listing: "si", recursive: true, inspectZip: false }), (error) => error.status === 503 && /CS_SUPERINDEX_DSN/.test(error.message));
+  await assert.rejects(studioApi.smsPropose("v", ""), (error) => error.status === 503 && /TEMPORAL_ADDRESS/.test(error.message));
 });
 
 test("a pushed working-table change invalidates the Intake reads; occurrences and other tables are ignored", () => {
@@ -107,39 +104,6 @@ test("a pushed working-table change invalidates the Intake reads; occurrences an
   assert.equal(client.applyStudioLiveEvent(queryClient, { table: "cs_outbox", record: { container_id: "c1" } }), false);
   const live = text("../src/components/studio/use-sources-live.ts");
   assert.match(live, /applyCatalogLiveEvent/, "one stream serves the Catalog mode too");
-});
-
-test("Vault filters shorten root labels, retain ancestry, and apply hidden and file controls", () => {
-  const root = adapter.rootNode({ id: "vault-v1/Exports", name: "vault-v1/Exports", exists: true });
-  const child = (name, kind) => adapter.entryNode({ name, kind, path: name }, "vault-v1/Exports", root);
-  root.resources = [child(".hidden", "dir"), child("_scratch", "dir"), child("Takeout.zip", "file"), child("notes.txt", "file")];
-  const [folders] = adapter.filterVaultNodes([root], "", false, { folders: true, archives: false, files: false });
-  assert.equal(folders.name, "Exports");
-  assert.equal(folders.id, root.id);
-  assert.equal(folders.resources.length, 0);
-  const [archives] = adapter.filterVaultNodes([root], "takeout", false, { folders: false, archives: true, files: false });
-  assert.deepEqual(plain(archives.resources.map((entry) => entry.name)), ["Takeout.zip"]);
-  const [all] = adapter.filterVaultNodes([root], "", true, { folders: true, archives: true, files: true });
-  assert.deepEqual(plain(all.resources.map((entry) => entry.name)), [".hidden", "_scratch", "Takeout.zip", "notes.txt"]);
-});
-
-test("Vault entry checkboxes allow all eight combinations and retain loaded navigation ancestry", () => {
-  const root = adapter.rootNode({ id: "vault", name: "vault", exists: true });
-  const child = (name, kind) => adapter.entryNode({ name, kind, path: name }, "vault", root);
-  const folder = child("Nested", "dir");
-  folder.resources = [child("inside.txt", "file")];
-  const empty = child("Empty", "dir");
-  empty.resources = [];
-  root.resources = [folder, empty, child("bundle.zip", "file"), child("notes.txt", "file")];
-  for (const folders of [false, true]) for (const archives of [false, true]) for (const files of [false, true]) {
-    const shown = adapter.filterVaultNodes([root], "", false, { folders, archives, files });
-    const names = shown[0]?.resources.map((node) => node.name) ?? [];
-    assert.equal(names.includes("bundle.zip"), archives);
-    assert.equal(names.includes("notes.txt"), files);
-    assert.equal(names.includes("Empty"), folders);
-    assert.equal(names.includes("Nested"), folders || files);
-    if (!folders && !archives && !files) assert.equal(shown.length, 0);
-  }
 });
 
 test("vault tree: roots are SOURCEs, folders FOLDERs, archives ARCHIVEs, files FILEs", () => {
@@ -170,16 +134,6 @@ test("findings and scan summaries keep the kit's wording; missing parts list can
   assert.equal(adapter.evidenceText({ payload: { identity_basis: "matching_phone_stem", evidence: [{ rule: "stem", strength: 0.9 }] } }), "Files share one +number stem · stem · strength 0.9");
 });
 
-test("triage filter and URL views", () => {
-  const pkgs = [{ unit_id: "1", group_key: "Katrina", kind: "human_conversation", representation: "sms_xml", container_id: "c", selection: "keep" }, { unit_id: "2", group_key: "Mom", kind: "x", representation: "y", container_id: "c", selection: "pending" }];
-  assert.deepEqual(plain(adapter.filterPackages(pkgs, "keep", "").map((p) => p.unit_id)), ["1"]);
-  assert.deepEqual(plain(adapter.filterPackages(pkgs, "all", "mom").map((p) => p.unit_id)), ["2"]);
-  assert.equal(adapter.intakeView(new URLSearchParams("")), "discover");
-  assert.equal(adapter.intakeView(new URLSearchParams("studio_view=packages")), "packages");
-  assert.equal(adapter.intakeView(new URLSearchParams("studio_view=packages&studio_container=c1")), "containers");
-  assert.equal(adapter.intakeView(new URLSearchParams("studio_view=bogus")), "discover");
-});
-
 test("the card's Intake mode is Workbench components, not an iframe or a second app", () => {
   const page = text("../src/app/unit-workspace/page.tsx");
   assert.match(page, /<SourcesScreen \/>/, "the expanded card is the one Sources screen (plan regions A to E)");
@@ -201,12 +155,14 @@ test("the card's Intake mode is Workbench components, not an iframe or a second 
   for (const file of ["container-summary.tsx", "create-container.tsx", "b2-search.tsx"]) {
     assert.doesNotMatch(text(`../src/app/unit-workspace/${file}`).replace(/\/\*[\s\S]*?\*\//g, ""), /\b(unit|accept(ed)?|seal(ed)?|kit|mark(ed)?|approved)\b/i, `${file} uses none of the retired words`);
   }
-  assert.match(text("../src/components/catalog/catalog-mode.tsx"), /<SourcesFrame /, "Catalog fills the shared three-pane frame");
-  const mode = text("../src/components/studio/intake-mode.tsx");
-  assert.match(mode, /@\/donors\/dremio\/resource-tree/, "the vault tree is the ported Dremio tree");
-  assert.match(mode, /@\/donors\/dremio\/catalog-listing/, "the container list is the ported Dremio listing");
-  assert.doesNotMatch(mode, /@\/components\/intake\//, "nothing calls the retiring marks screens");
-  for (const file of ["intake-mode.tsx", "package-triage.tsx", "container-panel.tsx", "use-studio-tree.ts"]) {
-    assert.doesNotMatch(text(`../src/components/studio/${file}`), /(?<![.\w])fetch\(|\/api\/intake/, `${file} reads only through studio-client`);
+  const screen = text("../src/components/sources/sources-regions.tsx");
+  assert.match(screen, /@\/donors\/dremio\/resource-tree/, "the folder tree is the ported Dremio tree");
+  assert.match(text("../src/components/sources/containers-listing.tsx"), /@\/donors\/dremio\/catalog-listing/, "the container list is the ported Dremio listing");
+  assert.doesNotMatch(screen, /@\/components\/intake\//, "nothing calls the retiring marks screens");
+  for (const gone of ["studio/intake-mode.tsx", "studio/package-triage.tsx", "studio/container-panel.tsx", "catalog/catalog-mode.tsx", "sources/sources-shell.tsx"]) {
+    assert.throws(() => text(`../src/components/${gone}`), /ENOENT/, `${gone} was removed (Sources plan step 8)`);
+  }
+  for (const file of ["sources/sources-regions.tsx", "sources/create-blocks.tsx", "sources/container-detail.tsx", "sources/detect.tsx", "studio/use-studio-tree.ts"]) {
+    assert.doesNotMatch(text(`../src/components/${file}`), /(?<![.\w])fetch\(/, `${file} reads only through the clients`);
   }
 });

@@ -6,13 +6,14 @@ import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { STUDIO_KEY, studioApi, studioKeys } from "@/lib/studio-client";
 import { membershipApi, type MembershipPackageSummary } from "@/lib/studio-membership-client";
 import { StudioFindingList } from "@/components/studio/findings";
+import { StudioConsolidation } from "@/components/studio/consolidation";
 
 /** "1 package", "2 packages". Pure. */
 function plural(n: number, word: string): string { return `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`; }
 
 /** Region E, one container Matt created: its packages (name, files, revision) with Move to… and Remove on each package row,
  * Add packages (region C, set to this container), Open in Workspace (`container=<id>`), its files (path, package, size,
- * state) and its findings. No preview: `/containers/{id}/tree` lists no files for a created container (2026-11-21, live).
+ * state), its consolidation (the existing placement control) and its findings. No preview: `/containers/{id}/tree` lists no files for a created container (2026-11-21, live).
  * Inputs: the container ID, `onAddPackages`, `onClose`. Effects: reads `/containers/{id}/membership`, `/listing/containers`
  * and `/containers/{id}/view`; Move is `POST /packages/{id}/reassign` and Remove is `POST /containers/{id}/membership`
  * (`remove_package`), both Matt's identity only on the server. No file moves; only which container holds a package.
@@ -101,6 +102,7 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
         </tr>)}</tbody>
       </table></div>
     </details>}
+    <StudioConsolidation containerId={id} />
     {!!view.data?.findings.length && <section aria-label="Findings">
       <h3 className="studio-subtitle">Findings ({view.data.findings.length})</h3>
       <StudioFindingList findings={view.data.findings.map((finding) => ({ key: finding.unit_id, code: finding.code, payload: finding.payload }))} />

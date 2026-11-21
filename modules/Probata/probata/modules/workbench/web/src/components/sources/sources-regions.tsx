@@ -19,7 +19,7 @@ import { AssemblyPane } from "@/components/studio/assembly-pane";
 import { CreateBlocks } from "./create-blocks";
 import { DetectFolder } from "./detect";
 import { ContainerDetail } from "./container-detail";
-import { ContainersScreen } from "@/components/studio/intake-mode";
+import { ContainersListing } from "./containers-listing";
 import { StudioVaultFile } from "@/components/studio/package-view";
 import { SearchInspector } from "@/app/search/search-inspector";
 
@@ -56,7 +56,7 @@ export function SourcesScreen() {
       {assembly.draft.target && <AssemblyPane assembly={assembly} showTarget={false} />}
     </section>
     <section className="src-region" aria-label="Containers">
-      <ContainersScreen onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
+      <ContainersListing onOpenContainer={(id) => go({ [INTAKE_PARAMS.container]: id })} />
     </section>
     {containerId && <section className="src-region" aria-label="Container">
       <ContainerDetail key={containerId} id={containerId} onClose={() => go({ [INTAKE_PARAMS.container]: null })}

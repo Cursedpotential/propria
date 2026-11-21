@@ -330,7 +330,7 @@ test("the Sources card mounts the native Sources module and the old picker and u
   for (const gone of ["../src/components/units/vault-unit-picker.tsx", "../src/components/units/logical-unit-browser.tsx"]) assert.throws(() => text(gone), /ENOENT/);
   const page = text("../src/app/unit-workspace/page.tsx");
   // The approved workspace shell retains the operational panels in expansion and uses read-only overview summaries.
-  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("<SourcesModule ") && page.includes("<IntakeMode showToolbar={false} />") && !page.includes("IntakeCompactCard"));
+  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("<SourcesScreen />") && !page.includes("IntakeCompactCard"));
   const progress = text("../src/components/units/unit-process-progress.tsx");
   assert.ok(progress.includes("PackageProcessPanel") && progress.includes("readOnly"));
 });

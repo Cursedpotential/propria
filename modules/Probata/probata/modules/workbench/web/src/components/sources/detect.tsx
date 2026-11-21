@@ -44,7 +44,7 @@ export function DetectFolder({ root, folder }: { root: string; folder: string })
     mutationFn: async () => {
       setRunId(null);
       if (detector === "sms") return studioApi.smsPropose(root, folder);
-      return studioApi.scan({ rootId: root, subpath: folder, provider: detector, listing: "mount", recursive: true, inspectZip: false });
+      return studioApi.scan({ rootId: root, subpath: folder, provider: detector, recursive: true, inspectZip: false });
     },
     onSuccess: async (result) => {
       if (detector === "sms") { const r = result as StudioDetectionRun; setRunId(r.workflow_id ?? r.id ?? null); }
