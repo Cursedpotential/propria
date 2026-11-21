@@ -19,10 +19,8 @@ import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
 import { ContextSourceMetadataCard, contextSourceTitle } from "@/components/context/context-source-metadata";
 import { contextOriginalUrl, contextSelectionFromParams, readContextSource, type ContextSourceEnvelope } from "@/lib/context-reader-client";
-import { CatalogMode } from "@/components/catalog/catalog-mode";
-import { IntakeMode, IntakeToolbar } from "@/components/studio/intake-mode";
 import { useSourcesLive } from "@/components/studio/use-sources-live";
-import { SourcesModule, type SourcesMode } from "@/components/sources/sources-shell";
+import { SourcesScreen } from "@/components/sources/sources-regions";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
@@ -38,21 +36,11 @@ import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
 
-/** Keep Sources browsing mode in the URL independently of the expanded workspace module. */
-function useSourcesMode(): [SourcesMode, (next: SourcesMode) => void] {
-  const params = useBrowserSearchParams();
-  const navigate = useAppNavigate();
-  return [params.get("source_mode") === "catalog" ? "catalog" : "intake",
-    next => void navigate.replace(intakeWorkspaceHref(params, { source_mode: next }))];
-}
-
-/** Retain the real Sources workspace while its overview is shown; only the visible module streams live events. */
-function SourcesView({ onBack, active }: { onBack: () => void; active: boolean }) {
-  const [mode, setMode] = useSourcesMode();
+/** The expanded Sources card: the one Sources screen (plan §5, regions A to E). Only the visible module streams live events.
+ * Sources plan step 3, Claude Code · Opus 5.5 · 2026-11-21: the Intake | Catalog modes and their tabs are replaced by regions. */
+function SourcesView({ active }: { active: boolean }) {
   useSourcesLive(active);
-  return <SourcesModule mode={mode} onMode={setMode} onBack={onBack} toolbar={mode === "intake" ? <IntakeToolbar /> : undefined}>
-    {mode === "catalog" ? <CatalogMode /> : <IntakeMode showToolbar={false} />}
-  </SourcesModule>;
+  return <div className="src-module"><div className="src-module__body src-module__body--scroll"><SourcesScreen /></div></div>;
 }
 
 /** `compact` is the short name used on the overview card and in the menu when the full title is long (owner 2026-11-12: "Compact view can just be GPS"). */
@@ -247,7 +235,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
               <MessagesSquare size={20} strokeWidth={1.75} aria-hidden="true" /><span>Agent Chat</span><ChevronLeft size={18} aria-hidden="true" />
             </button></h2></header><div className="pw-chat-mount" ref={setExpandedChatHost} />
           </section></div>
-            : section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} onBack={backToCards} />
+            : section.id === "package" && native.kind === "none" ? <SourcesView active={expanded === "package"} />
             : <div className="pw-grid pw-expanded"><section className={"pw-card pw-" + section.id} aria-label={section.title}>
               <ExpandedModule {...summaryProps} section={section.id} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} onNativeSelectionChange={updateNativeSelection} onOpen={open} />
             </section></div>}

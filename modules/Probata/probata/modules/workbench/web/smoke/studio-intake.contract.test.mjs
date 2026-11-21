@@ -182,12 +182,10 @@ test("triage filter and URL views", () => {
 
 test("the card's Intake mode is Workbench components, not an iframe or a second app", () => {
   const page = text("../src/app/unit-workspace/page.tsx");
-  assert.match(page, /<IntakeMode showToolbar=\{false\} \/>/);
-  assert.match(page, /toolbar=\{mode === "intake" \? <IntakeToolbar \/>/, "the Intake tabs, counts and Scan folder sit in the Sources header");
+  assert.match(page, /<SourcesScreen \/>/, "the expanded card is the one Sources screen (plan regions A to E)");
   assert.doesNotMatch(page, /<iframe/);
   assert.match(page, /useSourcesLive\(active\)/, "the retained Sources module streams only while active");
   assert.match(page, /<SourcesView active=\{expanded === "package"\}/, "only the visible Sources panel enables its live stream");
-  assert.match(page, /<SourcesModule /, "the expanded card is the Sources module (header + three-pane frame)");
   assert.match(page, /<WorkspaceSummary /, "collapsed cards use read-only source-aware summaries");
   const summary = text("../src/app/unit-workspace/workspace-summary.tsx");
   assert.match(summary, /useSourcesCounts\(\)/, "the Sources summary uses the existing catalog counts");

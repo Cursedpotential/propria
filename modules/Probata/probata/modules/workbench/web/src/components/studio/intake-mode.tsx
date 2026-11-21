@@ -242,7 +242,7 @@ function DiscoverScreen() {
  * counts, in the ported Dremio listing, newest first. Opening a row opens the container in place. Plan step 1 (Claude Code ·
  * Opus 5.5 · 2026-11-21): the counts come with the listing; the 81 MB all-candidates read is gone.
  */
-function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
+export function ContainersScreen({ onOpenContainer }: { onOpenContainer: (id: string) => void }) {
   const listing = useQuery({ queryKey: studioKeys.listing(), queryFn: ({ signal }) => studioApi.containerListing(signal) });
   const [filter, setFilter] = useState("");
   const rows = useMemo(() => {

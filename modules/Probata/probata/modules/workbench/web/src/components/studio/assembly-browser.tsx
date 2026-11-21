@@ -8,12 +8,12 @@ import { sourceKey, type StudioAssembly } from "./use-studio-assembly";
  * Inputs: authorized root/path, persistent assembly and navigation callbacks. Effects: bounded directory GETs;
  * checkbox actions explicitly enumerate saved observations through the assembly controller.
  */
-export function AssemblyBrowser({ root, path, assembly, onOpen }: {
+export function AssemblyBrowser({ root, path, assembly, onOpen, filter = "", hidden = false }: {
   root: string; path: string; assembly: StudioAssembly; onOpen: (path: string, file: boolean) => void;
+  /** The one name filter and hidden-files toggle, owned by the caller (Sources plan: one of each). */
+  filter?: string; hidden?: boolean;
 }) {
   const listing = useQuery({ queryKey: studioKeys.tree(root, path), queryFn: ({ signal }) => studioApi.tree(root, path, signal), enabled: !!root });
-  const [filter, setFilter] = useState("");
-  const [hidden, setHidden] = useState(false);
   const [limit, setLimit] = useState(100);
   const entries = (listing.data?.entries ?? []).filter(e => (hidden || !e.name.startsWith(".")) && e.name.toLowerCase().includes(filter.toLowerCase()));
   const visible = new Set(entries.slice(0, limit).map(e => sourceKey(root, e.path)));
@@ -25,12 +25,10 @@ export function AssemblyBrowser({ root, path, assembly, onOpen }: {
     <header><h3>{path.split("/").at(-1) || root}</h3><p className="studio-mono">{root}/{path}</p></header>
     <div className="studio-toolbar">
       {path && <button className="pw-button" type="button" onClick={() => onOpen(path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "", false)}>Up</button>}
-      <input type="search" aria-label="Filter" placeholder="Filter" value={filter} onChange={e => { setFilter(e.target.value); setLimit(100); }} />
       <button type="button" className="pw-button" onClick={() => void listing.refetch()}>Refresh</button>
     </div>
     <div className="studio-browser__scope">
       <label>Folder selection<select disabled={assembly.busy || assembly.reviewLocked} value={assembly.scope} onChange={e => assembly.setScope(e.target.value as "direct" | "recursive")}><option value="direct">This folder</option><option value="recursive">With subfolders</option></select></label>
-      <label><input type="checkbox" checked={hidden} onChange={e => setHidden(e.target.checked)} />Show hidden names</label>
       <button type="button" className="pw-button" disabled={assembly.isBusy(node(path, "dir", path || root)) || assembly.reviewLocked} onClick={() => void assembly.toggle(node(path, "dir", path || root), hidden)}>{assembly.hasFolderSelection(node(path, "dir", path || root)) ? "Clear folder" : "Select folder"}</button>
     </div>
     <p role="status" className="studio-muted">{selected.length} selected{hiddenCount ? ` · ${hiddenCount} not shown` : ""}</p>
