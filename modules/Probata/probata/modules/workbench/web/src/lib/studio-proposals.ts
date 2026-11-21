@@ -9,6 +9,7 @@ import type {
   BlockApproval,
   PackageBlock,
   ProposalBlock,
+  SelectionBlock,
   StudioProposal,
   StudioProposalKind,
   StudioProposalState,
@@ -249,7 +250,9 @@ export function approveSelection(pinned: readonly string[], unticked: readonly s
  * Byline: Claude Code · Opus 5.5 · 2026-11-16 (owner C1: "Just add more blocks to it"). */
 export interface BlockEdits {
   container?: string;
-  packages: Record<string, { label?: string; adopt?: boolean; excluded?: string[] }>;
+  /** Keyed by a candidate's `proposal_id` or a selection block's `selection_id`; `package_format` is the package type
+   * Matt chose (2026-11-21). */
+  packages: Record<string, { label?: string; adopt?: boolean; excluded?: string[]; package_format?: string }>;
   /** New packages Matt makes at approval (split, merge, whole export, higher folder), in the order he added them. */
   composes?: Array<{ key: string; label: string }>;
   /** File key -> the new package (compose key) it moves to; it leaves its candidate. */
@@ -321,9 +324,10 @@ export function fileHomes(blocks: readonly ProposalBlock[], edits: BlockEdits): 
   const composes = new Map((edits.composes ?? []).map((c, i) => [c.key, c.label || `new package ${i + 1}`]));
   const out = new Map<string, { home: string | null; path: string; uri: string }>();
   for (const b of blocks) {
-    if (b.block !== "package") continue;
-    const e = edits.packages[b.proposal_id] ?? {};
-    const name = e.label ?? b.label ?? b.proposal_id;
+    if (b.block !== "package" && b.block !== "selection") continue;
+    const id = blockId(b);
+    const e = edits.packages[id] ?? {};
+    const name = e.label ?? b.label ?? id;
     for (const f of b.files ?? []) {
       if (!f.member_id) continue;
       const to = edits.moved?.[f.member_id];
@@ -332,6 +336,11 @@ export function fileHomes(blocks: readonly ProposalBlock[], edits: BlockEdits): 
     }
   }
   return out;
+}
+
+/** The key of a package-like block: a candidate's `proposal_id`, a selection's `selection_id`. Pure. */
+export function blockId(block: PackageBlock | SelectionBlock): string {
+  return block.block === "selection" ? block.selection_id : block.proposal_id;
 }
 
 /** The page's own check of the two HARD RULES before Approve: a refusal in words, or null. The server checks again.
@@ -442,6 +451,18 @@ export function approvalBody(proposal: StudioProposal, edits: BlockEdits): { pac
     if (e.label !== undefined && e.label !== (b.label ?? "")) item.label = e.label;
     if (e.adopt === false) item.adopt = false;
     if (e.excluded?.length) item.exclude_member_ids = [...e.excluded].sort();
+    if (e.package_format && e.package_format !== (b.package_format ?? b.sniffed_format ?? "")) item.package_format = e.package_format;
+    if (Object.keys(item).length > 2) out.push(item);
+  }
+  for (const b of blocks) {
+    if (b.block !== "selection") continue;
+    const e = edits.packages[b.selection_id];
+    if (!e) continue;
+    const item: Extract<BlockApproval, { block: "selection" }> = { block: "selection", selection_id: b.selection_id };
+    if (e.label !== undefined && e.label !== (b.label ?? "")) item.label = e.label;
+    if (e.adopt === false) item.adopt = false;
+    if (e.excluded?.length) item.exclude_member_ids = [...e.excluded].sort();
+    if (e.package_format && e.package_format !== (b.package_format ?? "")) item.package_format = e.package_format;
     if (Object.keys(item).length > 2) out.push(item);
   }
   for (const c of edits.composes ?? []) {

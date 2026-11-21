@@ -476,7 +476,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
                                          request_key=f"{request['request_key']}:selection:{index}")
             stored = {"block": "selection", "selection_id": "sel_" + digest_id(request["request_key"], str(index)),
                       "enumeration_id": listed["enumeration_id"], "root_id": expanded["root_id"],
-                      "folder": expanded["folder"], "items": expanded["items"], "file_count": listed["count"]}
+                      "folder": expanded["folder"], "items": expanded["items"],
+                      "file_count": expanded["file_count"]}
             for key in ("label", "package_format"):
                 if block.get(key):
                     stored[key] = block[key]

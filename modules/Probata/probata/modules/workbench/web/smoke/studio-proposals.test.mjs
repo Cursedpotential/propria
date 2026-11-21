@@ -422,3 +422,21 @@ test("A container path may change only the folder, never the file's own name (Ma
   assert.match(p.fileRenameProblem("CHATGPT-MS-matt_salemnet-122025/renamed.zip", "x.zip"), /keeps its own name/);
   assert.equal(p.fileRenameProblem("", "x.zip"), null);
 });
+
+// Task searchpkg (Matt 2026-11-21 01:23): a package from his own selection, with a package type; the type on a candidate
+// starts on its detector's format. Byline: Claude Code · Opus 5.5 · 2026-11-21.
+test("selection blocks send their name, type and unticked files; a dependent left out is refused on the page", () => {
+  const sel = { block: "selection", selection_id: "sel_1", enumeration_id: "e1", root_id: "r", folder: "phone", items: [{ root_id: "r", path: "phone/sms-1.xml" }],
+    file_count: 2, files: [
+      { package_id: "sel_1", member_id: "m1", source_path: "phone/sms-1.xml", source_uri: "u1", container_relative_path: "S/sms-1.xml", collisions: [] },
+      { package_id: "sel_1", member_id: "m2", source_path: "phone/attachments/a.jpg", source_uri: "u2", container_relative_path: "S/attachments/a.jpg", dependent: true, collisions: [] }] };
+  const cand = { block: "package", proposal_id: "pkg_1", proposal_revision: "f1", sniffed_format: "detected_x", files: [] };
+  const proposal = { proposal_id: "prop_s", kind: "blocks", state: "pending", target: "", request: {}, blocks: [{ block: "container", mode: "create", label: "C" }, sel, cand] };
+  assert.equal(p.approvalBody(proposal, p.NO_EDITS), undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.approvalBody(proposal, { packages: { sel_1: { label: "S", package_format: "type_a" }, pkg_1: { package_format: "detected_x" } } }))),
+    { blocks: [{ block: "selection", selection_id: "sel_1", label: "S", package_format: "type_a" }] }, "an unchanged detector format is not sent");
+  assert.equal(p.boundaryProblem(proposal.blocks, p.NO_EDITS), null);
+  assert.match(p.boundaryProblem(proposal.blocks, { packages: { sel_1: { excluded: ["m2"] } } }), /depend on each other/);
+  assert.equal(p.blockId(sel), "sel_1");
+  assert.equal(p.blockId(cand), "pkg_1");
+});

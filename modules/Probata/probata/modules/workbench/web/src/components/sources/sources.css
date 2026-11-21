@@ -88,3 +88,10 @@
 .src-screen table.src-table { table-layout: auto; }
 .src-screen table.src-table th { width: auto; }
 .src-container { display: grid; gap: 12px; min-width: 0; }
+/* Row selection and Create package beside the selected row; the open package block (task searchpkg). Claude Code · Opus 5.5 · 2026-11-21 */
+.src-row { cursor: pointer; }
+.src-row-actions { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: middle; }
+.src-row-actions .pw-button { min-height: 26px; padding: 2px 10px; font-size: 12px; }
+.src-create__package--open { border-color: var(--pw-color-accent); }
+.src-folder-preview { display: grid; gap: 8px; min-width: 0; }
+.src-folder-preview .studio-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
