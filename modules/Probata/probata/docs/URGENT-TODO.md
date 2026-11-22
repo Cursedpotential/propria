@@ -272,3 +272,9 @@ never-pushed work with no recovery path (unlike this one, deleted worktrees cann
 reconstructed from git objects if the branch was never committed to, or if the branch ref itself
 is also gone — not checked here, out of scope for this task, and not this session's to fix).
 **This needs the owner's attention before more worktrees are created or reused.**
+
+## 2026-11-22 — Brain context and the Analysis handoff
+
+Matt confirmed that Brain fills editable AI-chat context. His kept claims, events, and people carry their source links into Analysis, where graph linking begins. Human conversations are available in SBV and enter Analysis when he selects them. Keep raw data in Intake or the retained context home and carry the selected normalized records into Analysis using the original Intermediate Work Products and corrected SurrealQL contracts. Preserve the selected source observations and native provenance required by the graph design.
+
+Remaining work includes the Brain activities and Workbench review readback, selected-message normalization and SBV readback, Analysis graph persistence, and source-linked Timeline rendering. [Live assessment and release order](../../../../docs/handoffs/HANDOFF-2026-11-22-brain-timeline-sbv-mvp.md)

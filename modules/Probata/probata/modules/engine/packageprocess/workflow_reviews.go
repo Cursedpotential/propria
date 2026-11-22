@@ -446,10 +446,21 @@ func (r *reviewRun) reviewFile(ctx workflow.Context, f *fileState) {
 			if !r.publishFile(ctx, f) {
 				return
 			}
-			if !r.bindings.BrainStagesEnabled {
+			// Keep command history replayable for executions that already passed this boundary.
+			brainSourceCheck := workflow.GetVersion(ctx, "package-process-brain-ai-chat-only-v1", workflow.DefaultVersion, 1) == 1
+			if brainSourceCheck && f.sourceType != "ai_chat" && f.outputState == OutputCurrent {
+				f.stage = StageCommitted
+				r.sync(f)
+				return
+			}
+			if !r.bindings.BrainStagesEnabled || (brainSourceCheck && f.outputState != OutputCurrent) {
 				// Brain documents and extraction stay off until B3's hold-for-review is live (owner E4, 2026-11-16).
 				f.stage = StageBrainStagesOff
 				r.sync(f)
+				return
+			}
+			if brainSourceCheck && (!f.chunked || f.planRef == "") {
+				r.fail(f, "Brain requires an approved retained chunk plan")
 				return
 			}
 			r.brainStages(ctx, f)
