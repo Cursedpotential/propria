@@ -275,6 +275,6 @@ is also gone — not checked here, out of scope for this task, and not this sess
 
 ## 2026-11-22 — Brain context and the Analysis handoff
 
-Matt confirmed that Brain fills editable AI-chat context. His kept claims, events, and people carry their source links into Analysis, where graph linking begins. Human conversations are available in SBV and enter Analysis when he selects them. Keep raw data in Intake or the retained context home and carry the selected normalized records into Analysis using the original Intermediate Work Products and corrected SurrealQL contracts. Preserve the selected source observations and native provenance required by the graph design.
+Matt confirmed that Brain fills editable AI-chat context. His kept claims, events, and people carry their source links into Analysis, where graph linking begins. Only the conversation threads he selects in SBV go raw into Analysis, with normalized projections and native provenance. The full raw capture remains available in Intake. Brain retains its internal source grounding and conflict handling. The MVP makes zero writes into the separate Evidence namespace. [Current implementation boundary](../../../../make-it-work/MVP-20261122-execution.md#the-release-boundary)
 
 Remaining work includes the Brain activities and Workbench review readback, selected-message normalization and SBV readback, Analysis graph persistence, and source-linked Timeline rendering. [Live assessment and release order](../../../../docs/handoffs/HANDOFF-2026-11-22-brain-timeline-sbv-mvp.md)
