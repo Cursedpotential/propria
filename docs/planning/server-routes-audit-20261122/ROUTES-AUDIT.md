@@ -82,6 +82,38 @@ Against Matt's naming rule (09:23):
 - The 41 bare-name redirects are the `ts.` aliases he described, sitting under the root domain, which is meant for external names. → move them to `<name>.ts.mitechconsult.com` (proposed).
 - Names for retired or dead systems (agentos, neo4j, weaviate, weaviate-ui, portkey, metabase, librechat, n8n, infisical, llm-probe ×3, windmill, milvus, and the dead targets above) → remove (proposed).
 
+## ovh-app and ion-control from the inside (10:30, root with the new key, read-only)
+
+**Firewalls.** Both hosts drop every public TCP port except 80 and 443 (iptables; ovh-app also drops 22 off the tailnet). Both **accept every public UDP port** (`-A INPUT -i <public nic> -p udp -j ACCEPT`); on ovh-app `systemd-resolved` listens on UDP/TCP 5355 (LLMNR) on all addresses. → close public UDP except 443/QUIC (proposed).
+
+**ovh-app proxy (Traefik) routes**
+
+| Source | What it holds | State |
+|---|---|---|
+| `propria-tailnet-shortnames.yaml` | the 41 bare-name redirects to `*.tilapia-skilift.ts.net` | 20 of their targets are dead (see the DNS section) |
+| `propria-public-portal.yaml` | the 25 `*.int` routes, each behind oauth2-proxy (Keycloak) | **13 point at nothing:** progress (:3020), metabase (:9074), attu (ovh-files :3001), neo4j (ovh-files :7474), fileflows (ovh-files :9076), family-court (:9077 on both hosts), n8n (:5678), portkey (:8787), llmprobe (:8031), infisical (:8880), databasement (:3022), kasm (ovh-files :8443), librechat (:3080). Live: edit, homepage, workbench, legal, filestash, files, temporal, contextforge, opencode, devbox, id |
+| ContextForge container labels | `mcp.mitechconsult.com` plus 19 `<name>.mcp` routes and 22 `mcp/<name>/mcp` path routes | routes still exist for dead backends: `n8n`, `superindex`, `think` (virtual servers); `/runner` goes to the tool runner |
+| `logto.yaml` + Logto container | `logto.mitechconsult.com` (Cloudflare-proxied) | Logto and its own Postgres still run beside Keycloak |
+
+**ovh-app Tailscale services**
+
+| Name | Points at | State |
+|---|---|---|
+| contextforge, coolify (via `coolify-tailnet-forward` 127.0.0.1:8001), coolify-mcp, filestash, homepage, legal, legal-api, litellm, platform-api, platform-tools, workbench | ovh-app ports | answer |
+| `homepage/progress` | :3020 | nothing |
+| `desk` | ovh-app :6901 | **nothing there** (the devbox is on ovh-files) |
+| `metabase` | :9074 | nothing (Metabase removed 2026-11-04) |
+| `portal-edit` | :9077 | nothing |
+| `portkey` | :8787 | nothing (Portkey replaced by LiteLLM) |
+
+**Containers on ovh-app** (29): besides the Coolify apps listed earlier: `utm-skills-surreal-20261116`, `thinking-mcp`, `logto` + `postgres`, `coolify-tailnet-forward`. `superset` binds 8088 on all addresses (dropped by the firewall).
+
+**ion-control**
+
+- Runs only Coolify (`coolify`, `coolify-db`, `coolify-redis`, `coolify-sentinel`) and its proxy.
+- Its proxy has a route for `coolify.mitechconsult.com` → Coolify. Public DNS sends that name to ovh-app instead, which redirects it to the tailnet. So the route on ion-control is never reached, and public 80/443 there only ever returns the 503 page.
+- Coolify binds 8000 and 6001-6002 on all addresses; the firewall drops them publicly. No Tailscale serve.
+
 ## The three ways in, as they exist today
 
 ### 1. Public (DNS → proxy)
@@ -199,7 +231,7 @@ Virtual servers for dead apps: `superindex`, `n8n`, `family-court-console`. → 
 
 ## Not finished
 
-- Firewall on ovh-files (sudo, 09:23): no ufw; iptables INPUT policy ACCEPT, with one rule dropping port 22 from outside the tailnet. The proxy (80/443/8080) and Dawarich (3000) bind all addresses yet do not answer publicly, so something upstream (likely OVH's network firewall) blocks them. Not checked on ovh-app or ion-control.
+- Firewall on ovh-files (sudo, 09:23): no ufw; iptables INPUT policy ACCEPT, with one rule dropping port 22 from outside the tailnet. The proxy (80/443/8080) and Dawarich (3000) bind all addresses yet do not answer publicly, so something upstream (likely OVH's network firewall) blocks them. ovh-app and ion-control: see their section.
 - ovh-files `/root/.ssh/authorized_keys` was also rewritten 2026-11-21 15:36; it holds only Coolify's pre-deploy guard key (forced command).
-- Tailscale serve and services on ovh-app, ion-control and the trial hosts: needs SSH there.
+- Trial hosts: not audited (dead, Matt 09:22).
 - The 145 offline `codex-*` tailnet machines: listed, not removed.
