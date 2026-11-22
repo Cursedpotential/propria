@@ -2,6 +2,8 @@
 
 22 November 2026, Eastern time. Workstation source at `f29df756a` plus an active working tree. Runtime checked separately on the existing VPS fleet. This is an assessment and release plan.
 
+The [phased execution companion](../../make-it-work/MVP-20261122-execution.md) carries the 18:00 viewer and Timeline choices, the 18:02 rename-first order, and the Intake-to-Analysis boundary into the current implementation steps.
+
 ## DEAD
 
 Superindex, the old walk workflow and Neo4j. Holdings is the Unity-based catalog. Historical directory names survive in code. They confer no authority on historical stores. [Registry](../DEAD-PIVOTED.md)
