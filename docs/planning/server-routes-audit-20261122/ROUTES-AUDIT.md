@@ -27,7 +27,7 @@
 - Trial servers ovh-trial-app and ovh-trial-data are dead (09:22, not paid for).
 - Naming (09:23): `int.` for internal routing, the root domain for external, `mcp.` for MCP behind Cloudflare's proxy and reverse-proxy protection.
 - Proposed by Matt (09:24, a question): `ts.` names to mask the tailnet URLs.
-- The new key goes on ovh-app and ion-control (09:22). Done on ovh-app (verified: new key logs in as root). ion-control: pending, see below.
+- The new key goes on ovh-app and ion-control (09:22). Done on ovh-app and ion-control (verified 10:09: the new key logs in as root on both).
 
 ## SSH access (checked 09:20)
 
