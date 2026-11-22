@@ -1,0 +1,31 @@
+diff --git a/modules/Probata/probata/modules/forks/inite-brain/src/temporal/temporal.module.ts b/modules/Probata/probata/modules/forks/inite-brain/src/temporal/temporal.module.ts
+new file mode 100644
+index 000000000..4135f3b99
+--- /dev/null
++++ b/modules/Probata/probata/modules/forks/inite-brain/src/temporal/temporal.module.ts
+@@ -0,0 +1,24 @@
++import { Module } from '@nestjs/common';
++import { ConfigModule } from '@nestjs/config';
++import { TemporalClientModule } from './temporal-client.module';
++import { DocumentIngestActivity } from './activities/document-ingest.activity';
++import { IndexerActivity } from './activities/indexer.activity';
++import { CommitActivity } from './activities/commit.activity';
++import { ReviewActivity } from './activities/review.activity';
++
++@Module({
++  imports: [ConfigModule, TemporalClientModule],
++  providers: [
++    DocumentIngestActivity,
++    IndexerActivity,
++    CommitActivity,
++    ReviewActivity,
++  ],
++  exports: [
++    DocumentIngestActivity,
++    IndexerActivity,
++    CommitActivity,
++    ReviewActivity,
++  ],
++})
++export class TemporalModule {}
+\ No newline at end of file

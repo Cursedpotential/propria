@@ -1,6 +1,6 @@
 {
   "id": "ai_chat",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Retained AI conversation context, role attribution, topic chunks, created work lineage, personal recollections and events, relations between people and episode-level behaviour hypotheses.",
   "predicates": [
     {
@@ -375,7 +375,7 @@
     }
   ],
   "extractionProfile": {
-    "guidance": "Consume existing ChatConversation, ChatMessage and ChatChunk parser outputs. Keep complete conversations with original turn order and roles; topic chunks are derived projections retaining message_indexes and locators. Never promote assistant/tool/system material to a human assertion; user assertions remain attributed and unverified. Created works require an actual retained artifact/source reference; a promise to create something is not a completed work. Preserve quoted and disputed accounts and source identity. Do not persist thinking as a fact or expose it through extraction. Propria context adapter: retain source-attributed statements, disagreements, qualifiers and original role. Extract only source-supported candidates; do not invent actors, times, confidence, case IDs or source coordinates. Sensitive/disputed relations are ctx_relationship_assertion records with supporting/conflicting accounts, review state and lineage, never bare accusatory person edges. Context intake is not evidence admission. AI conversations and derivatives remain context permanently. Extract every personal recollection and every event in the conversation, from every speaker who is a person. Coverage is total: do not skip an account because it seems minor. Record dates and ranges exactly as stated, with their precision; never invent or normalise a date the text does not give. Name every actor and place the text names. Use full names as written; do not redact or mask anything. Behaviour labels are hypotheses about one episode, never about a person. Do not label anyone as a type of person, and do not infer intent, motive, diagnosis or personality. Apply every definition identically to every party, including the speaker. For every negative pattern, also look for cooperation and repair in the same and neighbouring episodes and record them. Quote the span that triggered each label and give the strongest benign reading next to it. Every label starts in review state `hypothesis`. AI assistant, system and tool turns are generated context. They never become a person's recollection, and an assistant's characterisation of someone never becomes a behaviour label."
+    "guidance": "Consume existing ChatConversation, ChatMessage and ChatChunk parser outputs. Keep complete conversations with original turn order and roles; topic chunks are derived projections retaining message_indexes and locators. Never promote assistant/tool/system material to a human assertion; user assertions remain attributed and unverified. Created works require an actual retained artifact/source reference; a promise to create something is not a completed work. Preserve quoted and disputed accounts and source identity. Do not persist thinking as a fact or expose it through extraction. Propria context adapter: retain source-attributed statements, disagreements, qualifiers and original role. Extract only source-supported candidates; do not invent actors, times, confidence, case IDs or source coordinates. Sensitive/disputed relations are ctx_relationship_assertion records with supporting/conflicting accounts, review state and lineage, never bare accusatory person edges. Context intake is not evidence admission. AI conversations and derivatives remain context permanently. Extract every personal recollection and every event in the conversation, from every speaker who is a person. Coverage is total: do not skip an account because it seems minor. Record dates and ranges exactly as stated, with their precision; never invent or normalise a date the text does not give. Name every actor and place the text names. Use full names as written; do not redact or mask anything. Behaviour labels are hypotheses about one episode, never about a person. Do not label anyone as a type of person, and do not infer intent, motive, diagnosis or personality. Apply every definition identically to every party, including the speaker. For every negative pattern, also look for cooperation and repair in the same and neighbouring episodes and record them. Quote the span that triggered each label and give the strongest benign reading next to it. Every label starts in review state `hypothesis`. AI assistant, system and tool turns are generated context. They never become a person's recollection, and an assistant's characterisation of someone never becomes a behaviour label. Each document is one topic chunk: Chonkie NeuralChunker cuts snapped to whole turns (server/context_chunks/package_plan.py). Extract within that chunk, attribute every candidate to its exact source turn span, and keep the chunk identity and its boundary span in the candidate's provenance. Extract every candidate the predicates admit whatever the topic; Matt decides at review what is noise."
   },
   "sources": [
     {
@@ -481,5 +481,18 @@
         ]
       }
     }
-  ]
+  ],
+  "indexer": {
+    "mode": "dedicated",
+    "relevance": {
+      "verticals": ["propria_ai_context"],
+      "description": "AI-chat topic chunks for claims, events, timeline, entities, and episode-level behaviour hypotheses",
+      "threshold": 0.3,
+      "alwaysRun": true
+    },
+    "dedicated": {
+      "includeCorePredicates": true,
+      "scPasses": 3
+    }
+  }
 }

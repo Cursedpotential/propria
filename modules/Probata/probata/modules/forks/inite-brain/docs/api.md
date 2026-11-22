@@ -86,14 +86,15 @@ stay `pending`, stamped `heldAt`, with a `span` over the stored text (`charStart
 UTF-16, `cpStart`/`cpEnd` in code points, `exact`; `exact:false` = chunk locator) and a
 `matchKey` (document + target identity + span). `POST /v1/ingest/fact|mention|link` answer 409
 `held_for_review`. `POST /v1/ingest/document` also takes `objectMeta` (`record_locator`,
-`container_id`, `package_id`, `generation_id`, `conversation_id`, `chunk_id`, `device_holder`,
+`container_id`, `package_id`, `occurrence_id`, `version_id`, `generation_id`, `conversation_id`, `chunk_id`, `device_holder`,
 `source_party` first/second/third/unknown, and the clocks `occurred_at`, `discovered_at`,
 `recorded_at` as ISO 8601, `unknown`, or `{value, precision?, tz_source?}`); unknown keys are a
 400, a `record_locator` salts the dedupe hash, and committed facts carry it as `source.objectMeta`.
+`objectMeta.span_basis: 'submitted_text'` opts into exact document coordinates for materialized source chunks. It requires a `record_locator` and nonempty stored text; leading/trailing whitespace is kept. If configured sanitization or redaction would change that text, the server refuses before storage (`409 source_span_basis_changed`) rather than keeping incorrect offsets. Without the option, legacy normalization is unchanged. Use code-point spans to map to the retained source, not JavaScript UTF-16 offsets.
 
 | Endpoint                          | Notes |
 | --------------------------------- | ----- |
-| `GET /v1/review/held`             | `brain:read`. Documents with held candidates, oldest hold first; filters `container_id`, `package_id`, `generation_id`, `conversation_id`, `source_party`; `start`, `limit` (≤ 200); returns `total`, `next`. |
+| `GET /v1/review/held`             | `brain:read`. Documents with held candidates, oldest hold first; filters `container_id`, `package_id`, `occurrence_id`, `version_id`, `generation_id`, `conversation_id`, `source_party`; `start`, `limit` (≤ 200); returns `total`, `next`. |
 | `GET /v1/documents/:id/held`      | `brain:read`. One document's held candidates, paged (`start`, `limit` ≤ 200), with span, review overlay (`reappliedFrom`, `priorVerdict`) and the document's `objectMeta`; `quote` (the source words) only with `brain:read_pii`. Same predicate/ABAC redaction as the candidate audit view. |
 | `POST /v1/documents/:id/review`   | `brain:admin`. The only way held candidates reach the graph. Body `{decisionId, approve: 'all' \| [ids], reject?: [ids], corrections?: [{candidateId, set?: {field: value}, span?: {charStart, charEnd}}], decidedBy?, note?}`. Correctable fields: entity `name`, `type`, `canonical`; fact `predicate`, `object`, `clause`, `eventTime`, `endTime`; relation `kind`, `clause`, `eventTime`, `endTime`. A corrected name/object must appear in the stored text; a span sets the entity name or the clause from the stored text. Approving a fact or relation pulls in its subject entity candidates (`autoIncluded`). Each reviewed candidate gets a `candidate_review` row (verdict, corrections, calling key reference, asserted `decidedBy`) keyed by `matchKey`, so a reindex or relearn re-applies corrections to the new rows. These rows are written before any graph write, so no fact exists without its reviewer's row; `appliedAt` is set once the write and status marks finish. 409 `stale_review` when a listed id is not held; a repeated `decisionId` answers `replayed: true` once applied, and resumes a decision that failed after its rows were recorded (what the first attempt settled is skipped). |
 

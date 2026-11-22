@@ -835,4 +835,32 @@ describe('document objectMeta', () => {
     ).rejects.toThrow(/not a known key/);
     expect(created).toEqual([]);
   });
+
+  it('keeps the exact submitted character space for a pinned document without changing legacy trimming', async () => {
+    const { store } = storeFixture();
+    const text = ' \n📎 a source passage \n';
+    const origin = { channel: 'ingest_sync', internal: undefined } as const;
+    const exact = await store.createOrGet('co', {
+      ...dto({ span_basis: 'submitted_text', record_locator: 'fixture:source-version-1#chunk-1' }), text,
+    }, origin);
+    expect(exact.chunks[0]).toMatchObject({ text, charStart: 0, charEnd: text.length });
+    const normal = await store.createOrGet('co', { ...dto(), text }, origin);
+    expect(normal.chunks[0]?.text).toBe(text.trim());
+  });
+
+  it('refuses exact-span storage when configured text policy would change coordinates', async () => {
+    const { store, created } = storeFixture();
+    const previous = process.env.INGEST_SANITIZE_UNICODE;
+    process.env.INGEST_SANITIZE_UNICODE = '1';
+    try {
+      const input = dto({ span_basis: 'submitted_text', record_locator: 'fixture:source-version-1#chunk-1' });
+      await expect(store.createOrGet('co', { ...input, text: 'one\u200btwo' }, {
+        channel: 'ingest_sync', internal: undefined,
+      })).rejects.toMatchObject({ response: { error: 'source_span_basis_changed' } });
+      expect(created).toEqual([]);
+    } finally {
+      if (previous === undefined) delete process.env.INGEST_SANITIZE_UNICODE;
+      else process.env.INGEST_SANITIZE_UNICODE = previous;
+    }
+  });
 });

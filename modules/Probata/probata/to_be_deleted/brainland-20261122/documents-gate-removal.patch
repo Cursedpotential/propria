@@ -1,0 +1,73 @@
+diff --git a/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-gate.ts b/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-gate.ts
+index 6c4a54dcd..ccd62e806 100644
+--- a/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-gate.ts
++++ b/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-gate.ts
+@@ -1,23 +1,14 @@
+-import { ServiceUnavailableException } from '@nestjs/common';
+-import { envFlagNotDisabled } from '../common/env-validation';
+-
+ /**
+- * Shared gate for the document-pipeline HTTP surface.
++ * Document pipeline gate functions.
+  *
+- * DEFAULT ON. The flag dates from when the pipeline was landing in
+- * pieces; it has been complete and covered by e2e specs for a long time,
+- * and an operator had no way to tell that the 503 meant "switched off"
+- * rather than "broken". Set `DOCUMENT_INGEST_ENABLED=0` to close the
+- * surface again — every route then answers 503 feature_disabled and the
+- * mention/fact paths behave exactly as before.
++ * The DOCUMENT_INGEST_ENABLED feature flag has been removed.
++ * The pipeline is always available — callers should simply not call
++ * the endpoints until they are ready.
+  */
+-export function assertDocumentIngestEnabled(): void {
+-  if (!envFlagNotDisabled(process.env.DOCUMENT_INGEST_ENABLED)) {
+-    throw new ServiceUnavailableException({
+-      error: 'feature_disabled',
+-      message: 'Document ingest is disabled (DOCUMENT_INGEST_ENABLED)',
+-    });
+-  }
++export function docMaxChars(): number {
++  const v = process.env.DOC_MAX_CHARS;
++  const n = v ? parseInt(v, 10) : NaN;
++  return Number.isFinite(n) && n > 0 ? n : 512_000;
+ }
+ 
+ /**
+diff --git a/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-ingest.controller.ts b/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-ingest.controller.ts
+index 20ef5dd07..494f17763 100644
+--- a/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-ingest.controller.ts
++++ b/modules/Probata/probata/modules/forks/inite-brain/src/documents/documents-ingest.controller.ts
+@@ -17,7 +17,7 @@ import { DocumentIngestService } from './document-ingest.service';
+ import { DocumentAsyncService } from './document-async.service';
+ import { DocumentReindexService } from './document-reindex.service';
+ import { IngestDocumentDto } from './dto/ingest-document.dto';
+-import { assertDocumentIngestEnabled, docMaxChars } from './documents-gate';
++import { docMaxChars } from './documents-gate';
+ 
+ /**
+  * Write surface of the document pipeline. Dark behind
+@@ -39,7 +39,6 @@ export class DocumentsIngestController {
+   // Document ingest runs the LLM extractor per chunk; cap per-credential.
+   @Throttle({ expensive: { limit: 10, ttl: 60_000 } })
+   async ingestDocument(@Req() req: AuthenticatedRequest, @Body() body: IngestDocumentDto) {
+-    assertDocumentIngestEnabled();
+     this.validate(body);
+     if (body.mode === 'async') {
+       return this.async.ingestAsync(req.brainAuth.companyId, body, { channel: 'api' });
+@@ -51,7 +50,6 @@ export class DocumentsIngestController {
+   @RequireScopes('brain:admin')
+   @PolicyAction('rest.documents.commit')
+   async commit(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+-    assertDocumentIngestEnabled();
+     const result = await this.ingest.commitPending(req.brainAuth.companyId, id);
+     if (!result) throw new NotFoundException('document not found');
+     return result;
+@@ -61,7 +59,6 @@ export class DocumentsIngestController {
+   @Post('admin/documents/reindex')
+   @RequireScopes('brain:admin')
+   async reindexDocuments(@Req() req: AuthenticatedRequest, @Body() body: { packId?: string }) {
+-    assertDocumentIngestEnabled();
+     if (!body?.packId || typeof body.packId !== 'string') {
+       throw new BadRequestException('packId is required');
+     }
