@@ -26,6 +26,9 @@ Authentik leftovers: settings in ContextForge, Dawarich, Temporal, legal, Workbe
 | 12:40 | ovh-app `/data/coolify/proxy/dynamic/logto.yaml` replaced: one HTTPS router (`logto-https`, Let's Encrypt). The other agent's file had only HTTP routers and an empty `services` block. | restore the HTTP-only file (in this document's git history) |
 | 12:41 | Cloudflare configuration rule (zone `mitechconsult.com`, phase `http_config_settings`, rule `af0833a4982645a39ff6dcdaea51f2f2`): SSL **Full (strict)** for `logto.mitechconsult.com` only. The zone stays on Flexible. | delete the rule |
 | 12:42 | Verified: discovery and authorization-server metadata now advertise `https://` for every endpoint (before: `http://`). `/api/status` 204. | — |
+| 14:57 | Matt 14:55: `login` for sign-in, `logto` for the admin console. Cloudflare: new A record `login` → 40.160.5.19, proxied (`eeb32c15867b6c622b673e6f1db49e2c`); the Full (strict) rule now covers `login` and `logto`. | delete the record; narrow the rule |
+| 14:57 | Coolify service `logto`: domains `https://login.mitechconsult.com:3001,https://logto.mitechconsult.com:3002` (before: `logto.mitechconsult.com` and a broken `logto.mitechconsult.com/admin:3002` set by someone at 14:56); `LOGTO_ENDPOINT=https://login.mitechconsult.com`, `LOGTO_ADMIN_ENDPOINT=https://logto.mitechconsult.com`; service restarted. Coolify now generates both HTTPS routes (3001 and 3002). | set the old values back |
+| 14:59 | Deleted the hand-written `/data/coolify/proxy/dynamic/logto.yaml` (Coolify's routes replace it). Verified: issuer `https://login.mitechconsult.com/oidc`, all endpoints https; `logto.mitechconsult.com` opens the admin console (`/console/welcome`, admin not yet claimed). | — |
 
 Previous `logto.yaml` (the other agent's, 2026-11-22 13:36 UTC):
 
@@ -40,7 +43,6 @@ http:
 
 ## Next
 
-1. Matt claims the admin account and creates his user (from his phone).
-2. Admin console off the public name (proposed: `logto.int.mitechconsult.com`, tailnet only).
+1. Matt claims the admin account at `https://logto.mitechconsult.com` and creates his user.
 3. Enable Dynamic app; create API resources and apps; switch each app; Matt signs in once through each; ContextForge last.
 4. Remove the tool-runner OAuth bridge, Keycloak (app and database), the Authentik settings, labels, secrets file and the `id.int` DNS name.
