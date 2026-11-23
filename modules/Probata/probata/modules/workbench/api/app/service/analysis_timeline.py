@@ -50,9 +50,13 @@ def _table(ref: Any) -> str:
     return ref.split(":", 1)[0] if isinstance(ref, str) and ":" in ref else ""
 
 
-def _ref(ref: Any) -> dict[str, Any] | None:
-    """A linked record with its kind named by its table: a person is a person, an identifier stays an identifier."""
-    return None if ref is None else {"ref": ref, "kind": _table(ref) or "unknown"}
+def _ref(ref: Any, name: Any = None) -> dict[str, Any] | None:
+    """A linked record with its kind named by its table: a person is a person (with its stored full name), an identifier
+    stays an identifier."""
+    if ref is None:
+        return None
+    kind = _table(ref) or "unknown"
+    return {"ref": ref, "kind": kind, "name": name if kind == n.PERSON and isinstance(name, str) else None}
 
 
 def anchor(raw: Mapping[str, Any], origin: str) -> dict[str, Any]:
@@ -73,23 +77,30 @@ def anchors_of(row: Mapping[str, Any]) -> list[dict[str, Any]]:
 
 
 def window_match(start: str | None, end: str | None, request: TimelineRequest) -> str | None:
-    """within: the whole stated interval is inside [from, to); overlaps: only part of it is (an imprecise date)."""
+    """within: the whole half-open interval [start, end) (or the point start) is inside [from, to); overlaps: only
+    part of it is, as for a month-precision date read in a ten-day window."""
     if not start or (not request.start and not request.end):
         return None
     lower = datetime.fromisoformat(start)
-    upper = datetime.fromisoformat(end or start)
-    inside = (request.start is None or lower >= request.start) and (request.end is None or upper < request.end)
+    upper = datetime.fromisoformat(end) if end else None
+    fits_end = request.end is None or (upper <= request.end if upper else lower < request.end)
+    inside = (request.start is None or lower >= request.start) and fits_end
     return "within" if inside else "overlaps"
 
 
-EVENT_LABELS = {"candidate": "event_candidate", "reviewed_identity": "reconciled_event", "unresolved": "unresolved_event"}
+def event_label(row: Mapping[str, Any]) -> str:
+    """Reconciled only when an applied same-event link exists; otherwise the stored resolution_state decides."""
+    if row.get("applied_same_event"):
+        return "reconciled_event"
+    return {"candidate": "event_candidate", "reviewed_identity": "identity_reviewed_event", "unresolved": "unresolved_event"}.get(
+        row.get(n.EVENT_RESOLUTION) or "", "event")
 
 
 def shape_event(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, Any]:
     accounts = [a for a in row.get("accounts") or [] if isinstance(a, Mapping)]
     return {
         "kind": "event",
-        "label": EVENT_LABELS.get(row.get(n.EVENT_RESOLUTION) or "", "event"),
+        "label": event_label(row),
         "id": row.get("id"),
         "description": row.get(n.EVENT_DESCRIPTION),
         "resolution_state": row.get(n.EVENT_RESOLUTION),
@@ -107,12 +118,12 @@ def shape_event(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, A
             "account_kind": _table((a.get("account") or {}).get("id")) or "unknown",
             "account": {**{k: v for k, v in (a.get("account") or {}).items() if k not in (n.ANCHORS, n.CONTEXT_ANCHORS)},
                         "anchors": anchors_of(a.get("account") or {})},
-            "speakers": [_ref(s) for s in a.get("speaker") or []],
+            "speakers": [_ref(s.get("who"), s.get("name")) for s in a.get("speaker") or [] if isinstance(s, Mapping)],
             "conflicts": [_ref(c) for c in a.get("conflicts") or []],
             "basis": a.get(n.EDGE_BASIS), "status": a.get(n.EDGE_STATUS),
         } for a in accounts[:MAX_ACCOUNTS]],
         "accounts_total": len(accounts),
-        "participants": [{"who": _ref(p.get("who")), "role": p.get(n.PARTICIPANT_ROLE), "status": p.get(n.EDGE_STATUS)}
+        "participants": [{"who": _ref(p.get("who"), p.get("name")), "role": p.get(n.PARTICIPANT_ROLE), "status": p.get(n.EDGE_STATUS)}
                          for p in row.get("participants") or [] if isinstance(p, Mapping)],
         "applied_same_event": row.get("applied_same_event") or [],
         "reconciliations": row.get("reconciliations") or [],
@@ -136,7 +147,7 @@ def shape_claim(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, A
                    "stage": row.get(n.STAGE), "factual_status": row.get("factual_status")},
         "scope": {"container_id": row.get(n.CONTAINER_ID), "package_id": row.get(n.PACKAGE_ID)},
         "anchors": anchors_of(row),
-        "speakers": [{"who": _ref(s.get("who")), "role": s.get(n.SPEAKER_ROLE), "status": s.get(n.EDGE_STATUS)}
+        "speakers": [{"who": _ref(s.get("who"), s.get("name")), "role": s.get(n.SPEAKER_ROLE), "status": s.get(n.EDGE_STATUS)}
                      for s in row.get("speakers") or [] if isinstance(s, Mapping)],
         "describes_events": row.get("describes_events") or [],
         "conflicts": [_ref(c) for c in row.get("conflicts") or []],
@@ -179,7 +190,7 @@ async def _check_tables(store: AnalysisStore, group: str) -> None:
         raise TimelineError(502, "Analysis store did not describe its tables")
     missing = [table for table in n.REQUIRED_TABLES[group] if table not in tables]
     if missing:
-        raise TimelineError(503, f"Analysis tables are not applied in {n.NAMESPACE}/{n.DATABASE}: {', '.join(missing)}")
+        raise TimelineError(503, f"Analysis tables are not applied in {getattr(store, 'namespace', n.NAMESPACE)}/{getattr(store, 'database', n.DATABASE)}: {', '.join(missing)}")
 
 
 async def read(request: TimelineRequest, store: AnalysisStore) -> dict[str, Any]:
@@ -199,7 +210,7 @@ async def read(request: TimelineRequest, store: AnalysisStore) -> dict[str, Any]
         "view": request.view,
         "kind": group if request.view == "undated" else None,
         "axis": request.axis if group == "claims" else None,
-        "store": {"namespace": n.NAMESPACE, "database": n.DATABASE},
+        "store": {"namespace": getattr(store, "namespace", n.NAMESPACE), "database": getattr(store, "database", n.DATABASE)},
         "window": {"from": plain(request.start), "to": plain(request.end), "from_input": request.start_input or None,
                    "to_input": request.end_input or None, "to_exclusive": True, "date_only_zone": DATE_ONLY_ZONE,
                    "applies": request.view != "undated"},

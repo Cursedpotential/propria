@@ -57,8 +57,10 @@ def store_settings(env: Mapping[str, str] | None = None) -> StoreSettings:
 
 
 class _SdkStore:
-    def __init__(self, db: Any):
+    def __init__(self, db: Any, namespace: str, database: str):
         self._db = db
+        self.namespace = namespace  # the target actually signed in to and USEd, echoed in every response
+        self.database = database
 
     async def query(self, sql: str, params: dict[str, Any]) -> Any:
         result = await self._db.query(sql, params)
@@ -77,7 +79,7 @@ async def open_store() -> AsyncIterator[AnalysisStore]:
         async with AsyncSurreal(target.url) as db:
             await db.signin({"namespace": target.namespace, "database": target.database, "username": target.user, "password": target.password})
             await db.use(target.namespace, target.database)
-            yield _SdkStore(db)
+            yield _SdkStore(db, target.namespace, target.database)
     except TimelineError:
         raise
     except Exception as error:  # noqa: BLE001 - the SDK raises several types; all mean the store could not be read

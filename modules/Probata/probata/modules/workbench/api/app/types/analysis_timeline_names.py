@@ -44,7 +44,7 @@ CONTEXT_ANCHORS = "context_anchors"
 OCCURRED = "occurred"  # time_bound: start, end, precision, stated_words, relative_anchor, tz_*, basis
 OCCURRED_STATED = "occurred_stated"
 OCCURRED_START = "occurred_start"  # VALUE occurred.start; index *_occurred
-OCCURRED_END = "occurred_end"
+OCCURRED_END = "occurred_end"  # exclusive: [start, end); "in March" = Mar 1 .. Apr 1 (confirm with Phase 5's writer)
 SAID_AT = "said_at"  # statement time; never places or orders an item on the event-time axis
 DISCOVERED_AT = "discovered_at"
 REVIEW_STATE = "review_state"  # 'candidate' | 'source_checked' | 'reviewed' | 'rejected'
@@ -88,6 +88,7 @@ ENTRY_WHEN_STATED = "when_stated"
 ENTRY_FIELDS = ("place_name", "address", "location", "place", "review_state", "chronology", "discovered_at")
 ENTRY_LANES = ("believed", "literal")
 PERSON = "person"
+PERSON_NAME = "name"  # person.name, the full name (05 §1.1); an identifier has none and stays an identifier
 
 # Reader pins on anchors.* and context_anchors.* (Codex Phase 4 draft, 2026-11-22). `generation` is the existing 05
 # field and maps to the reader's generation_id; `conversation` and `turn` stay native chat ids, `conversation_id` is

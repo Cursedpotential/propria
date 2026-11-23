@@ -14,7 +14,7 @@ export interface TimeBound {
   start?: string | null; end?: string | null; precision?: string | null; stated_words?: string | null;
   relative_anchor?: string | null; relative_offset?: string | null; tz_name?: string | null; basis?: string | null;
 }
-export interface LinkedRef { ref: string; kind: string }
+export interface LinkedRef { ref: string; kind: string; name?: string | null }
 export interface ReaderPin { unit_id: string; occurrence_id: string; version_id: string; generation_id: string; ordinal: number; conversation_id?: string }
 export interface TimelineAnchor { origin: "anchors" | "context_anchors"; stored: Record<string, unknown>; open: ReaderPin | null; missing_pins: string[] }
 export interface ItemTime {
@@ -29,7 +29,7 @@ export interface EventAccount {
   speakers: Array<LinkedRef | null>; conflicts: Array<LinkedRef | null>; basis?: string | null; status?: string | null;
 }
 export interface TimelineEvent {
-  kind: "event"; label: "event_candidate" | "reconciled_event" | "unresolved_event" | "event"; id: string; description?: string | null;
+  kind: "event"; label: "event_candidate" | "reconciled_event" | "identity_reviewed_event" | "unresolved_event" | "event"; id: string; description?: string | null;
   resolution_state?: string | null; disputed_attributes: string[]; time: ItemTime; review: ItemReview; anchors: TimelineAnchor[];
   accounts: EventAccount[]; accounts_total: number; participants: Array<{ who: LinkedRef | null; role?: string | null; status?: string | null }>;
   applied_same_event: string[]; reconciliations: Array<{ id: string; proposed_resolution?: string; rationale?: string }>;
@@ -128,17 +128,17 @@ export function formatTimeBound(bound: TimeBound | null | undefined): string {
 }
 
 export const ITEM_LABELS: Record<string, string> = {
-  event_candidate: "Event candidate", reconciled_event: "Reconciled event", unresolved_event: "Unresolved event", event: "Event",
+  event_candidate: "Event candidate", reconciled_event: "Reconciled event", identity_reviewed_event: "Event, identity reviewed", unresolved_event: "Unresolved event", event: "Event",
   attributed_claim: "Attributed claim", believed_place: "Believed place", literal_place: "Literal place",
 };
 export const REVIEW_LABELS: Record<string, string> = { candidate: "Candidate", source_checked: "Source checked", reviewed: "Reviewed", rejected: "Rejected" };
 
-/** A speaker or participant by its own kind: a person key, or an identifier that stays an identifier. */
+/** A speaker or participant by its own kind: a person by the stored full name (or the record id untouched when the
+ * name was not returned), an identifier that stays an identifier. */
 export function refLabel(ref: LinkedRef | null | undefined): string {
   if (!ref) return "Unknown";
-  const key = ref.ref.slice(ref.ref.indexOf(":") + 1);
-  if (ref.kind === "person") return key.split("_").map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-  return ref.kind === "identifier" ? `Identifier ${key}` : ref.ref;
+  if (ref.kind === "person") return ref.name || ref.ref;
+  return ref.kind === "identifier" ? `Identifier ${ref.ref.slice(ref.ref.indexOf(":") + 1)}` : ref.ref;
 }
 
 /** Month buckets over the page's dated items for the card's bar strip; undated items are not drawn. */

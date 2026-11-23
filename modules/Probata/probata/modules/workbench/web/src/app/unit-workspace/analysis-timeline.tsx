@@ -50,8 +50,9 @@ export function AnalysisTimelineSummary() {
   const { bars, axis } = monthBuckets(page.data.items);
   const max = Math.max(1, ...bars);
   const count = `${page.data.items.length}${page.data.truncated ? "+" : ""}`;
+  const caption = `${windowCaption(state)}${page.data.truncated ? ` · bars show the first ${page.data.items.length} only` : ""}`;
   return <div className="pw-summary"><div className="pw-timeline">
-    <div className="pw-timeline-head"><div><strong>{count} events</strong><span>{windowCaption(state)}</span></div><span className="pw-select" aria-hidden="true">Events <ChevronDown size={14} /></span></div>
+    <div className="pw-timeline-head"><div><strong>{count} events</strong><span>{caption}</span></div><span className="pw-select" aria-hidden="true">Events <ChevronDown size={14} /></span></div>
     <svg className="pw-timeline-chart" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
       <line x1="0" y1="79.5" x2="400" y2="79.5" className="pw-timeline-axis" />
       {bars.map((value, i) => { const w = 400 / Math.max(bars.length, 1); const h = (value / max) * 72; return <rect key={i} x={i * w + 1} y={80 - h} width={Math.max(w - 2, 2)} height={h} className={value === max ? "pw-timeline-bar pw-timeline-bar--peak" : "pw-timeline-bar"} />; })}
@@ -97,8 +98,9 @@ function TimeRows({ item }: { item: TimelineEvent | TimelineClaim }) {
 }
 
 function EventRow({ event, params }: { event: TimelineEvent; params: URLSearchParams }) {
-  return <li className="pw-card" style={{ padding: 12 }}>
-    <div className="pw-source-title"><h3>{event.description || event.id}</h3><span className="pw-pill pw-pill--blue">{ITEM_LABELS[event.label]}</span><ReviewPill state={event.review.review_state} /></div>
+  return <li className="pw-card p-3">
+    <div className="pw-source-title"><h3>{event.description || event.id}</h3><span className="pw-pill pw-pill--blue" title={`resolution_state: ${event.resolution_state ?? "none"}`}>{ITEM_LABELS[event.label]}</span><ReviewPill state={event.review.review_state} /></div>
+    <p className="pw-summary-description">Resolution state: {event.resolution_state || "not recorded"}{event.applied_same_event.length ? ` · same event as ${event.applied_same_event.join(", ")}` : ""}</p>
     <TimeRows item={event} />
     {!!event.disputed_attributes.length && <p className="pw-summary-description">Disputed: {event.disputed_attributes.join(", ")}</p>}
     <AnchorLinks anchors={event.anchors} params={params} />
@@ -116,7 +118,7 @@ function EventRow({ event, params }: { event: TimelineEvent; params: URLSearchPa
 }
 
 function ClaimRow({ claim, params }: { claim: TimelineClaim; params: URLSearchParams }) {
-  return <li className="pw-card" style={{ padding: 12 }}>
+  return <li className="pw-card p-3">
     <div className="pw-source-title"><h3>“{claim.quote || claim.proposition || claim.id}”</h3><span className="pw-pill pw-pill--blue">{ITEM_LABELS[claim.label]}{claim.kind_label && claim.kind_label !== "claim" ? ` · ${claim.kind_label.replaceAll("_", " ")}` : ""}</span><ReviewPill state={claim.review.review_state} /></div>
     <p className="pw-summary-description">{claim.speakers.length ? claim.speakers.map(s => `${refLabel(s.who)}${s.role ? ` (${s.role})` : ""}`).join(", ") : "No recorded speaker"} · {claim.statement_kind || "statement"} · {claim.stance || "stance not recorded"}{claim.hedge ? ` · hedge: ${claim.hedge}` : ""} · factual status {claim.review.factual_status || "unassessed"}</p>
     {claim.proposition && claim.proposition !== claim.quote && <p className="pw-summary-description">Proposition: {claim.proposition}</p>}
@@ -128,7 +130,7 @@ function ClaimRow({ claim, params }: { claim: TimelineClaim; params: URLSearchPa
 }
 
 function PlaceRow({ entry }: { entry: TimelinePlace }) {
-  return <li className="pw-card" style={{ padding: 12 }}>
+  return <li className="pw-card p-3">
     <div className="pw-source-title"><h3><MapPin size={16} aria-hidden="true" /> {entry.place.place_name || "Unnamed place"}</h3><span className="pw-pill pw-pill--blue">{ITEM_LABELS[entry.label] || entry.label}</span><ReviewPill state={entry.review.review_state} /></div>
     <p className="pw-summary-description">{entry.time.start || "Undated"}{entry.time.end ? ` – ${entry.time.end}` : ""} · stated {formatTimeBound(entry.time.when_stated)}</p>
     <p className="pw-summary-description">Rests on {entry.basis ? `${entry.basis.kind} ${entry.basis.ref}` : "no recorded basis"}{entry.mismatches.length ? ` · ${entry.mismatches.length} lane mismatch(es)` : ""}</p>
@@ -136,7 +138,7 @@ function PlaceRow({ entry }: { entry: TimelinePlace }) {
 }
 
 function Filters({ section, state, containerId, packageId, onChange }: { section: "timeline" | "claims"; state: TimelineUrlState; containerId: string; packageId: string; onChange: (patch: Partial<TimelineUrlState>) => void }) {
-  return <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label={section === "claims" ? "Claims filters" : "Timeline filters"} style={{ flexWrap: "wrap", gap: 8 }}>
+  return <div className="pw-summary-tabs pw-module-tabs flex-wrap gap-2" role="group" aria-label={section === "claims" ? "Claims filters" : "Timeline filters"}>
     <label>From <input type="date" value={state.from.slice(0, 10)} onChange={e => onChange({ from: e.target.value })} disabled={state.undated} /></label>
     <label>Before (exclusive) <input type="date" value={state.to.slice(0, 10)} onChange={e => onChange({ to: e.target.value })} disabled={state.undated} /></label>
     <button type="button" aria-pressed={state.undated} onClick={() => onChange({ undated: !state.undated })}>Undated only</button>
@@ -172,7 +174,7 @@ export function AnalysisTimelineModule({ section, containerId, packageId }: { se
       : pages.isPending ? <StateNote title="Reading Analysis…">One bounded page at a time.</StateNote>
       : pages.isError ? <StateNote title="Analysis read unavailable" error>{pages.error.message}</StateNote>
       : !items.length ? <StateNote title="No items">Analysis returned no {view === "claims" ? "attributed claims" : view === "places" ? "place entries" : "events"} for these filters.</StateNote>
-      : <ul style={{ display: "grid", gap: 8, listStyle: "none", padding: 0 }}>{items.map(item => item.kind === "event" ? <EventRow key={item.id} event={item} params={params} />
+      : <ul className="m-0 grid list-none gap-2 p-0">{items.map(item => item.kind === "event" ? <EventRow key={item.id} event={item} params={params} />
         : item.kind === "claim" ? <ClaimRow key={item.id} claim={item} params={params} /> : <PlaceRow key={item.id} entry={item} />)}</ul>}
     {pages.hasNextPage && <button type="button" className="pw-button" disabled={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>{pages.isFetchingNextPage ? "Reading…" : "Load more"}</button>}
   </div>;

@@ -116,15 +116,16 @@ def _knowledge_filters(request: TimelineRequest, conditions: list[str], params: 
 
 
 def _window(field: str, end_field: str | None, request: TimelineRequest, conditions: list[str], params: dict[str, Any]) -> None:
-    """Dated rows only. Event time is an interval [start, end ?? start]: it is in the window when it overlaps
-    [from, to). A point time (statement time, place start) is in it when from <= t < to. Bounds travel as UTC ISO text
-    cast with <datetime> in the statement, the form the live /api/geo window reads use."""
+    """Dated rows only. Event time is the half-open interval [start, end), or the point start when end is NONE: it is
+    in the window when it overlaps [from, to). A point time (statement time, place start) is in it when
+    from <= t < to. Bounds travel as UTC ISO text cast with <datetime>, the form the live /api/geo window reads use."""
     conditions.append(f"{field} != NONE")
     if request.end:
         conditions.append(f"{field} < <datetime> $to")
         params["to"] = plain(request.end)
     if request.start:
-        conditions.append(f"({end_field} ?? {field}) >= <datetime> $from" if end_field else f"{field} >= <datetime> $from")
+        conditions.append(f"(({end_field} != NONE AND {end_field} > <datetime> $from) OR ({end_field} = NONE AND {field} >= <datetime> $from))"
+                          if end_field else f"{field} >= <datetime> $from")
         params["from"] = plain(request.start)
 
 
@@ -132,7 +133,7 @@ def _account_projection() -> str:
     claim_fields = ", ".join(n.ACCOUNT_COLUMNS)
     return (f"<-({n.DESCRIBES} WHERE {n.EDGE_STATUS} != 'rejected').{{ "
             f"account: in.{{ {claim_fields} }}, "
-            f"speaker: in->({n.SAID_BY} WHERE {n.EDGE_STATUS} != 'rejected')->(?), "
+            f"speaker: in->({n.SAID_BY} WHERE {n.EDGE_STATUS} != 'rejected').{{ who: out, name: out.{n.PERSON_NAME} }}, "
             f"conflicts: in->{n.CONTRADICTS}->(?), "
             f"{n.EDGE_BASIS}, {n.EDGE_STATUS} }} AS accounts")
 
@@ -156,7 +157,7 @@ def events_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[
     reconciliation = ", ".join(n.RECONCILIATION_COLUMNS)
     order = f"{n.OCCURRED_START}, id" if dated else "id"
     sql = (f"SELECT {fields}, {_account_projection()}, "
-           f"<-{n.PARTICIPATED_IN}.{{ who: in, {n.PARTICIPANT_ROLE}, {n.EDGE_STATUS} }} AS participants, "
+           f"<-{n.PARTICIPATED_IN}.{{ who: in, name: in.{n.PERSON_NAME}, {n.PARTICIPANT_ROLE}, {n.EDGE_STATUS} }} AS participants, "
            f"->{n.SAME_EVENT_AS}->{n.EVENT} AS applied_same_event, "
            f"(SELECT {reconciliation} FROM {n.EVENT_RECONCILIATION} WHERE {n.RECONCILIATION_CANDIDATE} = $parent.id "
            f"OR {n.RECONCILIATION_COMPARED}.* CONTAINS $parent.id) AS reconciliations "
@@ -180,7 +181,7 @@ def claims_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[
     fields = ", ".join(n.CLAIM_COLUMNS)
     order = f"{time_field}, id" if dated else "id"
     sql = (f"SELECT {fields}, "
-           f"->({n.SAID_BY} WHERE {n.EDGE_STATUS} != 'rejected').{{ who: out, {n.SPEAKER_ROLE}, {n.EDGE_STATUS} }} AS speakers, "
+           f"->({n.SAID_BY} WHERE {n.EDGE_STATUS} != 'rejected').{{ who: out, name: out.{n.PERSON_NAME}, {n.SPEAKER_ROLE}, {n.EDGE_STATUS} }} AS speakers, "
            f"->({n.DESCRIBES} WHERE {n.EDGE_STATUS} != 'rejected')->{n.EVENT} AS describes_events, "
            f"->{n.CONTRADICTS}->(?) AS conflicts "
            f"FROM {n.CLAIM} WHERE {' AND '.join(conditions)} ORDER BY {order} {_page(params, request)}")

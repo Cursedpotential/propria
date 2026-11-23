@@ -60,7 +60,8 @@ test("time bounds keep their precision and stated words", () => {
 });
 
 test("speakers keep their kind; an identifier is never shown as a person", () => {
-  assert.equal(timeline.refLabel({ ref: "person:katrina_kinzel", kind: "person" }), "Katrina Kinzel");
+  assert.equal(timeline.refLabel({ ref: "person:katrina_kinzel", kind: "person", name: "Katrina Kinzel" }), "Katrina Kinzel");
+  assert.equal(timeline.refLabel({ ref: "person:katrina_kinzel", kind: "person" }), "person:katrina_kinzel", "no name is invented from the key");
   assert.equal(timeline.refLabel({ ref: "identifier:['phone', '+18105550123']", kind: "identifier" }), "Identifier ['phone', '+18105550123']");
 });
 

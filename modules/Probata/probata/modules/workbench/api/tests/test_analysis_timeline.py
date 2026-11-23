@@ -69,10 +69,10 @@ def _event(**overrides):
         "said_at": "2025-04-10T14:00:00Z", "review_state": "candidate", "anchors": [dict(PIN, source="message:x")],
         "context_anchors": [{"platform": "chatgpt", "conversation": "c-native", "turn": "node-1", "generation": "b" * 64}],
         "accounts": [{"account": {"id": "claim:k1", "quote": "She picked them up", "review_state": "reviewed", "anchors": [PIN]},
-                      "speaker": ["person:matt_salem"], "conflicts": ["claim:k2"], "basis": "stated", "status": "reviewed"},
-                     {"account": {"id": "recollection:r1", "quote": "I remember"}, "speaker": ["identifier:['phone', '+18105550123']"],
+                      "speaker": [{"who": "person:matt_salem", "name": "Matthew S. Salem"}], "conflicts": ["claim:k2"], "basis": "stated", "status": "reviewed"},
+                     {"account": {"id": "recollection:r1", "quote": "I remember"}, "speaker": [{"who": "identifier:['phone', '+18105550123']", "name": None}],
                       "conflicts": [], "basis": "recalled", "status": "proposed"}],
-        "participants": [{"who": "person:katrina_kinzel", "role": "driver", "status": "proposed"}],
+        "participants": [{"who": "person:katrina_kinzel", "name": "Katrina Kinzel", "role": "driver", "status": "proposed"}],
         "applied_same_event": [], "reconciliations": [{"id": "event_reconciliation:1", "proposed_resolution": "same", "rationale": "x"}],
     }
     row.update(overrides)
@@ -90,9 +90,10 @@ def test_events_page_binds_window_and_keeps_types_time_and_anchors(stub):
     body = response.json()
     sql, params = stub["store"].calls[1]
     assert stub["store"].calls[0][0] == "INFO FOR DB"
-    assert "FROM event WHERE occurred_start != NONE AND occurred_start < <datetime> $to AND (occurred_end ?? occurred_start) >= <datetime> $from" in sql
+    assert ("FROM event WHERE occurred_start != NONE AND occurred_start < <datetime> $to AND ((occurred_end != NONE AND occurred_end > "
+            "<datetime> $from) OR (occurred_end = NONE AND occurred_start >= <datetime> $from))") in sql
     assert "review_state INSIDE $review" in sql and "ORDER BY occurred_start, id LIMIT $limit START $offset" in sql
-    assert "<-(describes WHERE status != 'rejected')" in sql and "->same_event_as->event" in sql
+    assert "<-(describes WHERE status != 'rejected')" in sql and "->same_event_as->event" in sql and "name: out.name" in sql
     assert "compared_event_refs.* CONTAINS $parent.id" in sql
     # a bare date is midnight Eastern, sent as UTC text; `to` exclusive
     assert params["from"] == "2025-03-10T04:00:00Z" and params["to"] == "2025-03-20T04:00:00Z"
@@ -108,10 +109,10 @@ def test_events_page_binds_window_and_keeps_types_time_and_anchors(stub):
     assert partial["open"] is None and partial["missing_pins"] == ["unit_id", "occurrence_id", "version_id", "ordinal"]
     assert partial["stored"]["conversation"] == "c-native", "native chat ids are kept as stored"
     first, second = item["accounts"]
-    assert first["account_kind"] == "claim" and first["speakers"] == [{"ref": "person:matt_salem", "kind": "person"}]
-    assert first["conflicts"] == [{"ref": "claim:k2", "kind": "claim"}] and first["account"]["anchors"][0]["open"]["ordinal"] == 12
+    assert first["account_kind"] == "claim" and first["speakers"] == [{"ref": "person:matt_salem", "kind": "person", "name": "Matthew S. Salem"}]
+    assert first["conflicts"] == [{"ref": "claim:k2", "kind": "claim", "name": None}] and first["account"]["anchors"][0]["open"]["ordinal"] == 12
     assert second["account_kind"] == "recollection" and second["speakers"][0]["kind"] == "identifier", "no placeholder person"
-    assert item["participants"][0]["who"] == {"ref": "person:katrina_kinzel", "kind": "person"}
+    assert item["participants"][0]["who"] == {"ref": "person:katrina_kinzel", "kind": "person", "name": "Katrina Kinzel"}
     assert body["truncated"] is False and body["next_cursor"] is None and body["evidence_promoted"] is False
 
 
@@ -135,7 +136,7 @@ def test_claims_axes_keep_statement_time_and_event_time_apart(stub):
     assert item["time"]["window_match"] == "within" and item["speakers"][0]["who"]["kind"] == "identifier"
     _client().get("/api/timeline", params={"view": "claims", "from": "2025-03-01T00:00:00Z"})
     sql, params = stub["store"].calls[-1]
-    assert "occurred_start != NONE" in sql and "(occurred_end ?? occurred_start) >= <datetime> $from" in sql and "said_at" not in sql.split("FROM claim")[1]
+    assert "occurred_start != NONE" in sql and "(occurred_end = NONE AND occurred_start >= <datetime> $from)" in sql and "said_at" not in sql.split("FROM claim")[1]
     assert "to" not in params
 
 
@@ -155,7 +156,7 @@ def test_place_lanes_bind_the_subject_and_keep_basis_meaning(stub):
     assert "subject = type::record('person', $subject)" in sql and params["subject"] == "katrina_kinzel" and params["lane"] == "believed"
     assert "FROM timeline_entry" in sql and "->(lane_mismatch WHERE review_state != 'rejected')" in sql and "visited" not in sql
     item = response.json()["items"][0]
-    assert item["kind"] == "timeline_entry" and item["label"] == "believed_place" and item["basis"] == {"ref": "claim:k1", "kind": "claim"}
+    assert item["kind"] == "timeline_entry" and item["label"] == "believed_place" and item["basis"] == {"ref": "claim:k1", "kind": "claim", "name": None}
     assert _client().get("/api/timeline", params={"view": "places", "subject": "Katrina Kinzel"}).status_code == 422
 
 
@@ -201,9 +202,20 @@ def test_unconfigured_store_names_the_missing_settings(monkeypatch):
 
 
 def test_reconciled_and_unresolved_events_keep_distinct_labels(stub):
-    stub["store"] = StubStore(rows=[_event(resolution_state="reviewed_identity"), _event(id="event:2", resolution_state="unresolved")])
+    stub["store"] = StubStore(rows=[_event(resolution_state="reviewed_identity"), _event(id="event:2", resolution_state="unresolved"),
+                                    _event(id="event:3", applied_same_event=["event:1"])])
     items = _client().get("/api/timeline", params={"view": "events"}).json()["items"]
-    assert [item["label"] for item in items] == ["reconciled_event", "unresolved_event"]
+    assert [item["label"] for item in items] == ["identity_reviewed_event", "unresolved_event", "reconciled_event"]
+    assert [item["resolution_state"] for item in items] == ["reviewed_identity", "unresolved", "candidate"]
+
+
+def test_month_interval_is_half_open_at_its_end():
+    march = {"start": "2025-03-01T05:00:00Z", "end": "2025-04-01T04:00:00Z"}  # "in March", Eastern
+    in_march = service.build_request(view="events", start="2025-03-01", end="2025-04-01")
+    ten_days = service.build_request(view="events", start="2025-03-10", end="2025-03-20")
+    assert service.window_match(march["start"], march["end"], in_march) == "within"
+    assert service.window_match(march["start"], march["end"], ten_days) == "overlaps"
+    assert service.window_match("2025-03-31T23:00:00Z", None, in_march) == "within", "a point is inside when from <= t < to"
 
 
 def test_store_targets_analysis_main_explicitly(tmp_path):
