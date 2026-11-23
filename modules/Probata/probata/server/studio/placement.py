@@ -583,9 +583,15 @@ class PlacementService:
 
         Input: a published plan. Output: ``{plan_id, plan_digest, state: "relocated", member_count,
         relocated_members, relocation_receipt_id, surrealfs}``. Effects: ``PlacementStore.relocate`` (idempotent,
-        one transaction) and the SurrealFS view; no B2 call.
+        one transaction) and the SurrealFS view; no B2 call. A refusal keeps its status (409 names the file, so the
+        workflow fails visibly; 503 for a concurrent package change, so the step retries).
         """
-        relocation = await asyncio.to_thread(self.store().relocate, plan["plan_id"], plan["plan_digest"])
+        from propria_containerkit.membership import MembershipError
+
+        try:
+            relocation = await asyncio.to_thread(self.store().relocate, plan["plan_id"], plan["plan_digest"])
+        except MembershipError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
         view = await asyncio.to_thread(self._project_view, plan["container_id"])
         return {"plan_id": plan["plan_id"], "plan_digest": plan["plan_digest"], "state": "relocated",
                 "member_count": len(plan["members"]), "relocated_members": len(relocation["members"]),

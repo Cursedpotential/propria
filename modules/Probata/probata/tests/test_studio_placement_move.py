@@ -290,6 +290,22 @@ def test_delete_refuses_before_relocate_and_a_newer_source_version(world):
     assert bucket.deletes == []
 
 
+def test_relocate_refusal_names_the_file_as_a_409_and_nothing_is_deleted(world):
+    """A packaged file no member names: relocate answers 409 with the file (the workflow fails, no retry loop)."""
+    ws, bucket, service = world
+    store, _, saved = started(world)
+    move(service, saved, through="publish")
+    payload = ws.get_package("package_one")["payload"]
+    payload["members"][0]["uri"] = "b2://salem-data/elsewhere/a.txt"
+    ws._query("UPDATE $r SET payload = $p;", {"r": ws._rid("cs_package", "package_one"), "p": payload})
+    with pytest.raises(HTTPException) as refused:
+        stage(service, saved, "relocate")
+    assert refused.value.status_code == 409 and "a.txt" in refused.value.detail
+    with pytest.raises(HTTPException, match="not relocated"):
+        stage(service, saved, "delete_source", 0)
+    assert bucket.deletes == [] and store.relocation(saved["plan_id"]) is None
+
+
 def test_relocate_and_delete_wait_for_publication(world):
     ws, bucket, service = world
     _, _, saved = started(world)

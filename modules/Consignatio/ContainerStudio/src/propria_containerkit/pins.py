@@ -85,14 +85,15 @@ def placed_pins(publications: list[dict], removals: list[dict] | None = None) ->
                    "placement": {"plan_id": receipt.get("plan_id"), "destination": member.get("destination"),
                                  "destination_version": member.get("destination_version"),
                                  "receipt_key": receipt.get("receipt_key")}}
-            if indexed.get("resolution_basis") == PLACEMENT_MOVE:
-                # A re-plan of an already moved file (key == destination): it stays pinned at its home.
-                row["resolution_basis"], row["moved_from"] = PLACEMENT_MOVE, indexed.get("moved_from")
-            elif (member.get("key"), member.get("b2_version")) in removed and member.get("destination_version"):
+            if (member.get("key"), member.get("b2_version")) in removed and member.get("destination_version"):
+                # This plan hid the source: the file lives at this plan's destination (also when it moved again).
                 row |= {"key": member["destination"], "object_version_id": member["destination_version"],
                         "size": member.get("size"), "file_id": None, "catalog": None, "catalog_version": None,
                         "resolution_basis": PLACEMENT_MOVE,
                         "moved_from": {"key": member.get("key"), "version": member.get("b2_version")}}
+            elif indexed.get("resolution_basis") == PLACEMENT_MOVE:
+                # A re-plan of an already moved file that stayed (key == destination): it stays pinned at its home.
+                row["resolution_basis"], row["moved_from"] = PLACEMENT_MOVE, indexed.get("moved_from")
             for ref in member.get("source_refs") or []:
                 if ref.get("observation_id"):
                     out[ref["observation_id"]] = row

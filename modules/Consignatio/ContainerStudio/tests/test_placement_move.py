@@ -153,6 +153,63 @@ def test_replan_after_a_move_keeps_the_file_home_and_passes_its_reservation(plac
     assert reservation["plan_id"] == second["plan_id"] and reservation["source_key"] == home["destination"]
 
 
+def test_relocate_a_member_adopted_from_a_mount_path(placement):
+    """The live shape: a member adopted as file:///mnt/... (unpinned), planned through its Unity pin, relocates home."""
+    from propria_containerkit.models import Container, DiscoveryReport, InventoryRow, Package, PackageMember
+    from test_placement_engine import accept, volume
+
+    uri = "file:///mnt/b2-vault-v1/chats/chatgpt/_TO_SORT/export.zip"
+    placement.ws.save_report(DiscoveryReport(
+        containers=[Container("scan_mount", "generic", None, "mount", "candidate", members=["export.zip"])],
+        packages=[Package("package_mount", "scan_mount", "files", "mount", "candidate",
+                          members=[PackageMember(uri, "primary", "export.zip")])],
+        inventory=[InventoryRow(uri, "export.zip", 495086)]))
+    created = placement.membership.create({"request_key": "mount", "label": "mount"}, actor="owner",
+                                          approved_by="matt")
+    head = accept(placement, created, "adopt-mount", "package_mount")
+    bundle = placement.membership.bundle(head["container_id"], head["membership_revision"])
+    source = bundle["included_associations"][0]["source"]
+    assert source["source_locator"] == uri and source["version_state"] != "pinned"
+    indexed = {source["observation_id"]: {"bucket": "salem-data", "key": "archive/vault/v1/chats/export.zip",
+                                          "object_version_id": "unity-v1", "size": 495086}}
+    saved = placement.plan(head["container_id"], {"request_key": "mount-plan", "membership_revision":
+                           head["membership_revision"], "container_directory": "mount/home"}, volume(),
+                           actor="owner", resolved_sources=indexed)
+    reserve(placement, saved)
+    proof = publication(saved)
+    placement.publish(saved["plan_id"], saved["plan_digest"], proof)
+    placement.relocate(saved["plan_id"], saved["plan_digest"])
+    row, doc = package_members(placement, "package_mount")
+    assert row == doc and row[0]["uri"] == "b2://salem-data/" + saved["members"][0]["destination"]
+    assert row[0]["moved_from"]["original_uri"] == uri
+    assert row[0]["moved_from"]["key"] == "archive/vault/v1/chats/export.zip"
+
+
+def test_a_file_moved_twice_pins_to_its_newest_home():
+    """Moved, then moved again from its first home: the pin follows to the second home, not the hidden first one."""
+    first = {"bucket": "salem-data", "key": "archive/a.txt", "b2_version": "s1", "size": 3,
+             "destination": "vault/propria-containers/x/one/a.txt", "destination_version": "d1",
+             "source_refs": [{"observation_id": "obs"}]}
+    second = {"bucket": "salem-data", "key": first["destination"], "b2_version": "d1", "size": 3,
+              "destination": "vault/propria-containers/x/two/a.txt", "destination_version": "d2",
+              "indexed_source": {"bucket": "salem-data", "key": first["destination"], "object_version_id": "d1",
+                                 "size": 3, "resolution_basis": PLACEMENT_MOVE},
+              "source_refs": [{"observation_id": "obs"}]}
+    import json as _json
+    publications = [{"published_at": "1", "receipt_json": _json.dumps({"plan_id": "p1", "members": [first]})},
+                    {"published_at": "2", "receipt_json": _json.dumps({"plan_id": "p2", "members": [second]})}]
+    removals = [{"key": "archive/a.txt", "source_version": "s1"}, {"key": first["destination"], "source_version": "d1"}]
+    pin = placed_pins(publications, removals)["obs"]
+    assert (pin["key"], pin["object_version_id"], pin["resolution_basis"]) == (second["destination"], "d2",
+                                                                               PLACEMENT_MOVE)
+    # Re-planned at home without moving (key == destination, nothing hidden by the second plan): stays at home.
+    stayed = second | {"destination": first["destination"], "destination_version": "d1"}
+    publications[1]["receipt_json"] = _json.dumps({"plan_id": "p2", "members": [stayed]})
+    pin = placed_pins(publications, removals[:1])["obs"]
+    assert (pin["key"], pin["object_version_id"], pin["resolution_basis"]) == (first["destination"], "d1",
+                                                                               PLACEMENT_MOVE)
+
+
 def test_keep_relocated_matches_original_uri_pointer_and_role():
     """Only the member whose original location, record pointer and role match is replaced."""
     moved = {"uri": "b2://salem-data/home/a.txt", "role": "primary", "record_pointer": None,
