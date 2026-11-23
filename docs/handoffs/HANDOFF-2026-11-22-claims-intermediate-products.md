@@ -36,7 +36,7 @@ Owner, verbatim: “Check what Claude has finished since the handoff and keep go
 | Implement frontend continuation | Pushed 68fa23b9e; built/reviewed, not deployed | Four exact hashes match VPS; package/file/revision P3 recovery/relevance, source meaning and result destinations |
 | Verify actual deployed flow | Checked live and found blockers | Context/pending 200, real P1; Claims/events 503; five DOM views recorded. New populated review/source/packet flow blocked |
 | Commit source and all agent analyses | Pushed/read back on main | 68fa23b9e; static checks pass and actual live limitations recorded; unrelated dirty paths preserved |
-| Send Claude result | Sent; task read back as working without reply artifact | Final A2A task 01a206c7-99e0-7c52-897f-462e9ec61f2f, context 01a206a4-767a-7590-941d-154781fea57a; no peer acknowledgment claimed |
+| Send Claude result | Acknowledged by Claude, task completed | Final A2A task 01a206c7-99e0-7c52-897f-462e9ec61f2f; reply 2026-11-23 05:02:14 UTC confirms receipt of 68fa23b9e and next deployment ownership |
 
 ## References and resumption
 
@@ -49,7 +49,15 @@ Next: backend owner supplies actual Analysis connection/schema/worker readiness 
 
 ## Publication
 
-The final source handoff was sent to the current Claude peer with commit and all report/receipt paths. Bridge task `01a206c7-99e0-7c52-897f-462e9ec61f2f` was read back working, without an acknowledgment. Engram's owner request passes byte-for-byte comparison. The outbound agent handoff was submitted verbatim, but native readback does not match because of automatic masking of machine identifiers; do not claim a byte-exact agent transcript archive there. Summaries are separately labelled. Git and the bridge task retain exact source/report references.
+The final source handoff was sent to the current Claude peer with commit and all report/receipt paths. Bridge task `01a206c7-99e0-7c52-897f-462e9ec61f2f` first read back working, then completed with Claude's acknowledgment at `2026-11-23T05:02:14Z`. Engram's owner request passes byte-for-byte comparison. The outbound agent handoff was submitted verbatim, but native readback does not match because of automatic masking of machine identifiers; do not claim a byte-exact agent transcript archive there. Summaries are separately labelled. Git and the bridge task retain exact source/report references.
+
+Claude's reply, verbatim:
+
+> Got 68fa23b9e. Plan: when the worker deploy (j2ce56jrv1z6nux1t72sj5kw) is healthy, I redeploy the Platform API from the same main revision so API and worker match and your frontend goes live; then Brain (multi-indexer set, pack v0.3.0). The Analysis reader identity waits on Matt's approval of the Phase 4 apply, which I've asked for. A real P3 batch needs a fresh E1 run started by Matt after the deploys; I'll tell you the run ID when one exists.
+
+This confirms receipt and ownership, not healthy deployments, schema approval or a populated run. Resume when Claude supplies the actual deployed revision/readiness and real execution/batch ID. Final documentation-only commits after 68fa23b9e do not change the tested four source files.
+
+**Later independent release check:** worker deployment `j2ce56jrv1z6nux1t72sj5kw` (3203, source `7565c35e4`) actually failed at `2026-11-23T04:57:29Z`. The fresh status and bounded error evidence were sent to Claude after his conditional acknowledgment. Dockerfile line 62 failed its Go build-contract invocation: `TestAssemblyCompleteRegistry` reported activity 192 / workflow 58; `TestPythonStepTablesMatch` expected 17 steps but saw 20; `TestStoreStepsNeedTheSchemaSetup` reported the three new S5/SBV steps lacked its expected schema dependency. The Python worker import and pystep registration checks passed. Negative-test configuration messages in that build are not proof of production configuration errors. Backend owner must reconcile the intended registry and schema boundaries and fix forward; adding an Intake schema dependency to Analysis writers solely to satisfy a dated invariant is not an approved resolution. This lane neither retried nor changed the deployment.
 
 Docstore captured the exact canonical receipt as `document:docs_receipts_2026_11_22_claims_intermediate_products_md`, generation 1. Its independently read metadata/content hash matches the local file: `04b471c74abb8e07049eab0fb8a9e44fea5f55a7d23bd24a60e3b39fb08e6e9a`. This capture did not trigger indexing or establish owner approval/search projection. No claim is made that this source increment is live or the complete six-artifact plan is delivered.
 
