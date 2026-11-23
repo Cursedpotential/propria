@@ -15,7 +15,7 @@ import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageRe
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 import { boundaryOptions, chunkDecisionBody, emptyChunkDraft, type BoundaryEdit, type ChunkDraft, type LabelEdit } from "./chunk-review-model";
 import { ReviewRelevance } from "./review-relevance";
-import { runLabel } from "./review-time";
+import { isOlderRun, plainStage } from "./review-time";
 import { useContainerPaths } from "./use-container-paths";
 
 /** Read a recorded relevance override, falling back only to the file's actual flag/default.
@@ -228,10 +228,10 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
     {review.membership.isSuccess && review.pending.isSuccess && !review.files.some(file => file.review?.pause === "P2") && <p role="status">{incomplete ? "No matching P2 files in the returned reviews." : "No files waiting for chunk review."}</p>}
     {!expanded ? <ul className="space-y-3">{review.files.filter(file => file.review?.pause === "P2").map(file => <PlanSummary key={packageReviewFileKey(file)} file={file} label={pathOf(file.packageId, file.path)} />)}</ul> : <>
       {files.size > 0 && <><label htmlFor={id} className="text-sm">Package / file</label><select id={id} className="pw-button w-full" value={file ? packageReviewFileKey(file) : ""} onChange={event => setSelectedFile(event.target.value)}>
-        {[...files.values()].map(item => <option key={packageReviewFileKey(item)} value={packageReviewFileKey(item)}>{pathOf(item.packageId, item.path)}{runLabel(item, [...files.values()])}</option>)}
+        {[...files.values()].filter(item => !isOlderRun(item, [...files.values()])).map(item => <option key={packageReviewFileKey(item)} value={packageReviewFileKey(item)}>{pathOf(item.packageId, item.path)}</option>)}
       </select></>}
       {draft && file && <>
-        <div className="flex flex-wrap gap-2"><strong className="break-words">{pathOf(file.packageId, file.path)}</strong><ReviewStatusChip label={file.member?.stage ?? "P2"} /></div>
+        <div className="flex flex-wrap gap-2"><strong className="break-words">{pathOf(file.packageId, file.path)}</strong><ReviewStatusChip label={plainStage(file.member?.stage ?? "awaiting")} /></div>
         <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>{file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}
         {file.member?.error && file.member.error !== file.member.stage_error && <p role="alert">{file.member.error}</p>}
         {!draft.planRef && <p role="alert">Chunk plan reference unavailable.</p>}

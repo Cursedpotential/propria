@@ -29,7 +29,8 @@ import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client
 import { activityFailure, placementApi, type PlacementFile, type PlacementStatus } from "@/lib/studio-placement-client";
 import { PROPOSALS_KEY, proposalSummary } from "@/lib/studio-proposals";
 import { STEPS, type StepId } from "./package-links";
-import { SmsFirstPage, SmsSummaryCard, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
+import { SmsFirstPage, SmsLine, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
+import { useContainerPaths } from "@/components/review/use-container-paths";
 import "./package.css";
 
 export type StepState = "done" | "current" | "failed" | "todo";
@@ -90,23 +91,24 @@ export function stepStates(f: Facts): Record<StepId, StepStatus> {
     : f.inContainer ? { state: "current", line: "Not started. Press Process below." } : { state: "todo", line: "Happens after the package is in its container." };
   const wait = f.pause ? ` Waiting ${formatReviewWait(f.pause.waiting_since, f.readAt)}.` : "";
   const runDone = runFinished;
-  const details: StepStatus = f.pause?.pause === "P1" ? { state: "current", line: "Check the file details and approve them." + wait }
-    : runFinished || f.pause ? { state: "done", line: "Details approved." } : { state: "todo", line: "Comes after processing starts." };
-  /* Process holds approving, moving into place, running and confirming file details. It shows the first of them that
-   * needs Matt or has failed. A move that hasn't happened yet doesn't hold processing up; a failed one does. */
-  const parts: Array<[string, StepStatus]> = [["Approve", approve], ["Move into place", place.state === "failed" ? place : { ...place, state: place.state === "todo" ? "todo" : "done" }],
-    ["Run", process], ["File details", details]];
-  const open = parts.find(([, part]) => part.state === "failed") ?? parts.find(([, part]) => part.state === "current");
-  const processStep: StepStatus = open ? { ...open[1], line: `${open[0]}: ${open[1].line}` }
-    : runDone || f.pause ? { state: "done", line: "Processed." } : { state: "todo", line: "Starts once the package is approved." };
-  const chunks: StepStatus = f.pause?.pause === "P2" ? { state: "current", line: "Read how the chats were split, then approve." + wait }
-    : runDone || f.pause?.pause === "P3" ? { state: "done", line: "Chunks approved." } : { state: "todo", line: "Comes after processing." };
-  const learned: StepStatus = f.pause?.pause === "P3" ? { state: "current", line: "Keep, fix or reject what the Brain pulled out of the chats." + wait }
-    : runDone ? { state: "done", line: "Reviewed." } : { state: "todo", line: "Comes after the chunks are approved." };
-  const results: StepStatus = runDone ? { state: "current", line: "Read what the Brain found, each item opening at its source words." }
+  /* Add to container: approving IS the move (Matt 2026-11-23 17:03); a failed move shows here, in red. */
+  const add: StepStatus = approve.state === "failed" ? approve
+    : place.state === "failed" ? place
+    : approve.state === "current" ? { ...approve, line: f.proposal?.state === "pending" ? `Approve to add it to ${f.containerName}. That makes its folder and moves it in.` : approve.line }
+    : approve.state === "done" ? { state: "done", line: `Added to ${f.containerName}.` }
+    : { state: "todo", line: "Nothing proposes adding this yet." };
+  const runFailedNow = process.state === "failed";
+  const processStep: StepStatus = runFailedNow ? process
+    : f.pause?.pause === "P1" ? { state: "current", line: "Confirm the file's details below." + wait }
+    : f.pause || runDone ? { state: "done", line: "Processed." }
+    : process.state === "current" && f.run ? { state: "current", line: "Processing now." }
+    : add.state === "done" ? { state: "current", line: "Not started. Press Process below." } : { state: "todo", line: "Starts once it's in its container." };
+  const review: StepStatus = f.pause?.pause === "P2" ? { state: "current", line: "Read how the chats were split, then approve." + wait }
+    : f.pause?.pause === "P3" ? { state: "current", line: "Keep, fix or reject what the Brain pulled out of the chats." + wait }
+    : runDone ? { state: "done", line: "Reviewed." } : { state: "todo", line: "Comes after processing." };
+  const results: StepStatus = runDone ? { state: "current", line: "What the Brain found, each item opening at its source words." }
     : { state: "todo", line: "Fills in once the Brain has finished." };
-  const lookDone = approve.state === "done" || place.state !== "todo";
-  return { look: { state: lookDone ? "done" : "current", line: "See what's in the package before you approve it." }, process: processStep, chunks, learned, results };
+  return { preview: { state: add.state === "todo" || add.state === "current" ? "current" : "done", line: "The file itself, before you add it." }, add, process: processStep, review, results };
 }
 
 export default function PackagePage() {
@@ -134,6 +136,7 @@ function PackageFlow({ packageId }: { packageId: string }) {
   const run = useQuery({ queryKey: ["intake-package-process", packageId, workflowId], queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
     enabled: !!workflowId, retry: false, refetchInterval: q => runIsOpen(q.state.data?.state) ? 5_000 : false });
   const pkg = view.data?.packages.find(item => item.unit_id === packageId);
+  const pathOf = useContainerPaths([containerId]);
   const proposalRun = useQuery({ queryKey: ["studio", "proposal-run", proposal?.proposal_id], queryFn: ({ signal }) => placementApi.proposalRun(proposal!.proposal_id, signal),
     enabled: !!proposal && (proposal.state === "approving" || proposal.state === "failed"), retry: false, refetchInterval: 10_000 });
   const placement = useQuery({ queryKey: ["studio", "placement-status", packageId], queryFn: ({ signal }) => placementApi.packageStatus(packageId, signal),
@@ -163,7 +166,7 @@ function PackageFlow({ packageId }: { packageId: string }) {
   const back = STEPS[index - 1], next = STEPS[index + 1];
   return <div className="pk-flow">
     <header className="pk-head">
-      <h1>{pkg?.group_key || pkg?.kind || packageId}</h1>
+      <h1>{pkg ? pathOf(packageId, pkg.group_key) : packageId}</h1>
       {view.data && <p>In <AppLink href={workspaceLink("overview", containerId)}>{containerLabel(view.data.container)}</AppLink></p>}
     </header>
     <ol className="pk-steps" aria-label="Package steps">
@@ -197,29 +200,30 @@ function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles
   step: StepId; packageId: string; containerId: string; proposal?: StudioProposal; workflowId: string; pkgFiles?: number;
   placement?: PlacementStatus; pause?: PendingReview; currentRun: boolean; openClear: boolean; onWorkflow: (id: string) => void;
 }) {
-  if (step === "look") return <LookInside packageId={packageId} pkgFiles={pkgFiles} />;
-  if (step === "process") {
-    const approving = proposal && proposal.state !== "approved";
-    const processPanel = <PackageProcessPanel packageId={packageId} workflowId={workflowId || undefined} onWorkflow={onWorkflow}
-      readerHref={reader => intakeWorkspaceHref(new URLSearchParams(), reader, "/workspace")} />;
-    return <>
-      {approving ? <><p className="pk-note">{proposalSummary(proposal)}</p><ProposalDetail id={proposal.proposal_id} /></>
-        : pause?.pause === "P1" && containerId ? <MetadataDecision containerId={containerId} expanded />
-        : processPanel}
-      {/* An older run of the same file is cleared from here (Matt 2026-11-23 16:46: "Close it"). */}
-      {!currentRun && workflowId && <><p className="pk-bad">This is an older run of this file. Its reviews were done in the newer run.</p><ClearRun workflowId={workflowId} current={false} /></>}
-      <details className="pk-details" open={openClear}><summary>Details</summary>
-        {currentRun && workflowId && <ClearRun workflowId={workflowId} current />}
-        {placement && <MoveTable placement={placement} />}
-        {(approving || pause?.pause === "P1") && processPanel}
-        {proposal && !approving && <p className="pk-note">{proposalSummary(proposal)}</p>}
-      </details>
-    </>;
-  }
-  if (step === "chunks") return containerId ? <ChunkDecision containerId={containerId} expanded /> : <p className="pk-note">Choose the package's container first.</p>;
-  if (step === "learned") return pause?.pause === "P3" && pause.batch_key
+  const processPanel = <PackageProcessPanel packageId={packageId} workflowId={workflowId || undefined} onWorkflow={onWorkflow}
+    readerHref={reader => intakeWorkspaceHref(new URLSearchParams(), reader, "/workspace")} />;
+  const clear = !currentRun && workflowId
+    ? <><p className="pk-bad">An older run of this file is still open. Its reviews were done in the newer run.</p><ClearRun workflowId={workflowId} current={false} /></> : null;
+  if (step === "preview") return <PackagePreview packageId={packageId} pkgFiles={pkgFiles} />;
+  if (step === "add") return <>
+    {clear}
+    {proposal && proposal.state !== "approved" ? <><p className="pk-note">{proposalSummary(proposal)}</p><ProposalDetail id={proposal.proposal_id} /></>
+      : <p className="pk-note">It's in its container.</p>}
+    <details className="pk-details" open={openClear}><summary>Details</summary>
+      {placement && <MoveTable placement={placement} />}
+      {currentRun && workflowId && <ClearRun workflowId={workflowId} current />}
+    </details>
+  </>;
+  if (step === "process") return <>
+    {clear}
+    {pause?.pause === "P1" && containerId ? <MetadataDecision containerId={containerId} expanded />
+      : !workflowId ? processPanel
+      : <p className="pk-note">{pause ? "Processing is done. Your review is next." : "Processing runs by itself. This page updates as it goes."}</p>}
+    {workflowId && <details className="pk-details"><summary>Details</summary>{processPanel}</details>}
+  </>;
+  if (step === "review") return pause?.pause === "P3" && pause.batch_key
     ? <CandidateDecision batchRef={{ workflowId, packageId, fileKey: pause.file_key, batchKey: pause.batch_key }} container={containerId} />
-    : <p className="pk-note">Nothing from the Brain is waiting for you here.</p>;
+    : containerId ? <ChunkDecision containerId={containerId} expanded /> : <p className="pk-note">Choose the package's container first.</p>;
   return <BrainResults containerId={containerId} packageId={packageId} />;
 }
 
@@ -255,20 +259,17 @@ function BrainResults({ containerId, packageId }: { containerId: string; package
   </>;
 }
 
-/** Look inside: what the SBV parser read from each SMS backup (counts, people, dates, first page), then the files.
- * Other file types have no content summary yet; their files and the paged file viewer are shown. */
-function LookInside({ packageId, pkgFiles }: { packageId: string; pkgFiles?: number }) {
+/** Preview: the file itself, readable (Matt 2026-11-23 17:03: "It's a preview. Just read the file"). For an SMS backup, one
+ * plain line of counts and dates, the names in it and whose phone it is (17:14), then the first page of messages. */
+function PackagePreview({ packageId, pkgFiles }: { packageId: string; pkgFiles?: number }) {
   const summaries = usePackageSmsSummaries(packageId);
+  const sms = summaries.data ?? [];
   return <>
-    {summaries.isPending && <p className="pk-muted" role="status">Reading what's in the file…</p>}
     {summaries.isError && <p className="pk-bad" role="alert">{summaries.error.message}</p>}
-    {summaries.data?.map(item => <section key={item.path} className="pk-look">
-      <h2 className="pk-look-title">{item.path.split("/").at(-1)}</h2>
-      <SmsSummaryCard item={item} />
-      <details className="pk-look-preview" open><summary>First page of messages</summary><SmsFirstPage item={item} /></details>
+    {sms.map(item => <section key={item.path} className="pk-look">
+      <SmsLine item={item} />
+      <SmsFirstPage item={item} />
     </section>)}
-    {summaries.isSuccess && !summaries.data.length && <p className="pk-note">No content summary for this kind of file yet. Its files are below.</p>}
-    <details open={!summaries.data?.length}><summary>Files in this package</summary>
-      <StudioFileViewer source={packageSource(packageId)} title="Files in this package" expected={pkgFiles} /></details>
+    {!sms.length && <StudioFileViewer source={packageSource(packageId)} title="Files in this package" expected={pkgFiles} />}
   </>;
 }

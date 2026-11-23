@@ -111,10 +111,12 @@ export function WaitingOnYou() {
   const { proposals, waiting } = useWaitingProposals();
   const pathOf = useContainerPaths(items.map(item => item.containerId ?? ""));
   const rows: Row[] = [
-    ...items.map(item => ({ key: item.key, since: item.since, kind: "review" as const, item })),
+    ...items.filter(item => !item.olderRun).map(item => ({ key: item.key, since: item.since, kind: "review" as const, item })),
     ...waiting.map(proposal => ({ key: "proposal:" + proposal.proposal_id, since: proposal.proposed_at, kind: "proposal" as const, proposal })),
   ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
   const readAt = Math.max(pending.dataUpdatedAt, proposals.dataUpdatedAt);
+  /* An older run of the same file is not a second job for Matt; its row folds into the current one (17:03). */
+  const older = new Map(items.filter(item => item.olderRun).map(item => [item.packageId, item.workflowId]));
   if (!rows.length && !pending.data?.truncated && !failedRuns && !pending.isError && !proposals.isError) return null;
   return <section className="pw-waiting" aria-labelledby="pw-waiting-title">
     <header className="pw-waiting-heading"><Hourglass size={16} aria-hidden="true" />
@@ -137,23 +139,24 @@ export function WaitingOnYou() {
             </span>
             <time className="pw-waiting-time" dateTime={proposal.proposed_at} title={proposal.proposed_at}>Waiting {formatReviewWait(proposal.proposed_at, readAt)}</time>
             {/* A one-package proposal opens that package's step flow at Approve (Matt 2026-11-23 08:38). */}
-            <AppLink className="pw-button" href={proposalPackage(proposal.request) ? packageHref(proposalPackage(proposal.request), { proposal: proposal.proposal_id, step: "process" }) : proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
+            <AppLink className="pw-button" href={proposalPackage(proposal.request) ? packageHref(proposalPackage(proposal.request), { proposal: proposal.proposal_id, step: "add" }) : proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
           </li>;
         }
         const { item } = row;
         const step = STEPS[item.pause] ?? { label: `Review ${item.pause}`, action: "Open activity", section: "workflow" as const };
         const files = item.files.length === 1 ? pathOf(item.packageId, item.files[0]) : `${item.files.length} files`;
         return <li key={item.key}>
-          <span className="pw-waiting-step">{step.label}{item.olderRun && <small className="pw-waiting-older" title={item.workflowId}> · older run</small>}</span>
+          <span className="pw-waiting-step">{step.label}</span>
           <span className="pw-waiting-what" title={"Originally at:\n" + item.files.join("\n")}>
             <strong>{item.containerName ?? (resolving ? "Reading container…" : "Container not found")}</strong>
             <span>{files}</span>
           </span>
           <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, readAt)}</time>
           {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
-            : (item.olderRun
-              ? <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: "process", clear: "1" })}>Clear older run</AppLink>
-              : <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "process" : item.pause === "P2" ? "chunks" : "learned" })}>{step.action}</AppLink>)}
+            : <span className="pw-waiting-actions">
+              {older.get(item.packageId) && <AppLink className="pw-waiting-older-link" href={packageHref(item.packageId, { container: item.containerId, workflow: older.get(item.packageId), step: "add", clear: "1" })}>Clear older run</AppLink>}
+              <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "process" : "review" })}>{step.action}</AppLink>
+            </span>}
         </li>;
       })}
     </ul>}

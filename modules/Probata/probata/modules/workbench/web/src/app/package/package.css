@@ -40,3 +40,6 @@
 .pk-clear-reason { display: grid; gap: 4px; color: var(--pw-color-text-secondary); font-size: var(--pw-type-dense-size); }
 .pk-clear-reason input { min-height: 34px; padding: 4px 10px; border: 1px solid var(--pw-color-border-control); border-radius: var(--pw-radius-control); color: var(--pw-color-text-primary); background: var(--pw-color-surface-raised); }
 .pk-clear-list { margin: 0; padding-left: 20px; color: var(--pw-color-text-secondary); }
+.pk-smsline { display: grid; gap: 2px; }
+.pk-smsline p { margin: 0; }
+.pk-names { color: var(--pw-color-text-secondary); overflow-wrap: anywhere; }
