@@ -18,6 +18,7 @@ import { studioApi, studioKeys, type StudioContainerView } from "@/lib/studio-cl
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
 import { KIND_LABELS, PROPOSALS_KEY, proposalHref, proposalSummary } from "@/lib/studio-proposals";
 import { packageHref, proposalPackage } from "@/app/package/package-links";
+import { useContainerPaths } from "@/components/review/use-container-paths";
 import { formatReviewWait } from "@/components/review/review-time";
 import { PENDING_REVIEW_KEY } from "@/components/review/use-package-reviews";
 import { containerLabel, packageLabel, useCreatedContainers } from "./container-data";
@@ -108,6 +109,7 @@ export function WaitingOnYou() {
   useEffect(() => { try { window.localStorage.setItem(OPEN_KEY, String(open)); } catch { /* still works without storage */ } }, [open]);
   const { pending, resolving, items, failedRuns } = useWaitingItems();
   const { proposals, waiting } = useWaitingProposals();
+  const pathOf = useContainerPaths(items.map(item => item.containerId ?? ""));
   const rows: Row[] = [
     ...items.map(item => ({ key: item.key, since: item.since, kind: "review" as const, item })),
     ...waiting.map(proposal => ({ key: "proposal:" + proposal.proposal_id, since: proposal.proposed_at, kind: "proposal" as const, proposal })),
@@ -140,10 +142,10 @@ export function WaitingOnYou() {
         }
         const { item } = row;
         const step = STEPS[item.pause] ?? { label: `Review ${item.pause}`, action: "Open activity", section: "workflow" as const };
-        const files = item.files.length === 1 ? item.files[0] : `${item.files.length} files`;
+        const files = item.files.length === 1 ? pathOf(item.packageId, item.files[0]) : `${item.files.length} files`;
         return <li key={item.key}>
           <span className="pw-waiting-step">{step.label}{item.olderRun && <small className="pw-waiting-older" title={item.workflowId}> · older run</small>}</span>
-          <span className="pw-waiting-what" title={item.files.join("\n")}>
+          <span className="pw-waiting-what" title={"Originally at:\n" + item.files.join("\n")}>
             <strong>{item.containerName ?? (resolving ? "Reading container…" : "Container not found")}</strong>
             <span>{files}</span>
           </span>

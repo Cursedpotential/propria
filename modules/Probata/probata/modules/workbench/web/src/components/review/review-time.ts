@@ -4,6 +4,30 @@
  * Inputs: waiting timestamp and observed query read time. Output: elapsed label; effects: none.
  * Pick for package metadata/activity views; keep the original timestamp on their time element.
  */
+/** A file's name for a person: the last part of its path. */
+export function fileName(path: string): string { return path.split("/").filter(Boolean).at(-1) || path; }
+
+/** Who decided, in plain words: the sign-in name without the provider prefix or mail domain. */
+export function deciderName(subject: string | null | undefined): string {
+  const local = (subject ?? "").replace(/^[a-z-]+:/i, "").split("@")[0];
+  return local ? local.replace(/[._-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "Someone";
+}
+
+/** A stored time as a person reads it: "Nov 23, 2026, 7:25 AM" in their own time zone. */
+export function readableTime(value: string | null | undefined): string {
+  if (!value) return "at an unrecorded time";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** "current run" or "older run" for a file reviewed in more than one run, judged by when its wait began. */
+export function runLabel<T extends { packageId: string; fileKey: string; workflowId: string; review?: { waiting_since: string } }>(file: T, all: T[]): string {
+  const same = all.filter(other => other.packageId === file.packageId && other.fileKey === file.fileKey);
+  if (same.length < 2) return "";
+  const newest = same.reduce((a, b) => (Date.parse(b.review?.waiting_since ?? "") || 0) > (Date.parse(a.review?.waiting_since ?? "") || 0) ? b : a);
+  return newest.workflowId === file.workflowId ? " · current run" : " · older run";
+}
+
 export function formatReviewWait(since: string, readAt: number): string {
   const minutes = Math.floor((readAt - Date.parse(since)) / 60_000);
   if (!Number.isFinite(minutes) || minutes < 0) return `since ${since}`;
