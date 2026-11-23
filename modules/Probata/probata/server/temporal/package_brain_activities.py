@@ -24,17 +24,18 @@ committed, whose chunk plan he approved at P2, and only while the run pinned ``P
    version, generation, conversation and chunk, ``span_basis: submitted_text`` and the chunk's own first time. A chunk
    Matt marked ``leave_behind`` at P2 is not sent; a chunk with no source time is not sent either (the Brain requires
    a document time and the file date is never one); both are counted and named in the answer. A 429 waits and posts
-   again; any other refusal stops the step.
+   again; any other refusal stops the step, and so does an answer without a non-failed ``ai_chat`` indexer run (the
+   dedicated pack did not read the chunk: DOCUMENT_MULTI_INDEXER_ENABLED off or the pack not installed).
 
-``package_extract_held_activity`` (S4) re-reads the pinned plan, derives each chunk's record locator, pages the
-Brain's held documents for this package, occurrence, version and generation (``GET /v1/review/held``), keeps only
-the documents whose locator is one of this plan's, and answers the batch key and counts. A batch with zero held
-candidates still gets a key, so Matt sees the empty result at P3.
+``package_extract_held_activity`` (S4) re-reads the pinned plan and reads exactly the documents S3c recorded
+(``GET /v1/documents/{id}/held``), checks each one's record locator and chunk against the plan, and answers the batch
+key and counts. A batch with zero held candidates still gets a key, so Matt sees the empty result at P3.
 
-Durable record: the Brain's stored documents (``source_document`` rows with this objectMeta) and their held
-candidates. The span map is not copied anywhere: it is re-derived exactly from the immutable, digest-pinned plan
-(``brain_handoff.submitted_layout``). Temporal receives counts, a digest of the submitted (chunk, document) pairs and
-the batch key only, never text or IDs lists.
+Records: S3c answers the exact run's (chunk ID, document ID) pairs, one per chunk sent (bounded by the plan); the
+workflow passes them to S4 and puts them, with the plan and source pins, in the P3 decision's result, which the
+decision store keeps (``intake.package_review_decision.outcome``). The span map is not copied anywhere: it is
+re-derived exactly from the immutable, digest-pinned plan (``brain_handoff.submitted_layout``). No text crosses
+Temporal.
 
 Writes: Brain documents and held candidates only. Nothing is written to Analysis, to evidence or to the graph; the
 hold keeps every candidate pending until Matt's reviewed commit, which this module never calls.
@@ -59,7 +60,8 @@ from server.context_chunks import package_plan as pp
 DOCUMENTS_ACTIVITY = "package_brain_documents_activity"
 HELD_ACTIVITY = "package_extract_held_activity"
 PACK_ID = "ai_chat"
-VERTICAL = "ai_chat"
+# The ai_chat pack's source name (packs/ai-chat.pack.json), as the pilot transport sends it (ai_chat_pilot/brain_extract.py).
+VERTICAL = "propria_ai_context"
 RECORDER = "propria-package-process"
 DOCUMENT_KIND = "chat"
 BATCH_PREFIX = "brainbatch:"
@@ -90,6 +92,8 @@ class BrainStageParams:
     plan_digest: str = ""
     platform_store: str = ""
     decision_ids: list[str] = field(default_factory=list)
+    # S3c's recorded (chunk ID, document ID) pairs; S4 reads exactly these.
+    documents: list[list[str]] = field(default_factory=list)
 
 
 def _refuse(message: str, kind: str) -> ApplicationError:
@@ -353,6 +357,14 @@ def submit(
             no_time.append(chunk.chunk_id)
             continue
         answer = brain.ingest(document_body(params, chunk, sequence))
+        read = [run for run in answer.get("runs") or [] if run.get("packId") == PACK_ID and run.get("status") != "failed"]
+        if answer.get("mode") != "sync" or not read:
+            raise _refuse(
+                f"the Brain did not read chunk {chunk.chunk_id} with the {PACK_ID} pack (mode {answer.get('mode')!r}, runs "
+                f"{[(r.get('packId'), r.get('status')) for r in answer.get('runs') or []]}): install the pack and set "
+                "DOCUMENT_MULTI_INDEXER_ENABLED=1 on the Brain",
+                "BrainIndexerMissing",
+            )
         pairs.append([chunk.chunk_id, answer["documentId"]])
         deduplicated += 1 if answer.get("deduplicated") else 0
         held += int(answer.get("held") or 0)
@@ -372,6 +384,8 @@ def submit(
         # A few IDs so a refusal is findable; never the whole list.
         "unsent_no_source_time": no_time[:20],
         "submission_digest": pp.digest(sorted(pairs)),
+        # The exact run's documents, one pair per chunk sent (bounded by the plan; no text).
+        "documents": pairs,
     }
 
 
@@ -401,30 +415,21 @@ def held_batch(params: BrainStageParams, *, brain: BrainClient, opener: Any = No
         layout = bh.submitted_layout(plan, revision, pin_of(params))
     except bh.HandoffInputError as error:
         raise _handoff_error(error) from None
-    by_locator = {chunk.record_locator: chunk.chunk_id for chunk in layout}
-    filters = {
-        "package_id": params.package_id,
-        "occurrence_id": params.occurrence_id,
-        "version_id": params.version_id,
-        "generation_id": params.generation_id,
-    }
+    locators = {chunk.chunk_id: chunk.record_locator for chunk in layout}
     mine: list[list[str]] = []
     candidates = 0
-    for document in brain.held_documents(filters):
-        meta = document.get("objectMeta") or {}
-        locator = meta.get("record_locator")
-        if by_locator.get(locator) != meta.get("chunk_id"):
-            continue  # another plan revision's chunk of the same generation
-        mine.append([str(meta.get("chunk_id")), str(document.get("id"))])
-        # reviewHold = {heldAt, held} while any candidate waits (candidate-review.service.ts).
-        candidates += int((document.get("reviewHold") or {}).get("held") or 0)
+    for pair in params.documents:
+        if not isinstance(pair, list) or len(pair) != 2 or pair[0] not in locators:
+            raise _refuse(f"recorded document {pair!r} is not one of this plan's chunks", "BrainHandoffMismatch")
+        chunk_id, document_id = str(pair[0]), str(pair[1])
+        page = brain.held_page(document_id, 0, 1)
+        meta = page.get("objectMeta") or {}
+        if meta.get("record_locator") != locators[chunk_id] or meta.get("chunk_id") != chunk_id:
+            raise _refuse(f"Brain document {document_id} is not chunk {chunk_id} of this plan", "BrainHandoffMismatch")
+        mine.append([chunk_id, document_id])
+        candidates += int(page.get("total") or 0)
     batch_key = BATCH_PREFIX + pp.digest([params.workflow_id, params.file_key, params.plan_ref, params.plan_digest, sorted(mine)])
-    return {
-        "batch_key": batch_key,
-        "candidate_count": candidates,
-        "document_count": len(mine),
-        "chunk_count": len(layout),
-    }
+    return {"batch_key": batch_key, "candidate_count": candidates, "document_count": len(mine), "chunk_count": len(layout)}
 
 
 # --------------------------------------------------------------------------------------------- the Activities
@@ -441,6 +446,7 @@ def package_brain_documents_activity(params: BrainStageParams) -> dict[str, Any]
     ``BrainAnswerInvalid``, or the chunk plan reader's ``ChunkPlan*`` refusals; transport, 5xx and repeated 429 retry
     (a retry re-posts: the Brain deduplicates on the record locator and its indexer runs are idempotent per document).
     """
+    validate(params, DOCUMENTS_ACTIVITY)  # refuse a bad request before any setting is read
     return brain_documents(params, brain=BrainClient.from_env())
 
 
@@ -448,9 +454,10 @@ def package_brain_documents_activity(params: BrainStageParams) -> dict[str, Any]
 def package_extract_held_activity(params: BrainStageParams) -> dict[str, Any]:
     """S4: name the batch of this plan's held Brain candidates for P3 (Go ``HeldCandidateBatch``).
 
-    Inputs: as S3c. Outputs: ``{batch_key, candidate_count, document_count, chunk_count}``; a batch with no held
-    candidate still has a key. Side effects: Brain reads and one platform store SELECT; no write anywhere. Errors as
-    S3c, without the hold check.
+    Inputs: as S3c plus ``documents``, S3c's recorded pairs. Outputs: ``{batch_key, candidate_count, document_count,
+    chunk_count}``; a batch with no held candidate still has a key. Side effects: one ``GET /v1/documents/{id}/held``
+    per recorded document and one platform store SELECT; no write anywhere. Errors as S3c, without the hold check.
     """
+    validate(params, HELD_ACTIVITY)
     return held_batch(params, brain=BrainClient.from_env())
 

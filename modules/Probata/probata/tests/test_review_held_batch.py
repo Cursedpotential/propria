@@ -1,8 +1,8 @@
 """The P3 held-batch read (server/review/held_batch.py, route in plan_routes.py; task brainwire, 2026-11-22).
 
-Byline: Claude Code · Opus 5.5 · 2026-11-22. The run's progress, the plan store and the Brain are recorders behind the
-route's own injection points; the plan is the real planner's fixture plan (test_retained_brain_handoff). Live proof
-needs a real held batch on the deployed Brain.
+Byline: Claude Code · Opus 5.5 · 2026-11-22. The decision store, the run's progress, the plan store and the Brain are
+recorders behind the route's own injection points; the plan is the real planner's fixture plan
+(test_retained_brain_handoff). Live proof needs a real held batch on the deployed Brain.
 """
 
 from __future__ import annotations
@@ -47,55 +47,77 @@ class Store:
 
 
 class Brain:
-    def __init__(self, documents: list[dict[str, Any]], candidates: dict[str, list[dict[str, Any]]]) -> None:
-        self.documents, self.candidates = documents, candidates
-        self.filters: list[dict[str, str]] = []
+    """Answers GET /v1/documents/{id}/held from per-document metadata and candidates; records each read."""
 
-    def held_documents(self, filters: dict[str, str]) -> list[dict[str, Any]]:
-        self.filters.append(filters)
-        return self.documents
+    def __init__(self, documents: dict[str, dict[str, Any]]) -> None:
+        self.documents = documents
+        self.reads: list[str] = []
 
     def held_page(self, document_id: str, start: int, limit: int) -> dict[str, Any]:
-        rows = self.candidates.get(document_id, [])
-        return {"documentId": document_id, "total": len(rows), "start": start, "next": None, "candidates": rows[start : start + limit]}
+        self.reads.append(document_id)
+        doc = self.documents[document_id]
+        rows = doc["candidates"]
+        return {"documentId": document_id, "objectMeta": doc["meta"], "total": len(rows), "start": start, "next": None,
+                "candidates": rows[start : start + limit]}
 
 
 class Temporal:
     def __init__(self, progress: Any) -> None:
         self.answer = progress
+        self.calls = 0
 
     async def progress(self, workflow_id: str) -> Any:
+        self.calls += 1
         if self.answer is None:
             raise SendError("not_found", f"no package run {workflow_id}")
         return self.answer
 
 
-def _fixture(digest_override: str | None = None):
+class Journal:
+    def __init__(self, row: dict[str, Any] | None) -> None:
+        self.row = row
+
+    async def latest_applied(self, workflow_id: str, pause: str, target_key: str) -> dict[str, Any] | None:
+        assert (workflow_id, pause) == (RUN, "candidates")
+        return self.row if self.row and target_key == BATCH else None
+
+
+def _fixture(digest_override: str | None = None, swap_meta: bool = False):
     plan, _, pin = _make()
     layout = bh.submitted_layout(plan, 2, pin)
     mixed = layout[0]
     user, assistant = mixed.turns
+    documents = [[mixed.chunk_id, "source_document:a"]]
     member = {
         "file_key": pin.file_key, "source_type": "ai_chat", "occurrence_id": pin.occurrence_id, "version_id": pin.version_id,
         "generation_id": pin.generation_id, "plan_ref": pin.plan_ref, "plan_store_revision": 2,
-        "plan_digest": digest_override or pin.plan_digest, "batch_key": BATCH, "stage": "awaiting_analysis_publish",
-        "pause": "", "revision": 1, "decisions": ["d-p1", "d-p2", "d-commit", "d-p3"], "held_candidates": 2,
+        "plan_digest": digest_override or pin.plan_digest, "batch_key": BATCH, "stage": "awaiting_candidates",
+        "pause": "P3", "revision": 1, "decisions": ["d-p1", "d-p2", "d-commit"], "held_candidates": 3,
+        "brain_documents": {"left_behind_count": 1, "unsent_no_source_time_count": 1, "documents": documents},
     }
     progress = {"package_id": pin.package_id, "members": [{"file_key": "other", "source_type": "messaging"}, member]}
-    mine = {"id": "source_document:a", "objectMeta": {"record_locator": mixed.record_locator, "chunk_id": mixed.chunk_id}, "reviewHold": {"held": 2}}
-    stray = {"id": "source_document:z", "objectMeta": {"record_locator": "propria:ai-chat:chunk:v1:other", "chunk_id": "x"}, "reviewHold": {"held": 5}}
-    candidates = {
-        "source_document:a": [
-            {"id": "candidate:user", "kind": "fact", "span": {"cpStart": user.submitted_cp_start, "cpEnd": user.submitted_cp_end, "exact": True}},
-            {"id": "candidate:assistant", "kind": "fact", "span": {"cpStart": assistant.submitted_cp_start + 1, "cpEnd": assistant.submitted_cp_end, "exact": True}},
-            {"id": "candidate:chunk", "kind": "entity", "span": {"charStart": 0, "charEnd": 3, "exact": False}},
-        ],
-        "source_document:z": [{"id": "candidate:stray", "span": {"cpStart": 0, "cpEnd": 1, "exact": True}}],
+    meta = {"record_locator": mixed.record_locator, "chunk_id": mixed.chunk_id}
+    if swap_meta:
+        meta = {"record_locator": layout[1].record_locator, "chunk_id": layout[1].chunk_id}
+    candidates = [
+        {"id": "candidate:user", "kind": "fact", "span": {"cpStart": user.submitted_cp_start, "cpEnd": user.submitted_cp_end, "exact": True}},
+        {"id": "candidate:assistant", "kind": "fact", "span": {"cpStart": assistant.submitted_cp_start + 1, "cpEnd": assistant.submitted_cp_end, "exact": True}},
+        {"id": "candidate:chunk", "kind": "entity", "span": {"charStart": 0, "charEnd": 3, "exact": False}},
+    ]
+    brain = Brain({"source_document:a": {"meta": meta, "candidates": candidates}})
+    record = {
+        "batch_key": BATCH, "package_id": pin.package_id, "file_key": pin.file_key, "source_type": "ai_chat",
+        "occurrence_id": pin.occurrence_id, "version_id": pin.version_id, "generation_id": pin.generation_id,
+        "plan_ref": pin.plan_ref, "plan_store_revision": 2, "plan_digest": pin.plan_digest, "candidate_count": 3,
+        "left_behind_count": 1, "unsent_no_source_time_count": 1, "documents": documents,
     }
-    return plan, pin, progress, Brain([mine, stray], candidates)
+    decided = {"decision_id": "dec_" + "1" * 32, "revision": 1, "applied_at": "2026-11-22T23:00:00Z",
+               "payload": {"batch_key": BATCH, "revision": 1, "ticked": ["candidate:user"], "rejected": ["candidate:assistant"]},
+               "outcome": {"pause": "P3", "brain_batch": record}}
+    return plan, progress, brain, decided
 
 
-def _client(plan: dict[str, Any], progress: Any, brain: Brain) -> TestClient:
+def _client(plan: dict[str, Any], temporal: Temporal, brain: Brain, journal: Journal) -> TestClient:
     app = FastAPI()
 
     @app.middleware("http")
@@ -108,18 +130,19 @@ def _client(plan: dict[str, Any], progress: Any, brain: Brain) -> TestClient:
     def opener(_store: str) -> Iterator[Store]:
         yield Store(plan, 2)
 
-    register_plan_routes(app, opener=opener, env=dict, temporal=lambda: Temporal(progress), brain=lambda: brain)  # type: ignore[arg-type]
+    register_plan_routes(app, journal=lambda: journal, opener=opener, env=dict,  # type: ignore[arg-type]
+                         temporal=lambda: temporal, brain=lambda: brain)
     return TestClient(app)
 
 
-def test_reads_the_runs_batch_maps_each_span_to_its_turn_and_marks_assistant_words() -> None:
-    plan, pin, progress, brain = _fixture()
-    answer = _client(plan, progress, brain).get(URL, params={"batch_key": BATCH}, headers=MATT)
+def test_before_a_decision_reads_the_runs_recorded_documents_and_marks_assistant_words() -> None:
+    plan, progress, brain, _ = _fixture()
+    answer = _client(plan, Temporal(progress), brain, Journal(None)).get(URL, params={"batch_key": BATCH}, headers=MATT)
     assert answer.status_code == 200, answer.text
     body = answer.json()
-    assert brain.filters == [{"package_id": pin.package_id, "occurrence_id": pin.occurrence_id, "version_id": pin.version_id,
-                              "generation_id": pin.generation_id}]
-    assert [d["document_id"] for d in body["documents"]] == ["source_document:a"]  # another plan's document is not shown
+    assert brain.reads == ["source_document:a"]  # exactly the recorded document, no discovery listing
+    assert body["record_source"] == "run_progress" and body["run"]["pause"] == "P3"
+    assert (body["left_behind_count"], body["unsent_no_source_time_count"]) == (1, 1)  # nothing silently missing
     by_id = {c["id"]: c for c in body["documents"][0]["candidates"]}
     user, assistant, chunk = by_id["candidate:user"], by_id["candidate:assistant"], by_id["candidate:chunk"]
     assert user["source"]["roles"] == ["user"] and not user["source"]["generated"]
@@ -127,17 +150,31 @@ def test_reads_the_runs_batch_maps_each_span_to_its_turn_and_marks_assistant_wor
     assert assistant["source"]["generated"] and assistant["source"]["roles"] == ["assistant"]
     assert assistant["source"]["turns"][0]["turn_cp_start"] == 1
     assert chunk["source"] is None  # no exact code-point span: never guessed
-    assert body["generated_count"] == 1 and body["candidate_count"] == 3
-    # After the partial decision the batch is still readable from the run's progress.
-    assert body["stage"] == "awaiting_analysis_publish" and body["decisions"][-1] == "d-p3"
+    assert (body["generated_count"], body["role_unproven_count"], body["candidates_read"]) == (1, 1, 3)
+    assert "p3" not in user
 
 
-def test_needs_identity_and_refuses_an_unknown_batch_or_run_and_a_plan_off_the_runs_pins() -> None:
-    plan, _, progress, brain = _fixture()
-    c = _client(plan, progress, brain)
+def test_after_a_decision_reads_from_the_decision_store_even_when_temporal_forgot_the_run() -> None:
+    plan, _, brain, decided = _fixture()
+    temporal = Temporal(None)
+    answer = _client(plan, temporal, brain, Journal(decided)).get(URL, params={"batch_key": BATCH}, headers=MATT)
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert temporal.calls == 0 and body["record_source"] == "decision_store"
+    assert body["decision"]["ticked"] == ["candidate:user"] and body["decision"]["rejected"] == ["candidate:assistant"]
+    verdicts = {c["id"]: c["p3"] for c in body["documents"][0]["candidates"]}
+    assert verdicts == {"candidate:user": "kept", "candidate:assistant": "rejected", "candidate:chunk": "held"}
+
+
+def test_needs_identity_and_refuses_unknown_batches_and_records_off_the_plan() -> None:
+    plan, progress, brain, _ = _fixture()
+    c = _client(plan, Temporal(progress), brain, Journal(None))
     assert c.get(URL, params={"batch_key": BATCH}).status_code == 403
     assert c.get(URL, params={"batch_key": "brainbatch:other"}, headers=MATT).status_code == 404
-    assert _client(plan, None, brain).get(URL, params={"batch_key": BATCH}, headers=MATT).status_code == 404
-    plan, _, progress, brain = _fixture(digest_override="d" * 64)
-    refused = _client(plan, progress, brain).get(URL, params={"batch_key": BATCH}, headers=MATT)
+    assert _client(plan, Temporal(None), brain, Journal(None)).get(URL, params={"batch_key": BATCH}, headers=MATT).status_code == 404
+    plan, progress, brain, _ = _fixture(digest_override="d" * 64)
+    refused = _client(plan, Temporal(progress), brain, Journal(None)).get(URL, params={"batch_key": BATCH}, headers=MATT)
     assert refused.status_code == 409 and "digest" in refused.text
+    plan, progress, brain, _ = _fixture(swap_meta=True)
+    refused = _client(plan, Temporal(progress), brain, Journal(None)).get(URL, params={"batch_key": BATCH}, headers=MATT)
+    assert refused.status_code == 409 and "is not chunk" in refused.text

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -42,8 +43,9 @@ def _params(pin: bh.BrainPlanPin, **overrides: Any) -> pba.BrainStageParams:
 class FakeBrain:
     """Answers the Brain routes the steps call and records each request."""
 
-    def __init__(self, *, hold: bool = True, throttle_first: int = 0, held: list[dict[str, Any]] | None = None):
-        self.hold, self.throttle_left, self.held = hold, throttle_first, held or []
+    def __init__(self, *, hold: bool = True, throttle_first: int = 0, held: dict[str, dict[str, Any]] | None = None,
+                 general_only: bool = False):
+        self.hold, self.throttle_left, self.held, self.general_only = hold, throttle_first, held or {}, general_only
         self.requests: list[httpx.Request] = []
         self.sleeps: list[float] = []
 
@@ -59,9 +61,15 @@ class FakeBrain:
                 return httpx.Response(429, headers={"retry-after": "7"}, json={})
             body = json.loads(request.content)
             doc = "source_document:" + body["objectMeta"]["chunk_id"][:12]
-            return httpx.Response(200, json={"documentId": doc, "deduplicated": False, "runs": [{"runId": "r", "packId": "ai_chat", "status": "done"}], "held": 2})
-        if path == "/v1/review/held":
-            return httpx.Response(200, json={"total": len(self.held), "start": 0, "next": None, "documents": self.held})
+            runs = [{"runId": "g", "packId": "general", "status": "done"}]
+            if not self.general_only:
+                runs.append({"runId": "r", "packId": "ai_chat", "status": "done"})
+            return httpx.Response(200, json={"documentId": doc, "deduplicated": False, "mode": "sync", "runs": runs, "held": 2})
+        if path.startswith("/v1/documents/") and path.endswith("/held"):
+            doc = self.held.get(unquote(path.removeprefix("/v1/documents/").removesuffix("/held")))
+            if doc is None:
+                return httpx.Response(404, json={})
+            return httpx.Response(200, json={"documentId": "x", "total": doc["total"], "objectMeta": doc["objectMeta"], "candidates": []})
         return httpx.Response(404, json={})
 
     def client(self) -> pba.BrainClient:
@@ -126,25 +134,36 @@ def test_sends_labelled_chunks_held_paced_and_skips_left_behind_and_undated(monk
     assert answer["unsent_no_source_time_count"] == len(handoff.chunks) - len(sendable) - 1
     assert answer["held_count"] == 2 * len(sendable)
     assert "text" not in json.dumps(answer)
+    assert [pair[0] for pair in answer["documents"]] == [c.chunk_id for c in sendable]
     again = pba.brain_documents(_params(pin), brain=FakeBrain().client())
     assert again["submission_digest"] == answer["submission_digest"]
 
 
-def test_held_batch_keeps_only_this_plans_documents_and_keys_an_empty_batch(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_refuses_when_the_ai_chat_pack_did_not_read_the_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
+    _, _, pin = _ready(monkeypatch)
+    with pytest.raises(ApplicationError, match="DOCUMENT_MULTI_INDEXER_ENABLED") as refused:
+        pba.brain_documents(_params(pin), brain=FakeBrain(general_only=True).client())
+    assert refused.value.type == "BrainIndexerMissing" and refused.value.non_retryable
+
+
+def test_held_batch_reads_exactly_the_recorded_documents_and_keys_an_empty_batch(monkeypatch: pytest.MonkeyPatch) -> None:
     plan, _, pin = _ready(monkeypatch)
     layout = bh.submitted_layout(plan, 2, pin)
     empty = pba.held_batch(_params(pin), brain=FakeBrain().client())
     assert empty["batch_key"].startswith(pba.BATCH_PREFIX) and empty["candidate_count"] == 0
-    mine = {"id": "source_document:a", "objectMeta": {"record_locator": layout[0].record_locator, "chunk_id": layout[0].chunk_id},
-            "reviewHold": {"held": 3}}
-    other = {"id": "source_document:b", "objectMeta": {"record_locator": "propria:ai-chat:chunk:v1:other", "chunk_id": "x"},
-             "reviewHold": {"held": 9}}
-    brain = FakeBrain(held=[mine, other])
-    batch = pba.held_batch(_params(pin), brain=brain.client())
-    assert (batch["candidate_count"], batch["document_count"]) == (3, 1)
+    held = {
+        "source_document:a": {"total": 3, "objectMeta": {"record_locator": layout[0].record_locator, "chunk_id": layout[0].chunk_id}},
+        "source_document:b": {"total": 0, "objectMeta": {"record_locator": layout[1].record_locator, "chunk_id": layout[1].chunk_id}},
+    }
+    recorded = [[layout[0].chunk_id, "source_document:a"], [layout[1].chunk_id, "source_document:b"]]
+    brain = FakeBrain(held=held)
+    batch = pba.held_batch(_params(pin, documents=recorded), brain=brain.client())
+    assert (batch["candidate_count"], batch["document_count"]) == (3, 2)
     assert batch["batch_key"] != empty["batch_key"]
-    assert pba.held_batch(_params(pin), brain=FakeBrain(held=[other, mine]).client())["batch_key"] == batch["batch_key"]
-    query = dict(brain.requests[0].url.params)
-    assert {k: query[k] for k in ("package_id", "occurrence_id", "version_id", "generation_id")} == {
-        "package_id": pin.package_id, "occurrence_id": pin.occurrence_id, "version_id": pin.version_id,
-        "generation_id": pin.generation_id}
+    again = pba.held_batch(_params(pin, documents=list(reversed(recorded))), brain=FakeBrain(held=held).client())
+    assert again["batch_key"] == batch["batch_key"]
+    assert [unquote(r.url.path) for r in brain.requests] == ["/v1/documents/source_document:a/held", "/v1/documents/source_document:b/held"]
+    # A recorded document that is another chunk's (or another plan's) is refused, never counted.
+    swapped = [[layout[0].chunk_id, "source_document:b"]]
+    with pytest.raises(ApplicationError, match="is not chunk"):
+        pba.held_batch(_params(pin, documents=swapped), brain=FakeBrain(held=held).client())

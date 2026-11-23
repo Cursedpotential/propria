@@ -104,8 +104,9 @@ class BrainPlanHandoff:
 
 # Between a piece's role label and its text in the submitted text ("user: ...", the pack's transcript form).
 LABEL_SEPARATOR = ": "
-# Roles whose words are generated context: a span inside one is never a person's statement (COVERAGE S6).
-GENERATED_ROLES = frozenset({"assistant", "system", "tool"})
+# The roles whose words are a person's. Every other role (assistant, system, tool, model, unknown...) is generated
+# context: a span inside it is never a person's statement (COVERAGE S6). An allow-list, so an unlisted role fails safe.
+PERSON_ROLES = frozenset({"user", "human"})
 
 _COORDINATES = (
     "platform_store",
@@ -298,7 +299,7 @@ class SubmittedSpanResolution:
     turns: tuple[SubmittedSpanTurn, ...]
     # The span covers a role label or a separator, which are not source words.
     touches_label: bool
-    # Any covered turn is assistant, system or tool text (never a person's statement).
+    # Any covered turn's role is not a person's (PERSON_ROLES): its words are never a person's statement.
     generated: bool
     # The span covers words of more than one role.
     mixed_roles: bool
@@ -422,7 +423,7 @@ def resolve_submitted_span(
                 native_id=turn.native_id,
                 message_id=turn.message_id,
                 role=turn.role,
-                generated=turn.role in GENERATED_ROLES,
+                generated=turn.role not in PERSON_ROLES,
                 turn_cp_start=lo + offset,
                 turn_cp_end=hi + offset,
             )

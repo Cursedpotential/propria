@@ -137,21 +137,35 @@ def register_plan_routes(
 
         Inputs: the package run in the path and ``batch_key`` (from the run's pending P3 review or its progress).
         Any signed-in caller may read; only Matt decides, through ``candidate-decision``. Output: the file and its
-        source and plan pins, the stage, P3 revision and applied decisions, and per held document its chunk and
-        candidates (span, review overlay, quote with the review key's brain:read_pii) with ``source``: the native
-        turns the span covers, their roles and ``generated`` (assistant, system or tool words, never a person's).
-        Effects: one Temporal query, one plan SELECT, Brain GETs; read-only. Readable after a partial decision. 404
-        when the run or batch is unknown, 409 when the plan does not match the run's pins, 503 when Temporal, the
-        store or the Brain is unavailable or unconfigured.
+        source and plan pins, the S3c counts (left behind, unsent for no source time), the applied P3 decision or the
+        run's live state, and per recorded document its chunk and held candidates (span, review overlay, quote with
+        the review key's brain:read_pii) with ``source`` (the native turns the span covers, their roles, and
+        ``generated`` when a role is not a person's) and, after a decision, ``p3``. Effects: one journal SELECT, a
+        Temporal query only while no decision is applied, one plan SELECT, Brain GETs; read-only. A decided batch is
+        read from the decision store, so it outlives Temporal's history. 404 when the run or batch is unknown, 409
+        when the plan or a document does not match the record, 503 when a store or the Brain is unavailable.
         """
-        from server.review.held_batch import read_held_batch
+        from server.review.held_batch import read_held_batch, record_from_decision, record_from_progress
 
         _require_identity(request)
         _check_workflow_id(workflow_id)
+        row: dict[str, Any] | None = None
         try:
-            progress = await temporal().progress(workflow_id)
-        except SendError as exc:
-            raise HTTPException(SEND_STATUS.get(exc.kind, 503), exc.message) from None
+            row = await journal().latest_applied(workflow_id, "candidates", batch_key)
+        except JournalUnavailable as exc:
+            log_note = f"decision store unavailable: {exc}"
+        else:
+            log_note = ""
+        record = record_from_decision(row, batch_key)
+        state: dict[str, Any] | None = None
+        if record is None:
+            try:
+                progress = await temporal().progress(workflow_id)
+            except SendError as exc:
+                detail = exc.message + (f"; {log_note}" if log_note else "")
+                raise HTTPException(SEND_STATUS.get(exc.kind, 503), detail) from None
+            record, state = record_from_progress(progress, batch_key)
+            row = None
         store = env().get("PLATFORM_STORE", "propria/platform").strip() or "propria/platform"
 
         def read() -> dict[str, Any]:
@@ -160,7 +174,7 @@ def register_plan_routes(
             except (ApplicationError, RuntimeError) as exc:  # BrainStageUnconfigured names the missing setting
                 raise HTTPException(503, f"Brain review reader: {exc}") from None
             try:
-                return read_held_batch(progress, workflow_id, batch_key, store, opener, client)
+                return read_held_batch(record, workflow_id, store, opener, client, decision=row, state=state)
             except HTTPException:
                 raise
             except (ApplicationError, RuntimeError, ValueError) as exc:  # Brain refusals, transport, bad answers

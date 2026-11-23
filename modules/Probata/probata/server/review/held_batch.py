@@ -5,17 +5,22 @@ in the existing Processing/Review surface"). Route: ``GET /api/review/runs/{work
 (plan_routes.py). Deciding stays the existing ``candidate-decision`` route (routes.py) and the ``candidate_decision``
 Update.
 
-Scope comes from the run, never from the caller: the run's ``progress`` names the file that holds ``batch_key``, its
-package, source pins and approved plan pins. The plan is read by its exact ref and must carry the run's stored
-revision and digest. The Brain is asked only for held documents of that package, occurrence, version and generation,
-and only documents whose record locator is one of this plan's chunks are shown. Because the file is found in
-``progress`` (not ``pending_reviews``), the batch stays readable after a partial decision: unticked items are still
-held in the Brain.
+The batch's record comes from the run, never from the caller, and from a durable place first:
 
-Each candidate's code-point span (``span.cpStart``/``cpEnd`` over the submitted text; never the UTF-16 offsets) is
-mapped back through the plan's submitted-text layout to the native turns it covers, with their role. A candidate
-whose span lies in an assistant, system or tool turn is marked ``generated``: those words are never a person's
-statement (COVERAGE S6, "zero assistant text credited to Matt"). Read-only everywhere.
+1. the decision store: once Matt's P3 decision on the batch is applied, its stored ``outcome`` (the run's
+   DecisionResult) carries ``brain_batch``: the file, its source and plan pins and the exact Brain documents S3c
+   recorded (parent ruling 2026-11-22: the read must not depend on Temporal's 30-day history);
+2. before that decision, the open run's ``progress`` (an open run keeps its history): the member holding
+   ``batch_key`` and its S3c receipt with the same recorded documents.
+
+The plan is read by its exact ref and must carry the recorded stored revision and digest. Each recorded document is
+read by its ID (``GET /v1/documents/{id}/held``; the filtered ``/v1/review/held`` listing is discovery only) and its
+record locator and chunk are checked against the plan. Each candidate's code-point span (``span.cpStart``/``cpEnd``
+over the submitted text, never the UTF-16 offsets) is mapped through the plan's submitted-text layout to the native
+turns it covers. A candidate whose span covers a role that is not a person's (``brain_handoff.PERSON_ROLES``) is
+marked ``generated``: those words are never a person's statement (COVERAGE S6). A candidate without an exact span has
+``source: null`` and counts as role unproven. With a stored decision each candidate also says what Matt did with it
+(kept, rejected, or still held). Read-only everywhere.
 """
 
 from __future__ import annotations
@@ -28,35 +33,76 @@ from fastapi import HTTPException
 
 MAX_CANDIDATES = 5000
 PAGE = 200
+RECORD_KEYS = (
+    "batch_key",
+    "package_id",
+    "file_key",
+    "source_type",
+    "occurrence_id",
+    "version_id",
+    "generation_id",
+    "plan_ref",
+    "plan_store_revision",
+    "plan_digest",
+    "candidate_count",
+    "left_behind_count",
+    "unsent_no_source_time_count",
+    "documents",
+)
 
 
-def member_for_batch(progress: Any, batch_key: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The run's progress and the member whose held batch is ``batch_key``; 404 when none, 409 when not an AI chat."""
+def record_from_decision(row: dict[str, Any] | None, batch_key: str) -> dict[str, Any] | None:
+    """The batch record an applied P3 decision stored (``outcome.brain_batch``), or None."""
+    outcome = (row or {}).get("outcome")
+    record = outcome.get("brain_batch") if isinstance(outcome, dict) else None
+    if not isinstance(record, dict) or record.get("batch_key") != batch_key:
+        return None
+    return {key: record.get(key) for key in RECORD_KEYS}
+
+
+def record_from_progress(progress: Any, batch_key: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The batch record from an open run's progress, and the member's live state; 404 when no member holds it."""
     if not isinstance(progress, dict):
         raise HTTPException(503, "the run's progress answer is not readable")
     for member in progress.get("members") or []:
         if isinstance(member, dict) and member.get("batch_key") == batch_key:
-            if member.get("source_type") != "ai_chat":
-                raise HTTPException(409, "only an AI chat's batch goes to the Brain")
-            return progress, member
+            receipt = member.get("brain_documents") or {}
+            record = {
+                "batch_key": batch_key,
+                "package_id": progress.get("package_id"),
+                "file_key": member.get("file_key"),
+                "source_type": member.get("source_type"),
+                "occurrence_id": member.get("occurrence_id"),
+                "version_id": member.get("version_id"),
+                "generation_id": member.get("generation_id"),
+                "plan_ref": member.get("plan_ref"),
+                "plan_store_revision": member.get("plan_store_revision"),
+                "plan_digest": member.get("plan_digest"),
+                "candidate_count": member.get("held_candidates"),
+                "left_behind_count": receipt.get("left_behind_count"),
+                "unsent_no_source_time_count": receipt.get("unsent_no_source_time_count"),
+                "documents": receipt.get("documents") or [],
+            }
+            state = {key: member.get(key) for key in ("stage", "pause", "revision", "decisions")}
+            return record, state
     raise HTTPException(404, f"no held batch {batch_key} in this run")
 
 
-def _pin(progress: dict[str, Any], member: dict[str, Any], plan: dict[str, Any], platform_store: str) -> Any:
+def _pin(record: dict[str, Any], plan: dict[str, Any], platform_store: str) -> Any:
     from server.context_chunks.brain_handoff import BrainPlanPin
 
-    # matter_id is the plan's own (the run's progress does not carry it); every other pin is the run's.
+    # matter_id is the plan's own (the run's records do not carry it); every other pin is the run's.
     return BrainPlanPin(
         platform_store=platform_store,
         matter_id=str(plan.get("matter_id") or ""),
-        package_id=str(progress.get("package_id") or ""),
-        file_key=str(member.get("file_key") or ""),
-        occurrence_id=str(member.get("occurrence_id") or ""),
-        version_id=str(member.get("version_id") or ""),
-        generation_id=str(member.get("generation_id") or ""),
-        plan_ref=str(member.get("plan_ref") or ""),
-        plan_revision=int(member.get("plan_store_revision") or 0),
-        plan_digest=str(member.get("plan_digest") or ""),
+        package_id=str(record.get("package_id") or ""),
+        file_key=str(record.get("file_key") or ""),
+        occurrence_id=str(record.get("occurrence_id") or ""),
+        version_id=str(record.get("version_id") or ""),
+        generation_id=str(record.get("generation_id") or ""),
+        plan_ref=str(record.get("plan_ref") or ""),
+        plan_revision=int(record.get("plan_store_revision") or 0),
+        plan_digest=str(record.get("plan_digest") or ""),
     )
 
 
@@ -92,56 +138,73 @@ def _source(layout: Any, span: Any) -> dict[str, Any] | None:
     }
 
 
+def _verdicts(decision: dict[str, Any] | None) -> tuple[set[str], set[str]]:
+    payload = (decision or {}).get("payload")
+    if not isinstance(payload, dict):
+        return set(), set()
+    return set(payload.get("ticked") or []), set(payload.get("rejected") or [])
+
+
 def read_held_batch(
-    progress: Any,
+    record: dict[str, Any],
     workflow_id: str,
-    batch_key: str,
     platform_store: str,
     opener: Callable[[str], AbstractContextManager[Any]],
     brain: Any,
+    *,
+    decision: dict[str, Any] | None = None,
+    state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Read one held batch for P3. Inputs: the run's progress answer, the keys, the store opener and a Brain client.
+    """Read one held batch for P3 from its recorded documents.
 
-    Output: the batch's file, pins, stage and decisions, and per held document its chunk and candidates, each with
-    ``source`` (native turns, roles, ``generated``) or ``source: null`` when its span is not exact. Effects: one plan
-    SELECT and Brain GETs. Raises HTTPException 404/409/503.
+    Inputs: the batch record (``record_from_decision`` or ``record_from_progress``), the run, the store and a Brain
+    client; the applied P3 decision row when there is one; the run's live member state when read from progress.
+    Output: the record's pins and counts, the decision (ID, ticked, rejected) or live state, and per recorded document
+    its chunk and held candidates, each with ``source`` and, after a decision, ``p3`` (kept, rejected or held).
+    Effects: one plan SELECT, one Brain GET per page per document. Raises HTTPException 409 (not an AI chat, plan or
+    document off the record's pins) or 404/503 from the plan read.
     """
     from server.context_chunks.brain_handoff import HandoffInputError, submitted_layout
 
     from .plan_routes import read_plan
 
-    progress, member = member_for_batch(progress, batch_key)
-    plan_ref = str(member.get("plan_ref") or "")
-    plan, revision = read_plan(platform_store, plan_ref, opener)
-    pin = _pin(progress, member, plan, platform_store)
+    if record.get("source_type") != "ai_chat":
+        raise HTTPException(409, "only an AI chat's batch goes to the Brain")
+    plan, revision = read_plan(platform_store, str(record.get("plan_ref") or ""), opener)
+    pin = _pin(record, plan, platform_store)
     try:
         layout = submitted_layout(plan, revision, pin)
     except HandoffInputError as error:
         raise HTTPException(409, f"the stored plan does not match the run's pins: {error}") from None
-    by_locator = {chunk.record_locator: chunk for chunk in layout}
-    filters = {
-        "package_id": pin.package_id,
-        "occurrence_id": pin.occurrence_id,
-        "version_id": pin.version_id,
-        "generation_id": pin.generation_id,
-    }
+    chunks = {chunk.chunk_id: chunk for chunk in layout}
+    ticked, rejected = _verdicts(decision)
     documents: list[dict[str, Any]] = []
-    total, truncated = 0, False
-    for document in brain.held_documents(filters):
-        meta = document.get("objectMeta") or {}
-        chunk = by_locator.get(meta.get("record_locator"))
-        if chunk is None or chunk.chunk_id != meta.get("chunk_id"):
-            continue
-        document_id = str(document.get("id"))
+    total = generated = unproven = 0
+    truncated = False
+    for pair in record.get("documents") or []:
+        if not isinstance(pair, list) or len(pair) != 2 or pair[0] not in chunks:
+            raise HTTPException(409, f"recorded document {pair!r} is not one of this plan's chunks")
+        chunk, document_id = chunks[pair[0]], str(pair[1])
         candidates: list[dict[str, Any]] = []
         start: int | None = 0
         while start is not None and not truncated:
             page = brain.held_page(document_id, start, PAGE)
+            if start == 0:
+                meta = page.get("objectMeta") or {}
+                if meta.get("record_locator") != chunk.record_locator or meta.get("chunk_id") != chunk.chunk_id:
+                    raise HTTPException(409, f"Brain document {document_id} is not chunk {chunk.chunk_id} of this plan")
             for candidate in page.get("candidates") or []:
                 if total >= MAX_CANDIDATES:
                     truncated = True
                     break
-                candidates.append({**candidate, "source": _source(chunk, candidate.get("span"))})
+                source = _source(chunk, candidate.get("span"))
+                generated += 1 if source and source["generated"] else 0
+                unproven += 1 if source is None else 0
+                entry = {**candidate, "source": source}
+                if decision is not None:
+                    cid = candidate.get("id")
+                    entry["p3"] = "kept" if cid in ticked else "rejected" if cid in rejected else "held"
+                candidates.append(entry)
                 total += 1
             start = page.get("next")
         documents.append(
@@ -152,29 +215,28 @@ def read_held_batch(
                 "record_locator": chunk.record_locator,
                 "occurred_from": chunk.occurred_from,
                 "occurred_to": chunk.occurred_to,
-                "held": (document.get("reviewHold") or {}).get("held"),
                 "candidates": candidates,
             }
         )
-    generated = sum(1 for d in documents for c in d["candidates"] if (c["source"] or {}).get("generated"))
-    return {
+    answer: dict[str, Any] = {
         "workflow_id": workflow_id,
-        "batch_key": batch_key,
-        "package_id": pin.package_id,
-        "file_key": pin.file_key,
-        "occurrence_id": pin.occurrence_id,
-        "version_id": pin.version_id,
-        "generation_id": pin.generation_id,
-        "plan_ref": pin.plan_ref,
+        **{key: record.get(key) for key in RECORD_KEYS if key != "documents"},
         "plan_revision": revision,
-        "stage": member.get("stage"),
-        "pause": member.get("pause"),
-        "revision": member.get("revision"),
-        "decisions": member.get("decisions") or [],
-        "held_candidates": member.get("held_candidates"),
-        "brain_documents": member.get("brain_documents"),
-        "candidate_count": total,
+        "record_source": "decision_store" if decision is not None else "run_progress",
+        "candidates_read": total,
         "generated_count": generated,
+        "role_unproven_count": unproven,
         "truncated": truncated,
         "documents": documents,
     }
+    if decision is not None:
+        answer["decision"] = {
+            "decision_id": decision.get("decision_id"),
+            "revision": decision.get("revision"),
+            "applied_at": str(decision.get("applied_at") or ""),
+            "ticked": sorted(ticked),
+            "rejected": sorted(rejected),
+        }
+    if state is not None:
+        answer["run"] = state
+    return answer

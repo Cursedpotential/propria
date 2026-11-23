@@ -259,6 +259,10 @@ func (p *Progress) snapshot() Progress {
 		if m.BrainDocuments != nil {
 			receipt := *m.BrainDocuments
 			receipt.UnsentNoTimeIDs = append([]string(nil), receipt.UnsentNoTimeIDs...)
+			receipt.Documents = make([][]string, len(m.BrainDocuments.Documents))
+			for i, pair := range m.BrainDocuments.Documents {
+				receipt.Documents[i] = append([]string(nil), pair...)
+			}
 			receipt.RunStatuses = make(map[string]int, len(m.BrainDocuments.RunStatuses))
 			for status, count := range m.BrainDocuments.RunStatuses {
 				receipt.RunStatuses[status] = count

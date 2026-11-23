@@ -50,6 +50,12 @@ VALUES (%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s)
 ON CONFLICT (decision_id) DO NOTHING
 RETURNING {", ".join(COLUMNS)}"""
 SELECT_SQL = f"SELECT {', '.join(COLUMNS)} FROM {TABLE} WHERE decision_id = %s"
+# The newest applied decision on one target of a run (a P3 batch; task brainwire, 2026-11-22). Read-only; served by
+# package_review_decision_run_idx (workflow_id, decided_at DESC).
+SELECT_APPLIED_SQL = (
+    f"SELECT {', '.join(COLUMNS)} FROM {TABLE} WHERE workflow_id = %s AND pause = %s AND target_key = %s "
+    "AND delivery_state = 'applied' ORDER BY decided_at DESC LIMIT 1"
+)
 ATTEMPT_SQL = f"""
 UPDATE {TABLE} SET
  delivery_state = %s,
@@ -76,6 +82,10 @@ class DecisionJournal(Protocol):
 
     async def get(self, decision_id: str) -> dict[str, Any] | None:
         """Return one stored decision, or None."""
+        ...
+
+    async def latest_applied(self, workflow_id: str, pause: str, target_key: str) -> dict[str, Any] | None:
+        """Return the newest applied decision on one target of a run, or None."""
         ...
 
     async def record_attempt(
@@ -171,6 +181,14 @@ class PostgresDecisionJournal:
     async def get(self, decision_id: str) -> dict[str, Any] | None:
         """Return one stored decision by ID, or None. Effects: one SELECT."""
         return await self._one(SELECT_SQL, (decision_id,))
+
+    async def latest_applied(self, workflow_id: str, pause: str, target_key: str) -> dict[str, Any] | None:
+        """Return the newest applied decision on one target of a run (its ``outcome`` is the run's result), or None.
+
+        Inputs: the run, the pause (``candidates`` for a P3 batch) and the target key. Effects: one SELECT. The P3
+        held-batch read uses it so a decided batch stays readable after Temporal forgets the run (task brainwire).
+        """
+        return await self._one(SELECT_APPLIED_SQL, (workflow_id, pause, target_key))
 
     async def record_attempt(
         self,

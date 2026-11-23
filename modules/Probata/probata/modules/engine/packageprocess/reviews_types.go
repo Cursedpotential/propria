@@ -332,6 +332,8 @@ type DecisionResult struct {
 	NextStage  string `json:"next_stage"`
 	Actor      string `json:"actor"`
 	ActorKind  string `json:"actor_kind"`
+	// BrainBatch (P3 only) records the decided batch's pins and exact documents with the stored decision.
+	BrainBatch *BrainBatchRecord `json:"brain_batch,omitempty"`
 }
 
 // StoredDecision is the review API's stored record (GET /v1/reviews/decisions/{decision_id}, task S2).
@@ -445,6 +447,9 @@ type BrainStageRequest struct {
 	PlanDigest    string   `json:"plan_digest"`
 	PlatformStore string   `json:"platform_store"`
 	DecisionIDs   []string `json:"decision_ids"`
+	// Documents are S3c's recorded (chunk ID, Brain document ID) pairs, which S4 reads exactly (never a discovery
+	// listing). One pair per chunk sent, so bounded by the plan.
+	Documents [][]string `json:"documents,omitempty"`
 }
 
 // BrainDocumentsReceipt is S3c's answer: counts and a digest of the submitted (chunk, document) pairs, never text.
@@ -459,6 +464,29 @@ type BrainDocumentsReceipt struct {
 	UnsentNoSourceTime int            `json:"unsent_no_source_time_count"`
 	UnsentNoTimeIDs    []string       `json:"unsent_no_source_time,omitempty"`
 	SubmissionDigest   string         `json:"submission_digest"`
+	// Documents are the (chunk ID, Brain document ID) pairs this run's posts created or found: the exact run's
+	// documents, one per chunk sent.
+	Documents [][]string `json:"documents,omitempty"`
+}
+
+// BrainBatchRecord is what the P3 decision's result carries for the decision store (intake.package_review_decision
+// outcome): the batch's file, its source and plan pins and the exact Brain documents, so the P3 read and Phase 5 work
+// from the stored decision after Temporal forgets the run (parent ruling 2026-11-22, task brainwire).
+type BrainBatchRecord struct {
+	BatchKey           string     `json:"batch_key"`
+	PackageID          string     `json:"package_id"`
+	FileKey            string     `json:"file_key"`
+	SourceType         string     `json:"source_type"`
+	OccurrenceID       string     `json:"occurrence_id"`
+	VersionID          string     `json:"version_id"`
+	GenerationID       string     `json:"generation_id"`
+	PlanRef            string     `json:"plan_ref"`
+	PlanStoreRevision  int        `json:"plan_store_revision"`
+	PlanDigest         string     `json:"plan_digest"`
+	CandidateCount     int        `json:"candidate_count"`
+	LeftBehindCount    int        `json:"left_behind_count"`
+	UnsentNoSourceTime int        `json:"unsent_no_source_time_count"`
+	Documents          [][]string `json:"documents"`
 }
 
 // HeldCandidateBatch is S4's answer: one batch of held Brain candidates awaiting P3. A batch with no held candidate

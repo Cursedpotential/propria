@@ -42,7 +42,8 @@ func TestBrainStagesCarryPinsAndParkBeforeS5(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		documents = append(documents, in)
-		return BrainDocumentsReceipt{ChunkCount: 3, SubmittedCount: 2, UnsentNoSourceTime: 1, HeldCount: 4, SubmissionDigest: "sub:" + in.FileKey}, nil
+		return BrainDocumentsReceipt{ChunkCount: 3, SubmittedCount: 2, UnsentNoSourceTime: 1, HeldCount: 4, SubmissionDigest: "sub:" + in.FileKey,
+			Documents: [][]string{{"chunk-1", "source_document:1" + in.FileKey}, {"chunk-2", "source_document:2" + in.FileKey}}}, nil
 	}, activity.RegisterOptions{Name: BrainDocumentsActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in BrainStageRequest) (HeldCandidateBatch, error) {
 		mu.Lock()
@@ -125,6 +126,17 @@ func TestBrainStagesCarryPinsAndParkBeforeS5(t *testing.T) {
 	}
 	if partial == nil || partial.err != nil || partial.result.Pause != PauseCandidates {
 		t.Fatalf("partial P3 decision: %+v", partial)
+	}
+	// The decision's result carries the batch's durable record for the decision store.
+	record := partial.result.BrainBatch
+	if record == nil || record.BatchKey != "brainbatch:"+keys[0] || record.PlanDigest != "digest:"+keys[0] || record.PackageID != "pkg" ||
+		len(record.Documents) != 2 || record.Documents[0][1] != "source_document:1"+keys[0] || record.UnsentNoSourceTime != 1 || record.CandidateCount != 4 {
+		t.Fatalf("P3 batch record = %+v", record)
+	}
+	for _, in := range held {
+		if len(in.Documents) != 2 || in.Documents[1][0] != "chunk-2" {
+			t.Fatalf("S4 did not get S3c's recorded documents: %+v", in.Documents)
+		}
 	}
 	if s5Calls != 0 {
 		t.Fatalf("S5 was scheduled %d time(s); it waits for the Analysis write", s5Calls)

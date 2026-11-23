@@ -636,7 +636,7 @@ func (r *reviewRun) brainStages(ctx workflow.Context, f *fileState) {
 		return BrainStageRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, FileKey: f.key, WorkflowID: r.workflowID,
 			SourceType: f.sourceType, OccurrenceID: f.occurrenceID, VersionID: f.versionID, GenerationID: f.generationID, PlanRef: f.planRef,
 			PlanRevision: f.planStoreRevision, PlanDigest: f.planDigest, PlatformStore: r.bindings.PlatformStore,
-			DecisionIDs: append([]string(nil), f.decisions...)}
+			DecisionIDs: append([]string(nil), f.decisions...), Documents: f.brainDocuments()}
 	}
 	f.stage = StageBrainDocuments
 	r.sync(f)
@@ -1178,9 +1178,35 @@ func (r *reviewRun) handleCandidates(ctx workflow.Context, d CandidateDecision) 
 	f.released = true
 	r.sync(f)
 	result := DecisionResult{DecisionID: applied.DecisionID, Pause: PauseCandidates, FileKey: f.key, BatchKey: f.batchKey, Revision: f.batchRev, Outcome: "committing",
-		NextStage: StageCommitting, Actor: stored.ActorSubject, ActorKind: stored.ActorKind}
+		NextStage: StageCommitting, Actor: stored.ActorSubject, ActorKind: stored.ActorKind, BrainBatch: r.batchRecord(f)}
 	r.applied[applied.DecisionID] = result
 	return result, nil
+}
+
+// brainDocuments returns a copy of S3c's recorded (chunk, document) pairs, or nil before S3c answered.
+func (f *fileState) brainDocuments() [][]string {
+	if f.brainReceipt == nil {
+		return nil
+	}
+	out := make([][]string, len(f.brainReceipt.Documents))
+	for i, pair := range f.brainReceipt.Documents {
+		out[i] = append([]string(nil), pair...)
+	}
+	return out
+}
+
+// batchRecord is the P3 batch's durable record for the decision store (BrainBatchRecord). Effects: none.
+func (r *reviewRun) batchRecord(f *fileState) *BrainBatchRecord {
+	record := &BrainBatchRecord{BatchKey: f.batchKey, PackageID: r.in.PackageID, FileKey: f.key, SourceType: f.sourceType, OccurrenceID: f.occurrenceID,
+		VersionID: f.versionID, GenerationID: f.generationID, PlanRef: f.planRef, PlanStoreRevision: f.planStoreRevision, PlanDigest: f.planDigest,
+		CandidateCount: f.heldCandidates, Documents: f.brainDocuments()}
+	if f.brainReceipt != nil {
+		record.LeftBehindCount, record.UnsentNoSourceTime = f.brainReceipt.LeftBehindCount, f.brainReceipt.UnsentNoSourceTime
+	}
+	if record.Documents == nil {
+		record.Documents = [][]string{}
+	}
+	return record
 }
 
 // reject records Matt's rejection of a file at a pause and releases the file's coroutine, which parks it at
