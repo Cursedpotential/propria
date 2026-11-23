@@ -137,7 +137,7 @@ export function WaitingOnYou() {
             </span>
             <time className="pw-waiting-time" dateTime={proposal.proposed_at} title={proposal.proposed_at}>Waiting {formatReviewWait(proposal.proposed_at, readAt)}</time>
             {/* A one-package proposal opens that package's step flow at Approve (Matt 2026-11-23 08:38). */}
-            <AppLink className="pw-button" href={proposalPackage(proposal.request) ? packageHref(proposalPackage(proposal.request), { proposal: proposal.proposal_id, step: "approve" }) : proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
+            <AppLink className="pw-button" href={proposalPackage(proposal.request) ? packageHref(proposalPackage(proposal.request), { proposal: proposal.proposal_id, step: "process" }) : proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
           </li>;
         }
         const { item } = row;
@@ -151,7 +151,7 @@ export function WaitingOnYou() {
           </span>
           <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, readAt)}</time>
           {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
-            : <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "details" : "chunks" })}>{step.action}</AppLink>}
+            : <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "process" : item.pause === "P2" ? "chunks" : "learned" })}>{step.action}</AppLink>}
         </li>;
       })}
     </ul>}

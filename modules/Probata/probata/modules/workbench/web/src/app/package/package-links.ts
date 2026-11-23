@@ -1,13 +1,13 @@
 /** Links into the package step flow, kept apart from the page so other screens can link without loading it.
  * Claude Code · Opus 5.5 · 2026-11-23. */
+/* The AI-chat path Matt approved on 2026-11-23 at 16:46 EST ("Build this"): one next action per screen. Approving the
+ * package, moving it into place and confirming its file details are parts of Process; their machinery is under Details. */
 export const STEPS = [
   { id: "look", name: "Look inside" },
-  { id: "approve", name: "Approve" },
-  { id: "place", name: "Move into place" },
   { id: "process", name: "Process" },
-  { id: "details", name: "Check details" },
   { id: "chunks", name: "Check chunks" },
-  { id: "done", name: "Done" },
+  { id: "learned", name: "What the Brain learned" },
+  { id: "results", name: "Claims, timeline, people" },
 ] as const;
 export type StepId = typeof STEPS[number]["id"];
 

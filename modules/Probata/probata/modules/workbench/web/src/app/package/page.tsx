@@ -7,6 +7,7 @@
  * Effects: reads only, except the actions inside the reused step screens (approve, process, review decisions).
  * Claude Code · Opus 5.5 · 2026-11-23.
  */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Check, CircleAlert, X } from "lucide-react";
 import { WorkspaceFrame, workspaceLink } from "@/app/unit-workspace/workspace-chrome";
@@ -15,6 +16,8 @@ import { ProposalDetail } from "@/app/proposals/proposal-detail";
 import { PackageProcessPanel } from "@/components/intake/package-process-panel";
 import { MetadataDecision } from "@/components/review/metadata-decision";
 import { ChunkDecision } from "@/components/review/chunk-decision";
+import { CandidateDecision } from "@/components/review/candidate-decision";
+import { AnalysisTimelineModule } from "@/app/unit-workspace/analysis-timeline";
 import { formatReviewWait } from "@/components/review/review-time";
 import { packageSource, StudioFileViewer } from "@/components/studio/package-view";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -85,14 +88,24 @@ export function stepStates(f: Facts): Record<StepId, StepStatus> {
     : f.run ? { state: "done", line: "Processed." }
     : f.inContainer ? { state: "current", line: "Not started. Press Process below." } : { state: "todo", line: "Happens after the package is in its container." };
   const wait = f.pause ? ` Waiting ${formatReviewWait(f.pause.waiting_since, f.readAt)}.` : "";
+  const runDone = runFinished;
   const details: StepStatus = f.pause?.pause === "P1" ? { state: "current", line: "Check the file details and approve them." + wait }
     : runFinished || f.pause ? { state: "done", line: "Details approved." } : { state: "todo", line: "Comes after processing starts." };
-  const chunks: StepStatus = f.pause?.pause === "P2" ? { state: "current", line: "Check how the text was split, then approve." + wait }
-    : f.pause?.pause === "P3" ? { state: "current", line: "Check the candidate batch, then approve." + wait }
-    : runFinished ? { state: "done", line: "Chunks approved." } : { state: "todo", line: "Comes after the details are approved." };
-  const done: StepStatus = runFinished ? { state: "done", line: "Finished. Its contents are ready to read and search." } : { state: "todo", line: "Not finished yet." };
-  const anyLater = approve.state === "done" || place.state !== "todo";
-  return { look: { state: anyLater ? "done" : "current", line: "See what's in the package before you approve it." }, approve, place, process, details, chunks, done };
+  /* Process holds approving, moving into place, running and confirming file details. It shows the first of them that
+   * needs Matt or has failed. A move that hasn't happened yet doesn't hold processing up; a failed one does. */
+  const parts: Array<[string, StepStatus]> = [["Approve", approve], ["Move into place", place.state === "failed" ? place : { ...place, state: place.state === "todo" ? "todo" : "done" }],
+    ["Run", process], ["File details", details]];
+  const open = parts.find(([, part]) => part.state === "failed") ?? parts.find(([, part]) => part.state === "current");
+  const processStep: StepStatus = open ? { ...open[1], line: `${open[0]}: ${open[1].line}` }
+    : runDone || f.pause ? { state: "done", line: "Processed." } : { state: "todo", line: "Starts once the package is approved." };
+  const chunks: StepStatus = f.pause?.pause === "P2" ? { state: "current", line: "Read how the chats were split, then approve." + wait }
+    : runDone || f.pause?.pause === "P3" ? { state: "done", line: "Chunks approved." } : { state: "todo", line: "Comes after processing." };
+  const learned: StepStatus = f.pause?.pause === "P3" ? { state: "current", line: "Keep, fix or reject what the Brain pulled out of the chats." + wait }
+    : runDone ? { state: "done", line: "Reviewed." } : { state: "todo", line: "Comes after the chunks are approved." };
+  const results: StepStatus = runDone ? { state: "current", line: "Read what the Brain found, each item opening at its source words." }
+    : { state: "todo", line: "Fills in once the Brain has finished." };
+  const lookDone = approve.state === "done" || place.state !== "todo";
+  return { look: { state: lookDone ? "done" : "current", line: "See what's in the package before you approve it." }, process: processStep, chunks, learned, results };
 }
 
 export default function PackagePage() {
@@ -134,7 +147,7 @@ function PackageFlow({ packageId }: { packageId: string }) {
     pause, readAt: Math.max(pending.dataUpdatedAt, proposals.dataUpdatedAt),
   };
   const states = stepStates(facts);
-  const firstOpen = STEPS.find(step => states[step.id].state === "failed" || states[step.id].state === "current")?.id ?? "done";
+  const firstOpen = STEPS.find(step => states[step.id].state === "failed" || states[step.id].state === "current")?.id ?? "results";
   const requested = params.get("step") as StepId | null;
   const stepId: StepId = requested && STEPS.some(step => step.id === requested) ? requested : firstOpen;
   const index = STEPS.findIndex(step => step.id === stepId);
@@ -167,7 +180,7 @@ function PackageFlow({ packageId }: { packageId: string }) {
     </div>
     {reads.map(text => <p key={text} className="pk-status" data-state="failed" role="alert"><CircleAlert size={16} aria-hidden="true" /><span>Couldn't read {text}</span></p>)}
     <section className="pk-body" aria-label={STEPS[index].name}>
-      <StepBody step={stepId} packageId={packageId} containerId={containerId} proposal={proposal} workflowId={workflowId} pkgFiles={pkg?.member_count} placement={placement.data}
+      <StepBody step={stepId} packageId={packageId} containerId={containerId} proposal={proposal} workflowId={workflowId} pkgFiles={pkg?.member_count} placement={placement.data} pause={pause}
         onWorkflow={id => { const query = new URLSearchParams(params); query.set("workflow", id); void navigate.replace(`/package/${encodeURIComponent(packageId)}?${query}`); }} />
     </section>
     <nav className="pk-bar" aria-label="Step navigation">
@@ -178,35 +191,63 @@ function PackageFlow({ packageId }: { packageId: string }) {
   </div>;
 }
 
-function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles, placement, onWorkflow }: {
-  step: StepId; packageId: string; containerId: string; proposal?: StudioProposal; workflowId: string; pkgFiles?: number; placement?: PlacementStatus; onWorkflow: (id: string) => void;
+function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles, placement, pause, onWorkflow }: {
+  step: StepId; packageId: string; containerId: string; proposal?: StudioProposal; workflowId: string; pkgFiles?: number;
+  placement?: PlacementStatus; pause?: PendingReview; onWorkflow: (id: string) => void;
 }) {
   if (step === "look") return <LookInside packageId={packageId} pkgFiles={pkgFiles} />;
-  if (step === "approve") return proposal ? <><p className="pk-note">{proposalSummary(proposal)}</p><ProposalDetail id={proposal.proposal_id} /></>
-    : <p className="pk-note">Nothing to approve here: no proposal names this package.</p>;
-  if (step === "place") {
-    if (placement?.files.length) return <table className="pk-table"><thead><tr><th>File</th><th>Now at</th><th>Checked in B2</th><th>Old copy</th><th>Moved</th></tr></thead><tbody>
-      {placement.files.map(file => {
-        const ok = file.verified ? file.verified.exists && file.verified.version_matches && file.verified.size_matches : null;
-        return <tr key={file.association_id}>
-          <td>{file.path}</td>
-          <td>{file.placed && file.location ? file.location.key : <span className="pk-muted">Not moved. Goes to {file.expected_destination}</span>}</td>
-          <td>{ok === null ? "-" : ok ? "Yes" : <span className="pk-bad">No: {file.verified?.exists ? "version or size differs" : "not found"}</span>}</td>
-          <td>{file.source_retained ? <span className="pk-bad">Still in archive/</span> : "Removed"}</td>
-          <td>{file.moved_at ? new Date(file.moved_at).toLocaleString() : "-"}</td>
-        </tr>;
-      })}</tbody></table>;
-    const files = (proposal as unknown as { blocks?: Array<{ files?: Array<{ source_uri?: string; container_relative_path?: string; package_id?: string }> }> } | undefined)
-      ?.blocks?.flatMap(block => block.files ?? []).filter(file => !file.package_id || file.package_id === packageId) ?? [];
-    return files.length ? <table className="pk-table"><thead><tr><th>From</th><th>Goes to</th></tr></thead><tbody>
-      {files.map(file => <tr key={file.source_uri}><td>{file.source_uri}</td><td>{file.container_relative_path || "-"}</td></tr>)}
-    </tbody></table> : <p className="pk-note">Nothing to move yet: the package isn't in a container.</p>;
+  if (step === "process") {
+    const approving = proposal && proposal.state !== "approved";
+    const processPanel = <PackageProcessPanel packageId={packageId} workflowId={workflowId || undefined} onWorkflow={onWorkflow}
+      readerHref={reader => intakeWorkspaceHref(new URLSearchParams(), reader, "/workspace")} />;
+    return <>
+      {approving ? <><p className="pk-note">{proposalSummary(proposal)}</p><ProposalDetail id={proposal.proposal_id} /></>
+        : pause?.pause === "P1" && containerId ? <MetadataDecision containerId={containerId} expanded />
+        : processPanel}
+      <details className="pk-details"><summary>Details</summary>
+        {placement && <MoveTable placement={placement} />}
+        {(approving || pause?.pause === "P1") && processPanel}
+        {proposal && !approving && <p className="pk-note">{proposalSummary(proposal)}</p>}
+      </details>
+    </>;
   }
-  if (step === "process") return <PackageProcessPanel packageId={packageId} workflowId={workflowId || undefined} onWorkflow={onWorkflow}
-    readerHref={reader => intakeWorkspaceHref(new URLSearchParams(), reader, "/workspace")} />;
-  if (step === "details") return containerId ? <MetadataDecision containerId={containerId} expanded /> : <p className="pk-note">Choose the package's container first.</p>;
   if (step === "chunks") return containerId ? <ChunkDecision containerId={containerId} expanded /> : <p className="pk-note">Choose the package's container first.</p>;
-  return <p className="pk-note">When processing finishes, read this package in <AppLink href={workspaceLink("context", containerId)}>Context</AppLink> or find it in <AppLink href={workspaceLink("search", containerId)}>Search</AppLink>.</p>;
+  if (step === "learned") return pause?.pause === "P3" && pause.batch_key
+    ? <CandidateDecision batchRef={{ workflowId, packageId, fileKey: pause.file_key, batchKey: pause.batch_key }} container={containerId} />
+    : <p className="pk-note">Nothing from the Brain is waiting for you here.</p>;
+  return <BrainResults containerId={containerId} packageId={packageId} />;
+}
+
+/** Where each file is now, checked in B2 (placement-status?verify=head). Under Process > Details. */
+function MoveTable({ placement }: { placement: PlacementStatus }) {
+  if (!placement.files.length) return <p className="pk-note">Files haven't been moved into the container yet.</p>;
+  return <table className="pk-table"><thead><tr><th>File</th><th>Now at</th><th>Checked in B2</th><th>Old copy</th><th>Moved</th></tr></thead><tbody>
+    {placement.files.map(file => {
+      const ok = file.verified ? file.verified.exists && file.verified.version_matches && file.verified.size_matches : null;
+      return <tr key={file.association_id}>
+        <td>{file.path}</td>
+        <td>{file.placed && file.location ? file.location.key : <span className="pk-muted">Not moved. Goes to {file.expected_destination}</span>}</td>
+        <td>{ok === null ? "-" : ok ? "Yes" : <span className="pk-bad">No: {file.verified?.exists ? "version or size differs" : "not found"}</span>}</td>
+        <td>{file.source_retained ? <span className="pk-bad">Still in archive/</span> : "Removed"}</td>
+        <td>{file.moved_at ? new Date(file.moved_at).toLocaleString() : "-"}</td>
+      </tr>;
+    })}</tbody></table>;
+}
+
+/** Claims, the rough timeline and people, read from Analysis for this package. Each keeps the type the plan gives it. */
+function BrainResults({ containerId, packageId }: { containerId: string; packageId: string }) {
+  const [tab, setTab] = useState<"claims" | "timeline" | "people">("claims");
+  return <>
+    <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="What the Brain found">
+      {(["claims", "timeline", "people"] as const).map(value => <button type="button" key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>
+        {value === "claims" ? "Claims" : value === "timeline" ? "Rough timeline" : "People and places"}</button>)}
+    </div>
+    {tab === "people"
+      /* STUB: no entity-list read exists yet for Brain output; asked of the backend session 2026-11-23. Tracked in
+         modules/Consignatio/docs/URGENT-TODO.md, "AI-chat path". */
+      ? <p className="pk-note">The list of people and places isn't readable yet. Claims and the timeline are.</p>
+      : <AnalysisTimelineModule section={tab} containerId={containerId} packageId={packageId} />}
+  </>;
 }
 
 /** Look inside: what the SBV parser read from each SMS backup (counts, people, dates, first page), then the files.

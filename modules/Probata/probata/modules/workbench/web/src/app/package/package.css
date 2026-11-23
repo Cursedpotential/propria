@@ -34,3 +34,5 @@
 .pk-facts dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pk-summary { display: grid; gap: 10px; }
 .pk-body details > summary { cursor: pointer; color: var(--pw-color-text-secondary); padding: 4px 0; }
+.pk-details { border-top: 1px solid var(--pw-color-border-subtle); padding-top: 8px; }
+.pk-details[open] > summary { margin-bottom: 10px; }
