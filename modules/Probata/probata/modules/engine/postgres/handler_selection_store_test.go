@@ -125,10 +125,13 @@ func TestHandlerDetectedFormatConstraintCoversEveryDetectorOutput(t *testing.T) 
 		"facebook_messenger_html", "generic_html_document", // HTML detectors (Claude Code · Sonnet · 2026-10-02)
 		"imessage_html", "claude_ai_export_json",
 	}
-	for _, format := range expected {
+	// Rows recorded before the 2026-11-22 format ID rename keep their retired IDs, so the CHECK still allows them
+	// (sql/bootstrap/handler_format_rename_20261122.sql). Nothing emits them any more.
+	retired := []string{"smsbackuprestore_xml", "callsbackuprestore_xml", "pdf", "docx", "text"}
+	for _, format := range append(append([]string(nil), expected...), retired...) {
 		require.Contains(t, constraint, "'"+format+"'::text", format)
 	}
-	require.Equal(t, len(expected)*2, strings.Count(constraint, "'"), "detected-format CHECK contains an unexpected or missing value")
+	require.Equal(t, (len(expected)+len(retired))*2, strings.Count(constraint, "'"), "detected-format CHECK contains an unexpected or missing value")
 }
 
 func TestDetectHandlerContentRecognizesRealAppleMessagesStructure(t *testing.T) {
