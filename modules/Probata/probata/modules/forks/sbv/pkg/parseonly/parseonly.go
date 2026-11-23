@@ -221,6 +221,9 @@ type Attachment struct {
 	ConversionStatus  string
 	ConversionError   string
 	Locator           ArtifactLocator
+	// EncodedBytes is the inline payload's encoded length, set only by ParseMetadata (whose attachments carry no
+	// locator, digest or decoded byte count).
+	EncodedBytes int64
 }
 
 // AttachmentFailure preserves one source part whose payload did not decode.
@@ -271,6 +274,25 @@ func (i *Importer) Parse(ctx context.Context, source io.Reader, emit func(contex
 	return i.parse(ctx, source, "", "", nil, emit)
 }
 
+// ParseMetadata runs the decoder without keeping any bytes: inline attachment
+// payloads are counted and discarded (never decoded, hashed or written), records
+// carry no raw locator, and an MMS record's Raw is empty. Rejected records carry
+// whatever raw bytes the importer still held, possibly none. Importers that need
+// staging space (SMS Backup & Restore MMS spools) get a private directory under
+// scratch ("" uses the system temp directory) that is removed when Parse returns;
+// each spool is removed as soon as its record is read, so disk use stays at one
+// record. Choose it for detection summaries and previews that never retain a
+// record; use ParseWithArtifacts to keep attachments.
+// Byline: Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
+func (i *Importer) ParseMetadata(ctx context.Context, source io.Reader, scratch string, emit func(context.Context, Record) error) error {
+	dir, err := os.MkdirTemp(strings.TrimSpace(scratch), "sbv-metadata-*")
+	if err != nil {
+		return fmt.Errorf("create SBV metadata scratch directory: %w", err)
+	}
+	defer os.RemoveAll(dir)
+	return i.run(ctx, source, &parseSink{ctx: ctx, emit: emit, metadataOnly: true, artifactDir: dir}, nil, "", "")
+}
+
 // ParseWithArtifacts runs the decoder with a caller-owned immutable artifact
 // sink. sourceAssociation must identify the exact retained source version.
 func (i *Importer) ParseWithArtifacts(ctx context.Context, source io.Reader, sourceAssociation string, artifacts ImmutableArtifactSink, emit func(context.Context, Record) error) error {
@@ -301,6 +323,22 @@ func (i *Importer) parse(ctx context.Context, source io.Reader, sourceAssociatio
 		return err
 	}
 	sink := &parseSink{ctx: ctx, emit: emit, sourceAssociation: sourceAssociation, attemptID: attemptID, artifacts: artifacts}
+	return i.run(ctx, source, sink, artifacts, sourceAssociation, attemptID)
+}
+
+func (i *Importer) run(ctx context.Context, source io.Reader, sink *parseSink, artifacts ImmutableArtifactSink, sourceAssociation, attemptID string) error {
+	if i == nil || i.inner == nil {
+		return errors.New("parse-only SBV importer is nil")
+	}
+	if source == nil {
+		return errors.New("parse-only SBV importer requires a source reader")
+	}
+	if sink.emit == nil {
+		return errors.New("parse-only SBV importer requires an emit callback")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := i.inner.Run(sink, bufio.NewReader(&contextReader{ctx: ctx, source: source})); err != nil {
 		parseErr := fmt.Errorf("SBV %s parse: %w", i.canonical, err)
 		if artifacts != nil {
@@ -364,11 +402,19 @@ type parseSink struct {
 	artifacts         ImmutableArtifactSink
 	artifactDir       string
 	quarantine        bool
+	// metadataOnly is ParseMetadata: payloads are discarded and nothing is stored.
+	metadataOnly bool
 }
 
 func (s *parseSink) ImportID() int64 { return 0 }
 
+// DiscardAttachmentPayloads is internal.PayloadDiscarder: true only for ParseMetadata.
+func (s *parseSink) DiscardAttachmentPayloads() bool { return s.metadataOnly }
+
 func (s *parseSink) ArtifactDir() (string, error) {
+	if s.metadataOnly {
+		return s.artifactDir, nil
+	}
 	if s.artifacts == nil {
 		return "", errors.New("SBV record requires an immutable artifact sink")
 	}
@@ -405,6 +451,16 @@ func (s *parseSink) Record(record *internal.SourceRecord) error {
 	}
 	converted := convertRecord(record, StatusParsed, "")
 	converted.CapturedAttachments = uint64(len(record.Attachments))
+	if s.metadataOnly {
+		for ordinal, attachment := range record.Attachments {
+			converted.Attachments = append(converted.Attachments, Attachment{
+				AttachmentOrdinal: uint64(ordinal), ParentSourcePos: record.SourcePos,
+				OriginalName: attachment.OriginalName, MIME: attachment.MIME,
+				ConversionStatus: attachment.ConversionStatus, EncodedBytes: attachment.EncodedByteCount,
+			})
+		}
+		return s.emit(s.ctx, converted)
+	}
 	if len(record.Raw) == 0 {
 		if strings.TrimSpace(record.RawPath) == "" {
 			return errors.New("SBV record has no exact raw bytes or streamed raw path")
@@ -517,6 +573,9 @@ func hashFile(path string) (string, error) {
 func (s *parseSink) Reject(sourcePos, reason string, raw []byte, rawComplete bool) error {
 	if err := s.ctx.Err(); err != nil {
 		return err
+	}
+	if s.metadataOnly {
+		return s.emit(s.ctx, Record{Status: StatusRejected, StatusReason: strings.TrimSpace(reason), SourcePos: sourcePos, Raw: append([]byte(nil), raw...)})
 	}
 	if !rawComplete || len(raw) == 0 {
 		return errors.New("SBV rejected span lacks complete raw bytes; malformed/unparsed status cannot be inferred safely")
