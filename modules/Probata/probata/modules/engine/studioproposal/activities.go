@@ -75,6 +75,12 @@ var Steps = []steprunner.Step{
 	{Name: QueueRunStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// One connect and one cs_audit CREATE (membership.go, RecordRunCleared; task runclear); the remind step's 512.
 	{Name: RunClearedStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// The upload workflow's four steps (upload.go; task upload, Claude Code · Opus 5.5 · 2026-11-23). Caps not
+	// measured; the place step loads the kit's create/adopt code like the execute step.
+	{Name: UploadFilesStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	{Name: UploadHashesStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	{Name: UploadPlaceStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
+	{Name: UploadFailedStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 }
 
 // rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
@@ -92,6 +98,10 @@ type StepRunner interface {
 type Activities struct {
 	Runner StepRunner
 	Reason string
+	// Hasher streams an uploaded object's exact B2 version through SHA-256 (upload.go, UploadHasherFromEnv); nil when
+	// no b2 store is configured, and HasherReason then says why (task upload, 2026-11-23).
+	Hasher       UploadObjectHasher
+	HasherReason string
 }
 
 // Registrar is the part of a Temporal worker registry the Activities need.
@@ -111,6 +121,7 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.ReadMembership, activity.RegisterOptions{Name: MembershipReadActivity})
 	registrar.RegisterActivityWithOptions(a.RecordQueueRun, activity.RegisterOptions{Name: QueueRunActivity})
 	registrar.RegisterActivityWithOptions(a.RecordRunCleared, activity.RegisterOptions{Name: RunClearedActivity})
+	registerUploadActivities(registrar, a)
 }
 
 // RescanCandidates re-runs today's detectors on stored candidate containers (Activity

@@ -105,6 +105,18 @@ STEPS: dict[str, tuple[str, str]] = {
     # A package run's drafts cleared, written to cs_audit (Go record_container_studio_run_cleared; task runclear,
     # Claude Code · Opus 5.5 · 2026-11-21).
     "container_studio_run_cleared_step": ("server.studio.steps", "container_studio_run_cleared_step"),
+    # Matt's upload button: ContainerStudioUploadPlaceWorkflow reads the batch's files, records the hashes its Go
+    # Activity streamed from B2, places the batch as one package, or marks it failed (studioupload.Steps; task upload,
+    # Claude Code · Opus 5.5 · 2026-11-23).
+    **{
+        name: ("server.studio.upload_steps", name)
+        for name in (
+            "container_studio_upload_files_step",
+            "container_studio_upload_hashes_step",
+            "container_studio_upload_place_step",
+            "container_studio_upload_failed_step",
+        )
+    },
     # Count or delete a package run's drafts, or every run's (clean slate): Go package_run_clear_workflow and
     # package_clean_slate_workflow (Matt 2026-11-21 01:21; task runclear).
     "package_run_clear_step": ("server.temporal.package_run_clear", "package_run_clear_step"),
@@ -164,6 +176,9 @@ LAZY_IMPORTS = (
     "server.studio.live",
     "server.studio.approvals",
     "server.studio.source_index",
+    # The upload steps (task upload, 2026-11-23).
+    "server.studio.upload_steps",
+    "propria_containerkit.uploads",
     # The SMS folder detection and the candidate rescan (task smsflow, Claude Code · Opus 5.5 · 2026-11-20).
     "propria_containerkit.locations",
     "propria_containerkit.processing_queue",

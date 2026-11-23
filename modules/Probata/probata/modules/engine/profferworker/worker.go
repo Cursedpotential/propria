@@ -306,6 +306,9 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(studioproposal.SmsProposeWorkflow, workflow.RegisterOptions{Name: studioproposal.SmsProposeWorkflowName})
 	// The stored-candidate rescan (replaces the CLI command), run by rescan_container_studio_candidates.
 	registrar.RegisterWorkflowWithOptions(studioproposal.RescanWorkflow, workflow.RegisterOptions{Name: studioproposal.RescanWorkflowName})
+	// Matt's upload button: hash every uploaded file from B2, then place the batch as one package of his chosen type
+	// (Claude Code · Opus 5.5 · 2026-11-23, task upload). Its five Activities are registered with the others below.
+	registrar.RegisterWorkflowWithOptions(studioproposal.UploadWorkflow, workflow.RegisterOptions{Name: studioproposal.UploadWorkflowName})
 	studioproposal.RegisterActivities(registrar, studioProposalActivities())
 	// The engine agent's two workflows (agent_run_container_workflow, agent_tool_workflow) and its Brain read
 	// Activity; the agent itself runs in cmd/proffer-worker (E1 §0a/§2f; Claude Code · Opus 5.5 · 2026-11-20).

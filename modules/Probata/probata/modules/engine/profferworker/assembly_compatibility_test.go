@@ -159,7 +159,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 workflows and +3 Activities: S5 Analysis publication (a675f306d): package_commit_candidates_activity,
 	// package_store_sbv_selection_activity and package_selected_messages_activity, with their workflows (counted
 	// by Claude Code · Opus 5.5 · 2026-11-23 after the worker image build failed on the stale count).
-	if counts["workflow"] != 58 || counts["activity"] != 192 {
+	// +1 workflow and +5 Activities: ContainerStudioUploadPlaceWorkflow, hash_upload_object and its four step
+	// Activities (Claude Code · Opus 5.5 · 2026-11-23, task upload).
+	if counts["workflow"] != 59 || counts["activity"] != 197 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -228,6 +230,13 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: packageprocess.RunClearStopActivityName},
 		assemblyRegistration{Kind: "activity", Name: packageprocess.CleanSlateListActivityName},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.RunClearedActivity},
+		// Matt's upload button (Claude Code · Opus 5.5 · 2026-11-23, task upload).
+		assemblyRegistration{Kind: "workflow", Name: studioproposal.UploadWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadHashActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadFilesActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadHashesActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadPlaceActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadFailedActivity},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {
