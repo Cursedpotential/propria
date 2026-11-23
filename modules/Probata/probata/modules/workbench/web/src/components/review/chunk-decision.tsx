@@ -15,6 +15,8 @@ import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageRe
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 import { boundaryOptions, chunkDecisionBody, emptyChunkDraft, type BoundaryEdit, type ChunkDraft, type LabelEdit } from "./chunk-review-model";
 import { ReviewRelevance } from "./review-relevance";
+import { isOlderRun, plainStage } from "./review-time";
+import { useContainerPaths } from "./use-container-paths";
 
 /** Read a recorded relevance override, falling back only to the file's actual flag/default.
  * Inputs: immutable plan, target and file. Output: existing relevance; effects: none.
@@ -42,10 +44,10 @@ function useChunkPlan(file: PackageReviewFile | undefined, ref: string, revision
  * Input: actual P2 observation. Output: read-only counts or actual read error; effects: plan GET.
  * Pick on compact Knowledge; no vectors, committed chunks or text are inferred.
  */
-function PlanSummary({ file }: { file: PackageReviewFile }) {
+function PlanSummary({ file, label }: { file: PackageReviewFile; label: string }) {
   const read = useChunkPlan(file, file.review?.plan_ref ?? "", file.review?.revision ?? 0, true);
   const plan = read.data;
-  return <li className="space-y-1 text-sm"><strong className="break-words">{file.packageLabel}</strong><p className="break-all">{file.path}</p>
+  return <li className="space-y-1 text-sm"><strong className="break-words">{label}</strong><p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>
     {!file.review?.plan_ref ? <p role="alert">Chunk plan reference unavailable.</p> : read.isPending ? <p role="status">Reading plan…</p> : read.error ? <p role="alert">{read.error.message}</p> : plan && <>
       <p>{plan.segments.length} segments · {plan.chunks.length} proposed chunks</p>
       <p>Largest {plan.chunks.reduce((size, chunk) => Math.max(size, chunk.chars), 0).toLocaleString()} / {plan.max_chunk_chars.toLocaleString()} characters</p>
@@ -100,6 +102,7 @@ function ChunkReadback({ file, ids }: { file: PackageReviewFile; ids: string[] }
  * Pick for Proposed Knowledge; Completed remains the existing reader.
  */
 export function ChunkDecision({ containerId, expanded = false }: { containerId: string; expanded?: boolean }) {
+  const pathOf = useContainerPaths([containerId]);
   const store = usePackageReviewDrafts<ChunkDraft>({ prefix: "propria:package-chunk-review:", contract: "propria.package-chunk-review-drafts/v1", empty: emptyChunkDraft,
     valid: value => typeof value.planRef === "string" && typeof value.approve === "boolean" && [value.boundaries, value.labels, value.relevance].every(item => !!item && typeof item === "object" && !Array.isArray(item)) });
   const review = usePackageReviews(containerId, Object.values(store.drafts).map(draft => draft.file));
@@ -223,13 +226,13 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
     {Object.entries(store.errors).filter(([pkg, message]) => !!message && (pkg === "*" || packages.has(pkg))).map(([pkg, message]) => <p key={pkg} role="alert">Package draft recovery unavailable: {message}</p>)}
     {review.progress.map((run, index) => (run.error || run.data?.error || run.data?.reminder_error) ? <p role="alert" key={review.runs[index].workflowId}>{review.runs[index].packageLabel}: {run.error?.message || run.data?.error || run.data?.reminder_error}</p> : null)}
     {review.membership.isSuccess && review.pending.isSuccess && !review.files.some(file => file.review?.pause === "P2") && <p role="status">{incomplete ? "No matching P2 files in the returned reviews." : "No files waiting for chunk review."}</p>}
-    {!expanded ? <ul className="space-y-3">{review.files.filter(file => file.review?.pause === "P2").map(file => <PlanSummary key={packageReviewFileKey(file)} file={file} />)}</ul> : <>
+    {!expanded ? <ul className="space-y-3">{review.files.filter(file => file.review?.pause === "P2").map(file => <PlanSummary key={packageReviewFileKey(file)} file={file} label={pathOf(file.packageId, file.path)} />)}</ul> : <>
       {files.size > 0 && <><label htmlFor={id} className="text-sm">Package / file</label><select id={id} className="pw-button w-full" value={file ? packageReviewFileKey(file) : ""} onChange={event => setSelectedFile(event.target.value)}>
-        {[...files.values()].map(item => <option key={packageReviewFileKey(item)} value={packageReviewFileKey(item)}>{item.packageLabel} · {item.path} · run {item.workflowId.slice(-12)}</option>)}
+        {[...files.values()].filter(item => !isOlderRun(item, [...files.values()])).map(item => <option key={packageReviewFileKey(item)} value={packageReviewFileKey(item)}>{pathOf(item.packageId, item.path)}</option>)}
       </select></>}
       {draft && file && <>
-        <div className="flex flex-wrap gap-2"><strong className="break-words">{file.packageLabel}</strong><ReviewStatusChip label={file.member?.stage ?? "P2"} /></div>
-        <p className="break-all text-sm">{file.path}</p>{file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}
+        <div className="flex flex-wrap gap-2"><strong className="break-words">{pathOf(file.packageId, file.path)}</strong><ReviewStatusChip label={plainStage(file.member?.stage ?? "awaiting")} /></div>
+        <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>{file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}
         {file.member?.error && file.member.error !== file.member.stage_error && <p role="alert">{file.member.error}</p>}
         {!draft.planRef && <p role="alert">Chunk plan reference unavailable.</p>}
         {planRead.isPending && draft.planRef && <p role="status">Reading immutable plan…</p>}{planRead.error && <div role="alert"><p>{planRead.error.message}</p><Button type="button" variant="outline" disabled={planRead.isFetching} onClick={() => void planRead.refetch()}>Retry plan read</Button></div>}
@@ -266,7 +269,7 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
           {!applied && <ReviewSelection label="Approve current plan" checked={draft.approve} disabledReason={locked ? "Review locked" : Object.keys(draft.boundaries).length ? "Boundary changes selected" : undefined} onCheckedChange={approve => edit(value => ({ ...value, approve }))} />}
         </>}
         {draft.error && <p role="alert">{draft.error}</p>}
-        {applied ? <p role="status">Decision applied · {draft.decision!.outcome?.outcome} · {draft.decision!.decision_id}</p> : (plan || draft.attempt || draft.decision) && <div className="flex flex-wrap items-center gap-3">
+        {applied ? <p role="status">Saved. Processing carries on from here.</p> : (plan || draft.attempt || draft.decision) && <div className="flex flex-wrap items-center gap-3">
           {!rejected && !draft.confirmedRefusal && <Button type="button" disabled={send.isPending || (!draft.attempt && !draft.decision && (!plan || stale || !!validation))} onClick={() => send.mutate({ draft, plan })}>{send.isPending ? "Sending…" : draft.decision ? "Retry delivery" : draft.attempt ? "Retry submission" : "Send"}</Button>}
           {draft.confirmedRefusal && <Button type="button" variant="outline" disabled={send.isPending || stale} onClick={() => edit(value => ({ ...value, attempt: undefined, decision: undefined, conflictingDecision: undefined, confirmedRefusal: false, error: undefined, prior: [...(value.prior ?? []), { ...value, prior: undefined }] }))}>Edit draft</Button>}
           {!draft.attempt && validation && <span className="text-sm text-pw-text-muted">{validation}</span>}

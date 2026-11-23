@@ -14,7 +14,8 @@ import {
 } from "@/lib/review-client";
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
-import { formatReviewWait } from "./review-time";
+import { deciderName, formatReviewWait, isOlderRun, plainStage, readableTime } from "./review-time";
+import { useContainerPaths } from "./use-container-paths";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 
 interface CorrectionDraft { text: string; rawId: string }
@@ -45,6 +46,14 @@ const fieldNames: Record<MetadataField, string> = {
 /** Label a supported metadata field while retaining unknown future field names.
  * Input: wire name. Output: readable name; effects: none. Pick for proposal/readback rows.
  */
+/** Where a proposed value came from, in plain words; internal step names stay in the tooltip (Matt 2026-11-23 16:17: "its comfusing"). */
+function sourceNote(source: string): string {
+  if (/^not proposed yet/i.test(source)) return "Not filled in yet. Set it here if you know it.";
+  if (/last-modified/i.test(source)) return "From when the file was saved in storage.";
+  if (/file creation date/i.test(source)) return "Taken from when the file was created.";
+  if (/format registry/i.test(source)) return "From the file's format.";
+  return source;
+}
 function fieldLabel(field: string): string { return fieldNames[field as MetadataField] ?? field; }
 
 /** Render JSON without collapsing null, empty text, false, zero or object structure.
@@ -148,13 +157,13 @@ function MetadataReadback({ file, ids }: { file: PackageReviewFile; ids: string[
     const approved = Array.isArray(payload.approved_fields) ? payload.approved_fields.filter((field): field is string => typeof field === "string") : [];
     const corrections = Array.isArray(payload.corrections) ? payload.corrections : [];
     return <section key={decision.decision_id} className="space-y-2 border-t border-pw-border-subtle pt-3" aria-label="Stored metadata decision">
-      <div className="flex flex-wrap items-center gap-2"><ReviewStatusChip label={decision.delivery_state} tone={decision.delivery_state === "applied" ? "neutral" : "attention"} /><code className="break-all text-xs">{decision.decision_id}</code></div>
-      <p className="text-sm text-pw-text-muted">{decision.actor_subject} · {decision.stored_at ?? "Time not recorded"}</p>
-      {approved.length > 0 && <p className="text-sm">Approved as proposed: {approved.map(fieldLabel).join(", ")}</p>}
+      <p className="text-sm">{decision.delivery_state === "applied" ? "Approved" : decision.delivery_state === "rejected" ? "Not accepted" : "Sent, not applied yet"} by {deciderName(decision.actor_subject)} on {readableTime(decision.stored_at)}.</p>
+      <details className="text-xs text-pw-text-muted"><summary>More</summary><code className="break-all">{decision.decision_id}</code> · {decision.actor_subject}</details>
+      {approved.length > 0 && <p className="text-sm">You kept: {approved.map(fieldLabel).join(", ")}.</p>}
       {corrections.map((item, index) => item && typeof item === "object" && !Array.isArray(item) ? <div key={index} className="break-words text-sm">
         <strong>{fieldLabel(String(item.field))}</strong>{item.target && <> · {valueText(item.target)}</>}: <span className="whitespace-pre-wrap">{valueText(item.value)}</span>{item.raw_id && <> · {valueText(item.raw_id)}</>}
       </div> : null)}
-      <p className="text-sm">Relevance: {String(payload.relevance ?? "Not recorded")}</p>
+      {payload.relevance && payload.relevance !== "unmarked" && <p className="text-sm">Marked {String(payload.relevance).replaceAll("_", " ")}.</p>}
       {decision.error && <p role="alert">{decision.error}</p>}
     </section>;
   })}</div>;
@@ -165,6 +174,7 @@ function MetadataReadback({ file, ids }: { file: PackageReviewFile; ids: string[
  * Effects: reads on focus/poll; only explicit Send/Retry writes. Pick for E1, never legacy overlays.
  */
 export function MetadataDecision({ containerId, expanded = false }: { containerId: string; expanded?: boolean }) {
+  const pathOf = useContainerPaths([containerId]);
   const { drafts, errors: storageErrors, changeDraft } = usePackageReviewDrafts<MetadataDraft>({
     prefix: "propria:package-review:", contract: "propria.package-review-drafts/v1", empty: emptyDraft, valid: validMetadataDraft,
   });
@@ -271,17 +281,17 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
     {review.progress.map((run, index) => (run.error || run.data?.error || run.data?.reminder_error) ? <p role="alert" key={review.runs[index].workflowId} className="break-words text-sm">{review.runs[index].packageLabel}: {run.error?.message || run.data?.error || run.data?.reminder_error}</p> : null)}
     {!problem && review.membership.isSuccess && review.pending.isSuccess && !p1.length && <p role="status">{incomplete ? "No matching files in the returned reviews." : "No files waiting for metadata review."}</p>}
     {!expanded ? <ul className="space-y-3">{p1.map(target => <li key={packageReviewFileKey(target)} className="min-w-0 text-sm">
-      <strong className="break-words">{target.packageLabel}</strong><p className="break-all">{target.path}</p>
+      <strong className="break-words">{pathOf(target.packageId, target.path)}</strong><p className="break-all text-xs text-pw-text-muted">Originally at {target.path}</p>
       <p className="text-pw-text-muted"><time dateTime={target.review!.waiting_since} title={target.review!.waiting_since}>Waiting {formatReviewWait(target.review!.waiting_since, review.pending.dataUpdatedAt)}</time></p>
       <p>{target.review?.proposal?.fields.map(field => `${fieldLabel(field.field)}${field.value === null ? " (missing)" : ""}`).join(" · ") || "Proposal unavailable"}</p>
     </li>)}</ul> : <>
       {files.length > 0 && <div className="space-y-2"><label htmlFor={selectorId} className="text-sm">Package / file</label>
         <select id={selectorId} className="pw-button w-full" value={file ? packageReviewFileKey(file) : ""} onChange={event => setSelected(event.target.value)}>
-          {files.map(target => <option key={packageReviewFileKey(target)} value={packageReviewFileKey(target)} title={target.workflowId}>{target.packageLabel} · {target.path}{files.some(other => other.packageId === target.packageId && other.fileKey === target.fileKey && other.workflowId !== target.workflowId) ? ` · run ${target.workflowId.slice(-12)}` : ""}</option>)}
+          {files.filter(target => !isOlderRun(target, files)).map(target => <option key={packageReviewFileKey(target)} value={packageReviewFileKey(target)} title={target.workflowId}>{pathOf(target.packageId, target.path)}</option>)}
         </select></div>}
       {file && draft && <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2"><strong className="break-words">{file.packageLabel}</strong><ReviewStatusChip label={file.member?.stage ?? (current?.pause === "P1" ? "awaiting_metadata" : "Stage unavailable")} /></div>
-        <p className="break-all text-sm">{file.path}</p>
+        <div className="flex flex-wrap items-center gap-2"><strong className="break-words">{pathOf(file.packageId, file.path)}</strong><ReviewStatusChip label={plainStage(file.member?.stage ?? (current?.pause === "P1" ? "awaiting_metadata" : "Stage unavailable"))} /></div>
+        <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>
         {file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}{file.member?.error && <p role="alert">{file.member.error}</p>}
         {stale && current?.pause === "P1" && <p role="alert">Metadata review changed. The package draft is retained.</p>}
         {draft.file.review?.proposal && !applied && <div className="overflow-x-auto"><table className="w-full text-left text-sm" aria-label="Proposed file metadata">
@@ -291,7 +301,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
             const hasCorrection = Object.keys(draft.corrections).some(key => (JSON.parse(key) as [string])[0] === field.field);
             return <tr key={field.field} className="border-b border-pw-border-subtle align-top">
               <th scope="row" className="p-2 font-medium">{fieldLabel(field.field)}</th>
-              <td className="max-w-sm break-words p-2"><p className="whitespace-pre-wrap">{valueText(field.value)}</p><p className="mt-1 text-pw-text-muted">{field.source}</p></td>
+              <td className="max-w-sm break-words p-2"><p className="whitespace-pre-wrap">{valueText(field.value)}</p><p className="mt-1 text-pw-text-muted" title={field.source}>{sourceNote(field.source)}</p></td>
               <td className="p-2">{supported && <ReviewSelection label={`Approve ${fieldLabel(field.field)}`} checked={draft.approved.includes(field.field as MetadataField)} disabledReason={editingLocked ? "Review locked" : hasCorrection ? "Correction selected" : undefined}
                 onCheckedChange={checked => changeDraft(file, value => ({ ...value, approved: checked ? [...value.approved, field.field as MetadataField] : value.approved.filter(name => name !== field.field), error: undefined }))} />}</td>
               <td className="min-w-52 space-y-2 p-2">{supported ? (field.field === "identifier_person" ? field.targets ?? [] : [undefined]).map(target => <CorrectionInput key={target ?? field.field} field={field} target={target} edit={draft.corrections[correctionKey(field.field, target)]} disabled={editingLocked}
@@ -305,7 +315,7 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
         </table></div>}
         {!applied && draft.file.review?.proposal && <ReviewRelevance value={draft.relevance} disabled={editingLocked} onChange={relevance => changeDraft(file, value => ({ ...value, relevance, relevanceChosen: true, error: undefined }))} />}
         {draft.error && <p role="alert" className="break-words">{draft.error}</p>}
-        {applied ? <p role="status">Decision applied · {draft.decision!.decision_id}</p> : (draft.file.review?.proposal || draft.decision) && <div className="flex flex-wrap items-center gap-3">
+        {applied ? <p role="status">Saved. Processing carries on from here.</p> : (draft.file.review?.proposal || draft.decision) && <div className="flex flex-wrap items-center gap-3">
           {!finalRejection && !draft.confirmedRefusal && <Button type="button" disabled={send.isPending || restoring || (!draft.attempt && !draft.decision && (stale || !!validation))} onClick={() => send.mutate(draft)}>
             {send.isPending ? "Sending…" : draft.decision && ["stored", "send_failed"].includes(draft.decision.delivery_state) ? "Retry delivery" : draft.attempt ? "Retry submission" : "Send"}
           </Button>}

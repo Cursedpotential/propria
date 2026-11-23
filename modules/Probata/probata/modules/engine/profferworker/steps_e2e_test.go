@@ -66,6 +66,10 @@ func (p *platformStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "publish":
 			out["state"], out["publication_receipt_id"], out["source_retained"] = "published", "pub_1", true
 			out["receipt_key"], out["receipt_version"] = "receipt/publish", "v1"
+		case "relocate":
+			out["state"], out["relocation_receipt_id"] = "relocated", "reloc_1"
+		case "delete_source":
+			out["member_index"], out["state"] = body["member_index"], "source_deleted"
 		}
 		_ = json.NewEncoder(w).Encode(out)
 	default:
@@ -134,7 +138,7 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 		return out
 	}
 
-	// 1. Container placement: all four Python steps, start to published receipt.
+	// 1. Container placement: all six Python steps, start to the finished move (source hidden).
 	plan := "placement_" + strings.Repeat("ab", 16)
 	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: plan + "-" + queue, TaskQueue: queue}, superindex.ContainerPlacementWorkflowName,
 		// As server/studio/placement.py starts it: no activity_task_queue at all.
@@ -146,7 +150,7 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 	if err := run.Get(ctx, &receipt); err != nil {
 		t.Fatalf("placement: %v", err)
 	}
-	if receipt.State != "published" || !receipt.SourceRetained {
+	if receipt.State != "published" || receipt.SourceRetained || receipt.SourcesRemoved != 1 || receipt.RelocationReceiptID != "reloc_1" {
 		t.Fatalf("placement receipt %+v", receipt)
 	}
 	for name, q := range scheduledQueues(run.GetID()) {
@@ -154,7 +158,7 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 			t.Fatalf("placement step %s was scheduled on %q, not the Go worker's queue", name, q)
 		}
 	}
-	t.Logf("placement published through 4 Python steps on %s; platform calls %v", queue, stub.calls)
+	t.Logf("placement moved through 6 Python steps on %s; platform calls %v", queue, stub.calls)
 
 	// 2. Package processing: package_resolve_members_activity runs as a Python child and returns the member.
 	pkg := run.GetID() + "-pkg"

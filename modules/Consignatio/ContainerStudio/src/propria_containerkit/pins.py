@@ -30,6 +30,8 @@ import json
 from urllib.parse import quote, unquote, urlsplit
 
 PINNED = "pinned"
+#: ``resolution_basis`` of a pin to the verified destination of a completed move (the source is hidden).
+PLACEMENT_MOVE = "placement_move"
 #: Keys a pinned source gains; ``plan_repair`` reports them and ``unpinned_source`` clears them.
 PIN_KEYS = ("catalog", "observed_locator", "unpinned_reason")
 
@@ -53,13 +55,18 @@ def b2_key(source: dict) -> str | None:
     return unquote(parsed.path).lstrip("/") if parsed.scheme in ("b2", "s3") else None
 
 
-def placed_pins(publications: list[dict]) -> dict[str, dict]:
-    """The B2 source object each placement publication recorded, by source ``observation_id`` (newest wins). Pure.
+def placed_pins(publications: list[dict], removals: list[dict] | None = None) -> dict[str, dict]:
+    """The B2 object each placement publication recorded, by source ``observation_id`` (newest wins). Pure.
 
-    Input: ``cs_audit`` rows of kind ``placement_publication`` (``receipt_json``, ``published_at``). Output:
-    ``{observation_id: row}`` where row is the Unity row the placement resolved (``indexed_source``; else the member's
-    own ``bucket``/``key``/``b2_version``/``size``/hashes) plus ``placement`` (plan, destination key and version).
+    Input: ``cs_audit`` rows of kind ``placement_publication`` (``receipt_json``, ``published_at``) and, optionally,
+    rows of kind ``placement_source_removal`` (``key``, ``source_version``). Output: ``{observation_id: row}`` where
+    row is the Unity row the placement resolved (``indexed_source``; else the member's own
+    ``bucket``/``key``/``b2_version``/``size``/hashes) plus ``placement`` (plan, destination key and version).
+    A member whose source was hidden by the move (a removal row names its key and version) pins to its verified
+    destination instead (``resolution_basis`` ``placement_move``): the file lives there now (Matt 2026-11-23,
+    "ITS A MOVE"; Claude Code · Opus 5.5 · 2026-11-23).
     """
+    removed = {(row.get("key"), row.get("source_version")) for row in removals or []}
     out: dict[str, dict] = {}
     for publication in sorted(publications, key=lambda r: r.get("published_at") or ""):
         receipt = json.loads(publication["receipt_json"]) if isinstance(publication.get("receipt_json"), str) \
@@ -78,6 +85,15 @@ def placed_pins(publications: list[dict]) -> dict[str, dict]:
                    "placement": {"plan_id": receipt.get("plan_id"), "destination": member.get("destination"),
                                  "destination_version": member.get("destination_version"),
                                  "receipt_key": receipt.get("receipt_key")}}
+            if (member.get("key"), member.get("b2_version")) in removed and member.get("destination_version"):
+                # This plan hid the source: the file lives at this plan's destination (also when it moved again).
+                row |= {"key": member["destination"], "object_version_id": member["destination_version"],
+                        "size": member.get("size"), "file_id": None, "catalog": None, "catalog_version": None,
+                        "resolution_basis": PLACEMENT_MOVE,
+                        "moved_from": {"key": member.get("key"), "version": member.get("b2_version")}}
+            elif indexed.get("resolution_basis") == PLACEMENT_MOVE:
+                # A re-plan of an already moved file that stayed (key == destination): it stays pinned at its home.
+                row["resolution_basis"], row["moved_from"] = PLACEMENT_MOVE, indexed.get("moved_from")
             for ref in member.get("source_refs") or []:
                 if ref.get("observation_id"):
                     out[ref["observation_id"]] = row
@@ -97,6 +113,15 @@ def resolve_pins(sources: list[dict], *, placed: dict[str, dict] | None = None, 
     """
     placed = placed or {}
     results: dict[str, dict] = {}
+    # A moved file is pinned to its destination as the move recorded it (HEAD-checked right before its source was
+    # hidden); the Unity index is refreshed by hand and may not list the new key yet, so it is not asked.
+    for source in sources:
+        row = placed.get(source["observation_id"])
+        if row and row.get("resolution_basis") == PLACEMENT_MOVE:
+            results[source["observation_id"]] = row
+    sources = [source for source in sources if source["observation_id"] not in results]
+    if not sources:
+        return results
     queries = []
     for source in sources:
         oid = source["observation_id"]
@@ -118,7 +143,7 @@ def resolve_pins(sources: list[dict], *, placed: dict[str, dict] | None = None, 
         found = resolver(queries) or {}
     except Exception as exc:  # the whole lookup failed: every source carries the reason
         reason = f"Unity file index lookup failed: {getattr(exc, 'detail', None) or exc}"
-        return {s["observation_id"]: {"error": reason} for s in sources}
+        return results | {s["observation_id"]: {"error": reason} for s in sources}
     for source in sources:
         oid = source["observation_id"]
         row = found.get(oid) or {"error": "Unity file index returned nothing for this source"}
