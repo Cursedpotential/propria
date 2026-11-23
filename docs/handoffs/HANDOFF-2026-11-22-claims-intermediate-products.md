@@ -1,6 +1,6 @@
 # Claims and intermediate work products continuation
 
-Codex · 2026-11-22. Chat `01a1e504-2443-74e2-bf4c-3c57a81257b0`. Engram `conv_KPisdRXsYf58zGT1nB7AY`. Reviewed frontend increment ready for commit/coordinator deployment; populated flow blocked. Canonical evidence: [receipt](../receipts/2026-11-22-claims-intermediate-products.md).
+Codex · started 2026-11-22, published across midnight into 2026-11-23 (America/New_York). Chat `01a1e504-2443-74e2-bf4c-3c57a81257b0`. Engram `conv_KPisdRXsYf58zGT1nB7AY`. Frontend source and all three agent analyses committed/pushed as `68fa23b9e`; ready for coordinator deployment, populated flow blocked. Canonical evidence: [receipt](../receipts/2026-11-22-claims-intermediate-products.md).
 
 ## DEAD
 
@@ -16,7 +16,7 @@ The owner's original Intermediate Work Products handoff and corrected graph plan
 
 ## UNCOMMITTED
 
-Shared main was already dirty in Studio, SBV, deployment/worker and review wiring. Claude committed the S5/SBV wiring while this lane read; current unrelated Studio/package-manifest/AGENTS/n8n changes remain untouched. This lane has four tested frontend files in `_worktrees/codex-claims-products-20261122`, three Research reports, this handoff and the canonical receipt prepared for explicit-path commit. The isolated worktree and private source/check inputs are retained; no reset/clean/stash/delete was used.
+Shared main was already dirty in Studio, SBV, deployment/worker and review wiring. Claude committed the S5/SBV wiring while this lane read; current unrelated Studio/package-manifest/AGENTS/n8n changes remain untouched. This lane's four frontend files, three reports, receipt and handoff are committed in `68fa23b9e` (nine explicit paths; remote main independently matched). The isolated worktree retains those same tested source edits relative to its a675f306d base; they are already published on main, not lost work. Private source/check inputs remain available. No reset/clean/stash/delete was used.
 
 ## BLOCKED ON OWNER
 
@@ -33,10 +33,10 @@ Owner, verbatim: “Check what Claude has finished since the handoff and keep go
 | Read current instructions/owner records and governing plans | Complete for this increment | Verbatim intermediate owner messages 167–179 and donor 68–89, original semantics/checklist/contracts and corrected graph/Phase 4 |
 | Check Claude's completed source/release | Checked source and actual API release | Integrated a675f306d; API deploy finished; worker/Brain new flow not accepted |
 | Map Claims/six artifacts | Source audit complete; runtime coverage incomplete | All three Research reports in docs/planning/claims-intermediate-20261122; missing types/producers/read contracts explicit |
-| Implement frontend continuation | Built/reviewed; not deployed | Four exact hashes match VPS; package/file/revision P3 recovery/relevance, source meaning and result destinations |
+| Implement frontend continuation | Pushed 68fa23b9e; built/reviewed, not deployed | Four exact hashes match VPS; package/file/revision P3 recovery/relevance, source meaning and result destinations |
 | Verify actual deployed flow | Checked live and found blockers | Context/pending 200, real P1; Claims/events 503; five DOM views recorded. New populated review/source/packet flow blocked |
-| Commit source and all agent analyses | Ready for explicit-path main commit | Static checks pass; live limitations recorded; unrelated dirty paths preserved |
-| Send Claude result | Blocker transmitted; final source handoff pending commit | Existing A2A context 01a206a4-767a-7590-941d-154781fea57a; no peer acknowledgment claimed |
+| Commit source and all agent analyses | Pushed/read back on main | 68fa23b9e; static checks pass and actual live limitations recorded; unrelated dirty paths preserved |
+| Send Claude result | Sent; task read back as working without reply artifact | Final A2A task 01a206c7-99e0-7c52-897f-462e9ec61f2f, context 01a206a4-767a-7590-941d-154781fea57a; no peer acknowledgment claimed |
 
 ## References and resumption
 
@@ -45,7 +45,13 @@ Owner, verbatim: “Check what Claude has finished since the handoff and keep go
 - Prior lane: `docs/planning/workspace-code-donor-review-20261116/HANDOFF.md` and F1/F2 receipts.
 - Current cross-module release plan: `docs/handoffs/HANDOFF-2026-11-22-brain-timeline-sbv-mvp.md` and `make-it-work/MVP-20261122-execution.md`.
 
-Next: commit the reviewed increment and send Claude the source/receipt. Backend owner supplies actual Analysis connection/schema/worker readiness and an actual reviewed P3 batch. Resume on the deployed increment: keep/relevance → stored decision/reload → S5 receipt → dated/undated Claim/Event → exact native source turn/span and packet revision pins. Confirm omitted candidates remain held and corrections survive re-extraction. Do not supply fabricated rows or approve case material as Matt.
+Next: backend owner supplies actual Analysis connection/schema/worker readiness and an actual reviewed P3 batch, then deploys this increment. Resume on the deployed increment: keep/relevance → stored decision/reload → S5 receipt → dated/undated Claim/Event → exact native source turn/span and packet revision pins. Confirm omitted candidates remain held and corrections survive re-extraction. Do not supply fabricated rows or approve case material as Matt.
+
+## Publication
+
+The final source handoff was sent to the current Claude peer with commit and all report/receipt paths. Bridge task `01a206c7-99e0-7c52-897f-462e9ec61f2f` was read back working, without an acknowledgment. Engram's owner request passes byte-for-byte comparison. The outbound agent handoff was submitted verbatim, but native readback does not match because of automatic masking of machine identifiers; do not claim a byte-exact agent transcript archive there. Summaries are separately labelled. Git and the bridge task retain exact source/report references.
+
+Docstore captured the exact canonical receipt as `document:docs_receipts_2026_11_22_claims_intermediate_products_md`, generation 1. Its independently read metadata/content hash matches the local file: `04b471c74abb8e07049eab0fb8a9e44fea5f55a7d23bd24a60e3b39fb08e6e9a`. This capture did not trigger indexing or establish owner approval/search projection. No claim is made that this source increment is live or the complete six-artifact plan is delivered.
 
 ## Blockers and references
 
