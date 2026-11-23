@@ -195,6 +195,23 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
 .pw-chat-dock > .pw-chat-mount { flex: 1; min-height: 0; }
 .pw-grid-row--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
+/* ---------- Waiting on you: runs stopped at a review step (Matt 2026-11-22 20:25 EST). Claude Code · Opus 5.5 ---------- */
+.pw-waiting { margin: 0 0 12px; padding: 10px 14px 12px; border: 1px solid color-mix(in srgb, var(--pw-color-attention) 45%, var(--pw-border)); border-radius: var(--pw-radius-card); background: color-mix(in srgb, var(--pw-color-attention) 6%, var(--pw-color-surface)); }
+.pw-waiting-heading { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pw-waiting-heading > svg { flex: none; color: var(--pw-color-attention); }
+.pw-waiting-heading h2 { margin: 0; font-size: var(--pw-type-card-size); line-height: var(--pw-type-card-line); font-weight: var(--pw-type-card-weight); }
+.pw-waiting-count { min-width: 20px; padding: 0 6px; border-radius: var(--pw-radius-pill); color: var(--pw-color-canvas); background: var(--pw-color-attention); font-size: 11px; line-height: 18px; font-weight: 600; text-align: center; }
+.pw-waiting-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.pw-waiting-list > li { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--pw-border); }
+.pw-waiting-list > li:first-child { border-top: 0; }
+.pw-waiting-step { color: var(--pw-color-attention); font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); font-weight: 500; }
+.pw-waiting-what { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.pw-waiting-what > strong { flex: none; font-weight: 500; }
+.pw-waiting-what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pw-color-text-secondary); font-size: var(--pw-type-dense-size); }
+.pw-waiting-time { color: var(--pw-color-text-muted); font-size: var(--pw-type-dense-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pw-waiting-note { margin: 6px 0 0; color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); line-height: var(--pw-type-caption-line); }
+.pw-main > .pw-waiting-note[role="alert"] { margin: 0 0 12px; color: var(--pw-color-danger); }
+
 /* ---------- Heading band: at 1672 × 941 the first card row starts at y = 140 ---------- */
 .pw-main { min-width: 0; padding: 16px var(--pw-layout-main-inset) 24px; }
 .pw-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 54px; margin-bottom: 12px; }
@@ -539,6 +556,8 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
   .pw-shell[data-chat-dock="open"] .pw-chat-dock { height: 70dvh; }
   .pw-chat-dock-reopen { flex-direction: row; padding: 10px 16px; justify-content: flex-start; }
   .pw-chat-dock-reopen > span { writing-mode: horizontal-tb; }
+  .pw-waiting-list > li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .pw-waiting-what { grid-column: 1 / -1; order: -1; }
 }
 @media (max-width: 479px) {
   .pw-top-actions { width: 100%; margin-left: 0; }
