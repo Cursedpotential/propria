@@ -316,6 +316,10 @@ def test_fixture_plan_follows_the_chain_tiles_every_turn_and_stays_under_the_cei
     assert_tiles(plan)
     assert all(c["chars"] <= 16000 for c in plan["chunks"])
     assert all(len(text_of(plan, rows, c)) == c["chars"] for c in plan["chunks"])
+    # The P2 text route's rebuild gives the same text (task p2text, 2026-11-23), and every turn has its position.
+    contents = {r["ordinal"]: r["content"] for r in rows}
+    assert all(pp.rebuild_chunk(c, contents)[0] == text_of(plan, rows, c) for c in plan["chunks"])
+    assert [t["position"] for t in plan["turns"] if t["conversation_id"] == "conv-a"] == list(range(12))
     # The long garden turn is cut inside itself, and the neural model also cut the topic shifts between turns.
     long_turn = next(t for t in a_turns if t["chars"] > 16000)
     holding = [c for c in plan["chunks"] if long_turn["ordinal"] in c["turn_ordinals"]]
