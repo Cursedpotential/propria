@@ -13,13 +13,12 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from test_candidates_only import cfg, connected, count
 
 from propria_containerkit.api import create_app
 from propria_containerkit.membership import MembershipError, MembershipStore
 from propria_containerkit.package_types import PackageTypes
 from propria_containerkit.uploads import UploadStore, check_relative_path, object_key
-
-from test_candidates_only import cfg, connected, count
 
 pytest.importorskip("surrealdb")
 pytest.importorskip("surrealdb_embedded")
@@ -106,6 +105,10 @@ def test_a_batch_is_placed_as_one_pinned_package_of_the_chosen_type_in_a_new_con
     assert occurrence["payload"]["sha256"] == "ab" * 32
     again, replay = runner.place_upload(bid)
     assert again == 200 and replay["idempotent"] and replay["package_id"] == pid
+    # A late failure report (a lost Activity answer) never turns a placed batch back into a failed one.
+    with pytest.raises(MembershipError) as late:
+        UploadStore(ws).mark(bid, "failed", error={"code": "x", "message": "late"})
+    assert late.value.error["code"] == "batch_placed" and UploadStore(ws).batch(bid)["state"] == "placed"
 
 
 def test_a_batch_goes_into_an_existing_container(studio):

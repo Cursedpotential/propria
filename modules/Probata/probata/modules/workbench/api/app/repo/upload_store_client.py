@@ -166,6 +166,22 @@ def complete_upload(key: str, upload_id: str, parts: list[dict]) -> dict:
             "size": head.get("ContentLength")}
 
 
+def head_upload(key: str) -> dict | None:
+    """The current version of an uploaded key: ``{version_id, size}``, or None when B2 has no object there.
+
+    Used when CompleteMultipartUpload succeeded at B2 but its answer was lost (the retry then gets NoSuchUpload).
+    """
+    try:
+        head = _client().head_object(Bucket=UPLOAD_BUCKET, Key=validate_upload_key(key))
+    except ClientError as error:
+        if str(error.response.get("Error", {}).get("Code", "")) in ("404", "NoSuchKey", "NotFound"):
+            return None
+        raise _provider(error, "reading the uploaded file") from None
+    except BotoCoreError as error:
+        raise _provider(error, "reading the uploaded file") from None
+    return {"version_id": head.get("VersionId"), "size": head.get("ContentLength")}
+
+
 def abort_upload(key: str, upload_id: str) -> None:
     """Abort one multipart upload; B2 drops its parts. An upload B2 no longer knows counts as aborted."""
     try:

@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from server.studio.steps import _error, _is_refusal, _membership_store, _refusal, _runner, ERROR_INVALID
+from server.studio.steps import ERROR_INVALID, _error, _is_refusal, _membership_store, _refusal, _runner
 
 FILES_STEP = "container_studio_upload_files_step"
 HASHES_STEP = "container_studio_upload_hashes_step"

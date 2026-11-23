@@ -245,7 +245,7 @@ def register_uploads(studio_app: FastAPI, workspace: Any, env: dict[str, str] | 
             if batch.get("workflow_id"):
                 try:
                     out["workflow"] = workflows.status(batch_id)
-                except Exception as exc:  # Temporal down: the batch still reads, the reason is shown
+                except Exception as exc:  # noqa: BLE001 - Temporal down: the batch still reads, the reason is shown
                     out["workflow"] = {"state": "unavailable", "error": f"{type(exc).__name__}: {exc}"}
             return out
         return guarded(run)
@@ -320,7 +320,17 @@ def register_uploads(studio_app: FastAPI, workspace: Any, env: dict[str, str] | 
                 return file_view(row)
             if len(body.parts) != row["part_count"]:
                 return error(409, "parts_incomplete", f"{len(body.parts)} of {row['part_count']} parts were sent")
-            done = b2().complete_upload(row["key"], row["upload_id"], [p.model_dump() for p in body.parts])
+            objects_ = b2()
+            try:
+                done = objects_.complete_upload(row["key"], row["upload_id"], [p.model_dump() for p in body.parts])
+            except Exception as exc:
+                # B2 finished an earlier attempt whose answer was lost: the upload is gone and the object is there.
+                # Record it when its size is the declared one; anything else keeps B2's refusal.
+                if getattr(exc, "code", "") != "b2_NoSuchUpload":
+                    raise
+                done = objects_.head_upload(row["key"])
+                if not done or done.get("size") != row["size"] or not done.get("version_id"):
+                    raise
             return file_view(uploads.complete_file(batch_id, file_id, version_id=done["version_id"],
                                                    etag=done.get("etag"), size=done.get("size")))
         return guarded(run)
@@ -360,7 +370,7 @@ def register_uploads(studio_app: FastAPI, workspace: Any, env: dict[str, str] | 
                 return JSONResponse(_batch_view(batch), status_code=200)
             try:
                 started = workflows.start(batch_id)
-            except Exception as exc:  # the batch stays sealed; completing it again retries the start
+            except Exception as exc:  # noqa: BLE001 - the batch stays sealed; completing again retries the start
                 return error(503, "workflow_not_started", f"{type(exc).__name__}: {exc}", True,
                              batch_id=batch_id, workflow_id=workflow_id_for(batch_id))
             return JSONResponse(_batch_view(batch) | {"workflow": started}, status_code=202)
@@ -368,7 +378,30 @@ def register_uploads(studio_app: FastAPI, workspace: Any, env: dict[str, str] | 
 
     studio_app.include_router(router)
     studio_app.state.upload_workflow = workflows
+    _upload_validation_errors(studio_app)
     return router
+
+
+def _upload_validation_errors(studio_app: FastAPI) -> None:
+    """Answer a malformed upload request body or query in the upload error shape; every other route keeps its own.
+
+    FastAPI has no per-router validation handler, so this app-level handler checks the path and hands anything outside
+    ``/api/uploads`` to the handler that was there before (FastAPI's default ``{"detail": ...}``).
+    """
+    from fastapi.exception_handlers import request_validation_exception_handler
+    from fastapi.exceptions import RequestValidationError
+
+    previous = studio_app.exception_handlers.get(RequestValidationError, request_validation_exception_handler)
+
+    async def handler(request: Request, exc: RequestValidationError):
+        path = request.url.path
+        if "/api/uploads/" not in path and not path.endswith("/api/uploads"):
+            return await previous(request, exc)
+        problems = "; ".join(".".join(str(part) for part in item.get("loc", ())) + ": " + str(item.get("msg", ""))
+                             for item in exc.errors())
+        return error(422, "invalid_request", problems or "The request is malformed")
+
+    studio_app.add_exception_handler(RequestValidationError, handler)
 
 
 class _Refused(Exception):
@@ -392,4 +425,4 @@ def _batch_view(batch: dict) -> dict:
     return {k: batch.get(k) for k in keys}
 
 
-__all__ = ["UploadWorkflowService", "register_uploads", "workflow_id_for", "WORKFLOW"]
+__all__ = ["WORKFLOW", "UploadWorkflowService", "register_uploads", "workflow_id_for"]

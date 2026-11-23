@@ -26,7 +26,7 @@ The batch ID doubles as the enumeration ID of its observations. Nothing here cre
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .membership import MembershipError, fingerprint, package_folder
 from .pins import b2_uri
@@ -60,7 +60,7 @@ def file_id_for(batch_id: str, relative_path: str) -> str:
 
 def landing_prefix(batch_id: str, created_at: str) -> str:
     """``uploads/<YYYY-MM-DD>/<batch_id>/`` for a batch created at ``created_at`` (UTC ISO time). Pure."""
-    day = datetime.fromisoformat(created_at).astimezone(timezone.utc).strftime("%Y-%m-%d")
+    day = datetime.fromisoformat(created_at).astimezone(UTC).strftime("%Y-%m-%d")
     return f"{LANDING_ROOT}{day}/{batch_id}/"
 
 
@@ -377,8 +377,24 @@ class UploadStore:
         """Set the batch's state (one of ``STATES``) with its outcome or error."""
         if state not in STATES:
             raise ValueError(f"unknown batch state {state}")
-        return self._save(self.batch(batch_id) | {"state": state} | fields)
+        batch = self.batch(batch_id)
+        if batch["state"] == "placed" and state != "placed":
+            # A placed batch stays placed: a late failure report (a lost Activity answer) never hides the package.
+            raise MembershipError("batch_placed", "This batch is already placed", 409,
+                                  outcome=batch.get("outcome"))
+        return self._save(batch | {"state": state} | fields)
 
 
-__all__ = ["UploadStore", "batch_id_for", "check_relative_path", "file_id_for", "landing_prefix", "object_key",
-           "BATCH_KIND", "FILE_KIND", "LANDING_BUCKET", "LANDING_ROOT", "MAX_FILE_BYTES"]
+__all__ = [
+    "BATCH_KIND",
+    "FILE_KIND",
+    "LANDING_BUCKET",
+    "LANDING_ROOT",
+    "MAX_FILE_BYTES",
+    "UploadStore",
+    "batch_id_for",
+    "check_relative_path",
+    "file_id_for",
+    "landing_prefix",
+    "object_key",
+]

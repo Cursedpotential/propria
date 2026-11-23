@@ -139,8 +139,14 @@ func (in UploadRequest) validate(continued bool) error {
 // size. Pure.
 func (f UploadFile) Validate() error {
 	if !uploadFilePattern.MatchString(f.FileID) || f.Bucket != uploadBucket || !strings.HasPrefix(f.Key, uploadPrefix) ||
-		len(f.Key) > 1024 || strings.Contains(f.Key, "..") || f.VersionID == "" || f.VersionID == "null" || f.Size < 0 {
+		len(f.Key) > 1024 || f.VersionID == "" || f.VersionID == "null" || f.Size < 0 {
 		return errors.New("an uploaded file is a file ID, salem-data, a key under uploads/, an exact version and a size")
+	}
+	// The same rule as the Platform API's key check: a '..', '.' or empty path segment, never '..' inside a name.
+	for _, segment := range strings.Split(f.Key, "/") {
+		if segment == ".." || segment == "." || segment == "" {
+			return errors.New("an uploaded file's key has a '.', '..' or empty path segment")
+		}
 	}
 	return nil
 }

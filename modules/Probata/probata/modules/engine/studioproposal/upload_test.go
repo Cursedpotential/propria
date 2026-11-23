@@ -168,6 +168,11 @@ func TestUploadRequestsAndFileReferencesAreChecked(t *testing.T) {
 	if err := good.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	dots := good
+	dots.Key = "uploads/2026-11-23/" + testBatch + "/notes..txt"
+	if err := dots.Validate(); err != nil {
+		t.Fatalf("'..' inside a file name is allowed, as the Platform API allows it: %v", err)
+	}
 	for _, bad := range []UploadFile{
 		{FileID: good.FileID, Bucket: "other", Key: good.Key, VersionID: "v", Size: 1},
 		{FileID: good.FileID, Bucket: "salem-data", Key: "vault/x", VersionID: "v", Size: 1},
@@ -186,10 +191,10 @@ func TestUploadRequestsAndFileReferencesAreChecked(t *testing.T) {
 
 // fakeGetter serves one object version from memory.
 type fakeGetter struct {
-	body             []byte
-	version, served  string
-	announced        *int64
-	asked            *s3.GetObjectInput
+	body            []byte
+	version, served string
+	announced       *int64
+	asked           *s3.GetObjectInput
 }
 
 func (f *fakeGetter) GetObject(_ context.Context, in *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {

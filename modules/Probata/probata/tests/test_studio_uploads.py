@@ -79,6 +79,7 @@ def api(tmp_path, monkeypatch):
         pytest.skip("format registry not in this checkout")
     from propria_containerkit.api import create_app
     from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
+
     from server.studio.uploads import register_uploads
 
     monkeypatch.setenv("CS_OWNER_SUBJECTS", "matt-uid")
@@ -166,6 +167,35 @@ def test_only_matt_writes_and_errors_have_one_shape(api):
     unknown = client.post("/api/uploads/batches", headers=MATT, json=body | {"request_key": "k3",
                                                                             "package_type": "no-such-type"})
     assert unknown.status_code == 422 and unknown.json()["error"]["code"] == "unknown_package_type"
+
+
+def test_a_malformed_body_answers_in_the_upload_error_shape_and_other_routes_keep_theirs(api):
+    client, _, _, kind = api
+    bid = new_batch(client, kind, "k5")["batch_id"]
+    bad = client.post(f"/api/uploads/batches/{bid}/files", headers=MATT, json={"relative_path": "a", "size": -1})
+    assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_request" and bad.json()["retryable"] is False
+    missing = client.post("/api/uploads/batches", headers=MATT, json={"request_key": "k6", "container_label": "C6"})
+    assert missing.status_code == 422 and "package_type" in missing.json()["error"]["message"]
+    other = client.post("/api/containers", headers=MATT, json={})
+    assert other.status_code == 422 and "detail" in other.json()
+
+
+def test_a_lost_complete_answer_is_recovered_from_the_object_b2_holds(api):
+    client, objects, _, kind = api
+    bid = new_batch(client, kind, "k7")["batch_id"]
+    file = client.post(f"/api/uploads/batches/{bid}/files", headers=MATT, json={"relative_path": "b.zip", "size": 9}).json()
+
+    class Gone(Exception):
+        code = "b2_NoSuchUpload"
+
+    def gone(*_args):
+        raise Gone("B2 refused completing the upload: NoSuchUpload")
+
+    objects.complete_upload = gone
+    objects.head_upload = lambda key: {"version_id": "v-after", "size": 9}
+    done = client.post(f"/api/uploads/batches/{bid}/files/{file['file_id']}/complete", headers=MATT,
+                       json={"parts": [{"part_number": 1, "etag": '"a"'}]})
+    assert done.status_code == 200 and done.json()["version_id"] == "v-after"
 
 
 def test_an_aborted_file_can_be_uploaded_again(api):

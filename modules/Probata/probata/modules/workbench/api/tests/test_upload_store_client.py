@@ -12,10 +12,9 @@ from urllib.parse import parse_qs, urlsplit
 
 import boto3
 import pytest
+from app.repo import upload_store_client as uploads
 from botocore.config import Config
 from botocore.stub import Stubber
-
-from app.repo import upload_store_client as uploads
 
 KEY = "uploads/2026-11-23/upl_0123456789abcdef0123456789abcdef/Export/photo 1.jpg"
 
@@ -95,6 +94,16 @@ def test_create_complete_and_abort_send_the_expected_requests(s3):
         uploads.abort_upload(KEY, "U2")
         uploads.abort_upload(KEY, "U3")  # already gone counts as aborted
         stub.assert_no_pending_responses()
+
+
+def test_head_upload_reads_the_current_version_or_none(s3):
+    client, _ = s3
+    with Stubber(client) as stub:
+        stub.add_response("head_object", {"ContentLength": 9, "VersionId": "4_z_v2"}, {"Bucket": "salem-data", "Key": KEY})
+        stub.add_client_error("head_object", "404", http_status_code=404,
+                              expected_params={"Bucket": "salem-data", "Key": KEY})
+        assert uploads.head_upload(KEY) == {"version_id": "4_z_v2", "size": 9}
+        assert uploads.head_upload(KEY) is None
 
 
 def test_missing_parts_are_refused_before_b2_is_called(s3):

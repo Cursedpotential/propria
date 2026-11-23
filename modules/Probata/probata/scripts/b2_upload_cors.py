@@ -7,10 +7,13 @@ B2 in parts, with a B2 CORS rule for the Workbench origin.
 
 The browser only PUTs parts to presigned UploadPart URLs (the Platform API makes every other S3 call server side), so
 the rule allows one operation, ``s3_put``, from one origin, lets the browser send ``content-type`` and read the ``ETag``
-response header (CompleteMultipartUpload needs each part's ETag). B2 sets CORS with its native ``b2_update_bucket``
-(the S3 PutBucketCors call is not offered); that call REPLACES the bucket's whole ``corsRules`` list, so this script
-reads the current rules, replaces only the rule with this name, keeps the rest, and writes with
-``ifRevisionMatches`` so a concurrent change is refused instead of overwritten.
+response header (CompleteMultipartUpload needs each part's ETag). This script uses B2's native ``b2_update_bucket``,
+where ``s3_put`` is the operation name for the S3 PUT (B2 also offers S3 PutBucketCors, but rules set natively are not
+returned by GetBucketCors and cannot be changed through S3, so one route is used). The script treats ``corsRules`` as
+replacing the bucket's whole list (B2 documents that wording for lifecycle rules and bucket info, not for CORS; the
+safe assumption): it reads the current rules, replaces only the rule with this name, keeps the rest, and writes with
+``ifRevisionMatches`` so a concurrent change is refused instead of overwritten. The dry run prints both lists; check
+``new_cors_rules`` against the bucket's existing rules before ``--apply``.
 
 Run it on a server that holds the key (never on the desktop):
 
