@@ -44,8 +44,9 @@ const (
 )
 
 // Person is one distinct identity (a normalized phone number or address) seen in the backup.
-// Records counts every record the identity takes part in; Sent and Received count messages from Matt's device to
-// the identity and from it; Calls counts call-log records.
+// Records counts every record the identity takes part in; Sent and Received count messages the backup's own device
+// sent to the identity and received from it (SBV's "self"; whose device it is stays unknown at detection); Calls
+// counts call-log records.
 type Person struct {
 	Identity     string   `json:"identity"`
 	ContactNames []string `json:"contact_names"`
