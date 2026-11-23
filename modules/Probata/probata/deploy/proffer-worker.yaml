@@ -163,7 +163,7 @@ services:
       # key file (brain:read and brain:write; mount it under /run/secrets before setting the path) and the ingest pace.
       # Empty key file = the steps refuse naming it; nothing is sent.
       BRAIN_BASE_URL: ${BRAIN_BASE_URL:-http://100.91.190.107:8096}
-      PACKAGE_BRAIN_KEY_FILE: ${PACKAGE_BRAIN_KEY_FILE:-}
+      PACKAGE_BRAIN_KEY_FILE: ${PACKAGE_BRAIN_KEY_FILE:-/run/secrets/brain-agent-key}
       PACKAGE_BRAIN_INGEST_PER_MINUTE: ${PACKAGE_BRAIN_INGEST_PER_MINUTE:-10}
       # S5 (Analysis): configure the mounted review key and the scoped analysis/main writer login.
       BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-}
@@ -318,6 +318,14 @@ services:
       - type: bind
         source: /data/probata/secrets/analysis-graph/analysis-surreal-password
         target: /run/secrets/analysis-surreal-password
+        read_only: true
+        bind:
+          create_host_path: false
+      # Brain agent key (brain:read, brain:write) for the S3c/S4 package Brain steps: the worker's own copy of
+      # brain-runtime/agent-key, owned by the worker uid 10001, mode 0400. Claude Code · Opus 5.5 · 2026-11-23.
+      - type: bind
+        source: /data/probata/secrets/brain-runtime/proffer-worker-agent-key
+        target: /run/secrets/brain-agent-key
         read_only: true
         bind:
           create_host_path: false
