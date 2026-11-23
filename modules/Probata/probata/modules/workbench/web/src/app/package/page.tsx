@@ -17,6 +17,7 @@ import { PackageProcessPanel } from "@/components/intake/package-process-panel";
 import { MetadataDecision } from "@/components/review/metadata-decision";
 import { ChunkDecision } from "@/components/review/chunk-decision";
 import { CandidateDecision } from "@/components/review/candidate-decision";
+import { ClearRun } from "@/components/review/clear-run";
 import { AnalysisTimelineModule } from "@/app/unit-workspace/analysis-timeline";
 import { formatReviewWait } from "@/components/review/review-time";
 import { packageSource, StudioFileViewer } from "@/components/studio/package-view";
@@ -181,6 +182,7 @@ function PackageFlow({ packageId }: { packageId: string }) {
     {reads.map(text => <p key={text} className="pk-status" data-state="failed" role="alert"><CircleAlert size={16} aria-hidden="true" /><span>Couldn't read {text}</span></p>)}
     <section className="pk-body" aria-label={STEPS[index].name}>
       <StepBody step={stepId} packageId={packageId} containerId={containerId} proposal={proposal} workflowId={workflowId} pkgFiles={pkg?.member_count} placement={placement.data} pause={pause}
+        currentRun={!latestWait || latestWait.run.workflow_id === workflowId} openClear={params.get("clear") === "1"}
         onWorkflow={id => { const query = new URLSearchParams(params); query.set("workflow", id); void navigate.replace(`/package/${encodeURIComponent(packageId)}?${query}`); }} />
     </section>
     <nav className="pk-bar" aria-label="Step navigation">
@@ -191,9 +193,9 @@ function PackageFlow({ packageId }: { packageId: string }) {
   </div>;
 }
 
-function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles, placement, pause, onWorkflow }: {
+function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles, placement, pause, currentRun, openClear, onWorkflow }: {
   step: StepId; packageId: string; containerId: string; proposal?: StudioProposal; workflowId: string; pkgFiles?: number;
-  placement?: PlacementStatus; pause?: PendingReview; onWorkflow: (id: string) => void;
+  placement?: PlacementStatus; pause?: PendingReview; currentRun: boolean; openClear: boolean; onWorkflow: (id: string) => void;
 }) {
   if (step === "look") return <LookInside packageId={packageId} pkgFiles={pkgFiles} />;
   if (step === "process") {
@@ -204,7 +206,10 @@ function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles
       {approving ? <><p className="pk-note">{proposalSummary(proposal)}</p><ProposalDetail id={proposal.proposal_id} /></>
         : pause?.pause === "P1" && containerId ? <MetadataDecision containerId={containerId} expanded />
         : processPanel}
-      <details className="pk-details"><summary>Details</summary>
+      {/* An older run of the same file is cleared from here (Matt 2026-11-23 16:46: "Close it"). */}
+      {!currentRun && workflowId && <><p className="pk-bad">This is an older run of this file. Its reviews were done in the newer run.</p><ClearRun workflowId={workflowId} current={false} /></>}
+      <details className="pk-details" open={openClear}><summary>Details</summary>
+        {currentRun && workflowId && <ClearRun workflowId={workflowId} current />}
         {placement && <MoveTable placement={placement} />}
         {(approving || pause?.pause === "P1") && processPanel}
         {proposal && !approving && <p className="pk-note">{proposalSummary(proposal)}</p>}

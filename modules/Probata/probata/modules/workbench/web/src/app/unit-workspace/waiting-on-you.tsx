@@ -151,7 +151,9 @@ export function WaitingOnYou() {
           </span>
           <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, readAt)}</time>
           {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
-            : <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "process" : item.pause === "P2" ? "chunks" : "learned" })}>{step.action}</AppLink>}
+            : (item.olderRun
+              ? <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: "process", clear: "1" })}>Clear older run</AppLink>
+              : <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "process" : item.pause === "P2" ? "chunks" : "learned" })}>{step.action}</AppLink>)}
         </li>;
       })}
     </ul>}
