@@ -5,7 +5,9 @@ Since 2026-11-16 (task pymove) the Go worker runs each function below as a cappe
 
 The Go workflow supplies frozen plan references only. The existing Platform owns
 membership and B2 placement; these Activities do not infer source membership,
-start legacy Accept, remove sources, or add another execution service.
+start legacy Accept or add another execution service. A placement is a move
+(Matt 2026-11-23): after publish, relocate points the package members at the new
+home and delete-source hides one exact planned source key per call.
 """
 
 from __future__ import annotations
@@ -37,13 +39,13 @@ def placement_request(command: dict, stage: str) -> tuple[str, dict]:
     if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
         raise ValueError("The reviewed placement plan digest is required")
     body = {"plan_digest": digest}
-    if stage in ("copy", "verify"):
+    if stage in ("copy", "verify", "delete_source"):
         index = command.get("member_index")
         if type(index) is not int or index < 0:
-            raise ValueError("Copy/verify requires a non-negative frozen member index")
+            raise ValueError("Copy/verify/delete_source requires a non-negative frozen member index")
         body["member_index"] = index
-    elif stage not in ("prepare", "publish") or "member_index" in command:
-        raise ValueError("Prepare/publish do not accept a member index")
+    elif stage not in ("prepare", "publish", "relocate") or "member_index" in command:
+        raise ValueError("Prepare/publish/relocate do not accept a member index")
     return plan, body
 
 
@@ -144,9 +146,23 @@ async def publish_container_placement(command: dict) -> dict:
     return await _invoke(command, "publish")
 
 
+@activity.defn(name="relocate_container_placement")
+async def relocate_container_placement(command: dict) -> dict:
+    """Point the published files' package members at their verified home; idempotent, no B2 call."""
+    return await _invoke(command, "relocate")
+
+
+@activity.defn(name="delete_container_placement_source")
+async def delete_container_placement_source(command: dict) -> dict:
+    """Hide one relocated member's exact source key after re-checking its destination; B2 keeps the version."""
+    return await _invoke(command, "delete_source")
+
+
 ACTIVITIES = [
     prepare_container_placement,
     copy_container_placement_member,
     verify_container_placement_member,
     publish_container_placement,
+    relocate_container_placement,
+    delete_container_placement_source,
 ]

@@ -1,8 +1,10 @@
-"""Expose saved-membership placement through the mounted Studio app and Go Activities.
+"""Expose saved-membership placement (a move) through the mounted Studio app and Go Activities.
 
 The owner starts one reviewed plan. Go sequences independent prepare/copy/verify/
-publish calls by reference. B2 receipts and Studio catalog overlays retain both
-locations; these routes never call legacy Accept, move, or source removal.
+publish/relocate/delete-source calls by reference. A placement is a move (Matt
+2026-11-23: "ITS A MOVE"): after the copy is verified and published, relocate points
+the package members at the new home and delete-source hides each exact source key
+(B2 keeps the version hidden). These routes never call legacy Accept.
 """
 
 from __future__ import annotations
@@ -20,13 +22,16 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 WORKFLOW = "ContainerPlacementWorkflow"
+# The workflow's Activity stages, in order; copy, verify and delete_source take a member index.
+Stage = Literal["prepare", "copy", "verify", "publish", "relocate", "delete_source"]
+MEMBER_STAGES = ("copy", "verify", "delete_source")
 PLACEMENT_STATUS_CONTRACT = "container-studio.placement-status/v1"
 
 
 def register_internal_placement(app, studio):
     """Expose reserved-plan callbacks on the existing private worker API boundary."""
     @app.post("/v1/studio/placement/plans/{plan_id}/activities/{stage}")
-    async def activity(plan_id: str, stage: Literal["prepare", "copy", "verify", "publish"],
+    async def activity(plan_id: str, stage: Stage,
                        body: PlacementActivityRequest):
         service = getattr(studio.app.state, "placement_service", None)
         if service is None:
@@ -208,9 +213,8 @@ class PlacementService:
             container_id = package["owner_container_id"]
         listing = ContainerListing(self.workspace)
         home = await asyncio.to_thread(home_for, self.workspace, container_id)
-        publications = await asyncio.to_thread(
-            self.store().membership._rows, "cs_audit", "kind = 'placement_publication' AND container_id = $cid",
-            {"cid": container_id})
+        publications, removals = await asyncio.to_thread(self.store().membership.placement_records, container_id)
+        hidden = {(row["key"], row["source_version"]) for row in removals}
         placed: dict[tuple[str, str], dict] = {}  # (association_id, destination) -> latest member row
         first_seen: dict[tuple[str, str], str] = {}  # (destination, destination_version) -> first published_at
         for row in sorted(publications, key=lambda r: r["published_at"]):
@@ -233,7 +237,7 @@ class PlacementService:
                                   "version": member["destination_version"], "size": member["size"]} if member
                                  else {"source_locator": source.get("source_locator"),
                                        "version": source.get("source_version_id"), "size": source.get("size")}),
-                    "source_retained": member["source_retained"] if member else True,
+                    "source_retained": (member["key"], member["b2_version"]) not in hidden if member else True,
                     "source": ({"key": member["key"], "version": member["b2_version"]} if member else None),
                     "moved_at": first_seen.get((member["destination"], member["destination_version"]))
                     if member else None,
@@ -287,12 +291,26 @@ class PlacementService:
 
         Writes only the reviewed placement plan; membership and source bytes stay unchanged.
         Mount paths supply search hints, never the chosen physical object location.
+        A file an earlier move already took home (its source hidden) is pinned to that home as the move recorded it
+        (``pins.placed_pins``), not looked up in Unity, so re-planning a moved container works: its key equals its
+        destination and the copy step's ``already_present`` path keeps it where it is (2026-11-23).
         """
+        from propria_containerkit.pins import PLACEMENT_MOVE, placed_pins
+
         store = self.store()
         bundle = await asyncio.to_thread(store.membership.bundle, container_id, request["membership_revision"])
         if any(item["source"].get("internal_locator") for item in bundle["included_associations"]):
             raise HTTPException(409, "Correct legacy internal membership to whole files before consolidation")
-        resolved = await self.resolve_sources(bundle)
+        records = await asyncio.to_thread(store.membership.placement_records, container_id)
+        moved = {oid: row for oid, row in placed_pins(*records).items() if row.get("resolution_basis") == PLACEMENT_MOVE}
+        pending = [item for item in bundle["included_associations"] if item["source"]["observation_id"] not in moved]
+        resolved = await self.resolve_sources(bundle | {"included_associations": pending}) if pending else {}
+        for item in bundle["included_associations"]:
+            row = moved.get(item["source"]["observation_id"])
+            if row:
+                resolved[item["source"]["observation_id"]] = {
+                    "bucket": row["bucket"], "key": row["key"], "object_version_id": row["object_version_id"],
+                    "size": row["size"], "resolution_basis": PLACEMENT_MOVE, "moved_from": row.get("moved_from")}
         async with self.object_store() as objects:
             for row in resolved.values():
                 pin = await objects.head_optional(row["key"], row["object_version_id"])
@@ -447,8 +465,9 @@ class PlacementService:
     async def activity(self, plan_id: str, stage: str, body: PlacementActivityRequest) -> dict:
         """Run one Go-requested atomic placement step under a cross-process plan lock.
 
-        Input: exact plan digest and member index for copy/verify. Output: bounded
-        progress/receipt references. Effects depend on stage; no source removal exists.
+        Input: exact plan digest and member index for copy/verify/delete_source. Output:
+        bounded progress/receipt references. Effects depend on stage; only delete_source
+        hides a source, one exact planned key, after verify, publish and relocate.
         """
 
         async def execute():
@@ -463,11 +482,11 @@ class PlacementService:
             if plan["status"]["state"] == "planned":
                 raise HTTPException(409, "Start the reviewed placement before invoking its Activities")
             index = body.member_index
-            if stage in ("copy", "verify"):
+            if stage in MEMBER_STAGES:
                 if index is None or index >= len(plan["members"]):
-                    raise HTTPException(422, "Copy and verify require an existing frozen member_index")
+                    raise HTTPException(422, "Copy, verify and delete_source require an existing frozen member_index")
             elif index is not None:
-                raise HTTPException(422, "Prepare and publish do not take member_index")
+                raise HTTPException(422, "Prepare, publish and relocate do not take member_index")
             if plan["status"]["state"] == "published" and stage in ("prepare", "publish"):
                 publication = plan["publication"]
                 return {
@@ -482,7 +501,13 @@ class PlacementService:
                 }
             if stage != "prepare" and not plan["status"].get("prepared"):
                 raise HTTPException(409, "Prepare the complete frozen plan before copying, verifying or publishing")
+            if stage in ("relocate", "delete_source") and plan["status"]["state"] != "published":
+                raise HTTPException(409, "Relocate and delete the source only after the verified publication")
+            if stage == "relocate":
+                return await self._relocate(plan)
             async with self.object_store() as store:
+                if stage == "delete_source":
+                    return await self._delete_source(plan, index, store)
                 if stage == "prepare":
                     await self._preflight(plan, store)
                     await self._progress(
@@ -542,11 +567,88 @@ class PlacementService:
                 await self._progress(plan_id, body.plan_digest, "retryable_error", error=detail)
             raise
 
+    def _project_view(self, container_id: str) -> dict:
+        """Rewrite the container's SurrealFS view (``SurrealWorkspace.project_surrealfs``); report, never raise.
+
+        The ``container``/``package`` documents are the truth and are already relocated; a view that cannot be
+        written here (embedded store, SurrealFS unavailable) is reported in the Activity result.
+        """
+        try:
+            return self.workspace.project_surrealfs(container_id)
+        except Exception as exc:  # the documents stay the truth; a failed view is reported, not raised
+            return {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
+
+    async def _relocate(self, plan: dict) -> dict:
+        """Point the published files' package members at their verified home, then rewrite the SurrealFS view.
+
+        Input: a published plan. Output: ``{plan_id, plan_digest, state: "relocated", member_count,
+        relocated_members, relocation_receipt_id, surrealfs}``. Effects: ``PlacementStore.relocate`` (idempotent,
+        one transaction) and the SurrealFS view; no B2 call. A refusal keeps its status (409 names the file, so the
+        workflow fails visibly; 503 for a concurrent package change, so the step retries).
+        """
+        from propria_containerkit.membership import MembershipError
+
+        try:
+            relocation = await asyncio.to_thread(self.store().relocate, plan["plan_id"], plan["plan_digest"])
+        except MembershipError as exc:
+            raise HTTPException(exc.status, str(exc)) from None
+        view = await asyncio.to_thread(self._project_view, plan["container_id"])
+        return {"plan_id": plan["plan_id"], "plan_digest": plan["plan_digest"], "state": "relocated",
+                "member_count": len(plan["members"]), "relocated_members": len(relocation["members"]),
+                "relocation_receipt_id": relocation["unit_id"], "surrealfs": view}
+
+    async def _delete_source(self, plan: dict, index: int, store) -> dict:
+        """Hide one member's source key after its destination is re-checked; record it; idempotent.
+
+        Inputs: a published, relocated plan, the frozen member index and the B2 store. Output: ``{plan_id,
+        plan_digest, member_index, state: "source_deleted" | "already_home", key, source_version,
+        delete_marker_version, removal_receipt_id}``. Rules: only the exact ``key`` of this digest-checked plan
+        member is touched, never a prefix; a member already at its home (key = destination) is left alone; the
+        member must be relocated; right before the delete, a HEAD must show the destination's current version and
+        size equal to the published ones, and the source's current version must still be the moved one. Any failed
+        check deletes nothing and answers 409 naming the file, which fails the workflow and keeps the source. The
+        delete is keyed (no versionId), so B2 keeps the source version hidden; the removal is recorded in
+        ``cs_audit`` (``placement_source_removal``: key, source version, destination pins, hide marker).
+        """
+        plan_id, digest = plan["plan_id"], plan["plan_digest"]
+        member = plan["members"][index]
+        published = plan["publication"]["members"][index]
+        name, key = member["path"], member["key"]
+        result = {"plan_id": plan_id, "plan_digest": digest, "member_index": index, "key": key,
+                  "source_version": member["b2_version"]}
+        if any(published.get(field) != member[field] for field in ("key", "b2_version", "destination", "size")):
+            raise HTTPException(409, f"{name}: the publication differs from the frozen plan; source kept at {key}")
+        if key == member["destination"]:
+            return result | {"state": "already_home", "delete_marker_version": None, "removal_receipt_id": None}
+        recorded = await asyncio.to_thread(self.store().source_removal, plan_id, index)
+        if recorded:
+            return result | {"state": "source_deleted", "delete_marker_version": recorded["delete_marker_version"],
+                             "removal_receipt_id": recorded["unit_id"]}
+        relocation = await asyncio.to_thread(self.store().relocation, plan_id)
+        if not relocation or index not in {row["member_index"] for row in relocation["members"]}:
+            raise HTTPException(409, f"{name}: not relocated to its new home yet; source kept at {key}")
+        target = await store.head_optional(member["destination"])
+        if (not target or target["version"] != published["destination_version"]
+                or target["size"] != member["size"]):
+            raise HTTPException(409, f"{name}: {member['destination']} no longer has the verified version and size; "
+                                     f"nothing deleted, source kept at {key}")
+        current = await store.head_optional(key)
+        if current is not None and current["version"] != member["b2_version"]:
+            raise HTTPException(409, f"{name}: {key} has a newer version than the one moved; nothing deleted")
+        try:
+            hidden = await store.hide_version(key, member["b2_version"])
+        except ValueError as exc:
+            raise HTTPException(409, f"{name}: {exc}; source kept at {key}") from None
+        row = await asyncio.to_thread(self.store().record_source_removal, plan_id, digest, index, hidden)
+        return result | {"state": "source_deleted", "delete_marker_version": row["delete_marker_version"],
+                         "removal_receipt_id": row["unit_id"]}
+
     async def _publish(self, plan: dict, store) -> dict:
         """Publish the complete verified mapping to B2 then the recoverable Studio overlay.
 
         Input: frozen plan and B2 client. Output: publication reference. Reads every
-        retained member verification and exact current pins; writes no source objects.
+        retained member verification and exact current pins; writes no source objects
+        (the later relocate and delete_source stages finish the move).
         """
         from casebible_index.investigation.container_placement_transfer import read_member_receipt, transfer_identity
 
@@ -594,7 +696,7 @@ class PlacementService:
             "exclusions": plan["exclusions"],
             "exclusions_ref": plan["exclusions_ref"],
             "source_retained": True,
-            "source_removal": "separate_owner_action",
+            "source_removal": "hidden_after_verify_publish_relocate",
         }
         key = plan["home"] + ".propria/placements/" + plan["plan_id"] + "/publication.json"
         version = await store.put_document(key, receipt, plan["plan_id"])
@@ -710,7 +812,7 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
 
     @router.post("/placement/plans/{plan_id}/start", status_code=202)
     async def start(plan_id: str, body: PlacementStartRequest, request: Request):
-        """Start the reviewed copy/validate/publish workflow; source removal remains a separate action.
+        """Start the reviewed move: copy, verify, publish, relocate, then hide each verified source.
 
         Matt's own session only (task gates, 2026-11-16): 403 for agents, service accounts and devices.
         """
@@ -718,12 +820,12 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
 
     @router.post("/placement/plans/{plan_id}/activities/{stage}")
     async def activity(
-        plan_id: str, stage: Literal["prepare", "copy", "verify", "publish"], body: PlacementActivityRequest
+        plan_id: str, stage: Stage, body: PlacementActivityRequest
     ):
         """Execute one private Go Activity against a previously owner-started immutable plan.
 
         Inputs: digest and optional member index. Outputs: bounded receipt references.
-        Effects: only the named stage; no service token, source removal, or legacy Accept.
+        Effects: only the named stage; no service token or legacy Accept.
         """
         return await invoke(service.activity(plan_id, stage, body))
 

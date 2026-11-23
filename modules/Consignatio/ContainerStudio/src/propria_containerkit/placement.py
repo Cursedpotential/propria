@@ -1,12 +1,16 @@
 # Byline: Claude Code · Opus 5.5 · 2026-11-11 (candidates only, Matt's approval, legacy Accept retired); B2 prefix consignatio/ -> archive/, Claude Code · Opus 5.5 · 2026-11-12
-"""Freeze exact membership into copy-only placement plans in the existing workspace.
+"""Freeze exact membership into placement (move) plans in the existing workspace.
 
 Inputs are saved membership revisions and a reviewed container directory. Outputs
-are immutable plans and durable reservations/publication receipts. Source identity,
-membership and processing generations remain unchanged; this module never deletes.
+are immutable plans, durable reservations/publication receipts, the relocation of
+package members to their new home and the record of each hidden source. Source
+identity, membership revisions and processing generations remain unchanged; this
+module touches no bytes (the Platform's delete-source step hides sources in B2).
+2026-11-23: a placement is a move (Matt: "ITS A MOVE"), Claude Code · Opus 5.5.
 """
 from __future__ import annotations
 
+import copy
 import json
 import re
 from urllib.parse import quote, unquote, urlsplit
@@ -97,7 +101,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         "packages": bundle["packages"], "exclusions": exclusions, "exclusions_ref": bundle["exclusions_ref"],
         "counts": {"objects": len(members), "bytes": sum(m["size"] for m in members),
                    "associations": len(bundle["included_associations"]), "excluded": len(exclusions)},
-        "source_removal": "separate_owner_action", "source_files_modified": False}
+        "source_removal": "hidden_after_verify_publish_relocate", "source_files_modified": False}
     return result | {"plan_digest": fingerprint(result)}
 
 
@@ -134,17 +138,27 @@ class PlacementStore:
                           [row for row in entries if row["decision"] == "exclude"], resolved_sources)
         # Only verified catalog publications may supply an existing destination.
         # This allows a later revision to add members without recopying unchanged ones.
-        previous = {}
-        publications = self.membership._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
-                                            {"cid": container_id})
+        previous, moved = {}, {}
+        publications, removals = self.membership.placement_records(container_id)
+        hidden = {(row["key"], row["source_version"]) for row in removals}
         for row in sorted(publications, key=lambda item: item["published_at"]):
             receipt = json.loads(row["receipt_json"])
             for member in receipt["members"]:
                 physical = (member["key"], member["b2_version"], member["destination"], member["size"])
                 previous[physical] = {"operation": receipt["plan_id"], "home": receipt["home"],
                                       "destination_version": member["destination_version"]}
+                if (member["key"], member["b2_version"]) in hidden:
+                    # A completed move: the file now lives at its destination (its old key is hidden).
+                    moved[(member["destination"], member["destination_version"], member["size"])] = {
+                        "operation": receipt["plan_id"], "home": receipt["home"],
+                        "destination_version": member["destination_version"],
+                        "moved_from": {"key": member["key"], "b2_version": member["b2_version"]}}
         for member in plan["members"]:
             prior = previous.get((member["key"], member["b2_version"], member["destination"], member["size"]))
+            if not prior and member["key"] == member["destination"]:
+                # A re-plan after a move pins the file at its home (key == destination: the copy step's
+                # already_present path); its destination reservation passes from the plan that moved it.
+                prior = moved.get((member["destination"], member["b2_version"], member["size"]))
             if prior:
                 member["prior_placement"] = prior
         plan["plan_digest"] = fingerprint({k: v for k, v in plan.items() if k != "plan_digest"})
@@ -172,7 +186,7 @@ class PlacementStore:
         published = self.ws._read("cs_audit", digest_id("placement-publication", plan_id))
         if published:
             state = state | {"state": "published", "publication_receipt_id": published["unit_id"],
-                             "source_retained": True}
+                             **self.move_state(plan_id)}
         return plan | {"plan_id": plan_id, "status": self.ws._strip(state),
                        "publication": json.loads(published["receipt_json"]) if published else None}
 
@@ -198,8 +212,10 @@ class PlacementStore:
             plan_id = row["plan_id"]
             state = self.ws._read("cs_outbox", plan_id) or {"state": "planned"}
             published = self.ws._read("cs_audit", digest_id("placement-publication", plan_id))
+            removed: set[int] = set()
             if published:
-                state = state | {"state": "published"}
+                state = state | {"state": "published", **self.move_state(plan_id)}
+                removed = {row["member_index"] for row in self.source_removals(plan_id)}
             proven = set()
             if published:
                 for member in json.loads(published["receipt_json"]).get("members", []):
@@ -211,8 +227,152 @@ class PlacementStore:
                 "home": plan["home"], "container_directory": plan.get("container_directory"),
                 "members": [{"key": m["key"], "source_uri": f"b2://{m['bucket']}/{m['key']}",
                              "destination": m["destination"], "size": m["size"],
-                             "verified": m["destination"] in proven} for m in plan["members"]]})
+                             "verified": m["destination"] in proven, "source_removed": index in removed}
+                            for index, m in enumerate(plan["members"])]})
         return plans
+
+    def relocation(self, plan_id: str) -> dict | None:
+        """The plan's ``placement_relocation`` audit row (decoded ``members``), or None before relocate. Read-only."""
+        row = self.ws._read("cs_audit", digest_id("placement-relocation", plan_id))
+        return (self.ws._strip(row) | {"members": json.loads(row["members_json"])}) if row else None
+
+    def source_removals(self, plan_id: str) -> list[dict]:
+        """The plan's ``placement_source_removal`` audit rows, one per hidden source, by member index. Read-only."""
+        rows = self.membership._rows("cs_audit", "kind = 'placement_source_removal' AND plan_id = $plan",
+                                     {"plan": plan_id})
+        return sorted((self.ws._strip(row) for row in rows), key=lambda row: row["member_index"])
+
+    def move_state(self, plan_id: str) -> dict:
+        """What the move did after publication: ``{relocated, relocation_receipt_id, sources_removed,
+        source_retained}``. ``source_retained`` is False once any source of the plan was hidden. Read-only."""
+        relocation = self.ws._read("cs_audit", digest_id("placement-relocation", plan_id))
+        removed = len(self.source_removals(plan_id))
+        return {"relocated": relocation is not None,
+                "relocation_receipt_id": relocation["unit_id"] if relocation else None,
+                "sources_removed": removed, "source_retained": removed == 0}
+
+    @serialized
+    def relocate(self, plan_id: str, digest: str) -> dict:
+        """Point every moved file's package member at its verified new home; idempotent.
+
+        Input: a published plan's ID and digest. Output: the ``placement_relocation`` audit row. Effects: one
+        transaction that rewrites, for each package the plan's files belong to, ``members[].uri`` on the
+        ``cs_package`` row and on the adopted ``package`` document to ``b2://<bucket>/<destination>`` with
+        ``version_id`` (the verified destination version) and ``moved_from`` (``original_uri`` as adopted, the
+        moved-from ``uri``/``key``/``version`` and ``plan_id``), and records the audit row once. Committed membership
+        revisions are not touched (history keeps the original locations; ``membership.keep_relocated`` carries the
+        relocated members through later commits). A member already at its new home is left as it is. A packaged file
+        that matches no member of its package is refused (409) naming the file, so its source is never hidden.
+        Byline: Claude Code · Opus 5.5 · 2026-11-23 (Matt: "ITS A MOVE").
+        """
+        from .pins import b2_uri
+
+        plan = self.get(plan_id, digest)
+        receipt = plan.get("publication")
+        if not receipt:
+            raise MembershipError("not_published", "Relocate runs after the verified publication", 409)
+        bundle = self.membership.bundle(plan["container_id"], plan["membership_revision"])
+        associations = {item["association_id"]: item for item in bundle["included_associations"]}
+        wanted: dict[str, list] = {}  # package ID -> [(member index, old locations, new location)]
+        moved = []
+        for index, row in enumerate(receipt["members"]):
+            old, package_ids = {b2_uri(row["bucket"], row["key"])}, set()
+            for association_id in row["association_ids"]:
+                association = associations.get(association_id)
+                if association is None:
+                    raise MembershipError("relocation_unmatched",
+                                          f"{row['path']}: its membership association is missing", 409)
+                source = association["source"]
+                occurrence = self.ws._read("cs_occurrence", source.get("observation_id") or "") or {}
+                old |= {uri for uri in (occurrence.get("uri"), (occurrence.get("payload") or {}).get("uri"),
+                                        source.get("source_locator"), source.get("observed_locator")) if uri}
+                if association.get("package_id"):
+                    package_ids.add(association["package_id"])
+            new = {"uri": b2_uri(row["bucket"], row["destination"]), "version_id": row["destination_version"],
+                   "moved_from": {"key": row["key"], "version": row["b2_version"], "plan_id": plan_id}}
+            for package_id in package_ids:
+                wanted.setdefault(package_id, []).append((index, old, new))
+            moved.append({"member_index": index, "path": row["path"], "key": row["key"],
+                          "source_version": row["b2_version"], "destination": row["destination"],
+                          "destination_version": row["destination_version"], "uri": new["uri"],
+                          "package_ids": sorted(package_ids)})
+        updates = []
+        for package_id, items in sorted(wanted.items()):
+            package = self.ws.get_package(package_id)
+            if not package:
+                raise MembershipError("relocation_unmatched", f"Package {package_id} is missing", 409)
+            before = (package.get("payload") or {}).get("members") or []
+            members = copy.deepcopy(before)
+            for index, old, new in items:
+                hit = False
+                for member in members:
+                    if member.get("uri") == new["uri"]:
+                        hit = True  # already at its new home
+                        continue
+                    origin = (member.get("moved_from") or {}).get("original_uri")
+                    if member.get("uri") in old or origin in old:
+                        member["moved_from"] = new["moved_from"] | {"uri": member.get("uri"),
+                                                                    "original_uri": origin or member.get("uri")}
+                        member["uri"], member["version_id"] = new["uri"], new["version_id"]
+                        hit = True
+                if not hit:
+                    raise MembershipError("relocation_unmatched", f"{receipt['members'][index]['path']}: no member of "
+                                          f"package {package_id} names this file; its source is kept", 409)
+            if members != before:
+                updates.append({"rid": self.ws._rid("cs_package", package_id), "expected": before,
+                                "members": members,
+                                "doc_rid": self.ws._doc_rid("package", package_id) if self.ws.documents else None})
+        audit_id = digest_id("placement-relocation", plan_id)
+        doc = {"unit_id": audit_id, "kind": "placement_relocation", "plan_id": plan_id,
+               "container_id": plan["container_id"], "package_ids": sorted(wanted),
+               "members_json": json.dumps(moved, sort_keys=True), "relocated_at": utcnow()}
+        try:
+            self.ws._query("""BEGIN TRANSACTION;
+                FOR $u IN $updates {
+                    LET $old = SELECT * FROM ONLY $u.rid;
+                    IF $old.payload.members != $u.expected { THROW 'relocation_conflict'; };
+                    UPDATE $u.rid SET payload.members = $u.members;
+                    IF $u.doc_rid { UPDATE $u.doc_rid SET members = $u.members; };
+                };
+                IF (SELECT * FROM ONLY $audit) = NONE { CREATE $audit CONTENT $doc; };
+                COMMIT TRANSACTION;""", {"updates": updates, "audit": self.ws._rid("cs_audit", audit_id), "doc": doc})
+        except Exception as exc:
+            if "relocation_conflict" in str(exc) or "not executed" in str(exc).lower():
+                raise MembershipError("relocation_conflict", "A package changed while relocating; retry", 503) from exc
+            raise
+        relocation = self.relocation(plan_id)
+        if relocation is None:
+            raise MembershipError("relocation_unconfirmed", "Relocation has no readback audit row", 503)
+        return relocation
+
+    def record_source_removal(self, plan_id: str, digest: str, member_index: int, removal: dict) -> dict:
+        """Record one hidden source in the audit trail once; idempotent.
+
+        Inputs: plan, member index and ``{delete_marker_version, state}`` from ``CaseVaultStore.hide_version``.
+        Output: the ``placement_source_removal`` row (``key``, ``source_version``, destination pins, marker, time).
+        Effects: creates the ``cs_audit`` row when absent; the source version itself stays retained in B2.
+        """
+        plan = self.get(plan_id, digest)
+        member = plan["publication"]["members"][member_index]
+        audit_id = digest_id("placement-source-removal", plan_id, str(member_index))
+        doc = {"unit_id": audit_id, "kind": "placement_source_removal", "plan_id": plan_id,
+               "container_id": plan["container_id"], "member_index": member_index, "path": member["path"],
+               "bucket": member["bucket"], "key": member["key"], "source_version": member["b2_version"],
+               "size": member["size"], "destination": member["destination"],
+               "destination_version": member["destination_version"],
+               "delete_marker_version": removal.get("delete_marker_version"), "hide_state": removal.get("state"),
+               "removed_at": utcnow()}
+        rid = self.ws._rid("cs_audit", audit_id)
+        self.ws._query("IF (SELECT * FROM ONLY $rid) = NONE { CREATE $rid CONTENT $doc; };", {"rid": rid, "doc": doc})
+        row = self.ws._read("cs_audit", audit_id)
+        if not row:
+            raise MembershipError("removal_unrecorded", "Source removal has no readback audit row", 503)
+        return self.ws._strip(row)
+
+    def source_removal(self, plan_id: str, member_index: int) -> dict | None:
+        """One member's recorded source removal, or None. Read-only."""
+        row = self.ws._read("cs_audit", digest_id("placement-source-removal", plan_id, str(member_index)))
+        return self.ws._strip(row) if row else None
 
     @serialized
     def reserve(self, plan_id: str, digest: str, *, actor: str) -> dict:
@@ -225,8 +385,13 @@ class PlacementStore:
         existing = self.ws._read("cs_outbox", plan_id)
         if existing:
             return plan
+        # A destination held by an earlier published plan passes to this one when that plan placed the same source
+        # there; after a move the earlier plan's source is the hidden original (``moved_from``), not this home key.
         reservations = [{"rid": self.ws._rid("cs_meta", digest_id("placement-destination", m["destination"])),
                          "previous": (m.get("prior_placement") or {}).get("operation", ""),
+                         "expect_key": ((m.get("prior_placement") or {}).get("moved_from") or {}).get("key", m["key"]),
+                         "expect_version": ((m.get("prior_placement") or {}).get("moved_from") or {}).get(
+                             "b2_version", m["b2_version"]),
                          "doc": {"kind": "placement_destination", "plan_id": plan_id,
                                  "destination": m["destination"], "container_id": plan["container_id"],
                                  "source_key": m["key"], "source_version": m["b2_version"], "size": m["size"]}}
@@ -248,7 +413,7 @@ class PlacementStore:
                     LET $old = SELECT * FROM ONLY $item.rid;
                     IF $old != NONE AND $old.plan_id != $plan {
                         IF $old.plan_id != $item.previous OR $old.container_id != $item.doc.container_id OR
-                           $old.source_key != $item.doc.source_key OR $old.source_version != $item.doc.source_version OR
+                           $old.source_key != $item.expect_key OR $old.source_version != $item.expect_version OR
                            $old.size != $item.doc.size { THROW 'placement_destination_reserved'; };
                         LET $previous = SELECT * FROM cs_outbox WHERE outbox_id = $item.previous;
                         IF $previous[0].state != 'published' { THROW 'placement_destination_reserved'; };
