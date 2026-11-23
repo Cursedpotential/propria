@@ -126,11 +126,11 @@ func (a *Activities) Summarize(ctx context.Context, request SummaryRequest) (Sum
 
 // heartbeatReader records the bytes read as the Activity's heartbeat every MiB or five seconds.
 type heartbeatReader struct {
-	ctx   context.Context
-	r     io.Reader
-	n     int64
-	beat  int64
-	last  time.Time
+	ctx  context.Context
+	r    io.Reader
+	n    int64
+	beat int64
+	last time.Time
 }
 
 func (h *heartbeatReader) Read(p []byte) (int, error) {

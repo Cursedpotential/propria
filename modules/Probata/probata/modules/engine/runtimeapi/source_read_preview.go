@@ -25,7 +25,6 @@ type rawPreviewEntry struct {
 	task      sourcepreview.Task
 	actor     string
 	page      *sourcepreview.Page
-	cursor    string
 	created   time.Time
 	done      chan struct{}
 	finished  bool
@@ -33,7 +32,9 @@ type rawPreviewEntry struct {
 	errorCode string
 }
 
-// SourceReadPreviewHandler serves ephemeral raw SMS pages through a single-purpose Temporal workflow.
+// SourceReadPreviewHandler serves ephemeral raw SMS first pages through a single-purpose Temporal workflow; the
+// page is read by SBV (sourcepreview, sbvsummary.FirstPage). There is one page per source, so no cursor is kept
+// (the lexical scanner and its resumable cursor were removed; Claude Code · Opus 5.5 · 2026-11-23, task sbvsummary).
 // Inputs: configured Temporal client/queue. Outputs: bounded routes behind the private-peer check.
 // Effects: memory-only page/cursor cache; choose for source inspection before the persisted normalized Proffer preview.
 // Each entry reserves 512 KiB including state and struct overhead; the 8 MiB aggregate cap bounds ready and pending entries.
@@ -43,7 +44,6 @@ type SourceReadPreviewHandler struct {
 	auth    func(http.HandlerFunc) http.HandlerFunc
 	mu      sync.Mutex
 	entries map[string]*rawPreviewEntry
-	cursors map[string]string
 }
 
 // NewSourceReadPreviewHandler constructs the bounded preview cache behind the private-peer check.
@@ -54,7 +54,7 @@ func NewSourceReadPreviewHandler(c client.Client, queue string) (*SourceReadPrev
 		return nil, sourcepreview.ErrInvalid
 	}
 	guard := &PreviewHTTPHandler{}
-	return &SourceReadPreviewHandler{client: c, queue: queue, auth: guard.auth, entries: map[string]*rawPreviewEntry{}, cursors: map[string]string{}}, nil
+	return &SourceReadPreviewHandler{client: c, queue: queue, auth: guard.auth, entries: map[string]*rawPreviewEntry{}}, nil
 }
 
 // Routes exposes start/poll plus private Activity task/result callbacks with the existing authenticated boundary.
@@ -79,7 +79,6 @@ func opaquePreviewID() (string, error) {
 func (h *SourceReadPreviewHandler) expireLocked(now time.Time) {
 	for id, entry := range h.entries {
 		if now.Sub(entry.created) > previewCursorTTL {
-			delete(h.cursors, entry.cursor)
 			delete(h.entries, id)
 		} else if now.Sub(entry.created) > previewBodyTTL {
 			entry.page = nil
@@ -100,14 +99,14 @@ func (h *SourceReadPreviewHandler) reserveLocked() bool {
 		if oldest == "" {
 			return false
 		}
-		delete(h.cursors, h.entries[oldest].cursor)
 		delete(h.entries, oldest)
 	}
 	return true
 }
 
 // startRawPreview starts one actor-bound raw-source page workflow.
-// Inputs: source pins, optional opaque cursor and bounded row limit. Outputs: ready page or 202 poll receipt.
+// Inputs: source pins and bounded row limit; a cursor (there is no second page) is answered 410. Outputs: ready
+// page or 202 poll receipt.
 // Effects: reserves ephemeral cache capacity and starts Temporal; choose before extraction to inspect the original source.
 func (h *SourceReadPreviewHandler) startRawPreview(w http.ResponseWriter, r *http.Request) {
 	actor, _, err := authenticatedActor(r)
@@ -134,6 +133,10 @@ func (h *SourceReadPreviewHandler) startRawPreview(w http.ResponseWriter, r *htt
 		previewError(w, 422, sourcepreview.ErrInvalid)
 		return
 	}
+	if request.Cursor != "" {
+		previewError(w, 410, sourcepreview.ErrExpired)
+		return
+	}
 	id, err := opaquePreviewID()
 	if err != nil {
 		previewError(w, 503, sourcepreview.ErrUnavailable)
@@ -142,20 +145,6 @@ func (h *SourceReadPreviewHandler) startRawPreview(w http.ResponseWriter, r *htt
 	entry := &rawPreviewEntry{task: sourcepreview.Task{Request: request}, actor: actor, created: time.Now(), done: make(chan struct{})}
 	h.mu.Lock()
 	h.expireLocked(time.Now())
-	if request.Cursor != "" {
-		previous := h.entries[h.cursors[request.Cursor]]
-		if previous == nil || !previous.finished || previous.errorCode != "" {
-			h.mu.Unlock()
-			previewError(w, 410, sourcepreview.ErrExpired)
-			return
-		}
-		if previous.actor != actor || previous.task.Request.SourceRef != request.SourceRef || previous.task.Request.ExpectedETag != request.ExpectedETag || previous.task.Request.VersionID != request.VersionID {
-			h.mu.Unlock()
-			previewError(w, 409, sourcepreview.ErrChanged)
-			return
-		}
-		entry.task.State = previous.task.State
-	}
 	if !h.reserveLocked() {
 		h.mu.Unlock()
 		previewError(w, 429, sourcepreview.ErrCapacity)
@@ -249,7 +238,7 @@ func (h *SourceReadPreviewHandler) renderRawPreview(w http.ResponseWriter, r *ht
 	previewJSON(w, 200, page)
 }
 
-// rawPreviewTask supplies the Activity with its pending source pins and private scanner continuation.
+// rawPreviewTask supplies the Activity with its pending source pins and row limit.
 // Inputs: opaque pending page ID under existing service auth. Outputs: bounded task outside Temporal history.
 // Effects: reads the ephemeral cache; choose only from the configured Activity callback client.
 func (h *SourceReadPreviewHandler) rawPreviewTask(w http.ResponseWriter, r *http.Request) {
@@ -267,8 +256,8 @@ func (h *SourceReadPreviewHandler) rawPreviewTask(w http.ResponseWriter, r *http
 }
 
 // rawPreviewResult accepts one bounded, pinned Activity result into the ephemeral starter cache.
-// Inputs: known pending page ID, bounded page and scanner continuation. Outputs: callback acknowledgment.
-// Effects: memory-only cache update and opaque cursor allocation; choose only for the configured Activity, never ingestion.
+// Inputs: known pending page ID and bounded page. Outputs: callback acknowledgment.
+// Effects: memory-only cache update; choose only for the configured Activity, never ingestion.
 func (h *SourceReadPreviewHandler) rawPreviewResult(w http.ResponseWriter, r *http.Request) {
 	var result sourcepreview.Completion
 	r.Body = http.MaxBytesReader(w, r.Body, sourcepreview.MaxPayloadBytes)
@@ -300,18 +289,7 @@ func (h *SourceReadPreviewHandler) rawPreviewResult(w http.ResponseWriter, r *ht
 		previewError(w, 422, sourcepreview.ErrInvalid)
 		return
 	}
-	if !result.State.Done {
-		cursor, err := opaquePreviewID()
-		if err != nil {
-			previewError(w, 503, sourcepreview.ErrUnavailable)
-			return
-		}
-		entry.cursor = cursor
-		result.Page.NextCursor = cursor
-		h.cursors[cursor] = id
-	}
 	entry.page = &result.Page
-	entry.task.State = result.State
 	entry.task.Request.VersionID = result.Page.Source.VersionID
 	entry.callback = true
 	previewJSON(w, 200, map[string]string{"status": "accepted"})
@@ -320,21 +298,14 @@ func (h *SourceReadPreviewHandler) rawPreviewResult(w http.ResponseWriter, r *ht
 func validRawPreviewResult(id string, task sourcepreview.Task, result sourcepreview.Completion) bool {
 	p := result.Page
 	pins := p.Source
-	if p.PageID != id || p.Status != "ready" || !p.PreviewOnly || pins.SourceRef != task.Request.SourceRef || pins.ETag != task.Request.ExpectedETag || task.Request.VersionID != "" && pins.VersionID != task.Request.VersionID || pins.ByteLength <= 0 || len(pins.VersionID) > 512 || p.NextCursor != "" || len(p.Messages) > task.Request.Limit || p.ScannedBytes < 0 || p.ScannedBytes > sourcepreview.MaxScanBytes || result.State.Offset != task.State.Offset+p.ScannedBytes || result.State.Offset > pins.ByteLength {
+	if p.PageID != id || p.Status != "ready" || !p.PreviewOnly || pins.SourceRef != task.Request.SourceRef || pins.ETag != task.Request.ExpectedETag || task.Request.VersionID != "" && pins.VersionID != task.Request.VersionID || pins.ByteLength <= 0 || len(pins.VersionID) > 512 || p.NextCursor != "" || len(p.Messages) > task.Request.Limit || p.ScannedBytes < 0 || p.ScannedBytes > sourcepreview.MaxReadBytes || p.ScannedBytes > pins.ByteLength {
 		return false
 	}
-	if p.TruncationReason != "" && p.TruncationReason != "row_limit" && p.TruncationReason != "scan_byte_limit" && p.TruncationReason != "record_byte_limit" {
-		return false
-	}
-	if result.State.SourceLength != pins.ByteLength {
-		return false
-	}
-	stateBytes, err := json.Marshal(result.State)
-	if err != nil || len(stateBytes) > sourcepreview.MaxStateBytes {
+	if p.TruncationReason != "" && p.TruncationReason != "row_limit" && p.TruncationReason != "scan_byte_limit" {
 		return false
 	}
 	for _, m := range p.Messages {
-		if len(m.ID) > 32 || m.DateMS != nil && (*m.DateMS < 0 || *m.DateMS > 8640000000000000) || len(m.Body) > sourcepreview.MaxBodyBytes || len(m.Participants) > sourcepreview.MaxParticipants || len(m.Attachments) > sourcepreview.MaxAttachments || m.Kind != "sms" && m.Kind != "mms" || m.Direction != "incoming" && m.Direction != "outgoing" && m.Direction != "unknown" {
+		if len(m.ID) > 32 || m.DateMS != nil && (*m.DateMS < 0 || *m.DateMS > 8640000000000000) || len(m.Body) > sourcepreview.MaxBodyBytes || len(m.Participants) > sourcepreview.MaxParticipants || len(m.Attachments) > sourcepreview.MaxAttachments || m.Kind != "sms" && m.Kind != "mms" && m.Kind != "call" && m.Kind != "rejected" || m.Direction != "incoming" && m.Direction != "outgoing" && m.Direction != "unknown" {
 			return false
 		}
 		for _, v := range m.Participants {

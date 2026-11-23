@@ -43,6 +43,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/repairplan"
 	"github.com/Cursedpotential/probata/engine/runtimeapi"
 	"github.com/Cursedpotential/probata/engine/sourceplacementconfig"
+	"github.com/Cursedpotential/probata/engine/sbvsummary"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 	"github.com/Cursedpotential/probata/engine/studioproposal"
@@ -69,6 +70,10 @@ type Registrations struct {
 	// Inputs: configured provider/callback; outputs: opaque receipts. Effects: registration until invoked.
 	// Choose independently of ingestion, normalized preview and structured ELT.
 	SourcePreview *sourcepreview.Activity
+	// SMSSummary streams one SMS Backup & Restore XML through SBV for Container Studio's detection
+	// (summarize_sms_backup_activity). Inputs: the worker's object stores. Nil registers a fail-closed Activity that
+	// names the missing configuration. Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
+	SMSSummary *sbvsummary.Activities
 	// HumanContext exposes independent native framing and DuckDB extraction.
 	// Inputs: configured bundles. Outputs: two named Activities and compact receipts.
 	// Effects: registration only; choose for registered human sources without legacy import admission.
@@ -307,6 +312,8 @@ func RegisterAll(registrar interface {
 	// The stored-candidate rescan (replaces the CLI command), run by rescan_container_studio_candidates.
 	registrar.RegisterWorkflowWithOptions(studioproposal.RescanWorkflow, workflow.RegisterOptions{Name: studioproposal.RescanWorkflowName})
 	studioproposal.RegisterActivities(registrar, studioProposalActivities())
+	// The SBV summary of each proposed SMS backup, run by ContainerStudioSmsProposeWorkflow (task sbvsummary).
+	registrar.RegisterActivityWithOptions(registrations.SMSSummary.Summarize, activity.RegisterOptions{Name: sbvsummary.SummaryActivityName})
 	// The engine agent's two workflows (agent_run_container_workflow, agent_tool_workflow) and its Brain read
 	// Activity; the agent itself runs in cmd/proffer-worker (E1 §0a/§2f; Claude Code · Opus 5.5 · 2026-11-20).
 	agent.RegisterWorkflows(registrar, registrations.AgentBrain)
@@ -755,6 +762,10 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
+	smsSummary, err := newSMSSummaryActivities(stores, cfg)
+	if err != nil {
+		return Registrations{}, err
+	}
 	sourcePreview, err := newSourcePreviewActivity(stores)
 	if err != nil {
 		skipLane("raw source preview (SOURCE_PREVIEW_CALLBACK_URL)", err)
@@ -978,6 +989,7 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	return Registrations{
 		PreviewAdmissionRepair: previewStore.RepairBindingAdmission,
 		SourcePreview:          sourcePreview,
+		SMSSummary:             smsSummary,
 		HumanContext:           humanContext,
 		PackageProcess:         packageProcess,
 		PackageReceipts:        packageprocess.ReceiptActivities{Store: packageReceiptStore},

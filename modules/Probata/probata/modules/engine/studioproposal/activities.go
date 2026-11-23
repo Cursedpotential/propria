@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/Cursedpotential/probata/engine/steprunner"
 	"go.temporal.io/sdk/activity"
@@ -39,6 +40,11 @@ const (
 	SmsProposeStep = "container_studio_sms_propose_step"
 	// SmsProposeActivity runs SmsProposeStep (Activities.ProposeSms).
 	SmsProposeActivity = "propose_container_studio_sms"
+	// SmsSummarySaveStep stores one backup's SBV summary on its candidate package (server/studio/steps.py); it reads
+	// no record. SmsSummarySaveActivity runs it (Activities.SaveSmsSummary). Claude Code · Opus 5.5 · 2026-11-23
+	// (task sbvsummary).
+	SmsSummarySaveStep     = "container_studio_sms_summary_save_step"
+	SmsSummarySaveActivity = "save_container_studio_sms_summary"
 	// RescanStep re-runs today's detectors on stored candidate containers (locations.rescan_candidates;
 	// server/studio/steps.py). Claude Code · Opus 5.5 · 2026-11-20 (task smsflow).
 	RescanStep = "container_studio_candidates_rescan_step"
@@ -66,6 +72,8 @@ var Steps = []steprunner.Step{
 	{Name: RemindStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// One directory walk of the vault mount plus 64 KB per backup and one candidate write; cap not measured.
 	{Name: SmsProposeStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
+	// One connect, one candidate package read and one update with a summary of at most 256 KB; the remind step's 512.
+	{Name: SmsSummarySaveStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// Every stored candidate's rows, one container at a time, and the detectors over its files; cap not measured
 	// (the 2026-11-17 hand run covered 92 containers). WORKBENCH_API_BASE is the search module for the Unity re-find.
 	{Name: RescanStep, MemoryMB: 2048, MaxParallel: 1, Env: rescanEnv},
@@ -107,6 +115,7 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.Execute, activity.RegisterOptions{Name: ExecuteActivity})
 	registrar.RegisterActivityWithOptions(a.Remind, activity.RegisterOptions{Name: RemindActivity})
 	registrar.RegisterActivityWithOptions(a.ProposeSms, activity.RegisterOptions{Name: SmsProposeActivity})
+	registrar.RegisterActivityWithOptions(a.SaveSmsSummary, activity.RegisterOptions{Name: SmsSummarySaveActivity})
 	registrar.RegisterActivityWithOptions(a.RescanCandidates, activity.RegisterOptions{Name: RescanActivity})
 	registrar.RegisterActivityWithOptions(a.ReadMembership, activity.RegisterOptions{Name: MembershipReadActivity})
 	registrar.RegisterActivityWithOptions(a.RecordQueueRun, activity.RegisterOptions{Name: QueueRunActivity})
@@ -168,7 +177,8 @@ func RescanReference(raw json.RawMessage) (map[string]any, error) {
 // ProposeSms suggests one folder of SMS Backup & Restore backups as one candidate container (Activity
 // propose_container_studio_sms).
 // Inputs: {"root_id", "folder"}: a configured scan root and the folder of backups under it ("" for the root), nothing
-// else. Outputs: references only (candidate container ID, package IDs, counts). Effects: one child step
+// else. Outputs: references only (candidate container ID, package IDs, counts, and one {package_id, path,
+// source_ref, format, size} per backup XML for the SBV summaries). Effects: one child step
 // (container_studio_sms_propose_step) that matches file names and root elements on the read-only vault mount and
 // writes candidate rows only; it reads no record and hashes, indexes, moves, copies or renames nothing. Choose it to
 // detect SMS backups from the Go engine; container creation and adoption stay Matt's.
@@ -189,6 +199,62 @@ func (a *Activities) ProposeSms(ctx context.Context, raw json.RawMessage) (map[s
 		return nil, temporal.NewNonRetryableApplicationError("a scan root ID is required and folder must be text", ErrorInvalid, nil)
 	}
 	return a.run(ctx, SmsProposeStep, map[string]string{"root_id": root, "folder": folder})
+}
+
+// maxSummaryBytes bounds one saved summary (the SBV summary lists at most 200 people).
+const maxSummaryBytes = 256 << 10
+
+// SmsSummaryReference checks the save Activity's input: {"package_id", "path", "source", "summary"}, nothing else;
+// the package ID a candidate package ID, the path a member path, source and summary JSON objects of at most 256 KB
+// together. Returns the input unchanged in shape. Pure.
+func SmsSummaryReference(raw json.RawMessage) (map[string]any, error) {
+	if len(raw) > maxSummaryBytes {
+		return nil, errors.New("the SMS summary is larger than 256 KB")
+	}
+	var command map[string]any
+	if err := json.Unmarshal(raw, &command); err != nil || command == nil {
+		return nil, errors.New("the SMS summary Activity takes {package_id, path, source, summary}")
+	}
+	for key := range command {
+		if key != "package_id" && key != "path" && key != "source" && key != "summary" {
+			return nil, errors.New("the SMS summary Activity takes only package_id, path, source and summary")
+		}
+	}
+	id, _ := command["package_id"].(string)
+	path, _ := command["path"].(string)
+	if !containerIDPattern.MatchString(id) {
+		return nil, errors.New("package_id must be a candidate package ID")
+	}
+	if path == "" || len(path) > 2000 || strings.HasPrefix(path, "/") {
+		return nil, errors.New("path must be a member path of the candidate package")
+	}
+	for _, part := range strings.Split(path, "/") {
+		if part == ".." {
+			return nil, errors.New("path must stay under its root")
+		}
+	}
+	if _, ok := command["source"].(map[string]any); !ok {
+		return nil, errors.New("source must be the summary Activity's source pins")
+	}
+	if _, ok := command["summary"].(map[string]any); !ok {
+		return nil, errors.New("summary must be the SBV summary object")
+	}
+	return command, nil
+}
+
+// SaveSmsSummary stores one backup's SBV summary on its candidate package (Activity
+// save_container_studio_sms_summary).
+// Inputs: {"package_id", "path", "source", "summary"}: the candidate package, the backup's member path, the pins the
+// summary Activity read and its summary (summarize_sms_backup_activity). Outputs: {package_id, path, saved}.
+// Effects: one child step (container_studio_sms_summary_save_step) that updates that candidate package's
+// sms_summaries in Container Studio's working database. It reads no record and never touches an adopted package or
+// a source file. Choose it after summarize_sms_backup_activity in ContainerStudioSmsProposeWorkflow.
+func (a *Activities) SaveSmsSummary(ctx context.Context, raw json.RawMessage) (map[string]any, error) {
+	command, err := SmsSummaryReference(raw)
+	if err != nil {
+		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
+	}
+	return a.run(ctx, SmsSummarySaveStep, command)
 }
 
 // ProposalReference checks a workflow's reference and returns the proposal ID and, when decision is true, the

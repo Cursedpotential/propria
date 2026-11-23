@@ -365,6 +365,10 @@
   },
   {
     "kind": "activity",
+    "name": "save_container_studio_sms_summary"
+  },
+  {
+    "kind": "activity",
     "name": "seal_generation_activity"
   },
   {
@@ -382,6 +386,10 @@
   {
     "kind": "activity",
     "name": "stage_external_extraction_page_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "summarize_sms_backup_activity"
   },
   {
     "kind": "activity",

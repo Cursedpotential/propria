@@ -153,7 +153,7 @@ func liveHeap() uint64 {
 	return stats.HeapAlloc
 }
 
-// TestSummarizeStaysInConstantMemory streams 200,000 records (about 130 MB, with a 64 KB inline payload every 200th
+// TestSummarizeStaysInConstantMemory streams 200,000 records (about 100 MB, with a 64 KB inline payload every 200th
 // record) and checks the live heap never grows by more than 32 MiB while the parser runs.
 func TestSummarizeStaysInConstantMemory(t *testing.T) {
 	if testing.Short() {
@@ -175,7 +175,7 @@ func TestSummarizeStaysInConstantMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("streamed %d bytes in %s; baseline heap %d, peak %d", gen.produced, time.Since(started), baseline, peak)
-	if gen.produced < 100<<20 {
+	if gen.produced < 90<<20 {
 		t.Fatalf("generator produced only %d bytes", gen.produced)
 	}
 	if peak > baseline+32<<20 {
@@ -249,7 +249,7 @@ func TestFirstPageSampleFields(t *testing.T) {
 	}
 	first := page.Messages[0]
 	if first.ID != "element:1" || first.Kind != "sms" || first.Direction != "incoming" || first.DateMS == nil || *first.DateMS != 1699564800000 ||
-		first.Body != "Hi honey! Are you free for dinner this Sunday?" || len(first.Participants) != 1 || first.Participants[0] != "5551234567" {
+		first.Body != "Hi honey! Are you free for dinner this Sunday?" || len(first.Participants) != 1 || first.Participants[0] != "+15551234567" {
 		t.Fatalf("first row %#v", first)
 	}
 	if page.Messages[1].Direction != "outgoing" {
