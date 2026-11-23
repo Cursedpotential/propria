@@ -159,9 +159,10 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 workflows and +3 Activities: S5 Analysis publication (a675f306d): package_commit_candidates_activity,
 	// package_store_sbv_selection_activity and package_selected_messages_activity, with their workflows (counted
 	// by Claude Code · Opus 5.5 · 2026-11-23 after the worker image build failed on the stale count).
-	// +1 workflow and +5 Activities: ContainerStudioUploadPlaceWorkflow, hash_upload_object and its four step
-	// Activities (Claude Code · Opus 5.5 · 2026-11-23, task upload).
-	if counts["workflow"] != 59 || counts["activity"] != 197 {
+	// +2 workflows and +6 Activities: ContainerStudioUploadPlaceWorkflow and its child UnityFilesIndexRefreshWorkflow,
+	// hash_upload_object, its four step Activities and refresh_unity_files_for_upload (Claude Code · Opus 5.5 ·
+	// 2026-11-23, task upload).
+	if counts["workflow"] != 60 || counts["activity"] != 198 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -237,6 +238,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadHashesActivity},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadPlaceActivity},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadFailedActivity},
+		assemblyRegistration{Kind: "workflow", Name: studioproposal.UnityIndexWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadIndexActivity},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {

@@ -132,6 +132,22 @@ def test_nothing_is_adopted_without_every_hash(studio):
         "SELECT * FROM cs_container WHERE record_kind = 'working';")
 
 
+def test_a_retry_hashes_only_the_files_without_a_recorded_hash(studio):
+    ws, _, kind = studio
+    bid = uploaded(ws, kind, hashed=False)
+    store = UploadStore(ws)
+    page = store.files_page(bid, limit=2)
+    assert len(page["files"]) == 2 and page["next"]
+    store.record_hashes(bid, [{"file_id": f["file_id"], "sha256": "cd" * 32, "size": f["size"],
+                               "version_id": f["version_id"]} for f in page["files"]])
+    again = store.files_page(bid, limit=100)
+    done = {f["file_id"] for f in page["files"]}
+    assert len(again["files"]) == len(FILES) - 2 and not done & {f["file_id"] for f in again["files"]}
+    store.record_hashes(bid, [{"file_id": f["file_id"], "sha256": "cd" * 32, "size": f["size"],
+                               "version_id": f["version_id"]} for f in again["files"]])
+    assert store.files_page(bid)["files"] == []
+
+
 def test_a_wrong_hash_record_is_refused(studio):
     ws, _, kind = studio
     bid = uploaded(ws, kind, hashed=False)

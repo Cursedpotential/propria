@@ -20,6 +20,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/stretchr/testify/mock"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
@@ -40,6 +41,8 @@ type uploadRecorder struct {
 	recorded []UploadHash
 	placed   int
 	failed   []map[string]any
+	indexErr error
+	order    []string
 }
 
 func (r *uploadRecorder) register(env *testsuite.TestWorkflowEnvironment) {
@@ -65,8 +68,18 @@ func (r *uploadRecorder) register(env *testsuite.TestWorkflowEnvironment) {
 	}, activity.RegisterOptions{Name: UploadHashesActivity})
 	env.RegisterActivityWithOptions(func(_ context.Context, in map[string]string) (uploadPlaceResult, error) {
 		r.placed++
+		r.order = append(r.order, "place")
 		return r.place, nil
 	}, activity.RegisterOptions{Name: UploadPlaceActivity})
+	// The real child workflow under its fixed ID, with its Activity stood in (the step is tested in Python).
+	env.RegisterWorkflowWithOptions(UnityIndexWorkflow, workflow.RegisterOptions{Name: UnityIndexWorkflowName})
+	env.RegisterActivityWithOptions(func(_ context.Context, in map[string]string) (map[string]any, error) {
+		r.order = append(r.order, "index "+in["batch_id"])
+		if r.indexErr != nil {
+			return nil, r.indexErr
+		}
+		return map[string]any{"prefix": "uploads/2026-11-23/" + in["batch_id"] + "/", "written": true}, nil
+	}, activity.RegisterOptions{Name: UploadIndexActivity})
 	env.RegisterActivityWithOptions(func(_ context.Context, in map[string]any) (map[string]any, error) {
 		r.failed = append(r.failed, in)
 		return map[string]any{"state": "failed"}, nil
@@ -111,6 +124,44 @@ func TestUploadHashesEveryFileThenPlacesTheBatch(t *testing.T) {
 	}
 	if progress.Stage != "placed" || progress.FilesHashed != 2 || progress.ContainerID != "ctr_x" || progress.PackageID != "pkg_y" {
 		t.Fatalf("progress %+v", progress)
+	}
+	if strings.Join(r.order, ",") != "index "+testBatch+",place" {
+		t.Fatalf("Unity's index is refreshed for the batch before placing: %v", r.order)
+	}
+}
+
+func TestAFailedIndexRefreshFailsVisiblyAndPlacesNothing(t *testing.T) {
+	r := &uploadRecorder{page: uploadFilesPage{BatchID: testBatch, Files: twoFiles()},
+		indexErr: temporal.NewNonRetryableApplicationError("the table changed while the listing ran", ErrorFailed, nil),
+		place:    uploadPlaceResult{Status: 200}}
+	_, _, err := runUpload(t, r)
+	var app *temporal.ApplicationError
+	if !errors.As(err, &app) || app.Type() != "unity_index_failed" || r.placed != 0 || len(r.failed) != 1 {
+		t.Fatalf("want unity_index_failed, nothing placed, batch marked failed: %v placed %d failed %v", err, r.placed, r.failed)
+	}
+}
+
+func TestUploadWaitsWhileAnotherIndexRefreshHoldsTheWriterID(t *testing.T) {
+	r := &uploadRecorder{page: uploadFilesPage{BatchID: testBatch, Files: twoFiles()},
+		place: uploadPlaceResult{Status: 200, Body: map[string]any{"container_id": "ctr_x"}}}
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	r.register(env)
+	calls := 0
+	env.OnWorkflow(UnityIndexWorkflowName, mock.Anything, mock.Anything).Return(
+		func(ctx workflow.Context, in UnityIndexRequest) (map[string]any, error) {
+			calls++
+			if calls == 1 {
+				return nil, &temporal.ChildWorkflowExecutionAlreadyStartedError{}
+			}
+			return map[string]any{"written": true}, nil
+		})
+	env.ExecuteWorkflow(UploadWorkflow, UploadRequest{BatchID: testBatch})
+	if err := env.GetWorkflowError(); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || r.placed != 1 {
+		t.Fatalf("the busy writer ID is waited for, then the refresh runs once and the batch is placed: calls %d placed %d", calls, r.placed)
 	}
 }
 

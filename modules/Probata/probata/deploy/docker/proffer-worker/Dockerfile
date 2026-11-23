@@ -112,6 +112,10 @@ RUN pip install --no-cache-dir --no-deps /opt/intake /opt/containerstudio \
 RUN python -c "import importlib.metadata as m, re; pins = dict(re.findall(r'^([A-Za-z0-9_.-]+)==(\S+)', open('requirements-chunking.txt').read(), re.M)); bad = {n: (v, m.version(n)) for n, v in pins.items() if m.version(n) != v}; assert not bad, f'neural stack drifted from requirements-chunking.txt: {bad}'; import chonkie; c = chonkie.NeuralChunker(model='mirth/chonky_distilbert_base_uncased_1', min_characters_per_chunk=1); print('neural chunker ok,', len(c.chunk('see you at six sounds good did you eat yes thanks')), 'chunk(s)', pins)"
 COPY modules/Probata/probata/server/ ./server/
 COPY modules/Probata/probata/scripts/ ./scripts/
+# The one writer of Unity's casevault.index.files and its Delta writer, for the upload workflow's prefix refresh
+# (unity_files_refresh_upload_step reads UNITY_REFRESH_TOOLS_DIR, default this folder). Claude Code · Opus 5.5 ·
+# 2026-11-23 (task upload).
+COPY modules/Consignatio/casebible/tools/unity_files_refresh_b2.py modules/Consignatio/casebible/tools/delta_stream_write.py /opt/casebible-tools/
 COPY modules/Probata/probata/sql/ ./sql/
 # Fail the build if the worker module or its Activity imports are broken (no Temporal connection is opened).
 RUN PYTHONPATH=/app python -c "import server.temporal.worker"

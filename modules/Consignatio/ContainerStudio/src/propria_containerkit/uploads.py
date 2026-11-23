@@ -229,10 +229,12 @@ class UploadStore:
             raise MembershipError("file_complete", "This file is already uploaded; it stays in the batch", 409)
         return self._save(row | {"state": "aborted", "aborted_at": utcnow()})
 
-    def files(self, batch_id: str, *, after: str = "", limit: int = 500, state: str | None = None) -> list[dict]:
-        """A page of a batch's file rows ordered by file ID (read-only)."""
+    def files(self, batch_id: str, *, after: str = "", limit: int = 500, state: str | None = None,
+              unhashed: bool = False) -> list[dict]:
+        """A page of a batch's file rows ordered by file ID (read-only); ``unhashed`` leaves out rows with a sha256."""
         query = ("SELECT * FROM cs_meta WHERE kind = $kind AND batch_id = $batch AND unit_id > $after "
-                 + ("AND state = $state " if state else "") + "ORDER BY unit_id LIMIT $limit;")
+                 + ("AND state = $state " if state else "") + ("AND !sha256 " if unhashed else "")
+                 + "ORDER BY unit_id LIMIT $limit;")
         rows = self.ws._query(query, {"kind": FILE_KIND, "batch": batch_id, "after": after, "state": state,
                                       "limit": limit}) or []
         return [self.ws._strip(r) if hasattr(self.ws, "_strip") else r for r in rows]
@@ -284,17 +286,19 @@ class UploadStore:
         return self._save(batch | {"state": "aborted", "aborted_at": utcnow()})
 
     def files_page(self, batch_id: str, *, after: str = "", limit: int = 100) -> dict:
-        """The workflow's page of complete files: ``{files: [{file_id, bucket, key, version_id, size}], next}``.
+        """The workflow's page of complete files still to hash: ``{files: [{file_id, bucket, key, version_id, size}],
+        next}``.
 
-        References only (no names beyond the key); ``next`` is the cursor for the next page or None. Refuses a batch
-        that is not sealed (409): the workflow hashes only a closed batch.
+        A file whose sha256 is already recorded (an earlier attempt hashed it) is left out, so a retry hashes only what
+        is missing. References only (no names beyond the key); ``next`` is the cursor for the next page or None.
+        Refuses a batch that is not sealed (409): the workflow hashes only a closed batch.
         """
         batch = self.batch(batch_id)
         if batch["state"] not in ("sealed", "placing"):
             raise MembershipError("batch_not_sealed", f"This batch is {batch['state']}, not sealed", 409)
         if not 1 <= limit <= 500:
             raise MembershipError("invalid_page_size", "Page size must be 1-500", 422)
-        rows = self.files(batch_id, after=after, limit=limit + 1, state="complete")
+        rows = self.files(batch_id, after=after, limit=limit + 1, state="complete", unhashed=True)
         page = rows[:limit]
         return {"batch_id": batch_id,
                 "files": [{"file_id": r["file_id"], "bucket": batch["bucket"], "key": r["key"],
@@ -372,6 +376,10 @@ class UploadStore:
         selection = {"block": "selection", "label": batch["package_label"], "package_format": batch["package_type"],
                      "enumeration_id": batch_id, "exclude_member_ids": []}
         return batch, {"blocks": [container, selection]}
+
+    def note(self, batch_id: str, **fields) -> dict:
+        """Record fields on the batch without changing its state (the Unity index refresh's summary)."""
+        return self._save(self.batch(batch_id) | fields)
 
     def mark(self, batch_id: str, state: str, **fields) -> dict:
         """Set the batch's state (one of ``STATES``) with its outcome or error."""

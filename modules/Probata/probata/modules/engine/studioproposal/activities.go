@@ -81,7 +81,15 @@ var Steps = []steprunner.Step{
 	{Name: UploadHashesStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	{Name: UploadPlaceStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
 	{Name: UploadFailedStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// The Unity index refresh for one batch's landing prefix (upload.go, UnityIndexWorkflow): the whole Delta table goes
+	// through a DuckDB working file capped at 1.5 GB and is rewritten one Parquet file at a time; the script stays under
+	// about 3 GB (its own note), so 3.5 GB. One at a time on a worker; one writer across workers by the fixed workflow ID.
+	{Name: UploadIndexStep, MemoryMB: 3584, MaxParallel: 1, Env: unityIndexEnv,
+		Fixed: map[string]string{"ARROW_DEFAULT_MEMORY_POOL": "system"}},
 }
+
+// unityIndexEnv is stepEnv plus where the one writer of casevault.index.files lives (default /opt/casebible-tools).
+var unityIndexEnv = append(append([]steprunner.EnvBinding{}, stepEnv...), steprunner.EnvBinding{Child: "UNITY_REFRESH_TOOLS_DIR"})
 
 // rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
 var rescanEnv = append(append([]steprunner.EnvBinding{}, stepEnv...), steprunner.EnvBinding{Child: "WORKBENCH_API_BASE"})

@@ -12,7 +12,7 @@ where ``s3_put`` is the operation name for the S3 PUT (B2 also offers S3 PutBuck
 returned by GetBucketCors and cannot be changed through S3, so one route is used). The script treats ``corsRules`` as
 replacing the bucket's whole list (B2 documents that wording for lifecycle rules and bucket info, not for CORS; the
 safe assumption): it reads the current rules, replaces only the rule with this name, keeps the rest, and writes with
-``ifRevisionMatches`` so a concurrent change is refused instead of overwritten. The dry run prints both lists; check
+``ifRevisionIs`` so a concurrent change is refused instead of overwritten. The dry run prints both lists; check
 ``new_cors_rules`` against the bucket's existing rules before ``--apply``.
 
 Run it on a server that holds the key (never on the desktop):
@@ -128,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.exit("This key lacks writeBuckets; b2_update_bucket would be refused. Use a key with writeBuckets.")
     updated = call(storage["apiUrl"] + "/b2api/v3/b2_update_bucket", token=auth["authorizationToken"],
                    body={"accountId": auth["accountId"], "bucketId": bucket["bucketId"], "corsRules": rules,
-                         "ifRevisionMatches": bucket["revision"]})
+                         "ifRevisionIs": bucket["revision"]})
     print(json.dumps({"bucket": BUCKET, "revision": updated.get("revision"),
                       "cors_rules": updated.get("corsRules")}, indent=2))
     return 0

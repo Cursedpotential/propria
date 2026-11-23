@@ -221,7 +221,8 @@ func TestRegisterActivitiesUsesTheWorkflowNames(t *testing.T) {
 	RegisterActivities(r, nil)
 	// The five upload Activities follow (task upload, Claude Code · Opus 5.5 · 2026-11-23).
 	if strings.Join(r.names, ",") != ExecuteActivity+","+RemindActivity+","+SmsProposeActivity+","+RescanActivity+","+MembershipReadActivity+","+QueueRunActivity+","+RunClearedActivity+
-		","+UploadHashActivity+","+UploadFilesActivity+","+UploadHashesActivity+","+UploadPlaceActivity+","+UploadFailedActivity {
+		","+UploadHashActivity+","+UploadFilesActivity+","+UploadHashesActivity+","+UploadPlaceActivity+","+UploadFailedActivity+
+		","+UploadIndexActivity {
 		t.Fatalf("registered %v", r.names)
 	}
 }

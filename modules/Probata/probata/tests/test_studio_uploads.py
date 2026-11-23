@@ -219,7 +219,38 @@ def test_upload_steps_accept_only_their_own_references():
         (upload_steps.container_studio_upload_files_step, {"batch_id": batch, "after": "../x", "limit": 10}),
         (upload_steps.container_studio_upload_hashes_step, {"batch_id": batch, "hashes": []}),
         (upload_steps.container_studio_upload_failed_step, {"batch_id": batch, "error": {"code": 1}}),
+        (upload_steps.unity_files_refresh_upload_step, {"batch_id": batch, "prefix": "uploads/"}),
+        (upload_steps.unity_files_refresh_upload_step, {"batch_id": "upl_x"}),
     ):
         with pytest.raises(Exception) as refused:
             step(request)
         assert getattr(refused.value, "type", None) == "ProposalInvalid"
+
+
+def test_the_index_listing_yields_only_current_versions_under_the_prefix():
+    from datetime import datetime
+
+    from server.studio.upload_steps import s3_listing
+
+    prefix = "uploads/2026-11-23/upl_" + "0" * 32 + "/"
+
+    class Client:
+        def __init__(self):
+            self.requests = []
+
+        def list_object_versions(self, **request):
+            self.requests.append(request)
+            if "KeyMarker" not in request:
+                return {"IsTruncated": True, "NextKeyMarker": prefix + "b", "NextVersionIdMarker": "v0",
+                        "Versions": [{"Key": prefix + "a", "VersionId": "v2", "IsLatest": True, "Size": 3,
+                                      "LastModified": datetime(2026, 11, 23, 12)},
+                                     {"Key": prefix + "a", "VersionId": "v1", "IsLatest": False, "Size": 2}]}
+            return {"IsTruncated": False, "Versions": [{"Key": prefix + "b", "VersionId": "v9", "IsLatest": True,
+                                                        "Size": 0, "LastModified": "2026-11-23"}]}
+
+    client = Client()
+    rows = list(s3_listing(client, "salem-data", prefix))
+    assert [(r["key"], r["object_version_id"], r["size"]) for r in rows] == [
+        (prefix + "a", "v2", 3), (prefix + "b", "v9", 0)]
+    assert all(r["Prefix"] == prefix and r["Bucket"] == "salem-data" for r in client.requests)
+    assert client.requests[1]["KeyMarker"] == prefix + "b" and client.requests[1]["VersionIdMarker"] == "v0"

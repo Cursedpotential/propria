@@ -115,6 +115,9 @@ STEPS: dict[str, tuple[str, str]] = {
             "container_studio_upload_hashes_step",
             "container_studio_upload_place_step",
             "container_studio_upload_failed_step",
+            # Unity's casevault.index.files for the batch's landing prefix only (the table's one writer,
+            # modules/Consignatio/casebible/tools/unity_files_refresh_b2.py, in the image at /opt/casebible-tools).
+            "unity_files_refresh_upload_step",
         )
     },
     # Count or delete a package run's drafts, or every run's (clean slate): Go package_run_clear_workflow and

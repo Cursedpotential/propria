@@ -13,11 +13,14 @@ package studioproposal
 //     hash_upload_object (acquisition.HashObjectVersion), one Activity per file, a few at a time;
 //  3. records that page's hashes (container_studio_upload_hashes_step: each file becomes one saved observation with
 //     its b2:// locator, version, size and sha256);
-//  4. continues as new for the next page, so a folder of any size keeps a short history;
-//  5. after the last page, places the batch (container_studio_upload_place_step: Container Studio's own create/adopt
+//  4. continues as new for the next page, so a folder of any size keeps a short history; a file whose hash an earlier
+//     attempt recorded is not read again;
+//  5. refreshes Unity's casevault.index.files for the batch's landing prefix only (UnityIndexWorkflow, a child under one
+//     fixed workflow ID, so the table keeps one writer), so the move and processing find the members in the catalog;
+//  6. places the batch (container_studio_upload_place_step: Container Studio's own create/adopt
 //     code creates the new container with its Name+ID home, or uses the chosen one, and adopts every file as one
 //     package of Matt's type; no detector, no candidate);
-//  6. records the outcome on the batch. A hash that cannot be taken fails the run visibly (the batch is marked failed
+//  7. records the outcome on the batch. A hash that cannot be taken fails the run visibly (the batch is marked failed
 //     with the reason) and nothing is adopted. ZIPs are files like any other: never opened, never extracted.
 //
 // Moving the package into the container's home folder is the normal placement move, which Matt starts; this workflow
@@ -33,6 +36,7 @@ import (
 	"strings"
 	"time"
 
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
@@ -66,6 +70,16 @@ const (
 	uploadFilesPerRun = 100
 	// uploadHashParallel is how many files are hashed at once.
 	uploadHashParallel = 4
+	// UnityIndexWorkflowName refreshes Unity's casevault.index.files for one batch's landing prefix (coordinator
+	// 2026-11-23: Unity stays the one catalog). It always runs under UnityIndexWorkflowID, so Temporal allows one at a
+	// time: the Delta table has exactly one writer (B2 refuses Delta's conditional PUT; two writers lose commits).
+	UnityIndexWorkflowName = "UnityFilesIndexRefreshWorkflow"
+	UnityIndexWorkflowID   = "unity-files-index-writer"
+	// UploadIndexActivity runs UploadIndexStep (Activities.RefreshUnityForUpload).
+	UploadIndexActivity = "refresh_unity_files_for_upload"
+	UploadIndexStep     = "unity_files_refresh_upload_step"
+	// unityIndexWaits is how many minutes an upload waits for another refresh to finish before it fails visibly.
+	unityIndexWaits = 240
 	// uploadBucket and uploadPrefix are the only place an uploaded object can be (Matt's landing).
 	uploadBucket = "salem-data"
 	uploadPrefix = "uploads/"
@@ -84,7 +98,8 @@ type UploadRequest struct {
 	Hashed  int    `json:"hashed,omitempty"`
 }
 
-// UploadProgress is the queryable state of the run. Stage is "hashing", "placing", "placed" or "failed".
+// UploadProgress is the queryable state of the run. Stage is "hashing", "indexing" (Unity's file index for the
+// batch's prefix), "placing", "placed" or "failed".
 type UploadProgress struct {
 	BatchID     string `json:"batch_id"`
 	Stage       string `json:"stage"`
@@ -214,6 +229,13 @@ func UploadWorkflow(ctx workflow.Context, request UploadRequest) (UploadProgress
 		return progress, workflow.NewContinueAsNewError(ctx, UploadWorkflowName, next)
 	}
 
+	// Unity stays the one catalog: the batch's objects are indexed before they are placed, so the move into the
+	// container home and package processing find every member in casevault.index.files.
+	progress.Stage = "indexing"
+	if err := indexUpload(ctx, request.BatchID); err != nil {
+		return fail("unity_index_failed", "Unity's file index could not be refreshed for this batch: "+err.Error())
+	}
+
 	progress.Stage = "placing"
 	placeCtx := workflow.WithActivityOptions(ctx, detectionActivityOptions(time.Hour))
 	var placed uploadPlaceResult
@@ -231,6 +253,60 @@ func UploadWorkflow(ctx workflow.Context, request UploadRequest) (UploadProgress
 	progress.ContainerID, _ = placed.Body["container_id"].(string)
 	progress.PackageID, _ = placed.Body["package_id"].(string)
 	return progress, nil
+}
+
+// indexUpload runs UnityIndexWorkflow for the batch as a child under the fixed UnityIndexWorkflowID. While another
+// refresh holds that ID (another batch, or the ID's own run), it waits a minute and tries again, up to
+// unityIndexWaits times, then returns the error. The child is abandoned, never cancelled, if this run closes: a refresh
+// is never stopped half-way through its commit.
+func indexUpload(ctx workflow.Context, batchID string) error {
+	for wait := 0; ; wait++ {
+		cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+			WorkflowID:               UnityIndexWorkflowID,
+			WorkflowIDReusePolicy:    enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+			ParentClosePolicy:        enumspb.PARENT_CLOSE_POLICY_ABANDON,
+			WorkflowExecutionTimeout: 6 * time.Hour,
+		})
+		err := workflow.ExecuteChildWorkflow(cctx, UnityIndexWorkflowName, UnityIndexRequest{BatchID: batchID}).Get(ctx, nil)
+		var busy *temporal.ChildWorkflowExecutionAlreadyStartedError
+		if errors.As(err, &busy) && wait < unityIndexWaits {
+			if sleepErr := workflow.Sleep(ctx, time.Minute); sleepErr != nil {
+				return sleepErr
+			}
+			continue
+		}
+		return err
+	}
+}
+
+// UnityIndexRequest names the batch whose landing prefix is indexed.
+type UnityIndexRequest struct {
+	BatchID string `json:"batch_id"`
+}
+
+// UnityIndexWorkflow refreshes Unity's casevault.index.files for one upload batch's landing prefix
+// (uploads/<date>/<batch_id>/), never the whole bucket.
+//
+// Inputs: UnityIndexRequest. Output: the refresh summary (prefix, version_read, version_written, listed, replaced, kept,
+// written). Effects: one Activity, refresh_unity_files_for_upload, which runs unity_files_refresh_upload_step: the one
+// writer of that Delta table (modules/Consignatio/casebible/tools/unity_files_refresh_b2.py) with the batch's prefix.
+// Started only as UploadWorkflow's child under UnityIndexWorkflowID, so one refresh runs at a time; a hand run of the
+// script on ovh-files is not under that ID, and the script's own version check refuses the write if one committed
+// meanwhile (retried here).
+func UnityIndexWorkflow(ctx workflow.Context, request UnityIndexRequest) (map[string]any, error) {
+	if !uploadBatchPattern.MatchString(request.BatchID) {
+		return nil, temporal.NewNonRetryableApplicationError("batch_id must be an upload batch ID", ErrorInvalid, nil)
+	}
+	actx := workflow.WithActivityOptions(ctx, detectionActivityOptions(2*time.Hour))
+	var summary map[string]any
+	err := workflow.ExecuteActivity(actx, UploadIndexActivity, map[string]string{"batch_id": request.BatchID}).Get(ctx, &summary)
+	return summary, err
+}
+
+// RefreshUnityForUpload refreshes the index for one batch's landing prefix (Activity refresh_unity_files_for_upload).
+// Inputs: {batch_id}. Output: the refresh summary.
+func (a *Activities) RefreshUnityForUpload(ctx context.Context, raw json.RawMessage) (map[string]any, error) {
+	return a.uploadStep(ctx, UploadIndexStep, raw, "batch_id")
 }
 
 // UploadObjectHasher hashes one exact object version (acquisition.HashObjectVersion over the b2 store's client).
@@ -339,4 +415,5 @@ func registerUploadActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.RecordUploadHashes, activity.RegisterOptions{Name: UploadHashesActivity})
 	registrar.RegisterActivityWithOptions(a.PlaceUpload, activity.RegisterOptions{Name: UploadPlaceActivity})
 	registrar.RegisterActivityWithOptions(a.RecordUploadFailed, activity.RegisterOptions{Name: UploadFailedActivity})
+	registrar.RegisterActivityWithOptions(a.RefreshUnityForUpload, activity.RegisterOptions{Name: UploadIndexActivity})
 }
