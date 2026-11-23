@@ -8,7 +8,7 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (actual P2 compact plan summary).
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Boxes, Check, ChevronDown, Copy, FileJson, FileText, HardDrive, Image as ImageIcon, Info, Layers3, MoreHorizontal, Smartphone, UserRound } from "lucide-react";
+import { Boxes, Check, Copy, FileJson, FileText, HardDrive, Image as ImageIcon, Info, Layers3, Smartphone } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useSourcesCounts } from "@/components/sources/use-sources-counts";
 import { contextSourceTitle } from "@/components/context/context-source-metadata";
@@ -21,6 +21,7 @@ import { ContainerSummary } from "./container-summary";
 import { ChunkDecision } from "@/components/review/chunk-decision";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { geoErrorText, useGeoSources, useGeoSummary } from "@/lib/geo-client";
+import { AnalysisClaimsSummary, AnalysisTimelineSummary } from "./analysis-timeline";
 import type { WorkspaceNativeLocation, WorkspaceSection } from "./workspace-state";
 
 export interface WorkspaceSummaryProps {
@@ -97,23 +98,6 @@ export function Thumbnails({ items }: { items: Array<{ name: string; kind: "imag
 /** Vertical lineage with the reference's connected blue markers. */
 export function Lineage({ entries }: { entries: Array<{ title: string; when: string }> }) {
   return <ol className="pw-lineage">{entries.map((entry, i) => <li key={i}><strong>{entry.title}</strong><span>{entry.when}</span></li>)}</ol>;
-}
-
-/** Headline count, select control and a bar-chart frame with a date axis (reference Timeline). */
-function TimelineChart({ count, caption, bars, axis }: { count: ReactNode; caption: string; bars: number[]; axis: string[] }) {
-  const max = Math.max(1, ...bars);
-  return <div className="pw-timeline">
-    <div className="pw-timeline-head"><div><strong>{count}</strong><span>{caption}</span></div><span className="pw-select" aria-hidden="true">All events <ChevronDown size={14} /></span></div>
-    <svg className="pw-timeline-chart" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
-      <line x1="0" y1="79.5" x2="400" y2="79.5" className="pw-timeline-axis" />
-      {bars.map((value, i) => { const w = 400 / Math.max(bars.length, 1); const h = (value / max) * 72; return <rect key={i} x={i * w + 1} y={80 - h} width={Math.max(w - 2, 2)} height={h} className={value === max && max > 0 ? "pw-timeline-bar pw-timeline-bar--peak" : "pw-timeline-bar"} />; })}
-    </svg>
-    <div className="pw-timeline-axis-labels">{axis.map((tick, i) => <span key={i}>{tick}</span>)}</div>
-  </div>;
-}
-
-function ClaimRows({ rows }: { rows: Array<{ icon: LucideIcon; tone: string; text: string; status: { label: string; tone: "blue" | "soft" | "positive" | "danger" | "neutral" } }> }) {
-  return <ul className="pw-claims">{rows.map((row, i) => { const Icon = row.icon; return <li key={i}><Icon size={16} strokeWidth={1.75} aria-hidden="true" style={{ color: row.tone }} /><span>{row.text}</span><Pill tone={row.status.tone}>{row.status.label}</Pill><MoreHorizontal size={16} aria-hidden="true" className="pw-muted" /></li>; })}</ul>;
 }
 
 /** Two-column workflow steps with completed/running/pending markers (reference Activity / Workflow). */
@@ -272,12 +256,6 @@ function KnowledgeSummary({ handle, selection, knowledgeView, onKnowledgeView }:
   </div>;
 }
 
-function TimelineSummary({ source }: WorkspaceSummaryProps) {
-  return <div className="pw-summary">
-    <TimelineChart count={`${DASH} events`} caption={source ? "Source-linked events not loaded" : "Key events from source data"} bars={[]} axis={[DASH, DASH, DASH, DASH, DASH]} />
-  </div>;
-}
-
 /** Geo Data card: the loaded export's points, paths and visits, its Eastern date range and enrichment, read from
  * /api/geo (Vestigia's analysis/geo database). Not bound to the selected container: location exports are loaded on
  * their own. Claude Code · Opus 5.5 · 2026-11-10. */
@@ -307,13 +285,6 @@ function GraphSummary(props: WorkspaceSummaryProps) {
   const graph = graphSelection(props);
   return <div className="pw-summary pw-summary--graph">
     <RelationshipGraph nodes={graph.nodes} links={graph.links} height={136} caption={graph.caption} />
-  </div>;
-}
-
-function ClaimsSummary() {
-  return <div className="pw-summary">
-    <Tabs items={[{ id: "all", label: `All (${DASH})` }, { id: "persons", label: "Persons" }, { id: "locations", label: "Locations" }, { id: "organizations", label: "Organizations" }, { id: "events", label: "Events" }]} active="all" label="Claims filter" />
-    <ClaimRows rows={[{ icon: UserRound, tone: "var(--pw-color-text-muted)", text: "No working claims recorded for this source.", status: { label: "Not loaded", tone: "neutral" } }]} />
   </div>;
 }
 
@@ -392,9 +363,7 @@ export const NOT_WIRED: Partial<Record<WorkspaceSection, string>> = {
   viewer: "Messages wait on the work step that reads and parses a container. Nothing has been parsed, so no messages are shown.",
   context: "AI conversations wait on the work step that reads and parses a container. Nothing has been parsed, so none are shown.",
   chunks: "Chunks wait on the vectors being loaded into SurrealDB. No chunk counts or passages are shown until then.",
-  timeline: "Events wait on the work step that reads and parses a container. No events are shown.",
   graph: "People and relationships wait on the work step that reads and parses a container. No graph is shown.",
-  claims: "Claims wait on the work step that reads and parses a container. No claims are shown.",
   workflow: "This card does not read containers yet. Processing runs for a container will show here once it is wired.",
   media: "No backend is chosen for audio and video yet. No recordings or transcripts are shown.",
 };
@@ -405,6 +374,9 @@ const READS_PINNED_SOURCE: ReadonlySet<WorkspaceSection> = new Set(["metadata", 
 export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   const { section, native, selection, sourcePending, sourceError } = props;
   if (native.kind === "invalid") return <SummaryState title="Selection unavailable" error>{native.message}</SummaryState>;
+  /* Timeline and Claims read the Analysis graph (/api/timeline) whatever source is selected (MVP Phase 6, 2026-11-22). */
+  if (section === "timeline") return <AnalysisTimelineSummary />;
+  if (section === "claims") return <AnalysisClaimsSummary />;
   if (native.kind === "selected" && ["package", "metadata", "provenance", "viewer", "context", "chunks", "workflow"].includes(section)) return <NativeSummary {...props} />;
   if (selection && sourceError && ["metadata", "provenance", "viewer", "context"].includes(section)) return <SummaryState title="Source unavailable" error>{sourceError.message}</SummaryState>;
   if (selection && sourcePending && ["metadata", "provenance", "viewer", "context"].includes(section)) return <SummaryState title="Reading selected source…">The source identity and revision are retained while metadata loads.</SummaryState>;
@@ -425,9 +397,7 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
     case "viewer": return <ReaderSummary {...props} domain="messages" />;
     case "context": return <ReaderSummary {...props} domain="context" />;
     case "chunks": return <KnowledgeSummary {...props} />;
-    case "timeline": return <TimelineSummary {...props} />;
     case "graph": return <GraphSummary {...props} />;
-    case "claims": return <ClaimsSummary />;
     case "workflow": return <WorkflowSummary {...props} />;
     case "media": return <MediaSummary />;
     default: return null;

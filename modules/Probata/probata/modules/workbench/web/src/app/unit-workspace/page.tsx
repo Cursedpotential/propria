@@ -27,6 +27,7 @@ import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
 import { GraphModule } from "./graph-module";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
+import { AnalysisTimelineModule } from "./analysis-timeline";
 import { GeoModule } from "./geo/geo-module";
 import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
@@ -278,6 +279,12 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
   const { section, native, selection, source, raw, handle, knowledgeView, onKnowledgeView, selectedOrdinal, onSelectRecord, onNativeSelectionChange, onOpen } = props;
   if (native.kind === "invalid") return <div className="pw-module-content"><SummaryState title="Selection unavailable" error>{native.message}</SummaryState><AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink></div>;
   if (section === "geo") return <GeoModule />;
+  /* Timeline and Claims read Analysis (MVP Phase 6); a selected container's retained-context counts stay below them
+   * until the duplicate is retired after live acceptance. */
+  if (section === "timeline" || section === "claims") return <>
+    <AnalysisTimelineModule section={section} containerId={props.containerId || selectedContainerId(props.params)} packageId={selection?.unit_id || props.params.get("context_unit") || props.params.get("unit") || ""} />
+    {props.containerId && <div className="pw-module-content"><RetainedContainerContext containerId={props.containerId} section={section} params={props.params} expanded /></div>}
+  </>;
   if (props.containerId && RETAINED_CONTEXT_SECTIONS.has(section)) return <div className="pw-module-content"><RetainedContainerContext containerId={props.containerId} section={section} params={props.params} expanded /></div>;
   if (native.kind === "selected") {
     if (section === "context") {
