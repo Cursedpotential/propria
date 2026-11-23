@@ -237,6 +237,24 @@ def check_package_boundaries(packages: dict[str, set[str]], files: dict[str, dic
                 422, files=sorted(group), packages=sorted(names), left_out=left_out)
 
 
+def keep_relocated(members: list[dict], current: list[dict]) -> list[dict]:
+    """``members`` (a revision's package definition) with every member a placement move relocated taken from ``current``.
+
+    A move (``PlacementStore.relocate``) rewrites a package member's ``uri`` to its new home and keeps the location it
+    had at adoption as ``moved_from.original_uri``. A membership commit rebuilds the package rows from the committed
+    definition, which still names that original location; this keeps the relocated member instead, matched on
+    (original uri, record pointer, role). Pure. Byline: Claude Code · Opus 5.5 · 2026-11-23.
+    """
+    def key(member: dict, uri: str | None) -> tuple:
+        return uri, member.get("record_pointer") or "", member.get("role") or ""
+
+    moved = {key(m, m["moved_from"]["original_uri"]): m for m in current
+             if isinstance(m.get("moved_from"), dict) and m["moved_from"].get("original_uri")}
+    if not moved:
+        return members
+    return [copy.deepcopy(moved.get(key(m, m.get("uri")), m)) for m in members]
+
+
 def member_key(package_id: str, member: dict) -> str:
     """The server-issued key of one member file of a package definition, as adoption resolves it.
 
@@ -693,9 +711,20 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
                 add(self.ws._read("cs_occurrence", decision["entry_id"]))
         if not sources:
             return {}
+        return resolve_pins(list(sources.values()), placed=placed_pins(*self.placement_records(container_id)),
+                            resolver=self.resolver)
+
+    def placement_records(self, container_id: str) -> tuple[list[dict], list[dict]]:
+        """This container's ``cs_audit`` placement publications and source-removal rows (what ``placed_pins`` takes).
+
+        Read-only. A removal row says the move hid that source key and version, so the file is pinned to its
+        destination (Claude Code · Opus 5.5 · 2026-11-23).
+        """
         publications = list(self._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
                                        {"cid": container_id}))
-        return resolve_pins(list(sources.values()), placed=placed_pins(publications), resolver=self.resolver)
+        removals = list(self._rows("cs_audit", "kind = 'placement_source_removal' AND container_id = $cid",
+                                   {"cid": container_id}))
+        return publications, removals
 
     @serialized
     def _edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False,
@@ -1098,10 +1127,9 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
             occurrence = self.ws._read("cs_occurrence", source["observation_id"]) or {}
             source["catalog_path"] = occurrence.get("path") or (occurrence.get("payload") or {}).get("path") or ""
             sources.append(source)
-        publications = list(self._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
-                                       {"cid": container_id}))
         unique = {s["observation_id"]: s for s in sources}
-        pins = resolve_pins(list(unique.values()), placed=placed_pins(publications), resolver=self.resolver)
+        pins = resolve_pins(list(unique.values()), placed=placed_pins(*self.placement_records(container_id)),
+                            resolver=self.resolver)
         rows = plan_repair(entries, pins)
         counts: dict[str, int] = {}
         for row in rows:
@@ -1340,6 +1368,10 @@ untouched) and ``package_refs`` record links on each committed revision header (
                 definition = next(packages[old["unit_id"]]["definition"] for head, _, packages in changes
                                   if head["container_id"] == owner and old["unit_id"] in packages)
                 document["payload"] = copy.deepcopy(definition)
+                # A completed move rewrote this package's members to their new home; the revision's definition keeps
+                # the original locations (history), so the live rows keep the relocated members.
+                document["payload"]["members"] = keep_relocated(
+                    document["payload"].get("members") or [], (old.get("payload") or {}).get("members") or [])
                 document["representation"] = definition.get("representation")
                 document["member_count"] = len(definition.get("members", []))
                 if definition.get("folder"):

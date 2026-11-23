@@ -159,7 +159,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 workflows and +3 Activities: S5 Analysis publication (a675f306d): package_commit_candidates_activity,
 	// package_store_sbv_selection_activity and package_selected_messages_activity, with their workflows (counted
 	// by Claude Code · Opus 5.5 · 2026-11-23 after the worker image build failed on the stale count).
-	if counts["workflow"] != 58 || counts["activity"] != 192 {
+	// +2 Python steps: relocate_container_placement and delete_container_placement_source, the move's last two
+	// placement steps (Matt 2026-11-23 "ITS A MOVE"; Claude Code · Opus 5.5 · 2026-11-23).
+	if counts["workflow"] != 58 || counts["activity"] != 194 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {

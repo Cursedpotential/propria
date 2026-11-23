@@ -134,6 +134,8 @@ STEPS: dict[str, tuple[str, str]] = {
             "copy_container_placement_member",
             "verify_container_placement_member",
             "publish_container_placement",
+            "relocate_container_placement",
+            "delete_container_placement_source",
         )
     },
 }
