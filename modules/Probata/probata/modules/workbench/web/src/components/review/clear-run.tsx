@@ -58,9 +58,11 @@ export function ClearRun({ workflowId, current }: { workflowId: string; current:
     {check.isError && <p className="pk-bad" role="alert">{check.error.message}</p>}
     {check.data && !preview && <p className="pk-muted" role="status">Still checking ({check.data.workflow_id}). Try again in a minute.</p>}
     {preview && !done && <>
-      <p>{preview.outcome === "refused" ? <span className="pk-bad">The engine refused: {preview.reason}</span> : "Clearing would remove:"}</p>
+      <p>{preview.outcome === "refused" || preview.outcome === "skipped" ? <span className="pk-bad">Not allowed: {preview.reason}</span> : "Clearing would remove (rows per table):"}</p>
       <ul className="pk-clear-list">{tableLines(preview.step?.tables).map(line => <li key={line}>{line}</li>)}</ul>
-      {preview.outcome !== "refused" && <button type="button" className="pw-button pw-primary" disabled={clear.isPending} onClick={() => clear.mutate()}>
+      {tableLines(preview.step?.kept).length > 0 && <><p className="pk-muted">Kept, with the reason:</p>
+        <ul className="pk-clear-list">{tableLines(preview.step?.kept).map(line => <li key={line}>{line}</li>)}</ul></>}
+      {preview.outcome !== "refused" && preview.outcome !== "skipped" && <button type="button" className="pw-button pw-primary" disabled={clear.isPending} onClick={() => clear.mutate()}>
         {clear.isPending ? "Clearing…" : "Clear it"}</button>}
     </>}
     {clear.isError && <p className="pk-bad" role="alert">Clearing failed: {clear.error.message}</p>}
