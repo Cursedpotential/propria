@@ -45,6 +45,13 @@ The paths below are from each repo's tree at the pinned commit.
 | Command palette | `features/palette/CommandPalette.tsx` | Keyboard jump between views |
 | Not used | connections, cluster, RBAC, backup, aliases, tenants, generate, create/edit/delete collection, insert/import, raw console | Database administration, or writes the viewer must not do |
 
+## Matt's picks (2026-11-23 18:10 EST)
+
+- **Browse:** Weavit object browser with side drawer; turbopuffer-gui container → package tree. He asked what fits best for browsing; the chunk table with filters is recommended, waiting on his yes. Counts by group can come later.
+- **Search:** search by meaning (turbopuffer-gui vector search); ranking view (BM25 and ranking builder); search history.
+- **One chunk:** details with source words; raw record (Weavit JSON, under More); tokenizer preview.
+- **Extras:** command palette; field list; raw query bar (hidden by default).
+
 ## Before anything is built
 
 1. Matt picks which features above the chunk/vector view gets (`DONORS.md`: "Features from both").
