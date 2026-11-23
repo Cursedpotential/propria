@@ -59,6 +59,22 @@ var duckdbEnv = append([]steprunner.EnvBinding{
 	{Child: "PROPRIA_DUCKDB_ELT_TOKEN_FILE", Parent: StepDuckDBTokenFileEnv},
 }, intakeEnv...)
 
+// Settings the Brain steps read (task brainwire). PACKAGE_BRAIN_KEY_FILE is the package run's own Brain key
+// (brain:read and brain:write; the hold keeps everything it sends pending), separate from the agent's read-only
+// BRAIN_API_KEY_FILE. PACKAGE_BRAIN_INGEST_PER_MINUTE paces the posts under the Brain's throttle (default 10).
+const (
+	BrainBaseURLEnv        = "BRAIN_BASE_URL"
+	PackageBrainKeyFileEnv = "PACKAGE_BRAIN_KEY_FILE"
+	PackageBrainPaceEnv    = "PACKAGE_BRAIN_INGEST_PER_MINUTE"
+)
+
+// brainStepEnv is what S3c and S4 see: the Brain origin and key, the Platform API (generation rows), the chunk
+// plan's input cap, and the store login (the pinned plan).
+var brainStepEnv = append([]steprunner.EnvBinding{
+	{Child: BrainBaseURLEnv}, {Child: PackageBrainKeyFileEnv}, {Child: PackageBrainPaceEnv},
+	{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"},
+}, platformStoreEnv...)
+
 // Schema setup once (Matt, 2026-11-16 11:15, "Stop." to the DDL every store step ran on each call; task steps,
 // Claude Code · Opus 5.5 · 2026-11-16). Each step is a fresh child process, so Intake's once-per-process schema cache
 // never held: every graph_session re-ran every DEFINE and REMOVE INDEX statement, and the chunk plan its DEFINE TABLE.
@@ -98,6 +114,14 @@ var PythonSteps = []steprunner.Step{
 	{Name: ChunkPlanActivityName, MemoryMB: 1536, MaxParallel: 2, Setup: SchemaSetupStepName,
 		Env:   append([]steprunner.EnvBinding{{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"}}, platformStoreEnv...),
 		Fixed: map[string]string{"OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false"}},
+	// S3c and S4 (task brainwire, Claude Code · Opus 5.5 · 2026-11-22): the approved AI-chat plan posted to the Brain
+	// held, then the held batch named for P3 (server/temporal/package_brain_activities.py). They read the pinned plan
+	// (store login), the generation rows (Platform API) and call the Brain with the package run's own key. Caps not
+	// measured: S3c holds one generation's slim rows (at most PACKAGE_CHUNK_PLAN_MAX_CHARS of text) and no model; S4
+	// reads the plan only. One S3c per worker at a time: the Brain throttles ingest per key, so parallel files would
+	// only wait on each other's 429s.
+	{Name: BrainDocumentsActivityName, MemoryMB: 1024, MaxParallel: 1, Setup: SchemaSetupStepName, Env: brainStepEnv},
+	{Name: HeldCandidatesActivityName, MemoryMB: 512, MaxParallel: 2, Setup: SchemaSetupStepName, Env: brainStepEnv},
 	// The run clear (clear.go; task runclear, 2026-11-21): SELECTs and one DELETE transaction in the platform store,
 	// one PostgreSQL DELETE of the receipt. Its Setup makes sure the tables it deletes from are defined (a DELETE on an
 	// undefined table fails the transaction). Cap not measured (no rows are loaded: counts and IDs only), the short

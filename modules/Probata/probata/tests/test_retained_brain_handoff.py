@@ -9,7 +9,13 @@ from typing import Any
 import pytest
 
 from server.context_chunks import package_plan as pp
-from server.context_chunks.brain_handoff import BrainPlanPin, HandoffInputError, materialize_brain_handoff
+from server.context_chunks.brain_handoff import (
+    BrainPlanPin,
+    HandoffInputError,
+    materialize_brain_handoff,
+    resolve_submitted_span,
+    submitted_layout,
+)
 
 Fixture = tuple[dict[str, Any], list[pp.RowText], BrainPlanPin]
 
@@ -211,3 +217,58 @@ def test_refuses_a_self_consistent_plan_whose_chunk_crosses_conversations() -> N
     plan.update(state.document())
     with pytest.raises(HandoffInputError, match="crosses a native conversation boundary"):
         materialize_brain_handoff(plan, 2, rows, pin=_sealed(plan, pin))
+
+
+def test_submitted_text_labels_each_piece_with_its_native_role_and_maps_back_exactly() -> None:
+    """The Brain sees "role: text" pieces; every submitted turn span round-trips to its native turn text exactly."""
+    plan, rows, pin = _make()
+    result = materialize_brain_handoff(plan, 2, rows, pin=pin)
+    mixed = result.chunks[0]
+    assert mixed.submitted_text == "user: 同じ 🧭\n\nassistant: 同じ 🧭"
+    assert mixed.text == "同じ 🧭\n\n同じ 🧭"  # the reviewed plan coordinates are unchanged
+    for chunk in result.chunks:
+        assert chunk.submitted_text.count(": ") >= len(chunk.turns)
+        for turn in chunk.turns:
+            source = next(row for row in rows if row.turn["ordinal"] == turn.ordinal)
+            assert chunk.submitted_text[turn.label_cp_start : turn.submitted_cp_start] == turn.role + ": "
+            assert (
+                chunk.submitted_text[turn.submitted_cp_start : turn.submitted_cp_end]
+                == source.text[turn.turn_cp_start : turn.turn_cp_end]
+            )
+            whole = resolve_submitted_span(chunk, turn.submitted_cp_start, turn.submitted_cp_end)
+            assert [(t.ordinal, t.turn_cp_start, t.turn_cp_end) for t in whole.turns] == [
+                (turn.ordinal, turn.turn_cp_start, turn.turn_cp_end)
+            ]
+            assert not whole.touches_label and not whole.mixed_roles
+
+
+def test_a_span_inside_an_assistant_turn_is_marked_generated() -> None:
+    plan, rows, pin = _make()
+    mixed = materialize_brain_handoff(plan, 2, rows, pin=pin).chunks[0]
+    user, assistant = mixed.turns
+    inside = resolve_submitted_span(mixed, assistant.submitted_cp_start + 1, assistant.submitted_cp_end)
+    assert inside.generated and [t.role for t in inside.turns] == ["assistant"]
+    assert (inside.turns[0].turn_cp_start, inside.turns[0].turn_cp_end) == (1, assistant.turn_cp_end)
+    mine = resolve_submitted_span(mixed, user.submitted_cp_start, user.submitted_cp_end)
+    assert not mine.generated and [t.role for t in mine.turns] == ["user"]
+    across = resolve_submitted_span(mixed, user.submitted_cp_start, assistant.submitted_cp_end)
+    assert across.generated and across.mixed_roles and across.touches_label
+    label_only = resolve_submitted_span(mixed, assistant.label_cp_start, assistant.submitted_cp_start)
+    assert label_only.turns == () and label_only.touches_label
+    with pytest.raises(HandoffInputError):
+        resolve_submitted_span(mixed, 0, len(mixed.submitted_text) + 1)
+
+
+def test_plan_only_layout_equals_the_materialized_map() -> None:
+    """S4 and the P3 read map spans from the pinned plan alone; that map is exactly the materializer's."""
+    plan, rows, pin = _make()
+    result = materialize_brain_handoff(plan, 2, rows, pin=pin)
+    layout = submitted_layout(plan, 2, pin)
+    assert [c.chunk_id for c in layout] == [c.chunk_id for c in result.chunks]
+    for made, mapped in zip(result.chunks, layout, strict=True):
+        assert mapped.turns == made.turns
+        assert mapped.record_locator == made.record_locator
+        assert mapped.submitted_chars == len(made.submitted_text)
+        assert mapped.route_label == made.route_label
+    with pytest.raises(HandoffInputError, match="revision"):
+        submitted_layout(plan, 1, pin)

@@ -208,6 +208,14 @@ type MemberProgress struct {
 	// ContentRange (AI chats) is the file's "when" in the run summary: the chats' own first and last message times,
 	// from the P1 proposal; the file date is never shown as when (task datesfix, Claude Code · Opus 5.5 · 2026-11-16).
 	ContentRange *ContentRange `json:"content_range,omitempty"`
+	// The Brain stages (task brainwire, Claude Code · Opus 5.5 · 2026-11-22): the approved plan's store pins, S3c's
+	// receipt and the held batch P3 decides on. The P3 read (GET /api/review/runs/{id}/held-batch) finds the file by
+	// BatchKey here, so the batch stays readable after a partial decision.
+	PlanStoreRevision int                    `json:"plan_store_revision,omitempty"`
+	PlanDigest        string                 `json:"plan_digest,omitempty"`
+	BrainDocuments    *BrainDocumentsReceipt `json:"brain_documents,omitempty"`
+	BatchKey          string                 `json:"batch_key,omitempty"`
+	HeldCandidates    int                    `json:"held_candidates,omitempty"`
 }
 
 // Progress is both the `progress` query answer and the workflow result.
@@ -247,6 +255,15 @@ func (p *Progress) snapshot() Progress {
 		if m.NativeCount != nil {
 			n := *m.NativeCount
 			m.NativeCount = &n
+		}
+		if m.BrainDocuments != nil {
+			receipt := *m.BrainDocuments
+			receipt.UnsentNoTimeIDs = append([]string(nil), receipt.UnsentNoTimeIDs...)
+			receipt.RunStatuses = make(map[string]int, len(m.BrainDocuments.RunStatuses))
+			for status, count := range m.BrainDocuments.RunStatuses {
+				receipt.RunStatuses[status] = count
+			}
+			m.BrainDocuments = &receipt
 		}
 		if m.ContextProducts != nil {
 			products := *m.ContextProducts

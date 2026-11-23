@@ -204,3 +204,31 @@ describe('Nest wiring', () => {
     );
   });
 });
+
+describe('GET /v1/review/hold', () => {
+  const saved = { hold: process.env.CANDIDATE_HOLD_FOR_REVIEW, ingest: process.env.DOCUMENT_INGEST_ENABLED };
+  afterEach(() => {
+    for (const [k, v] of [
+      ['CANDIDATE_HOLD_FOR_REVIEW', saved.hold],
+      ['DOCUMENT_INGEST_ENABLED', saved.ingest],
+    ] as const) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  it('reports the hold switch as it is at call time', () => {
+    const { ctl } = fixture();
+    delete process.env.DOCUMENT_INGEST_ENABLED;
+    process.env.CANDIDATE_HOLD_FOR_REVIEW = '1';
+    expect(ctl.holdStatus()).toEqual({ holdForReview: true });
+    process.env.CANDIDATE_HOLD_FOR_REVIEW = '0';
+    expect(ctl.holdStatus()).toEqual({ holdForReview: false });
+  });
+
+  it('answers 503 while document ingest is switched off', () => {
+    const { ctl } = fixture();
+    process.env.DOCUMENT_INGEST_ENABLED = '0';
+    expect(() => ctl.holdStatus()).toThrow();
+  });
+});

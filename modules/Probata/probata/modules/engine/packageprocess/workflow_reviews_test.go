@@ -140,6 +140,12 @@ func reviewFor(p PendingReviews, key string) (PendingReview, bool) {
 // e1Env builds a test environment for the E1 path of one chatgpt package with two conversation files.
 func e1Env(t *testing.T, store *reviewStore) (*testsuite.TestWorkflowEnvironment, *pipeline, *e1Calls) {
 	t.Helper()
+	return e1EnvWith(t, store, false)
+}
+
+// e1EnvWith is e1Env with the run's Brain stages switch pinned as given (task brainwire).
+func e1EnvWith(t *testing.T, store *reviewStore, brainStages bool) (*testsuite.TestWorkflowEnvironment, *pipeline, *e1Calls) {
+	t.Helper()
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	registerClearStub(env)
@@ -152,7 +158,7 @@ func e1Env(t *testing.T, store *reviewStore) (*testsuite.TestWorkflowEnvironment
 	calls := &e1Calls{}
 	real := &Activities{}
 	env.RegisterActivityWithOptions(func(_ context.Context, in BindingsRequest) (Bindings, error) {
-		return Bindings{PlatformStore: "propria/platform", RegistryVersion: "registry-test", RegistryFormats: 30}, nil
+		return Bindings{PlatformStore: "propria/platform", RegistryVersion: "registry-test", RegistryFormats: 30, BrainStagesEnabled: brainStages}, nil
 	}, activity.RegisterOptions{Name: BindingsActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in RegistryDetectRequest) (Detection, error) {
 		calls.add("registry_detect:" + in.RegistryVersion)
@@ -174,7 +180,8 @@ func e1Env(t *testing.T, store *reviewStore) (*testsuite.TestWorkflowEnvironment
 		if p.chunkUnsupported {
 			return ChunkPlan{}, temporal.NewNonRetryableApplicationError("only ai_chat files are chunked", chunkUnsupportedType, nil)
 		}
-		return ChunkPlan{PlanRef: "plan:" + in.FileKey + ":" + in.RechunkDecisionID, Chunker: "chonkie-neural", ChunkCount: 3, SegmentCount: 1}, nil
+		return ChunkPlan{PlanRef: "plan:" + in.FileKey + ":" + in.RechunkDecisionID, Chunker: "chonkie-neural", ChunkCount: 3, SegmentCount: 1,
+			PlanRevision: 1, PlanDigest: "digest:" + in.FileKey}, nil
 	}, activity.RegisterOptions{Name: ChunkPlanActivityName})
 	env.RegisterActivityWithOptions(func(_ context.Context, in LookupRequest) (StoredDecision, error) {
 		store.mu.Lock()

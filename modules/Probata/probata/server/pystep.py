@@ -59,6 +59,17 @@ STEPS: dict[str, tuple[str, str]] = {
         "server.temporal.package_chunk_plan_activities",
         "package_chunk_plan_activity",
     ),
+    # S3c and S4 of the package run: the approved AI-chat plan to the Brain, held, and the held batch for P3
+    # (packageprocess.BrainDocumentsActivityName / HeldCandidatesActivityName; task brainwire, Claude Code · Opus 5.5 ·
+    # 2026-11-22). S5 stays unserved until the Analysis write (MVP Phase 5).
+    "package_brain_documents_activity": (
+        "server.temporal.package_brain_activities",
+        "package_brain_documents_activity",
+    ),
+    "package_extract_held_activity": (
+        "server.temporal.package_brain_activities",
+        "package_extract_held_activity",
+    ),
     # The platform store's schema setup, run once per schema version by the Go runner before the store steps above
     # (packageprocess.SchemaSetupStep; task steps, Claude Code · Opus 5.5 · 2026-11-16).
     "platform_schema_setup_activity": ("server.temporal.platform_schema", "platform_schema_setup_activity"),
@@ -129,6 +140,9 @@ LAZY_IMPORTS = (
     "surrealfs",
     "surrealdb",
     "server.context_chunks.chunker",
+    # The Brain steps' HTTP client and the chunk plan reader they reuse (task brainwire).
+    "httpx",
+    "server.temporal.package_chunk_plan_activities",
     # The Container Studio approval steps (task steps, 2026-11-16).
     "propria_containerkit.api",
     "propria_containerkit.membership_api",

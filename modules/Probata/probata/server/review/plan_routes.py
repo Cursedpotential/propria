@@ -8,6 +8,8 @@ any signed-in caller may read; deciding stays Matt's, see ``routes.py``):
 - ``GET /api/review/runs/{workflow_id}/chunk-plan?file_key=…&plan_ref=…[&revision=…]``  the stored plan, lossless
 - ``GET /api/review/decisions/{decision_id}``  the stored decision for the signed-in owner's browser (the
   ``/v1/reviews/decisions/{id}`` route is the tailnet machine lookup and has no identity layer)
+- ``GET /api/review/runs/{workflow_id}/held-batch?batch_key=…``  P3: the run's held Brain batch, each candidate mapped
+  to its native turn and role (held_batch.py; task brainwire, Claude Code · Opus 5.5 · 2026-11-22)
 
 The plan is read by ``PlanStore.get`` (server/temporal/package_chunk_plan_activities.py) from the platform store, as
 soon as the Activity has stored it, so it is readable while the run still waits at P2. A plan record is never
@@ -31,7 +33,13 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 
 from .journal import DecisionJournal, JournalUnavailable, PostgresDecisionJournal
-from .routes import PREFIX, _check_workflow_id, decision_view, lookup_view
+from .routes import PREFIX, SEND_STATUS, _check_workflow_id, decision_view, lookup_view
+from .temporal_client import ReviewTemporal, SendError, TemporalReviewClient
+
+try:
+    from temporalio.exceptions import ApplicationError
+except ImportError:  # pragma: no cover - temporalio is installed beside the Platform API
+    ApplicationError = RuntimeError  # type: ignore[assignment,misc]
 
 StoreOpener = Callable[[str], AbstractContextManager[Any]]
 
@@ -41,6 +49,13 @@ def _open_store(platform_store: str) -> AbstractContextManager[Any]:
     from server.temporal.package_chunk_plan_activities import open_store
 
     return open_store(platform_store)
+
+
+def _review_brain() -> Any:
+    """The Platform API's Brain reader for P3: BRAIN_BASE_URL and BRAIN_REVIEW_KEY_FILE (brain:read, brain:read_pii)."""
+    from server.temporal.package_brain_activities import BrainClient
+
+    return BrainClient.from_env(key_env="BRAIN_REVIEW_KEY_FILE")
 
 
 def _require_identity(request: Request) -> None:
@@ -80,6 +95,8 @@ def register_plan_routes(
     journal: Callable[[], DecisionJournal] = PostgresDecisionJournal.from_environment,
     opener: StoreOpener = _open_store,
     env: Callable[[], dict[str, str]] = lambda: dict(os.environ),
+    temporal: Callable[[], ReviewTemporal] = TemporalReviewClient,
+    brain: Callable[[], Any] = _review_brain,
 ) -> None:
     """Add the chunk-plan and decision read-back routes to the Platform API.
 
@@ -113,6 +130,43 @@ def register_plan_routes(
         if revision is not None and revision != number:
             raise HTTPException(409, f"plan {plan_ref} is at revision {number}, not {revision}")
         return {**plan, "plan_revision": number, "workflow_id": workflow_id}
+
+    @app.get(PREFIX + "/runs/{workflow_id}/held-batch", tags=["review"])
+    async def held_batch(workflow_id: str, request: Request, batch_key: str = Query(max_length=128)) -> dict[str, Any]:
+        """P3: read one held Brain batch of a package run, each candidate tied to its native turn and role.
+
+        Inputs: the package run in the path and ``batch_key`` (from the run's pending P3 review or its progress).
+        Any signed-in caller may read; only Matt decides, through ``candidate-decision``. Output: the file and its
+        source and plan pins, the stage, P3 revision and applied decisions, and per held document its chunk and
+        candidates (span, review overlay, quote with the review key's brain:read_pii) with ``source``: the native
+        turns the span covers, their roles and ``generated`` (assistant, system or tool words, never a person's).
+        Effects: one Temporal query, one plan SELECT, Brain GETs; read-only. Readable after a partial decision. 404
+        when the run or batch is unknown, 409 when the plan does not match the run's pins, 503 when Temporal, the
+        store or the Brain is unavailable or unconfigured.
+        """
+        from server.review.held_batch import read_held_batch
+
+        _require_identity(request)
+        _check_workflow_id(workflow_id)
+        try:
+            progress = await temporal().progress(workflow_id)
+        except SendError as exc:
+            raise HTTPException(SEND_STATUS.get(exc.kind, 503), exc.message) from None
+        store = env().get("PLATFORM_STORE", "propria/platform").strip() or "propria/platform"
+
+        def read() -> dict[str, Any]:
+            try:
+                client = brain()
+            except (ApplicationError, RuntimeError) as exc:  # BrainStageUnconfigured names the missing setting
+                raise HTTPException(503, f"Brain review reader: {exc}") from None
+            try:
+                return read_held_batch(progress, workflow_id, batch_key, store, opener, client)
+            except HTTPException:
+                raise
+            except (ApplicationError, RuntimeError, ValueError) as exc:  # Brain refusals, transport, bad answers
+                raise HTTPException(503, f"Brain held read: {type(exc).__name__}: {exc}") from None
+
+        return await run_in_threadpool(read)
 
     @app.get(PREFIX + "/decisions/{decision_id}", tags=["review"])
     async def decision_readback(decision_id: str, request: Request) -> dict[str, Any]:

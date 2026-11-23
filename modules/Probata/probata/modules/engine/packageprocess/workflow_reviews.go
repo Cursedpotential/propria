@@ -39,6 +39,12 @@ type fileState struct {
 	planRevision int
 	batchKey     string
 	batchRev     int
+	// The approved plan's store pins (ChunkPlan.PlanRevision and PlanDigest): what the Brain stages read the plan
+	// by. planRevision above is the P2 counter, a different number (task brainwire, 2026-11-22).
+	planStoreRevision int
+	planDigest        string
+	brainReceipt      *BrainDocumentsReceipt
+	heldCandidates    int
 
 	inFlight         bool
 	released         bool
@@ -104,6 +110,8 @@ func (r *reviewRun) sync(f *fileState) {
 	m.Decisions = append([]string(nil), f.decisions...)
 	m.OutputState, m.CommittedBy, m.StageNote = f.outputState, f.committedBy, f.stageNote
 	m.Restarts = append([]string(nil), f.restarts...)
+	m.PlanStoreRevision, m.PlanDigest, m.BatchKey, m.HeldCandidates = f.planStoreRevision, f.planDigest, f.batchKey, f.heldCandidates
+	m.BrainDocuments = f.brainReceipt
 	m.ContentRange = nil
 	if f.proposal != nil && f.proposal.ContentRange != nil {
 		dates := *f.proposal.ContentRange
@@ -463,6 +471,11 @@ func (r *reviewRun) reviewFile(ctx workflow.Context, f *fileState) {
 				r.fail(f, "Brain requires an approved retained chunk plan")
 				return
 			}
+			if f.planStoreRevision < 1 || f.planDigest == "" {
+				// A plan answered before the chunk plan returned its store pins (task brainwire): restart chunking.
+				r.fail(f, "Brain requires the approved plan's stored revision and digest; restart the file's chunks")
+				return
+			}
 			r.brainStages(ctx, f)
 			return
 		default:
@@ -533,6 +546,7 @@ func (r *reviewRun) chunkAndReview(ctx workflow.Context, f *fileState) (string, 
 			return "", false
 		}
 		f.planRef, f.pendingRechunk = plan.PlanRef, ""
+		f.planStoreRevision, f.planDigest = plan.PlanRevision, plan.PlanDigest
 		f.planRevision++
 		if !r.waitFor(ctx, f, PauseChunks, StageAwaitingChunks, f.planRevision) {
 			return "", false
@@ -619,14 +633,21 @@ func (r *reviewRun) brainStages(ctx workflow.Context, f *fileState) {
 	in := r.in
 	brainCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 10*time.Second, 2*time.Minute)})
 	stageRequest := func() BrainStageRequest {
-		return BrainStageRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, FileKey: f.key, GenerationID: f.generationID, PlanRef: f.planRef,
-			PlatformStore: r.bindings.PlatformStore, DecisionIDs: append([]string(nil), f.decisions...)}
+		return BrainStageRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, FileKey: f.key, WorkflowID: r.workflowID,
+			SourceType: f.sourceType, OccurrenceID: f.occurrenceID, VersionID: f.versionID, GenerationID: f.generationID, PlanRef: f.planRef,
+			PlanRevision: f.planStoreRevision, PlanDigest: f.planDigest, PlatformStore: r.bindings.PlatformStore,
+			DecisionIDs: append([]string(nil), f.decisions...)}
 	}
 	f.stage = StageBrainDocuments
 	r.sync(f)
-	if err := workflow.ExecuteActivity(brainCtx, BrainDocumentsActivityName, stageRequest()).Get(ctx, nil); err != nil {
+	var receipt BrainDocumentsReceipt
+	if err := workflow.ExecuteActivity(brainCtx, BrainDocumentsActivityName, stageRequest()).Get(ctx, &receipt); err != nil {
 		r.fail(f, "S3c Brain documents: "+failureMessage(err))
 		return
+	}
+	f.brainReceipt = &receipt
+	if receipt.UnsentNoSourceTime > 0 {
+		f.stageNote = fmt.Sprintf("%d chunk(s) not sent to the Brain: no source time (the file date is never used)", receipt.UnsentNoSourceTime)
 	}
 	f.stage = StageExtracting
 	r.sync(f)
@@ -639,9 +660,17 @@ func (r *reviewRun) brainStages(ctx workflow.Context, f *fileState) {
 		r.fail(f, message)
 		return
 	}
-	f.batchKey, f.batchRev = batch.BatchKey, 1
+	f.batchKey, f.batchRev, f.heldCandidates = batch.BatchKey, 1, batch.CandidateCount
 	r.byBatch[batch.BatchKey] = f
 	if !r.waitFor(ctx, f, PauseCandidates, StageAwaitingCandidates, f.batchRev) {
+		return
+	}
+	// S5 is the Analysis write (MVP Phase 5), not built yet: the file parks after Matt's P3 decision instead of
+	// scheduling an Activity no worker serves. Unticked items stay held in the Brain; the batch stays readable
+	// (task brainwire, parent ruling 2026-11-22).
+	if workflow.GetVersion(ctx, "package-process-park-before-s5-v1", workflow.DefaultVersion, 1) == 1 {
+		f.stage = StageAwaitingAnalysisPublish
+		r.sync(f)
 		return
 	}
 	f.stage = StageCommitting

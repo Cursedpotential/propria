@@ -612,6 +612,8 @@ def answer(plan: dict[str, Any], revision: int) -> dict[str, Any]:
     """
     return {
         "plan_revision": revision,
+        # The Brain stages read the plan by ref, stored revision and this digest (task brainwire, 2026-11-22).
+        "plan_digest": plan["digest"],
         "plan_ref": plan["plan_ref"],
         "chunker": plan["chunker"],
         "segment_count": len(plan["segments"]),

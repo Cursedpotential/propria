@@ -21,6 +21,7 @@ import type { CandidateRow } from './candidate-store.service';
 import { assertDocumentIngestEnabled } from './documents-gate';
 import { assertDocVisibleToCaller, redactGatedCandidates } from './documents.controller';
 import { OBJECT_META_FILTER_KEYS } from './document-object-meta';
+import { holdForReviewEnabled } from './review-hold';
 import { pinUserScope } from '../auth/user-scope';
 import type { ReviewCorrectionInput, ReviewDecisionInput } from './review-corrections';
 
@@ -209,6 +210,24 @@ export class ReviewController {
       ...page(query['start'], query['limit']),
       ...(scopeUser !== undefined ? { scopeUser } : {}),
     });
+  }
+
+  /**
+   * Report whether the commit step holds candidates for review.
+   *
+   * GET /v1/review/hold (brain:read). Output: `{ holdForReview }`, read at
+   * call time from CANDIDATE_HOLD_FOR_REVIEW. Read-only. A submitter that
+   * must never have its text committed unreviewed (Propria's package run,
+   * Phase 2; Claude Code · Opus 5.5 · 2026-11-22) reads this before it
+   * sends source text and refuses while it is false. Answers 503 like the
+   * other document routes while DOCUMENT_INGEST_ENABLED is off.
+   */
+  @Get('review/hold')
+  @RequireScopes('brain:read')
+  @PolicyAction('rest.review.hold')
+  holdStatus(): { holdForReview: boolean } {
+    assertDocumentIngestEnabled();
+    return { holdForReview: holdForReviewEnabled() };
   }
 
   /**
