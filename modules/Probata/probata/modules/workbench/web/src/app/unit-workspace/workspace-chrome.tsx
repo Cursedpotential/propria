@@ -16,6 +16,7 @@ import { queryClient } from "@/lib/query-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import { navigationSections, navLabels } from "./workspace-sections";
+import { WaitingOnYou } from "./waiting-on-you";
 import { workspaceView, type WorkspaceSection } from "./workspace-state";
 import "./workspace.css";
 
@@ -124,7 +125,7 @@ function Frame({ current, crumbs, children }: { current: RailPlace; crumbs: Reac
         <span aria-hidden="true">/</span>{crumbs}
       </>} />
     <WorkspaceRail open={navOpen} current={current} container={container} />
-    <main className="pw-main pw-main--framed" id="workspace-content">{children}</main>
+    <main className="pw-main pw-main--framed" id="workspace-content"><WaitingOnYou />{children}</main>
     <ChatDock state={dockOpen ? "open" : "closed"} onOpen={() => setDockOpen(true)} onCollapse={() => setDockOpen(false)}
       onExpand={() => void navigate.push(workspaceLink("chat", container))} hostRef={setHost} />
     <AgentChat context={context} tools={tools} target={dockOpen ? host : null} variant="docked"
