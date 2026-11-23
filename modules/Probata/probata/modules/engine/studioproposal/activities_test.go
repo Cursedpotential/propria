@@ -150,6 +150,20 @@ func TestExecuteAndRemindRunTheirSteps(t *testing.T) {
 	}
 }
 
+// TestFailedExecuteIsNotedOnTheProposal proves a failed execute step, however it failed, is followed by the note
+// step with the error text, and the execute error is returned unchanged (2026-11-23).
+func TestFailedExecuteIsNotedOnTheProposal(t *testing.T) {
+	stub := &stepStub{err: temporal.NewApplicationError("step container_studio_proposal_execute_step exited without an answer: signal: aborted", ErrorFailed)}
+	a := &Activities{Runner: stub}
+	_, err := a.Execute(context.Background(), raw(t, map[string]string{"proposal_id": testProposal, "decision_id": decisionID("e")}))
+	if err == nil || !strings.Contains(err.Error(), "signal: aborted") {
+		t.Fatalf("execute error was not returned unchanged: %v", err)
+	}
+	if len(stub.calls) != 2 || !strings.HasPrefix(stub.calls[1], NoteFailureStep+" ") || !strings.Contains(stub.calls[1], "signal: aborted") {
+		t.Fatalf("calls %v, want the execute step then the note step with the error", stub.calls)
+	}
+}
+
 func TestErrorClassificationKeepsTheProposalClasses(t *testing.T) {
 	ref := map[string]string{"proposal_id": testProposal, "decision_id": decisionID("d")}
 	for _, c := range []struct {

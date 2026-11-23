@@ -95,21 +95,19 @@ def test_kit_refusals_keep_the_go_error_classes(monkeypatch, status: int, final:
     assert f"refused {status}" in caught.value.message
 
 
-def test_a_failed_attempt_is_recorded_on_the_proposal_then_raised(monkeypatch) -> None:
-    """2026-11-23: a proposal stayed "Being carried out" after every retry failed; each attempt now notes its error."""
-    runner = _Runner(RuntimeError("working database unavailable"))
+def test_the_note_step_records_a_failed_attempt_on_the_proposal(monkeypatch) -> None:
+    """2026-11-23: a proposal stayed "Being carried out" after every retry failed; the Go Activity now notes each one."""
+    runner = _Runner()
     _use(monkeypatch, runner)
-    with pytest.raises(RuntimeError, match="working database unavailable"):
-        steps.container_studio_proposal_execute_step({"proposal_id": PROPOSAL, "decision_id": DECISION})
-    assert runner.calls == [("execute", PROPOSAL, DECISION), ("note_failure", PROPOSAL, "working database unavailable")]
+    steps.container_studio_proposal_note_failure_step({"proposal_id": PROPOSAL, "message": "memory allocation failed"})
+    assert runner.calls == [("note_failure", PROPOSAL, "memory allocation failed")]
 
 
-def test_a_failure_that_cannot_be_recorded_says_so_in_the_raised_error(monkeypatch) -> None:
-    _use(monkeypatch, _Runner(MembershipError("code", "refused 503", 503), note_raises=OSError("down")))
+def test_the_note_step_refuses_an_empty_message(monkeypatch) -> None:
+    _use(monkeypatch, _Runner())
     with pytest.raises(ApplicationError) as caught:
-        steps.container_studio_proposal_execute_step({"proposal_id": PROPOSAL, "decision_id": DECISION})
-    assert caught.value.non_retryable is False
-    assert "refused 503" in caught.value.message and "could not be recorded" in caught.value.message
+        steps.container_studio_proposal_note_failure_step({"proposal_id": PROPOSAL, "message": " "})
+    assert caught.value.non_retryable is True
 
 
 @pytest.mark.parametrize(

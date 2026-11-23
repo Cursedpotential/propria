@@ -34,6 +34,9 @@ const (
 const (
 	ExecuteStep = "container_studio_proposal_execute_step"
 	RemindStep  = "container_studio_proposal_remind_step"
+	// NoteFailureStep records a failed execute attempt on the proposal row (server/studio/steps.py). Execute calls
+	// it whenever ExecuteStep fails, including a child that aborted before it could write anything (2026-11-23).
+	NoteFailureStep = "container_studio_proposal_note_failure_step"
 	// SmsProposeStep suggests one folder of SMS Backup & Restore backups as one candidate container (names and root
 	// elements only; server/studio/steps.py). Claude Code · Opus · 2026-11-17.
 	SmsProposeStep = "container_studio_sms_propose_step"
@@ -64,6 +67,8 @@ var stepEnv = []steprunner.EnvBinding{
 var Steps = []steprunner.Step{
 	{Name: ExecuteStep, MemoryMB: 1024, MaxParallel: 2, Env: stepEnv},
 	{Name: RemindStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// One connect and one proposal-row note; the remind step's 512.
+	{Name: NoteFailureStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// One directory walk of the vault mount plus 64 KB per backup and one candidate write; cap not measured.
 	{Name: SmsProposeStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
 	// Every stored candidate's rows, one container at a time, and the detectors over its files; cap not measured
@@ -232,7 +237,21 @@ func (a *Activities) Execute(ctx context.Context, raw json.RawMessage) (map[stri
 	if err != nil {
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
 	}
-	return a.run(ctx, ExecuteStep, map[string]string{"proposal_id": proposal, "decision_id": decision})
+	out, err := a.run(ctx, ExecuteStep, map[string]string{"proposal_id": proposal, "decision_id": decision})
+	if err != nil {
+		a.noteFailure(ctx, proposal, err)
+	}
+	return out, err
+}
+
+// noteFailure records one failed execute attempt on the proposal row (NoteFailureStep) so the Workbench shows the
+// failure instead of "Being carried out" (Matt, 2026-11-23: five aborted attempts left the card unchanged). The
+// execute error is still returned unchanged, so Temporal retries as before; a note that cannot be written is logged
+// on the Activity, never swallowed into the execute result. Claude Code · Opus 5.5 · 2026-11-23.
+func (a *Activities) noteFailure(ctx context.Context, proposal string, failure error) {
+	if _, err := a.run(ctx, NoteFailureStep, map[string]string{"proposal_id": proposal, "message": failure.Error()}); err != nil && activity.IsActivity(ctx) {
+		activity.GetLogger(ctx).Warn("the failed execute attempt could not be recorded on the proposal", "proposal_id", proposal, "error", err)
+	}
 }
 
 // Remind counts one 24-hour reminder on a waiting proposal (Activity remind_container_studio_proposal).
