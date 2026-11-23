@@ -365,6 +365,13 @@ async def register_member_source(request: dict) -> dict:
             attribution="owner_ai" if request["source_kind"] == "ai_conversation" else "unknown",
             metadata=metadata,
         )
+        if studio_row is not None:
+            retained = await store.get_source(matter, occurrence_id, source.version_id)
+            if retained is not None and (
+                member_source_without_receipt_updates(retained)
+                == member_source_without_receipt_updates(source)
+            ):
+                source = retained
         await store.register_source(source)
     await project_unit_source(
         {
@@ -377,6 +384,20 @@ async def register_member_source(request: dict) -> dict:
         enrich=False,
     )
     return {"occurrence_id": occurrence_id, "version_id": source.version_id}
+
+
+def member_source_without_receipt_updates(source: SourceVersion) -> dict:
+    """Compare source pins independently of Studio placement receipt revisions."""
+    document = source.model_dump(mode="json")
+    member_metadata = document["metadata"].get("package_member_metadata")
+    if isinstance(member_metadata, dict):
+        receipt = member_metadata.get("location_receipt")
+        if isinstance(receipt, dict):
+            # Studio refreshes these receipt pointers and records the previous
+            # placement when the original path and provider version stay fixed.
+            for key in ("prior_placement", "verification_receipt_key", "verification_receipt_version"):
+                receipt.pop(key, None)
+    return document
 
 
 async def studio_listing(package_id: str, request: Request | None = None) -> dict | None:
