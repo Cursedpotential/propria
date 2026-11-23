@@ -166,7 +166,7 @@ services:
       PACKAGE_BRAIN_KEY_FILE: ${PACKAGE_BRAIN_KEY_FILE:-/run/secrets/brain-agent-key}
       PACKAGE_BRAIN_INGEST_PER_MINUTE: ${PACKAGE_BRAIN_INGEST_PER_MINUTE:-10}
       # S5 (Analysis): configure the mounted review key and the scoped analysis/main writer login.
-      BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-}
+      BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
       PACKAGE_ANALYSIS_SURREAL_URL: ${PACKAGE_ANALYSIS_SURREAL_URL:-}
       PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL: ${PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL:-database}
       PACKAGE_ANALYSIS_SURREAL_USER_FILE: ${PACKAGE_ANALYSIS_SURREAL_USER_FILE:-}
@@ -326,6 +326,13 @@ services:
       - type: bind
         source: /data/probata/secrets/brain-runtime/proffer-worker-agent-key
         target: /run/secrets/brain-agent-key
+        read_only: true
+        bind:
+          create_host_path: false
+      # S5 review key: the worker's own copy of the Brain's agent_key_pii (uid 10001, 0400).
+      - type: bind
+        source: /data/probata/secrets/brain-runtime/proffer-worker-review-key
+        target: /run/secrets/brain-review-key
         read_only: true
         bind:
           create_host_path: false

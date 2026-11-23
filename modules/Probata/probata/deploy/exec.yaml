@@ -137,6 +137,13 @@ services:
       # Find-6 search: the LiteLLM virtual key and the surreal-analysis (propria.index) password (the secret file keeps its old name surreal-case-pass).
       - /data/probata/secrets/search/litellm-key:/run/secrets/search-litellm-key:ro
       - /data/probata/secrets/search/surreal-case-pass:/run/secrets/search-surreal-pass:ro
+      # P3 held-batch read: the Brain's agent_key_pii (brain:read, brain:read_pii), placed on ovh-app 2026-11-23.
+      - type: bind
+        source: /data/probata/secrets/brain-runtime/review-key
+        target: /run/secrets/brain-review-key
+        read_only: true
+        bind:
+          create_host_path: false
     env_file:
       - path: .env
         required: false
@@ -277,7 +284,7 @@ services:
       # P3 held-batch read (GET /api/review/runs/{id}/held-batch; task brainwire, 2026-11-22): the Brain origin and a
       # key file with brain:read and brain:read_pii (mount it under /run/secrets before setting the path). Empty = 503.
       BRAIN_BASE_URL: ${BRAIN_BASE_URL:-http://100.91.190.107:8096}
-      BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-}
+      BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
       PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}
       PROFFER_COURT_CASE_ID: ${PROFFER_COURT_CASE_ID:-}
       MCP_SERVERS: ${MCP_SERVERS:-[]}
