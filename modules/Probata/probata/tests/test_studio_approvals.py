@@ -125,3 +125,48 @@ def test_without_temporal_configured_approval_fails_closed_and_can_be_approved_a
     again = client.post(f"/api/studio/api/proposals/{pid}/approve", headers=MATT, json={})
     assert again.status_code == 200, again.text
     assert again.json()["proposal"]["state"] == "approved" and len(again.json()["proposal"]["decisions"]) == 2
+
+
+def test_run_state_reports_the_failing_activity_from_temporal(monkeypatch):
+    """2026-11-23: an approval showed "Being carried out" while its execute Activity failed 5 times. Temporal's own
+    pending-activity state (attempt, last failure) is what the page reads now (Matt 09:00: "Isn't that the whole
+    point of [Temporal]?")."""
+    import asyncio as _asyncio
+    from types import SimpleNamespace
+
+    from temporalio.api.enums.v1 import PendingActivityState
+    from temporalio.api.failure.v1 import Failure
+    from temporalio.api.workflow.v1 import PendingActivityInfo
+    from temporalio.client import WorkflowExecutionStatus
+
+    from server.studio.approvals import ProposalWorkflowService, workflow_id
+
+    info = PendingActivityInfo(activity_id="10", state=PendingActivityState.PENDING_ACTIVITY_STATE_SCHEDULED, attempt=5,
+                               maximum_attempts=0, last_failure=Failure(message="memory allocation of 30284505 bytes failed"))
+    info.activity_type.name = "execute_container_studio_proposal"
+    described = SimpleNamespace(status=WorkflowExecutionStatus.RUNNING,
+                                raw_description=SimpleNamespace(pending_activities=[info]))
+    asked = []
+
+    class Handle:
+        async def describe(self):
+            return described
+
+    class Client:
+        def get_workflow_handle(self, wid):
+            asked.append(wid)
+            return Handle()
+
+    service = ProposalWorkflowService({"TEMPORAL_ADDRESS": "x:7233", "PROPRIA_WORKSPACE_WORKFLOW_QUEUE": "q"})
+
+    async def fake_client():
+        return Client()
+
+    monkeypatch.setattr(service, "_client", fake_client)
+    proposal = "prop_" + "a" * 32
+    state = service.run_state(proposal)
+    assert asked == [workflow_id(proposal)]
+    assert state["status"] == "RUNNING" and state["failure"] is None
+    assert state["pending"] == [{"activity": "execute_container_studio_proposal", "state": "SCHEDULED", "attempt": 5,
+                                 "maximum_attempts": 0, "last_failure": "memory allocation of 30284505 bytes failed",
+                                 "last_started_at": None}]

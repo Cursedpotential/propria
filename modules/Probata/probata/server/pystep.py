@@ -89,7 +89,6 @@ STEPS: dict[str, tuple[str, str]] = {
     # remind_container_studio_proposal run these through the runner (studioproposal.Steps; task steps, 2026-11-16).
     "container_studio_proposal_execute_step": ("server.studio.steps", "container_studio_proposal_execute_step"),
     "container_studio_proposal_remind_step": ("server.studio.steps", "container_studio_proposal_remind_step"),
-    "container_studio_proposal_note_failure_step": ("server.studio.steps", "container_studio_proposal_note_failure_step"),
     # SMS Backup & Restore detection for one folder of backups, run by the Go Activity propose_container_studio_sms
     # (studioproposal.SmsProposeStep): names and root elements only, candidates only (Claude Code · Opus · 2026-11-17).
     "container_studio_sms_propose_step": ("server.studio.steps", "container_studio_sms_propose_step"),

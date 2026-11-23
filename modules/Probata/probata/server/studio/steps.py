@@ -155,31 +155,6 @@ def container_studio_proposal_execute_step(request: dict[str, Any]) -> dict[str,
     return outcome_refs(status, body, proposal, decision)
 
 
-NOTE_FAILURE_STEP = "container_studio_proposal_note_failure_step"
-
-
-def container_studio_proposal_note_failure_step(request: dict[str, Any]) -> dict[str, Any]:
-    """Record one failed execute attempt on the proposal row (Go execute_container_studio_proposal, after a failure).
-
-    Matt, 2026-11-23: a proposal stayed "Being carried out" after its execute Activity failed all five attempts (the
-    execute child aborted on a memory cap, so nothing in it could write). The Go Activity calls this separate step with
-    the error text whenever the execute step fails, however it failed. Inputs: ``{"proposal_id", "message"}``.
-    Output: the proposal's ``workflow`` note (``execute_error``, ``execute_attempts``, ``execute_failed_at``); the state
-    is left as it is. Effects: the ``cs_proposal`` row only. Claude Code · Opus 5.5 · 2026-11-23.
-    """
-    proposal, _ = _reference({"proposal_id": request.get("proposal_id")}, False)
-    message = request.get("message")
-    if set(request) - {"proposal_id", "message"} or not isinstance(message, str) or not message.strip():
-        raise _error("the note step accepts only a proposal ID and a non-empty message", ERROR_INVALID, True)
-    with _runner() as runner:
-        try:
-            return dict(runner.note_failure(proposal, message[:2000]))
-        except Exception as exc:
-            if _is_refusal(exc):
-                raise _refusal(exc) from None
-            raise
-
-
 def container_studio_proposal_remind_step(request: dict[str, Any]) -> dict[str, Any]:
     """Count one 24-hour reminder on a waiting proposal (Go remind_container_studio_proposal).
 
@@ -548,6 +523,5 @@ def container_studio_run_cleared_step(request: dict[str, Any]) -> dict[str, Any]
 
 __all__ = ["container_studio_candidates_rescan_step", "container_studio_membership_read_step",
            "container_studio_processing_queue_run_step", "container_studio_run_cleared_step",
-           "container_studio_proposal_execute_step", "container_studio_proposal_note_failure_step",
-           "container_studio_proposal_remind_step",
+           "container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
            "container_studio_sms_propose_step"]
