@@ -54,6 +54,17 @@ type SummaryResult struct {
 type Activities struct {
 	Opener  humancontext.SourceOpener
 	Scratch string
+	// Holders is the number-to-person reference for Summary.Device.Holder; nil leaves the holder null.
+	Holders *Holders
+}
+
+// locatorKey is the object key of a locator (the backup's path, in which a device folder names the phone's number).
+func locatorKey(ref string) string {
+	u, err := url.Parse(ref)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimPrefix(u.Path, "/")
 }
 
 // validLocator accepts scheme://bucket/key with no credentials, query, fragment, backslash or "..".
@@ -106,7 +117,7 @@ func (a *Activities) Summarize(ctx context.Context, request SummaryRequest) (Sum
 	if activity.IsActivity(ctx) {
 		source = &heartbeatReader{ctx: ctx, r: reader, last: time.Now()}
 	}
-	summary, err := Summarize(ctx, source, request.Format, a.Scratch)
+	summary, err := SummarizeWith(ctx, source, request.Format, a.Scratch, Options{SourcePath: locatorKey(request.SourceRef), Holders: a.Holders})
 	if err != nil {
 		if errors.Is(err, ErrFormat) {
 			return SummaryResult{}, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)

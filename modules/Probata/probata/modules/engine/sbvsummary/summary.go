@@ -75,6 +75,7 @@ type Summary struct {
 	PeopleTotal      int64            `json:"people_total"`
 	PeopleOverflow   bool             `json:"people_overflow"`
 	UntrackedRecords int64            `json:"untracked_records,omitempty"`
+	Device           Device           `json:"device"`
 	BytesRead        int64            `json:"bytes_read"`
 	ParserID         string           `json:"parser_id"`
 }
@@ -170,6 +171,13 @@ func open(source io.Reader, format string) (*opened, error) {
 // wrong format or unrecognised bytes, the parser's error for a stream it cannot continue, and ctx.Err().
 // Choose it for detection metadata; use FirstPage for the preview.
 func Summarize(ctx context.Context, source io.Reader, format, scratch string) (Summary, error) {
+	return SummarizeWith(ctx, source, format, scratch, Options{})
+}
+
+// SummarizeWith is Summarize plus the inputs the stream does not carry: the backup's path (a device folder names the
+// phone's number) and the number-to-person reference that turns the proven own line into a holder. Summary.Device says
+// whose phone the backup came from; with no reference Device.Holder is null.
+func SummarizeWith(ctx context.Context, source io.Reader, format, scratch string, opts Options) (Summary, error) {
 	in, err := open(source, format)
 	if err != nil {
 		return Summary{}, err
@@ -186,6 +194,7 @@ func Summarize(ctx context.Context, source io.Reader, format, scratch string) (S
 		return Summary{}, err
 	}
 	summary := acc.summary()
+	summary.Device = acc.device.device(opts)
 	summary.Format = in.format
 	summary.Root = in.root
 	summary.DeclaredCount = in.count
@@ -277,10 +286,11 @@ type accumulator struct {
 	rejected  int64
 	first     time.Time
 	last      time.Time
+	device    *deviceTally
 }
 
 func newAccumulator() *accumulator {
-	return &accumulator{kinds: map[string]int64{}, people: map[string]*Person{}}
+	return &accumulator{kinds: map[string]int64{}, people: map[string]*Person{}, device: newDeviceTally()}
 }
 
 func (a *accumulator) add(record parseonly.Record) {
@@ -291,6 +301,9 @@ func (a *accumulator) add(record parseonly.Record) {
 	}
 	kind := recordKind(record)
 	a.kinds[kind]++
+	if kind == "mms" {
+		a.device.addMMS(record.Metadata)
+	}
 	if record.OccurredAt != nil && !record.OccurredAt.IsZero() && record.OccurredAt.Unix() > 0 {
 		at := record.OccurredAt.UTC()
 		if a.first.IsZero() || at.Before(a.first) {
