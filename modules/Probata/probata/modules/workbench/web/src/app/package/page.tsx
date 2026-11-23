@@ -25,6 +25,7 @@ import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client
 import { activityFailure, placementApi, type PlacementFile, type PlacementStatus } from "@/lib/studio-placement-client";
 import { PROPOSALS_KEY, proposalSummary } from "@/lib/studio-proposals";
 import { STEPS, type StepId } from "./package-links";
+import { SmsFirstPage, SmsSummaryCard, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
 import "./package.css";
 
 export type StepState = "done" | "current" | "failed" | "todo";
@@ -180,13 +181,7 @@ function PackageFlow({ packageId }: { packageId: string }) {
 function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles, placement, onWorkflow }: {
   step: StepId; packageId: string; containerId: string; proposal?: StudioProposal; workflowId: string; pkgFiles?: number; placement?: PlacementStatus; onWorkflow: (id: string) => void;
 }) {
-  if (step === "look") return <>
-    {/* STUB: the SBV summary (message count, people, first and last date) and the first-page preview are being built by
-        the backend session; until they land, the package's files and the paged file viewer are what can be shown.
-        Tracked in modules/Consignatio/docs/URGENT-TODO.md, "SMS package walkthrough (Matt, 2026-11-23 07:21 EST)". */}
-    <p className="pk-note">Message counts, people and dates for this file aren't read yet. The files are below.</p>
-    <StudioFileViewer source={packageSource(packageId)} title="Files in this package" expected={pkgFiles} />
-  </>;
+  if (step === "look") return <LookInside packageId={packageId} pkgFiles={pkgFiles} />;
   if (step === "approve") return proposal ? <><p className="pk-note">{proposalSummary(proposal)}</p><ProposalDetail id={proposal.proposal_id} /></>
     : <p className="pk-note">Nothing to approve here: no proposal names this package.</p>;
   if (step === "place") {
@@ -212,4 +207,22 @@ function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles
   if (step === "details") return containerId ? <MetadataDecision containerId={containerId} expanded /> : <p className="pk-note">Choose the package's container first.</p>;
   if (step === "chunks") return containerId ? <ChunkDecision containerId={containerId} expanded /> : <p className="pk-note">Choose the package's container first.</p>;
   return <p className="pk-note">When processing finishes, read this package in <AppLink href={workspaceLink("context", containerId)}>Context</AppLink> or find it in <AppLink href={workspaceLink("search", containerId)}>Search</AppLink>.</p>;
+}
+
+/** Look inside: what the SBV parser read from each SMS backup (counts, people, dates, first page), then the files.
+ * Other file types have no content summary yet; their files and the paged file viewer are shown. */
+function LookInside({ packageId, pkgFiles }: { packageId: string; pkgFiles?: number }) {
+  const summaries = usePackageSmsSummaries(packageId);
+  return <>
+    {summaries.isPending && <p className="pk-muted" role="status">Reading what's in the file…</p>}
+    {summaries.isError && <p className="pk-bad" role="alert">{summaries.error.message}</p>}
+    {summaries.data?.map(item => <section key={item.path} className="pk-look">
+      <h2 className="pk-look-title">{item.path.split("/").at(-1)}</h2>
+      <SmsSummaryCard item={item} />
+      <details className="pk-look-preview" open><summary>First page of messages</summary><SmsFirstPage item={item} /></details>
+    </section>)}
+    {summaries.isSuccess && !summaries.data.length && <p className="pk-note">No content summary for this kind of file yet. Its files are below.</p>}
+    <details open={!summaries.data?.length}><summary>Files in this package</summary>
+      <StudioFileViewer source={packageSource(packageId)} title="Files in this package" expected={pkgFiles} /></details>
+  </>;
 }

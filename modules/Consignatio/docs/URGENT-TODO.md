@@ -788,6 +788,4 @@ Matt, verbatim: "I'm gonna go ahead and just create this package with a generic 
 
 ## Package step flow stubs (Matt, 2026-11-23 08:38 EST, "Go with this")
 
-- STUB `web/src/app/package/page.tsx` "Look inside": the SBV summary (count, people, first and last date) and the first-page preview are not shown until the backend session ships them.
-- STUB `web/src/app/package/page.tsx` "Move into place": the physical move cannot be read. A SurrealDB specialist is designing the read (`docs/planning/workbench-review-20261122/PHYSICAL-HOME-LOOKUP.md`). Matt 08:42: one DB read should prove both moved and registered.
 - The step flow, the pinned Waiting-on-you strip and the one app frame are committed but not deployed. The backend session holds deploys; Matt is running the flow.
