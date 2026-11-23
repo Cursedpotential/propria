@@ -5,6 +5,8 @@ import axios from 'axios'
 import { format } from 'date-fns'
 import LazyMedia from './LazyMedia'
 import MediaGrid from './MediaGrid'
+import AnalysisCopy from './AnalysisCopy'
+import { intakePins } from '../intake'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
@@ -22,6 +24,8 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
   const [highlightedMessageId, setHighlightedMessageId] = useState(null)
   const [isPreprintingMedia, setIsPreprintingMedia] = useState(false)
   const [showMediaOnly, setShowMediaOnly] = useState(false)
+  // Intake source only: which copy of this conversation is shown, Intake or Analysis
+  const [copy, setCopy] = useState('intake')
   const messageRefs = useRef({})
   const printTriggeredRef = useRef(false)
   const scrollContainerRef = useRef(null)
@@ -36,6 +40,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
       setItems([])
       fetchItems()
       setShowMediaOnly(false)
+      setCopy('intake')
     } else {
       setItems([])
       setOffset(0)
@@ -610,6 +615,21 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
             </div>
           </div>
           <div className="d-flex gap-2">
+            {intakePins && (
+              <div className="btn-group btn-group-sm" role="group" aria-label="Copy shown">
+                {[['intake', 'Intake'], ['analysis', 'Analysis']].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`btn ${copy === value ? 'btn-primary' : 'btn-outline-primary'}`}
+                    aria-pressed={copy === value}
+                    onClick={() => setCopy(value)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <button
               onClick={() => setShowMediaOnly(!showMediaOnly)}
               className={`btn btn-sm ${showMediaOnly ? 'btn-primary' : 'btn-outline-primary'} d-flex align-items-center gap-1`}
@@ -620,7 +640,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
               </svg>
               <span className="d-none d-md-inline">{showMediaOnly ? 'Show All' : 'Photos'}</span>
             </button>
-            <button
+            {!intakePins && <button
               onClick={handleExportPDF}
               className="btn btn-sm btn-outline-primary d-flex align-items-center gap-1"
               title="Export as PDF"
@@ -629,14 +649,17 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
               </svg>
               <span className="d-none d-md-inline">Export PDF</span>
-            </button>
+            </button>}
           </div>
         </div>
       </div>
 
       {/* Content */}
       <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary">
-        {showMediaOnly && !isCallLog ? (
+        {intakePins && copy === 'analysis' ? (
+          // The Analysis copy of the same conversation, matched by the same pins
+          <AnalysisCopy conversation={conversation} />
+        ) : showMediaOnly && !isCallLog ? (
           // Media Grid View
           <MediaGrid conversation={conversation} startDate={startDate} endDate={endDate} />
         ) : isCallLog ? (
@@ -732,7 +755,8 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
               // Message rendering
               if (!message) return null
 
-              const isSent = message.type === 2
+              // Intake records carry the source-native direction (07 B0 fn::sbr_direction)
+              const isSent = message.direction ? message.direction === 'sent' : message.type === 2
               const isHighlighted = highlightedMessageId === String(message.id)
               const showSenderLabel = isGroupConversation && !isSent
 
@@ -772,7 +796,22 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
                             {message.body}
                           </div>
                         )}
-                        {message.media_type && (
+                        {message.attachments ? message.attachments.map((attachment) => (
+                          attachment.streamable && attachment.mime !== 'application/smil' ? (
+                            <LazyMedia
+                              key={attachment.media_id}
+                              messageId={attachment.media_id}
+                              mediaType={attachment.mime}
+                              className="mt-1"
+                              alt={attachment.original_name || 'MMS attachment'}
+                            />
+                          ) : (
+                            <div key={attachment.media_id} className="small mt-1 opacity-75">
+                              {attachment.original_name || 'attachment'} ({attachment.mime || 'unknown type'})
+                              {attachment.streamable ? '' : ` is held as ${attachment.storage_class || 'an unknown locator'}; this viewer cannot stream it`}
+                            </div>
+                          )
+                        )) : message.media_type && (
                           <LazyMedia
                             messageId={message.id}
                             mediaType={message.media_type}
@@ -790,6 +829,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                           {formatTime(message.date)}
+                          {message.box && message.box !== 'sent' && message.box !== 'received' && <span>· {message.box}</span>}
+                          {message.attachment_failures?.length > 0 && <span>· {message.attachment_failures.length} attachment(s) did not decode</span>}
+                          {message.status === 'rejected' && <span>· rejected by the parser: {message.status_reason}</span>}
                         </div>
                       </div>
                     </div>

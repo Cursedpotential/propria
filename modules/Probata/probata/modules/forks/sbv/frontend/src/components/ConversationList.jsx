@@ -1,6 +1,7 @@
 import { formatDistanceToNow } from 'date-fns'
 
-function ConversationList({ conversations, selectedConversation, onSelectConversation, loading }) {
+// checkedKeys/onToggleChecked (Intake source only): whole-conversation checkboxes for Send to Analysis.
+function ConversationList({ conversations, selectedConversation, onSelectConversation, loading, checkedKeys, onToggleChecked }) {
   const formatDate = (date) => {
     try {
       return formatDistanceToNow(new Date(date), { addSuffix: true })
@@ -133,6 +134,16 @@ function ConversationList({ conversations, selectedConversation, onSelectConvers
             style={{cursor: 'pointer'}}
           >
             <div className="d-flex align-items-start gap-2">
+              {onToggleChecked && (
+                <input
+                  type="checkbox"
+                  className="form-check-input flex-shrink-0 mt-3"
+                  aria-label={`Select the whole conversation with ${getDisplayName(conv)} for Analysis`}
+                  checked={checkedKeys?.has(conv.conversation_key) || false}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={() => onToggleChecked(conv.conversation_key)}
+                />
+              )}
               <div className="flex-shrink-0 mt-1 p-2 rounded-circle bg-body-tertiary shadow-sm">
                 {getConversationIcon(conv.type)}
               </div>
@@ -157,6 +168,12 @@ function ConversationList({ conversations, selectedConversation, onSelectConvers
                   <span className="badge bg-secondary" style={{fontSize: '0.7rem'}}>
                     {conv.message_count} {conv.type === 'call' ? 'call' : 'message'}{conv.message_count !== 1 ? 's' : ''}
                   </span>
+                  {conv.source === 'intake' && conv.mms_count > 0 && (
+                    <span className="badge bg-info text-dark" style={{fontSize: '0.7rem'}}>{conv.mms_count} MMS</span>
+                  )}
+                  {conv.source === 'intake' && (
+                    <span className="small text-muted text-truncate" style={{fontSize: '0.7rem'}} title="Conversation key (07 B0)">{conv.conversation_key}</span>
+                  )}
                 </div>
               </div>
             </div>

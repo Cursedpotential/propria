@@ -1,0 +1,278 @@
+package intakeview
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Locator is the stored ArtifactLocator of an attachment or raw record.
+type Locator struct {
+	StorageClass string
+	URI          string
+	ContentHash  string
+	RelativePath string
+	VersionID    string
+}
+
+// Attachment is one stored decoded child of a record (parseonly.Attachment on the wire).
+type Attachment struct {
+	AttachmentOrdinal uint64
+	SourceAssociation string
+	ParentSourcePos   string
+	OriginalName      string
+	MIME              string
+	DigestSHA256      string
+	ByteCount         int64
+	ConversionStatus  string
+	ConversionError   string
+	Locator           Locator
+}
+
+// wireRecord is the stored native.sbv_record (parseonly.Record JSON), minus Raw,
+// which stays in Intake and is not needed to display a message.
+type wireRecord struct {
+	Status               string
+	StatusReason         string
+	Kind                 string
+	SourcePos            string
+	OccurredAt           *time.Time
+	Participants         []string
+	Sender               string
+	Recipients           []map[string]any
+	Content              string
+	Metadata             map[string]any
+	RawLocator           *Locator
+	Attachments          []Attachment
+	AttachmentReferences []map[string]any
+	AttachmentFailures   []map[string]any
+}
+
+// Record is one stored message record held for display, with its conversation key.
+type Record struct {
+	Ordinal    int64
+	NativeID   string
+	Kind       string
+	Key        string
+	OccurredAt *time.Time
+	Wire       wireRecord
+}
+
+// Thread is every message record of one conversation key, in display order.
+type Thread struct {
+	Key          string
+	Records      []*Record
+	ContactName  string
+	Participants []string
+	MMSCount     int
+}
+
+// Generation is one fully read Intake generation, indexed by conversation key.
+type Generation struct {
+	Pins          Pins
+	MatterID      string
+	GenerationKey string
+	B2VersionID   *string
+	SourceKind    string
+	ParserID      string
+	ParserVersion string
+	Records       int
+	KindCounts    map[string]int
+	Threads       map[string]*Thread
+	byOrdinal     map[int64]*Record
+	loadedAt      time.Time
+}
+
+// Thread returns one conversation by key, or nil.
+func (g *Generation) Thread(key string) *Thread { return g.Threads[key] }
+
+// Record returns one message record by ordinal, or nil.
+func (g *Generation) Record(ordinal int64) *Record { return g.byOrdinal[ordinal] }
+
+func metaString(m map[string]any, key string) string {
+	if v, ok := m[key].(string); ok {
+		return v
+	}
+	return ""
+}
+
+func addrsOf(m map[string]any) []string {
+	list, _ := m["Addrs"].([]any)
+	out := make([]string, 0, len(list))
+	for _, item := range list {
+		if addr, ok := item.(map[string]any); ok {
+			out = append(out, metaString(addr, "Address"))
+		}
+	}
+	return out
+}
+
+// load pages the whole generation (500 records a page) until the reader says it is
+// done. Ordinals must strictly increase; message records are grouped by key.
+func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
+	g := &Generation{Pins: pins, KindCounts: map[string]int{}, Threads: map[string]*Thread{}, byOrdinal: map[int64]*Record{}}
+	after := int64(-1)
+	for first := true; ; first = false {
+		page, err := c.Records(ctx, pins, after, 500)
+		if err != nil {
+			return nil, err
+		}
+		if first {
+			g.MatterID = page.Source.MatterID
+			g.B2VersionID = page.Source.ProviderVersionID
+			g.SourceKind = page.Source.SourceKind
+			g.ParserID = page.Generation.ParserID
+			g.ParserVersion = page.Generation.ParserVersion
+			g.GenerationKey = GenerationKey(g.MatterID, pins)
+		}
+		for _, item := range page.Items {
+			if item.Ordinal <= after {
+				return nil, &UpstreamError{Status: http.StatusConflict, Detail: "the reader returned records out of ordinal order"}
+			}
+			after = item.Ordinal
+			g.Records++
+			g.KindCounts[item.Kind]++
+			if item.Kind != "message" || len(item.Native.SBVRecord) == 0 {
+				continue
+			}
+			var wire wireRecord
+			if err := json.Unmarshal(item.Native.SBVRecord, &wire); err != nil {
+				return nil, &UpstreamError{Status: http.StatusConflict, Detail: fmt.Sprintf("record %d has an unreadable native SBV record", item.Ordinal)}
+			}
+			key := ConversationKey(metaString(wire.Metadata, "Address"), addrsOf(wire.Metadata), c.cfg.OwnLines)
+			rec := &Record{Ordinal: item.Ordinal, NativeID: item.NativeID, Kind: item.Kind, Key: key, OccurredAt: wire.OccurredAt, Wire: wire}
+			g.byOrdinal[rec.Ordinal] = rec
+			t := g.Threads[key]
+			if t == nil {
+				t = &Thread{Key: key}
+				g.Threads[key] = t
+			}
+			t.Records = append(t.Records, rec)
+			if _, mms := wire.Metadata["Parts"]; mms {
+				t.MMSCount++
+			}
+		}
+		if page.NextAfterOrdinal == nil {
+			break
+		}
+		after = *page.NextAfterOrdinal
+	}
+	for _, t := range g.Threads {
+		sort.SliceStable(t.Records, func(i, j int) bool { return before(t.Records[i], t.Records[j]) })
+		seen := map[string]bool{}
+		for _, r := range t.Records {
+			if name := metaString(r.Wire.Metadata, "ContactName"); name != "" && name != "(Unknown)" && name != "null" {
+				t.ContactName = name
+			}
+			for _, p := range strings.Split(metaString(r.Wire.Metadata, "Address"), "~") {
+				if p != "" && !seen[p] {
+					seen[p] = true
+					t.Participants = append(t.Participants, p)
+				}
+			}
+		}
+	}
+	g.loadedAt = time.Now()
+	return g, nil
+}
+
+// before orders records by occurred time, then by source ordinal; a record without a
+// time sorts by ordinal after the timed ones so it is never dropped.
+func before(a, b *Record) bool {
+	switch {
+	case a.OccurredAt != nil && b.OccurredAt != nil && !a.OccurredAt.Equal(*b.OccurredAt):
+		return a.OccurredAt.Before(*b.OccurredAt)
+	case a.OccurredAt != nil && b.OccurredAt == nil:
+		return true
+	case a.OccurredAt == nil && b.OccurredAt != nil:
+		return false
+	}
+	return a.Ordinal < b.Ordinal
+}
+
+// cache keeps a few fully read generations for a short time. A complete generation
+// does not change; the TTL lets a still-streaming one be reread.
+type cache struct {
+	mu      sync.Mutex
+	entries map[Pins]*cacheEntry
+	ttl     time.Duration
+	max     int
+}
+
+type cacheEntry struct {
+	done chan struct{}
+	gen  *Generation
+	err  error
+	at   time.Time
+}
+
+func newCache() *cache {
+	return &cache{entries: map[Pins]*cacheEntry{}, ttl: 5 * time.Minute, max: 4}
+}
+
+func (c *cache) get(ctx context.Context, client *Client, pins Pins) (*Generation, error) {
+	c.mu.Lock()
+	entry := c.entries[pins]
+	if entry != nil {
+		select {
+		case <-entry.done:
+			if entry.err != nil || time.Since(entry.at) > c.ttl {
+				entry = nil
+			}
+		default:
+		}
+	}
+	if entry == nil {
+		if len(c.entries) >= c.max {
+			var oldest Pins
+			var oldestAt time.Time
+			for k, e := range c.entries {
+				if oldestAt.IsZero() || e.at.Before(oldestAt) {
+					oldest, oldestAt = k, e.at
+				}
+			}
+			delete(c.entries, oldest)
+		}
+		entry = &cacheEntry{done: make(chan struct{}), at: time.Now()}
+		c.entries[pins] = entry
+		c.mu.Unlock()
+		entry.gen, entry.err = load(context.WithoutCancel(ctx), client, pins)
+		entry.at = time.Now()
+		close(entry.done)
+	} else {
+		c.mu.Unlock()
+	}
+	select {
+	case <-entry.done:
+		return entry.gen, entry.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// mediaID names one attachment for /api/media: "<ordinal>.<attachment ordinal>".
+func mediaID(ordinal int64, attachment uint64) string {
+	return strconv.FormatInt(ordinal, 10) + "." + strconv.FormatUint(attachment, 10)
+}
+
+func parseMediaID(id string) (int64, uint64, bool) {
+	left, right, found := strings.Cut(id, ".")
+	ordinal, err := strconv.ParseInt(left, 10, 64)
+	if err != nil || ordinal < 1 {
+		return 0, 0, false
+	}
+	if !found {
+		return ordinal, 0, false
+	}
+	attachment, err := strconv.ParseUint(right, 10, 64)
+	if err != nil {
+		return 0, 0, false
+	}
+	return ordinal, attachment, true
+}

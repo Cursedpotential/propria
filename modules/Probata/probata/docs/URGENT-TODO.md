@@ -20,6 +20,7 @@
 | # | Item | File / location | Why it is a stub | Blocking on |
 |---|------|-----------------|------------------|-------------|
 | G3 | Source-derived P1/P2 review TypeScript types | `modules/workbench/web/src/lib/review-client.ts` | Review routes manually parse Request; OpenAPI has no request bodies. Functional client is real HTTP, types are hand-written and source-cited | Claude/backend supplies requestBody schemas; then generate types and remove this row/header |
+| G4 | SBV viewer Analysis store (Send to Analysis, Intake/Analysis switch) | `modules/forks/sbv/internal/intakeview/analysis_store.go` (`notCreatedStore`) | analysis/main has no `review_decision`, `thread`, `sms_backup_*` or `message` tables yet, so the send answers "selection store not created yet" and records nothing, and the Analysis copy answers "not in Analysis yet". Table and field names are in that one file, from Codex's Phase 4 draft (2026-11-22) | Phase 4 DDL applied by Matt and a Platform API route that writes the 07 C2 selection and reads the Phase 5 copy; then replace `notCreatedStore` (the viewer gets no database credentials) and remove this row. Claude Code · Opus 5.5 · 2026-11-22 (sbvreader) |
 
 ## Known broken / deferred
 
