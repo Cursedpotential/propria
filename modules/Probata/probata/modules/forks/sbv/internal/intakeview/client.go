@@ -136,6 +136,8 @@ func normalizedLines(lines []string) []string {
 type Client struct {
 	cfg  Config
 	http *http.Client
+	// stream has no overall timeout: a long media stream is bounded by the viewer's request context.
+	stream *http.Client
 }
 
 // NewClient validates the config without making a request.
@@ -151,15 +153,18 @@ func NewClient(cfg Config) (*Client, error) {
 		return nil, errors.New("PROPRIA_INTAKE_SUBJECTS is required to read Intake records")
 	}
 	cfg.BaseURL = strings.TrimRight(cfg.BaseURL, "/")
-	return &Client{cfg: cfg, http: &http.Client{
-		Timeout: 2 * time.Minute,
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errors.New("Intake redirects are refused")
-		},
-	}}, nil
+	noRedirect := func(*http.Request, []*http.Request) error { return errors.New("Intake redirects are refused") }
+	return &Client{cfg: cfg,
+		http:   &http.Client{Timeout: 2 * time.Minute, CheckRedirect: noRedirect},
+		stream: &http.Client{CheckRedirect: noRedirect},
+	}, nil
 }
 
 func (c *Client) request(ctx context.Context, subject, path string, q url.Values, header http.Header) (*http.Response, error) {
+	return c.do(ctx, c.http, subject, path, q, header)
+}
+
+func (c *Client) do(ctx context.Context, client *http.Client, subject, path string, q url.Values, header http.Header) (*http.Response, error) {
 	target := c.cfg.BaseURL + path
 	if len(q) > 0 {
 		target += "?" + q.Encode()
@@ -173,7 +178,7 @@ func (c *Client) request(ctx context.Context, subject, path string, q url.Values
 	}
 	req.Header.Set("X-Propria-Subject", subject)
 	req.Header.Set("X-Propria-Matter-Id", c.cfg.MatterID)
-	resp, err := c.http.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, &UpstreamError{Status: http.StatusBadGateway, Detail: "the Platform API is unreachable"}
 	}
@@ -336,7 +341,7 @@ func (c *Client) OpenAttachment(ctx context.Context, pins Pins, matterID string,
 	if rangeHeader != "" {
 		header.Set("Range", rangeHeader)
 	}
-	stream, err := c.request(ctx, subject, "/context/attachments/"+id+"/content", nil, header)
+	stream, err := c.do(ctx, c.stream, subject, "/context/attachments/"+id+"/content", nil, header)
 	if err != nil {
 		return nil, nil, err
 	}

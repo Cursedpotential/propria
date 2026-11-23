@@ -87,8 +87,8 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
     ? pinnedSelection ?? selectedRecord.data
     : loadedSelection ?? selectedRecord.data ?? (ordinal === undefined || !!term || !!branch || kind !== "all" ? visible[0] : undefined);
   const error = source.error || generation.error || records.error;
-  // Stored human messages open in the real SBV viewer with the same four pins (and the inspected record's conversation)
-  const sbvViewerUrl = humanMessages ? buildSbvViewerUrl(selection, inspected?.ordinal, import.meta.env.VITE_SBV_WEB_ORIGIN) : null;
+  // Stored human messages open in the real SBV viewer with the same four pins (and the conversation of the record Matt selected)
+  const sbvViewerUrl = humanMessages ? buildSbvViewerUrl(selection, ordinal, import.meta.env.VITE_SBV_WEB_ORIGIN) : null;
   const warnings = [...new Set([
     ...(source.data?.warnings ?? []),
     ...(generation.data?.warnings ?? []),

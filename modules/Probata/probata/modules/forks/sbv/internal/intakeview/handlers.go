@@ -369,7 +369,9 @@ func (v *View) Media(c echo.Context) error {
 	}
 	defer resp.Body.Close()
 	h := c.Response().Header()
-	for _, name := range []string{"Content-Length", "Content-Range", "Accept-Ranges", "ETag"} {
+	// Keep Intake's sandbox CSP and attachment disposition, so an active part (SVG, HTML)
+	// opened on its own never runs on the viewer's origin.
+	for _, name := range []string{"Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Content-Security-Policy", "Content-Disposition"} {
 		if value := resp.Header.Get(name); value != "" {
 			h.Set(name, value)
 		}
@@ -417,15 +419,17 @@ func (v *View) GenerationSummary(c echo.Context) error {
 	for _, t := range g.Threads {
 		messages += len(t.Records)
 	}
-	// record=<ordinal> (a Workbench deep link to one stored record) names its conversation
+	// record=<ordinal> (a Workbench deep link to one stored record) names its conversation;
+	// a record that is not a message (call, rejected, malformed) names none
 	var recordKey *string
 	if raw := c.QueryParam("record"); raw != "" {
 		ordinal, err := strconv.ParseInt(raw, 10, 64)
-		r := g.Record(ordinal)
-		if err != nil || r == nil {
-			return c.JSON(http.StatusNotFound, map[string]string{"error": "No message record with ordinal " + strconv.Quote(raw) + " in the selected generation"})
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": "record must be a record ordinal"})
 		}
-		recordKey = &r.Key
+		if r := g.Record(ordinal); r != nil {
+			recordKey = &r.Key
+		}
 	}
 	return c.JSON(http.StatusOK, map[string]any{
 		"pins": g.Pins, "matter_id": g.MatterID, "generation_key": g.GenerationKey, "b2_version_id": g.B2VersionID,

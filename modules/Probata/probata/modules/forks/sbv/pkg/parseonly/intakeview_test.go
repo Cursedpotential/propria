@@ -104,6 +104,8 @@ func (f *fakeIntake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data := f.sink.bytes[id]
 		if content {
 			w.Header().Set("Content-Type", artifact.MIME)
+			w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+			w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''test.png")
 			if r.Header.Get("Range") == "bytes=1-2" {
 				w.Header().Set("Content-Range", fmt.Sprintf("bytes 1-2/%d", len(data)))
 				w.WriteHeader(http.StatusPartialContent)
@@ -254,7 +256,8 @@ func TestIntakeViewOpensStoredConversation(t *testing.T) {
 	}
 
 	media := call(t, "/media", view.Media, http.MethodGet, pinQuery("id", png["media_id"].(string)), "", nil)
-	if media.Code != http.StatusOK || media.Body.String() != "image" || media.Header().Get("Content-Type") != "image/png" {
+	if media.Code != http.StatusOK || media.Body.String() != "image" || media.Header().Get("Content-Type") != "image/png" ||
+		media.Header().Get("Content-Security-Policy") != "sandbox; default-src 'none'" || !strings.HasPrefix(media.Header().Get("Content-Disposition"), "attachment") {
 		t.Fatalf("media %d %q %v", media.Code, media.Body, media.Header())
 	}
 	ranged := call(t, "/media", view.Media, http.MethodGet, pinQuery("id", png["media_id"].(string)), "", http.Header{"Range": {"bytes=1-2"}})
@@ -267,8 +270,8 @@ func TestIntakeViewOpensStoredConversation(t *testing.T) {
 		!strings.Contains(summary.Body.String(), `"record_conversation_key":"+15550000001"`) {
 		t.Fatalf("summary %s", summary.Body)
 	}
-	if rec := call(t, "/intake/generation", view.GenerationSummary, http.MethodGet, pinQuery("record", "999"), "", nil); rec.Code != http.StatusNotFound {
-		t.Fatalf("an unknown record ordinal must be refused, got %d", rec.Code)
+	if rec := call(t, "/intake/generation", view.GenerationSummary, http.MethodGet, pinQuery("record", "999"), "", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"record_conversation_key":null`) {
+		t.Fatalf("a record that is not a message names no conversation, got %d %s", rec.Code, rec.Body)
 	}
 }
 

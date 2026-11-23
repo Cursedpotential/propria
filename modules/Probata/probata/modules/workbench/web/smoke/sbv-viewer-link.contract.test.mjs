@@ -32,6 +32,6 @@ test("needs an exact generation and a plain origin", () => {
 });
 
 test("the stored-messages reader links to the viewer, not to copied components", () => {
-  assert.match(readerSource, /buildSbvViewerUrl\(selection, inspected\?\.ordinal, import\.meta\.env\.VITE_SBV_WEB_ORIGIN\)/);
+  assert.match(readerSource, /buildSbvViewerUrl\(selection, ordinal, import\.meta\.env\.VITE_SBV_WEB_ORIGIN\)/);
   assert.match(readerSource, /Open in SBV viewer/);
 });
