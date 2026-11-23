@@ -30,8 +30,8 @@ func TestPythonStepTablesMatch(t *testing.T) {
 			t.Errorf("python step %s has no entry in server/pystep.py", step.Name)
 		}
 	}
-	if len(seen) != 20 {
-		t.Errorf("expected 20 registered python steps (schema setup, 8 Intake, chunk plan, run clear, Brain documents and held batch, S5 commit, SBV selection store, selected messages, 4 placement), got %d", len(seen))
+	if len(seen) != 22 {
+		t.Errorf("expected 22 registered python steps (schema setup, 8 Intake, chunk plan, run clear, Brain documents and held batch, S5 commit, SBV selection store, selected messages, 6 placement), got %d", len(seen))
 	}
 	// The steps Go Activities call through the runner and the repair tools (task steps): in the Python table too,
 	// never defined twice.

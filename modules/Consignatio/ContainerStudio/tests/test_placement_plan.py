@@ -52,7 +52,7 @@ def test_shared_object_copies_once_and_preserves_identity_and_exclusions():
     assert plan["members"][0]["source_refs"][0]["internal_locator"]["value"] == "/0"
     assert plan["members"][0]["destination"].endswith("tests/fixture-container/source.json")
     assert plan["exclusions"] == excluded and plan["source_files_modified"] is False
-    assert plan["source_removal"] == "separate_owner_action"
+    assert plan["source_removal"] == "hidden_after_verify_publish_relocate"  # a placement is a move (2026-11-23)
     assert bundle == before
 
 

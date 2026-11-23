@@ -73,7 +73,9 @@ class VersionedBucket:
             if entry is None:
                 return httpx.Response(404)
             headers = {"x-amz-version-id": entry["version"], "content-length": str(len(entry["body"])), **entry["meta"]}
-            return httpx.Response(200, headers=headers, content=b"" if request.method == "HEAD" else entry["body"])
+            # A byte stream, not ``content``: the store's digest streams the body (``aiter_raw``).
+            return httpx.Response(200, headers=headers,
+                                  stream=httpx.ByteStream(b"" if request.method == "HEAD" else entry["body"]))
         if request.method == "PUT":
             meta = {k: v for k, v in request.headers.items() if k.startswith("x-amz-meta-") or k == "content-type"}
             source = request.headers.get("x-amz-copy-source")
