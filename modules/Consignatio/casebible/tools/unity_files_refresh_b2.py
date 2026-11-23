@@ -31,7 +31,8 @@ Run: on ovh-files as ubuntu:
   ARROW_DEFAULT_MEMORY_POOL=system uvx --with deltalake==0.22.3 --with pyarrow==18.1.0 --with duckdb==1.1.3 \
       python unity_files_refresh_b2.py [--dry-run] [--prefix <prefix/>]
 Byline: Claude Code · Opus 5.5 · 2026-11-12 (streaming rewrite and sha256/quickxor columns: unity-port, same day)
-Byline: Claude Code · Opus 5.5 · 2026-11-23 (prefix scope and ``refresh()`` for the upload workflow; task upload)
+Byline: Claude Code · Opus 5.5 · 2026-11-23 (prefix scope and ``refresh()`` for the upload workflow; results read with
+  fetchall, since DuckDB 2.x, the worker image's version, refuses new work while a fetchone result is open; task upload)
 """
 
 import argparse
@@ -170,7 +171,7 @@ def insert(con, name, rows, schema):
     con.register("part", rows if isinstance(rows, pa.Table) else pa.Table.from_pylist(rows, schema=schema))
     exists = con.execute(
         "SELECT count(*) FROM information_schema.tables WHERE table_name = ?", [name]
-    ).fetchone()[0]
+    ).fetchall()[0][0]
     con.execute(
         f"INSERT INTO {name} SELECT * FROM part"
         if exists
@@ -185,8 +186,9 @@ def refresh(objects, opts, *, prefix="", dry=False, table=TABLE, work_db=WORK_DB
     Inputs: *objects*, an iterable of LIVE rows (key, object_version_id, size, sha1, media_type, modtime), every key
     under *prefix* (the live listing of exactly that scope: ``list_b2(prefix)`` here, an S3 listing in the upload
     step); Delta storage options; the table URI; the DuckDB working file. Output: ``{prefix, version_read,
-    version_written, listed, replaced, kept, written}``. Effects: one overwrite commit unless *dry*; refused (SystemExit)
-    when another writer committed while this ran or a commit was lost, and when the read-back row count differs.
+    version_written, listed, replaced, kept, written}``. Effects: one overwrite commit unless *dry*; refused
+    (SystemExit) when another writer committed while this ran or a commit was lost, and when the read-back row count
+    differs.
     """
     prefix = check_prefix(prefix)
     os.makedirs(os.path.dirname(work_db), exist_ok=True)
@@ -233,7 +235,7 @@ def _refresh(con, objects, opts, prefix, dry, table, log):
     replaced, kept = con.execute(
         f"SELECT count(*) FILTER (WHERE {in_scope}), count(*) FILTER (WHERE NOT ({in_scope})) FROM old",
         {"prefix": prefix},
-    ).fetchone()
+    ).fetchall()[0]
     log(
         f"previous table: version {version_read}, b2 rows in scope {replaced}, rows kept {kept}"
         + (f" (prefix {prefix})" if prefix else ""),
@@ -291,11 +293,11 @@ def _refresh(con, objects, opts, prefix, dry, table, log):
     con.execute("""UPDATE b2 SET original_location = g.original_location, carried_by_content = true
       FROM gone g, fresh f
       WHERE b2.is_new AND b2.sha1 = g.sha1 AND b2.size = g.size AND f.sha1 = b2.sha1 AND f.size = b2.size""")
-    by_content = con.execute("SELECT count(*) FROM b2 WHERE carried_by_content").fetchone()[0]
+    by_content = con.execute("SELECT count(*) FROM b2 WHERE carried_by_content").fetchall()[0][0]
     log(f"original_location carried by sha1+size for moved keys: {by_content}", flush=True)
     n, sha1s, carried = con.execute(
         "SELECT count(*), count(sha1), count(*) FILTER (WHERE carried) FROM b2"
-    ).fetchone()
+    ).fetchall()[0]
     tops = dict(
         con.execute(
             "SELECT split_part(\"key\", '/', 1), count(*) FROM b2 GROUP BY 1 ORDER BY 2 DESC"
@@ -317,10 +319,13 @@ def _refresh(con, objects, opts, prefix, dry, table, log):
             "the table changed while the listing ran (another writer); nothing written"
         )
     cols = ", ".join(SCHEMA.names)
-    reader = con.execute(
+    result = con.execute(
         f"SELECT {cols} FROM b2 UNION ALL SELECT {cols} FROM old WHERE NOT ({in_scope})",
         {"prefix": prefix},
-    ).fetch_record_batch(100_000)
+    )
+    # DuckDB 1.x calls the streaming reader fetch_record_batch; 2.x (the worker image) calls it to_arrow_reader.
+    stream = getattr(result, "fetch_record_batch", None) or result.to_arrow_reader
+    reader = stream(100_000)
 
     # One Parquet file at a time (delta_stream_write.py): both deltalake engines held far more than the data.
     delta_stream_write.overwrite(table, reader, SCHEMA, opts)
