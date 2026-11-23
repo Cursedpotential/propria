@@ -675,6 +675,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         ``home`` the last write record. Each part reports its own error instead of failing the route. Read-only.
         """
         from .home import list_home
+        from .listing import stored_home_folder
         row = available().get_created_container(container_id)
         if not row:
             return JSONResponse({"error": {"code": "container_not_found", "message": "Unknown container"}},
@@ -687,7 +688,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
             except Exception as exc:
                 unity = {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
         return {"container": available()._strip(row), "unity": unity,
-                "propria": list_home(home_writer, container_id),
+                "propria": list_home(home_writer, container_id, stored_home_folder(row, container_id)),
                 "home": (available()._read("cs_meta", digest_id("home-write", container_id)) or {}).get("result")}
 
     @router.get("/membership/proposals/{package_id}")

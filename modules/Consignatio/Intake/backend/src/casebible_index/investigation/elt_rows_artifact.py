@@ -44,6 +44,24 @@ def existing_b2_client():
     )
 
 
+# Home folder per container, filled by ``resolve_home_folder`` before any artifact is built. A stored folder never
+# changes, so the cache cannot go stale; a container that was not resolved is refused rather than written under the
+# wrong folder (Matt 2026-11-23 08:36: Name + ID folders, stored at creation).
+HOME_FOLDERS: dict[str, str] = {}
+
+
+async def resolve_home_folder(container_id: str, folder: str | None = None) -> str:
+    """Record and return a container's stored home folder; ``folder`` when the caller already read it."""
+    if folder is None:
+        folder = HOME_FOLDERS.get(container_id)
+    if folder is None:
+        from .studio_membership import container_home_folder
+
+        folder = await container_home_folder(container_id)
+    HOME_FOLDERS[container_id] = folder
+    return folder
+
+
 class B2ContainerArtifact:
     """Stream one attempt's output to a versioned artifact in its existing B2 container.
 
@@ -77,7 +95,11 @@ class B2ContainerArtifact:
                 non_retryable=True,
             )
         self.client = client
-        home = home_of(container_id)
+        if container_id not in HOME_FOLDERS:
+            raise ApplicationError(
+                "Container home folder was not resolved before building its artifact", non_retryable=True
+            )
+        home = home_of(container_id, HOME_FOLDERS[container_id])
         self.bucket = home["bucket"]
         if area not in {"derived/elt", "extracted"}:
             raise ValueError("Artifact area must remain derived ELT or selected-package extraction")

@@ -64,10 +64,13 @@ def where_it_is(container_id: str, payload: dict | None) -> dict:
 
     Input: container ID and its detector payload. Output: ``{volume, bucket, prefix, found_at}``; ``found_at`` is the
     detector's ``source_identity`` (the scanned folder) when it has one, else None. The home folder is
-    ``vault/propria-containers/<ctr_id>/`` (owner, 2026-11-09 18:06); member files stay where they are until consolidation.
+    ``vault/propria-containers/<Name>__<ctr_id first 12 chars>/`` for a container created with a stored home folder
+    (Matt 2026-11-23 08:36), else the legacy ``<ctr_id>/`` (owner, 2026-11-09 18:06); member files stay where they are
+    until consolidation. The folder is read from ``payload.home_folder``, never recomputed.
     """
     meta = (payload or {}).get("metadata") or {}
-    return {"volume": CONTAINERS_VOLUME, "bucket": HOME_BUCKET, "prefix": f"{HOME_ROOT}/{container_id}/",
+    folder = (payload or {}).get("home_folder") or container_id
+    return {"volume": CONTAINERS_VOLUME, "bucket": HOME_BUCKET, "prefix": f"{HOME_ROOT}/{folder}/",
             "found_at": meta.get("source_identity")}
 
 
