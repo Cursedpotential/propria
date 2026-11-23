@@ -706,5 +706,13 @@
   {
     "kind": "workflow",
     "name": "ToolkitWorkingCatalogWorkflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "package_analysis_publish_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "package_selected_messages_workflow"
   }
 ]

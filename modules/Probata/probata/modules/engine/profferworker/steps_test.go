@@ -30,8 +30,8 @@ func TestPythonStepTablesMatch(t *testing.T) {
 			t.Errorf("python step %s has no entry in server/pystep.py", step.Name)
 		}
 	}
-	if len(seen) != 17 {
-		t.Errorf("expected 17 registered python steps (schema setup, 8 Intake, chunk plan, run clear, Brain documents and held batch, 4 placement), got %d", len(seen))
+	if len(seen) != 20 {
+		t.Errorf("expected 20 registered python steps (schema setup, 8 Intake, chunk plan, run clear, Brain documents and held batch, S5 commit, SBV selection store, selected messages, 4 placement), got %d", len(seen))
 	}
 	// The steps Go Activities call through the runner and the repair tools (task steps): in the Python table too,
 	// never defined twice.
@@ -50,7 +50,11 @@ func TestPythonStepTablesMatch(t *testing.T) {
 // step, and that the setup step is in the table with its ready variable (task steps, Claude Code · Opus 5.5 ·
 // 2026-11-16; Matt 11:15 "Stop." to per-call schema DDL).
 func TestStoreStepsNeedTheSchemaSetup(t *testing.T) {
-	storeless := map[string]bool{packageprocess.RecoverContextProductsActivityName: true, packageprocess.SchemaSetupStepName: true}
+	// The three Analysis publication steps write analysis/main through their own login (analysisPublishEnv), not the
+	// platform store this setup prepares (S5, a675f306d; Claude Code · Opus 5.5 · 2026-11-23).
+	storeless := map[string]bool{packageprocess.RecoverContextProductsActivityName: true, packageprocess.SchemaSetupStepName: true,
+		packageprocess.CommitCandidatesActivityName: true, packageprocess.StoreMessageSelectionActivityName: true,
+		packageprocess.SelectedMessagesActivityName: true}
 	found := false
 	for _, step := range packageprocess.PythonSteps {
 		if step.Name == packageprocess.SchemaSetupStepName {
