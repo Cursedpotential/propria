@@ -53,7 +53,6 @@ LEGACY_EXPLICIT_DESCRIPTION = frozenset(
         "messages.messaging-csv",
         "messages.transcript-marker",
         "messages.sms-xml-sbv",
-        "messages.sms-xml",
         "messages.snapchat-json",
         "messages.whatsapp-txt",
         "repair.capabilities",

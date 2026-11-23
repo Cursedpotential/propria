@@ -11,8 +11,8 @@ An agent sees a single `atomic_tools` tool. It browses with `path`:
 
     path=""                      -> the families, with counts and capabilities
     path="messages"              -> that family's tools, one line each
-    path="messages.sms-xml"      -> the full contract for one tool
-    path="messages.sms-xml", run={...payload}  -> executes it
+    path="messages.sms-xml-sbv"  -> the full contract for one tool
+    path="messages.sms-xml-sbv", run={...payload}  -> executes it
 
 Everything shown is generated from the live registry manifest (`registry.contract_manifest()`),
 the same declaration contract `GET /tools` serves, so the listing cannot drift from what the

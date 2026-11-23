@@ -1,6 +1,10 @@
 # Byline amendment: Codex · GPT-5 · 2026-08-18 (combined-change hygiene)
 """SBV promotion & universal import (SBV donor API term) forensic parity.
 
+AMENDED 2026-11-23 (Claude Code · Opus 5.5, task sbvsummary): the pure-Python fallback sms_xml.py is retired
+(to_be_deleted/sms-xml-python-20261123/), so SBV is the only `parse.sms-xml` parser and the sms_xml.py halves of
+the parity tests below went with it. The history that follows describes the two-parser period.
+
 Byline: Claude Code . Fable 5 . 2026-08-09 (S2 build-and-test-green task 4)
 
 Rewritten for the 2026-08-05 SBV-promotion ruling (DECISION_LOG D-040, PR
@@ -55,9 +59,8 @@ _stale/sbv_sms_map_message_legacy.py per the workspace never-delete rule.
 from __future__ import annotations
 
 from server.tools import registry as registry_mod
-from server.tools.parsers.messaging import sbv_sms, sms_xml
+from server.tools.parsers.messaging import sbv_sms
 from server.tools.parsers.messaging.sbv_sms import _map_universal_record
-from server.tools.parsers.messaging.sms_xml import _map_sms
 from server.tools.registry import load_builtin_tools
 
 
@@ -66,30 +69,24 @@ def _loaded_registry():
     return registry_mod.registry
 
 
-def _run_sms_xml(tmp_path, name, xml):
-    p = tmp_path / name
-    p.write_text(xml, encoding="utf-8")
-    return sms_xml.parse({"path": str(p)})
+# ---- resolution: SBV is the only SMS-XML parser (the pure-Python fallback is retired) ----
+# Matt, 2026-11-23 08:26: "To Python SMS was not supposed to be fucking used. Because it fucking crashed. Every
+# fucking time." sms_xml.py (messages.sms-xml) moved to to_be_deleted/sms-xml-python-20261123/ (Claude Code · Opus
+# 5.5 · 2026-11-23, task sbvsummary).
 
 
-# ---- resolution: SBV primary iff SBV_SERVICE_PASS wired; sms_xml is the fallback ----
-
-
-def test_sbv_resolves_first_when_service_pass_wired(monkeypatch):
+def test_sbv_is_the_only_candidate_when_service_pass_wired(monkeypatch):
     monkeypatch.setenv("SBV_SERVICE_PASS", "x")
     reg = _loaded_registry()
     candidates = [t.id for t in reg.resolve("parse.sms-xml", media_hint="a.xml", size_bytes=10)]
-    assert candidates[:1] == ["messages.sms-xml-sbv"]
-    assert "messages.sms-xml" in candidates  # fallback stays a substitution candidate
+    assert candidates == ["messages.sms-xml-sbv"]
 
 
-def test_sms_xml_is_the_only_candidate_without_service_pass(monkeypatch):
+def test_no_python_sms_parser_without_service_pass(monkeypatch):
     monkeypatch.delenv("SBV_SERVICE_PASS", raising=False)
     reg = _loaded_registry()
-    candidates = reg.resolve("parse.sms-xml", media_hint="a.xml", size_bytes=10)
-    assert candidates, "pure-Python parser must always accept .xml"
-    assert candidates[0].id == "messages.sms-xml"
-    assert "messages.sms-xml-sbv" not in [t.id for t in candidates]
+    assert reg.resolve("parse.sms-xml", media_hint="a.xml", size_bytes=10) == []
+    assert "messages.sms-xml" not in [t.id for t in reg.all()]
 
 
 def test_sbv_primary_has_no_primary_enabled_gate(monkeypatch):
@@ -100,7 +97,7 @@ def test_sbv_primary_has_no_primary_enabled_gate(monkeypatch):
     monkeypatch.delenv("SBV_PRIMARY_ENABLED", raising=False)
     reg = _loaded_registry()
     baseline = [t.id for t in reg.resolve("parse.sms-xml", media_hint="a.xml", size_bytes=10)]
-    assert baseline == ["messages.sms-xml-sbv", "messages.sms-xml"]
+    assert baseline == ["messages.sms-xml-sbv"]
 
     monkeypatch.setenv("SBV_PRIMARY_ENABLED", "0")
     with_stale_env_set = [t.id for t in reg.resolve("parse.sms-xml", media_hint="a.xml", size_bytes=10)]
@@ -121,7 +118,7 @@ def test_sbv_gated_off_still_fetchable_by_id(monkeypatch):
 def test_universal_record_keeps_bodyless_media_row():
     """`_map_universal_record` must never drop a row for lacking body text —
     it always projects whatever SBV accepted; content=None becomes "", never
-    a dropped record. Mirrors the pure-Python fallback's own fix below."""
+    a dropped record."""
     row = {
         "kind": "message",
         "content": None,  # SBV returns no content for an attachment-only MMS
@@ -134,32 +131,6 @@ def test_universal_record_keeps_bodyless_media_row():
     assert rec is not None
     assert rec.content == ""
     assert rec.attrs["attachment_count"] == 1
-
-
-def test_sms_xml_keeps_attachment_only_mms(tmp_path):
-    xml = """<smses count="1">
-      <mms address="+15551234567" date="1700000000000" type="1">
-        <parts><part ct="image/jpeg" cl="a.jpg" data="QUJDREVGRw=="/></parts>
-      </mms>
-    </smses>"""
-    result = _run_sms_xml(tmp_path, "mms.xml", xml)
-    assert result["stats"]["messages"] == 1
-    rec = result["records"][0]
-    assert rec["content"] == ""
-    assert rec["attrs"]["body_present"] is False
-    assert rec["attrs"]["attachment_count"] == 1
-
-
-def test_sms_xml_bodyless_with_counterparty_kept_as_empty_body():
-    rec = _map_sms({"address": "+15551234567", "type": "1"}, body="")
-    assert rec is not None
-    assert rec.attrs["body_present"] is False
-    assert rec.attrs["empty_body"] is True
-
-
-def test_sms_xml_bodyless_no_anchor_is_dropped():
-    """Only a record with NEITHER a timestamp NOR a counterparty is unusable."""
-    assert _map_sms({"type": "1"}, body="") is None
 
 
 # ---- forensic guarantee: outbound role for types 2/4/5/6 ----------------------
@@ -205,10 +176,3 @@ def test_universal_record_call_outbound_type_maps_to_owner_role():
     rec = _map_universal_record(row, import_id=1, attachments_by_seq={})
     assert rec.role == sbv_sms.OWNER
 
-
-def test_sms_xml_outbound_types_map_to_owner_role():
-    for t in ("2", "4", "5", "6"):
-        rec = _map_sms({"type": t, "address": "+15551234567"}, body="hi")
-        assert rec.role == sms_xml.OWNER, f"type {t} must be owner-authored"
-    inbound = _map_sms({"type": "1", "address": "+15551234567"}, body="hi")
-    assert inbound.role != sms_xml.OWNER
