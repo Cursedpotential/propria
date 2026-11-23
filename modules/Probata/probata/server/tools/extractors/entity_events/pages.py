@@ -13,10 +13,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import text
-from sqlalchemy.engine import Connection
+if TYPE_CHECKING:
+    from sqlalchemy.engine import Connection
 
 # The window an extractor reads per Activity call (Go: flow.ExternalPageMessages).
 PAGE_MESSAGES = 200
@@ -59,6 +59,9 @@ def read_window(conn: Connection, generation_id: str, after_ordinal: int, limit:
 
     The same keyset read as the Go ``MessagePage``, so the Go side re-reads exactly this window. Read-only.
     """
+    # Imported here so loading the tool registry (tool-runtime, which has no database) does not need SQLAlchemy.
+    from sqlalchemy import text
+
     rows = conn.execute(
         text(
             "SELECT id::text AS id, record_ordinal AS ordinal, occurred_at, "
