@@ -39,6 +39,7 @@ export interface DecisionView {
   created?: boolean; retry?: { method: "POST"; path: string };
   analysis_publication?: {
     workflow_id?: string; state: string; error?: string; retry?: { method: "POST"; path: string };
+    receipt?: { claims?: number; events?: number; skipped?: number };
   };
 }
 export interface DecisionReadback extends DecisionView {

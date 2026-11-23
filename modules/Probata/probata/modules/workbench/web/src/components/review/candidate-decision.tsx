@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { timelineStateHref } from "@/lib/analysis-timeline";
 import { newRequestKey } from "@/lib/intake-client";
 import { retainedReaderHref } from "@/lib/intermediate-client";
 import {
@@ -98,7 +100,7 @@ export function CandidateDecision({ batchRef, container }: { batchRef: HeldBatch
       void queryClient.invalidateQueries({ queryKey: ["intake-package-process", packageId, workflowId] });
     },
   });
-  const decision = readback.isFetching ? submission.data ?? readback.data : readback.data ?? submission.data;
+  const decision = readback.dataUpdatedAt >= submission.submittedAt ? readback.data ?? submission.data : submission.data ?? readback.data;
   const applied = batch?.decision || decision?.delivery_state === "applied";
   const editable = !applied && !draft.attempt && batch?.run?.pause === "P3" && typeof batch.run.revision === "number" && !held.isError;
   const candidates = batch?.documents.flatMap(document => document.candidates.map(candidate => ({ document, candidate }))) ?? [];
@@ -109,7 +111,14 @@ export function CandidateDecision({ batchRef, container }: { batchRef: HeldBatch
   const appliedTicked = new Set(batch?.decision?.ticked ?? draft.attempt?.ticked ?? ticked);
   const appliedRejected = new Set(batch?.decision?.rejected ?? draft.attempt?.rejected ?? rejected);
   const publication = decision?.analysis_publication;
+  const publicationError = publication?.error ?? (publication?.state === "not_scheduled" ? submission.data?.analysis_publication?.error : undefined);
+  const published = publication?.state === "completed";
   const params = new URLSearchParams(container ? { container } : {});
+  useEffect(() => {
+    if (!published) return;
+    void queryClient.invalidateQueries({ queryKey: ["analysis-timeline"] });
+    void queryClient.invalidateQueries({ queryKey: ["analysis-timeline-module"] });
+  }, [published, queryClient]);
 
   function choose(id: string, choice: Choice) {
     const choices = { ...draft.choices };
@@ -123,6 +132,12 @@ export function CandidateDecision({ batchRef, container }: { batchRef: HeldBatch
     const attempt = { request_key: newRequestKey(), batch_key: batchKey, revision: batch.run.revision, ticked, rejected };
     saveDraft({ choices: draft.choices, attempt });
     submission.mutate({ attempt });
+  }
+
+  function analysisHref(view: "claims" | "timeline") {
+    const next = new URLSearchParams(params);
+    next.set("view", view);
+    return timelineStateHref(next, { package: packageId });
   }
 
   return <section className="min-w-0 space-y-3 rounded-pw-control border border-pw-border-subtle bg-pw-surface p-4" aria-label="P3 candidate review">
@@ -155,16 +170,16 @@ export function CandidateDecision({ batchRef, container }: { batchRef: HeldBatch
                 }, turn.ordinal, document.conversation_id)}>Open exact source turn {turn.ordinal} · {turn.role}</AppLink>
               </li>)}
             </ul>
-          </> : <p className={muted}>No exact source span was resolved.</p>}
+          </> : <p className={muted}>No exact source span was resolved. Claims and events need one to publish.</p>}
           {!applied && <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={choice === "keep"} disabled={!editable || submission.isPending}
-                aria-label={`Keep for Analysis: ${title}`} onChange={() => choose(candidate.id, "keep")} />
+              <Checkbox checked={choice === "keep"} disabled={!editable || submission.isPending}
+                aria-label={`Keep for Analysis: ${title}`} onCheckedChange={() => choose(candidate.id, "keep")} />
               Keep for Analysis
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={choice === "reject"} disabled={!editable || submission.isPending}
-                aria-label={`Reject: ${title}`} onChange={() => choose(candidate.id, "reject")} />
+              <Checkbox checked={choice === "reject"} disabled={!editable || submission.isPending}
+                aria-label={`Reject: ${title}`} onCheckedChange={() => choose(candidate.id, "reject")} />
               Reject
             </label>
           </div>}
@@ -185,7 +200,16 @@ export function CandidateDecision({ batchRef, container }: { batchRef: HeldBatch
     {decision?.error && <p role="alert">{decision.error}</p>}
     {applied && <p role="status">P3 decision applied · {appliedTicked.size} kept · {appliedRejected.size} rejected</p>}
     {publication && <p role="status">Analysis publication · {publication.state.replaceAll("_", " ")}</p>}
-    {publication?.error && <p role="alert">{publication.error}</p>}
+    {published && publication.receipt && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {typeof publication.receipt.claims === "number" && <AppLink href={analysisHref("claims")} className={sourceLink}>
+        Open Claims · {publication.receipt.claims} published
+      </AppLink>}
+      {typeof publication.receipt.events === "number" && <AppLink href={analysisHref("timeline")} className={sourceLink}>
+        Open Timeline · {publication.receipt.events} events published
+      </AppLink>}
+      {!!publication.receipt.skipped && <span className={muted}>{publication.receipt.skipped} kept candidates skipped by publication</span>}
+    </div>}
+    {publicationError && <p role="alert">{publicationError}</p>}
     {readback.isError && <div role="alert" className="space-y-2"><p>Decision readback unavailable. {readback.error.message}</p>
       <Button variant="outline" onClick={() => void readback.refetch()}>Check decision again</Button></div>}
     {publication?.retry && decisionId && <Button variant="outline" disabled={submission.isPending}
