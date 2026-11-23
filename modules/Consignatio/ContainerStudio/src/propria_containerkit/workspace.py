@@ -174,6 +174,21 @@ def digest_id(*parts: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
 
+def summaries_message_count(summaries: list) -> int:
+    """SMS plus MMS records across stored SBV summaries (``summary.kinds``); call-log records are not messages."""
+    total = 0
+    for entry in summaries:
+        kinds = ((entry or {}).get("summary") or {}).get("kinds") or {}
+        total += int(kinds.get("sms") or 0) + int(kinds.get("mms") or 0)
+    return total
+
+
+def summary_matches_size(entry: Mapping[str, Any], size: Any) -> bool:
+    """Whether a stored summary still describes a file of this size (unknown sizes are kept)."""
+    read = ((entry or {}).get("source") or {}).get("byte_length")
+    return size in (None, 0) or read in (None, 0) or int(read) == int(size)
+
+
 def json_safe(value: Any) -> Any:
     """Round-trip through JSON to normalize SDK RecordID and datetime values."""
     return json.loads(json.dumps(value, default=str, ensure_ascii=False))
@@ -1096,6 +1111,46 @@ class SurrealWorkspace:
         self._delete_container_rows(container_id, list(selections))
         return selections
 
+    def _sms_summaries_of(self, container_id: str) -> dict[str, dict]:
+        """The SBV summaries stored on one candidate container's packages, by member path. Read-only."""
+        rows = self._query("SELECT unit_id, sms_summaries FROM cs_package WHERE container_id = $container "
+                           "AND sms_summaries != NONE;", {"container": container_id})
+        out: dict[str, dict] = {}
+        for row in rows or []:
+            for entry in (row or {}).get("sms_summaries") or []:
+                if isinstance(entry, dict) and isinstance(entry.get("path"), str):
+                    out[entry["path"]] = json_safe(entry)
+        return out
+
+    @writes
+    def save_sms_summary(self, package_id: str, path: str, entry: Mapping[str, Any]) -> dict:
+        """Store one SMS backup's SBV summary on its candidate package.
+
+        Inputs: the candidate package ID, the backup's member path and ``{"source": {...}, "summary": {...}}`` as the
+        Go Activity ``summarize_sms_backup_activity`` returned it. Effects: the package row's ``sms_summaries`` (one
+        ``{path, source, summary}`` per backup, replaced for the same path) and ``message_count`` (SMS plus MMS of
+        every summary) are updated; nothing else. A rescan keeps the summaries (``save_report``). Errors: KeyError
+        when the package does not exist; ValueError when Matt adopted it (a detection summary belongs on a candidate)
+        or the path is not one of its members. Reads no source file. Claude Code · Opus 5.5 · 2026-11-23 (task
+        sbvsummary).
+        """
+        row = self._read("cs_package", package_id)
+        if not row:
+            raise KeyError(f"candidate package {package_id} does not exist")
+        if (row.get("package_revision") or 0) > 0 or row.get("owner_container_id"):
+            raise ValueError(f"package {package_id} is adopted; detection summaries are stored on candidates only")
+        members = {m.get("path") for m in ((row.get("payload") or {}).get("members") or []) if isinstance(m, dict)}
+        if path not in members:
+            raise ValueError(f"{path} is not a member of package {package_id}")
+        record = {"path": path, "source": dict(entry.get("source") or {}), "summary": dict(entry.get("summary") or {})}
+        summaries = [s for s in (row.get("sms_summaries") or []) if isinstance(s, dict) and s.get("path") != path]
+        summaries.append(json_safe(record))
+        summaries.sort(key=lambda s: s["path"])
+        row["sms_summaries"] = summaries
+        row["message_count"] = summaries_message_count(summaries)
+        self._write("cs_package", package_id, row)
+        return {"package_id": package_id, "path": path, "summaries": len(summaries)}
+
     @writes
     def save_report(self, report: DiscoveryReport, *, source_label: str = "manual_scan") -> dict:
         """Persist a scan Matt started as candidates: each candidate container's rows are replaced, selections kept.
@@ -1111,8 +1166,12 @@ class SurrealWorkspace:
         stamp = utcnow()
         saved = {"containers": 0, "packages": 0, "occurrences": 0, "findings": 0, "edges": 0}
         previous_selection: dict[str, str] = {}
+        # The SBV summaries of SMS backups survive a rescan the way selections do (task sbvsummary, 2026-11-23).
+        previous_summaries: dict[str, dict] = {}
         for c in report.containers:
+            previous_summaries.update(self._sms_summaries_of(c.id))
             previous_selection.update(self._clear_container_rows(c.id))
+        sizes = {row.path: row.size for row in report.inventory if row.kind == "file"}
         occurrences: list[tuple[str, dict]] = []
         edges: list[tuple[str, str, str, str, str, dict]] = []
         for c in report.containers:
@@ -1141,6 +1200,11 @@ class SurrealWorkspace:
                 "confidence": p.confidence, "selection": selection, "member_count": len(p.members),
                 "message_count": p.stats.get("record_count", p.stats.get("message_count", 0)) or 0,
                 "indexed_at": stamp, "payload": pdata}
+            kept = [previous_summaries[m.path] for m in p.members if m.path in previous_summaries
+                    and summary_matches_size(previous_summaries[m.path], sizes.get(m.path))]
+            if kept:
+                package_doc["sms_summaries"] = kept
+                package_doc["message_count"] = summaries_message_count(kept)
             if selection == "keep":
                 manifest = {"schema_version": SCHEMA_VERSION, "manifest_type": "package_manifest", **pdata}
                 package_doc["manifest_json"] = manifest

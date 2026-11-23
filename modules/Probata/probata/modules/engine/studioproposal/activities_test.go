@@ -220,7 +220,7 @@ func TestRegisterActivitiesUsesTheWorkflowNames(t *testing.T) {
 	r := &registry{}
 	RegisterActivities(r, nil)
 	// The five upload Activities follow (task upload, Claude Code · Opus 5.5 · 2026-11-23).
-	if strings.Join(r.names, ",") != ExecuteActivity+","+RemindActivity+","+SmsProposeActivity+","+RescanActivity+","+MembershipReadActivity+","+QueueRunActivity+","+RunClearedActivity+
+	if strings.Join(r.names, ",") != ExecuteActivity+","+RemindActivity+","+SmsProposeActivity+","+SmsSummarySaveActivity+","+RescanActivity+","+MembershipReadActivity+","+QueueRunActivity+","+RunClearedActivity+
 		","+UploadHashActivity+","+UploadFilesActivity+","+UploadHashesActivity+","+UploadPlaceActivity+","+UploadFailedActivity+
 		","+UploadIndexActivity {
 		t.Fatalf("registered %v", r.names)
@@ -248,5 +248,37 @@ func TestWorkflowWithRealActivitiesThroughTheStepRunner(t *testing.T) {
 	}
 	if progress.State != "approved" || progress.Runs != 2 || stub.beats == 0 {
 		t.Fatalf("progress %+v, heartbeating calls %d", progress, stub.beats)
+	}
+}
+
+// The summary save Activity passes only the four references to its step and refuses anything else before the step
+// runs (Claude Code · Opus 5.5 · 2026-11-23, task sbvsummary).
+func TestSaveSmsSummaryChecksItsInput(t *testing.T) {
+	good := map[string]any{"package_id": "pkg_abc", "path": "Evidence/SMS/sms-20231120000000.xml",
+		"source": map[string]any{"source_ref": "b2://bucket/key"}, "summary": map[string]any{"records_seen": 3}}
+	if _, err := SmsSummaryReference(raw(t, good)); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(map[string]any){
+		"extra key":    func(m map[string]any) { m["text"] = "x" },
+		"bad id":       func(m map[string]any) { m["package_id"] = "pkg abc" },
+		"escape":       func(m map[string]any) { m["path"] = "a/../b.xml" },
+		"absolute":     func(m map[string]any) { m["path"] = "/etc/x.xml" },
+		"summary text": func(m map[string]any) { m["summary"] = "x" },
+		"no source":    func(m map[string]any) { delete(m, "source") },
+	} {
+		copied := map[string]any{}
+		for k, v := range good {
+			copied[k] = v
+		}
+		mutate(copied)
+		if _, err := SmsSummaryReference(raw(t, copied)); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	huge := map[string]any{"package_id": "pkg_abc", "path": "a.xml", "source": map[string]any{},
+		"summary": map[string]any{"x": strings.Repeat("y", maxSummaryBytes)}}
+	if _, err := SmsSummaryReference(raw(t, huge)); err == nil {
+		t.Error("oversize summary accepted")
 	}
 }

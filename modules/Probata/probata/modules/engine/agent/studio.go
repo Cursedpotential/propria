@@ -86,8 +86,8 @@ func (t *Tools) proposeContainerStudioSMS() Tool {
 		name: "propose_container_studio_sms",
 		description: "Suggests one folder of SMS Backup & Restore backups as one candidate container for Matt. " +
 			`Input: {"root_id": "<scan root ID>", "folder": "<folder under the root, \"\" for the root>"}. ` +
-			`Output: the detection summary {candidate_container_id, packages, files, attachments, saved}, or {"workflow_id", "state": "running"}. ` +
-			"Effects: one start of ContainerStudioSmsProposeWorkflow (same workflow ID as the Platform API's start, so the two join): file names and root elements only, candidate rows only; " +
+			`Output: the detection summary {candidate_container_id, packages, files, attachments, saved, backups, summaries}, or {"workflow_id", "state": "running"}. ` +
+			"Effects: one start of ContainerStudioSmsProposeWorkflow (same workflow ID as the Platform API's start, so the two join): file names and root elements, candidate rows, then one SBV streaming summary per backup (counts, people, dates; no message stored) saved on its candidate package; " +
 			"no container, adoption, move, copy or rename, and files of a provisional Takeout are skipped. Pick it to detect SMS backups; Matt adopts on /proposals.",
 		run: func(ctx context.Context, input json.RawMessage) (any, error) {
 			var in studioproposal.SmsProposeRequest

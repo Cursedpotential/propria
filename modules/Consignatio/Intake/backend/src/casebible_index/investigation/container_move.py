@@ -6,7 +6,10 @@ The legacy Container Studio Accept move that lived here (``move``, ``validate_pl
 ``receipt_key``, ``receipt_members``, ``archive_protected`` and
 ``CaseVaultStore.remove_moved_version``) deleted the source versions after copying them; it is
 removed with the Accept workflow (Claude Code · Fable 5.2 · 2026-11-19). Nothing here deletes a
-source.
+source version. ``CaseVaultStore.hide_version`` hides the current version of one exact key with a
+keyed DELETE (no ``versionId``), which B2 keeps as a hidden version; the placement workflow's
+delete-source step calls it after verify, publish and relocate (Matt 2026-11-23: "ITS A MOVE";
+Claude Code · Opus 5.5 · 2026-11-23).
 
 Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
 """
@@ -183,6 +186,32 @@ class CaseVaultStore(ObjectStore):
         if await self.read_document(key, version) != value:
             raise ObjectStoreError("Case Vault sidecar readback differed")
         return version
+
+    async def hide_version(self, key: str, version: str) -> dict:
+        """Hide one exact key's current version, which must be ``version``; B2 keeps it as a hidden version.
+
+        Inputs: the exact key and the version that must be current. Output: ``{"state": "hidden" |
+        "already_hidden", "delete_marker_version": str | None}``. Effects: one keyed DELETE without
+        ``versionId`` (a hide marker; the version itself is never removed), then HEADs confirming the key
+        has no current version and ``version`` is still retained. A newer current version is refused
+        (ValueError) and nothing is sent; an already hidden key with ``version`` retained is a no-op.
+        Never deletes by prefix. Use only after the copy is verified at its destination.
+        """
+        if not key or key.endswith("/") or not version:
+            raise ValueError("Hiding a source needs one exact object key and its version")
+        current = await self.head_optional(key)
+        if current is None:
+            if not await self.head_optional(key, version):
+                raise ObjectStoreError("The pinned source version is no longer retained")
+            return {"state": "already_hidden", "delete_marker_version": None}
+        if current["version"] != version:
+            raise ValueError("The source key has a newer current version; nothing was hidden")
+        response = await self.request("DELETE", key)
+        if response.status_code not in (200, 204):
+            raise ObjectStoreError(f"B2 DeleteObject returned HTTP {response.status_code}")
+        if await self.head_optional(key) is not None or not await self.head_optional(key, version):
+            raise ObjectStoreError("B2 did not confirm the source is hidden with its version retained")
+        return {"state": "hidden", "delete_marker_version": response.headers.get("x-amz-version-id")}
 
     async def has_retained_version(self, key: str) -> bool:
         """Check a destination's exact key, including versions behind a delete marker."""

@@ -16,13 +16,13 @@ func rawPreviewFixture(t *testing.T) (*SourceReadPreviewHandler, string) {
 	t.Helper()
 	id := strings.Repeat("a", 43)
 	guard := &PreviewHTTPHandler{}
-	h := &SourceReadPreviewHandler{auth: guard.auth, entries: map[string]*rawPreviewEntry{}, cursors: map[string]string{}}
+	h := &SourceReadPreviewHandler{auth: guard.auth, entries: map[string]*rawPreviewEntry{}}
 	h.entries[id] = &rawPreviewEntry{task: sourcepreview.Task{Request: sourcepreview.Request{SourceRef: "b2://synthetic/messages.xml", ExpectedETag: "etag", VersionID: "v1", Limit: 25}}, actor: "authentik-user-1", created: time.Now(), done: make(chan struct{})}
 	return h, id
 }
 func TestRawPreviewCallbackPinsReplayAndActor(t *testing.T) {
 	h, id := rawPreviewFixture(t)
-	result := sourcepreview.Completion{Page: sourcepreview.Page{PageID: id, Status: "ready", PreviewOnly: true, Source: sourcepreview.Source{SourceRef: "b2://synthetic/messages.xml", ETag: "etag", VersionID: "v1", ByteLength: 100}, Messages: []sourcepreview.Message{}, ScannedBytes: 50, TruncationReason: "scan_byte_limit"}, State: sourcepreview.State{Offset: 50, SourceLength: 100}}
+	result := sourcepreview.Completion{Page: sourcepreview.Page{PageID: id, Status: "ready", PreviewOnly: true, Source: sourcepreview.Source{SourceRef: "b2://synthetic/messages.xml", ETag: "etag", VersionID: "v1", ByteLength: 100}, Messages: []sourcepreview.Message{{ID: "element:1", Kind: "call", Direction: "incoming", Participants: []string{}, Attachments: []sourcepreview.Attachment{}}}, ScannedBytes: 50, TruncationReason: "row_limit"}}
 	result.Page.Source.ETag = "changed"
 	body, _ := json.Marshal(result)
 	if got := servePreview(h.Routes(), http.MethodPost, "/reference-import/source-preview/"+id+"/result", body); got.Code != 422 {
@@ -80,21 +80,33 @@ func TestRawPreviewCallbackRejectsOversizeBodyAndState(t *testing.T) {
 	}
 }
 
-func TestRawPreviewCursorPinMismatchAndExpiry(t *testing.T) {
+// There is one page per source (SBV first page), so every cursor is answered 410 without starting a workflow.
+func TestRawPreviewHasNoSecondPage(t *testing.T) {
 	t.Setenv("SOURCE_ROOTS_JSON", `[{"id":"synthetic","label":"Synthetic","url":"b2://synthetic/"}]`)
-	h, id := rawPreviewFixture(t)
-	h.entries[id].finished = true
-	h.entries[id].cursor = "opaque-cursor"
-	h.cursors["opaque-cursor"] = id
-	request := sourcepreview.Request{SourceRef: "b2://synthetic/messages.xml", ExpectedETag: "changed", VersionID: "v1", Cursor: "opaque-cursor", Limit: 25}
+	h, _ := rawPreviewFixture(t)
+	request := sourcepreview.Request{SourceRef: "b2://synthetic/messages.xml", ExpectedETag: "etag", VersionID: "v1", Cursor: "opaque-cursor", Limit: 25}
 	body, _ := json.Marshal(request)
-	if got := servePreview(h.Routes(), http.MethodPost, "/reference-import/source-preview", body); got.Code != 409 {
-		t.Fatalf("cursor pin mismatch status %d", got.Code)
-	}
-	request.ExpectedETag = "etag"
-	request.Cursor = "expired-cursor"
-	body, _ = json.Marshal(request)
 	if got := servePreview(h.Routes(), http.MethodPost, "/reference-import/source-preview", body); got.Code != 410 {
-		t.Fatal("unknown/expired cursor accepted")
+		t.Fatalf("cursor status %d", got.Code)
+	}
+}
+
+func TestRawPreviewResultBounds(t *testing.T) {
+	h, id := rawPreviewFixture(t)
+	page := sourcepreview.Page{PageID: id, Status: "ready", PreviewOnly: true, Source: sourcepreview.Source{SourceRef: "b2://synthetic/messages.xml", ETag: "etag", VersionID: "v1", ByteLength: 1 << 30}, Messages: []sourcepreview.Message{}, ScannedBytes: sourcepreview.MaxReadBytes + 1, TruncationReason: "scan_byte_limit"}
+	body, _ := json.Marshal(sourcepreview.Completion{Page: page})
+	if got := servePreview(h.Routes(), http.MethodPost, "/reference-import/source-preview/"+id+"/result", body); got.Code != 422 {
+		t.Fatalf("over-read page status %d", got.Code)
+	}
+	page.ScannedBytes = 4 << 20
+	page.NextCursor = "next"
+	body, _ = json.Marshal(sourcepreview.Completion{Page: page})
+	if got := servePreview(h.Routes(), http.MethodPost, "/reference-import/source-preview/"+id+"/result", body); got.Code != 422 {
+		t.Fatalf("cursor page status %d", got.Code)
+	}
+	page.NextCursor = ""
+	body, _ = json.Marshal(sourcepreview.Completion{Page: page})
+	if got := servePreview(h.Routes(), http.MethodPost, "/reference-import/source-preview/"+id+"/result", body); got.Code != 200 {
+		t.Fatalf("SBV page status %d: %s", got.Code, got.Body)
 	}
 }

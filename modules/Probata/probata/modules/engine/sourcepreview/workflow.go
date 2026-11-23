@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/sbvsummary"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
@@ -20,7 +23,8 @@ const ActivityName = "read_raw_source_preview_activity"
 
 // Workflow schedules exactly one raw-source preview Activity without carrying message content.
 // Inputs: opaque pending page ID. Outputs: opaque receipt and bounded counts only.
-// Effects: Temporal orchestration history; choose for viewing raw SMS/MMS before extraction or ingestion.
+// Effects: Temporal orchestration history; choose for viewing raw SMS/MMS before extraction or ingestion. The
+// Activity reads the first page with SBV (sbvsummary.FirstPage) and stops.
 func Workflow(ctx workflow.Context, pageID string) (Receipt, error) {
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: 12 * time.Second, ScheduleToCloseTimeout: 20 * time.Second,
@@ -38,10 +42,12 @@ type Activity struct {
 	Client      *http.Client
 }
 
-// Read fetches a private task, scans one pinned range and sends its bounded view to the starter cache.
-// Inputs: opaque page ID and server-configured provider/callback/token-file dependencies.
-// Outputs: opaque page receipt/counts; effects: bounded source GET and authenticated ephemeral-cache callback.
-// Choose as the sole Activity of Workflow; message bodies, continuation fields and tokens never enter history.
+// Read fetches a private task, parses the first page of the pinned source with SBV and sends it to the starter cache.
+// Inputs: opaque page ID and server-configured provider/callback dependencies.
+// Outputs: opaque page receipt/counts; effects: one pinned streamed GET that is closed as soon as the page is full
+// (or MaxReadBytes were read), and the authenticated ephemeral-cache callback. Choose as the sole Activity of
+// Workflow; message bodies never enter history. SBV replaced the hand-written scanner (Claude Code · Opus 5.5 ·
+// 2026-11-23, task sbvsummary).
 func (a *Activity) Read(ctx context.Context, pageID string) (Receipt, error) {
 	if len(pageID) != 43 || a.Provider == nil || a.Client == nil {
 		return Receipt{}, ErrInvalid
@@ -78,11 +84,23 @@ func (a *Activity) Read(ctx context.Context, pageID string) (Receipt, error) {
 	if err = a.exchange(ctx, http.MethodGet, endpoint+"/task", nil, &task); err != nil {
 		return Receipt{}, err
 	}
-	source, reader, err := a.Provider.Open(ctx, task.Request, task.State.Offset)
 	var completion Completion
+	var source Source
+	var reader io.ReadCloser
+	if task.Request.Cursor != "" || task.Request.Limit < 1 || task.Request.Limit > MaxRows {
+		err = ErrInvalid
+	} else {
+		source, reader, err = a.Provider.OpenStream(ctx, task.Request)
+	}
 	if err == nil {
-		completion, err = Scan(ctx, reader, source, task.State, task.Request.Limit)
+		var page sbvsummary.Page
+		page, err = sbvsummary.FirstPage(ctx, reader, sourceformat.SMSBackupRestoreSMSXML, task.Request.Limit, MaxReadBytes, "")
 		reader.Close()
+		if errors.Is(err, sbvsummary.ErrFormat) {
+			err = ErrInvalid
+		}
+		completion.Page = Page{Status: "ready", Source: source, Messages: page.Messages, ScannedBytes: page.BytesRead,
+			TruncationReason: page.TruncationReason, PreviewOnly: true}
 	}
 	if err != nil {
 		code := "source_preview_unavailable"

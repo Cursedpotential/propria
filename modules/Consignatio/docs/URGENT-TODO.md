@@ -788,6 +788,10 @@ Matt, verbatim: "I'm gonna go ahead and just create this package with a generic 
 
 ## Package step flow stubs (Matt, 2026-11-23 08:38 EST, "Go with this")
 
-- STUB `web/src/app/package/page.tsx` "Look inside": the SBV summary (count, people, first and last date) and the first-page preview are not shown until the backend session ships them.
-- STUB `web/src/app/package/page.tsx` "Move into place": the physical move cannot be read. A SurrealDB specialist is designing the read (`docs/planning/workbench-review-20261122/PHYSICAL-HOME-LOOKUP.md`). Matt 08:42: one DB read should prove both moved and registered.
 - The step flow, the pinned Waiting-on-you strip and the one app frame are committed but not deployed. The backend session holds deploys; Matt is running the flow.
+
+## AI-chat path (Matt, 2026-11-23 16:46 EST, "Build this")
+
+- STUB `web/src/app/package/page.tsx` "Claims, timeline, people" > People and places: no entity-list read exists for Brain output yet (asked of the backend session). Claims and the rough timeline read Analysis through AnalysisTimelineModule.
+- Live checks waiting on the backend deploy: read and approve the ChatGPT run's chunks in one action (run f0433962a21b), the P3 held-batch review against the real batch, and real rows in claims and the timeline.
+- STUB `web/src/components/sbv/sms-summary.tsx` SmsLine: whose phone an SMS backup is from waits on a device field on sms_summaries (Matt 2026-11-23 17:14: "it's supposed to figure out. What phone or device or phone number it's from"). Asked of the backend session.
