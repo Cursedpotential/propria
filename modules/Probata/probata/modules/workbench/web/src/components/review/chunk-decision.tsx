@@ -3,14 +3,14 @@ import { useId, useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChunkResults } from "@/platform-ui/donors/ragflow/chunk-results";
+import { ChunkTextBrowser } from "./chunk-text-browser";
 import { ReviewSelection, ReviewStatusChip } from "@/platform-ui/review-controls";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { retainedReaderHref } from "@/lib/intermediate-client";
 import { newRequestKey, packageProcessParam } from "@/lib/intake-client";
 import { ReviewError, decisionInResponse, readChunkPlan, readPendingReviews, readReviewDecision, retryStoredDecision, sendChunkDecision,
-  type ChunkPlan, type DecisionView, type PlanChunk, type Relevance } from "@/lib/review-client";
+  type ChunkPlan, type DecisionView, type Relevance } from "@/lib/review-client";
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 import { boundaryOptions, chunkDecisionBody, emptyChunkDraft, type BoundaryEdit, type ChunkDraft, type LabelEdit } from "./chunk-review-model";
@@ -197,10 +197,7 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
   const rejected = draft?.decision?.delivery_state === "rejected";
   const locked = send.isPending || !!draft?.attempt || !!draft?.decision || stale;
   const view = chunkView.planRef === plan?.plan_ref ? chunkView : { planRef: plan?.plan_ref ?? "", selected: "", page: 0 };
-  const pageCount = Math.max(1, Math.ceil((plan?.chunks.length ?? 0) / 25));
-  const currentPage = Math.min(view.page, pageCount - 1);
-  const shown = plan?.chunks.slice(currentPage * 25, (currentPage + 1) * 25) ?? [];
-  const selected = shown.find(chunk => chunk.chunk_id === view.selected) ?? shown[0];
+  const selected = plan?.chunks.find(chunk => chunk.chunk_id === view.selected) ?? plan?.chunks[0];
   const relevanceTargets = plan && selected ? [plan.file_key, `chunk:${selected.chunk_id}`, `segment:${selected.segment_id}`, `conversation:${selected.conversation_id}`] : [];
   const activeRelevanceTarget = relevanceTargets.includes(relevanceTarget) ? relevanceTarget : plan?.file_key ?? "";
   const correctionKey = (kind: string, scope: string, target: string) => JSON.stringify([kind, scope, target]);
@@ -217,17 +214,6 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
     edit(value => { const labels = { ...value.labels }; const key = correctionKey(kind, scope, target); if (text) labels[key] = { kind, scope, target, text }; else delete labels[key]; return { ...value, labels, error: undefined }; });
   }
 
-  /** Render only literal plan geometry and exact whole-source-turn links in the RAGFlow card.
-   * Input: source chunk. Output: metadata/source navigation; effects: navigation only.
-   * Pick instead of packageTextBlocks: the plan intentionally stores no chunk text.
-   */
-  function geometry(chunk: PlanChunk) {
-    if (!plan) return null;
-    return <div className="space-y-1 text-sm"><p>Segment {chunk.segment_id} · {chunk.chars.toLocaleString()} characters</p><p>Turns {chunk.turn_ordinals.join(", ")}</p><p>Start: turn {chunk.first_ordinal} at {chunk.start_offset} · End: turn {chunk.last_ordinal} before {chunk.end_offset}</p>
-      <p>{chunk.speakers.join(", ") || "Speaker not recorded"} · {chunk.roles.join(", ")}</p><p>{chunk.occurred_from ?? "No date"} – {chunk.occurred_to ?? "No date"}</p>
-      <AppLink href={retainedReaderHref(params, { unit_id: plan.package_id, occurrence_id: plan.occurrence_id, version_id: plan.version_id, generation_id: plan.generation_id }, chunk.first_ordinal, chunk.conversation_id)}>Open source turn {chunk.first_ordinal}</AppLink>
-    </div>;
-  }
 
   return <section className="min-w-0 space-y-4" aria-label="Package chunk review" data-chunk-review={expanded ? "expanded" : "compact"}>
     {problem && <p role="alert">{problem.message}</p>}
@@ -250,9 +236,8 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
         {stale && !applied && <p role="alert">Chunk review changed. The package draft is retained.</p>}
         {plan && <>
           <p className="text-sm">Plan revision {plan.plan_revision} · {plan.segments.length} segments · {plan.chunks.length} chunks</p>
-          <ChunkResults items={shown.map(chunk => ({ id: chunk.chunk_id, kind: plan.contract, label: `Chunk ${chunk.index + 1}`, revision: plan.plan_revision, fields: { ...chunk, plan_ref: plan.plan_ref }, source_refs: [{ package_id: plan.package_id, file_key: plan.file_key, occurrence_id: plan.occurrence_id, version_id: plan.version_id, generation_id: plan.generation_id }] }))}
-            selectedId={selected?.chunk_id ?? null} onSelect={selected => setChunkView({ planRef: plan.plan_ref, page: currentPage, selected })} textLabel="Proposed chunk geometry" renderContent={item => geometry(plan.chunks.find(chunk => chunk.chunk_id === item.id)!)} />
-          <div className="flex flex-wrap items-center gap-3"><Button type="button" variant="outline" disabled={currentPage === 0} onClick={() => setChunkView({ planRef: plan.plan_ref, page: currentPage - 1, selected: "" })}>Previous</Button><span>{currentPage + 1} / {pageCount}</span><Button type="button" variant="outline" disabled={currentPage + 1 >= pageCount} onClick={() => setChunkView({ planRef: plan.plan_ref, page: currentPage + 1, selected: "" })}>Next</Button></div>
+          <ChunkTextBrowser file={{ fileKey: plan.file_key, workflowId: plan.workflow_id }} plan={plan} selectedId={selected?.chunk_id}
+            onSelect={chunkId => setChunkView({ planRef: plan.plan_ref, page: 0, selected: chunkId })} />
           {selected && !applied && <section className="space-y-4 border-t border-pw-border-subtle pt-4" aria-label="Selected chunk corrections">
             <h3 className="font-semibold">Chunk {selected.index + 1}</h3>
             {([{ kind: "chunk_boundary", target: `chunk:${selected.chunk_id}` }, { kind: "segment_boundary", target: `segment:${selected.segment_id}` }] as const).map(target => <BoundaryEditor key={`${target.kind}:${target.target}`} plan={plan} {...target} edit={draft.boundaries[target.target]} disabled={locked}
@@ -269,7 +254,7 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
               const scopeKey = `${plan.plan_ref}:${ordinal}`;
               const scope = speakerScopes[scopeKey] === "identifier" && canIdentifier ? "identifier" : "item";
               const target = scope === "identifier" ? turn.raw_speaker : `turn:${ordinal}`;
-              return <section key={ordinal} className="space-y-2 border-t border-pw-border-subtle pt-2"><strong>Turn {ordinal} · {turn.role}</strong><p className="text-sm">{turn.speaker ?? turn.raw_speaker} · {turn.occurred_at ?? "No date"}</p><AppLink href={retainedReaderHref(params, { unit_id: plan.package_id, occurrence_id: plan.occurrence_id, version_id: plan.version_id, generation_id: plan.generation_id }, ordinal, turn.conversation_id)}>Open source turn</AppLink>
+              return <section key={ordinal} className="space-y-2 border-t border-pw-border-subtle pt-2"><strong>Turn {turn.position} · {turn.role}</strong><p className="text-sm">{turn.speaker ?? turn.raw_speaker} · {turn.occurred_at ?? "No date"}</p><AppLink href={retainedReaderHref(params, { unit_id: plan.package_id, occurrence_id: plan.occurrence_id, version_id: plan.version_id, generation_id: plan.generation_id }, ordinal, turn.conversation_id)}>Open source turn</AppLink>
                 {turn.role !== "assistant" && <><label className="block text-sm">Speaker scope<select className="pw-button w-full" disabled={locked} value={scope} onChange={event => { const next = event.target.value as "item" | "identifier"; const text = draft.labels[correctionKey("speaker", scope, target)]?.text ?? ""; label("speaker", scope, target, ""); if (text) label("speaker", next, next === "identifier" ? turn.raw_speaker : `turn:${ordinal}`, text); setSpeakerScopes(previous => ({ ...previous, [scopeKey]: next })); }}><option value="item">This turn</option>{canIdentifier && <option value="identifier">All turns with {turn.raw_speaker}</option>}</select></label>
                   <label className="block text-sm">Speaker correction<Input disabled={locked} placeholder="Full name" value={draft.labels[correctionKey("speaker", scope, target)]?.text ?? ""} onChange={event => label("speaker", scope, target, event.target.value)} /></label></>}
                 <label className="block text-sm">Date correction<Input disabled={locked} placeholder="ISO time with offset, or null" value={draft.labels[correctionKey("occurred_at", "item", `turn:${ordinal}`)]?.text ?? ""} onChange={event => label("occurred_at", "item", `turn:${ordinal}`, event.target.value)} /></label>

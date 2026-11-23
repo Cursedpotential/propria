@@ -119,6 +119,27 @@ type AttachmentArtifact struct {
 	DerivedMIME      string
 	DerivedByteCount int64
 	ConversionError  string
+	// EncodedByteCount is the inline base64 payload's length in the source. It is set only when the sink discards
+	// payloads (PayloadDiscarder); ByteCount, DecodedHash and StoredPath are then empty.
+	EncodedByteCount int64
+}
+
+// AttachmentPayloadNotRead is the ConversionStatus of an attachment whose payload a PayloadDiscarder sink skipped.
+const AttachmentPayloadNotRead = "payload_not_read"
+
+// PayloadDiscarder is an optional ImportSink capability. When DiscardAttachmentPayloads returns true the SMS Backup
+// & Restore importer counts each inline MMS payload's encoded bytes and discards them: nothing is decoded, hashed or
+// written, record raw bytes are not kept (SourceRecord.RawPath is empty) and the per-record spool files are removed
+// before the record is handed over. A reject's raw bytes are then partial (rawComplete false). Choose it for
+// metadata reads (detection summaries, previews) that never retain a record.
+// Byline: Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
+type PayloadDiscarder interface {
+	DiscardAttachmentPayloads() bool
+}
+
+func discardsPayloads(sink ImportSink) bool {
+	discarder, ok := sink.(PayloadDiscarder)
+	return ok && discarder.DiscardAttachmentPayloads()
 }
 
 // AttachmentReference is a source-declared pointer to a companion object.

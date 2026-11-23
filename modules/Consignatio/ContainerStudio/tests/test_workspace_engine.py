@@ -263,3 +263,36 @@ def test_read_inside_write_is_reentrant():
     lock = ReentrantReadWriteLock()
     with lock.writing(), lock.reading(), lock.writing():
         pass
+
+
+def test_sms_summary_is_saved_on_the_candidate_and_survives_a_rescan(tmp_path, phone_files):
+    """The Go SBV summary lands on its candidate package, a rescan keeps it, a stale or foreign one is refused.
+
+    Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
+    """
+    report = discover(LocalStorage(phone_files), provider="phone")
+    package = report.packages[0]
+    path = package.members[0].path
+    size = next(r.size for r in report.inventory if r.path == path)
+    entry = {"source": {"source_ref": "b2://bucket/" + path, "byte_length": size},
+             "summary": {"kinds": {"sms": 3, "mms": 1, "call": 2}, "records_seen": 6, "people": []}}
+    with workspace(tmp_path) as ws:
+        ws.save_report(report)
+        outcome = ws.save_sms_summary(package.id, path, entry)
+        assert outcome["summaries"] == 1
+        row = ws.get_package(package.id)
+        assert row["sms_summaries"][0]["path"] == path and row["message_count"] == 4
+        ws.save_sms_summary(package.id, path, entry)  # a repeat replaces, never appends
+        assert len(ws.get_package(package.id)["sms_summaries"]) == 1
+        ws.save_report(report)
+        kept = ws.get_package(package.id)
+        assert kept["sms_summaries"][0]["summary"]["records_seen"] == 6 and kept["message_count"] == 4
+        with pytest.raises(ValueError):
+            ws.save_sms_summary(package.id, "not/a/member.xml", entry)
+        with pytest.raises(KeyError):
+            ws.save_sms_summary("pkg_missing", path, entry)
+        # A file whose size changed since the summary was read loses the summary at the next scan.
+        stale = dict(entry, source={"source_ref": "b2://bucket/" + path, "byte_length": size + 1})
+        ws.save_sms_summary(package.id, path, stale)
+        ws.save_report(report)
+        assert not ws.get_package(package.id).get("sms_summaries")

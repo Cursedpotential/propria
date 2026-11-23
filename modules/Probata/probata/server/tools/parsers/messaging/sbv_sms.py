@@ -6,22 +6,14 @@ SMS-XML engine: a Go service that parses "SMS Backup & Restore" XML (sms/mms +
 call logs), converts MMS media (HEIC/3GP/AMR), and serves the result over a
 session-authenticated REST API. This module streams the XML into one universal
 import, validates import-scoped custody/accounting, fetches canonical records,
-and maps them into the SAME NormalizedRecord shape (incl. forensic call-block flags) that the pure-Python
-fallback server/tools/sms_xml.py produces — so Workflow A, store, and the
-knowledge engine never care which parser ran.
+and maps them into NormalizedRecords (incl. forensic call-block flags).
 
-DUAL-PARSER / MESH SUBSTITUTION (ADR-0023, owner architecture): this tool and
-sms_xml.py BOTH register capability `parse.sms-xml`. SBV wins by an EXPLICIT
-PRIORITY, not by import order: this module declares `priority=100` below,
-sms_xml.py declares none (defaults to 0), and
-`server/tools/reference.py:87` resolves a capability with
-
-    sorted(matches, key=lambda tool: getattr(tool, "priority", 0), reverse=True)
-
-sms_xml.py is the automatic fallback when SBV is unreachable/unhealthy or
-rejects the input — note this module's `accept` predicate also requires
-`_sbv_enabled()`, so when SBV is unwired it does not match at all and
-resolution falls through to sms_xml.py, which performs NO custody hashing.
+SBV is the ONLY parser for capability `parse.sms-xml`. The pure-Python fallback (sms_xml.py, `messages.sms-xml`)
+was retired on 2026-11-23 and moved to to_be_deleted/sms-xml-python-20261123/ (Matt, 08:26: "To Python SMS was not
+supposed to be fucking used. Because it fucking crashed. Every fucking time."; Claude Code · Opus 5.5, task
+sbvsummary). When SBV is not wired (`_sbv_enabled()` false) this tool does not accept the input and nothing else
+does: the caller gets no parser instead of a Python reader. The engine's own SMS route is the SBV fork's streaming
+parser (modules/engine/adapters/sbv, engine/sbvsummary); this REST wrapper serves the legacy tool path only.
 
 CAUTION: per-record custody reconciliation is additionally gated on the
 `SBV_CUSTODY_ENABLED` env var (see `_reconcile_custody` below), which has no
@@ -377,10 +369,8 @@ def _reconcile_custody(
 
 
 def _sbv_enabled() -> bool:
-    """SBV is the primary ONLY when explicitly wired (URL reachable + service
-    creds present). Without creds, accept() returns False so the registry falls
-    straight through to the pure-Python sms_xml.py fallback — no hard dep on a
-    running SBV for SMS-XML to work."""
+    """SBV is used ONLY when explicitly wired (service creds present). Without creds, accept() returns False and no
+    SMS-XML parser resolves (the Python fallback is retired, 2026-11-23)."""
     return bool(os.getenv("SBV_SERVICE_PASS"))
 
 
@@ -388,10 +378,10 @@ def _sbv_enabled() -> bool:
     id="messages.sms-xml-sbv",
     capability="parse.sms-xml",
     description="SMS Backup & Restore XML via SBV (primary) -> normalized message + call records, with forensic call-block flags + MMS media handling",
-    # Only accept .xml AND only when SBV is wired; else defer to sms_xml.py.
+    # Only accept .xml AND only when SBV is wired; there is no other SMS-XML parser.
     accept=lambda hint, size: hint.lower().endswith(".xml") and _sbv_enabled(),
     priority=100,
-    provenance="SBV REST API wrapper (lowcarbdev/sbv) — primary SMS-XML parser; sms_xml.py is the pure-Python fallback",
+    provenance="SBV REST API wrapper (lowcarbdev/sbv) — the only SMS-XML parser (Python fallback retired 2026-11-23)",
 )
 def parse(payload: dict[str, Any]) -> dict[str, Any]:
     path = Path(payload["path"])
@@ -404,9 +394,9 @@ def parse(payload: dict[str, Any]) -> dict[str, Any]:
         password=payload.get("sbv_pass"),
     )
 
-    # Fail loudly so the workflow's substitution layer moves to sms_xml.py.
+    # Fail loudly: there is no Python fallback to substitute.
     if not client.health():
-        raise SBVError("SBV not healthy/reachable — falling back to pure-Python parser")
+        raise SBVError("SBV not healthy/reachable")
 
     summary = client.import_file(str(path), filename=path.name, format="smsbackuprestore-xml")
     import_id, detail, rows, rejections, attachments = _validate_universal_import(path, summary, client)

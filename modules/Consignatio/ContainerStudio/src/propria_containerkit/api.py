@@ -837,9 +837,10 @@ def create_app(
         """Start reading each SMS Backup & Restore file's header under a root Matt names (his scan for that pattern).
 
         In the background: walk the root's mount folder for ``sms-*.xml`` / ``calls-*.xml`` names (the detector's own
-        directory scan, no catalog), then read each backup's own header on the read-only vault mount (the backup's
-        root attributes, and for the owner at most 16 MB of an sms backup, the whole of a calls backup), once per
-        process. Files of a provisional Takeout are left out before anything is read (``unlocked``; Matt 2026-11-18
+        directory scan, no catalog), then read each backup's own header on the read-only vault mount (the root
+        element and its attributes from at most 64 KB; no record is read), once per process. Message counts, people
+        and dates come from the Go SBV summary that ContainerStudioSmsProposeWorkflow stores on the candidate
+        (docstring corrected by Claude Code · Opus 5.5 · 2026-11-23, task sbvsummary). Files of a provisional Takeout are left out before anything is read (``unlocked``; Matt 2026-11-18
         08:52). Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people. Nothing
         is written. Detection runs only when Matt starts it (owner, 2026-11-11 22:59), so this POST is the only way
         the walk and the reading start.

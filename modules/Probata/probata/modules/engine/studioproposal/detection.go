@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/sbvsummary"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -25,6 +26,13 @@ const (
 	SmsProposeWorkflowName = "ContainerStudioSmsProposeWorkflow"
 	// smsProposeTimeout bounds one detection: a directory walk of the vault mount and 64 KB per backup.
 	smsProposeTimeout = 30 * time.Minute
+	// smsSummaryTimeout bounds one backup's SBV summary: one streamed read of the whole XML (1.5 GB backups exist);
+	// the Activity heartbeats every MiB, so a stall is seen within two minutes.
+	smsSummaryTimeout = 4 * time.Hour
+	// smsSummaryVersion marks runs that summarize each backup after the proposal (task sbvsummary, 2026-11-23).
+	smsSummaryVersion = "sms-sbv-summaries"
+	// maxSummaryFailures bounds the failure list the workflow result carries.
+	maxSummaryFailures = 50
 	// RescanWorkflowName is the registered type of the stored-candidate rescan (replaces the CLI command).
 	RescanWorkflowName = "ContainerStudioCandidatesRescanWorkflow"
 	// rescanTimeout bounds one rescan of every stored candidate (92 containers on 2026-11-17, with Unity lookups for
@@ -70,24 +78,91 @@ func detectionActivityOptions(timeout time.Duration) workflow.ActivityOptions {
 	}
 }
 
-// SmsProposeWorkflow suggests one folder of SMS Backup & Restore backups as one candidate container.
+// SmsBackupRef is one backup XML of a proposed candidate, as propose_container_studio_sms lists it: its candidate
+// package, member path, object locator (b2://bucket/key), registry format ID and size.
+type SmsBackupRef struct {
+	PackageID string `json:"package_id"`
+	Path      string `json:"path"`
+	SourceRef string `json:"source_ref"`
+	Format    string `json:"format"`
+	Size      int64  `json:"size,omitempty"`
+}
+
+// SmsProposeWorkflow suggests one folder of SMS Backup & Restore backups as one candidate container and records what
+// each backup holds.
 //
-// Inputs: SmsProposeRequest (scan root ID and folder). Output: the step's summary, references only:
-// {candidate_container_id, packages, files, attachments, saved}. Effects: one Activity, propose_container_studio_sms,
-// which runs container_studio_sms_propose_step: the SMS detector matches file names and root elements on the
-// read-only vault mount (no record read, nothing hashed, indexed, moved, copied or renamed; files of a provisional
-// Takeout are skipped) and saves candidate rows only. A repeat of the same folder gives the same candidate ID.
-// Choose it to detect SMS backups from the engine (the Platform API's POST /api/studio/api/sms/sets/propose starts
-// it); container creation and adoption stay Matt's, on /proposals.
+// Inputs: SmsProposeRequest (scan root ID and folder). Output: the step's result, references and counts only:
+// {candidate_container_id, packages, files, attachments, saved, backups, summaries: {saved, failed: [{path,
+// error}]}}. Effects:
+//   - propose_container_studio_sms runs container_studio_sms_propose_step: the SMS detector matches file names and
+//     root elements on the read-only vault mount (files of a provisional Takeout are skipped) and saves candidate
+//     rows only. A repeat of the same folder gives the same candidate ID.
+//   - Then, one backup at a time, summarize_sms_backup_activity streams the XML once through SBV in constant memory
+//     (message count by type, people with contact names, first and last dates, declared count versus records seen;
+//     no message text, nothing stored) and save_container_studio_sms_summary stores that summary on the candidate
+//     package. A backup whose summary fails is listed under summaries.failed and the run goes on; the failure stays
+//     visible as that Activity's failure in Temporal.
+//
+// Nothing is hashed, indexed, split, moved, copied or renamed, and no message is stored. Owner 2026-11-23 08:36:
+// "A Go step in the worker streams the XML once through SBV's parser in constant memory and records the message
+// count by type, the people (number and contact name) and the first and last dates on the candidate. Python only
+// saves that result". Choose it to detect SMS backups from the engine (the Platform API's POST
+// /api/studio/api/sms/sets/propose starts it); container creation and adoption stay Matt's, on /proposals.
+// Summaries: Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
 func SmsProposeWorkflow(ctx workflow.Context, request SmsProposeRequest) (map[string]any, error) {
 	if err := request.valid(); err != nil {
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
 	}
 	actx := workflow.WithActivityOptions(ctx, detectionActivityOptions(smsProposeTimeout))
 	var summary map[string]any
-	err := workflow.ExecuteActivity(actx, SmsProposeActivity,
-		map[string]string{"root_id": request.RootID, "folder": request.Folder}).Get(ctx, &summary)
-	return summary, err
+	proposed := workflow.ExecuteActivity(actx, SmsProposeActivity,
+		map[string]string{"root_id": request.RootID, "folder": request.Folder})
+	if err := proposed.Get(ctx, &summary); err != nil {
+		return summary, err
+	}
+	if workflow.GetVersion(ctx, smsSummaryVersion, workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		return summary, nil
+	}
+	var refs struct {
+		Backups []SmsBackupRef `json:"backups"`
+	}
+	if err := proposed.Get(ctx, &refs); err != nil {
+		return summary, err
+	}
+	sctx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		ScheduleToStartTimeout: activityScheduleToStart,
+		StartToCloseTimeout:    smsSummaryTimeout, HeartbeatTimeout: 2 * time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{InitialInterval: 10 * time.Second, MaximumInterval: time.Minute,
+			MaximumAttempts: 3, NonRetryableErrorTypes: []string{sbvsummary.ErrorInvalid, sbvsummary.ErrorConfiguration}},
+	})
+	saved := 0
+	failed := []map[string]string{}
+	fail := func(path string, err error) {
+		if len(failed) < maxSummaryFailures {
+			failed = append(failed, map[string]string{"path": path, "error": err.Error()})
+		}
+	}
+	for _, backup := range refs.Backups {
+		var result sbvsummary.SummaryResult
+		err := workflow.ExecuteActivity(sctx, sbvsummary.SummaryActivityName, sbvsummary.SummaryRequest{
+			SourceRef: backup.SourceRef, Format: backup.Format}).Get(ctx, &result)
+		if err != nil {
+			fail(backup.Path, err)
+			continue
+		}
+		err = workflow.ExecuteActivity(actx, SmsSummarySaveActivity, map[string]any{"package_id": backup.PackageID,
+			"path": backup.Path, "source": result.Source, "summary": result.Summary}).Get(ctx, nil)
+		if err != nil {
+			fail(backup.Path, err)
+			continue
+		}
+		saved++
+	}
+	if summary == nil {
+		summary = map[string]any{}
+	}
+	summary["summaries"] = map[string]any{"saved": saved, "failed": failed, "backups": len(refs.Backups)}
+	return summary, nil
 }
 
 // RescanRequest says whether a rescan writes, which candidates it covers and whether it looks for missing sources in

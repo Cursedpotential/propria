@@ -92,6 +92,9 @@ STEPS: dict[str, tuple[str, str]] = {
     # SMS Backup & Restore detection for one folder of backups, run by the Go Activity propose_container_studio_sms
     # (studioproposal.SmsProposeStep): names and root elements only, candidates only (Claude Code · Opus · 2026-11-17).
     "container_studio_sms_propose_step": ("server.studio.steps", "container_studio_sms_propose_step"),
+    # One backup's SBV summary saved on its candidate package, run by the Go Activity save_container_studio_sms_summary
+    # (studioproposal.SmsSummarySaveStep); reads no record (Claude Code · Opus 5.5 · 2026-11-23, task sbvsummary).
+    "container_studio_sms_summary_save_step": ("server.studio.steps", "container_studio_sms_summary_save_step"),
     # The stored-candidate rescan, run by the Go Activity rescan_container_studio_candidates (studioproposal.RescanStep);
     # replaces the CLI command `candidates rescan` (Claude Code · Opus 5.5 · 2026-11-20, task smsflow).
     "container_studio_candidates_rescan_step": ("server.studio.steps", "container_studio_candidates_rescan_step"),
