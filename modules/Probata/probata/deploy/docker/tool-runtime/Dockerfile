@@ -2,11 +2,9 @@
 # tool-runtime — one container hosting Probata's executable tool capabilities
 # =============================================================================
 # Hosts, under supervisord:
-#   - SBV (SMS Backup & Restore viewer/extractor) — binary LIFTED from the fork's
-#     CI-built image ghcr.io/cursedpotential/sbv-forensic (GitHub Actions in the
-#     Cursedpotential/sbv-forensic repo builds it; the local working checkout is
-#     modules/forks/sbv, an independent repo gitignored by the platform since the
-#     2026-09-01 restructure), carrying our H1/H2/H3 custody hooks. REST API + GUI :8085.
+#   - SBV (SMS Backup & Restore viewer/extractor) — built from source in this
+#     image from modules/forks/sbv (the fork lives in the monorepo), carrying our
+#     H1/H2/H3 custody hooks and the Intake reader. REST API + GUI :8085.
 #   - tools-facade (FastAPI, :8090) — one HTTP/MCP surface over the ported
 #     parsers/extractors (chat exports, messaging, location, pdf/unstructured)
 # Media conversion deps (HEIC/3GP/AMR) come from ffmpeg + libheif.
@@ -26,23 +24,6 @@
 #   server/                   the platform server package
 # =============================================================================
 
-# -----------------------------------------------------------------------------
-# SBV: lift the binary from the FORK'S CI-BUILT IMAGE (built by GitHub Actions
-# in Cursedpotential/sbv-forensic, carrying our H1/H2/H3
-# custody hooks). We do NOT build SBV from source here: the exec box is 4CPU/8GB
-# and a Go/CGO/node build is too heavy for it; GH runners build it for free/fast.
-# The fork image's final stage is alpine:3 (musl) with /app/sbv + /app/frontend/
-# dist — same layout the old ghcr.io/lowcarbdev/sbv image had, so the final-stage
-# COPYs below are unchanged.
-# NOTE: this v0.2.x build has HEIC transcode DISABLED (pinned libheif-go no longer
-# compiles vs current Alpine libheif — see restore-heic TODO in docs/COORDINATION.md).
-# HEIC attachment bytes are still ingested + custody-hashed; only in-app HEIC
-# display is off. The immutable multi-arch digest below is the successful
-# swift-mvp universal import build (historical CI run name; that lane was renamed proffer, D-140) (GitHub Actions run 31959522422). To bump SBV,
-# publish a new fork image and replace the digest only after its test/build gates pass.
-# -----------------------------------------------------------------------------
-FROM ghcr.io/cursedpotential/sbv-forensic@sha256:18a2a21cceb22433ad2ec9a458b0fd0f0788a1811b7635451b1b3159bb7c07fc AS sbv
-
 # Full upstream Brain backend, compiled with Node 24 on Debian Bookworm.
 # Official library/node manifest verified 2026-10-30; Bookworm matches final glibc.
 FROM node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS brain-build
@@ -52,6 +33,47 @@ RUN corepack enable && pnpm install --frozen-lockfile
 COPY modules/forks/inite-brain/tsconfig.json modules/forks/inite-brain/nest-cli.json ./
 COPY modules/forks/inite-brain/src ./src
 RUN pnpm build
+
+# -----------------------------------------------------------------------------
+# SBV, built from modules/forks/sbv (Matt 2026-11-23: "Build in Coolify"). The old
+# ghcr.io/cursedpotential/sbv-forensic image came from a standalone repo last pushed
+# 2026-09-21; the fork has lived in the monorepo since, where that CI never runs.
+# Same final layout as that image (alpine:3, /app/sbv, /app/frontend/dist, musl
+# libs in /usr/lib), so the final-stage COPYs are unchanged.
+# Memory: this box (ovh-app) is 4 CPU / 8 GB. Measured on the devbox 2026-11-23:
+# cold Go build ~490 MB peak / ~95 s, frontend npm ci + vite ~430 MB / ~16 s. The
+# two SBV stages wait for brain-build and then for each other (the marker COPYs),
+# so the three heavy builds never run at once beside the live services.
+# HEIC transcode stays DISABLED (no `heic` tag; see restore-heic TODO in
+# docs/COORDINATION.md); HEIC bytes are still ingested and custody-hashed.
+# Claude Code · Opus 5.5 · 2026-11-23.
+# -----------------------------------------------------------------------------
+FROM golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 AS sbv-backend
+COPY --from=brain-build /opt/brain/package.json /tmp/after-brain-build.json
+RUN apk add --no-cache gcc g++ musl-dev
+WORKDIR /app
+COPY modules/forks/sbv/go.mod modules/forks/sbv/go.sum ./
+RUN go mod download
+COPY modules/forks/sbv/main.go ./
+COPY modules/forks/sbv/internal/ internal/
+COPY modules/forks/sbv/pkg/ pkg/
+RUN CGO_ENABLED=1 go build -p 2 -tags fts5 -o sbv .
+
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS sbv-frontend
+COPY --from=sbv-backend /app/go.mod /tmp/after-sbv-backend.mod
+WORKDIR /app/frontend
+COPY modules/forks/sbv/frontend/package.json modules/forks/sbv/frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY modules/forks/sbv/frontend/ ./
+ENV VITE_API_URL=/api
+RUN npm run build
+
+FROM alpine:3@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS sbv
+RUN apk add --no-cache ca-certificates wget ffmpeg libheif
+WORKDIR /app
+COPY --from=sbv-backend /app/sbv ./sbv
+COPY --from=sbv-frontend /app/frontend/dist ./frontend/dist
+RUN echo '{"version":"monorepo"}' > /app/version.json
 
 FROM node:24-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS brain-production
 WORKDIR /opt/brain
