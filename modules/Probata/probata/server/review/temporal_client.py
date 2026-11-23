@@ -58,6 +58,9 @@ class PendingRun:
     run_id: str | None
     pending: Any
     error: str | None = None
+    # When Temporal started this run (ISO). A package can have several open runs; the Workbench picks the newest
+    # (Claude Code · Sonnet 5.5 · 2026-11-23, Matt's "newest run wins").
+    started_at: str | None = None
 
 
 @dataclass
@@ -277,13 +280,14 @@ class TemporalReviewClient:
                 if len(result.runs) >= limit:
                     result.truncated = True
                     break
+                started = execution.start_time.isoformat() if getattr(execution, "start_time", None) else None
                 try:
                     answer = await client.get_workflow_handle(execution.id, run_id=execution.run_id).query(
                         PENDING_QUERY, rpc_timeout=timedelta(seconds=self.timeout)
                     )
-                    result.runs.append(PendingRun(execution.id, execution.run_id, answer))
+                    result.runs.append(PendingRun(execution.id, execution.run_id, answer, started_at=started))
                 except Exception as exc:  # one run's failure is reported on that run, not the whole list
-                    result.runs.append(PendingRun(execution.id, execution.run_id, None, error=str(exc)))
+                    result.runs.append(PendingRun(execution.id, execution.run_id, None, error=str(exc), started_at=started))
         except SendError:
             raise
         except Exception as exc:

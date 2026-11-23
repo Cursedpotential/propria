@@ -28,8 +28,9 @@ DECISION = "dec_" + "b" * 32
 class _Runner:
     """Records calls and answers as the kit's ProposalRunner does, or raises what it is given."""
 
-    def __init__(self, raises: Exception | None = None) -> None:
+    def __init__(self, raises: Exception | None = None, note_raises: Exception | None = None) -> None:
         self.raises = raises
+        self.note_raises = note_raises
         self.calls: list[tuple] = []
 
     def execute(self, proposal_id: str, decision_id: str) -> tuple[int, dict]:
@@ -42,6 +43,12 @@ class _Runner:
             "packages": [{"files": ["a", "b"]}],  # payload: must not reach Temporal history
             "proposal": {"state": "approved", "request": {"blocks": []}},
         }
+
+    def note_failure(self, proposal_id: str, message: str) -> dict:
+        self.calls.append(("note_failure", proposal_id, message))
+        if self.note_raises:
+            raise self.note_raises
+        return {}
 
     def remind(self, proposal_id: str) -> dict:
         self.calls.append(("remind", proposal_id))
@@ -86,6 +93,23 @@ def test_kit_refusals_keep_the_go_error_classes(monkeypatch, status: int, final:
     assert caught.value.type == "ProposalActivityFailed"
     assert caught.value.non_retryable is final
     assert f"refused {status}" in caught.value.message
+
+
+def test_a_failed_attempt_is_recorded_on_the_proposal_then_raised(monkeypatch) -> None:
+    """2026-11-23: a proposal stayed "Being carried out" after every retry failed; each attempt now notes its error."""
+    runner = _Runner(RuntimeError("working database unavailable"))
+    _use(monkeypatch, runner)
+    with pytest.raises(RuntimeError, match="working database unavailable"):
+        steps.container_studio_proposal_execute_step({"proposal_id": PROPOSAL, "decision_id": DECISION})
+    assert runner.calls == [("execute", PROPOSAL, DECISION), ("note_failure", PROPOSAL, "working database unavailable")]
+
+
+def test_a_failure_that_cannot_be_recorded_says_so_in_the_raised_error(monkeypatch) -> None:
+    _use(monkeypatch, _Runner(MembershipError("code", "refused 503", 503), note_raises=OSError("down")))
+    with pytest.raises(ApplicationError) as caught:
+        steps.container_studio_proposal_execute_step({"proposal_id": PROPOSAL, "decision_id": DECISION})
+    assert caught.value.non_retryable is False
+    assert "refused 503" in caught.value.message and "could not be recorded" in caught.value.message
 
 
 @pytest.mark.parametrize(

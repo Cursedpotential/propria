@@ -279,6 +279,10 @@ class ProposalRunner:
     """
     execute: Callable[[str, str], tuple[int, dict]]
     remind: Callable[[str], dict]
+    # ``note_failure(proposal_id, message) -> dict``: record that an execute attempt raised, on the row's ``workflow``
+    # note (``execute_error``, ``execute_attempts``, ``execute_failed_at``). Without it a proposal whose execute Activity
+    # failed every retry stayed "Being carried out" for good. Claude Code · Sonnet 5.5 · 2026-11-23.
+    note_failure: Callable[[str, str], dict] | None = None
 
 
 def _body(response: JSONResponse) -> dict:
@@ -846,7 +850,25 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         from .proposals import ProposalStore
         return ProposalStore(available()).remind(proposal_id)
 
-    router.proposal_runner = ProposalRunner(execute=execute, remind=remind)
+    def note_failure(proposal_id: str, message: str) -> dict:
+        """Record one failed execute attempt on the proposal's ``workflow`` note; the state is left as it is.
+
+        Output: the note as stored (``execute_error``, ``execute_attempts`` counting every recorded attempt,
+        ``execute_failed_at``). The web page shows "Failed: <error> (attempt N)" for an approving proposal that has it.
+        Effects: the ``cs_proposal`` row only. Byline: Claude Code · Sonnet 5.5 · 2026-11-23.
+        """
+        from .proposals import ProposalStore
+        store = ProposalStore(available())
+        row = store.get(proposal_id)
+        if row is None:
+            raise MembershipError("proposal_not_found", "Unknown proposal", 404)
+        note =dict(row.get("workflow") or {})
+        note |= {"execute_error": message[:2000], "execute_attempts": int(note.get("execute_attempts") or 0) + 1,
+                 "execute_failed_at": utcnow()}
+        store.note(proposal_id, workflow=note)
+        return note
+
+    router.proposal_runner = ProposalRunner(execute=execute, remind=remind, note_failure=note_failure)
 
     @router.post("/proposals/blocks", status_code=202, tags=["proposals"])
     def propose_blocks(body: BlockProposal, request: Request):

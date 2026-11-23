@@ -149,10 +149,34 @@ def container_studio_proposal_execute_step(request: dict[str, Any]) -> dict[str,
         try:
             status, body = runner.execute(proposal, decision)
         except Exception as exc:
-            if _is_refusal(exc):
-                raise _refusal(exc) from None
+            error = _refusal(exc) if _is_refusal(exc) else exc
+            unrecorded = _record_failure(runner, proposal, error)
+            if unrecorded:
+                raise _error(f"{error} ({unrecorded})", ERROR_FAILED,
+                             bool(getattr(error, "non_retryable", False))) from None
+            if error is not exc:
+                raise error from None
             raise
     return outcome_refs(status, body, proposal, decision)
+
+
+def _record_failure(runner: Any, proposal: str, error: Exception) -> str:
+    """Note this failed execute attempt on the proposal row so the page shows it instead of "Being carried out".
+
+    Matt, 2026-11-23: a proposal stayed "Being carried out" after its execute Activity failed all five attempts, because
+    nothing was written when the step raised. Each attempt adds ``execute_error`` and counts ``execute_attempts`` on the
+    proposal's ``workflow`` note (``ProposalRunner.note_failure``). The step still raises, so Temporal retries as before.
+    Output: "" when noted, else the reason it could not be (the database is likely the thing that failed); the caller
+    puts that in the raised error's message, so it is never swallowed. Claude Code · Sonnet 5.5 · 2026-11-23.
+    """
+    note = getattr(runner, "note_failure", None)
+    if note is None:
+        return ""
+    try:
+        note(proposal, str(error))
+    except Exception as exc:  # noqa: BLE001 - reported on the raised error
+        return f"the failure could not be recorded on the proposal: {type(exc).__name__}: {exc}"
+    return ""
 
 
 def container_studio_proposal_remind_step(request: dict[str, Any]) -> dict[str, Any]:
