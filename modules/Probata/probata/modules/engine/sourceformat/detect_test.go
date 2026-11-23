@@ -120,9 +120,9 @@ func TestBoundedDetectorPreservesPriorFormats(t *testing.T) {
 		format  string
 	}{
 		{[]byte{0xff, 0x00, 0xfe}, "binary"},
-		{[]byte(strings.Repeat("x", 2<<20)), "text"},
-		{[]byte("%PDF-1.7\n"), "pdf"},
-		{[]byte("PK\x03\x04[Content_Types].xml\x00word/document.xml"), "docx"},
+		{[]byte(strings.Repeat("x", 2<<20)), DocumentTXT},
+		{[]byte("%PDF-1.7\n"), DocumentPDF},
+		{[]byte("PK\x03\x04[Content_Types].xml\x00word/document.xml"), DocumentDOCX},
 		{[]byte("PK\x03\x04ordinary.txt"), "archive"},
 		{[]byte(`<?xml version="1.0"?><smses><sms/></smses>`), "smsbackuprestore_sms_xml"},
 		{[]byte(`<?xml version="1.0"?><calls><call/></calls>`), "smsbackuprestore_calls_xml"},
