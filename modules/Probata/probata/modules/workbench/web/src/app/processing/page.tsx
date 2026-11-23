@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ContextOriginalPreview } from "@/components/context/context-original-preview";
+import { CandidateDecision } from "@/components/review/candidate-decision";
 import { Button } from "@/components/ui/button";
 import { contextOriginalUrl, readContextRecords, readContextSource, type ContextSelection } from "@/lib/context-reader-client";
 import { IntakeError, memberReaderParams, packageProcessParam, readPackageProcess, recordCountText, runIsOpen, type PackageProcessMember } from "@/lib/intake-client";
 import { queryClient } from "@/lib/query-client";
 import { readPendingReviews } from "@/lib/review-client";
-import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
+import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 
 const frame = "min-h-dvh bg-pw-canvas px-4 py-5 text-pw-text-primary sm:px-6 lg:px-8";
 const panel = "min-w-0 space-y-3 rounded-pw-control border border-pw-border-subtle bg-pw-surface p-4";
@@ -23,6 +24,8 @@ function ProcessingScreen() {
   const container = params.get("container") ?? "";
   const packageId = params.get("package") ?? "";
   const workflow = params.get("workflow") ?? "";
+  const fileKey = params.get("file") ?? "";
+  const batchKey = params.get("batch") ?? "";
   const sourcesHref = `/workspace?${new URLSearchParams({ view: "units", ...(container ? { studio_container: container } : {}) })}`;
   return <main className={frame}>
     <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-pw-border-subtle pb-4">
@@ -30,13 +33,16 @@ function ProcessingScreen() {
       <Button asChild variant="outline"><AppLink href={sourcesHref}>Back to Sources</AppLink></Button>
     </header>
     {packageId && /^package-process-[a-f0-9]{64}$/.test(workflow)
-      ? <RunInspector key={JSON.stringify([packageId, workflow, container])} packageId={packageId} workflow={workflow} container={container} />
+      ? <RunInspector key={JSON.stringify([packageId, workflow, container, fileKey, batchKey])} packageId={packageId} workflow={workflow}
+        container={container} fileKey={fileKey} batchKey={batchKey} />
       : <p className={muted}>Open a package’s Processing link from Sources to inspect its run.</p>}
   </main>;
 }
 
-function RunInspector({ packageId, workflow, container }: { packageId: string; workflow: string; container: string }) {
-  const [selectedKey, setSelectedKey] = useState("");
+function RunInspector({ packageId, workflow, container, fileKey, batchKey }: {
+  packageId: string; workflow: string; container: string; fileKey: string; batchKey: string;
+}) {
+  const navigate = useAppNavigate();
   const run = useQuery({
     queryKey: ["intake-package-process", packageId, workflow],
     queryFn: ({ signal }) => readPackageProcess(packageId, workflow, signal),
@@ -52,13 +58,23 @@ function RunInspector({ packageId, workflow, container }: { packageId: string; w
     enabled: !!status && runIsOpen(status.state), retry: false, refetchInterval: 10_000,
   });
   const began = status?.members ?? [];
-  const selected = began.find(member => memberIdentity(member) === selectedKey) ?? began.find(member => !!member.pause) ?? began[0];
+  const selected = fileKey ? began.find(member => memberIdentity(member) === fileKey) : began.find(member => !!member.pause) ?? began[0];
   const reviewRun = review.data?.runs.find(item => item.workflow_id === workflow);
   const pending = status && runIsOpen(status.state) && !review.isError && !reviewRun?.error
     && reviewRun?.pending?.package_id === packageId && reviewRun.pending.workflow_id === workflow
     ? reviewRun.pending.reviews.find(item => selected && item.file_key === selected.file_key && item.pause === selected.pause && item.revision === selected.revision)
     : undefined;
   const reader = selected && memberReaderParams(packageId, selected);
+  const p3File = selected?.file_key || fileKey;
+  const p3Batch = batchKey || selected?.batch_key || (pending?.pause === "P3" ? pending.batch_key : undefined);
+  const p3Review = p3File && p3Batch ? { fileKey: p3File, batchKey: p3Batch, packageId, workflowId: workflow } : null;
+  function selectFile(file: string) {
+    const next = new URLSearchParams({ package: packageId, workflow, file });
+    if (container) next.set("container", container);
+    const batch = began.find(member => memberIdentity(member) === file)?.batch_key;
+    if (batch) next.set("batch", batch);
+    void navigate.replace(`/processing?${next}`);
+  }
   const reviewHref = pending?.pause === "P1" && container ? `/workspace?${new URLSearchParams({
     container, view: "metadata", [packageProcessParam(packageId)]: workflow, [`review_file_${packageId}`]: pending.file_key,
   })}` : null;
@@ -76,17 +92,18 @@ function RunInspector({ packageId, workflow, container }: { packageId: string; w
       {status?.pollers === 0 && runIsOpen(status.state) && <p role="alert">No worker is polling this run’s task queue.</p>}
       {status && status.brain_stages_enabled === false && <p className={muted}>Brain stages are off for this run.</p>}
     </section>
-    {selected && <>
+    {(selected || began.length > 0) && <>
       <section className={panel} aria-label="File progress and review">
         <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
           <label className="block min-w-0 max-w-2xl text-sm font-medium">File
-            <select className="mt-1 block min-h-11 w-full min-w-0 rounded-pw-control border border-pw-border-control bg-pw-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-pw-accent sm:text-sm" value={memberIdentity(selected)} onChange={event => setSelectedKey(event.target.value)}>
+            <select className="mt-1 block min-h-11 w-full min-w-0 rounded-pw-control border border-pw-border-control bg-pw-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-pw-accent sm:text-sm" value={selected ? memberIdentity(selected) : ""} onChange={event => selectFile(event.target.value)}>
+              {!selected && <option value="" disabled>Select a reported file</option>}
               {began.map(member => <option key={memberIdentity(member)} value={memberIdentity(member)}>{member.path}{member.pause ? ` · ${member.pause}` : ""}</option>)}
             </select>
           </label>
           {reviewHref && <Button asChild className="min-h-11 justify-self-start"><AppLink href={reviewHref}>Open P1 metadata review</AppLink></Button>}
         </div>
-        <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+        {selected && <><dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
           <RunValue label="Stage" value={selected.stage || selected.step} />
           <RunValue label="Format" value={selected.detected_format} />
           <RunValue label="Route" value={selected.route} />
@@ -100,7 +117,11 @@ function RunInspector({ packageId, workflow, container }: { packageId: string; w
         </p>}
         {!pending && selected.pause && <p className={muted}>{selected.pause} reported in progress. Waiting for matching review details.</p>}
         {reader && <AppLink className="text-sm text-pw-accent underline underline-offset-4" href={`/workspace?${new URLSearchParams(reader)}`}>Open full source reader</AppLink>}
+        </>}
       </section>
+    </>}
+    {p3Review && <CandidateDecision key={JSON.stringify([p3File, p3Batch])} batchRef={p3Review} container={container} />}
+    {selected && <>
       {selected.occurrence_id && selected.version_id ? <RunComparison
         key={JSON.stringify([selected.occurrence_id, selected.version_id, selected.generation_id])}
         selection={{ unit_id: packageId, occurrence_id: selected.occurrence_id, version_id: selected.version_id, generation_id: selected.generation_id }} />

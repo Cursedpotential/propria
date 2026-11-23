@@ -59,7 +59,7 @@ export interface PackageProcessMember {
   verify_message?: string;
   /** E1 per-file state from engine/packageprocess/types.go:164; absent on legacy runs. */
   file_key?: string; stage?: string; pause?: ReviewPause; revision?: number; waiting_since?: string;
-  source_type?: string; plan_ref?: string; relevance?: Relevance; decisions?: string[]; stage_error?: string;
+  source_type?: string; plan_ref?: string; batch_key?: string; relevance?: Relevance; decisions?: string[]; stage_error?: string;
   /** Separately retained context products; canonical extraction stays readable if this later step fails. */
   context_products?: { status: string; container_id: string; publication_ids: string[]; counts: Record<string, number> };
   context_products_error?: string;

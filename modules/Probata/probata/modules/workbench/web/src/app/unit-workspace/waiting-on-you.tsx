@@ -9,23 +9,24 @@
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Hourglass } from "lucide-react";
-import { readPendingReviews, type ReviewPause } from "@/lib/review-client";
+import { heldBatchProcessingHref, readPendingReviews, type HeldBatchReference, type ReviewPause } from "@/lib/review-client";
+import { AppLink } from "@/lib/router-compat";
 import { studioApi, studioKeys, type StudioContainerView } from "@/lib/studio-client";
 import { formatReviewWait } from "@/components/review/review-time";
 import { PENDING_REVIEW_KEY } from "@/components/review/use-package-reviews";
 import { containerLabel, packageLabel, useCreatedContainers } from "./container-data";
 import type { WorkspaceSection } from "./workspace-state";
 
-/** Where each review step is answered. P3 (candidate placement) has no review screen yet, so it opens the run's Activity. */
+/** P3 opens the same held batch that Activity links to on the run's Processing screen. */
 const STEPS: Record<ReviewPause, { label: string; action: string; section: WorkspaceSection }> = {
   P1: { label: "Metadata review", action: "Review metadata", section: "metadata" },
   P2: { label: "Chunk review", action: "Review chunks", section: "chunks" },
-  P3: { label: "Placement review", action: "Open activity", section: "workflow" },
+  P3: { label: "Candidate review", action: "Review candidates", section: "workflow" },
 };
 
 export interface WaitingItem {
   key: string; pause: ReviewPause; packageId: string; packageName: string;
-  containerId?: string; containerName?: string; files: string[]; since: string;
+  containerId?: string; containerName?: string; files: string[]; since: string; heldBatch?: HeldBatchReference;
 }
 
 /** Open one waiting review with its container selected; the Knowledge card also switches to its Proposed view. */
@@ -54,8 +55,11 @@ function useWaitingItems() {
     if (!run.pending || run.pending.workflow_id !== run.workflow_id) continue;
     const owner = owners.get(run.pending.package_id);
     for (const review of run.pending.reviews) {
-      const key = JSON.stringify([run.pending.package_id, review.pause]);
-      const item = items.get(key) ?? { key, pause: review.pause, packageId: run.pending.package_id,
+      const heldBatch = review.pause === "P3" && review.batch_key ? {
+        workflowId: run.workflow_id, packageId: run.pending.package_id, fileKey: review.file_key, batchKey: review.batch_key,
+      } : undefined;
+      const key = JSON.stringify([run.pending.package_id, review.pause, heldBatch?.workflowId, heldBatch?.batchKey]);
+      const item = items.get(key) ?? { key, pause: review.pause, packageId: run.pending.package_id, heldBatch,
         packageName: owner?.name ?? run.pending.package_id, files: [], since: review.waiting_since,
         ...(owner ? { containerId: owner.view.container.unit_id, containerName: containerLabel(owner.view.container) } : {}) };
       item.files.push(review.path);
@@ -92,7 +96,10 @@ export function WaitingOnYou({ onOpen }: { onOpen: OpenWaiting }) {
             <span>{files}</span>
           </span>
           <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, pending.dataUpdatedAt)}</time>
-          <button type="button" className="pw-button" disabled={!item.containerId} onClick={() => onOpen(item, step.section)}>{step.action}</button>
+          {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
+            : <button type="button" className="pw-button" disabled={!item.containerId} onClick={() => onOpen(item, step.section)}>
+              {item.pause === "P3" ? "Open activity" : step.action}
+            </button>}
         </li>;
       })}
     </ul>}

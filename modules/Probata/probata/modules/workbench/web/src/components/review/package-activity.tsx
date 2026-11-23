@@ -2,6 +2,8 @@
 import { PackageProcessMembers } from "@/components/intake/package-process-panel";
 import { ReviewStatusChip } from "@/platform-ui/review-controls";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
+import { heldBatchProcessingHref } from "@/lib/review-client";
+import { AppLink } from "@/lib/router-compat";
 import { usePackageReviews } from "./use-package-reviews";
 import { formatReviewWait } from "./review-time";
 
@@ -31,7 +33,15 @@ export function PackageActivity({ containerId, params, expanded = false }: { con
           {data!.error && <p role="alert">{data!.error}</p>}{data!.reminder_error && <p role="alert">{data!.reminder_error}</p>}
           {data!.brain_stages_enabled === false && <ReviewStatusChip label="Brain stages off" tone="attention" />}
           {!data!.members.length && <p role="status">No files reported.</p>}
-          {expanded ? <><code className="block break-all text-xs">{reference.workflowId}</code><PackageProcessMembers packageId={reference.packageId} members={data!.members} readerHref={selection => intakeWorkspaceHref(params, selection, "/workspace")} readAt={read.dataUpdatedAt} /></>
+          {expanded ? <><code className="block break-all text-xs">{reference.workflowId}</code>
+            {data!.members.map(member => {
+              if (!member.file_key || !member.batch_key) return null;
+              const href = heldBatchProcessingHref({ ...reference, fileKey: member.file_key, batchKey: member.batch_key }, containerId);
+              return <p key={member.file_key} className="break-words text-sm"><AppLink className="text-pw-accent underline underline-offset-4" href={href}>
+                {member.pause === "P3" ? "Review candidates" : "Open candidate review"} · {member.path}
+              </AppLink></p>;
+            })}
+            <PackageProcessMembers packageId={reference.packageId} members={data!.members} readerHref={selection => intakeWorkspaceHref(params, selection, "/workspace")} readAt={read.dataUpdatedAt} /></>
             : <ul className="space-y-2">{data!.members.map(member => <li key={`${member.path}:${member.b2_version}`} className="min-w-0 text-sm">
               <p className="break-all">{member.path}</p><p>{member.stage || member.step}{member.pause ? ` · ${member.pause}` : ""}</p>
               {member.waiting_since && <time dateTime={member.waiting_since} title={member.waiting_since}>Waiting {formatReviewWait(member.waiting_since, read.dataUpdatedAt)}</time>}

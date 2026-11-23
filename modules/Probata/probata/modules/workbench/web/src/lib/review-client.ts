@@ -37,6 +37,9 @@ export interface DecisionView {
   delivery_state: "stored" | "applied" | "rejected" | "send_failed";
   attempts: number; run_id: string | null; outcome: DecisionOutcome | null; error: string | null;
   created?: boolean; retry?: { method: "POST"; path: string };
+  analysis_publication?: {
+    workflow_id?: string; state: string; error?: string; retry?: { method: "POST"; path: string };
+  };
 }
 export interface DecisionReadback extends DecisionView {
   file_key: string | null; batch_key: string | null; actor_subject: string; actor_kind: string;
@@ -72,6 +75,38 @@ export interface ChunkPlan {
 export interface ChunkDecisionBody {
   request_key: string; file_key: string; plan_revision: number; approve: boolean;
   corrections: ChunkCorrection[]; relevance: { target: string; value: Relevance }[];
+}
+
+export interface CandidateDecisionBody {
+  request_key: string; batch_key: string; revision: number; ticked: string[]; rejected: string[];
+}
+
+export interface HeldCandidate {
+  id: string; kind: string; payload: Record<string, JsonValue>; quote?: string;
+  source: {
+    generated: boolean; mixed_roles: boolean; touches_label: boolean; roles: string[];
+    turns: { ordinal: number; native_id: string; role: string; turn_cp_start: number; turn_cp_end: number }[];
+  } | null;
+}
+
+export interface HeldBatch {
+  workflow_id: string; package_id: string; file_key: string; batch_key: string;
+  occurrence_id: string; version_id: string; generation_id: string;
+  candidates_read: number; truncated: boolean;
+  documents: { document_id: string; conversation_id: string; candidates: HeldCandidate[] }[];
+  decision?: { decision_id: string; revision: number; ticked: string[]; rejected: string[] };
+  run?: { pause: ReviewPause | null; revision: number | null };
+}
+
+export interface HeldBatchReference {
+  workflowId: string; packageId: string; fileKey: string; batchKey: string;
+}
+
+/** Link Activity to the existing exact-run Processing inspector. */
+export function heldBatchProcessingHref(ref: HeldBatchReference, container?: string): string {
+  const params = new URLSearchParams({ package: ref.packageId, workflow: ref.workflowId, file: ref.fileKey, batch: ref.batchKey });
+  if (container) params.set("container", container);
+  return `/processing?${params}`;
 }
 
 /** Retain a review refusal's status and response for stored/applied delivery reconciliation.
@@ -170,4 +205,20 @@ export async function readChunkPlan(file: { packageId: string; fileKey: string; 
  */
 export function sendChunkDecision(workflowId: string, body: ChunkDecisionBody): Promise<DecisionView> {
   return reviewRequest(`/runs/${encodeURIComponent(workflowId)}/chunk-decision`, "POST", body);
+}
+
+/** Read candidates and their native turn pins for the selected member and run. */
+export async function readHeldBatch(ref: HeldBatchReference, signal?: AbortSignal): Promise<HeldBatch> {
+  const params = new URLSearchParams({ batch_key: ref.batchKey });
+  const batch = await reviewRequest<HeldBatch>(`/runs/${encodeURIComponent(ref.workflowId)}/held-batch?${params}`, "GET", undefined, signal);
+  if (!batch || batch.workflow_id !== ref.workflowId || batch.package_id !== ref.packageId || batch.file_key !== ref.fileKey
+    || batch.batch_key !== ref.batchKey || !batch.occurrence_id || !batch.version_id || !batch.generation_id || !Array.isArray(batch.documents)) {
+    throw new ReviewError(409, { detail: "The held batch does not match this package file and run." });
+  }
+  return batch;
+}
+
+/** Submit the owner's explicit P3 choices for one held batch revision. */
+export function sendCandidateDecision(workflowId: string, body: CandidateDecisionBody): Promise<DecisionView> {
+  return reviewRequest(`/runs/${encodeURIComponent(workflowId)}/candidate-decision`, "POST", body);
 }
