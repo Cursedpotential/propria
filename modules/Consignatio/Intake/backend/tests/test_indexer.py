@@ -149,37 +149,16 @@ async def test_ai_chat_mode_index_restores_the_old_behaviour(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_sms_backup_becomes_conversation_chunks(tmp_path: Path):
-    pytest.importorskip("server.context_chunks.chunker")
+async def test_a_message_export_is_a_routed_document_row_never_parsed(tmp_path: Path):
+    """SMS Backup & Restore XML is left to the Go SBV parser (Matt 2026-11-23, one SMS parser)."""
     result = await index_object(
         spec("xml/sms-backup.xml", SMS_XML),
         params(tmp_path),
         Hooks(engine=EveryTwo(), calls_engine=EveryTwo()),
         ChunkAccumulator,
     )
-    assert result["conversation"] and result["chunks"] >= 3
-    chunks = rows(tmp_path, "chunks")
-    assert {c["chunk_kind"] for c in chunks} == {"conversation"}
-    assert all(
-        c["content_hash"] and c["thread_id"].startswith("sha1:") and c["message_count"] >= 1
-        for c in chunks
-    )
-    assert not any("Resolved Name" in c["text"] for c in chunks)  # source-stated senders only
-    assert any("device -> +18105550101" in c["text"] for c in chunks)
-    spool_dir = tmp_path / "spool"
-    assert [path.name for path in spool_dir.iterdir()] == ["to_be_deleted"]
-    assert len(list((spool_dir / "to_be_deleted" / "message-spool").glob("*/*.sqlite"))) == 1
-
-
-@pytest.mark.asyncio
-async def test_route_mode_keeps_a_document_row_for_a_message_export(tmp_path: Path):
-    result = await index_object(
-        spec("xml/sms-backup.xml", SMS_XML),
-        params(tmp_path, conversation_mode="route"),
-        Hooks(),
-        ChunkAccumulator,
-    )
-    assert result["status"] == "routed_message_export" and rows(tmp_path, "chunks") == []
+    assert result["status"] == "routed_message_export" and not result["conversation"]
+    assert result["chunks"] == 0 and rows(tmp_path, "chunks") == []
 
 
 @pytest.mark.asyncio

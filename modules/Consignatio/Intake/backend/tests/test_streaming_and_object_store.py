@@ -49,19 +49,27 @@ def test_json_array_splits_into_records():
     assert '"a"' in records[0] and '"b"' in records[1]
 
 
-def test_sms_backup_xml_yields_one_block_per_record():
+def test_record_xml_yields_one_block_per_record():
     import io
 
     document = (
-        b'<?xml version="1.0"?><smses count="2">'
-        b'<sms address="555" body="first message" date="1"/>'
-        b'<sms address="556" body="second message" date="2"/>'
-        b"</smses>"
+        b'<?xml version="1.0"?><export count="2">'
+        b'<record id="555" text="first record" date="1"/>'
+        b'<record id="556" text="second record" date="2"/>'
+        b"</export>"
     )
     blocks = list(split_xml_records(io.BytesIO(document)))
     assert len(blocks) == 2
-    assert "first message" in blocks[0]
-    assert "second message" in blocks[1]
+    assert "first record" in blocks[0]
+    assert "second record" in blocks[1]
+
+
+def test_sms_elements_are_not_records_for_the_python_splitter():
+    """SMS Backup & Restore XML is the Go SBV parser's alone (Matt 2026-11-23)."""
+    import io
+
+    document = b'<smses count="1"><sms address="555" body="not read here" date="1"/></smses>'
+    assert list(split_xml_records(io.BytesIO(document))) == []
 
 
 @pytest.mark.asyncio
@@ -142,17 +150,17 @@ def test_an_unsplittable_record_is_wrapped_not_refused():
     assert [chunk.ordinal for chunk in chunks] == list(range(len(chunks)))
 
 
-def test_a_truncated_sms_backup_keeps_the_records_it_did_read():
-    """This corpus holds damaged backups; a parse error must not lose what was read."""
+def test_a_truncated_record_export_keeps_the_records_it_did_read():
+    """This corpus holds damaged exports; a parse error must not lose what was read."""
     import io
 
     from casebible_index.streaming import split_xml_records
 
     truncated = (
-        b'<?xml version="1.0"?><smses count="3">'
-        b'<sms address="555" body="kept one" date="1"/>'
-        b'<sms address="556" body="kept two" date="2"/>'
-        b'<sms address="557" body="cut off'
+        b'<?xml version="1.0"?><export count="3">'
+        b'<record id="555" text="kept one" date="1"/>'
+        b'<record id="556" text="kept two" date="2"/>'
+        b'<record id="557" text="cut off'
     )
     notes: list[str] = []
     blocks = list(split_xml_records(io.BytesIO(truncated), notes))

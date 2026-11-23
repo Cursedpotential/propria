@@ -11,11 +11,10 @@ What it adds to the 2026-09-22 body:
 
 * **Routing** (routing.py): an AI chat export gets a document row with status \
 ``routed_ai_chat`` and no chunks (the
-  AI-chat workstream owns it); a message export (SMS/MMS/call XML) is parsed into threads on \
-disk and chunked as
-  conversations with the shared chunking module (``INTAKE_CONVERSATION_MODE=chunk``, the \
-default) or kept as a
-  document row with status ``routed_message_export`` (``route``).
+  AI-chat workstream owns it); a message export (SMS Backup & Restore SMS/MMS/call XML) is kept
+  as a document row with status ``routed_message_export`` and never parsed here: the Go SBV
+  streaming parser reads it through package processing (Matt 2026-11-23, one SMS parser; the
+  Python conversation-chunk path moved to Intake/to_be_deleted/sms-readers-20261123).
 * **Archive members**: a ZIP is opened over ranged reads, each supported member is indexed as \
 its own document
   (``member_path`` set, ``vault_key`` = the archive's key), a nested ZIP is opened from a local \
@@ -36,7 +35,6 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import tempfile
 import uuid
 import zipfile
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -90,7 +88,6 @@ class IndexParams:
     embed_dimensions: int
     embed_enabled: bool
     summary_enabled: bool
-    conversation_mode: str = "chunk"
     ai_chat_mode: str = "route"
     chunker_name: str | None = None
     overlap_messages: int | None = None
@@ -161,70 +158,6 @@ def _ids(spec: ObjectSpec, params: IndexParams) -> tuple[str, str]:
     )
 
 
-async def _conversation_chunks(
-    spec: ObjectSpec, params: IndexParams, hooks: Hooks, outcome: StreamOutcome
-) -> AsyncIterator[TextChunk]:
-    """Message export -> conversation chunks. Disk-backed, one thread in memory at a time."""
-    from .conversation_chunks import chunk_spool
-    from .message_sources import MessageSpool, parse_message_xml
-
-    spool_root = params.spool_dir or Path(tempfile.gettempdir())
-    xml_path = await _spool(spec.windows(), ".xml")
-    messages = MessageSpool(spool_root, f"messages-{uuid.uuid4().hex}")
-    notes: list[str] = []
-
-    def fill() -> None:
-        with open(xml_path, "rb") as handle:
-            for thread, message in parse_message_xml(handle, notes):
-                messages.add(thread, message)
-        messages.finish()
-
-    try:
-        await asyncio.to_thread(fill)
-        outcome.method = "conversation_chunks"
-        outcome.media_type = "application/xml"
-        outcome.notes = outcome.notes + tuple(notes) + (f"{messages.count} message records read.",)
-        if messages.count == 0:
-            outcome.status = "skipped_no_text"
-            return
-        generator = chunk_spool(
-            messages,
-            spec.identity,
-            chunker_name=params.chunker_name,
-            overlap=params.overlap_messages,
-            engine=hooks.engine,
-            calls_engine=hooks.calls_engine,
-            beat=hooks.beat,
-        )
-        while True:
-            chunk = await asyncio.to_thread(next, generator, None)
-            if chunk is None:
-                break
-            yield TextChunk(
-                chunk.ordinal,
-                chunk.char_start,
-                chunk.char_end,
-                chunk.text,
-                meta={
-                    "chunk_kind": "conversation",
-                    "content_hash": chunk.content_hash,
-                    "chunker": chunk.chunker,
-                    "chunker_version": chunk.chunker_version,
-                    "overlap": chunk.overlap,
-                    "thread_id": chunk.thread_id,
-                    "first_message_index": chunk.first_index,
-                    "last_message_index": chunk.last_index,
-                    "message_count": chunk.message_count,
-                    "start_at": chunk.start_at,
-                    "end_at": chunk.end_at,
-                    "participants": list(chunk.participants),
-                },
-            )
-    finally:
-        await asyncio.to_thread(messages.close)
-        await asyncio.to_thread(xml_path.unlink, True)
-
-
 def _note_locator(
     output_dir: Path, document_id: str, spec: ObjectSpec, observed_at: datetime
 ) -> None:
@@ -266,7 +199,6 @@ async def index_object(
 
     # ----- routing: decided from a bounded head, before any full read -----
     routed: str | None = None
-    conversation = False
     if (
         extension == ".json"
         and params.ai_chat_mode == "route"
@@ -275,10 +207,7 @@ async def index_object(
     ):
         routed = STATUS_ROUTED_AI_CHAT
     elif extension == ".xml" and sniff_message_export(await spec.head(HEAD_BYTES)):
-        if params.conversation_mode == "chunk":
-            conversation = True
-        else:
-            routed = STATUS_ROUTED_MESSAGES
+        routed = STATUS_ROUTED_MESSAGES
 
     artifact = streaming_artifact_id(
         version_id,
@@ -410,17 +339,9 @@ else "",
 represented here by locator "
             "only."
             if routed == STATUS_ROUTED_AI_CHAT
-            else "Message export kept as a document row; conversation chunking is off \
-(INTAKE_CONVERSATION_MODE=route).",
+            else "Message export kept as a document row; the Go SBV parser reads it through "
+            "package processing.",
         )
-    elif conversation:
-        async for chunk in _conversation_chunks(spec, params, hooks, outcome):
-            total_chars += len(chunk.text)
-            if summary_chars < params.summary_max_chars:
-                summary_text.append(chunk.text[: params.summary_max_chars - summary_chars])
-                summary_chars += len(summary_text[-1])
-            await feed([chunk])
-            await flush()
     else:
         async for piece in extract_stream(
             spec.key if not spec.member_path else spec.member_path,
@@ -529,7 +450,7 @@ and summary_text:
         "chunks": chunk_count,
         "members_indexed": members_indexed,
         "members_inventoried": members_inventoried,
-        "conversation": conversation,
+        "conversation": False,
     }
 
 

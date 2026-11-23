@@ -53,7 +53,7 @@ key, and the publish stage patches `vault_key` and `catalog_path` on its Weaviat
 | Kind | What the index does | Setting |
 |---|---|---|
 | Document (text, PDF, DOCX, RTF, EML, HTML, ...) | extract, chunk (recursive splitter), content-addressed chunks | |
-| Message export (smsbackuprestore XML: `<sms>`, `<mms>`, `<call>`) | threads by `address`, conversation chunks with the shared module (Chonkie Neural distilbert, windowed, >= 2 messages overlap) | `INTAKE_CONVERSATION_MODE=chunk` (default) or `route` (document row only) |
+| Message export (smsbackuprestore XML: `<sms>`, `<mms>`, `<call>`) | document row only (`routed_message_export`); the Go SBV parser reads it through package processing (2026-11-23: the Python conversation-chunk mode was removed) | none |
 | AI chat export (`conversations.json` that sniffs as ChatGPT or Claude) | a document row with status `routed_ai_chat` and the locator; NEVER chunked here (Proffer owns it) | `INTAKE_AI_CHAT_MODE=route` (default) or `index` |
 | ZIP | members listed over ranged reads; each text member is its own document (`member_path`), a nested ZIP is opened from a spool (depth 3), everything else is recorded in one members-inventory Parquet per archive | `INTAKE_INDEX_ARCHIVE_MEMBERS`, `INTAKE_ARCHIVE_MEMBER_LIMIT` |
 | Image, audio, video, unsupported | represented in the discovery inventory (locator, size, sha1, status), not extracted here | |
