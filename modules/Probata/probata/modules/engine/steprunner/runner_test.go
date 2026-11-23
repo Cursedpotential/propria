@@ -113,6 +113,27 @@ func TestRunPassesOnlyBoundEnvironment(t *testing.T) {
 	t.Logf("echo peak RSS %d KiB, ran %s", usage.PeakRSSKB, usage.Ran)
 }
 
+// TestChildEnvUsesSystemArrowPool proves every Python step gets the system Arrow pool, so pyarrow's mimalloc
+// reservations cannot exhaust the data cap (the 2026-11-23 proposal-step abort at 256 MB peak RSS), and a command
+// step does not.
+func TestChildEnvUsesSystemArrowPool(t *testing.T) {
+	r := &Runner{cfg: Config{PythonRoot: "/app"}, getenv: func(string) string { return "" }}
+	has := func(env []string) bool {
+		for _, kv := range env {
+			if kv == "ARROW_DEFAULT_MEMORY_POOL=system" {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(r.childEnv(Step{Name: "py", MemoryMB: 512}, "/tmp/x", "/tmp/x/r.json")) {
+		t.Fatal("Python step child env lacks ARROW_DEFAULT_MEMORY_POOL=system")
+	}
+	if has(r.childEnv(Step{Name: "node", MemoryMB: 512, Command: []string{"node", "x.js"}}, "/tmp/x", "/tmp/x/r.json")) {
+		t.Fatal("command step should not get the Arrow pool setting")
+	}
+}
+
 // TestRunKeepsPythonErrorClassification proves a Python-side refusal keeps its type and retry flag.
 func TestRunKeepsPythonErrorClassification(t *testing.T) {
 	r := newTestRunner(t, 1024, []Step{{Name: "refuse", MemoryMB: 512}, {Name: "crash", MemoryMB: 512}}, map[string]string{})

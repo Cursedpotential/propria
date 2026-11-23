@@ -589,6 +589,11 @@ func (r *Runner) childEnv(step Step, dir, resultFile string) []string {
 	}
 	if len(step.Command) == 0 {
 		env = append(env, "PYTHONPATH="+r.cfg.PythonRoot, "PYTHONDONTWRITEBYTECODE=1", "PYTHONUNBUFFERED=1")
+		// pyarrow's default mimalloc pool reserves far more address space than it uses (1.4 GB of VmData for 117 MB
+		// resident after one small Parquet write, worker image 2026-11-23). Under the "data" cap that reservation
+		// starves the child's next allocation, which aborted container_studio_proposal_execute_step at 256 MB peak RSS.
+		// The system allocator counts what the step holds. Applies to every Python step (Claude Code · Opus 5.5).
+		env = append(env, "ARROW_DEFAULT_MEMORY_POOL=system")
 	}
 	return append(env, "TMPDIR="+dir, "STEP_RESULT_FILE="+resultFile, "STEP_MEMORY_MB="+strconv.Itoa(step.MemoryMB))
 }
