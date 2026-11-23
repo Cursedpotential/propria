@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from typing import Any
 
 from fastapi import FastAPI
@@ -168,6 +169,60 @@ class ProposalWorkflowService:
         return asyncio.run(run())
 
 
+    def run_state(self, proposal_id: str) -> dict:
+        """What Temporal says the proposal's approval run is doing: the source of truth for progress and failures.
+
+        Matt, 2026-11-23 09:00: "shouldn't all of that be handled [by] temporal? Isn't that the whole point of that?"
+        A proposal stayed "Being carried out" while its execute Activity failed five times; Temporal held the attempts
+        and the error all along. Output: ``{workflow_id, status, pending: [{activity, state, attempt, maximum_attempts,
+        last_failure, last_started_at}], failure}``; ``status`` is the workflow status name, or ``not_found`` when no
+        run exists. Read-only (one DescribeWorkflowExecution). 503 when Temporal is not configured or unreachable.
+        Claude Code · Opus 5.5 · 2026-11-23.
+        """
+
+        async def run():
+            """Connect and describe in one event loop."""
+            from temporalio.service import RPCError, RPCStatusCode
+
+            client = await self._client()
+            wid = workflow_id(proposal_id)
+            try:
+                described = await client.get_workflow_handle(wid).describe()
+            except RPCError as exc:
+                if exc.status == RPCStatusCode.NOT_FOUND:
+                    return {"workflow_id": wid, "status": "not_found", "pending": [], "failure": None}
+                raise self._error("workflow_unavailable", f"Temporal refused the call: {exc.message}", 503) from None
+            raw = described.raw_description
+            pending = []
+            for item in raw.pending_activities:
+                failure = item.last_failure.message if item.HasField("last_failure") else None
+                started = item.last_started_time.ToDatetime().isoformat() + "Z" if item.HasField("last_started_time")                     else None
+                pending.append({"activity": item.activity_type.name,
+                                "state": _enum_name(item.state, "PENDING_ACTIVITY_STATE_"),
+                                "attempt": int(item.attempt), "maximum_attempts": int(item.maximum_attempts),
+                                "last_failure": failure, "last_started_at": started})
+            status = described.status.name if described.status is not None else None
+            failure = None
+            if status in ("FAILED", "TERMINATED", "TIMED_OUT", "CANCELED"):
+                failure = f"The approval run ended {status.lower()}"
+            return {"workflow_id": wid, "status": status, "pending": pending, "failure": failure}
+
+        try:
+            return asyncio.run(run())
+        except Exception as exc:
+            if type(exc).__name__ == "MembershipError":
+                raise
+            raise self._error("workflow_unavailable", f"{type(exc).__name__}: {exc}", 503) from None
+
+
+def _enum_name(value: int, prefix: str) -> str:
+    """The short name of a Temporal protobuf enum value (``PENDING_ACTIVITY_STATE_STARTED`` -> ``STARTED``)."""
+    from temporalio.api.enums.v1 import PendingActivityState
+
+    name = PendingActivityState.Name(value)
+    return name[len(prefix):] if name.startswith(prefix) else name
+
+
 def register_proposal_workflow(studio_app: FastAPI, env: dict[str, str] | None = None) -> ProposalWorkflowService:
     """Give the mounted kit its Temporal approval service (``app.state.proposal_workflow``).
 
@@ -177,7 +232,27 @@ def register_proposal_workflow(studio_app: FastAPI, env: dict[str, str] | None =
     """
     service = ProposalWorkflowService(dict(os.environ) if env is None else env)
     studio_app.state.proposal_workflow = service
+
+    @studio_app.get("/api/proposals/{proposal_id}/run", tags=["proposals"])
+    async def proposal_run(proposal_id: str):
+        """The approval run's live Temporal state (``ProposalWorkflowService.run_state``): status, each pending
+        Activity's attempt and last failure. Read-only. The page shows a failing approval from this, not from a
+        status row (Matt 2026-11-23 09:00). Claude Code · Opus 5.5 · 2026-11-23."""
+        from fastapi.concurrency import run_in_threadpool
+        from fastapi.responses import JSONResponse
+        from propria_containerkit.membership import MembershipError
+
+        if not _PROPOSAL_ID.fullmatch(proposal_id):
+            return JSONResponse({"error": {"code": "invalid_proposal", "message": "Unknown proposal ID"}}, 400)
+        try:
+            return await run_in_threadpool(service.run_state, proposal_id)
+        except MembershipError as exc:
+            return JSONResponse({"error": exc.error}, status_code=exc.status)
+
     return service
+
+
+_PROPOSAL_ID = re.compile(r"prop_[0-9a-f]{32}")
 
 
 def register_internal_approvals(app: FastAPI, studio: Any) -> None:

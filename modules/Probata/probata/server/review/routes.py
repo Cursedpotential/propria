@@ -457,8 +457,9 @@ def register_review_routes(
         """List what waits on Matt: each run's ``pending_reviews`` query answer.
 
         Inputs: optional ``workflow_id`` (one run); otherwise up to ``limit`` running package runs. Any signed-in
-        caller may read (the agent lists what waits; only Matt decides). Output: ``{runs: [{workflow_id, run_id,
-        pending, error}], truncated}``. Effects: Temporal list and query calls only; nothing is stored.
+        caller may read (the agent lists what waits; only Matt decides). Output: ``{runs: [{workflow_id, run_id, started_at,
+        pending, error}], truncated}``; ``started_at`` is the run's start time (ISO), so the Workbench can pick the
+        newest of a package's open runs. Effects: Temporal list and query calls only; nothing is stored.
         """
         if not getattr(request.state, "subject_uid", ""):
             raise HTTPException(403, "Listing reviews needs a signed-in identity")
