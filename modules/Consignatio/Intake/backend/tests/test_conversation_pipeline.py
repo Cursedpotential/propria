@@ -70,7 +70,10 @@ def _at(seconds: int):
 
 SPOOLED = [
     ("+18105550101", SourceMessage(_at(1700000300), "+18105550101", "third, received", "sms")),
-    ("+18105550101", SourceMessage(_at(1700000100), "device -> +18105550101", "first, sent", "sms")),
+    (
+        "+18105550101",
+        SourceMessage(_at(1700000100), "device -> +18105550101", "first, sent", "sms"),
+    ),
     ("+18105550101", SourceMessage(_at(1700000200), "+18105550101", "second & received", "sms")),
     ("+13135550199", SourceMessage(_at(1700000150), "+13135550199", "other thread", "sms")),
     ("+18105550101", SourceMessage(_at(1700000400), "+18105550101", "mms text", "mms")),
