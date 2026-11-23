@@ -219,8 +219,10 @@ def started(world, name="one", paths=("a.txt", "b.txt")) -> tuple[PlacementStore
     pid = proposal(ws, bucket, name, paths)
     head = adopt(store, store.membership.create({"request_key": name, "label": name}, actor="owner",
                                                 approved_by="matt"), "adopt-" + name, pid)
+    # The container's stored home folder (Name__ctr_xxxxxxxx), as the Platform's plan route forces.
+    folder = run(service.home_folder(head["container_id"]))
     saved = store.plan(head["container_id"], {"request_key": "plan", "membership_revision": head["membership_revision"],
-                       "container_directory": name + "/home"}, dict(VOLUME), actor="owner")
+                       "container_directory": folder}, dict(VOLUME), actor="owner")
     store.reserve(saved["plan_id"], saved["plan_digest"], actor="owner")
     return store, head, saved
 
@@ -304,7 +306,8 @@ def test_replan_after_a_completed_move_keeps_moved_files_home_and_moves_the_new_
     move(service, first)
     head = adopt(store, head, "add", proposal(ws, bucket, "added", ("n.txt",)))
     second = run(service.plan(head["container_id"], {"request_key": "second", "membership_revision":
-                              head["membership_revision"], "container_directory": "one/home"}, "owner"))
+                              head["membership_revision"], "container_directory": first["container_directory"]},
+                              "owner"))
     moved = next(m for m in second["members"] if m["path"] == "a.txt")
     assert moved["key"] == moved["destination"] == first["members"][0]["destination"]
     store.reserve(second["plan_id"], second["plan_digest"], actor="owner")
