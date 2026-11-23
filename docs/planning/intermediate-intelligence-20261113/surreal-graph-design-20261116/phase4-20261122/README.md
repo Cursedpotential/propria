@@ -4,7 +4,7 @@ Prepared on 22 November 2026 for the first selected SMS/MMS thread and owner-rev
 
 ## Apply order and verified bytes
 
-Work in order. Each file contains a transaction for its database objects. File 01 declares its namespace and database explicitly before the transaction. File 02 assumes the existing `analysis/main`. Confirm it through metadata before running any `USE`. Use the approved files with UTF-8 LF line endings. The existing VPS SurrealDB **4.0.1** `validate --stdin` accepted all five files and the VPS received the same SHA-256 digests. This checks syntax. DDL evaluation, field semantics, privileges and index use need live readback after exact approval.
+Work in order. Each file contains a transaction for its database objects. File 01 declares its namespace and database explicitly before the transaction. File 02 assumes the existing `analysis/main`. Confirm it through metadata before running any `USE`. Use the approved files with UTF-8 LF line endings. The existing VPS SurrealDB **4.0.1** `validate --stdin` accepted all six files and the VPS received the same SHA-256 digests. This checks syntax. DDL evaluation, field semantics, privileges and index use need live readback after exact approval.
 
 | Exact statements | Target | Contents | SHA-256 (UTF-8 LF) |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Work in order. Each file contains a transaction for its database objects. File 0
 | [2026-11-22-05-analysis-normalization-functions.surql](./2026-11-22-05-analysis-normalization-functions.surql) | `analysis/main` | The 07 B0 functions for selected native messaging | `9521ed0ad14e1ca947c9f7d0215bc2e42116ea21f332975c4ec51900688de547` |
 | [2026-11-22-06-analysis-publication-inputs.surql](./2026-11-22-06-analysis-publication-inputs.surql) | `analysis/main` | S5 processing runs and pinned knowledge snapshots from typed objects X2 and X4 | `84dc55f22be8358cc178b2ab2e318f4556bcde47b5cd53f02615d26061e32b8c` |
 
-Live metadata on 22 November showed zero tables and zero database-level user definitions in `analysis/main`. The `reference` namespace was absent. `propria/platform` had 41 tables and four database-level user definitions, with `ai_chat_record` absent. The existing Platform connection authenticated with root `OWNER`. A named account for this apply and the scoped reader/writer identities are still to be confirmed. Files 01–05 contain no grants or data writes.
+Live metadata on 22 November showed zero tables and zero database-level user definitions in `analysis/main`. The `reference` namespace was absent. `propria/platform` had 41 tables and four database-level user definitions, with `ai_chat_record` absent. The existing Platform connection authenticated with root `OWNER`. A named account for this apply and the scoped reader/writer identities are still to be confirmed. Files 01–06 contain no grants or data writes.
 
 ## Source and review contracts
 
@@ -33,7 +33,7 @@ Live metadata on 22 November showed zero tables and zero database-level user def
 
 | Item | Current state |
 | --- | --- |
-| Exact schema approval | Review the five statement files and authorize the exact empty-schema apply separately from any copy. D6 `reference/case` and D5 the generic `source_file` are draft defaults. File 03 assumes 07 Option B and D4b candidate matching. Confirm both before wiring the writer. |
+| Exact schema approval | Review the six statement files and authorize the exact empty-schema apply separately from any copy. D6 `reference/case` and D5 the generic `source_file` are draft defaults. File 03 carries 07 Option B and the D4b candidate key. Normalized message projection requires a confirmed identity rule for same-second collisions. |
 | Recovery | The newest mounted run found was `20261120T071500Z`. Full SHA-256 checks on the VPS matched the sidecars for `analysis.main`, `propria.platform`, `analysis.geo2` and `analysis.geo`. Confirm whether that recovery point covers the intended apply. Use the [06 recovery check](../06-readiness.md#L22) for the artifacts and recovery point that cover the approved apply. The 22 November routes audit records the nightly backup service as retired. [Routes audit](../../../server-routes-audit-20261122/ROUTES-AUDIT.md#L223) |
 | Applying account | Verify the named account's DDL privileges in both destinations, and confirm the runtime service identities that can read or write the approved tables. The table defaults use `PERMISSIONS NONE`. |
 | Reference copy | Obtain the approved stable-ID registry export path and counts by person and identifier kind. The previous 2 people / 31 alias baseline and the current Case API's 2 people / 43 history entries are different measures. Confirm the source and the specific authorized copy before seeding or cutting over callers. |

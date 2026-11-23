@@ -32,6 +32,8 @@ The working tree already contained changes to the Brain ingest DTO, document sto
 
 ## Verified runtime and code gaps
 
+**Phase 5 source follow-up.** Workbench Processing exposes the real P3 keep/reject action and its Analysis publication receipt. S5 resolves the applied stored decision, projects the supported reviewed claims and events and preserves exact Intake source coordinates. The SBV bridge uses the existing Workbench owner identity to send whole-conversation decisions to the package worker. The worker copies the selected SMS/MMS native rows and exact occurrence pins. The SBV Analysis reader scopes raw results to that selection. Normalized-message identity and any separately governed reconciliation or other typed artifacts remain follow-on work. The live apply still depends on the exact reviewed schema, scoped reader and writer credentials, the Brain/worker/API release, and real owner choices. [Phase 5 contract](../../make-it-work/MVP-20261122-execution.md#phase-5--publish-selected-derivatives-and-start-graph-linking)
+
 **Phase 4 follow-up.** The five reviewable schema files passed the existing VPS SurrealDB 4.0.1 parser. The Analysis, identity and selection field contracts were delivered to both reader lanes via Claude Code. Live metadata and recovery checks, remaining decisions, and the exact preparation-to-apply boundary are in the [Phase 4 draft](../planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/phase4-20261122/README.md).
 
 | Requirement | Observed on 22 November | Code and release delta |
