@@ -154,7 +154,9 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 workflows and +5 Activities: package_run_clear_workflow, package_clean_slate_workflow, their inspect, stop and
 	// list Activities, the package_run_clear_step Python step and record_container_studio_run_cleared (Claude Code ·
 	// Opus 5.5 · 2026-11-21, task runclear).
-	if counts["workflow"] != 56 || counts["activity"] != 187 {
+	// +2 Python steps: package_brain_documents_activity and package_extract_held_activity, S3c and S4 (task brainwire,
+	// Claude Code · Opus 5.5 · 2026-11-22). S5 (package_commit_candidates_activity) stays unregistered until Phase 5.
+	if counts["workflow"] != 56 || counts["activity"] != 189 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {

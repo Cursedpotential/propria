@@ -20,6 +20,8 @@ from typing import Any, Protocol
 
 WORKFLOW_TYPE = "PackageProcessWorkflow"
 PENDING_QUERY = "pending_reviews"
+# The run's live progress (packageprocess.ProgressQuery); the P3 read finds a held batch's file there (task brainwire).
+PROGRESS_QUERY = "progress"
 DEFAULT_UPDATE_TIMEOUT_SECONDS = 30.0
 
 
@@ -79,6 +81,10 @@ class ReviewTemporal(Protocol):
 
     async def pending_all(self, limit: int) -> PendingList:
         """Read ``pending_reviews`` on up to ``limit`` running package runs."""
+        ...
+
+    async def progress(self, workflow_id: str) -> Any:
+        """Read one run's ``progress`` query (open or closed run); raise SendError(not_found|unavailable)."""
         ...
 
 
@@ -154,26 +160,38 @@ class TemporalReviewClient:
             raise SendError("unavailable", f"Temporal error {exc.status.name}: {exc.message}") from None
         return SendResult(outcome=outcome, run_id=update.workflow_run_id)
 
-    async def pending(self, workflow_id: str) -> PendingRun:
-        """Read one run's ``pending_reviews`` query.
-
-        Inputs: workflow ID. Output: PendingRun with the query's answer as the workflow returns it. Effects: one
-        query. Raises SendError(not_found) when the run is unknown, SendError(unavailable) otherwise.
-        """
+    async def _query(self, workflow_id: str, name: str) -> Any:
+        """Run one query on a package run. Raises SendError(not_found) when the run is unknown, else (unavailable)."""
         from temporalio.client import WorkflowQueryFailedError
         from temporalio.service import RPCError, RPCStatusCode
 
         client = await self._connect()
         handle = client.get_workflow_handle(workflow_id)
         try:
-            answer = await handle.query(PENDING_QUERY, rpc_timeout=timedelta(seconds=self.timeout))
+            return await handle.query(name, rpc_timeout=timedelta(seconds=self.timeout))
         except WorkflowQueryFailedError as exc:
-            raise SendError("unavailable", f"pending_reviews failed on {workflow_id}: {exc}") from None
+            raise SendError("unavailable", f"{name} failed on {workflow_id}: {exc}") from None
         except RPCError as exc:
             if exc.status == RPCStatusCode.NOT_FOUND:
                 raise SendError("not_found", f"no package run {workflow_id}: {exc.message}") from None
             raise SendError("unavailable", f"Temporal error {exc.status.name}: {exc.message}") from None
+
+    async def pending(self, workflow_id: str) -> PendingRun:
+        """Read one run's ``pending_reviews`` query.
+
+        Inputs: workflow ID. Output: PendingRun with the query's answer as the workflow returns it. Effects: one
+        query. Raises SendError(not_found) when the run is unknown, SendError(unavailable) otherwise.
+        """
+        answer = await self._query(workflow_id, PENDING_QUERY)
         return PendingRun(workflow_id=workflow_id, run_id=None, pending=answer)
+
+    async def progress(self, workflow_id: str) -> Any:
+        """Read one run's ``progress`` query: its members with stages, pins and held batch keys (task brainwire).
+
+        Inputs: workflow ID. Output: the Progress answer as the workflow returns it (a closed run still answers while
+        Temporal keeps its history). Effects: one query. Raises SendError as ``pending``.
+        """
+        return await self._query(workflow_id, PROGRESS_QUERY)
 
     async def pending_all(self, limit: int) -> PendingList:
         """List running ``PackageProcessWorkflow`` runs (newest first, up to ``limit``) and query each.

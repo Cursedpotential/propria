@@ -51,8 +51,10 @@ const (
 	// answers ChunkPlan plus applied_corrections and refused_corrections, which this struct does not read yet.
 	ChunkPlanActivityName = "package_chunk_plan_activity"
 	// BrainDocumentsActivityName, HeldCandidatesActivityName and CommitCandidatesActivityName are S3c, S4 and S5.
-	// They run only when the Brain stages are switched on, which waits for B3's hold-for-review; no worker serves
-	// them yet.
+	// They run only when the run pinned the Brain stages on (PACKAGE_BRAIN_STAGES). S3c and S4 are Python steps of
+	// the Go worker (PythonSteps; server/temporal/package_brain_activities.py; task brainwire, Claude Code · Opus 5.5
+	// · 2026-11-22); S3c refuses unless the Brain reports its hold on. S5 is the Analysis write (MVP Phase 5): no
+	// worker serves it, and a run parks the file at StageAwaitingAnalysisPublish after P3 instead of calling it.
 	BrainDocumentsActivityName   = "package_brain_documents_activity"
 	HeldCandidatesActivityName   = "package_extract_held_activity"
 	CommitCandidatesActivityName = "package_commit_candidates_activity"
@@ -107,6 +109,10 @@ const (
 	// StateCancelled is the package state of a run ended by a cancel_request signal.
 	StateCancelled = "cancelled"
 )
+
+// StageAwaitingAnalysisPublish: Matt decided the file's P3 batch; what he kept waits for the Analysis write (S5, MVP
+// Phase 5), which is not built. Nothing is committed anywhere (task brainwire, Claude Code · Opus 5.5 · 2026-11-22).
+const StageAwaitingAnalysisPublish = "awaiting_analysis_publish"
 
 // lookupPause maps the workflow's pause labels to the names the review API stores (S2: metadata, chunks, candidates).
 var lookupPause = map[string]string{PauseMetadata: "metadata", PauseChunks: "chunks", PauseCandidates: "candidates", PauseCommit: "commit"}
@@ -326,6 +332,8 @@ type DecisionResult struct {
 	NextStage  string `json:"next_stage"`
 	Actor      string `json:"actor"`
 	ActorKind  string `json:"actor_kind"`
+	// BrainBatch (P3 only) records the decided batch's pins and exact documents with the stored decision.
+	BrainBatch *BrainBatchRecord `json:"brain_batch,omitempty"`
 }
 
 // StoredDecision is the review API's stored record (GET /v1/reviews/decisions/{decision_id}, task S2).
@@ -407,30 +415,86 @@ type ChunkPlanRequest struct {
 }
 
 // ChunkPlan is package_chunk_plan_activity's answer: a reference to the stored plan, never the chunks themselves.
+//
+// PlanRevision is the store's revision of the plan (first plan = 1) and PlanDigest its payload digest: the pins the
+// Brain stages read the plan by. They are not the P2 counter the workflow shows (fileState.planRevision).
 type ChunkPlan struct {
 	PlanRef       string `json:"plan_ref"`
+	PlanRevision  int    `json:"plan_revision,omitempty"`
+	PlanDigest    string `json:"plan_digest,omitempty"`
 	Chunker       string `json:"chunker"`
 	SegmentCount  int    `json:"segment_count"`
 	ChunkCount    int    `json:"chunk_count"`
 	MaxChunkChars int    `json:"max_chunk_chars,omitempty"`
 }
 
-// BrainStageRequest is the input of the S3c, S4 and S5 Activities (switched off until B3).
+// BrainStageRequest is the input of the S3c, S4 and S5 Activities (server/temporal/package_brain_activities.py
+// BrainStageParams). It carries the file's exact source pins (occurrence, version, generation), the approved plan's
+// reference with the store's revision and digest (never the P2 counter), and the run and source type, so a step
+// reads exactly what Matt approved and refuses anything but an AI chat (task brainwire, 2026-11-22).
 type BrainStageRequest struct {
 	Subject       string   `json:"subject"`
 	MatterID      string   `json:"matter_id"`
 	PackageID     string   `json:"package_id"`
 	FileKey       string   `json:"file_key"`
+	WorkflowID    string   `json:"workflow_id"`
+	SourceType    string   `json:"source_type"`
+	OccurrenceID  string   `json:"occurrence_id"`
+	VersionID     string   `json:"version_id"`
 	GenerationID  string   `json:"generation_id"`
 	PlanRef       string   `json:"plan_ref"`
+	PlanRevision  int      `json:"plan_revision"`
+	PlanDigest    string   `json:"plan_digest"`
 	PlatformStore string   `json:"platform_store"`
 	DecisionIDs   []string `json:"decision_ids"`
+	// Documents are S3c's recorded (chunk ID, Brain document ID) pairs, which S4 reads exactly (never a discovery
+	// listing). One pair per chunk sent, so bounded by the plan.
+	Documents [][]string `json:"documents,omitempty"`
 }
 
-// HeldCandidateBatch is S4's answer: one batch of held Brain candidates awaiting P3.
+// BrainDocumentsReceipt is S3c's answer: counts and a digest of the submitted (chunk, document) pairs, never text.
+// A chunk Matt left behind at P2 and a chunk with no source time are not sent and are counted here.
+type BrainDocumentsReceipt struct {
+	ChunkCount         int            `json:"chunk_count"`
+	SubmittedCount     int            `json:"submitted_count"`
+	DeduplicatedCount  int            `json:"deduplicated_count"`
+	HeldCount          int            `json:"held_count"`
+	RunStatuses        map[string]int `json:"run_statuses,omitempty"`
+	LeftBehindCount    int            `json:"left_behind_count"`
+	UnsentNoSourceTime int            `json:"unsent_no_source_time_count"`
+	UnsentNoTimeIDs    []string       `json:"unsent_no_source_time,omitempty"`
+	SubmissionDigest   string         `json:"submission_digest"`
+	// Documents are the (chunk ID, Brain document ID) pairs this run's posts created or found: the exact run's
+	// documents, one per chunk sent.
+	Documents [][]string `json:"documents,omitempty"`
+}
+
+// BrainBatchRecord is what the P3 decision's result carries for the decision store (intake.package_review_decision
+// outcome): the batch's file, its source and plan pins and the exact Brain documents, so the P3 read and Phase 5 work
+// from the stored decision after Temporal forgets the run (parent ruling 2026-11-22, task brainwire).
+type BrainBatchRecord struct {
+	BatchKey           string     `json:"batch_key"`
+	PackageID          string     `json:"package_id"`
+	FileKey            string     `json:"file_key"`
+	SourceType         string     `json:"source_type"`
+	OccurrenceID       string     `json:"occurrence_id"`
+	VersionID          string     `json:"version_id"`
+	GenerationID       string     `json:"generation_id"`
+	PlanRef            string     `json:"plan_ref"`
+	PlanStoreRevision  int        `json:"plan_store_revision"`
+	PlanDigest         string     `json:"plan_digest"`
+	CandidateCount     int        `json:"candidate_count"`
+	LeftBehindCount    int        `json:"left_behind_count"`
+	UnsentNoSourceTime int        `json:"unsent_no_source_time_count"`
+	Documents          [][]string `json:"documents"`
+}
+
+// HeldCandidateBatch is S4's answer: one batch of held Brain candidates awaiting P3. A batch with no held candidate
+// still has a key, so Matt sees the empty result at P3.
 type HeldCandidateBatch struct {
 	BatchKey       string `json:"batch_key"`
 	CandidateCount int    `json:"candidate_count"`
+	DocumentCount  int    `json:"document_count,omitempty"`
 }
 
 // BindingsRequest is the (empty) input of package_process_bindings_activity.

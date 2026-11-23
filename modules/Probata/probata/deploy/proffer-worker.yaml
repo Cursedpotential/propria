@@ -159,6 +159,12 @@ services:
       PLATFORM_STORE: ${PLATFORM_STORE:-propria/platform}
       PLATFORM_API_URL: ${PLATFORM_API_URL:-http://100.72.169.40:9071}
       PACKAGE_BRAIN_STAGES: ${PACKAGE_BRAIN_STAGES:-off}
+      # S3c/S4 Brain steps (task brainwire, Claude Code · Opus 5.5 · 2026-11-22): the Brain origin, the package run's own
+      # key file (brain:read and brain:write; mount it under /run/secrets before setting the path) and the ingest pace.
+      # Empty key file = the steps refuse naming it; nothing is sent.
+      BRAIN_BASE_URL: ${BRAIN_BASE_URL:-http://100.91.190.107:8096}
+      PACKAGE_BRAIN_KEY_FILE: ${PACKAGE_BRAIN_KEY_FILE:-}
+      PACKAGE_BRAIN_INGEST_PER_MINUTE: ${PACKAGE_BRAIN_INGEST_PER_MINUTE:-10}
       PROPRIA_PLATFORM_SURREAL_URL: http://surreal-case:8000
       PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: database
       PROPRIA_PLATFORM_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user

@@ -274,6 +274,10 @@ services:
       KEYCLOAK_JWT_ALLOWED_CLIENTS: ${WORKBENCH_KEYCLOAK_JWT_ALLOWED_CLIENTS:-}
       # The Workbench routes run in this process; their remaining platform calls are in-process HTTP.
       PLATFORM_API_URL: http://127.0.0.1:8000
+      # P3 held-batch read (GET /api/review/runs/{id}/held-batch; task brainwire, 2026-11-22): the Brain origin and a
+      # key file with brain:read and brain:read_pii (mount it under /run/secrets before setting the path). Empty = 503.
+      BRAIN_BASE_URL: ${BRAIN_BASE_URL:-http://100.91.190.107:8096}
+      BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-}
       PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}
       PROFFER_COURT_CASE_ID: ${PROFFER_COURT_CASE_ID:-}
       MCP_SERVERS: ${MCP_SERVERS:-[]}

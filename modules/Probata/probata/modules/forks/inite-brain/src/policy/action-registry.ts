@@ -111,6 +111,8 @@ export const ACTIONS: Record<string, ActionSpec> = {
   // Hold-for-review (Propria B3; Claude Code · Opus 5.5 · 2026-11-16).
   'rest.documents.held': { kind: 'read', family: 'rest', title: 'List held candidates' },
   'rest.review.held': { kind: 'read', family: 'rest', title: 'List documents held for review' },
+  // Propria Phase 2 (Claude Code · Opus 5.5 · 2026-11-22): a submitter checks the hold before sending source text.
+  'rest.review.hold': { kind: 'read', family: 'rest', title: 'Read the hold-for-review switch' },
   'rest.documents.review': {
     kind: 'write',
     family: 'rest',

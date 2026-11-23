@@ -52,6 +52,16 @@ def test_dataclass_parameter_is_built_from_the_request(tmp_path, monkeypatch):
     assert answer["error"]["non_retryable"] is True
 
 
+def test_brain_steps_refuse_before_any_call(tmp_path, monkeypatch):
+    """S3c refuses any source but an AI chat, S4 an unpinned plan, before the Brain or a store is reached (brainwire)."""
+    code, answer = run_step("package_brain_documents_activity", {"source_type": "messaging", "unknown": 1}, tmp_path, monkeypatch)
+    assert code == 2
+    assert answer["error"]["type"] == "BrainSourceTypeRefused" and answer["error"]["non_retryable"] is True
+    code, answer = run_step("package_extract_held_activity", {"source_type": "ai_chat", "matter_id": "m"}, tmp_path, monkeypatch)
+    assert code == 2
+    assert answer["error"]["type"] == "BrainStageInvalid" and answer["error"]["non_retryable"] is True
+
+
 def test_placement_refuses_a_bad_plan_reference(tmp_path, monkeypatch):
     """A placement step validates its frozen plan reference before any Platform call."""
     code, answer = run_step("prepare_container_placement", {"plan_id": "../x", "plan_digest": "0"}, tmp_path, monkeypatch)
