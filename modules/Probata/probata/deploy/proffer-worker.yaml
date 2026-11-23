@@ -159,6 +159,10 @@ services:
       PLATFORM_STORE: ${PLATFORM_STORE:-propria/platform}
       PLATFORM_API_URL: ${PLATFORM_API_URL:-http://100.72.169.40:9071}
       PACKAGE_BRAIN_STAGES: ${PACKAGE_BRAIN_STAGES:-off}
+      # The processing queue starts runs as the agent's own subject (engine/agent/config.go SubjectEnv); unset, every
+      # "Run queue now" fails (2026-11-23). Default: the worker's own tailnet device identity, the subject of the
+      # package runs it already started. Claude Code · Opus 5.5 · 2026-11-23.
+      PROFFER_AGENT_SUBJECT: ${PROFFER_AGENT_SUBJECT:-tailscale-device:tag:docker}
       # S3c/S4 Brain steps (task brainwire, Claude Code · Opus 5.5 · 2026-11-22): the Brain origin, the package run's own
       # key file (brain:read and brain:write; mount it under /run/secrets before setting the path) and the ingest pace.
       # Empty key file = the steps refuse naming it; nothing is sent.
