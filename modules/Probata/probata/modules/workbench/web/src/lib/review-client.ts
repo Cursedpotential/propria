@@ -1,4 +1,5 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16.
+// Byline: Codex · GPT-6 · 2026-11-22 (source-defined P3 relevance).
 // STUB: hand-written types until review request bodies are in OpenAPI (G3).
 // Source: server/review/models.py:115–229, routes.py:109–196, plan_routes.py:126;
 // modules/engine/packageprocess/reviews_types.go:227–277,364–382, at534855f85.
@@ -80,6 +81,7 @@ export interface ChunkDecisionBody {
 
 export interface CandidateDecisionBody {
   request_key: string; batch_key: string; revision: number; ticked: string[]; rejected: string[];
+  relevance?: Record<string, Relevance>;
 }
 
 export interface HeldCandidate {

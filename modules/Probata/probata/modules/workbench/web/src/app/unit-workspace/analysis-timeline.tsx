@@ -1,3 +1,4 @@
+// Byline: Codex · GPT-6 · 2026-11-22 (source words, attribution and owner relevance).
 /** Workbench Timeline and Claims cards over the Analysis graph (`GET /api/timeline`, analysis/main).
  *
  * Events, attributed claims and place entries are separate kinds with separate labels. Event time, statement time and
@@ -80,9 +81,9 @@ function AnchorLinks({ anchors, params }: { anchors: TimelineAnchor[]; params: U
   if (!anchors.length) return <p className="pw-summary-description">No source anchor recorded.</p>;
   return <ul className="pw-summary-description">{anchors.map((anchor, i) => {
     const quote = typeof anchor.stored.exact_text === "string" ? anchor.stored.exact_text : "";
-    return <li key={i}>{anchor.open
-      ? <AppLink href={retainedReaderHref(params, { unit_id: anchor.open.unit_id, occurrence_id: anchor.open.occurrence_id, version_id: anchor.open.version_id, generation_id: anchor.open.generation_id }, anchor.open.ordinal, anchor.open.conversation_id)}>Open exact source{quote ? `: “${quote.slice(0, 80)}”` : ""}</AppLink>
-      : <span>Source pin incomplete: missing {anchor.missing_pins.join(", ")}{quote ? ` (stored words: “${quote.slice(0, 80)}”)` : ""}</span>}</li>;
+    return <li key={i} className="min-w-0 space-y-1">{quote && <blockquote className="m-0 whitespace-pre-wrap break-words border-l-2 border-pw-border-subtle pl-3">{quote}</blockquote>}{anchor.open
+      ? <AppLink href={retainedReaderHref(params, { unit_id: anchor.open.unit_id, occurrence_id: anchor.open.occurrence_id, version_id: anchor.open.version_id, generation_id: anchor.open.generation_id }, anchor.open.ordinal, anchor.open.conversation_id)}>Open exact source turn {anchor.open.ordinal}</AppLink>
+      : <span>Source pin incomplete: missing {anchor.missing_pins.join(", ")}</span>}</li>;
   })}</ul>;
 }
 
@@ -94,13 +95,20 @@ function TimeRows({ item }: { item: TimelineEvent | TimelineClaim }) {
     <div className="pw-field-row"><dt className="pw-field-label">Said at</dt><dd className="pw-field-value"><span>{t.said_at || "Not recorded"}</span></dd></div>
     {t.discovered_at && <div className="pw-field-row"><dt className="pw-field-label">Discovered</dt><dd className="pw-field-value"><span>{t.discovered_at}</span></dd></div>}
     {!!t.unresolved_time?.length && <div className="pw-field-row"><dt className="pw-field-label">Unresolved</dt><dd className="pw-field-value"><span>{t.unresolved_time.join("; ")}</span></dd></div>}
+    {!!t.uncertainties?.length && <div className="pw-field-row"><dt className="pw-field-label">Uncertainty</dt><dd className="pw-field-value"><span>{t.uncertainties.join("; ")}</span></dd></div>}
   </dl>;
+}
+
+/** Show recorded stage and relevance without treating review as factual support; effects: none. */
+function ReviewMeaning({ item }: { item: TimelineClaim | TimelineEvent }) {
+  return <p className="pw-summary-description">Stage: {item.review.stage || "not recorded"} · Relevance: {item.review.relevance?.replaceAll("_", " ") || "not recorded"}</p>;
 }
 
 function EventRow({ event, params }: { event: TimelineEvent; params: URLSearchParams }) {
   return <li className="pw-card p-3">
     <div className="pw-source-title"><h3>{event.description || event.id}</h3><span className="pw-pill pw-pill--blue" title={`resolution_state: ${event.resolution_state ?? "none"}`}>{ITEM_LABELS[event.label]}</span><ReviewPill state={event.review.review_state} /></div>
     <p className="pw-summary-description">Resolution state: {event.resolution_state || "not recorded"}{event.applied_same_event.length ? ` · same event as ${event.applied_same_event.join(", ")}` : ""}</p>
+    <ReviewMeaning item={event} />
     <TimeRows item={event} />
     {!!event.disputed_attributes.length && <p className="pw-summary-description">Disputed: {event.disputed_attributes.join(", ")}</p>}
     <AnchorLinks anchors={event.anchors} params={params} />
@@ -108,7 +116,7 @@ function EventRow({ event, params }: { event: TimelineEvent; params: URLSearchPa
     <details><summary>{event.accounts_total} account{event.accounts_total === 1 ? "" : "s"}{event.reconciliations.length ? ` · ${event.reconciliations.length} reconciliation(s)` : ""}</summary>
       <ul>{event.accounts.map((account, i) => <li key={account.account.id || i}>
         <p><strong>{account.account_kind === "claim" ? "Attributed claim" : account.account_kind}</strong> by {account.speakers.map(refLabel).join(", ") || "no recorded speaker"} · {REVIEW_LABELS[account.account.review_state || ""] || "No review state"}</p>
-        <p>“{account.account.quote || "No quote"}”</p>
+        {account.account.quote ? <p>“{account.account.quote}”</p> : <p>No recorded quote.</p>}
         {!!account.conflicts.length && <p>Conflicts with: {account.conflicts.map(c => c?.ref).join(", ")}</p>}
         <AnchorLinks anchors={account.account.anchors || []} params={params} />
       </li>)}</ul>
@@ -119,8 +127,11 @@ function EventRow({ event, params }: { event: TimelineEvent; params: URLSearchPa
 
 function ClaimRow({ claim, params }: { claim: TimelineClaim; params: URLSearchParams }) {
   return <li className="pw-card p-3">
-    <div className="pw-source-title"><h3>“{claim.quote || claim.proposition || claim.id}”</h3><span className="pw-pill pw-pill--blue">{ITEM_LABELS[claim.label]}{claim.kind_label && claim.kind_label !== "claim" ? ` · ${claim.kind_label.replaceAll("_", " ")}` : ""}</span><ReviewPill state={claim.review.review_state} /></div>
-    <p className="pw-summary-description">{claim.speakers.length ? claim.speakers.map(s => `${refLabel(s.who)}${s.role ? ` (${s.role})` : ""}`).join(", ") : "No recorded speaker"} · {claim.statement_kind || "statement"} · {claim.stance || "stance not recorded"}{claim.hedge ? ` · hedge: ${claim.hedge}` : ""} · factual status {claim.review.factual_status || "unassessed"}</p>
+    <div className="pw-source-title"><h3>{claim.quote ? `“${claim.quote}”` : "Attributed claim"}</h3><span className="pw-pill pw-pill--blue">{ITEM_LABELS[claim.label]}{claim.kind_label && claim.kind_label !== "claim" ? ` · ${claim.kind_label.replaceAll("_", " ")}` : ""}</span><ReviewPill state={claim.review.review_state} /></div>
+    <p className="pw-summary-description">{claim.speakers.length ? claim.speakers.map(s => `${refLabel(s.who)}${s.role ? ` (${s.role})` : ""}`).join(", ") : "No linked speaker"} · {claim.statement_kind || "statement kind not recorded"} · {claim.stance || "stance not recorded"}{claim.hedge ? ` · hedge: ${claim.hedge}` : ""} · factual status {claim.review.factual_status || "not recorded"}</p>
+    {claim.attribution_note && <p className="pw-summary-description">Source attribution: {claim.attribution_note}</p>}
+    <p className="pw-summary-description">Knowledge basis: {claim.knowledge_basis || "not recorded"}</p>
+    <ReviewMeaning item={claim} />
     {claim.proposition && claim.proposition !== claim.quote && <p className="pw-summary-description">Proposition: {claim.proposition}</p>}
     <TimeRows item={claim} />
     {!!claim.conflicts.length && <p className="pw-summary-description">Conflicts with: {claim.conflicts.map(c => c?.ref).join(", ")}</p>}
