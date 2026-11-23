@@ -220,7 +220,10 @@ def unity_files_refresh_upload_step(request: dict[str, Any]) -> dict[str, Any]:
     opts = {"AWS_ACCESS_KEY_ID": creds["access_key_id"], "AWS_SECRET_ACCESS_KEY": creds["secret_access_key"],
             "AWS_ENDPOINT_URL": creds["endpoint_url"], "AWS_REGION": creds["region"],
             "AWS_S3_ALLOW_UNSAFE_RENAME": "true"}
-    work_db = os.path.join(os.environ.get("TMPDIR") or "/tmp", "unity_files_refresh.duckdb")
+    scratch = os.environ.get("TMPDIR")
+    if not scratch:  # the step runner sets it to this call's private scratch on disk; never fall back to tmpfs /tmp
+        raise _error("TMPDIR is not set: run this step through the worker's step runner", ERROR_CONFIGURATION, True)
+    work_db = os.path.join(scratch, "unity_files_refresh.duckdb")
     try:
         summary = refresher.refresh(s3_listing(client, refresher.BUCKET, prefix), opts, prefix=prefix,
                                     work_db=work_db, log=lambda *args, **kwargs: None)
