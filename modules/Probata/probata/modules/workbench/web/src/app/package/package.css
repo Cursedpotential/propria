@@ -25,3 +25,5 @@
 .pk-table th { text-align: left; color: var(--pw-color-text-muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--pw-color-border-subtle); }
 .pk-table td { padding: 6px 8px; border-bottom: 1px solid var(--pw-color-border-subtle); overflow-wrap: anywhere; vertical-align: top; }
 .pk-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--pw-color-border-subtle); background: var(--pw-color-canvas); }
+.pk-muted { color: var(--pw-color-text-muted); }
+.pk-bad { color: var(--pw-color-danger); }

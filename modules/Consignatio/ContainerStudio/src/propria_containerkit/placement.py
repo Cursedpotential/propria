@@ -148,7 +148,7 @@ class PlacementStore:
             if prior:
                 member["prior_placement"] = prior
         plan["plan_digest"] = fingerprint({k: v for k, v in plan.items() if k != "plan_digest"})
-        record = {"unit_id": plan_id, "kind": "placement_plan", "plan_id": plan_id,
+        record = {"unit_id": plan_id, "kind": "placement_plan", "plan_id": plan_id, "container_id": container_id,
                   "request_digest": request_digest, "plan_digest": plan["plan_digest"],
                   "actor": actor, "created_at": utcnow(), "plan_json": json.dumps(plan, ensure_ascii=False)}
         try:
@@ -175,6 +175,44 @@ class PlacementStore:
                              "source_retained": True}
         return plan | {"plan_id": plan_id, "status": self.ws._strip(state),
                        "publication": json.loads(published["receipt_json"]) if published else None}
+
+    def list_plans(self, container_id: str, limit: int = 50) -> list[dict]:
+        """List one container's saved placement plans, newest first, as bounded summaries. Read-only.
+
+        Input: container ID and ``limit`` (1-200). Output: ``[{plan_id, plan_digest, created_at, actor, status,
+        counts, home, members}]``; ``members`` are ``{key, source_uri, destination, size, verified}`` and
+        ``verified`` is True only when the plan's publication receipt carries that member's independent
+        verification receipt. Plans saved before ``container_id`` was a record field are found by their JSON.
+        """
+        needle = '"container_id": ' + json.dumps(container_id)
+        rows = self.ws._query(
+            "SELECT * FROM cs_meta WHERE kind = 'placement_plan' AND (container_id = $cid OR "
+            "(container_id = NONE AND string::contains(plan_json, $needle))) ORDER BY created_at DESC LIMIT $limit;",
+            {"cid": container_id, "needle": needle, "limit": limit}) or []
+        plans = []
+        for row in rows:
+            row = self.ws._strip(row)
+            plan = json.loads(row["plan_json"])
+            if plan.get("container_id") != container_id:
+                continue
+            plan_id = row["plan_id"]
+            state = self.ws._read("cs_outbox", plan_id) or {"state": "planned"}
+            published = self.ws._read("cs_audit", digest_id("placement-publication", plan_id))
+            if published:
+                state = state | {"state": "published"}
+            proven = set()
+            if published:
+                for member in json.loads(published["receipt_json"]).get("members", []):
+                    if member.get("verification_receipt_version") and member.get("destination_version"):
+                        proven.add(member["destination"])
+            plans.append({
+                "plan_id": plan_id, "plan_digest": row["plan_digest"], "created_at": row.get("created_at"),
+                "actor": row.get("actor"), "status": self.ws._strip(state), "counts": plan.get("counts"),
+                "home": plan["home"], "container_directory": plan.get("container_directory"),
+                "members": [{"key": m["key"], "source_uri": f"b2://{m['bucket']}/{m['key']}",
+                             "destination": m["destination"], "size": m["size"],
+                             "verified": m["destination"] in proven} for m in plan["members"]]})
+        return plans
 
     @serialized
     def reserve(self, plan_id: str, digest: str, *, actor: str) -> dict:

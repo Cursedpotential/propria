@@ -162,16 +162,8 @@ async def legacy_package_members(package_id: str) -> dict | None:
     return {"container_id": container_id, "members": members}
 
 
-async def package_members(package_id: str) -> dict | None:
-    """Read exact adopted member locations from the existing private Platform API.
-
-    Inputs: current Studio package ID. Output: committed members and verified B2
-    read pins, retaining saved source identity. Effects: metadata HTTP read only;
-    the Platform's publication/Unity resolver owns location resolution. No old
-    candidate-table fallback or invented provider version is permitted.
-    """
-    import httpx
-
+def platform_origin() -> str:
+    """Return the validated private Platform origin from PROPRIA_PLACEMENT_PLATFORM_URL, or raise non-retryable."""
     base = os.environ.get("PROPRIA_PLACEMENT_PLATFORM_URL", "").strip().rstrip("/")
     parsed = urlsplit(base)
     if (
@@ -187,6 +179,48 @@ async def package_members(package_id: str) -> dict | None:
             "Set PROPRIA_PLACEMENT_PLATFORM_URL to the existing private Platform origin",
             non_retryable=True,
         )
+    return base
+
+
+async def container_home_folder(container_id: str) -> str:
+    """Read one container's STORED home folder from the Platform (``<ctr_id>`` for a container created before Name + ID).
+
+    Input: container ID. Output: the folder name under ``vault/propria-containers/``. Effects: one metadata GET.
+    Never derives a folder from a label: the Platform returns what was stored at creation (Matt 2026-11-23 08:36).
+    """
+    import httpx
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(30, connect=10), follow_redirects=False
+        ) as client:
+            response = await client.get(
+                platform_origin() + "/v1/studio/containers/" + quote(container_id, safe="") + "/home"
+            )
+    except httpx.RequestError as exc:
+        raise ApplicationError(
+            "Cannot reach the Platform container-home reader: " + type(exc).__name__
+        ) from None
+    data = response.json() if response.status_code == 200 else {}
+    if data.get("container_id") != container_id or not data.get("home_folder"):
+        raise ApplicationError(
+            f"Platform did not return a home folder for {container_id} (HTTP {response.status_code})",
+            non_retryable=400 <= response.status_code < 500,
+        )
+    return data["home_folder"]
+
+
+async def package_members(package_id: str) -> dict | None:
+    """Read exact adopted member locations from the existing private Platform API.
+
+    Inputs: current Studio package ID. Output: committed members and verified B2
+    read pins, retaining saved source identity. Effects: metadata HTTP read only;
+    the Platform's publication/Unity resolver owns location resolution. No old
+    candidate-table fallback or invented provider version is permitted.
+    """
+    import httpx
+
+    base = platform_origin()
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(60, connect=10), follow_redirects=False

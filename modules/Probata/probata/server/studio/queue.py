@@ -117,13 +117,42 @@ class QueueScheduleService:
                                          "switching it on creates it") from None
             raise HTTPException(503, f"Temporal refused the call: {exc.message}") from None
         state, info = description.schedule.state, description.info
+        recent = []
+        for a in info.recent_actions[-5:]:
+            workflow_id = getattr(a.action, "workflow_id", None)
+            outcome = await self._outcome(client, workflow_id, getattr(a.action, "first_execution_run_id", None))
+            recent.append({"workflow_id": workflow_id, "scheduled_at": a.scheduled_at.isoformat(),
+                           "started_at": a.started_at.isoformat()} | outcome)
         return {"schedule_id": SCHEDULE_ID, "exists": True, "enabled": not state.paused, "note": state.note,
                 "every_minutes": int(EVERY.total_seconds() // 60),
                 "next_runs": [t.isoformat() for t in info.next_action_times[:3]],
-                "recent_runs": [{"workflow_id": getattr(a.action, "workflow_id", None),
-                                 "scheduled_at": a.scheduled_at.isoformat(), "started_at": a.started_at.isoformat()}
-                                for a in info.recent_actions[-5:]],
+                "recent_runs": recent,
                 "running": [getattr(a, "workflow_id", None) for a in info.running_actions]}
+
+    async def _outcome(self, client, workflow_id: str | None, run_id: str | None) -> dict[str, Any]:
+        """How one recent queue run ended: ``{status, error}``; ``error`` is the failure text when it failed.
+
+        Matt, 2026-11-23: "Queue trigger accepted" showed even when the queue workflow then failed, because the
+        schedule description carried no outcome. Each recent run is described (its Temporal status) and, when it did
+        not complete, its failure message is read from its result. A run that cannot be read says so in ``error``
+        rather than being left out. Claude Code · Sonnet 5.5 · 2026-11-23.
+        """
+        if not workflow_id:
+            return {"status": None, "error": None}
+        try:
+            handle = client.get_workflow_handle(workflow_id, run_id=run_id)
+            described = await handle.describe(rpc_timeout=timedelta(seconds=10))
+            status = described.status.name if described.status else None
+        except Exception as exc:  # noqa: BLE001 - shown to Matt, never hidden
+            return {"status": None, "error": f"The run's status could not be read: {type(exc).__name__}: {exc}"}
+        if status in (None, "RUNNING", "COMPLETED", "CONTINUED_AS_NEW"):
+            return {"status": status, "error": None}
+        try:
+            await handle.result(rpc_timeout=timedelta(seconds=10))
+            return {"status": status, "error": None}
+        except Exception as exc:  # noqa: BLE001 - the failure text is the point
+            cause = getattr(exc, "cause", None)
+            return {"status": status, "error": str(getattr(cause, "message", None) or cause or exc) or status}
 
     def ensure(self) -> dict[str, Any]:
         """Create the schedule switched off if it does not exist; then read it.

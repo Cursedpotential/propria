@@ -424,7 +424,7 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
         if not isinstance(label, str) or not label.strip() or len(label) > 512:
             raise MembershipError("invalid_label", "Container label is required (up to 512 characters)", 422)
         # Name guard (Matt 2026-11-16 10:29-10:30): A-Z a-z 0-9 _ - only, and no other container differing only by case.
-        from .naming import check_name, check_unique
+        from .naming import check_name, check_unique, home_folder_name
         check_name(label.strip(), "container")
         check_unique(self.ws, label.strip(), "container", kind="container")
         basis = request.get("basis_enumeration_id")
@@ -435,7 +435,9 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
         cid = "ctr_" + digest_id("working", rid)
         head = {"unit_id": cid, "container_id": cid, "record_kind": "working",
                 "membership_revision": 0, "label": label.strip(), "basis_enumeration_id": basis,
-                "payload": {"id": cid, "export_key": label.strip(), "members": []}}
+                # The home folder is computed here, once, and stored (Matt 2026-11-23 08:36); readers never recompute it.
+                "payload": {"id": cid, "export_key": label.strip(), "members": [],
+                            "home_folder": home_folder_name(cid, label.strip())}}
         return self._commit([(head, [], {})], [], rid, digest, actor, creating=True, approved=approved)
 
     @serialized

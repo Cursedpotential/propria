@@ -24,7 +24,7 @@ from typing import Any, Protocol
 
 import yaml
 
-from .listing import CONTRACT, ContainerListing, home_of
+from .listing import CONTRACT, ContainerListing, home_for, home_of
 from .workspace import digest_id, utcnow
 
 SCHEMA = "propria.container-home/v1"
@@ -86,7 +86,8 @@ def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict
                 "membership_revision_id": head["membership_revision_id"],
                 "membership_digest": head["membership_digest"]}
     container = {"schema": SCHEMA, "container_id": cid, "label": head["label"], "created_at": head["created_at"],
-                 **revision, "home": home_of(cid), "counts": head["counts"],
+                 **revision, "home": {k: v for k, v in head["home"].items() if k != "written"},
+                 "counts": head["counts"],
                  "packages": [p["package_id"] for p in head["packages"]],
                  "unity": ({"state": "in_external_volume", "volume": unity["full_name"],
                             "volume_id": unity["volume_id"], "volume_type": unity["volume_type"],
@@ -113,13 +114,13 @@ def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict
     return objects
 
 
-def list_home(writer, container_id: str) -> dict:
+def list_home(writer, container_id: str, folder: str | None = None) -> dict:
     """List the objects under the container's ``.propria/`` in B2 (key, size, version), read-only.
 
     Output: ``{state: listed|not_configured|error, prefix, objects, error}``. Never raises; a writer without a
     ``list`` method reports ``not_configured``.
     """
-    home = home_of(container_id)
+    home = home_of(container_id, folder)
     out = {"state": "not_configured", "prefix": home["propria_prefix"], "objects": [], "error": None}
     if writer is None or not hasattr(writer, "list"):
         out["error"] = "No B2 reader configured in this host"
@@ -144,7 +145,7 @@ def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: d
     """
     listing = ContainerListing(workspace)
     head, files = listing.all_files(container_id)
-    home = home_of(container_id)
+    home = home_for(workspace, container_id)
     record_id = digest_id("home-write", container_id)
     result = {"state": "not_configured", "membership_revision": head["membership_revision"],
               "membership_revision_id": head["membership_revision_id"], "bucket": home["bucket"],

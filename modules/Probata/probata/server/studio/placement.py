@@ -9,16 +9,18 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import os
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from typing import Any, Literal
 
 import httpx
-from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 WORKFLOW = "ContainerPlacementWorkflow"
+PLACEMENT_STATUS_CONTRACT = "container-studio.placement-status/v1"
 
 
 def register_internal_placement(app, studio):
@@ -114,25 +116,171 @@ class PlacementService:
             self.env["TEMPORAL_ADDRESS"], namespace=self.env.get("TEMPORAL_NAMESPACE", "default")
         )
 
-    async def status(self, plan_id: str) -> dict:
-        """Read saved plan/progress and Temporal execution status without replaying any work."""
+    async def workflow_state(self, plan_id: str) -> dict:
+        """Ask Temporal for one plan's workflow state: ``{workflow_id, state, retryable?, error?}``. Read-only."""
         from temporalio.service import RPCError, RPCStatusCode
 
-        plan = await asyncio.to_thread(self.store().get, plan_id)
-        if plan["status"]["state"] == "planned":
-            return plan
         try:
             client = await self.client()
             description = await client.get_workflow_handle(plan_id).describe(rpc_timeout=timedelta(seconds=10))
-            plan["workflow"] = {"workflow_id": plan_id, "state": description.status.name.lower()}
+            # Progress, attempts and failures come from the workflow's own Temporal state (Matt 2026-11-23 09:00),
+            # not from rows we keep: each pending Activity carries its attempt number and its last failure.
+            pending = [
+                {"activity": item.activity_type.name, "attempt": item.attempt,
+                 "state": item.state.name.lower() if hasattr(item.state, "name") else str(item.state),
+                 "last_failure": (item.last_failure.message or None) if item.HasField("last_failure") else None}
+                for item in getattr(description.raw_description, "pending_activities", [])]
+            return {"workflow_id": plan_id, "state": description.status.name.lower(),
+                    "run_id": description.run_id, "pending_activities": pending,
+                    "close_time": description.close_time.isoformat() if description.close_time else None}
         except RPCError as exc:
             if exc.status == RPCStatusCode.NOT_FOUND:
-                plan["workflow"] = {"workflow_id": plan_id, "state": "not_started", "retryable": True}
-            else:
-                plan["workflow"] = {"workflow_id": plan_id, "state": "unavailable", "retryable": True}
+                return {"workflow_id": plan_id, "state": "not_started", "retryable": True}
+            return {"workflow_id": plan_id, "state": "unavailable", "retryable": True}
         except HTTPException as exc:
-            plan["workflow"] = {"workflow_id": plan_id, "state": "unavailable", "error": exc.detail}
+            return {"workflow_id": plan_id, "state": "unavailable", "error": exc.detail}
+
+    async def status(self, plan_id: str) -> dict:
+        """Read saved plan/progress and Temporal execution status without replaying any work."""
+        plan = await asyncio.to_thread(self.store().get, plan_id)
+        if plan["status"]["state"] == "planned":
+            return plan
+        plan["workflow"] = await self.workflow_state(plan_id)
         return plan
+
+    async def list_plans(self, container_id: str, limit: int) -> dict:
+        """List a container's saved placement plans, newest first, with each plan's workflow state.
+
+        Inputs: container ID, ``limit`` 1-200. Output: ``{container_id, plans: [{plan_id, created_at, status:
+        {state, error}, workflow: {state}, members: [{key, source_uri, destination, verified}], ...}]}``.
+        Effects: catalog reads plus one Temporal describe per started plan (8 at a time); nothing is dispatched.
+        """
+        plans = await asyncio.to_thread(self.store().list_plans, container_id, limit)
+        gate = asyncio.Semaphore(8)
+
+        async def attach(plan: dict) -> None:
+            """Add the live workflow state of a plan that was started; a planned one has no workflow."""
+            plan["status"] = {"state": plan["status"].get("state"), "error": plan["status"].get("error"),
+                              **{k: v for k, v in plan["status"].items() if k not in ("state", "error")}}
+            if plan["status"]["state"] == "planned":
+                plan["workflow"] = {"workflow_id": plan["plan_id"], "state": "not_started"}
+                return
+            async with gate:
+                plan["workflow"] = await self.workflow_state(plan["plan_id"])
+
+        await asyncio.gather(*(attach(plan) for plan in plans))
+        return {"container_id": container_id, "plans": plans}
+
+    async def home_folder(self, container_id: str) -> str:
+        """The container's STORED home folder (the legacy ``<ctr_id>`` when it has none); never recomputed."""
+        from propria_containerkit.listing import stored_home_folder
+
+        row = await asyncio.to_thread(self.workspace.get_container, container_id)
+        return stored_home_folder(row, container_id)
+
+    async def placement_status(self, *, container_id: str | None = None, package_id: str | None = None,
+                               verify: str = "none", after: str = "", limit: int = 200) -> dict:
+        """Say whether each member file has been placed in the container home, from the saved publication.
+
+        Inputs: a container ID or a package ID, ``verify`` ``none`` (catalog only) or ``head`` (one B2 HEAD per
+        placed file, asking whether the destination object still has the published version and size), a page
+        cursor and ``limit`` 1-500 files. Output: ``{contract, container_id, home, package_id, package_status,
+        packages: [{package_id, status, files, placed}], files, next_cursor, verify}``. ``status`` is ``placed``,
+        ``not_placed``, ``partial`` or (package route only) ``not_adopted``. Each file: ``association_id``,
+        ``package_id``, ``path``, ``expected_destination`` (stored home + container path), ``placed``, ``location``
+        (the destination when placed, else the membership source), ``source_retained``, ``source``, ``moved_at``,
+        ``plan_id`` and, with ``head``, ``verified {exists, version_matches, size_matches}``.
+        Truth is the ``cs_audit`` ``placement_publication`` row written only after hash match and B2 HEAD; the
+        status of a package is computed over all its files, the file list is paged. Read-only; never 409.
+        """
+        from propria_containerkit.listing import ContainerListing, home_for
+        from propria_containerkit.membership import MembershipError, relative_path
+
+        if verify not in ("none", "head"):
+            raise HTTPException(422, "verify must be none or head")
+        self.store()  # 503 when the Studio workspace is not connected
+        if container_id is None:
+            package = await asyncio.to_thread(self.workspace.package_document, package_id, member_limit=1)
+            if not package or not package.get("adopted"):
+                return {"contract": PLACEMENT_STATUS_CONTRACT, "container_id": None, "package_id": package_id,
+                        "package_status": "not_adopted", "packages": [], "files": [], "next_cursor": None,
+                        "verify": verify}
+            container_id = package["owner_container_id"]
+        listing = ContainerListing(self.workspace)
+        home = await asyncio.to_thread(home_for, self.workspace, container_id)
+        publications = await asyncio.to_thread(
+            self.store().membership._rows, "cs_audit", "kind = 'placement_publication' AND container_id = $cid",
+            {"cid": container_id})
+        placed: dict[tuple[str, str], dict] = {}  # (association_id, destination) -> latest member row
+        first_seen: dict[tuple[str, str], str] = {}  # (destination, destination_version) -> first published_at
+        for row in sorted(publications, key=lambda r: r["published_at"]):
+            receipt = json.loads(row["receipt_json"])
+            for member in receipt["members"]:
+                first_seen.setdefault((member["destination"], member["destination_version"]), row["published_at"])
+                for association in member["association_ids"]:
+                    placed[(association, member["destination"])] = member | {
+                        "plan_id": row["plan_id"], "published_at": row["published_at"]}
+
+        def shape(entry: dict) -> dict:
+            """One file's saved status, with no B2 call."""
+            relative = relative_path(entry["container_relative_path"]) if entry.get("container_relative_path") else None
+            expected = home["prefix"] + relative if relative else None
+            member = placed.get((entry["association_id"], expected)) if expected else None
+            source = entry["source"]
+            return {"association_id": entry["association_id"], "package_id": entry["package_id"],
+                    "path": relative, "expected_destination": expected, "placed": member is not None,
+                    "location": ({"bucket": home["bucket"], "key": member["destination"],
+                                  "version": member["destination_version"], "size": member["size"]} if member
+                                 else {"source_locator": source.get("source_locator"),
+                                       "version": source.get("source_version_id"), "size": source.get("size")}),
+                    "source_retained": member["source_retained"] if member else True,
+                    "source": ({"key": member["key"], "version": member["b2_version"]} if member else None),
+                    "moved_at": first_seen.get((member["destination"], member["destination_version"]))
+                    if member else None,
+                    "plan_id": member["plan_id"] if member else None}
+
+        # Package status covers every file (database reads only); the returned file list is one page.
+        counts: dict[str, dict] = {}
+        cursor = ""
+        while True:
+            _, _, batch, cursor_next = await asyncio.to_thread(
+                listing.entries_page, container_id, None, cursor, 2000, package_id)
+            for entry in batch:
+                row = counts.setdefault(entry["package_id"] or "unpackaged", {"files": 0, "placed": 0})
+                row["files"] += 1
+                row["placed"] += shape(entry)["placed"]
+            if not cursor_next:
+                break
+            cursor = cursor_next
+        packages = [{"package_id": pid, "files": c["files"], "placed": c["placed"],
+                     "status": "placed" if c["placed"] == c["files"] else "not_placed" if not c["placed"]
+                     else "partial"} for pid, c in sorted(counts.items())]
+        if package_id and not packages:
+            raise MembershipError("package_not_found", "That package has no included files in this container", 404)
+        _, header, entries, next_cursor = await asyncio.to_thread(
+            listing.entries_page, container_id, None, after, limit, package_id)
+        files = [shape(entry) for entry in entries]
+        if verify == "head":
+            gate = asyncio.Semaphore(8)
+
+            async def check(objects, row: dict) -> None:
+                """HEAD one placed file's destination: is the published version and size still there?"""
+                if not row["placed"]:
+                    return
+                location = row["location"]
+                async with gate:
+                    pin = await objects.head_optional(location["key"])
+                row["verified"] = {"exists": pin is not None,
+                                   "version_matches": bool(pin) and pin["version"] == location["version"],
+                                   "size_matches": bool(pin) and pin["size"] == location["size"]}
+
+            async with self.object_store() as objects:
+                await asyncio.gather(*(check(objects, row) for row in files))
+        return {"contract": PLACEMENT_STATUS_CONTRACT, "container_id": container_id,
+                "home": {k: home[k] for k in ("bucket", "prefix", "folder")},
+                "membership_revision": header["revision"], "package_id": package_id,
+                "package_status": packages[0]["status"] if package_id else None,
+                "packages": packages, "files": files, "next_cursor": next_cursor, "verify": verify}
 
     async def plan(self, container_id: str, request: dict, actor: str) -> dict:
         """Resolve saved members through Unity's corpus index and verify pinned B2 objects.
@@ -534,12 +682,26 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
         async def save():
             """Resolve live destination metadata and persist the server-built membership plan."""
             command = body.model_dump()
-            # The created container owns its home; callers cannot place it in another container's folder.
-            if command["container_directory"] != container_id:
+            # The created container owns its home; callers cannot place it in another container's folder. The home
+            # folder is the one STORED at creation (Name__ctr_xxxxxxxx, or the legacy <ctr_id> for older containers).
+            # The web still sends the container ID as the directory, so that value means "my stored home".
+            folder = await service.home_folder(container_id)
+            if command["container_directory"] not in (container_id, folder):
                 raise HTTPException(422, "Consolidate into this container's own vault home")
+            command["container_directory"] = folder
             return await service.plan(container_id, command, subject)
 
         return await invoke(save())
+
+    @router.get("/containers/{container_id}/placement-plans")
+    async def list_plans(container_id: str, limit: int = Query(50, ge=1, le=200)):
+        """List this container's placement plans, newest first, with plan status, workflow state and members.
+
+        Read-only. Each plan: ``plan_id``, ``created_at``, ``status {state, error}``, ``workflow {state}`` and
+        ``members [{key, source_uri, destination, verified}]``. ``verified`` is True once the plan is published with
+        that member's verification receipt; ask ``/placement-status?verify=head`` for where the bytes are right now.
+        """
+        return await invoke(service.list_plans(container_id, limit))
 
     @router.get("/placement/plans/{plan_id}")
     async def read_plan(plan_id: str):

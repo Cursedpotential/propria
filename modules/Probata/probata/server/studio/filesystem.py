@@ -10,9 +10,11 @@ from __future__ import annotations
 import asyncio
 import json
 import mimetypes
+from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException
+import httpx
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response, StreamingResponse
 
 
@@ -108,7 +110,7 @@ class ContainerFilesystem:
         Effects: hosted metadata reads; processing uses original_sources instead
         when it needs exact member pins without walking the whole vault prefix.
         """
-        from propria_containerkit.listing import home_of
+        from propria_containerkit.listing import home_for
         from propria_containerkit.membership import relative_path
 
         selection = await self.original_sources(cid)
@@ -137,7 +139,7 @@ class ContainerFilesystem:
                     "consolidated": original["consolidated"],
                 }
             )
-        prefix = home_of(cid)["prefix"]
+        prefix = (await asyncio.to_thread(home_for, self.ws, cid))["prefix"]  # the stored folder, never recomputed
         async with self.placement.object_store() as objects:
             marker = version_marker = None
             while True:
@@ -246,7 +248,39 @@ def register_filesystem(app, placement):
         """Read one exact file from the selected container's unified filesystem."""
         return await filesystem.content(container_id, path)
 
+    @router.get("/{container_id}/placement-status")
+    async def container_placement_status(container_id: str, verify: Literal["none", "head"] = "none",
+                                         after: str = "", limit: int = Query(200, ge=1, le=500)):
+        """Has each file of this container been placed in its home? Per package: placed, not_placed or partial.
+
+        Truth is the saved placement publication; ``verify=head`` also HEADs each placed destination. Read-only.
+        """
+        return await _status(placement.placement_status(container_id=container_id, verify=verify,
+                                                        after=after, limit=limit))
+
+    packages = APIRouter(prefix="/api/packages", tags=["container-filesystem"])
+
+    @packages.get("/{package_id}/placement-status")
+    async def package_placement_status(package_id: str, verify: Literal["none", "head"] = "none",
+                                       after: str = "", limit: int = Query(200, ge=1, le=500)):
+        """Same answer for one package (``not_adopted`` when no container adopted it). Read-only."""
+        return await _status(placement.placement_status(package_id=package_id, verify=verify,
+                                                        after=after, limit=limit))
+
+    async def _status(operation):
+        """Map a membership error to its own status; provider failures stay 503, never 409."""
+        from fastapi.responses import JSONResponse
+        from propria_containerkit.membership import MembershipError
+
+        try:
+            return await operation
+        except MembershipError as exc:
+            return JSONResponse({"error": exc.error}, status_code=exc.status)
+        except httpx.HTTPError:
+            raise HTTPException(503, "B2 request failed; check the existing service connection") from None
+
     app.include_router(router)
+    app.include_router(packages)
     app.state.container_filesystem = filesystem
 
 

@@ -12,7 +12,10 @@ What a plan is (E1 §2b S3a/S3b, §2c P2):
 - **Turns.** Every retained row with text becomes a turn, keyed by its ordinal. Rows without text (structural rows,
   empty system and tool messages) are counted, never chunked. A turn carries its role, its raw speaker identifier, the
   speaker Matt or P1 named for it, and its date with where the date came from. No turn text is stored in the plan:
-  the text stays in the published generation and is read back by reference.
+  the text stays in the published generation and is read back by reference (``rebuild_chunk``; the P2 screen reads
+  it through ``GET /api/review/runs/{workflow_id}/chunk-plan/text``). Since 2026-11-23 a turn also carries
+  ``position``, its 0-based place in its conversation; the ordinal stays the key (``turn_positions`` covers older
+  plans).
 - **Conversation order.** Within a conversation, turns follow the native parent chain (each row's
   ``parent_native_ids``, else the export's own ``source_row.parent`` against ``mapping_key``), visited depth first with
   children in ordinal order. The native clocks of the 2025-12-20 ChatGPT export disagree with its parent chain in 24
@@ -222,6 +225,7 @@ def turns_from_rows(rows: Iterable[dict[str, Any]]) -> tuple[list[RowText], dict
     for conversation, members in groups.items():
         ordered, method = conversation_order(members)
         orders[conversation] = method
+        position = 0
         for row in ordered:
             text = row.get("content")
             if not isinstance(text, str) or not text:
@@ -234,6 +238,9 @@ def turns_from_rows(rows: Iterable[dict[str, Any]]) -> tuple[list[RowText], dict
                 RowText(
                     turn={
                         "ordinal": row["ordinal"],
+                        # 0-based place in the conversation after ordering (text turns only). Shown to Matt;
+                        # ``ordinal`` (the parser's storage order) stays the key every correction targets.
+                        "position": position,
                         "conversation_id": conversation,
                         "message_id": str(
                             fields.get("message_id") or _metadata(row).get("mapping_key") or row["native_id"]
@@ -249,6 +256,7 @@ def turns_from_rows(rows: Iterable[dict[str, Any]]) -> tuple[list[RowText], dict
                     text=text,
                 )
             )
+            position += 1
     counts = {
         "rows": total,
         "text_turns": len(out),
@@ -257,6 +265,64 @@ def turns_from_rows(rows: Iterable[dict[str, Any]]) -> tuple[list[RowText], dict
         "order": orders,
     }
     return out, counts
+
+
+# --------------------------------------------------------------------------------------------- reading a plan back
+# Byline: Claude Code · Opus 5.5 · 2026-11-23 (task p2text: P2 shows conversation positions and real chunk text).
+def turn_positions(turns: Iterable[dict[str, Any]]) -> dict[int, int]:
+    """Each turn's 0-based place in its conversation, keyed by ordinal.
+
+    Inputs: a stored plan's ``turns`` (conversation-grouped, each group in conversation order). Output: ordinal ->
+    position. Effects: none. A plan written since 2026-11-23 stores ``position`` on every turn and that value is used;
+    an older plan has none, and the position is the turn's index among its conversation's turns in the plan's own
+    order, which is the same number (segment corrections never reorder turns).
+    """
+    turns = list(turns)
+    if turns and all(isinstance(t.get("position"), int) for t in turns):
+        return {t["ordinal"]: t["position"] for t in turns}
+    counters: dict[str, int] = {}
+    out: dict[int, int] = {}
+    for turn in turns:
+        conversation = turn["conversation_id"]
+        out[turn["ordinal"]] = counters.get(conversation, 0)
+        counters[conversation] = out[turn["ordinal"]] + 1
+    return out
+
+
+def rebuild_chunk(chunk: dict[str, Any], texts: dict[int, str]) -> tuple[str, list[dict[str, int]]]:
+    """Rebuild one chunk's exact text from its turns' text, the way the plan measured it, and where each piece sits.
+
+    Inputs: a stored plan chunk (``turn_ordinals``, ``start_offset``, ``end_offset``, ``chars``) and the text of at
+    least its turns, keyed by ordinal (the published generation's ``content``). ``start_offset`` is a code-point
+    offset inside the chunk's first turn and ``end_offset`` one inside its last turn (exclusive); every turn between
+    them is whole. The pieces are joined by ``SEPARATOR``. Output: the text and one piece per turn,
+    ``{ordinal, turn_start, turn_end, chunk_start, chunk_end}`` (half-open code-point offsets in the turn and in the
+    chunk text; the separators belong to no turn). Effects: none. Raises PlanInputError when a turn's text is
+    missing, an offset runs outside its turn, or the text is not ``chars`` long (the generation changed under the plan).
+    """
+    ordinals = chunk["turn_ordinals"]
+    parts: list[str] = []
+    pieces: list[dict[str, int]] = []
+    cursor = 0
+    for i, ordinal in enumerate(ordinals):
+        text = texts.get(ordinal)
+        if not isinstance(text, str):
+            raise PlanInputError(f"chunk {chunk['chunk_id']}: no text for turn {ordinal}")
+        lo = chunk["start_offset"] if i == 0 else 0
+        hi = chunk["end_offset"] if i == len(ordinals) - 1 else len(text)
+        if not 0 <= lo < hi <= len(text):
+            raise PlanInputError(f"chunk {chunk['chunk_id']}: offsets {lo}..{hi} run outside turn {ordinal}")
+        parts.append(text[lo:hi])
+        pieces.append(
+            {"ordinal": ordinal, "turn_start": lo, "turn_end": hi, "chunk_start": cursor, "chunk_end": cursor + hi - lo}
+        )
+        cursor += hi - lo + len(SEPARATOR)
+    joined = SEPARATOR.join(parts)
+    if not ordinals or len(joined) != chunk["chars"]:
+        raise PlanInputError(
+            f"chunk {chunk['chunk_id']}: rebuilt {len(joined)} characters, the plan recorded {chunk['chars']}"
+        )
+    return joined, pieces
 
 
 # --------------------------------------------------------------------------------------------- the plan state
@@ -465,6 +531,10 @@ class PlanState:
             "ordinal", "conversation_id", "message_id", "native_id", "role", "raw_speaker",
             "base_occurred_at", "base_time_source", "branch_id", "chars",
         )  # fmt: skip
+        # ``position`` came in on 2026-11-23. A plan stored before then has none and is rebuilt without it, so its
+        # re-rendered document stays byte-identical (brain_handoff checks that); readers use ``turn_positions``.
+        if plan["turns"] and all("position" in t for t in plan["turns"]):
+            keep = (*keep, "position")
         turns = [{k: t[k] for k in keep} for t in plan["turns"]]
         state = cls(turns, identity, recipe, max_chars)
         try:

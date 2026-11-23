@@ -121,7 +121,7 @@ class Temporal:
 
     async def pending_all(self, limit):
         """Answer the running-runs listing with one run that waits on nothing."""
-        return PendingList([PendingRun(RUN, "run-1", {"reviews": []})], truncated=False)
+        return PendingList([PendingRun(RUN, "run-1", {"reviews": []}, started_at="2026-11-23T01:00:00+00:00")], truncated=False)
 
 
 @pytest.fixture
@@ -453,7 +453,8 @@ def test_pending_lists_for_any_signed_in_caller(harness):
     assert r.status_code == 200 and r.json()["runs"][0]["pending"]["reviews"] == [{"pause": "P1"}]
     r = harness["client"].get("/api/review/pending", headers=MATT)
     assert r.status_code == 200 and r.json() == {
-        "runs": [{"workflow_id": RUN, "run_id": "run-1", "pending": {"reviews": []}, "error": None}],
+        "runs": [{"workflow_id": RUN, "run_id": "run-1", "pending": {"reviews": []}, "error": None,
+                  "started_at": "2026-11-23T01:00:00+00:00"}],
         "truncated": False,
     }
     assert harness["client"].get("/api/review/pending").status_code == 403
