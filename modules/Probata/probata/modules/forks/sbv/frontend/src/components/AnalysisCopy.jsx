@@ -1,24 +1,21 @@
-// The Analysis copy of one Intake conversation, matched by the page's Intake pins and the
-// conversation key. Until analysis/main holds the selected copy, the viewer's Analysis
-// store answers "not in Analysis yet" and this panel says so.
-// Byline: Claude Code · Opus 5.5 · 2026-11-22 (task sbvreader).
+// Read the selected conversation using the same Intake pins as the source view.
 import { useEffect, useState } from 'react'
-import axios from 'axios'
-import { intakeError } from '../intake'
+import { requestSelectionReview, reviewRequestId } from '../utils/analysisReview'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
-
-function AnalysisCopy({ conversation }) {
+function AnalysisCopy({ conversation, matterId }) {
   const [state, setState] = useState({ loading: true })
 
   useEffect(() => {
     let current = true
     setState({ loading: true })
-    axios.get(`${API_BASE}/analysis/thread`, { params: { address: conversation.address } })
-      .then((response) => { if (current) setState({ loading: false, data: response.data }) })
-      .catch((error) => { if (current) setState({ loading: false, error: intakeError(error) }) })
+    if (matterId) {
+      requestSelectionReview({ matter_id: matterId, conversation_key: conversation.address },
+        reviewRequestId(), 'propria.sbv.analysis-thread')
+        .then(data => { if (current) setState({ loading: false, data }) })
+        .catch(error => { if (current) setState({ loading: false, error: error.message }) })
+    }
     return () => { current = false }
-  }, [conversation.address])
+  }, [conversation.address, matterId])
 
   if (state.loading) return <p className="text-muted" role="status">Reading the Analysis copy…</p>
   if (state.error) return <div className="alert alert-danger" role="alert">{state.error}</div>
@@ -26,12 +23,22 @@ function AnalysisCopy({ conversation }) {
     return (
       <div className="alert alert-secondary" role="status">
         <div className="fw-semibold">Not in Analysis yet</div>
-        <div className="small">{state.data.reason}</div>
-        <div className="small mt-1">Conversation key <code>{conversation.address}</code>. Tick it and Send to Analysis to select the whole conversation.</div>
+        <div className="small">Select the conversation and choose Send to Analysis to publish its raw records.</div>
       </div>
     )
   }
-  return <pre className="small">{JSON.stringify(state.data, null, 2)}</pre>
+  if (state.data.state === 'selected') return <p role="status">Selected. The raw records are awaiting publication.</p>
+  return <div className="px-3">
+    {state.data.truncated && <p className="text-muted">Showing the first available page of raw records.</p>}
+    <ol className="list-unstyled">
+      {state.data.records.map(record => (
+        <li className="border-bottom py-2" key={record.ordinal}>
+          <div className="small text-muted">{record.kind.toUpperCase()} · {record.address} · {record.source_pos}</div>
+          <div style={{ whiteSpace: 'pre-wrap' }}>{record.text || (record.kind === 'mms' ? 'MMS without a text part' : '')}</div>
+        </li>
+      ))}
+    </ol>
+  </div>
 }
 
 export default AnalysisCopy

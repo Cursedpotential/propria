@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Routes, Route } from 'react-router-dom'
 import { Dropdown } from 'react-bootstrap'
 import axios from 'axios'
@@ -17,6 +17,7 @@ import SettingsModal from './components/SettingsModal'
 import ThemeToggle from './components/ThemeToggle'
 import './App.css'
 import { intakePins, intakePinsError, intakeSearch, intakeError } from './intake'
+import { requestSelectionReview, reviewRequestId } from './utils/analysisReview'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
@@ -47,8 +48,10 @@ function App() {
   const [intakeSummary, setIntakeSummary] = useState(null)
   const [intakeProblem, setIntakeProblem] = useState(intakePinsError)
   const [checkedKeys, setCheckedKeys] = useState(() => new Set())
+  const [storedKeys, setStoredKeys] = useState(() => new Set())
   const [selectionNote, setSelectionNote] = useState(null)
   const [sending, setSending] = useState(false)
+  const submission = useRef(null)
 
   // Mobile sidebar state
   const [showSidebar, setShowSidebar] = useState(true)
@@ -82,7 +85,6 @@ function App() {
     fetchVersion()
     if (intakePins) {
       fetchIntakeSummary()
-      fetchSelection()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- runs once per page; the pins are fixed for the page
 
@@ -92,6 +94,7 @@ function App() {
       const record = new URLSearchParams(window.location.search).get('record')
       const response = await axios.get(`${API_BASE}/intake/generation`, { params: record ? { record } : {} })
       setIntakeSummary(response.data)
+      fetchSelection(response.data.matter_id)
       if (response.data.record_conversation_key && !location.pathname.startsWith('/conversation/')) {
         navigate(`/conversation/${encodeURIComponent(response.data.record_conversation_key)}${intakeSearch()}`, { replace: true })
       }
@@ -101,16 +104,12 @@ function App() {
   }
 
   // The stored selection, so ticks survive a reload once the Analysis store exists
-  const fetchSelection = async () => {
+  const fetchSelection = async (matterId) => {
     try {
-      const response = await axios.get(`${API_BASE}/intake/selection`)
-      if (response.data.state === 'stored') {
-        const latest = new Map()
-        for (const decision of response.data.decisions || []) latest.set(decision.anchor.conversation, decision.verdict)
-        setCheckedKeys(new Set([...latest].filter(([, verdict]) => verdict === 'select').map(([key]) => key)))
-      } else {
-        setSelectionNote({ ok: false, text: response.data.error })
-      }
+      const data = await requestSelectionReview({ matter_id: matterId }, reviewRequestId(), 'propria.sbv.analysis-thread')
+      setStoredKeys(new Set(data.selected))
+      setCheckedKeys(previous => new Set([...previous, ...data.selected]))
+      if (data.truncated) setSelectionNote({ ok: false, text: 'Some earlier selections are outside this list.' })
     } catch (error) {
       setSelectionNote({ ok: false, text: intakeError(error) })
     }
@@ -125,15 +124,39 @@ function App() {
     })
   }
 
-  // Send to Analysis: records the selection of whole conversations with their pins; it copies no rows
   const sendToAnalysis = async () => {
     setSending(true)
     try {
-      const conversations = [...checkedKeys].map((key) => ({ conversation_key: key, verdict: 'select' }))
-      const response = await axios.post(`${API_BASE}/intake/selection`, { conversations })
-      setSelectionNote({ ok: true, text: `Recorded ${response.data.decisions.length} conversation(s) for Analysis. The Analysis copy is made by the Analysis step.` })
+      const conversations = [
+        ...[...checkedKeys].sort().map(key => ({ conversation_key: key, verdict: 'select' })),
+        ...[...storedKeys].filter(key => !checkedKeys.has(key)).sort().map(key => ({ conversation_key: key, verdict: 'noise' }))
+      ]
+      const intent = {
+        conversations,
+        matter_id: intakeSummary?.matter_id,
+        own_lines: intakeSummary?.own_lines,
+        conversation_key_rule: intakeSummary?.conversation_key_rule
+      }
+      const frozen = JSON.stringify(intent)
+      if (submission.current?.frozen !== frozen) {
+        submission.current = {
+          frozen,
+          id: reviewRequestId()
+        }
+      }
+      const results = []
+      for (let start = 0; start < conversations.length; start += 20) {
+        results.push(await requestSelectionReview(
+          { ...intent, conversations: conversations.slice(start, start + 20) },
+          `${submission.current.id}-${start}`
+        ))
+      }
+      const text = results.every(result => result.state === 'completed')
+        ? 'The selected conversation copies completed.'
+        : `Submitted ${results.length} selection batch(es) to the processing queue.`
+      setSelectionNote({ ok: true, text })
     } catch (error) {
-      setSelectionNote({ ok: false, text: `Nothing was recorded. ${intakeError(error)}` })
+      setSelectionNote({ ok: false, text: error instanceof Error ? error.message : intakeError(error) })
     } finally {
       setSending(false)
     }
@@ -477,10 +500,10 @@ function App() {
                     <button
                       type="button"
                       className="btn btn-sm btn-success"
-                      disabled={checkedKeys.size === 0 || sending}
+                      disabled={(!checkedKeys.size && !storedKeys.size) || sending || !intakeSummary}
                       onClick={sendToAnalysis}
                     >
-                      {sending ? 'Sending…' : `Send ${checkedKeys.size} to Analysis`}
+                      {sending ? 'Sending…' : checkedKeys.size ? `Send ${checkedKeys.size} to Analysis` : 'Save deselection'}
                     </button>
                     <span className="text-muted">Tick whole conversations.</span>
                   </div>
@@ -505,6 +528,7 @@ function App() {
             <div className="flex-fill bg-body-secondary rounded-3 shadow overflow-hidden border message-thread-container" style={{minWidth: 0}}>
               <MessageThread
                 conversation={selectedConversation}
+                matterId={intakeSummary?.matter_id}
                 startDate={startDate}
                 endDate={endDate}
                 messageLimit={settings.conversations.message_limit}

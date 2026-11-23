@@ -19,6 +19,8 @@ from datetime import timedelta
 from typing import Any, Protocol
 
 WORKFLOW_TYPE = "PackageProcessWorkflow"
+ANALYSIS_PUBLISH_WORKFLOW = "package_analysis_publish_workflow"
+SELECTED_MESSAGES_WORKFLOW = "package_selected_messages_workflow"
 PENDING_QUERY = "pending_reviews"
 # The run's live progress (packageprocess.ProgressQuery); the P3 read finds a held batch's file there (task brainwire).
 PROGRESS_QUERY = "progress"
@@ -77,6 +79,14 @@ class ReviewTemporal(Protocol):
 
     async def pending(self, workflow_id: str) -> PendingRun:
         """Read one run's ``pending_reviews`` query; raise SendError(not_found|unavailable) on failure."""
+        ...
+
+    async def start_analysis_publication(self, decision_id: str, workflow_id: str) -> dict[str, str]:
+        """Start or join S5 for one applied P3 decision."""
+        ...
+
+    async def analysis_publication_status(self, decision_id: str) -> dict[str, Any]:
+        """Read the S5 workflow's current state and any completed publication receipt."""
         ...
 
     async def pending_all(self, limit: int) -> PendingList:
@@ -159,6 +169,65 @@ class TemporalReviewClient:
                 raise SendError("rejected", f"Temporal refused the Update: {exc.message}") from None
             raise SendError("unavailable", f"Temporal error {exc.status.name}: {exc.message}") from None
         return SendResult(outcome=outcome, run_id=update.workflow_run_id)
+
+    async def start_analysis_publication(self, decision_id: str, workflow_id: str) -> dict[str, str]:
+        """Start on the package worker. A resend reuses the job or retries a failed execution."""
+        return await self.start_package_analysis_workflow(
+            ANALYSIS_PUBLISH_WORKFLOW,
+            f"package-analysis-publish-{decision_id}",
+            {"decision_id": decision_id, "workflow_id": workflow_id},
+        )
+
+    async def start_package_analysis_workflow(
+        self, workflow_name: str, publication_id: str, argument: Any
+    ) -> dict[str, str]:
+        """Start an approved publication on the existing package worker."""
+        from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+        from temporalio.exceptions import WorkflowAlreadyStartedError
+
+        queue = (self.env.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE") or "").strip()
+        if not queue:
+            raise SendError("unavailable", "The package worker's task queue is not configured")
+        client = await self._connect()
+        timeout = timedelta(seconds=self.timeout)
+        try:
+            await client.start_workflow(
+                workflow_name,
+                argument,
+                id=publication_id,
+                task_queue=queue,
+                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+                rpc_timeout=timeout,
+            )
+        except WorkflowAlreadyStartedError:
+            try:
+                status = await client.get_workflow_handle(publication_id).describe(rpc_timeout=timeout)
+            except Exception:
+                raise SendError("unavailable", "The existing Analysis publication could not be read") from None
+            return {"workflow_id": publication_id, "state": status.status.name.lower()}
+        except Exception:
+            raise SendError("unavailable", "The Analysis publication could not be started on the package worker") from None
+        return {"workflow_id": publication_id, "state": "scheduled"}
+
+    async def analysis_publication_status(self, decision_id: str) -> dict[str, Any]:
+        from temporalio.client import WorkflowExecutionStatus
+        from temporalio.service import RPCError, RPCStatusCode
+
+        client = await self._connect()
+        publication_id = f"package-analysis-publish-{decision_id}"
+        handle = client.get_workflow_handle(publication_id)
+        timeout = timedelta(seconds=self.timeout)
+        try:
+            detail = await handle.describe(rpc_timeout=timeout)
+        except RPCError as exc:
+            if exc.status == RPCStatusCode.NOT_FOUND:
+                return {"workflow_id": publication_id, "state": "not_scheduled"}
+            raise SendError("unavailable", "The Analysis publication status is unavailable") from None
+        result: dict[str, Any] = {"workflow_id": publication_id, "state": detail.status.name.lower()}
+        if detail.status == WorkflowExecutionStatus.COMPLETED:
+            result["receipt"] = await handle.result(rpc_timeout=timeout)
+        return result
 
     async def _query(self, workflow_id: str, name: str) -> Any:
         """Run one query on a package run. Raises SendError(not_found) when the run is unknown, else (unavailable)."""

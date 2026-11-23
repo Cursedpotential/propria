@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { matchesContextConversation, orderedContextConversation } from "@/lib/context-conversation";
 import { queryClient } from "@/lib/query-client";
-import { buildSbvViewerUrl } from "@/lib/sbv-viewer-link";
+import { buildSbvViewerUrl, openSbvForReview } from "@/lib/sbv-viewer-link";
+import { packageProcessParam } from "@/lib/intake-client";
 import { ContextSourceMetadata, contextSourceTitle, useContextSource } from "./context-source-metadata";
 import { contextOriginalUrl, contextRecordOriginalUrl, readContextGeneration, readContextRecordOriginal, readContextRecords, type ContextRecord, type ContextSelection, type NativeFields } from "@/lib/context-reader-client";
 
@@ -89,6 +90,7 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
   const error = source.error || generation.error || records.error;
   // Stored human messages open in the real SBV viewer with the same four pins (and the conversation of the record Matt selected)
   const sbvViewerUrl = humanMessages ? buildSbvViewerUrl(selection, ordinal, import.meta.env.VITE_SBV_WEB_ORIGIN) : null;
+  const sbvWorkflow = new URLSearchParams(window.location.search).get(packageProcessParam(selection.unit_id));
   const warnings = [...new Set([
     ...(source.data?.warnings ?? []),
     ...(generation.data?.warnings ?? []),
@@ -104,7 +106,11 @@ function SelectedContextReader({ selection, conversationId, startOrdinal, select
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" aria-expanded={showMetadata} onClick={() => setShowMetadata(!showMetadata)}>Metadata</Button>
         <Button asChild size="sm" variant="outline"><a href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">{humanMessages ? "Open original" : "Open original file"}</a></Button>
-        {sbvViewerUrl && <Button asChild size="sm" variant="outline"><a href={sbvViewerUrl} target="_blank" rel="noopener noreferrer" data-testid="open-in-sbv-viewer">Open in SBV viewer</a></Button>}
+        {sbvViewerUrl && <Button asChild size="sm" variant="outline"><a href={sbvViewerUrl} target="_blank" rel="noopener noreferrer"
+          onClick={(event) => {
+            if (sbvWorkflow && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
+              openSbvForReview(sbvViewerUrl, selection, sbvWorkflow)) event.preventDefault();
+          }} data-testid="open-in-sbv-viewer">Open in SBV viewer</a></Button>}
       </div>
     </header>
     {selection.generation_id && <div className="flex flex-wrap gap-2" role="group" aria-label="Reader mode">

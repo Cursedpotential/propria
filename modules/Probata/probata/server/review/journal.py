@@ -58,13 +58,13 @@ SELECT_APPLIED_SQL = (
 )
 ATTEMPT_SQL = f"""
 UPDATE {TABLE} SET
- delivery_state = %s,
+ delivery_state = CASE WHEN delivery_state = 'applied' THEN delivery_state ELSE %s END,
  attempts = attempts + 1,
- run_id = COALESCE(%s, run_id),
- outcome = COALESCE(%s::jsonb, outcome),
- last_error = %s,
+ run_id = COALESCE(run_id, %s),
+ outcome = COALESCE(outcome, %s::jsonb),
+ last_error = CASE WHEN delivery_state = 'applied' THEN last_error ELSE %s END,
  last_attempt_at = clock_timestamp(),
- applied_at = CASE WHEN %s = 'applied' THEN clock_timestamp() ELSE applied_at END
+ applied_at = CASE WHEN %s = 'applied' THEN COALESCE(applied_at, clock_timestamp()) ELSE applied_at END
 WHERE decision_id = %s
 RETURNING {", ".join(COLUMNS)}"""
 

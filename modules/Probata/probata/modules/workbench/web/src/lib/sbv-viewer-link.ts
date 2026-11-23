@@ -31,3 +31,55 @@ export function buildSbvViewerUrl(selection: ContextSelection, recordOrdinal?: n
   if (recordOrdinal !== undefined && Number.isSafeInteger(recordOrdinal) && recordOrdinal > 0) params.set("record", String(recordOrdinal));
   return `${destination.origin}/?${params}`;
 }
+
+/** Keep the owner's Workbench session on this origin when the SBV tab submits a selection. */
+export function openSbvForReview(url: string, selection: ContextSelection, workflowId: string): boolean {
+  const target = new URL(url);
+  const popup = window.open("about:blank", "_blank");
+  if (!popup) return false;
+  popup.opener = null;
+  const nonce = crypto.randomUUID();
+  target.hash = new URLSearchParams({ review_nonce: nonce, review_origin: window.location.origin }).toString();
+
+  const reply = (requestId: string, body: object) =>
+    popup.postMessage({ type: "propria.sbv.selection-reply", nonce, requestId, ...body }, target.origin);
+
+  async function receive(event: MessageEvent) {
+    if (event.source !== popup || event.origin !== target.origin || event.data?.nonce !== nonce) return;
+    const action = event.data.type === "propria.sbv.select" ? "sbv-selection"
+      : event.data.type === "propria.sbv.analysis-thread" ? "sbv-analysis" : null;
+    if (!action || typeof event.data.requestId !== "string") return;
+    try {
+      const response = await fetch(`/api/review/runs/${encodeURIComponent(workflowId)}/${action}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          package_id: selection.unit_id, occurrence_id: selection.occurrence_id,
+          version_id: selection.version_id, generation_id: selection.generation_id,
+          matter_id: event.data.matter_id,
+          ...(action === "sbv-selection" ? {
+            request_key: event.data.requestId, conversation_key_rule: event.data.conversation_key_rule,
+            own_lines: event.data.own_lines, conversations: event.data.conversations,
+          } : { conversation_key: event.data.conversation_key }),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Selection was refused");
+      reply(event.data.requestId, { ok: true, result });
+    } catch (error) {
+      reply(event.data.requestId, { ok: false, error: error instanceof Error ? error.message : "Selection request failed" });
+    }
+  }
+  window.addEventListener("message", receive);
+  const interval = window.setInterval(() => {
+    if (popup.closed) {
+      window.removeEventListener("message", receive);
+      window.clearInterval(interval);
+    } else {
+      popup.postMessage({ type: "propria.sbv.review", nonce }, target.origin);
+    }
+  }, 1000);
+  popup.location.replace(target.href);
+  return true;
+}

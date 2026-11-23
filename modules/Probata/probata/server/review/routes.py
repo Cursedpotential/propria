@@ -202,6 +202,8 @@ async def deliver(journal: DecisionJournal, temporal: ReviewTemporal, row: dict[
                 exc.message,
                 journal_exc,
             )
+        if row["delivery_state"] == "applied":
+            return 200, decision_view(row)
         return SEND_STATUS.get(exc.kind, 503), decision_view(row, error=exc.message)
     try:
         row = await journal.record_attempt(
@@ -213,6 +215,40 @@ async def deliver(journal: DecisionJournal, temporal: ReviewTemporal, row: dict[
         view.update(delivery_state="applied", outcome=result.outcome, run_id=result.run_id)
         return 500, view
     return 200, decision_view(row)
+
+
+async def deliver_for_review(
+    journal: DecisionJournal, temporal: ReviewTemporal, row: dict[str, Any]
+) -> tuple[int, dict]:
+    """Schedule S5 only once the applied P3 outcome is durable. Resend can resume a closed package run."""
+    status, view = await deliver(journal, temporal, row)
+    if status == 200 and analysis_publication_eligible(view):
+        try:
+            view["analysis_publication"] = await temporal.start_analysis_publication(
+                row["decision_id"], row["workflow_id"]
+            )
+        except SendError as exc:
+            view["analysis_publication"] = {
+                "state": "start_failed",
+                "error": exc.message,
+                "retry": analysis_publication_retry(row["decision_id"]),
+            }
+    return status, view
+
+
+def analysis_publication_eligible(view: dict[str, Any]) -> bool:
+    outcome = view.get("outcome")
+    return (
+        view["delivery_state"] == "applied"
+        and view["pause"] == "candidates"
+        and not view["is_test"]
+        and isinstance(outcome, dict)
+        and isinstance(outcome.get("brain_batch"), dict)
+    )
+
+
+def analysis_publication_retry(decision_id: str) -> dict[str, str]:
+    return {"method": "POST", "path": f"{PREFIX}/decisions/{decision_id}/send"}
 
 
 def register_review_routes(
@@ -267,7 +303,7 @@ def register_review_routes(
             )
         if is_test and not stored["is_test"]:  # the test client never resends a decision Matt stored
             raise HTTPException(403, "The test client cannot resend Matt's decision")
-        status, view = await deliver(book, temporal(), stored)
+        status, view = await deliver_for_review(book, temporal(), stored)
         view["created"] = created
         return JSONResponse(status_code=status, content=view)
 
@@ -391,7 +427,7 @@ def register_review_routes(
         _, _, is_test = authorize_decision(request, stored["workflow_id"], env())
         if is_test and not stored["is_test"]:
             raise HTTPException(403, "The test client cannot resend Matt's decision")
-        status, view = await deliver(book, temporal(), stored)
+        status, view = await deliver_for_review(book, temporal(), stored)
         return JSONResponse(status_code=status, content=view)
 
     @app.get(LOOKUP_PREFIX + "/{decision_id}", tags=["review"])

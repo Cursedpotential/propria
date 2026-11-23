@@ -49,21 +49,23 @@ type Registrar interface {
 	RegisterActivityWithOptions(interface{}, activity.RegisterOptions)
 }
 
-// Register installs PackageProcessWorkflow, MemberExtractWorkflow and their Go Activities on a worker.
-// Inputs: the registrar, the (possibly nil) Activities and the receipt Activity group. Outputs: two workflow and
+// Register installs package processing, member extraction, S5 publication and their Go Activities on a worker.
+// Inputs: the registrar, the (possibly nil) Activities and the receipt Activity group. Outputs: four workflow and
 // seven Activity registrations: detect_member_format_activity (legacy children), detect_member_registry_activity,
 // package_process_bindings_activity, package_file_metadata_proposal_activity, review_decision_lookup_activity,
 // package_review_reminder_activity and package_process_receipt_activity. Effects: registry mutation only. A nil
 // Activities registers fail-closed Activities, so a member never waits unclaimed; each names the missing setting.
 // The Python steps (PythonSteps: resolve, register, enrich, verify, archive, context products, DuckDB, chunk plan) are
 // registered on this same Go worker by profferworker.registerPythonSteps and run as capped child processes
-// (engine/steprunner); the Brain stages are served elsewhere. Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1; pymove).
+// (engine/steprunner). Byline: Claude Code · Opus 5.5 · 2026-11-16 (E1; pymove).
 func Register(r Registrar, a *Activities, receipts ReceiptActivities) {
 	if a == nil {
 		a = &Activities{}
 	}
 	r.RegisterWorkflowWithOptions(PackageProcessWorkflow, workflow.RegisterOptions{Name: PackageProcessWorkflowName})
 	r.RegisterWorkflowWithOptions(MemberExtractWorkflow, workflow.RegisterOptions{Name: MemberExtractWorkflowName})
+	r.RegisterWorkflowWithOptions(AnalysisPublishWorkflow, workflow.RegisterOptions{Name: AnalysisPublishWorkflowName})
+	r.RegisterWorkflowWithOptions(SelectedMessagesWorkflow, workflow.RegisterOptions{Name: SelectedMessagesWorkflowName})
 	r.RegisterActivityWithOptions(a.DetectMemberFormat, activity.RegisterOptions{Name: DetectActivityName})
 	r.RegisterActivityWithOptions(a.DetectMemberFromRegistry, activity.RegisterOptions{Name: RegistryDetectActivityName})
 	r.RegisterActivityWithOptions(a.ProcessBindings, activity.RegisterOptions{Name: BindingsActivityName})

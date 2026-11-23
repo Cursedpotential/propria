@@ -33,7 +33,15 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 
 from .journal import DecisionJournal, JournalUnavailable, PostgresDecisionJournal
-from .routes import PREFIX, SEND_STATUS, _check_workflow_id, decision_view, lookup_view
+from .routes import (
+    PREFIX,
+    SEND_STATUS,
+    _check_workflow_id,
+    analysis_publication_eligible,
+    analysis_publication_retry,
+    decision_view,
+    lookup_view,
+)
 from .temporal_client import ReviewTemporal, SendError, TemporalReviewClient
 
 try:
@@ -199,4 +207,13 @@ def register_plan_routes(
             raise HTTPException(503, f"Decision store unavailable: {exc}") from None
         if stored is None:
             raise HTTPException(404, f"No stored review decision {decision_id}")
-        return {**decision_view(stored), **lookup_view(stored)}
+        view = {**decision_view(stored), **lookup_view(stored)}
+        if analysis_publication_eligible(view):
+            try:
+                publication = await temporal().analysis_publication_status(decision_id)
+            except SendError as exc:
+                publication = {"state": "unavailable", "error": exc.message}
+            if publication["state"] in {"not_scheduled", "failed", "timed_out", "terminated", "canceled"}:
+                publication["retry"] = analysis_publication_retry(decision_id)
+            view["analysis_publication"] = publication
+        return view

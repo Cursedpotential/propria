@@ -91,6 +91,10 @@ def create_app() -> FastAPI:
 
     register_review_routes(app)
 
+    from server.review.sbv_selection_routes import register_sbv_selection_routes
+
+    register_sbv_selection_routes(app)
+
     # Matt's clear of a package run and the go-live clean slate (task runclear; Claude Code · Opus 5.5 · 2026-11-21).
     from server.review.clear_routes import register_clear_routes
 

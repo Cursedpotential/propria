@@ -10,7 +10,7 @@ import { intakePins } from '../intake'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
-function MessageThread({ conversation, startDate, endDate, messageLimit }) {
+function MessageThread({ conversation, startDate, endDate, messageLimit, matterId }) {
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
   const location = useLocation()
@@ -658,7 +658,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit }) {
       <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary">
         {intakePins && copy === 'analysis' ? (
           // The Analysis copy of the same conversation, matched by the same pins
-          <AnalysisCopy conversation={conversation} />
+          <AnalysisCopy conversation={conversation} matterId={matterId} />
         ) : showMediaOnly && !isCallLog ? (
           // Media Grid View
           <MediaGrid conversation={conversation} startDate={startDate} endDate={endDate} />

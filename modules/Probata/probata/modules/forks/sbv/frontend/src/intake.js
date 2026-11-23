@@ -25,6 +25,8 @@ export function readIntakePins(search) {
 }
 
 const initial = readIntakePins(typeof window === 'undefined' ? '' : window.location.search)
+const reviewHash = typeof window !== 'undefined' && new URLSearchParams(window.location.hash.slice(1)).has('review_nonce')
+  ? window.location.hash : ''
 
 /** The pins this page was opened with, or null for the SQLite imports. */
 export const intakePins = initial.pins
@@ -34,7 +36,7 @@ export const intakePinsError = initial.error
 /** The query string that keeps the pins on an in-app link ('' without pins). */
 export function intakeSearch() {
   if (!intakePins) return ''
-  return '?' + new URLSearchParams(intakePins).toString()
+  return '?' + new URLSearchParams(intakePins).toString() + reviewHash
 }
 
 /** Add the pins to every Intake-capable API request made with this axios instance. */

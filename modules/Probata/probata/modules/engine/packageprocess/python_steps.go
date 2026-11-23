@@ -75,6 +75,21 @@ var brainStepEnv = append([]steprunner.EnvBinding{
 	{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"},
 }, platformStoreEnv...)
 
+// S5 reads the applied P3 decision and the pinned layout. Its destination login
+// is separate from the older ANALYSIS_SURREAL_* platform-store login.
+var analysisPublishEnv = append([]steprunner.EnvBinding{
+	{Child: "PLATFORM_DATABASE_URL_FILE"},
+	{Child: "PLATFORM_STORE"},
+	{Child: ReviewAPIURLEnv},
+	{Child: BrainBaseURLEnv},
+	{Child: "BRAIN_REVIEW_KEY_FILE"},
+	{Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"},
+	{Child: "PACKAGE_ANALYSIS_SURREAL_URL"},
+	{Child: "PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL"},
+	{Child: "PACKAGE_ANALYSIS_SURREAL_USER_FILE"},
+	{Child: "PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE"},
+}, platformStoreEnv...)
+
 // Schema setup once (Matt, 2026-11-16 11:15, "Stop." to the DDL every store step ran on each call; task steps,
 // Claude Code · Opus 5.5 · 2026-11-16). Each step is a fresh child process, so Intake's once-per-process schema cache
 // never held: every graph_session re-ran every DEFINE and REMOVE INDEX statement, and the chunk plan its DEFINE TABLE.
@@ -122,6 +137,9 @@ var PythonSteps = []steprunner.Step{
 	// only wait on each other's 429s.
 	{Name: BrainDocumentsActivityName, MemoryMB: 1024, MaxParallel: 1, Setup: SchemaSetupStepName, Env: brainStepEnv},
 	{Name: HeldCandidatesActivityName, MemoryMB: 512, MaxParallel: 2, Setup: SchemaSetupStepName, Env: brainStepEnv},
+	{Name: CommitCandidatesActivityName, MemoryMB: 1024, MaxParallel: 1, Env: analysisPublishEnv},
+	{Name: StoreMessageSelectionActivityName, MemoryMB: 512, MaxParallel: 2, Env: analysisPublishEnv},
+	{Name: SelectedMessagesActivityName, MemoryMB: 1024, MaxParallel: 1, Env: analysisPublishEnv},
 	// The run clear (clear.go; task runclear, 2026-11-21): SELECTs and one DELETE transaction in the platform store,
 	// one PostgreSQL DELETE of the receipt. Its Setup makes sure the tables it deletes from are defined (a DELETE on an
 	// undefined table fails the transaction). Cap not measured (no rows are loaded: counts and IDs only), the short
