@@ -10,9 +10,12 @@ import App from './App.jsx'
 import Login from './components/Login.jsx'
 import PrintView from './components/PrintView.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
+import { installIntakePins } from './intake.js'
 
 // Configure axios to include credentials with all requests
 axios.defaults.withCredentials = true
+// A page opened with Intake pins reads the stored generation they name (see intake.js)
+installIntakePins(axios, import.meta.env.VITE_API_URL || 'http://localhost:8085/api')
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

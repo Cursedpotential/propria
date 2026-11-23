@@ -14,6 +14,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 	"github.com/lowcarbdev/sbv/internal"
+	"github.com/lowcarbdev/sbv/internal/intakeview"
 	"golang.org/x/term"
 	"golang.org/x/time/rate"
 )
@@ -118,22 +119,35 @@ func main() {
 	protected := e.Group("/api")
 	protected.Use(internal.AuthMiddleware)
 	protected.Use(internal.NoCacheMiddleware) // Prevent browser caching of API responses
+	// A request carrying Intake pins (unit_id, occurrence_id, version_id, generation_id) reads
+	// the records package processing stored in Intake, through the Platform API's canonical
+	// context reader; without pins the routes below read this viewer's own SQLite imports.
+	// A pinned request to a route with no Intake source is refused, never served from SQLite.
+	intake := intakeview.New(intakeview.ConfigFromEnv(), intakeview.NotCreatedStore())
+	protected.Use(intakeview.RefusePinnedElsewhere)
 
 	protected.GET("/auth/me", internal.HandleMe)
 	protected.POST("/auth/change-password", internal.HandleChangePassword)
 	protected.POST("/upload", internal.HandleUpload)
-	protected.GET("/conversations", internal.HandleConversations)
-	protected.GET("/messages", internal.HandleMessages)
+	protected.GET("/conversations", intake.Or(internal.HandleConversations, intake.Conversations))
+	protected.GET("/messages", intake.Or(internal.HandleMessages, intake.Messages))
 	protected.GET("/activity", internal.HandleActivity)
 	protected.GET("/calls", internal.HandleCalls)
-	protected.GET("/daterange", internal.HandleDateRange)
+	protected.GET("/daterange", intake.Or(internal.HandleDateRange, intake.DateRange))
 	protected.GET("/progress", internal.HandleProgress)
-	protected.GET("/media", internal.HandleMedia)
-	protected.GET("/media-items", internal.HandleMediaItems)
+	protected.GET("/media", intake.Or(internal.HandleMedia, intake.Media))
+	protected.GET("/media-items", intake.Or(internal.HandleMediaItems, intake.MediaItems))
 	protected.GET("/search", internal.HandleSearch)
 	protected.GET("/settings", internal.HandleGetSettings)
 	protected.PUT("/settings", internal.HandleUpdateSettings)
 	protected.GET("/analytics", internal.HandleAnalytics)
+
+	// Intake-only views: what the pinned generation holds, Matt's whole-conversation
+	// selection for Analysis (recorded, never copied here), and the Analysis copy of a thread.
+	protected.GET("/intake/generation", intake.GenerationSummary)
+	protected.GET("/intake/selection", intake.Selections)
+	protected.POST("/intake/selection", intake.SubmitSelection)
+	protected.GET("/analysis/thread", intake.AnalysisThread)
 
 	// Forensic custody hashes for an import batch (H1 + H3 + count).
 	// GET /api/hashes/:importID  (importID may be a numeric id or "latest")

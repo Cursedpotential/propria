@@ -16,6 +16,7 @@ import ChangePasswordModal from './components/ChangePasswordModal'
 import SettingsModal from './components/SettingsModal'
 import ThemeToggle from './components/ThemeToggle'
 import './App.css'
+import { intakePins, intakePinsError, intakeSearch, intakeError } from './intake'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
@@ -41,6 +42,14 @@ function App() {
     }
   })
 
+  // Intake source (page opened with pins): what the generation holds, and the
+  // whole-conversation selection Matt sends to Analysis
+  const [intakeSummary, setIntakeSummary] = useState(null)
+  const [intakeProblem, setIntakeProblem] = useState(intakePinsError)
+  const [checkedKeys, setCheckedKeys] = useState(() => new Set())
+  const [selectionNote, setSelectionNote] = useState(null)
+  const [sending, setSending] = useState(false)
+
   // Mobile sidebar state
   const [showSidebar, setShowSidebar] = useState(true)
 
@@ -52,7 +61,10 @@ function App() {
   const [searchScrollPosition, setSearchScrollPosition] = useState(0)
 
   // Derive activeView from URL
-  const activeView = location.pathname.startsWith('/activity')
+  // An Intake page shows only conversations, so no SQLite view can appear under its pins
+  const activeView = intakePins
+    ? 'conversations'
+    : location.pathname.startsWith('/activity')
     ? 'activity'
     : location.pathname.startsWith('/calls')
     ? 'calls'
@@ -68,7 +80,64 @@ function App() {
     fetchSettings()
     fetchDateRange()
     fetchVersion()
-  }, [])
+    if (intakePins) {
+      fetchIntakeSummary()
+      fetchSelection()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- runs once per page; the pins are fixed for the page
+
+  const fetchIntakeSummary = async () => {
+    try {
+      // A Workbench link may name one stored record (record=<ordinal>): open its conversation
+      const record = new URLSearchParams(window.location.search).get('record')
+      const response = await axios.get(`${API_BASE}/intake/generation`, { params: record ? { record } : {} })
+      setIntakeSummary(response.data)
+      if (response.data.record_conversation_key && !location.pathname.startsWith('/conversation/')) {
+        navigate(`/conversation/${encodeURIComponent(response.data.record_conversation_key)}${intakeSearch()}`, { replace: true })
+      }
+    } catch (error) {
+      setIntakeProblem(intakeError(error))
+    }
+  }
+
+  // The stored selection, so ticks survive a reload once the Analysis store exists
+  const fetchSelection = async () => {
+    try {
+      const response = await axios.get(`${API_BASE}/intake/selection`)
+      if (response.data.state === 'stored') {
+        const latest = new Map()
+        for (const decision of response.data.decisions || []) latest.set(decision.anchor.conversation, decision.verdict)
+        setCheckedKeys(new Set([...latest].filter(([, verdict]) => verdict === 'select').map(([key]) => key)))
+      } else {
+        setSelectionNote({ ok: false, text: response.data.error })
+      }
+    } catch (error) {
+      setSelectionNote({ ok: false, text: intakeError(error) })
+    }
+  }
+
+  const toggleChecked = (key) => {
+    setCheckedKeys((previous) => {
+      const next = new Set(previous)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  // Send to Analysis: records the selection of whole conversations with their pins; it copies no rows
+  const sendToAnalysis = async () => {
+    setSending(true)
+    try {
+      const conversations = [...checkedKeys].map((key) => ({ conversation_key: key, verdict: 'select' }))
+      const response = await axios.post(`${API_BASE}/intake/selection`, { conversations })
+      setSelectionNote({ ok: true, text: `Recorded ${response.data.decisions.length} conversation(s) for Analysis. The Analysis copy is made by the Analysis step.` })
+    } catch (error) {
+      setSelectionNote({ ok: false, text: `Nothing was recorded. ${intakeError(error)}` })
+    } finally {
+      setSending(false)
+    }
+  }
 
   useEffect(() => {
     // Fetch conversations after settings are loaded
@@ -162,7 +231,7 @@ function App() {
 
   const handleSelectConversation = (conversation) => {
     if (conversation) {
-      navigate(`/conversation/${encodeURIComponent(conversation.address)}`)
+      navigate(`/conversation/${encodeURIComponent(conversation.address)}${intakeSearch()}`)
       // Hide sidebar on mobile when conversation is selected
       setShowSidebar(false)
     }
@@ -180,7 +249,7 @@ function App() {
 	} else if (view === 'imports') {
 	  navigate('/imports')
     } else {
-      navigate('/')
+      navigate('/' + intakeSearch())
     }
   }
 
@@ -208,7 +277,7 @@ function App() {
           </div>
           <div className="d-flex align-items-center gap-2">
             <ThemeToggle />
-            <button
+            {!intakePins && <button
               onClick={() => setShowUpload(true)}
               className="btn btn-light btn-sm shadow-sm d-flex align-items-center gap-1"
             >
@@ -216,7 +285,7 @@ function App() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
               </svg>
               <span className="d-none d-sm-inline">Upload</span>
-            </button>
+            </button>}
             <Dropdown align="end">
               <Dropdown.Toggle
                 variant="outline-light"
@@ -262,6 +331,28 @@ function App() {
         </div>
       </header>
 
+      {/* Intake source: which stored generation this is and what it holds */}
+      {(intakePins || intakeProblem) && (
+        <div className="bg-body border-bottom px-2 py-1 small" role="status" aria-label="Intake source">
+          {intakePins && (
+            <div className="d-flex flex-wrap gap-2 align-items-center">
+              <span className="badge bg-success">Intake copy</span>
+              <span>package <code>{intakePins.unit_id}</code></span>
+              <span>version <code>{intakePins.version_id}</code></span>
+              <span>generation <code>{intakePins.generation_id}</code></span>
+              {intakeSummary && (
+                <span className="text-muted">
+                  {intakeSummary.records} stored records: {intakeSummary.messages} messages in {intakeSummary.conversations} conversations
+                  {Object.entries(intakeSummary.kinds || {}).filter(([kind]) => kind !== 'message').map(([kind, count]) => `; ${count} ${kind}`).join('')}
+                  {' '}(parser {intakeSummary.parser_id} {intakeSummary.parser_version})
+                </span>
+              )}
+            </div>
+          )}
+          {intakeProblem && <div className="text-danger">{intakeProblem}</div>}
+        </div>
+      )}
+
       {/* View Switcher */}
       <div className="bg-body-tertiary border-bottom shadow-sm">
         <div className="container-fluid">
@@ -277,6 +368,8 @@ function App() {
                 <span className="d-none d-sm-inline">Conversations</span>
               </button>
             </li>
+            {/* The Intake source has conversations only; the other views read SQLite imports */}
+            {!intakePins && (<>
 			<li className="nav-item">
 			  <button
 				className={`nav-link ${activeView === 'imports' ? 'active' : ''}`}
@@ -330,6 +423,7 @@ function App() {
                 <span className="d-none d-sm-inline">Summary</span>
               </button>
             </li>
+            </>)}
           </ul>
         </div>
       </div>
@@ -377,12 +471,32 @@ function App() {
                   />
                 </div>
               </div>
-              <div className="overflow-auto" style={{height: 'calc(100% - 4.5rem)'}}>
+              {intakePins && (
+                <div className="border-bottom p-1 small" aria-label="Send to Analysis">
+                  <div className="d-flex align-items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-success"
+                      disabled={checkedKeys.size === 0 || sending}
+                      onClick={sendToAnalysis}
+                    >
+                      {sending ? 'Sending…' : `Send ${checkedKeys.size} to Analysis`}
+                    </button>
+                    <span className="text-muted">Tick whole conversations.</span>
+                  </div>
+                  {selectionNote && (
+                    <div className={selectionNote.ok ? 'text-success mt-1' : 'text-warning-emphasis mt-1'} role="status">{selectionNote.text}</div>
+                  )}
+                </div>
+              )}
+              <div className="overflow-auto" style={{height: intakePins ? 'calc(100% - 9rem)' : 'calc(100% - 4.5rem)'}}>
                 <ConversationList
                   conversations={filteredConversations}
                   selectedConversation={selectedConversation}
                   onSelectConversation={handleSelectConversation}
                   loading={conversationsLoading}
+                  checkedKeys={intakePins ? checkedKeys : undefined}
+                  onToggleChecked={intakePins ? toggleChecked : undefined}
                 />
               </div>
             </div>

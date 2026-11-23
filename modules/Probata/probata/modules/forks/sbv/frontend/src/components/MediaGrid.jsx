@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import axios from 'axios'
 import MediaCarousel from './MediaCarousel'
 import './MediaGrid.css'
+import { intakeQuery } from '../intake'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
@@ -125,7 +126,7 @@ function MediaGrid({ conversation, startDate, endDate }) {
                 {isVideo ? (
                   <>
                     <video
-                      src={`${API_BASE}/media?id=${item.id}${transcodeVideos.has(item.id) ? '&transcode=true' : ''}#t=0.1`}
+                      src={`${API_BASE}/media?id=${item.id}${intakeQuery()}${transcodeVideos.has(item.id) ? '&transcode=true' : ''}#t=0.1`}
                       preload="metadata"
                       muted
                       playsInline
@@ -156,7 +157,7 @@ function MediaGrid({ conversation, startDate, endDate }) {
                   </>
                 ) : (
                   <img
-                    src={`${API_BASE}/media?id=${item.id}`}
+                    src={`${API_BASE}/media?id=${item.id}${intakeQuery()}`}
                     alt={`Media ${index + 1}`}
                     loading="lazy"
                   />

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
 import './MediaCarousel.css'
+import { intakeQuery } from '../intake'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
@@ -187,11 +188,11 @@ function MediaCarousel({ mediaItems, initialIndex, onClose, transcodeVideos = ne
             autoPlay
             playsInline
             className="carousel-media"
-            src={`${API_BASE}/media?id=${currentItem.id}${shouldTranscode ? '&transcode=true' : ''}`}
+            src={`${API_BASE}/media?id=${currentItem.id}${intakeQuery()}${shouldTranscode ? '&transcode=true' : ''}`}
             key={`${currentItem.id}-${shouldTranscode}`}
             onError={(e) => {
               console.error('Video playback error:', e)
-              console.error('Video src:', `${API_BASE}/media?id=${currentItem.id}${shouldTranscode ? '&transcode=true' : ''}`)
+              console.error('Video src:', `${API_BASE}/media?id=${currentItem.id}${intakeQuery()}${shouldTranscode ? '&transcode=true' : ''}`)
               console.error('Video error code:', e.target.error?.code)
               console.error('Video error message:', e.target.error?.message)
             }}
@@ -200,7 +201,7 @@ function MediaCarousel({ mediaItems, initialIndex, onClose, transcodeVideos = ne
           />
         ) : (
           <img
-            src={`${API_BASE}/media?id=${currentItem.id}`}
+            src={`${API_BASE}/media?id=${currentItem.id}${intakeQuery()}`}
             alt={`Media ${currentIndex + 1}`}
             className="carousel-media"
           />

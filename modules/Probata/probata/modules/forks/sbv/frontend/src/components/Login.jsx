@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
 import { useAuth } from '../contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import ThemeToggle from './ThemeToggle'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
@@ -16,6 +16,11 @@ function Login() {
   const [loading, setLoading] = useState(false)
   const { login, register } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // Return to the page that sent here (with its Intake pins), never to another site
+  const from = typeof location.state?.from === 'string' && location.state.from.startsWith('/') && !location.state.from.startsWith('//')
+    ? location.state.from
+    : '/'
 
   useEffect(() => {
     axios.get(`${API_BASE}/config`)
@@ -63,7 +68,7 @@ function Login() {
         : await register(username.trim(), password)
 
       if (result.success) {
-        navigate('/')
+        navigate(from)
       } else {
         setError(result.error || 'Authentication failed')
       }
