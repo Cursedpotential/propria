@@ -1,0 +1,57 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+chatgpt
+/
+Context Reader
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Context Reader
+
+Read AI conversations, created works and reference documents with their origins intact.
+
+Selected container
+chatgpt
+Container ID
+ctr_b13dad3e16caf1f2af7e7d6d6632b8f1
+Indexed
+Not recorded
+Back to all cards
+Conversations
+Created works
+4 AI conversations
+CONTEXT
+Court response options
+110 messages
+Recover created works
+Court prep guide
+29 messages
+Recover created works
+Analyze and add feedback
+39 messages
+Recover created works
+Clarify research request
+39 messages
+Recover created works
+4
+Conversations
+217
+Messages
+61
+Work revisions

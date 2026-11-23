@@ -1,0 +1,43 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+chatgpt
+/
+Claims & Knowledge
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Claims & Knowledge
+
+Develop working assertions, source support, conflicts and open questions.
+
+Selected container
+chatgpt
+Container ID
+ctr_b13dad3e16caf1f2af7e7d6d6632b8f1
+Indexed
+Not recorded
+Back to all cards
+Source accounts
+153
+Atomic claims
+0
+
+Source accounts retain what a message says. Atomic claim extraction has not run.
+
+Open retained context

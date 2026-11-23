@@ -1,0 +1,37 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+Metadata
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Metadata
+
+Original source fields and shared, attributable annotations.
+
+Selected source
+No source selected
+Back to all cards
+
+Not wired yet
+
+This card does not read containers yet. A container's fields will show here once it is bound to Container Studio.
+
+The selected-source metadata view is not connected yet. Its status is unknown; no results or counts have been inferred.
+
+Inspect source in Sources

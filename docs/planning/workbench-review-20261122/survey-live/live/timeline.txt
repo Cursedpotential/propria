@@ -1,0 +1,37 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+Timeline
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Timeline
+
+Inspect source-linked events, time ranges and unresolved time information.
+
+Selected source
+No source selected
+Back to all cards
+
+Not wired yet
+
+Events wait on the work step that reads and parses a container. No events are shown.
+
+The selected-source timeline view is not connected yet. Its status is unknown; no results or counts have been inferred.
+
+Inspect source in Sources

@@ -1,0 +1,33 @@
+PROPRIA
+Proposals
+Proposals
+
+Agents propose; nothing they propose happens until you approve it. Open one to see exactly what it would do.
+
+Nothing waiting for you · 5 in all
+
+Adopt packages
+Approved
+Adopt 1 package into container ctr_b13dad3e16caf1f2af7e7d6d6632b8f1, with 4 layout edits. Files stay where they are.
+Agent (service account) · Nov 13, 2026, 9:56 AM
+Approved
+Adopt packages
+Approved
+Adopt 4 packages into container ctr_b13dad3e16caf1f2af7e7d6d6632b8f1. Files stay where they are.
+Agent (service account) · Nov 12, 2026, 11:24 PM
+Approved
+Create container
+Approved
+Create a new, empty container named “chatgpt”. No files are adopted or moved.
+Agent (service account) · Nov 12, 2026, 5:27 PM
+Approved
+Create container
+Rejected
+Create a new, empty container named “SMS - Katrina Kinzel phone +18102689630 (backup 2025-02-18)”. No files are adopted or moved.
+Agent (service account) · Nov 16, 2026, 12:00 AM
+Rejected
+Adopt packages
+Rejected
+Adopt 1 package into container ctr_b13dad3e16caf1f2af7e7d6d6632b8f1, with 4 layout edits. Files stay where they are.
+Agent (service account) · Nov 13, 2026, 5:10 AM
+Rejected

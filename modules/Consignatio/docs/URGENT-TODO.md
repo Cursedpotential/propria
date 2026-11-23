@@ -762,5 +762,5 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 
 ## Workbench workflow review (Matt, 2026-11-22 19:07)
 
-- Full in-depth review of the live Workbench: open every card, screenshot each, judge look and flow, lettered options per problem. Matt: "Do a full like workflow review. Open the cards. Look at how everything looks, how everything flows. Options are available. Do an in depth review of it." Blocked 2026-11-22 19:52: headless Chrome in the ovh-files devbox crashes its renderers (zygote "Failed to send GetTerminationStatus"), even on a blank page; devbox load was about 12 from other agents' Go and pytest runs. Screenshot script: CDP-driven, read only. Output goes to `docs/planning/workbench-review-20261122/`.
-- Right-side Agent Chat dock (Matt 19:06, option A) is committed but not deployed and not seen in a browser.
+- Review written 2026-11-22 20:10 from live page text: `docs/planning/workbench-review-20261122/REVIEW.md` (7 ranked problems with options, nothing built). Still open: screenshots. Devbox headless Chrome loads and reads pages but every screenshot call hangs, even on a blank page (CDP `Page.captureScreenshot` and `--screenshot` both). The survey script is in `/tmp/wb-review-20261122/` in the devbox. Geo and Graph text also timed out.
+- Right-side Agent Chat dock (Matt 19:06, option A) is committed (`1a3731289`, `33af3e703`) but not deployed and not seen in a browser.

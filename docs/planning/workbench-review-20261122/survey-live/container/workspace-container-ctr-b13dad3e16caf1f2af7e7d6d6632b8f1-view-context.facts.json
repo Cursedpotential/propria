@@ -1,0 +1,25 @@
+{
+ "title": "Propria — Workspace",
+ "url": "https://workbench.tilapia-skilift.ts.net/workspace?container=ctr_b13dad3e16caf1f2af7e7d6d6632b8f1&view=context",
+ "h1": "Context Reader",
+ "mainOverflowX": false,
+ "docHeight": 941,
+ "dock": "none",
+ "headings": [
+  "Agent Chat",
+  "4 AI conversations"
+ ],
+ "controls": [
+  "Back to all cards",
+  "Conversations",
+  "Created works",
+  "Court response options\n110 messages",
+  "Recover created works",
+  "Court prep guide\n29 messages",
+  "Recover created works",
+  "Analyze and add feedback\n39 messages",
+  "Recover created works",
+  "Clarify research request\n39 messages",
+  "Recover created works"
+ ]
+}

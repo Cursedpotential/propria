@@ -1,0 +1,43 @@
+Skip to workspace
+PROPRIA
+Workspace
+/
+chatgpt
+/
+Sources
+Open Source
+MS
+Workspace
+Sources
+Messages
+Context
+Agent Chat
+Knowledge
+Timeline
+GPS
+Graph
+Claims
+Activity
+Media
+Search
+Proposals
+Settings
+Sources
+Data
+Search
+Browse
+Search
+Create container
+Container
+New container
+chatgpt
+Name
+Candidates
+Create
+Containers
+Name	Type	Uploaded	Status	
+
+chatgpt
+1 package
+1 file
+	Container	11/12/2026, 11:12:10 PM	Revision 5	

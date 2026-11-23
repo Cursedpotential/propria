@@ -1,0 +1,15 @@
+{
+ "title": "Propria — Workspace",
+ "url": "https://workbench.tilapia-skilift.ts.net/workspace?view=timeline",
+ "h1": "Timeline",
+ "mainOverflowX": false,
+ "docHeight": 941,
+ "dock": "none",
+ "headings": [
+  "Agent Chat"
+ ],
+ "controls": [
+  "Back to all cards",
+  "Inspect source in Sources"
+ ]
+}

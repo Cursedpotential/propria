@@ -1,0 +1,14 @@
+{
+ "title": "Propria — Workspace",
+ "url": "https://workbench.tilapia-skilift.ts.net/workspace?view=messages",
+ "h1": "Messages",
+ "mainOverflowX": false,
+ "docHeight": 941,
+ "dock": "none",
+ "headings": [
+  "Agent Chat"
+ ],
+ "controls": [
+  "Back to all cards"
+ ]
+}
