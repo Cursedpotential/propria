@@ -152,8 +152,11 @@ async def extract_native(
     from ..context.store import generation_key
     from .duckdb_context import ELT_MAJOR, conversation_index
 
+    from .elt_rows_artifact import resolve_home_folder
+
     client = existing_b2_client()
     container = source.metadata.get("container_id")
+    await resolve_home_folder(container)
     generation_id = request["generation_id"]
     args = [request[k] for k in ("matter_id", "occurrence_id", "version_id")]
     previous = await store.get_generation(*args, generation_id)

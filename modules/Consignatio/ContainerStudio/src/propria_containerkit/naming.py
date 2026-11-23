@@ -92,6 +92,17 @@ def name_collisions(ws, name: str, kind: str, exclude: frozenset[str] | set[str]
             if row.get("unit_id") not in exclude and isinstance(row.get("name"), str) and row["name"].casefold() == key]
 
 
+def home_folder_name(container_id: str, label: str) -> str:
+    """The home folder of a NEW container: ``<Name>__<ctr_id first 8 hex>``, e.g. ``SMS-M_SALEM__ctr_d9feba22``.
+
+    Inputs: the container ID (``ctr_`` + hex) and its label. Output: the folder name under
+    ``vault/propria-containers/``. The label passes ``check_name`` (A-Z a-z 0-9 _ - only, so it is already
+    filesystem-safe) and is used as typed. Called once at creation and the result is STORED on the container
+    (``listing.HOME_FOLDER_FIELD``); a later label change never moves bytes and no reader recomputes it. Pure.
+    """
+    return f"{check_name(label, 'container')}__{container_id[:12]}"
+
+
 def check_unique(ws, name: str, what: str, *, kind: str, exclude: frozenset[str] | set[str] = frozenset()) -> None:
     """Raise MembershipError 409 ``name_taken`` when another record of ``kind`` already has ``name`` ignoring case.
 

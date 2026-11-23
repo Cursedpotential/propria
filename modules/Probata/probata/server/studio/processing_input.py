@@ -14,6 +14,18 @@ class ProcessingInput:
     def __init__(self, studio: Any):
         self.studio = studio
 
+    async def home_folder(self, container_id: str) -> str:
+        """The container's STORED home folder (legacy ``<ctr_id>`` when none); a metadata read, never recomputed."""
+        from propria_containerkit.listing import stored_home_folder
+
+        studio = self.studio
+        if studio.workspace is None or getattr(studio.app.state, "database_error", None):
+            raise HTTPException(503, "Container Studio membership is not connected")
+        row = await asyncio.to_thread(studio.workspace.get_created_container, container_id)
+        if row is None:
+            raise HTTPException(404, "Created container not found")
+        return stored_home_folder(row, container_id)
+
     async def read(self, package_id: str) -> dict:
         """Read and HEAD-verify exact current locations without rewriting saved source identity.
 
@@ -79,6 +91,8 @@ class ProcessingInput:
         return {
             "contract": "container-studio.processing-input/v1",
             "container_id": cid,
+            # The container's stored home folder: workers write derived output under it (Matt 2026-11-23 08:36).
+            "home_folder": await self.home_folder(cid),
             "package_id": package_id,
             "membership_revision": selected["membership_revision"],
             "members": members,
@@ -94,6 +108,12 @@ def register_processing_input(app: FastAPI, studio: Any) -> None:
     """
     reader = ProcessingInput(studio)
     app.state.studio_processing_input = reader
+
+    @app.get("/v1/studio/containers/{container_id}/home", tags=["container-listing"],
+             operation_id="v1_studio_container_home")
+    async def container_home(container_id: str) -> dict:
+        """Return one created container's stored home folder: ``{container_id, home_folder}``. Metadata read only."""
+        return {"container_id": container_id, "home_folder": await reader.home_folder(container_id)}
 
     @app.get(
         "/v1/studio/packages/{package_id}/processing-input",

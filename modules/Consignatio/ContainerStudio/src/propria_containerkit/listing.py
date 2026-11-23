@@ -22,12 +22,36 @@ HOME_ROOT = "vault/propria-containers"
 SUMMARY_KIND = "listing_summary"
 
 
-def home_of(container_id: str) -> dict:
-    """Return the container's home in B2: bucket, prefix and its ``.propria/`` keys (owner ruling 2026-11-09)."""
-    prefix = f"{HOME_ROOT}/{container_id}/"
+HOME_FOLDER_FIELD = "home_folder"  # key in the container head's payload; set once at creation (Matt 2026-11-23 08:36)
+
+
+def stored_home_folder(row: dict | None, container_id: str) -> str:
+    """Return the home folder name STORED on a container head, or ``container_id`` for one that has none.
+
+    Input: the ``cs_container`` head row (or None) and the container ID. Output: the folder name under
+    ``vault/propria-containers/``. A container created before Name + ID folders has no stored folder and keeps its
+    ``<ctr_id>`` folder; nothing is renamed or moved. Pure; never recomputes a folder from the label.
+    """
+    folder = ((row or {}).get("payload") or {}).get(HOME_FOLDER_FIELD)
+    return folder if isinstance(folder, str) and folder else container_id
+
+
+def home_of(container_id: str, folder: str | None = None) -> dict:
+    """Return the container's home in B2: bucket, prefix and its ``.propria/`` keys.
+
+    ``folder`` is the stored home folder (``stored_home_folder``); without it the legacy ``<ctr_id>`` folder is used
+    (owner ruling 2026-11-09). Readers that have a workspace call ``home_for`` so they never guess the folder.
+    """
+    prefix = f"{HOME_ROOT}/{folder or container_id}/"
     return {"bucket": HOME_BUCKET, "prefix": prefix, "propria_prefix": prefix + ".propria/",
             "manifest_key": prefix + ".propria/manifest.json",
-            "inventory_key": prefix + ".propria/inventory.parquet"}
+            "inventory_key": prefix + ".propria/inventory.parquet",
+            "folder": folder or container_id}
+
+
+def home_for(workspace, container_id: str) -> dict:
+    """The home of one container read from its stored head: the one way a later reader finds the folder."""
+    return home_of(container_id, stored_home_folder(workspace.get_container(container_id), container_id))
 
 
 def b2_locator(uri: str | None) -> dict | None:
@@ -77,13 +101,27 @@ class ContainerListing:
                 "next_cursor": rows[limit - 1]["unit_id"] if len(rows) > limit else None}
 
     def container(self, container_id: str, revision: int | None = None, after: str = "",
-                  limit: int = 500) -> dict:
+                  limit: int = 500, package_id: str | None = None) -> dict:
         """Return one container's packages and a page of its included member files at one committed revision.
 
-        Inputs: container ID, ``revision`` (default: the head), ``after`` cursor, ``limit`` 1-2000. Output:
+        Inputs: container ID, ``revision`` (default: the head), ``after`` cursor, ``limit`` 1-2000, optional
+        ``package_id`` (only that package's files; the package list is unchanged). Output:
         ``{contract, container_id, label, membership_revision, membership_revision_id, membership_digest,
         home, packages, files, next_cursor}``. The cursor is bound to the revision, so a page walk never mixes
         revisions; the package list repeats on every page. Read-only.
+        """
+        head, header, entries, next_cursor = self.entries_page(container_id, revision, after, limit, package_id)
+        summary = self._summary(container_id, header)
+        return (self._head(head, header) | {
+            "packages": summary["packages"], "counts": summary["counts"],
+            "files": self._files(entries), "next_cursor": next_cursor})
+
+    def entries_page(self, container_id: str, revision: int | None = None, after: str = "", limit: int = 500,
+                     package_id: str | None = None) -> tuple[dict, dict, list[dict], str | None]:
+        """One revision-bound page of the raw included membership entries (the paging ``container`` shapes).
+
+        Output: ``(head row, revision header, entries, next_cursor)``. Entries keep their full ``source`` record
+        (observation ID, locator, pins) for callers that must look the object up, not just list it. Read-only.
         """
         if not 1 <= limit <= 2000:
             raise MembershipError("invalid_page_size", "Page size must be 1-2000", 422)
@@ -107,7 +145,7 @@ class ContainerListing:
             for row in rows:
                 cursor = row["unit_id"]
                 entry = json.loads(row["decision_json"])
-                if entry["decision"] == "include":
+                if entry["decision"] == "include" and (package_id is None or entry["package_id"] == package_id):
                     files.append(entry)
                     if len(files) == limit:
                         break
@@ -116,11 +154,7 @@ class ContainerListing:
                     "SELECT VALUE unit_id FROM cs_membership_entry WHERE revision_id = $revision "
                     "AND unit_id > $after LIMIT 1;", {"revision": header["entry_revision_id"], "after": cursor}))
                 break
-        summary = self._summary(container_id, header)
-        return (self._head(head, header) | {
-            "packages": summary["packages"], "counts": summary["counts"],
-            "files": self._files(files),
-            "next_cursor": prefix + cursor if more else None})
+        return head, header, files, prefix + cursor if more else None
 
     def all_files(self, container_id: str, revision: int | None = None) -> tuple[dict, list[dict]]:
         """Return the listing head and every included file of one revision (for ``.propria/`` writing)."""
@@ -137,7 +171,8 @@ class ContainerListing:
         return {"contract": CONTRACT, "container_id": row["container_id"], "label": row.get("label"),
                 "created_at": first.get("committed_at"), "membership_revision": header["revision"],
                 "membership_revision_id": header["unit_id"], "membership_digest": header["digest"],
-                "home": home_of(row["container_id"]) | {"written": self._home_state(row["container_id"])}}
+                "home": home_of(row["container_id"], stored_home_folder(row, row["container_id"]))
+                        | {"written": self._home_state(row["container_id"])}}
 
     def _home_state(self, container_id: str) -> dict | None:
         """The last ``.propria/`` write recorded for this container (revision, keys, error), or None."""

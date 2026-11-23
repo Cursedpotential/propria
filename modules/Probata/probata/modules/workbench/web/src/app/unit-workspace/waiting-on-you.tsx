@@ -9,13 +9,15 @@
  * Proposals waiting for Matt (pending or failed, as the Proposals page counts them) join the same list, by age, each
  * opening its own review (Matt 2026-11-23 06:41 EST: "Yes, add proposals"). Claude Code · Opus 5.5 · 2026-11-23.
  */
+import { useEffect, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Hourglass } from "lucide-react";
+import { ChevronDown, ChevronUp, Hourglass } from "lucide-react";
 import { heldBatchProcessingHref, readPendingReviews, type HeldBatchReference, type ReviewPause } from "@/lib/review-client";
 import { AppLink } from "@/lib/router-compat";
 import { studioApi, studioKeys, type StudioContainerView } from "@/lib/studio-client";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
 import { KIND_LABELS, PROPOSALS_KEY, proposalHref, proposalSummary } from "@/lib/studio-proposals";
+import { packageHref, proposalPackage } from "@/app/package/package-links";
 import { formatReviewWait } from "@/components/review/review-time";
 import { PENDING_REVIEW_KEY } from "@/components/review/use-package-reviews";
 import { containerLabel, packageLabel, useCreatedContainers } from "./container-data";
@@ -31,10 +33,10 @@ const STEPS: Record<ReviewPause, { label: string; action: string; section: Works
 export interface WaitingItem {
   key: string; pause: ReviewPause; packageId: string; packageName: string;
   containerId?: string; containerName?: string; files: string[]; since: string; heldBatch?: HeldBatchReference;
+  /** The run this wait belongs to; a package can have an older run still waiting beside its current one. */
+  workflowId: string; olderRun?: boolean;
 }
 
-/** Open one waiting review with its container selected; the Knowledge card also switches to its Proposed view. */
-export type OpenWaiting = (item: WaitingItem, section: WorkspaceSection) => void;
 
 /** Group the pending reviews by package and step, named from the created containers that own each package. */
 function useWaitingItems() {
@@ -62,8 +64,9 @@ function useWaitingItems() {
       const heldBatch = review.pause === "P3" && review.batch_key ? {
         workflowId: run.workflow_id, packageId: run.pending.package_id, fileKey: review.file_key, batchKey: review.batch_key,
       } : undefined;
-      const key = JSON.stringify([run.pending.package_id, review.pause, heldBatch?.workflowId, heldBatch?.batchKey]);
-      const item = items.get(key) ?? { key, pause: review.pause, packageId: run.pending.package_id, heldBatch,
+      /* One row per run and step: grouping across runs merged a six-day-old run into the current one (Matt 2026-11-23 07:27). */
+      const key = JSON.stringify([run.pending.package_id, review.pause, run.workflow_id, heldBatch?.batchKey]);
+      const item = items.get(key) ?? { key, pause: review.pause, packageId: run.pending.package_id, heldBatch, workflowId: run.workflow_id,
         packageName: owner?.name ?? run.pending.package_id, files: [], since: review.waiting_since,
         ...(owner ? { containerId: owner.view.container.unit_id, containerName: containerLabel(owner.view.container) } : {}) };
       item.files.push(review.path);
@@ -71,6 +74,12 @@ function useWaitingItems() {
       items.set(key, item);
     }
   }
+  /* A package's current run is the one that started last (`started_at`); without it, the run whose wait began last. */
+  const startedAt = new Map((pending.data?.runs ?? []).map(run => [run.workflow_id, Date.parse(run.started_at ?? "") || 0]));
+  const order = (item: WaitingItem) => startedAt.get(item.workflowId) || Date.parse(item.since);
+  const newest = new Map<string, number>();
+  for (const item of items.values()) newest.set(item.packageId, Math.max(newest.get(item.packageId) ?? 0, order(item)));
+  for (const item of items.values()) item.olderRun = order(item) < (newest.get(item.packageId) ?? 0);
   const resolving = views.some(result => result.isPending && result.fetchStatus !== "idle") || listing.isPending;
   return {
     pending, resolving,
@@ -92,7 +101,11 @@ function useWaitingProposals() {
 type Row = { key: string; since: string } & ({ kind: "review"; item: WaitingItem } | { kind: "proposal"; proposal: StudioProposal });
 
 /** Render the strip under the overview heading. An honest error or truncation note shows even when no item does. */
-export function WaitingOnYou({ onOpen }: { onOpen: OpenWaiting }) {
+const OPEN_KEY = "pw-waiting-open";
+export function WaitingOnYou() {
+  /* Pinned at the top of every screen; collapsible to one line, remembered per browser (Matt 2026-11-23 08:45 EST). */
+  const [open, setOpen] = useState(() => { try { return window.localStorage.getItem(OPEN_KEY) !== "false"; } catch { return true; } });
+  useEffect(() => { try { window.localStorage.setItem(OPEN_KEY, String(open)); } catch { /* still works without storage */ } }, [open]);
   const { pending, resolving, items, failedRuns } = useWaitingItems();
   const { proposals, waiting } = useWaitingProposals();
   const rows: Row[] = [
@@ -105,8 +118,12 @@ export function WaitingOnYou({ onOpen }: { onOpen: OpenWaiting }) {
     <header className="pw-waiting-heading"><Hourglass size={16} aria-hidden="true" />
       <h2 id="pw-waiting-title">Waiting on you</h2>
       <span className="pw-waiting-count">{rows.length}</span>
+      {!open && rows[0] && <span className="pw-waiting-peek">Oldest: waiting {formatReviewWait(rows[0].since, readAt)}</span>}
+      <button type="button" className="pw-waiting-toggle" aria-expanded={open} aria-controls="pw-waiting-list" onClick={() => setOpen(!open)}>
+        {open ? <><ChevronUp size={16} aria-hidden="true" />Hide</> : <><ChevronDown size={16} aria-hidden="true" />Show</>}
+      </button>
     </header>
-    {rows.length > 0 && <ul className="pw-waiting-list">
+    {open && rows.length > 0 && <ul className="pw-waiting-list" id="pw-waiting-list">
       {rows.map(row => {
         if (row.kind === "proposal") {
           const { proposal } = row;
@@ -117,23 +134,22 @@ export function WaitingOnYou({ onOpen }: { onOpen: OpenWaiting }) {
               <span>{proposalSummary(proposal)}</span>
             </span>
             <time className="pw-waiting-time" dateTime={proposal.proposed_at} title={proposal.proposed_at}>Waiting {formatReviewWait(proposal.proposed_at, readAt)}</time>
-            <AppLink className="pw-button" href={proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
+            {/* A one-package proposal opens that package's step flow at Approve (Matt 2026-11-23 08:38). */}
+            <AppLink className="pw-button" href={proposalPackage(proposal.request) ? packageHref(proposalPackage(proposal.request), { proposal: proposal.proposal_id, step: "approve" }) : proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
           </li>;
         }
         const { item } = row;
         const step = STEPS[item.pause] ?? { label: `Review ${item.pause}`, action: "Open activity", section: "workflow" as const };
         const files = item.files.length === 1 ? item.files[0] : `${item.files.length} files`;
         return <li key={item.key}>
-          <span className="pw-waiting-step">{step.label}</span>
+          <span className="pw-waiting-step">{step.label}{item.olderRun && <small className="pw-waiting-older" title={item.workflowId}> · older run</small>}</span>
           <span className="pw-waiting-what" title={item.files.join("\n")}>
             <strong>{item.containerName ?? (resolving ? "Reading container…" : "Container not found")}</strong>
             <span>{files}</span>
           </span>
           <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, readAt)}</time>
           {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
-            : <button type="button" className="pw-button" disabled={!item.containerId} onClick={() => onOpen(item, step.section)}>
-              {item.pause === "P3" ? "Open activity" : step.action}
-            </button>}
+            : <AppLink className="pw-button" href={packageHref(item.packageId, { container: item.containerId, workflow: item.workflowId, step: item.pause === "P1" ? "details" : "chunks" })}>{step.action}</AppLink>}
         </li>;
       })}
     </ul>}

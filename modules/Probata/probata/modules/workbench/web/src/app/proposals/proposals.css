@@ -418,4 +418,5 @@
 .pp-adopt-row--package { grid-template-columns: 44px minmax(0, 1fr); }
 
 /* Inside the one app frame (2026-11-23): the frame owns the page height and canvas. Claude Code · Opus 5.5 */
-.pp-shell--framed { min-height: 0; background: transparent; overflow-x: visible; }
+/* overflow-x stays hidden: long IDs and fingerprints must not push the whole page sideways (Matt 2026-11-23 07:21, rail cut off). */
+.pp-shell--framed { min-height: 0; background: transparent; }

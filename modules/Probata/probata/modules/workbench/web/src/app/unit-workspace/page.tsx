@@ -33,8 +33,8 @@ import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import { graphSelection } from "./workspace-summary";
-import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, workspaceView, type WorkspaceSection } from "./workspace-state";
-import { WaitingOnYou, type OpenWaiting } from "./waiting-on-you";
+import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
+import { WaitingOnYou } from "./waiting-on-you";
 import { allSections, sections } from "./workspace-sections";
 import { ChatDock, WorkspaceRail, WorkspaceTopbar, useChatDockOpen, workspaceLink } from "./workspace-chrome";
 import "./workspace.css";
@@ -123,14 +123,6 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     setNavigationOpen(false);
     void navigate.push(workspaceHref(params, section));
   };
-  /* "Waiting on you" opens the review with its container selected (Matt 2026-11-22 20:25 EST, review item 1A). */
-  const openWaiting: OpenWaiting = (item, section) => {
-    if (!item.containerId) return;
-    if (section === "chunks") setKnowledgeView("proposed");
-    origin.current = { section, element: document.activeElement instanceof HTMLElement ? document.activeElement : null, x: window.scrollX, y: window.scrollY };
-    setVisited(current => current.includes(section) ? current : [...current, section]);
-    void navigate.push(`/workspace?${new URLSearchParams({ container: item.containerId, view: workspaceView(section) })}`);
-  };
   const backToCards = () => {
     if (expanded) setVisited(current => current.includes(expanded) ? current : [...current, expanded]);
     void navigate.push(workspaceHref(params, null));
@@ -173,6 +165,8 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     <WorkspaceRail open={navigationOpen} current={expanded ?? "overview"} container={containerId}
       onSelect={place => place === "overview" ? backToCards() : open(place)} />
     <main className="pw-main" id="workspace-content">
+      {/* Pinned on every screen (Matt 2026-11-23 08:45 EST: "it needs to be hovering at the top. Regardless of where"). */}
+      <WaitingOnYou />
       {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
       <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
         <div><h1 ref={heading} tabIndex={-1}>{(expanded === "chat" ? undefined : active?.title) ?? (containerId ? "Container Workspace" : "Workspace")}</h1>
@@ -186,7 +180,6 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
           {source && <div><span>Acquired</span><strong className="pw-source-pin" title={source.source.acquired_at || source.source.raw_acquired_at || undefined}>{source.source.acquired_at || source.source.raw_acquired_at || "Not supplied"}</strong></div>}
         </div>
       </div>
-      {!expanded && native.kind !== "invalid" && <WaitingOnYou onOpen={openWaiting} />}
       {active && expanded !== "chat" && (expanded !== "package" || native.kind !== "none") && <button type="button" className="pw-back" onClick={backToCards}><ChevronLeft size={16} />Back to all cards</button>}
       {source?.warnings?.length ? <p className="pw-summary-note" role="status">{source.warnings.join(" ")}</p> : null}
       {native.kind === "invalid" && !expanded && <div className="pw-module-state">

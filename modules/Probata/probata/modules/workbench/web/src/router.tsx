@@ -130,7 +130,9 @@ const processingRoute = createRoute({ getParentRoute: () => rootRoute, path: "pr
 // The Search workspace (Find-7, Claude Code · Fable 5 · 2026-11-10) now opens in the one app frame with the Workspace, Proposals
 // and Processing, not the old desktop shell (Matt 2026-11-23 03:17 EST, review item 2A; Claude Code · Opus 5.5).
 const searchRoute = createRoute({ getParentRoute: () => rootRoute, path: "search", component: lazyRouteComponent(() => import("@/app/search/framed-page")) });
-const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute, processingRoute, searchRoute]);
+// One package, one path: the step flow (Matt 2026-11-23 08:38 EST, "Go with this"; Claude Code · Opus 5.5).
+const packageRoute = createRoute({ getParentRoute: () => rootRoute, path: "package/$packageId", component: lazyRouteComponent(() => import("@/app/package/page")) });
+const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute, processingRoute, searchRoute, packageRoute]);
 
 export const router = createRouter({
   routeTree,

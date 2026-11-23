@@ -206,6 +206,9 @@ async def verify_prepared(client, source, request: dict, prepared: dict) -> None
     Output: none. Effects: B2 manifest/version metadata reads. Pick in ELT before
     opening its materialized input; extraction remains its own Temporal Activity.
     """
+    from .elt_rows_artifact import resolve_home_folder
+
+    await resolve_home_folder(source.metadata["container_id"])
     writer, selection, _ = manifest_destination(
         client, source.metadata["container_id"], source, request
     )
@@ -260,6 +263,9 @@ async def _materialize_archive(request: dict) -> dict:
             raise ApplicationError(
                 "Original ZIP requires its exact byte length", non_retryable=True
             )
+        from .elt_rows_artifact import resolve_home_folder
+
+        await resolve_home_folder(listing["container_id"], listing.get("home_folder"))
         client = existing_b2_client()
         manifest_writer, selection, operation = manifest_destination(
             client, listing["container_id"], source, request

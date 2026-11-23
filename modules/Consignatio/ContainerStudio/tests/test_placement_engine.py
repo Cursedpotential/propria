@@ -231,3 +231,40 @@ def test_published_members_can_be_reused_by_later_revision(placement):
     assert reserve(placement, second)["status"]["state"] == "reserved"
     assert placement.get(first["plan_id"])["status"]["state"] == "published"
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)
+
+
+def test_new_container_stores_name_plus_id_home_and_old_ones_keep_theirs(placement):
+    """A new container's home is Name__ctr_<8 hex>, stored once; a head without it keeps <ctr_id> (Matt 2026-11-23)."""
+    from propria_containerkit.listing import ContainerListing, home_for, home_of, stored_home_folder
+
+    head = target(placement, "sms-m")
+    cid = head["container_id"]
+    row = placement.ws.get_container(cid)
+    assert row["payload"]["home_folder"] == f"sms-m__{cid[:12]}" and len(cid[4:12]) == 8
+    home = home_for(placement.ws, cid)
+    assert home["prefix"] == f"vault/propria-containers/sms-m__{cid[:12]}/" and home["folder"] == f"sms-m__{cid[:12]}"
+    assert ContainerListing(placement.ws).container(cid)["home"]["prefix"] == home["prefix"]
+    # A container created before Name + ID folders has no stored folder: it keeps its <ctr_id> folder.
+    legacy = {k: v for k, v in row.items() if k != "payload"} | {"payload": {"export_key": "x"}}
+    assert stored_home_folder(legacy, cid) == cid
+    assert home_of(cid)["prefix"] == f"vault/propria-containers/{cid}/"
+
+
+def test_list_plans_newest_first_with_members_and_verified(placement):
+    """The list reads the stored plans: newest first, every member with its source, destination and verified flag."""
+    one = target(placement, "one")
+    older = plan(placement, one, key="older")
+    newer = plan(placement, one, key="newer", directory="one/other")
+    listed = placement.list_plans(one["container_id"])
+    assert [p["plan_id"] for p in listed] == [newer["plan_id"], older["plan_id"]]
+    member = listed[0]["members"][0]
+    assert listed[0]["status"]["state"] == "planned" and listed[0]["created_at"]
+    assert member["destination"].startswith(listed[0]["home"]) and member["source_uri"].startswith("b2://salem-data/")
+    assert member["verified"] is False
+    reserve(placement, older)
+    placement.publish(older["plan_id"], older["plan_digest"], publication(older))
+    by_id = {p["plan_id"]: p for p in placement.list_plans(one["container_id"])}
+    assert by_id[older["plan_id"]]["status"]["state"] == "published"
+    assert all(m["verified"] for m in by_id[older["plan_id"]]["members"])
+    assert not any(m["verified"] for m in by_id[newer["plan_id"]]["members"])
+    assert placement.list_plans(target(placement, "two")["container_id"]) == []

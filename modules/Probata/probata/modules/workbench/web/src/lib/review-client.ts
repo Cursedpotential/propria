@@ -18,6 +18,8 @@ export interface PendingReview {
 }
 export interface PendingRun {
   workflow_id: string; run_id: string | null;
+  /** When the run started (list call only; null when unknown). Picks a package's current run. */
+  started_at?: string | null;
   pending: { workflow_id: string; package_id: string; reviews: PendingReview[] } | null;
   error: string | null;
 }
@@ -48,9 +50,11 @@ export interface DecisionReadback extends DecisionView {
   stored_at: string | null; payload: Record<string, JsonValue>;
 }
 
-/** Immutable P2 plan geometry from server/context_chunks/package_plan.py:387–453. */
+/** Immutable P2 plan geometry from server/context_chunks/package_plan.py (PlanState.document).
+ * `position` is the turn's 0-based place in its conversation (show it); `ordinal` is the storage key decisions target.
+ * The chunk-plan route fills `position` for plans stored before it existed (plan_routes.py, task p2text 2026-11-23). */
 export interface PlanTurn {
-  ordinal: number; conversation_id: string; message_id: string; native_id: string; role: string;
+  ordinal: number; position: number; conversation_id: string; message_id: string; native_id: string; role: string;
   raw_speaker: string; branch_id: string | null; chars: number; base_occurred_at: string | null;
   base_time_source: string; speaker: string | null; speaker_source: string; occurred_at: string | null;
   occurred_precision: string | null; time_source: string;
@@ -200,6 +204,29 @@ export async function readChunkPlan(file: { packageId: string; fileKey: string; 
   if (!plan || plan.contract !== "package-chunk-plan/v1" || plan.workflow_id !== file.workflowId || plan.package_id !== file.packageId || plan.file_key !== file.fileKey || plan.plan_ref !== planRef || (revision !== undefined && plan.plan_revision !== revision) || !Number.isInteger(plan.plan_revision) || plan.plan_revision < 1 || !Array.isArray(plan.chunks) || !Array.isArray(plan.turns) || !Array.isArray(plan.segments)) throw new ReviewError(409, { detail: "Chunk plan identity or revision does not match this package file." });
   for (const key of ["generation_id", "occurrence_id", "version_id"] as const) if (file.member?.[key] && file.member[key] !== plan[key]) throw new ReviewError(409, { detail: `Chunk plan ${key} does not match this package file.` });
   return plan;
+}
+
+/** One turn's share of a chunk: half-open Unicode code-point offsets in the turn text and in the chunk text. */
+export interface ChunkTextPiece { ordinal: number; position: number; turn_start: number; turn_end: number; chunk_start: number; chunk_end: number }
+/** A page of one conversation's real text (GET /api/review/runs/{workflow}/chunk-plan/text, server/review/plan_routes.py). */
+export interface ChunkPlanText {
+  workflow_id: string; plan_ref: string; plan_revision: number; file_key: string; generation_id: string; conversation_id: string;
+  offset_unit: "unicode_code_point"; turn_count: number; chunk_count: number; after_chunk: number; next_after_chunk: number | null;
+  chunks: { chunk_id: string; index: number; segment_id: string; chars: number; text: string; pieces: ChunkTextPiece[] }[];
+  turns: { ordinal: number; position: number; role: string; text: string }[];
+}
+
+/** Read one page of whole chunks of one conversation, with their rebuilt text and the turns they hold.
+ * Inputs: the same file/run/plan pins as readChunkPlan, the conversation, the cursor (last chunk index read, -1 to
+ * start) and page size (1–200). Output: checked page; effects: GET only. Page with next_after_chunk until null.
+ * Offsets are code points: slice turn text with Array.from(text), not String.slice.
+ */
+export async function readChunkPlanText(file: { fileKey: string; workflowId: string }, planRef: string, revision: number | undefined, conversationId: string, afterChunk = -1, limit = 50, signal?: AbortSignal): Promise<ChunkPlanText> {
+  const params = new URLSearchParams({ file_key: file.fileKey, plan_ref: planRef, conversation_id: conversationId, after_chunk: String(afterChunk), limit: String(limit) });
+  if (revision !== undefined) params.set("revision", String(revision));
+  const page = await reviewRequest<ChunkPlanText>(`/runs/${encodeURIComponent(file.workflowId)}/chunk-plan/text?${params}`, "GET", undefined, signal);
+  if (!page || page.workflow_id !== file.workflowId || page.file_key !== file.fileKey || page.plan_ref !== planRef || page.conversation_id !== conversationId || (revision !== undefined && page.plan_revision !== revision) || !Array.isArray(page.chunks) || !Array.isArray(page.turns)) throw new ReviewError(409, { detail: "Chunk text does not match this package file, plan and conversation." });
+  return page;
 }
 
 /** Store/deliver one explicit P2 decision with the caller's frozen idempotency key.
