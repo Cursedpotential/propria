@@ -307,22 +307,22 @@ def _report(packages, files):
 
 
 def test_zip_package_lands_at_its_basename_not_the_scan_folders(membership):
-    """A ChatGPT ZIP found at chatgpt/_TO_SORT/ lands at the container root as the ZIP's own name."""
+    """A ChatGPT ZIP found at chatgpt/_TO_SORT/ lands in its package folder under the ZIP's own name (2026-11-23)."""
     path, uri = "chatgpt/_TO_SORT/export_2025-12-20_hash.zip", "b2://salem-data/archive/chats/export.zip"
     members = [PackageMember(uri, "ai_chat_export", path)]
-    membership.ws.save_report(_report([Package("zip", "discovered", "ai_conversation", path, "probable",
+    membership.ws.save_report(_report([Package("zip", "discovered", "ai_conversation", "chatgpt-export", "probable",
                                                members=members)], {path: uri}))
     cid = accept(membership, create(membership), "zip")["container_id"]
     entries = membership.page(cid)["entries"]
     assert len(entries) == 1
-    assert {e["container_relative_path"] for e in entries} == {"export_2025-12-20_hash.zip"}
+    assert {e["container_relative_path"] for e in entries} == {"chatgpt-export/export_2025-12-20_hash.zip"}
     files = ContainerListing(membership.ws).container(cid)["files"]
-    assert {f["relative_path"] for f in files} == {"export_2025-12-20_hash.zip"}
+    assert {f["relative_path"] for f in files} == {"chatgpt-export/export_2025-12-20_hash.zip"}
     assert not any("_TO_SORT" in (f["relative_path"] or "") for f in files)  # the source key keeps it; layout never
 
 
 def test_folder_package_keeps_its_own_folder_and_drops_the_ancestors(membership):
-    """A thread folder stays whole under its own name; fb/messages/inbox/ above it is not reproduced."""
+    """A thread folder stays whole under its own name inside the package folder; fb/messages/inbox/ is dropped."""
     files = {f"fb/messages/inbox/jane_123/{rel}": f"b2://salem-data/archive/fb/{rel}"
              for rel in ("message_1.json", "photos/x.jpg")}
     members = [PackageMember(uri, "member", path) for path, uri in sorted(files.items())]
@@ -330,16 +330,22 @@ def test_folder_package_keeps_its_own_folder_and_drops_the_ancestors(membership)
                                                "probable", members=members)], files))
     cid = accept(membership, create(membership), "thread")["container_id"]
     assert sorted(e["container_relative_path"] for e in membership.page(cid)["entries"]) == [
-        "jane_123/message_1.json", "jane_123/photos/x.jpg"]
+        "jane_123/jane_123/message_1.json", "jane_123/jane_123/photos/x.jpg"]  # <package name>/<original dir>/
 
 
 def test_placement_preview_flags_a_collision_and_adoption_keeps_both(membership):
     """Two sources with one name: the preview names both; adoption keeps both; placement refuses later."""
     seed(membership)  # p1 first/chat.json and p2 second/chat.json, both relative path chat.json
     target = create(membership)
+    # Each package lands in its own folder (Matt 2026-11-23), so same-named files of two packages do not collide.
     request = {"packages": [{"proposal_id": pid, "proposal_revision": "x"} for pid in ("p1", "p2")]}
     rows = membership.adoption_placement(target["container_id"], request)
-    assert [r["container_relative_path"] for r in rows] == ["chat.json", "chat.json"]
+    assert [r["container_relative_path"] for r in rows] == ["first/chat.json", "second/chat.json"]
+    assert all(r["collisions"] == [] for r in rows)
+    # Two packages given one folder name by Matt still collide in the preview.
+    request = {"packages": [{"proposal_id": pid, "proposal_revision": "x", "label": "SAME"} for pid in ("p1", "p2")]}
+    rows = membership.adoption_placement(target["container_id"], request)
+    assert [r["container_relative_path"] for r in rows] == ["SAME/chat.json", "SAME/chat.json"]
     assert rows[0]["collisions"] == [{"package_id": "p2", "source_path": "chat.json",
                                       "source_uri": "b2://bucket/second/chat.json", "already_in_container": None}]
     assert rows[1]["collisions"][0]["package_id"] == "p1"
@@ -366,7 +372,7 @@ def test_adoption_proposal_detail_carries_the_placement(membership):
     path, uri = "chatgpt/_TO_SORT/export_2025-12-20_hash.zip", "b2://salem-data/archive/chats/export.zip"
     members = [PackageMember(uri, "ai_chat_export", path),
                PackageMember(uri, "ai_chat_transcript", path, "zip:/conversations.json#json:/[0]")]
-    membership.ws.save_report(_report([Package("zip", "discovered", "ai_conversation", path, "probable",
+    membership.ws.save_report(_report([Package("zip", "discovered", "ai_conversation", "chatgpt-export", "probable",
                                                members=members)], {path: uri}))
     target = create(membership)
     store = ProposalStore(membership.ws)
@@ -375,5 +381,5 @@ def test_adoption_proposal_detail_carries_the_placement(membership):
                          {"request_key": "k", "expected_membership_revision": 1, "packages": [pin]}, proposed_by="agent")
     found = store.get(made["proposal_id"])
     assert [(p["package_id"], p["container_relative_path"], p["source_path"]) for p in found["placement"]] == [
-        ("zip", "export_2025-12-20_hash.zip", path)]
+        ("zip", "chatgpt-export/export_2025-12-20_hash.zip", path)]  # in its package folder (2026-11-23)
     assert found["placement"][0]["collisions"] == [] and "placement_error" not in found

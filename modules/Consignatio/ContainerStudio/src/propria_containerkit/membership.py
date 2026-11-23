@@ -516,6 +516,14 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
             definition["id"] = definition.get("id") or pin.get("proposal_id")
             try:
                 folder = package_folder(pin.get("label"))
+                # The folder adoption gives it (2026-11-23): the typed name, else the label made safe, under
+                # <service>/<account>/ for an AI chat (a clash suffix, if any, is added at adoption).
+                from .naming import chat_service_path, package_folder_name
+
+                chat = chat_service_path(definition | ({"package_format": pin["package_format"]}
+                                                       if pin.get("package_format") else {}))
+                folder = package_folder_name(folder or definition.get("group_key") or "", definition["id"], (),
+                                             chat["path"] if chat else None)
             except MembershipError:
                 folder = None  # an invalid name is refused at approval; the preview shows the unnamed layout
             excluded = set(pin.get("exclude_member_ids") or [])

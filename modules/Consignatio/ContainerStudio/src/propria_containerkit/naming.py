@@ -103,6 +103,20 @@ def home_folder_name(container_id: str, label: str) -> str:
     return f"{check_name(label, 'container')}__{container_id[:12]}"
 
 
+def safe_folder_name(label) -> str:
+    """A package's label as a folder name: the label itself when it passes ``check_name``, else made safe by
+    ``segment`` (``+19062044529`` -> ``19062044529``; ``.`` and other characters become ``_``). A name Matt typed was
+    already held to ``check_name`` exactly (``membership.package_folder``), so only a detector's label is made safe
+    here. Raises MembershipError 422 ``invalid_name`` when nothing usable is left. Pure.
+    """
+    if name_problem(label) is None:
+        return label
+    safe = segment(label if isinstance(label, str) else None)
+    if safe and len(safe) > MAX_LENGTH:
+        safe = safe[:MAX_LENGTH].rstrip("_-")
+    return check_name(safe or label, "package")
+
+
 AI_CHAT_SERVICES = ("chatgpt", "claude", "gemini", "perplexity", "qwen", "venice")  # detectors.ai_chat.PLATFORMS
 
 
@@ -145,7 +159,7 @@ def package_folder_name(name: str, package_id: str, taken, parent: str | None = 
     The result is stored on the package definition (``folder``) once and never recomputed. Raises MembershipError 422
     ``invalid_name`` for a name the guard refuses (Matt renames the package). Pure.
     """
-    folder = check_name(name, "package")
+    folder = safe_folder_name(name)
     used = {str(item).casefold() for item in taken}
     full = f"{parent}/{folder}" if parent else folder
     if full.casefold() in used or folder.casefold() == ".propria":

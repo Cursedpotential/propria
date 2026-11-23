@@ -213,10 +213,15 @@ def test_a_package_adopted_before_folders_is_planned_into_its_label_folder():
     assert plan["members"][0]["destination"] == "vault/propria-containers/ctr_b13dad00/export_chatgpt/source.json"
 
 
-def test_a_label_the_name_guard_refuses_cannot_name_a_package_folder():
-    """Nothing is derived from the file name: a label like ``export 2025.zip`` is refused until Matt renames it."""
+def test_a_detector_label_is_made_safe_and_one_with_nothing_usable_is_refused():
+    """The folder is the package's label (never the file's name), made safe (``naming.safe_folder_name``)."""
     bundle = fixture_bundle()
-    bundle["packages"][0]["definition"] = {"id": "p0", "group_key": "export 2025.zip"}
+    bundle["packages"][0]["definition"] = {"id": "p0", "group_key": "+1 906.204"}
+    for association in bundle["included_associations"]:
+        association["container_relative_path"] = "source.json"
+    plan = build_plan(rehash(bundle), "fixture", volume(), [])
+    assert plan["members"][0]["destination"] == "vault/propria-containers/fixture/1_906_204/source.json"
+    bundle["packages"][0]["definition"] = {"id": "p0", "group_key": "+++"}
     with pytest.raises(MembershipError) as refused:
         build_plan(rehash(bundle), "fixture", volume(), [])
     assert refused.value.error["code"] == "invalid_name"
@@ -244,5 +249,17 @@ def test_package_folder_is_the_package_name_with_an_id_suffix_only_on_a_clash():
 
     assert package_folder_name("SMS-KK-8102689630-021825", "pkg_0123456789ab", set()) == "SMS-KK-8102689630-021825"
     assert package_folder_name("notes", "pkg_0123456789ab", {"NOTES", "other"}) == "notes__pkg_01234567"
+    assert package_folder_name("chat 1", "pkg_0123456789ab", set(), "chatgpt/mattsalem85") == "chatgpt/mattsalem85/chat_1"
     with pytest.raises(MembershipError):
-        package_folder_name("export.zip", "pkg_0123456789ab", set())
+        package_folder_name("...", "pkg_0123456789ab", set())
+
+
+def test_ai_chat_service_and_account_come_from_the_package():
+    from propria_containerkit.naming import chat_service_path
+
+    assert chat_service_path({"kind": "ai_conversation", "identity": {
+        "platform": "chatgpt", "account": "mattsalem85@gmail.com"}})["path"] == "chatgpt/mattsalem85"
+    unknown = chat_service_path({"kind": "unresolved", "package_format": "claude_official_export"})
+    assert unknown == {"path": "claude", "service": "claude", "account": None, "account_known": False}
+    assert chat_service_path({"kind": "files", "identity": {"platform": "unknown"}}) is None
+    assert chat_service_path({"kind": "files", "package_format": "smsbackuprestore_sms_xml"}) is None

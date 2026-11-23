@@ -31,16 +31,16 @@ def package_folder_of(definition: dict) -> str:
     """The folder a package has in its container home: its stored ``folder``, else its label (``group_key``).
 
     Packages adopted since 2026-11-23 store the folder at adoption (``MembershipStore._home_folder``); an older package
-    without one is named by its label, which must pass the name guard (``naming.check_name``; 422 ``invalid_name``
-    otherwise, so Matt renames it), under ``<service>/<account>/`` when it is an AI chat
+    without one is named by its label made safe (``naming.safe_folder_name``; 422 ``invalid_name`` when nothing
+    usable is left, so Matt renames it), under ``<service>/<account>/`` when it is an AI chat
     (``naming.chat_service_path``). Never derived from a file name. The result may hold ``/`` (an AI chat's service
     and account folders above its own). Pure.
     """
-    from .naming import chat_service_path, check_name
+    from .naming import chat_service_path, safe_folder_name
 
     if definition.get("folder"):
         return definition["folder"]
-    name = check_name(definition.get("group_key") or "", "package")
+    name = safe_folder_name(definition.get("group_key") or "")
     chat = chat_service_path(definition)
     return f"{chat['path']}/{name}" if chat else name
 
