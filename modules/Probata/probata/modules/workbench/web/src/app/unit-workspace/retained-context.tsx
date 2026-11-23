@@ -10,7 +10,7 @@ import type { WorkspaceSection } from "./workspace-state";
 import { MetadataDecision } from "@/components/review/metadata-decision";
 import { PackageActivity } from "@/components/review/package-activity";
 
-export const RETAINED_CONTEXT_SECTIONS = new Set<WorkspaceSection>(["context", "metadata", "provenance", "workflow", "claims", "timeline"]);
+export const RETAINED_CONTEXT_SECTIONS = new Set<WorkspaceSection>(["context", "metadata", "provenance", "workflow"]);
 
 type RetainedContextProps = {
   containerId: string; section: WorkspaceSection; params: URLSearchParams; expanded?: boolean;
@@ -47,7 +47,6 @@ function RetainedContainerBody({ containerId, section, params, expanded = false 
   const conversations = ai.flatMap(g => g.conversations);
   const messages = ai.reduce((n, g) => n + g.message_count, 0);
   const publications = data.publications.items;
-  const counts = (kind: string) => publications.reduce((n, p) => n + (p.counts[kind] || 0), 0);
   const works = publications.flatMap(p => p.works.map(work => ({ ...work, publication: p.publication_id })));
   if (section === "metadata") return <div className="pw-summary"><SummaryFields fields={[
     ["Phase", "Context"], ["Membership revision", String(data.membership_revision)], ["Adopted packages", String(data.packages.length)],
@@ -59,13 +58,6 @@ function RetainedContainerBody({ containerId, section, params, expanded = false 
     ["Created works", `${works.length} saved exact-source revisions`],
   ]} />{generations.slice(0, expanded ? 20 : 2).map(g => <p key={g.selection.generation_id} className="pw-summary-description"><AppLink href={retainedReaderHref(params, g.selection)}>Open source and original</AppLink></p>)}
     <AppLink className="pw-button" href={`/workspace?${new URLSearchParams({ container: containerId, view: "context" })}`}>Open conversations and created works</AppLink>
-  </div>;
-  if (section === "claims" || section === "timeline") return <div className="pw-summary"><SummaryFields fields={section === "claims" ? [
-    ["Source accounts", publications.length ? String(counts("source_account")) : "Not extracted"],
-    ["Atomic claims", publications.length ? String(counts("assertion")) : "Not extracted"],
-  ] : [["Event candidates", publications.length ? String(counts("event_candidate")) : "Not extracted"]]} />
-    <p className="pw-summary-description">{section === "claims" ? "Source accounts retain what a message says. Atomic claim extraction has not run." : "Event extraction has not run. Conversation posting dates remain source metadata."}</p>
-    <AppLink className="pw-button" href={`/workspace?${new URLSearchParams({ container: containerId, view: "context" })}`}>Open retained context</AppLink>
   </div>;
   return <div className="pw-summary pw-summary--reader">
     <Tabs items={[{ id: "conversations", label: "Conversations" }, { id: "works", label: "Created works" }]} active={tab} onChange={setTab} label="Context preview" />

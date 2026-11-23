@@ -24,6 +24,7 @@ from starlette.responses import FileResponse, Response
 from app.config import settings
 from app.runtime import (
     analysis,
+    analysis_timeline,
     atomic_tool_actions,
     case_identity,
     case_management,
@@ -71,6 +72,7 @@ logger = logging.getLogger("workbench")
 WORKBENCH_ROUTERS = (
     health.router,
     analysis.router,
+    analysis_timeline.router,
     context_sources.router,
     context_packages.router,
     intake_containers.router,
