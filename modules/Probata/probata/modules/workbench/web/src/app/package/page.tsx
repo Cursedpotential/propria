@@ -22,6 +22,7 @@ import { readPackageProcess, runIsOpen, type PackageProcessStatus } from "@/lib/
 import { readPendingReviews, type PendingReview } from "@/lib/review-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
+import { activityFailure, placementApi, type PlacementFile, type PlacementStatus } from "@/lib/studio-placement-client";
 import { PROPOSALS_KEY, proposalSummary } from "@/lib/studio-proposals";
 import { STEPS, type StepId } from "./package-links";
 import "./package.css";
@@ -40,7 +41,8 @@ function mentions(proposal: StudioProposal, packageId: string): boolean {
 }
 
 interface Facts {
-  proposal?: StudioProposal; proposalsRead: boolean;
+  proposal?: StudioProposal; proposalsRead: boolean; proposalFailure?: string | null;
+  placement?: PlacementStatus; placementError?: string;
   inContainer: boolean | null; containerName: string;
   run?: PackageProcessStatus; runError?: string; workflowId: string;
   pause?: PendingReview; readAt: number;
@@ -52,15 +54,27 @@ export function stepStates(f: Facts): Record<StepId, StepStatus> {
   const approve: StepStatus = !f.proposal
     ? f.inContainer ? { state: "done", line: "Approved earlier: the package is already in its container." } : { state: "todo", line: f.proposalsRead ? "No proposal names this package." : "Reading proposals…" }
     : f.proposal.state === "pending" ? { state: "current", line: "Waiting for your approval." }
-    : f.proposal.state === "approving" ? { state: "current", line: "Approved. Being carried out now." }
+    : f.proposal.state === "approving" ? f.proposalFailure ? { state: "failed", line: "Approved, but carrying it out is failing.", error: f.proposalFailure } : { state: "current", line: "Approved. Being carried out now." }
     : f.proposal.state === "approved" ? { state: "done", line: "Approved." }
     : f.proposal.state === "rejected" ? { state: "failed", line: "You rejected this proposal.", error: "Rejected" }
-    : { state: "failed", line: "Approval was recorded, but carrying it out failed.", error: "The proposal failed. Open it below to see what was tried." };
-  // STUB: physical placement is not readable yet; membership is. Tracked in modules/Consignatio/docs/URGENT-TODO.md
-  // (physical-home read, Matt 2026-11-23 08:39–08:41) until a placement/SurrealFS read route lands.
-  const place: StepStatus = f.inContainer ? { state: "done", line: `In ${f.containerName}. Whether its files have physically moved can't be checked yet.` }
-    : f.proposal?.state === "failed" ? { state: "failed", line: "Not added to the container.", error: "Adding the package failed." }
-    : decided && f.proposal?.state !== "rejected" ? { state: "current", line: "Being added to the container…" }
+    : { state: "failed", line: "Approval was recorded, but carrying it out failed.", error: f.proposalFailure || "The proposal failed. Open it below to see what was tried." };
+  /* Where the files are comes from the placement record, re-checked in B2 (verify=head); Matt 2026-11-23 08:42:
+   * one read proves both moved and registered. A move deletes the old copy (Matt: "ITS A MOVE"), so a kept source is unfinished. */
+  const files = f.placement?.files ?? [];
+  const okFile = (file: PlacementFile) => file.placed && (!file.verified || (file.verified.exists && file.verified.version_matches && file.verified.size_matches));
+  const checked = files.length > 0 && files.every(okFile);
+  const missing = files.filter(file => file.placed && !okFile(file)).length;
+  const kept = files.filter(file => file.source_retained).length;
+  const home = f.placement?.home?.folder || f.containerName;
+  const place: StepStatus = f.placementError ? { state: "failed", line: "Couldn't check where the files are.", error: f.placementError }
+    : missing ? { state: "failed", line: `${missing} of ${files.length} files aren't where the record says.`, error: "The B2 check didn't match the record." }
+    : f.placement?.package_status === "placed" && checked ? kept
+      ? { state: "current", line: `Copied to ${home} and checked in B2. The old copy of ${kept === 1 ? "1 file" : `${kept} files`} is still in archive/, so the move isn't finished.` }
+      : { state: "done", line: `Moved to ${home} and checked in B2.` }
+    : f.placement?.package_status === "partial" ? { state: "current", line: `${files.filter(file => file.placed).length} of ${files.length} files moved so far.` }
+    : f.inContainer ? { state: "current", line: `In ${f.containerName}, but its files haven't moved yet.` }
+    : f.proposal?.state === "failed" || (f.proposal?.state === "approving" && f.proposalFailure) ? { state: "failed", line: "Not added to the container.", error: f.proposalFailure || "Adding the package failed." }
+    : decided && f.proposal?.state !== "rejected" ? { state: "current", line: "Being added to the container..." }
     : { state: "todo", line: "Happens after you approve." };
   const runState = f.run?.state?.toLowerCase() ?? "";
   const runFailed = !!f.runError || ["failed", "terminated", "timed_out", "canceled", "cancelled"].includes(runState);
@@ -105,8 +119,14 @@ function PackageFlow({ packageId }: { packageId: string }) {
   const run = useQuery({ queryKey: ["intake-package-process", packageId, workflowId], queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
     enabled: !!workflowId, retry: false, refetchInterval: q => runIsOpen(q.state.data?.state) ? 5_000 : false });
   const pkg = view.data?.packages.find(item => item.unit_id === packageId);
+  const proposalRun = useQuery({ queryKey: ["studio", "proposal-run", proposal?.proposal_id], queryFn: ({ signal }) => placementApi.proposalRun(proposal!.proposal_id, signal),
+    enabled: !!proposal && (proposal.state === "approving" || proposal.state === "failed"), retry: false, refetchInterval: 10_000 });
+  const placement = useQuery({ queryKey: ["studio", "placement-status", packageId], queryFn: ({ signal }) => placementApi.packageStatus(packageId, signal),
+    enabled: !!packageId, retry: false, refetchInterval: 30_000 });
   const facts: Facts = {
     proposal, proposalsRead: proposals.isSuccess,
+    proposalFailure: proposalRun.isError ? `Couldn't read the approval run: ${proposalRun.error.message}` : activityFailure(proposalRun.data),
+    placement: placement.data, placementError: placement.isError ? placement.error.message : undefined,
     inContainer: containerId ? (view.data ? !!pkg : null) : false,
     containerName: view.data ? containerLabel(view.data.container) : "its container",
     run: run.data, runError: run.isError ? run.error.message : undefined, workflowId,
@@ -146,7 +166,7 @@ function PackageFlow({ packageId }: { packageId: string }) {
     </div>
     {reads.map(text => <p key={text} className="pk-status" data-state="failed" role="alert"><CircleAlert size={16} aria-hidden="true" /><span>Couldn't read {text}</span></p>)}
     <section className="pk-body" aria-label={STEPS[index].name}>
-      <StepBody step={stepId} packageId={packageId} containerId={containerId} proposal={proposal} workflowId={workflowId} pkgFiles={pkg?.member_count}
+      <StepBody step={stepId} packageId={packageId} containerId={containerId} proposal={proposal} workflowId={workflowId} pkgFiles={pkg?.member_count} placement={placement.data}
         onWorkflow={id => { const query = new URLSearchParams(params); query.set("workflow", id); void navigate.replace(`/package/${encodeURIComponent(packageId)}?${query}`); }} />
     </section>
     <nav className="pk-bar" aria-label="Step navigation">
@@ -157,8 +177,8 @@ function PackageFlow({ packageId }: { packageId: string }) {
   </div>;
 }
 
-function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles, onWorkflow }: {
-  step: StepId; packageId: string; containerId: string; proposal?: StudioProposal; workflowId: string; pkgFiles?: number; onWorkflow: (id: string) => void;
+function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles, placement, onWorkflow }: {
+  step: StepId; packageId: string; containerId: string; proposal?: StudioProposal; workflowId: string; pkgFiles?: number; placement?: PlacementStatus; onWorkflow: (id: string) => void;
 }) {
   if (step === "look") return <>
     {/* STUB: the SBV summary (message count, people, first and last date) and the first-page preview are being built by
@@ -170,14 +190,22 @@ function StepBody({ step, packageId, containerId, proposal, workflowId, pkgFiles
   if (step === "approve") return proposal ? <><p className="pk-note">{proposalSummary(proposal)}</p><ProposalDetail id={proposal.proposal_id} /></>
     : <p className="pk-note">Nothing to approve here: no proposal names this package.</p>;
   if (step === "place") {
+    if (placement?.files.length) return <table className="pk-table"><thead><tr><th>File</th><th>Now at</th><th>Checked in B2</th><th>Old copy</th><th>Moved</th></tr></thead><tbody>
+      {placement.files.map(file => {
+        const ok = file.verified ? file.verified.exists && file.verified.version_matches && file.verified.size_matches : null;
+        return <tr key={file.association_id}>
+          <td>{file.path}</td>
+          <td>{file.placed && file.location ? file.location.key : <span className="pk-muted">Not moved. Goes to {file.expected_destination}</span>}</td>
+          <td>{ok === null ? "-" : ok ? "Yes" : <span className="pk-bad">No: {file.verified?.exists ? "version or size differs" : "not found"}</span>}</td>
+          <td>{file.source_retained ? <span className="pk-bad">Still in archive/</span> : "Removed"}</td>
+          <td>{file.moved_at ? new Date(file.moved_at).toLocaleString() : "-"}</td>
+        </tr>;
+      })}</tbody></table>;
     const files = (proposal as unknown as { blocks?: Array<{ files?: Array<{ source_uri?: string; container_relative_path?: string; package_id?: string }> }> } | undefined)
       ?.blocks?.flatMap(block => block.files ?? []).filter(file => !file.package_id || file.package_id === packageId) ?? [];
-    return <>
-      {files.length ? <table className="pk-table"><thead><tr><th>From</th><th>To</th></tr></thead><tbody>
-        {files.map(file => <tr key={file.source_uri}><td>{file.source_uri}</td><td>{file.container_relative_path || "—"}</td></tr>)}
-      </tbody></table> : <p className="pk-note">The proposal doesn't list where the files go.</p>}
-      <p className="pk-note">Whether the files have physically moved can't be read yet. The SurrealDB specialist is working out the right lookup.</p>
-    </>;
+    return files.length ? <table className="pk-table"><thead><tr><th>From</th><th>Goes to</th></tr></thead><tbody>
+      {files.map(file => <tr key={file.source_uri}><td>{file.source_uri}</td><td>{file.container_relative_path || "-"}</td></tr>)}
+    </tbody></table> : <p className="pk-note">Nothing to move yet: the package isn't in a container.</p>;
   }
   if (step === "process") return <PackageProcessPanel packageId={packageId} workflowId={workflowId || undefined} onWorkflow={onWorkflow}
     readerHref={reader => intakeWorkspaceHref(new URLSearchParams(), reader, "/workspace")} />;

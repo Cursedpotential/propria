@@ -74,10 +74,12 @@ function useWaitingItems() {
       items.set(key, item);
     }
   }
-  /* Until the API reports run start times, the run whose wait began last is taken as the package's current one. */
+  /* A package's current run is the one that started last (`started_at`); without it, the run whose wait began last. */
+  const startedAt = new Map((pending.data?.runs ?? []).map(run => [run.workflow_id, Date.parse(run.started_at ?? "") || 0]));
+  const order = (item: WaitingItem) => startedAt.get(item.workflowId) || Date.parse(item.since);
   const newest = new Map<string, number>();
-  for (const item of items.values()) newest.set(item.packageId, Math.max(newest.get(item.packageId) ?? 0, Date.parse(item.since)));
-  for (const item of items.values()) item.olderRun = Date.parse(item.since) < (newest.get(item.packageId) ?? 0);
+  for (const item of items.values()) newest.set(item.packageId, Math.max(newest.get(item.packageId) ?? 0, order(item)));
+  for (const item of items.values()) item.olderRun = order(item) < (newest.get(item.packageId) ?? 0);
   const resolving = views.some(result => result.isPending && result.fetchStatus !== "idle") || listing.isPending;
   return {
     pending, resolving,

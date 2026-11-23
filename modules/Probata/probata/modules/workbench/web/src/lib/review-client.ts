@@ -18,6 +18,8 @@ export interface PendingReview {
 }
 export interface PendingRun {
   workflow_id: string; run_id: string | null;
+  /** When the run started (list call only; null when unknown). Picks a package's current run. */
+  started_at?: string | null;
   pending: { workflow_id: string; package_id: string; reviews: PendingReview[] } | null;
   error: string | null;
 }
