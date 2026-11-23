@@ -82,7 +82,9 @@ async def _context_records(request: Request) -> AsyncIterator[Any]:
         yield store
 
 
-def text_page(plan: dict[str, Any], conversation_id: str, after_chunk: int, limit: int) -> tuple[list[dict], bool, int]:
+def text_page(
+    plan: dict[str, Any], conversation_id: str, after_chunk: int, limit: int
+) -> tuple[list[dict[str, Any]], bool, int]:
     """Choose one page of a conversation's chunks: whole chunks after ``after_chunk`` (a plan chunk ``index``).
 
     Inputs: the stored plan, the conversation, the cursor and the page size. Output: (the page's chunks in plan
@@ -91,7 +93,7 @@ def text_page(plan: dict[str, Any], conversation_id: str, after_chunk: int, limi
     """
     chunks = sorted((c for c in plan["chunks"] if c["conversation_id"] == conversation_id), key=lambda c: c["index"])
     rest = [c for c in chunks if c["index"] > after_chunk]
-    page: list[dict] = []
+    page: list[dict[str, Any]] = []
     size = 0
     for chunk in rest:
         if page and (len(page) >= limit or size + chunk["chars"] > TEXT_PAGE_CHARS):

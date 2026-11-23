@@ -292,9 +292,10 @@ def _node(key: str, parent: str | None, children: list[str], role: str | None, t
 def test_chatgpt_turn_dates_are_each_message_create_time(tmp_path: Path) -> None:
     """The deployed template's source_created_at is the message's own create_time, and the plan's turn date is it.
 
-    A real-shaped export: root slot, hidden system message, then user/assistant pairs. ChatGPT stamps the assistant
-    message when its reply starts, so a reply 0.133 s after the question is the export's own clock, not a wrong
-    field; the conversation's create_time/update_time are never used for a turn.
+    A real-shaped export: root slot, hidden system message, then user/assistant pairs. The fixture's times are chosen
+    (a reply 0.133 s after its question); what the test proves is the field: each turn's date is its own message's
+    create_time, kept to the microsecond, and the conversation's create_time/update_time are never used for a turn.
+    Whether a real 0.13 s pair is a question and its reply is read from those turns' role and parent in the live plan.
     """
     duckdb = pytest.importorskip("duckdb")
     dc = pytest.importorskip("casebible_index.investigation.duckdb_context")
