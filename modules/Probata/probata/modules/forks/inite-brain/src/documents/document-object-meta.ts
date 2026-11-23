@@ -24,6 +24,9 @@ export const OBJECT_META_STRING_KEYS = [
   'record_locator',
   'container_id',
   'package_id',
+  // The exact source occurrence and version pinned by the Platform reader.
+  'occurrence_id',
+  'version_id',
   'generation_id',
   'conversation_id',
   'chunk_id',
@@ -82,7 +85,7 @@ function checkClock(key: string, v: unknown): unknown {
  * Inputs: the raw `objectMeta` body field (undefined allowed). Output: a
  * copy holding only declared keys, or undefined when absent or empty.
  * Throws 400 for an unknown key, a non-string or over-long string, a
- * source_party outside first/second/third/unknown, or a bad clock.
+ * source_party outside first/second/third/unknown, an unknown span basis, or a bad clock.
  */
 export function parseObjectMeta(input: unknown): ObjectMeta | undefined {
   if (input === undefined || input === null) return undefined;
@@ -108,6 +111,11 @@ export function parseObjectMeta(input: unknown): ObjectMeta | undefined {
         );
       }
       out[key] = value;
+    } else if (key === 'span_basis') {
+      if (value !== 'submitted_text') {
+        throw new BadRequestException(`objectMeta.span_basis must be 'submitted_text'`);
+      }
+      out[key] = value;
     } else if (clocks.has(key)) {
       out[key] = checkClock(key, value);
     } else {
@@ -115,6 +123,7 @@ export function parseObjectMeta(input: unknown): ObjectMeta | undefined {
         `objectMeta.${key} is not a known key (allowed: ${[
           ...OBJECT_META_STRING_KEYS,
           'source_party',
+          'span_basis',
           ...OBJECT_META_CLOCK_KEYS,
         ].join(', ')})`,
       );
@@ -127,6 +136,8 @@ export function parseObjectMeta(input: unknown): ObjectMeta | undefined {
 export const OBJECT_META_FILTER_KEYS = [
   'container_id',
   'package_id',
+  'occurrence_id',
+  'version_id',
   'generation_id',
   'conversation_id',
   'source_party',

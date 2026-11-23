@@ -20,7 +20,7 @@ import {
   planReview,
   type ReviewRow,
 } from '../src/documents/review-corrections';
-import { parseObjectMeta } from '../src/documents/document-object-meta';
+import { OBJECT_META_FILTER_KEYS, parseObjectMeta } from '../src/documents/document-object-meta';
 
 const DOC = 'source_document:d1';
 
@@ -382,5 +382,13 @@ describe('parseObjectMeta', () => {
       /unknown field/,
     );
     expect(() => parseObjectMeta({ package_id: 'x'.repeat(513) })).toThrow(/at most 512/);
+  });
+
+  it('retains and allows filtering on the exact source version and occurrence', () => {
+    const pins = { occurrence_id: 'fixture-occurrence-1', version_id: 'fixture-version-2' };
+    expect(parseObjectMeta(pins)).toEqual(pins);
+    expect(OBJECT_META_FILTER_KEYS).toEqual(expect.arrayContaining(Object.keys(pins)));
+    expect(() => parseObjectMeta({ version_id: 2 })).toThrow(/objectMeta\.version_id/);
+    expect(() => parseObjectMeta({ occurrence_id: '' })).toThrow(/objectMeta\.occurrence_id/);
   });
 });

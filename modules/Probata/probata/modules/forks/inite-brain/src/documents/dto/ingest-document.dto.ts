@@ -63,7 +63,7 @@ export class IngestDocumentDto {
 
   /**
    * The caller's typed object metadata (Propria B3; Claude Code · Opus 5.5 ·
-   * 2026-11-16): record locator, container, package, generation,
+   * 2026-11-16): record locator, container, package, source occurrence and version, generation,
    * conversation, chunk, device holder, source party and the three clocks.
    * Validated by parseObjectMeta (document-object-meta.ts: unknown keys and
    * bad values are a 400), stored on `source_document.objectMeta`, carried

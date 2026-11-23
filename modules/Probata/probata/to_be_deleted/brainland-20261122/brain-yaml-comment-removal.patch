@@ -1,0 +1,20 @@
+diff --git a/modules/Probata/probata/deploy/brain.yaml b/modules/Probata/probata/deploy/brain.yaml
+index 462dd65b7..6e635ec6a 100644
+--- a/modules/Probata/probata/deploy/brain.yaml
++++ b/modules/Probata/probata/deploy/brain.yaml
+@@ -59,13 +59,8 @@ services:
+       EVIDENCE_S3_BUCKET: salem-data
+       EVIDENCE_S3_PREFIX: vault/propria-containers/.brain
+       BRAIN_B2_CREDENTIALS_FILE: /run/secrets/brain/b2.json
+-      # Owner 2026-11-16 00:22 (E4, "Close it now"): document ingest is off until B3 hold-for-review is live.
+-      # With it on, a mode:"sync" ingest committed to the graph inside the request with no review
+-      # (docs/receipts/2026-11-15-mvp-wave1-D6.md row 6). Every ingest route answers 503 feature_disabled.
+-      # The direct /v1/ingest/fact|mention|link routes are not covered by this flag (B3 decides them).
+-      # Byline: Claude Code · Opus 5.5 · 2026-11-16.
+-      # DOCUMENT_INGEST_ENABLED is set by Coolify runtime env var; not set here so Coolify env var takes effect.
+-      # CANDIDATE_HOLD_FOR_REVIEW is also set by Coolify runtime env var.
++      # CANDIDATE_HOLD_FOR_REVIEW is set by Coolify runtime env var.
++      # Not set in compose so Coolify env var takes effect.
+     ports:
+       - "100.91.190.107:8096:8091"   # tailnet only
+     volumes:

@@ -150,6 +150,7 @@ export class DocumentStoreService {
       this.logger.warn(`document meta asserts ${reserved.length} reserved key(s): ${reserved[0]}`);
     }
     const meta = mergeDocumentMeta(dto.meta, origin.internal);
+    const objectMeta = parseObjectMeta(dto.objectMeta);
     // G9 ingest sanitization (INGEST_SANITIZE_UNICODE, default off):
     // strip bidi/zero-width/control chars from the document body BEFORE
     // redaction, hashing, and chunking — so stored chunks (and the spans
@@ -159,7 +160,23 @@ export class DocumentStoreService {
     const rawText = envFlagEnabled(process.env.INGEST_SANITIZE_UNICODE)
       ? sanitizeIngestText(dto.text)
       : dto.text;
-    const text = redactPii(rawText).trim();
+    const sanitizedText = redactPii(rawText);
+    const exactSpans = objectMeta?.['span_basis'] === 'submitted_text';
+    if (exactSpans) {
+      if (!objectMeta?.['record_locator'] || dto.storeContent === false || !dto.text.trim()) {
+        throw new BadRequestException(
+          'submitted_text spans require typed record_locator and non-empty stored text',
+        );
+      }
+      if (sanitizedText !== dto.text) {
+        throw new ConflictException({
+          error: 'source_span_basis_changed',
+          message: 'Brain text policy changed the submitted text; exact source spans cannot be preserved',
+        });
+      }
+    }
+    // For pinned source spans whitespace is part of the submitted coordinate space. Never disable text policy.
+    const text = exactSpans ? sanitizedText : sanitizedText.trim();
     // 0128: the dedupe/origin hash is scope-local. A tenant-global
     // document hashes the text exactly as before (byte-identical); a
     // user-scoped one salts the preimage with its user, so the UNIQUE
@@ -178,7 +195,6 @@ export class DocumentStoreService {
     // salts the hash so the same words from two Propria records — two
     // backups of one conversation — stay two documents with their own
     // provenance. No locator → the preimage is exactly as before.
-    const objectMeta = parseObjectMeta(dto.objectMeta);
     const locator = objectMeta?.['record_locator'];
     const hashed = typeof locator === 'string' ? `locator\x1f${locator}\x1f${text}` : text;
     const contentHash =
