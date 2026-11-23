@@ -167,10 +167,10 @@ services:
       PACKAGE_BRAIN_INGEST_PER_MINUTE: ${PACKAGE_BRAIN_INGEST_PER_MINUTE:-10}
       # S5 (Analysis): configure the mounted review key and the scoped analysis/main writer login.
       BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
-      PACKAGE_ANALYSIS_SURREAL_URL: ${PACKAGE_ANALYSIS_SURREAL_URL:-}
+      PACKAGE_ANALYSIS_SURREAL_URL: ${PACKAGE_ANALYSIS_SURREAL_URL:-ws://100.91.190.107:8479/rpc}
       PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL: ${PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL:-database}
-      PACKAGE_ANALYSIS_SURREAL_USER_FILE: ${PACKAGE_ANALYSIS_SURREAL_USER_FILE:-}
-      PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE: ${PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE:-}
+      PACKAGE_ANALYSIS_SURREAL_USER_FILE: /run/secrets/s5-analysis-writer/user
+      PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/s5-analysis-writer/password
       PROPRIA_PLATFORM_SURREAL_URL: http://surreal-case:8000
       PROPRIA_PLATFORM_SURREAL_AUTH_LEVEL: database
       PROPRIA_PLATFORM_SURREAL_USER_FILE: /run/secrets/analysis-surreal-user
@@ -333,6 +333,12 @@ services:
       - type: bind
         source: /data/probata/secrets/brain-runtime/proffer-worker-review-key
         target: /run/secrets/brain-review-key
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /data/probata/secrets/analysis-main/s5-writer
+        target: /run/secrets/s5-analysis-writer
         read_only: true
         bind:
           create_host_path: false

@@ -1,6 +1,8 @@
 # Phase 4 Analysis schema draft
 
-Prepared on 22 November 2026 for the first selected SMS/MMS thread and owner-reviewed AI-chat derivatives. These exact files are ready for review. Schema application, data copying and publication are pending. The [original Intermediate Work Products handoff](../../handoff-original/Codex_Graph_Handoff/START_HERE.md), [05 corrected graph](../05-graph-adviser-rev.md), [06 readiness](../06-readiness.md), and [07 normalization flow](../07-normalization-flow.md) govern this slice.
+Prepared on 22 November 2026 for the first selected SMS/MMS thread and owner-reviewed AI-chat derivatives. Matt authorized and the applying account ran these six exact files on 23 November. [Live schema receipt](../../../../receipts/2026-11-23-s5-analysis-schema-apply.md)
+
+The [original Intermediate Work Products handoff](../../handoff-original/Codex_Graph_Handoff/START_HERE.md), [05 corrected graph](../05-graph-adviser-rev.md), [06 readiness](../06-readiness.md), and [07 normalization flow](../07-normalization-flow.md) govern this slice.
 
 ## Apply order and verified bytes
 

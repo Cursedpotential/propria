@@ -144,6 +144,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: /data/probata/secrets/analysis-main/api-reader-password
+        target: /run/secrets/s5-analysis-reader-password
+        read_only: true
+        bind:
+          create_host_path: false
     env_file:
       - path: .env
         required: false
@@ -285,6 +291,11 @@ services:
       # key file with brain:read and brain:read_pii (mount it under /run/secrets before setting the path). Empty = 503.
       BRAIN_BASE_URL: ${BRAIN_BASE_URL:-http://100.91.190.107:8096}
       BRAIN_REVIEW_KEY_FILE: ${BRAIN_REVIEW_KEY_FILE:-/run/secrets/brain-review-key}
+      ANALYSIS_SURREAL_URL: ${ANALYSIS_SURREAL_URL:-ws://100.91.190.107:8479/rpc}
+      ANALYSIS_SURREAL_NAMESPACE: analysis
+      ANALYSIS_SURREAL_DATABASE: main
+      ANALYSIS_SURREAL_USER: ${ANALYSIS_SURREAL_USER:-s5_analysis_reader}
+      ANALYSIS_SURREAL_PASSWORD_FILE: /run/secrets/s5-analysis-reader-password
       PROFFER_STARTER_URL: ${PROFFER_STARTER_URL:-http://100.91.190.107:8091}
       PROFFER_COURT_CASE_ID: ${PROFFER_COURT_CASE_ID:-}
       MCP_SERVERS: ${MCP_SERVERS:-[]}
