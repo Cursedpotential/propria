@@ -16,6 +16,7 @@ import {
 import { KIND_LABELS, STATE_LABELS, proposalHref, proposalIdFromPath, proposalSummary, proposerLabel, sortProposals, waitingCount, PROPOSALS_KEY, formatWhen } from "@/lib/studio-proposals";
 import { ProposalDetail } from "./proposal-detail";
 import { ReadError, StatePill } from "./proposal-parts";
+import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
 import "@/app/unit-workspace/workspace.css";
 import "./proposals.css";
 
@@ -27,54 +28,37 @@ export default function ProposalsPage() {
   );
 }
 
+/** The list or one proposal inside the one app frame (Matt 2026-11-23 03:17 EST, review item 2A): same top bar, rail and
+ * chat dock as the Workspace, with the selected container kept. Claude Code · Opus 5.5 · 2026-11-23. */
 function ProposalsScreen() {
   const id = proposalIdFromPath(useCurrentPath());
   return (
-    <div className="pp-shell propria-workspace-v1">
-      <header className="pp-topbar">
-        <AppLink
-          href="/workspace"
-          className="pp-brand"
-          aria-label="Back to the Workspace"
-        >
-          <img
-            src="/brand/approved-workspace.png"
-            width={24}
-            height={26}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-          />
-          <span>PROPRIA</span>
-        </AppLink>
-        <nav className="pp-crumbs" aria-label="Breadcrumb">
-          <AppLink href="/proposals" aria-current={id ? undefined : "page"}>
-            Proposals
-          </AppLink>
-          {id && (
+    <WorkspaceFrame
+      current="proposals"
+      crumbs={id ? (
+        <>
+          <AppLink href="/proposals">Proposals</AppLink>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="pp-crumb-id" title={id}>{id}</span>
+        </>
+      ) : <span aria-current="page">Proposals</span>}
+    >
+      <div className="pp-shell pp-shell--framed">
+        <div className="pp-main">
+          {id ? (
             <>
-              <span aria-hidden="true">/</span>
-              <span aria-current="page" className="pp-crumb-id" title={id}>
-                {id}
-              </span>
+              <AppLink href="/proposals" className="pp-back">
+                <ChevronLeft size={18} aria-hidden="true" />
+                All proposals
+              </AppLink>
+              <ProposalDetail id={id} />
             </>
+          ) : (
+            <ProposalList />
           )}
-        </nav>
-      </header>
-      <main className="pp-main">
-        {id ? (
-          <>
-            <AppLink href="/proposals" className="pp-back">
-              <ChevronLeft size={18} aria-hidden="true" />
-              All proposals
-            </AppLink>
-            <ProposalDetail id={id} />
-          </>
-        ) : (
-          <ProposalList />
-        )}
-      </main>
-    </div>
+        </div>
+      </div>
+    </WorkspaceFrame>
   );
 }
 

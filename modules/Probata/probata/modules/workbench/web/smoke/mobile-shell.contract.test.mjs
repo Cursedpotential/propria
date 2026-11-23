@@ -47,7 +47,8 @@ test("routes: /m is a sibling of the desktop shell with Imported, Calls, Search 
   for (const path of ['"/"', '"source/$sourceId"', '"thread/$threadId"', '"calls"', '"search"', '"review"', '"review/$handle"']) {
     assert.ok(router.includes(`mobileChild(${path},`), `missing mobile route ${path}`);
   }
-  assert.match(router, /rootRoute\.addChildren\(\[desktopTree, mobileTree(?:, unitWorkspaceRoute)?(?:, proposalsRoute, proposalRoute)?\]\)/); // proposals routes: Claude Code · Opus 5.5 · 2026-11-12
+  // proposals routes: Claude Code · Opus 5.5 · 2026-11-12; processing (Codex) and search in the one app frame: 2026-11-23
+  assert.match(router, /rootRoute\.addChildren\(\[desktopTree, mobileTree(?:, unitWorkspaceRoute)?(?:, proposalsRoute, proposalRoute)?(?:, processingRoute)?(?:, searchRoute)?\]\)/);
 });
 
 test("phone ergonomics: 16px inputs, 48px+ targets, safe-area insets, dynamic viewport height", () => {

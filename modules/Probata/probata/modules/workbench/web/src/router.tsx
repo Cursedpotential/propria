@@ -82,8 +82,6 @@ const mobileTree = mobileRoute.addChildren([
 const desktopTree = desktopRoute.addChildren([
   legacyRoute("/"),
   applicationRoute("activity", () => import("@/app/activity/page")),
-  // The Search workspace (Find-7): names + meaning over the one index (Claude Code · Fable 5 · 2026-11-10).
-  applicationRoute("search", () => import("@/app/search/page")),
   applicationRoute("read", () => import("@/app/read/page")),
   // The Case page over registry, the one identity store (Claude Code · Opus 5.5 · 2026-10-01).
   applicationRoute("case", () => import("@/app/case/page")),
@@ -128,8 +126,11 @@ const unitWorkspaceRoute = createRoute({
 const proposalsPage = lazyRouteComponent(() => import("@/app/proposals/page"));
 const proposalsRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals", component: proposalsPage });
 const proposalRoute = createRoute({ getParentRoute: () => rootRoute, path: "proposals/$proposalId", component: proposalsPage });
-const processingRoute = createRoute({ getParentRoute: () => rootRoute, path: "processing", component: lazyRouteComponent(() => import("@/app/processing/page")) });
-const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute, processingRoute]);
+const processingRoute = createRoute({ getParentRoute: () => rootRoute, path: "processing", component: lazyRouteComponent(() => import("@/app/processing/framed-page")) });
+// The Search workspace (Find-7, Claude Code · Fable 5 · 2026-11-10) now opens in the one app frame with the Workspace, Proposals
+// and Processing, not the old desktop shell (Matt 2026-11-23 03:17 EST, review item 2A; Claude Code · Opus 5.5).
+const searchRoute = createRoute({ getParentRoute: () => rootRoute, path: "search", component: lazyRouteComponent(() => import("@/app/search/framed-page")) });
+const routeTree = rootRoute.addChildren([desktopTree, mobileTree, unitWorkspaceRoute, proposalsRoute, proposalRoute, processingRoute, searchRoute]);
 
 export const router = createRouter({
   routeTree,

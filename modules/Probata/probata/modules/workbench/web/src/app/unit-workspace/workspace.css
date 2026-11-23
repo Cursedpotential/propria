@@ -94,6 +94,10 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
   color: var(--pw-color-text-secondary);
 }
 .pw-breadcrumb button { min-height: 28px; border: 0; padding: 0; color: inherit; background: transparent; white-space: nowrap; }
+/* The one app frame (2026-11-23): framed screens link back instead of using buttons. */
+.pw-breadcrumb a { display: inline-flex; align-items: center; min-height: 28px; color: inherit; text-decoration: none; white-space: nowrap; }
+.pw-breadcrumb a:hover, .pw-breadcrumb button:hover { color: var(--pw-color-text-primary); }
+a.pw-brand { text-decoration: none; }
 .pw-breadcrumb strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--pw-color-text-secondary); }
 .pw-breadcrumb > span { flex-shrink: 0; }
 .pw-breadcrumb [aria-current="page"], .pw-breadcrumb strong:last-child { color: var(--pw-color-text-primary); font-weight: 600; }

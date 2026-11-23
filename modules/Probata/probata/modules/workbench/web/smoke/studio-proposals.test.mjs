@@ -249,13 +249,13 @@ test("routes, navigation and the Sources card reach the screen; only the decisio
     ),
     /href: "\/proposals"/,
   );
-  assert.match(
-    readFileSync(
-      new URL("../src/app/unit-workspace/page.tsx", import.meta.url),
-      "utf8",
-    ),
-    /<AppLink href="\/proposals"/,
+  // The rail moved into the one app frame (2026-11-23): its Proposals entry links to /proposals, keeping the container.
+  const chrome = readFileSync(
+    new URL("../src/app/unit-workspace/workspace-chrome.tsx", import.meta.url),
+    "utf8",
   );
+  assert.match(chrome, /entry\("proposals", Inbox, "Proposals"/);
+  assert.match(chrome, /if \(place === "search" \|\| place === "proposals"\) return `\/\$\{place\}/);
   assert.match(
     readFileSync(
       new URL(

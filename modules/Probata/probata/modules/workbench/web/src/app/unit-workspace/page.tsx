@@ -5,10 +5,9 @@
  * Proposals link in the navigation (Matt approves agents' Studio proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Activity, Box, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Inbox, Layers3, Lightbulb, Link2, Maximize2, MapPinned, Menu, MessageCircle, MessagesSquare, PanelRightClose, PanelRightOpen, Search, Settings2, Video } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderOpen, MessagesSquare, Search } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { queryClient } from "@/lib/query-client";
@@ -36,6 +35,8 @@ import { containerLabel, selectedContainerId, useStudioContainerView } from "./c
 import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, workspaceView, type WorkspaceSection } from "./workspace-state";
 import { WaitingOnYou, type OpenWaiting } from "./waiting-on-you";
+import { allSections, sections } from "./workspace-sections";
+import { ChatDock, WorkspaceRail, WorkspaceTopbar, useChatDockOpen, workspaceLink } from "./workspace-chrome";
 import "./workspace.css";
 
 /** The expanded Sources card: the one Sources screen (plan §5, regions A to E). Only the visible module streams live events.
@@ -45,37 +46,10 @@ function SourcesView({ active }: { active: boolean }) {
   return <div className="src-module"><div className="src-module__body src-module__body--scroll"><SourcesScreen /></div></div>;
 }
 
-/** `compact` is the short name used on the overview card and in the menu when the full title is long (owner 2026-11-12: "Compact view can just be GPS"). */
-interface WorkspaceCard { id: WorkspaceSection; title: string; compact?: string; icon: LucideIcon; detail: string }
-const sections: WorkspaceCard[] = [
-  { id: "package", title: "Sources", icon: Box, detail: "Inspect sources, organize membership, and keep physical placement separate." },
-  { id: "metadata", title: "Metadata", icon: FileText, detail: "Original source fields and shared, attributable annotations." },
-  { id: "provenance", title: "Provenance", icon: Link2, detail: "Follow original locators, source revisions and retained generations." },
-  { id: "viewer", title: "Messages", icon: MessageCircle, detail: "Read human communications and attachments in their source context." },
-  { id: "chat", title: "Agent Chat", icon: MessagesSquare, detail: "Work with an agent, follow its actions, and return to saved conversations." },
-  { id: "chunks", title: "Knowledge Processing", icon: Layers3, detail: "Keep proposed processing separate from completed chunks, created works and retrieval." },
-  { id: "timeline", title: "Timeline", icon: Clock3, detail: "Inspect source-linked events, time ranges and unresolved time information." },
-  { id: "geo", title: "GPS Location Data", compact: "GPS", icon: MapPinned, detail: "Inspect recorded points, derived paths, visits and their processing." },
-  { id: "graph", title: "Graph Relationships", icon: GitBranch, detail: "Explore source-linked entities, assertions and relationships." },
-  { id: "claims", title: "Claims & Knowledge", icon: Lightbulb, detail: "Develop working assertions, source support, conflicts and open questions." },
-  { id: "workflow", title: "Activity & Workflow", icon: Activity, detail: "Inspect actual processing runs, results and recoverable failures." },
-  { id: "media", title: "Audio & Video", icon: Video, detail: "Read recordings alongside generated and corrected transcripts." },
-];
-const documentSection: WorkspaceCard = { id: "document", title: "Document Reader", icon: FileText, detail: "Inspect the selected original and retained extraction without changing its source type." };
-const contextSection: WorkspaceCard = { id: "context", title: "Context Reader", icon: MessagesSquare, detail: "Read AI conversations, created works and reference documents with their origins intact." };
-const allSections = [...sections, documentSection, contextSection];
-/* The rail keeps the reference's one-line labels; card titles keep the owner-approved full names. */
-const navLabels: Partial<Record<WorkspaceSection, string>> = { context: "Context", chunks: "Knowledge", graph: "Graph", claims: "Claims", workflow: "Activity", media: "Media" };
-const navigationSections = [...sections.slice(0, 4), contextSection, ...sections.slice(4)];
 /* Right-side chat dock (owner 2026-11-22 19:06 EST, "Go with A: right-side chat dock"): Agent Chat leaves the card grid,
  * so the overview is the other eleven cards in their own order and Metadata is back in the top row. Claude Code · Opus 5.5. */
 const overviewSections = sections.filter(section => section.id !== "chat");
 const overviewRows = [overviewSections.slice(0, 3), overviewSections.slice(3, 6), overviewSections.slice(6, 9), overviewSections.slice(9)];
-const DOCK_KEY = "pw-chat-dock-open";
-/** Read the remembered dock state; storage can be blocked, so the dock defaults to open. */
-function readDockOpen(): boolean {
-  try { return window.localStorage.getItem(DOCK_KEY) !== "false"; } catch { return true; }
-}
 
 /** Render one QueryClient-backed source session; a record change does not remount the selected source's editors. */
 export default function UnitWorkspacePage() {
@@ -112,7 +86,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
   const [visited, setVisited] = useState<WorkspaceSection[]>(expanded ? [expanded] : []);
   const [knowledgeView, setKnowledgeView] = useState<"proposed" | "completed">("completed");
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [dockOpen, setDockOpen] = useState(readDockOpen);
+  const [dockOpen, setDockOpen] = useChatDockOpen();
   const [dockChatHost, setDockChatHost] = useState<HTMLElement | null>(null);
   const [expandedChatHost, setExpandedChatHost] = useState<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -180,39 +154,24 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     if (native.kind === "none" && ordinal !== recordOrdinal) void navigate.replace(intakeWorkspaceHref(params, { record: String(ordinal) }, "/workspace"));
   };
   const updateNativeSelection = (next: NativeChatGPTSelection) => void navigate.replace(workspaceNativeSelectionHref(params, next));
-  useEffect(() => { try { window.localStorage.setItem(DOCK_KEY, String(dockOpen)); } catch { /* the dock still works without storage */ } }, [dockOpen]);
   /* The full Agent Chat page takes the chat over; the dock steps aside so one surface shows the conversation. */
   const dock = expanded === "chat" ? "hidden" : dockOpen ? "open" : "closed";
   return <div className="pw-shell propria-workspace-v1" data-workspace-view={expanded || "overview"} data-chat-dock={dock}>
     <a className="sr-only focus:not-sr-only" href="#workspace-content">Skip to workspace</a>
-    <header className="pw-topbar">
-      <button type="button" className="pw-navigation-toggle" aria-controls="pw-workspace-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(!navigationOpen)}><Menu size={20} /><span>Navigation</span></button>
-      <button type="button" onClick={backToCards} className="pw-brand" aria-label="Propria workspace"><img className="pw-brand-mark" src="/brand/approved-workspace.png" width={30} height={32} alt="" aria-hidden="true" draggable={false} /><span>PROPRIA</span></button>
-      <nav className="pw-breadcrumb" aria-label="Source breadcrumb">
+    <WorkspaceTopbar navOpen={navigationOpen} onToggleNav={() => setNavigationOpen(!navigationOpen)} home={{ href: "/workspace", onClick: backToCards }}
+      crumbs={<>
         <button type="button" onClick={backToCards}>Workspace</button>
         {selected && <><span aria-hidden="true">/</span><strong title={sourceName}>{sourceName}</strong></>}
         {active && <><span aria-hidden="true">/</span><span aria-current="page">{active.title}</span></>}
-      </nav>
-      <div className="pw-top-actions">
+      </>}
+      actions={<>
         {/* O5 (Sources plan, default A): Search opens the search page; Review and Export are hidden until they work. Claude Code · Opus 5.5 · 2026-11-21 */}
-        <AppLink className="pw-icon-button" href="/search" title="Search" aria-label="Search"><Search size={18} /></AppLink>
+        <AppLink className="pw-icon-button" href={workspaceLink("search", containerId)} title="Search" aria-label="Search"><Search size={18} /></AppLink>
         <button type="button" className="pw-button" onClick={() => open("package")}><FolderOpen size={16} />Open Source</button>
         {selection && <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">Open original</a>}
-        <span className="pw-avatar-chip" aria-label="Signed in as Matt Salem" title="Matt Salem">MS</span>
-      </div>
-    </header>
-    <aside id="pw-workspace-navigation" className="pw-sidebar" data-open={String(navigationOpen)} aria-label="Workspace navigation">
-      <button type="button" className={!expanded ? "pw-nav-active" : ""} aria-current={!expanded ? "page" : undefined} onClick={backToCards}><Home size={20} /><span>Workspace</span></button>
-      {navigationSections.filter(section => !["metadata", "provenance"].includes(section.id)).map(section => {
-        const Icon = section.icon;
-        return <button type="button" key={section.id} className={expanded === section.id ? "pw-nav-active" : ""} aria-current={expanded === section.id ? "page" : undefined} onClick={() => open(section.id)} title={section.title}><Icon size={20} /><span>{navLabels[section.id] ?? section.compact ?? section.title}</span></button>;
-      })}
-      <AppLink href="/search" title="Search"><Search size={20} /><span>Search</span></AppLink>
-      <AppLink href="/proposals" title="Review and approve what agents propose"><Inbox size={20} /><span>Proposals</span></AppLink>
-      <div className="pw-sidebar-bottom">
-        <AppLink href="/tools"><Settings2 size={20} /><span>Settings</span></AppLink>
-      </div>
-    </aside>
+      </>} />
+    <WorkspaceRail open={navigationOpen} current={expanded ?? "overview"} container={containerId}
+      onSelect={place => place === "overview" ? backToCards() : open(place)} />
     <main className="pw-main" id="workspace-content">
       {/* Sources has one header of its own (Sources plan region A): the workspace heading is not drawn over it. */}
       <div className="pw-heading" hidden={expanded === "package" && native.kind === "none"}>
@@ -259,16 +218,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
             </section></div>}
         </div>)}
     </main>
-    <aside className="pw-chat-dock" aria-label="Agent Chat" hidden={dock === "hidden"}>
-      {dock === "open" ? <>
-        <header className="pw-chat-dock-heading"><MessagesSquare size={18} strokeWidth={1.75} aria-hidden="true" /><h2>Agent Chat</h2>
-          <button type="button" className="pw-chat-dock-button" id="pw-open-chat" aria-label="Open full Agent Chat" title="Open full Agent Chat" onClick={() => open("chat")}><Maximize2 size={16} /></button>
-          <button type="button" className="pw-chat-dock-button" aria-label="Collapse Agent Chat" title="Collapse Agent Chat" aria-expanded="true" onClick={() => setDockOpen(false)}><PanelRightClose size={16} /></button>
-        </header>
-        <div className="pw-chat-mount" ref={setDockChatHost} />
-      </> : <button type="button" className="pw-chat-dock-reopen" aria-label="Open Agent Chat" title="Open Agent Chat" aria-expanded="false" onClick={() => setDockOpen(true)}>
-        <PanelRightOpen size={18} aria-hidden="true" /><span>Agent Chat</span></button>}
-    </aside>
+    <ChatDock state={dock} onOpen={() => setDockOpen(true)} onCollapse={() => setDockOpen(false)} onExpand={() => open("chat")} hostRef={setDockChatHost} />
     <AgentChat context={agentContext} tools={agentTools} target={expanded === "chat" ? expandedChatHost : dock === "open" ? dockChatHost : null}
       variant={expanded === "chat" ? "expanded" : "docked"} onOpenContext={() => open("context")} />
   </div>;
