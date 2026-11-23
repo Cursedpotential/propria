@@ -30,7 +30,7 @@ def _request(uid: str = "owner-subject") -> Request:
     return request
 
 
-@pytest.mark.parametrize("declared_format", ["chatgpt", "claude", "gemini_markdown"])
+@pytest.mark.parametrize("declared_format", ["chatgpt", "claude", "chat_gemini_md"])
 def test_ai_context_start_keeps_complete_source_version_and_actor(monkeypatch, declared_format) -> None:
     """Require exact original refs and actor identity at the Go boundary.
 

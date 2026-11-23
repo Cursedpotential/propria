@@ -27,8 +27,8 @@ def wire(position: str, kind: str = "message") -> str:
 
 def test_sms_identity_matches_the_go_string():
     # The same literal is pinned in engine adapters/sbv/streaming_identity_test.go.
-    identity = sbv_context.parser_id_for("smsbackuprestore_xml") + ":" + sbv_context.PARSER_VERSION
-    assert identity == "sbv_streaming:smsbackuprestore_xml:1.5.0"
+    identity = sbv_context.parser_id_for("smsbackuprestore_sms_xml") + ":" + sbv_context.PARSER_VERSION
+    assert identity == "sbv_streaming:smsbackuprestore_sms_xml:1.5.0"
 
 
 def test_parser_id_scheme_is_validated():
@@ -39,7 +39,7 @@ def test_parser_id_scheme_is_validated():
 
 
 def test_xml_formats_keep_element_positions():
-    parser = "sbv_streaming:smsbackuprestore_xml"
+    parser = "sbv_streaming:smsbackuprestore_sms_xml"
     records = sbv_context.records_for_batch([wire("element:3"), wire("element:4")], parser, 3)
     assert [r.ordinal for r in records] == [3, 4]
     assert records[0].locator["parser_id"] == parser
@@ -121,7 +121,18 @@ def test_scan_generation_refuses_repeated_position_gap_and_other_parser():
 
 
 def test_scan_generation_keeps_element_rules_for_sms():
-    parser = "sbv_streaming:smsbackuprestore_xml"
+    parser = "sbv_streaming:smsbackuprestore_sms_xml"
     assert scan(parser, sbv_context.records_for_batch([wire("element:1"), wire("element:2")], parser, 1))["record_count"] == 2
     with pytest.raises(ValueError, match="ordinal gap"):
         scan(parser, sbv_context.records_for_batch([wire("element:1"), wire("element:3")], parser, 1))
+
+def test_generations_stored_before_the_rename_stay_readable():
+    """Generations stored under the IDs before the 2026-11-22 rename keep their parser ID and its element:N rule."""
+    for old, current in (("smsbackuprestore_xml", "smsbackuprestore_sms_xml"),
+                         ("callsbackuprestore_xml", "smsbackuprestore_calls_xml")):
+        for fmt in (old, current):
+            parser = sbv_context.parser_id_for(fmt)
+            assert sbv_context.parser_format(parser) == fmt
+            assert sbv_context.element_positions(parser)
+            records = sbv_context.records_for_batch([wire("element:1")], parser, 1)
+            assert records[0].ordinal == 1

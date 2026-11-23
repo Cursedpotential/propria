@@ -47,7 +47,7 @@ func TestAIResultRouteNeverReadsPGChatGenerations(t *testing.T) {
 			t.Fatal("AI result route required PG chat rows")
 		}
 	}
-	for _, generic := range []string{"json", "message_export_json", "generic_message", "smsbackuprestore_xml"} {
+	for _, generic := range []string{"json", "message_export_json", "generic_message", "smsbackuprestore_sms_xml"} {
 		if _, ai := aiOperationResults(previewmodel.Binding{SourceVersionID: source}, generic); ai {
 			t.Fatalf("generic format %q inferred AI", generic)
 		}

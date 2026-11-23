@@ -19,6 +19,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/placement"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -236,7 +237,7 @@ var LocatorlessFormats = map[string]bool{
 	"facebook_messenger_html": true,
 	"generic_html_document":   true,
 	// Plain text documents are re-serialized paragraphs, not byte ranges.
-	"text": true,
+	sourceformat.DocumentTXT: true,
 }
 
 // AutoApprovalCheckPasses reports whether one check satisfies the clean_checks
@@ -248,7 +249,7 @@ func AutoApprovalCheckPasses(stage stagegraph.StageID, status Status, receipt Re
 	if status == StatusSuccess {
 		return true
 	}
-	return stage == stagegraph.ReconcileByteCoverage && status == StatusNotApplicable && LocatorlessFormats[detectedFormat]
+	return stage == stagegraph.ReconcileByteCoverage && status == StatusNotApplicable && LocatorlessFormats[sourceformat.CanonicalFormatID(detectedFormat)]
 }
 
 // AutoApprovalCheck is one passed check, by reference.

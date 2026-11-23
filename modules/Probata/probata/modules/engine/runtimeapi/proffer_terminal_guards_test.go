@@ -32,7 +32,7 @@ func (s *legacyAIBatchStub) BatchStatus(context.Context, string) (proffer.BatchS
 // TestLegacyStartsRejectKnownAIBeforeWorkflowOrBinding protects the native AI route at both legacy starts.
 // Inputs: recognized AI declarations. Outputs: 409 with the supported route. Effects: no workflow/binding writes.
 func TestLegacyStartsRejectKnownAIBeforeWorkflowOrBinding(t *testing.T) {
-	formats := []string{"chatgpt", "claude", "gemini_markdown", "chatgpt_official_json", "chatgpt_json_array", "chatgpt_conversations_json", "claude_conversations_json", "claude_ai_export_json", "gemini_activity_json", "ai_markdown_transcript", "ai_generic_json", "ai_conversations_json", "ai_chat_file", "chatgpt_markdown", "claude_markdown"}
+	formats := []string{"chatgpt", "claude", "chat_gemini_md", "chatgpt_official_json", "chatgpt_json_array", "chatgpt_conversations_json", "claude_conversations_json", "claude_ai_export_json", "gemini_activity_json", "ai_markdown_transcript", "ai_generic_json", "ai_conversations_json", "ai_chat_file", "chat_chatgpt_md", "chat_claude_md"}
 	for _, format := range formats {
 		t.Run(format, func(t *testing.T) {
 			handler, store, workflow := previewTestHandler(t)

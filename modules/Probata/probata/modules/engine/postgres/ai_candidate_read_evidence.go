@@ -12,6 +12,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/aicontextsource"
 	"github.com/Cursedpotential/probata/engine/extraction/service"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 )
 
 type nativeCandidateReadBundle struct {
@@ -191,8 +192,8 @@ func (p *nativeCandidateReadPage) load(candidate service.AICandidate) (nativeRea
 		if p.bytesRead > 64<<20 {
 			return out, errors.New("candidate read page exceeds its external evidence byte bound")
 		}
-		switch prepared.bundle.Source.SourceFormat {
-		case "gemini_markdown", "chatgpt_markdown", "claude_markdown":
+		switch sourceformat.CanonicalFormatID(prepared.bundle.Source.SourceFormat) {
+		case sourceformat.GeminiMarkdown, sourceformat.ChatGPTMarkdown, sourceformat.ClaudeMarkdown:
 			if !utf8.Valid(prepared.original) {
 				return out, errors.New("native candidate original text is not UTF-8")
 			}

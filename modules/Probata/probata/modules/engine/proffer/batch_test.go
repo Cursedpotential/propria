@@ -25,7 +25,7 @@ func batchInput() BatchInput {
 		MatterID:    "01a0f751-e07b-75cc-9ad5-63ad9449a8ba",
 		CourtCaseID: "01a0f751-e07b-76a1-a738-eb3e3aa3e68c",
 		Scheme:      "b2", Bucket: "bucket", Prefix: "vault/v1/sms /",
-		DeclaredFormat: "smsbackuprestore_xml", ParserOptionsRef: Ref("options-1"),
+		DeclaredFormat: "smsbackuprestore_sms_xml", ParserOptionsRef: Ref("options-1"),
 	}
 }
 

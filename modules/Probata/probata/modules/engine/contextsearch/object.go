@@ -186,7 +186,7 @@ type Provenance struct {
 	// RawFormatID is the verified raw generation's detected format, retained alongside its declared source format.
 	RawFormatID string
 	// ParserID/ParserVersion are the handler that produced the raw generation
-	// (for example sbv_smsbackuprestore_xml 1.4.0).
+	// (for example sbv_smsbackuprestore_sms_xml 1.6.0).
 	ParserID      string
 	ParserVersion string
 	// NormalizerID/NormalizerVersion produced the normalized generation.

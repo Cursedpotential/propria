@@ -26,7 +26,7 @@ def test_sms_routes_relay_exact_source_and_native_pages(monkeypatch):
         return await upstream("GET", path, headers=headers)
     monkeypatch.setattr(context_sources, "_native_bounded_get", native_upstream)
     monkeypatch.setattr(context_sources.proffer, "_json_payload", lambda *_: {"workflow_id": "synthetic-workflow", "run_id": "synthetic-run"})
-    source = context_sources.HumanContextSource(source_ref="b2://synthetic/sms.xml", source_kind="sms", declared_format="smsbackuprestore_xml", byte_length=987, etag='"synthetic-pin"', owner_person_ref="synthetic-owner")
+    source = context_sources.HumanContextSource(source_ref="b2://synthetic/sms.xml", source_kind="sms", declared_format="smsbackuprestore_sms_xml", byte_length=987, etag='"synthetic-pin"', owner_person_ref="synthetic-owner")
     result = asyncio.run(context_sources.submit_ai_context_source(source, actor(), "synthetic-click"))
     assert result["workflow_id"] == "synthetic-workflow"
     assert calls[0][2]["json"]["byte_length"] == 987

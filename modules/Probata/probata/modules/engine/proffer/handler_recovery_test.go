@@ -26,7 +26,7 @@ func TestLoggedDuckDBFailureOffersActorSelectedDecoderRecovery(t *testing.T) {
 	for _, descriptor := range stagegraph.Stages {
 		env.OnActivity(string(descriptor.ID), mock.Anything, mock.Anything).Return(stageStub(descriptor.ID), nil).Once()
 	}
-	initial := handlerRecommendation("smsbackuprestore_xml", HandlerPathDuckDB)
+	initial := handlerRecommendation("smsbackuprestore_sms_xml", HandlerPathDuckDB)
 	initial.EngineDecisionRef = "handler-decision-ref"
 	recovery := initial
 	recovery.EngineDecisionRef = ""
@@ -52,7 +52,7 @@ func TestLoggedDuckDBFailureOffersActorSelectedDecoderRecovery(t *testing.T) {
 		env.SignalWorkflow(HandlerSelectionDecisionSignalName, HandlerSelectionDecision{DecisionRef: "handler-decision-ref"})
 	}, time.Second)
 	in := testInput()
-	in.DeclaredFormat = "smsbackuprestore_xml"
+	in.DeclaredFormat = "smsbackuprestore_sms_xml"
 	env.ExecuteWorkflow(ProfferWorkflow, in)
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)

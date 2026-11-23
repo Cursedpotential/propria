@@ -19,7 +19,7 @@ class NativeChunkTests(unittest.TestCase):
             "source_ref": "synthetic://sms.xml",
             "source_version_ref": "synthetic-version",
             "registration_receipt_ref": "synthetic://registration",
-            "format": "smsbackuprestore_xml",
+            "format": "smsbackuprestore_sms_xml",
             "owner_person_ref": "synthetic-owner",
             "perspective_person_ref": "synthetic-perspective",
             "perspective": "source-device",

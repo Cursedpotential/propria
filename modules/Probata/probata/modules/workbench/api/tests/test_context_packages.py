@@ -13,7 +13,7 @@ from app.service.proffer_errors import ProfferError
 from app.types.context_packages import PackageExtractionRetry
 
 SOURCE = {"source_version_ref": "11111111-1111-4111-8111-111111111111",
-    "source_ref": "b2://case/SourceCorpus/sms/export.xml", "source_type": "smsbackuprestore_xml",
+    "source_ref": "b2://case/SourceCorpus/sms/export.xml", "source_type": "smsbackuprestore_sms_xml",
     "workflow_id": "context-source:actual", "revision": 1, "package_ref": "b2://case/unit/export",
     "category": "sms", "domain": "sms", "path": "SourceCorpus/sms/export.xml",
     "classification_basis": {"kind": "persisted_source_metadata"}}

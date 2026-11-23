@@ -16,7 +16,7 @@ import (
 // Inputs: none. Outputs: metadata fixture. Effects: none. Choose for exact source-binding tests.
 func pinnedTestSource() Source {
 	return Source{SourceRef: "synthetic://source.xml?version=one", ProviderVersionID: "provider-one", SourceVersionRef: "registered-one",
-		RegistrationReceiptRef: "registration-one", Format: "smsbackuprestore_xml", OwnerPersonRef: "owner-one",
+		RegistrationReceiptRef: "registration-one", Format: "smsbackuprestore_sms_xml", OwnerPersonRef: "owner-one",
 		PerspectivePersonRef: "person-one", Perspective: "device-one", ByteLength: 123, ETag: "opaque-one"}
 }
 

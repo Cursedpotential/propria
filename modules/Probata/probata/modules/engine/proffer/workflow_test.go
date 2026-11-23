@@ -1370,7 +1370,7 @@ func TestSettleAcceptsValidStatusFailedReceipt(t *testing.T) {
 
 func TestStructuredELTEligibleUsesExactDeclaredFormatAllowlist(t *testing.T) {
 	for _, declaredFormat := range []string{
-		"csv", "ndjson", "jsonl", "smsbackuprestore_xml", "chatgpt_official_json", "messages_transcript",
+		"csv", "ndjson", "jsonl", "smsbackuprestore_sms_xml", "chatgpt_official_json", "messages_transcript",
 	} {
 		if !structuredELTEligible(declaredFormat) {
 			t.Errorf("structuredELTEligible(%q) = false, want true", declaredFormat)
@@ -1390,7 +1390,7 @@ func TestEligibleStructuredSourceRunsOnlyDuckDBImplementation(t *testing.T) {
 	registerAllStages(env)
 	env.RegisterActivityWithOptions(placeholderActivity, activity.RegisterOptions{Name: SelectStructuredELTActivityName})
 	env.RegisterActivityWithOptions(placeholderActivity, activity.RegisterOptions{Name: ExecuteStructuredELTActivityName})
-	recommendation := handlerRecommendation("smsbackuprestore_xml", HandlerPathDuckDB)
+	recommendation := handlerRecommendation("smsbackuprestore_sms_xml", HandlerPathDuckDB)
 	recommendation.EngineDecisionRef = "handler-decision-ref"
 	env.OnActivity(RecommendHandlerActivityName, mock.Anything, mock.Anything).Return(recommendation, nil).Once()
 	env.OnActivity(ValidateHandlerSelectionActivityName, mock.Anything, mock.Anything).Return(handlerValidation(recommendation), nil).Once()
@@ -1532,7 +1532,7 @@ func TestHandlerSelectionPreviewIsVisibleBeforeFullPreviewExists(t *testing.T) {
 }
 
 func TestHandlerSelectionValidationRejectsCandidateOutsideRecommendation(t *testing.T) {
-	recommendation := handlerRecommendation("smsbackuprestore_xml", HandlerPathDuckDB)
+	recommendation := handlerRecommendation("smsbackuprestore_sms_xml", HandlerPathDuckDB)
 	validation := handlerValidation(recommendation)
 	validation.Chosen = HandlerCandidate{
 		HandlerID: "unregistered", HandlerVersion: "9.9.9", ExecutionPath: HandlerPathDecoder,
@@ -1555,7 +1555,7 @@ func TestLegacyStructuredHistoryReplaysDecoderActivity(t *testing.T) {
 	order := newOrderRecorder(env)
 	approveHold(env)
 	in := testInput()
-	in.DeclaredFormat = "smsbackuprestore_xml"
+	in.DeclaredFormat = "smsbackuprestore_sms_xml"
 	env.ExecuteWorkflow(ProfferWorkflow, in)
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatalf("legacy structured history failed: %v", err)

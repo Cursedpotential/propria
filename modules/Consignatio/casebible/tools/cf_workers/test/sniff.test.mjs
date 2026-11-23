@@ -37,7 +37,7 @@ test("a markdown design note that quotes chat_messages is not a Claude export", 
   const md = "# Foreman work order\n\nThe Claude export carries `\"chat_messages\"` and `\"sender\"` keys.\n";
   const r = sniff(enc(md));
   assert.notEqual(r.format, "claude_conversations_json");
-  assert.equal(r.format, "text");
+  assert.equal(r.format, "document_txt");
 });
 
 test("Chat Memo header", () => {
@@ -51,7 +51,7 @@ test("speaker-marked transcript needs two owner and two assistant markers", () =
   assert.equal(r.format, "ai_markdown_transcript");
   assert.equal(r.signature_kind, "ai_speaker_markers_v1");
   const one = "**User:** how do I file\n\n**Assistant:** here is how\n";
-  assert.equal(fmt(one), "text");
+  assert.equal(fmt(one), "document_txt");
 });
 
 test("SMS-style transcript is not an AI chat", () => {
@@ -61,15 +61,15 @@ test("SMS-style transcript is not an AI chat", () => {
 
 test("heading-shaped transcript (no colon) is only found by the original probe's ruleset", () => {
   const md = "### User\nhello\n### Assistant\nhi\n### User\nmore\n### Assistant\nsure\n";
-  assert.equal(fmt(md, { ruleset: "proffer-v1" }), "text");
+  assert.equal(fmt(md, { ruleset: "proffer-v1" }), "document_txt");
   assert.equal(fmt(md, { ruleset: "casebible-probe-v1" }), "ai_markdown_transcript");
 });
 
 test("clipped markdown is found by its front-matter source host or the Perplexity watermark", () => {
   assert.equal(fmt("---\ntitle: Notes\nsource: https://claude.ai/chat/123\n---\nbody\n"), "ai_clipped_markdown");
   assert.equal(fmt("Some answer.\n\nLLM served by Perplexity Labs\n"), "ai_clipped_markdown");
-  assert.equal(fmt("---\nsource: https://example.com/page\n---\nbody\n"), "text");
-  assert.equal(fmt("---\nsource: https://poe.com/chat/1\n---\nbody\n", { ruleset: "proffer-v1" }), "text");
+  assert.equal(fmt("---\nsource: https://example.com/page\n---\nbody\n"), "document_txt");
+  assert.equal(fmt("---\nsource: https://poe.com/chat/1\n---\nbody\n", { ruleset: "proffer-v1" }), "document_txt");
   assert.equal(fmt("---\nsource: https://poe.com/chat/1\n---\nbody\n", { ruleset: "casebible-probe-v1" }), "ai_clipped_markdown");
 });
 
@@ -86,13 +86,13 @@ test("HTML: ChatGPT chat.html, Gemini activity html, generic html, Facebook thre
 });
 
 test("magic numbers: pdf, zip, docx, gzip, 7z, xml roots", () => {
-  assert.equal(fmt("%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj"), "pdf");
+  assert.equal(fmt("%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj"), "document_pdf");
   assert.equal(fmt(new Uint8Array([0x50, 0x4b, 3, 4, 20, 0, 0, 0, 8, 0])), "archive");
   const docx = new Uint8Array([...new Uint8Array([0x50, 0x4b, 3, 4]), ...enc("....[Content_Types].xml....word/document.xml")]);
-  assert.equal(fmt(docx), "docx");
+  assert.equal(fmt(docx), "document_docx");
   assert.equal(fmt(new Uint8Array([0x1f, 0x8b, 8, 0, 0, 0])), "archive");
-  assert.equal(fmt('<?xml version="1.0"?><smses count="2"><sms/></smses>'), "smsbackuprestore_xml");
-  assert.equal(fmt("<calls count='1'><call/></calls>"), "callsbackuprestore_xml");
+  assert.equal(fmt('<?xml version="1.0"?><smses count="2"><sms/></smses>'), "smsbackuprestore_sms_xml");
+  assert.equal(fmt("<calls count='1'><call/></calls>"), "smsbackuprestore_calls_xml");
   assert.equal(fmt("<root><a/></root>"), "xml");
 });
 
@@ -112,7 +112,7 @@ test("BOM and leading whitespace are ignored; empty and binary heads are named",
 
 test("a probe cut inside a multibyte rune is still text", () => {
   const bytes = enc("café ".repeat(10));
-  assert.equal(fmt(bytes.subarray(0, bytes.length - 1)), "text");
+  assert.equal(fmt(bytes.subarray(0, bytes.length - 1)), "document_txt");
 });
 
 test("an unknown ruleset is rejected", () => {

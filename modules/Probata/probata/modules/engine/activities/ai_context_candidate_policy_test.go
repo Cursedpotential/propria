@@ -35,7 +35,7 @@ func TestNativeContextCandidatePolicyKeepsAccountsExternal(t *testing.T) {
 	}
 	original := []byte("External synthetic source excerpt")
 	write("original.md", original)
-	source := aicontextsource.Identity{SourceRef: "b2://fixture/original.md", SourceFormat: "gemini_markdown", SourceVersionID: "11111111-1111-4111-8111-111111111111", SourceSHA256: aicontextsource.Hash(original)}
+	source := aicontextsource.Identity{SourceRef: "b2://fixture/original.md", SourceFormat: "chat_gemini_md", SourceVersionID: "11111111-1111-4111-8111-111111111111", SourceSHA256: aicontextsource.Hash(original)}
 	prepared := aicontextsource.Prepared{ContractVersion: "ai-context-v1", Stage: "prepared", Source: source, OriginalRef: ref("original.md"), OriginalSHA256: aicontextsource.Hash(original)}
 	raw, _ := json.Marshal(prepared)
 	write("prepared.json", raw)

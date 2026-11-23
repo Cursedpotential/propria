@@ -21,7 +21,9 @@ from server.analysis.portable_master.native import inventory_native, resolve_loc
 
 MAX_ORIGINAL = 16 * 1024 * 1024
 MAX_TOTAL = 64 * 1024 * 1024
-FORMATS = {"chatgpt": {"chatgpt-official-json"}, "claude": {"claude-ai-json"}, "gemini_markdown": {"role-markdown"}}
+# chat_gemini_md is the registry ID; gemini_markdown is its ID before the 2026-11-22 rename, kept for older sources.
+FORMATS = {"chatgpt": {"chatgpt-official-json"}, "claude": {"claude-ai-json"}, "chat_gemini_md": {"role-markdown"},
+           "gemini_markdown": {"role-markdown"}}
 
 
 class NativeDependency(MasterInvalid):

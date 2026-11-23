@@ -7,6 +7,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 )
 
 // The repair type vocabulary. A step's input and output types are checked
@@ -44,7 +46,7 @@ var htmlFormats = map[string]bool{
 }
 
 var smsBackupFormats = map[string]bool{
-	"smsbackuprestore_xml": true, "callsbackuprestore_xml": true,
+	sourceformat.SMSBackupRestoreSMSXML: true, sourceformat.SMSBackupRestoreCallsXML: true,
 	"sms_xml": true, "sms_export_xml": true, "calls_xml": true,
 }
 
@@ -70,7 +72,7 @@ func InferSourceType(evidence TypeEvidence) (string, string) {
 	family := strings.ToLower(strings.TrimSpace(evidence.DetectionFmt))
 	name := strings.TrimSpace(evidence.FileName)
 	switch {
-	case smsBackupFormats[detected]:
+	case smsBackupFormats[sourceformat.CanonicalFormatID(detected)]:
 		return TypeSMSBackupXML, "content signature " + detected
 	case detected == "xml":
 		return xmlByName(name), "content signature xml"
@@ -81,7 +83,7 @@ func InferSourceType(evidence TypeEvidence) (string, string) {
 		return TypeHTML, "opaque content under an html name"
 	case detected != "":
 		return detected, "content signature " + detected
-	case smsBackupFormats[declared]:
+	case smsBackupFormats[sourceformat.CanonicalFormatID(declared)]:
 		return TypeSMSBackupXML, "declared format " + declared
 	case declared == "xml":
 		return xmlByName(name), "declared format xml"

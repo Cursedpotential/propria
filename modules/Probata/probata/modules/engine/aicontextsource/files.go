@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 )
 
 const maxBytes = 32 << 20
@@ -147,7 +149,7 @@ func VerifyQuote(format string, original []byte, pointer string, start, end int,
 		return "", errors.New("native context source span is invalid")
 	}
 	var value string
-	if format == "gemini_markdown" || format == "chatgpt_markdown" || format == "claude_markdown" {
+	if current := sourceformat.CanonicalFormatID(format); current == sourceformat.GeminiMarkdown || current == sourceformat.ChatGPTMarkdown || current == sourceformat.ClaudeMarkdown {
 		if pointer != "" {
 			return "", errors.New("native Markdown cannot have a JSON pointer")
 		}

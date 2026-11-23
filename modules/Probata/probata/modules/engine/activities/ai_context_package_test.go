@@ -54,7 +54,7 @@ func contextPackageFixture(t *testing.T) (AIContextPackageActivities, proffer.Co
 			t.Fatal(err)
 		}
 	}
-	in := proffer.ContextPackageRequest{RequestID: "context-source:tiny", WorkflowID: "context-source:tiny", RunID: "run", SourceRef: "file:///private/unchanged.md", SourceFormat: "gemini_markdown", SourceVersionRef: "11111111-1111-4111-8111-111111111111", RegistrationReceiptRef: "22222222-2222-4222-8222-222222222222", PreparedRef: ref("prepared.json"), WorkProductsRef: ref("work_products.json")}
+	in := proffer.ContextPackageRequest{RequestID: "context-source:tiny", WorkflowID: "context-source:tiny", RunID: "run", SourceRef: "file:///private/unchanged.md", SourceFormat: "chat_gemini_md", SourceVersionRef: "11111111-1111-4111-8111-111111111111", RegistrationReceiptRef: "22222222-2222-4222-8222-222222222222", PreparedRef: ref("prepared.json"), WorkProductsRef: ref("work_products.json")}
 	original := []byte("User: exact original\nAssistant: complete created work\n")
 	write("original.md", original)
 	write("created_works/0-1-0.txt", []byte("complete created work"))

@@ -7,20 +7,26 @@
 # source_type is the kind of source only. First, second or third source party is set later from the device holder (ADR-0101), never from the format.
 # found_in paths are relative to the Propria repository root.
 # ai_chat.py line numbers re-pointed after the HARD RULE docstrings (Claude Code · Opus 5.5 · 2026-11-16, task S5).
+# Renamed 2026-11-22 under the owner's naming rule (OWNER-RULES 2026-11-21 01:08-01:19, 2026-11-22 18:02): an export is
+# <platform>_<export>_<format>, a standalone document document_<type>, a single AI chat chat_<service>_<format>. Each old
+# ID stays as an alias marked "stored rows only, no emitter" until the stored rows carrying it are migrated
+# (Claude Code · Opus 5.5 · 2026-11-22, task fmtrename; chat_claude_md is Claude's extension of the pattern).
 formats:
-  - id: smsbackuprestore_xml
+  - id: smsbackuprestore_sms_xml
     route: sbv
     adapter: sbv
     source_type: messaging
-    note: "MVP source SMS XML. Streams through the SBV parser (parser identity sbv_streaming:smsbackuprestore_xml:1.5.0). DuckDB template sms_xml exists but is deliberately unrouted (routes.go unroutedTemplates)."
+    note: "MVP source SMS XML. Streams through the SBV parser (parser identity sbv_streaming:smsbackuprestore_sms_xml:1.5.0; generations stored before the rename keep sbv_streaming:smsbackuprestore_xml:1.5.0). DuckDB template sms_xml exists but is deliberately unrouted (routes.go unroutedTemplates)."
     found_in:
-      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:28
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:91
+      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:29
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:95
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:26
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: smsbackuprestore-xml
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:30"
+      - alias: smsbackuprestore_xml
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
   - id: csv
     route: duckdb
     template: csv
@@ -29,9 +35,9 @@ formats:
     source_type: document
     note: "Generic CSV; an SBV CSV adapter is also registered."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:92
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:96
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:28
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases: []
   - id: ndjson
     route: duckdb
@@ -41,9 +47,9 @@ formats:
     source_type: document
     note: "Generic NDJSON; an SBV NDJSON adapter is also registered."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:93
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:97
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:27
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases: []
   - id: chatgpt_official_json
     route: duckdb
@@ -53,9 +59,9 @@ formats:
     source_type: ai_chat
     note: "MVP source ChatGPT. Known mismatch resolved: Container Studio emits chatgpt_native_json (its zip variant chatgpt_native_zip is computed at ai_chat.py:483, not a literal). DuckDB template chatgpt_json_array_legacy is deliberately unrouted. AI chats are context, never evidence."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:94
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:98
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:38
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: chatgpt-official-json
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/chatgpt_json_importer.go:22, modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:59"
@@ -72,7 +78,7 @@ formats:
     source_type: ai_chat
     note: "Known mismatch resolved: Container Studio and the CF sniffer emit claude_conversations_json."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:95
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:99
     aliases:
       - alias: claude_conversations_json
         found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:187, modules/Consignatio/casebible/tools/cf_workers/format_sniffer/src/sniff.js:133, modules/Consignatio/casebible/tools/comm_timeline_mvp/elt/ai_chat_signature_probe.py:87, modules/Probata/probata/modules/workbench/web/src/lib/search-read-target.ts:21"
@@ -84,9 +90,9 @@ formats:
     source_type: messaging
     note: "Template becomes bracketed_message_transcript_v1 when the byte signature is bracketed_message_transcript_v1 (routes.go routeForDetection)."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:96
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:100
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:29
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: messages-transcript
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:33"
@@ -98,9 +104,9 @@ formats:
     source_type: messaging
     note: "MVP source Facebook Messenger (JSON). Engine routes to DuckDB; an SBV adapter is also registered."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:97
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:101
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:37
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: facebook-messenger-json
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:41"
@@ -112,9 +118,9 @@ formats:
     source_type: messaging
     note: "MVP source Facebook Messenger (HTML). Engine routes to DuckDB; an SBV adapter is also registered."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:98
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:102
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:32
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: facebook-messenger-html
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:36"
@@ -125,59 +131,64 @@ formats:
     source_type: document
     note: "HTML without a messaging signature."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:99
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:103
     aliases: []
-  - id: text
+  - id: document_txt
     route: duckdb
     template: plain_text_document
     template_found_in: "modules/Probata/probata/modules/engine/activities/elt_structured.go:48, modules/Probata/probata/deploy/duckdb-elt/templates.json:1 (key plain_text_document)"
     source_type: document
     note: "Plain text document."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:100
-    aliases: []
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:104
+      - modules/Probata/probata/modules/engine/sourceformat/format_ids.go:14
+    aliases:
+      - alias: text
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
   - id: media_image
     route: deferred
     source_type: media
     note: "Engine route constant is deferred_embedded_material; embedded-material Activity not built. Engine source kind: image."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:102
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:106
     aliases: []
   - id: media_video
     route: deferred
     source_type: media
     note: "Engine route constant is deferred_embedded_material; embedded-material Activity not built."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:103
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:107
     aliases: []
   - id: media_audio
     route: deferred
     source_type: media
     note: "Engine route constant is deferred_embedded_material; embedded-material Activity not built."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:104
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:108
     aliases: []
-  - id: callsbackuprestore_xml
+  - id: smsbackuprestore_calls_xml
     route: sbv
     source_type: messaging
     adapter: sbv
-    note: "Call log. The engine's SBV adapter registers this ID as an alias of the SMS XML importer, which decodes <call> records. pkg/parseonly has no constant for it, so parseonly.New(\"callsbackuprestore_xml\") fails (receipt 2026-11-15-mvp-wave1-D3); the SBV streaming route reads it with the SMS importer through adapters/sbv StreamingImporter (parser identity sbv_streaming:callsbackuprestore_xml:1.5.0). Corrected by Claude Code · Opus 5.5 · 2026-11-15; streaming identity 2026-11-21."
+    note: "Call log. The engine's SBV adapter registers this ID as an alias of the SMS XML importer, which decodes <call> records. pkg/parseonly has no constant for it, so parseonly.New(\"smsbackuprestore_calls_xml\") fails (receipt 2026-11-15-mvp-wave1-D3); the SBV streaming route reads it with the SMS importer through adapters/sbv StreamingImporter (parser identity sbv_streaming:smsbackuprestore_calls_xml:1.5.0; generations stored before the rename keep sbv_streaming:callsbackuprestore_xml:1.5.0). Corrected by Claude Code · Opus 5.5 · 2026-11-15; streaming identity 2026-11-21; renamed 2026-11-22."
     found_in:
-      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:29
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:106
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:31
-    aliases: []
+      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:30
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:110
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:38
+    aliases:
+      - alias: callsbackuprestore_xml
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
   - id: imessage_html
     route: sbv
     adapter: sbv
     source_type: messaging
     note: "Streams through the SBV parser (parser identity sbv_streaming:imessage_html:1.5.0). Every element, attribute and text of each record (Metadata.Elements) and everything before it (Metadata.PrecedingElements) is kept; the completeness test finds every fixture field in the stored record. Routed by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes)."
     found_in:
-      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:31
+      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:32
       - modules/Probata/probata/modules/engine/superindex/sbv_completeness_test.go:61
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:109
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:113
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:31
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: imessage-html
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:35"
@@ -187,11 +198,11 @@ formats:
     source_type: messaging
     note: "Streams through the SBV parser (parser identity sbv_streaming:imessage_txt:1.5.0). Every source line of each record (Metadata.Lines) and every line before the first header (Metadata.PrecedingLines) is kept; the completeness test finds every fixture field in the stored record. Routed by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes)."
     found_in:
-      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:30
+      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:31
       - modules/Probata/probata/modules/engine/superindex/sbv_completeness_test.go:60
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:110
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:114
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:30
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: imessage-txt
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:34"
@@ -201,11 +212,11 @@ formats:
     source_type: messaging
     note: "Streams through the SBV parser (parser identity sbv_streaming:google_voice_html:1.5.0). Every element, attribute and text of each record (Metadata.Elements) and everything before it (Metadata.PrecedingElements) is kept; the completeness test finds every fixture field in the stored record. Routed by Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes)."
     found_in:
-      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:32
+      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go:33
       - modules/Probata/probata/modules/engine/superindex/sbv_completeness_test.go:63
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:111
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:115
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:33
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: google-voice-html
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:37"
@@ -215,81 +226,97 @@ formats:
     source_type: messaging
     note: "SBV importer keeps every key of each message, but drops file-level fields outside the messages array (topic_read_time_usec in the fixture), so it stays unrouted (superindex/sbv_completeness_test.go, 2026-11-21)."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:112
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:116
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:36
-      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:98
+      - modules/Probata/probata/modules/engine/adapters/sbv/sbv.go:105
     aliases:
       - alias: google-chat-json
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:40"
-  - id: chatgpt_markdown
+  - id: chat_chatgpt_md
     route: needs_parser
     source_type: ai_chat
-    note: "AI created work."
+    note: "A single ChatGPT chat saved as Markdown (owner 2026-11-21 01:16)."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:113
-    aliases: []
-  - id: claude_markdown
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:117
+      - modules/Probata/probata/modules/engine/sourceformat/ai.go:15
+    aliases:
+      - alias: chatgpt_markdown
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
+  - id: chat_claude_md
     route: needs_parser
     source_type: ai_chat
-    note: "AI created work. Container Studio emits the same literal ID (ai_chat.py)."
+    note: "A single Claude chat saved as Markdown. Container Studio emits the same literal ID (ai_chat.py). The name is Claude's extension of the owner's chat_<service>_<format> pattern, not his words."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:114
-    aliases: []
-  - id: gemini_markdown
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:118
+      - modules/Probata/probata/modules/engine/sourceformat/ai.go:18
+      - modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:338
+    aliases:
+      - alias: claude_markdown
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
+  - id: chat_gemini_md
     route: needs_parser
     source_type: ai_chat
-    note: "AI created work."
+    note: "A single Gemini chat saved as Markdown (owner 2026-11-21 01:16). Also the native AI context declared format for Gemini (Workbench context_sources.py)."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:115
-    aliases: []
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:119
+      - modules/Probata/probata/modules/engine/sourceformat/ai.go:21
+    aliases:
+      - alias: gemini_markdown
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
   - id: json
     route: needs_parser
     source_type: document
     note: "JSON without a recognised export signature."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:116
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:120
     aliases: []
   - id: xml
     route: needs_parser
     source_type: document
     note: "XML without a recognised export root."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:117
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:121
     aliases: []
-  - id: pdf
+  - id: document_pdf
     route: needs_parser
     source_type: document
     note: "Document parser (Docling) not routed yet."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:118
-    aliases: []
-  - id: docx
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:122
+      - modules/Probata/probata/modules/engine/sourceformat/format_ids.go:12
+    aliases:
+      - alias: pdf
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
+  - id: document_docx
     route: needs_parser
     source_type: document
     note: "Document parser not routed yet."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:119
-    aliases: []
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:123
+      - modules/Probata/probata/modules/engine/sourceformat/format_ids.go:13
+    aliases:
+      - alias: docx
+        found_in: "stored rows only, no emitter: the ID before the 2026-11-22 rename, kept so rows, package metadata and run histories stored under it stay readable (engine sourceformat.CanonicalFormatID)"
   - id: archive
     route: needs_parser
     source_type: other
     note: "Nested archive; the container extract step owns archives."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:120
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:124
     aliases: []
   - id: binary
     route: needs_parser
     source_type: other
     note: "Opaque binary content."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:121
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:125
     aliases: []
   - id: email_eml
     route: needs_parser
     source_type: messaging
     note: "In parseonly.go Formats() but sbv.go registers no adapter (email importers do not expose record bytes)."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:122
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:126
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:34
     aliases:
       - alias: email-eml
@@ -299,7 +326,7 @@ formats:
     source_type: messaging
     note: "In parseonly.go Formats() but sbv.go registers no adapter."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:123
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:127
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:35
     aliases:
       - alias: email-mbox
@@ -309,10 +336,10 @@ formats:
     source_type: other
     note: "Member has no bytes."
     found_in:
-      - modules/Probata/probata/modules/engine/packageprocess/routes.go:124
+      - modules/Probata/probata/modules/engine/packageprocess/routes.go:128
     aliases: []
 # Container Studio detector IDs with no engine counterpart, or with no source that maps them to one. Not aliases; listed so they are not lost.
-# The five *_md entries probably belong under chatgpt_markdown / gemini_markdown, but no source states that, so they wait for a mapping.
+# The five *_md entries probably belong under chat_chatgpt_md / chat_gemini_md, but no source states that, so they wait for a mapping.
 unplaced_detector_ids:
   - unplaced: chatgpt_md
     found_in: "modules/Consignatio/ContainerStudio/src/propria_containerkit/detectors/ai_chat.py:302"

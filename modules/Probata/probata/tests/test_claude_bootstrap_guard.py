@@ -65,7 +65,7 @@ def test_claude_bootstrap_guard_expressions():
         ("wrong version", {"parser_version": "other"}, False),
         ("wrong declaration", {"declared_format": "other"}, False),
         ("wrong template", {"duckdb_template": "other"}, False),
-        ("disallowed format", {"format_id": "smsbackuprestore_xml", "declared_format": "smsbackuprestore_xml"}, False),
+        ("disallowed format", {"format_id": "smsbackuprestore_sms_xml", "declared_format": "smsbackuprestore_sms_xml"}, False),
     ]
     for name, changes, allowed in pin_cases:
         candidate = {
@@ -124,7 +124,7 @@ def test_claude_bootstrap_guard_expressions():
         ("bad status", {"record_status": "other"}, False),
         ("wrong row template", {"row_template": "other"}, False),
         ("wrong proof template", {"record_status": "envelope", "template": "other"}, False),
-        ("human declaration", {"record_status": "envelope", "declared": "smsbackuprestore_xml"}, False),
+        ("human declaration", {"record_status": "envelope", "declared": "smsbackuprestore_sms_xml"}, False),
         ("absent bytes", {"stored_bytes": None}, False),
         ("source locator", {"locator_object_id": "locator"}, False),
         ("empty rows", {"empty": True}, False),

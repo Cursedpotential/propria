@@ -81,10 +81,10 @@ func TestDuckDBContextCoverageRequiresDurableIdentityAndEveryRowTemplate(t *test
 		name, detected           string
 		identity, rowValid, want bool
 	}{
-		{"validated SMS", "smsbackuprestore_xml", true, true, true},
-		{"wrong source or handler or failed validation", "smsbackuprestore_xml", false, true, false},
+		{"validated SMS", "smsbackuprestore_sms_xml", true, true, true},
+		{"wrong source or handler or failed validation", "smsbackuprestore_sms_xml", false, true, false},
 		{"unregistered template", "unknown_xml", true, true, false},
-		{"wrong template on one row", "smsbackuprestore_xml", true, false, false},
+		{"wrong template on one row", "smsbackuprestore_sms_xml", true, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tx := &coverageProofTx{}

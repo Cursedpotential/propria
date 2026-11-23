@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 )
 
@@ -25,15 +26,15 @@ const streamingParserPrefix = "sbv_streaming:"
 // by the SMS Backup & Restore importer, which decodes <call> records. A format that is not listed has no SBV
 // streaming route.
 var streamingFormats = map[string]struct{ importer, hintName string }{
-	"smsbackuprestore_xml":   {parseonly.FormatSMSBackupXML, "source.xml"},
-	"callsbackuprestore_xml": {parseonly.FormatSMSBackupXML, "source.xml"},
-	"imessage_txt":           {parseonly.FormatIMessageTXT, "source.txt"},
-	"imessage_html":          {parseonly.FormatIMessageHTML, "source.html"},
-	"google_voice_html":      {parseonly.FormatGoogleVoice, "source.html"},
+	"smsbackuprestore_sms_xml":   {parseonly.FormatSMSBackupXML, "source.xml"},
+	"smsbackuprestore_calls_xml": {parseonly.FormatSMSBackupXML, "source.xml"},
+	"imessage_txt":               {parseonly.FormatIMessageTXT, "source.txt"},
+	"imessage_html":              {parseonly.FormatIMessageHTML, "source.html"},
+	"google_voice_html":          {parseonly.FormatGoogleVoice, "source.html"},
 }
 
 // StreamingParserID returns the SBV streaming parser ID of one registry format: sbv_streaming:<format>.
-// Inputs: a registry format ID (for example smsbackuprestore_xml). Outputs: the parser ID stored on the
+// Inputs: a registry format ID (for example smsbackuprestore_sms_xml). Outputs: the parser ID stored on the
 // generation. Effects: none. It does not check the format; StreamingImporter does.
 func StreamingParserID(format string) string {
 	return streamingParserPrefix + strings.TrimSpace(format)
@@ -41,7 +42,7 @@ func StreamingParserID(format string) string {
 
 // StreamingParserIdentity returns the parser string an SBV member's GenerationID is hashed from:
 // sbv_streaming:<format>:<StreamingParserVersion>. Inputs: a registry format ID. Outputs: the identity, for example
-// sbv_streaming:smsbackuprestore_xml:1.5.0. Effects: none. packageprocess/workflow.go, superindex/sbv_context.go and
+// sbv_streaming:smsbackuprestore_sms_xml:1.5.0. Effects: none. packageprocess/workflow.go, superindex/sbv_context.go and
 // agent/tools.go all call it, so the three can never disagree.
 func StreamingParserIdentity(format string) string {
 	return StreamingParserID(format) + ":" + StreamingParserVersion
@@ -49,9 +50,10 @@ func StreamingParserIdentity(format string) string {
 
 // StreamingImporter resolves a registry format to the parse-only importer the SBV streaming route runs and the
 // canonical file name its detector confirms the bytes under. Inputs: a registry format ID. Outputs: the parseonly
-// format and hint name, or an error naming the format when it has no SBV streaming route. Effects: none.
+// format and hint name, or an error naming the format when it has no SBV streaming route. Effects: none. A format
+// ID retired by the 2026-11-22 rename (carried by a run started before it) resolves to its registry ID's importer.
 func StreamingImporter(format string) (importer, hintName string, err error) {
-	entry, ok := streamingFormats[strings.TrimSpace(format)]
+	entry, ok := streamingFormats[sourceformat.CanonicalFormatID(format)]
 	if !ok {
 		return "", "", fmt.Errorf("format %q has no SBV streaming route", format)
 	}

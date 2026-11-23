@@ -26,7 +26,7 @@ test("authoritative human corpus and validated explicit handle retain the native
   assert.deepEqual(nativeSearchTargets({ preview_handle: human.humanPreviewHandle(version), source_version_id: version }).handles, [human.humanPreviewHandle(version)]);
 });
 test("known AI refuses a conflicting human handle without guessing a different workflow", () => {
-  for (const discriminator of [{ source_kind: "ai_chat" }, { record_kind: "ai_chat" }, { source_format: "chatgpt_official_json" }, { source_format: "claude_markdown" }]) {
+  for (const discriminator of [{ source_kind: "ai_chat" }, { record_kind: "ai_chat" }, { source_format: "chatgpt_official_json" }, { source_format: "chat_claude_md" }]) {
     assert.deepEqual(nativeSearchTargets({ origin_system: "probata-native-context", corpus: "native_human_context", preview_handle: human.humanPreviewHandle(version), source_version_id: version, ...discriminator }), { native: true, handles: [] });
   }
 });

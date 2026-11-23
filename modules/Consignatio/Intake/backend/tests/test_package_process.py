@@ -241,7 +241,7 @@ PROGRESS = {
         {
             "path": "export/a.xml",
             "b2_version": "b2-a",
-            "detected_format": "smsbackuprestore_xml",
+            "detected_format": "smsbackuprestore_sms_xml",
             "route": "sbv",
             "step": "extracting",
             "native_count": 12,

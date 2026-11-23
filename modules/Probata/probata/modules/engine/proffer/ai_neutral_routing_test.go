@@ -19,7 +19,7 @@ func TestAINeutralRoutingUsesRecordedApplicabilityAndKeepsLegacyCommands(t *test
 		verifiedAI, legacy, wantChunks bool
 		declared                       string
 	}{
-		{"verified-AI-request-human", true, false, false, "smsbackuprestore_xml"},
+		{"verified-AI-request-human", true, false, false, "smsbackuprestore_sms_xml"},
 		{"legacy-AI-commands", true, true, true, "chatgpt_official_json"},
 		{"request-AI-no-verified-AI", false, false, true, "chatgpt_official_json"},
 	} {

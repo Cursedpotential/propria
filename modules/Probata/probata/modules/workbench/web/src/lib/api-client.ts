@@ -246,7 +246,7 @@ export function startAIContextSource(body: {
   provider_version_id: string;
   package_ref?: string;
   source_kind: "ai_chat";
-  declared_format: "chatgpt" | "claude" | "gemini_markdown";
+  declared_format: "chatgpt" | "claude" | "chat_gemini_md";
 }, idempotencyKey: string): Promise<{ workflow_id: string; run_id: string }> {
   return apiFetch("/api/context/sources", {
     method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },

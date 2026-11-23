@@ -36,6 +36,8 @@ func Inspect(head []byte) (Detection, error) {
 // Side effects: none. Pick after Inspect; paths affect eligibility only and never establish content format.
 func Admit(path string, detection Detection, size int64) Decision {
 	decision := Decision{PolicyID: PolicyID}
+	// A detection stored before the 2026-11-22 rename carries a retired ID; admit it as its registry ID.
+	format := CanonicalFormatID(detection.Format)
 	switch {
 	case size == 0:
 		decision.Status = "empty"
@@ -49,16 +51,16 @@ func Admit(path string, detection Detection, size int64) Decision {
 	case codePath(path) || strings.HasPrefix(detection.Signature, "code_"):
 		decision.Status = "excluded_code"
 		decision.Reason = "code_source_class_v1"
-	case detection.Format == "archive":
+	case format == "archive":
 		decision.Status = "archive_container"
 		decision.Reason = "archive_members_require_separate_inspection"
-	case detection.Format == ChatGPTMarkdown || detection.Format == ClaudeMarkdown:
+	case format == ChatGPTMarkdown || format == ClaudeMarkdown:
 		decision.Status = "index_document"
 		decision.Reason = "ai_markdown_parser_route_not_validated_index_only"
-	case messageFormat(detection.Format):
+	case messageFormat(format):
 		decision.Status = "proffer_message"
 		decision.Reason = "recognized_message_export_signature"
-	case detection.Format == "text" || detection.Format == "json" || detection.Format == "xml" || detection.Format == "csv" || detection.Format == "ndjson" || detection.Format == "generic_html_document" || detection.Format == "pdf" || detection.Format == "docx":
+	case format == DocumentTXT || format == "json" || format == "xml" || format == "csv" || format == "ndjson" || format == "generic_html_document" || format == DocumentPDF || format == DocumentDOCX:
 		decision.Status = "index_document"
 		decision.Reason = "document_content_case_bible_index_only"
 	default:
@@ -73,7 +75,7 @@ func Admit(path string, detection Detection, size int64) Decision {
 // Pick inside admission; generic documents never become fabricated messages.
 func messageFormat(format string) bool {
 	switch format {
-	case "chatgpt_official_json", ClaudeAIExportJSON, "messages_transcript", "smsbackuprestore_xml", "callsbackuprestore_xml", "facebook_messenger_json", "facebook_messenger_html":
+	case "chatgpt_official_json", ClaudeAIExportJSON, "messages_transcript", SMSBackupRestoreSMSXML, SMSBackupRestoreCallsXML, "facebook_messenger_json", "facebook_messenger_html":
 		return true
 	}
 	return false

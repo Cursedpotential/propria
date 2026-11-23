@@ -40,7 +40,7 @@ func (a repairAnchors) ResolveAnchor(_ context.Context, sourceRef, handle string
 	return repairplan.Anchor{
 		OperatingMode: "LIVE",
 		PreviewHandle: repairTestHandle, RequestID: "r", WorkflowID: "r", SourceRef: repairTestSource,
-		SourceVersionID: "0199aaaa-0000-7000-8000-000000000001", DeclaredFormat: "smsbackuprestore_xml",
+		SourceVersionID: "0199aaaa-0000-7000-8000-000000000001", DeclaredFormat: "smsbackuprestore_sms_xml",
 		ParserOptionsRef: "pending-handler-selection/v1",
 		MatterID:         "01a0f751-e07b-75cc-9ad5-63ad9449a8ba", CourtCaseID: "01a0f751-e07b-76a1-a738-eb3e3aa3e68c",
 		RepairReport: json.RawMessage(`{"clean":false,"truncated":true}`),

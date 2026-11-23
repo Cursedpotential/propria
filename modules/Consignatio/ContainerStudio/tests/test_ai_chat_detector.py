@@ -178,7 +178,7 @@ def test_gemini_chrome_export(tmp_path):
 def test_claude_human_assistant_headings(tmp_path):
     key = _write(tmp_path, 'Claude - Timeline.md', '## Human\nHelp\n\n## Assistant\nOK\n')
     _, packages, _ = _run(tmp_path, [key])
-    assert packages[0].identity['format'] == 'claude_markdown' and packages[0].identity['platform'] == 'claude'
+    assert packages[0].identity['format'] == 'chat_claude_md' and packages[0].identity['platform'] == 'claude'
 
 
 def test_generic_transcript_takes_platform_from_speaker_labels(tmp_path):

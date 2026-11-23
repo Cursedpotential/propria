@@ -20,7 +20,7 @@ import (
 func humanContextFixture() WorkflowInput {
 	return WorkflowInput{ContextContract: ContextContractVersion, RequestID: ContextWorkflowIDPrefix + "synthetic-human",
 		ActorSubjectUID: "synthetic-actor", SourceRef: "b2://synthetic/source.xml", ProviderVersionID: "native-version",
-		SourceKind: "sms", DeclaredFormat: "smsbackuprestore_xml", HumanSource: &humancontext.Source{
+		SourceKind: "sms", DeclaredFormat: "smsbackuprestore_sms_xml", HumanSource: &humancontext.Source{
 			SourceRef: "untrusted-input-source", SourceVersionRef: "untrusted-input-version", RegistrationReceiptRef: "untrusted-input-receipt",
 			OwnerPersonRef: "synthetic-owner-reference", PerspectivePersonRef: "synthetic-perspective-reference",
 			Perspective: "source-device", ByteLength: 128, ETag: "synthetic-etag"}}
@@ -38,7 +38,7 @@ func TestHumanContextBridgePreservesPinsAndSeparateStages(t *testing.T) {
 			var order []string
 			env.RegisterActivityWithOptions(func(_ context.Context, req ContextSourceRegistrationRequest) (ContextSourceRegistrationResult, error) {
 				order = append(order, contextRegisterActivityName)
-				if req.SourceRef != string(input.SourceRef) || req.DeclaredFormat != "smsbackuprestore_xml" {
+				if req.SourceRef != string(input.SourceRef) || req.DeclaredFormat != "smsbackuprestore_sms_xml" {
 					t.Error("registration lost source coordinates")
 				}
 				if req.ByteLength != input.HumanSource.ByteLength || req.ETag != input.HumanSource.ETag {
@@ -145,7 +145,7 @@ func TestHumanContextGuardPreservesAICommands(t *testing.T) {
 				t.Error("AI workflow evaluated the native-human version marker")
 			})
 			input := humanContextFixture()
-			input.DeclaredFormat, input.HumanSource = "gemini_markdown", nil
+			input.DeclaredFormat, input.HumanSource = "chat_gemini_md", nil
 			env.OnGetVersion(contextAtomicAIChangeID, workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
 			var order []string
 			env.RegisterActivityWithOptions(func(context.Context, ContextSourceRegistrationRequest) (ContextSourceRegistrationResult, error) {

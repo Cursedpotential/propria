@@ -17,15 +17,15 @@ func TestDetectHandlerContentUsesRetainedBytesAndSeparatesCallsXML(t *testing.T)
 		wantFormat string
 		wantError  string
 	}{
-		{name: "sms backup and restore", content: `<?xml version="1.0"?><smses count="1"><sms address="+1"/></smses>`, wantFormat: "smsbackuprestore_xml"},
-		{name: "calls backup is not sms", content: `<?xml version="1.0"?><calls count="1"><call number="+1"/></calls>`, wantFormat: "callsbackuprestore_xml"},
+		{name: "sms backup and restore", content: `<?xml version="1.0"?><smses count="1"><sms address="+1"/></smses>`, wantFormat: "smsbackuprestore_sms_xml"},
+		{name: "calls backup is not sms", content: `<?xml version="1.0"?><calls count="1"><call number="+1"/></calls>`, wantFormat: "smsbackuprestore_calls_xml"},
 		{name: "chatgpt official", content: `[{"title":"Chat","conversation_id":"c-1","mapping":{"node":{"message":{"author":{"role":"user"},"content":{"content_type":"text","parts":["hello"]}}}}}]`, wantFormat: "chatgpt_official_json"},
 		{name: "facebook messenger thread", content: `{"participants":[{"name":"A"},{"name":"B"}],"messages":[{"sender_name":"A","timestamp_ms":1,"content":"hi"}]}`, wantFormat: "facebook_messenger_json"},
 		{name: "other json object is not messenger", content: `{"messages":[{"sender_name":"A","timestamp_ms":1}],"participants":[]}`, wantFormat: "json"},
 		{name: "one-message derived sms thread chunk", content: "{\"thread\":\"t1\",\"source_pos\":\"sms:1\",\"kind\":\"sms\",\"status\":\"parsed\",\"content\":\"hi\"}\n", wantFormat: "ndjson"},
 		{name: "one-line json document is not ndjson", content: "{\"a\":1}\n", wantFormat: "json"},
 		{name: "message transcript", content: "[2026-09-12 8:04 PM] Matthew Salem:\nhello\n", wantFormat: "messages_transcript"},
-		{name: "filename-like text is not an sms signature", content: "sms-backup.xml\nnot actually an export", wantFormat: "text"},
+		{name: "filename-like text is not an sms signature", content: "sms-backup.xml\nnot actually an export", wantFormat: "document_txt"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -49,8 +49,8 @@ func TestDetectHandlerContentKeepsEstablishedFormatsOnDecoderPath(t *testing.T) 
 		content    []byte
 		wantFormat string
 	}{
-		{name: "pdf", content: []byte("%PDF-1.7\n1 0 obj\n"), wantFormat: "pdf"},
-		{name: "docx", content: append([]byte{'P', 'K', 0x03, 0x04}, []byte("[Content_Types].xml\x00word/document.xml")...), wantFormat: "docx"},
+		{name: "pdf", content: []byte("%PDF-1.7\n1 0 obj\n"), wantFormat: "document_pdf"},
+		{name: "docx", content: append([]byte{'P', 'K', 0x03, 0x04}, []byte("[Content_Types].xml\x00word/document.xml")...), wantFormat: "document_docx"},
 		{name: "zip archive", content: append([]byte{'P', 'K', 0x03, 0x04}, []byte("ordinary/member.txt")...), wantFormat: "archive"},
 		{name: "ordinary json", content: []byte(`{"kind":"ordinary","items":[1,2]}`), wantFormat: "json"},
 		{name: "csv", content: []byte("sender,body\nMatthew,hello\nOther,goodbye\n"), wantFormat: "csv"},
@@ -91,11 +91,11 @@ func TestHandlerCandidatesSelectOneSignatureHandlerWithoutDecoderAlternative(t *
 	require.Len(t, structured, 1)
 	require.Equal(t, "duckdb", string(structured[0].ExecutionPath))
 
-	text := handlerCandidatesForDetectedFormat("text", decoder)
+	text := handlerCandidatesForDetectedFormat("document_txt", decoder)
 	require.Len(t, text, 1)
 	require.Equal(t, "duckdb", string(text[0].ExecutionPath), "unclaimed text is a plain document (owner 2026-10-15)")
 
-	for _, detected := range []string{"pdf", "docx", "archive", "json", "binary"} {
+	for _, detected := range []string{"document_pdf", "document_docx", "archive", "json", "binary"} {
 		candidates := handlerCandidatesForDetectedFormat(detected, decoder)
 		require.Len(t, candidates, 1, detected)
 		require.Equal(t, decoder.ParserID, candidates[0].HandlerID, detected)
@@ -119,8 +119,8 @@ func TestHandlerDetectedFormatConstraintCoversEveryDetectorOutput(t *testing.T) 
 		constraint = constraint[:end]
 	}
 	expected := []string{
-		"smsbackuprestore_xml", "chatgpt_official_json", "messages_transcript",
-		"pdf", "docx", "archive", "callsbackuprestore_xml", "xml", "ndjson", "json", "csv", "text", "binary",
+		"smsbackuprestore_sms_xml", "chatgpt_official_json", "messages_transcript",
+		"document_pdf", "document_docx", "archive", "smsbackuprestore_calls_xml", "xml", "ndjson", "json", "csv", "document_txt", "binary",
 		"facebook_messenger_json",                          // d1cb113a's detector output; missing from the CHECK until 2026-10-02 (Claude Code · Opus 5.5)
 		"facebook_messenger_html", "generic_html_document", // HTML detectors (Claude Code · Sonnet · 2026-10-02)
 		"imessage_html", "claude_ai_export_json",
@@ -164,7 +164,7 @@ func TestDetectHandlerContentRecognizesHTMLFamilies(t *testing.T) {
 		{"google voice xhtml behind an xml prolog", xhtml, "generic_html_document", "html_document_root_v1"},
 		{"plain doctype page", "<!DOCTYPE html>\n<html lang=\"en\"><head><title>t</title></head><body><p>x</p></body></html>", "generic_html_document", "html_document_root_v1"},
 		{"upper-case legacy doctype", "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01//EN\">\n<HTML><BODY>x</BODY></HTML>", "generic_html_document", "html_document_root_v1"},
-		{"sms backup xml is still sms", `<?xml version="1.0"?><smses count="1"><sms address="+1"/></smses>`, "smsbackuprestore_xml", "sms_backup_restore_smses_root_v1"},
+		{"sms backup xml is still sms", `<?xml version="1.0"?><smses count="1"><sms address="+1"/></smses>`, "smsbackuprestore_sms_xml", "sms_backup_restore_smses_root_v1"},
 		{"non-html xml is still xml", `<?xml version="1.0"?><root><a/></root>`, "xml", "xml_root_v1"},
 	}
 	for _, tt := range tests {

@@ -12,7 +12,7 @@ from app.service.proffer_errors import ProfferError
 VERSION = "00000000-0000-4000-8000-000000000004"
 HANDLE = "human-" + VERSION
 SOURCE = {"source_ref": "fixture://human.xml", "source_version_ref": VERSION,
-          "revision": 1, "source_type": "smsbackuprestore_xml"}
+          "revision": 1, "source_type": "smsbackuprestore_sms_xml"}
 
 
 @pytest.fixture

@@ -46,7 +46,7 @@ def test_chatgpt_export_gets_matts_names_from_account_and_date():
 
 def test_sms_backup_gets_the_c4_example_names():
     package = {"kind": "human_conversation", "payload": {"identity": {
-        "fingerprint": {"format": "smsbackuprestore_xml"}, "owner_numbers": ["+18102689630"],
+        "fingerprint": {"format": "smsbackuprestore_sms_xml"}, "owner_numbers": ["+18102689630"],
         "header": {"backup_date": "2025-02-18"}}}}
     names = suggest_names(name_inputs(package, {"provider": "sms_backup", "payload": {"metadata": {
         "person": "Katrina Kinzel"}}}))

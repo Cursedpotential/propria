@@ -123,7 +123,7 @@ def test_handler_choice_is_flat_actor_bound_and_mode_correlated(monkeypatch) -> 
                     "preview_handle": PREVIEW_HANDLE,
                     "phase": "awaiting_handler_selection",
                     "handler_recommendation_ref": "handler-recommendation://123",
-                    "detected_format": "callsbackuprestore_xml",
+                    "detected_format": "smsbackuprestore_calls_xml",
                     "detected_format_ref": "detected-format://123",
                     "signature_ref": "signature://calls-root-v1",
                     "recommended_handler": {
@@ -176,7 +176,7 @@ def test_handler_choice_outside_current_recommendation_never_posts(monkeypatch) 
                 "preview_handle": PREVIEW_HANDLE,
                 "phase": "awaiting_handler_selection",
                 "handler_recommendation_ref": "handler-recommendation://123",
-                "detected_format": "callsbackuprestore_xml",
+                "detected_format": "smsbackuprestore_calls_xml",
                 "detected_format_ref": "detected-format://123",
                 "signature_ref": "signature://calls-root-v1",
                 "recommended_handler": {
@@ -274,7 +274,7 @@ def test_preview_exposes_complete_content_backed_recommendation() -> None:
             "matter_mode": "LIVE",
             "phase": "awaiting_handler_selection",
             "handler_recommendation_ref": "recommendation://123",
-            "detected_format": "callsbackuprestore_xml",
+            "detected_format": "smsbackuprestore_calls_xml",
             "detected_format_ref": "detected-format://123",
             "signature_ref": "signature://calls-root-v1",
             "recommended_handler": {
@@ -288,7 +288,7 @@ def test_preview_exposes_complete_content_backed_recommendation() -> None:
         }
     )
 
-    assert preview.detected_format == "callsbackuprestore_xml"
+    assert preview.detected_format == "smsbackuprestore_calls_xml"
     assert preview.recommended_handler is not None
     assert preview.recommended_handler.execution_path == "duckdb"
 

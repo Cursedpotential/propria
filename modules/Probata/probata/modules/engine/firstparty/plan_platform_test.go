@@ -12,7 +12,7 @@ func TestPlatformForDetectedFormatNamesOnlyFacebookMessenger(t *testing.T) {
 	if !ok || platform != "facebook_messenger" || capture != "facebook_export" || representation != "html" {
 		t.Fatalf("facebook_messenger_html = %q %q %q %v", platform, capture, representation, ok)
 	}
-	for _, format := range []string{"generic_html_document", "json", "ndjson", "smsbackuprestore_xml", "chatgpt_official_json", ""} {
+	for _, format := range []string{"generic_html_document", "json", "ndjson", "smsbackuprestore_sms_xml", "chatgpt_official_json", ""} {
 		if _, _, _, ok := PlatformForDetectedFormat(format); ok {
 			t.Fatalf("%q must not resolve a platform from its signature", format)
 		}

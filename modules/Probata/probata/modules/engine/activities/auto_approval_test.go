@@ -94,7 +94,7 @@ func TestAutoApprovalPassesNotApplicableByteCoverageOnlyForLocatorlessFormats(t 
 			t.Fatalf("%s: decision = %+v", format, store.calls)
 		}
 	}
-	for _, format := range []string{"smsbackuprestore_xml", "xml", "pdf", ""} {
+	for _, format := range []string{"smsbackuprestore_sms_xml", "xml", "document_pdf", ""} {
 		store := &decisionRecorder{}
 		if _, err := (AutoApprovalActivity{Store: store}).Record(context.Background(), byteCoverageNA(format)); err == nil || len(store.calls) != 0 {
 			t.Fatalf("%s: not_applicable byte coverage passed for a format that has byte locators", format)

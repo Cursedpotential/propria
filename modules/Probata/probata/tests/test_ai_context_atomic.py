@@ -27,7 +27,7 @@ def _source(tmp_path, monkeypatch, native, source_format="chatgpt"):
     source_root = tmp_path / "source"
     source_root.mkdir()
     raw = native.encode("utf-8") if isinstance(native, str) else json.dumps(native, ensure_ascii=False).encode("utf-8")
-    original = source_root / ("original.md" if source_format == "gemini_markdown" else "original.json")
+    original = source_root / ("original.md" if source_format == "chat_gemini_md" else "original.json")
     original.write_bytes(raw)
     monkeypatch.setenv("AI_CONTEXT_ROOT", str(tmp_path / "derived"))
     monkeypatch.setenv("AI_CONTEXT_SOURCE_ROOT", str(source_root))
@@ -245,7 +245,7 @@ def test_markdown_fallback_is_explicit_and_preserves_whole_document(tmp_path, mo
     absolute turn spans; effects: temporary files. Pick for Gemini native text.
     """
     params, raw = _source(
-        tmp_path, monkeypatch, "# Fictional\r\n**You:**\r\n😀 ask\r\n**Gemini:**\r\n answer \r\n", "gemini_markdown"
+        tmp_path, monkeypatch, "# Fictional\r\n**You:**\r\n😀 ask\r\n**Gemini:**\r\n answer \r\n", "chat_gemini_md"
     )
     receipt = context.decode(params)
     decoded = context._read(receipt["bundle_ref"], params, "decoded")
@@ -268,7 +268,7 @@ def test_gemini_exporter_headings_require_source_origin_and_preserve_spans(tmp_p
         "```markdown\r\n## Prompt:\r\nquoted heading\r\n```\r\n"
         "## Prompt:\r\nsecond ask\r\n## Response:\r\n second answer \r\n"
     )
-    params, raw = _source(tmp_path, monkeypatch, text, "gemini_markdown")
+    params, raw = _source(tmp_path, monkeypatch, text, "chat_gemini_md")
     receipt = context.decode(params)
     decoded = context._read(receipt["bundle_ref"], params, "decoded")
     records = decoded["records"]

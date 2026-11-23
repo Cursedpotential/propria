@@ -7,6 +7,7 @@ import (
 	"net/url"
 
 	"github.com/Cursedpotential/probata/engine/activities"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -56,14 +57,16 @@ func historicalContextCoordinates(req activities.ContextSourceRegistrationReques
 	if parsed.String() != req.SourceRef || provider == "" || provider != req.ProviderVersionID || digest == "" || digest != req.SourceSHA256 {
 		return errors.New("historical source locator, provider version or original digest differs")
 	}
-	supported := format == req.DeclaredFormat
-	switch req.DeclaredFormat {
+	// Either side may carry an ID retired by the 2026-11-22 rename; compare registry IDs.
+	declared, format := sourceformat.CanonicalFormatID(req.DeclaredFormat), sourceformat.CanonicalFormatID(format)
+	supported := format == declared
+	switch declared {
 	case "chatgpt":
 		supported = format == "chatgpt" || format == "chatgpt_official_json" || format == "chatgpt_json_array" || format == "chatgpt_conversations_json"
 	case "claude":
 		supported = format == "claude" || format == "claude_ai_export_json" || format == "claude_conversations_json"
-	case "gemini_markdown":
-		supported = format == "gemini_markdown"
+	case sourceformat.GeminiMarkdown:
+		supported = format == sourceformat.GeminiMarkdown
 	}
 	if !supported {
 		return errors.New("historical registered format differs from native provider format")

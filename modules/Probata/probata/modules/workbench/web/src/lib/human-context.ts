@@ -87,7 +87,8 @@ export interface HumanContextSnapshot {
  * Choose at Process dispatch; calls, AI and other legacy sources keep their existing route.
  */
 export function isSMSContextSource(name: string, format: string): boolean {
-  return format === "smsbackuprestore_xml" || (format === "xml" && /^sms(?:[-_ .]|backup)/i.test(name));
+  // smsbackuprestore_xml is the registry ID before the 2026-11-22 rename, still carried by older registrations.
+  return format === "smsbackuprestore_sms_xml" || format === "smsbackuprestore_xml" || (format === "xml" && /^sms(?:[-_ .]|backup)/i.test(name));
 }
 
 /** Construct a native reader handle only from a real returned source-version UUID.

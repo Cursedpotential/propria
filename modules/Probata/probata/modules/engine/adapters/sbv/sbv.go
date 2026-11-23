@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/parser"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 )
 
@@ -34,7 +35,7 @@ const (
 	// (sms_xml_importer.go: root "<calls", record "call" -> KindCall); the adapter
 	// simply never declared the signature, so detection found the format and the
 	// recommender answered "no parser adapter declares format" (live 2026-09-20).
-	formatCallsBackupXML parser.FormatID = "callsbackuprestore_xml"
+	formatCallsBackupXML parser.FormatID = sourceformat.SMSBackupRestoreCallsXML
 )
 
 // ObjectOpener resolves the immutable object URI in ParserInput. The parser
@@ -125,6 +126,12 @@ func (a *Adapter) Capability() parser.Capability {
 		// generic Workbench JSON/Markdown/HTML/DOCX labels are deliberately not
 		// aliases: each is ambiguous or unsupported by this fixed decoder.
 		formats = append(formats, formatWorkbenchSMSExportXML, formatLegacySMSXML, formatCallsBackupXML)
+		// Sources declared before the 2026-11-22 format ID rename still carry the retired SMS and call-log IDs.
+		for _, current := range []string{sourceformat.SMSBackupRestoreSMSXML, sourceformat.SMSBackupRestoreCallsXML} {
+			for _, stored := range sourceformat.FormatIDsStoredAs(current)[1:] {
+				formats = append(formats, parser.FormatID(stored))
+			}
+		}
 	}
 	quality := make(map[parser.FormatID]parser.Quality, len(formats))
 	for _, format := range formats {
@@ -241,6 +248,8 @@ func (a *Adapter) accepts(format parser.FormatID) bool {
 	if a == nil {
 		return false
 	}
+	// A source declared before the 2026-11-22 format ID rename carries the retired ID of its registry format.
+	format = parser.FormatID(sourceformat.CanonicalFormatID(string(format)))
 	if format == a.format {
 		return true
 	}

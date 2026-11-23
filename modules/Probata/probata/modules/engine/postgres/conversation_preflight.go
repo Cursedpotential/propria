@@ -7,6 +7,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/contextsearch"
 	"github.com/Cursedpotential/probata/engine/extraction/flow"
 	"github.com/Cursedpotential/probata/engine/extraction/model"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"strings"
 )
 
@@ -141,5 +142,5 @@ func (s *EntityExtractionStore) PreflightConversations(ctx context.Context, matt
 // Pick before generation lookup so AI content stays in its existing Weaviate lane.
 func aiConversationDeclaredFormat(format string) bool {
 	format = strings.ToLower(strings.TrimSpace(format))
-	return contextsearch.IsAIChatFormat(format) || format == "chatgpt" || format == "claude" || format == "gemini_markdown"
+	return contextsearch.IsAIChatFormat(format) || format == "chatgpt" || format == "claude" || sourceformat.CanonicalFormatID(format) == sourceformat.GeminiMarkdown
 }

@@ -90,7 +90,7 @@ func seedLive(t *testing.T, ctx context.Context, admin *pgxpool.Pool, chunks []l
 	parentSource, parentVersion := mustV7(t), mustV7(t)
 	exec(`INSERT INTO context.source (id, source_key, provenance_class) VALUES ($1, $2, 'unknown')`, parentSource, "b2://d04-probe/vault/sms-2024-11-24.xml")
 	exec(`INSERT INTO context.source_version (id, source_id, version_ordinal, workflow_id, submission_idempotency_key, declared_format, acquired_at, status, matter_id, court_case_id, original_object_id)
-	      VALUES ($1, $2, 1, 'd04-probe-parent', 'd04-probe-parent', 'smsbackuprestore_xml', now(), 'retained', $3, $4, $5)`, parentVersion, parentSource, devMatterID, devCourtCaseID, mustV7(t))
+	      VALUES ($1, $2, 1, 'd04-probe-parent', 'd04-probe-parent', 'smsbackuprestore_sms_xml', now(), 'retained', $3, $4, $5)`, parentVersion, parentSource, devMatterID, devCourtCaseID, mustV7(t))
 	deriveExecution, deriveReceipt := mustV7(t), mustV7(t)
 	exec(`INSERT INTO context.activity_execution (id, source_version_id, workflow_id, activity_name, idempotency_key) VALUES ($1, $2, 'd04-probe-parent', 'derive_sms_threads_activity', 'd04-probe')`, deriveExecution, parentVersion)
 	result, _ := json.Marshal(map[string]any{"ref_kind": "derived_structured_text", "ref_id": mustV7(t), "derived_prefix": livePrefix})

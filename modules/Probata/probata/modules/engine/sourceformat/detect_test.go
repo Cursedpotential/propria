@@ -78,13 +78,13 @@ func TestDetectAIExportSignatures(t *testing.T) {
 		{"attachment only", `{"uuid":"x","name":"y","chat_messages":[{"uuid":"m1","sender":"human","attachments":[{"file_name":"synthetic.png"}]}]}`, ClaudeAIExportJSON, "claude_ai_conversation_object_v1"},
 		{"chatgpt markdown", "# Conversation\n\n## Prompt:\nquestion\n\n## Response:\nanswer\n", ChatGPTMarkdown, "chatgpt_prompt_response_markdown_v1"},
 		{"claude markdown", "# Conversation\n\n### Human:\nquestion\n\n### Assistant:\nanswer\n", ClaudeMarkdown, "claude_human_assistant_markdown_v1"},
-		{"ordinary prose mentions", "Human and Assistant discuss Prompt and Response formats.", "text", "utf8_text_v1"},
-		{"role prose", "Human: our policy\nAssistant: our job", "text", "utf8_text_v1"},
-		{"empty markdown turns", "## Prompt:\n\n## Response:\n", "text", "utf8_text_v1"},
-		{"single role heading", "## Prompt:\nquestion", "text", "utf8_text_v1"},
-		{"code fence example", "# Formats\n```markdown\n## Prompt:\nquestion\n## Response:\nanswer\n```", "text", "utf8_text_v1"},
-		{"reversed roles", "## Response:\nanswer\n## Prompt:\nquestion", "text", "utf8_text_v1"},
-		{"mixed provider roles", "## Prompt:\nquestion\n## Assistant:\nanswer", "text", "utf8_text_v1"},
+		{"ordinary prose mentions", "Human and Assistant discuss Prompt and Response formats.", DocumentTXT, "utf8_text_v1"},
+		{"role prose", "Human: our policy\nAssistant: our job", DocumentTXT, "utf8_text_v1"},
+		{"empty markdown turns", "## Prompt:\n\n## Response:\n", DocumentTXT, "utf8_text_v1"},
+		{"single role heading", "## Prompt:\nquestion", DocumentTXT, "utf8_text_v1"},
+		{"code fence example", "# Formats\n```markdown\n## Prompt:\nquestion\n## Response:\nanswer\n```", DocumentTXT, "utf8_text_v1"},
+		{"reversed roles", "## Response:\nanswer\n## Prompt:\nquestion", DocumentTXT, "utf8_text_v1"},
+		{"mixed provider roles", "## Prompt:\nquestion\n## Assistant:\nanswer", DocumentTXT, "utf8_text_v1"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -124,8 +124,8 @@ func TestBoundedDetectorPreservesPriorFormats(t *testing.T) {
 		{[]byte("%PDF-1.7\n"), "pdf"},
 		{[]byte("PK\x03\x04[Content_Types].xml\x00word/document.xml"), "docx"},
 		{[]byte("PK\x03\x04ordinary.txt"), "archive"},
-		{[]byte(`<?xml version="1.0"?><smses><sms/></smses>`), "smsbackuprestore_xml"},
-		{[]byte(`<?xml version="1.0"?><calls><call/></calls>`), "callsbackuprestore_xml"},
+		{[]byte(`<?xml version="1.0"?><smses><sms/></smses>`), "smsbackuprestore_sms_xml"},
+		{[]byte(`<?xml version="1.0"?><calls><call/></calls>`), "smsbackuprestore_calls_xml"},
 		{[]byte("a,b\n1,2\n"), "csv"},
 		{[]byte("{\"a\":1}\n{\"a\":2}\n"), "ndjson"},
 	}

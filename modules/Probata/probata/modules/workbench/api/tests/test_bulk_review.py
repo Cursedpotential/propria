@@ -24,7 +24,7 @@ class Ledger:
     """Recording fixture for native writer CAS/replay, not a production repository."""
     def __init__(self):
         self.sources = [{"source_version_ref": str(UUID(int=i + 1)), "source_ref": f"fixture://source/{i}",
-                         "declared_format": "chatgpt" if i == 0 else "smsbackuprestore_xml",
+                         "declared_format": "chatgpt" if i == 0 else "smsbackuprestore_sms_xml",
                          "provenance_class": "first_party_authored"} for i in range(23)]
         self.rows = {}
         self.keys = {}

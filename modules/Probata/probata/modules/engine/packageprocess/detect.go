@@ -47,7 +47,7 @@ var smsRootCount = regexp.MustCompile(`(?s)<smses\b[^>]*?\bcount\s*=\s*["'](\d+)
 // Inputs: the detected format and the leading bytes. Outputs: the declared count, or nil when the format declares
 // none or the attribute is outside the prefix. Effects: none. Only SMS Backup & Restore XML declares one.
 func nativeCount(format string, head []byte) *int {
-	if format != "smsbackuprestore_xml" {
+	if format != sourceformat.SMSBackupRestoreSMSXML {
 		return nil
 	}
 	if len(head) > parseonly.DetectHeadBytes {
@@ -65,7 +65,7 @@ func nativeCount(format string, head []byte) *int {
 }
 
 // genericFormats are byte-detector results that are too general to refuse a more specific SBV answer.
-var genericFormats = map[string]bool{"json": true, "xml": true, "text": true}
+var genericFormats = map[string]bool{"json": true, "xml": true, sourceformat.DocumentTXT: true}
 
 // DetectMember decides format and route from a member's leading bytes, never from its name or declared format.
 // Inputs: the leading bytes (up to PrefixBytes) and the member's name, which only hints the SBV detector.
@@ -100,7 +100,7 @@ func DetectMember(head []byte, name string) Detection {
 		}
 	}
 	detection := Detection{DetectedFormat: format, Signature: signature, SBVFormat: sbvFormat, NativeCount: nativeCount(format, head)}
-	if format == "smsbackuprestore_xml" && sbvFormat != parseonly.FormatSMSBackupXML {
+	if format == sourceformat.SMSBackupRestoreSMSXML && sbvFormat != parseonly.FormatSMSBackupXML {
 		detection.Route = RouteNeedsParser
 		detection.Reason = "the SBV detector does not confirm the SMS Backup grammar in the leading bytes"
 		return detection

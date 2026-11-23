@@ -223,7 +223,7 @@ class SmsBackupDetector:
             # Each XML's own fingerprint, even when its dependents share the package (catalog hashes when known).
             own = {PurePosixPath(x).name: {k: v for k, v in whole_members(reader, [x], lambda p: 'sms_backup_xml')[1]
                                            .items() if k not in ('files', 'bytes')} for x in group['xmls']}
-            fingerprint.update({'format': 'callsbackuprestore_xml' if roots == {'calls'} else 'smsbackuprestore_xml',
+            fingerprint.update({'format': 'smsbackuprestore_calls_xml' if roots == {'calls'} else 'smsbackuprestore_sms_xml',
                                 'signature': 'sms_backup_restore_root_element',
                                 'xml': own[PurePosixPath(group['key']).name] if len(own) == 1 else own})
             names = [PurePosixPath(x).name for x in group['xmls']]

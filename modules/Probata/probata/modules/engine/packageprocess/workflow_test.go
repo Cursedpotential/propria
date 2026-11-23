@@ -183,10 +183,10 @@ func mixedPipeline() *pipeline {
 	return &pipeline{
 		members: []Member{member("sms"), member("chat"), member("photo"), member("report")},
 		detect: map[string]Detection{
-			"occ-sms":    {DetectedFormat: "smsbackuprestore_xml", Route: RouteSBV, NativeCount: &nativeSMS},
+			"occ-sms":    {DetectedFormat: "smsbackuprestore_sms_xml", Route: RouteSBV, NativeCount: &nativeSMS},
 			"occ-chat":   {DetectedFormat: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},
 			"occ-photo":  {DetectedFormat: "media_image", Route: RouteDeferred, Reason: "image bytes; the embedded-material Activity is not built yet"},
-			"occ-report": {DetectedFormat: "pdf", Route: RouteNeedsParser, Reason: "document parser (Docling) is not routed here yet"},
+			"occ-report": {DetectedFormat: "document_pdf", Route: RouteNeedsParser, Reason: "document parser (Docling) is not routed here yet"},
 		},
 	}
 }
@@ -234,7 +234,7 @@ func TestPackageProcessRoutesEveryMemberAndReportsVisibleStatuses(t *testing.T) 
 	if sms.OccurrenceID != "occ-sms" || sms.VersionID != "ver-sms" {
 		t.Fatalf("reader pins not carried into progress: %+v", sms)
 	}
-	if sms.Step != StepVerified || sms.Route != RouteSBV || sms.DetectedFormat != "smsbackuprestore_xml" || sms.RecordCount == nil || *sms.RecordCount != 40 || sms.GenerationID == "" || sms.B2Version != "b2-sms" || sms.NativeCount == nil || *sms.NativeCount != 41 {
+	if sms.Step != StepVerified || sms.Route != RouteSBV || sms.DetectedFormat != "smsbackuprestore_sms_xml" || sms.RecordCount == nil || *sms.RecordCount != 40 || sms.GenerationID == "" || sms.B2Version != "b2-sms" || sms.NativeCount == nil || *sms.NativeCount != 41 {
 		t.Fatalf("sbv member: %+v", sms)
 	}
 	if chat.NativeCount != nil {
@@ -413,11 +413,11 @@ func containerPipeline() *pipeline {
 	return &pipeline{
 		members: []Member{containerMember("sms"), containerMember("chat"), containerMember("photo"), containerMember("report"), containerMember("notes")},
 		detect: map[string]Detection{
-			"path:export/sms":    {DetectedFormat: "smsbackuprestore_xml", Route: RouteSBV, NativeCount: &nativeSMS},
+			"path:export/sms":    {DetectedFormat: "smsbackuprestore_sms_xml", Route: RouteSBV, NativeCount: &nativeSMS},
 			"path:export/chat":   {DetectedFormat: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},
 			"path:export/photo":  {DetectedFormat: "media_image", Route: RouteDeferred, Reason: "image bytes; the embedded-material Activity is not built yet"},
-			"path:export/report": {DetectedFormat: "pdf", Route: RouteNeedsParser, Reason: "document parser (Docling) is not routed here yet"},
-			"path:export/notes":  {DetectedFormat: "text", Route: RouteDuckDB, Template: "plain_text_document"},
+			"path:export/report": {DetectedFormat: "document_pdf", Route: RouteNeedsParser, Reason: "document parser (Docling) is not routed here yet"},
+			"path:export/notes":  {DetectedFormat: "document_txt", Route: RouteDuckDB, Template: "plain_text_document"},
 		},
 	}
 }

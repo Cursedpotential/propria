@@ -113,13 +113,13 @@ func TestRunPassesArgsThroughAndOwnsPath(t *testing.T) {
 	runner := &fakeRunner{}
 	g := newGateway(t, resolve, runner)
 	if _, err := g.Run(context.Background(), "repair.preview", proffer.Ref("upload://abc"),
-		map[string]any{"format": "smsbackuprestore_xml", "sample_limit": 25}); err != nil {
+		map[string]any{"format": "smsbackuprestore_sms_xml", "sample_limit": 25}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if runner.lastID != "repair.preview" {
 		t.Fatalf("tool id not forwarded: %q", runner.lastID)
 	}
-	if runner.lastArgs["format"] != "smsbackuprestore_xml" || runner.lastArgs["sample_limit"] != 25 {
+	if runner.lastArgs["format"] != "smsbackuprestore_sms_xml" || runner.lastArgs["sample_limit"] != 25 {
 		t.Fatalf("args not forwarded: %#v", runner.lastArgs)
 	}
 	if _, ok := runner.lastArgs["path"].(string); !ok {

@@ -8,6 +8,8 @@ import (
 
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
+
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 )
 
 const (
@@ -325,10 +327,11 @@ func contextFirstWorkflow(ctx workflow.Context, in WorkflowInput) (WorkflowResul
 		return contextDocumentWorkflow(ctx, in, registered, &summary, limits)
 	}
 	// AI histories never evaluate the human marker; old SMS histories keep their parser outcome.
-	if in.DeclaredFormat == "smsbackuprestore_xml" && workflow.GetVersion(ctx, contextHumanChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+	// A history started before the 2026-11-22 format ID rename carries the retired SMS ID and takes the same branch.
+	if sourceformat.CanonicalFormatID(in.DeclaredFormat) == sourceformat.SMSBackupRestoreSMSXML && workflow.GetVersion(ctx, contextHumanChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		return contextHumanWorkflow(ctx, in, registered, &summary)
 	}
-	if in.DeclaredFormat != "chatgpt" && in.DeclaredFormat != "claude" && in.DeclaredFormat != "gemini_markdown" {
+	if in.DeclaredFormat != "chatgpt" && in.DeclaredFormat != "claude" && sourceformat.CanonicalFormatID(in.DeclaredFormat) != sourceformat.GeminiMarkdown {
 		return finish("needs_parser", "parser_not_available")
 	}
 	if workflow.GetVersion(ctx, contextAtomicAIChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {

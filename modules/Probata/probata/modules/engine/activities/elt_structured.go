@@ -15,6 +15,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/contextsearch"
 	"github.com/Cursedpotential/probata/engine/parser"
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -42,7 +43,7 @@ const (
 	// structural block, so the text reaches the document path.
 	StructuredELTFormatGenericHTML StructuredELTFormat = "generic_html_document"
 	// StructuredELTFormatPlainText is any text file no more specific signature
-	// claims (detected format "text"): one OBJECT row per paragraph, so the text
+	// claims (detected format document_txt): one OBJECT row per paragraph, so the text
 	// reaches the document path instead of failing handler selection (owner
 	// decision 2026-10-15). Byline: Claude Code · Opus 5.5 · 2026-10-15
 	StructuredELTFormatPlainText StructuredELTFormat = "plain_text_document"
@@ -193,12 +194,13 @@ type HandlerExecutionAuthorizationStore interface {
 // templates. Unknown formats fail closed rather than falling into a catch-all
 // query or running both DuckDB and a decoder.
 func StructuredELTFormatForDeclaredFormat(declared string) (StructuredELTFormat, error) {
-	switch strings.TrimSpace(declared) {
+	// A source declared before the 2026-11-22 rename carries a retired ID; it selects its registry ID's template.
+	switch sourceformat.CanonicalFormatID(declared) {
 	case "csv":
 		return StructuredELTFormatCSV, nil
 	case "ndjson", "jsonl":
 		return StructuredELTFormatNDJSON, nil
-	case "smsbackuprestore_xml":
+	case sourceformat.SMSBackupRestoreSMSXML:
 		return StructuredELTFormatSMSXML, nil
 	case "chatgpt_official_json":
 		return StructuredELTFormatChatGPTJSON, nil
@@ -212,7 +214,7 @@ func StructuredELTFormatForDeclaredFormat(declared string) (StructuredELTFormat,
 		return StructuredELTFormatFacebookMessengerHTML, nil
 	case "generic_html_document":
 		return StructuredELTFormatGenericHTML, nil
-	case "text":
+	case sourceformat.DocumentTXT:
 		return StructuredELTFormatPlainText, nil
 	default:
 		return "", fmt.Errorf("declared format %q has no DuckDB structured-ELT template", declared)

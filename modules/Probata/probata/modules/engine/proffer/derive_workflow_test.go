@@ -46,7 +46,7 @@ func deriveStageStub() DeriveResult {
 
 func mockDeriveRoute(env *testsuite.TestWorkflowEnvironment, derived DeriveResult, deriveErr error) {
 	registerAllStages(env)
-	mockHandlerActivities(env, "smsbackuprestore_xml", HandlerPathDerive)
+	mockHandlerActivities(env, "smsbackuprestore_sms_xml", HandlerPathDerive)
 	for _, id := range stagesBeforeExtraction {
 		env.OnActivity(string(id), mock.Anything, mock.Anything).Return(stageStub(id), nil).Once()
 	}
@@ -68,7 +68,7 @@ func TestDeriveRouteEndsAfterDerivingStructuredText(t *testing.T) {
 	approveHold(env)
 
 	input := testInput()
-	input.DeclaredFormat = "smsbackuprestore_xml"
+	input.DeclaredFormat = "smsbackuprestore_sms_xml"
 	env.ExecuteWorkflow(ProfferWorkflow, input)
 
 	if !env.IsWorkflowCompleted() {
@@ -143,7 +143,7 @@ func TestDeriveRouteFailsClosedOnUnusableDerivation(t *testing.T) {
 			approveHold(env)
 
 			input := testInput()
-			input.DeclaredFormat = "smsbackuprestore_xml"
+			input.DeclaredFormat = "smsbackuprestore_sms_xml"
 			env.ExecuteWorkflow(ProfferWorkflow, input)
 
 			if !env.IsWorkflowCompleted() {
@@ -167,7 +167,7 @@ func TestDeriveRouteFailsClosedWhenTheActivityFails(t *testing.T) {
 	approveHold(env)
 
 	input := testInput()
-	input.DeclaredFormat = "smsbackuprestore_xml"
+	input.DeclaredFormat = "smsbackuprestore_sms_xml"
 	env.ExecuteWorkflow(ProfferWorkflow, input)
 
 	if !env.IsWorkflowCompleted() {

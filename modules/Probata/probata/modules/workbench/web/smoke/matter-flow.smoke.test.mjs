@@ -265,7 +265,7 @@ function createFixtureServer({ advancedEvidenceAvailable = true, newRunFixture =
       if (newRunFixture && url.pathname === "/api/proffer/previews/new_run_preview_abcdefghijklmnopqrstuvwxyz") {
         if (handlerDecisions < 2) return json(response, 200, {
           preview_handle: "new_run_preview_abcdefghijklmnopqrstuvwxyz", matter_mode: "LIVE",
-          phase: "awaiting_handler_selection", detected_format: "smsbackuprestore_xml",
+          phase: "awaiting_handler_selection", detected_format: "smsbackuprestore_sms_xml",
           detected_format_ref: "detected-ref", signature_ref: "signature-ref",
           handler_recommendation_ref: `recommendation-${handlerDecisions}`,
           recommended_handler: { handler_id: "duckdb_structured_elt", handler_version: "1.0.0", execution_path: "duckdb",

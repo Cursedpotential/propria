@@ -203,10 +203,10 @@ export function sniff(head, { ruleset = "proffer-v1", truncated = false } = {}) 
   const HS = "handler_selection_store.go";
   const trimmed = trimHead(head);
   if (trimmed.length === 0) return result("empty", "empty_v1", 1, HS);
-  if (startsWith(trimmed, "%PDF-")) return result("pdf", "pdf_header_v1", 1, HS);
+  if (startsWith(trimmed, "%PDF-")) return result("document_pdf", "pdf_header_v1", 1, HS);
   if (startsWith(trimmed, "PK\x03\x04") || startsWith(trimmed, "PK\x05\x06") || startsWith(trimmed, "PK\x07\x08")) {
     const text = utf8.decode(trimmed);
-    if (text.includes("[Content_Types].xml") && text.includes("word/")) return result("docx", "office_open_xml_word_package_v1", 0.95, HS);
+    if (text.includes("[Content_Types].xml") && text.includes("word/")) return result("document_docx", "office_open_xml_word_package_v1", 0.95, HS);
     return result("archive", "zip_container_v1", 1, HS);
   }
   if (
@@ -235,8 +235,8 @@ export function sniff(head, { ruleset = "proffer-v1", truncated = false } = {}) 
     const m = /<([A-Za-z_][\w.\-:]*)/.exec(stripped);
     if (!m) return result("xml", "xml_prefix_v1", 0.5, HS);
     const local = m[1].split(":").pop().toLowerCase();
-    if (local === "smses") return result("smsbackuprestore_xml", "sms_backup_restore_smses_root_v1", 0.95, HS);
-    if (local === "calls") return result("callsbackuprestore_xml", "sms_backup_restore_calls_root_v1", 0.95, HS);
+    if (local === "smses") return result("smsbackuprestore_sms_xml", "sms_backup_restore_smses_root_v1", 0.95, HS);
+    if (local === "calls") return result("smsbackuprestore_calls_xml", "sms_backup_restore_calls_root_v1", 0.95, HS);
     return result("xml", "xml_root_v1", 0.9, HS);
   }
   // Order as in detectHandlerContent: JSON AI-chat keys, then ndjson, then the text AI-chat markers.
@@ -259,6 +259,6 @@ export function sniff(head, { ruleset = "proffer-v1", truncated = false } = {}) 
     if (chat) return chat;
   }
   if (jsonLeading) return result("json", "json_container_prefix_v1", 0.5, HS);
-  if (validUtf8(trimmed) && !hasNul(trimmed)) return result("text", "utf8_text_v1", 0.4, HS);
+  if (validUtf8(trimmed) && !hasNul(trimmed)) return result("document_txt", "utf8_text_v1", 0.4, HS);
   return result("binary", "opaque_binary_v1", 0.6, HS);
 }

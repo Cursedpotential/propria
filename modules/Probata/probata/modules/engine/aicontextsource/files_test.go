@@ -24,7 +24,7 @@ func TestPreparedGeminiOriginalAndUnicodeSpan(t *testing.T) {
 	if err := os.WriteFile(originalPath, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	prepared := Prepared{ContractVersion: "ai-context-v1", Stage: "prepared", Source: Identity{SourceRef: "b2://original", SourceFormat: "gemini_markdown"}, OriginalRef: testFileURI(originalPath), OriginalSHA256: Hash(original)}
+	prepared := Prepared{ContractVersion: "ai-context-v1", Stage: "prepared", Source: Identity{SourceRef: "b2://original", SourceFormat: "chat_gemini_md"}, OriginalRef: testFileURI(originalPath), OriginalSHA256: Hash(original)}
 	raw, err := json.Marshal(prepared)
 	if err != nil {
 		t.Fatal(err)
@@ -42,17 +42,17 @@ func TestPreparedGeminiOriginalAndUnicodeSpan(t *testing.T) {
 	}
 	start := len([]rune("**You:**\n"))
 	end := start + len([]rune("😀 ask"))
-	spanSHA, err := VerifyQuote("gemini_markdown", bytes, "", start, end, "😀 ask")
+	spanSHA, err := VerifyQuote("chat_gemini_md", bytes, "", start, end, "😀 ask")
 	if err != nil || spanSHA != Hash([]byte("😀 ask")) {
 		t.Fatalf("absolute Unicode citation failed: %v", err)
 	}
-	if _, err := VerifyQuote("gemini_markdown", bytes, "", -1, end, "😀 ask"); err == nil {
+	if _, err := VerifyQuote("chat_gemini_md", bytes, "", -1, end, "😀 ask"); err == nil {
 		t.Fatal("negative span admitted")
 	}
-	if _, err := VerifyQuote("gemini_markdown", bytes, "", start, end, "changed"); err == nil {
+	if _, err := VerifyQuote("chat_gemini_md", bytes, "", start, end, "changed"); err == nil {
 		t.Fatal("changed quote admitted")
 	}
-	if _, err := VerifyQuote("gemini_markdown", bytes, "/wrong", start, end, "😀 ask"); err == nil {
+	if _, err := VerifyQuote("chat_gemini_md", bytes, "/wrong", start, end, "😀 ask"); err == nil {
 		t.Fatal("JSON pointer admitted for Markdown")
 	}
 	if err := os.WriteFile(originalPath, append(original, 'x'), 0600); err != nil {
