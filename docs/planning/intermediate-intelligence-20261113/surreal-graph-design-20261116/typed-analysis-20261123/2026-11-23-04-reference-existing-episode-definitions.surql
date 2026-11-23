@@ -16,7 +16,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_love_bombing","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_love_bombing","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -35,7 +35,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_deceit","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_deceit","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -54,7 +54,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_parental_blocking","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_parental_blocking","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -73,7 +73,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_conflict","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_conflict","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -92,7 +92,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_darvo_like","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_darvo_like","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -111,7 +111,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_reality_destabilization","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_reality_destabilization","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -130,7 +130,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_commitment_withdrawal_cycle","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_commitment_withdrawal_cycle","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -149,7 +149,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_communication_restriction","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_communication_restriction","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -168,7 +168,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_cooperation","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_cooperation","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -187,7 +187,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_repair","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_repair","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -206,7 +206,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_triangulation","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_triangulation","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 
@@ -225,7 +225,7 @@ IF (SELECT VALUE id FROM ONLY $definition) = NONE {
     ref_rev: 1,
     source_pack_id: "ai_chat",
     source_pack_version: "0.3.0",
-    source_definition_ref: {"store":"git/Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_threat","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_threat","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
   };
 };
 

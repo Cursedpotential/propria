@@ -1,6 +1,6 @@
 # Typed Analysis draft — 23 November 2026
 
-Source baseline `543796da2fbf107db0f9807de183984bd7748e5f`. The original handoff, corrected graph plan 05/07 and the later owner decisions govern this additive set. The coverage audit holds the source-to-storage evidence for each type, link and artifact. These files are review drafts. [Coverage](../ANALYSIS-TYPED-COVERAGE-20261123.md) · [Held candidate contract](HELD-CANDIDATE-CONTRACT.md)
+Source baseline `543796da2fbf107db0f9807de183984bd7748e5f`. The original handoff, corrected graph plan 05/07 and the later owner decisions govern this additive set. The coverage audit holds the source-to-storage evidence for each type, link and artifact. The first three files applied from the owner-approved revision faeb57e29. The current file 04 is the corrected seed awaiting its own exact-byte approval. See [live apply receipt](../../../../receipts/2026-11-23-typed-analysis-apply.md). [Coverage](../ANALYSIS-TYPED-COVERAGE-20261123.md) · [Held candidate contract](HELD-CANDIDATE-CONTRACT.md)
 
 ## Exact files for review
 
@@ -9,7 +9,7 @@ Source baseline `543796da2fbf107db0f9807de183984bd7748e5f`. The original handoff
 | [2026-11-23-01-reference-works-and-definitions.surql](2026-11-23-01-reference-works-and-definitions.surql) | `reference/case` | `144b319320c40a97838129406b84f15f22c53eee89b75d37a88b8ca98081fead` |
 | [2026-11-23-02-analysis-typed-records.surql](2026-11-23-02-analysis-typed-records.surql) | `analysis/main` | `625e1f8bb85d6bd2dd5c3c8af46bb5d4c4e6c94555ed220cfbe01ee9e8368b58` |
 | [2026-11-23-03-analysis-relationships.surql](2026-11-23-03-analysis-relationships.surql) | `analysis/main` | `48f0c733bc57188e82d3d4f87d9ee16d30830338bc143c46a6ec11bf39f51fb2` |
-| [2026-11-23-04-reference-existing-episode-definitions.surql](2026-11-23-04-reference-existing-episode-definitions.surql) | `reference/case` | `3fa3811092c9fbd80a7aa7ad689798485eb8831d8a6f1ef7d9f4167afb167a37` |
+| [2026-11-23-04-reference-existing-episode-definitions.surql](2026-11-23-04-reference-existing-episode-definitions.surql) | `reference/case` | `b77f01a02c9106b6fdcb7760a3a9129b295ab935a5aaa99382f3602530767e88` |
 
 The installed SurrealDB **4.0.1** executable validated these four streams using `validate --stdin --json`. The VPS computed the same SHA-256 on each stream. This ran the parser without sending a query to the database. DDL evaluation, field constraints, reference behavior and live record writes still need readback.
 
