@@ -35,31 +35,24 @@ export function usePackageSmsSummaries(packageId: string) {
   });
 }
 
-const day = (value: string | null) => value ? new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "unknown";
 const n = (value: number) => value.toLocaleString();
 
-export function SmsSummaryCard({ item }: { item: SmsSummary }) {
+const month = (value: string | null) => value ? new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short" }) : "unknown";
+
+/** One plain line: messages, calls, people and the date range; then the names; then whose phone it is (Matt 2026-11-23 17:14). */
+export function SmsLine({ item }: { item: SmsSummary }) {
   const s = item.summary;
+  const device = (s as SmsSummary["summary"] & { device?: { number?: string | null; holder?: string | null } }).device;
+  const names = s.people.map(person => person.contact_names[0] || person.identity);
   const mismatch = s.declared_count !== null && s.declared_count !== s.records_seen;
-  return <section className="pk-summary" aria-label={`Summary of ${item.path}`}>
-    <dl className="pk-facts">
-      <div><dt>Messages</dt><dd>{n(s.kinds.sms + s.kinds.mms)}</dd></div>
-      <div><dt>Calls</dt><dd>{n(s.kinds.call)}</dd></div>
-      <div><dt>People</dt><dd>{n(s.people_total)}</dd></div>
-      <div><dt>From</dt><dd>{day(s.first_at)}</dd></div>
-      <div><dt>To</dt><dd>{day(s.last_at)}</dd></div>
-      {s.backup_date && <div><dt>Backed up</dt><dd>{day(s.backup_date)}</dd></div>}
-    </dl>
-    {mismatch && <p className="pk-bad" role="alert">The file says it holds {n(s.declared_count!)} records, but {n(s.records_seen)} were read.</p>}
+  return <div className="pk-smsline">
+    <p><strong>{n(s.kinds.sms + s.kinds.mms)} messages</strong>{s.kinds.call ? ` · ${n(s.kinds.call)} calls` : ""} · {n(s.people_total)} people · {month(s.first_at)} – {month(s.last_at)}</p>
+    {/* STUB: whose phone this is waits on the backend's device field on sms_summaries (asked 2026-11-23 17:14). */}
+    <p className="pk-muted">{device?.holder || device?.number ? `From ${device.holder ?? "the phone"}${device.number ? ` (${device.number})` : ""}` : "Whose phone this is isn't worked out yet."}</p>
+    <p className="pk-names">{names.join(", ")}{s.people_overflow > 0 ? `, and ${n(s.people_overflow)} more` : ""}</p>
+    {mismatch && <p className="pk-bad" role="alert">The file says {n(s.declared_count!)} records; {n(s.records_seen)} were read.</p>}
     {s.rejected > 0 && <p className="pk-bad" role="alert">{n(s.rejected)} records couldn't be read.</p>}
-    <table className="pk-table"><thead><tr><th>Person</th><th>Number</th><th>Messages</th><th>Sent</th><th>Received</th><th>Calls</th></tr></thead><tbody>
-      {s.people.map(person => <tr key={person.identity}>
-        <td>{person.contact_names.join(", ") || <span className="pk-muted">No contact name</span>}</td>
-        <td>{person.identity}</td><td>{n(person.records)}</td><td>{n(person.sent)}</td><td>{n(person.received)}</td><td>{n(person.calls)}</td>
-      </tr>)}
-    </tbody></table>
-    {s.people_overflow > 0 && <p className="pk-muted">{n(s.people_overflow)} more people aren't listed here.</p>}
-  </section>;
+  </div>;
 }
 
 /** Resolve the summary's exact B2 version to a read-preview root and key, the same way the Context reader does. */

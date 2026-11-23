@@ -28,6 +28,20 @@ export function runLabel<T extends { packageId: string; fileKey: string; workflo
   return newest.workflowId === file.workflowId ? " · current run" : " · older run";
 }
 
+/** A run's stage in plain words; never the machine name (Matt 2026-11-23 17:03: the labels read as junk). */
+export function plainStage(stage: string | null | undefined): string {
+  const value = (stage ?? "").toLowerCase();
+  if (value.startsWith("awaiting")) return "Waiting for you";
+  if (["completed", "succeeded", "done", "published"].some(word => value.startsWith(word))) return "Done";
+  if (value.includes("fail") || value.includes("error")) return "Failed";
+  return value ? "In progress" : "";
+}
+
+/** Whether another run of the same file started its wait later, making this one an older run. */
+export function isOlderRun<T extends { packageId: string; fileKey: string; workflowId: string; review?: { waiting_since: string } }>(file: T, all: T[]): boolean {
+  return runLabel(file, all) === " · older run";
+}
+
 export function formatReviewWait(since: string, readAt: number): string {
   const minutes = Math.floor((readAt - Date.parse(since)) / 60_000);
   if (!Number.isFinite(minutes) || minutes < 0) return `since ${since}`;

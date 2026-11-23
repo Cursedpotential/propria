@@ -14,7 +14,7 @@ import {
 } from "@/lib/review-client";
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
-import { deciderName, formatReviewWait, readableTime, runLabel } from "./review-time";
+import { deciderName, formatReviewWait, isOlderRun, plainStage, readableTime } from "./review-time";
 import { useContainerPaths } from "./use-container-paths";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 
@@ -158,12 +158,12 @@ function MetadataReadback({ file, ids }: { file: PackageReviewFile; ids: string[
     const corrections = Array.isArray(payload.corrections) ? payload.corrections : [];
     return <section key={decision.decision_id} className="space-y-2 border-t border-pw-border-subtle pt-3" aria-label="Stored metadata decision">
       <p className="text-sm">{decision.delivery_state === "applied" ? "Approved" : decision.delivery_state === "rejected" ? "Not accepted" : "Sent, not applied yet"} by {deciderName(decision.actor_subject)} on {readableTime(decision.stored_at)}.</p>
-      <details className="text-xs text-pw-text-muted"><summary>Record details</summary><code className="break-all">{decision.decision_id}</code> · {decision.actor_subject}</details>
-      {approved.length > 0 && <p className="text-sm">Approved as proposed: {approved.map(fieldLabel).join(", ")}</p>}
+      <details className="text-xs text-pw-text-muted"><summary>More</summary><code className="break-all">{decision.decision_id}</code> · {decision.actor_subject}</details>
+      {approved.length > 0 && <p className="text-sm">You kept: {approved.map(fieldLabel).join(", ")}.</p>}
       {corrections.map((item, index) => item && typeof item === "object" && !Array.isArray(item) ? <div key={index} className="break-words text-sm">
         <strong>{fieldLabel(String(item.field))}</strong>{item.target && <> · {valueText(item.target)}</>}: <span className="whitespace-pre-wrap">{valueText(item.value)}</span>{item.raw_id && <> · {valueText(item.raw_id)}</>}
       </div> : null)}
-      <p className="text-sm">Relevance: {String(payload.relevance ?? "Not recorded")}</p>
+      {payload.relevance && payload.relevance !== "unmarked" && <p className="text-sm">Marked {String(payload.relevance).replaceAll("_", " ")}.</p>}
       {decision.error && <p role="alert">{decision.error}</p>}
     </section>;
   })}</div>;
@@ -287,10 +287,10 @@ export function MetadataDecision({ containerId, expanded = false }: { containerI
     </li>)}</ul> : <>
       {files.length > 0 && <div className="space-y-2"><label htmlFor={selectorId} className="text-sm">Package / file</label>
         <select id={selectorId} className="pw-button w-full" value={file ? packageReviewFileKey(file) : ""} onChange={event => setSelected(event.target.value)}>
-          {files.map(target => <option key={packageReviewFileKey(target)} value={packageReviewFileKey(target)} title={target.workflowId}>{pathOf(target.packageId, target.path)}{runLabel(target, files)}</option>)}
+          {files.filter(target => !isOlderRun(target, files)).map(target => <option key={packageReviewFileKey(target)} value={packageReviewFileKey(target)} title={target.workflowId}>{pathOf(target.packageId, target.path)}</option>)}
         </select></div>}
       {file && draft && <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2"><strong className="break-words">{pathOf(file.packageId, file.path)}</strong><ReviewStatusChip label={file.member?.stage ?? (current?.pause === "P1" ? "awaiting_metadata" : "Stage unavailable")} /></div>
+        <div className="flex flex-wrap items-center gap-2"><strong className="break-words">{pathOf(file.packageId, file.path)}</strong><ReviewStatusChip label={plainStage(file.member?.stage ?? (current?.pause === "P1" ? "awaiting_metadata" : "Stage unavailable"))} /></div>
         <p className="break-all text-xs text-pw-text-muted">Originally at {file.path}</p>
         {file.member?.stage_error && <p role="alert">{file.member.stage_error}</p>}{file.member?.error && <p role="alert">{file.member.error}</p>}
         {stale && current?.pause === "P1" && <p role="alert">Metadata review changed. The package draft is retained.</p>}
