@@ -95,7 +95,7 @@ func TestResolveAnchorReadsTheReviewRunAndItsAssessment(t *testing.T) {
 	court := uuid.MustParse(authoritativeCourtCaseID)
 	db := &repairPlanDB{rows: []pgx.Row{
 		repairPlanRow{values: []any{testPreviewHandle, "req-1", "b2://salem-data/v/sms-1.xml", "req-1",
-			"pending-handler-selection/v1", &version, "smsbackuprestore_xml", &matter, &court, `{"operating_mode":"LIVE","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c"}`}},
+			"pending-handler-selection/v1", &version, "smsbackuprestore_sms_xml", &matter, &court, `{"operating_mode":"LIVE","matter_id":"01a0f751-e07b-75cc-9ad5-63ad9449a8ba","court_case_id":"01a0f751-e07b-76a1-a738-eb3e3aa3e68c"}`}},
 		repairPlanRow{err: pgx.ErrNoRows},
 		repairPlanRow{values: []any{[]byte(`{"detection":{"fmt":"xml"}}`), []byte(`{"clean":false,"truncated":true}`)}},
 	}}

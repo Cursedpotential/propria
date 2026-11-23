@@ -125,7 +125,7 @@ def _msg(i, sender, recipients, body, *, minutes=0, rtype="message", svid="sv-1"
 
 def _source(records, *, matches=None, resolution=RESOLUTION):
     answers = {
-        "FROM context.normalized_generation generation": [("smsbackuprestore_xml", "smsbackuprestore_xml")],
+        "FROM context.normalized_generation generation": [("smsbackuprestore_sms_xml", "smsbackuprestore_sms_xml")],
         "FROM context.normalized_record_identity": records,
         "FROM registry.vw_case_identifier": [
             {"entity_id": "partner", "display_name": "Katrina Kinzel", "identifier": "8105550199", "kind": "phone"},

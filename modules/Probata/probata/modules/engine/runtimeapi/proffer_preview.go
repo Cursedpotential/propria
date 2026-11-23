@@ -724,7 +724,7 @@ func (r *previewStartRequest) UnmarshalJSON(data []byte) error {
 // Choose before legacy workflow starts; exact byte detection remains a separate source inspection concern.
 func nativeAIFormat(format string) bool {
 	format = strings.ToLower(strings.TrimSpace(format))
-	return contextsearch.IsAIChatFormat(format) || format == "chatgpt" || format == "claude" || format == "gemini_markdown" || format == sourceformat.ChatGPTMarkdown || format == sourceformat.ClaudeMarkdown
+	return contextsearch.IsAIChatFormat(format) || format == "chatgpt" || format == "claude" || sourceformat.CanonicalFormatID(format) == sourceformat.GeminiMarkdown || sourceformat.CanonicalFormatID(format) == sourceformat.ChatGPTMarkdown || sourceformat.CanonicalFormatID(format) == sourceformat.ClaudeMarkdown
 }
 
 // start validates a legacy source declaration before starting its workflow and saving the binding.

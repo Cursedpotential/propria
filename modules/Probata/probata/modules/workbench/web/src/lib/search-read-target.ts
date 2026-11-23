@@ -18,7 +18,8 @@ export function nativeSearchTargets(input: {
   record_kind?: string | null;
 }): { native: boolean; handles: string[] } {
   const explicit = input.preview_handle ?? "";
-  const aiFormats = new Set(["chatgpt", "claude", "gemini_markdown", "chatgpt_markdown", "claude_markdown", "chatgpt_official_json", "chatgpt_json_array", "chatgpt_conversations_json", "claude_conversations_json", "claude_ai_export_json", "gemini_activity_json", "ai_markdown_transcript", "ai_generic_json", "ai_conversations_json", "ai_chat_file"]);
+  // The three *_markdown IDs are the chat_* registry IDs before the 2026-11-22 rename, still on older search hits.
+  const aiFormats = new Set(["chatgpt", "claude", "chat_gemini_md", "chat_chatgpt_md", "chat_claude_md", "gemini_markdown", "chatgpt_markdown", "claude_markdown", "chatgpt_official_json", "chatgpt_json_array", "chatgpt_conversations_json", "claude_conversations_json", "claude_ai_export_json", "gemini_activity_json", "ai_markdown_transcript", "ai_generic_json", "ai_conversations_json", "ai_chat_file"]);
   const ai = input.source_kind === "ai_chat" || input.record_kind === "ai_chat" || aiFormats.has((input.source_format ?? "").toLowerCase().trim());
   const humanCorpus = input.corpus === "native_human_context";
   const native = input.origin_system === "probata-native-context" || explicit.startsWith("human-") || humanCorpus || ai;

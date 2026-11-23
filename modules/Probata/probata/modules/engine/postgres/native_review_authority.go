@@ -14,6 +14,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/collectionreview"
 	"github.com/Cursedpotential/probata/engine/nativereview"
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -131,7 +132,7 @@ func (s *NativeReviewStore) ResolveOriginal(ctx context.Context, scope collectio
 		return zero, nativereview.Dependency("catalog_progress_mismatch")
 	}
 	name := "original.json"
-	if catalog.SourceFormat == "gemini_markdown" {
+	if sourceformat.CanonicalFormatID(catalog.SourceFormat) == sourceformat.GeminiMarkdown {
 		name = "original.md"
 	}
 	var original nativeCatalogMember
@@ -170,8 +171,8 @@ func verifyNativeOriginal(ctx context.Context, tx pgx.Tx, scope collectionreview
  AND ae.activity_name='context_register_source_activity' AND ar.result_ref->>'ref_kind'='source_version' AND ar.result_ref->>'ref_id'=v.id::text
  AND v.matter_id=$4::uuid AND v.court_case_id=$5::uuid AND m.metadata->>'matter_id'=$4::uuid::text AND m.metadata->>'court_case_id'=$5::uuid::text
  AND s.source_key=$6 AND m.metadata->>'source_ref'=$6 AND m.metadata->>'provider_version_id'=$7 AND m.metadata->>'package_ref'=$8
- AND v.declared_format=$9 AND m.metadata->>'declared_format'=$9 AND $9 IN ('chatgpt','claude','gemini_markdown')
- AND m.metadata->>'workflow_id'=$3 AND m.metadata->>'request_id'=v.submission_idempotency_key)`, o.SourceVersionID, o.RegistrationReceiptRef, o.WorkflowID, scope.MatterID, scope.CourtCaseID, o.SourceRef, o.ProviderVersionID, o.PackageRef, o.SourceFormat).Scan(&matched)
+ AND v.declared_format=$9 AND m.metadata->>'declared_format'=$9 AND $9 = ANY($10::text[])
+ AND m.metadata->>'workflow_id'=$3 AND m.metadata->>'request_id'=v.submission_idempotency_key)`, o.SourceVersionID, o.RegistrationReceiptRef, o.WorkflowID, scope.MatterID, scope.CourtCaseID, o.SourceRef, o.ProviderVersionID, o.PackageRef, o.SourceFormat, nativeAIDeclaredFormats()).Scan(&matched)
 	if e != nil {
 		return collectionreview.ErrUnavailable
 	}
@@ -188,7 +189,7 @@ func verifyNativeOriginal(ctx context.Context, tx pgx.Tx, scope collectionreview
 		return nativereview.Dependency("catalog_original_coordinates_mismatch")
 	}
 	expected := nativeCatalogMember{Path: "original.json", SourceRef: o.OriginalRef, ObjectRef: o.OriginalObjectRef, VersionID: o.OriginalObjectVersion, SHA256: o.OriginalSHA256, Bytes: o.OriginalBytes}
-	if o.SourceFormat == "gemini_markdown" {
+	if sourceformat.CanonicalFormatID(o.SourceFormat) == sourceformat.GeminiMarkdown {
 		expected.Path = "original.md"
 	}
 	count := 0
@@ -201,4 +202,11 @@ func verifyNativeOriginal(ctx context.Context, tx pgx.Tx, scope collectionreview
 		return nativereview.Dependency("catalog_original_member_mismatch")
 	}
 	return nil
+}
+
+// nativeAIDeclaredFormats lists the declared formats a native AI context registration may carry: the two provider
+// declarations and the Gemini Markdown registry ID with the ID it carried before the 2026-11-22 rename.
+// Inputs: none. Outputs: the SQL ANY list. Effects: none.
+func nativeAIDeclaredFormats() []string {
+	return append([]string{"chatgpt", "claude"}, sourceformat.FormatIDsStoredAs(sourceformat.GeminiMarkdown)...)
 }

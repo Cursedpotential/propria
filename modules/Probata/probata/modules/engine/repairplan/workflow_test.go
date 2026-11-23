@@ -135,7 +135,7 @@ func TestRepairPlanRunsStepsRecordsReceiptsAndReentersProffer(t *testing.T) {
 	require.Equal(t, proffer.Ref(salvagedRef), child.SourceRef)
 	require.Equal(t, testMatter, child.MatterID)
 	require.Equal(t, testCourt, child.CourtCaseID)
-	require.Equal(t, "smsbackuprestore_xml", child.DeclaredFormat)
+	require.Equal(t, "smsbackuprestore_sms_xml", child.DeclaredFormat)
 	require.Equal(t, proffer.Ref("pending-handler-selection/v1"), child.ParserOptionsRef)
 	require.True(t, strings.HasPrefix(child.RequestID, testWorkflowID+"-reentry-"))
 

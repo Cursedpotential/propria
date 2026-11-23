@@ -70,7 +70,7 @@ func TestNativePathAndIndependentReadback(t *testing.T) {
 	source := &testSource{content: `<smses><sms body="first"/><sms body="second"/><sms body="third"/></smses>`}
 	meta := testMetadata{}
 	b := &Bundles{Root: t.TempDir(), Opener: source, Extractor: testExtractor{}, Metadata: meta}
-	req := Request{ContractVersion: Contract, WorkflowID: "synthetic-workflow", Source: Source{SourceRef: "synthetic://sms.xml", SourceVersionRef: "synthetic-version", RegistrationReceiptRef: "synthetic-registration", Format: "smsbackuprestore_xml"}}
+	req := Request{ContractVersion: Contract, WorkflowID: "synthetic-workflow", Source: Source{SourceRef: "synthetic://sms.xml", SourceVersionRef: "synthetic-version", RegistrationReceiptRef: "synthetic-registration", Format: "smsbackuprestore_sms_xml"}}
 	framed, err := b.Frame(ctx, req)
 	if err != nil {
 		t.Fatal(err)

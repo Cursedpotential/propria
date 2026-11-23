@@ -66,7 +66,7 @@ func runSBVExtract(t *testing.T, xml string) (SBVContextReceipt, error, []int) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestActivityEnvironment()
 	env.RegisterActivity(a.Extract)
-	value, err := env.ExecuteActivity(a.Extract, NewSBVContextRequest(SynapseRequest{Subject: "owner", MatterID: "matter", UnitID: "unit", OccurrenceID: "occ", VersionID: "ver", GenerationID: "gen"}, "smsbackuprestore_xml"))
+	value, err := env.ExecuteActivity(a.Extract, NewSBVContextRequest(SynapseRequest{Subject: "owner", MatterID: "matter", UnitID: "unit", OccurrenceID: "occ", VersionID: "ver", GenerationID: "gen"}, "smsbackuprestore_sms_xml"))
 	var receipt SBVContextReceipt
 	if err == nil {
 		err = value.Get(&receipt)
@@ -192,14 +192,14 @@ func TestSBVExtractIsFormatGeneric(t *testing.T) {
 		t.Fatalf("completion %v", complete)
 	}
 	sms := `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><smses count="1"><sms protocol="0" address="+15550100" date="1700000000000" type="1" body="hi" read="1" status="-1" /></smses>`
-	receipt, err, batches, _ = extractFormat(t, "smsbackuprestore_xml", sms, "sbv_streaming:smsbackuprestore_xml")
-	if err != nil || receipt.ParserID != "sbv_streaming:smsbackuprestore_xml" || len(batches) != 1 || batches[0].FirstOrdinal != 1 {
+	receipt, err, batches, _ = extractFormat(t, "smsbackuprestore_sms_xml", sms, "sbv_streaming:smsbackuprestore_sms_xml")
+	if err != nil || receipt.ParserID != "sbv_streaming:smsbackuprestore_sms_xml" || len(batches) != 1 || batches[0].FirstOrdinal != 1 {
 		t.Fatalf("sms receipt %+v err %v batches %+v", receipt, err, batches)
 	}
 	// A call log is read by the SMS importer under its own identity, and keeps its element:N positions.
 	calls := `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><calls count="2"><call number="+15550100" duration="42" date="1700000000000" type="1" /><call number="+15550101" duration="0" date="1700000001000" type="3" /></calls>`
-	receipt, err, batches, _ = extractFormat(t, "callsbackuprestore_xml", calls, "sbv_streaming:callsbackuprestore_xml")
-	if err != nil || receipt.RecordCount != 2 || receipt.ParserID != "sbv_streaming:callsbackuprestore_xml" || len(batches) != 1 || batches[0].FirstOrdinal != 1 {
+	receipt, err, batches, _ = extractFormat(t, "smsbackuprestore_calls_xml", calls, "sbv_streaming:smsbackuprestore_calls_xml")
+	if err != nil || receipt.RecordCount != 2 || receipt.ParserID != "sbv_streaming:smsbackuprestore_calls_xml" || len(batches) != 1 || batches[0].FirstOrdinal != 1 {
 		t.Fatalf("calls receipt %+v err %v batches %+v", receipt, err, batches)
 	}
 	var second struct{ SourcePos, Kind string }
@@ -216,7 +216,7 @@ func TestSBVFirstOrdinalFollowsTheStreamAcrossBatches(t *testing.T) {
 		`<sms protocol="0" address="+15550100" date="1700000000000" type="1" body="small" read="1" status="-1" />` +
 		`<sms protocol="0" address="+15550100" date="1700000001000" type="1" body="` + big + `" read="1" status="-1" />` +
 		`</smses>`
-	_, err, batches, _ := extractFormat(t, "smsbackuprestore_xml", xml, "sbv_streaming:smsbackuprestore_xml")
+	_, err, batches, _ := extractFormat(t, "smsbackuprestore_sms_xml", xml, "sbv_streaming:smsbackuprestore_sms_xml")
 	if err != nil || len(batches) != 2 || batches[0].FirstOrdinal != 1 || batches[1].FirstOrdinal != 2 ||
 		len(batches[0].WireRecords) != 1 || len(batches[1].WireRecords) != 1 {
 		t.Fatalf("err %v batches %d %+v", err, len(batches), func() []int64 {
@@ -239,7 +239,7 @@ func TestSBVExtractRefusesWrongFormatOrIdentity(t *testing.T) {
 	if _, err, _, _ := extractFormat(t, "csv", "a,b\n1,2\n", "sbv_streaming:csv"); err == nil || !strings.Contains(err.Error(), "no SBV streaming route") {
 		t.Fatalf("csv: %v", err)
 	}
-	if _, err, _, _ := extractFormat(t, "smsbackuprestore_xml", sms, "sbv_streaming_sms"); err == nil || !strings.Contains(err.Error(), "parser ID") {
+	if _, err, _, _ := extractFormat(t, "smsbackuprestore_sms_xml", sms, "sbv_streaming_sms"); err == nil || !strings.Contains(err.Error(), "parser ID") {
 		t.Fatalf("old parser id: %v", err)
 	}
 }

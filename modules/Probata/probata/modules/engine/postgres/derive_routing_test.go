@@ -15,13 +15,13 @@ import (
 )
 
 // TestSMSBackupSignatureRoutesOnlyToDerive proves the routing change: the
-// smsbackuprestore_xml signature yields exactly one candidate and it is the
+// smsbackuprestore_sms_xml signature yields exactly one candidate and it is the
 // derive path. The DuckDB sms_xml_v1 template is NOT offered as an
 // alternative — it fails on every real backup, and the owner's standing rule
 // is one registry entry per signature with no fallback ladder.
 func TestSMSBackupSignatureRoutesOnlyToDerive(t *testing.T) {
 	decoder := parser.Capability{ParserID: "sbv_sms_backup_restore", ParserVersion: "1.4.0"}
-	candidates := handlerCandidatesForDetectedFormat("smsbackuprestore_xml", decoder)
+	candidates := handlerCandidatesForDetectedFormat("smsbackuprestore_sms_xml", decoder)
 
 	require.Len(t, candidates, 1, "a signature registers exactly one handler")
 	chosen := candidates[0]
@@ -40,11 +40,11 @@ func TestDeriveRoutingLeavesOtherSignaturesUnchanged(t *testing.T) {
 	decoder := parser.Capability{ParserID: "sbv_csv", ParserVersion: "1.4.0"}
 	for detected, wantPath := range map[string]string{
 		"csv": "duckdb", "ndjson": "duckdb", "chatgpt_official_json": "duckdb",
-		"messages_transcript": "duckdb", "callsbackuprestore_xml": "decoder",
-		"pdf": "decoder", "archive": "decoder",
+		"messages_transcript": "duckdb", "smsbackuprestore_calls_xml": "decoder",
+		"document_pdf": "decoder", "archive": "decoder",
 		// Owner decision 2026-10-15: unclaimed text is a plain document on the
-		// DuckDB path (plain_text_document_v1); no decoder declares "text".
-		"text": "duckdb",
+		// DuckDB path (plain_text_document_v1); no decoder declares document_txt.
+		"document_txt": "duckdb",
 	} {
 		candidates := handlerCandidatesForDetectedFormat(detected, decoder)
 		require.Len(t, candidates, 1, detected)

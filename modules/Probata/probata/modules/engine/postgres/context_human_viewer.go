@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 )
 
 // HumanSourceView exposes genuine source identity and native stage refs without legacy generation IDs.
@@ -26,7 +27,7 @@ type HumanSourceView struct {
 // Pick for the additive context viewer, not ProfferPreviewStore's normalized-generation projection.
 func (s *HumanSourceMetadata) View(ctx context.Context, version string) (HumanSourceView, error) {
 	view := HumanSourceView{Handle: "human-" + version, SourceVersionRef: version, Stages: []humancontext.Result{}}
-	if err := s.DB.QueryRow(ctx, `SELECT source.source_key,version.workflow_id,version.acquired_at FROM context.source_version version JOIN context.source source ON source.id=version.source_id WHERE version.id=$1::uuid AND version.declared_format='smsbackuprestore_xml'`, version).Scan(&view.SourceRef, &view.WorkflowID, &view.CreatedAt); err != nil {
+	if err := s.DB.QueryRow(ctx, `SELECT source.source_key,version.workflow_id,version.acquired_at FROM context.source_version version JOIN context.source source ON source.id=version.source_id WHERE version.id=$1::uuid AND version.declared_format = ANY($2::text[])`, version, sourceformat.FormatIDsStoredAs(sourceformat.SMSBackupRestoreSMSXML)).Scan(&view.SourceRef, &view.WorkflowID, &view.CreatedAt); err != nil {
 		return view, err
 	}
 	rows, err := s.DB.Query(ctx, `SELECT metadata->'result' FROM context.source_metadata WHERE source_version_id=$1::uuid AND extractor_id LIKE 'context-human-%' ORDER BY generated_at`, version)

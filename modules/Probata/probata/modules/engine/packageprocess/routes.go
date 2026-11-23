@@ -6,7 +6,11 @@
 // detected-format to route-and-template table lives in this file; nothing else decides a route.
 package packageprocess
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/Cursedpotential/probata/engine/sourceformat"
+)
 
 // Routes a member can take after format detection. They are the only four values the progress contract carries.
 const (
@@ -37,26 +41,26 @@ type RouteEntry struct {
 // plain document; routes_test.go requires every routeTable format to be listed in its expected mapping.
 var sourceKinds = map[string]string{
 	// Human messaging exports: SMS Backup XML, Facebook Messenger and a messages transcript.
-	"smsbackuprestore_xml":    "human_messaging",
-	"facebook_messenger_json": "human_messaging",
-	"facebook_messenger_html": "human_messaging",
-	"messages_transcript":     "human_messaging",
+	"smsbackuprestore_sms_xml": "human_messaging",
+	"facebook_messenger_json":  "human_messaging",
+	"facebook_messenger_html":  "human_messaging",
+	"messages_transcript":      "human_messaging",
 	// Human messaging exports with no parser route yet. They are registered with their real kind now because a
 	// SourceVersion is immutable; when a route lands they parse without a re-registration (ADR-0101 section 1).
-	"callsbackuprestore_xml": "human_messaging",
-	"imessage_html":          "human_messaging",
-	"imessage_txt":           "human_messaging",
-	"google_voice_html":      "human_messaging",
-	"google_chat_json":       "human_messaging",
-	"email_eml":              "human_messaging",
-	"email_mbox":             "human_messaging",
+	"smsbackuprestore_calls_xml": "human_messaging",
+	"imessage_html":              "human_messaging",
+	"imessage_txt":               "human_messaging",
+	"google_voice_html":          "human_messaging",
+	"google_chat_json":           "human_messaging",
+	"email_eml":                  "human_messaging",
+	"email_mbox":                 "human_messaging",
 	// AI conversation exports: the two official chat exports with a retained AI-chat template, and the AI
 	// created-work markdown exports, which belong to the AI conversation layer, not messaging.
 	"chatgpt_official_json": "ai_conversation",
 	"claude_ai_export_json": "ai_conversation",
-	"chatgpt_markdown":      "ai_conversation",
-	"claude_markdown":       "ai_conversation",
-	"gemini_markdown":       "ai_conversation",
+	"chat_chatgpt_md":       "ai_conversation",
+	"chat_claude_md":        "ai_conversation",
+	"chat_gemini_md":        "ai_conversation",
 	// Images only; there is no video or audio kind in the Literal, so those stay documents.
 	"media_image": "image",
 }
@@ -68,7 +72,7 @@ var sourceKinds = map[string]string{
 // generic json/xml, archives and binaries). Messaging and AI formats without a parser route yet keep their real kind,
 // because a registered SourceVersion is immutable. The detection is then re-checked with ApplySourceKind.
 func SourceKindFor(d Detection) string {
-	if kind, ok := sourceKinds[d.DetectedFormat]; ok {
+	if kind, ok := sourceKinds[sourceformat.CanonicalFormatID(d.DetectedFormat)]; ok {
 		return kind
 	}
 	return "document"
@@ -88,7 +92,7 @@ type UnroutedTemplate struct {
 // postgres.DedicatedELTTemplates (checked by routes_test.go against the engine and against
 // deploy/duckdb-elt/templates.json).
 var routeTable = []RouteEntry{
-	{Format: "smsbackuprestore_xml", Route: RouteSBV, Note: "SMS Backup & Restore XML streams through the SBV parser (owner rule, ADR-0101 section 10)"},
+	{Format: "smsbackuprestore_sms_xml", Route: RouteSBV, Note: "SMS Backup & Restore XML streams through the SBV parser (owner rule, ADR-0101 section 10)"},
 	{Format: "csv", Route: RouteDuckDB, Template: "csv"},
 	{Format: "ndjson", Route: RouteDuckDB, Template: "ndjson"},
 	{Format: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},
@@ -97,26 +101,26 @@ var routeTable = []RouteEntry{
 	{Format: "facebook_messenger_json", Route: RouteDuckDB, Template: "facebook_messenger_json"},
 	{Format: "facebook_messenger_html", Route: RouteDuckDB, Template: "facebook_messenger_html"},
 	{Format: "generic_html_document", Route: RouteDuckDB, Template: "generic_html_document"},
-	{Format: "text", Route: RouteDuckDB, Template: "plain_text_document"},
+	{Format: "document_txt", Route: RouteDuckDB, Template: "plain_text_document"},
 
 	{Format: "media_image", Route: RouteDeferred, Note: "image bytes; the embedded-material Activity is not built yet"},
 	{Format: "media_video", Route: RouteDeferred, Note: "video bytes; the embedded-material Activity is not built yet"},
 	{Format: "media_audio", Route: RouteDeferred, Note: "audio bytes; the embedded-material Activity is not built yet"},
 
-	{Format: "callsbackuprestore_xml", Route: RouteSBV, Note: "SMS Backup & Restore call log; handled by SBV SMS XML parser (same file format as smses)"},
+	{Format: "smsbackuprestore_calls_xml", Route: RouteSBV, Note: "SMS Backup & Restore call log; handled by SBV SMS XML parser (same file format as smses)"},
 	// Routed to SBV 2026-11-21 (Claude Code · Opus 5.5, task sbvroutes) after their completeness test passed:
 	// superindex/sbv_completeness_test.go finds every source field of the fixture in the stored record.
 	{Format: "imessage_html", Route: RouteSBV, Note: "iMessage HTML export streams through the SBV parser; every element, attribute and text is kept"},
 	{Format: "imessage_txt", Route: RouteSBV, Note: "iMessage TXT export streams through the SBV parser; every source line is kept"},
 	{Format: "google_voice_html", Route: RouteSBV, Note: "Google Voice HTML export streams through the SBV parser; every element, attribute and text is kept"},
 	{Format: "google_chat_json", Route: RouteNeedsParser, Note: "the SBV Google Chat importer drops file-level fields outside the messages array (superindex/sbv_completeness_test.go)"},
-	{Format: "chatgpt_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
-	{Format: "claude_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
-	{Format: "gemini_markdown", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
+	{Format: "chat_chatgpt_md", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
+	{Format: "chat_claude_md", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
+	{Format: "chat_gemini_md", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
 	{Format: "json", Route: RouteNeedsParser, Note: "JSON without a recognised export signature"},
 	{Format: "xml", Route: RouteNeedsParser, Note: "XML without a recognised export root"},
-	{Format: "pdf", Route: RouteNeedsParser, Note: "document parser (Docling) is not routed here yet"},
-	{Format: "docx", Route: RouteNeedsParser, Note: "document parser is not routed here yet"},
+	{Format: "document_pdf", Route: RouteNeedsParser, Note: "document parser (Docling) is not routed here yet"},
+	{Format: "document_docx", Route: RouteNeedsParser, Note: "document parser is not routed here yet"},
 	{Format: "archive", Route: RouteNeedsParser, Note: "nested archive; the container extract step owns archives (ADR-0101 section 5)"},
 	{Format: "binary", Route: RouteNeedsParser, Note: "opaque binary content with no media or document signature"},
 	{Format: "email_eml", Route: RouteNeedsParser, Note: "SBV email importers do not expose record bytes"},
@@ -147,8 +151,10 @@ func UnroutedTemplates() []UnroutedTemplate {
 // Inputs: a detected format identifier. Outputs: the RouteEntry, with ok=false when the format is not in the
 // table. Effects: none. Choose it as the only way to turn a detection into a route.
 func RouteFor(format string) (entry RouteEntry, ok bool) {
+	// A format stored before the 2026-11-22 rename resolves to the row of its registry ID.
+	current := sourceformat.CanonicalFormatID(format)
 	for _, row := range routeTable {
-		if row.Format == format {
+		if row.Format == current {
 			return row, true
 		}
 	}

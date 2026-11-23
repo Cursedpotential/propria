@@ -335,7 +335,7 @@ def classify_text(head: bytes, path: str) -> tuple[str, str | None, str, dict] |
     if family == 'chatgpt':
         return 'chatgpt_md', 'chatgpt', 'paired ## Prompt / ## Response headings', {}
     if family == 'claude':
-        return 'claude_markdown', 'claude', 'paired ## Human / ## Assistant headings', {}
+        return 'chat_claude_md', 'claude', 'paired ## Human / ## Assistant headings', {}
     if family == 'gemini':
         return 'gemini_md', 'gemini', 'paired **You:** / **Gemini:** labels', {}
     gem = {m.group(1).lower() for x in lines if (m := GEMINI_MD_ROLE.match(x))}

@@ -52,7 +52,7 @@ func (f *fakeAnchors) ResolveAnchor(_ context.Context, sourceRef, handle string)
 func testAnchor() Anchor {
 	return Anchor{
 		OperatingMode: ModeLive, PreviewHandle: testHandle, RequestID: "req-1", WorkflowID: "req-1", SourceRef: testSource,
-		SourceVersionID: "0199aaaa-0000-7000-8000-000000000001", DeclaredFormat: "smsbackuprestore_xml",
+		SourceVersionID: "0199aaaa-0000-7000-8000-000000000001", DeclaredFormat: "smsbackuprestore_sms_xml",
 		ParserOptionsRef: "pending-handler-selection/v1", MatterID: testMatter, CourtCaseID: testCourt,
 		RepairDetection: json.RawMessage(liveDetection), RepairReport: json.RawMessage(truncatedReport),
 	}
@@ -143,7 +143,7 @@ func TestAValidPlanPassesEveryNamedRule(t *testing.T) {
 		validated.Steps[1].StartToCloseSeconds != 4*3600 || validated.Steps[1].HeartbeatSeconds != 120 {
 		t.Fatalf("resolved steps = %+v", validated.Steps)
 	}
-	if validated.Reentry != (Reentry{Kind: ReentrySingleRun, DeclaredFormat: "smsbackuprestore_xml",
+	if validated.Reentry != (Reentry{Kind: ReentrySingleRun, DeclaredFormat: "smsbackuprestore_sms_xml",
 		ParserOptionsRef: "pending-handler-selection/v1", MatterID: testMatter, CourtCaseID: testCourt}) {
 		t.Fatalf("reentry = %+v", validated.Reentry)
 	}

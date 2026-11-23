@@ -24,7 +24,7 @@ func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 	// the SDK forbids adding registrations after mock expectations are installed.
 	env.RegisterActivityWithOptions(func(_ context.Context, in ContextSourceRegistrationRequest) (ContextSourceRegistrationResult, error) {
 		order = append(order, contextRegisterActivityName)
-		if in.SourceRef != "file:///private/original.md" || in.DeclaredFormat != "gemini_markdown" {
+		if in.SourceRef != "file:///private/original.md" || in.DeclaredFormat != "chat_gemini_md" {
 			t.Fatal("registration lost exact source coordinates")
 		}
 		return ContextSourceRegistrationResult{SourceVersionRef: "version", ReceiptRef: "receipt", Status: "registered"}, nil
@@ -38,7 +38,7 @@ func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 		step := item
 		env.RegisterActivityWithOptions(func(_ context.Context, in aiContextRequest) (aiContextReceipt, error) {
 			order = append(order, step.name)
-			if in.ContextResourceBounds != limits || in.SourceFormat != "gemini_markdown" {
+			if in.ContextResourceBounds != limits || in.SourceFormat != "chat_gemini_md" {
 				t.Fatal("Activity lost exact format/resource bounds")
 			}
 			if step.stage != "prepared" && in.PreparedRef != "file:///private/prepared.json" {
@@ -71,7 +71,7 @@ func TestContextFirstGeminiUsesExistingSequentialActivities(t *testing.T) {
 		}
 		return in.Package, nil // Explicitly pending fixture; no fake catalog completion.
 	}, activity.RegisterOptions{Name: "catalog_ai_context_package_activity"})
-	env.ExecuteWorkflow(contextFirstWorkflow, WorkflowInput{ContextContract: ContextContractVersion, RequestID: ContextWorkflowIDPrefix + "bounded", ActorSubjectUID: "owner", SourceRef: "file:///private/original.md", SourceKind: "ai_chat", DeclaredFormat: "gemini_markdown", ContextResourceBounds: limits})
+	env.ExecuteWorkflow(contextFirstWorkflow, WorkflowInput{ContextContract: ContextContractVersion, RequestID: ContextWorkflowIDPrefix + "bounded", ActorSubjectUID: "owner", SourceRef: "file:///private/original.md", SourceKind: "ai_chat", DeclaredFormat: "chat_gemini_md", ContextResourceBounds: limits})
 	if err := env.GetWorkflowError(); err != nil {
 		t.Fatal(err)
 	}

@@ -24,7 +24,7 @@ from casebible_index.investigation.attachments import (
 )
 from casebible_index.investigation.sbv_context import Selection, _artifact
 
-SMS_PARSER = "sbv_streaming:smsbackuprestore_xml"
+SMS_PARSER = "sbv_streaming:smsbackuprestore_sms_xml"
 
 BODY = b"jpeg-bytes-of-one-mms-part"
 SHA = hashlib.sha256(BODY).hexdigest()

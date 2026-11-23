@@ -79,7 +79,7 @@ func TestRecommendHandlerRejectsCredentialContentBeforeRecommendation(t *testing
 		}
 	}
 	format, _, err := admittedHandlerContent([]byte("# Credential handling\nOAuth client_secret and API_KEY values must be protected."))
-	if err != nil || format != "text" {
+	if err != nil || format != "document_txt" {
 		t.Fatalf("ordinary documentation rejected: %s %v", format, err)
 	}
 }

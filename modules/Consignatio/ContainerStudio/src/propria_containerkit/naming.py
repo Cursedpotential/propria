@@ -209,7 +209,8 @@ def source_kind(package: dict, container: dict | None = None) -> str | None:
     if (package.get("kind") or payload.get("kind")) == "ai_conversation":
         return "ai_chat"
     fmt = ((identity.get("fingerprint") or {}).get("format")) or ""
-    if fmt in ("smsbackuprestore_xml", "callsbackuprestore_xml"):
+    # Candidates detected before the 2026-11-22 format ID rename carry the retired IDs (the last two).
+    if fmt in ("smsbackuprestore_sms_xml", "smsbackuprestore_calls_xml", "smsbackuprestore_xml", "callsbackuprestore_xml"):
         return "sms_backup"
     return (container or {}).get("provider")
 

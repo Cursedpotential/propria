@@ -46,7 +46,7 @@ func cutAfterSecondSMS(source string) int {
 
 func TestLenientDeriveKeepsWhatDecodedBeforeADecoderStop(t *testing.T) {
 	source := sampleBackup([]byte("png-bytes"))
-	stoppingDecoder(t, cutAfterSecondSMS(source), errors.New("SBV smsbackuprestore_xml parse: rejected span lacks complete raw bytes"))
+	stoppingDecoder(t, cutAfterSecondSMS(source), errors.New("SBV smsbackuprestore_sms_xml parse: rejected span lacks complete raw bytes"))
 	store := &memoryStore{objects: map[string][]byte{"bkt/vault/sms-cut.xml": []byte(source)}}
 
 	if _, _, err := Derive(context.Background(), Options{

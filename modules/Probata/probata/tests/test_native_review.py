@@ -124,7 +124,7 @@ def test_factored_contribution_preserves_exact_v2_mapping(native):
 
     inputs = [
         (source("native", "chatgpt-official-json"), raw(native_chat()), "chatgpt"),
-        (source("markdown", "role-markdown"), markdown(), "gemini_markdown"),
+        (source("markdown", "role-markdown"), markdown(), "chat_gemini_md"),
     ]
     draft = compose(decode(*inputs[0][:2]), created_at="2026-10-25T08:00:00Z")
     combined, _, separate = consolidate(draft, [decode(*inputs[1][:2])[0]], created_at="2026-10-25T08:00:00Z")

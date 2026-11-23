@@ -21,6 +21,9 @@ from urllib.parse import unquote, urlsplit
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 VERSION = "ai-context-v1"
+# Gemini Markdown: the registry ID chat_gemini_md and gemini_markdown, its ID before the 2026-11-22 rename, which
+# requests and retained bundles made before it still carry (Claude Code · Opus 5.5, task fmtrename).
+GEMINI_MARKDOWN = frozenset(("chat_gemini_md", "gemini_markdown"))
 MAX_SOURCE_BYTES = 32 * 1024 * 1024
 MAX_BUNDLE_BYTES = 32 * 1024 * 1024
 MAX_RECORDS = 1024
@@ -74,8 +77,8 @@ def identity(params: dict[str, Any]) -> dict[str, Any]:
         if value is not None and (not isinstance(value, str) or len(value) > 4096):
             raise ContextInvalid(f"{name} must be bounded text")
         fields[name] = value or None
-    if fields["source_format"] not in {None, "chatgpt", "claude", "gemini_markdown"}:
-        raise ContextInvalid("source_format must be chatgpt, claude or gemini_markdown")
+    if fields["source_format"] is not None and fields["source_format"] not in {"chatgpt", "claude", *GEMINI_MARKDOWN}:
+        raise ContextInvalid("source_format must be chatgpt, claude or chat_gemini_md")
     if params.get("source_sha256") is not None:
         digest = params["source_sha256"]
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -555,7 +558,7 @@ def decode(params: dict[str, Any]) -> dict[str, Any]:
     digest = hashlib.sha256(raw).hexdigest()
     if source.get("source_sha256") and source["source_sha256"] != digest:
         raise ContextInvalid("source SHA256 differs")
-    markdown = source["source_format"] == "gemini_markdown"
+    markdown = source["source_format"] in GEMINI_MARKDOWN
     original = _root() / _scope(params) / ("original.md" if markdown else "original.json")
     if markdown:
         try:
@@ -610,7 +613,7 @@ def _verify_original(bundle: dict[str, Any], params: dict[str, Any]) -> None:
     original = (
         _root()
         / _scope(params)
-        / ("original.md" if identity(params)["source_format"] == "gemini_markdown" else "original.json")
+        / ("original.md" if identity(params)["source_format"] in GEMINI_MARKDOWN else "original.json")
     )
     if (
         bundle.get("original_ref") != original.as_uri()
@@ -653,7 +656,7 @@ def prepare(params: dict[str, Any], *, segmenter: Any = None) -> dict[str, Any]:
         ref = _write(path, bundle)
         return _receipt(ref, bundle)
     source = identity(params)
-    markdown = source["source_format"] == "gemini_markdown"
+    markdown = source["source_format"] in GEMINI_MARKDOWN
     original = _root() / _scope(params) / ("original.md" if markdown else "original.json")
     if path.exists():
         bundle = _read(path.as_uri(), params, "prepared")

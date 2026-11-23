@@ -216,7 +216,7 @@ func TestCallFlowRoundTripsTheWireContract(t *testing.T) {
 		Flow:             "chunk_preview",
 		RequestID:        "req-42",
 		SourceVersionRef: "sv-1",
-		DeclaredFormat:   "smsbackuprestore_xml",
+		DeclaredFormat:   "smsbackuprestore_sms_xml",
 		Refs:             map[string]proffer.Ref{"original": "upload://abc"},
 		Inputs:           map[string]any{"chunk_profile": "chronology"},
 	})

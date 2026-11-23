@@ -39,7 +39,8 @@ def _handle(row: dict) -> str | None:
     Input: source registration. Output: usable handle or explicit absence; effects:
     none, never creates normalized-record or opaque preview identities.
     """
-    if row["source_type"] == "smsbackuprestore_xml":
+    # Sources registered before the 2026-11-22 format ID rename carry the retired SMS ID (the second).
+    if row["source_type"] in ("smsbackuprestore_sms_xml", "smsbackuprestore_xml"):
         return "human-" + row["source_version_ref"]
     if (row.get("workflow_id") or "").startswith("context-source:"):
         return row["workflow_id"]

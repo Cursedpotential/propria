@@ -61,7 +61,7 @@ func validCommit() VersionCommit {
 			PlatformConversationKey:  "thread-key-1",
 			RepresentationKind:       "native_export",
 			CaptureKind:              "device_export",
-			DeclaredFormat:           "smsbackuprestore_xml",
+			DeclaredFormat:           "smsbackuprestore_sms_xml",
 			CoverageFirstOccurredAt:  at("2026-03-01T10:00:00Z"),
 			CoverageLastOccurredAt:   at("2026-03-01T11:30:00Z"),
 			CoverageMessageCount:     ptr(int64(2)),

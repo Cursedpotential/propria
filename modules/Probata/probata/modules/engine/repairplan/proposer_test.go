@@ -23,11 +23,11 @@ func TestInferSourceTypePrefersTheStrongestEvidence(t *testing.T) {
 		evidence TypeEvidence
 		want     string
 	}{
-		{TypeEvidence{DetectedFormat: "smsbackuprestore_xml", FileName: "x.bin"}, TypeSMSBackupXML},
-		{TypeEvidence{DetectedFormat: "callsbackuprestore_xml"}, TypeSMSBackupXML},
+		{TypeEvidence{DetectedFormat: "smsbackuprestore_sms_xml", FileName: "x.bin"}, TypeSMSBackupXML},
+		{TypeEvidence{DetectedFormat: "smsbackuprestore_calls_xml"}, TypeSMSBackupXML},
 		{TypeEvidence{DetectedFormat: "xml", FileName: "notes.xml"}, TypeXML},
 		{TypeEvidence{DetectedFormat: "xml", FileName: "sms-20250617122400.xml"}, TypeSMSBackupXML},
-		{TypeEvidence{DetectedFormat: "pdf", DeclaredFormat: "smsbackuprestore_xml"}, "pdf"},
+		{TypeEvidence{DetectedFormat: "pdf", DeclaredFormat: "smsbackuprestore_sms_xml"}, "pdf"},
 		{TypeEvidence{DeclaredFormat: "sms_export_xml"}, TypeSMSBackupXML},
 		{TypeEvidence{DetectionFmt: "xml", FileName: "calls-2026.xml"}, TypeSMSBackupXML},
 		{TypeEvidence{DetectionFmt: "xml", FileName: "export.xml"}, TypeXML},
@@ -72,7 +72,7 @@ func proposalActivities(proposals []Proposal) [][]string {
 // The brief's example: a truncated SMS XML is offered find another version,
 // salvage, lenient decode, and wait — in that order, each a single step.
 func TestTruncatedSMSBackupGetsTheFourRatifiedOptions(t *testing.T) {
-	anchor := &Anchor{DeclaredFormat: "smsbackuprestore_xml", RepairDetection: json.RawMessage(liveDetection), RepairReport: json.RawMessage(truncatedReport)}
+	anchor := &Anchor{DeclaredFormat: "smsbackuprestore_sms_xml", RepairDetection: json.RawMessage(liveDetection), RepairReport: json.RawMessage(truncatedReport)}
 	signature, sourceType, _ := Signature(ProposalEvidence{SourceRef: "b2://bkt/v/sms-2025.xml", Anchor: anchor})
 	if signature != "sms_backup_xml:truncated" || sourceType != TypeSMSBackupXML {
 		t.Fatalf("signature = %q", signature)
@@ -106,13 +106,13 @@ func TestTruncatedSMSBackupGetsTheFourRatifiedOptions(t *testing.T) {
 }
 
 func TestSignatureTableIsOneEntryPerSignature(t *testing.T) {
-	damaged := &Anchor{DeclaredFormat: "smsbackuprestore_xml", RepairReport: json.RawMessage(liveDamagedReport)}
+	damaged := &Anchor{DeclaredFormat: "smsbackuprestore_sms_xml", RepairReport: json.RawMessage(liveDamagedReport)}
 	signature, _, _ := Signature(ProposalEvidence{SourceRef: "b2://bkt/v/sms-1.xml", Anchor: damaged})
 	proposals, _ := TableProposals(signature)
 	if signature != "sms_backup_xml:damaged" || proposals[0].Steps[0].Activity != string(stagegraph.RepairLenientDecode) {
 		t.Fatalf("damaged SMS backup: %q %v", signature, proposalActivities(proposals))
 	}
-	clean := &Anchor{DeclaredFormat: "smsbackuprestore_xml", RepairReport: json.RawMessage(cleanReport)}
+	clean := &Anchor{DeclaredFormat: "smsbackuprestore_sms_xml", RepairReport: json.RawMessage(cleanReport)}
 	signature, _, _ = Signature(ProposalEvidence{SourceRef: "b2://bkt/v/sms-1.xml", Anchor: clean})
 	if proposals, covered := TableProposals(signature); !covered || len(proposals) != 0 {
 		t.Fatalf("a clean source has nothing to repair: %q %v", signature, proposals)

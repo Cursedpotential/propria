@@ -94,14 +94,14 @@ def test_one_whole_package_per_backup_file_and_no_record_fields(tmp_path):
     # counts, counterpart rows, contact names or numbers are stored; the root "count" is not kept either.
     assert first.stats == {"files": 1, "bytes": first.stats["bytes"], "backup_files": 1, "attachment_files": 0}
     assert first.identity["root_element"] == "smses" and "count" not in first.identity["header"]
-    assert first.identity["fingerprint"]["format"] == "smsbackuprestore_xml"
+    assert first.identity["fingerprint"]["format"] == "smsbackuprestore_sms_xml"
     assert all(m.record_pointer is None for m in first.members)
 
     later = by_key["sms-20260709205641.xml"]
     assert later.kind == "human_conversation" and [m.path for m in later.members] == ["sms-20260709205641.xml"]
 
     calls = by_key["calls-20260709205641.xml"]
-    assert calls.kind == "call_log" and calls.identity["fingerprint"]["format"] == "callsbackuprestore_xml"
+    assert calls.kind == "call_log" and calls.identity["fingerprint"]["format"] == "smsbackuprestore_calls_xml"
 
     dump = json.dumps(report.as_dict(), default=str)
     for canary in ("Kristen", "why are you late", "PIN has been reset", "3135550100", "8108695919", "group hello",

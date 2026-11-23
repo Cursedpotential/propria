@@ -6,7 +6,7 @@ import "testing"
 // Inputs: declared formats. Output: exact discriminator assertions; effects: none.
 // Pick for human preflight routing; generic JSON never implies AI or normalization.
 func TestConversationDeclaredFormatRoutesAIWithoutGenerationLookup(t *testing.T) {
-	for _, format := range []string{"chatgpt_official_json", "chatgpt", "claude", "gemini_markdown"} {
+	for _, format := range []string{"chatgpt_official_json", "chatgpt", "claude", "chat_gemini_md"} {
 		if !aiConversationDeclaredFormat(format) {
 			t.Errorf("AI format %s admitted to human lane", format)
 		}

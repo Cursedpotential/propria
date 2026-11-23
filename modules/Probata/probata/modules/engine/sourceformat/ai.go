@@ -12,13 +12,13 @@ import (
 const ClaudeAIExportJSON = "claude_ai_export_json"
 
 // ChatGPTMarkdown is a Markdown export with ordered Prompt and Response headings and nonempty bodies.
-const ChatGPTMarkdown = "chatgpt_markdown"
+const ChatGPTMarkdown = "chat_chatgpt_md"
 
 // ClaudeMarkdown is a Markdown transcript with ordered Human and Assistant headings and nonempty bodies.
-const ClaudeMarkdown = "claude_markdown"
+const ClaudeMarkdown = "chat_claude_md"
 
 // GeminiMarkdown is a native Markdown transcript with paired bold You and Gemini labels.
-const GeminiMarkdown = "gemini_markdown"
+const GeminiMarkdown = "chat_gemini_md"
 
 // claudeConversationSignature checks a complete native conversation without inferring message fields.
 // Inputs: a decoded first conversation. Output: whether uuid/name and typed

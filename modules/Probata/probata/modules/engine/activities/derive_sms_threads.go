@@ -24,6 +24,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -49,12 +50,13 @@ const (
 // entry per content signature, no primary/fallback ladder (owner standing
 // rule — the router is signature-based).
 //
-// smsbackuprestore_xml is here because the DuckDB `sms_xml_v1` template
+// SMS Backup & Restore XML (registry ID smsbackuprestore_sms_xml; sources stored before the 2026-11-22 rename
+// carry its retired ID, which sourceformat.CanonicalFormatID resolves) is here because the DuckDB `sms_xml_v1` template
 // cannot read a real backup: pg_duckdb 1.1.1 (DuckDB 1.4.3) has no streaming
 // XML reader and a 16 MB default cap, and valid backups run 500 MB to several
 // gigabytes. The derived NDJSON chunks are then read by `ndjson_v1`.
 func DeriveEligibleFormat(detected string) bool {
-	return strings.TrimSpace(detected) == "smsbackuprestore_xml"
+	return sourceformat.CanonicalFormatID(detected) == sourceformat.SMSBackupRestoreSMSXML
 }
 
 // DeriveSourceLocator is one object-store coordinate: the scheme names a

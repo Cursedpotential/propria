@@ -138,7 +138,7 @@ func deriveRequest() proffer.StageRequest {
 	}
 	return proffer.StageRequest{
 		RequestID: "derive-test-1", SourceVersionRef: "22222222-2222-2222-2222-222222222222",
-		DeclaredFormat: "smsbackuprestore_xml", Refs: refs,
+		DeclaredFormat: "smsbackuprestore_sms_xml", Refs: refs,
 	}
 }
 

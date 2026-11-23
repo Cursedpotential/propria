@@ -123,7 +123,7 @@ func (r *sbvProgressReader) Read(p []byte) (int, error) {
 
 // SBVContextRequest selects one registered member and names its registry format.
 // Inputs: the exact source selection, the registry format ID the package run detected (for example
-// smsbackuprestore_xml, never an SBV importer ID) and that format's parser ID (sbvadapter.StreamingParserID).
+// smsbackuprestore_sms_xml, never an SBV importer ID) and that format's parser ID (sbvadapter.StreamingParserID).
 // Outputs: the Extract and sbv_verify_context_activity input. Effects: none. The format travels in the request
 // because a container member is registered with no declared format.
 // Byline: Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes).

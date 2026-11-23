@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 )
 
 const AIContextCatalogActivityName = "catalog_ai_context_package_activity"
@@ -97,7 +98,7 @@ func (a AIContextPackageActivities) CatalogAIContextPackage(ctx context.Context,
 	}
 	payload := aiContextCatalogPayload{Contract: "ai-context-catalog/v1", Operation: "context-" + result.ManifestSHA256, SourceVersionID: in.Request.SourceVersionRef, SourceRef: in.Request.SourceRef, ProviderVersionID: in.Request.ProviderVersionID, SourceFormat: in.Request.SourceFormat, PackageRef: in.Request.PackageRef, ManifestRef: result.ManifestRef, ManifestSHA256: result.ManifestSHA256, ReceiptRef: result.ReceiptRef, ReceiptSHA256: result.ReceiptSHA256}
 	original := "original.json"
-	if in.Request.SourceFormat == "gemini_markdown" {
+	if sourceformat.CanonicalFormatID(in.Request.SourceFormat) == sourceformat.GeminiMarkdown {
 		original = "original.md"
 	}
 	for i := range physical.Objects {

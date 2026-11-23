@@ -37,7 +37,7 @@ def test_gemini_markdown_preserves_eight_native_turns_and_unicode_spans():
     text = "\ufeff# Native title\r\nExported on: 4/14/2026, 7:08:32 PM\r\n---\r\n" + "".join(
         ("**You:**\r\n" if index % 2 == 0 else "**Gemini:**\r\n") + body for index, body in enumerate(bodies)
     )
-    params = {**_request(), "source_format": "gemini_markdown"}
+    params = {**_request(), "source_format": "chat_gemini_md"}
     records = context.decode_markdown_records(text, params)
     assert len(records) == 8
     assert [record["role"] for record in records] == ["user", "assistant"] * 4
@@ -59,7 +59,7 @@ def test_markdown_grounding_uses_absolute_native_document_offsets():
     """
     context = _module()
     text = "# Topic\n**You:**\n😀 ask\n**Gemini:**\n\nA precise response.\n"
-    records = context.decode_markdown_records(text, {**_request(), "source_format": "gemini_markdown"})
+    records = context.decode_markdown_records(text, {**_request(), "source_format": "chat_gemini_md"})
     record = records[1]
     segment = {
         **{k: v for k, v in record.items() if k != "body"},
@@ -96,7 +96,7 @@ def test_markdown_prepare_retains_exact_original_bytes(monkeypatch, tmp_path):
     import hashlib
 
     digest = hashlib.sha256(raw).hexdigest()
-    params = {**_request(), "source_format": "gemini_markdown", "source_sha256": digest}
+    params = {**_request(), "source_format": "chat_gemini_md", "source_sha256": digest}
     monkeypatch.setenv("AI_CONTEXT_ROOT", str(tmp_path.resolve()))
     monkeypatch.setattr(context, "_source_bytes", lambda request: raw)
     monkeypatch.setattr(context, "topic_chunks", lambda records, request, segmenter=None: ([], [], {}))
@@ -121,7 +121,7 @@ def test_source_hash_mismatch_rejects_before_retention(monkeypatch, tmp_path):
     choose to prove the source pin is checked rather than merely propagated.
     """
     context = _module()
-    params = {**_request(), "source_format": "gemini_markdown", "source_sha256": "a" * 64}
+    params = {**_request(), "source_format": "chat_gemini_md", "source_sha256": "a" * 64}
     monkeypatch.setenv("AI_CONTEXT_ROOT", str(tmp_path.resolve()))
     monkeypatch.setattr(context, "_source_bytes", lambda request: b"**You:**\nsource\n")
     with pytest.raises(context.ContextInvalid, match="source SHA256 differs"):
@@ -140,7 +140,7 @@ def test_actual_original_hash_without_identity_mutation(monkeypatch, tmp_path):
 
     context = _module()
     raw = b"**You:**\nsource\n"
-    params = {**_request(), "source_format": "gemini_markdown"}
+    params = {**_request(), "source_format": "chat_gemini_md"}
     monkeypatch.setenv("AI_CONTEXT_ROOT", str(tmp_path.resolve()))
     monkeypatch.setattr(context, "_source_bytes", lambda request: raw)
     monkeypatch.setattr(context, "topic_chunks", lambda records, request, segmenter=None: ([], [], {}))

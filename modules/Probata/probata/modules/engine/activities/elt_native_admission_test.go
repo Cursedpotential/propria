@@ -26,7 +26,7 @@ func nativeStructuredELTStageFixture(declared string) (proffer.StageRequest, *ru
 // execution bypass defense; legacy v1 execution remains separately tested.
 func TestNativeExecutionDeclarationFence(t *testing.T) {
 	for _, native := range []struct{ declared, pin string }{{"chatgpt_official_json", "chatgpt_json_array_v2"}, {"claude_ai_export_json", "claude_ai_export_json_v1"}} {
-		for _, declared := range []string{"smsbackuprestore_xml", "json", native.declared} {
+		for _, declared := range []string{"smsbackuprestore_sms_xml", "json", native.declared} {
 			req, store, writer := nativeStructuredELTStageFixture(declared)
 			store.selection.TemplateID = native.pin
 			authorization := structuredELTAuthorization()

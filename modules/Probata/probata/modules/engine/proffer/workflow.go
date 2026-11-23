@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/Cursedpotential/probata/engine/caseidentity"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
 )
 
@@ -1249,8 +1249,9 @@ func validateSelectedHandler(ctx workflow.Context, req StageRequest) (HandlerSel
 // filename-derived aliases such as sms_export_xml must never enter this list.
 // New histories route from a validated HandlerCandidate instead.
 func structuredELTEligible(declaredFormat string) bool {
-	switch strings.TrimSpace(declaredFormat) {
-	case "csv", "ndjson", "jsonl", "smsbackuprestore_xml", "chatgpt_official_json", "messages_transcript":
+	// Replayed histories may carry an ID retired by the 2026-11-22 rename; it resolves to its registry ID.
+	switch sourceformat.CanonicalFormatID(declaredFormat) {
+	case "csv", "ndjson", "jsonl", sourceformat.SMSBackupRestoreSMSXML, "chatgpt_official_json", "messages_transcript":
 		return true
 	default:
 		return false

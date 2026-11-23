@@ -23,7 +23,7 @@ import (
 // Canonical platform format identifiers. The values deliberately use the
 // platform's snake_case convention instead of SBV's legacy hyphenated names.
 const (
-	FormatSMSBackupXML = "smsbackuprestore_xml"
+	FormatSMSBackupXML = "smsbackuprestore_sms_xml"
 	FormatNDJSON       = "ndjson"
 	FormatCSV          = "csv"
 	FormatTranscript   = "messages_transcript"

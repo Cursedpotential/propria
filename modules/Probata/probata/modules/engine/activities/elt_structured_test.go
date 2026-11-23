@@ -57,7 +57,7 @@ func (s *fakeHandlerExecutionAuthorizationStore) LoadHandlerExecutionAuthorizati
 
 func structuredELTAuthorization() *fakeHandlerExecutionAuthorizationStore {
 	return &fakeHandlerExecutionAuthorizationStore{authorization: HandlerExecutionAuthorization{
-		DetectedFormat: "smsbackuprestore_xml", HandlerID: StructuredELTParserID,
+		DetectedFormat: "smsbackuprestore_sms_xml", HandlerID: StructuredELTParserID,
 		HandlerVersion: StructuredELTParserVersion, ExecutionPath: proffer.HandlerPathDuckDB,
 	}}
 }
@@ -228,14 +228,14 @@ func TestExecuteStructuredELTRejectsNonDuckDBAuthorization(t *testing.T) {
 
 func TestStructuredELTFormatForDeclaredFormat(t *testing.T) {
 	tests := map[string]StructuredELTFormat{
-		"smsbackuprestore_xml":    StructuredELTFormatSMSXML,
-		"chatgpt_official_json":   StructuredELTFormatChatGPTJSON,
-		"claude_ai_export_json":   StructuredELTFormatClaudeJSON,
-		"messages_transcript":     StructuredELTFormatIMessageText,
-		"facebook_messenger_json": StructuredELTFormatFacebookMessenger,
-		"facebook_messenger_html": StructuredELTFormatFacebookMessengerHTML,
-		"generic_html_document":   StructuredELTFormatGenericHTML,
-		"text":                    StructuredELTFormatPlainText,
+		"smsbackuprestore_sms_xml": StructuredELTFormatSMSXML,
+		"chatgpt_official_json":    StructuredELTFormatChatGPTJSON,
+		"claude_ai_export_json":    StructuredELTFormatClaudeJSON,
+		"messages_transcript":      StructuredELTFormatIMessageText,
+		"facebook_messenger_json":  StructuredELTFormatFacebookMessenger,
+		"facebook_messenger_html":  StructuredELTFormatFacebookMessengerHTML,
+		"generic_html_document":    StructuredELTFormatGenericHTML,
+		"text":                     StructuredELTFormatPlainText,
 	}
 	for declared, want := range tests {
 		got, err := StructuredELTFormatForDeclaredFormat(declared)
@@ -243,7 +243,7 @@ func TestStructuredELTFormatForDeclaredFormat(t *testing.T) {
 			t.Fatalf("StructuredELTFormatForDeclaredFormat(%q) = %q, %v; want %q", declared, got, err, want)
 		}
 	}
-	for _, unsupported := range []string{"pdf", "sms_export_xml", "callsbackuprestore_xml", "imessage_txt"} {
+	for _, unsupported := range []string{"document_pdf", "sms_export_xml", "smsbackuprestore_calls_xml", "imessage_txt"} {
 		if _, err := StructuredELTFormatForDeclaredFormat(unsupported); err == nil {
 			t.Fatalf("expected uncovered format %q to fail closed", unsupported)
 		}

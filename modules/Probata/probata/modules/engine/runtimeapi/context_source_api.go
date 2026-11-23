@@ -11,6 +11,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/extraction/flow"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/google/uuid"
 )
 
@@ -145,7 +146,7 @@ func (h *ContextSourceHTTPHandler) start(w http.ResponseWriter, r *http.Request)
 		coordinates = append(coordinates, proffer.DocumentContextContract, body.Title, body.Attribution)
 	}
 	var humanSource *humancontext.Source
-	if body.DeclaredFormat == "smsbackuprestore_xml" || body.OwnerPersonRef != "" || body.PerspectivePersonRef != "" ||
+	if sourceformat.CanonicalFormatID(body.DeclaredFormat) == sourceformat.SMSBackupRestoreSMSXML || body.OwnerPersonRef != "" || body.PerspectivePersonRef != "" ||
 		body.Perspective != "" || body.ByteLength != 0 || body.ETag != "" {
 		humanSource = &humancontext.Source{SourceRef: body.SourceRef, ProviderVersionID: body.ProviderVersionID,
 			OwnerPersonRef: body.OwnerPersonRef, PerspectivePersonRef: body.PerspectivePersonRef, Perspective: body.Perspective,

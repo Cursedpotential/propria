@@ -270,7 +270,7 @@ func TestBesideSourceSinkParsesACallLogWithoutWritingAnything(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := parser.ParserInput{ContractVersion: parser.ContractVersion, SourceVersionRef: "source-version-calls", DeclaredFormat: "callsbackuprestore_xml",
+	input := parser.ParserInput{ContractVersion: parser.ContractVersion, SourceVersionRef: "source-version-calls", DeclaredFormat: "smsbackuprestore_calls_xml",
 		FileOrMember: parser.Locator{Type: parser.LocatorWholeObject, ObjectRef: parser.ObjectRef{StorageClass: "immutable_object_store", URI: "b2://calls"}}}
 	var records []parser.RawRecordEnvelope
 	accounting, err := adapter.Parse(context.Background(), input, recordSink{records: &records})

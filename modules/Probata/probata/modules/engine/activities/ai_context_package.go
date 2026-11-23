@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/proffer"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 )
 
 const AIContextPackageActivityName = "retain_ai_context_package_activity"
@@ -175,7 +176,7 @@ func inspectAIContextPackage(ctx context.Context, root string, in proffer.Contex
 		return m, "", errors.New("work-products predecessor differs")
 	}
 	original := "original.json"
-	if in.SourceFormat == "gemini_markdown" {
+	if sourceformat.CanonicalFormatID(in.SourceFormat) == sourceformat.GeminiMarkdown {
 		original = "original.md"
 	}
 	if _, err = add(prepared.OriginalRef, original); err != nil {

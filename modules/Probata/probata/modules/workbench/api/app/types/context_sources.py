@@ -25,7 +25,8 @@ class AIContextSource(BaseModel):
     provider_version_id: str = Field(min_length=1, max_length=512)
     package_ref: str | None = Field(default=None, max_length=2048)
     source_kind: Literal["ai_chat"] = "ai_chat"
-    declared_format: Literal["chatgpt", "claude", "gemini_markdown"]
+    # chat_gemini_md is the registry ID; gemini_markdown, its ID before the 2026-11-22 rename, stays accepted.
+    declared_format: Literal["chatgpt", "claude", "chat_gemini_md", "gemini_markdown"]
     historical_source_version_id: str | None = Field(default=None, max_length=36)
     source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     matter_id: str | None = Field(default=None, min_length=1, max_length=160)
@@ -64,7 +65,8 @@ class HumanContextSource(BaseModel):
     provider_version_id: str = Field(default="", max_length=512)
     package_ref: str | None = Field(default=None, max_length=2048)
     source_kind: Literal["sms"]
-    declared_format: Literal["smsbackuprestore_xml"]
+    # smsbackuprestore_sms_xml is the registry ID; smsbackuprestore_xml, its ID before the 2026-11-22 rename, stays accepted.
+    declared_format: Literal["smsbackuprestore_sms_xml", "smsbackuprestore_xml"]
     matter_id: str = Field(default="", max_length=160)
     court_case_id: str = Field(default="", max_length=160)
     owner_person_ref: str | None = Field(default=None, max_length=160)

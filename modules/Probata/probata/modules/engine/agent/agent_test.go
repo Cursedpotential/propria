@@ -139,7 +139,7 @@ func TestToolInputRefusals(t *testing.T) {
 func TestSBVSelection(t *testing.T) {
 	settings := Settings{Subject: "agent", MatterID: "matter"}
 	progress := packageprocess.Progress{PackageID: "pkg_1", Members: []packageprocess.MemberProgress{
-		{Path: "sms.xml", DetectedFormat: "smsbackuprestore_xml", Route: packageprocess.RouteSBV, OccurrenceID: "occ", VersionID: "ver", Step: packageprocess.StepFailed},
+		{Path: "sms.xml", DetectedFormat: "smsbackuprestore_sms_xml", Route: packageprocess.RouteSBV, OccurrenceID: "occ", VersionID: "ver", Step: packageprocess.StepFailed},
 		{Path: "chat.json", Route: packageprocess.RouteDuckDB, OccurrenceID: "o", VersionID: "v", Step: packageprocess.StepFailed},
 		{Path: "new.xml", Route: packageprocess.RouteSBV, Step: packageprocess.StepFailed},
 		{Path: "draft.xml", Route: packageprocess.RouteSBV, OccurrenceID: "o2", VersionID: "v2", Step: packageprocess.StepVerified},
@@ -149,9 +149,9 @@ func TestSBVSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := packageprocess.GenerationID("pkg_1", "occ", "ver", sbvadapter.StreamingParserIdentity("smsbackuprestore_xml"))
+	want := packageprocess.GenerationID("pkg_1", "occ", "ver", sbvadapter.StreamingParserIdentity("smsbackuprestore_sms_xml"))
 	if selection.GenerationID != want || selection.UnitID != "pkg_1" || selection.Subject != "agent" || selection.MatterID != "matter" ||
-		selection.Format != "smsbackuprestore_xml" || selection.ParserID != "sbv_streaming:smsbackuprestore_xml" {
+		selection.Format != "smsbackuprestore_sms_xml" || selection.ParserID != "sbv_streaming:smsbackuprestore_sms_xml" {
 		t.Fatalf("selection differs from the package run's: %+v", selection)
 	}
 	for _, path := range []string{"chat.json", "new.xml", "draft.xml", "done.xml", "missing.xml"} {

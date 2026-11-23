@@ -33,7 +33,9 @@ from app.types.proffer import ProfferDecisionActor
 
 # Only registered native message formats with primary-source provenance can be
 # shortlisted by this first adapter. Generic documents need U04 origin resolution.
-_PRIMARY_FORMATS = {"smsbackuprestore_xml", "callsbackuprestore_xml", "facebook_messenger_json"}
+# The last two are the IDs before the 2026-11-22 format ID rename, still carried by sources registered before it.
+_PRIMARY_FORMATS = {"smsbackuprestore_sms_xml", "smsbackuprestore_calls_xml", "facebook_messenger_json",
+                    "smsbackuprestore_xml", "callsbackuprestore_xml"}
 
 
 def _scope(mode: MatterMode) -> tuple[str, str]:

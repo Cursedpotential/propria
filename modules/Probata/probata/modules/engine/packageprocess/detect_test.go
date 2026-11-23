@@ -24,19 +24,19 @@ func TestDetectMemberChoosesTheRouteFromBytesOnly(t *testing.T) {
 		name, content, hint string
 		format, route, tmpl string
 	}{
-		{"sms xml", "<?xml version='1.0' encoding='UTF-8'?>\n<smses count=\"1\"><sms address=\"+1\" date=\"1\" type=\"1\" body=\"x\"/></smses>", "sms-2026.xml", "smsbackuprestore_xml", RouteSBV, ""},
-		{"call log xml", "<?xml version='1.0'?><calls count=\"1\"><call number=\"1\"/></calls>", "calls.xml", "callsbackuprestore_xml", RouteSBV, ""},
+		{"sms xml", "<?xml version='1.0' encoding='UTF-8'?>\n<smses count=\"1\"><sms address=\"+1\" date=\"1\" type=\"1\" body=\"x\"/></smses>", "sms-2026.xml", "smsbackuprestore_sms_xml", RouteSBV, ""},
+		{"call log xml", "<?xml version='1.0'?><calls count=\"1\"><call number=\"1\"/></calls>", "calls.xml", "smsbackuprestore_calls_xml", RouteSBV, ""},
 		{"other xml", "<?xml version='1.0'?><config><a/></config>", "x.xml", "xml", RouteNeedsParser, ""},
 		{"chatgpt export", chatGPTExport, "conversations.json", "chatgpt_official_json", RouteDuckDB, "chatgpt_json_array"},
 		{"ndjson", "{\"a\":1}\n{\"a\":2}\n", "rows.txt", "ndjson", RouteDuckDB, "ndjson"},
 		{"csv", "a,b,c\n1,2,3\n4,5,6\n", "data", "csv", RouteDuckDB, "csv"},
 		{"transcript", "[2026-01-01 10:00 AM] Alice:\nhello\n\n[2026-01-01 10:05 AM] Bob:\nhi\n", "t.txt", "messages_transcript", RouteDuckDB, "bracketed_message_transcript_v1"},
-		{"plain text", "Just some notes about a day.\nSecond line.\n", "notes.bin", "text", RouteDuckDB, "plain_text_document"},
+		{"plain text", "Just some notes about a day.\nSecond line.\n", "notes.bin", "document_txt", RouteDuckDB, "plain_text_document"},
 		{"generic html", "<html><body><p>hello</p></body></html>", "page.html", "generic_html_document", RouteDuckDB, "generic_html_document"},
 		{"unrecognised json", `{"hello":"world"}`, "users.json", "json", RouteNeedsParser, ""},
 		{"generic json named like a chat export", `{"hello":"world"}`, "conversations.json", "json", RouteNeedsParser, ""},
 		{"generic json array named like a chat export", `[{"hello":"world"}]`, "my-conversations.json", "json", RouteNeedsParser, ""},
-		{"pdf", "%PDF-1.7\n1 0 obj", "a.pdf", "pdf", RouteNeedsParser, ""},
+		{"pdf", "%PDF-1.7\n1 0 obj", "a.pdf", "document_pdf", RouteNeedsParser, ""},
 		{"zip", "PK\x03\x04rest", "a.zip", "archive", RouteNeedsParser, ""},
 		{"opaque binary", "\x00\x01\x02\xfe\xfd\x00binary", "blob", "binary", RouteNeedsParser, ""},
 		{"empty", "   \n", "e.txt", "empty", RouteNeedsParser, ""},
@@ -81,10 +81,10 @@ func TestDetectMemberUsesTheSBVDetectorOnlyToRefineGenericResults(t *testing.T) 
 	}
 	// SMS root without the SBV importer's confirmation is not streamed.
 	got := DetectMember([]byte("<smses count=\"1\">"), "x.xml")
-	if got.DetectedFormat != "smsbackuprestore_xml" {
+	if got.DetectedFormat != "smsbackuprestore_sms_xml" {
 		t.Fatalf("expected the byte detector's SMS decision, got %+v", got)
 	}
-	if got.Route == RouteSBV && got.SBVFormat != "smsbackuprestore_xml" {
+	if got.Route == RouteSBV && got.SBVFormat != "smsbackuprestore_sms_xml" {
 		t.Fatalf("sbv route chosen without SBV confirmation: %+v", got)
 	}
 }
@@ -99,14 +99,14 @@ func TestDetectMemberLargeFirstConversationStillDetected(t *testing.T) {
 
 // TestApplySourceKindMakesImpossibleRoutesVisible checks the two downgrades.
 func TestApplySourceKindMakesImpossibleRoutesVisible(t *testing.T) {
-	sms := Detection{DetectedFormat: "smsbackuprestore_xml", Route: RouteSBV}
+	sms := Detection{DetectedFormat: "smsbackuprestore_sms_xml", Route: RouteSBV}
 	if got := ApplySourceKind(sms, "human_messaging"); got.Route != RouteSBV {
 		t.Fatalf("human_messaging SMS must stay sbv: %+v", got)
 	}
 	if got := ApplySourceKind(sms, "document"); got.Route != RouteNeedsParser || got.Reason == "" {
 		t.Fatalf("SMS in a non human_messaging source must be needs_parser: %+v", got)
 	}
-	text := Detection{DetectedFormat: "text", Route: RouteDuckDB, Template: "plain_text_document"}
+	text := Detection{DetectedFormat: "document_txt", Route: RouteDuckDB, Template: "plain_text_document"}
 	if got := ApplySourceKind(text, "ai_conversation"); got.Route != RouteNeedsParser || got.Template != "" {
 		t.Fatalf("plain text in an AI package must be needs_parser: %+v", got)
 	}
@@ -121,9 +121,9 @@ func TestApplySourceKindMakesImpossibleRoutesVisible(t *testing.T) {
 
 // TestEveryDetectedFormatHasARouteRow runs the byte detector's whole vocabulary through the table.
 func TestEveryDetectedFormatHasARouteRow(t *testing.T) {
-	for _, format := range []string{"pdf", "docx", "archive", "imessage_html", "facebook_messenger_html", "generic_html_document",
-		"smsbackuprestore_xml", "callsbackuprestore_xml", "xml", "chatgpt_official_json", "claude_ai_export_json",
-		"facebook_messenger_json", "ndjson", "binary", "text", "chatgpt_markdown", "claude_markdown", "gemini_markdown",
+	for _, format := range []string{"document_pdf", "document_docx", "archive", "imessage_html", "facebook_messenger_html", "generic_html_document",
+		"smsbackuprestore_sms_xml", "smsbackuprestore_calls_xml", "xml", "chatgpt_official_json", "claude_ai_export_json",
+		"facebook_messenger_json", "ndjson", "binary", "document_txt", "chat_chatgpt_md", "chat_claude_md", "chat_gemini_md",
 		"messages_transcript", "json", "csv", "media_image", "media_video", "media_audio", "empty"} {
 		if _, ok := RouteFor(format); !ok {
 			t.Errorf("detected format %q has no route table row", format)

@@ -76,7 +76,7 @@ func TestDetectMemberFormatReadsAPinnedRangeNotTheWholeMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.DetectedFormat != "smsbackuprestore_xml" || got.Route != RouteSBV {
+	if got.DetectedFormat != "smsbackuprestore_sms_xml" || got.Route != RouteSBV {
 		t.Fatalf("detection: %+v", got)
 	}
 	if opener.opens != 0 || len(opener.ranges) != 1 || opener.ranges[0] != [2]int64{0, PrefixBytes} {
@@ -90,7 +90,7 @@ func TestDetectMemberFormatOpensAndCutsWhenTheLengthIsNotRegistered(t *testing.T
 	opener := &memoryOpener{data: []byte("plain notes\nsecond line\n"), version: "b2-v1"}
 	a := &Activities{BackendURL: server.URL, Opener: opener}
 	got, err := a.DetectMemberFormat(t.Context(), detectRequest())
-	if err != nil || got.DetectedFormat != "text" || got.Route != RouteDuckDB || got.Template != "plain_text_document" {
+	if err != nil || got.DetectedFormat != "document_txt" || got.Route != RouteDuckDB || got.Template != "plain_text_document" {
 		t.Fatalf("detection: %+v %v", got, err)
 	}
 	if opener.opens != 1 {
@@ -133,7 +133,7 @@ func TestDetectMemberFormatReadsAnUnregisteredMemberThroughItsPins(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.DetectedFormat != "smsbackuprestore_xml" || got.Route != RouteSBV || got.NativeCount == nil || *got.NativeCount != 1 {
+	if got.DetectedFormat != "smsbackuprestore_sms_xml" || got.Route != RouteSBV || got.NativeCount == nil || *got.NativeCount != 1 {
 		t.Fatalf("detection: %+v", got)
 	}
 	if called {
@@ -153,7 +153,7 @@ func TestDetectMemberFormatOpensAnUnregisteredMemberOfUnknownLength(t *testing.T
 	opener := &memoryOpener{data: []byte("plain notes\nsecond line\n"), version: "b2-v1"}
 	a := &Activities{BackendURL: server.URL, Opener: opener}
 	got, err := a.DetectMemberFormat(t.Context(), pinnedRequest(0))
-	if err != nil || got.DetectedFormat != "text" || got.Route != RouteDuckDB || opener.opens != 1 {
+	if err != nil || got.DetectedFormat != "document_txt" || got.Route != RouteDuckDB || opener.opens != 1 {
 		t.Fatalf("detection: %+v %v opens=%d", got, err, opener.opens)
 	}
 }

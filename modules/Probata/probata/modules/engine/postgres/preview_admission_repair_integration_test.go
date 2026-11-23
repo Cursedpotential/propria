@@ -32,7 +32,7 @@ func TestPreviewAdmissionRepairDurableReadback(t *testing.T) {
 	}
 	ddl := `CREATE SCHEMA context;
  CREATE TABLE context.source(id uuid PRIMARY KEY,source_key text);
- CREATE TABLE context.source_version(id uuid PRIMARY KEY,source_id uuid,workflow_id text,matter_id uuid,court_case_id uuid,version_ordinal int,created_at timestamptz DEFAULT now(),declared_format text DEFAULT 'smsbackuprestore_xml');
+ CREATE TABLE context.source_version(id uuid PRIMARY KEY,source_id uuid,workflow_id text,matter_id uuid,court_case_id uuid,version_ordinal int,created_at timestamptz DEFAULT now(),declared_format text DEFAULT 'smsbackuprestore_sms_xml');
  CREATE TABLE context.proffer_preview_binding(preview_handle text PRIMARY KEY,request_id text,source_ref text,workflow_id text,run_id text,parser_options_ref text,created_at timestamptz DEFAULT now());
  CREATE TABLE context.proffer_preview_snapshot(preview_handle text,snapshot_seq int,source_version_id uuid,raw_generation_id uuid,normalized_generation_id uuid);
  CREATE TABLE context.proffer_preview_decision(id uuid,preview_handle text,selection_ref text,parser_options_ref text,recorded_at timestamptz);

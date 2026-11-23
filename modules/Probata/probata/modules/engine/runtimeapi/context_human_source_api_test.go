@@ -75,7 +75,7 @@ func submitNativeContextBody(t *testing.T, handler *ContextSourceHTTPHandler, bo
 func TestNativeContextHTTPPreservesSourcePinsAndAttribution(t *testing.T) {
 	store := &nativeContextStartRecorder{}
 	handler := &ContextSourceHTTPHandler{workflows: store}
-	body := contextSourceBody{ContractVersion: proffer.ContextContractVersion, SourceRef: "b2://synthetic/source.xml", ProviderVersionID: "synthetic-provider-version", SourceKind: "sms", DeclaredFormat: "smsbackuprestore_xml", OwnerPersonRef: "synthetic-owner", PerspectivePersonRef: "synthetic-owner", Perspective: "source-device", ByteLength: 987654321, ETag: "synthetic-etag"}
+	body := contextSourceBody{ContractVersion: proffer.ContextContractVersion, SourceRef: "b2://synthetic/source.xml", ProviderVersionID: "synthetic-provider-version", SourceKind: "sms", DeclaredFormat: "smsbackuprestore_sms_xml", OwnerPersonRef: "synthetic-owner", PerspectivePersonRef: "synthetic-owner", Perspective: "source-device", ByteLength: 987654321, ETag: "synthetic-etag"}
 	if got := submitNativeContextBody(t, handler, body); got.Code != http.StatusAccepted {
 		t.Fatalf("start status %d: %s", got.Code, got.Body.String())
 	}
@@ -117,7 +117,7 @@ func TestNativeContextHTTPPreservesExistingAIIdentity(t *testing.T) {
 func TestNativeContextHTTPRejectsInvalidLengthBeforeStart(t *testing.T) {
 	store := &nativeContextStartRecorder{}
 	handler := &ContextSourceHTTPHandler{workflows: store}
-	body := contextSourceBody{ContractVersion: proffer.ContextContractVersion, SourceRef: "b2://synthetic/source.xml", DeclaredFormat: "smsbackuprestore_xml", ByteLength: -1}
+	body := contextSourceBody{ContractVersion: proffer.ContextContractVersion, SourceRef: "b2://synthetic/source.xml", DeclaredFormat: "smsbackuprestore_sms_xml", ByteLength: -1}
 	if got := submitNativeContextBody(t, handler, body); got.Code != http.StatusUnprocessableEntity || len(store.inputs) != 0 {
 		t.Fatal("invalid length scheduled work")
 	}

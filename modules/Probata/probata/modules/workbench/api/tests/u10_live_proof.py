@@ -56,7 +56,7 @@ async def main():
                                (UUID(int=i), f"fixture://u10/{i}"))
             connection.execute("INSERT INTO context.source_version(id,source_id,matter_id,court_case_id,declared_format,original_filename) VALUES(%s,%s,%s,%s,%s,%s)",
                                (UUID(int=i), UUID(int=i), "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444",
-                                "chatgpt" if i == 1 else "smsbackuprestore_xml", f"U10 fixture {i}"))
+                                "chatgpt" if i == 1 else "smsbackuprestore_sms_xml", f"U10 fixture {i}"))
 
     def query(statement, params):
         with psycopg.connect(dsn, row_factory=dict_row) as connection:

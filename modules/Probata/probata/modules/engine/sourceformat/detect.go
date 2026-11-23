@@ -47,11 +47,11 @@ func Detect(head []byte) (format, signatureKind string, err error) {
 		return "", "", errors.New("retained source is empty")
 	}
 	if bytes.HasPrefix(trimmed, []byte("%PDF-")) {
-		return "pdf", "pdf_header_v1", nil
+		return DocumentPDF, "pdf_header_v1", nil
 	}
 	if isZIPContent(trimmed) {
 		if bytes.Contains(trimmed, []byte("[Content_Types].xml")) && bytes.Contains(trimmed, []byte("word/")) {
-			return "docx", "office_open_xml_word_package_v1", nil
+			return DocumentDOCX, "office_open_xml_word_package_v1", nil
 		}
 		return "archive", "zip_container_v1", nil
 	}
@@ -71,9 +71,9 @@ func Detect(head []byte) (format, signatureKind string, err error) {
 			if start, ok := token.(xml.StartElement); ok {
 				switch strings.ToLower(start.Name.Local) {
 				case "smses":
-					return "smsbackuprestore_xml", "sms_backup_restore_smses_root_v1", nil
+					return SMSBackupRestoreSMSXML, "sms_backup_restore_smses_root_v1", nil
 				case "calls":
-					return "callsbackuprestore_xml", "sms_backup_restore_calls_root_v1", nil
+					return SMSBackupRestoreCallsXML, "sms_backup_restore_calls_root_v1", nil
 				default:
 					return "xml", "xml_root_v1", nil
 				}
@@ -110,7 +110,7 @@ func Detect(head []byte) (format, signatureKind string, err error) {
 		return "binary", "opaque_binary_v1", nil
 	}
 	if signature := codeSignature(trimmed); signature != "" {
-		return "text", signature, nil
+		return DocumentTXT, signature, nil
 	}
 	if format, signature := detectAIMarkdown(trimmed); format != "" {
 		return format, signature, nil
@@ -149,7 +149,7 @@ func Detect(head []byte) (format, signatureKind string, err error) {
 		return "csv", "delimited_rows_v1", nil
 	}
 	if utf8.Valid(trimmed) && !bytes.ContainsRune(trimmed, '\x00') {
-		return "text", "utf8_text_v1", nil
+		return DocumentTXT, "utf8_text_v1", nil
 	}
 	return "binary", "opaque_binary_v1", nil
 }

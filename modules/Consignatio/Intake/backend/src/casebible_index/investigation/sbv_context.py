@@ -38,7 +38,10 @@ PARSER_VERSION = "1.5.0"
 _PARSER_ID = re.compile(r"sbv_streaming:([a-z][a-z0-9_]*)\Z")
 # The XML formats whose SBV importer numbers records element:N (sms_xml_importer recordNo++); every other format's
 # SourcePos is the importer's opaque locator and its ordinal is the stream position Go sends as first_ordinal.
-ELEMENT_POSITION_FORMATS = frozenset(("smsbackuprestore_xml", "callsbackuprestore_xml"))
+# The last two are the IDs before the 2026-11-22 rename: generations stored under sbv_streaming:<old id> keep that
+# parser ID, and a cold re-read of them must still take the element:N branch (Claude Code · Opus 5.5, fmtrename).
+ELEMENT_POSITION_FORMATS = frozenset(("smsbackuprestore_sms_xml", "smsbackuprestore_calls_xml",
+                                      "smsbackuprestore_xml", "callsbackuprestore_xml"))
 ALGORITHM = "sbv-wire-ndjson-v1"
 MALFORMED_KIND = "sbv.malformed"
 SCOPE = "intake-probata-rebuild-20261029"
@@ -52,7 +55,7 @@ _SHA = re.compile(r"[0-9a-f]{64}\Z")
 def parser_id_for(format_id: str) -> str:
     """Return the SBV streaming parser ID of one registry format.
 
-    Inputs: a registry format ID (for example smsbackuprestore_xml). Output: "sbv_streaming:<format>".
+    Inputs: a registry format ID (for example smsbackuprestore_sms_xml). Output: "sbv_streaming:<format>".
     Effects: none. Raises ValueError for an ID outside the scheme.
     """
     parser_id = PARSER_PREFIX + format_id

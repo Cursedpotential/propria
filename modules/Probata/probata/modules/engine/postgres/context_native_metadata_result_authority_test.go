@@ -41,7 +41,7 @@ func metadataAuthoritySnapshots(t *testing.T, splitPin bool) ([]nativereview.Sna
 			digest := nativeDigest(label)
 			format, originalPath := "chatgpt", "original.json"
 			if j == 1 {
-				format, originalPath = "gemini_markdown", "original.md"
+				format, originalPath = "chat_gemini_md", "original.md"
 			}
 			original := nativereview.Original{SourceLabel: label, WorkflowID: "workflow-" + label, SourceVersionID: fmt.Sprintf("%08d-1111-4111-8111-111111111111", n), RegistrationReceiptRef: fmt.Sprintf("%08d-2222-4222-8222-222222222222", n), SourceRef: "source-ref-" + label, ProviderVersionID: "provider-" + label, PackageRef: "package-" + label, SourceFormat: format, CatalogOperation: "operation-" + label, CatalogSHA256: digest, OriginalRef: "original-ref-" + label, OriginalObjectRef: "object-ref-" + label, OriginalObjectVersion: "version-" + label, OriginalSHA256: digest, OriginalBytes: int64(n)}
 			o.Originals = append(o.Originals, original)

@@ -55,7 +55,7 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 	ref := "b2://synthetic/SourceCorpus/documents/native.md"
 	version := "66666666-6666-4666-8666-666666666666"
 	preparedRef := "file://" + filepath.ToSlash(preparedPath)
-	identity := aicontextsource.Identity{SourceRef: ref, SourceVersionID: version, SourceFormat: "gemini_markdown", SourceSHA256: aicontextsource.Hash(original)}
+	identity := aicontextsource.Identity{SourceRef: ref, SourceVersionID: version, SourceFormat: "chat_gemini_md", SourceSHA256: aicontextsource.Hash(original)}
 	prepared, _ := json.Marshal(aicontextsource.Prepared{ContractVersion: "ai-context-v1", Stage: "prepared",
 		Source:      identity,
 		OriginalRef: "file://" + filepath.ToSlash(originalPath), OriginalSHA256: aicontextsource.Hash(original)})
@@ -71,10 +71,10 @@ CREATE TABLE analysis.review_decision(decision_id uuid PRIMARY KEY,target_kind t
 	if _, err := pool.Exec(ctx, `INSERT INTO context.source VALUES('77777777-7777-4777-8777-777777777777',$1)`, ref); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO context.source_version VALUES($1::uuid,'77777777-7777-4777-8777-777777777777',$2::uuid,$3::uuid,'gemini_markdown',NULL)`, version, caseidentity.AuthoritativeMatterID, caseidentity.AuthoritativeCourtCaseID); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO context.source_version VALUES($1::uuid,'77777777-7777-4777-8777-777777777777',$2::uuid,$3::uuid,'chat_gemini_md',NULL)`, version, caseidentity.AuthoritativeMatterID, caseidentity.AuthoritativeCourtCaseID); err != nil {
 		t.Fatal(err)
 	}
-	metadata, _ := json.Marshal(map[string]any{"source_ref": ref, "declared_format": "gemini_markdown", "source_sha256": identity.SourceSHA256})
+	metadata, _ := json.Marshal(map[string]any{"source_ref": ref, "declared_format": "chat_gemini_md", "source_sha256": identity.SourceSHA256})
 	if _, err := pool.Exec(ctx, `INSERT INTO context.source_metadata(source_version_id,metadata_class,extractor_id,metadata) VALUES($1::uuid,'record_native','context-source-registration',$2::jsonb)`, version, metadata); err != nil {
 		t.Fatal(err)
 	}

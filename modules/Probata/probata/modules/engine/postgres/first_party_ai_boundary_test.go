@@ -118,11 +118,11 @@ func (tx humanCommitProofTx) QueryRow(_ context.Context, sql string, _ ...any) p
 // Choose for the proof shared by both direct SQL commit methods, independently of Activity rebuild validation.
 func TestAINeutralDirectCommitSourceProofCannotTrustAnSMSPlan(t *testing.T) {
 	source, generation := uuid.New(), uuid.New()
-	spec := activities.FirstPartyCommitSpec{RequestID: "synthetic-run", Plan: firstparty.Plan{Source: firstparty.Source{SourceVersionID: source.String(), NormalizedGenerationID: generation.String(), DeclaredFormat: "smsbackuprestore_xml"}}}
+	spec := activities.FirstPartyCommitSpec{RequestID: "synthetic-run", Plan: firstparty.Plan{Source: firstparty.Source{SourceVersionID: source.String(), NormalizedGenerationID: generation.String(), DeclaredFormat: "smsbackuprestore_sms_xml"}}}
 	for _, tc := range []struct {
 		declared, raw string
 		ai            bool
-	}{{"json", "chatgpt_official_json", true}, {"claude_conversations_json", "generic_message", true}, {"smsbackuprestore_xml", "smsbackuprestore_xml", false}} {
+	}{{"json", "chatgpt_official_json", true}, {"claude_conversations_json", "generic_message", true}, {"smsbackuprestore_sms_xml", "smsbackuprestore_sms_xml", false}} {
 		tx := humanCommitProofTx{source: source, declared: tc.declared, format: tc.raw}
 		err := verifyHumanCommitSource(context.Background(), tx, source, spec)
 		if (err != nil) != tc.ai {
@@ -183,7 +183,7 @@ func TestAINeutralPublicSQLCommitsRejectPersistedRawAIBehindFabricatedSMSPlan(t 
 			db.gateKind = activities.FirstPartyMessagesKind
 		}
 		store, _ := NewFirstPartyContextStore(db)
-		spec := activities.FirstPartyCommitSpec{RequestID: "synthetic-run", SourceVersionRef: proffer.Ref(source.String()), GateRef: proffer.Ref(uuid.NewString()), Plan: firstparty.Plan{Digest: "synthetic-plan", Source: firstparty.Source{SourceVersionID: source.String(), NormalizedGenerationID: generation.String(), DeclaredFormat: "smsbackuprestore_xml"}}}
+		spec := activities.FirstPartyCommitSpec{RequestID: "synthetic-run", SourceVersionRef: proffer.Ref(source.String()), GateRef: proffer.Ref(uuid.NewString()), Plan: firstparty.Plan{Digest: "synthetic-plan", Source: firstparty.Source{SourceVersionID: source.String(), NormalizedGenerationID: generation.String(), DeclaredFormat: "smsbackuprestore_sms_xml"}}}
 		write := store.CommitFirstPartyMessages
 		if threads {
 			write = store.CommitFirstPartyContextThreads

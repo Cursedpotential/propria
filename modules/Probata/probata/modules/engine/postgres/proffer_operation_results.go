@@ -8,6 +8,7 @@ import (
 
 	"github.com/Cursedpotential/probata/engine/contextsearch"
 	"github.com/Cursedpotential/probata/engine/runtimeapi/previewmodel"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -65,7 +66,7 @@ func (s *ProfferPreviewStore) ResolveOperationResults(ctx context.Context, handl
 // Effects: none. Choose before any generation lookup; JSON filenames and generic message formats are not AI proof.
 func aiOperationResults(binding previewmodel.Binding, declaredFormat string) (previewmodel.OperationResults, bool) {
 	format := strings.ToLower(strings.TrimSpace(declaredFormat))
-	nativeAI := format == "chatgpt" || format == "claude" || format == "gemini_markdown"
+	nativeAI := format == "chatgpt" || format == "claude" || sourceformat.CanonicalFormatID(format) == sourceformat.GeminiMarkdown
 	if !nativeAI && !contextsearch.IsAIChatFormat(format) {
 		return previewmodel.OperationResults{}, false
 	}

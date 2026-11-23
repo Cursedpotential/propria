@@ -69,7 +69,7 @@ def test_document_resume_forwards_only_exact_run_version_and_stable_key(harness)
 def test_existing_ai_and_human_request_shapes_remain_supported(harness):
     """Preserve the existing distinct source contracts beside narrative ingestion."""
     client, calls = harness
-    bodies = [{"source_ref": "b2://synthetic/chat.json", "provider_version_id": "native-version", "declared_format": "chatgpt"}, {"source_ref": "b2://synthetic/sms.xml", "source_kind": "sms", "declared_format": "smsbackuprestore_xml"}]
+    bodies = [{"source_ref": "b2://synthetic/chat.json", "provider_version_id": "native-version", "declared_format": "chatgpt"}, {"source_ref": "b2://synthetic/sms.xml", "source_kind": "sms", "declared_format": "smsbackuprestore_sms_xml"}]
     for body in bodies:
         assert client.post("/api/context/sources", headers={"Idempotency-Key": "existing"}, json=body).status_code == 202
     assert [item[2]["json"]["source_kind"] for item in calls] == ["ai_chat", "sms"]

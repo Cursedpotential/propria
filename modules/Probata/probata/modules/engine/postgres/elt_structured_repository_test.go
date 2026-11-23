@@ -28,7 +28,7 @@ func TestOpenStructuredELTRowsRejectsInvalidReferencesBeforeDatabaseAccess(t *te
 	valid := proffer.StageRequest{
 		RequestID:        "workflow-1",
 		SourceVersionRef: "11111111-1111-1111-1111-111111111111",
-		DeclaredFormat:   "smsbackuprestore_xml",
+		DeclaredFormat:   "smsbackuprestore_sms_xml",
 		Refs:             map[string]proffer.Ref{"original": "22222222-2222-2222-2222-222222222222"},
 	}
 	for name, req := range map[string]proffer.StageRequest{
