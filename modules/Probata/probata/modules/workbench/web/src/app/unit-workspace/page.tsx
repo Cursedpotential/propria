@@ -251,7 +251,7 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     <aside className="pw-chat-dock" aria-label="Agent Chat" hidden={dock === "hidden"}>
       {dock === "open" ? <>
         <header className="pw-chat-dock-heading"><MessagesSquare size={18} strokeWidth={1.75} aria-hidden="true" /><h2>Agent Chat</h2>
-          <button type="button" className="pw-chat-dock-button" aria-label="Open full Agent Chat" title="Open full Agent Chat" onClick={() => open("chat")}><Maximize2 size={16} /></button>
+          <button type="button" className="pw-chat-dock-button" id="pw-open-chat" aria-label="Open full Agent Chat" title="Open full Agent Chat" onClick={() => open("chat")}><Maximize2 size={16} /></button>
           <button type="button" className="pw-chat-dock-button" aria-label="Collapse Agent Chat" title="Collapse Agent Chat" aria-expanded="true" onClick={() => setDockOpen(false)}><PanelRightClose size={16} /></button>
         </header>
         <div className="pw-chat-mount" ref={setDockChatHost} />
