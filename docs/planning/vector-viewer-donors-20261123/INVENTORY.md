@@ -47,7 +47,7 @@ The paths below are from each repo's tree at the pinned commit.
 
 ## Matt's picks (2026-11-23 18:10 EST)
 
-- **Browse:** Weavit object browser with side drawer; turbopuffer-gui container → package tree. He asked what fits best for browsing; the chunk table with filters is recommended, waiting on his yes. Counts by group can come later.
+- **Browse:** Weavit object browser with side drawer; turbopuffer-gui container → package tree. The chunk table with filters and counts by group: later (Matt 18:15: "Later").
 - **Search:** search by meaning (turbopuffer-gui vector search); ranking view (BM25 and ranking builder); search history.
 - **One chunk:** details with source words; raw record (Weavit JSON, under More); tokenizer preview.
 - **Extras:** command palette; field list; raw query bar (hidden by default).
