@@ -96,9 +96,12 @@ def main(argv: list[str] | None = None) -> int:
 
     auth = call(AUTHORIZE, basic=credentials(args.credentials))
     storage = (auth.get("apiInfo") or {}).get("storageApi") or {}
-    allowed = storage.get("allowed") or {}
+    # v3 puts the key's restrictions on storageApi itself (capabilities, bucketName, namePrefix); older answers nest
+    # them under "allowed" with a "buckets" list.
+    allowed = storage.get("allowed") or storage
     capabilities = sorted(allowed.get("capabilities") or [])
-    buckets = [b.get("name") for b in allowed.get("buckets") or []] or None
+    buckets = ([b.get("name") for b in allowed.get("buckets") or []]
+               or ([allowed["bucketName"]] if allowed.get("bucketName") else None))
     prefix = allowed.get("namePrefix")
     can_write_uploads = ("writeFiles" in capabilities and (buckets is None or BUCKET in buckets)
                          and (not prefix or UPLOAD_PREFIX.startswith(prefix)))

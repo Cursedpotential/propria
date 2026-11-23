@@ -219,7 +219,9 @@ func (r *registry) RegisterActivityWithOptions(_ interface{}, options activity.R
 func TestRegisterActivitiesUsesTheWorkflowNames(t *testing.T) {
 	r := &registry{}
 	RegisterActivities(r, nil)
-	if strings.Join(r.names, ",") != ExecuteActivity+","+RemindActivity+","+SmsProposeActivity+","+RescanActivity+","+MembershipReadActivity+","+QueueRunActivity+","+RunClearedActivity {
+	// The five upload Activities follow (task upload, Claude Code · Opus 5.5 · 2026-11-23).
+	if strings.Join(r.names, ",") != ExecuteActivity+","+RemindActivity+","+SmsProposeActivity+","+RescanActivity+","+MembershipReadActivity+","+QueueRunActivity+","+RunClearedActivity+
+		","+UploadHashActivity+","+UploadFilesActivity+","+UploadHashesActivity+","+UploadPlaceActivity+","+UploadFailedActivity {
 		t.Fatalf("registered %v", r.names)
 	}
 }

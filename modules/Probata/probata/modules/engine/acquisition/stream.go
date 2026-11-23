@@ -50,11 +50,6 @@ func hashStream(ctx context.Context, source io.Reader) ([]byte, int64, error) {
 	return digest.Sum(nil), n, nil
 }
 
-// ObjectGetter is the one S3 call HashObjectVersion needs (*s3.Client and *LazyObjectClient satisfy it).
-type ObjectGetter interface {
-	GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error)
-}
-
 // progressReader reports the bytes read so far to onProgress every progressStep bytes and at the end.
 type progressReader struct {
 	source     io.Reader

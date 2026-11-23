@@ -228,6 +228,26 @@ func TestHashObjectVersionStreamsTheExactVersion(t *testing.T) {
 	}
 }
 
+func TestUploadStepActivitiesRunTheirStepsWithTheReferenceOnly(t *testing.T) {
+	stub := &stepStub{answer: `{"status":200,"body":{"batch_id":"` + testBatch + `"}}`}
+	a := &Activities{Runner: stub}
+	ctx := context.Background()
+	if _, err := a.PlaceUpload(ctx, json.RawMessage(`{"batch_id":"`+testBatch+`"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ReadUploadFiles(ctx, json.RawMessage(`{"batch_id":"`+testBatch+`","after":"","limit":100}`)); err != nil {
+		t.Fatal(err)
+	}
+	if len(stub.calls) != 2 || !strings.HasPrefix(stub.calls[0], UploadPlaceStep+" ") || !strings.HasPrefix(stub.calls[1], UploadFilesStep+" ") {
+		t.Fatalf("calls %v", stub.calls)
+	}
+	_, err := a.RecordUploadFailed(ctx, json.RawMessage(`{"batch_id":"upl_bad","error":{}}`))
+	var app *temporal.ApplicationError
+	if !errors.As(err, &app) || app.Type() != ErrorInvalid || len(stub.calls) != 2 {
+		t.Fatalf("a bad reference never reaches the step: %v %v", err, stub.calls)
+	}
+}
+
 func TestHashUploadObjectRefusesASizeOtherThanUploaded(t *testing.T) {
 	body := []byte("0123456789")
 	a := &Activities{Hasher: func(ctx context.Context, bucket, key, version string, beat func(int64)) ([]byte, int64, error) {
