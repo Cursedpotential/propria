@@ -46,6 +46,11 @@ DEFINE FIELD OVERWRITE anchors.*.cp_start   ON claim TYPE none | int;
 DEFINE FIELD OVERWRITE anchors.*.cp_end     ON claim TYPE none | int;
 DEFINE FIELD OVERWRITE anchors.*.exact_text ON claim TYPE none | string;
 DEFINE FIELD OVERWRITE anchors.*.locator    ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.unit_id ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.occurrence_id ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.version_id ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.ordinal ON claim TYPE none | int;
+DEFINE FIELD OVERWRITE anchors.*.conversation_id ON claim TYPE none | string;
 DEFINE FIELD OVERWRITE anchor_sources ON claim TYPE array<record> VALUE anchors.*.source ?? [] REFERENCE ON DELETE REJECT;
    -- A4 [DOCUMENTED: define/field caption_objects pattern; record-references "array of records"]
 -- context_anchors: pointers back into the context store for an item kept from an AI chat (Matt 2026-11-17 05:24); plain values,
@@ -63,6 +68,10 @@ DEFINE FIELD OVERWRITE context_anchors.*.exact_text ON claim TYPE none | string 
 DEFINE FIELD OVERWRITE context_anchors.*.generation_key ON claim TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.context_record_id ON claim TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.ordinal ON claim TYPE none | int;
+DEFINE FIELD OVERWRITE context_anchors.*.unit_id ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.occurrence_id ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.version_id ON claim TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.conversation_id ON claim TYPE none | string;
 -- times
 DEFINE FIELD OVERWRITE occurred_stated ON claim TYPE time_bound;          -- named type as field type [SEEN LIVE: geo2 place.source TYPE provenance]
 DEFINE FIELD OVERWRITE occurred        ON claim TYPE time_bound;
@@ -122,6 +131,11 @@ DEFINE FIELD OVERWRITE anchors.*.cp_start   ON event TYPE none | int;
 DEFINE FIELD OVERWRITE anchors.*.cp_end     ON event TYPE none | int;
 DEFINE FIELD OVERWRITE anchors.*.exact_text ON event TYPE none | string;
 DEFINE FIELD OVERWRITE anchors.*.locator    ON event TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.unit_id ON event TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.occurrence_id ON event TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.version_id ON event TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.ordinal ON event TYPE none | int;
+DEFINE FIELD OVERWRITE anchors.*.conversation_id ON event TYPE none | string;
 DEFINE FIELD OVERWRITE anchor_sources ON event TYPE array<record> VALUE anchors.*.source ?? [] REFERENCE ON DELETE REJECT;
    -- A4 [DOCUMENTED: define/field caption_objects pattern; record-references "array of records"]
 -- context_anchors: pointers back into the context store for an item kept from an AI chat (Matt 2026-11-17 05:24); plain values,
@@ -139,6 +153,10 @@ DEFINE FIELD OVERWRITE context_anchors.*.exact_text ON event TYPE none | string 
 DEFINE FIELD OVERWRITE context_anchors.*.generation_key ON event TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.context_record_id ON event TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.ordinal ON event TYPE none | int;
+DEFINE FIELD OVERWRITE context_anchors.*.unit_id ON event TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.occurrence_id ON event TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.version_id ON event TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.conversation_id ON event TYPE none | string;
 -- times
 DEFINE FIELD OVERWRITE occurred_stated ON event TYPE time_bound;          -- named type as field type [SEEN LIVE: geo2 place.source TYPE provenance]
 DEFINE FIELD OVERWRITE occurred        ON event TYPE time_bound;
@@ -192,6 +210,11 @@ DEFINE FIELD OVERWRITE anchors.*.cp_start   ON event_reconciliation TYPE none | 
 DEFINE FIELD OVERWRITE anchors.*.cp_end     ON event_reconciliation TYPE none | int;
 DEFINE FIELD OVERWRITE anchors.*.exact_text ON event_reconciliation TYPE none | string;
 DEFINE FIELD OVERWRITE anchors.*.locator    ON event_reconciliation TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.unit_id ON event_reconciliation TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.occurrence_id ON event_reconciliation TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.version_id ON event_reconciliation TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.ordinal ON event_reconciliation TYPE none | int;
+DEFINE FIELD OVERWRITE anchors.*.conversation_id ON event_reconciliation TYPE none | string;
 DEFINE FIELD OVERWRITE anchor_sources ON event_reconciliation TYPE array<record> VALUE anchors.*.source ?? [] REFERENCE ON DELETE REJECT;
    -- A4 [DOCUMENTED: define/field caption_objects pattern; record-references "array of records"]
 -- context_anchors: pointers back into the context store for an item kept from an AI chat (Matt 2026-11-17 05:24); plain values,
@@ -209,6 +232,10 @@ DEFINE FIELD OVERWRITE context_anchors.*.exact_text ON event_reconciliation TYPE
 DEFINE FIELD OVERWRITE context_anchors.*.generation_key ON event_reconciliation TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.context_record_id ON event_reconciliation TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.ordinal ON event_reconciliation TYPE none | int;
+DEFINE FIELD OVERWRITE context_anchors.*.unit_id ON event_reconciliation TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.occurrence_id ON event_reconciliation TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.version_id ON event_reconciliation TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.conversation_id ON event_reconciliation TYPE none | string;
 -- times
 DEFINE FIELD OVERWRITE occurred_stated ON event_reconciliation TYPE time_bound;          -- named type as field type [SEEN LIVE: geo2 place.source TYPE provenance]
 DEFINE FIELD OVERWRITE occurred        ON event_reconciliation TYPE time_bound;
@@ -270,6 +297,11 @@ DEFINE FIELD OVERWRITE anchors.*.cp_start   ON conversation_analysis_packet TYPE
 DEFINE FIELD OVERWRITE anchors.*.cp_end     ON conversation_analysis_packet TYPE none | int;
 DEFINE FIELD OVERWRITE anchors.*.exact_text ON conversation_analysis_packet TYPE none | string;
 DEFINE FIELD OVERWRITE anchors.*.locator    ON conversation_analysis_packet TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.unit_id ON conversation_analysis_packet TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.occurrence_id ON conversation_analysis_packet TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.version_id ON conversation_analysis_packet TYPE none | string;
+DEFINE FIELD OVERWRITE anchors.*.ordinal ON conversation_analysis_packet TYPE none | int;
+DEFINE FIELD OVERWRITE anchors.*.conversation_id ON conversation_analysis_packet TYPE none | string;
 DEFINE FIELD OVERWRITE anchor_sources ON conversation_analysis_packet TYPE array<record> VALUE anchors.*.source ?? [] REFERENCE ON DELETE REJECT;
    -- A4 [DOCUMENTED: define/field caption_objects pattern; record-references "array of records"]
 -- context_anchors: pointers back into the context store for an item kept from an AI chat (Matt 2026-11-17 05:24); plain values,
@@ -287,6 +319,10 @@ DEFINE FIELD OVERWRITE context_anchors.*.exact_text ON conversation_analysis_pac
 DEFINE FIELD OVERWRITE context_anchors.*.generation_key ON conversation_analysis_packet TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.context_record_id ON conversation_analysis_packet TYPE none | string;
 DEFINE FIELD OVERWRITE context_anchors.*.ordinal ON conversation_analysis_packet TYPE none | int;
+DEFINE FIELD OVERWRITE context_anchors.*.unit_id ON conversation_analysis_packet TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.occurrence_id ON conversation_analysis_packet TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.version_id ON conversation_analysis_packet TYPE none | string;
+DEFINE FIELD OVERWRITE context_anchors.*.conversation_id ON conversation_analysis_packet TYPE none | string;
 -- times
 DEFINE FIELD OVERWRITE occurred_stated ON conversation_analysis_packet TYPE time_bound;          -- named type as field type [SEEN LIVE: geo2 place.source TYPE provenance]
 DEFINE FIELD OVERWRITE occurred        ON conversation_analysis_packet TYPE time_bound;
