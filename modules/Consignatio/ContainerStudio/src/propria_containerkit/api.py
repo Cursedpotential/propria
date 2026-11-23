@@ -483,6 +483,8 @@ def create_app(
     app.include_router(membership)
     # The host's approval workflow reaches the stored-decision runner here (Claude Code · Opus 5.5 · 2026-11-16).
     app.state.proposal_runner = membership.proposal_runner
+    # The host sets hooks["move"] so an approval starts the move (Matt 2026-11-23; Claude Code · Opus 5.5).
+    app.state.membership_hooks = membership.hooks
 
     # Container and package documents (shape C), read nested; the same builder serves the Platform API's /v1/studio.
     # Byline: Claude Code · Opus 5.5 · 2026-11-11.

@@ -165,7 +165,8 @@ def source_key(name: str, path: str) -> str:
     return f"archive/move-tests/{name}/{path}"
 
 
-def proposal(ws, bucket: VersionedBucket, name: str, paths: tuple[str, ...]) -> str:
+def proposal(ws, bucket: VersionedBucket, name: str, paths: tuple[str, ...], kind: str = "files",
+             identity: dict | None = None) -> str:
     """A detector proposal of whole B2 files, seeded in the fake bucket at their pinned versions."""
     cid, pid = "scan_" + name, "package_" + name
     rows = []
@@ -175,7 +176,7 @@ def proposal(ws, bucket: VersionedBucket, name: str, paths: tuple[str, ...]) -> 
         rows.append((path, f"b2://salem-data/{source_key(name, path)}", len(body), f"{name}-v{index}"))
     ws.save_report(DiscoveryReport(
         containers=[Container(cid, "generic", None, name, "candidate", members=list(paths))],
-        packages=[Package(pid, cid, "files", name, "candidate",
+        packages=[Package(pid, cid, kind, name, "candidate", identity=identity or {},
                           members=[PackageMember(uri, "primary", path) for path, uri, _, _ in rows])],
         inventory=[InventoryRow(uri, path, size, version_id=version) for path, uri, size, version in rows]))
     return pid
@@ -324,15 +325,210 @@ def test_replan_after_a_completed_move_keeps_moved_files_home_and_moves_the_new_
     second = run(service.plan(head["container_id"], {"request_key": "second", "membership_revision":
                               head["membership_revision"], "container_directory": first["container_directory"]},
                               "owner"))
-    moved = next(m for m in second["members"] if m["path"] == "a.txt")
+    # Each package sits in its own folder, named after the package (Matt 2026-11-23): "one/" and "added/".
+    moved = next(m for m in second["members"] if m["path"] == "one/a.txt")
     assert moved["key"] == moved["destination"] == first["members"][0]["destination"]
     store.reserve(second["plan_id"], second["plan_digest"], actor="owner")
     answers = move(service, second)
     by_index = {a["member_index"]: a["state"] for a in answers if a.get("member_index") is not None
                 and a.get("state") in ("source_deleted", "already_home")}
     index = {m["path"]: i for i, m in enumerate(second["members"])}
-    assert by_index == {index["a.txt"]: "already_home", index["n.txt"]: "source_deleted"}
+    assert by_index == {index["one/a.txt"]: "already_home", index["added/n.txt"]: "source_deleted"}
     assert sorted(bucket.deletes) == sorted([first["members"][0]["key"], source_key("added", "n.txt")])
     assert bucket.current(moved["destination"])["version"] == moved["b2_version"]  # the home copy is untouched
     members = ws.package_document("package_one", member_limit=10)["members"]
     assert members[0]["uri"] == "b2://salem-data/" + moved["destination"]
+
+
+# -- approval is the move (Matt 2026-11-23 17:03-17:06) ---------------------------------------------------------------
+# Matt's direct "add to container" route runs through the kit's membership router on the same embedded workspace; the
+# Platform hook plans the move and reserves it (start=False: in production the Go approval workflow, or the Platform's
+# own Temporal start, starts ContainerPlacementWorkflow); the test then runs that workflow's stages in order.
+# Byline: Claude Code · Opus 5.5 · 2026-11-23.
+
+
+class BucketHomeWriter:
+    """The ``.propria/`` writer over the fake bucket (``home.HomeWriter``)."""
+
+    def __init__(self, bucket: VersionedBucket):
+        self.bucket = bucket
+
+    def put(self, bucket: str, key: str, body: bytes, content_type: str) -> str:
+        assert bucket == BUCKET
+        return self.bucket.put(key, body, {"content-type": content_type})
+
+    def delete(self, bucket: str, key: str) -> None:
+        self.bucket.objects.setdefault(key, []).append({"version": "gone", "body": b"", "meta": {}, "marker": True})
+
+
+def studio_client(world, move=None):
+    """Matt's desktop session on the kit's membership routes, with the Platform's move hook (reserve only)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from propria_containerkit.membership_api import membership_router
+
+    ws, bucket, service = world
+    router = membership_router(lambda: ws, ws.config, {}, BucketHomeWriter(bucket))
+    router.hooks["move"] = move or service.move_hook(start=False)
+    app = FastAPI()
+    app.include_router(router)
+    return TestClient(app)
+
+
+def add_to_container(world, client, name: str, paths: tuple[str, ...], label: str | None = None) -> tuple:
+    """Matt adds a candidate package to a new container (his direct route) and the approval reserves its move."""
+    ws, bucket, service = world
+    store = PlacementStore(ws)
+    pid = proposal(ws, bucket, name, paths)
+    head = store.membership.create({"request_key": "c-" + name, "label": "C" + name}, actor="owner",
+                                   approved_by="matt")
+    pin = {"proposal_id": pid, "proposal_revision": fingerprint(ws.get_package(pid)["payload"])}
+    answer = client.post(f"/api/containers/{head['container_id']}/accept-packages", json={
+        "request_key": "add-" + name, "expected_membership_revision": head["membership_revision"],
+        "packages": [pin | ({"label": label} if label else {})]})
+    return store, pid, answer
+
+
+def test_approving_a_package_moves_it_into_its_own_folder_with_propria_beside_it(world):
+    ws, bucket, service = world
+    from server.studio.processing_input import ProcessingInput
+    from types import SimpleNamespace
+
+    client = studio_client(world)
+    paths = ("export/conversations.json", "export/media/p 1.jpg")
+    store, pid, answer = add_to_container(world, client, "chat", paths, label="CHATGPT-MS-matt_salemnet-122025")
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    placement = body["placement"]
+    assert body["membership_revision"] == 2
+    assert placement["state"] == "reserved" and body["placements"] == {body["container_id"]: placement}
+    saved = store.get(placement["plan_id"], placement["plan_digest"])
+    assert saved["status"]["state"] == "reserved" and saved["package_ids"] == [pid]
+    home = saved["home"]
+    folder = home + "CHATGPT-MS-matt_salemnet-122025/"
+    # The approval wrote the package's own .propria/ (metadata and manifest) in its folder before the files arrive.
+    assert bucket.current(folder + ".propria/package.yaml") and bucket.current(folder + ".propria/manifest.json")
+    assert not any(k.startswith(home + ".propria/packages/") for k in bucket.objects)
+    # Processing refuses until the package is home.
+    gate = ProcessingInput(SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(placement_service=service))))
+    with pytest.raises(HTTPException) as refused:
+        run(gate.require_home(pid))
+    assert refused.value.status_code == 409
+    assert refused.value.detail.startswith("This package has not been moved into its container yet")
+    assert "not_placed" in refused.value.detail
+    move(service, saved)
+    # The directory keeps its original name and its whole inner tree beside .propria/; bytes and names are identical.
+    assert sorted(m["destination"] for m in saved["members"]) == [
+        folder + "export/conversations.json", folder + "export/media/p 1.jpg"]
+    for member in saved["members"]:
+        assert member["destination"].rsplit("/", 1)[-1] == member["key"].rsplit("/", 1)[-1]
+        assert bucket.current(member["destination"])["body"] == bucket.version(member["key"], member["b2_version"])["body"]
+        assert bucket.current(member["key"]) is None  # the source is hidden (B2 keeps the version)
+    members = ws.package_document(pid, member_limit=10)["members"]
+    assert sorted(m["uri"] for m in members) == sorted(
+        "b2://salem-data/" + member["destination"].replace(" ", "%20") for member in saved["members"])
+    assert ws.get_package(pid)["payload"]["folder"] == "CHATGPT-MS-matt_salemnet-122025"
+    status = run(gate.require_home(pid))
+    assert status["package_status"] == "placed"
+    # Approving again replays the same plan; nothing new is planned or moved.
+    again = client.post(f"/api/containers/{body['container_id']}/accept-packages", json={
+        "request_key": "add-chat", "expected_membership_revision": 1,
+        "packages": [{"proposal_id": pid, "proposal_revision": fingerprint(ws.get_package(pid)["payload"]),
+                      "label": "CHATGPT-MS-matt_salemnet-122025"}]})
+    assert again.status_code == 200 and again.json()["placement"]["plan_id"] == placement["plan_id"]
+
+
+def test_the_package_folder_is_its_label_and_a_clash_gets_the_id_suffix(world):
+    ws, bucket, service = world
+    client = studio_client(world)
+    store, pid, answer = add_to_container(world, client, "notes", ("notes.txt",))
+    assert answer.status_code == 200, answer.text
+    saved = store.get(answer.json()["placement"]["plan_id"])
+    # No name typed: the folder is the package's label ("notes"), never the file's name.
+    assert [m["destination"] for m in saved["members"]] == [saved["home"] + "notes/notes.txt"]
+    # A second package named like a loose file at the top of the home gets the package-ID suffix.
+    cid = answer.json()["container_id"]
+    loose = proposal(ws, bucket, "loose", ("report",))
+    row = next(iter(store.membership._rows("cs_occurrence", "package_id = $p", {"p": loose})))
+    edit = client.post(f"/api/containers/{cid}/membership", json={
+        "request_key": "loose", "expected_membership_revision": 2,
+        "member_decisions": [{"entry_id": row["unit_id"], "decision": "include"}]})
+    assert edit.status_code == 200, edit.text
+    assert edit.json()["placement"] == {"state": "nothing_to_move"}  # a loose file is not a package
+    clash = proposal(ws, bucket, "report", ("r.txt",))
+    pin = {"proposal_id": clash, "proposal_revision": fingerprint(ws.get_package(clash)["payload"])}
+    added = client.post(f"/api/containers/{cid}/accept-packages", json={
+        "request_key": "clash", "expected_membership_revision": 3, "packages": [pin]})
+    assert added.status_code == 200, added.text
+    assert ws.get_package(clash)["payload"]["folder"] == "report__" + clash[:12]
+    plan = store.get(added.json()["placement"]["plan_id"])
+    assert [m["destination"] for m in plan["members"]] == [plan["home"] + f"report__{clash[:12]}/r.txt"]
+
+
+def test_ai_chat_packages_sit_under_service_then_account_folders(world):
+    """One "AI Chats" container: ``<home>/<service>/<account>/<package name>/`` (the service folder alone when the
+    account is unknown, said in ``folder_basis``); the original file keeps its name beside ``.propria/``."""
+    ws, bucket, service = world
+    client = studio_client(world)
+    store = PlacementStore(ws)
+    head = store.membership.create({"request_key": "ai", "label": "AI_Chats"}, actor="owner", approved_by="matt")
+    known = proposal(ws, bucket, "gpt", ("export_2025-12-20.zip",), kind="ai_conversation",
+                     identity={"platform": "chatgpt", "account": "mattsalem85@gmail.com"})
+    unknown = proposal(ws, bucket, "cl", ("conversations.json",), kind="ai_conversation",
+                       identity={"platform": "claude"})
+    pins = [{"proposal_id": pid, "proposal_revision": fingerprint(ws.get_package(pid)["payload"]), "label": label}
+            for pid, label in ((known, "CHATGPT-MS-mattsalem85-122025"), (unknown, "CLAUDE-MS-112025"))]
+    answer = client.post(f"/api/containers/{head['container_id']}/accept-packages", json={
+        "request_key": "ai-add", "expected_membership_revision": head["membership_revision"], "packages": pins})
+    assert answer.status_code == 200, answer.text
+    saved = store.get(answer.json()["placement"]["plan_id"])
+    home = saved["home"]
+    assert home.startswith("vault/propria-containers/AI_Chats__ctr_")
+    assert sorted(m["destination"] for m in saved["members"]) == [
+        home + "chatgpt/mattsalem85/CHATGPT-MS-mattsalem85-122025/export_2025-12-20.zip",
+        home + "claude/CLAUDE-MS-112025/conversations.json"]
+    assert ws.get_package(known)["payload"]["folder_basis"] == {
+        "path": "chatgpt/mattsalem85", "service": "chatgpt", "account": "mattsalem85", "account_known": True}
+    assert ws.get_package(unknown)["payload"]["folder_basis"]["account_known"] is False
+    assert bucket.current(home + "chatgpt/mattsalem85/CHATGPT-MS-mattsalem85-122025/.propria/package.yaml")
+    move(service, saved)
+    for member in saved["members"]:
+        assert bucket.current(member["destination"])["body"] == bucket.version(member["key"], member["b2_version"])["body"]
+
+
+def test_a_move_that_cannot_start_answers_with_the_committed_revision(world):
+    from propria_containerkit.membership import MembershipError
+
+    def refuse(*_args, **_kwargs):
+        raise MembershipError("move_not_started", "Source index is stale for a selected object", 409)
+
+    client = studio_client(world, move=refuse)
+    ws = world[0]
+    _, pid, answer = add_to_container(world, client, "stuck", ("s.txt",))
+    assert answer.status_code == 409
+    error = answer.json()["error"]
+    assert error["step"] == "move" and error["membership_revision"] == 2 and error["packages"] == [pid]
+    assert "were added" in error["message"] and "Approve again" in error["message"]
+    assert ws.package_document(pid, member_limit=1)["adopted"]  # the adoption stays committed
+
+
+def test_relayout_plan_lists_what_would_move_into_package_folders(world):
+    ws, bucket, service = world
+    client = studio_client(world)
+    store, pid, answer = add_to_container(world, client, "old", ("o.txt",), label="OLD-NAME")
+    body = answer.json()
+    saved = store.get(body["placement"]["plan_id"])
+    # Not moved yet: the adopted source is listed against its package-folder destination.
+    plan = store.relayout_plan(body["container_id"])
+    assert plan["count"] == 1 and plan["objects"][0] == {
+        "package_id": pid, "package_folder": "OLD-NAME", "source": source_key("old", "o.txt"),
+        "destination": saved["home"] + "OLD-NAME/o.txt", "size": len(b"oldo.txt" * 7), "placed": False}
+    move(service, saved)
+    assert store.relayout_plan(body["container_id"])["count"] == 0
+    # A rename gives the package a new folder: the placed file is listed from where it is to where it would go.
+    store.membership.rename(body["container_id"], {"request_key": "rn", "expected_membership_revision": 2,
+                            "packages": [{"package_id": pid, "label": "NEW-NAME"}]}, actor="owner", approved_by="matt")
+    plan = store.relayout_plan(body["container_id"])
+    assert plan["count"] == 1 and plan["bytes"] == len(b"oldo.txt" * 7) and plan["refused"] == []
+    assert plan["objects"][0]["source"] == saved["home"] + "OLD-NAME/o.txt"
+    assert plan["objects"][0]["destination"] == saved["home"] + "NEW-NAME/o.txt" and plan["objects"][0]["placed"]

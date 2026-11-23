@@ -35,7 +35,10 @@ UPDATE = "proposal_decision"
 DECIDE_WAIT_SECONDS = 90.0
 # What the run passes back through Temporal: references only, never the command's payload.
 OUTCOME_KEYS = ("state", "container_id", "membership_revision", "membership_revision_id", "receipt_id", "error",
-                "idempotent")
+                "idempotent", "placements", "placement")
+# What each approved move carries back (``PlacementService.move_approved``): references only.
+PLACEMENT_KEYS = ("state", "plan_id", "plan_digest", "workflow_id", "members", "bytes", "plan_state", "packages",
+                  "message")
 
 
 def workflow_id(proposal_id: str) -> str:
@@ -53,6 +56,12 @@ def outcome_refs(status: int, body: dict, proposal_id: str, decision_id: str) ->
     """
     proposal = body.get("proposal") or {}
     refs = {k: body[k] for k in OUTCOME_KEYS if k in body}
+    if isinstance(refs.get("placements"), dict):
+        # The approved moves (2026-11-23): the Go workflow starts each ``reserved`` one as its child workflow.
+        refs["placements"] = {cid: {k: v for k, v in (item or {}).items() if k in PLACEMENT_KEYS}
+                              for cid, item in refs["placements"].items()}
+    if isinstance(refs.get("placement"), dict):
+        refs["placement"] = {k: v for k, v in refs["placement"].items() if k in PLACEMENT_KEYS}
     refs.update(state=proposal.get("state"), proposal_id=proposal_id, decision_id=decision_id)
     return {"status": status, "body": refs}
 

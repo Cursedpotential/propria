@@ -73,6 +73,18 @@ def inventory_parquet(files: list[dict]) -> bytes:
     return sink.getvalue()
 
 
+def _package_folder(package: dict) -> str | None:
+    """A listed package's folder in the home (``placement.package_folder_of``), or None when its label is refused."""
+    from .membership import MembershipError
+    from .placement import package_folder_of
+
+    try:
+        return package_folder_of({"folder": package.get("folder"), "group_key": package.get("label"),
+                                  "kind": package.get("kind"), "identity": package.get("identity") or {}})
+    except MembershipError:
+        return None
+
+
 def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict[str, tuple[bytes, str]]:
     """Build every ``.propria/`` object for one committed revision, keyed by path under the container home.
 
@@ -106,9 +118,12 @@ def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict
         pid = package["package_id"]
         members = by_package.get(pid, [])
         definition = {"schema": SCHEMA, "container_id": cid, **revision, **package}
-        objects[f".propria/packages/{pid}/package.yaml"] = (_yaml(definition), "application/yaml")
-        objects[f".propria/packages/{pid}/manifest.json"] = (
-            _json(definition | {"files": members}), "application/json")
+        # Each package's metadata and manifest sit in its own folder, beside the package (Matt 2026-11-23 17:03:
+        # "It gets a folder within that folder which is the proprio folder that holds all the metadata and the
+        # manifests"). A package with no usable folder name keeps the container-level location until it is renamed.
+        prefix = f"{folder}/.propria/" if (folder := _package_folder(package)) else f".propria/packages/{pid}/"
+        objects[prefix + "package.yaml"] = (_yaml(definition), "application/yaml")
+        objects[prefix + "manifest.json"] = (_json(definition | {"files": members}), "application/json")
     manifest = {"schema": SCHEMA, "contract": CONTRACT, **container, "packages": head["packages"], "files": files}
     objects[".propria/manifest.json"] = (_json(manifest), "application/json")
     return objects
@@ -159,8 +174,12 @@ def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: d
             for relative, (body, content_type) in objects.items():
                 writer.put(home["bucket"], home["prefix"] + relative, body, content_type)
                 result["keys"].append(home["prefix"] + relative)
-            stale = [key for key in previous.get("keys", []) if key.startswith(home["propria_prefix"] + "packages/")
-                     and key not in result["keys"]]
+            # Package metadata this host wrote before and no longer writes (a package released or renamed, or moved
+            # from .propria/packages/<id>/ to <package folder>/.propria/, 2026-11-23); never a placement receipt.
+            stale = [key for key in previous.get("keys", []) if key not in result["keys"]
+                     and key.startswith(home["prefix"]) and "/.propria/placements/" not in "/" + key
+                     and (key.startswith(home["propria_prefix"] + "packages/")
+                          or key.endswith(("/.propria/package.yaml", "/.propria/manifest.json")))]
             for key in stale:
                 writer.delete(home["bucket"], key)
             result["removed"] = stale

@@ -20,8 +20,10 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"time"
 
+	"go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -110,6 +112,64 @@ func (d Decision) valid() error {
 	}
 	if d.Action != "approve" && d.Action != "reject" {
 		return errors.New("action must be approve or reject")
+	}
+	return nil
+}
+
+const (
+	// approvalStartsMoveChange versions the step that starts the approved move (2026-11-23).
+	approvalStartsMoveChange = "approval-starts-move-v1"
+	// placementWorkflowName is superindex.ContainerPlacementWorkflowName, the one move implementation, registered on
+	// this same worker and task queue; named here so this package does not import the superindex package.
+	placementWorkflowName = "ContainerPlacementWorkflow"
+	// placementExecutionTimeout matches the Platform API's start of the same workflow (server/studio/placement.py).
+	placementExecutionTimeout = 7 * 24 * time.Hour
+)
+
+// startMoves starts ContainerPlacementWorkflow for every move the execute step reserved, as an abandoned child.
+//
+// Input: the execute outcome's body; "placements" maps a container ID to {state, plan_id, plan_digest, ...}. Each entry
+// in state "reserved" is started with workflow ID = plan ID (the Platform API reads a plan's run by that ID) and the
+// plan reference as input, then marked "started" in the body; one already running counts as started. Containers are
+// taken in sorted order (deterministic replay). Output: the first start failure, else nil. The child outlives this
+// approval run (ParentClosePolicy ABANDON); the run waits only until each child has started.
+// Byline: Claude Code · Opus 5.5 · 2026-11-23 (Matt 17:03: "once I approve it ... it gets moved").
+func startMoves(ctx workflow.Context, body map[string]any) error {
+	placements, _ := body["placements"].(map[string]any)
+	ids := make([]string, 0, len(placements))
+	for id := range placements {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		entry, _ := placements[id].(map[string]any)
+		state, _ := entry["state"].(string)
+		planID, _ := entry["plan_id"].(string)
+		digest, _ := entry["plan_digest"].(string)
+		if state != "reserved" {
+			continue
+		}
+		if planID == "" || digest == "" {
+			return fmt.Errorf("the move for %s has no plan reference", id)
+		}
+		childCtx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+			WorkflowID:               planID,
+			TaskQueue:                workflow.GetInfo(ctx).TaskQueueName,
+			ParentClosePolicy:        enums.PARENT_CLOSE_POLICY_ABANDON,
+			WorkflowIDReusePolicy:    enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
+			WorkflowExecutionTimeout: placementExecutionTimeout,
+		})
+		child := workflow.ExecuteChildWorkflow(childCtx, placementWorkflowName,
+			map[string]string{"plan_id": planID, "plan_digest": digest})
+		var execution workflow.Execution
+		if err := child.GetChildWorkflowExecution().Get(ctx, &execution); err != nil &&
+			!temporal.IsWorkflowExecutionAlreadyStartedError(err) {
+			return fmt.Errorf("starting the move of %s: %w", id, err)
+		}
+		entry["state"], entry["workflow_id"] = "started", planID
+		if body["container_id"] == id {
+			body["placement"] = entry
+		}
 	}
 	return nil
 }
@@ -222,6 +282,17 @@ func Workflow(ctx workflow.Context, request Request) (Progress, error) {
 		} else {
 			outcome.Status, outcome.Body = result.Status, result.Body
 			progress.LastError = ""
+			// Approving a package IS the move (Matt 2026-11-23 17:03): the execute step planned the move and reserved
+			// its destinations; this run starts it. Guarded so runs that were waiting before this change replay.
+			if outcome.Status == 200 && workflow.GetVersion(ctx, approvalStartsMoveChange, workflow.DefaultVersion, 1) == 1 {
+				if err := startMoves(ctx, outcome.Body); err != nil {
+					outcome.Status = 503
+					outcome.Body = map[string]any{"error": map[string]any{"code": "move_not_started", "step": "move",
+						"message": "The packages were added but their move did not start: " + err.Error() +
+							". Approve again to retry."}}
+					progress.LastError = err.Error()
+				}
+			}
 		}
 		progress.LastStatus = outcome.Status
 		outcomes[decision.DecisionID] = outcome

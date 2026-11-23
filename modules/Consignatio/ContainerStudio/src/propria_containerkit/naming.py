@@ -103,6 +103,56 @@ def home_folder_name(container_id: str, label: str) -> str:
     return f"{check_name(label, 'container')}__{container_id[:12]}"
 
 
+AI_CHAT_SERVICES = ("chatgpt", "claude", "gemini", "perplexity", "qwen", "venice")  # detectors.ai_chat.PLATFORMS
+
+
+def chat_service_path(definition: dict) -> dict | None:
+    """Where an AI-chat package sits inside its container home, above its own folder: ``<service>/<account>``.
+
+    Matt's rulings (OWNER-RULES 2026-11-13, 2026-11-18 08:54-08:55, 2026-11-23 08:36 and 17:05, relayed by the
+    coordinator 2026-11-23): one "AI Chats" container; inside it packages sit under service then account folders,
+    ``<container home>/<service>/<account>/<package name>/``. Input: a package definition. Output: None for a package
+    that is not an AI chat (no service path), else ``{path, service, account, account_known}``: the service is the
+    detector's ``identity.platform``, else the platform a format ID starts with (``chatgpt_official_json`` ->
+    ``chatgpt``); the account is ``identity.account`` made safe (``account_identifier``: an e-mail's part before
+    ``@``). An unknown account leaves the service folder alone (``account_known`` False, said in the result); an
+    unknown service gives no service path. Pure.
+    """
+    identity = definition.get("identity") or {}
+    fmt = definition.get("package_format") or (identity.get("fingerprint") or {}).get("format") \
+        or identity.get("format") or ""
+    platform = identity.get("platform")
+    service = platform if platform in AI_CHAT_SERVICES else next(
+        (s for s in AI_CHAT_SERVICES if fmt.startswith(s + "_")), None)
+    if definition.get("kind") != "ai_conversation" and service is None:
+        return None
+    if service is None:
+        return None
+    account = account_identifier(identity.get("account"))
+    path = f"{service}/{account}" if account else service
+    return {"path": path, "service": service, "account": account, "account_known": bool(account)}
+
+
+def package_folder_name(name: str, package_id: str, taken, parent: str | None = None) -> str:
+    """The folder a package gets inside its container home: the package's own name, as typed.
+
+    Matt 2026-11-23 17:03-17:06 (``docs/OWNER-RULES.md``): the package goes into a new folder inside the container,
+    named after the package, with ``.propria/`` and the original file or directory beside it. Inputs: the package's name
+    (its label), its ID, the paths already used in that container home (other packages' folders and the top-level
+    names of loose files), compared ignoring case, and ``parent``: the ``<service>/<account>`` path of an AI-chat
+    package (``chat_service_path``), else None. Output: ``[parent/]name`` when the name passes ``check_name`` and the
+    path is free; on a clash, ``<...>__<package ID first 12 characters>`` (as container folders carry ``__ctr_xxxxxxxx``).
+    The result is stored on the package definition (``folder``) once and never recomputed. Raises MembershipError 422
+    ``invalid_name`` for a name the guard refuses (Matt renames the package). Pure.
+    """
+    folder = check_name(name, "package")
+    used = {str(item).casefold() for item in taken}
+    full = f"{parent}/{folder}" if parent else folder
+    if full.casefold() in used or folder.casefold() == ".propria":
+        full = f"{full}__{package_id[:12]}"
+    return full
+
+
 def check_unique(ws, name: str, what: str, *, kind: str, exclude: frozenset[str] | set[str] = frozenset()) -> None:
     """Raise MembershipError 409 ``name_taken`` when another record of ``kind`` already has ``name`` ignoring case.
 
