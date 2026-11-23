@@ -6,12 +6,16 @@
  * Output: one row per waiting package and review step, oldest first; nothing at all when nothing waits.
  * Effects: GET reads only, refreshed on focus and every 15 s; no run is started or released here.
  * Claude Code · Opus 5.5 · 2026-11-22.
+ * Proposals waiting for Matt (pending or failed, as the Proposals page counts them) join the same list, by age, each
+ * opening its own review (Matt 2026-11-23 06:41 EST: "Yes, add proposals"). Claude Code · Opus 5.5 · 2026-11-23.
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Hourglass } from "lucide-react";
 import { heldBatchProcessingHref, readPendingReviews, type HeldBatchReference, type ReviewPause } from "@/lib/review-client";
 import { AppLink } from "@/lib/router-compat";
 import { studioApi, studioKeys, type StudioContainerView } from "@/lib/studio-client";
+import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
+import { KIND_LABELS, PROPOSALS_KEY, proposalHref, proposalSummary } from "@/lib/studio-proposals";
 import { formatReviewWait } from "@/components/review/review-time";
 import { PENDING_REVIEW_KEY } from "@/components/review/use-package-reviews";
 import { containerLabel, packageLabel, useCreatedContainers } from "./container-data";
@@ -75,18 +79,48 @@ function useWaitingItems() {
   };
 }
 
+/** Proposals still waiting on Matt: pending, or failed and needing another look (the Proposals page's own count). */
+function useWaitingProposals() {
+  const proposals = useQuery({
+    queryKey: [...PROPOSALS_KEY, "all"], queryFn: ({ signal }) => proposalApi.all(signal),
+    retry: false, staleTime: 5_000, refetchOnWindowFocus: "always", refetchInterval: 15_000,
+  });
+  const waiting = (proposals.data ?? []).filter(proposal => proposal.state === "pending" || proposal.state === "failed");
+  return { proposals, waiting };
+}
+
+type Row = { key: string; since: string } & ({ kind: "review"; item: WaitingItem } | { kind: "proposal"; proposal: StudioProposal });
+
 /** Render the strip under the overview heading. An honest error or truncation note shows even when no item does. */
 export function WaitingOnYou({ onOpen }: { onOpen: OpenWaiting }) {
   const { pending, resolving, items, failedRuns } = useWaitingItems();
-  if (pending.isError) return <p className="pw-waiting-note" role="alert">Couldn't check for waiting reviews: {pending.error.message}</p>;
-  if (!items.length && !pending.data?.truncated && !failedRuns) return null;
+  const { proposals, waiting } = useWaitingProposals();
+  const rows: Row[] = [
+    ...items.map(item => ({ key: item.key, since: item.since, kind: "review" as const, item })),
+    ...waiting.map(proposal => ({ key: "proposal:" + proposal.proposal_id, since: proposal.proposed_at, kind: "proposal" as const, proposal })),
+  ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
+  const readAt = Math.max(pending.dataUpdatedAt, proposals.dataUpdatedAt);
+  if (!rows.length && !pending.data?.truncated && !failedRuns && !pending.isError && !proposals.isError) return null;
   return <section className="pw-waiting" aria-labelledby="pw-waiting-title">
     <header className="pw-waiting-heading"><Hourglass size={16} aria-hidden="true" />
       <h2 id="pw-waiting-title">Waiting on you</h2>
-      <span className="pw-waiting-count">{items.length}</span>
+      <span className="pw-waiting-count">{rows.length}</span>
     </header>
-    {items.length > 0 && <ul className="pw-waiting-list">
-      {items.map(item => {
+    {rows.length > 0 && <ul className="pw-waiting-list">
+      {rows.map(row => {
+        if (row.kind === "proposal") {
+          const { proposal } = row;
+          return <li key={row.key}>
+            <span className="pw-waiting-step">{proposal.state === "failed" ? "Proposal failed" : "Proposal"}</span>
+            <span className="pw-waiting-what" title={proposalSummary(proposal)}>
+              <strong>{KIND_LABELS[proposal.kind] ?? proposal.kind}</strong>
+              <span>{proposalSummary(proposal)}</span>
+            </span>
+            <time className="pw-waiting-time" dateTime={proposal.proposed_at} title={proposal.proposed_at}>Waiting {formatReviewWait(proposal.proposed_at, readAt)}</time>
+            <AppLink className="pw-button" href={proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
+          </li>;
+        }
+        const { item } = row;
         const step = STEPS[item.pause] ?? { label: `Review ${item.pause}`, action: "Open activity", section: "workflow" as const };
         const files = item.files.length === 1 ? item.files[0] : `${item.files.length} files`;
         return <li key={item.key}>
@@ -95,7 +129,7 @@ export function WaitingOnYou({ onOpen }: { onOpen: OpenWaiting }) {
             <strong>{item.containerName ?? (resolving ? "Reading container…" : "Container not found")}</strong>
             <span>{files}</span>
           </span>
-          <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, pending.dataUpdatedAt)}</time>
+          <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, readAt)}</time>
           {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
             : <button type="button" className="pw-button" disabled={!item.containerId} onClick={() => onOpen(item, step.section)}>
               {item.pause === "P3" ? "Open activity" : step.action}
@@ -103,6 +137,8 @@ export function WaitingOnYou({ onOpen }: { onOpen: OpenWaiting }) {
         </li>;
       })}
     </ul>}
+    {pending.isError && <p className="pw-waiting-note" role="alert">Couldn't check for waiting reviews: {pending.error.message}</p>}
+    {proposals.isError && <p className="pw-waiting-note" role="alert">Couldn't check for waiting proposals: {proposals.error.message}</p>}
     {pending.data?.truncated && <p className="pw-waiting-note" role="status">More runs may be waiting: the review list was cut at 200 running runs.</p>}
     {failedRuns > 0 && <p className="pw-waiting-note" role="status">{failedRuns} running {failedRuns === 1 ? "run" : "runs"} couldn't be read, so something may be missing here.</p>}
   </section>;

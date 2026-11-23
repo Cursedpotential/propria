@@ -214,7 +214,7 @@ a.pw-brand { text-decoration: none; }
 .pw-waiting-what > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pw-color-text-secondary); font-size: var(--pw-type-dense-size); }
 .pw-waiting-time { color: var(--pw-color-text-muted); font-size: var(--pw-type-dense-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pw-waiting-note { margin: 6px 0 0; color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); line-height: var(--pw-type-caption-line); }
-.pw-main > .pw-waiting-note[role="alert"] { margin: 0 0 12px; color: var(--pw-color-danger); }
+.pw-waiting-note[role="alert"] { color: var(--pw-color-danger); }
 
 /* ---------- Heading band: at 1672 × 941 the first card row starts at y = 140 ---------- */
 .pw-main { min-width: 0; padding: 16px var(--pw-layout-main-inset) 24px; }
