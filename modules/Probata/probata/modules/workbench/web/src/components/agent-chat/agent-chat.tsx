@@ -16,8 +16,8 @@ export interface AgentChatProps {
   context: AgentChatContext;
   tools: ReadonlyArray<AnyClientTool>;
   target: HTMLElement | null;
-  variant: "compact" | "expanded";
-  onExpand: () => void;
+  /** `docked` is the right-side dock beside every workspace view; `expanded` is the full Agent Chat page. */
+  variant: "docked" | "expanded";
   onOpenContext?: () => void;
 }
 
@@ -56,7 +56,7 @@ function toolText(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value, null, 2) ?? "";
 }
 
-/** Render retained messages and real action results in either card size. */
+/** Render retained messages and real action results in either chat host. */
 function MessageContent({ message, streaming }: { message: UIMessage; streaming: boolean }) {
   const metadata = message.metadata as { tanstack?: { stopReason?: string } } | undefined;
   return <div className="pw-chat-message" data-message-role={message.role}>
@@ -95,10 +95,9 @@ function ContextDisclosure({ context, onOpenContext, open, onOpen }: Pick<AgentC
 }
 
 /** Render controls, recent/full messages and composer from the same live workspace state. */
-function ChatSurface({ workspace, variant, onExpand, onOpenContext, contextOpen, onContextOpen }: {
+function ChatSurface({ workspace, variant, onOpenContext, contextOpen, onContextOpen }: {
   workspace: AgentChatWorkspace;
   variant: AgentChatProps["variant"];
-  onExpand: () => void;
   onOpenContext?: () => void;
   contextOpen: boolean;
   onContextOpen: (open: boolean) => void;
@@ -109,7 +108,7 @@ function ChatSurface({ workspace, variant, onExpand, onOpenContext, contextOpen,
   const disabled = workspace.creating || workspace.modelSaving || workspace.loadingSession
     || (!!workspace.selectedId && !session) || !!stream?.blocked;
   const messages = stream?.messages || [];
-  const visible = variant === "compact" ? messages.slice(-4) : messages;
+  const visible = messages;
   const selectedModel = workspace.models.find(model => model.id === workspace.model);
   const promptIdeas = [
     { label: "Workspace overview", prompt: "Give me a brief overview of what I can inspect and do in this workspace." },
@@ -136,7 +135,7 @@ function ChatSurface({ workspace, variant, onExpand, onOpenContext, contextOpen,
     });
   };
   return <div className={"pw-agent-chat pw-agent-chat--" + variant}
-    aria-label={variant === "compact" ? "Compact Agent Chat" : "Agent Chat"}
+    aria-label={variant === "docked" ? "Agent Chat dock" : "Agent Chat"}
     data-streaming={stream?.loading || false} data-session-id={session?.id || ""}
     data-chat-status={session?.status || "new"}>
     <div className="pw-chat-toolbar">
@@ -199,27 +198,27 @@ function ChatSurface({ workspace, variant, onExpand, onOpenContext, contextOpen,
     <div className="pw-chat-composer"><Sender value={workspace.draft} onChange={workspace.onDraft}
       onSubmit={submit} onCancel={stream?.stop} loading={!!stream?.loading} disabled={disabled && !stream?.loading}
       readOnly={workspace.creating || workspace.modelSaving || !!stream?.reloading}
-      placeholder="Ask the agent…" autoSize={{ minRows: variant === "compact" ? 1 : 2, maxRows: variant === "compact" ? 3 : 8 }}
+      placeholder="Ask the agent…" autoSize={{ minRows: variant === "docked" ? 1 : 2, maxRows: variant === "docked" ? 6 : 8 }}
       footer={variant === "expanded" ? <span className="pw-chat-hint">Enter to send · Shift+Enter for a new line</span> : undefined} /></div>
-    {variant === "compact" && messages.length > 4 && <button className="pw-chat-more" type="button" onClick={onExpand}>Open full conversation <ChevronRight size={12} /></button>}
   </div>;
 }
 
-/** Mount one stream controller and move only its visual surface when the card expands.
- * Inputs: stable compact/expanded host, source coordinates and tools. Output: one live card surface.
+/** Mount one stream controller and move only its visual surface between the dock and the full page.
+ * Inputs: stable docked/expanded host, source coordinates and tools. Output: one live card surface.
  * Effects: normal chat operations delegated to the controller; host changes preserve draft, stream and action state.
  */
-function ChatPortal({ target, variant, onExpand, onOpenContext }: Pick<AgentChatProps, "target" | "variant" | "onExpand" | "onOpenContext">) {
+function ChatPortal({ target, variant, onOpenContext }: Pick<AgentChatProps, "target" | "variant" | "onOpenContext">) {
   const workspace = useAgentChatWorkspace();
   const [contextOpen, setContextOpen] = useState(false);
   const chatTheme = useMemo(() => target ? workspaceTheme(target) : undefined, [target]);
   return target ? createPortal(<ConfigProvider theme={chatTheme}><ChatSurface workspace={workspace} variant={variant}
-    onExpand={onExpand} onOpenContext={onOpenContext} contextOpen={contextOpen} onContextOpen={setContextOpen} /></ConfigProvider>, target, "agent-chat-surface") : null;
+    onOpenContext={onOpenContext} contextOpen={contextOpen} onContextOpen={setContextOpen} /></ConfigProvider>, target, "agent-chat-surface") : null;
 }
 
-/** Keep the controller fixed while its context-backed presentation moves between card sizes. */
-export function AgentChat({ target, variant, context, tools, onExpand, onOpenContext }: AgentChatProps) {
+/** Keep the controller fixed while its context-backed presentation moves between the dock and the full page.
+ * Right-side dock: owner 2026-11-22 19:06 EST ("Go with A: right-side chat dock"). Claude Code · Opus 5.5. */
+export function AgentChat({ target, variant, context, tools, onOpenContext }: AgentChatProps) {
   return <AgentChatController context={context} tools={tools}>
-    <ChatPortal target={target} variant={variant} onExpand={onExpand} onOpenContext={onOpenContext} />
+    <ChatPortal target={target} variant={variant} onOpenContext={onOpenContext} />
   </AgentChatController>;
 }

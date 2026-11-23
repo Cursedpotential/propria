@@ -7,7 +7,7 @@ not a deployed integration. React/Vite remains the application framework.
 | Component / library | Current responsibility |
 |---|---|
 | `agent-chat-controller.tsx` | One durable session, TanStack stream, drafts, model mutation and recovery above both presentation hosts. |
-| `agent-chat.tsx` / `agent-chat.css` | One card surface moved between compact and expanded hosts; recent/full messages, composer, model/history controls, actual tool events and errors. |
+| `agent-chat.tsx` / `agent-chat.css` | One surface moved between the right-side dock (`docked`) and the full Agent Chat page (`expanded`); full messages, composer, model/history controls, actual tool events and errors. |
 | `@ant-design/x` | `Bubble.List` and controlled `Sender` presentation. |
 | `@ant-design/x-markdown` | Message markdown with raw HTML escaped. |
 | `antd` | Local `ConfigProvider` reads inherited workspace tokens; searchable session/model `Select` controls. No global reset. |
@@ -20,6 +20,8 @@ Owner correction, November14 at03:12–03:15EST: the compact card must contain a
 working text field and recent replies. It is a working surface, with the same
 card frame, cobalt outgoing bubbles and controls when expanded. This supersedes
 the earlier read-only chat summary rule, without changing other module ownership.
+Owner choice, 2026-11-22 19:06 EST ("Go with A: right-side chat dock"): the compact card is replaced by a
+right-side dock beside every workspace view; the dock keeps the working composer and replies.
 The controller is mounted once outside the movable portal: expansion and client
 tool navigation must preserve the selected chat, draft and response in progress.
 

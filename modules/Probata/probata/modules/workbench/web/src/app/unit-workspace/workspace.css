@@ -172,6 +172,29 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
 .pw-sidebar :where(a, button):disabled { color: var(--pw-color-text-primary); }
 .pw-sidebar-bottom { display: flex; flex-direction: column; margin-top: auto; padding-top: 12px; }
 
+/* ---------- Right-side Agent Chat dock (owner 2026-11-22 19:06 EST, option A). Claude Code · Opus 5.5 ----------
+   One chat beside every view: open, collapsed to a strip, or stepped aside while the full Agent Chat page is open. */
+.pw-shell { --pw-layout-chat-dock: 380px; --pw-layout-chat-dock-closed: 44px; }
+.pw-shell[data-chat-dock="open"] { grid-template-columns: var(--pw-layout-sidebar) minmax(0, 1fr) var(--pw-layout-chat-dock); }
+.pw-shell[data-chat-dock="closed"] { grid-template-columns: var(--pw-layout-sidebar) minmax(0, 1fr) var(--pw-layout-chat-dock-closed); }
+.pw-chat-dock {
+  position: sticky; top: var(--pw-layout-topbar); align-self: start;
+  display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  height: calc(100dvh - var(--pw-layout-topbar));
+  border-left: 1px solid var(--pw-border); background: var(--pw-color-chrome);
+}
+.pw-chat-dock-heading { display: flex; align-items: center; gap: 8px; flex: none; min-height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--pw-border); }
+.pw-chat-dock-heading > svg { flex: none; color: var(--pw-color-accent); }
+.pw-chat-dock-heading h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--pw-type-card-size); line-height: var(--pw-type-card-line); font-weight: var(--pw-type-card-weight); }
+.pw-chat-dock-button, .pw-chat-dock-reopen { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--pw-radius-control); color: var(--pw-color-text-secondary); background: transparent; transition: background-color var(--pw-motion-hover); }
+.pw-chat-dock-button { width: 32px; height: 32px; padding: 0; }
+.pw-chat-dock-button:hover, .pw-chat-dock-reopen:hover { color: var(--pw-color-accent-hover); background: var(--pw-color-surface-hover); }
+.pw-chat-dock-reopen { flex-direction: column; gap: 10px; width: 100%; padding: 14px 0; }
+.pw-chat-dock-reopen > svg { color: var(--pw-color-accent); }
+.pw-chat-dock-reopen > span { writing-mode: vertical-rl; font-size: var(--pw-type-dense-size); line-height: var(--pw-type-dense-line); }
+.pw-chat-dock > .pw-chat-mount { flex: 1; min-height: 0; }
+.pw-grid-row--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
 /* ---------- Heading band: at 1672 × 941 the first card row starts at y = 140 ---------- */
 .pw-main { min-width: 0; padding: 16px var(--pw-layout-main-inset) 24px; }
 .pw-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 54px; margin-bottom: 12px; }
@@ -481,6 +504,7 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
 
 /* The grid flattens to preserve DOM order across narrower desktop windows. */
 @media (max-width: 1439px) {
+  .pw-shell { --pw-layout-chat-dock: 340px; }
   .pw-grid:not(.pw-expanded) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pw-grid-row { display: contents; }
   .pw-heading { align-items: flex-start; }
@@ -509,6 +533,12 @@ html:has(> body .pw-shell)::-webkit-scrollbar { width: 0; height: 0; }
   .pw-grid:not(.pw-expanded) { grid-template-columns: minmax(0, 1fr); }
   .pw-card, .pw-grid-row:first-child > .pw-card, .pw-grid-row:nth-child(2) > .pw-card { height: auto; min-height: 206px; }
   .pw-expanded > .pw-card { min-height: 60dvh; }
+  /* Narrow screens stack the dock under the current view; collapsed, it is a single bar. */
+  .pw-shell[data-chat-dock] { grid-template-columns: minmax(0, 1fr); }
+  .pw-chat-dock { position: static; height: auto; border-left: 0; border-top: 1px solid var(--pw-border); }
+  .pw-shell[data-chat-dock="open"] .pw-chat-dock { height: 70dvh; }
+  .pw-chat-dock-reopen { flex-direction: row; padding: 10px 16px; justify-content: flex-start; }
+  .pw-chat-dock-reopen > span { writing-mode: horizontal-tb; }
 }
 @media (max-width: 479px) {
   .pw-top-actions { width: 100%; margin-left: 0; }

@@ -759,3 +759,8 @@ _Source: the Sept 9-12 phase plan (about 187 open items), triaged 2026-11-12 aga
 ## Reference leads (2026-11-13)
 
 - Matt's links and files (Free Law Project tools, Jureeka citation regexes) are in `docs/references/README.md`; each row is a lead to evaluate.
+
+## Workbench workflow review (Matt, 2026-11-22 19:07)
+
+- Full in-depth review of the live Workbench: open every card, screenshot each, judge look and flow, lettered options per problem. Matt: "Do a full like workflow review. Open the cards. Look at how everything looks, how everything flows. Options are available. Do an in depth review of it." Blocked 2026-11-22 19:52: headless Chrome in the ovh-files devbox crashes its renderers (zygote "Failed to send GetTerminationStatus"), even on a blank page; devbox load was about 12 from other agents' Go and pytest runs. Screenshot script: CDP-driven, read only. Output goes to `docs/planning/workbench-review-20261122/`.
+- Right-side Agent Chat dock (Matt 19:06, option A) is committed but not deployed and not seen in a browser.

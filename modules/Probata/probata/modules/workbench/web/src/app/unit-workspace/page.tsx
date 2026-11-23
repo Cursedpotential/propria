@@ -1,13 +1,13 @@
-/** Selected-source workspace with compact working chat, source summaries and retained expanded modules.
+/** Selected-source workspace with a right-side Agent Chat dock, source summaries and retained expanded modules.
  * Inputs: exact source pins and workspace navigation. Output: the approved domain overview.
  * Effects: authorized reads and navigation; mutations remain in existing expanded working modules.
  * Container binding (`container=<id>`, Container Studio listing → packages → files): Claude Code · Opus 5.5 · 2026-11-09.
  * Proposals link in the navigation (Matt approves agents' Studio proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Activity, Box, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Inbox, Layers3, Lightbulb, Link2, MapPinned, Menu, MessageCircle, MessagesSquare, Search, Settings2, Video } from "lucide-react";
+import { Activity, Box, ChevronLeft, ChevronRight, Clock3, FileText, FolderOpen, GitBranch, Home, Inbox, Layers3, Lightbulb, Link2, Maximize2, MapPinned, Menu, MessageCircle, MessagesSquare, PanelRightClose, PanelRightOpen, Search, Settings2, Video } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
@@ -65,6 +65,15 @@ const allSections = [...sections, documentSection, contextSection];
 /* The rail keeps the reference's one-line labels; card titles keep the owner-approved full names. */
 const navLabels: Partial<Record<WorkspaceSection, string>> = { context: "Context", chunks: "Knowledge", graph: "Graph", claims: "Claims", workflow: "Activity", media: "Media" };
 const navigationSections = [...sections.slice(0, 4), contextSection, ...sections.slice(4)];
+/* Right-side chat dock (owner 2026-11-22 19:06 EST, "Go with A: right-side chat dock"): Agent Chat leaves the card grid,
+ * so the overview is the other eleven cards in their own order and Metadata is back in the top row. Claude Code · Opus 5.5. */
+const overviewSections = sections.filter(section => section.id !== "chat");
+const overviewRows = [overviewSections.slice(0, 3), overviewSections.slice(3, 6), overviewSections.slice(6, 9), overviewSections.slice(9)];
+const DOCK_KEY = "pw-chat-dock-open";
+/** Read the remembered dock state; storage can be blocked, so the dock defaults to open. */
+function readDockOpen(): boolean {
+  try { return window.localStorage.getItem(DOCK_KEY) !== "false"; } catch { return true; }
+}
 
 /** Render one QueryClient-backed source session; a record change does not remount the selected source's editors. */
 export default function UnitWorkspacePage() {
@@ -101,7 +110,8 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
   const [visited, setVisited] = useState<WorkspaceSection[]>(expanded ? [expanded] : []);
   const [knowledgeView, setKnowledgeView] = useState<"proposed" | "completed">("completed");
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [compactChatHost, setCompactChatHost] = useState<HTMLElement | null>(null);
+  const [dockOpen, setDockOpen] = useState(readDockOpen);
+  const [dockChatHost, setDockChatHost] = useState<HTMLElement | null>(null);
   const [expandedChatHost, setExpandedChatHost] = useState<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const origin = useRef<{ section: WorkspaceSection; element: HTMLElement | null; x: number; y: number } | null>(null);
@@ -160,13 +170,10 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
     if (native.kind === "none" && ordinal !== recordOrdinal) void navigate.replace(intakeWorkspaceHref(params, { record: String(ordinal) }, "/workspace"));
   };
   const updateNativeSelection = (next: NativeChatGPTSelection) => void navigate.replace(workspaceNativeSelectionHref(params, next));
-  // Owner, November14: Chat belongs top-middle; keep the rail's independent order.
-  const overviewSections = sections.map(section => {
-    const id = section.id === "metadata" ? "chat" : section.id === "chat" ? "metadata" : section.id;
-    return sections.find(card => card.id === id) ?? section;
-  });
-  const rows = [overviewSections.slice(0, 3), overviewSections.slice(3, 6), overviewSections.slice(6, 9), overviewSections.slice(9, 12)];
-  return <div className="pw-shell propria-workspace-v1" data-workspace-view={expanded || "overview"}>
+  useEffect(() => { try { window.localStorage.setItem(DOCK_KEY, String(dockOpen)); } catch { /* the dock still works without storage */ } }, [dockOpen]);
+  /* The full Agent Chat page takes the chat over; the dock steps aside so one surface shows the conversation. */
+  const dock = expanded === "chat" ? "hidden" : dockOpen ? "open" : "closed";
+  return <div className="pw-shell propria-workspace-v1" data-workspace-view={expanded || "overview"} data-chat-dock={dock}>
     <a className="sr-only focus:not-sr-only" href="#workspace-content">Skip to workspace</a>
     <header className="pw-topbar">
       <button type="button" className="pw-navigation-toggle" aria-controls="pw-workspace-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(!navigationOpen)}><Menu size={20} /><span>Navigation</span></button>
@@ -217,13 +224,13 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
         <AppLink className="pw-button" href="/workspace?view=units">Choose a source</AppLink>
       </div>}
       <div className="pw-grid" hidden={!!expanded || native.kind === "invalid"}>
-        {rows.map((row, index) => <div className={"pw-grid-row" + (index >= 2 ? " pw-grid-row--analysis" : "")} key={index}>
+        {overviewRows.map((row, index) => <div className={"pw-grid-row" + (index >= 2 ? " pw-grid-row--analysis" : "") + (row.length === 2 ? " pw-grid-row--pair" : "")} key={index}>
           {row.map(section => {
             const Icon = section.icon;
             return <section key={section.id} className={"pw-card pw-" + section.id} aria-labelledby={"pw-title-" + section.id}>
               <header className="pw-card-heading"><h2 id={"pw-title-" + section.id}>
                 <button type="button" className="pw-card-heading-button" id={"pw-open-" + section.id} aria-label={"Open " + section.title} onClick={() => open(section.id)}><Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{section.compact ?? section.title}</span><ChevronRight size={18} aria-hidden="true" /></button></h2></header>
-              {section.id === "chat" ? <div className="pw-chat-mount" ref={setCompactChatHost} /> : <WorkspaceSummary {...summaryProps} section={section.id} />}
+              <WorkspaceSummary {...summaryProps} section={section.id} />
             </section>;
           })}
         </div>)}
@@ -240,9 +247,19 @@ function WorkspaceSession({ sourceIdentity, source, sourcePending, sourceError }
               <ExpandedModule {...summaryProps} section={section.id} selectedOrdinal={recordOrdinal} onSelectRecord={updateRecord} onNativeSelectionChange={updateNativeSelection} onOpen={open} />
             </section></div>}
         </div>)}
-      <AgentChat context={agentContext} tools={agentTools} target={expanded === "chat" ? expandedChatHost : compactChatHost}
-        variant={expanded === "chat" ? "expanded" : "compact"} onExpand={() => open("chat")} onOpenContext={() => open("context")} />
     </main>
+    <aside className="pw-chat-dock" aria-label="Agent Chat" hidden={dock === "hidden"}>
+      {dock === "open" ? <>
+        <header className="pw-chat-dock-heading"><MessagesSquare size={18} strokeWidth={1.75} aria-hidden="true" /><h2>Agent Chat</h2>
+          <button type="button" className="pw-chat-dock-button" aria-label="Open full Agent Chat" title="Open full Agent Chat" onClick={() => open("chat")}><Maximize2 size={16} /></button>
+          <button type="button" className="pw-chat-dock-button" aria-label="Collapse Agent Chat" title="Collapse Agent Chat" aria-expanded="true" onClick={() => setDockOpen(false)}><PanelRightClose size={16} /></button>
+        </header>
+        <div className="pw-chat-mount" ref={setDockChatHost} />
+      </> : <button type="button" className="pw-chat-dock-reopen" aria-label="Open Agent Chat" title="Open Agent Chat" aria-expanded="false" onClick={() => setDockOpen(true)}>
+        <PanelRightOpen size={18} aria-hidden="true" /><span>Agent Chat</span></button>}
+    </aside>
+    <AgentChat context={agentContext} tools={agentTools} target={expanded === "chat" ? expandedChatHost : dock === "open" ? dockChatHost : null}
+      variant={expanded === "chat" ? "expanded" : "docked"} onOpenContext={() => open("context")} />
   </div>;
 }
 
