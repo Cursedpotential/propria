@@ -143,7 +143,7 @@ def test_replan_after_a_move_keeps_the_file_home_and_passes_its_reservation(plac
     second = placement.plan(head["container_id"], {"request_key": "second", "membership_revision":
                             newer["membership_revision"], "container_directory": "one/home"}, volume(),
                             actor="owner", resolved_sources=moved)
-    home = next(m for m in second["members"] if m["path"] == "z-existing.txt")
+    home = next(m for m in second["members"] if m["path"] == "one/z-existing.txt")
     assert home["key"] == home["destination"] == saved["members"][0]["destination"]
     assert home["b2_version"] == proof["members"][0]["destination_version"]
     assert home["prior_placement"]["moved_from"] == {"key": saved["members"][0]["key"],

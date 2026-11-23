@@ -383,9 +383,10 @@ def add_to_container(world, client, name: str, paths: tuple[str, ...], label: st
     head = store.membership.create({"request_key": "c-" + name, "label": "C" + name}, actor="owner",
                                    approved_by="matt")
     pin = {"proposal_id": pid, "proposal_revision": fingerprint(ws.get_package(pid)["payload"])}
-    answer = client.post(f"/api/containers/{head['container_id']}/accept-packages", json={
-        "request_key": "add-" + name, "expected_membership_revision": head["membership_revision"],
-        "packages": [pin | ({"label": label} if label else {})]})
+    request = {"request_key": "add-" + name, "expected_membership_revision": head["membership_revision"],
+               "packages": [pin | ({"label": label} if label else {})]}
+    answer = client.post(f"/api/containers/{head['container_id']}/accept-packages", json=request)
+    answer.request_body = request
     return store, pid, answer
 
 
@@ -431,11 +432,10 @@ def test_approving_a_package_moves_it_into_its_own_folder_with_propria_beside_it
     status = run(gate.require_home(pid))
     assert status["package_status"] == "placed"
     # Approving again replays the same plan; nothing new is planned or moved.
-    again = client.post(f"/api/containers/{body['container_id']}/accept-packages", json={
-        "request_key": "add-chat", "expected_membership_revision": 1,
-        "packages": [{"proposal_id": pid, "proposal_revision": fingerprint(ws.get_package(pid)["payload"]),
-                      "label": "CHATGPT-MS-matt_salemnet-122025"}]})
-    assert again.status_code == 200 and again.json()["placement"]["plan_id"] == placement["plan_id"]
+    again = client.post(f"/api/containers/{body['container_id']}/accept-packages", json=answer.request_body)
+    assert again.status_code == 200, again.text
+    assert again.json()["placement"]["plan_id"] == placement["plan_id"]
+    assert sum(1 for k in bucket.deletes if k == saved["members"][0]["key"]) == 1  # nothing hidden twice
 
 
 def test_the_package_folder_is_its_label_and_a_clash_gets_the_id_suffix(world):
