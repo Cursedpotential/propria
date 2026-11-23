@@ -143,11 +143,15 @@ def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: Can
                 headers[document_id] = brain.get(f"/v1/documents/{quote(document_id, safe='')}")
             header = headers[document_id]
             run = next((run for run in header.get("runs", []) if run.get("runId") == candidate.get("runId")), None)
+            meta = header.get("objectMeta") or {}
             if (header.get("id") != document_id or not run or run.get("packId") != "ai_chat"
                 or run.get("packVersion") != candidate.get("payload", {}).get("packVersion")
-                or run.get("status") == "failed"):
+                or run.get("status") == "failed" or meta.get("span_basis") != "submitted_text"
+                or meta.get("record_locator") != document["record_locator"]
+                or any(meta.get(key) != record[key] for key in ("package_id", "occurrence_id", "version_id", "generation_id"))):
                 raise invalid("Selected candidate does not match its AI-chat indexer receipt")
             document["indexer_run"] = run
+            document["header"] = {key: header.get(key) for key in ("contentHash", "userId", "circles")}
     finally:
         brain.client.close()
     return pin, plan, revision, selected, unticked

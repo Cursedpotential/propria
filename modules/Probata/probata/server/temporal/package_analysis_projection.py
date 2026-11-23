@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
@@ -299,8 +300,10 @@ def _materialize(item: dict, corrections: dict, old: dict | None, consumed: dict
     document, candidate, chunk = item["document"], item["candidate"], item["chunk"]
     candidate_payload = candidate["payload"]
     kind, label = selected_type(candidate, corrections)
-    lo, hi = span_bounds(corrections.get("span", candidate["span"]))
+    lo, hi = span_bounds(corrections.get("span", candidate.get("span")))
     parts = span_turns(chunk, lo, hi)
+    if "span" not in corrections and candidate.get("quote") != chunk.submitted_text[lo:hi]:
+        raise invalid("The Brain's exact quoted words do not match the pinned Intake source")
     if parts.generated and not (kind == "claim" and label == "ai_context"):
         raise invalid("Generated turn words can only be kept as explicitly labelled AI context")
     if parts.generated and corrections.get("said_by"):
@@ -365,6 +368,7 @@ def _materialize(item: dict, corrections: dict, old: dict | None, consumed: dict
             "span": {"cpStart": lo, "cpEnd": hi, "touches_label": parts.touches_label}, "turn_attribution": speakers,
             "brain_proposal": evidence_fields, "brain_review": candidate.get("review"),
             "decision_id": row["decision_id"], "decision_actor": row["decided_by"],
+            "decided_at": row["decided_at"].isoformat(),
             "decision_digest": row["payload_sha256"], "corrections": corrections,
             "flags": item["flags"] if item["flags"] is not None else (old or {}).get("provenance_brain", {}).get("flags"),
         },
@@ -392,7 +396,21 @@ def _materialize(item: dict, corrections: dict, old: dict | None, consumed: dict
                        resolution_state="candidate", chronology="proposed", account_refs=[])
     return {"id": target, "expected_rev": old["rev"] if old else None, "content": content,
             "revision": revision, "cause": "correction" if corrections else "review", "actions": actions,
-            "speaker": speaker_ref, "role": speakers[0]["role"], "kind": kind, "link": corrections.get("event_link")}
+            "speaker": speaker_ref, "speaker_changed": "said_by" in item["corrections"],
+            "role": speakers[0]["role"], "kind": kind, "link": corrections.get("event_link")}
+
+
+def _verify_brain_document(header: dict, chunk: bh.BrainChunkHandoff) -> None:
+    """Check the native Brain document hash in its submitted-text coordinate space."""
+    # Mirrors the existing DocumentStoreService's locator and access-scope hash.
+    preimage = f"locator\x1f{chunk.record_locator}\x1f{chunk.submitted_text}"
+    circles, user = header.get("circles"), header.get("userId")
+    if circles:
+        preimage = f"circle\x1f{','.join(circles)}\x1f{user or ''}\x1f{preimage}"
+    elif user is not None:
+        preimage = f"\0user-scope\0{user}\0{preimage}"
+    if header.get("contentHash") != hashlib.sha256(preimage.encode("utf-8")).hexdigest():
+        raise invalid("The Brain document hash differs from the exact submitted source text")
 
 
 PUBLISH = """
@@ -414,11 +432,17 @@ IF $prior = NONE {
       CREATE ONLY $target CONTENT $entry.content;
     } ELSE {
       LET $previous = type::record('item_revision', [$target, $current]);
+      LET $previous_id = SELECT VALUE id FROM ONLY $previous;
+      IF $previous_id = NONE { THROW 'analysis_publish_previous_revision_missing'; };
       UPDATE ONLY $previous SET superseded_at = $now;
       UPDATE ONLY $target CONTENT $entry.content;
     };
     CREATE ONLY $version SET item = $target, item_table = record::tb($target), rev = $entry.content.rev,
       payload = $entry.content, recorded_at = $now, cause = $entry.cause, decision = $entry.content.kept;
+    IF $entry.speaker_changed {
+      UPDATE said_by SET status = 'rejected', decision = $entry.content.kept
+        WHERE in = $target AND out != $entry.speaker AND status != 'rejected';
+    };
     IF $entry.speaker != NONE {
       LET $speaker = $entry.speaker;
       LET $speaker_exists = SELECT VALUE id FROM ONLY $speaker;
@@ -427,6 +451,9 @@ IF $prior = NONE {
       IF array::len($edge) = 0 {
         RELATE $target->said_by->$speaker SET speaker_role = $entry.role, basis = 'P3 attribution',
           status = 'reviewed', decision = $entry.content.kept;
+      } ELSE IF $entry.speaker_changed {
+        UPDATE said_by SET status = 'reviewed', decision = $entry.content.kept
+          WHERE in = $target AND out = $speaker;
       };
     };
   };
@@ -525,6 +552,7 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
         turns[ordinal] = (parts[0][0], "".join(value for _, value in parts))
     for item in prepared:
         item["chunk"] = materialized[item["chunk"].chunk_id]
+        _verify_brain_document(item["document"]["header"], item["chunk"])
         chosen = item["identity_span"]
         native = metadata[chosen.ordinal]
         native_key = [platform, text(native["fields"].get("account_id")) or text(native["locator"].get("account_id")),
@@ -577,8 +605,12 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
         for item in prepared:
             old = old_items.get(str(item["id"]))
             provenance = (old or {}).get("provenance_brain", {})
-            if old and provenance.get("match_key") != item["candidate"]["matchKey"]:
-                raise invalid("Typed source identity already belongs to a different Brain candidate")
+            if old:
+                if provenance.get("match_key") != item["candidate"]["matchKey"]:
+                    raise invalid("Typed source identity already belongs to a different Brain candidate")
+                prior_decision_time = parse_time(provenance.get("decided_at"))
+                if prior_decision_time and prior_decision_time >= row["decided_at"]:
+                    raise invalid("A newer P3 decision already governs this typed item")
             changes = {**provenance.get("corrections", {}), **item["corrections"]}
             updated = _materialize(item, changes, old, consumed, row)
             items.append(updated)
