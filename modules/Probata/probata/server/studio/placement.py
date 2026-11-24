@@ -1,10 +1,8 @@
 """Expose saved-membership placement (a move) through the mounted Studio app and Go Activities.
 
-The owner starts one reviewed plan. Go sequences independent prepare/copy/verify/
-publish/relocate/delete-source calls by reference. A placement is a move (Matt
-2026-11-23: "ITS A MOVE"): after the copy is verified and published, relocate points
-the package members at the new home and delete-source hides each exact source key
-(B2 keeps the version hidden). These routes never call legacy Accept.
+The owner's approval starts one saved plan. Go runs prepare (the file count), one move per file and record.
+A move is a server-side copy inside B2, a same-size check and the old name hidden (B2 keeps every prior version;
+Matt 2026-11-24: "Just move the file"), then the new location is recorded. These routes never call legacy Accept.
 """
 
 from __future__ import annotations
@@ -22,9 +20,8 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 WORKFLOW = "ContainerPlacementWorkflow"
-# The workflow's Activity stages, in order; copy, verify and delete_source take a member index.
-Stage = Literal["prepare", "copy", "verify", "publish", "relocate", "delete_source"]
-MEMBER_STAGES = ("copy", "verify", "delete_source")
+# The workflow's Activity stages, in order; move takes a member index.
+Stage = Literal["prepare", "move", "record"]
 PLACEMENT_STATUS_CONTRACT = "container-studio.placement-status/v1"
 
 
@@ -502,38 +499,6 @@ class PlacementService:
                         await task
                 # Closing the dedicated connection releases the session lock even on errors.
 
-    async def _preflight(self, plan: dict, store) -> None:
-        """Check every frozen source pin and destination conflict before the first copy."""
-        from casebible_index.investigation.container_placement_transfer import (
-            transfer_identity,
-            validate_prior_placement,
-        )
-
-        if await self.volume() != plan["volume"]:
-            raise HTTPException(409, "Destination volume changed since plan review")
-        for member in plan["members"]:
-            source = await store.head_optional(member["key"], member["b2_version"])
-            current = await store.head_optional(member["key"])
-            if (
-                not source
-                or source["size"] != member["size"]
-                or not current
-                or current["version"] != member["b2_version"]
-            ):
-                raise HTTPException(
-                    409, "Selected source version changed or disappeared; review a fresh membership revision"
-                )
-            target = await store.head_optional(member["destination"])
-            identity = transfer_identity(plan["home"], plan["plan_id"], member)
-            if member["key"] == member["destination"]:
-                continue
-            if target and (target["operation"] != identity["member_digest"] or target["size"] != member["size"]):
-                if not member.get("prior_placement"):
-                    raise HTTPException(409, "A planned destination is occupied by another transfer")
-                await validate_prior_placement(store, member=member, current=target)
-            if not target and await store.has_retained_version(member["destination"]):
-                raise HTTPException(409, "A planned destination has retained versions; choose a different path")
-
     async def _progress(self, plan_id: str, digest: str, state: str, **fields) -> None:
         """Expose the current step while keeping an already published receipt terminal."""
         current = await asyncio.to_thread(self.store().get, plan_id, digest)
@@ -541,115 +506,71 @@ class PlacementService:
             await asyncio.to_thread(self.store().progress, plan_id, digest, state, **fields)
 
     async def activity(self, plan_id: str, stage: str, body: PlacementActivityRequest) -> dict:
-        """Run one Go-requested atomic placement step under a cross-process plan lock.
+        """Run one Go-requested step of a saved plan's move under the plan's cross-process lock.
 
-        Input: exact plan digest and member index for copy/verify/delete_source. Output:
-        bounded progress/receipt references. Effects depend on stage; only delete_source
-        hides a source, one exact planned key, after verify, publish and relocate.
+        ``prepare``: the plan's file count. ``move`` (``member_index``): move that file (``container_move.move_file``)
+        and record its hidden old name. ``record``: write where every file now lives (``_record``). A real failure
+        (source missing, size differs, a newer source version) answers 409 in plain words, so the run stops at once;
+        a B2 or network error answers 503 and the step is retried. The failure is also kept on the plan's status.
         """
+        from casebible_index.investigation.container_move import MoveFailed, move_file
+        from casebible_index.object_store import ObjectStoreError
+        from propria_containerkit.membership import MembershipError
+        from propria_containerkit.placement import SOURCE_RETAINED
 
         async def execute():
-            """Resolve frozen input and execute only the requested Activity stage."""
-            from casebible_index.investigation.container_placement_transfer import (
-                copy_member,
-                read_member_receipt,
-                verify_member,
-            )
-            from propria_containerkit.placement import SOURCE_RETAINED
-
+            """Read the saved plan and do only the requested step."""
             plan = await asyncio.to_thread(self.store().get, plan_id, body.plan_digest)
             retain_source = plan.get("source_removal") == SOURCE_RETAINED
-            if stage == "delete_source" and retain_source:
-                raise HTTPException(409, "The reviewed placement plan preserves the original source key")
-            if plan["status"]["state"] == "planned":
-                raise HTTPException(409, "Start the reviewed placement before invoking its Activities")
+            if stage == "prepare":
+                return {"plan_id": plan_id, "plan_digest": body.plan_digest, "member_count": len(plan["members"]),
+                        "retain_source": retain_source}
+            if stage == "record":
+                return await self._record(plan)
             index = body.member_index
-            if stage in MEMBER_STAGES:
-                if index is None or index >= len(plan["members"]):
-                    raise HTTPException(422, "Copy, verify and delete_source require an existing frozen member_index")
-            elif index is not None:
-                raise HTTPException(422, "Prepare, publish and relocate do not take member_index")
-            if plan["status"]["state"] == "published" and stage in ("prepare", "publish"):
-                publication = plan["publication"]
-                return {
-                    "plan_id": plan_id,
-                    "plan_digest": body.plan_digest,
-                    "state": "published",
-                    "member_count": len(plan["members"]),
-                    "publication_receipt_id": plan["status"].get("publication_receipt_id"),
-                    "receipt_key": publication["receipt_key"],
-                    "receipt_version": publication["receipt_version"],
-                    "source_retained": True,
-                    "retain_source": retain_source,
-                }
-            if stage != "prepare" and not plan["status"].get("prepared"):
-                raise HTTPException(409, "Prepare the complete frozen plan before copying, verifying or publishing")
-            if stage in ("relocate", "delete_source") and plan["status"]["state"] != "published":
-                raise HTTPException(409, "Relocate and delete the source only after the verified publication")
-            if stage == "relocate":
-                return await self._relocate(plan, retain_files=retain_source)
+            if index is None or not 0 <= index < len(plan["members"]):
+                raise HTTPException(422, "Move takes the index of a file in the saved plan")
             async with self.object_store() as store:
-                if stage == "delete_source":
-                    return await self._delete_source(plan, index, store)
-                if stage == "prepare":
-                    await self._preflight(plan, store)
-                    await self._progress(
-                        plan_id, body.plan_digest, "prepared", prepared=True, member_count=len(plan["members"])
-                    )
-                    return {"plan_id": plan_id, "plan_digest": body.plan_digest,
-                            "member_count": len(plan["members"]), "retain_source": retain_source}
-                if stage == "publish":
-                    return await self._publish(plan, store)
-                member = plan["members"][index]
-                kwargs = {"home": plan["home"], "operation": plan_id, "member": member}
-                await self._progress(
-                    plan_id,
-                    body.plan_digest,
-                    "copying" if stage == "copy" else "verifying",
-                    member_index=index,
-                    error=None,
-                )
-                if stage == "copy":
-                    receipt = await copy_member(store, **kwargs, heartbeat=lambda: None)
-                else:
-                    copied = await read_member_receipt(store, **kwargs, stage="copy")
-                    if copied is None:
-                        raise HTTPException(409, "Copy receipt is missing; complete this member's copy first")
-                    receipt = await verify_member(store, **kwargs, copy_receipt=copied, heartbeat=lambda: None)
-                await self._progress(
-                    plan_id,
-                    body.plan_digest,
-                    "copied" if stage == "copy" else "verified",
-                    member_index=index,
-                    receipt_key=receipt["receipt_key"],
-                    receipt_version=receipt["receipt_version"],
-                )
-                return {
-                    "plan_id": plan_id,
-                    "plan_digest": body.plan_digest,
-                    "member_index": index,
-                    "state": receipt["state"],
-                    "receipt_key": receipt["receipt_key"],
-                    "receipt_version": receipt["receipt_version"],
-                }
-
-        from casebible_index.object_store import ObjectStoreError
+                moved = await move_file(store, plan["members"][index], hide=not retain_source)
+            if moved["hidden"]:
+                await asyncio.to_thread(self.store().record_source_removal, plan_id, body.plan_digest, index,
+                                        moved["hidden"] | {"destination_version": moved["destination_version"]})
+            return {"plan_id": plan_id, "plan_digest": body.plan_digest, "member_index": index, "state": "moved",
+                    "destination": plan["members"][index]["destination"],
+                    "destination_version": moved["destination_version"]}
 
         try:
             return await self._locked(plan_id, execute)
-        except (HTTPException, ValueError, ObjectStoreError, httpx.HTTPError) as exc:
-            if isinstance(exc, HTTPException) and str(exc.detail).startswith("Another Activity is still running"):
-                raise
-            detail = (
-                exc.detail
-                if isinstance(exc, HTTPException)
-                else "Placement provider connection failed; retry retains both copies"
-                if isinstance(exc, httpx.HTTPError)
-                else str(exc)
-            )
+        except (MoveFailed, MembershipError, ObjectStoreError, httpx.HTTPError) as exc:
+            status = (409 if isinstance(exc, MoveFailed) else exc.status if isinstance(exc, MembershipError)
+                      else 503)
+            detail = str(exc) if not isinstance(exc, httpx.HTTPError) else "B2 could not be reached; the move retries"
             with suppress(Exception):
-                await self._progress(plan_id, body.plan_digest, "retryable_error", error=detail)
-            raise
+                await self._progress(plan_id, body.plan_digest, "failed" if status == 409 else "retrying", error=detail)
+            raise HTTPException(status, detail) from None
+
+    async def _record(self, plan: dict) -> dict:
+        """Record where every moved file now lives: the placement record, then the package members (``_relocate``).
+
+        One HEAD per file reads the version now at its destination (no bytes are read). Running it again writes
+        nothing new. Output: ``{plan_id, plan_digest, state: "recorded", member_count, relocation_receipt_id, ...}``.
+        """
+        from casebible_index.investigation.container_move import MoveFailed
+        from propria_containerkit.placement import SOURCE_RETAINED
+
+        rows = []
+        async with self.object_store() as store:
+            for member in plan["members"]:
+                current = await store.head_optional(member["destination"])
+                if current is None or current["size"] != member["size"]:
+                    raise MoveFailed(f"{member['path']}: {member['destination']} is not in B2 at {member['size']} bytes")
+                rows.append(member | {"destination_version": current["version"]})
+        record = {key: plan[key] for key in ("plan_id", "plan_digest", "container_id", "membership_revision_id",
+                                              "membership_revision", "manifest_digest", "volume", "home",
+                                              "exclusions", "exclusions_ref")}
+        record |= {"contract": "container-studio.placement-publication/v1", "members": rows}
+        await asyncio.to_thread(self.store().publish, plan["plan_id"], plan["plan_digest"], record)
+        return (await self._relocate(plan, retain_files=plan.get("source_removal") == SOURCE_RETAINED)) | {"state": "recorded"}
 
     def _project_view(self, container_id: str, *, retain_files: bool = False) -> dict:
         """Rewrite the container's SurrealFS view (``SurrealWorkspace.project_surrealfs``); report, never raise.
@@ -683,126 +604,6 @@ class PlacementService:
                 "member_count": len(plan["members"]), "relocated_members": len(relocation["members"]),
                 "relocation_receipt_id": relocation["unit_id"], "surrealfs": view}
 
-    async def _delete_source(self, plan: dict, index: int, store) -> dict:
-        """Hide one member's source key after its destination is re-checked; record it; idempotent.
-
-        Inputs: a published, relocated plan, the frozen member index and the B2 store. Output: ``{plan_id,
-        plan_digest, member_index, state: "source_deleted" | "already_home", key, source_version,
-        delete_marker_version, removal_receipt_id}``. Rules: only the exact ``key`` of this digest-checked plan
-        member is touched, never a prefix; a member already at its home (key = destination) is left alone; the
-        member must be relocated; right before the delete, a HEAD must show the destination's current version and
-        size equal to the published ones, and the source's current version must still be the moved one. Any failed
-        check deletes nothing and answers 409 naming the file, which fails the workflow and keeps the source. The
-        delete is keyed (no versionId), so B2 keeps the source version hidden; the removal is recorded in
-        ``cs_audit`` (``placement_source_removal``: key, source version, destination pins, hide marker).
-        """
-        plan_id, digest = plan["plan_id"], plan["plan_digest"]
-        member = plan["members"][index]
-        published = plan["publication"]["members"][index]
-        name, key = member["path"], member["key"]
-        result = {"plan_id": plan_id, "plan_digest": digest, "member_index": index, "key": key,
-                  "source_version": member["b2_version"]}
-        if any(published.get(field) != member[field] for field in ("key", "b2_version", "destination", "size")):
-            raise HTTPException(409, f"{name}: the publication differs from the frozen plan; source kept at {key}")
-        if key == member["destination"]:
-            return result | {"state": "already_home", "delete_marker_version": None, "removal_receipt_id": None}
-        recorded = await asyncio.to_thread(self.store().source_removal, plan_id, index)
-        if recorded:
-            return result | {"state": "source_deleted", "delete_marker_version": recorded["delete_marker_version"],
-                             "removal_receipt_id": recorded["unit_id"]}
-        relocation = await asyncio.to_thread(self.store().relocation, plan_id)
-        if not relocation or index not in {row["member_index"] for row in relocation["members"]}:
-            raise HTTPException(409, f"{name}: not relocated to its new home yet; source kept at {key}")
-        target = await store.head_optional(member["destination"])
-        if (not target or target["version"] != published["destination_version"]
-                or target["size"] != member["size"]):
-            raise HTTPException(409, f"{name}: {member['destination']} no longer has the verified version and size; "
-                                     f"nothing deleted, source kept at {key}")
-        current = await store.head_optional(key)
-        if current is not None and current["version"] != member["b2_version"]:
-            raise HTTPException(409, f"{name}: {key} has a newer version than the one moved; nothing deleted")
-        try:
-            hidden = await store.hide_version(key, member["b2_version"])
-        except ValueError as exc:
-            raise HTTPException(409, f"{name}: {exc}; source kept at {key}") from None
-        row = await asyncio.to_thread(self.store().record_source_removal, plan_id, digest, index, hidden)
-        return result | {"state": "source_deleted", "delete_marker_version": row["delete_marker_version"],
-                         "removal_receipt_id": row["unit_id"]}
-
-    async def _publish(self, plan: dict, store) -> dict:
-        """Publish the complete verified mapping to B2 then the recoverable Studio overlay.
-
-        Input: frozen plan and B2 client. Output: publication reference. Reads every
-        retained member verification and exact current pins; writes no source objects
-        (the later relocate and delete_source stages finish the move).
-        """
-        from casebible_index.investigation.container_placement_transfer import read_member_receipt, transfer_identity
-
-        if await self.volume() != plan["volume"]:
-            raise HTTPException(409, "Destination registration changed before publication")
-        rows = []
-        for member in plan["members"]:
-            verified = await read_member_receipt(
-                store, home=plan["home"], operation=plan["plan_id"], member=member, stage="verification"
-            )
-            if verified is None or verified["identity"] != transfer_identity(plan["home"], plan["plan_id"], member):
-                raise HTTPException(409, "Every included member needs its exact independent verification receipt")
-            source = await store.head_optional(member["key"], member["b2_version"])
-            target = await store.head_optional(member["destination"])
-            if (
-                not source
-                or source["size"] != member["size"]
-                or not target
-                or target["version"] != verified["destination_version"]
-                or target["size"] != member["size"]
-            ):
-                raise HTTPException(409, "A verified source or destination pin changed before publication")
-            rows.append(
-                member
-                | {
-                    "destination_version": verified["destination_version"],
-                    "sha256": verified["sha256"],
-                    "sha1": verified["sha1"],
-                    "verification_receipt_key": verified["receipt_key"],
-                    "verification_receipt_version": verified["receipt_version"],
-                    "source_retained": True,
-                }
-            )
-        receipt = {
-            "contract": "container-studio.placement-publication/v1",
-            "plan_id": plan["plan_id"],
-            "plan_digest": plan["plan_digest"],
-            "container_id": plan["container_id"],
-            "membership_revision_id": plan["membership_revision_id"],
-            "membership_revision": plan["membership_revision"],
-            "manifest_digest": plan["manifest_digest"],
-            "volume": plan["volume"],
-            "home": plan["home"],
-            "members": rows,
-            "exclusions": plan["exclusions"],
-            "exclusions_ref": plan["exclusions_ref"],
-            "source_retained": True,
-            "source_removal": "hidden_after_verify_publish_relocate",
-        }
-        key = plan["home"] + ".propria/placements/" + plan["plan_id"] + "/publication.json"
-        version = await store.put_document(key, receipt, plan["plan_id"])
-        if await store.read_document(key, version) != receipt:
-            raise HTTPException(503, "Placement publication receipt failed exact-version readback")
-        published = await asyncio.to_thread(
-            self.store().publish,
-            plan["plan_id"],
-            plan["plan_digest"],
-            receipt | {"receipt_key": key, "receipt_version": version},
-        )
-        return {
-            "plan_id": plan["plan_id"],
-            "plan_digest": plan["plan_digest"],
-            "state": "published",
-            "publication_receipt_id": published["status"]["publication_receipt_id"],
-            "receipt_key": key,
-            "receipt_version": version,
-            "source_retained": True,
-        }
 
 
 def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None = None) -> PlacementService:
@@ -895,8 +696,8 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
         """List this container's placement plans, newest first, with plan status, workflow state and members.
 
         Read-only. Each plan: ``plan_id``, ``created_at``, ``status {state, error}``, ``workflow {state}`` and
-        ``members [{key, source_uri, destination, verified}]``. ``verified`` is True once the plan is published with
-        that member's verification receipt; ask ``/placement-status?verify=head`` for where the bytes are right now.
+        ``members [{key, source_uri, destination, verified}]``. ``verified`` is True once the move recorded that
+        member's destination version; ask ``/placement-status?verify=head`` for where the bytes are right now.
         """
         return await invoke(service.list_plans(container_id, limit))
 
@@ -907,7 +708,7 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
 
     @router.post("/placement/plans/{plan_id}/start", status_code=202)
     async def start(plan_id: str, body: PlacementStartRequest, request: Request):
-        """Start the reviewed move: copy, verify, publish, relocate, then hide each verified source.
+        """Start the saved move: each file copied inside B2, checked at the same size, its old name hidden, then recorded.
 
         Matt's own session only (task gates, 2026-11-16): 403 for agents, service accounts and devices.
         """
@@ -919,7 +720,7 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
     ):
         """Execute one private Go Activity against a previously owner-started immutable plan.
 
-        Inputs: digest and optional member index. Outputs: bounded receipt references.
+        Inputs: digest and, for ``move``, the file's index. Outputs: small step answers.
         Effects: only the named stage; no service token or legacy Accept.
         """
         return await invoke(service.activity(plan_id, stage, body))

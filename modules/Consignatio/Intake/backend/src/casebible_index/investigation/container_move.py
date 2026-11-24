@@ -1,24 +1,22 @@
-"""The Case Vault B2 store: exact-version head, copy, digest and sidecar reads and writes.
+"""Move one file inside the Case Vault bucket: server-side copy, confirm the size, hide the old name.
 
-``CaseVaultStore``, ``BUCKET``, ``HOME_PREFIX`` and ``json_bytes`` are what the placement
-transfer (``container_placement_transfer``) and the Probata Studio home and placement code use.
-The legacy Container Studio Accept move that lived here (``move``, ``validate_plan``,
-``receipt_key``, ``receipt_members``, ``archive_protected`` and
-``CaseVaultStore.remove_moved_version``) deleted the source versions after copying them; it is
-removed with the Accept workflow (Claude Code · Fable 5.2 · 2026-11-19). Nothing here deletes a
-source version. ``CaseVaultStore.hide_version`` hides the current version of one exact key with a
-keyed DELETE (no ``versionId``), which B2 keeps as a hidden version; the placement workflow's
-delete-source step calls it after verify, publish and relocate (Matt 2026-11-23: "ITS A MOVE";
-Claude Code · Opus 5.5 · 2026-11-23).
+Matt 2026-11-24 16:13-16:14: "Just move the file." B2 has its own safeguards: every prior version is kept
+and there is no lifecycle rule, so nothing goes away and he can recall it. A move is exactly:
 
-Byline: Claude Code · Opus 5.5 · 2026-11-12 (B2 prefix consignatio/ -> archive/).
+1. a server-side copy inside B2 (CopyObject, or UploadPartCopy above 5 GB); no byte passes through here;
+2. a HEAD confirming the destination exists with the same size;
+3. a keyed DELETE of the old name (a hide marker; the version itself is never deleted);
+4. the caller records the new location (``server.studio.placement``).
+
+Running it again after an interruption finishes it: a destination already at the same size is not copied
+again, an unfinished multipart copy is resumed from the parts B2 already holds, and an already hidden name
+is left as it is. Memory stays flat whatever the file size: only headers and part lists are held.
+
+Byline: Claude Code · Opus 5.5 · 2026-11-24 (replaces the staged copy/verify/receipt transfer).
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
-from collections.abc import Callable
 from urllib.parse import quote
 from xml.etree import ElementTree
 
@@ -26,37 +24,46 @@ from ..object_store import ObjectStore, ObjectStoreError, canonical_query
 
 BUCKET = "salem-data"
 HOME_PREFIX = "vault/propria-containers/"
+SINGLE_COPY_LIMIT = 5_000_000_000  # B2's largest CopyObject
+PART = 128 * 1024 * 1024
+MAX_PARTS = 10_000
 
 
-def json_bytes(value: dict) -> bytes:
-    """Encode an immutable receipt or manifest deterministically."""
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+class MoveFailed(ValueError):
+    """A real failure of one move (source missing, size differs, a newer source version), in plain words."""
+
+
+def _xml(response, expected: str) -> ElementTree.Element:
+    """Parse one S3 XML answer; a non-200 or a different answer is a B2 error."""
+    if response.status_code != 200:
+        raise ObjectStoreError(f"B2 {expected} returned HTTP {response.status_code}")
+    root = ElementTree.fromstring(response.content)
+    if root.tag.rsplit("}", 1)[-1] != expected:
+        raise ObjectStoreError(f"B2 did not answer {expected}")
+    return root
+
+
+def _text(root: ElementTree.Element, name: str) -> str:
+    """One child element's text, whatever the namespace."""
+    return next((item.text or "" for item in root if item.tag.rsplit("}", 1)[-1] == name), "")
 
 
 class CaseVaultStore(ObjectStore):
-    """Use the existing B2 signer for scoped, exact-version copy and readback."""
+    """The existing B2 signer, with the few calls a move and the ``.propria/`` home writer need."""
 
     async def request(self, method: str, key: str, *, params=None, headers=None, body=b""):
         """Send one signed request. Provider errors expose only operation and status."""
-        response = await self.client.request(
-            method,
-            self._url(key, params),
-            headers=self._headers(
-                method,
-                key,
-                headers,
-                query=canonical_query(params),
-                payload_sha256=hashlib.sha256(body).hexdigest(),
-            ),
-            content=body,
-        )
-        return response
+        import hashlib
+
+        return await self.client.request(
+            method, self._url(key, params),
+            headers=self._headers(method, key, headers, query=canonical_query(params),
+                                  payload_sha256=hashlib.sha256(body).hexdigest()),
+            content=body)
 
     async def head_optional(self, key: str, version: str = "") -> dict | None:
-        """Read the current or exact version, distinguishing absence from a provider error."""
-        response = await self.request(
-            "HEAD", key, params={"versionId": version} if version else None
-        )
+        """The current (or exact) version's ``{version, size, copy_metadata}``; None when absent."""
+        response = await self.request("HEAD", key, params={"versionId": version} if version else None)
         if response.status_code == 404:
             return None
         if response.status_code != 200:
@@ -64,167 +71,86 @@ class CaseVaultStore(ObjectStore):
         pin = response.headers.get("x-amz-version-id")
         if not pin or (version and pin != version):
             raise ObjectStoreError("B2 did not confirm the requested version")
-        return {
-            "version": pin,
-            "size": int(response.headers["content-length"]),
-            "operation": response.headers.get("x-amz-meta-propria-transfer"),
-            "hold": response.headers.get("x-amz-object-lock-legal-hold"),
-            "retain_until": response.headers.get("x-amz-object-lock-retain-until-date"),
-            "copy_metadata": {
-                key: value
-                for key, value in response.headers.items()
-                if key.startswith("x-amz-meta-")
-                or key
-                in {
-                    "cache-control",
-                    "content-disposition",
-                    "content-encoding",
-                    "content-language",
-                    "content-type",
-                    "expires",
-                }
-            },
-        }
+        return {"version": pin, "size": int(response.headers["content-length"]),
+                "copy_metadata": {name: value for name, value in response.headers.items()
+                                  if name.startswith("x-amz-meta-") or name in {
+                                      "cache-control", "content-disposition", "content-encoding",
+                                      "content-language", "content-type", "expires"}}}
 
-    async def copy_version(self, member: dict, operation: str) -> str:
-        """Copy a pinned source server-side into its reserved Case Vault key."""
-        if member["key"] == member["destination"]:
-            return member["b2_version"]
-        target = member["destination"]
-        existing = await self.head_optional(target)
-        if existing:
-            if existing["operation"] != operation:
-                raise ValueError("Case Vault destination is occupied by another operation")
-            return existing["version"]
-        # Never treat a hidden older version as an unused destination.
-        if await self.has_retained_version(target):
-            raise ValueError("Case Vault destination already has a retained version")
-        source_meta = await self.head_optional(member["key"], member["b2_version"])
-        if not source_meta:
-            raise ObjectStoreError("Marked source version disappeared before copy")
-        source = quote(f"/{BUCKET}/{member['key']}", safe="/")
-        source += "?" + canonical_query({"versionId": member["b2_version"]})
-        response = await self.request(
-            "PUT",
-            target,
-            headers={
-                **source_meta["copy_metadata"],
-                "x-amz-copy-source": source,
-                "x-amz-metadata-directive": "REPLACE",
-                "x-amz-meta-propria-transfer": operation,
-            },
-        )
-        if response.status_code != 200:
-            raise ObjectStoreError(f"B2 CopyObject returned HTTP {response.status_code}")
-        result = ElementTree.fromstring(response.content)
-        version = response.headers.get("x-amz-version-id")
-        if result.tag.rsplit("}", 1)[-1] != "CopyObjectResult" or not version:
-            raise ObjectStoreError("B2 did not return a completed copy and a destination version")
-        return version
-
-    async def digest(
-        self, key: str, version: str, size: int, heartbeat: Callable
-    ) -> tuple[str, str]:
-        """Read back the exact object bytes and hash them with bounded memory."""
-        meta = await self.head_optional(key, version)
-        if not meta or meta["size"] != size:
-            raise ObjectStoreError("B2 version is missing or has a different length")
-        query = {"versionId": version}
-        sha256 = hashlib.sha256()
-        sha1 = hashlib.sha1(usedforsecurity=False)
-        length = 0
-        async with self.client.stream(
-            "GET",
-            self._url(key, query),
-            headers=self._headers("GET", key, query=canonical_query(query)),
-        ) as response:
-            if response.status_code != 200 or response.headers.get("x-amz-version-id") != version:
-                raise ObjectStoreError("B2 did not return the exact version for verification")
-            async for chunk in response.aiter_raw(1024 * 1024):
-                length += len(chunk)
-                sha256.update(chunk)
-                sha1.update(chunk)
-                heartbeat()
-        if length != size:
-            raise ObjectStoreError("B2 returned a different number of bytes than the pinned length")
-        return sha256.hexdigest(), sha1.hexdigest()
-
-    async def read_document(self, key: str, version: str) -> dict:
-        """Read a version-pinned JSON sidecar."""
-        response = await self.request("GET", key, params={"versionId": version})
-        if response.status_code != 200 or response.headers.get("x-amz-version-id") != version:
-            raise ObjectStoreError("B2 did not return the exact Case Vault receipt version")
-        return response.json()
-
-    async def put_document(self, key: str, value: dict, operation: str) -> str:
-        """Publish a sidecar or reuse the identical version from a retry."""
-        existing = await self.head_optional(key)
-        if existing:
-            version = existing["version"]
-            if (
-                existing["operation"] != operation
-                or await self.read_document(key, version) != value
-            ):
-                raise ValueError("A different Case Vault sidecar already occupies this key")
-            return version
-        if await self.has_retained_version(key):
-            raise ValueError("A retained sidecar already occupies this Case Vault key")
-        response = await self.request(
-            "PUT",
-            key,
-            headers={
-                "content-type": "application/json",
-                "x-amz-meta-propria-transfer": operation,
-            },
-            body=json_bytes(value),
-        )
-        version = response.headers.get("x-amz-version-id")
-        if response.status_code != 200 or not version:
-            raise ObjectStoreError(
-                f"B2 did not confirm the sidecar version (HTTP {response.status_code})"
-            )
-        if await self.read_document(key, version) != value:
-            raise ObjectStoreError("Case Vault sidecar readback differed")
-        return version
+    async def copy_object(self, key: str, version: str, size: int, target: str, metadata: dict) -> None:
+        """Server-side copy of ``key`` at ``version`` to ``target``; multipart above 5 GB, resuming B2's parts."""
+        source = quote(f"/{self.bucket}/{key}", safe="/") + "?" + canonical_query({"versionId": version})
+        if size <= SINGLE_COPY_LIMIT:
+            _xml(await self.request("PUT", target, headers={
+                **metadata, "x-amz-copy-source": source, "x-amz-metadata-directive": "REPLACE"}),
+                "CopyObjectResult")
+            return
+        listing = _xml(await self.request("GET", "", params={"uploads": "", "prefix": target}),
+                       "ListMultipartUploadsResult")
+        upload = next((_text(item, "UploadId") for item in listing
+                       if item.tag.rsplit("}", 1)[-1] == "Upload" and _text(item, "Key") == target), "")
+        if not upload:
+            upload = _text(_xml(await self.request("POST", target, params={"uploads": ""}, headers=metadata),
+                                "InitiateMultipartUploadResult"), "UploadId")
+        held, marker = {}, ""
+        while True:  # the parts B2 already holds from an interrupted run
+            params = {"uploadId": upload, "max-parts": "1000"} | ({"part-number-marker": marker} if marker else {})
+            page = _xml(await self.request("GET", target, params=params), "ListPartsResult")
+            held |= {int(_text(p, "PartNumber")): _text(p, "ETag") for p in page if p.tag.rsplit("}", 1)[-1] == "Part"}
+            marker = _text(page, "NextPartNumberMarker")
+            if _text(page, "IsTruncated").lower() != "true" or not marker:
+                break
+        width = max(PART, -(-size // MAX_PARTS))
+        done = ElementTree.Element("CompleteMultipartUpload")
+        for number, start in enumerate(range(0, size, width), 1):
+            etag = held.get(number) or _text(_xml(await self.request(
+                "PUT", target, params={"uploadId": upload, "partNumber": str(number)},
+                headers={"x-amz-copy-source": source,
+                         "x-amz-copy-source-range": f"bytes={start}-{min(size, start + width) - 1}"}),
+                "CopyPartResult"), "ETag")
+            part = ElementTree.SubElement(done, "Part")
+            ElementTree.SubElement(part, "PartNumber").text = str(number)
+            ElementTree.SubElement(part, "ETag").text = etag
+        _xml(await self.request("POST", target, params={"uploadId": upload},
+                                headers={"content-type": "application/xml"},
+                                body=ElementTree.tostring(done, encoding="utf-8")), "CompleteMultipartUploadResult")
 
     async def hide_version(self, key: str, version: str) -> dict:
-        """Hide one exact key's current version, which must be ``version``; B2 keeps it as a hidden version.
+        """Hide the old name with a keyed DELETE (B2 keeps ``version``); an already hidden name is left alone.
 
-        Inputs: the exact key and the version that must be current. Output: ``{"state": "hidden" |
-        "already_hidden", "delete_marker_version": str | None}``. Effects: one keyed DELETE without
-        ``versionId`` (a hide marker; the version itself is never removed), then HEADs confirming the key
-        has no current version and ``version`` is still retained. A newer current version is refused
-        (ValueError) and nothing is sent; an already hidden key with ``version`` retained is a no-op.
-        Never deletes by prefix. Use only after the copy is verified at its destination.
+        Output: ``{state: "hidden" | "already_hidden", delete_marker_version}``. A newer current version under
+        the old name is not hidden (MoveFailed): that is a different file now.
         """
-        if not key or key.endswith("/") or not version:
-            raise ValueError("Hiding a source needs one exact object key and its version")
         current = await self.head_optional(key)
         if current is None:
-            if not await self.head_optional(key, version):
-                raise ObjectStoreError("The pinned source version is no longer retained")
             return {"state": "already_hidden", "delete_marker_version": None}
         if current["version"] != version:
-            raise ValueError("The source key has a newer current version; nothing was hidden")
+            raise MoveFailed(f"{key} has a newer version than the one moved; it was left in place")
         response = await self.request("DELETE", key)
         if response.status_code not in (200, 204):
             raise ObjectStoreError(f"B2 DeleteObject returned HTTP {response.status_code}")
-        if await self.head_optional(key) is not None or not await self.head_optional(key, version):
-            raise ObjectStoreError("B2 did not confirm the source is hidden with its version retained")
         return {"state": "hidden", "delete_marker_version": response.headers.get("x-amz-version-id")}
 
-    async def has_retained_version(self, key: str) -> bool:
-        """Check a destination's exact key, including versions behind a delete marker."""
-        key_marker = version_marker = None
-        while True:
-            page = await self.list_versions(
-                key, delimiter=None, key_marker=key_marker, version_id_marker=version_marker
-            )
-            if any(item.key == key for item in page.versions):
-                return True
-            if page.next_key_marker != key:
-                return False
-            next_marker = (page.next_key_marker, page.next_version_marker)
-            if next_marker == (key_marker, version_marker):
-                raise ObjectStoreError("B2 returned an unchanged version listing cursor")
-            key_marker, version_marker = next_marker
+
+async def move_file(store: CaseVaultStore, member: dict, *, hide: bool = True) -> dict:
+    """Move one planned file: copy server-side, confirm the destination at the same size, hide the old name.
+
+    Input: a plan member ``{path, key, b2_version, size, destination}``. Output: ``{destination_version,
+    hidden}`` (``hidden`` is None when the file was already home or ``hide`` is False). Raises MoveFailed in
+    plain words for a missing source or a size that differs, ObjectStoreError for a B2 error.
+    """
+    name, key, version, size = member.get("path") or member["key"], member["key"], member["b2_version"], member["size"]
+    target = member["destination"]
+    current = await store.head_optional(target)
+    if key != target and (current is None or current["size"] != size):
+        source = await store.head_optional(key, version)
+        if source is None:
+            raise MoveFailed(f"{name}: the original {key} (version {version}) is not in B2")
+        if source["size"] != size:
+            raise MoveFailed(f"{name}: B2 holds {source['size']} bytes at {key}; the package recorded {size}")
+        await store.copy_object(key, version, size, target, source["copy_metadata"])
+        current = await store.head_optional(target)
+    if current is None or current["size"] != size:
+        raise MoveFailed(f"{name}: {target} is not in B2 at {size} bytes after the copy")
+    hidden = await store.hide_version(key, version) if hide and key != target else None
+    return {"destination_version": current["version"], "hidden": hidden}

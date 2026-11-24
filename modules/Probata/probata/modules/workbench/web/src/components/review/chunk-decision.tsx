@@ -224,7 +224,6 @@ export function ChunkDecision({ containerId, expanded = false }: { containerId: 
     {incomplete && <p role="status">Waiting state incomplete.</p>}
     {review.unresolvedRuns.map(run => <p key={run.workflow_id} role="alert">{run.error || "Review workflow identity mismatch"}</p>)}
     {Object.entries(store.errors).filter(([pkg, message]) => !!message && (pkg === "*" || packages.has(pkg))).map(([pkg, message]) => <p key={pkg} role="alert">Package draft recovery unavailable: {message}</p>)}
-    {review.progress.map((run, index) => (run.error || run.data?.error || run.data?.reminder_error) ? <p role="alert" key={review.runs[index].workflowId}>{review.runs[index].packageLabel}: {run.error?.message || run.data?.error || run.data?.reminder_error}</p> : null)}
     {review.membership.isSuccess && review.pending.isSuccess && !review.files.some(file => file.review?.pause === "P2") && <p role="status">{incomplete ? "No matching P2 files in the returned reviews." : "No files waiting for chunk review."}</p>}
     {!expanded ? <ul className="space-y-3">{review.files.filter(file => file.review?.pause === "P2").map(file => <PlanSummary key={packageReviewFileKey(file)} file={file} label={pathOf(file.packageId, file.path)} />)}</ul> : <>
       {files.size > 0 && <><label htmlFor={id} className="text-sm">Package / file</label><select id={id} className="pw-button w-full" value={file ? packageReviewFileKey(file) : ""} onChange={event => setSelectedFile(event.target.value)}>

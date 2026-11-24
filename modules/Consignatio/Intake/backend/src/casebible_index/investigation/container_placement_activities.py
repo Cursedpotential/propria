@@ -6,8 +6,8 @@ Since 2026-11-16 (task pymove) the Go worker runs each function below as a cappe
 The Go workflow supplies frozen plan references only. The existing Platform owns
 membership and B2 placement; these Activities do not infer source membership,
 start legacy Accept or add another execution service. A placement is a move
-(Matt 2026-11-23): after publish, relocate points the package members at the new
-home and delete-source hides one exact planned source key per call.
+(Matt 2026-11-24 "Just move the file"): prepare counts the plan's files, move moves one
+file (``container_move.move_file``), record writes where every file now lives.
 """
 
 from __future__ import annotations
@@ -39,13 +39,13 @@ def placement_request(command: dict, stage: str) -> tuple[str, dict]:
     if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
         raise ValueError("The reviewed placement plan digest is required")
     body = {"plan_digest": digest}
-    if stage in ("copy", "verify", "delete_source"):
+    if stage == "move":
         index = command.get("member_index")
         if type(index) is not int or index < 0:
-            raise ValueError("Copy/verify/delete_source requires a non-negative frozen member index")
+            raise ValueError("Move requires a non-negative frozen member index")
         body["member_index"] = index
-    elif stage not in ("prepare", "publish", "relocate") or "member_index" in command:
-        raise ValueError("Prepare/publish/relocate do not accept a member index")
+    elif stage not in ("prepare", "record") or "member_index" in command:
+        raise ValueError("Prepare and record do not accept a member index")
     return plan, body
 
 
@@ -53,7 +53,7 @@ async def _invoke(command: dict, stage: str) -> dict:
     """Call one existing Platform operation while heartbeating its immutable reference.
 
     Inputs: plan reference/stage. Output: bounded receipt reference. Effects: one
-    private-tailnet HTTP request; server owns locking, copy verification and receipts.
+    private-tailnet HTTP request; the server owns locking and the move.
     """
     try:
         plan, body = placement_request(command, stage)
@@ -113,7 +113,7 @@ async def _invoke(command: dict, stage: str) -> dict:
         return result
     except httpx.HTTPError:
         raise ApplicationError(
-            "Platform placement connection failed; retry reconciles retained receipts",
+            "Platform placement connection failed; running the move again finishes it",
             type="PlacementConnection",
         ) from None
     finally:
@@ -124,45 +124,20 @@ async def _invoke(command: dict, stage: str) -> dict:
 
 @activity.defn(name="prepare_container_placement")
 async def prepare_container_placement(command: dict) -> dict:
-    """Validate all frozen source/destination pins and return count; performs no source copies."""
+    """Return the plan's file count; moves nothing."""
     return await _invoke(command, "prepare")
 
 
-@activity.defn(name="copy_container_placement_member")
-async def copy_container_placement_member(command: dict) -> dict:
-    """Copy one pinned member and return its durable receipt; retain the original version."""
-    return await _invoke(command, "copy")
+@activity.defn(name="move_container_placement_member")
+async def move_container_placement_member(command: dict) -> dict:
+    """Move one planned file: server-side copy, same-size check, old name hidden (B2 keeps the version)."""
+    return await _invoke(command, "move")
 
 
-@activity.defn(name="verify_container_placement_member")
-async def verify_container_placement_member(command: dict) -> dict:
-    """Compare exact source/destination bytes and return proof; do not publish or remove sources."""
-    return await _invoke(command, "verify")
+@activity.defn(name="record_container_placement")
+async def record_container_placement(command: dict) -> dict:
+    """Record where every moved file now lives: the placement record and the package members."""
+    return await _invoke(command, "record")
 
 
-@activity.defn(name="publish_container_placement")
-async def publish_container_placement(command: dict) -> dict:
-    """Publish verified location mappings and a receipt, retaining originals and membership."""
-    return await _invoke(command, "publish")
-
-
-@activity.defn(name="relocate_container_placement")
-async def relocate_container_placement(command: dict) -> dict:
-    """Point the published files' package members at their verified home; idempotent, no B2 call."""
-    return await _invoke(command, "relocate")
-
-
-@activity.defn(name="delete_container_placement_source")
-async def delete_container_placement_source(command: dict) -> dict:
-    """Hide one relocated member's exact source key after re-checking its destination; B2 keeps the version."""
-    return await _invoke(command, "delete_source")
-
-
-ACTIVITIES = [
-    prepare_container_placement,
-    copy_container_placement_member,
-    verify_container_placement_member,
-    publish_container_placement,
-    relocate_container_placement,
-    delete_container_placement_source,
-]
+ACTIVITIES = [prepare_container_placement, move_container_placement_member, record_container_placement]

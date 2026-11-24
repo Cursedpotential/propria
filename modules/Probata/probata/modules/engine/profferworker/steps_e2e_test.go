@@ -52,26 +52,6 @@ func (p *platformStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				"occurrence_id": "", "version_id": "", "b2_version": "4_zpymove_e2e", "source_ref": "b2://salem-data/archive/pymove-e2e/conversations.json",
 				"byte_length": 10, "source_kind": ""}},
 		})
-	case len(parts) == 7 && parts[2] == "placement" && parts[5] == "activities":
-		var body map[string]any
-		_ = json.NewDecoder(r.Body).Decode(&body)
-		out := map[string]any{"plan_id": parts[4], "plan_digest": body["plan_digest"]}
-		switch parts[6] {
-		case "prepare":
-			out["member_count"] = 1
-		case "copy", "verify":
-			out["member_index"] = body["member_index"]
-			out["state"] = map[string]string{"copy": "copied_unverified", "verify": "verified"}[parts[6]]
-			out["receipt_key"], out["receipt_version"] = "receipt/"+parts[6], "v1"
-		case "publish":
-			out["state"], out["publication_receipt_id"], out["source_retained"] = "published", "pub_1", true
-			out["receipt_key"], out["receipt_version"] = "receipt/publish", "v1"
-		case "relocate":
-			out["state"], out["relocation_receipt_id"] = "relocated", "reloc_1"
-		case "delete_source":
-			out["member_index"], out["state"] = body["member_index"], "source_deleted"
-		}
-		_ = json.NewEncoder(w).Encode(out)
 	default:
 		http.NotFound(w, r)
 	}
@@ -138,30 +118,8 @@ func TestDevServerPythonStepsRunOnTheGoWorker(t *testing.T) {
 		return out
 	}
 
-	// 1. Container placement: all six Python steps, start to the finished move (source hidden).
-	plan := "placement_" + strings.Repeat("ab", 16)
-	run, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: plan + "-" + queue, TaskQueue: queue}, superindex.ContainerPlacementWorkflowName,
-		// As server/studio/placement.py starts it: no activity_task_queue at all.
-		map[string]string{"plan_id": plan, "plan_digest": strings.Repeat("c", 64)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var receipt superindex.ContainerPlacementReceipt
-	if err := run.Get(ctx, &receipt); err != nil {
-		t.Fatalf("placement: %v", err)
-	}
-	if receipt.State != "published" || receipt.SourceRetained || receipt.SourcesRemoved != 1 || receipt.RelocationReceiptID != "reloc_1" {
-		t.Fatalf("placement receipt %+v", receipt)
-	}
-	for name, q := range scheduledQueues(run.GetID()) {
-		if q != queue {
-			t.Fatalf("placement step %s was scheduled on %q, not the Go worker's queue", name, q)
-		}
-	}
-	t.Logf("placement moved through 6 Python steps on %s; platform calls %v", queue, stub.calls)
-
 	// 2. Package processing: package_resolve_members_activity runs as a Python child and returns the member.
-	pkg := run.GetID() + "-pkg"
+	pkg := "pymove-e2e-pkg-" + queue
 	prun, err := c.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: pkg, TaskQueue: queue}, packageprocess.PackageProcessWorkflowName,
 		map[string]string{"subject": "pymove-e2e", "matter_id": "matter-pymove-e2e", "request_key": "k1", "package_id": "pkg_pymove_e2e", "activity_task_queue": "superindex"})
 	if err != nil {

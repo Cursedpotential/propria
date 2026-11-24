@@ -26,37 +26,48 @@ class ProcessingInput:
             raise HTTPException(404, "Created container not found")
         return stored_home_folder(row, container_id)
 
-    async def require_home(self, package_id: str) -> dict:
-        """Refuse (409) a package that is not in its home: processing starts only from the package's folder.
+    async def require_home(self, package_id: str, *, wait: bool = True) -> dict:
+        """Make sure an adopted package is in its home, moving it there first when it is not.
 
-        Matt 2026-11-23 17:03 (``docs/OWNER-RULES.md``; the 2026-11-18 08:54 ruling restated): once he approves a
-        package it is moved into ``<container home>/<package name>/``, and processing runs from there. This is a
-        correctness check, not an approval gate: the same placement status the Workbench shows
-        (``PlacementService.placement_status``: a file is placed only when its verified publication put it in its
-        package folder). Output: that status when ``package_status`` is ``placed``. Raises 409 with ``This package has
-        not been moved into its container yet`` and the state (``not_placed``, ``partial``, ``not_adopted``), 503
-        when placement is not registered. Byline: Claude Code · Opus 5.5 · 2026-11-23.
+        Matt 2026-11-23 17:03: approving a package IS the move, and processing runs from
+        ``<container home>/<package name>/``. A package adopted before that code existed (or whose move never ran) is
+        moved now, by the same plan-and-start his approval runs (``PlacementService.move_approved``), under his stored
+        approval (``documents.APPROVER``: an adoption is only ever committed with it) and a key naming the package and
+        the container's current revision, so every caller converges on one plan. With ``wait`` the call returns once
+        that move has finished; without it, right after the move started (``moving: True``). Output: the placement
+        status (``package_status`` ``placed``), or with ``moving`` the started plan. A move that fails answers 409 with
+        the move's own error. A package nobody adopted answers 404: there is nothing approved to move.
+        Byline: Claude Code · Opus 5.5 · 2026-11-24.
         """
         service = getattr(self.studio.app.state, "placement_service", None)
         if service is None:
             raise HTTPException(503, "Container placement is unavailable, so the package's home cannot be checked")
+        from propria_containerkit.documents import APPROVER
         from propria_containerkit.membership import MembershipError
+        from temporalio.client import WorkflowFailureError
 
         try:
             status = await service.placement_status(package_id=package_id, limit=1)
+            if status.get("package_status") == "placed":
+                return status
+            if status.get("package_status") == "not_adopted":
+                raise HTTPException(404, "This package was never added to a container, so there is nothing to move "
+                                         "or process")
+            cid, revision = status["container_id"], status["membership_revision"]
+            move = await service.move_approved(cid, revision, [package_id], APPROVER,
+                                               f"{package_id}:move:{cid}:revision:{revision}")
         except MembershipError as exc:
-            raise HTTPException(409, f"This package has not been moved into its container yet: {exc}") from None
-        if isinstance(status, dict) and status.get("package_status") == "placed":
-            return status
-        state = status.get("package_status") if isinstance(status, dict) else None
-        row = next((p for p in (status or {}).get("packages", []) if p.get("package_id") == package_id), {})
-        home = ((status or {}).get("home") or {}).get("prefix") or "its container home"
-        raise HTTPException(409, f"This package has not been moved into its container yet (placement state: "
-                                 f"{state or 'unknown'}; {row.get('placed', 0)} of {row.get('files', 0)} files are "
-                                 f"in its package folder under {home}). Processing starts only from the package's "
-                                 f"home: approve adding it to the container, which moves it, then process it.")
+            raise HTTPException(exc.status, f"The package could not be moved into its container: {exc}") from None
+        if not wait:
+            return status | {"moving": True, "placement": move}
+        try:
+            await (await service.client()).get_workflow_handle(move["workflow_id"]).result()
+        except WorkflowFailureError as exc:
+            cause = getattr(exc, "cause", None) or exc
+            raise HTTPException(409, f"Moving the package into its container failed: {getattr(cause, 'message', None) or cause}") from None
+        return await service.placement_status(package_id=package_id, limit=1)
 
-    async def read(self, package_id: str) -> dict:
+    async def read(self, package_id: str, *, wait: bool = True) -> dict:
         """Read and HEAD-verify exact current locations without rewriting saved source identity.
 
         Inputs: an existing adopted package ID. Output: the current committed
@@ -78,7 +89,11 @@ class ProcessingInput:
         filesystem = getattr(studio.app.state, "container_filesystem", None)
         if filesystem is None:
             raise HTTPException(503, "Container source-location resolver is unavailable")
-        await self.require_home(package_id)
+        home = await self.require_home(package_id, wait=wait)
+        if home.get("moving"):
+            # Started, not finished: the run's resolve step reads this again with ``wait`` (Matt 2026-11-23 17:03).
+            return {"contract": "container-studio.processing-input/v1", "container_id": cid, "package_id": package_id,
+                    "moving": True, "placement": home["placement"], "members": []}
         # A member with no exact B2 version anywhere (placement record or Unity row) is refused by original_sources
         # with each member's reason, including the reason adoption recorded (``unpinned_reason``). A member adopted
         # before pinning existed but located through its placement record is processed (task studio, 2026-11-16).
@@ -158,7 +173,8 @@ def register_processing_input(app: FastAPI, studio: Any) -> None:
         """Resolve one adopted package to current exact source locations for the existing engine.
 
         Inputs: package ID. Output: saved membership/source identity plus exact
-        verified B2 read locators, sizes and versions. Effects: metadata reads
-        only; never copies files, changes membership or starts processing.
+        B2 read locators, sizes and versions from the package's home. Effects:
+        reads; an adopted package not yet in its home is moved there first and
+        this answers once the move finished. Never changes membership or starts processing.
         """
         return await reader.read(package_id)

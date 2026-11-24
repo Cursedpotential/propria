@@ -223,7 +223,9 @@ async def package_members(package_id: str) -> dict | None:
     base = platform_origin()
     try:
         async with httpx.AsyncClient(
-            timeout=httpx.Timeout(60, connect=10), follow_redirects=False
+            # No read limit: a package not yet in its home is moved first and the answer comes when the move
+            # finished (Matt 2026-11-23 17:03); the step's own budget bounds the wait.
+            timeout=httpx.Timeout(None, connect=10), follow_redirects=False
         ) as client:
             response = await client.get(
                 base + "/v1/studio/packages/" + quote(package_id, safe="") + "/processing-input"
