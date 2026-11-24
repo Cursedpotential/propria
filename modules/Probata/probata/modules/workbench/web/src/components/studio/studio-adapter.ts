@@ -157,7 +157,7 @@ export function listedContainerRow(container: StudioListedContainer): DremioNode
   return {
     id: `studio-container::${container.container_id}`, name, type: "FOLDER", fullPath: ["Containers", name],
     tags: [`${packages.toLocaleString("en-US")} ${packages === 1 ? "package" : "packages"}`, `${files.toLocaleString("en-US")} ${files === 1 ? "file" : "files"}`],
-    meta: { containerId: container.container_id, typeLabel: "Container", status: `Revision ${container.membership_revision}`, modified: container.created_at ?? "" },
+    meta: { containerId: container.container_id, typeLabel: "Container", status: "", modified: container.created_at ?? "" },
   };
 }
 
