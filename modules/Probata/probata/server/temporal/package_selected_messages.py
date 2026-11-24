@@ -705,6 +705,7 @@ async def publish_selected_messages(*, request_key: str, projection_run: str | N
             "conversation": selection.conversation, "participants": list(participants),
             "is_group": "~" in selection.conversation, "generation": selection.generation,
             "source_digest": source["digest"], "projection_run": projection_run,
+            "expected_occurrences": sum(counts.values()),
         })
         projection = next((item for item in results if isinstance(item, dict) and "normalized_messages" in item), None)
         if projection is None:

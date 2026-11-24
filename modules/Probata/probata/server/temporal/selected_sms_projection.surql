@@ -15,9 +15,15 @@ LET $mms_ids = SELECT VALUE id FROM sms_backup_mms
     AND array::len(kept_in.filter(|$group|
       $group.file = $source_id AND $group.package_id = $package AND $group.generation = $generation
       AND $group.generation_key = $generation_key AND $group.b2_version_id = $b2_version)) = 1;
-IF $projection_source = NONE OR $line = NONE OR array::len($sms_ids) + array::len($mms_ids) = 0 {
+LET $native_ids = array::concat($sms_ids, $mms_ids);
+IF $projection_source = NONE OR $line = NONE OR array::len($native_ids) = 0 {
   THROW 'message_source_missing';
 };
+LET $occurrence_counts = SELECT VALUE array::len(kept_in.filter(|$group|
+    $group.file = $source_id AND $group.package_id = $package AND $group.generation = $generation
+    AND $group.generation_key = $generation_key AND $group.b2_version_id = $b2_version)[0].occurrences)
+  FROM $native_ids;
+IF math::sum($occurrence_counts) != $expected_occurrences { THROW 'occurrence_conflict'; };
 
 LET $delivery_receipts = SELECT VALUE id FROM $mms_ids WHERE m_type = '134';
 LET $message_raw_ids = array::concat($sms_ids, $mms_ids.filter(|$id| $id NOTINSIDE $delivery_receipts));
@@ -116,4 +122,7 @@ FOR $raw_id IN $message_raw_ids {
   };
   IF $raw.message = NONE { UPDATE $raw_id SET message = $message_id RETURN NONE; };
 };
-RETURN {normalized_messages: array::len($message_raw_ids), raw_mms_delivery_receipts: array::len($delivery_receipts)};
+LET $links = SELECT VALUE message FROM $message_raw_ids WHERE message != NONE;
+IF array::len($links) != array::len($message_raw_ids) { THROW 'message_link_conflict'; };
+RETURN {normalized_messages: array::len(array::distinct($links)),
+  raw_mms_delivery_receipts: array::len($delivery_receipts)};
