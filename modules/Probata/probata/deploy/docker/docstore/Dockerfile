@@ -13,6 +13,8 @@ COPY modules/Probata/probata/deploy/docker/docstore/requirements.lock /app/requi
 RUN pip install --no-cache-dir -r /app/requirements.lock
 
 COPY modules/Probata/probata/scripts/docstore/ /app/scripts/docstore/
+COPY modules/Probata/probata/server/core/embedding_model.py /app/server/core/embedding_model.py
+COPY modules/Probata/probata/registry/embedding.yaml /app/registry/embedding.yaml
 COPY modules/Probata/probata/plugins/docstore/control/ /app/plugins/docstore/control/
 COPY modules/Probata/probata/tests/release/ /app/tests/
 COPY modules/Probata/probata/deploy/docker/docstore/pyproject.toml /app/pyproject.toml

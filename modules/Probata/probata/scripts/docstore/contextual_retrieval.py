@@ -9,11 +9,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Mapping
 
 from nim_input import EMBED_MAX_CHARS, embed_input
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
 
 PROMPT_VERSION = "docstore-chunk-context-v1"
 CONTEXT_RENDERING = "strip_data_uris+ftfy(NFC)+fold_non_bmp; normalized-character-offset"
@@ -45,7 +50,7 @@ class ContextPolicy:
 
     model: str
     api_base: str
-    embedding_model: str = "nvidia/nemotron-3-embed-1b"
+    embedding_model: str = field(default_factory=lambda: embedding_settings().model)
     prompt_version: str = PROMPT_VERSION
     max_document_chars: int = 24_000
     max_chunk_context_chars: int = 8_000
@@ -177,7 +182,6 @@ def selected_policy(source_path: str, env: Mapping[str, str]) -> ContextPolicy |
         return None
     return ContextPolicy(model=env.get("DOCSTORE_LLM_MODEL", ""),
                          api_base=env.get("DOCSTORE_LLM_BASE_URL", ""),
-                         embedding_model=env.get("EMBED_MODEL", "nvidia/nemotron-3-embed-1b"),
                          disable_thinking=env.get("DOCSTORE_LLM_DISABLE_THINKING") == "1")
 
 

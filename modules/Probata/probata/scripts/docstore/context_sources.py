@@ -77,7 +77,7 @@ class ContextualSourceItems:
         self.canonical_prefix = canonical_prefix
         # Source/memo metadata carries configuration only, never provider keys.
         keys = ("DOCSTORE_CONTEXT_ENABLED", "DOCSTORE_CONTEXT_SOURCES", "DOCSTORE_LLM_MODEL",
-                "DOCSTORE_LLM_BASE_URL", "DOCSTORE_LLM_DISABLE_THINKING", "EMBED_MODEL")
+                "DOCSTORE_LLM_BASE_URL", "DOCSTORE_LLM_DISABLE_THINKING")
         self.env = {key: env[key] for key in keys if key in env}
 
     def transform(self, file):
