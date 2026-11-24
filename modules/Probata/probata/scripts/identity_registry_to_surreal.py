@@ -201,6 +201,20 @@ def _refs(value: Any) -> list[dict[str, Any]]:
     return [{"system": str(r.system), "native_id": r.native_id, "locator": r.locator} for r in (value or [])]
 
 
+def _keep_nulls(value: Any) -> Any:
+    """A JSON null in the change log stays NULL. The SDK sends Python None as NONE, which would drop the key
+    and make {"short_name": null} read as {} (an add)."""
+    from surrealdb.data.types.null import Null
+
+    if value is None:
+        return Null
+    if isinstance(value, dict):
+        return {k: _keep_nulls(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_keep_nulls(v) for v in value]
+    return value
+
+
 # ---------------------------------------------------------------- plan
 
 def build_plan(source: dict[str, Any], party: dict[str, list[str]]) -> dict[str, Any]:
@@ -223,8 +237,8 @@ def build_plan(source: dict[str, Any], party: dict[str, list[str]]) -> dict[str,
             ref_row = RecordID(table, key)
             revisions.append({
                 "id": RecordID("reference_revision", [ref_row, number]), "ref_row": ref_row, "ref_rev": number,
-                "payload": {"subject_table": change["subject_table"], "before": change["before_state"],
-                            "after": change["after_state"]},
+                "payload": {"subject_table": change["subject_table"], "before": _keep_nulls(change["before_state"]),
+                            "after": _keep_nulls(change["after_state"])},
                 "recorded_at": change["recorded_at"], "source_change": str(change["id"]),
                 "change_reason": change["change_reason"], "recorded_by": change["recorded_by"],
                 "recorded_by_uid": change["recorded_by_uid"], "idempotency_key": change["idempotency_key"],
