@@ -49,9 +49,13 @@ services:
       OPENAI_BASE_URL: http://100.72.169.40:4110/v1
       OPENAI_CHAT_MODEL: brain-extract
       # The upstream 30 s model-call timeout cut off every extraction pass through brain-extract on 2026-11-11
-      # (3 passes "Request timed out", 0 candidates); 5 minutes per call, 2 retries.
-      OPENAI_TIMEOUT_MS: "300000"
-      OPENAI_MAX_RETRIES: "2"
+      # (3 passes "Request timed out", 0 candidates). Measured 2026-11-24 on brain-extract (OpenRouter free
+      # nemotron-3-ultra, first route): one extraction call takes 17-333 s (output 349-16000 tokens at 50-70 tok/s);
+      # 300 s cut off the calls that ran 319-333 s and the retry restarted them from zero, so one document took
+      # 527 s to more than 600 s. 400 s per call covers the slowest measured call with margin, one retry bounds a
+      # document at 2 x 400 s = 800 s plus the Brain's post-processing; the caller's request timeout must be above that.
+      OPENAI_TIMEOUT_MS: "400000"
+      OPENAI_MAX_RETRIES: "1"
       BRAIN_LITELLM_KEY_FILE: /run/secrets/brain/litellm-key
       EMBEDDER_PROVIDER: nvidia
       NVIDIA_BASE_URL: https://integrate.api.nvidia.com/v1
