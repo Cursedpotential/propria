@@ -43,7 +43,7 @@ def projection_files(container: dict, packages: list[dict]) -> dict[str, str]:
     return files
 
 
-async def write_projection(db: Any, container_id: str, files: dict[str, str], *, retain_files: bool = False) -> dict:
+async def write_projection(db: Any, container_id: str, files: dict[str, str]) -> dict:
     """Write one container's projection through SurrealFS and drop package folders no longer in it.
 
     Inputs: a connected ``AsyncSurreal`` (namespace/database selected, SurrealFS schema applied), the container ID
@@ -56,8 +56,6 @@ async def write_projection(db: Any, container_id: str, files: dict[str, str], *,
     base = f"{ROOT_DIR}/{container_id}"
     for path, text in sorted(files.items()):
         await fs.write_text(path, text, content_type="application/json", create_parents=True)
-    if retain_files:
-        return {"path": base + "/", "written": len(files), "removed": []}
     keep = {path[len(base) + 1:].split("/", 1)[0] for path in files if path.count("/") > base.count("/") + 1}
     removed = []
     for entry in await fs.ls(base):

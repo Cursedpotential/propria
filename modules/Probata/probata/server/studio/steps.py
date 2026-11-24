@@ -61,7 +61,7 @@ def _reference(request: dict[str, Any], decision: bool) -> tuple[str, str]:
 
 
 @contextmanager
-def _runner(environ: dict[str, str] | None = None, *, retain_source: bool = False):
+def _runner(environ: dict[str, str] | None = None):
     """Connect the kit's hosted working database and yield its ``ProposalRunner``, built as the Platform API builds it.
 
     Inputs: the environment (default ``os.environ``). Effects: reads the password file, one database connection
@@ -112,14 +112,13 @@ def _runner(environ: dict[str, str] | None = None, *, retain_source: bool = Fals
             home_writer(),
             volume_from_environment(env),
             source_resolver=unity_source_resolver(env),
-            retain_files=retain_source,
         )
         # Approval starts the move (Matt 2026-11-23 17:03): after the approved command commits, the kit plans the move
         # and reserves its destinations here; the Go approval workflow then starts ContainerPlacementWorkflow as its
         # child (this child process has no Temporal settings). Claude Code · Opus 5.5 · 2026-11-23.
         from server.studio.placement import PlacementService
 
-        router.hooks["move"] = PlacementService(workspace, env).move_hook(start=False, retain_source=retain_source)
+        router.hooks["move"] = PlacementService(workspace, env).move_hook(start=False)
         yield router.proposal_runner
     finally:
         workspace.close()
@@ -151,11 +150,8 @@ def container_studio_proposal_execute_step(request: dict[str, Any]) -> dict[str,
     """
     from server.studio.approvals import outcome_refs
 
-    retain_source = request.get("retain_source") is True
-    reference = {key: value for key, value in request.items() if key != "retain_source"} if retain_source else request
-    proposal, decision = _reference(reference, True)
-    runner_context = _runner(retain_source=True) if retain_source else _runner()
-    with runner_context as runner:
+    proposal, decision = _reference(request, True)
+    with _runner() as runner:
         try:
             status, body = runner.execute(proposal, decision)
         except Exception as exc:

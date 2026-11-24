@@ -24,7 +24,6 @@ BUCKET = "salem-data"
 HOME_PREFIX = "vault/propria-containers/"
 # Recorded refs keep their old consignatio/ key and version id (a server-side move gives the archive/ copy a new version id), so readers accept both prefixes; new writes use archive/ only.
 SOURCE_PREFIXES = ("archive/", "consignatio/")
-SOURCE_RETAINED = "retained"
 
 
 def package_folder_of(definition: dict) -> str:
@@ -52,8 +51,7 @@ def in_package_folder(path: str, folder: str) -> str:
 
 
 def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
-               resolved_sources: dict | None = None, package_ids: list[str] | None = None, *,
-               retain_source: bool = False) -> dict:
+               resolved_sources: dict | None = None, package_ids: list[str] | None = None) -> dict:
     """Resolve accepted associations into explicit pinned objects and safe destinations.
 
     Inputs: server-read bundle/volume/exclusions and reviewed relative directory, and optionally ``package_ids``: only
@@ -147,7 +145,7 @@ def build_plan(bundle: dict, directory: str, volume: dict, exclusions: list,
         "package_ids": sorted(scope) if scope is not None else None,
         "counts": {"objects": len(members), "bytes": sum(m["size"] for m in members),
                    "associations": len(associations), "excluded": len(exclusions)},
-        "source_removal": SOURCE_RETAINED if retain_source else "hidden_after_verify_publish_relocate",
+        "source_removal": "removed_after_copy",
         "source_files_modified": False}
     return result | {"plan_digest": fingerprint(result)}
 
@@ -183,7 +181,7 @@ class PlacementStore:
         _, entries, _ = self.membership.snapshot(container_id, revision)
         plan = build_plan(bundle, request["container_directory"], volume,
                           [row for row in entries if row["decision"] == "exclude"], resolved_sources,
-                          request.get("package_ids"), retain_source=request.get("retain_source") is True)
+                          request.get("package_ids"))
         # Only recorded moves may supply an existing destination.
         # This allows a later revision to add members without recopying unchanged ones.
         previous, moved = {}, {}

@@ -148,8 +148,7 @@ def list_home(writer, container_id: str, folder: str | None = None) -> dict:
     return out
 
 
-def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: dict | None = None, *,
-               retain_files: bool = False) -> dict:
+def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: dict | None = None) -> dict:
     """Write ``.propria/`` for the container's head revision and record the outcome in cs_meta.
 
     Inputs: connected workspace, container ID, the host's writer (None when no store is configured), and the
@@ -181,13 +180,9 @@ def write_home(workspace, container_id: str, writer: HomeWriter | None, unity: d
                      and key.startswith(home["prefix"]) and "/.propria/placements/" not in "/" + key
                      and (key.startswith(home["propria_prefix"] + "packages/")
                           or key.endswith(("/.propria/package.yaml", "/.propria/manifest.json")))]
-            if retain_files:
-                result["keys"] = sorted(set(result["keys"]) | set(stale))
-                result["removed"] = []
-            else:
-                for key in stale:
-                    writer.delete(home["bucket"], key)
-                result["removed"] = stale
+            for key in stale:
+                writer.delete(home["bucket"], key)
+            result["removed"] = stale
             result["state"] = "written"
         except Exception as exc:  # reported in the response and in cs_meta; retried by the owner
             result["state"] = "write_failed"

@@ -369,7 +369,7 @@ class PlacementService:
         return await asyncio.to_thread(self.store().reserve, plan_id, digest, actor=actor)
 
     async def move_approved(self, container_id: str, membership_revision: int, package_ids: list[str], actor: str,
-                            request_key: str, *, start: bool = True, retain_source: bool = False) -> dict:
+                            request_key: str, *, start: bool = True) -> dict:
         """Matt approved adding these packages: plan their move into the container home and start it.
 
         Matt 2026-11-23 17:03 (``docs/OWNER-RULES.md``): "it is already gotten moved once I once I approve it". Called
@@ -384,11 +384,9 @@ class PlacementService:
         Byline: Claude Code · Opus 5.5 · 2026-11-23.
         """
         folder = await self.home_folder(container_id)
-        request = {"request_key": request_key, "membership_revision": membership_revision,
-                   "container_directory": folder, "package_ids": sorted(package_ids)}
-        if retain_source:
-            request["retain_source"] = True
-        saved = await self.plan(container_id, request, actor)
+        saved = await self.plan(container_id, {"request_key": request_key, "membership_revision": membership_revision,
+                                               "container_directory": folder,
+                                               "package_ids": sorted(package_ids)}, actor)
         if start:
             status = await self.start(saved["plan_id"], saved["plan_digest"], actor)
         else:
@@ -398,7 +396,7 @@ class PlacementService:
                 "members": len(saved["members"]), "bytes": saved["counts"]["bytes"],
                 "plan_state": (status.get("status") or {}).get("state")}
 
-    def move_hook(self, *, start: bool = True, retain_source: bool = False):
+    def move_hook(self, *, start: bool = True):
         """The kit's ``move`` hook: ``move_approved`` run to completion from the kit's synchronous command path.
 
         The kit calls it from a worker thread (Platform route) or a child step (Go worker), where no event loop runs.
@@ -411,7 +409,7 @@ class PlacementService:
 
             try:
                 return asyncio.run(self.move_approved(container_id, membership_revision, package_ids, actor,
-                                                      request_key, start=start, retain_source=retain_source))
+                                                      request_key, start=start))
             except HTTPException as exc:
                 raise MembershipError("move_not_started", str(exc.detail), exc.status_code) from None
 
@@ -516,22 +514,19 @@ class PlacementService:
         from casebible_index.investigation.container_move import MoveFailed, move_file
         from casebible_index.object_store import ObjectStoreError
         from propria_containerkit.membership import MembershipError
-        from propria_containerkit.placement import SOURCE_RETAINED
 
         async def execute():
             """Read the saved plan and do only the requested step."""
             plan = await asyncio.to_thread(self.store().get, plan_id, body.plan_digest)
-            retain_source = plan.get("source_removal") == SOURCE_RETAINED
             if stage == "prepare":
-                return {"plan_id": plan_id, "plan_digest": body.plan_digest, "member_count": len(plan["members"]),
-                        "retain_source": retain_source}
+                return {"plan_id": plan_id, "plan_digest": body.plan_digest, "member_count": len(plan["members"])}
             if stage == "record":
                 return await self._record(plan)
             index = body.member_index
             if index is None or not 0 <= index < len(plan["members"]):
                 raise HTTPException(422, "Move takes the index of a file in the saved plan")
             async with self.object_store() as store:
-                moved = await move_file(store, plan["members"][index], hide=not retain_source)
+                moved = await move_file(store, plan["members"][index])
             if moved["hidden"]:
                 await asyncio.to_thread(self.store().record_source_removal, plan_id, body.plan_digest, index,
                                         moved["hidden"] | {"destination_version": moved["destination_version"]})
@@ -556,7 +551,6 @@ class PlacementService:
         nothing new. Output: ``{plan_id, plan_digest, state: "recorded", member_count, relocation_receipt_id, ...}``.
         """
         from casebible_index.investigation.container_move import MoveFailed
-        from propria_containerkit.placement import SOURCE_RETAINED
 
         rows = []
         async with self.object_store() as store:
@@ -570,22 +564,20 @@ class PlacementService:
                                               "exclusions", "exclusions_ref")}
         record |= {"contract": "container-studio.placement-publication/v1", "members": rows}
         await asyncio.to_thread(self.store().publish, plan["plan_id"], plan["plan_digest"], record)
-        return (await self._relocate(plan, retain_files=plan.get("source_removal") == SOURCE_RETAINED)) | {"state": "recorded"}
+        return (await self._relocate(plan)) | {"state": "recorded"}
 
-    def _project_view(self, container_id: str, *, retain_files: bool = False) -> dict:
+    def _project_view(self, container_id: str) -> dict:
         """Rewrite the container's SurrealFS view (``SurrealWorkspace.project_surrealfs``); report, never raise.
 
         The ``container``/``package`` documents are the truth and are already relocated; a view that cannot be
         written here (embedded store, SurrealFS unavailable) is reported in the Activity result.
         """
         try:
-            if retain_files:
-                return self.workspace.project_surrealfs(container_id, retain_files=True)
             return self.workspace.project_surrealfs(container_id)
         except Exception as exc:  # the documents stay the truth; a failed view is reported, not raised
             return {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
 
-    async def _relocate(self, plan: dict, *, retain_files: bool = False) -> dict:
+    async def _relocate(self, plan: dict) -> dict:
         """Point the published files' package members at their verified home, then rewrite the SurrealFS view.
 
         Input: a published plan. Output: ``{plan_id, plan_digest, state: "relocated", member_count,
@@ -599,7 +591,7 @@ class PlacementService:
             relocation = await asyncio.to_thread(self.store().relocate, plan["plan_id"], plan["plan_digest"])
         except MembershipError as exc:
             raise HTTPException(exc.status, str(exc)) from None
-        view = await asyncio.to_thread(self._project_view, plan["container_id"], retain_files=retain_files)
+        view = await asyncio.to_thread(self._project_view, plan["container_id"])
         return {"plan_id": plan["plan_id"], "plan_digest": plan["plan_digest"], "state": "relocated",
                 "member_count": len(plan["members"]), "relocated_members": len(relocation["members"]),
                 "relocation_receipt_id": relocation["unit_id"], "surrealfs": view}

@@ -132,17 +132,23 @@ class CaseVaultStore(ObjectStore):
         return {"state": "hidden", "delete_marker_version": response.headers.get("x-amz-version-id")}
 
 
-async def move_file(store: CaseVaultStore, member: dict, *, hide: bool = True) -> dict:
+async def move_file(store: CaseVaultStore, member: dict) -> dict:
     """Move one planned file: copy server-side, confirm the destination at the same size, hide the old name.
 
     Input: a plan member ``{path, key, b2_version, size, destination}``. Output: ``{destination_version,
-    hidden}`` (``hidden`` is None when the file was already home or ``hide`` is False). Raises MoveFailed in
-    plain words for a missing source or a size that differs, ObjectStoreError for a B2 error.
+    hidden}`` (``hidden`` is None when the file was already home). A destination already there at the same
+    size is not copied again (a resumed move). A destination already there at a different size is never written
+    over: MoveFailed names both paths and sizes and the run stops. Raises MoveFailed in plain words for a
+    missing source or a size that differs, ObjectStoreError for a B2 error.
     """
     name, key, version, size = member.get("path") or member["key"], member["key"], member["b2_version"], member["size"]
     target = member["destination"]
     current = await store.head_optional(target)
-    if key != target and (current is None or current["size"] != size):
+    if key != target and current is not None and current["size"] != size:
+        raise MoveFailed(f"{name}: a different file with the same name is already in the package folder. "
+                         f"Destination {target} holds {current['size']} bytes; the source {key} holds {size} bytes. "
+                         "Nothing was copied over it and the move stopped here.")
+    if key != target and current is None:
         source = await store.head_optional(key, version)
         if source is None:
             raise MoveFailed(f"{name}: the original {key} (version {version}) is not in B2")
@@ -152,5 +158,5 @@ async def move_file(store: CaseVaultStore, member: dict, *, hide: bool = True) -
         current = await store.head_optional(target)
     if current is None or current["size"] != size:
         raise MoveFailed(f"{name}: {target} is not in B2 at {size} bytes after the copy")
-    hidden = await store.hide_version(key, version) if hide and key != target else None
+    hidden = await store.hide_version(key, version) if key != target else None
     return {"destination_version": current["version"], "hidden": hidden}

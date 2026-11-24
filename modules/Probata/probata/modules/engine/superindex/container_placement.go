@@ -41,7 +41,6 @@ var ContainerPlacementPythonSteps = func() []steprunner.Step {
 type ContainerPlacementRequest struct {
 	PlanID              string `json:"plan_id"`
 	PlanDigest          string `json:"plan_digest"`
-	RetainSource        bool   `json:"retain_source,omitempty"`
 	NextMember          int64  `json:"next_member,omitempty"`
 	ExpectedMemberCount int64  `json:"expected_member_count,omitempty"`
 }
@@ -54,10 +53,9 @@ type ContainerPlacementActivityInput struct {
 }
 
 type placementPrepared struct {
-	PlanID       string `json:"plan_id"`
-	PlanDigest   string `json:"plan_digest"`
-	MemberCount  int64  `json:"member_count"`
-	RetainSource bool   `json:"retain_source,omitempty"`
+	PlanID      string `json:"plan_id"`
+	PlanDigest  string `json:"plan_digest"`
+	MemberCount int64  `json:"member_count"`
 }
 
 // ContainerPlacementReceipt is the finished move: how many files and the record that points the packages at them.
@@ -95,8 +93,8 @@ func (in ContainerPlacementRequest) valid(continued bool) error {
 }
 
 // ContainerPlacementWorkflow moves every file of one saved plan, then records where they now live.
-// Steps: prepare (the plan's file count), one move per file (server-side copy, same-size check, old name hidden
-// unless the plan retains its source), record (the placement record and the package members' new locations).
+// Steps: prepare (the plan's file count), one move per file (server-side copy, same-size check, old name hidden),
+// record (the placement record and the package members' new locations).
 // A real failure (source missing, size differs) stops the run at once with the file named; a B2 or network error is
 // retried a few times. Running the same plan again finishes an interrupted move.
 func ContainerPlacementWorkflow(ctx workflow.Context, in ContainerPlacementRequest) (ContainerPlacementReceipt, error) {

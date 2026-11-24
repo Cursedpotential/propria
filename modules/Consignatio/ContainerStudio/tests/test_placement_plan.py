@@ -55,7 +55,7 @@ def test_shared_object_copies_once_and_preserves_identity_and_exclusions():
     assert plan["members"][0]["destination"].endswith("tests/fixture-container/PKG-ONE/source.json")
     assert plan["members"][0]["package_id"] == "p0" and plan["members"][0]["package_folder"] == "PKG-ONE"
     assert plan["exclusions"] == excluded and plan["source_files_modified"] is False
-    assert plan["source_removal"] == "hidden_after_verify_publish_relocate"  # a placement is a move (2026-11-23)
+    assert plan["source_removal"] == "removed_after_copy"  # a placement is a move (2026-11-23)
     assert bundle == before
 
 
