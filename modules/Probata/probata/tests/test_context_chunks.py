@@ -46,6 +46,7 @@ from server.context_chunks.service import (
 )
 from server.context_chunks.source import Resolver
 from server.context_chunks.store import PROPERTIES, RECORD_KIND_CALL_FILE, ChunkStore
+from server.core.embedding_model import embedding_settings
 
 T0 = datetime(2026, 1, 5, 14, 30, tzinfo=UTC)
 
@@ -100,7 +101,7 @@ class FakeSource:
 
 
 class FakeEmbedder:
-    model = "nvidia/nemotron-3-embed-1b"
+    model = embedding_settings().model
 
     def __init__(self):
         self.calls, self.texts = 0, []
@@ -481,7 +482,7 @@ def test_embedder_batches_applies_the_input_guards_and_never_leaks_the_key():
     assert inputs[0] == "a data: image/png;base64,X" and inputs[1] == BLANK_PLACEHOLDER and len(inputs[3]) == 8000
     body = requests[0][1]
     assert (
-        body["model"] == "nvidia/nemotron-3-embed-1b" and body["input_type"] == "passage" and body["truncate"] == "END"
+        body["model"] == embedding_settings().model and body["input_type"] == "passage" and body["truncate"] == "END"
     )
     assert requests[0][0].headers["authorization"] == "Bearer secret-key"
     assert "secret-key" not in repr(_cfg())

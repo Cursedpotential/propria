@@ -9,6 +9,7 @@
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+modules/Probata/probata/deploy/docker/proffer-worker/supervisord.conf text eol=lf
 
 *.png binary
 *.jpg binary
