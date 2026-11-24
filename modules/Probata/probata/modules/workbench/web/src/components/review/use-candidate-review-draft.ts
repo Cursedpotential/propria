@@ -4,7 +4,8 @@ import type { CandidateDecisionBody, DecisionView, HeldBatchReference, Relevance
 import { packageDraftKey, type PackageReviewFile } from "./use-package-reviews";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
 
-export type CandidateChoice = "keep" | "reject";
+/* "park" is Not now: held for later, neither published nor dropped (Matt 2026-11-24 07:21). */
+export type CandidateChoice = "keep" | "reject" | "park";
 export interface CandidateBatchDraft {
   workflowId: string; batchKey: string; revision: number | null;
   choices: Record<string, CandidateChoice>; relevance: Record<string, Relevance>;
@@ -22,7 +23,7 @@ function batchIdentity(workflowId: string, batchKey: string, revision: number | 
 function objectMap(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value); }
 /** Validate stored choices without replacing unreadable records; effects: none. */
 function choicesValid(value: unknown): value is Record<string, CandidateChoice> {
-  return objectMap(value) && Object.values(value).every(choice => choice === "keep" || choice === "reject");
+  return objectMap(value) && Object.values(value).every(choice => choice === "keep" || choice === "reject" || choice === "park");
 }
 /** Validate source-bound relevance values; effects: none. */
 function relevanceValid(value: unknown): value is Record<string, Relevance> {
