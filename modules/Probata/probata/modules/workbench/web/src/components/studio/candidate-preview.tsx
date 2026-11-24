@@ -24,7 +24,7 @@ const coverageLabels = { not_verified: "Not verified", checked: "References chec
 function Counts({ data }: { data: CoverageCounts }) {
   const values = [[data.expected_count, "referenced"], [data.present_count, "found"], [data.unresolved_count, "unresolved"],
     [data.relocated_candidates, "possible matches elsewhere"]] as const;
-  const text = values.flatMap(([count, label]) => count == null ? [] : [`${count.toLocaleString("en-US")} ${label}`]).join(" · ");
+  const text = values.flatMap(([count, label]) => typeof count !== "number" ? [] : [`${count.toLocaleString("en-US")} ${label}`]).join(" · ");
   return text ? <span className="studio-muted"> — {text}</span> : null;
 }
 

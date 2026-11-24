@@ -2,7 +2,7 @@
  * Uses existing Studio placement routes. No processing or closing prerequisite.
  * Codex · GPT-6 · 2026-11-13.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { STUDIO_API_BASE } from "@/lib/studio-client";
 
@@ -17,13 +17,18 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
+/** Remount per container so plan, error and file-browser state start clean instead of being reset in an effect. */
 export function StudioConsolidation({ containerId }: { containerId: string }) {
+  return <ConsolidationBody key={containerId} containerId={containerId} />;
+}
+
+function ConsolidationBody({ containerId }: { containerId: string }) {
   const client = useQueryClient();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showFiles, setShowFiles] = useState(false);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(() => sessionStorage.getItem(`studio-placement:${containerId}`));
   const membership = useQuery({ queryKey: ["studio", "whole-file-membership", containerId],
     queryFn: () => call<{ membership_revision: number; entries: { package_id: string; source: { internal_locator?: unknown } }[] }>(`/containers/${containerId}/membership?limit=1000`), retry: false });
   const internalPackages = [...new Set((membership.data?.entries || []).filter(e => e.source.internal_locator && e.package_id).map(e => e.package_id))];
@@ -45,7 +50,6 @@ export function StudioConsolidation({ containerId }: { containerId: string }) {
   const progress = useQuery({ queryKey: ["studio", "placement", planId],
     queryFn: () => call<Plan>(`/placement/plans/${planId}`), enabled: !!planId,
     refetchInterval: q => q.state.data?.status.state === "planned" || (q.state.data?.status.state === "published" && q.state.data?.workflow?.state !== "running") || ["failed", "terminated", "canceled"].includes(q.state.data?.workflow?.state || "") ? false : 3000 });
-  useEffect(() => { setPlan(null); setError(""); setShowFiles(false); setSavedId(sessionStorage.getItem(`studio-placement:${containerId}`)); }, [containerId]);
   const current = progress.data || plan;
   const review = async () => {
     setBusy(true); setError("");
@@ -85,7 +89,7 @@ export function StudioConsolidation({ containerId }: { containerId: string }) {
     {showFiles && <div>
       {tree.isPending && <p role="status">Reading indexed sources and container files…</p>}
       {tree.error && <p role="alert">{tree.error.message}</p>}
-      <ul>{tree.data?.files.map(f => <li key={f.path}><a href={`${STUDIO_API_BASE}/containers/${containerId}/filesystem/content?path=${encodeURIComponent(f.path)}`}>{f.path.replace(`/containers/${containerId}/`, "")}</a> <small>{f.kind}{f.size == null ? "" : ` · ${f.size.toLocaleString()} bytes`}</small></li>)}</ul>
+      <ul>{tree.data?.files.map(f => <li key={f.path}><a href={`${STUDIO_API_BASE}/containers/${containerId}/filesystem/content?path=${encodeURIComponent(f.path)}`}>{f.path.replace(`/containers/${containerId}/`, "")}</a> <small>{f.kind}{typeof f.size !== "number" ? "" : ` · ${f.size.toLocaleString()} bytes`}</small></li>)}</ul>
     </div>}
   </section>;
 }

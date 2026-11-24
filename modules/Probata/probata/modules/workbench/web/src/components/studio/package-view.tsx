@@ -471,7 +471,7 @@ export function StudioFileViewer({ source, title, subtitle, expected, onClose, i
                 disabled={!!loadingArchive} onClick={() => void loadArchive(member, next_offset)}>
                 {loadingArchive === member ? `Loading ${member}…` : `Show more entries in ${member}`}
               </button>)}
-              {archiveError != null && <PreviewError error={archiveError} />}
+              {archiveError !== null && archiveError !== undefined && <PreviewError error={archiveError} />}
               {listingIncomplete && tree.data.truncated && <p className="studio-muted pv-note">Some files or archive entries aren’t listed yet.</p>}
               {tree.data.unreadable.length > 0 && (
                 <div className="pv-unreadable" role="status">

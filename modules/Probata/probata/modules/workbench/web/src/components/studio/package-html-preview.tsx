@@ -16,7 +16,7 @@ function relativePath(value: string, current: PackagePath) {
   const parts = base.split("/").slice(0, -1);
   let name: string, anchor: string;
   try { name = decodeURIComponent(encoded); anchor = decodeURIComponent(fragment); } catch { return null; }
-  if (/^[/:]|[\\\u0000-\u001f\u007f]/.test(name)) return null;
+  if (/^[/:]|\\/.test(name) || [...name].some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return null;
   for (const part of name.split("/")) {
     if (!part || part === ".") continue;
     if (part === "..") { if (!parts.length) return null; parts.pop(); }
