@@ -969,20 +969,49 @@ class SurrealWorkspace:
 
     @reads
     def candidate_package_document(self, candidate_package_id: str, *, member_limit: int = 500) -> dict | None:
-        """One candidate package: summary, detector identity and stats, and at most ``member_limit`` members.
+        """One candidate package: summary, detector identity and stats, bounded members, and stored export coverage.
 
-        Output: the candidate summary plus ``identity``, ``stats``, ``members`` and ``members_truncated``; None when
-        no candidate package has that ID. The cap is applied in the database. Read-only.
+        Output: the candidate summary, capped members, detector coverage and alternate-form suggestions from the
+        same stored scan; None when no candidate has that ID. The caps are applied in the database. Read-only.
         """
-        rows = self._query(f"SELECT {docs.CANDIDATE_PACKAGE_SELECT}, array::slice(payload.members ?? [], 0, $n) "
+        rows = self._query(f"SELECT {docs.CANDIDATE_PACKAGE_SELECT}, indexed_at, "
+                           "array::len((payload.unresolved ?? [])[WHERE code = 'package_content_unverified']) > 0 AS catalog_only, "
+                           "array::slice(((payload.relationships ?? [])[WHERE type = 'SAME_EXPORT_FORM']).to, 0, 33) AS extracted_ids, "
+                           "array::slice(payload.members ?? [], 0, $n) "
                            "AS member_head FROM cs_package WHERE unit_id = $p LIMIT 1;",
                            {"p": candidate_package_id, "n": member_limit}) or []
         if not rows or rows[0].get("container_id") in self._working_container_ids():
             return None
         row = rows[0]
         members = row.get("member_head") or []
+        scan = {"container": row.get("container_id"), "stamp": row.get("indexed_at")}
+        container = self._query("SELECT provider, payload.metadata.index_summary AS index_summary, "
+                                "payload.metadata.expected_indexed_entries AS expected_indexed_entries, "
+                                "payload.metadata.export_index_locations AS export_index_locations "
+                                "FROM cs_container WHERE unit_id = $container AND indexed_at = $stamp LIMIT 1;", scan) or []
+        metadata = container[0] if container else {}
+        findings = self._query("SELECT code, payload.expected_count AS expected_count, payload.present_count AS present_count, "
+                               "payload.unresolved_count AS unresolved_count, payload.relocated_candidates AS relocated_candidates "
+                               "FROM cs_finding WHERE container_id = $container AND indexed_at = $stamp AND code INSIDE $codes "
+                               "ORDER BY code LIMIT 65;", {**scan, "codes": list(docs.COVERAGE_FINDING_CODES)}) or []
+        coverage = docs.candidate_export_coverage(metadata, findings[:64], catalog_only=bool(row.get("catalog_only")))
+        coverage["findings_truncated"] = len(findings) > 64
+        if coverage["findings_truncated"] and coverage["state"] == "checked":
+            coverage["state"] = "limited"
+        # These links use matching names, not byte equivalence. Never use them to drop or suppress a source.
+        form = {**scan, "p": candidate_package_id}
+        outgoing = row.get("extracted_ids") or []
+        related = self._query("SELECT unit_id, group_key, unit_id INSIDE $out AS is_extracted FROM cs_package "
+                              "WHERE container_id = $container AND indexed_at = $stamp AND unit_id != $p AND "
+                              "(unit_id INSIDE $out OR $p INSIDE ((payload.relationships ?? [])"
+                              "[WHERE type = 'SAME_EXPORT_FORM']).to) ORDER BY unit_id LIMIT 33;",
+                              {**form, "out": outgoing}) or []
         return {**docs.candidate_package_summary(row), "identity": row.get("identity") or {},
                 "stats": row.get("stats") or {}, "members": members,
+                "detector_provider": metadata.get("provider"), "export_coverage": coverage,
+                "related_export_forms": [{"candidate_package_id": r["unit_id"], "name": r.get("group_key") or r["unit_id"],
+                                          "form": "extracted" if r["is_extracted"] else "archive"} for r in related[:32]],
+                "related_export_forms_truncated": len(outgoing) > 32 or len(related) > 32,
                 "members_truncated": (row.get("members_total") or 0) > len(members)}
 
     @writes

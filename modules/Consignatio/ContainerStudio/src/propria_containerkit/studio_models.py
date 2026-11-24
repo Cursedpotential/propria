@@ -12,7 +12,7 @@ models (``Candidate*``) and routes (owner, 2026-11-11 22:52-22:55).
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -178,6 +178,35 @@ class CandidateContainerWithPackages(BaseModel):
     candidate_packages_truncated: bool = False
 
 
+class CoverageCounts(BaseModel):
+    expected_count: int | None = None
+    present_count: int | None = None
+    unresolved_count: int | None = None
+    relocated_candidates: int | None = None
+
+
+class CoverageCheck(CoverageCounts):
+    section: Literal["root_sections", "chat_history", "snap_history", "memories", "takeout_index"]
+
+
+class CoverageFinding(CoverageCounts):
+    code: str
+
+
+class ExportCoverage(BaseModel):
+    state: Literal["not_verified", "checked", "limited", "unresolved"]
+    basis: Literal["catalog_only", "stored_detector_scan"]
+    checks: list[CoverageCheck]
+    findings: list[CoverageFinding]
+    findings_truncated: bool = False
+
+
+class ExportFormCandidate(BaseModel):
+    candidate_package_id: str
+    name: str
+    form: Literal["archive", "extracted"]
+
+
 class CandidatePackageDocument(CandidatePackageSummary):
     """One candidate package with identity, stats and (capped) members."""
 
@@ -185,6 +214,10 @@ class CandidatePackageDocument(CandidatePackageSummary):
     stats: dict[str, Any] = Field(default_factory=dict)
     members: list[PackageMember] = Field(default_factory=list)
     members_truncated: bool = False
+    detector_provider: str | None = None
+    export_coverage: ExportCoverage | None = None
+    related_export_forms: list[ExportFormCandidate] = Field(default_factory=list)
+    related_export_forms_truncated: bool = False
 
 
 class TurnSource(BaseModel):

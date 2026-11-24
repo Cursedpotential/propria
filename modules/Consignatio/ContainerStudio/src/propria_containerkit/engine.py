@@ -16,6 +16,7 @@ from .grouping import group_containers
 from .reader import SourceReader
 from .models import DiscoveryReport,InventoryRow
 from .detectors import detector_for
+from .detectors.base import describe_package
 from .storage import Storage
 from .catalog import CatalogIndex,CatalogQuery
 
@@ -63,6 +64,9 @@ def redetect(container,reader:SourceReader,*,sniff_ai_chats:bool=True):
     packages,issues=detector_for(container.provider).detect(container,reader)
     if container.provider=='generic' and sniff_ai_chats:
         packages,issues=_ai_chats_in_generic(container,reader,packages,issues)
+    for package in packages:
+        provider = 'ai_chat' if package.kind == 'ai_conversation' else container.provider
+        describe_package(package, provider)
     return packages,issues
 
 
@@ -178,14 +182,16 @@ def discover_from_catalog(index:CatalogIndex,query:CatalogQuery,*,provider:str='
                 candidates[('call_log' if calls else 'human_conversation',group['key'],'xml_with_dependents')]=group['paths']
         for (kind,key,representation),members in candidates.items():
             if not members:continue
-            report.packages.append(Package(id=stable_id('pkg','catalog_only',c.id,kind,key,representation),
+            package = Package(id=stable_id('pkg','catalog_only',c.id,kind,key,representation),
               container_id=c.id,kind=kind,group_key=label_of(key),confidence='candidate',
               representation=representation,identity={'source_only':True,'content_not_inspected':True,'path':key},
               members=[PackageMember(uri=r.uri,role='catalog_candidate',path=r.path,
                  record_pointer=r.record_pointer,sha256=r.sha256,metadata={'sha256_unverified':r.sha256 is None})
                  for path in members for r in by_path[path]],
               evidence=[Evidence('catalog_file_path','catalog',key,.45)],
-              unresolved=[{'code':'package_content_unverified','scope':'catalog_only'}]))
+              unresolved=[{'code':'package_content_unverified','scope':'catalog_only'}])
+            describe_package(package, c.provider, catalog_only=True)
+            report.packages.append(package)
     report.unresolved.append({'code':'content_not_inspected',
         'reason':'catalog-only input; byte hashes and package completeness not checked',
         'source_id':source_id})

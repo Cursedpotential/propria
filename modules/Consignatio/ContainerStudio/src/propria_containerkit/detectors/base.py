@@ -13,9 +13,13 @@
 > _Byline: Claude Code · Opus 5.5 · 2026-11-16 (S5 helpers and fingerprint; S5b boundary helpers and rule text)_
 """
 from __future__ import annotations
+from posixpath import dirname, normpath
 from typing import Iterable, Protocol
+from urllib.parse import unquote, urlsplit
+from zipfile import BadZipFile
+from ..htmlrefs import parse_html_refs
 from ..models import Container, Package, PackageMember
-from ..reader import SourceReader
+from ..reader import ReadLimit, SourceReader
 
 #: Short form of the owner's two hard rules, carried in every detector's capabilities.
 RULE = ('HARD RULES (Matt, 2026-11-16 02:05): 1) never split a file - one file is never cut into several packages '
@@ -172,3 +176,87 @@ def whole_members(reader: SourceReader, paths: Iterable[str], role_of) -> tuple[
                                               ('md5', meta.get('md5')), ('etag', one.etag),
                                               ('version_id', one.version_id)) if v is not None})
     return members, fingerprint
+
+
+def reference_coverage(*, scope: str, expected: int = 0, found: int = 0, unresolved: int = 0,
+                       limited: bool = False) -> dict:
+    """Describe the references actually checked, not byte identity or complete export membership."""
+    state = ('unresolved' if unresolved else 'limited' if limited else 'checked' if expected else 'not_verified')
+    return {'state': state, 'scope': scope, 'expected_count': expected, 'present_count': found,
+            'unresolved_count': unresolved}
+
+
+def describe_package(package: Package, provider: str, *, catalog_only: bool = False) -> None:
+    """Expose a detector's existing format and basis consistently; never assert that a parser is registered."""
+    identity = package.identity
+    identity.setdefault('detector_provider', provider)
+    if provider not in ('generic', 'ai_chat'):
+        identity.setdefault('platform', provider)
+    fingerprint = identity.get('fingerprint') or {}
+    fmt = fingerprint.get('format')
+    if fmt and not catalog_only:
+        identity.setdefault('format', fmt)
+    if identity.get('format'):
+        identity.setdefault('format_basis', fingerprint.get('signature') or 'content_signature')
+    identity.setdefault('reference_coverage', reference_coverage(scope='catalog_only' if catalog_only else 'package'))
+
+
+def local_reference_target(index: str, value: str) -> str | None:
+    """Resolve an observed relative URL, including in-scope parent links, against an export-relative index path."""
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    path = unquote(parsed.path)
+    if (parsed.scheme or parsed.netloc or not path or path.startswith('/') or '\\' in path
+            or any(ord(ch) < 32 for ch in path)):
+        return None
+    result = normpath('/'.join((dirname(index), path)).lstrip('/'))
+    return None if result in ('.', '..') or result.startswith('../') else result
+
+
+def check_html_indexes(names: Iterable[str], indexes: Iterable[str], read_text, *, scope: str,
+                       max_indexes: int = 8, extra_refs=None) -> tuple[dict, tuple[str, ...]]:
+    """Check bounded navigation documents only. Return safe counts and unreadable index names, not record contents.
+
+    The caller supplies keys and a reader for one representation; a ZIP must not get credit for a loose sibling.
+    An inventory path is evidence of presence, not byte identity, decoding correctness, or parser completeness.
+    """
+    inventory = set(names)
+    indexes = sorted(set(indexes))
+    expected: set[str] = set()
+    unreadable = []
+    for index in indexes[:max_indexes]:
+        try:
+            body = read_text(index)
+            if body.count('\x00') > max(10, len(body) // 4):
+                raise ValueError('NUL-filled export index')
+            refs = [ref for _tag, _attribute, ref in parse_html_refs(body)]
+            if extra_refs is not None:
+                refs.extend(extra_refs(body))
+            for ref in refs:
+                target = local_reference_target(index, ref)
+                if target is not None:
+                    expected.add(target)
+        except (OSError, ValueError, KeyError, NotImplementedError, RuntimeError, BadZipFile, ReadLimit, EOFError):
+            unreadable.append(index)
+    unresolved = len(expected - inventory)
+    return reference_coverage(scope=scope, expected=len(expected), found=len(expected)-unresolved,
+                              unresolved=unresolved, limited=bool(unreadable) or len(indexes)>max_indexes), tuple(unreadable)
+
+
+def archive_reference_coverage(reader: SourceReader, path: str, is_index, *, extra_refs=None) -> dict:
+    """Inspect one whole ZIP's directory and bounded index files; never unpack or read transcript records."""
+    if not path.lower().endswith('.zip'):
+        return reference_coverage(scope='archive')
+    try:
+        rows = reader.zip_members(path)
+        names = [name for name, _size, _crc in rows]
+    except (OSError, ValueError, NotImplementedError, RuntimeError, BadZipFile, ReadLimit, EOFError):
+        return reference_coverage(scope='archive', limited=True)
+    # Duplicate member names are ambiguous: do not let ZipFile's name lookup silently choose one.
+    if len(set(names)) != len(names):
+        return reference_coverage(scope='archive', limited=True)
+    checks, _unreadable = check_html_indexes(names, (name for name in names if is_index(name)),
+        lambda name: reader.zip_member_text(path, name), scope='archive', extra_refs=extra_refs)
+    return checks

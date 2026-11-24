@@ -115,7 +115,14 @@ export type StudioPreviewKind = "text" | "html" | "image" | "pdf" | "audio" | "v
 /** One file of a package as it sits in its container; ZIP entries carry `entry` and the path `<archive>/<entry>`. */
 export interface StudioPackageFile { path: string; member: string; entry: string; kind: StudioPreviewKind; size: number | null; version: string | null }
 /** A package's member files (`GET /packages/{id}/tree`), with the members that could not be read and why. */
-export interface StudioPackageTree { entries: StudioPackageFile[]; truncated: boolean; unreadable: Array<{ member: string; detail: string }> }
+export interface StudioPackageTree {
+  entries: StudioPackageFile[];
+  truncated: boolean;
+  unreadable: Array<{ member: string; detail: string }>;
+  archive_pages?: Array<{ member: string; next_offset: number }>;
+  unpageable?: boolean;
+}
+export interface StudioPackageArchivePage { entries: StudioPackageFile[]; next_offset: number | null }
 /** One page of a file's text preview (`GET /packages/{id}/preview`). */
 export interface StudioTextPreview { kind: StudioPreviewKind; text: string; page: number; pages: number; size: number; name?: string }
 

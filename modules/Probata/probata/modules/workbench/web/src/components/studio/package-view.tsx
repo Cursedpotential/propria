@@ -12,8 +12,9 @@ import {
 } from "lucide-react";
 import {
   STUDIO_API_BASE, studioApi, StudioApiError, studioKeys, studioPackageRawUrl,
-  type StudioPackage, type StudioPackageFile, type StudioPackageTree, type StudioPreviewKind, type StudioTextPreview,
+  type StudioPackage, type StudioPackageArchivePage, type StudioPackageFile, type StudioPackageTree, type StudioPreviewKind, type StudioTextPreview,
 } from "@/lib/studio-client";
+import { PackageHtmlPreview } from "./package-html-preview";
 
 const CHILD_CAP = 500;
 
@@ -32,6 +33,8 @@ export interface ViewerSource {
   preview: (path: string, entry: string, page: number, signal?: AbortSignal) => Promise<ViewerPreview>;
   raw: (path: string, entry: string, signal?: AbortSignal) => Promise<Blob>;
   rawUrl: (path: string, entry: string) => string;
+  followPackageLinks?: boolean;
+  archivePage?: (member: string, offset: number, signal?: AbortSignal) => Promise<StudioPackageArchivePage>;
   window?: (path: string, entry: string, view: "head" | "tail", signal?: AbortSignal) => Promise<ViewerPreview>;
 }
 
@@ -44,6 +47,9 @@ export function packageSource(id: string, options: { archives?: boolean } = {}):
     preview: (path, entry, page, signal) => studioApi.packagePreview(id, path, entry, page, signal) as Promise<ViewerPreview>,
     raw: (path, entry, signal) => studioApi.packageRaw(id, path, entry, signal),
     rawUrl: (path, entry) => studioPackageRawUrl(id, path, entry),
+    followPackageLinks: true,
+    archivePage: (member, offset, signal) => studioGet<StudioPackageArchivePage>(
+      `/packages/${encodeURIComponent(id)}/tree/archive?${new URLSearchParams({ member, offset: String(offset) })}`, signal),
   };
 }
 
@@ -57,6 +63,25 @@ async function studioGet<T>(path: string, signal?: AbortSignal): Promise<T> {
     throw new StudioApiError(response.status, typeof detail === "string" && detail ? detail : `Container Studio request failed (${response.status})`);
   }
   return body as T;
+}
+
+/** The same viewer, scoped to the saved enumeration that the approval controls edit. */
+export function selectionSource(proposalId: string, selectionId: string): ViewerSource {
+  const base = `/proposals/${encodeURIComponent(proposalId)}/selections/${encodeURIComponent(selectionId)}`;
+  const rawUrl = (path: string, entry: string) => `${STUDIO_API_BASE}${base}/raw?${new URLSearchParams({ path, entry })}`;
+  return {
+    key: ["studio", "selection-preview", proposalId, selectionId],
+    tree: (signal) => studioGet<StudioPackageTree>(`${base}/tree`, signal),
+    archivePage: (member, offset, signal) => studioGet<StudioPackageArchivePage>(`${base}/tree/archive?${new URLSearchParams({ member, offset: String(offset) })}`, signal),
+    preview: (path, entry, page, signal) => studioGet<ViewerPreview>(`${base}/preview?${new URLSearchParams({ path, entry, page: String(page) })}`, signal),
+    raw: async (path, entry, signal) => {
+      const response = await fetch(rawUrl(path, entry), { credentials: "same-origin", signal });
+      if (!response.ok) throw new StudioApiError(response.status, "Could not read this selected file.");
+      return response.blob();
+    },
+    rawUrl,
+    followPackageLinks: true,
+  };
 }
 
 /** Every file of a container, including files no package claims (`/containers/{id}/tree|preview|raw`, 82a2634c). */
@@ -138,35 +163,48 @@ function KindIcon({ kind }: { kind: ViewerKind }) {
 
 const sortKids = (node: FileNode) => [...node.children.values()].sort((a, b) => Number(!a.children.size) - Number(!b.children.size) || a.name.localeCompare(b.name));
 
-interface BranchProps { node: FileNode; depth: number; selected: string; onSelect: (file: ViewerFile) => void; forceOpen: boolean; initialOpen: boolean }
+export interface PreviewMembership {
+  /** Only whole member files are selectable; ZIP entries inherit their archive's state. */
+  memberIds: ReadonlyMap<string, string>;
+  excluded: ReadonlySet<string>;
+  onToggle?: (id: string) => void;
+}
+interface BranchProps { node: FileNode; depth: number; selected: string; onSelect: (file: ViewerFile) => void; forceOpen: boolean; initialOpen: boolean; membership?: PreviewMembership }
 
-const Branch = memo(function Branch({ node, depth, selected, onSelect, forceOpen, initialOpen }: BranchProps) {
+const Branch = memo(function Branch({ node, depth, selected, onSelect, forceOpen, initialOpen, membership }: BranchProps) {
   const [open, setOpen] = useState(initialOpen);
   const [limit, setLimit] = useState(CHILD_CAP);
   const expandable = node.children.size > 0;
   const isOpen = expandable && open;
   const file = node.file;
+  const omitted = !!file && !!membership?.excluded.has(file.member);
+  const memberId = file && !file.entry ? membership?.memberIds.get(file.member) : undefined;
+  const toggle = membership?.onToggle;
+  const row = (control: React.ReactNode) => memberId && toggle ? <div className="flex min-w-0 items-center gap-1">
+    <input type="checkbox" className="pp-check ml-1 shrink-0" checked={!omitted} aria-label={`Include ${node.path}`} onChange={() => toggle(memberId)} />
+    <div className="min-w-0 flex-1">{control}</div>
+  </div> : control;
   const pad = { paddingLeft: depth * 14 + 6 };
   if (!expandable && file) {
     const active = selected === file.path;
     return (
-      <button type="button" className={`pv-row${active ? " selected" : ""}`} style={pad} onClick={() => onSelect(file)} aria-current={active ? "true" : undefined} title={file.path}>
-        <span className="pv-gap" /><KindIcon kind={file.kind} /><span className="pv-name">{node.name}</span><small>{typeLabel(file)} · {formatSize(file.size)}</small>
-      </button>
+      row(<button type="button" className={`pv-row${active ? " selected" : ""}`} style={pad} onClick={() => onSelect(file)} aria-current={active ? "true" : undefined} title={file.path}>
+        <span className="pv-gap" /><KindIcon kind={file.kind} /><span className="pv-name">{node.name}</span><small>{omitted ? "Not included" : `${typeLabel(file)} · ${formatSize(file.size)}`}</small>
+      </button>)
     );
   }
   const kids = isOpen ? sortKids(node) : [];
   const active = !!file && selected === file.path;
   return (
     <>
-      <button type="button" className={`pv-row pv-folder${active ? " selected" : ""}`} style={pad} aria-expanded={isOpen} title={node.path}
+      {row(<button type="button" className={`pv-row pv-folder${active ? " selected" : ""}`} style={pad} aria-expanded={isOpen} title={node.path}
         onClick={() => { setOpen(!isOpen); if (file) onSelect(file); }}>
         {isOpen ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
         {file ? <Archive size={13} aria-hidden="true" /> : isOpen ? <FolderOpen size={13} aria-hidden="true" /> : <Folder size={13} aria-hidden="true" />}
         <span className="pv-name">{node.name}</span>
-        <small>{file ? `${typeLabel(file)} · ${formatSize(file.size)} · ` : "Folder · "}{node.files.toLocaleString("en-US")} {node.files === 1 ? "file" : "files"}</small>
-      </button>
-      {kids.slice(0, limit).map((kid) => <Branch key={kid.path} node={kid} depth={depth + 1} selected={selected} onSelect={onSelect} forceOpen={forceOpen} initialOpen={forceOpen} />)}
+        <small>{omitted ? "Not included" : <>{file ? `${typeLabel(file)} · ${formatSize(file.size)} · ` : "Folder · "}{node.files.toLocaleString("en-US")} {node.files === 1 ? "file" : "files"}</>}</small>
+      </button>)}
+      {kids.slice(0, limit).map((kid) => <Branch key={kid.path} node={kid} depth={depth + 1} selected={selected} onSelect={onSelect} forceOpen={forceOpen} initialOpen={forceOpen} membership={membership} />)}
       {kids.length > limit && (
         <button type="button" className="pv-more" style={{ paddingLeft: (depth + 1) * 14 + 26 }} onClick={() => setLimit(limit + CHILD_CAP)}>
           Show {Math.min(CHILD_CAP, kids.length - limit).toLocaleString("en-US")} more ({(kids.length - limit).toLocaleString("en-US")} hidden)
@@ -177,7 +215,7 @@ const Branch = memo(function Branch({ node, depth, selected, onSelect, forceOpen
 });
 
 /** Collapsible file tree: folders and archives expand, files select into the preview pane. */
-function FileTree({ entries, filter, selected, onSelect }: { entries: readonly ViewerFile[]; filter: string; selected: string; onSelect: (file: ViewerFile) => void }) {
+function FileTree({ entries, filter, selected, onSelect, membership }: { entries: readonly ViewerFile[]; filter: string; selected: string; onSelect: (file: ViewerFile) => void; membership?: PreviewMembership }) {
   const query = filter.trim().toLowerCase();
   const shown = useMemo(() => (query ? entries.filter((entry) => entry.path.toLowerCase().includes(query)) : entries), [entries, query]);
   const tree = useMemo(() => buildFileTree(shown), [shown]);
@@ -186,7 +224,7 @@ function FileTree({ entries, filter, selected, onSelect }: { entries: readonly V
   if (!shown.length) return <p className="studio-muted pv-empty">{query ? "No files match this filter." : "No files are listed."}</p>;
   return (
     <div className="pv-tree" role="group" aria-label="Files">
-      {kids.slice(0, limit).map((kid) => <Branch key={(query ? "f:" : "") + kid.path} node={kid} depth={0} selected={selected} onSelect={onSelect} forceOpen={!!query} initialOpen={!!query || kids.length === 1} />)}
+      {kids.slice(0, limit).map((kid) => <Branch key={(query ? "f:" : "") + kid.path} node={kid} depth={0} selected={selected} onSelect={onSelect} forceOpen={!!query} initialOpen={!!query || kids.length === 1} membership={membership} />)}
       {kids.length > limit && (
         <button type="button" className="pv-more" onClick={() => setLimit(limit + CHILD_CAP)}>
           Show {Math.min(CHILD_CAP, kids.length - limit).toLocaleString("en-US")} more ({(kids.length - limit).toLocaleString("en-US")} hidden)
@@ -292,9 +330,11 @@ function SqliteView({ db }: { db: ViewerSqlite }) {
 }
 
 const STRUCTURED: ReadonlySet<ViewerKind> = new Set(["text", "html", "table", "email", "sqlite", "document"]);
+const NO_EXCLUSIONS: ReadonlySet<string> = new Set();
 
 /** Preview pane for one file: header with type, size, B2 version and paging, then a body chosen by kind. */
-function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile | null }) {
+function FilePreview({ source, file, entries, incomplete, excluded, onOpen, anchor }: { source: ViewerSource; file: ViewerFile | null;
+  entries: readonly ViewerFile[]; incomplete: boolean; excluded: ReadonlySet<string>; onOpen: (file: ViewerFile, anchor: string) => void; anchor: string }) {
   const [page, setPage] = useState(1);
   const [windowView, setWindowView] = useState<"head" | "tail" | "page">("page");
   const windowCapable = !!source.window && !!file && (file.kind === "text" || file.kind === "html");
@@ -326,7 +366,10 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
     else if (data.table) body = <TableView table={data.table} />;
     else if (data.email) body = <EmailView mail={data.email} />;
     else if (data.sqlite) body = <SqliteView db={data.sqlite} />;
-    else if (file.kind === "html") body = <iframe className="pv-frame pv-html" sandbox="" srcDoc={data.text} title={`HTML: ${name}`} />;
+    else if (file.kind === "html") body = source.followPackageLinks
+      ? <PackageHtmlPreview html={data.text} file={file} title={`HTML: ${name}`} entries={entries} incomplete={incomplete}
+          excluded={excluded} rawUrl={source.rawUrl} onOpen={onOpen} anchor={anchor} />
+      : <iframe className="pv-frame pv-html" sandbox="" srcDoc={data.text} title={`HTML: ${name}`} />;
     else body = <pre className="pv-text">{pretty ?? data.text}</pre>;
   } else if (file.kind === "image" || file.kind === "pdf") body = <BlobPreview source={source} file={file} />;
   else if (file.kind === "audio" || file.kind === "video") body = <MediaPreview source={source} file={file} />;
@@ -348,6 +391,7 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
           </div>
         )}
       </header>
+      {excluded.has(file.member) && <p className="pv-window-note" role="status">Not included in this proposal. You’re viewing the original.</p>}
       {data?.byte_start !== undefined && <p className="pv-window-note" role="status">{data.view === "tail" ? "Tail" : data.view === "head" ? "Head" : "Page"} · bytes {data.byte_start.toLocaleString()}–{data.byte_end?.toLocaleString()} (end exclusive) of {data.size.toLocaleString()}{data.partial ? " · partial excerpt" : " · complete file"}{data.decoding_errors ? " · split or invalid UTF-8 shown as replacement characters" : ""}. Byte windows may split XML elements or lines.</p>}
       <div className="pv-body">{body}</div>
     </section>
@@ -357,12 +401,43 @@ function FilePreview({ source, file }: { source: ViewerSource; file: ViewerFile 
 /** File viewer: the files of a package or container as they sit, and a read-only preview of the selected one.
  * Inputs: a ViewerSource, a title and subtitle, the expected file count before the tree loads, and an optional close
  * callback. Effects: the source's tree, preview and raw reads only; nothing is copied or written. */
-export function StudioFileViewer({ source, title, subtitle, expected, onClose, initialPath, initialEntry }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void; initialPath?: string; initialEntry?: string }) {
+export function StudioFileViewer({ source, title, subtitle, expected, onClose, initialPath, initialEntry, membership }: { source: ViewerSource; title: string; subtitle?: string; expected?: number; onClose?: () => void; initialPath?: string; initialEntry?: string; membership?: PreviewMembership }) {
   const tree = useQuery({ queryKey: [...source.key, "tree"], queryFn: ({ signal }) => source.tree(signal), staleTime: 60_000 });
   const [filter, setFilter] = useState("");
-  const [selected, setSelected] = useState<ViewerFile | null>(null);
-  const entries = useMemo(() => (tree.data?.entries ?? []) as ViewerFile[], [tree.data]);
-  const activeFile = selected ?? entries.find((entry) => initialEntry ? entry.entry === initialEntry : entry.member === initialPath && !entry.entry) ?? null;
+  const [selected, setSelected] = useState<{ file: ViewerFile; anchor: string } | null>(null);
+  const open = (file: ViewerFile, anchor = "") => setSelected({ file, anchor });
+  const [paged, setPaged] = useState<{ tree: StudioPackageTree; pages: Map<string, StudioPackageArchivePage> } | null>(null);
+  const [loadingArchive, setLoadingArchive] = useState<string | null>(null);
+  const [archiveError, setArchiveError] = useState<unknown>(null);
+  const pages = paged?.tree === tree.data ? paged?.pages : undefined;
+  const more = (tree.data?.archive_pages ?? []).flatMap(({ member, next_offset }) => {
+    const offset = pages?.get(member)?.next_offset;
+    return offset === null ? [] : [{ member, next_offset: offset ?? next_offset }];
+  });
+  const entries = useMemo(() => {
+    const all = new Map((tree.data?.entries ?? []).map((file) => [file.path, file]));
+    for (const page of pages?.values() ?? []) for (const file of page.entries) all.set(file.path, file);
+    return [...all.values()] as ViewerFile[];
+  }, [tree.data, pages]);
+  const listingIncomplete = !tree.data || tree.data.unreadable.length > 0 ||
+    (tree.data.truncated && (!source.archivePage || !tree.data.archive_pages?.length || tree.data.unpageable || more.length > 0));
+  const loadArchive = async (member: string, offset: number) => {
+    const firstPage = tree.data;
+    if (!source.archivePage || !firstPage || loadingArchive) return;
+    setLoadingArchive(member);
+    setArchiveError(null);
+    try {
+      const page = await source.archivePage(member, offset);
+      setPaged((prior) => {
+        const next = new Map(prior?.tree === firstPage ? prior.pages : undefined);
+        const earlier = next.get(member)?.entries ?? [];
+        next.set(member, { ...page, entries: [...earlier, ...page.entries] });
+        return { tree: firstPage, pages: next };
+      });
+    } catch (error) { setArchiveError(error); }
+    finally { setLoadingArchive(null); }
+  };
+  const activeFile = selected?.file ?? entries.find((entry) => initialEntry ? entry.entry === initialEntry : entry.member === initialPath && !entry.entry) ?? null;
   const totals = useMemo(() => {
     const listed = new Set(entries.filter((entry) => entry.entry).map((entry) => entry.member));
     let files = 0, bytes = 0;
@@ -391,8 +466,13 @@ export function StudioFileViewer({ source, title, subtitle, expected, onClose, i
           </label>
           {tree.isPending ? <p className="studio-muted" role="status">Listing files…</p> : tree.error ? <PreviewError error={tree.error} /> : (
             <>
-              <FileTree entries={entries} filter={filter} selected={activeFile?.path ?? ""} onSelect={setSelected} />
-              {tree.data.truncated && <p className="studio-muted pv-note">Listing truncated; not every file or archive entry is shown.</p>}
+              <FileTree entries={entries} filter={filter} selected={activeFile?.path ?? ""} onSelect={open} membership={membership} />
+              {source.archivePage && more.map(({ member, next_offset }) => <button key={member} type="button" className="pv-more text-left break-all"
+                disabled={!!loadingArchive} onClick={() => void loadArchive(member, next_offset)}>
+                {loadingArchive === member ? `Loading ${member}…` : `Show more entries in ${member}`}
+              </button>)}
+              {archiveError != null && <PreviewError error={archiveError} />}
+              {listingIncomplete && tree.data.truncated && <p className="studio-muted pv-note">Some files or archive entries aren’t listed yet.</p>}
               {tree.data.unreadable.length > 0 && (
                 <div className="pv-unreadable" role="status">
                   {tree.data.unreadable.map((item) => <p key={item.member}><CircleAlert size={13} aria-hidden="true" /><span><code>{item.member}</code> {item.detail}</span></p>)}
@@ -401,7 +481,9 @@ export function StudioFileViewer({ source, title, subtitle, expected, onClose, i
             </>
           )}
         </aside>
-        <FilePreview key={activeFile?.path ?? ""} source={source} file={activeFile} />
+        <FilePreview key={activeFile?.path ?? ""} source={source} file={activeFile} entries={entries}
+          incomplete={listingIncomplete} excluded={membership?.excluded ?? NO_EXCLUSIONS}
+          onOpen={open} anchor={selected?.anchor ?? ""} />
       </div>
       <p className="pv-footer studio-muted">Originals stay in B2 · read-only preview</p>
     </section>

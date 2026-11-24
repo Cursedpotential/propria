@@ -56,18 +56,19 @@ def _single_name(name: str) -> str:
     return PurePosixPath(name).stem or "file"
 
 
-def list_archive(local: Path, name: str, *, limit: int) -> tuple[list[tuple[str, int | None]], bool]:
-    """List an archive's files as (entry, size) without extracting. Output: (entries, truncated)."""
+def list_archive(local: Path, name: str, *, limit: int, offset: int = 0) -> tuple[list[tuple[str, int | None]], bool]:
+    """List archive files without extraction. ZIP offsets count central directory slots, including directories."""
     kind = archive_type(name)
     if kind == "zip":
         out = []
         with zipfile.ZipFile(local) as archive:
-            for i, info in enumerate(archive.infolist()):
-                if i >= limit:
-                    return out, True
+            entries = archive.infolist()
+            for info in entries[offset:offset + limit]:
                 if not info.is_dir():
                     out.append((info.filename, info.file_size))
-        return out, False
+        return out, offset + limit < len(entries)
+    if offset:
+        raise ValueError("Only ZIP listings support pagination")
     if kind == "tar":
         if local.stat().st_size > MAX_TAR_LIST:
             raise ValueError(f"TAR archive is {local.stat().st_size / 1024 ** 3:.1f} GB; a TAR has no index, "

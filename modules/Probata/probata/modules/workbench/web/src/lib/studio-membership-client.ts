@@ -464,6 +464,24 @@ export interface StudioProposalApproval {
 }
 /** A member file or record range of a package (`/candidates/...` and `/documents/...` reads). */
 export interface StudioDocumentMember { uri: string; role: string; path: string; record_pointer?: string | null }
+export interface CoverageCounts {
+  expected_count?: number | null;
+  present_count?: number | null;
+  unresolved_count?: number | null;
+  relocated_candidates?: number | null;
+}
+export interface ExportCoverage {
+  state: "not_verified" | "checked" | "limited" | "unresolved";
+  basis: "catalog_only" | "stored_detector_scan";
+  checks: Array<CoverageCounts & { section: "root_sections" | "chat_history" | "snap_history" | "memories" | "takeout_index" }>;
+  findings: Array<CoverageCounts & { code: string }>;
+  findings_truncated: boolean;
+}
+export interface ExportFormCandidate {
+  candidate_package_id: string;
+  name: string;
+  form: "archive" | "extracted";
+}
 /** A detector's suggested package (`GET /candidates/candidate_packages/{id}`). */
 export interface StudioCandidatePackage {
   candidate_package_id: string;
@@ -483,6 +501,10 @@ export interface StudioCandidatePackage {
   stats: Record<string, unknown>;
   members: StudioDocumentMember[];
   members_truncated: boolean;
+  detector_provider?: string | null;
+  export_coverage?: ExportCoverage | null;
+  related_export_forms?: ExportFormCandidate[];
+  related_export_forms_truncated?: boolean;
 }
 /** A package Matt adopted (`GET /documents/packages/{id}`). */
 export interface StudioAdoptedPackage extends Omit<StudioCandidatePackage, "candidate_package_id" | "adopted_into"> {

@@ -17,6 +17,9 @@ Specification: `docs/planning/intermediate-intelligence-20261113/handoff-origina
 
 1. **Blueprint** (synthesized architecture + features): [docs/blueprint/](docs/blueprint/)
 2. **Intermediate Intelligence Handoff** (source material): [docs/planning/intermediate-intelligence-20261113/](docs/planning/intermediate-intelligence-20261113/)
+3. **SurrealQL graph plan**: [SurrealDB Analysis Graph Design](docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/README.md), including the corrected design and readiness checks it links to.
+
+**Matt, 2026-11-21:** The [original Intermediate Work Products handoff](docs/planning/intermediate-intelligence-20261113/handoff-original/Codex_Graph_Handoff/START_HERE.md) and the SurrealQL graph plan govern all Propria processing, extractions, workflows, tools, derived works, and tables, not only AI chats and Brain. **Make the code match the plans, not the plans match the code.** Adapt existing inputs and outputs to the planned types, field meanings, and relationships. “Every step maintains continuity.” Preserve typed identity and provenance from source/version through each transformation and derived record. Surface unresolved conflicts rather than silently substituting the old shape; this instruction does not authorize applying DDL or moving data.
 
 ## Hard Rules (imported)
 

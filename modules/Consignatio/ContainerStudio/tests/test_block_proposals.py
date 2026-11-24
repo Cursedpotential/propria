@@ -97,6 +97,46 @@ def test_two_packages_show_as_two_blocks_with_their_files(proposed):
     assert count(ws, "container") == 0 and count(ws, "package") == 0  # proposing writes nothing
 
 
+def test_saved_selection_preview_uses_exact_members_and_pages_zip(tmp_path, monkeypatch):
+    from propria_containerkit import preview
+
+    monkeypatch.setattr(preview, "MAX_ZIP_LIST", 2)
+    source = tmp_path / "source"
+    folder = source / "export"
+    folder.mkdir(parents=True)
+    (folder / "index.html").write_text('<a href="chapter.html">Chapter</a>', encoding="utf8")
+    (folder / "chapter.html").write_text("<h1>Chapter</h1>", encoding="utf8")
+    (source / "outside.txt").write_text("outside proposal", encoding="utf8")
+    with zipfile.ZipFile(folder / "alternate.zip", "w") as z:
+        z.writestr("index.html", '<a href="pages/nested.html">Nested</a>')
+        z.writestr("pages/", b"")
+        z.writestr("pages/nested.html", "<h1>ZIP target</h1>")
+    ws = connected(tmp_path)
+    app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"vault": source})
+    with TestClient(app) as client:
+        made = client.post("/api/proposals/blocks", json={"request_key": "selection-preview", "blocks": [
+            {"block": "container", "mode": "create", "label": "Synthetic-preview"},
+            {"block": "selection", "label": "Example-export", "items": [{"root_id": "vault", "path": "export"}]},
+        ]})
+        assert made.status_code == 202, made.text
+        pid = made.json()["proposal_id"]
+        block = client.get(f"/api/proposals/{pid}").json()["blocks"][1]
+        base = f"/api/proposals/{pid}/selections/{block['selection_id']}"
+        (folder / "late.txt").write_text("not in the snapshot", encoding="utf8")
+        tree = client.get(base + "/tree").json()
+        assert {r["member"] for r in tree["entries"]} == {f["source_path"] for f in block["files"]}
+        assert tree["truncated"] and tree["archive_pages"] == [{"member": "export/alternate.zip", "next_offset": 2}]
+        page = client.get(base + "/tree/archive", params={"member": "export/alternate.zip", "offset": 2}).json()
+        assert page["next_offset"] is None and [r["entry"] for r in page["entries"]] == ["pages/nested.html"]
+        found = client.get(base + "/preview", params={"path": "export/alternate.zip", "entry": "pages/nested.html"})
+        assert found.status_code == 200 and found.json()["text"] == "<h1>ZIP target</h1>"
+        assert client.get(base + "/raw", params={"path": "export/index.html"}).content == (folder / "index.html").read_bytes()
+        for path in ("outside.txt", "export/late.txt"):
+            assert client.get(base + "/preview", params={"path": path}).status_code == 403
+        assert client.get(base.replace(block["selection_id"], "sel_other") + "/tree").status_code == 404
+        assert count(ws, "container") == 0 and count(ws, "package") == 0
+
+
 def test_matts_typed_names_are_the_ones_committed(proposed):
     client, ws, pid, ids = proposed
     assert client.post(f"/api/proposals/{pid}/approve", headers=AGENT, json={}).status_code == 403

@@ -263,6 +263,49 @@ def candidate_package_summary(item: dict) -> dict:
             "adopted_into": item.get("owner_container_id")}
 
 
+# Reference coverage is not the same as listing a folder or proving parser completeness.
+COVERAGE_FINDING_CODES = (
+    "root_index_references_unresolved", "root_index_unreadable", "subpages_unresolved_in_scope",
+    "subpage_index_unreadable", "memories_index_coverage", "memories_index_unreadable",
+    "takeout_export_index_unresolved", "takeout_index_unreadable", "takeout_zip_uninspected",
+)
+
+
+def candidate_export_coverage(metadata: dict, findings: list[dict], *, catalog_only: bool = False) -> dict:
+    """Project stored export-scope detector facts; absence of findings never proves coverage.
+
+    Inputs are from the same scan. Counts only: no account data, paths, or arbitrary detector payloads.
+    """
+    if catalog_only:
+        return {"state": "not_verified", "basis": "catalog_only", "checks": [], "findings": []}
+
+    def count(row, key):
+        value = row.get(key)
+        return value if type(value) is int and value >= 0 else None
+
+    def counts(row):
+        return {key: count(row, key) for key in ("expected_count", "present_count", "unresolved_count",
+                                                  "relocated_candidates") if count(row, key) is not None}
+
+    sections = {"root_sections", "chat_history", "snap_history", "memories"}
+    checks = [{"section": row["kind"], **counts(row)} for row in (metadata.get("index_summary") or [])
+              if isinstance(row, dict) and row.get("kind") in sections][:32]
+    takeout_expected = count(metadata, "expected_indexed_entries")
+    if takeout_expected and metadata.get("export_index_locations"):
+        checks.append({"section": "takeout_index", "expected_count": takeout_expected})
+    details = [{"code": row["code"], **counts(row)} for row in findings if row.get("code") in COVERAGE_FINDING_CODES]
+    if any(row.get("unresolved_count", 0) > 0 for row in checks + details):
+        state = "unresolved"
+    elif any(row.get("relocated_candidates", 0) > 0 or row.get("code", "").endswith(("_unreadable", "_uninspected"))
+             for row in checks + details):
+        state = "limited"
+    elif any(row.get("expected_count", 0) > 0 for row in checks):
+        state = "checked"
+    else:
+        state = "not_verified"
+    return {"state": state, "basis": "stored_detector_scan", "checks": checks, "findings": details}
+
+
 def cs_row(row: dict) -> dict:
     """Return a row fit to write back to a ``cs_*`` table: drops the document-only ``processing`` and ``stage``."""
     return {key: value for key, value in row.items() if key not in ("processing", "stage")}

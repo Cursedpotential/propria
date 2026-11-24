@@ -12,7 +12,8 @@ Candidate packages follow dependency boundaries, read from file and folder names
 - **An HTML page with its folder of subpages** is one package: ``html/chat_history.html`` with ``html/chat_history/``,
   ``html/snap_history.html`` with ``html/snap_history/`` (the page links them; the subpages depend on it).
 - **Every other folder** (``memories/`` with ``memories.html`` and its media, ``chat_media/``) is one package.
-- **A loose file** in the export root (``index.html``) is its own package; **a ZIP** is one package, never opened.
+- **A loose file** in the export root (``index.html``) is its own package; **a ZIP** is one whole package. Its directory
+  and navigation indexes can be verified without extracting or opening chat records.
 
 No JSON record is read: no usernames, friend names or record counts are stored. The account username is read from a
 bounded prefix of ``json/account.json`` (export identity, not a record). The export's own HTML indexes are checked
@@ -27,7 +28,8 @@ import re
 from ..htmlrefs import parse_html_refs, relative_target
 from ..models import Evidence, Package
 from ..paths import stable_id
-from .base import RULE, export_root, head, is_archive, extracted_form_findings, label_of, unique_root, whole_members
+from .base import (RULE, archive_reference_coverage, export_root, head, is_archive, extracted_form_findings, label_of,
+                   reference_coverage, unique_root, whole_members)
 
 USERNAME_PAGE=re.compile(r'(?:^|/)(?:chat_history|snap_history)/subpage_([^/]+)\.html$',re.I)
 # The 2025 export links each per-user page from a button: onclick="window.location.href = 'chat_history/subpage_x.html';"
@@ -40,6 +42,7 @@ SECTIONS={'json/chat_history.json':'chat_history_json','html/chat_history.html':
           'json/snap_history.json':'snap_history_json','html/snap_history.html':'snap_history_html',
           'memories/memories.html':'memories_html','json/memories_history.json':'memories_history_json',
           'json/account.json':'account_json','json/friends.json':'friends_json','index.html':'export_index'}
+NAVIGATION_INDEXES = ('html/chat_history.html', 'html/snap_history.html', 'memories/memories.html')
 
 
 def _links(body:str):
@@ -146,7 +149,7 @@ class SnapchatDetector:
     capabilities={'package_kinds':['human_conversation','snap_activity','media_collection','unresolved'],
       'packages':'one_per_file_or_folder_with_its_dependents',
       'indexes':['index.html','html/chat_history.html','html/snap_history.html','memories/memories.html'],
-      'reads':'names_bounded_account_prefix_and_export_indexes','auto_rules':False,'rule':RULE}
+      'reads':'names_bounded_account_prefix_zip_directory_and_export_indexes','auto_rules':False,'rule':RULE}
 
     def detect(self,container,reader):
         """Recommend one candidate package per Snapchat file or folder with its dependents; index coverage as findings.
@@ -186,9 +189,15 @@ class SnapchatDetector:
                     if attr!='href':continue
                     target=relative_target(ref,base_dir=base)
                     if target and '/html/' in '/'+target:expected.add(target)
-                missing=[s for s in (_resolve_expected(t,keys) for t in sorted(expected)) if s['status']=='unresolved_in_scoped_inventory']
-                if missing:issues.append({'code':'root_index_references_unresolved','index':path,'expected_count':len(expected),'unresolved_count':len(missing),'references':missing,'scoped':True})
-                index_summary.append({'source':path,'kind':'root_sections','expected_count':len(expected),'unresolved_count':len(missing)})
+                states=[_resolve_expected(t,keys) for t in sorted(expected)]
+                missing=[s for s in states if s['status']=='unresolved_in_scoped_inventory']
+                relocated=[s for s in states if s['status']=='found_elsewhere_candidate']
+                if missing or relocated:
+                    issues.append({'code':'root_index_references_unresolved','index':path,'expected_count':len(expected),
+                                   'unresolved_count':len(missing),'relocated_candidates':len(relocated),'references':missing,'scoped':True})
+                index_summary.append({'source':path,'kind':'root_sections','expected_count':len(expected),
+                                      'present_count':len(expected)-len(missing)-len(relocated),
+                                      'unresolved_count':len(missing),'relocated_candidates':len(relocated)})
             except Exception as exc:issues.append({'code':'root_index_unreadable','path':path,'detail':str(exc)})
 
         # Each chat_history or snap_history HTML index links its subpages; a missing subpage is a finding.
@@ -242,13 +251,22 @@ class SnapchatDetector:
             fingerprint.update({'format':'snapchat_'+group['group'],'signature':'snapchat_export_section_paths',
                                 'sections':sections})
             label=rel.rstrip('/')
+            coverage = reference_coverage(scope='package')
+            if group['group'] == 'archive':
+                coverage = archive_reference_coverage(reader, key, lambda p:
+                    any(_section(p, section) for section in NAVIGATION_INDEXES)
+                    or (_section(p, 'index.html') and p.count('/') <= 1),
+                    extra_refs=lambda body: (m.group(1) for m in ONCLICK_HREF.finditer(body)))
+                if coverage['state'] != 'not_verified':
+                    issues.append({'code':'snapchat_archive_reference_coverage', 'archive':key, **coverage})
             packages.append(Package(id=stable_id('pkg',container.id,'snapchat',group['group'],rel),
                 container_id=container.id,kind=group['kind'],group_key=label_of(key),
                 confidence='probable' if sections else 'candidate',members=members,
                 representation={'file':PurePosixPath(key).suffix.lstrip('.').lower() or 'file','page':'html',
                                 'folder':'folder','loose':'file','archive':'archive'}[group['group']],
                 identity={'account_id':container.account_id,'export':container.export_key,
-                          ('folder' if group['group']=='folder' else 'file'):label,'fingerprint':fingerprint},
+                          ('folder' if group['group']=='folder' else 'file'):label,'fingerprint':fingerprint,
+                          'reference_coverage':coverage},
                 stats={'files':fingerprint['files'],'bytes':fingerprint['bytes'],
                        'subpages':sum(m.role=='html_subpage' for m in members),
                        'memory_media_files':sum(m.role=='memory_media' for m in members)},

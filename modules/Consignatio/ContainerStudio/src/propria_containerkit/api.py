@@ -1269,10 +1269,23 @@ def create_app(
             _package_or_404(package_id), roots, superindex_prefixes(), list_archives=archives
         )
 
-    @app.get("/api/packages/{package_id}/preview")
-    def package_preview(
-        package_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)
-    ):
+    def archive_page(unit: dict, member: str, offset: int):
+        from .preview import package_archive_page
+        try:
+            return package_archive_page(unit, member, offset, roots, superindex_prefixes())
+        except PermissionError as exc:
+            raise HTTPException(403, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(404, detail="ZIP member not found") from exc
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            raise HTTPException(422, detail="ZIP directory is not readable") from exc
+
+    @app.get("/api/packages/{package_id}/tree/archive")
+    def package_archive_tree_route(package_id: str, member: str, offset: int = Query(ge=0)):
+        """Read more of an included ZIP directory without extracting it or expanding package scope."""
+        return archive_page(_package_or_404(package_id), member, offset)
+
+    def unit_preview(unit: dict, path: str, entry: str, page: int):
         """Return one page of a text-like package file (text, markdown, JSON, CSV, HTML source).
 
         Inputs: ``path`` (a package member), optional ``entry`` (a file inside that member ZIP) and
@@ -1283,7 +1296,7 @@ def create_app(
 
         try:
             return preview_text(
-                _package_or_404(package_id), path, entry, page, roots, superindex_prefixes()
+                unit, path, entry, page, roots, superindex_prefixes()
             )
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
@@ -1292,8 +1305,12 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(413, detail=str(exc)) from exc
 
-    @app.get("/api/packages/{package_id}/raw")
-    def package_raw(package_id: str, path: str, entry: str = ""):
+    @app.get("/api/packages/{package_id}/preview")
+    def package_preview(package_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+        """Preview one text-like package member or archive entry; reads only."""
+        return unit_preview(_package_or_404(package_id), path, entry, page)
+
+    def unit_raw(unit: dict, path: str, entry: str):
         """Stream one package file or one ZIP entry for the preview pane (images, PDF, audio, video).
 
         Plain files are served with HTTP range support straight from the read-only mount; a ZIP entry is
@@ -1305,7 +1322,7 @@ def create_app(
 
         try:
             local, stream, media, size = preview_raw(
-                _package_or_404(package_id), path, entry, roots, superindex_prefixes()
+                unit, path, entry, roots, superindex_prefixes()
             )
         except PermissionError as exc:
             raise HTTPException(403, detail=str(exc)) from exc
@@ -1327,6 +1344,36 @@ def create_app(
             media_type=media,
             headers={**headers, **({"Content-Length": str(size)} if size is not None else {})},
         )
+
+    @app.get("/api/packages/{package_id}/raw")
+    def package_raw(package_id: str, path: str, entry: str = ""):
+        """Stream one package member or archive entry from the source; reads only."""
+        return unit_raw(_package_or_404(package_id), path, entry)
+
+    def selection_unit(proposal_id: str, selection_id: str) -> dict:
+        from .proposals import ProposalStore
+        unit = ProposalStore(available()).selection_preview_unit(proposal_id, selection_id)
+        if unit is None:
+            raise HTTPException(404, detail="Selection is not part of this proposal")
+        return unit
+
+    @app.get("/api/proposals/{proposal_id}/selections/{selection_id}/tree")
+    def selection_tree(proposal_id: str, selection_id: str):
+        """Browser file tree for the stored proposal selection, not a live expansion."""
+        from .preview import unit_tree
+        return unit_tree(selection_unit(proposal_id, selection_id), roots, superindex_prefixes())
+
+    @app.get("/api/proposals/{proposal_id}/selections/{selection_id}/tree/archive")
+    def selection_archive_tree(proposal_id: str, selection_id: str, member: str, offset: int = Query(ge=0)):
+        return archive_page(selection_unit(proposal_id, selection_id), member, offset)
+
+    @app.get("/api/proposals/{proposal_id}/selections/{selection_id}/preview")
+    def selection_preview(proposal_id: str, selection_id: str, path: str, entry: str = "", page: int = Query(1, ge=1, le=100000)):
+        return unit_preview(selection_unit(proposal_id, selection_id), path, entry, page)
+
+    @app.get("/api/proposals/{proposal_id}/selections/{selection_id}/raw")
+    def selection_raw(proposal_id: str, selection_id: str, path: str, entry: str = ""):
+        return unit_raw(selection_unit(proposal_id, selection_id), path, entry)
 
     def _container_files_or_404(container_id: str) -> dict:
         try:
