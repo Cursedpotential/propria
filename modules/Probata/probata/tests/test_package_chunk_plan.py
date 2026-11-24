@@ -479,6 +479,29 @@ def test_refusals_for_other_source_types_bad_digests_and_missing_settings(store:
     assert unconfigured.value.type == "ChunkPlanUnconfigured"
 
 
+def test_ai_chat_first_plan_without_a_p1_decision(store: cpa.PlanStore) -> None:
+    """An AI chat has no metadata step (owner decision 2026-11-23/24): its first plan names no P1 decision, reads none
+    and records none in its basis. The same request with a P1 decision keeps its own plan key."""
+    no_p1 = cpa.ChunkPlanParams(**{**vars(params()), "metadata_decision_id": ""})
+    cpa.validate(no_p1)
+    with FixtureApi(fixture_rows(), {}) as api:
+        answer = cpa.make_plan(no_p1, cpa.PlatformReader(api.url), store, None, cap=1_000_000)
+    assert not [hit for hit in api.hits if hit.startswith("/v1/reviews/decisions/")], "no P1 decision is read"
+    plan = store.get(answer["plan_ref"])
+    assert plan is not None and plan["basis"]["metadata_decision_id"] is None
+    assert answer["chunk_count"] > 0 and answer["refused_corrections"] == 0
+    chunk_recipe = cpa.recipe()
+    assert cpa.plan_key(no_p1, chunk_recipe) != cpa.plan_key(params(), chunk_recipe)
+
+
+def test_other_source_types_still_need_a_p1_decision() -> None:
+    """Only an AI chat may omit the P1 decision; any other source type without one is refused before anything runs."""
+    with pytest.raises(ApplicationError) as refused:
+        cpa.validate(cpa.ChunkPlanParams(**{**vars(params()), "source_type": "messaging", "metadata_decision_id": ""}))
+    assert refused.value.type == "ChunkPlanInvalid" and refused.value.non_retryable
+    assert "metadata_decision_id" in str(refused.value)
+
+
 def test_registration_on_the_worker_and_the_go_contract() -> None:
     """worker_activities() registers the Activity under the name Go calls, and Go's request decodes into it."""
     import dataclasses

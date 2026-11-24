@@ -17,6 +17,15 @@ const (
 	PipelineReviewsV1 = "e1-reviews-v1"
 	// reviewsChangeID is the workflow.GetVersion change ID that separates the legacy parent from the E1 parent.
 	reviewsChangeID = "e1-per-file-reviews"
+	// aiChatP2OnlyChangeID marks runs where an AI chat has one review stop (owner decision, Matt Salem 2026-11-23,
+	// confirmed 2026-11-24: no metadata step for AI chats; the chunk approval is the one stop and is the commit). On
+	// such a run an ai_chat file records its P1 proposal without waiting at P1, every P2 correction or relevance mark
+	// is written into the stored plan before release, and Matt's P2 approve publishes the file with no commit pause.
+	// Runs started before the marker replay on the old path. Every other source type keeps P1 and the commit pause.
+	aiChatP2OnlyChangeID = "package-process-ai-chat-p2-only-v1"
+	// sourceTypeAIChat is the registry source_type of AI chats (registry/formats.yaml: the chat_*,
+	// chatgpt_official_json and claude_ai_export_json formats); this package reads it from here only.
+	sourceTypeAIChat = "ai_chat"
 
 	// MetadataDecisionUpdate is P1: Matt's decision on one file's metadata.
 	MetadataDecisionUpdate = "metadata_decision"
@@ -170,7 +179,7 @@ type FieldCorrection struct {
 // p1SourceTypes and p1SourceParties are the values the review API (S2) accepts for source_type and source_party.
 // source_type is the kind only, spelled as the registry spells it; first or second party is source_party.
 var (
-	p1SourceTypes   = map[string]bool{"messaging": true, "ai_chat": true, "document": true, "media": true, "other": true}
+	p1SourceTypes   = map[string]bool{"messaging": true, sourceTypeAIChat: true, "document": true, "media": true, "other": true}
 	p1SourceParties = map[string]bool{"first": true, "second": true, "third": true, "unresolved": true}
 )
 
@@ -426,6 +435,9 @@ type ChunkPlan struct {
 	SegmentCount  int    `json:"segment_count"`
 	ChunkCount    int    `json:"chunk_count"`
 	MaxChunkChars int    `json:"max_chunk_chars,omitempty"`
+	// RefusedCorrections counts this round's P2 corrections the plan step could not apply (an approve that came with
+	// them waits at P2 again so Matt sees why; the refusals are listed in the plan).
+	RefusedCorrections int `json:"refused_corrections,omitempty"`
 }
 
 // BrainStageRequest is the input of the S3c, S4 and S5 Activities (server/temporal/package_brain_activities.py

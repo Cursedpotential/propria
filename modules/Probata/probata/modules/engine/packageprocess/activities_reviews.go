@@ -128,7 +128,7 @@ func (a *Activities) ProposeFileMetadata(ctx context.Context, in MetadataProposa
 	discovered, discoveredSource := null, "no file creation date to propose from"
 	var content *ContentDates
 	contentValue, contentSource := null, ""
-	if in.SourceType == "ai_chat" {
+	if in.SourceType == sourceTypeAIChat {
 		createdSource += "; provenance only: when this copy of the file was written, not when anything in the chats happened (Matt 2026-11-16 22:15)"
 		discoveredSource = "not proposed from the file date for an AI chat (Matt 2026-11-16 22:15)"
 		if a == nil {
@@ -169,7 +169,7 @@ func (a *Activities) ProposeFileMetadata(ctx context.Context, in MetadataProposa
 		}
 	}
 	proposal := MetadataProposal{FileKey: in.FileKey, Revision: 1}
-	if in.SourceType == "ai_chat" {
+	if in.SourceType == sourceTypeAIChat {
 		fields = append(fields, ProposedField{Field: "content_dates", Value: contentValue, Source: contentSource})
 		if content != nil {
 			proposal.ContentRange = content.Range()

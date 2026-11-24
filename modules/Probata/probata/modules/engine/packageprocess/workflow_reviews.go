@@ -75,6 +75,17 @@ type fileState struct {
 	restartID       string
 	restartStage    string
 	restarts        []string
+
+	// AI chat on a run past aiChatP2OnlyChangeID: p2Only is set once the file is known to be an ai_chat; p1Skipped once
+	// its P1 proposal was recorded without a wait. pendingApprove (and its actor kind) is a P2 approve that came with
+	// corrections: the plan is rewritten first and then released. p2Approval is the P2 approve that released the plan:
+	// it is the file's commit (no commit pause).
+	p2Only              bool
+	p1Skipped           bool
+	pendingApprove      string
+	pendingApproveActor string
+	p2Approval          string
+	p2ApprovalActor     string
 }
 
 // reviewRun is the mutable state of one E1 run; every method runs on the workflow's own coroutines.
@@ -88,6 +99,8 @@ type reviewRun struct {
 	bindings   Bindings
 	cancelled  bool
 	finished   bool
+	// aiChatP2Only: this run is past the aiChatP2OnlyChangeID marker (read once, at the start).
+	aiChatP2Only bool
 	// applied holds every decision this run has applied, by decision ID. A repeat (an API resend after a crash
 	// between apply and the API recording the result) gets the earlier result back instead of being applied twice.
 	// Continue-as-new is not built; when it is, this set must be carried into the new run (S2 request, 2026-11-16).
@@ -112,6 +125,12 @@ func (r *reviewRun) sync(f *fileState) {
 	m.Restarts = append([]string(nil), f.restarts...)
 	m.PlanStoreRevision, m.PlanDigest, m.BatchKey, m.HeldCandidates = f.planStoreRevision, f.planDigest, f.batchKey, f.heldCandidates
 	m.BrainDocuments = f.brainReceipt
+	m.P1Skipped, m.MetadataProposal = f.p1Skipped, nil
+	if f.p1Skipped && f.proposal != nil {
+		proposal := *f.proposal
+		proposal.Fields = append([]ProposedField(nil), f.proposal.Fields...)
+		m.MetadataProposal = &proposal
+	}
 	m.ContentRange = nil
 	if f.proposal != nil && f.proposal.ContentRange != nil {
 		dates := *f.proposal.ContentRange
@@ -241,6 +260,9 @@ func packageProcessReviews(ctx workflow.Context, in ProcessRequest) (Progress, e
 		progress.State, progress.Error = StateFailed, err.Error()
 		return progress.snapshot(), temporal.NewNonRetryableApplicationError("Exact package processing command required: "+err.Error(), "PackageProcessSelection", nil)
 	}
+	// Read once, before any file coroutine starts: a run that replays from before this marker keeps P1 and the commit
+	// pause for its AI chats.
+	run.aiChatP2Only = workflow.GetVersion(ctx, aiChatP2OnlyChangeID, workflow.DefaultVersion, 1) == 1
 	// Python steps run on this Go worker (pymove); activity_task_queue only passes through to the children.
 	queue := in.ActivityTaskQueue
 	goShort := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
@@ -393,6 +415,7 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 		return
 	}
 	f.template, f.route, f.verifyResult = result.Template, m.Route, m.VerifyResult
+	f.p2Only = r.aiChatP2Only && f.sourceType == sourceTypeAIChat
 	f.outputState = OutputDraft
 	r.sync(f)
 	r.reviewFile(ctx, f)
@@ -410,6 +433,15 @@ func (r *reviewRun) reviewFile(ctx workflow.Context, f *fileState) {
 		case RestartMetadata:
 			if !r.proposeMetadata(ctx, f) {
 				return
+			}
+			if f.p2Only {
+				// No metadata step for an AI chat (owner decision): the proposal is recorded on the file's progress row
+				// (metadata_proposal) and the file goes straight to chunking; the chunk plan runs with no P1 decision.
+				f.p1Skipped = true
+				f.stageNote = "P1 skipped for an AI chat: metadata recorded, not reviewed; P2 is its one stop"
+				r.sync(f)
+				step = RestartChunks
+				continue
 			}
 			if !r.waitFor(ctx, f, PauseMetadata, StageAwaitingMetadata, f.metaRevision) {
 				return
@@ -436,27 +468,34 @@ func (r *reviewRun) reviewFile(ctx workflow.Context, f *fileState) {
 			}
 			step = PauseCommit
 		case PauseCommit:
-			f.commitRevision++
-			if !r.waitFor(ctx, f, PauseCommit, StageAwaitingCommit, f.commitRevision) {
-				return
-			}
-			if f.rejected {
-				last := RestartMetadata
-				if f.chunked {
-					last = RestartChunks
-				}
-				if !r.awaitRestart(ctx, f, PauseCommit, last) {
+			if f.p2Only && f.chunked && f.p2Approval != "" {
+				// Matt's own P2 approve is an AI chat's commit: no commit pause. The publish guard
+				// (require_owner_commit) accepts it only as the owner's approve for this run and file.
+				f.commitDecision, f.commitActorKind = f.p2Approval, f.p2ApprovalActor
+				f.p2Approval, f.p2ApprovalActor = "", ""
+			} else {
+				f.commitRevision++
+				if !r.waitFor(ctx, f, PauseCommit, StageAwaitingCommit, f.commitRevision) {
 					return
 				}
-				step = f.restartStage
-				continue
+				if f.rejected {
+					last := RestartMetadata
+					if f.chunked {
+						last = RestartChunks
+					}
+					if !r.awaitRestart(ctx, f, PauseCommit, last) {
+						return
+					}
+					step = f.restartStage
+					continue
+				}
 			}
 			if !r.publishFile(ctx, f) {
 				return
 			}
 			// Keep command history replayable for executions that already passed this boundary.
 			brainSourceCheck := workflow.GetVersion(ctx, "package-process-brain-ai-chat-only-v1", workflow.DefaultVersion, 1) == 1
-			if brainSourceCheck && f.sourceType != "ai_chat" && f.outputState == OutputCurrent {
+			if brainSourceCheck && f.sourceType != sourceTypeAIChat && f.outputState == OutputCurrent {
 				f.stage = StageCommitted
 				r.sync(f)
 				return
@@ -520,7 +559,7 @@ func (r *reviewRun) chunkAndReview(ctx workflow.Context, f *fileState) (string, 
 	// The chunk plan runs on this Go worker as a capped Python child (pymove); it was on the evidence-pipeline queue.
 	chunkCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: extractionCeiling, HeartbeatTimeout: livenessHeartbeat, RetryPolicy: retry(3, 10*time.Second, 2*time.Minute)})
-	f.pendingRechunk = ""
+	f.pendingRechunk, f.pendingApprove, f.pendingApproveActor, f.p2Approval, f.p2ApprovalActor = "", "", "", "", ""
 	for {
 		f.stage = StageChunking
 		r.sync(f)
@@ -548,6 +587,18 @@ func (r *reviewRun) chunkAndReview(ctx workflow.Context, f *fileState) (string, 
 		f.planRef, f.pendingRechunk = plan.PlanRef, ""
 		f.planStoreRevision, f.planDigest = plan.PlanRevision, plan.PlanDigest
 		f.planRevision++
+		if f.pendingApprove != "" {
+			// Matt approved with corrections: they are now written into this plan revision, which is the one he
+			// approved, unless a correction was refused; then the plan waits at P2 again with the refusal in it.
+			approved, actor := f.pendingApprove, f.pendingApproveActor
+			f.pendingApprove, f.pendingApproveActor = "", ""
+			if plan.RefusedCorrections == 0 {
+				f.chunked, f.p2Approval, f.p2ApprovalActor = true, approved, actor
+				r.sync(f)
+				return PauseCommit, true
+			}
+			f.stageNote = fmt.Sprintf("P2 approve %s not applied: %d correction(s) refused (listed in the plan); review the plan again", approved, plan.RefusedCorrections)
+		}
 		if !r.waitFor(ctx, f, PauseChunks, StageAwaitingChunks, f.planRevision) {
 			return "", false
 		}
@@ -870,6 +921,14 @@ func containsString(values []string, want string) bool {
 // rerunKinds are the P2 corrections that change the plan itself and so re-run segmentation and chunking.
 var rerunKinds = map[string]bool{"segment_boundary": true, "chunk_boundary": true, "created_work": true}
 
+// rewritesPlan says whether a P2 decision must be written into a new plan revision on an ai-chat-p2-only file: any
+// correction or relevance mark that is not a reject. Older runs released speaker, date, route-label and relevance
+// corrections that came with an approve without writing them into the plan, so the Brain never saw them; on these
+// runs every one of them reaches the stored plan the Brain reads (package_plan.apply_chunk_decision applies them).
+func rewritesPlan(f *fileState, d ChunkDecision) bool {
+	return f.p2Only && !d.Reject && (len(d.Corrections) > 0 || len(d.Relevance) > 0)
+}
+
 // validateChunks is the P2 validator. It reads state only. Refuses: a bad decision ID; an unknown file; a file not
 // at P2; a decision in flight; a stale plan revision; an unknown correction kind, a scope the kind does not allow or
 // an empty target; a bad relevance; and a decision that neither approves nor corrects a boundary (nothing to do).
@@ -915,6 +974,7 @@ func checkChunks(f *fileState, d ChunkDecision) error {
 			return reviewError("ReviewDecisionInvalid", "relevance marks need a target and relevant, irrelevant or unmarked")
 		}
 	}
+	rerun = rerun || rewritesPlan(f, d)
 	if !d.Approve && !rerun && !d.Reject {
 		return reviewError("ReviewDecisionInvalid", "the decision neither approves the plan, corrects a boundary nor rejects it")
 	}
@@ -965,7 +1025,7 @@ func checkCandidates(f *fileState, d CandidateDecision) error {
 		}
 	}
 	for _, candidate := range sortedKeys(d.Flags) {
-		if flags := d.Flags[candidate]; flags.EvidenceCandidate != nil && *flags.EvidenceCandidate && f.sourceType == "ai_chat" {
+		if flags := d.Flags[candidate]; flags.EvidenceCandidate != nil && *flags.EvidenceCandidate && f.sourceType == sourceTypeAIChat {
 			return reviewError("ReviewFieldNotAllowed", "candidate %q comes from an AI chat, which is never evidence", candidate)
 		}
 	}
@@ -1114,7 +1174,7 @@ func (r *reviewRun) handleChunks(ctx workflow.Context, d ChunkDecision) (Decisio
 		r.applied[applied.DecisionID] = result
 		return result, nil
 	}
-	rerun := false
+	rerun := rewritesPlan(f, applied)
 	for _, c := range applied.Corrections {
 		rerun = rerun || rerunKinds[c.Kind]
 		if (c.Kind == "speaker" || c.Kind == "occurred_at") && c.Scope != "item" {
@@ -1126,10 +1186,21 @@ func (r *reviewRun) handleChunks(ctx workflow.Context, d ChunkDecision) (Decisio
 	}
 	f.decisions = append(f.decisions, applied.DecisionID)
 	result := DecisionResult{DecisionID: applied.DecisionID, Pause: PauseChunks, FileKey: f.key, Revision: f.planRevision, Actor: stored.ActorSubject, ActorKind: stored.ActorKind}
-	if rerun {
+	switch {
+	case rerun && f.p2Only && applied.Approve:
+		// Approve with corrections (speaker, dates, route labels, relevance, boundaries): the plan step writes them into
+		// a new plan revision, which is then released as approved, with no second wait.
+		f.pendingRechunk = applied.DecisionID
+		f.pendingApprove, f.pendingApproveActor = applied.DecisionID, stored.ActorKind
+		result.Outcome, result.NextStage = "rechunk_then_release", StageChunking
+	case rerun:
 		f.pendingRechunk = applied.DecisionID
 		result.Outcome, result.NextStage = "rechunk", StageChunking
-	} else {
+	case f.p2Only:
+		// An AI chat's P2 approve is its commit: the file is published next.
+		f.p2Approval, f.p2ApprovalActor = applied.DecisionID, stored.ActorKind
+		result.Outcome, result.NextStage = "released", StagePublishing
+	default:
 		// The approved plan is still a draft: the file goes on to the commit pause (task gates, 2026-11-16).
 		result.Outcome, result.NextStage = "released", StageAwaitingCommit
 	}

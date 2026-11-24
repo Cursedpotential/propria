@@ -19,6 +19,7 @@ import (
 	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 )
 
 // reviewStore stands in for the review API's stored decisions (task S2).
@@ -146,6 +147,22 @@ func e1Env(t *testing.T, store *reviewStore) (*testsuite.TestWorkflowEnvironment
 // e1EnvWith is e1Env with the run's Brain stages switch pinned as given (task brainwire).
 func e1EnvWith(t *testing.T, store *reviewStore, brainStages bool) (*testsuite.TestWorkflowEnvironment, *pipeline, *e1Calls) {
 	t.Helper()
+	return e1EnvOpts(t, store, e1Options{brainStages: brainStages, sourceType: sourceTypeAIChat})
+}
+
+// e1Options picks the run's Brain switch, whether it is past the aiChatP2OnlyChangeID marker, and the registry's
+// source_type for its members. A run not past the marker replays from before it, so its AI chats keep P1 and the
+// commit pause: the tests written for that path keep proving it unchanged for in-flight runs.
+type e1Options struct {
+	brainStages bool
+	p2Only      bool
+	sourceType  string
+}
+
+// e1EnvOpts builds the E1 test environment with the given options.
+func e1EnvOpts(t *testing.T, store *reviewStore, opts e1Options) (*testsuite.TestWorkflowEnvironment, *pipeline, *e1Calls) {
+	t.Helper()
+	brainStages := opts.brainStages
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	registerClearStub(env)
@@ -163,7 +180,7 @@ func e1EnvWith(t *testing.T, store *reviewStore, brainStages bool) (*testsuite.T
 	env.RegisterActivityWithOptions(func(_ context.Context, in RegistryDetectRequest) (Detection, error) {
 		calls.add("registry_detect:" + in.RegistryVersion)
 		d := p.detect[in.OccurrenceID]
-		d.SourceType, d.RegistryVersion = "ai_chat", in.RegistryVersion
+		d.SourceType, d.RegistryVersion = opts.sourceType, in.RegistryVersion
 		return d, nil
 	}, activity.RegisterOptions{Name: RegistryDetectActivityName})
 	env.RegisterActivityWithOptions(real.ProposeFileMetadata, activity.RegisterOptions{Name: MetadataProposalActivityName})
@@ -193,6 +210,10 @@ func e1EnvWith(t *testing.T, store *reviewStore, brainStages bool) (*testsuite.T
 		}
 		return stored, nil
 	}, activity.RegisterOptions{Name: ReviewLookupActivityName})
+	// After every workflow registration: the test suite refuses RegisterWorkflow once a mock is set.
+	if !opts.p2Only {
+		env.OnGetVersion(aiChatP2OnlyChangeID, workflow.DefaultVersion, 1).Return(workflow.DefaultVersion)
+	}
 	return env, p, calls
 }
 

@@ -78,7 +78,12 @@ TABLE_DDL = (
 SCHEMA_PART = "chunk_plan"
 PAGE = 500
 DEFAULT_MAX_INPUT_CHARS = 2_000_000
-SUPPORTED_SOURCE_TYPES = frozenset({"ai_chat"})
+AI_CHAT = "ai_chat"
+SUPPORTED_SOURCE_TYPES = frozenset({AI_CHAT})
+# Source types with no metadata step (P1): an AI chat's first plan may name no P1 decision (owner decision, Matt Salem
+# 2026-11-23/24: AI chats have no metadata step and one review stop, P2). The Go workflow sends none for an AI chat on
+# a run past its ``package-process-ai-chat-p2-only-v1`` marker; every other source type still needs one.
+P1_OPTIONAL_SOURCE_TYPES = frozenset({AI_CHAT})
 CHUNKER_LABEL = "chonkie-neural"
 _STORE_PATTERN = re.compile(r"^[A-Za-z0-9_]+/[A-Za-z0-9_]+$")
 _ID_PATTERN = re.compile(r"^[^\s/]{1,512}$")
@@ -166,8 +171,9 @@ def validate(params: ChunkPlanParams) -> None:
         "occurrence_id": params.occurrence_id,
         "version_id": params.version_id,
         "generation_id": params.generation_id,
-        "metadata_decision_id": params.metadata_decision_id,
     }
+    if params.metadata_decision_id or params.source_type not in P1_OPTIONAL_SOURCE_TYPES:
+        required["metadata_decision_id"] = params.metadata_decision_id
     missing = sorted(name for name, value in required.items() if not _ID_PATTERN.match(value or ""))
     if missing:
         raise _refuse(f"{ACTIVITY_NAME} needs {', '.join(missing)} as single tokens", "ChunkPlanInvalid")
@@ -567,8 +573,9 @@ def make_plan(
             state = pp.build(turns, identity, chunk_recipe, spans_fn, max_chars=max_chars, beat=beat)
         except NeuralWindowLimit as error:
             raise _refuse(f"file {params.file_key}: {error}", "ChunkPlanInputTooLarge") from error
-        p1 = reader.decision(params.metadata_decision_id, "metadata", params.file_key)
-        pp.apply_metadata_decision(state, params.metadata_decision_id, p1)
+        if params.metadata_decision_id:
+            p1 = reader.decision(params.metadata_decision_id, "metadata", params.file_key)
+            pp.apply_metadata_decision(state, params.metadata_decision_id, p1)
         history = {"applied": [], "refused": []}
         this_round = {"applied": 0, "refused": 0}
     body = state.document()
@@ -591,7 +598,8 @@ def make_plan(
         "max_chunk_chars": max_chars,
         "min_chunk_chars": pp.MIN_CHUNK_CHARS,
         "basis": {
-            "metadata_decision_id": params.metadata_decision_id,
+            # None for an AI chat that had no metadata step (P1_OPTIONAL_SOURCE_TYPES).
+            "metadata_decision_id": params.metadata_decision_id or None,
             "rechunk_decision_id": params.rechunk_decision_id or None,
             "previous_plan_ref": params.previous_plan_ref or None,
         },
@@ -631,7 +639,8 @@ def package_chunk_plan_activity(params: ChunkPlanParams) -> dict[str, Any]:
     """Segment and neurally chunk one verified AI-chat file, store the P2 plan, and return its reference.
 
     Inputs: ``ChunkPlanParams`` (Go ``ChunkPlanRequest``): the file's generation pins, the run's pinned
-    ``platform_store``, Matt's P1 decision ID and, on a re-chunk, his P2 decision ID and the previous plan's reference.
+    ``platform_store``, Matt's P1 decision ID (optional for an AI chat, which has no metadata step) and, on a
+    re-chunk, his P2 decision ID and the previous plan's reference.
     Outputs: the Go ``ChunkPlan`` as a dict (``plan_ref`` plus counts); never rows or chunk text.
     Side effects: Platform API reads (generation, records, decisions); one ``package_chunk_plan`` record created in the
     platform store; NeuralChunker inference on the worker's one shared model (first plan only); heartbeats.

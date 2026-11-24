@@ -216,6 +216,10 @@ type MemberProgress struct {
 	BrainDocuments    *BrainDocumentsReceipt `json:"brain_documents,omitempty"`
 	BatchKey          string                 `json:"batch_key,omitempty"`
 	HeldCandidates    int                    `json:"held_candidates,omitempty"`
+	// AI chats on a run past aiChatP2OnlyChangeID (no metadata step; owner decision 2026-11-23/24): P1Skipped says the
+	// file never waited at P1 and MetadataProposal is the metadata the run recorded for it instead.
+	P1Skipped        bool              `json:"p1_skipped,omitempty"`
+	MetadataProposal *MetadataProposal `json:"metadata_proposal,omitempty"`
 }
 
 // Progress is both the `progress` query answer and the workflow result.
@@ -268,6 +272,11 @@ func (p *Progress) snapshot() Progress {
 				receipt.RunStatuses[status] = count
 			}
 			m.BrainDocuments = &receipt
+		}
+		if m.MetadataProposal != nil {
+			proposal := *m.MetadataProposal
+			proposal.Fields = append([]ProposedField(nil), m.MetadataProposal.Fields...)
+			m.MetadataProposal = &proposal
 		}
 		if m.ContextProducts != nil {
 			products := *m.ContextProducts
