@@ -19,6 +19,7 @@ class EmbeddingSettings:
     base_url: str
     litellm_alias_prefix: str
     compatible_stored_models: frozenset[str]
+    cache_identity_model: str
 
     @property
     def litellm_model(self) -> str:
@@ -63,5 +64,8 @@ def _load(path: Path) -> EmbeddingSettings:
     stored = item.get("compatible_stored_models")
     if not isinstance(stored, list) or any(not isinstance(name, str) or not name.strip() for name in stored):
         raise RuntimeError(f"Embedding registry {path} requires a list of compatible_stored_models")
+    cache_identity = item.get("cache_identity_model")
+    if not isinstance(cache_identity, str) or cache_identity not in {model, *stored}:
+        raise RuntimeError(f"Embedding registry {path} requires a cache_identity_model from the same vector space")
 
-    return EmbeddingSettings(model, dimensions, base_url.rstrip("/"), alias_prefix, frozenset(stored))
+    return EmbeddingSettings(model, dimensions, base_url.rstrip("/"), alias_prefix, frozenset(stored), cache_identity)

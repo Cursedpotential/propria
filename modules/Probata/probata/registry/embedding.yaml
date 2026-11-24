@@ -5,4 +5,6 @@ embedding:
   base_url: https://integrate.api.nvidia.com/v1
   litellm_alias_prefix: embedding/nvidia/
   compatible_stored_models:
-    - nvidia/nemotron-3-embed-1b
+    - &retained_model nvidia/nemotron-3-embed-1b
+  # Preserve existing CocoIndex memo identities for this compatible space.
+  cache_identity_model: *retained_model
