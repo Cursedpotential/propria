@@ -2,10 +2,10 @@
 
 One read contract, ``workbench-analysis-timeline/v1``, over four views of ``analysis/main``:
 
-* ``events``: typed events in a date window, each with its accounts, speakers, conflicts, participants, applied
-  same-event links and reconciliations (05 corrected query (a), run over a page instead of ``FROM ONLY``).
+* ``events``: typed events in a date window, each with its accounts, speakers, conflicts, participants, relative
+  order links, applied same-event links and reconciliations (05 corrected query (a), run over a page).
 * ``claims``: attributed claims in a date window on the event-time axis (``occurred``) or the statement-time axis
-  (``said_at``), each with its speakers and the events it describes.
+  (``said_at``), each with its speakers, mentions and the events it describes.
 * ``undated``: events, claims or place entries whose time could not be placed (``occurred_start`` / ``start`` NONE).
   Uncertain dates stay uncertain: they are never given a date here.
 * ``places``: one person's believed and literal place entries with their lane mismatches (05 query (c)). The GPS lane
@@ -57,6 +57,27 @@ def _ref(ref: Any, name: Any = None) -> dict[str, Any] | None:
         return None
     kind = _table(ref) or "unknown"
     return {"ref": ref, "kind": kind, "name": name if kind == n.PERSON and isinstance(name, str) else None}
+
+
+def _shape_links(
+    values: Any, endpoint: str, *, extra_fields: tuple[str, ...] = ()
+) -> list[dict[str, Any]]:
+    return [
+        {
+            **{key: edge.get(key) for key in ("id", n.EDGE_BASIS, n.EDGE_STATUS, *extra_fields)},
+            endpoint: _ref(edge.get(endpoint), edge.get("name")),
+            n.SOURCE_SPAN_REFS: edge.get(n.SOURCE_SPAN_REFS) or [],
+        }
+        for edge in values or []
+        if isinstance(edge, Mapping)
+    ]
+
+
+def _conflict_details(row: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    return {
+        "incoming": _shape_links(row.get("incoming_conflicts"), "other", extra_fields=(n.EDGE_REASON,)),
+        "outgoing": _shape_links(row.get("outgoing_conflicts"), "other", extra_fields=(n.EDGE_REASON,)),
+    }
 
 
 def anchor(raw: Mapping[str, Any], origin: str) -> dict[str, Any]:
@@ -119,7 +140,9 @@ def shape_event(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, A
             "account": {**{k: v for k, v in (a.get("account") or {}).items() if k not in (n.ANCHORS, n.CONTEXT_ANCHORS)},
                         "anchors": anchors_of(a.get("account") or {})},
             "speakers": [_ref(s.get("who"), s.get("name")) for s in a.get("speaker") or [] if isinstance(s, Mapping)],
+            "mentions": _shape_links(a.get("mentions"), "who"),
             "conflicts": [_ref(c) for c in a.get("conflicts") or []],
+            "conflict_details": _conflict_details(a),
             "basis": a.get(n.EDGE_BASIS), "status": a.get(n.EDGE_STATUS),
         } for a in accounts[:MAX_ACCOUNTS]],
         "accounts_total": len(accounts),
@@ -127,6 +150,11 @@ def shape_event(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, A
                          for p in row.get("participants") or [] if isinstance(p, Mapping)],
         "applied_same_event": row.get("applied_same_event") or [],
         "reconciliations": row.get("reconciliations") or [],
+        "occurred_before": {
+            "earlier": _shape_links(row.get("earlier_events"), "event"),
+            "later": _shape_links(row.get("later_events"), "event"),
+        },
+        "conflict_details": _conflict_details(row),
     }
 
 
@@ -150,7 +178,9 @@ def shape_claim(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, A
         "speakers": [{"who": _ref(s.get("who"), s.get("name")), "role": s.get(n.SPEAKER_ROLE), "status": s.get(n.EDGE_STATUS)}
                      for s in row.get("speakers") or [] if isinstance(s, Mapping)],
         "describes_events": row.get("describes_events") or [],
+        "mentions": _shape_links(row.get("mentions"), "who"),
         "conflicts": [_ref(c) for c in row.get("conflicts") or []],
+        "conflict_details": _conflict_details(row),
     }
 
 

@@ -24,15 +24,18 @@ TIMELINE_ENTRY = "timeline_entry"
 # Edge tables (05 §1.5)
 DESCRIBES = "describes"  # claim | recollection -> event
 SAID_BY = "said_by"  # claim | ... -> person | identifier
+MENTIONS = "mentions"  # claim | recollection | ... -> person | identifier
 CONTRADICTS = "contradicts_candidate"
 PARTICIPATED_IN = "participated_in"  # person | identifier -> event
+OCCURRED_BEFORE = "occurred_before"  # earlier event -> later event
 SAME_EVENT_AS = "same_event_as"  # event -> event, projection of an applied reconciliation
 LANE_MISMATCH = "lane_mismatch"  # timeline_entry -> timeline_entry
 
 # Tables the route needs before it can say "no rows" rather than "not applied".
 REQUIRED_TABLES = {
-    "events": (EVENT, DESCRIBES, SAID_BY, CONTRADICTS, PARTICIPATED_IN, SAME_EVENT_AS, EVENT_RECONCILIATION),
-    "claims": (CLAIM, SAID_BY, DESCRIBES, CONTRADICTS),
+    "events": (EVENT, DESCRIBES, SAID_BY, MENTIONS, CONTRADICTS, PARTICIPATED_IN, OCCURRED_BEFORE,
+               SAME_EVENT_AS, EVENT_RECONCILIATION),
+    "claims": (CLAIM, SAID_BY, DESCRIBES, MENTIONS, CONTRADICTS),
     "places": (TIMELINE_ENTRY, LANE_MISMATCH),
 }
 
@@ -67,16 +70,20 @@ CLAIM_FIELDS = (
     "statement_kind", "kind_label", "quote", "proposition", "stance", "hedge", "knowledge_basis",
     "factual_status", "attribution_note",
 )
-CONTEXT_CONVERSATION = "context_anchors.*.conversation"  # index claim_context_conv; native chat id
-
 # Edge fields
 EDGE_STATUS = "status"  # said_by / describes / participated_in: 'proposed' | 'reviewed' | 'rejected'
 SPEAKER_ROLE = "speaker_role"
 PARTICIPANT_ROLE = "role"
 EDGE_BASIS = "basis"
+EDGE_REASON = "reason"
+SOURCE_SPAN_REFS = "source_span_refs"  # scoped revision references, kept as stored
 RECONCILIATION_CANDIDATE = "candidate"
 RECONCILIATION_COMPARED = "compared_event_refs"
 RECONCILIATION_FIELDS = ("proposed_resolution", "rationale")
+RECONCILIATION_RESOLUTION = "proposed_resolution"
+RECONCILIATION_DECISION = "application_decision"
+RECONCILIATION_INPUTS = "input_revision_refs"
+SAME_EVENT_RECONCILIATION = "reconciliation"
 
 # timeline_entry (05 §1.7): one believed or literal place entry; `basis` is the record the entry rests on
 ENTRY_SUBJECT = "subject"  # record<person>
@@ -100,6 +107,11 @@ PIN_GENERATION = "generation"
 PIN_ORDINAL = "ordinal"
 PIN_CONVERSATION = "conversation_id"
 READER_PINS = (PIN_UNIT, PIN_OCCURRENCE, PIN_VERSION, PIN_GENERATION, PIN_ORDINAL)
+CONVERSATION_FIELDS = (
+    f"{CONTEXT_ANCHORS}.*.conversation",  # native chat id; *_context_conv index
+    f"{CONTEXT_ANCHORS}.*.{PIN_CONVERSATION}",
+    f"{ANCHORS}.*.{PIN_CONVERSATION}",
+)
 
 # Projections, built only from the names above
 EVENT_COLUMNS = (
