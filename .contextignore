@@ -12,9 +12,6 @@
 !/modules/Probata/
 !/modules/Legal-desktop/
 !/modules/vestigia-geodata_processor/
-# Consignatio's .gitignore leaves out this folder because it holds two child repositories (the Xplorer
-# fork and the build kit); the root .gitignore lists design-contract/ although its files are tracked.
-!/modules/Consignatio/Intake/xplorer-copilot-buildkit/
 !/design-contract/
 
 # Third-party dependency copies (Go modules in Probata's engine, vendored web assets).
