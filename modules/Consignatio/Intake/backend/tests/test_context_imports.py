@@ -263,17 +263,6 @@ async def test_oversize_is_explicit_not_truncated(journey):
             '{"sessionId":"c","message":{"role":"tool","content":"value","extra":true}}\n',
             1,
         ),
-        (
-            "smsbackuprestore-xml",
-            "human_messaging",
-            (
-                '<smses count="2"><sms address="+1555" type="1" date="bad" '
-                'body="Hello" custom="retain"/><mms address="+1555" msg_box="1"><parts>'
-                '<part ct="text/plain" text="MMS"/><part ct="image/jpeg" '
-                'data="unchanged"/></parts></mms></smses>'
-            ),
-            3,
-        ),
         ("utf8-text", "document", "Original \u03bb text\nwith spacing  ", 1),
     ],
 )
@@ -295,11 +284,28 @@ async def test_supported_sources_use_real_parsers_and_store(journey, profile, ki
     records = (await client.get("/context/records", params=SCOPE)).json()["items"]
     assert len(records) == expected
     assert (await client.get("/context/original", params=SCOPE)).content == state["body"]
-    if profile == "smsbackuprestore-xml":
-        assert records[1]["occurred_at"] is None and records[1]["raw_time"] == "bad"
-        assert (
-            records[2]["native"]["children"][0]["children"][1]["attributes"]["data"] == "unchanged"
-        )
+
+
+@pytest.mark.asyncio
+async def test_sms_backup_profile_is_refused_sbv_is_the_one_sms_parser(journey):
+    """SMS Backup & Restore XML is parsed only by the Go SBV parser through package processing.
+
+    The Python profile was removed 2026-11-23 (Matt: one SMS parser); the import route refuses it
+    before any source read, and the dataset parser list no longer offers it.
+    """
+    client, state, _ = journey
+    state["body"] = b'<smses count="1"><sms address="+1555" type="1" date="1" body="x"/></smses>'
+    before = len(state["requests"])
+    request = {
+        **REQUEST,
+        "profile": "smsbackuprestore-xml",
+        "source": {**SOURCE, "source_kind": "human_messaging", "attribution": "first_party"},
+    }
+    assert (await client.post("/context/imports", json=request)).status_code == 422
+    assert len(state["requests"]) == before
+    from casebible_index.context.imports import PROFILES
+
+    assert "smsbackuprestore-xml" not in PROFILES
 
 
 def test_same_native_ids_in_separate_conversations_and_naive_time():

@@ -7,10 +7,12 @@ Two shapes of source:
 
 * **Text-like** (``.txt``, ``.md``, ``.csv``, ``.log``, ``.jsonl`` …) — decoded and yielded
   in bounded windows split on line boundaries. Peak memory is one window plus one line.
-* **Container files** — an ``.xml`` SMS backup or a large ``.json`` is a sequence of
-  records, not one document. The splitters below yield one record at a time:
-  ``smsbackuprestore`` ``<sms>``/``<mms>``/``<call>`` elements the way the SBV Go parser
-  treats them, and JSON arrays / NDJSON element by element.
+* **Container files** — a record-per-element ``.xml`` or a large ``.json`` is a sequence of
+  records, not one document. The splitters below yield one record at a time: generic
+  ``<record>``/``<message>``/``<entry>``/``<item>`` elements, and JSON arrays / NDJSON element
+  by element. An SMS Backup & Restore XML never comes here: the indexer routes it by its head,
+  and only the Go SBV parser reads it (Matt 2026-11-23, one SMS parser; the ``sms``/``mms``/
+  ``call`` record tags were removed from this splitter that day).
 
 Formats that genuinely need random access (PDF, DOCX, RTF) are staged through a
 disk-backed spool, so process memory stays bounded even when the object does not fit in
@@ -28,7 +30,7 @@ from collections.abc import AsyncIterator, Iterator
 from charset_normalizer import from_bytes
 
 WINDOW_BYTES = 1 * 1024 * 1024
-_RECORD_TAGS = ("sms", "mms", "call", "record", "message", "entry", "item")
+_RECORD_TAGS = ("record", "message", "entry", "item")
 _WS = re.compile(r"[ \t]+\n")
 _BLANKS = re.compile(r"\n{4,}")
 
@@ -277,9 +279,9 @@ def _render_json_record(record: str) -> str:
 def split_xml_records(handle: io.BufferedIOBase, notes: list[str] | None = None) -> Iterator[str]:
     """Yield one text block per record element of a record-per-element XML file.
 
-    ``iterparse`` with ``clear()`` on the completed element keeps the tree from growing:
-    the SMS backup's ``<sms>`` / ``<mms>`` / ``<call>`` elements are the record boundary
-    SBV uses, so a 1 GB backup streams at constant memory.
+    ``iterparse`` with ``clear()`` on the completed element keeps the tree from growing, so a
+    1 GB record-per-element export streams at constant memory. SMS Backup & Restore XML is not
+    split here; the indexer routes it to the Go SBV parser before extraction.
     """
     root = None
     parser = ET.iterparse(handle, events=("start", "end"))

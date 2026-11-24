@@ -2,13 +2,16 @@
 
 Source reads, pure parsing and persistence stay separate operations. No original
 is copied, no model is called and no context is promoted to evidence.
+
+SMS Backup & Restore XML (SMS and calls) has no profile here: it is parsed only by the Go SBV
+streaming parser, through package processing (POST /context/packages/{id}/process). The Python
+reader that was here moved to to_be_deleted/sms-readers-20261123 (Matt 2026-11-23: one SMS parser).
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
-import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -23,7 +26,6 @@ PROFILES = {
     "claude-ai-json": ("ai_conversation", "claude"),
     "gemini-json": ("ai_conversation", "gemini"),
     "claude-code-jsonl": ("ai_conversation", "claude"),
-    "smsbackuprestore-xml": ("human_messaging", None),
     "utf8-text": ("document", None),
 }
 PARSER_ID = "propria-native-context"
@@ -44,7 +46,6 @@ class NativeImport(ContextModel):
         "claude-ai-json",
         "gemini-json",
         "claude-code-jsonl",
-        "smsbackuprestore-xml",
         "utf8-text",
     ]
 
@@ -146,67 +147,12 @@ def _ai_records(request: NativeImport, raw: bytes) -> tuple[list[ContextRecord],
     return records, issues
 
 
-def _xml_value(element: ET.Element) -> dict:
-    """Retain XML attributes, text, tails and unknown child nodes without flattening MMS."""
-    return {
-        "tag": element.tag,
-        "attributes": dict(element.attrib),
-        "text": element.text,
-        "tail": element.tail,
-        "children": [_xml_value(c) for c in element],
-    }
-
-
-def _human_records(raw: bytes) -> list[ContextRecord]:
-    """Reuse the existing SMS/MMS/call projection and retain the complete XML values."""
-    from ..message_sources import _record
-
-    root = ET.fromstring(raw)
-    if root.tag.rsplit("}", 1)[-1].lower() not in {"smses", "calls"}:
-        raise ImportInvalid("Expected an SMS Backup & Restore root")
-    records = [
-        ContextRecord(
-            native_id="/@metadata",
-            ordinal=0,
-            kind="export.metadata",
-            locator={"format": "smsbackuprestore-xml", "path": "/", "projection": "root_metadata"},
-            native={"tag": root.tag, "attributes": dict(root.attrib), "text": root.text},
-        )
-    ]
-    for ordinal, element in enumerate(root, 1):
-        projected = _record(element)
-        message = projected[1] if projected else None
-        native = _xml_value(element)
-        if projected:
-            native["source_stated_thread"] = projected[0]
-            native["source_stated_sender"] = message.sender
-        records.append(
-            ContextRecord(
-                native_id=f"/children/{ordinal - 1}",
-                ordinal=ordinal,
-                locator={
-                    "format": "smsbackuprestore-xml",
-                    "child_index": ordinal - 1,
-                    "tag": element.tag,
-                },
-                kind=message.kind if message else "xml.element",
-                content=message.body if message else element.text,
-                occurred_at=message.at if message else None,
-                raw_time=element.attrib.get("date"),
-                native=native,
-            )
-        )
-    return records
-
-
 def decode_import(request: NativeImport, raw: bytes) -> ContextBatch:
     """Produce a whole decoded batch before persistence; originals remain the byte authority."""
     try:
         issues = []
         if request.source.source_kind == "ai_conversation":
             records, issues = _ai_records(request, raw)
-        elif request.profile == "smsbackuprestore-xml":
-            records = _human_records(raw)
         else:
             text = raw.decode("utf-8-sig")
             records = [
@@ -223,7 +169,7 @@ def decode_import(request: NativeImport, raw: bytes) -> ContextBatch:
                     },
                 )
             ]
-    except (ValueError, TypeError, UnicodeError, ET.ParseError) as exc:
+    except (ValueError, TypeError, UnicodeError) as exc:
         raise ImportInvalid("Source does not match the declared parser profile") from exc
     return ContextBatch(
         source=request.source,
