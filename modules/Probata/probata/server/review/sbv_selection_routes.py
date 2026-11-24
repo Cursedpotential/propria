@@ -233,6 +233,15 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
             "next_offset": next_offset if next_offset < total else None, "page_request_key": decision["request_key"]}
 
 
+def _analysis_rows(result: object) -> list[dict]:
+    # The deployed SDK wraps a single statement's rows in an outer list.
+    if isinstance(result, list) and len(result) == 1 and isinstance(result[0], list):
+        result = result[0]
+    if not isinstance(result, list) or not all(isinstance(row, dict) for row in result):
+        raise HTTPException(502, "Analysis returned an invalid selected conversation result")
+    return result
+
+
 async def _approved_device(journal: PostgresDecisionJournal, workflow_id: str, member: dict) -> str:
     # The existing P1 device proposal is blank until the owner supplies a correction.
     for decision_id in reversed(member.get("decisions") or []):
@@ -281,7 +290,7 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                 if body.conversation_key_rule == MESSENGER_KEY_RULE:
                     return plain(await _read_messenger_selection(store, body))
                 if body.conversation_key is None:
-                    decisions = await store.query(
+                    decisions = _analysis_rows(await store.query(
                         """
                         SELECT verdict, decided_at, anchor.conversation AS conversation FROM review_decision
                         WHERE surface = 'sbv_preview' AND target_field = 'selection'
@@ -290,7 +299,7 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                         ORDER BY decided_at DESC LIMIT 2001;
                         """,
                         params,
-                    )
+                    ))
                     latest = {}
                     for decision in decisions[:2000]:
                         latest.setdefault(decision["conversation"], decision["verdict"])
@@ -299,37 +308,48 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                         "selected": sorted(key for key, verdict in latest.items() if verdict == "select"),
                         "truncated": len(decisions) > 2000,
                     }
-                selections = await store.query(
+                selections = _analysis_rows(await store.query(
                     """
-                    SELECT verdict, decided_at, anchor.b2_version_id AS b2_version_id FROM review_decision
+                    SELECT verdict, decided_at, anchor.b2_version_id AS b2_version_id, record::id(target) AS target_key
+                    FROM review_decision
                     WHERE surface = 'sbv_preview' AND target_field = 'selection'
                         AND anchor.package_id = $package AND anchor.generation = $generation
                         AND anchor.generation_key = $key AND anchor.conversation = $conversation
                     ORDER BY decided_at DESC LIMIT 1;
                     """,
                     params,
-                )
+                ))
                 if not selections or selections[0]["verdict"] != "select":
                     return {"state": "not_in_analysis", "records": [], "truncated": False}
-                results = []
-                for table, fields in (
-                    ("sms_backup_sms", "address, date, type, body, kept_in"),
-                    ("sms_backup_mms", "address, date, msg_box, parts, kept_in"),
+                target_key = selections[0].get("target_key")
+                if (
+                    not isinstance(target_key, list) or len(target_key) != 3
+                    or target_key[1:] != ["sms", body.conversation_key]
+                    or getattr(target_key[0], "table_name", None) != "device"
                 ):
-                    results.append(await store.query(
-                        f"SELECT {fields} FROM {table} WHERE conversation_key = $conversation "
+                    raise HTTPException(409, "Stored selection does not match this SMS conversation")
+                results = []
+                for table, box, native_text in (
+                    ("sms_backup_sms", "type", "body"),
+                    ("sms_backup_mms", "msg_box", r"array::join(parts.filter(|$part| $part.ct = 'text/plain'"
+                     r" AND $part.text != NONE).map(|$part| $part.text), '\n')"),
+                ):
+                    results.append(_analysis_rows(await store.query(
+                        f"SELECT address, date, {box} AS box, kept_in, message.id AS message_id, record_sha256, "
+                        f"IF message.id != NONE {{ message.body }} ELSE {{ {native_text} }} AS text "
+                        f"FROM {table} WHERE device = $device AND conversation_key = $conversation "
                         "AND kept_in.*.generation_key CONTAINS $key ORDER BY id LIMIT 201;",
-                        params,
-                    ))
+                        params | {"device": target_key[0]},
+                    )))
         except TimelineError as exc:
             raise HTTPException(exc.status_code, exc.detail) from None
         records = []
+        coordinates = {
+            "unit_id": body.package_id, "occurrence_id": body.occurrence_id,
+            "version_id": body.version_id, "generation_id": body.generation_id,
+        }
         for kind, rows in zip(("sms", "mms"), results, strict=True):
             for row in rows[:200]:
-                text = row.get("body") if kind == "sms" else "\n".join(
-                    part["text"] for part in row.get("parts", [])
-                    if part.get("ct") == "text/plain" and isinstance(part.get("text"), str)
-                )
                 for source in row.get("kept_in", []):
                     if (
                         source.get("package_id") != body.package_id
@@ -338,15 +358,26 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                         or source.get("b2_version_id") != selections[0].get("b2_version_id")
                     ):
                         continue
-                    records.extend({
-                        "kind": kind,
-                        "address": row.get("address"),
-                        "native_time": row.get("date"),
-                        "box": row.get("type") if kind == "sms" else row.get("msg_box"),
-                        "text": text,
-                        "ordinal": occurrence["context_ordinal"],
-                        "source_pos": occurrence["source_pos"],
-                    } for occurrence in source.get("occurrences", []))
+                    for occurrence in source.get("occurrences", []):
+                        ordinal = occurrence["context_ordinal"]
+                        position = occurrence["source_pos"]
+                        record = {
+                            "kind": kind,
+                            "address": row.get("address"),
+                            "native_time": row.get("date"),
+                            "box": row.get("box"),
+                            "text": row.get("text"),
+                            "ordinal": ordinal,
+                            "source_pos": position,
+                        }
+                        sha = row.get("record_sha256")
+                        if (type(ordinal) is int and ordinal > 0 and position == f"element:{ordinal}"
+                                and isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{64}", sha)):
+                            query = urlencode(coordinates | {"sha256": sha})
+                            record["original_url"] = f"/api/context-reader/records/{ordinal}/original?{query}"
+                            if row.get("message_id") is not None:
+                                record["message_id"] = row["message_id"]
+                        records.append(record)
         records.sort(key=lambda item: item["ordinal"])
         return {
             "state": "stored" if records else "selected",

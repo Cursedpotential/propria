@@ -1,6 +1,6 @@
 // Read the selected conversation using the same Intake pins as the source view.
 import { useEffect, useState } from 'react'
-import { requestSelectionReview, reviewRequestId } from '../utils/analysisReview'
+import { analysisOriginalUrl, requestSelectionReview, reviewRequestId } from '../utils/analysisReview'
 
 function AnalysisCopy({ conversation, matterId, conversationKeyRule }) {
   const [state, setState] = useState({ loading: true })
@@ -52,15 +52,20 @@ function AnalysisCopy({ conversation, matterId, conversationKeyRule }) {
     {state.data.truncated && state.data.next_offset == null &&
       <p className="text-muted">Showing the first available page of raw records.</p>}
     <ol className="list-unstyled">
-      {state.data.records.map(record => (
-        <li className="border-bottom py-2" key={record.original_url || record.ordinal}>
-          <div className="small text-muted">{record.kind.toUpperCase()} · {record.address} · {record.source_pos}</div>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{record.text || (record.kind === 'mms' ? 'MMS without a text part' : '')}</div>
-          {record.original_url && <a href={record.original_url} target="_blank" rel="noreferrer">
-            {record.source_path} · bytes {record.byte_start}–{record.byte_end - 1}
-          </a>}
-        </li>
-      ))}
+      {state.data.records.map(record => {
+        const originalUrl = analysisOriginalUrl(record.original_url)
+        return (
+          <li className="border-bottom py-2" key={record.original_url || record.ordinal}>
+            <div className="small text-muted">{record.kind.toUpperCase()} · {record.address} · {record.source_pos}</div>
+            <div style={{ whiteSpace: 'pre-wrap' }}>{record.text || (record.kind === 'mms' ? 'MMS without a text part' : '')}</div>
+            {originalUrl && <a href={originalUrl} target="_blank" rel="noreferrer">
+              {record.source_path && record.byte_end != null
+                ? `${record.source_path} · bytes ${record.byte_start}–${record.byte_end - 1}`
+                : 'Open exact source record'}
+            </a>}
+          </li>
+        )
+      })}
     </ol>
     {state.pageError && <p role="alert" className="text-danger">{state.pageError}</p>}
     {state.data.next_offset != null && <button type="button" className="btn btn-outline-primary" disabled={paging} onClick={loadMore}>

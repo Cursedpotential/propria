@@ -8,6 +8,9 @@ standalone-dataset copy (retired, ADR-0101) or package-membership completion cla
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
 import json
 import re
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -17,7 +20,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 from surrealdb import RecordID
@@ -338,11 +341,16 @@ async def read_records(
 
 
 @router.get("/records/{ordinal}/original")
-async def read_original_record(request: Request, who: Caller, selection: Selected, ordinal: int) -> StreamingResponse:
+async def read_original_record(
+    request: Request, who: Caller, selection: Selected, ordinal: int,
+    sha256: Annotated[str | None, Query(pattern=r"^[a-f0-9]{64}$")] = None,
+) -> Response:
     """Stream a retained SBV original record from the exact selected generation and ordinal.
 
     Messenger records reopen the original B2 version at their stored complete byte range.
     Other SBV records use the verified artifact manifest, when one was retained.
+    Serves retained inline SMS bytes or uses the existing verified artifact handler.
+    A supplied digest binds the selected Analysis row to the retained record.
     """
     from .attachments import read_content, read_manifest
 
@@ -368,6 +376,37 @@ async def read_original_record(request: Request, who: Caller, selection: Selecte
                 raise HTTPException(409, "Messenger original record has no complete source byte range")
             return await _stream_original_source(source, f"bytes={start}-{end - 1}", fragment=True)
         raw = wire.get("RawLocator") or {}
+        inline = wire.get("Raw")
+        if inline and not raw:
+            generation = await _generation(store, source, selection)
+            if generation["parser_id"] not in {
+                "sbv_streaming:smsbackuprestore_sms_xml", "sbv_streaming:smsbackuprestore_xml",
+            }:
+                raise HTTPException(404, "No separate original record artifact was retained")
+            position = f"element:{ordinal}"
+            if (
+                wire.get("Kind") != "message" or wire.get("Status") != "parsed"
+                or wire.get("SourcePos") != position or record["native_id"] != position
+                or record["locator"].get("source_pos") != position
+            ):
+                raise HTTPException(409, "Inline SMS original does not match its source coordinates")
+            try:
+                payload = base64.b64decode(inline, validate=True)
+            except (TypeError, ValueError, binascii.Error):
+                raise HTTPException(409, "Retained inline SMS original is malformed") from None
+            digest = hashlib.sha256(payload).hexdigest()
+            if sha256 is not None and digest != sha256:
+                raise HTTPException(409, "Inline SMS original does not match the selected SHA-256")
+            return Response(
+                payload, media_type="application/xml",
+                headers={
+                    "Cache-Control": "private, no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'self'",
+                    "Content-Disposition": f'inline; filename="sms-{ordinal}.xml"',
+                    "ETag": f'"{digest}"',
+                },
+            )
         match = re.fullmatch(r"surrealfs\+chunks:///home/[^/]+/intake_attachments/([a-f0-9]{64})/manifest\.json",
                              raw.get("URI", ""))
         if raw.get("StorageClass") != "surrealfs_chunked" or not match:
@@ -379,6 +418,7 @@ async def read_original_record(request: Request, who: Caller, selection: Selecte
     artifact_selection = descriptor.get("selection") or {}
     if (manifest.get("status") != "ready" or not raw.get("ContentHash")
             or manifest.get("sha256") != raw["ContentHash"]
+            or (sha256 is not None and raw["ContentHash"] != sha256)
             or descriptor.get("kind") != "raw_record"
             or descriptor.get("parent_native_id") != record["native_id"]
             or any(artifact_selection.get(key) != value for key, value in expected.items())):
