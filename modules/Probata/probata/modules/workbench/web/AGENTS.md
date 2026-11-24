@@ -75,6 +75,15 @@ working backend capabilities available while the redesigned view is reviewed.
 
 > _Sprint-mode policy REMOVED 2026-08-25 on owner order ("you're grounded — remove it entirely"). Confirm-and-discuss-before-changing is back in force._
 
+## One definition per thing (owner, 2026-11-24 08:27-08:31 EST)
+
+Matt, verbatim: "Your primary instruction at this fucking point? Don't fucking patch. Don't fucking patch. Fix the fucking code. Don't hard code. Modularize. Use variables."
+
+- Route paths live in the API client modules (`src/lib/*-client.ts`), each with one request helper. Screens never call `fetch` on an API path.
+- Record-type, kind and state words become screen text through `src/lib/labels.ts` (`typeLabel`). Fix a label there, never per screen.
+- One component per job, reused. Fix the definition, not each occurrence; when touching a file that breaks this, fix the source.
+_Recorded by Claude Code · Opus 5.5 · 2026-11-24._
+
 ## Browser checks stay off the owner's desktop
 
 > _Byline: Claude Code · Opus 5.5 · 2026-09-26 — owner rule 2026-09-24, restated 2026-09-26._

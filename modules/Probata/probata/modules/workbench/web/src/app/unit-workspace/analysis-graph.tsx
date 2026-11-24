@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
+import { typeLabel } from "@/lib/labels";
 import type { ConflictDetails, LinkedRef, TimelineClaim, TimelineEvent, TimelineItem } from "@/lib/analysis-timeline";
 import { useBrowserSearchParams } from "@/lib/router-compat";
 import { GraphModule } from "./graph-module";
@@ -38,7 +39,7 @@ function readAll(view: "events" | "claims", containerId: string, packageId: stri
 }
 
 const name = (ref: LinkedRef | null | undefined) => ref?.name || ref?.ref || "Unknown";
-const eventLabel = (event: TimelineEvent) => event.description || event.label.replaceAll("_", " ");
+const eventLabel = (event: TimelineEvent) => event.description || typeLabel(event.label);
 const claimLabel = (claim: TimelineClaim) => (claim.quote || claim.proposition || claim.kind_label || "Statement").slice(0, 60);
 const when = (item: TimelineEvent | TimelineClaim) => item.time.occurred_start || item.time.occurred?.start || item.time.said_at || null;
 const day = (value: string | null) => value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "No date";
@@ -120,7 +121,7 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
       </li>)}
     </ol>}
     {view === "event" && (focus ? <div className="ag-event">
-      <p className="ag-type">{focus.label.replaceAll("_", " ")} · {day(when(focus))}</p>
+      <p className="ag-type">{typeLabel(focus.label)} · {day(when(focus))}</p>
       <h3>{eventLabel(focus)}</h3>
       <p className="pw-summary-description">Took part: {focus.participants.map(part => name(part.who)).join(", ") || "no one named"}</p>
       <AnchorLinks anchors={focus.anchors} params={params} />
@@ -134,7 +135,7 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
       </div>}
       <div className="ag-accounts">
         {focus.accounts.map((account, i) => <section key={account.account.id ?? i} className={`ag-account${account.conflicts.some(Boolean) ? " ag-account--conflict" : ""}`}>
-          <p className="ag-type">{account.account_kind.replaceAll("_", " ")}{account.conflicts.some(Boolean) ? " · conflicts" : ""}</p>
+          <p className="ag-type">{typeLabel(account.account_kind)}{account.conflicts.some(Boolean) ? " · conflicts" : ""}</p>
           {account.account.quote && <blockquote>{account.account.quote}</blockquote>}
           <p className="pw-summary-description">{account.speakers.map(name).join(", ") || "Speaker unknown"}</p>
           <ConflictLines details={account.conflict_details} />
@@ -156,5 +157,5 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
 function ConflictLines({ details }: { details?: ConflictDetails }) {
   const edges = [...(details?.outgoing ?? []), ...(details?.incoming ?? [])];
   if (!edges.length) return null;
-  return <ul className="ag-conflicts">{edges.map(edge => <li key={edge.id}>Conflicts with {name(edge.other)}{edge.basis ? ` · ${edge.basis.replaceAll("_", " ")}` : ""}{edge.reason ? `: ${edge.reason}` : ""}</li>)}</ul>;
+  return <ul className="ag-conflicts">{edges.map(edge => <li key={edge.id}>Conflicts with {name(edge.other)}{edge.basis ? ` · ${typeLabel(edge.basis)}` : ""}{edge.reason ? `: ${edge.reason}` : ""}</li>)}</ul>;
 }

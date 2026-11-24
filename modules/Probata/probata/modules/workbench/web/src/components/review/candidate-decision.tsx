@@ -13,6 +13,7 @@ import {
 import { AppLink } from "@/lib/router-compat";
 import { ReviewStatusChip } from "@/platform-ui/review-controls";
 import { PENDING_REVIEW_KEY } from "./use-package-reviews";
+import { typeLabel } from "@/lib/labels";
 import { useCandidateReviewDraft, type CandidateBatchDraft, type CandidateChoice } from "./use-candidate-review-draft";
 
 const PAGE_SIZE = 25;
@@ -218,7 +219,7 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
               {candidates.filter(item => item.document.document_id === document.document_id).every(item => choiceOf(item.candidate.id) === "reject") ? "Keep this conversation" : "Drop this whole conversation"}</Button>
           </div>}
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0"><h3 className="whitespace-pre-wrap break-words font-medium">{title}</h3><p className={muted}>{candidate.kind.replaceAll("_", " ")}</p></div>
+            <div className="min-w-0"><h3 className="whitespace-pre-wrap break-words font-medium">{title}</h3><p className={muted}>{typeLabel(candidate.kind)}</p></div>
             {applied && <ReviewStatusChip label={verdict} />}
           </div>
           {candidate.quote && <blockquote className="whitespace-pre-wrap break-words border-l-2 border-pw-border-subtle pl-3 text-sm">{candidate.quote}</blockquote>}
@@ -257,7 +258,7 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
     {submission.error && <p role="alert">{submission.error.message}</p>}
     {decision?.error && <p role="alert">{decision.error}</p>}
     {applied && <p role="status">P3 decision applied · {batch?.decision || appliedPayload ? `${appliedTicked.size} kept · ${appliedRejected.size} rejected` : "reading choices…"}</p>}
-    {publication && <p role="status">Analysis publication · {publication.state.replaceAll("_", " ")}</p>}
+    {publication && <p role="status">Analysis publication · {typeLabel(publication.state)}</p>}
     {published && publication.receipt && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {typeof publication.receipt.claims === "number" && <><span className={muted}>{publication.receipt.claims} claims published by this decision</span>
         <AppLink href={analysisHref("claims")} className={sourceLink}>Package claims · dated occurrences</AppLink>

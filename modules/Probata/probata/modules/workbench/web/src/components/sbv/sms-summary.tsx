@@ -7,7 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { listProfferSources } from "@/lib/api-client";
-import { STUDIO_API_BASE } from "@/lib/studio-client";
+import { placementApi } from "@/lib/studio-placement-client";
 import type { PreviewSelection } from "@/lib/source-message-preview-client";
 
 export interface SmsPerson { identity: string; contact_names: string[]; records: number; sent: number; received: number; calls: number }
@@ -25,12 +25,7 @@ export interface SmsSummary {
 export function usePackageSmsSummaries(packageId: string) {
   return useQuery({
     queryKey: ["studio", "package-sms", packageId],
-    queryFn: async ({ signal }) => {
-      const response = await fetch(`${STUDIO_API_BASE}/packages/${encodeURIComponent(packageId)}`, { headers: { Accept: "application/json" }, credentials: "same-origin", signal });
-      if (!response.ok) throw new Error(`Couldn't read the package (${response.status})`);
-      const body = await response.json() as { sms_summaries?: SmsSummary[] } | { packages?: Array<{ sms_summaries?: SmsSummary[] }> };
-      return ("sms_summaries" in body ? body.sms_summaries : (body as { packages?: Array<{ sms_summaries?: SmsSummary[] }> }).packages?.[0]?.sms_summaries) ?? [];
-    },
+    queryFn: async ({ signal }) => (await placementApi.packageRow(packageId, signal)).sms_summaries ?? [],
     enabled: !!packageId, retry: false, staleTime: 60_000,
   });
 }

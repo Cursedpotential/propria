@@ -14,6 +14,7 @@ import {
 } from "@/lib/review-client";
 import { PENDING_REVIEW_KEY, packageDraftKey, packageReviewFileKey, usePackageReviews, type PackageReviewFile } from "./use-package-reviews";
 import { ReviewRelevance } from "./review-relevance";
+import { typeLabel } from "@/lib/labels";
 import { deciderName, formatReviewWait, isOlderRun, plainStage, readableTime } from "./review-time";
 import { useContainerPaths } from "./use-container-paths";
 import { usePackageReviewDrafts } from "./use-package-review-drafts";
@@ -163,7 +164,7 @@ function MetadataReadback({ file, ids }: { file: PackageReviewFile; ids: string[
       {corrections.map((item, index) => item && typeof item === "object" && !Array.isArray(item) ? <div key={index} className="break-words text-sm">
         <strong>{fieldLabel(String(item.field))}</strong>{item.target && <> · {valueText(item.target)}</>}: <span className="whitespace-pre-wrap">{valueText(item.value)}</span>{item.raw_id && <> · {valueText(item.raw_id)}</>}
       </div> : null)}
-      {payload.relevance && payload.relevance !== "unmarked" && <p className="text-sm">Marked {String(payload.relevance).replaceAll("_", " ")}.</p>}
+      {payload.relevance && payload.relevance !== "unmarked" && <p className="text-sm">Marked {typeLabel(String(payload.relevance)).toLowerCase()}.</p>}
       {decision.error && <p role="alert">{decision.error}</p>}
     </section>;
   })}</div>;
