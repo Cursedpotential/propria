@@ -58,9 +58,23 @@ func openResuming(ctx context.Context, get rangedGet) (*resumingBody, error) {
 	if err != nil {
 		return nil, err
 	}
+	return newResumingBody(ctx, get, body, etag, total), nil
+}
+
+// ResumePinnedBody takes ownership of the already-open original. Reopen must validate the
+// same source version, ETag and full length and return the bytes from offset onward.
+func ResumePinnedBody(ctx context.Context, initial io.ReadCloser, size int64, reopen func(context.Context, int64) (io.ReadCloser, error)) io.ReadCloser {
+	get := func(ctx context.Context, offset int64, _ string) (io.ReadCloser, string, int64, error) {
+		body, err := reopen(ctx, offset)
+		return body, "", size, err
+	}
+	return newResumingBody(ctx, get, initial, "", size)
+}
+
+func newResumingBody(ctx context.Context, get rangedGet, body io.ReadCloser, etag string, total int64) *resumingBody {
 	return &resumingBody{ctx: ctx, get: get, body: body, etag: etag, total: total,
 		backoff: func(attempt int) time.Duration { return time.Duration(attempt*attempt) * time.Second },
-		sleep:   sleepContext}, nil
+		sleep:   sleepContext}
 }
 
 func (r *resumingBody) Read(p []byte) (int, error) {

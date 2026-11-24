@@ -15,6 +15,7 @@ import (
 	"time"
 
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
+	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
@@ -203,9 +204,17 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	if reader == nil {
 		return empty, errors.New("SBV original opener returned no reader")
 	}
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 	if observed.SourceRef != original.SourceRef || observed.SourceVersionRef != original.SourceVersionRef || observed.ProviderVersionID != original.ProviderVersionID || original.ByteLength > 0 && observed.ByteLength != original.ByteLength || original.ETag != "" && !humancontext.SameETag(original.ETag, observed.ETag) {
 		return empty, errors.New("SBV original provider pins changed")
+	}
+	version := sbvadapter.StreamingWireVersion(in.Format)
+	if ranged, ok := a.opener.(interface {
+		OpenRange(context.Context, humancontext.Source, int64, int64) (io.ReadCloser, error)
+	}); ok && version == sbvadapter.StreamingSMSVersion && observed.ByteLength > 0 {
+		reader = smsthreads.ResumePinnedBody(ctx, reader, observed.ByteLength, func(ctx context.Context, offset int64) (io.ReadCloser, error) {
+			return ranged.OpenRange(ctx, observed, offset, observed.ByteLength)
+		})
 	}
 	var count int64
 	progress := &sbvProgressReader{ctx: ctx, reader: reader, records: &count, last: time.Now()}
@@ -223,7 +232,6 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		return empty, fmt.Errorf("registered source does not match the SBV %s grammar", in.Format)
 	}
 	var sink parseonly.ImmutableArtifactSink
-	version := sbvadapter.StreamingWireVersion(in.Format)
 	if version == sbvadapter.StreamingSMSVersion {
 		var attachmentStore sbvadapter.CreateOnlyStore
 		if a.openSMSAttachmentStore != nil {
