@@ -164,7 +164,10 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 	// +2 Activities: summarize_sms_backup_activity (the SBV summary of one SMS backup) and
 	// save_container_studio_sms_summary (its save on the candidate package), run by ContainerStudioSmsProposeWorkflow
 	// (Claude Code · Opus 5.5 · 2026-11-23, task sbvsummary).
-	if counts["workflow"] != 58 || counts["activity"] != 196 {
+	// +2 workflows and +6 Activities: ContainerStudioUploadPlaceWorkflow and its child UnityFilesIndexRefreshWorkflow,
+	// hash_upload_object, its four step Activities and refresh_unity_files_for_upload (Claude Code · Opus 5.5 ·
+	// 2026-11-23, task upload).
+	if counts["workflow"] != 60 || counts["activity"] != 202 {
 		t.Fatalf("actual configured registry: %v", counts)
 	}
 	for _, name := range []string{"document_context_retain_activity", "document_context_decode_activity", "document_context_scan_tag_activity", "document_context_split_activity", "document_context_chunk_activity", "document_context_embed_activity", "document_context_publish_activity", "document_context_verify_activity"} {
@@ -233,6 +236,15 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: packageprocess.RunClearStopActivityName},
 		assemblyRegistration{Kind: "activity", Name: packageprocess.CleanSlateListActivityName},
 		assemblyRegistration{Kind: "activity", Name: studioproposal.RunClearedActivity},
+		// Matt's upload button (Claude Code · Opus 5.5 · 2026-11-23, task upload).
+		assemblyRegistration{Kind: "workflow", Name: studioproposal.UploadWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadHashActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadFilesActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadHashesActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadPlaceActivity},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadFailedActivity},
+		assemblyRegistration{Kind: "workflow", Name: studioproposal.UnityIndexWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: studioproposal.UploadIndexActivity},
 	)
 	// Python steps run here as capped child processes (pymove, Claude Code · Opus 5.5 · 2026-11-16).
 	for _, step := range allSteps() {

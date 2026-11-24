@@ -113,6 +113,10 @@ RUN python -c "import importlib.metadata as m, re; pins = dict(re.findall(r'^([A
 COPY modules/Probata/probata/server/ ./server/
 COPY modules/Probata/probata/registry/embedding.yaml ./registry/embedding.yaml
 COPY modules/Probata/probata/scripts/ ./scripts/
+# The one writer of Unity's casevault.index.files and its Delta writer, for the upload workflow's prefix refresh
+# (unity_files_refresh_upload_step reads UNITY_REFRESH_TOOLS_DIR, default this folder). Claude Code · Opus 5.5 ·
+# 2026-11-23 (task upload).
+COPY modules/Consignatio/casebible/tools/unity_files_refresh_b2.py modules/Consignatio/casebible/tools/delta_stream_write.py modules/Consignatio/casebible/tools/copy_quality.py modules/Consignatio/casebible/tools/unity_index_port.py /opt/casebible-tools/
 COPY modules/Probata/probata/sql/ ./sql/
 # Fail the build if the worker module or its Activity imports are broken (no Temporal connection is opened).
 RUN PYTHONPATH=/app python -c "import server.temporal.worker"

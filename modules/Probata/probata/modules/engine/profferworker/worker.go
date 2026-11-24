@@ -311,6 +311,12 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(studioproposal.SmsProposeWorkflow, workflow.RegisterOptions{Name: studioproposal.SmsProposeWorkflowName})
 	// The stored-candidate rescan (replaces the CLI command), run by rescan_container_studio_candidates.
 	registrar.RegisterWorkflowWithOptions(studioproposal.RescanWorkflow, workflow.RegisterOptions{Name: studioproposal.RescanWorkflowName})
+	// Matt's upload button: hash every uploaded file from B2, then place the batch as one package of his chosen type
+	// (Claude Code · Opus 5.5 · 2026-11-23, task upload). Its five Activities are registered with the others below.
+	registrar.RegisterWorkflowWithOptions(studioproposal.UploadWorkflow, workflow.RegisterOptions{Name: studioproposal.UploadWorkflowName})
+	// Its child: Unity's casevault.index.files refreshed for the batch's landing prefix, under one fixed workflow ID so
+	// the Delta table keeps one writer (task upload, coordinator 2026-11-23).
+	registrar.RegisterWorkflowWithOptions(studioproposal.UnityIndexWorkflow, workflow.RegisterOptions{Name: studioproposal.UnityIndexWorkflowName})
 	studioproposal.RegisterActivities(registrar, studioProposalActivities())
 	// The SBV summary of each proposed SMS backup, run by ContainerStudioSmsProposeWorkflow (task sbvsummary).
 	registrar.RegisterActivityWithOptions(registrations.SMSSummary.Summarize, activity.RegisterOptions{Name: sbvsummary.SummaryActivityName})

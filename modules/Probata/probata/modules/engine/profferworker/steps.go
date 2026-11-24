@@ -70,11 +70,13 @@ func internalSteps() []steprunner.Step {
 // studioProposalActivities wires the Container Studio approval Activities to the shared runner (S4 option B: no
 // HTTP hop). A runner that could not be built is passed as its reason, so both Activities fail closed naming it.
 func studioProposalActivities() *studioproposal.Activities {
+	// The upload workflow's hash Activity reads the b2 store directly (task upload, Claude Code · Opus 5.5 · 2026-11-23).
+	hasher, hasherReason := studioproposal.UploadHasherFromEnv()
 	runner, reason := stepRunner()
 	if runner == nil {
-		return &studioproposal.Activities{Reason: reason}
+		return &studioproposal.Activities{Reason: reason, Hasher: hasher, HasherReason: hasherReason}
 	}
-	return &studioproposal.Activities{Runner: runner}
+	return &studioproposal.Activities{Runner: runner, Hasher: hasher, HasherReason: hasherReason}
 }
 
 // buildStepRunner builds the one step runner from the worker's environment.

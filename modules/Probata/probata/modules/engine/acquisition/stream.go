@@ -50,6 +50,62 @@ func hashStream(ctx context.Context, source io.Reader) ([]byte, int64, error) {
 	return digest.Sum(nil), n, nil
 }
 
+// progressReader reports the bytes read so far to onProgress every progressStep bytes and at the end.
+type progressReader struct {
+	source     io.Reader
+	onProgress func(int64)
+	read, next int64
+}
+
+const progressStep = 64 << 20
+
+func (p *progressReader) Read(buffer []byte) (int, error) {
+	n, err := p.source.Read(buffer)
+	p.read += int64(n)
+	if p.read >= p.next || err != nil {
+		p.onProgress(p.read)
+		p.next = p.read + progressStep
+	}
+	return n, err
+}
+
+// HashObjectVersion streams one exact object version through SHA-256 without keeping any of it.
+// Inputs: a store client, bucket, key, the provider version (required: the hash belongs to that version) and an
+// optional progress callback (bytes read so far, every 64 MiB; an Activity heartbeats with it). Outputs: the SHA-256
+// and the byte length. Effects: one provider GET, read to the end and discarded. Errors when the provider serves a
+// different version, or a length other than the one it announced. An empty object is hashed like any other (the
+// streaming resolver refuses empty sources for acquisition; an uploaded folder can hold empty files). The same read
+// and checks as newStreamingObjectStorageResolver, for one pinned version. Claude Code · Opus 5.5 · 2026-11-23 (task
+// upload: the original-file hash of an uploaded object).
+func HashObjectVersion(ctx context.Context, client ObjectGetter, bucket, key, versionID string, onProgress func(int64)) ([]byte, int64, error) {
+	if client == nil {
+		return nil, 0, errors.New("acquisition: object storage client is required")
+	}
+	if strings.TrimSpace(bucket) == "" || strings.TrimSpace(key) == "" || versionID == "" || versionID == "null" {
+		return nil, 0, errors.New("acquisition: bucket, key and an exact version are required")
+	}
+	out, err := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key), VersionId: aws.String(versionID)})
+	if err != nil {
+		return nil, 0, fmt.Errorf("acquisition: fetch object %s/%s: %w", bucket, key, err)
+	}
+	defer out.Body.Close()
+	if aws.ToString(out.VersionId) != versionID {
+		return nil, 0, errors.New("acquisition: provider returned a different object version")
+	}
+	var source io.Reader = out.Body
+	if onProgress != nil {
+		source = &progressReader{source: out.Body, onProgress: onProgress, next: progressStep}
+	}
+	digest, length, err := hashStream(ctx, source)
+	if err != nil {
+		return nil, 0, fmt.Errorf("acquisition: read object %s/%s: %w", bucket, key, err)
+	}
+	if out.ContentLength != nil && *out.ContentLength != length {
+		return nil, 0, fmt.Errorf("acquisition: object %s/%s reported %d bytes but %d were read", bucket, key, *out.ContentLength, length)
+	}
+	return digest, length, nil
+}
+
 // pinnedObjectURI is the bucket reference with the exact provider version, when the provider gave one.
 func pinnedObjectURI(scheme, bucket, key, versionID string) string {
 	base := string(objectStorageRef(scheme, bucket, key))

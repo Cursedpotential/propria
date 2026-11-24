@@ -279,6 +279,9 @@ class ProposalRunner:
     """
     execute: Callable[[str, str], tuple[int, dict]]
     remind: Callable[[str], dict]
+    # ``place_upload(batch_id) -> (http_status, body)``: place one sealed, hashed upload batch (``uploads``) into its
+    # container as one package of the type Matt chose, through ``run_blocks`` (task upload, 2026-11-23).
+    place_upload: Callable[[str], tuple[int, dict]] | None = None
 
 
 def _body(response: JSONResponse) -> dict:
@@ -905,7 +908,54 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         from .proposals import ProposalStore
         return ProposalStore(available()).remind(proposal_id)
 
-    router.proposal_runner = ProposalRunner(execute=execute, remind=remind)
+    def place_upload(batch_id: str) -> tuple[int, dict]:
+        """Place one upload batch into its container as one package, the way Matt chose when he created it.
+
+        Matt, 2026-11-23 10:24: skip "the detection process and the candidate process and just allow me to place it in
+        the in the container and select what it is". Input: the batch ID (the only reference the upload workflow
+        passes). Output: ``(http_status, body)``: 200 with the adoption result plus ``batch_id``, ``container_id`` and
+        ``package_id``, or the failing step's status and error (the batch is then ``failed``; completing it again starts
+        a new attempt). Effects: the same code a block approval runs (``run_blocks``): a new container is created with
+        its Name+ID home (``create_flow``) or the existing one is used at its current revision, and every hashed file
+        of the batch is adopted, pinned to its exact B2 version, as one ``create_package`` of the chosen type and name;
+        ``.propria/`` and the SurrealFS view are rewritten. No detector, no candidate, no move. Refuses (403) a batch
+        whose stored creator is not Matt, and (409) a batch with a file that has no recorded hash. The request keys
+        come from the batch ID and its attempt, so an Activity retry replays the committed steps. A placed batch
+        returns its recorded outcome. Byline: Claude Code · Opus 5.5 · 2026-11-23 (task upload).
+        """
+        from .uploads import UploadStore
+        uploads = UploadStore(available())
+        batch = uploads.batch(batch_id)
+        if batch["state"] == "placed":
+            return 200, dict(batch.get("outcome") or {}) | {"batch_id": batch_id, "idempotent": True}
+        subject = batch["created_by"]
+        desktop = config.mode == "embedded" and subject == "desktop-owner"
+        if not (desktop or is_owner(subject, batch.get("created_principal") or "")):
+            raise MembershipError("approval_required", "Only an upload batch Matt made can be placed", 403)
+        attempt = int(batch.get("attempt") or 1)
+        if batch["state"] == "placing" and batch.get("placement_attempt") == attempt and batch.get("placement_request"):
+            request = batch["placement_request"]  # a retry replays the exact request its keys were first used with
+        else:
+            batch, request = uploads.placement_blocks(batch_id)
+            uploads.mark(batch_id, "placing", placement_attempt=attempt, placement_request=request)
+        key = f"{batch_id}.{attempt}"
+        outcome = run_blocks(request, subject, key)
+        if isinstance(outcome, JSONResponse):
+            body = _body(outcome)
+            uploads.mark(batch_id, "failed", error=(body.get("error") or body), placement_request=None)
+            return outcome.status_code, body | {"batch_id": batch_id}
+        cid = outcome["container_id"]
+        rid = digest_id("membership-command", "accept", cid, f"{key}:adopt")
+        package_id = "pkg_" + digest_id(rid, "0")  # create_package's ID for the first edit of that command
+        listed = {p.get("package_id") for p in outcome.get("package_revisions") or []}
+        refs = {"container_id": cid, "package_id": package_id if package_id in listed else None,
+                "membership_revision": outcome.get("membership_revision"),
+                "membership_revision_id": outcome.get("membership_revision_id"),
+                "receipt_id": outcome.get("receipt_id"), "files": (outcome.get("counts") or {}).get("included_associations")}
+        uploads.mark(batch_id, "placed", outcome=refs, placed_at=utcnow(), error=None)
+        return 200, outcome | refs | {"batch_id": batch_id}
+
+    router.proposal_runner = ProposalRunner(execute=execute, remind=remind, place_upload=place_upload)
 
     @router.post("/proposals/blocks", status_code=202, tags=["proposals"])
     def propose_blocks(body: BlockProposal, request: Request):

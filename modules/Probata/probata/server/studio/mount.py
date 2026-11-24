@@ -119,6 +119,11 @@ class StudioMount:
             from server.studio.detection import register_detection_workflow
 
             register_detection_workflow(app, env)
+            # Matt's upload button: browser parts straight to B2, then ContainerStudioUploadPlaceWorkflow hashes and
+            # places the batch as one package of his chosen type (Claude Code · Opus 5.5 · 2026-11-23, task upload).
+            from server.studio.uploads import register_uploads
+
+            register_uploads(app, workspace, env, format_registry=env.get("CS_FORMAT_REGISTRY_FILE") or FORMAT_REGISTRY)
             # The processing queue's 15-minute schedule: Matt's switch and run-now (Claude Code · Opus 5.5 ·
             # 2026-11-20, task queuebuild).
             from server.studio.queue import register_queue_schedule

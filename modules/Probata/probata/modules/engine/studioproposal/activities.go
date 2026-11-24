@@ -83,7 +83,21 @@ var Steps = []steprunner.Step{
 	{Name: QueueRunStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
 	// One connect and one cs_audit CREATE (membership.go, RecordRunCleared; task runclear); the remind step's 512.
 	{Name: RunClearedStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// The upload workflow's four steps (upload.go; task upload, Claude Code · Opus 5.5 · 2026-11-23). Caps not
+	// measured; the place step loads the kit's create/adopt code like the execute step.
+	{Name: UploadFilesStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	{Name: UploadHashesStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	{Name: UploadPlaceStep, MemoryMB: 1024, MaxParallel: 1, Env: stepEnv},
+	{Name: UploadFailedStep, MemoryMB: 512, MaxParallel: 2, Env: stepEnv},
+	// The Unity index refresh for one batch's landing prefix (upload.go, UnityIndexWorkflow): the whole Delta table goes
+	// through a DuckDB working file capped at 1.5 GB and is rewritten one Parquet file at a time; the script stays under
+	// about 3 GB (its own note), so 3.5 GB. One at a time on a worker; one writer across workers by the fixed workflow ID.
+	{Name: UploadIndexStep, MemoryMB: 3584, MaxParallel: 1, Env: unityIndexEnv,
+		Fixed: map[string]string{"ARROW_DEFAULT_MEMORY_POOL": "system"}},
 }
+
+// unityIndexEnv is stepEnv plus where the one writer of casevault.index.files lives (default /opt/casebible-tools).
+var unityIndexEnv = append(append([]steprunner.EnvBinding{}, stepEnv...), steprunner.EnvBinding{Child: "UNITY_REFRESH_TOOLS_DIR"})
 
 // rescanEnv is stepEnv plus the Platform API base the rescan's Unity lookup calls (/v1/search/copies).
 var rescanEnv = append(append([]steprunner.EnvBinding{}, stepEnv...), steprunner.EnvBinding{Child: "WORKBENCH_API_BASE"})
@@ -100,6 +114,10 @@ type StepRunner interface {
 type Activities struct {
 	Runner StepRunner
 	Reason string
+	// Hasher streams an uploaded object's exact B2 version through SHA-256 (upload.go, UploadHasherFromEnv); nil when
+	// no b2 store is configured, and HasherReason then says why (task upload, 2026-11-23).
+	Hasher       UploadObjectHasher
+	HasherReason string
 }
 
 // Registrar is the part of a Temporal worker registry the Activities need.
@@ -120,6 +138,7 @@ func RegisterActivities(registrar Registrar, a *Activities) {
 	registrar.RegisterActivityWithOptions(a.ReadMembership, activity.RegisterOptions{Name: MembershipReadActivity})
 	registrar.RegisterActivityWithOptions(a.RecordQueueRun, activity.RegisterOptions{Name: QueueRunActivity})
 	registrar.RegisterActivityWithOptions(a.RecordRunCleared, activity.RegisterOptions{Name: RunClearedActivity})
+	registerUploadActivities(registrar, a)
 }
 
 // RescanCandidates re-runs today's detectors on stored candidate containers (Activity
