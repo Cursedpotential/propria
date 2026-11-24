@@ -278,7 +278,7 @@ func (a *Activities) SaveSmsSummary(ctx context.Context, raw json.RawMessage) (m
 
 // ProposalReference checks a workflow's reference and returns the proposal ID and, when decision is true, the
 // decision ID.
-// Inputs: the Activity's JSON input: {"proposal_id"} or {"proposal_id", "decision_id"}, nothing else, both exact IDs
+// Inputs: the Activity's JSON input: exact proposal and approval IDs, with optional source retention for execution
 // (prop_ or dec_ plus 32 lowercase hex). Outputs: the IDs. Errors for any other shape, key or value, so nothing
 // else ever reaches the step. Pure.
 func ProposalReference(raw json.RawMessage, decision bool) (string, string, error) {
@@ -287,6 +287,9 @@ func ProposalReference(raw json.RawMessage, decision bool) (string, string, erro
 		return "", "", errors.New("proposal Activities accept only a proposal ID and, to carry one out, a decision ID")
 	}
 	for key := range command {
+		if decision && key == "retain_source" && command[key] == true {
+			continue
+		}
 		if key != "proposal_id" && !(decision && key == "decision_id") {
 			return "", "", errors.New("proposal Activities accept only a proposal ID and, to carry one out, a decision ID")
 		}
@@ -313,11 +316,11 @@ func ProposalReference(raw json.RawMessage, decision bool) (string, string, erro
 // outcome. A failed command is an outcome (status in the body), not an error. Choose it only from the approval
 // workflow after Matt's decision is stored.
 func (a *Activities) Execute(ctx context.Context, raw json.RawMessage) (map[string]any, error) {
-	proposal, decision, err := ProposalReference(raw, true)
+	_, _, err := ProposalReference(raw, true)
 	if err != nil {
 		return nil, temporal.NewNonRetryableApplicationError(err.Error(), ErrorInvalid, nil)
 	}
-	return a.run(ctx, ExecuteStep, map[string]string{"proposal_id": proposal, "decision_id": decision})
+	return a.run(ctx, ExecuteStep, raw)
 }
 
 // Remind counts one 24-hour reminder on a waiting proposal (Activity remind_container_studio_proposal).

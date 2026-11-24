@@ -1015,7 +1015,7 @@ class SurrealWorkspace:
                 "members_truncated": (row.get("members_total") or 0) > len(members)}
 
     @writes
-    def project_surrealfs(self, container_id: str) -> dict:
+    def project_surrealfs(self, container_id: str, *, retain_files: bool = False) -> dict:
         """Write ``/containers/<ctr_id>/`` in SurrealFS from a created container and its adopted packages (Step 6b).
 
         Inputs: container ID. Output: ``{state: 'written', path, written, removed, packages}``; ``{state:
@@ -1032,6 +1032,8 @@ class SurrealWorkspace:
             raise WorkspaceUnavailable("This connection cannot run SurrealFS (no async bridge)")
         doc = self.container_document(container_id)
         if doc is None:
+            if retain_files:
+                return {"state": "not_projected", "reason": "container_unavailable", "rows": 0}
             rows = run(lambda db: sfs.remove_projection(db, container_id))
             if self.candidate_container_document(container_id, package_limit=1) is not None:
                 return {"state": "not_projected", "reason": "candidate", "rows": rows}
@@ -1041,7 +1043,7 @@ class SurrealWorkspace:
 
         async def work(db):
             await sfs.ensure_schema(db)
-            return await sfs.write_projection(db, container_id, files)
+            return await sfs.write_projection(db, container_id, files, retain_files=retain_files)
 
         return {"state": "written", "packages": len(files) - 1, **run(work)}
 

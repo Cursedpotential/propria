@@ -45,6 +45,7 @@ var ContainerPlacementPythonSteps = func() []steprunner.Step {
 type ContainerPlacementRequest struct {
 	PlanID              string `json:"plan_id"`
 	PlanDigest          string `json:"plan_digest"`
+	RetainSource       bool   `json:"retain_source,omitempty"`
 	ActivityTaskQueue   string `json:"activity_task_queue,omitempty"`
 	NextMember          int64  `json:"next_member,omitempty"`
 	ExpectedMemberCount int64  `json:"expected_member_count,omitempty"`
@@ -63,9 +64,10 @@ type ContainerPlacementActivityInput struct {
 }
 
 type placementPrepared struct {
-	PlanID      string `json:"plan_id"`
-	PlanDigest  string `json:"plan_digest"`
-	MemberCount int64  `json:"member_count"`
+	PlanID       string `json:"plan_id"`
+	PlanDigest   string `json:"plan_digest"`
+	MemberCount  int64  `json:"member_count"`
+	RetainSource bool   `json:"retain_source,omitempty"`
 	// State is "published" when the plan was already published (a re-run after a failure): copy and verify are done.
 	State string `json:"state,omitempty"`
 }
@@ -165,6 +167,9 @@ func (in ContainerPlacementRequest) normalized(continued bool) (ContainerPlaceme
 }
 
 func (in ContainerPlacementRequest) checkPrepared(receipt placementPrepared) error {
+	if in.RetainSource && !receipt.RetainSource {
+		return errors.New("the placement plan did not confirm that the original source is retained")
+	}
 	if receipt.PlanID != in.PlanID || receipt.PlanDigest != in.PlanDigest || receipt.MemberCount <= 0 {
 		return errors.New("prepare returned a different plan or an empty member count")
 	}
@@ -304,6 +309,10 @@ func ContainerPlacementWorkflow(ctx workflow.Context, request ContainerPlacement
 		return fail(err, true)
 	}
 	published.RelocationReceiptID = relocated.RelocationReceiptID
+	if prepared.RetainSource {
+		progress.State, progress.Step, progress.Receipt = "completed", "completed", &published
+		return published, nil
+	}
 	published.SourcesRemoved = in.RemovedSources
 	progress.DeletedMembers = in.NextDelete
 	for index := in.NextDelete; index < prepared.MemberCount; index++ {

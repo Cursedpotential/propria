@@ -63,8 +63,9 @@ type Request struct {
 // Action is "approve" or "reject". The Platform API checks Matt's identity before it stores and sends a decision;
 // the Activity checks again that the stored decision is his.
 type Decision struct {
-	DecisionID string `json:"decision_id"`
-	Action     string `json:"action"`
+	DecisionID   string `json:"decision_id"`
+	Action       string `json:"action"`
+	RetainSource bool   `json:"retain_source,omitempty"`
 }
 
 // Outcome is what the Update returns once the run has carried the decision out: the HTTP status the Platform API
@@ -113,6 +114,9 @@ func (d Decision) valid() error {
 	if d.Action != "approve" && d.Action != "reject" {
 		return errors.New("action must be approve or reject")
 	}
+	if d.RetainSource && d.Action != "approve" {
+		return errors.New("source retention applies only to an adoption")
+	}
 	return nil
 }
 
@@ -137,7 +141,7 @@ const (
 // (deterministic replay). Output: the first start failure, else nil. The child outlives this approval run
 // (ParentClosePolicy ABANDON); the run waits only until each child has started.
 // Byline: Claude Code · Opus 5.5 · 2026-11-23 (Matt 17:03: "once I approve it ... it gets moved").
-func startMoves(ctx workflow.Context, body map[string]any) error {
+func startMoves(ctx workflow.Context, body map[string]any, retainSource bool) error {
 	placements, _ := body["placements"].(map[string]any)
 	ids := make([]string, 0, len(placements))
 	for id := range placements {
@@ -176,8 +180,11 @@ func startMoves(ctx workflow.Context, body map[string]any) error {
 			WorkflowIDReusePolicy:    enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
 			WorkflowExecutionTimeout: placementExecutionTimeout,
 		})
-		child := workflow.ExecuteChildWorkflow(childCtx, placementWorkflowName,
-			map[string]string{"plan_id": planID, "plan_digest": digest})
+		input := map[string]any{"plan_id": planID, "plan_digest": digest}
+		if retainSource {
+			input["retain_source"] = true
+		}
+		child := workflow.ExecuteChildWorkflow(childCtx, placementWorkflowName, input)
 		var execution workflow.Execution
 		if err := child.GetChildWorkflowExecution().Get(ctx, &execution); err != nil &&
 			!temporal.IsWorkflowExecutionAlreadyStartedError(err) {
@@ -285,8 +292,11 @@ func Workflow(ctx workflow.Context, request Request) (Progress, error) {
 		progress.State = "running"
 		progress.Runs++
 		var result executeResult
-		err = workflow.ExecuteActivity(actx, ExecuteActivity,
-			map[string]string{"proposal_id": in.ProposalID, "decision_id": decision.DecisionID}).Get(ctx, &result)
+		input := map[string]any{"proposal_id": in.ProposalID, "decision_id": decision.DecisionID}
+		if decision.RetainSource {
+			input["retain_source"] = true
+		}
+		err = workflow.ExecuteActivity(actx, ExecuteActivity, input).Get(ctx, &result)
 		running = false
 		outcome := &Outcome{DecisionID: decision.DecisionID, Action: "approve"}
 		if err != nil {
@@ -302,7 +312,7 @@ func Workflow(ctx workflow.Context, request Request) (Progress, error) {
 			// The proposal is already recorded approved, so a start that fails is reported on the move itself
 			// (state "start_failed", with the plan's own start route), not as a failed approval.
 			if outcome.Status == 200 && workflow.GetVersion(ctx, approvalStartsMoveChange, workflow.DefaultVersion, 1) == 1 {
-				if err := startMoves(ctx, outcome.Body); err != nil {
+				if err := startMoves(ctx, outcome.Body, decision.RetainSource); err != nil {
 					progress.LastError = err.Error()
 				}
 			}

@@ -318,7 +318,7 @@ class RenameRequest(Command):
 
 
 def membership_router(available, config, roots, home_writer=None, volumes=None, *,
-                      source_resolver=None, package_types=None) -> APIRouter:
+                      source_resolver=None, package_types=None, retain_files: bool = False) -> APIRouter:
     """Build in-process membership routes on the existing workspace.
 
 ``package_types`` (2026-11-21): a ``package_types.PackageTypes`` over the host's format registry; it lists the
@@ -364,6 +364,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         """
         from .workspace import WorkspaceUnavailable
         try:
+            if retain_files:
+                return available().project_surrealfs(container_id, retain_files=True)
             return available().project_surrealfs(container_id)
         except (WorkspaceUnavailable, ImportError) as exc:
             return {"state": "not_available", "error": str(exc)}
@@ -377,7 +379,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         from .home import write_home
         heads = result.get("heads") or [result]
         homes = {head["container_id"]: write_home(available(), head["container_id"], home_writer,
-                                                  unity_record())
+                                                  unity_record(), retain_files=retain_files)
                  for head in heads if head.get("container_id")}
         views = {cid: project(cid) for cid in homes}
         return result | {"home": homes.get(result.get("container_id")), "homes": homes,
@@ -534,7 +536,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
         def fail(step: str, message: str):
             """Undo this call's work, then report the failed step (an error response, never a success)."""
-            if not replay:
+            if not replay and not retain_files:
                 try:
                     store.discard_new(created)
                     undone.append("container_row")
@@ -548,9 +550,9 @@ gets it, so adoption pins members to their real B2 key and version and the locat
                 volume = volumes.check()
             except Exception as exc:
                 return fail("unity", f"{type(exc).__name__}: {exc}")
-        home = write_home(available(), cid, home_writer, volume)
+        home = write_home(available(), cid, home_writer, volume, retain_files=retain_files)
         if home["state"] == "write_failed" or (home["state"] == "not_configured" and volumes is not None):
-            if home_writer is not None:
+            if home_writer is not None and not retain_files:
                 for key in home.get("keys", []):
                     try:
                         home_writer.delete(home["bucket"], key)
@@ -637,7 +639,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
                                    approved_by="matt", proposal_id=proposal_id))
         if isinstance(outcome, JSONResponse):
             body = _body(outcome)
-            if created is not None and not created.get("idempotent"):
+            if created is not None and not created.get("idempotent") and not retain_files:
                 body["error"] = (body.get("error") or {}) | {"step": "adopt", "container_id": cid,
                                                            "rolled_back": undo_create(created)}
             return JSONResponse(body, status_code=outcome.status_code)
