@@ -4,7 +4,7 @@
 """Build the vault_key -> (sha1, md5, catalog path) map for the chat-event loader.
 
 The catalog is the source of truth for what a file is and where it came from (owner rule
-2026-09-16), so a source_file node is never vault-key-only. Weaviate stores the vault key
+2026-09-16), so a source_file node is never vault-key-only. The event rows store the vault key
 ("consignatio/vault/v1/<rel>"); the catalog's vault_objects is keyed by <rel>, and the original
 location comes from source_occurrences joined on the content md5.
 

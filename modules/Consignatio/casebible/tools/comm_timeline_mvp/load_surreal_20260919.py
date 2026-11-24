@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Byline: Claude Code · Opus 5 (1M context) · 2026-09-18
-"""Load the chat-event graph from the Weaviate spool into Intake SurrealDB (generation _20260919).
+"""Load the chat-event graph from the chat-event JSONL spool into Intake SurrealDB (generation _20260919).
 
 Order: Katrina first, then daughter-tagged, then everything else (owner 2026-09-18 20:14 EDT).
 Idempotent: every id is derived from the event's dedup_key, so re-runs upsert instead of duplicating.

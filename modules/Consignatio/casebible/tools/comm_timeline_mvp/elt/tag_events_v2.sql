@@ -12,7 +12,7 @@
 --                 at that instant in the file (dup_occurrence; sources with minute-precision clocks repeat). Only rows with the same dedup_key are duplicates — e.g.
 --                 the same text in three incremental backups of ONE phone. A copy from a different device, format,
 --                 person or platform (a screenshot vs an SMS export; her phone vs his) is CORROBORATION, never a
---                 duplicate: it keeps its own dedup_key, its own row and its own Weaviate object.
+--                 duplicate: it keeps its own dedup_key, its own row.
 --                 When the worklist does not name a confirmed device, source_device is 'unconfirmed:<sha1>', so
 --                 copies in different files are never merged on a guess.
 --   content_key = the v1 formula (thread, instant, kind, text) with numbers normalized. Not an identity: a join

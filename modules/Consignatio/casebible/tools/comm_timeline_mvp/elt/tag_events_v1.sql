@@ -1,7 +1,7 @@
 -- Byline: Claude Code · Opus 5 (1M context) · 2026-09-18
 -- tag_events_v1 — person tagging + dedup key for one extracted batch (DuckDB, run by elt_run.py).
 -- Same rules and the same dedup key as the 2026-09-18 afternoon build (build_timeline.sql), so an event
--- re-extracted by an ELT template lands on the SAME row / the SAME Weaviate object as before.
+-- re-extracted by an ELT template lands on the SAME row as before.
 -- Terms come from DuckDB variables set by the runner out of the UNTRACKED server terms file; no names here.
 -- Input : table ev_in (event contract + vault_key, sha1, catalog_rel, source_format, extractor, member_path).
 -- Output: table ev_tagged.
