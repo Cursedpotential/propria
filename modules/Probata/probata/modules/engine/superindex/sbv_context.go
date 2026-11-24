@@ -22,7 +22,12 @@ import (
 )
 
 const SBVExtractContextActivityName = "sbv_extract_context_activity"
-const sbvBatchBytes = 4 * 1024 * 1024
+const (
+	sbvBatchBytes = 4 * 1024 * 1024
+	// The Intake store writes each batch in one transaction. A 500-record batch
+	// exceeded its query deadline on the live SMS backup.
+	sbvBatchRecords = 100
+)
 
 // SBVContextActivities streams one registered human-messaging original through the existing SBV parser for its format.
 // Inputs: authenticated selection and configured source opener. Outputs: bounded extraction receipts.
@@ -251,7 +256,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		if err != nil {
 			return errors.New("SBV wire batch encoding failed")
 		}
-		if len(batch.WireRecords) > 0 && (len(candidate.WireRecords) > 500 || len(body) > sbvBatchBytes) {
+		if len(batch.WireRecords) > 0 && len(body) > sbvBatchBytes {
 			if err := flush(); err != nil {
 				return err
 			}
@@ -268,7 +273,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		digest.Write(wire)
 		digest.Write([]byte{'\n'})
 		count++
-		if len(batch.WireRecords) == 500 {
+		if len(batch.WireRecords) == sbvBatchRecords {
 			return flush()
 		}
 		return nil
