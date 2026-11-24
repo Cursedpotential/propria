@@ -20,6 +20,7 @@ func TestBuildPackageProcessConfiguration(t *testing.T) {
 		t.Fatalf("unset configuration must leave both groups off: %v %v %v", detect, sbv, err)
 	}
 	t.Setenv(intakeBackendURLEnv, "http://intake.test")
+	t.Setenv(sbvBatchRecordsEnv, "100")
 	detect, sbv, err = buildPackageProcess(objectstores.Stores{}, cfg)
 	if err != nil || detect == nil || sbv == nil || detect.BackendURL != "http://intake.test" {
 		t.Fatalf("configured groups: %+v %v %v", detect, sbv, err)
