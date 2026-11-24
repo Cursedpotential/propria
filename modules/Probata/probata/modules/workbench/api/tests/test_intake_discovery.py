@@ -52,24 +52,26 @@ def test_search_calls_find5_and_maps_legacy_modes(client, monkeypatch):
     """The route hands the words to search_core (Find-6) and keeps the legacy aliases on each row."""
     from app.runtime import intake_discovery as runtime
     calls = []
-    async def fake_search(words, kind, limit, scope="file_system"):
-        calls.append((words, kind, limit))
+    async def fake_search(words, kind, limit, scope="file_system", quality="good"):
+        calls.append((words, kind, limit, quality))
         return [{"match": "name", "score": None, "path": "r2:b/k/f.xml", "filename": "f.xml",
                  "sha1": None, "size": 3, "media_type": "application/xml", "source": "r2"}]
     monkeypatch.setattr(runtime.search_core, "search", fake_search)
     response = client.get("/api/intake/discovery/search", params={"q": "f.xml", "mode": "filename_substring"})
     assert response.status_code == 200
-    assert calls == [("f.xml", "names", 20)]
+    assert calls == [("f.xml", "names", 20, "good")]  # bad copies hidden by default (Matt 2026-11-24 16:05)
     item = response.json()["items"][0]
     assert item["id"] == item["rel"] == "r2:b/k/f.xml" and item["name"] == "f.xml" and item["kind"] == "file"
     assert response.json()["backend"] == "find5_search"
     response = client.get("/api/intake/discovery/search", params={"q": "x", "mode": "contents", "limit": 5})
-    assert calls[-1] == ("x", "vectors", 5)
+    assert calls[-1] == ("x", "vectors", 5, "good")
+    client.get("/api/intake/discovery/search", params={"q": "x", "kind": "names", "quality": "bad"})
+    assert calls[-1] == ("x", "names", 20, "bad")
 
 
 def test_search_surfaces_find5_failures_as_gateway_errors(client, monkeypatch):
     from app.runtime import intake_discovery as runtime
-    async def broken(words, kind, limit, scope="file_system"):
+    async def broken(words, kind, limit, scope="file_system", quality="good"):
         raise RuntimeError("vectors side: LiteLLM embeddings unreachable")
     monkeypatch.setattr(runtime.search_core, "search", broken)
     response = client.get("/api/intake/discovery/search", params={"q": "term", "kind": "vectors"})

@@ -240,7 +240,9 @@ def test_rescan_drops_an_excluded_member_and_uses_its_twin(tmp_path):
         assert row["excluded_bad_copies"] == 1 and row["replaced_by_intact_twin"] == 1
         uris = {o["path"]: o["uri"] for o in ws._query("SELECT path, uri FROM cs_occurrence;")}
         assert f"{stem}.txt" not in uris
-        assert uris[f"{stem}.pdf"].endswith(f"archive/vault/v1/Good/{stem}.pdf")
+        from urllib.parse import unquote
+
+        assert unquote(uris[f"{stem}.pdf"]).endswith(f"archive/vault/v1/Good/{stem}.pdf")
     finally:
         ws.close()
         SessionManager.reset()
