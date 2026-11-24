@@ -22,7 +22,7 @@ def register_search_routes(app: FastAPI) -> None:
     exactly those of the Workbench routes:
     ``q``, ``kind`` (vectors|names|both), ``limit`` and ``scope`` (file_system|platform|analysis|evidence|code;
     code = the platform code index, platform_bldr) for search; ``sha1``/``md5``, ``limit`` and ``include_bad`` for
-    copies (known-bad copies left out unless asked, intact twin first); ``{bucket, keys}`` for quality. 422 for bad input, 501 for a scope whose stage record does not
+    copies (known-bad copies left out unless asked, intact twin in ``intact_twin``); ``{bucket, keys}`` for quality. 422 for bad input, 501 for a scope whose stage record does not
     exist yet, 502 naming the failing store. Pick these over the ``/api`` routes for any caller without a Workbench
     identity.
     """

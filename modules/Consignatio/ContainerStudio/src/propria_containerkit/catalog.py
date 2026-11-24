@@ -69,10 +69,17 @@ class WorkbenchSearchClient:
     ) -> list[dict]:
         """Return every recorded copy of one content by hash (the rows of GET /v1/search/copies).
 
-        Rows carry ``copy_quality``, ``quality_basis``, ``good_copy_sha1`` and, on an intact twin's copies,
-        ``twin_of`` (absent from an API deployed before 2026-11-24: treat absent as unchecked). Scrambled, zero-filled
-        and empty copies come back only with ``include_bad``.
+        Rows carry ``copy_quality``, ``quality_basis`` and ``good_copy_sha1`` (absent from an API deployed before
+        2026-11-24: treat absent as unchecked). Scrambled, zero-filled and empty copies come back only with
+        ``include_bad``. The intact twin of a scrambled content is in ``copies_answer``, never in these rows.
         """
+        return list(self.copies_answer(sha1, md5, limit, include_bad).get("items") or [])
+
+    def copies_answer(
+        self, sha1: str | None = None, md5: str | None = None, limit: int = 200, include_bad: bool = False
+    ) -> dict:
+        """The whole GET /v1/search/copies answer: ``{items, count, omitted_bad, copy_quality, good_copy_sha1,
+        intact_twin: {sha1, items} | None}`` (only ``items`` and ``count`` from an API deployed before 2026-11-24)."""
         if not sha1 and not md5:
             raise ValueError("Pass sha1 or md5")
         params: dict = {"limit": limit}
@@ -82,7 +89,7 @@ class WorkbenchSearchClient:
             params["md5"] = md5
         if include_bad:
             params["include_bad"] = "true"
-        return list(self._get("/v1/search/copies", params).get("items") or [])
+        return self._get("/v1/search/copies", params)
 
     def quality(self, keys: list[str], bucket: str = "salem-data") -> dict[str, dict]:
         """Copy quality of the catalog files at these B2 keys (POST /v1/search/quality), keyed by key.

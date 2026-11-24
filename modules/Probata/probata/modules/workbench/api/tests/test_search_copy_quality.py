@@ -40,19 +40,20 @@ def cache(monkeypatch):
     return con
 
 
-def test_a_scrambled_hash_returns_its_intact_twin_first_and_hides_the_bad_copies(cache):
+def test_a_scrambled_hash_returns_its_intact_twin_beside_and_hides_the_bad_copies(cache):
     answer = search_copies.copies_sync(SCR, None, 50)
-    paths = [r["path"] for r in answer["items"]]
-    assert paths and all(r["twin_of"] == SCR for r in answer["items"])
-    assert set(paths) == {"b2:salem-data/vault/v1/a.jpg", "onedrive:od/Pictures/a.jpg"}
-    assert answer["omitted_bad"] == 2 and answer["copy_quality"] == "scrambled" and answer["good_copy_sha1"] == TWIN
+    assert answer["items"] == [] and answer["omitted_bad"] == 2
+    assert answer["copy_quality"] == "scrambled" and answer["good_copy_sha1"] == TWIN
+    twin = answer["intact_twin"]
+    assert twin["sha1"] == TWIN and all(r["twin_of"] == SCR and r["sha1"] == TWIN for r in twin["items"])
+    assert {r["path"] for r in twin["items"]} == {"b2:salem-data/vault/v1/a.jpg", "onedrive:od/Pictures/a.jpg"}
 
 
-def test_include_bad_returns_the_bad_copies_after_the_twin(cache):
+def test_include_bad_returns_the_bad_copies_and_never_a_twin_in_items(cache):
     answer = search_copies.copies_sync(SCR, None, 50, include_bad=True)
-    assert [r.get("twin_of") for r in answer["items"]][:2] == [SCR, SCR]
-    bad = answer["items"][2:]
-    assert {r["copy_quality"] for r in bad} == {"scrambled"} and len(bad) == 2 and answer["omitted_bad"] == 0
+    assert len(answer["items"]) == 2 and {r["copy_quality"] for r in answer["items"]} == {"scrambled"}
+    assert not any(r.get("twin_of") for r in answer["items"]) and answer["omitted_bad"] == 0
+    assert len(answer["intact_twin"]["items"]) == 2
 
 
 def test_zero_filled_is_hidden_and_suspect_is_kept(cache):

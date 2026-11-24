@@ -121,9 +121,10 @@ async def copies_endpoint(
     """Every recorded copy of one content, by hash, from the Unity file list (Find-7's inspector).
 
     Inputs: sha1 and/or md5 (at least one), a cap and ``include_bad``. Output: ``{items, count, omitted_bad,
-    copy_quality, good_copy_sha1}``. Rows carry ``copy_quality``, ``quality_basis`` and ``good_copy_sha1``;
-    scrambled, zero-filled and empty copies are left out (counted in ``omitted_bad``) unless ``include_bad``; when
-    the content is scrambled and its intact twin is known, the twin's copies come first, marked ``twin_of``
+    copy_quality, good_copy_sha1, intact_twin}``. Rows carry ``copy_quality``, ``quality_basis`` and
+    ``good_copy_sha1``; scrambled, zero-filled and empty copies are left out (counted in ``omitted_bad``) unless
+    ``include_bad``; when the content is scrambled and its intact twin is known, ``intact_twin`` is ``{sha1, items}``
+    (the twin's copies, marked ``twin_of``; never in ``items``, so older callers cannot mistake them for copies)
     (Matt 2026-11-23, docs/planning/copy-quality-20261123/PROPOSAL.md §4). Side effects: a cache or Delta read of
     the file list. A missing hash never matches; rows with no hash are never grouped with anything.
     """

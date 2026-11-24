@@ -22,13 +22,17 @@ export interface SearchRow {
   copy_quality?: string | null;
   quality_basis?: string | null;
   good_copy_sha1?: string | null;
-  /** Set on a copies row that is the intact twin of the asked (scrambled) content: different bytes, same name and size. */
+  /** Set on an ``intact_twin`` row: the intact twin of the asked (scrambled) content, different bytes, same name and size. */
   twin_of?: string | null;
 }
 
 export interface SearchResponse { backend: string; items: SearchRow[] }
-/** ``omitted_bad``: scrambled, zero-filled and empty copies the lookup left out. */
-export interface CopiesResponse { items: SearchRow[]; count: number; omitted_bad?: number; copy_quality?: string | null }
+/** ``omitted_bad``: scrambled, zero-filled and empty copies the lookup left out. ``intact_twin``: a scrambled content's
+ * intact twin and its copies (never in ``items``). Both absent from an API deployed before 2026-11-24. */
+export interface CopiesResponse {
+  items: SearchRow[]; count: number; omitted_bad?: number; copy_quality?: string | null;
+  intact_twin?: { sha1: string; items: SearchRow[] } | null;
+}
 
 /** A meaning row after rows for the same file are collapsed into it. */
 export interface MeaningGroup { row: SearchRow; chunks: number }

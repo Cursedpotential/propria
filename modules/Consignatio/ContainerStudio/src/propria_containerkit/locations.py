@@ -39,7 +39,7 @@ from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from .quality import BAD_QUALITY, QUALITY_FIELDS
+from .quality import QUALITY_FIELDS, REFUSE_QUALITY
 
 DEFAULT_BUCKET = "salem-data"
 
@@ -416,8 +416,8 @@ def unity_copies_finder(client=None):
     Built on the one search module's copies lookup (``GET /v1/search/copies`` through
     ``catalog.WorkbenchSearchClient``; base URL ``WORKBENCH_API_BASE``), so the kit opens no second Delta reader.
     Output: ``find(sha1=None, md5=None) -> [{"provider", "bucket", "key", "size", "sha1", "copy_quality",
-    "quality_basis", "good_copy_sha1", "twin_of"}]``, known-bad copies included (``refind_in_unity`` drops them and
-    names them in its reason). Raises what the client raises (the rescan records it as the source's reason).
+    "quality_basis", "good_copy_sha1", "twin_of"}]``: the content's copies, known-bad ones included
+    (``refind_in_unity`` drops them and names them in its reason), then its intact twin's copies marked ``twin_of``. Raises what the client raises (the rescan records it as the source's reason).
     Claude Code · Opus 5.5 · 2026-11-16 (task studio); copy quality 2026-11-24.
     """
     from .catalog import WorkbenchSearchClient
@@ -430,7 +430,8 @@ def unity_copies_finder(client=None):
         if (sha1, md5) in answers:
             return answers[(sha1, md5)]
         rows = []
-        for item in client.copies(sha1=sha1, md5=md5, limit=200, include_bad=True):
+        answer = client.copies_answer(sha1=sha1, md5=md5, limit=200, include_bad=True)
+        for item in [*(answer.get("items") or []), *((answer.get("intact_twin") or {}).get("items") or [])]:
             provider, _, rest = str(item.get("path") or "").partition(":")
             bucket, _, key = rest.partition("/")
             if provider and bucket and key:
@@ -460,7 +461,7 @@ def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) ->
     under a configured root's prefix and that file exists. One copy wins; with several, the one with the same file
     name as the stored path wins; otherwise the reason names how many copies were found, because the copy beside
     its dependent folders is not known (nothing is guessed). Known-bad copies (``copy_quality`` scrambled,
-    zero_filled or empty) are dropped before choosing, and an intact twin's copies (``twin_of``: different bytes) are
+    zero_filled; ``REFUSE_QUALITY``) are dropped before choosing, and an intact twin's copies (``twin_of``: different bytes) are
     never chosen; when only bad copies are left the reason names the quality and the twin's keys. Read-only: one lookup
     and a stat per copy.
     """
@@ -474,8 +475,8 @@ def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) ->
     size = (row.get("payload") or {}).get("size")
     twins = [c for c in copies if c.get("twin_of")]
     copies = [c for c in copies if not c.get("twin_of")]
-    bad = [c for c in copies if c.get("copy_quality") in BAD_QUALITY]
-    copies = [c for c in copies if c.get("copy_quality") not in BAD_QUALITY]
+    bad = [c for c in copies if c.get("copy_quality") in REFUSE_QUALITY]
+    copies = [c for c in copies if c.get("copy_quality") not in REFUSE_QUALITY]
     if bad and not copies:
         first = bad[0]
         twin_sha1 = first.get("good_copy_sha1") or (twins[0].get("sha1") if twins else None)

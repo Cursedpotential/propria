@@ -26,6 +26,7 @@ def db():
         ("f4", "vault/z.bin", "cc" * 20, "zero_filled", "all-zero hash", None),
         ("f5", "vault/s.p7s", "dd" * 20, "scrambled_suspect", "survey C", None),
         ("f6", "casevault/y/b.jpg", "ee" * 20, "scrambled", "survey A", "ff" * 20),
+        ("f7", "vault/empty.txt", "da39a3ee5e6b4b0d3255bfef95601890afd80709", "empty", "size 0", None),
     ]
     for fid, key, sha1, q, basis, twin in rows:
         con.execute("INSERT INTO indexed_files (provider, file_id, bucket, key, object_version_id, size, sha1, "
@@ -57,3 +58,4 @@ def test_zero_filled_is_refused_and_suspect_and_unchecked_resolve(db):
         UnitySourceIndex._match(db, source("vault/z.bin"))
     assert UnitySourceIndex._match(db, source("vault/s.p7s"))["copy_quality"] == "scrambled_suspect"
     assert UnitySourceIndex._match(db, source("vault/a.jpg"))["key"] == "vault/a.jpg"
+    assert UnitySourceIndex._match(db, source("vault/empty.txt"))["copy_quality"] == "empty"

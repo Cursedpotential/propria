@@ -16,8 +16,10 @@ from fastapi import HTTPException
 COLUMNS = ("file_id, bucket, key, object_version_id, size, sha1, sha256, current_location, original_location, "
            "copy_quality, quality_basis, good_copy_sha1")
 # Copy qualities whose bytes are not the file (Unity casevault.index.files, Matt 2026-11-23; proposal
-# docs/planning/copy-quality-20261123/PROPOSAL.md §4). NULL (unchecked) and scrambled_suspect are never refused.
-BAD_QUALITY = ("scrambled", "zero_filled", "empty")
+# docs/planning/copy-quality-20261123/PROPOSAL.md §4). NULL (unchecked) and scrambled_suspect are never refused; an
+# empty file is a real zero-byte file and is placed with its package (packages stay whole). Agent choice 2026-11-24
+# (Claude Code), not a ruling by Matt; he can flip it.
+BAD_QUALITY = ("scrambled", "zero_filled")
 
 
 class UnitySourceIndex:
@@ -100,7 +102,7 @@ class UnitySourceIndex:
     def _match(db, source: dict) -> dict:
         """Find the one indexed row for a source; HTTPException (409/422) when it is missing, ambiguous, stale or bad.
 
-        A source whose ``copy_quality`` is scrambled, zero_filled or empty is refused (409) and the message names the
+        A source whose ``copy_quality`` is scrambled or zero_filled is refused (409) and the message names the
         intact twin's B2 key when ``good_copy_sha1`` resolves to an indexed copy that is not itself bad (the shortest
         such key, then alphabetical); the twin is different bytes, so it is never substituted. Copy quality: Claude
         Code · Opus 5.5 · 2026-11-24."""
