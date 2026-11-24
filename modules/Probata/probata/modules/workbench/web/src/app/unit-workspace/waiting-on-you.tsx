@@ -19,7 +19,7 @@ import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client
 import { KIND_LABELS, PROPOSALS_KEY, proposalHref, proposalSummary } from "@/lib/studio-proposals";
 import { packageHref, proposalPackage } from "@/app/package/package-links";
 import { useContainerPaths } from "@/components/review/use-container-paths";
-import { formatReviewWait } from "@/components/review/review-time";
+import { readableTime } from "@/components/review/review-time";
 import { PENDING_REVIEW_KEY } from "@/components/review/use-package-reviews";
 import { containerLabel, packageLabel, useCreatedContainers } from "./container-data";
 import type { WorkspaceSection } from "./workspace-state";
@@ -114,7 +114,6 @@ export function WaitingOnYou() {
     ...items.filter(item => !item.olderRun).map(item => ({ key: item.key, since: item.since, kind: "review" as const, item })),
     ...waiting.map(proposal => ({ key: "proposal:" + proposal.proposal_id, since: proposal.proposed_at, kind: "proposal" as const, proposal })),
   ].sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
-  const readAt = Math.max(pending.dataUpdatedAt, proposals.dataUpdatedAt);
   /* An older run of the same file is not a second job for Matt; its row folds into the current one (17:03). */
   const older = new Map(items.filter(item => item.olderRun).map(item => [item.packageId, item.workflowId]));
   if (!rows.length && !pending.data?.truncated && !failedRuns && !pending.isError && !proposals.isError) return null;
@@ -122,7 +121,7 @@ export function WaitingOnYou() {
     <header className="pw-waiting-heading"><Hourglass size={16} aria-hidden="true" />
       <h2 id="pw-waiting-title">Waiting on you</h2>
       <span className="pw-waiting-count">{rows.length}</span>
-      {!open && rows[0] && <span className="pw-waiting-peek">Oldest: waiting {formatReviewWait(rows[0].since, readAt)}</span>}
+      {!open && rows[0] && <span className="pw-waiting-peek">Oldest since {readableTime(rows[0].since)}</span>}
       <button type="button" className="pw-waiting-toggle" aria-expanded={open} aria-controls="pw-waiting-list" onClick={() => setOpen(!open)}>
         {open ? <><ChevronUp size={16} aria-hidden="true" />Hide</> : <><ChevronDown size={16} aria-hidden="true" />Show</>}
       </button>
@@ -137,7 +136,7 @@ export function WaitingOnYou() {
               <strong>{KIND_LABELS[proposal.kind] ?? proposal.kind}</strong>
               <span>{proposalSummary(proposal)}</span>
             </span>
-            <time className="pw-waiting-time" dateTime={proposal.proposed_at} title={proposal.proposed_at}>Waiting {formatReviewWait(proposal.proposed_at, readAt)}</time>
+            <time className="pw-waiting-time" dateTime={proposal.proposed_at} title={proposal.proposed_at}>Waiting for you since {readableTime(proposal.proposed_at)}</time>
             {/* A one-package proposal opens that package's step flow at Approve (Matt 2026-11-23 08:38). */}
             <AppLink className="pw-button" href={proposalPackage(proposal.request) ? packageHref(proposalPackage(proposal.request), { proposal: proposal.proposal_id, step: "add" }) : proposalHref(proposal.proposal_id)}>Review proposal</AppLink>
           </li>;
@@ -151,7 +150,7 @@ export function WaitingOnYou() {
             <strong>{item.containerName ?? (resolving ? "Reading container…" : "Container not found")}</strong>
             <span>{files}</span>
           </span>
-          <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting {formatReviewWait(item.since, readAt)}</time>
+          <time className="pw-waiting-time" dateTime={item.since} title={item.since}>Waiting for you since {readableTime(item.since)}</time>
           {item.heldBatch ? <AppLink className="pw-button" href={heldBatchProcessingHref(item.heldBatch, item.containerId)}>{step.action}</AppLink>
             : <span className="pw-waiting-actions">
               {older.get(item.packageId) && <AppLink className="pw-waiting-older-link" href={packageHref(item.packageId, { container: item.containerId, workflow: older.get(item.packageId), step: "add", clear: "1" })}>Clear older run</AppLink>}
