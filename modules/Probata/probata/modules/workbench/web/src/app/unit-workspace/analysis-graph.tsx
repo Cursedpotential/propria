@@ -8,7 +8,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
-import type { LinkedRef, TimelineClaim, TimelineEvent, TimelineItem } from "@/lib/analysis-timeline";
+import type { ConflictDetails, LinkedRef, TimelineClaim, TimelineEvent, TimelineItem } from "@/lib/analysis-timeline";
 import { useBrowserSearchParams } from "@/lib/router-compat";
 import { GraphModule } from "./graph-module";
 import { AnchorLinks } from "./analysis-timeline";
@@ -56,16 +56,25 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
   /* People view: person, event and statement nodes; edges say how each is joined, in the relation's own words. */
   const graph = useMemo(() => {
     const nodes = new Map<string, GraphNode>(), links: GraphLink[] = [];
+    const eventIds = new Set(eventList.map(event => event.id));
+    const nodeOf = (ref: string) => eventIds.has(ref) ? `event:${ref}` : `claim:${ref}`;
     const person = (ref: LinkedRef | null) => { if (!ref) return ""; const id = `person:${ref.ref}`; nodes.set(id, { id, label: name(ref), kind: "person" }); return id; };
     for (const event of eventList) {
       nodes.set(`event:${event.id}`, { id: `event:${event.id}`, label: eventLabel(event), kind: "event" });
       for (const part of event.participants) { const id = person(part.who); if (id) links.push({ source: id, target: `event:${event.id}`, label: part.role || "took part" }); }
+      /* Stated order only, never inferred from dates (occurred_before), and same-event only once a reconciliation applied it. */
+      for (const edge of event.occurred_before?.later ?? []) if (edge.event) links.push({ source: `event:${event.id}`, target: `event:${edge.event.ref}`, label: "before" });
+      for (const other of event.applied_same_event) links.push({ source: `event:${event.id}`, target: `event:${other}`, label: "same event as" });
+      for (const edge of event.conflict_details?.outgoing ?? []) if (edge.other) links.push({ source: `event:${event.id}`, target: nodeOf(edge.other.ref), label: `conflicts${edge.basis ? ` (${edge.basis})` : ""}` });
     }
     for (const claim of claimList) {
       nodes.set(`claim:${claim.id}`, { id: `claim:${claim.id}`, label: claimLabel(claim), kind: "claim" });
       for (const speaker of claim.speakers) { const id = person(speaker.who); if (id) links.push({ source: id, target: `claim:${claim.id}`, label: "said" }); }
       for (const event of claim.describes_events) if (nodes.has(`event:${event}`)) links.push({ source: `claim:${claim.id}`, target: `event:${event}`, label: "describes" });
-      for (const other of claim.conflicts) if (other) links.push({ source: `claim:${claim.id}`, target: `claim:${other.ref}`, label: "conflicts with" });
+      for (const edge of claim.mentions ?? []) { const id = person(edge.who ?? null); if (id) links.push({ source: `claim:${claim.id}`, target: id, label: "mentions" }); }
+      const conflicts = claim.conflict_details?.outgoing;
+      if (conflicts) { for (const edge of conflicts) if (edge.other) links.push({ source: `claim:${claim.id}`, target: nodeOf(edge.other.ref), label: `conflicts${edge.basis ? ` (${edge.basis})` : ""}` }); }
+      else for (const other of claim.conflicts) if (other) links.push({ source: `claim:${claim.id}`, target: `claim:${other.ref}`, label: "conflicts with" });
     }
     return { nodes: [...nodes.values()], links };
   }, [eventList, claimList]);
@@ -117,15 +126,24 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
           <p className="ag-type">{account.account_kind.replaceAll("_", " ")}{account.conflicts.some(Boolean) ? " · conflicts" : ""}</p>
           {account.account.quote && <blockquote>{account.account.quote}</blockquote>}
           <p className="pw-summary-description">{account.speakers.map(name).join(", ") || "Speaker unknown"}</p>
+          <ConflictLines details={account.conflict_details} />
           <AnchorLinks anchors={account.account.anchors ?? []} params={params} />
         </section>)}
         {statements.map(claim => <section key={claim.id} className={`ag-account${claim.conflicts.some(Boolean) ? " ag-account--conflict" : ""}`}>
           <p className="ag-type">{claim.kind_label || claim.statement_kind || "Statement"}{claim.conflicts.some(Boolean) ? " · conflicts" : ""}</p>
           <blockquote>{claim.quote || claim.proposition}</blockquote>
           <p className="pw-summary-description">{claim.speakers.map(s => name(s.who)).join(", ") || "Speaker unknown"} · said {day(claim.time.said_at ?? null)}</p>
+          <ConflictLines details={claim.conflict_details} />
           <AnchorLinks anchors={claim.anchors} params={params} />
         </section>)}
       </div>
     </div> : <p className="pw-summary-description">Pick an event in "Events in order" or on the graph.</p>)}
   </div>;
+}
+
+/** Why two accounts conflict, in the edge's own basis and reason, both directions. */
+function ConflictLines({ details }: { details?: ConflictDetails }) {
+  const edges = [...(details?.outgoing ?? []), ...(details?.incoming ?? [])];
+  if (!edges.length) return null;
+  return <ul className="ag-conflicts">{edges.map(edge => <li key={edge.id}>Conflicts with {name(edge.other)}{edge.basis ? ` · ${edge.basis.replaceAll("_", " ")}` : ""}{edge.reason ? `: ${edge.reason}` : ""}</li>)}</ul>;
 }
