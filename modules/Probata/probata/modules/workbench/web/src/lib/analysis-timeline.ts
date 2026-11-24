@@ -15,6 +15,11 @@ export interface TimeBound {
   relative_anchor?: string | null; relative_offset?: string | null; tz_name?: string | null; basis?: string | null;
 }
 export interface LinkedRef { ref: string; kind: string; name?: string | null }
+/** One typed Analysis edge as the timeline read returns it (Codex b12aa23b3, 2026-11-24): its id, basis, status and the
+ * source spans that support it; `who`, `event` or `other` names the far end. */
+export interface GraphEdge { id: string; basis?: string | null; status?: string | null; reason?: string | null; source_span_refs: unknown[];
+  who?: LinkedRef | null; event?: LinkedRef | null; other?: LinkedRef | null }
+export interface ConflictDetails { incoming: GraphEdge[]; outgoing: GraphEdge[] }
 export interface ReaderPin { unit_id: string; occurrence_id: string; version_id: string; generation_id: string; ordinal: number; conversation_id?: string }
 export interface TimelineAnchor { origin: "anchors" | "context_anchors"; stored: Record<string, unknown>; open: ReaderPin | null; missing_pins: string[] }
 export interface ItemTime {
@@ -27,18 +32,20 @@ export interface ItemReview { review_state?: ReviewState | null; kept?: string |
 export interface EventAccount {
   account_kind: string; account: Record<string, unknown> & { id?: string; quote?: string; anchors?: TimelineAnchor[]; review_state?: string };
   speakers: Array<LinkedRef | null>; conflicts: Array<LinkedRef | null>; basis?: string | null; status?: string | null;
+  mentions?: GraphEdge[]; conflict_details?: ConflictDetails;
 }
 export interface TimelineEvent {
   kind: "event"; label: "event_candidate" | "reconciled_event" | "identity_reviewed_event" | "unresolved_event" | "event"; id: string; description?: string | null;
   resolution_state?: string | null; disputed_attributes: string[]; time: ItemTime; review: ItemReview; anchors: TimelineAnchor[];
   accounts: EventAccount[]; accounts_total: number; participants: Array<{ who: LinkedRef | null; role?: string | null; status?: string | null }>;
   applied_same_event: string[]; reconciliations: Array<{ id: string; proposed_resolution?: string; rationale?: string }>;
+  occurred_before?: { earlier: GraphEdge[]; later: GraphEdge[] }; conflict_details?: ConflictDetails;
 }
 export interface TimelineClaim {
   kind: "claim"; label: "attributed_claim"; id: string; statement_kind?: string | null; kind_label?: string | null; quote?: string | null;
   proposition?: string | null; stance?: string | null; hedge?: string | null; knowledge_basis?: string | null; attribution_note?: string | null;
   time: ItemTime; review: ItemReview; anchors: TimelineAnchor[]; speakers: Array<{ who: LinkedRef | null; role?: string | null; status?: string | null }>;
-  describes_events: string[]; conflicts: Array<LinkedRef | null>;
+  describes_events: string[]; conflicts: Array<LinkedRef | null>; mentions?: GraphEdge[]; conflict_details?: ConflictDetails;
 }
 export interface TimelinePlace {
   kind: "timeline_entry"; label: string; id: string; lane?: string | null; basis: LinkedRef | null; time: ItemTime;

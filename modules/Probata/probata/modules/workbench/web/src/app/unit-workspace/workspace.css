@@ -634,3 +634,4 @@ a.pw-brand { text-decoration: none; }
 .ag-account--conflict .ag-type { color: var(--pw-color-danger); }
 .ag-account blockquote { margin: 0; padding-left: 10px; border-left: 2px solid var(--pw-border); white-space: pre-wrap; }
 @media (max-width: 999px) { .ag-split { grid-template-columns: minmax(0, 1fr); } }
+.ag-conflicts { margin: 0; padding-left: 18px; color: var(--pw-color-danger); font-size: var(--pw-type-dense-size); }
