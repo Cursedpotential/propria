@@ -686,9 +686,8 @@ def create_app(
         if not sha1 and not md5:
             raise HTTPException(422, "Pass sha1 or md5")
         try:
-            client = WorkbenchSearchClient()
-            rows = client.copies(sha1=sha1, md5=md5, limit=limit)
-            return {"items": rows, "count": len(rows)}
+            answer = WorkbenchSearchClient().copies_answer(sha1=sha1, md5=md5, limit=limit)
+            return {**answer, "count": len(answer.get("items") or [])}
         except Exception as exc:
             raise HTTPException(502, f"Workbench copies lookup failed: {exc}") from None
 

@@ -15,10 +15,12 @@ export function searchLane(q: string, kind: LaneKind, limit: number, signal?: Ab
   return apiFetch<SearchResponse>(`/api/intake/discovery/search?${query}`, { signal });
 }
 
-/** Every recorded copy of one content, by sha1 (or md5 when there is no sha1). */
-export function lookupCopies(hash: { sha1?: string | null; md5?: string | null }, signal?: AbortSignal) {
+/** Every recorded copy of one content, by sha1 (or md5 when there is no sha1). Scrambled, zero-filled and empty copies
+ * come back only with `includeBad`. */
+export function lookupCopies(hash: { sha1?: string | null; md5?: string | null }, signal?: AbortSignal, includeBad = false) {
   const query = new URLSearchParams();
   if (hash.sha1) query.set("sha1", hash.sha1); else if (hash.md5) query.set("md5", hash.md5);
+  if (includeBad) query.set("include_bad", "true");
   return apiFetch<CopiesResponse>(`/api/intake/discovery/copies?${query}`, { signal });
 }
 
@@ -32,7 +34,7 @@ export async function resolveReaderUrl(
   if (target.kind !== "b2") throw new ApiError("This copy has no reader here yet.", 0);
   let length = size;
   if (length === null && (hashes.sha1 || hashes.md5)) {
-    const copies = await lookupCopies(hashes);
+    const copies = await lookupCopies(hashes, undefined, true); // the size of this exact file, whatever its quality
     const same = copies.items.find((row: SearchRow) => row.size !== null && locatePath(row.path, false).kind === "b2"
       && (locatePath(row.path, false) as { key: string }).key === target.key);
     length = same?.size ?? copies.items.find(row => row.size !== null)?.size ?? null;

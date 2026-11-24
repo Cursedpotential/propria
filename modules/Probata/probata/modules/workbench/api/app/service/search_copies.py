@@ -80,14 +80,16 @@ def _pa_array(values: list[str]) -> Any:
 
 
 def copies_sync(sha1: str | None, md5: str | None, limit: int, include_bad: bool = False) -> dict[str, Any]:
-    """Every copy of one content (by sha1 and/or md5), known-bad copies left out unless asked, intact twin first.
+    """Every copy of one content (by sha1 and/or md5), known-bad copies left out unless asked, its intact twin beside.
 
     Inputs: a sha1 and/or md5 (at least one required), a row cap and ``include_bad``. Output: ``{items, omitted_bad,
-    copy_quality, good_copy_sha1}``. ``items`` are rows in the one search shape plus ``md5``, ``content_id``,
-    ``copy_quality``, ``quality_basis`` and ``good_copy_sha1``. When the content is scrambled and the 2026-10-02 survey
-    found its intact twin (``good_copy_sha1``), the twin's copies come first, each marked ``twin_of`` (the asked hash):
-    they are different bytes, a replacement to look at, never the same file. Copies whose ``copy_quality`` is
-    scrambled, zero_filled or empty (``BAD_QUALITY``) are counted in ``omitted_bad`` and left out unless
+    copy_quality, good_copy_sha1, intact_twin}``. ``items`` are this content's copies only, rows in the one search
+    shape plus ``md5``, ``content_id``, ``copy_quality``, ``quality_basis`` and ``good_copy_sha1``. When the content is
+    scrambled and the 2026-10-02 survey found its intact twin, ``intact_twin`` is ``{sha1, items}``: the twin's good
+    copies, each marked ``twin_of`` (the asked hash). They are different bytes, a replacement to look at, never the
+    same file, so they are kept out of ``items``: a caller that reads only ``items`` (any client deployed before
+    2026-11-24) can never take a twin for a copy. Copies whose ``copy_quality`` is scrambled, zero_filled or empty
+    (``BAD_QUALITY``) are counted in ``omitted_bad`` (among the rows read, at most ``limit``) and left out unless
     ``include_bad``; unchecked (NULL) and scrambled_suspect copies are always returned. ``copy_quality`` is the asked
     content's quality (one value: quality is keyed by content). From the cache it resolves through
     casevault.index.content and .copies, so copies recorded under a different hash of the same bytes are found too;
@@ -108,7 +110,7 @@ def copies_sync(sha1: str | None, md5: str | None, limit: int, include_bad: bool
     own = list(best.values())
     quality = next((r.get("copy_quality") for r in own if r.get("copy_quality")), None)
     twins = sorted({r["good_copy_sha1"].lower() for r in own if r.get("good_copy_sha1")})
-    first: list[dict[str, Any]] = []
+    twin_rows: list[dict[str, Any]] = []
     if twins:
         seen = set(best)
         for item in _raw_copies(twins, None, limit, label, unity):
@@ -116,10 +118,11 @@ def copies_sync(sha1: str | None, md5: str | None, limit: int, include_bad: bool
             if key in seen or item.get("copy_quality") in BAD_QUALITY:
                 continue
             seen.add(key)
-            first.append({**_copy_row(item), "twin_of": sha1 or md5})
+            twin_rows.append({**_copy_row(item), "twin_of": sha1 or md5})
     kept = [_copy_row(r) for r in own if include_bad or r.get("copy_quality") not in BAD_QUALITY]
-    return {"items": (first + kept)[:limit], "omitted_bad": len(own) - len(kept), "copy_quality": quality,
-            "good_copy_sha1": twins[0] if twins else None}
+    return {"items": kept[:limit], "omitted_bad": len(own) - len(kept), "copy_quality": quality,
+            "good_copy_sha1": twins[0] if twins else None,
+            "intact_twin": {"sha1": twins[0], "items": twin_rows[:limit]} if twins else None}
 
 
 def quality_by_key_sync(bucket: str, keys: list[str]) -> list[dict[str, Any]]:

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from propria_containerkit.locations import SourceLocations, refind_in_unity
 from propria_containerkit.models import Container, DiscoveryReport, InventoryRow, Package, PackageMember
-from propria_containerkit.quality import BAD_QUALITY, mark_members
+from propria_containerkit.quality import BAD_QUALITY, REFUSE_QUALITY, mark_members
 from propria_containerkit.reassembly import quality_rank
 
 SHA = "ab" * 20
@@ -38,6 +38,22 @@ ROW = {"uri": "b2://salem-data/archive/vault/v1/Old/a.jpg", "payload": {"size": 
 
 def test_the_bad_set_is_exactly_scrambled_zero_filled_and_empty():
     assert BAD_QUALITY == {"scrambled", "zero_filled", "empty"}
+    assert REFUSE_QUALITY == {"scrambled", "zero_filled"}
+
+
+def test_the_finder_reads_items_and_the_intact_twin():
+    from propria_containerkit.locations import unity_copies_finder
+
+    class Client:
+        def copies_answer(self, sha1=None, md5=None, limit=200, include_bad=False):
+            assert include_bad
+            return {"items": [{"path": "b2:salem-data/x/a.jpg", "size": 10, "sha1": SHA, "copy_quality": "scrambled"}],
+                    "intact_twin": {"sha1": TWIN, "items": [{"path": "b2:salem-data/y/a.jpg", "size": 10,
+                                                              "sha1": TWIN, "twin_of": SHA}]}}
+
+    rows = unity_copies_finder(Client())(sha1=SHA)
+    assert [(r["key"], r["copy_quality"], r["twin_of"]) for r in rows] == [("x/a.jpg", "scrambled", None),
+                                                                           ("y/a.jpg", None, SHA)]
 
 
 def test_rescan_drops_a_scrambled_copy_names_the_twin_and_never_picks_it(tmp_path):
@@ -59,9 +75,9 @@ def test_rescan_names_a_twin_the_index_lacks(tmp_path):
     assert f"intact twin sha1 {TWIN} is not in the index" in reason
 
 
-def test_rescan_keeps_unchecked_and_suspect_copies(tmp_path):
+def test_rescan_keeps_unchecked_suspect_and_empty_copies(tmp_path):
     loc, _ = vault(tmp_path)
-    for quality in (None, "scrambled_suspect", "verified_good"):
+    for quality in (None, "scrambled_suspect", "verified_good", "empty"):
         hit = refind_in_unity(loc, lambda sha1=None, md5=None, q=quality: [copy("archive/vault/v1/Elsewhere/a.jpg", q)],
                               ROW, "Old/a.jpg")
         assert not isinstance(hit, str), (quality, hit)
@@ -134,3 +150,45 @@ def test_mount_scan_survives_a_failed_lookup():
     assert "search module down" in stats["error"]
     assert not report.unresolved and all(not m.metadata for m in report.packages[0].members)
     assert all(not r.metadata for r in report.inventory)
+
+
+def test_mount_scan_marks_persist_through_save_report(tmp_path):
+    """The marks reach the candidate store: occurrence payloads carry copy_quality and the finding is saved."""
+    import pytest
+
+    pytest.importorskip("surrealdb")
+    pytest.importorskip("surrealdb_embedded")
+    import zipfile
+
+    from propria_containerkit.engine import discover
+    from propria_containerkit.sessions import SessionManager
+    from propria_containerkit.storage import LocalStorage
+    from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
+
+    folder = tmp_path / "vault" / "Phone Records"
+    folder.mkdir(parents=True)
+    with zipfile.ZipFile(folder / "+19062044529.zip", "w") as z:
+        z.writestr("index.html", "<html></html>")
+    (folder / "+19062044529.txt").write_text("Conversation", encoding="utf8")
+    (folder / "+19062044529.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+    report = discover(LocalStorage(folder), source_id="vault:test/Phone Records")
+    prefix = "archive/vault/v1/Phone Records/"
+    stats = mark_members(report, prefix, lambda keys: {
+        k: {"copy_quality": "scrambled" if k.endswith(".pdf") else None, "quality_basis": "test",
+            "good_copy_sha1": TWIN if k.endswith(".pdf") else None} for k in keys})
+    assert stats["by_quality"].get("scrambled") == 1
+    SessionManager.reset()
+    data = tmp_path / "db"
+    ws = SurrealWorkspace(WorkspaceConfig(url="surrealkv://" + (data / "surrealkv").as_posix(), data_dir=data,
+                                          namespace="studio_test", database="workspace")).connect()
+    try:
+        ws.save_report(report, source_label="vault/Phone Records")
+        occurrences = ws._query("SELECT path, payload FROM cs_occurrence;")
+        marked = {o["path"]: (o.get("payload") or {}).get("metadata", {}).get("copy_quality") for o in occurrences}
+        assert marked.get("+19062044529.pdf") == "scrambled"
+        findings = ws._query("SELECT code, payload FROM cs_finding;")
+        bad = [f for f in findings if f["code"] == "known_bad_copy"]
+        assert len(bad) == 1 and bad[0]["payload"]["members"][0]["good_copy_sha1"] == TWIN
+    finally:
+        ws.close()
+        SessionManager.reset()
