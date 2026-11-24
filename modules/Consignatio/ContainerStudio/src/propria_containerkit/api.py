@@ -38,6 +38,7 @@ from .manifest import package_manifest
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
 from .catalog import WorkbenchSearchClient
 from .mount_listing import SEARCH_CAP, VaultListing
+from .quality import mark_members
 
 
 class ScanRequest(BaseModel):
@@ -610,11 +611,17 @@ def create_app(
             inspect_zip=request.inspect_zip,
             source_id=location_identity(root_id, sub, recursive=request.recursive),
         )
+        # Copy quality from Unity by B2 key (proposal §4, Matt 2026-11-23); marks only, a root without a key prefix
+        # is not looked up.
+        base = superindex_prefix(root_id, roots, superindex_prefixes())
+        quality = (mark_members(report, base + (sub + "/" if sub else ""), WorkbenchSearchClient().quality)
+                   if base is not None else {"error": f"no B2 key prefix configured for root {root_id}"})
         outcome = available().save_report(report, source_label=label)
         return found(
             report,
             outcome,
             label,
+            copy_quality=quality,
             scope_findings=[
                 {**row, "paths": row.get("paths", [])[:200]}
                 for row in report.unresolved
@@ -1101,6 +1108,7 @@ def create_app(
                         "detail": rel.get("basis"),
                     }
                 )
+        stats["copy_quality"] = mark_members(report, prefix, catalog.search.quality)
         outcome = available().save_report(report, source_label="scan:" + label)
         return found(
             report,

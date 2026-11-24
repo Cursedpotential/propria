@@ -1,6 +1,6 @@
 """The catalog side of search: file names and copies, read from Unity Catalog's Delta tables on B2.
 
-``name_rows_sync`` finds file names (exact names first); ``copies_sync`` resolves a hash through
+``name_rows_sync`` finds file names (exact names first); ``search_copies.copies_sync`` resolves a hash through
 ``casevault.index.content`` and ``casevault.index.copies`` to every copy of the same bytes; ``current_locations_sync``
 maps rename-stable locations to current ones. All three answer from ``app.service.search_cache`` (a local DuckDB copy
 of the tables, rebuilt when their Delta version moves) and read the Delta tables on B2 directly only while that cache
@@ -27,6 +27,10 @@ _TIMEOUT = httpx.Timeout(120.0, connect=15.0)
 _B2_ENDPOINT = "https://s3.us-west-004.backblazeb2.com"
 _B2_REGION = "us-west-004"
 _NAME_COLUMNS = ["provider", "bucket", "key", "size", "sha1", "media_type"]
+# Copy qualities that mean the bytes are not the file (copy_quality.py, Matt 2026-11-23 17:53: "you should get not the
+# fucking scrambled fucking copies"). NULL is unchecked and 'scrambled_suspect' is flagged only: neither is ever left out.
+BAD_QUALITY = frozenset({"scrambled", "zero_filled", "empty"})
+_QUALITY_COLUMNS = ["copy_quality", "quality_basis", "good_copy_sha1"]
 
 
 def _read_secret(path_value: str, label: str, setting_name: str) -> str:
@@ -111,6 +115,10 @@ def _file_row(item: dict[str, Any], exact: bool | None = None) -> dict[str, Any]
         "size": item.get("size"),
         "media_type": item.get("media_type"),
         "source": item.get("provider"),
+        # Copy quality (Matt 2026-11-23): NULL = unchecked, not proven good. Byline: Claude Code · Opus 5.5 · 2026-11-24
+        "copy_quality": item.get("copy_quality"),
+        "quality_basis": item.get("quality_basis"),
+        "good_copy_sha1": item.get("good_copy_sha1"),
     }
     if exact is not None:
         row["exact"] = exact
@@ -145,7 +153,8 @@ def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
     try:
         table = DeltaTable(location, storage_options=options)
         dataset = table.to_pyarrow_dataset()
-        scanner = dataset.scanner(columns=_NAME_COLUMNS, batch_size=65536)
+        columns = _NAME_COLUMNS + [c for c in _QUALITY_COLUMNS if c in dataset.schema.names]
+        scanner = dataset.scanner(columns=columns, batch_size=65536)
         pattern = "(?i)" + re.escape(words)
         exact: list[dict[str, Any]] = []
         partial: list[dict[str, Any]] = []
@@ -166,56 +175,3 @@ def name_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:
     except Exception as error:  # deltalake raises its own error types; name the table in the message
         raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
     return (exact + partial)[:limit]
-
-
-def copies_sync(sha1: str | None, md5: str | None, limit: int) -> list[dict[str, Any]]:
-    """Return every copy of one content (by sha1 and/or md5) in the one row shape.
-
-    Inputs: a sha1 and/or md5 (at least one required) and a row cap. Output: one row per copy, same shape as
-    name-search rows plus ``md5`` and ``content_id``. From the cache it resolves through casevault.index.content and
-    .copies, so copies recorded under a different hash of the same bytes are found too (a B2 object listed with sha1
-    and an R2 object listed with md5); while the cache is cold it scans the file list for the hash directly.
-    A missing hash is never treated as a match. Raises RuntimeError naming the failing step.
-    """
-    label = "copies lookup"
-    if not sha1 and not md5:
-        raise RuntimeError(f"{label}: pass sha1 or md5")
-    unity = _required(settings.search_unity_url, label, "search_unity_url")
-    cached = search_cache.cursor(_locator(unity))
-    if cached is not None:
-        return [{**_file_row(item), "md5": item["md5"], "content_id": item.get("content_id")}
-                for item in search_cache.copies(cached, sha1, md5, limit)]
-    try:
-        import pyarrow.compute as pc
-        from deltalake import DeltaTable  # lazy, as in name_rows_sync
-    except ImportError as error:
-        raise RuntimeError(f"{label}: deltalake and pyarrow are required ({error}); install them") from error
-    location = _table_location(unity, "files", label)
-    if location is None:
-        raise RuntimeError(f"{label}: Unity table casevault.index.files is not registered at {unity}")
-    options = _delta_options()
-    columns = ["provider", "bucket", "key", "size", "sha1", "md5", "media_type"]
-    rows: list[dict[str, Any]] = []
-    try:
-        scanner = DeltaTable(location, storage_options=options).to_pyarrow_dataset().scanner(
-            columns=columns, batch_size=65536
-        )
-        for batch in scanner.to_batches():
-            mask = None
-            if sha1:
-                mask = pc.equal(batch.column("sha1"), sha1)
-            if md5:
-                md5_mask = pc.equal(batch.column("md5"), md5)
-                mask = md5_mask if mask is None else pc.or_kleene(mask, md5_mask)
-            mask = pc.fill_null(mask, False)
-            if not pc.any(mask).as_py():
-                continue
-            for item in batch.filter(mask).to_pylist():
-                row = _file_row(item)
-                row["md5"] = item.get("md5")
-                rows.append(row)
-            if len(rows) >= limit:
-                break
-    except Exception as error:
-        raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
-    return rows[:limit]

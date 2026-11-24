@@ -13,7 +13,11 @@ from urllib.parse import unquote, urlsplit
 import httpx
 from fastapi import HTTPException
 
-COLUMNS = "file_id, bucket, key, object_version_id, size, sha1, sha256, current_location, original_location"
+COLUMNS = ("file_id, bucket, key, object_version_id, size, sha1, sha256, current_location, original_location, "
+           "copy_quality, quality_basis, good_copy_sha1")
+# Copy qualities whose bytes are not the file (Unity casevault.index.files, Matt 2026-11-23; proposal
+# docs/planning/copy-quality-20261123/PROPOSAL.md §4). NULL (unchecked) and scrambled_suspect are never refused.
+BAD_QUALITY = ("scrambled", "zero_filled", "empty")
 
 
 class UnitySourceIndex:
@@ -94,7 +98,12 @@ class UnitySourceIndex:
 
     @staticmethod
     def _match(db, source: dict) -> dict:
-        """Find the one indexed row for a source; HTTPException (409/422) when it is missing, ambiguous or stale."""
+        """Find the one indexed row for a source; HTTPException (409/422) when it is missing, ambiguous, stale or bad.
+
+        A source whose ``copy_quality`` is scrambled, zero_filled or empty is refused (409) and the message names the
+        intact twin's B2 key when ``good_copy_sha1`` resolves to an indexed copy that is not itself bad (the shortest
+        such key, then alphabetical); the twin is different bytes, so it is never substituted. Copy quality: Claude
+        Code · Opus 5.5 · 2026-11-24."""
         uri = source.get("source_locator") or ""
         parsed = urlsplit(uri)
         key = unquote(parsed.path).lstrip("/")
@@ -125,7 +134,26 @@ class UnitySourceIndex:
             raise HTTPException(409, "Indexed size differs from adopted source; review membership")
         if source.get("provider_version") and source["provider_version"] != row["object_version_id"]:
             raise HTTPException(409, "Indexed version differs from adopted source; review membership")
+        if row.get("copy_quality") in BAD_QUALITY:
+            raise HTTPException(409, _bad_source_message(db, where, row))
         return {**row, "resolution_basis": basis}
+
+
+def _bad_source_message(db, where: str, row: dict) -> str:
+    """The refusal for a known-bad source: its quality and basis, and the intact twin's key when one is indexed."""
+    quality = str(row["copy_quality"]).replace("_", "-")
+    text = (f"Indexed source b2://{row['bucket']}/{row['key']} is {quality} "
+            f"({row.get('quality_basis') or 'no basis recorded'}); not placed.")
+    twin = row.get("good_copy_sha1")
+    if not twin:
+        return text + " No intact copy is known."
+    hit = db.execute(
+        f"SELECT bucket, key FROM indexed_files WHERE {where} AND sha1=? "
+        "AND (copy_quality IS NULL OR copy_quality NOT IN ('scrambled', 'zero_filled', 'empty')) "
+        "ORDER BY length(key), key LIMIT 1", [twin]).fetchone()
+    if hit is None:
+        return text + f" Its intact twin (sha1 {twin}) is not in the index."
+    return text + f" Intact twin (sha1 {twin}, different bytes): b2://{hit[0]}/{hit[1]}"
 
 
 def unity_source_resolver(env: dict[str, str]):

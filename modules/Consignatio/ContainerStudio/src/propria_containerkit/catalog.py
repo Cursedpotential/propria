@@ -65,17 +65,43 @@ class WorkbenchSearchClient:
         return list(body.get("items") or [])
 
     def copies(
-        self, sha1: str | None = None, md5: str | None = None, limit: int = 200
+        self, sha1: str | None = None, md5: str | None = None, limit: int = 200, include_bad: bool = False
     ) -> list[dict]:
-        """Return every recorded copy of one content by hash (the rows of GET /v1/search/copies)."""
+        """Return every recorded copy of one content by hash (the rows of GET /v1/search/copies).
+
+        Rows carry ``copy_quality``, ``quality_basis``, ``good_copy_sha1`` and, on an intact twin's copies,
+        ``twin_of`` (absent from an API deployed before 2026-11-24: treat absent as unchecked). Scrambled, zero-filled
+        and empty copies come back only with ``include_bad``.
+        """
         if not sha1 and not md5:
             raise ValueError("Pass sha1 or md5")
-        params = {"limit": limit}
+        params: dict = {"limit": limit}
         if sha1:
             params["sha1"] = sha1
         if md5:
             params["md5"] = md5
+        if include_bad:
+            params["include_bad"] = "true"
         return list(self._get("/v1/search/copies", params).get("items") or [])
+
+    def quality(self, keys: list[str], bucket: str = "salem-data") -> dict[str, dict]:
+        """Copy quality of the catalog files at these B2 keys (POST /v1/search/quality), keyed by key.
+
+        Output: ``{key: {copy_quality, quality_basis, good_copy_sha1}}``; a key the catalog does not hold is absent.
+        Sends at most 5,000 keys per call. Raises httpx errors. Byline: Claude Code · Opus 5.5 · 2026-11-24
+        """
+        import httpx
+
+        out: dict[str, dict] = {}
+        keys = sorted(set(keys))
+        with httpx.Client(timeout=self.timeout) as client:
+            for start in range(0, len(keys), 5000):
+                resp = client.post(f"{self.base_url}/v1/search/quality",
+                                   json={"bucket": bucket, "keys": keys[start:start + 5000]})
+                resp.raise_for_status()
+                for row in resp.json().get("items") or []:
+                    out[row["key"]] = {k: row.get(k) for k in ("copy_quality", "quality_basis", "good_copy_sha1")}
+        return out
 
     def capabilities(self) -> dict:
         """Report the search module's scopes and kinds (GET /v1/search/status); probes no store."""

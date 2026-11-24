@@ -33,6 +33,7 @@ from typing import Any
 
 from .catalog import WorkbenchSearchClient
 from .inventory import inventory_from_records
+from .quality import QUALITY_FIELDS
 from .models import InventoryRow
 
 BUCKET = "salem-data"
@@ -173,13 +174,16 @@ class VaultListing:
         return out
 
     def _names(self, words: str, limit: int) -> list[dict[str, Any]]:
-        """One names search; rows as {key, size, object_version_id, sha1} with the B2 key (or the full path off this bucket)."""
+        """One names search; rows as {key, size, object_version_id, sha1, copy_quality, quality_basis,
+        good_copy_sha1} with the B2 key (or the full path off this bucket). Copy quality is None when unchecked or
+        when the search module predates it (2026-11-24)."""
         out = []
         for item in self.search.search(words, "names", min(limit, SEARCH_CAP), "file_system"):
             path = str(item.get("path") or "")
             head = f"b2:{self.bucket}/"
             out.append({"key": path[len(head):] if path.startswith(head) else path, "size": item.get("size"),
-                        "object_version_id": None, "sha1": item.get("sha1")})
+                        "object_version_id": None, "sha1": item.get("sha1"),
+                        **{k: item.get(k) for k in QUALITY_FIELDS}})
         return out
 
     def find_name(self, name: str, *, limit: int = 20) -> list[dict[str, Any]]:

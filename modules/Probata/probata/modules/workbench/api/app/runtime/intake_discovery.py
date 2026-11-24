@@ -116,16 +116,44 @@ async def copies_endpoint(
     sha1: str | None = Query(None, min_length=8, max_length=64),
     md5: str | None = Query(None, min_length=8, max_length=64),
     limit: int = Query(200, ge=1, le=1000),
+    include_bad: bool = Query(False, description="Also return scrambled, zero-filled and empty copies"),
 ):
     """Every recorded copy of one content, by hash, from the Unity file list (Find-7's inspector).
 
-    Inputs: sha1 and/or md5 (at least one). Output: rows in the one search shape. Side effects: a Delta scan
-    on B2. A missing hash never matches; rows with no hash are never grouped with anything.
+    Inputs: sha1 and/or md5 (at least one), a cap and ``include_bad``. Output: ``{items, count, omitted_bad,
+    copy_quality, good_copy_sha1}``. Rows carry ``copy_quality``, ``quality_basis`` and ``good_copy_sha1``;
+    scrambled, zero-filled and empty copies are left out (counted in ``omitted_bad``) unless ``include_bad``; when
+    the content is scrambled and its intact twin is known, the twin's copies come first, marked ``twin_of``
+    (Matt 2026-11-23, docs/planning/copy-quality-20261123/PROPOSAL.md §4). Side effects: a cache or Delta read of
+    the file list. A missing hash never matches; rows with no hash are never grouped with anything.
     """
     if not sha1 and not md5:
         raise HTTPException(422, "Pass sha1 or md5")
     try:
-        rows = await search_core.copies(sha1=sha1, md5=md5, limit=limit)
+        answer = await search_core.copies(sha1=sha1, md5=md5, limit=limit, include_bad=include_bad)
+    except RuntimeError as error:
+        raise HTTPException(502, str(error)) from None
+    return {**answer, "count": len(answer["items"])}
+
+
+class QualityRequest(BaseModel):
+    """B2 keys whose copy quality is wanted (at most 5,000 per call)."""
+
+    model_config = ConfigDict(extra="forbid")
+    bucket: str = Field("salem-data", min_length=1, max_length=200)
+    keys: list[str] = Field(..., max_length=5000)
+
+
+@router.post("/quality")
+async def quality_endpoint(request: QualityRequest):
+    """Copy quality of the catalog files at these B2 keys (Container Studio's mount scan marks members with it).
+
+    Input: ``{bucket, keys}``. Output: ``{items: [{key, copy_quality, quality_basis, good_copy_sha1}], count}``; a
+    key the catalog does not hold is absent, and ``copy_quality`` None means unchecked, not proven good. Read-only.
+    Byline: Claude Code · Opus 5.5 · 2026-11-24
+    """
+    try:
+        rows = await search_core.quality_by_key(request.bucket, request.keys)
     except RuntimeError as error:
         raise HTTPException(502, str(error)) from None
     return {"items": rows, "count": len(rows)}

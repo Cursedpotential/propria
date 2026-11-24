@@ -17,10 +17,18 @@ export interface SearchRow {
   rel?: string | null;
   name?: string | null;
   kind?: string | null;
+  /** Copy quality from Unity's file index: scrambled | zero_filled | empty | scrambled_suspect | verified_good;
+   * null or absent = unchecked, not proven good (Matt 2026-11-23). */
+  copy_quality?: string | null;
+  quality_basis?: string | null;
+  good_copy_sha1?: string | null;
+  /** Set on a copies row that is the intact twin of the asked (scrambled) content: different bytes, same name and size. */
+  twin_of?: string | null;
 }
 
 export interface SearchResponse { backend: string; items: SearchRow[] }
-export interface CopiesResponse { items: SearchRow[]; count: number }
+/** ``omitted_bad``: scrambled, zero-filled and empty copies the lookup left out. */
+export interface CopiesResponse { items: SearchRow[]; count: number; omitted_bad?: number; copy_quality?: string | null }
 
 /** A meaning row after rows for the same file are collapsed into it. */
 export interface MeaningGroup { row: SearchRow; chunks: number }
