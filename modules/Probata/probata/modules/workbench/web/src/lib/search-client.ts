@@ -5,13 +5,13 @@
  */
 import { ApiError, apiFetch, previewProfferSource } from "@/lib/api-client";
 import type { ProfferSourceObject } from "@/lib/shared/types";
-import { B2_ROOT_ID, b2SourceRef, locatePath, type CopiesResponse, type LaneKind, type SearchResponse, type SearchRow } from "@/lib/search-model";
+import { B2_ROOT_ID, b2SourceRef, locatePath, type CopiesResponse, type LaneKind, type QualityView, type SearchResponse, type SearchRow } from "@/lib/search-model";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
-/** One lane: `kind` is "names" or "vectors", never "both". */
-export function searchLane(q: string, kind: LaneKind, limit: number, signal?: AbortSignal) {
-  const query = new URLSearchParams({ q, kind, limit: String(limit) });
+/** One lane: `kind` is "names" or "vectors", never "both"; `quality` is the copy-quality view (default good). */
+export function searchLane(q: string, kind: LaneKind, limit: number, signal?: AbortSignal, quality: QualityView = "good") {
+  const query = new URLSearchParams({ q, kind, limit: String(limit), quality });
   return apiFetch<SearchResponse>(`/api/intake/discovery/search?${query}`, { signal });
 }
 

@@ -91,3 +91,13 @@ export function formatDistance(score: number | null): string {
 
 export const LANE_STEPS = [20, 50, 100] as const;
 export type LaneKind = "names" | "vectors";
+
+/** Copy-quality view of the main search (Matt 2026-11-24 16:05): good hides scrambled, zero-filled and empty copies
+ * (the default), bad shows only them, all shows everything. Which qualities count as bad is the server's registry. */
+export type QualityView = "good" | "bad" | "all";
+export const QUALITY_VIEWS: { value: QualityView; label: string }[] = [
+  { value: "good", label: "Good copies" }, { value: "bad", label: "Bad copies only" }, { value: "all", label: "Everything" },
+];
+export function qualityView(value: string | null): QualityView {
+  return value === "bad" || value === "all" ? value : "good";
+}

@@ -8,7 +8,7 @@ content is scrambled, zero-filled or empty are flagged ``bad_content`` with ``tw
 intact twin, shortest key first) and counted in the totals. The keeper rule and reclaim maths are unchanged.
 DEDUP_OUT (default /home/ubuntu/cleanup-20261113) is where the run reads delete_keys.txt (optional when overridden) and
 writes its outputs, so a new run never overwrites the 2026-11-13 plan. Claude Code · Opus 5.5 · 2026-11-24"""
-import json, os, subprocess, duckdb
+import json, os, subprocess, duckdb, yaml
 
 conf = json.loads(subprocess.run(["rclone", "config", "dump"], capture_output=True, text=True, check=True).stdout)["b2"]
 OUT = os.environ.get("DEDUP_OUT", "/home/ubuntu/cleanup-20261113")
@@ -20,7 +20,12 @@ con.execute(f"""CREATE OR REPLACE SECRET b2 (TYPE s3, KEY_ID '{conf["account"]}'
 con.execute("""CREATE OR REPLACE TABLE f AS SELECT key, size, sha1, media_type, modtime, original_location,
   copy_quality, good_copy_sha1
   FROM delta_scan('s3://salem-data/propria/unity/files') WHERE provider='b2' AND bucket='salem-data'""")
-BAD = "('scrambled', 'zero_filled', 'empty')"  # known-bad; NULL (unchecked) and scrambled_suspect are never flagged
+# The excluded qualities come from the one registry (Matt 2026-11-24 08:27 "Don't hard code"): COPY_QUALITY_REGISTRY_FILE,
+# else this checkout's modules/Probata/probata/registry/copy_quality.yaml. NULL (unchecked) is never flagged.
+_REG = os.environ.get("COPY_QUALITY_REGISTRY_FILE") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "Probata", "probata", "registry", "copy_quality.yaml")
+_EXCLUDED = yaml.safe_load(open(_REG, encoding="utf-8"))["copy_quality"]["excluded"]
+BAD = "(" + ", ".join("'" + q.replace("'", "''") + "'" for q in _EXCLUDED) + ")"
 # drop what is already gone: tonight's software deletes, and Takeout zips (handled by the Takeout move)
 gone_file = f"{OUT}/delete_keys.txt"
 gone = ([l.rstrip("\n") for l in open(gone_file, encoding="utf-8") if l.strip()]

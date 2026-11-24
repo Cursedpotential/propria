@@ -14,7 +14,7 @@ from typing import Any
 
 from app.config import settings
 from app.service import search_cache
-from app.service.search_catalog import _delta_options, _file_row, _locator, _required, _table_location
+from app.service.search_catalog import _QUALITY_COLUMNS, _delta_options, _file_row, _locator, _required, _table_location
 
 
 def current_locations_sync(originals: list[str], sha1s: list[str]) -> dict[str, dict[str, dict[str, Any]]]:
@@ -58,8 +58,9 @@ def current_locations_sync(originals: list[str], sha1s: list[str]) -> dict[str, 
         # ovh-files 2026-11-12: 2.5 s for these five against 5.3 s for nine.
         columns = ["original_location", "current_location", "sha1", "size", "media_type"]
         try:
-            items = DeltaTable(location, storage_options=_delta_options()).to_pyarrow_dataset().to_table(
-                columns=columns, filter=expression).to_pylist()
+            dataset = DeltaTable(location, storage_options=_delta_options()).to_pyarrow_dataset()
+            columns += [c for c in _QUALITY_COLUMNS if c in dataset.schema.names]  # the main search's quality view
+            items = dataset.to_table(columns=columns, filter=expression).to_pylist()
         except Exception as error:  # deltalake raises its own error types
             raise RuntimeError(f"{label}: reading Delta table {location} failed: {error}") from error
     wanted_set, hash_set = set(wanted), set(hashes)

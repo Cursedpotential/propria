@@ -17,7 +17,7 @@ from app.config import settings
 from app.service import search_cache
 from app.service.search_catalog import (
     _QUALITY_COLUMNS,
-    BAD_QUALITY,
+    excluded_qualities,
     _delta_options,
     _file_row,
     _locator,
@@ -25,7 +25,7 @@ from app.service.search_catalog import (
     _table_location,
 )
 
-__all__ = ["BAD_QUALITY", "copies_sync", "quality_by_key_sync"]
+__all__ = ["copies_sync", "quality_by_key_sync"]
 
 
 def _copy_row(item: dict[str, Any]) -> dict[str, Any]:
@@ -89,7 +89,7 @@ def copies_sync(sha1: str | None, md5: str | None, limit: int, include_bad: bool
     copies, each marked ``twin_of`` (the asked hash). They are different bytes, a replacement to look at, never the
     same file, so they are kept out of ``items``: a caller that reads only ``items`` (any client deployed before
     2026-11-24) can never take a twin for a copy. Copies whose ``copy_quality`` is scrambled, zero_filled or empty
-    (``BAD_QUALITY``) are counted in ``omitted_bad`` (among the rows read, at most ``limit``) and left out unless
+    (the registry's excluded set, ``excluded_qualities``) are counted in ``omitted_bad`` (among the rows read, at most ``limit``) and left out unless
     ``include_bad``; unchecked (NULL) and scrambled_suspect copies are always returned. ``copy_quality`` is the asked
     content's quality (one value: quality is keyed by content). From the cache it resolves through
     casevault.index.content and .copies, so copies recorded under a different hash of the same bytes are found too;
@@ -108,6 +108,7 @@ def copies_sync(sha1: str | None, md5: str | None, limit: int, include_bad: bool
         if key not in best or item.get("content_id"):  # a file found both ways keeps its content_id
             best[key] = item
     own = list(best.values())
+    bad = set(excluded_qualities())
     quality = next((r.get("copy_quality") for r in own if r.get("copy_quality")), None)
     twins = sorted({r["good_copy_sha1"].lower() for r in own if r.get("good_copy_sha1")})
     twin_rows: list[dict[str, Any]] = []
@@ -115,11 +116,11 @@ def copies_sync(sha1: str | None, md5: str | None, limit: int, include_bad: bool
         seen = set(best)
         for item in _raw_copies(twins, None, limit, label, unity):
             key = item.get("file_id") or f"{item.get('provider')}:{item.get('bucket')}/{item.get('key')}"
-            if key in seen or item.get("copy_quality") in BAD_QUALITY:
+            if key in seen or item.get("copy_quality") in bad:
                 continue
             seen.add(key)
             twin_rows.append({**_copy_row(item), "twin_of": sha1 or md5})
-    kept = [_copy_row(r) for r in own if include_bad or r.get("copy_quality") not in BAD_QUALITY]
+    kept = [_copy_row(r) for r in own if include_bad or r.get("copy_quality") not in bad]
     return {"items": kept[:limit], "omitted_bad": len(own) - len(kept), "copy_quality": quality,
             "good_copy_sha1": twins[0] if twins else None,
             "intact_twin": {"sha1": twins[0], "items": twin_rows[:limit]} if twins else None}

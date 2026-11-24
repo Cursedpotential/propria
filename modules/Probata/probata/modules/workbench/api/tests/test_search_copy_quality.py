@@ -68,7 +68,14 @@ def test_quality_by_key_answers_only_held_keys(cache):
     assert by_key == {"vault/z.bin": "zero_filled", "vault/v1/a.jpg": None}
 
 
-def test_name_rows_carry_copy_quality(cache):
+def test_name_search_hides_bad_copies_by_default_and_the_switches_show_them(cache):
+    """Matt 2026-11-24 16:05: bad copies out of the main search, with a quick switch to find them."""
     cache.execute("UPDATE files SET name_lower = lower(regexp_extract(key, '[^/]+$')), key_lower = lower(key)")
-    rows = search_catalog.name_rows_sync("z.bin", 10)
-    assert rows[0]["copy_quality"] == "zero_filled" and rows[0]["quality_basis"] == "all-zero hash"
+    assert search_catalog.name_rows_sync("z.bin", 10) == []
+    bad = search_catalog.name_rows_sync("z.bin", 10, "bad")
+    assert [r["copy_quality"] for r in bad] == ["zero_filled"] and bad[0]["quality_basis"] == "all-zero hash"
+    assert len(search_catalog.name_rows_sync("vault", 10, "all")) == 4  # casevault/x, vault/v1, z.bin, s.p7s
+    kept = {r["copy_quality"] for r in search_catalog.name_rows_sync("vault", 10)}
+    assert kept == {None, "scrambled_suspect"}
+    with pytest.raises(ValueError):
+        search_catalog.keeps("some")

@@ -1,0 +1,17 @@
+# Copy quality policy: which copy_quality values (Unity casevault.index.files) keep a copy out.
+# The one source of this set (Matt 2026-11-24 08:27: "Don't hard code. ... Use variables."). Read by
+# propria_containerkit.quality.copy_quality_policy, located by COPY_QUALITY_REGISTRY_FILE (set in the Platform API and
+# worker images) or, in a source checkout, by this file's place in the repo.
+#
+# Matt 2026-11-24 16:05 (docs/OWNER-RULES.md): "I need. One good fucking copy. Isolate the fucking rest. And fucking
+# keep it out of the fucking search. The main search. ... when in fucking Container Studio it should not fucking pull
+# those up. And why in the fuck would I want? A damaged file or a zero filled file or an empty file."
+copy_quality:
+  # Never listed, offered or placed by Container Studio; hidden by the main search unless asked.
+  excluded:
+    - scrambled
+    - zero_filled
+    - empty
+  # Shown with their flag, never excluded (category C of the 2026-10-02 survey: random-looking by nature).
+  flagged:
+    - scrambled_suspect

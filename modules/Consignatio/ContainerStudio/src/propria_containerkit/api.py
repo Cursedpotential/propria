@@ -38,7 +38,7 @@ from .manifest import package_manifest
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
 from .catalog import WorkbenchSearchClient
 from .mount_listing import SEARCH_CAP, VaultListing
-from .quality import mark_members
+from .quality import filter_storage, mark_members
 
 
 class ScanRequest(BaseModel):
@@ -607,22 +607,34 @@ def create_app(
         label = (f"{root_id}/{sub}" if sub else root_id) + (
             "" if request.recursive else " (files directly here)"
         )
+        # Bad copies stay out (Matt 2026-11-24 16:05): files Unity marks excluded by the copy-quality policy
+        # (scrambled, zero-filled, empty; registry copy_quality.yaml) are hidden before any detector sees them, so they
+        # are never listed, offered or placed; the answer carries only their counts. A root with no B2 key prefix has
+        # no Unity rows to check, and says so.
+        storage = LocalStorage(target, recursive=request.recursive)
+        base = superindex_prefix(root_id, roots, superindex_prefixes())
+        prefix = None if base is None else base + (sub + "/" if sub else "")
+        excluded: dict = {"error": f"no B2 key prefix configured for root {root_id}; copy quality not checked"}
+        if prefix is not None:
+            try:
+                storage, excluded = filter_storage(storage, prefix, WorkbenchSearchClient().quality)
+            except Exception as exc:
+                raise HTTPException(502, "Copy-quality lookup failed, so the scan did not run (bad copies must stay "
+                                         f"out): {exc}") from None
         report = discover(
-            LocalStorage(target, recursive=request.recursive),
+            storage,
             provider=request.provider,
             inspect_zip=request.inspect_zip,
             source_id=location_identity(root_id, sub, recursive=request.recursive),
         )
-        # Copy quality from Unity by B2 key (proposal §4, Matt 2026-11-23); marks only, a root without a key prefix
-        # is not looked up.
-        base = superindex_prefix(root_id, roots, superindex_prefixes())
-        quality = (mark_members(report, base + (sub + "/" if sub else ""), WorkbenchSearchClient().quality)
-                   if base is not None else {"error": f"no B2 key prefix configured for root {root_id}"})
+        quality = (mark_members(report, prefix, WorkbenchSearchClient().quality) if prefix is not None
+                   else {"error": excluded["error"]})
         outcome = available().save_report(report, source_label=label)
         return found(
             report,
             outcome,
             label,
+            excluded_bad_copies=excluded,
             copy_quality=quality,
             scope_findings=[
                 {**row, "paths": row.get("paths", [])[:200]}
@@ -1036,7 +1048,8 @@ def create_app(
                                     retired_prefixes=retired_key_prefixes())
         return rescan_candidates(available(), locations, apply=request.apply,
                                  container_ids=request.container_ids or None,
-                                 finder=unity_copies_finder() if request.unity else None)
+                                 finder=unity_copies_finder() if request.unity else None,
+                                 quality=WorkbenchSearchClient().quality if request.unity else None)
 
     @app.get("/api/candidates/rescan/{workflow_id}")
     def candidates_rescan_run(workflow_id: str, http: Request):
@@ -1109,6 +1122,7 @@ def create_app(
                         "detail": rel.get("basis"),
                     }
                 )
+        stats["excluded_bad_copies"] = catalog.excluded  # counted by VaultListing.rows (Matt 2026-11-24 16:05)
         stats["copy_quality"] = mark_members(report, prefix, catalog.search.quality)
         outcome = available().save_report(report, source_label="scan:" + label)
         return found(

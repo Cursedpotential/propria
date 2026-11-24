@@ -39,7 +39,7 @@ from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
-from .quality import QUALITY_FIELDS, REFUSE_QUALITY
+from .quality import QUALITY_FIELDS, copy_quality_policy
 
 DEFAULT_BUCKET = "salem-data"
 
@@ -453,43 +453,9 @@ def stored_hashes(row: dict) -> dict:
                               ("sha256", payload.get("sha256") or meta.get("sha256"))) if v}
 
 
-def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) -> Resolved | str:
-    """Look for a moved source in Unity by its stored hash and size; the Resolved location or the reason it failed.
-
-    Inputs: the SourceLocations, the ``finder`` (``unity_copies_finder``), the stored occurrence row (hashes, size,
-    URI) and the member path. A copy counts when its size equals the stored size (when one is stored), its key sits
-    under a configured root's prefix and that file exists. One copy wins; with several, the one with the same file
-    name as the stored path wins; otherwise the reason names how many copies were found, because the copy beside
-    its dependent folders is not known (nothing is guessed). Known-bad copies (``copy_quality`` scrambled,
-    zero_filled; ``REFUSE_QUALITY``) are dropped before choosing, and an intact twin's copies (``twin_of``: different bytes) are
-    never chosen; when only bad copies are left the reason names the quality and the twin's keys. Read-only: one lookup
-    and a stat per copy.
-    """
-    hashes = stored_hashes(row)
-    if not hashes.get("sha1") and not hashes.get("md5"):
-        return "no stored sha1 or md5 to look up in Unity (the copies lookup takes sha1 or md5)"
-    try:
-        copies = finder(sha1=hashes.get("sha1"), md5=hashes.get("md5") if not hashes.get("sha1") else None)
-    except Exception as exc:  # noqa: BLE001 - a failed lookup is this source's reason, never a failed rescan
-        return f"Unity copies lookup failed: {exc}"
-    size = (row.get("payload") or {}).get("size")
-    twins = [c for c in copies if c.get("twin_of")]
-    copies = [c for c in copies if not c.get("twin_of")]
-    bad = [c for c in copies if c.get("copy_quality") in REFUSE_QUALITY]
-    copies = [c for c in copies if c.get("copy_quality") not in REFUSE_QUALITY]
-    if bad and not copies:
-        first = bad[0]
-        twin_sha1 = first.get("good_copy_sha1") or (twins[0].get("sha1") if twins else None)
-        if twins:
-            keys = ", ".join(f"{c.get('provider') or 'b2'}:{c.get('bucket')}/{c.get('key')}" for c in twins[:5])
-            twin = f"intact twin sha1 {twin_sha1} at {keys}{' ...' if len(twins) > 5 else ''}"
-        elif twin_sha1:
-            twin = f"intact twin sha1 {twin_sha1} is not in the index"
-        else:
-            twin = "no intact copy is known"
-        return (f"Unity has {len(bad)} cop{'y' if len(bad) == 1 else 'ies'} with this hash, all "
-                f"{first['copy_quality'].replace('_', '-')} ({first.get('quality_basis') or 'no basis recorded'}); "
-                f"{twin}")
+def _under_roots(locations: SourceLocations, copies: list[dict], size, path: str) -> list[tuple[dict, tuple]]:
+    """The copies whose B2 key sits under a configured root and exists there, at the stored size; with several, the
+    ones with the stored file name (all of them when none has it)."""
     found = []
     for copy in copies:
         if copy.get("provider") not in (None, "b2") or copy.get("bucket") != locations.bucket:
@@ -502,17 +468,114 @@ def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) ->
     if len(found) > 1:
         name = path.rsplit("/", 1)[-1]
         found = [f for f in found if f[0]["key"].rsplit("/", 1)[-1] == name] or found
+    return found
+
+
+def _keys(copies: list[dict]) -> str:
+    keys = [f"{c.get('provider') or 'b2'}:{c.get('bucket')}/{c.get('key')}" for c in copies[:5]]
+    return ", ".join(keys) + (" ..." if len(copies) > 5 else "")
+
+
+def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str, policy=None) -> Resolved | str:
+    """Look for a moved source in Unity by its stored hash and size; the Resolved location or the reason it failed.
+
+    Inputs: the SourceLocations, the ``finder`` (``unity_copies_finder``), the stored occurrence row (hashes, size,
+    URI), the member path and the copy-quality policy (default ``quality.copy_quality_policy()``, the registry). A
+    copy counts when its size equals the stored size (when one is stored), its key sits under a configured root's
+    prefix and that file exists. One copy wins; with several, the one with the same file name as the stored path
+    wins; otherwise the reason names how many copies were found, because the copy beside its dependent folders is not
+    known (nothing is guessed). Copies the policy excludes (scrambled, zero-filled, empty) are never chosen (Matt
+    2026-11-24 16:05). When every copy is excluded and the content has an intact twin under a root (``twin_of`` rows,
+    same name and size, different bytes), the twin is the one good copy: it is returned with basis
+    ``unity_intact_twin``. Otherwise the reason names the quality and where the twin is, if anywhere. Read-only: one
+    lookup and a stat per copy.
+    """
+    policy = policy or copy_quality_policy()
+    hashes = stored_hashes(row)
+    if not hashes.get("sha1") and not hashes.get("md5"):
+        return "no stored sha1 or md5 to look up in Unity (the copies lookup takes sha1 or md5)"
+    try:
+        copies = finder(sha1=hashes.get("sha1"), md5=hashes.get("md5") if not hashes.get("sha1") else None)
+    except Exception as exc:  # noqa: BLE001 - a failed lookup is this source's reason, never a failed rescan
+        return f"Unity copies lookup failed: {exc}"
+    size = (row.get("payload") or {}).get("size")
+    twins = [c for c in copies if c.get("twin_of") and not policy.is_excluded(c.get("copy_quality"))]
+    copies = [c for c in copies if not c.get("twin_of")]
+    bad = [c for c in copies if policy.is_excluded(c.get("copy_quality"))]
+    copies = [c for c in copies if not policy.is_excluded(c.get("copy_quality"))]
+    basis = "unity_hash_and_size"
+    if bad and not copies:
+        first = bad[0]
+        twin_sha1 = first.get("good_copy_sha1") or (twins[0].get("sha1") if twins else None)
+        quality = (f"Unity has {len(bad)} cop{'y' if len(bad) == 1 else 'ies'} with this hash, all "
+                   f"{first['copy_quality'].replace('_', '-')} ({first.get('quality_basis') or 'no basis recorded'})")
+        if not twins:
+            return quality + "; " + (f"intact twin sha1 {twin_sha1} is not in the index" if twin_sha1
+                                     else "no intact copy is known")
+        copies, basis = twins, "unity_intact_twin"
+        found = _under_roots(locations, copies, size, path)
+        if len(found) != 1:
+            return (f"{quality}; intact twin sha1 {twin_sha1} at {_keys(twins)}, "
+                    + ("none under a configured root" if not found else
+                       f"{len(found)} under the roots, so which one sits beside its dependent files is not known"))
+    else:
+        found = _under_roots(locations, copies, size, path)
     if len(found) != 1:
         # The keys Unity knows go on the flag, so a file that exists elsewhere never reads as simply missing.
-        keys = [f"{c.get('provider') or 'b2'}:{c.get('bucket')}/{c.get('key')}" for c in copies[:5]]
+        keys = _keys(copies)
         return (f"Unity has {len(copies)} cop{'y' if len(copies) == 1 else 'ies'} with this hash; "
                 + ("none under a configured root at the stored size" if not found else
                    f"{len(found)} under the roots, so which one sits beside its dependent files is not known")
-                + (f" (copies: {', '.join(keys)}{' ...' if len(copies) > 5 else ''})" if keys else ""))
+                + (f" (copies: {keys})" if keys else ""))
     copy, (root_id, local, relative) = found[0]
     uri = f"b2://{locations.bucket}/{copy['key']}" if (row.get("uri") or "").startswith(("b2://", "s3://")) \
         else locations._resolved(local).as_uri()
-    return Resolved(root_id, relative, locations._resolved(local), uri, "unity_hash_and_size", True)
+    return Resolved(root_id, relative, locations._resolved(local), uri, basis, True)
+
+
+def _member_key(locations: SourceLocations, hit: Resolved) -> str | None:
+    """The B2 key of a resolved member: from its b2:// URI, else its root's key prefix plus its path; None if unknown."""
+    if hit.uri.startswith(("b2://", "s3://")):
+        return hit.uri.split("://", 1)[1].partition("#")[0].partition("/")[2] or None
+    prefix = locations._key_prefix(hit.root_id)
+    return None if prefix is None else prefix + hit.relative_path
+
+
+def _exclude_bad_members(locations: SourceLocations, finder, quality, policy,
+                         resolved: dict[str, Resolved]) -> tuple[int, set[str]]:
+    """Swap each excluded member for its intact twin under a root, or drop it; returns (swapped, dropped paths).
+
+    Changes ``resolved`` in place. Raises when the quality lookup fails.
+    """
+    from .quality import excluded_by_key
+
+    policy = policy or copy_quality_policy()
+    keys = {path: key for path, hit in resolved.items() if (key := _member_key(locations, hit))}
+    bad = excluded_by_key(keys.values(), quality, policy)
+    swapped, dropped = 0, set()
+    for path, key in keys.items():
+        row = bad.get(key)
+        if row is None:
+            continue
+        twin = row.get("good_copy_sha1")
+        found = []
+        if twin and finder is not None:
+            try:
+                copies = [c for c in finder(sha1=twin) if not c.get("twin_of")
+                          and not policy.is_excluded(c.get("copy_quality"))]
+            except Exception:  # noqa: BLE001 - no twin found is the same as no twin: the bad copy is dropped
+                copies = []
+            found = _under_roots(locations, copies, resolved[path].local.stat().st_size, path)
+        if len(found) == 1:
+            copy, (root_id, local, relative) = found[0]
+            uri = (f"b2://{locations.bucket}/{copy['key']}" if resolved[path].uri.startswith(("b2://", "s3://"))
+                   else locations._resolved(local).as_uri())
+            resolved[path] = Resolved(root_id, relative, locations._resolved(local), uri, "unity_intact_twin", True)
+            swapped += 1
+        else:
+            del resolved[path]
+            dropped.add(path)
+    return swapped, dropped
 
 
 def _adopted(ws, container_id: str) -> bool:
@@ -539,7 +602,7 @@ def _container_from_payload(payload: dict):
 
 
 def rescan_candidates(ws, locations: SourceLocations, *, apply: bool, container_ids: list[str] | None = None,
-                      examples: int = 50, finder=None, progress=None) -> dict:
+                      examples: int = 50, finder=None, progress=None, quality=None, policy=None) -> dict:
     """Re-run today's detectors on stored candidate containers over their sources' current locations; never blocks.
 
     Inputs: an open SurrealWorkspace, the SourceLocations, optional container IDs, ``apply``, the Unity ``finder``
@@ -565,6 +628,11 @@ def rescan_candidates(ws, locations: SourceLocations, *, apply: bool, container_
     grouping claimed Takeouts first, 1598f562b) is left as it is, status ``skipped_takeout_locked``: no detector reads
     its files and nothing is written (Matt 2026-11-18 08:52, "while it's provisionally a takeout. Nothing else scans
     it."). ``apply`` has no default: a caller says whether it writes. Claude Code · Opus 5.5 · 2026-11-20 (smsflow).
+    ``quality`` (``WorkbenchSearchClient.quality``; None skips it) keeps bad copies out (Matt 2026-11-24 16:05): a
+    member Unity marks excluded by the copy-quality policy (``policy``, default the registry) is replaced by its intact
+    twin when one sits under a root, else dropped from the container; counts in ``excluded_bad_copies`` and
+    ``replaced_by_intact_twin``. A failed quality lookup leaves that container as it is
+    (``skipped_quality_lookup_failed``). Claude Code · Opus 5.5 · 2026-11-24.
     """
     import dataclasses
 
@@ -578,7 +646,8 @@ def rescan_candidates(ws, locations: SourceLocations, *, apply: bool, container_
     totals = {"containers": 0, "rescanned": 0, "with_unresolved_sources": 0, "skipped_adopted": 0,
               "skipped_detector_unchanged": 0, "skipped_takeout_locked": 0, "packages_before": 0, "packages_after": 0,
               "sources": 0, "stale_sources": 0, "refound_in_unity": 0, "unresolved_sources": 0, "selections_lost": 0,
-              "pending_proposals_affected": 0}
+              "pending_proposals_affected": 0, "excluded_bad_copies": 0, "replaced_by_intact_twin": 0,
+              "skipped_quality_lookup_failed": 0}
     rows_out: list[dict] = []
     affected_proposals: set[str] = set()
     every = _candidate_containers(ws, None)
@@ -644,6 +713,24 @@ def rescan_candidates(ws, locations: SourceLocations, *, apply: bool, container_
                 totals["skipped_takeout_locked"] += 1
                 rows_out.append(row)
                 continue
+        if quality is not None and resolved:
+            # Matt 2026-11-24 16:05: a scrambled, zero-filled or empty copy never stays in a candidate. Its intact twin
+            # takes its place when one sits under a root; otherwise it is dropped from the container (counted only).
+            try:
+                swapped, dropped = _exclude_bad_members(locations, finder, quality, policy, resolved)
+            except Exception as exc:  # noqa: BLE001 - never rescan half-checked; this container is left as it is
+                row.update(status="skipped_quality_lookup_failed", reason=f"Unity quality lookup failed: {exc}")
+                totals["skipped_quality_lookup_failed"] += 1
+                rows_out.append(row)
+                continue
+            container.members = [p for p in container.members if p not in dropped]
+            row.update(excluded_bad_copies=len(dropped), replaced_by_intact_twin=swapped)
+            totals["excluded_bad_copies"] += len(dropped)
+            totals["replaced_by_intact_twin"] += swapped
+            if dropped:
+                container.metadata["excluded_bad_copies"] = len(dropped)
+            else:
+                container.metadata.pop("excluded_bad_copies", None)
         stale = sum(1 for r in resolved.values() if r.stale)
         totals["sources"] += len(container.members)
         totals["stale_sources"] += stale

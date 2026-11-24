@@ -175,6 +175,8 @@ async def search_endpoint(
     atomic_unit: str | None = None,
     file_type: str | None = None,
     scope: Literal["file_system", "platform", "analysis", "evidence", "code"] = "file_system",
+    quality: Literal["good", "bad", "all"] = Query(
+        "good", description="Copy quality: good hides scrambled, zero-filled and empty copies; bad shows only them; all"),
 ):
     """Search the Unity index by meaning, by file name, or both, in one of the four stage scopes.
 
@@ -196,7 +198,7 @@ async def search_endpoint(
     if mode is not None:
         kind = _MODE_TO_KIND[mode]
     try:
-        rows = await search_core.search(q, kind, limit, scope)
+        rows = await search_core.search(q, kind, limit, scope, quality)
     except ValueError as error:
         raise HTTPException(422, str(error)) from None
     except search_scopes.ScopeNotAvailable as error:
@@ -205,7 +207,7 @@ async def search_endpoint(
         raise HTTPException(502, str(error)) from None
     items = [{**row, "id": row["path"], "rel": row["path"], "name": row["filename"],
               "kind": "content_hit" if row["match"] == "vector" else "file", "source_ref": None} for row in rows]
-    return {"backend": "find5_search", "items": items, "count": len(items), "scope": scope,
+    return {"backend": "find5_search", "items": items, "count": len(items), "scope": scope, "quality": quality,
             "scope_note": search_scopes.note(scope, kind), "coverage": "unknown", "complete": False,
             "has_more": False, "next_cursor": None,
             "query_scope": {"kind": kind, "query": q, "parent": None, "scope": scope}}
