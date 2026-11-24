@@ -76,7 +76,7 @@ func TestDetectMemberClaudeExportAndNameIndependence(t *testing.T) {
 func TestDetectMemberUsesTheSBVDetectorOnlyToRefineGenericResults(t *testing.T) {
 	// A Facebook Messenger-looking JSON is decided by the byte detector, whatever SBV says.
 	messenger := `{"participants":[{"name":"A"}],"messages":[{"sender_name":"A","timestamp_ms":1,"content":"x"}]}`
-	if got := DetectMember([]byte(messenger), "message_1.json"); got.DetectedFormat != "facebook_messenger_json" || got.Route != RouteDuckDB {
+	if got := DetectMember([]byte(messenger), "message_1.json"); got.DetectedFormat != "facebook_messenger_json" || got.Route != RouteSBV {
 		t.Fatalf("messenger: %+v", got)
 	}
 	// SMS root without the SBV importer's confirmation is not streamed.

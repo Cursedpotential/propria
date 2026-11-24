@@ -94,7 +94,7 @@ function App() {
       const record = new URLSearchParams(window.location.search).get('record')
       const response = await axios.get(`${API_BASE}/intake/generation`, { params: record ? { record } : {} })
       setIntakeSummary(response.data)
-      fetchSelection(response.data.matter_id)
+      fetchSelection(response.data.matter_id, response.data.conversation_key_rule)
       if (response.data.record_conversation_key && !location.pathname.startsWith('/conversation/')) {
         navigate(`/conversation/${encodeURIComponent(response.data.record_conversation_key)}${intakeSearch()}`, { replace: true })
       }
@@ -104,9 +104,10 @@ function App() {
   }
 
   // The stored selection, so ticks survive a reload once the Analysis store exists
-  const fetchSelection = async (matterId) => {
+  const fetchSelection = async (matterId, keyRule) => {
     try {
-      const data = await requestSelectionReview({ matter_id: matterId }, reviewRequestId(), 'propria.sbv.analysis-thread')
+      const data = await requestSelectionReview({ matter_id: matterId, conversation_key_rule: keyRule },
+        reviewRequestId(), 'propria.sbv.analysis-thread')
       setStoredKeys(new Set(data.selected))
       setCheckedKeys(previous => new Set([...previous, ...data.selected]))
       if (data.truncated) setSelectionNote({ ok: false, text: 'Some earlier selections are outside this list.' })
@@ -529,6 +530,7 @@ function App() {
               <MessageThread
                 conversation={selectedConversation}
                 matterId={intakeSummary?.matter_id}
+                conversationKeyRule={intakeSummary?.conversation_key_rule}
                 startDate={startDate}
                 endDate={endDate}
                 messageLimit={settings.conversations.message_limit}

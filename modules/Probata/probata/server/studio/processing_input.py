@@ -111,6 +111,7 @@ class ProcessingInput:
                         "byte_length": location["size"],
                         "record_pointer": source.get("internal_locator"),
                         "role": "container_source",
+                        "adopted_role": association.get("role"),
                         "membership_source": source,
                         "location_receipt": original.get("location_receipt"),
                         "membership_revision": selected["membership_revision"],
@@ -119,6 +120,7 @@ class ProcessingInput:
                 )
         if not members:
             raise HTTPException(409, "Adopted package has no included source associations")
+        identity = package.get("identity") or {}
         return {
             "contract": "container-studio.processing-input/v1",
             "container_id": cid,
@@ -126,6 +128,7 @@ class ProcessingInput:
             "home_folder": await self.home_folder(cid),
             "package_id": package_id,
             "membership_revision": selected["membership_revision"],
+            "thread_identity": {key: identity[key] for key in ("thread_path", "account_id") if identity.get(key)},
             "members": members,
         }
 

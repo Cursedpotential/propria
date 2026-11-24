@@ -5,6 +5,8 @@ package internal
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -62,7 +64,21 @@ type facebookContext struct {
 	exportOrder         string
 }
 
+type facebookCountingReader struct {
+	source    io.Reader
+	bytesRead int64
+}
+
+func (r *facebookCountingReader) Read(p []byte) (int, error) {
+	count, err := r.source.Read(p)
+	r.bytesRead += int64(count)
+	return count, err
+}
+
 func runFacebookJSONImport(sink ImportSink, r *bufio.Reader, recordLimit int) (retErr error) {
+	counted := &facebookCountingReader{source: r}
+	r = bufio.NewReader(counted)
+	position := func() int64 { return counted.bytesRead - int64(r.Buffered()) }
 	prefix, err := seekJSONArrayCapture(r, "messages", maxFacebookContextBytes)
 	if err != nil {
 		return fmt.Errorf("Facebook context scan: %w", err)
@@ -96,19 +112,17 @@ func runFacebookJSONImport(sink ImportSink, r *bufio.Reader, recordLimit int) (r
 	ascending, descending := 0, 0
 	var previousTimestamp *int64
 	for {
-		first, done, err := nextJSONArrayValueStart(r)
+		first, done, err := nextFacebookJSONArrayValue(r, recordCount == 0)
 		if err != nil {
 			return err
 		}
 		if done {
 			break
 		}
-		if first != '{' {
-			return fmt.Errorf("Facebook messages[%d] is not an object", recordCount)
-		}
-		raw, h2, rawSize, overflow, err := readExactJSONObject(r, first, recordLimit)
+		byteStart := position() - 1
+		raw, h2, rawSize, overflow, err := readFacebookJSONValue(r, first, recordLimit)
 		if err != nil {
-			return err
+			return fmt.Errorf("Facebook messages[%d] at byte %d: %w", recordCount, byteStart, err)
 		}
 		if overflow {
 			overflowCount++
@@ -136,12 +150,13 @@ func runFacebookJSONImport(sink ImportSink, r *bufio.Reader, recordLimit int) (r
 				}
 			}
 		}
-		if err := writeFacebookSpoolRecord(spool, overflow, rawSize, h2, raw); err != nil {
+		if err := writeFacebookSpoolRecord(spool, overflow, byteStart, rawSize, h2, raw); err != nil {
 			return err
 		}
 		recordCount++
 	}
 
+	messagesEnd := position()
 	tail, err := readBoundedRemainder(r, maxFacebookContextBytes-len(prefix))
 	if err != nil {
 		return fmt.Errorf("Facebook trailing context: %w", err)
@@ -153,6 +168,13 @@ func runFacebookJSONImport(sink ImportSink, r *bufio.Reader, recordLimit int) (r
 	}
 	if !signatureSeen {
 		return fmt.Errorf("not a Facebook Messenger export: messages lack sender_name/timestamp_ms signature")
+	}
+	envelope := map[string]interface{}{
+		"root":                context.raw,
+		"prefix_raw_base64":   base64.StdEncoding.EncodeToString(prefix[:len(prefix)-1]),
+		"suffix_raw_base64":   base64.StdEncoding.EncodeToString(tail),
+		"messages_byte_start": int64(len(prefix) - 1),
+		"messages_byte_end":   messagesEnd,
 	}
 	if overflowCount == recordCount && overflowSignatureCount != overflowCount {
 		return fmt.Errorf("not a Facebook Messenger export: oversized messages lack literal sender_name/timestamp_ms keys")
@@ -169,11 +191,20 @@ func runFacebookJSONImport(sink ImportSink, r *bufio.Reader, recordLimit int) (r
 		return err
 	}
 	for sequence := 0; sequence < recordCount; sequence++ {
-		overflow, rawSize, h2, raw, err := readFacebookSpoolRecord(spool)
+		overflow, byteStart, rawSize, h2, raw, err := readFacebookSpoolRecord(spool)
 		if err != nil {
 			return err
 		}
 		pos := fmt.Sprintf("messages[%d]", sequence)
+		source := map[string]interface{}{
+			"byte_start": byteStart, "byte_end": byteStart + rawSize,
+			"byte_complete": !overflow,
+		}
+		if envelope != nil {
+			source["page_envelope"] = envelope
+			source["thread_path_original"] = context.threadPath
+			envelope = nil
+		}
 		if overflow {
 			if err := sink.RejectHashed(pos, "Facebook message exceeds record size bound", h2, RecordHashCanonRawV1, rawSize); err != nil {
 				return err
@@ -182,16 +213,115 @@ func runFacebookJSONImport(sink ImportSink, r *bufio.Reader, recordLimit int) (r
 		}
 		rec, err := projectFacebookJSONMessage(raw, pos, sequence, context)
 		if err != nil {
-			if err := sink.Reject(pos, err.Error(), raw, true); err != nil {
+			metadata := map[string]interface{}{
+				"platform": "facebook", "format": "messenger-json",
+				"source_sequence": sequence, "MessengerSource": source,
+			}
+			if err := rejectMessengerRecord(sink, pos, err.Error(), raw, true, metadata); err != nil {
 				return err
 			}
 			continue
 		}
+		rec.Metadata["MessengerSource"] = source
 		if err := sink.Record(rec); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func nextFacebookJSONArrayValue(r *bufio.Reader, first bool) (byte, bool, error) {
+	b, err := nextNonSpaceJSONByte(r)
+	if err != nil || b == ']' {
+		return 0, b == ']', err
+	}
+	if !first {
+		if b != ',' {
+			return 0, false, fmt.Errorf("expected comma between Facebook messages")
+		}
+		b, err = nextNonSpaceJSONByte(r)
+	}
+	if b == ',' || b == ']' {
+		return 0, false, fmt.Errorf("expected value in Facebook messages array")
+	}
+	return b, false, err
+}
+
+func nextNonSpaceJSONByte(r *bufio.Reader) (byte, error) {
+	for {
+		b, err := r.ReadByte()
+		if err != nil || !isJSONSpace(b) {
+			return b, err
+		}
+	}
+}
+
+func rejectMessengerRecord(sink ImportSink, pos, reason string, raw []byte, complete bool, metadata map[string]interface{}) error {
+	if capable, ok := sink.(interface {
+		RejectWithMetadata(string, string, []byte, bool, map[string]interface{}) error
+	}); ok {
+		return capable.RejectWithMetadata(pos, reason, raw, complete, metadata)
+	}
+	return sink.Reject(pos, reason, raw, complete)
+}
+
+// Non-object values are native occurrences too. Find their raw bounds so the
+// message projector can reject them without losing their source bytes.
+func readFacebookJSONValue(r *bufio.Reader, first byte, limit int) ([]byte, string, int64, bool, error) {
+	if first == '{' {
+		return readExactJSONObject(r, first, limit)
+	}
+	raw := []byte{first}
+	rawSize := int64(1)
+	hash := sha256.New()
+	_, _ = hash.Write(raw)
+	depth, inString, escaped := 0, first == '"', false
+	if first == '[' {
+		depth = 1
+	}
+	for {
+		if depth == 0 && !inString {
+			if first == '[' || first == '"' {
+				break
+			}
+			next, err := r.Peek(1)
+			if err != nil {
+				return nil, "", 0, false, err
+			}
+			if isJSONSpace(next[0]) || next[0] == ',' || next[0] == ']' {
+				break
+			}
+		}
+		b, err := r.ReadByte()
+		if err != nil {
+			return nil, "", 0, false, err
+		}
+		_, _ = hash.Write([]byte{b})
+		rawSize++
+		if len(raw) < limit {
+			raw = append(raw, b)
+		}
+		if inString {
+			switch {
+			case escaped:
+				escaped = false
+			case b == '\\':
+				escaped = true
+			case b == '"':
+				inString = false
+			}
+			continue
+		}
+		switch b {
+		case '"':
+			inString = true
+		case '[':
+			depth++
+		case ']':
+			depth--
+		}
+	}
+	return raw, hex.EncodeToString(hash.Sum(nil)), rawSize, rawSize > int64(limit), nil
 }
 
 // quarantineFacebookSpool closes the temporary replay spool and moves it under
@@ -305,7 +435,8 @@ func facebookJSONPrefixHasObjectKeys(raw []byte, required ...string) bool {
 func seekJSONArrayCapture(r *bufio.Reader, wanted string, limit int) ([]byte, error) {
 	captured := make([]byte, 0, 4096)
 	inString, escaped := false, false
-	var token bytes.Buffer
+	depth, keyStart := 0, -1
+	var previous byte
 	for {
 		b, err := r.ReadByte()
 		if err != nil {
@@ -318,7 +449,6 @@ func seekJSONArrayCapture(r *bufio.Reader, wanted string, limit int) ([]byte, er
 		if inString {
 			if escaped {
 				escaped = false
-				token.WriteByte(b)
 				continue
 			}
 			if b == '\\' {
@@ -327,52 +457,68 @@ func seekJSONArrayCapture(r *bufio.Reader, wanted string, limit int) ([]byte, er
 			}
 			if b == '"' {
 				inString = false
-				if token.String() == wanted {
-					found, err := consumeJSONColonAndArrayCapture(r, &captured, limit)
-					if err != nil {
-						return nil, err
+				if keyStart >= 0 {
+					var key string
+					if err := json.Unmarshal(captured[keyStart:], &key); err != nil {
+						return nil, fmt.Errorf("invalid Facebook root key: %w", err)
 					}
-					if found {
+					if key == wanted {
+						if err := consumeJSONColonAndArrayCapture(r, &captured, limit); err != nil {
+							return nil, err
+						}
 						return captured, nil
 					}
 				}
-				continue
-			}
-			if token.Len() <= 256 {
-				token.WriteByte(b)
+				previous = b
 			}
 			continue
 		}
-		if b == '"' {
-			inString = true
-			token.Reset()
-		}
-	}
-}
-
-func consumeJSONColonAndArrayCapture(r *bufio.Reader, captured *[]byte, limit int) (bool, error) {
-	colon := false
-	for {
-		b, err := r.ReadByte()
-		if err != nil {
-			return false, err
-		}
-		if len(*captured) >= limit {
-			return false, fmt.Errorf("top-level JSON context exceeds %d-byte bound", limit)
-		}
-		*captured = append(*captured, b)
 		if isJSONSpace(b) {
 			continue
 		}
-		if !colon {
-			if b != ':' {
-				return false, nil
-			}
-			colon = true
-			continue
+		if previous == 0 && b != '{' {
+			return nil, fmt.Errorf("Facebook export root is not an object")
 		}
-		return b == '[', nil
+		switch b {
+		case '{', '[':
+			depth++
+		case '}', ']':
+			depth--
+			if depth == 0 {
+				return nil, fmt.Errorf("Facebook root has no %q array", wanted)
+			}
+		case '"':
+			inString = true
+			keyStart = -1
+			if depth == 1 && (previous == '{' || previous == ',') {
+				keyStart = len(captured) - 1
+			}
+		}
+		previous = b
 	}
+}
+
+func consumeJSONColonAndArrayCapture(r *bufio.Reader, captured *[]byte, limit int) error {
+	for _, expected := range []byte{':', '['} {
+		for {
+			b, err := r.ReadByte()
+			if err != nil {
+				return err
+			}
+			if len(*captured) >= limit {
+				return fmt.Errorf("top-level JSON context exceeds %d-byte bound", limit)
+			}
+			*captured = append(*captured, b)
+			if isJSONSpace(b) {
+				continue
+			}
+			if b != expected {
+				return fmt.Errorf("expected %q after Facebook root messages key", expected)
+			}
+			break
+		}
+	}
+	return nil
 }
 
 func readBoundedRemainder(r io.Reader, limit int) ([]byte, error) {
@@ -390,7 +536,7 @@ func readBoundedRemainder(r io.Reader, limit int) ([]byte, error) {
 	return data, nil
 }
 
-func writeFacebookSpoolRecord(w io.Writer, overflow bool, rawSize int64, h2 string, raw []byte) error {
+func writeFacebookSpoolRecord(w io.Writer, overflow bool, byteStart, rawSize int64, h2 string, raw []byte) error {
 	status := byte(0)
 	if overflow {
 		status = 1
@@ -401,6 +547,9 @@ func writeFacebookSpoolRecord(w io.Writer, overflow bool, rawSize int64, h2 stri
 		return fmt.Errorf("invalid Facebook spool H2")
 	}
 	if err := binary.Write(w, binary.LittleEndian, status); err != nil {
+		return err
+	}
+	if err := binary.Write(w, binary.LittleEndian, byteStart); err != nil {
 		return err
 	}
 	if err := binary.Write(w, binary.LittleEndian, uint64(rawSize)); err != nil {
@@ -416,28 +565,32 @@ func writeFacebookSpoolRecord(w io.Writer, overflow bool, rawSize int64, h2 stri
 	return err
 }
 
-func readFacebookSpoolRecord(r io.Reader) (bool, int64, string, []byte, error) {
+func readFacebookSpoolRecord(r io.Reader) (bool, int64, int64, string, []byte, error) {
 	var status byte
 	if err := binary.Read(r, binary.LittleEndian, &status); err != nil {
-		return false, 0, "", nil, err
+		return false, 0, 0, "", nil, err
+	}
+	var byteStart int64
+	if err := binary.Read(r, binary.LittleEndian, &byteStart); err != nil {
+		return false, 0, 0, "", nil, err
 	}
 	var rawSize uint64
 	if err := binary.Read(r, binary.LittleEndian, &rawSize); err != nil {
-		return false, 0, "", nil, err
+		return false, 0, 0, "", nil, err
 	}
 	hashBytes := make([]byte, 32)
 	if _, err := io.ReadFull(r, hashBytes); err != nil {
-		return false, 0, "", nil, err
+		return false, 0, 0, "", nil, err
 	}
 	var length uint32
 	if err := binary.Read(r, binary.LittleEndian, &length); err != nil {
-		return false, 0, "", nil, err
+		return false, 0, 0, "", nil, err
 	}
 	raw := make([]byte, int(length))
 	if _, err := io.ReadFull(r, raw); err != nil {
-		return false, 0, "", nil, err
+		return false, 0, 0, "", nil, err
 	}
-	return status == 1, int64(rawSize), hex.EncodeToString(hashBytes), raw, nil
+	return status == 1, byteStart, int64(rawSize), hex.EncodeToString(hashBytes), raw, nil
 }
 
 func parseFacebookContext(raw []byte) (facebookContext, error) {
@@ -446,6 +599,9 @@ func parseFacebookContext(raw []byte) (facebookContext, error) {
 	decoder.UseNumber()
 	if err := decoder.Decode(&obj); err != nil {
 		return facebookContext{}, fmt.Errorf("invalid Facebook top-level context: %w", err)
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return facebookContext{}, fmt.Errorf("invalid bytes after Facebook root object")
 	}
 	participantsRaw, ok := obj["participants"].([]interface{})
 	if !ok {
@@ -487,6 +643,9 @@ func projectFacebookJSONMessage(raw []byte, pos string, sequence int, context fa
 	decoder.UseNumber()
 	if err := decoder.Decode(&obj); err != nil {
 		return nil, fmt.Errorf("invalid Facebook message object: %w", err)
+	}
+	if obj == nil {
+		return nil, fmt.Errorf("Facebook message is not an object")
 	}
 	senderOriginal := firstString(obj, "sender_name")
 	senderDisplay, senderRepaired := reversibleFacebookRepair(senderOriginal)

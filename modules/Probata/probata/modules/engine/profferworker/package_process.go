@@ -86,3 +86,10 @@ func (r Registrations) sbvExtractContext(ctx context.Context, in superindex.SBVC
 	}
 	return r.SBVContext.Extract(ctx, in)
 }
+
+func (r Registrations) publishSelectedMessenger(ctx context.Context, in superindex.MessengerSelectionInput) (map[string]any, error) {
+	if r.PackageProcess == nil || r.PackageProcess.BackendURL == "" {
+		return nil, temporal.NewNonRetryableApplicationError("The selected Messenger writer needs the configured Intake backend", "SBVUnconfigured", nil)
+	}
+	return superindex.PublishSelectedMessenger(ctx, r.PackageProcess.BackendURL, in)
+}
