@@ -9,20 +9,20 @@ export function ProcessingQueueControls({ controls }: { controls: QueueControls 
   const currentSchedule = schedule.data;
   return <section className="space-y-2 rounded-pw-control border border-pw-border-subtle bg-pw-surface p-3" aria-label="Processing queue">
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <h3 className="font-semibold">Processing queue</h3>
+      <h3 className="font-semibold">Queue</h3>
       {queue.isPending && <span role="status" className="studio-muted">Reading queue…</span>}
       {queue.isError && <button type="button" className="pw-button" onClick={() => void queue.refetch()}>Retry queue</button>}
       {queue.data?.defined && !queue.isError && <>
-        <span className="studio-muted">{queue.data.packages.length}{queue.data.truncated ? "+" : ""} queued across all containers</span>
+        <span className="studio-muted">{queue.data.packages.length}{queue.data.truncated ? "+" : ""} waiting to be processed</span>
         {currentSchedule && !schedule.isError && <>
-          <span className="studio-muted">15-minute schedule {currentSchedule.enabled ? "on" : "off"}</span>
+          <span className="studio-muted">Runs on its own every 15 minutes: {currentSchedule.enabled ? "on" : "off"}</span>
           <button type="button" className="pw-button" disabled={action.isPending}
             onClick={() => action.mutate({ kind: currentSchedule.enabled ? "disable" : "enable" })}>
-            {currentSchedule.enabled ? "Disable schedule" : "Enable schedule"}
+            {currentSchedule.enabled ? "Turn off" : "Turn on"}
           </button>
           <button type="button" className="pw-button" disabled={action.isPending || !queue.data.packages.length || !!currentSchedule.running?.length}
-            onClick={() => action.mutate({ kind: "run" })}>Run queue now</button>
-          {!!currentSchedule.running?.length && <span className="studio-muted">Queue dispatcher running</span>}
+            onClick={() => action.mutate({ kind: "run" })}>Process the queue now</button>
+          {!!currentSchedule.running?.length && <span className="studio-muted">The queue is running</span>}
         </>}
         {schedule.isPending && <span role="status" className="studio-muted">Reading schedule…</span>}
       </>}
@@ -41,13 +41,13 @@ export function PackageQueueActions({ controls, packageId, label }: { controls: 
   if (!queue.data?.defined || queue.isError) return <span className="studio-muted">—</span>;
   const mark = queue.data.packages.find(entry => entry.package_id === packageId);
   if (!mark) return <button type="button" className="pw-button" disabled={action.isPending || queue.data.truncated}
-    aria-label={`Queue ${label} for processing`} onClick={() => action.mutate({ kind: "queue", packageId })}>Queue</button>;
+    aria-label={`Queue ${label} for processing`} onClick={() => action.mutate({ kind: "queue", packageId })}>Add to queue</button>;
   const href = mark.workflow_id ? `/processing?${new URLSearchParams({ container: mark.container_id, package: packageId, workflow: mark.workflow_id })}` : null;
   return <div className="flex flex-wrap items-center gap-2">
-    <span className="studio-muted">#{mark.processing_queue_order}</span>
-    {href ? <AppLink className="pw-button" href={href} target="_blank" rel="noopener" aria-label={`Open processing for ${label} in new tab`}>Open processing</AppLink>
-      : <span className="studio-muted">Run address unavailable</span>}
+    <span className="studio-muted">In the queue, number {mark.processing_queue_order}</span>
+    {href ? <AppLink className="pw-button" href={href} target="_blank" rel="noopener" aria-label={`Open processing for ${label} in new tab`}>Watch it run</AppLink>
+      : <span className="studio-muted">Not started yet</span>}
     <button type="button" className="studio-link" disabled={action.isPending} aria-label={`Remove ${label} from queue`}
-      onClick={() => action.mutate({ kind: "unqueue", packageId })}>Unqueue</button>
+      onClick={() => action.mutate({ kind: "unqueue", packageId })}>Take out of queue</button>
   </div>;
 }

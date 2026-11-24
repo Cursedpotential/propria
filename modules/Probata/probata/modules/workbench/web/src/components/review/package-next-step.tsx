@@ -1,0 +1,130 @@
+/** The next step for one package: one sentence and one button. Shown on its own page (`/package/<id>`) and, with `inline`,
+ * on each package row of a container on Sources, so the row says where the package is without a second screen.
+ * Inputs: the package ID; `containerId` and `inline` from a row. With `inline` the run address is kept in the row, not the
+ * URL, and no page title is drawn. Effects: reads, plus the one action on screen. Moved from app/package/page.tsx 2026-11-24.
+ */
+import { useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert } from "lucide-react";
+import { workspaceLink } from "@/app/unit-workspace/workspace-chrome";
+import { containerLabel, useStudioContainerView } from "@/app/unit-workspace/container-data";
+import { MetadataDecision } from "@/components/review/metadata-decision";
+import { CandidateDecision } from "@/components/review/candidate-decision";
+import { ChunkCheck } from "@/components/review/chunk-check";
+import { useContainerPaths } from "@/components/review/use-container-paths";
+import { readableTime } from "@/components/review/review-time";
+import { SmsFirstPage, SmsLine, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
+import { newRequestKey, readPackageProcess, runIsOpen, startPackageProcess } from "@/lib/intake-client";
+import { readPendingReviews } from "@/lib/review-client";
+import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
+import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
+import { activityFailure, placementApi } from "@/lib/studio-placement-client";
+import { NO_EDITS, PROPOSALS_KEY, approvalBody, proposalHref, proposalSummary } from "@/lib/studio-proposals";
+import "@/app/package/package.css";
+
+function mentions(proposal: StudioProposal, packageId: string): boolean {
+  return JSON.stringify(proposal.request ?? {}).includes(packageId);
+}
+
+function Failed({ what, children }: { what: string; children?: ReactNode }) {
+  return <div className="pk-next pk-next--failed" role="alert">
+    <p className="pk-sentence"><CircleAlert size={18} aria-hidden="true" /> {what}</p>
+    {children}
+  </div>;
+}
+
+export function PackageNextStep({ packageId, containerId: givenContainer, inline = false }: { packageId: string; containerId?: string; inline?: boolean }) {
+  const params = useBrowserSearchParams();
+  const navigate = useAppNavigate();
+  const client = useQueryClient();
+  const proposals = useQuery({ queryKey: [...PROPOSALS_KEY, "all"], queryFn: ({ signal }) => proposalApi.all(signal), retry: false, refetchInterval: 10_000 });
+  const [rowWorkflow, setRowWorkflow] = useState("");
+  const proposal = (inline ? undefined : proposals.data?.find(p => p.proposal_id === params.get("proposal")))
+    ?? proposals.data?.filter(p => mentions(p, packageId)).sort((a, b) => b.proposed_at.localeCompare(a.proposed_at))[0];
+  const containerId = givenContainer || params.get("container") || (proposal?.target?.startsWith("ctr_") ? proposal.target : "");
+  const view = useStudioContainerView(containerId);
+  const pkg = view.data?.packages.find(item => item.unit_id === packageId);
+  const pathOf = useContainerPaths([containerId]);
+  const pending = useQuery({ queryKey: ["review", "pending"], queryFn: ({ signal }) => readPendingReviews(undefined, signal), retry: false, refetchInterval: 10_000 });
+  const runs = (pending.data?.runs ?? []).filter(run => run.pending?.package_id === packageId && run.pending.workflow_id === run.workflow_id);
+  const current = runs.slice().sort((a, b) => (Date.parse(b.started_at ?? "") || 0) - (Date.parse(a.started_at ?? "") || 0))[0];
+  const workflowId = (inline ? rowWorkflow : params.get("workflow")) || current?.workflow_id || "";
+  const pause = runs.find(run => run.workflow_id === workflowId)?.pending?.reviews.slice().sort((a, b) => a.waiting_since.localeCompare(b.waiting_since))[0];
+  const run = useQuery({ queryKey: ["intake-package-process", packageId, workflowId], queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
+    enabled: !!workflowId, retry: false, refetchInterval: q => runIsOpen(q.state.data?.state) ? 5_000 : false });
+  const proposalRun = useQuery({ queryKey: ["studio", "proposal-run", proposal?.proposal_id], queryFn: ({ signal }) => placementApi.proposalRun(proposal!.proposal_id, signal),
+    enabled: !!proposal && (proposal.state === "approving" || proposal.state === "failed"), retry: false, refetchInterval: 10_000 });
+  const summaries = usePackageSmsSummaries(packageId);
+  const isMessages = (summaries.data?.length ?? 0) > 0;
+  const containerName = view.data ? containerLabel(view.data.container) : "its container";
+  const setWorkflow = (id: string) => { if (inline) { setRowWorkflow(id); return; } const query = new URLSearchParams(params); query.set("workflow", id); void navigate.replace(`/package/${encodeURIComponent(packageId)}?${query}`); };
+
+  const add = useMutation({
+    mutationFn: () => proposalApi.approve(proposal!.proposal_id, approvalBody(proposal!, NO_EDITS)),
+    onSuccess: () => { void client.invalidateQueries({ queryKey: PROPOSALS_KEY }); },
+  });
+  const [processKey] = useState(newRequestKey);
+  const process = useMutation({ mutationFn: () => startPackageProcess(packageId, processKey), onSuccess: receipt => setWorkflow(receipt.workflow_id) });
+
+  const title = pkg ? pathOf(packageId, pkg.group_key) : proposal ? proposalSummary(proposal) : packageId;
+  const runState = run.data?.state?.toLowerCase() ?? "";
+  const runFailed = run.isError || ["failed", "terminated", "timed_out", "canceled", "cancelled"].includes(runState);
+  const proposalFailure = activityFailure(proposalRun.data);
+  const since = (value?: string | null) => value ? `, since ${readableTime(value)}` : "";
+  const readError = proposals.error ?? view.error ?? pending.error;
+
+  let body: ReactNode;
+  if (readError) {
+    body = <Failed what={`Couldn't read this package: ${readError.message}`}>
+      <button type="button" className="pw-button" onClick={() => { void proposals.refetch(); void view.refetch(); void pending.refetch(); }}>Try again</button></Failed>;
+  } else if (proposal && (proposal.state === "failed" || proposal.state === "rejected" || (proposal.state === "approving" && proposalFailure))) {
+    body = <Failed what={proposal.state === "rejected" ? "You turned this package down." : `Adding it to ${containerName} failed. ${proposalFailure ?? ""}`}>
+      <AppLink className="pw-button" href={proposalHref(proposal.proposal_id)}>Open the proposal</AppLink></Failed>;
+  } else if (proposal?.state === "pending") {
+    body = <div className="pk-next">
+      <p className="pk-sentence">This package is ready to add to {containerName}.</p>
+      {isMessages && summaries.data!.map(item => <SmsLine key={item.path} item={item} />)}
+      {add.isError && <p className="pk-bad" role="alert">{add.error.message}</p>}
+      <div><button type="button" className="pw-button pw-primary" disabled={add.isPending} onClick={() => add.mutate()}>{add.isPending ? "Adding…" : "Add to container"}</button></div>
+      {isMessages && <details className="pk-peek"><summary>See the first messages</summary>{summaries.data!.map(item => <SmsFirstPage key={item.path} item={item} />)}</details>}
+    </div>;
+  } else if (proposal?.state === "approving") {
+    body = <div className="pk-next"><p className="pk-sentence">Adding it to {containerName}{since(proposalRun.data?.pending[0]?.last_started_at)}.</p></div>;
+  } else if (runFailed) {
+    body = <Failed what={`Processing stopped. ${run.error?.message ?? run.data?.error ?? ""}`}>
+      <button type="button" className="pw-button" disabled={process.isPending} onClick={() => process.mutate()}>Process it again</button></Failed>;
+  } else if (pause?.pause === "P2" && pause.plan_ref) {
+    body = <div className="pk-next">
+      <p className="pk-sentence">Check the chunks. Waiting for you since {readableTime(pause.waiting_since)}.</p>
+      <ChunkCheck file={{ packageId, fileKey: pause.file_key, workflowId, planRef: pause.plan_ref, revision: pause.revision }} />
+    </div>;
+  } else if (pause?.pause === "P3" && pause.batch_key) {
+    body = <div className="pk-next">
+      <p className="pk-sentence">What the Brain learned. Waiting for you since {readableTime(pause.waiting_since)}.</p>
+      <CandidateDecision batchRef={{ workflowId, packageId, fileKey: pause.file_key, batchKey: pause.batch_key }} container={containerId} />
+    </div>;
+  } else if (pause?.pause === "P1") {
+    /* STUB: AI chats should not stop here (Matt 17:19: their one stop is the chunks) and messages should get the four-field
+       confirm (device, whose device, threads, dates; 17:17). Both wait on the backend; until then the file details show. */
+    body = <div className="pk-next">
+      <p className="pk-sentence">{isMessages ? "Confirm where this came from." : "Confirm the file to keep it moving."} Waiting for you since {readableTime(pause.waiting_since)}.</p>
+      {containerId && <MetadataDecision containerId={containerId} expanded />}
+    </div>;
+  } else if (run.data && runIsOpen(run.data.state)) {
+    body = <div className="pk-next"><p className="pk-sentence">{current?.started_at ? `Reading and splitting it, since ${readableTime(current.started_at)}.` : "Reading and splitting it now."}</p></div>;
+  } else if (run.data) {
+    body = <div className="pk-next"><p className="pk-sentence">Done.</p><div><AppLink className="pw-button" href={workspaceLink("context", containerId)}>Open in Context</AppLink></div></div>;
+  } else if (pkg) {
+    body = <div className="pk-next">
+      <p className="pk-sentence">It's in {containerName}. Ready to process.</p>
+      {process.isError && <p className="pk-bad" role="alert">{process.error.message}</p>}
+      <div><button type="button" className="pw-button pw-primary" disabled={process.isPending} onClick={() => process.mutate()}>{process.isPending ? "Starting…" : "Process"}</button></div>
+    </div>;
+  } else {
+    body = <div className="pk-next"><p className="pk-sentence">{proposals.isPending || view.isPending ? "Reading…" : "Nothing proposes adding this package yet."}</p></div>;
+  }
+  return <div className="pk-flow">
+    {!inline && <header className="pk-head"><h1>{title}</h1></header>}
+    {body}
+  </div>;
+}

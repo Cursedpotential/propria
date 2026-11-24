@@ -8,6 +8,7 @@ import { membershipApi, type MembershipCommand, type MembershipEntry, type Membe
 import { dependencyGroups, fileRenameProblem, sourceFileName } from "@/lib/studio-proposals";
 import { StudioFindingList } from "@/components/studio/findings";
 import { StudioConsolidation } from "@/components/studio/consolidation";
+import { PackageNextStep } from "@/components/review/package-next-step";
 import { PackageQueueActions, ProcessingQueueControls } from "./processing-queue";
 import { useProcessingQueue } from "./use-processing-queue";
 
@@ -99,7 +100,7 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
   return <div className="src-container">
     <div className="src-region__bar">
       <h2 className="studio-ellipsis" title={id}>{listed?.label || id}</h2>
-      {listed && <span className="studio-muted">Revision {listed.membership_revision} · {plural(listed.counts.packages, "package")} · {plural(listed.counts.files, "file")}</span>}
+      {listed && <span className="studio-muted">{plural(listed.counts.packages, "package")} · {plural(listed.counts.files, "file")}</span>}
       <button type="button" className="pw-button" onClick={onAddPackages}>Add packages</button>
       <AppLink className="pw-button" href={intakeWorkspaceHref(params, { container: id, view: "overview" }, "/workspace")}>Open in Workspace</AppLink>
       <button type="button" className="pw-button" onClick={onClose}>Close</button>
@@ -109,11 +110,11 @@ export function ContainerDetail({ id, onAddPackages, onClose }: { id: string; on
     {error && <p role="alert" className="studio-error">{error}</p>}
     {head && <ProcessingQueueControls controls={processingQueue} />}
     {head && <div className="min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="Adopted packages"><table className="studio-browser__files src-table">
-      <thead><tr><th scope="col">Package</th><th scope="col">Files</th><th scope="col">Revision</th><th scope="col">Processing</th>{others.length > 0 && <th scope="col">Move to</th>}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Package</th><th scope="col">Files</th><th scope="col">Where it stands</th><th scope="col">Queue</th>{others.length > 0 && <th scope="col">Move to another container</th>}<th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{head.packages.map((pkg) => <tr key={pkg.package_id}>
         <td className="studio-ellipsis" title={pkg.package_id}>{pkg.label || pkg.package_id}</td>
         <td>{files(pkg).toLocaleString("en-US")}</td>
-        <td>{pkg.package_revision}</td>
+        <td><PackageNextStep packageId={pkg.package_id} containerId={id} inline /></td>
         <td><PackageQueueActions controls={processingQueue} packageId={pkg.package_id} label={pkg.label || pkg.package_id} /></td>
         {others.length > 0 && <td><span className="src-detect">
           <select aria-label={`Move ${pkg.label ?? pkg.package_id} to`} disabled={busy} value={moveTo[pkg.package_id] ?? ""} onChange={(event) => setMoveTo((m) => ({ ...m, [pkg.package_id]: event.target.value }))}>
