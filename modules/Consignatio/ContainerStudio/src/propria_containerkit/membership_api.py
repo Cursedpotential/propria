@@ -775,7 +775,10 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.post("/containers/{container_id}/accept-packages")
     def accept_packages(container_id: str, body: AcceptPackages, request: Request):
-        """Matt adopts candidate packages (and exceptions) into his container; rewrites ``.propria/``, moves nothing.
+        """Matt adopts candidate packages (and exceptions) into his container; rewrites ``.propria/``, then moves them.
+
+        Approving a package IS the move (Matt 2026-11-23 17:03): the adopted packages move into their folders in the
+        container home through the one placement workflow (``move_approved``); the answer carries ``placement``.
 
         Each adopted candidate is copied into ``package`` with ``owner`` = this container. Requires Matt's identity
         (an agent proposes it with ``POST /api/proposals/containers/{id}/accept-packages``).
@@ -952,7 +955,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         ``packages`` ``[{package_id, label}]``. Every name passes the name guard (only ``A-Z a-z 0-9 _ -``, at most
         100 characters; 422 otherwise). On approval (``POST /api/proposals/{id}/approve``, Matt may change the names
         with ``blocks``) one membership revision renames the container and moves each renamed package's files under its
-        new folder (``MembershipStore.rename``); B2 bytes do not move until a new placement. Output: the proposal.
+        new folder (``MembershipStore.rename``), and the approval moves the placed files there (2026-11-23).
+        Output: the proposal.
         Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studioproc).
         """
         return propose("rename", container_id, body, request)

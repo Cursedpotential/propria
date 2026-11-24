@@ -155,7 +155,8 @@ def package_folder_name(name: str, package_id: str, taken, parent: str | None = 
     (its label), its ID, the paths already used in that container home (other packages' folders and the top-level
     names of loose files), compared ignoring case, and ``parent``: the ``<service>/<account>`` path of an AI-chat
     package (``chat_service_path``), else None. Output: ``[parent/]name`` when the name passes ``check_name`` and the
-    path is free; on a clash, ``<...>__<package ID first 12 characters>`` (as container folders carry ``__ctr_xxxxxxxx``).
+    path is free; on a clash, ``<...>__<package ID first 12 characters>`` (as container folders carry
+    ``__ctr_xxxxxxxx``).
     The result is stored on the package definition (``folder``) once and never recomputed. Raises MembershipError 422
     ``invalid_name`` for a name the guard refuses (Matt renames the package). Pure.
     """

@@ -249,7 +249,8 @@ def test_package_folder_is_the_package_name_with_an_id_suffix_only_on_a_clash():
 
     assert package_folder_name("SMS-KK-8102689630-021825", "pkg_0123456789ab", set()) == "SMS-KK-8102689630-021825"
     assert package_folder_name("notes", "pkg_0123456789ab", {"NOTES", "other"}) == "notes__pkg_01234567"
-    assert package_folder_name("chat 1", "pkg_0123456789ab", set(), "chatgpt/mattsalem85") == "chatgpt/mattsalem85/chat_1"
+    assert package_folder_name("chat 1", "pkg_0123456789ab", set(),
+                               "chatgpt/mattsalem85") == "chatgpt/mattsalem85/chat_1"
     with pytest.raises(MembershipError):
         package_folder_name("...", "pkg_0123456789ab", set())
 

@@ -423,7 +423,8 @@ def test_approving_a_package_moves_it_into_its_own_folder_with_propria_beside_it
         folder + "export/conversations.json", folder + "export/media/p 1.jpg"]
     for member in saved["members"]:
         assert member["destination"].rsplit("/", 1)[-1] == member["key"].rsplit("/", 1)[-1]
-        assert bucket.current(member["destination"])["body"] == bucket.version(member["key"], member["b2_version"])["body"]
+        source = bucket.version(member["key"], member["b2_version"])["body"]
+        assert bucket.current(member["destination"])["body"] == source
         assert bucket.current(member["key"]) is None  # the source is hidden (B2 keeps the version)
     members = ws.package_document(pid, member_limit=10)["members"]
     assert sorted(m["uri"] for m in members) == sorted(
@@ -493,7 +494,8 @@ def test_ai_chat_packages_sit_under_service_then_account_folders(world):
     assert bucket.current(home + "chatgpt/mattsalem85/CHATGPT-MS-mattsalem85-122025/.propria/package.yaml")
     move(service, saved)
     for member in saved["members"]:
-        assert bucket.current(member["destination"])["body"] == bucket.version(member["key"], member["b2_version"])["body"]
+        source = bucket.version(member["key"], member["b2_version"])["body"]
+        assert bucket.current(member["destination"])["body"] == source
 
 
 def test_a_move_that_cannot_start_answers_with_the_committed_revision(world):
@@ -532,3 +534,90 @@ def test_relayout_plan_lists_what_would_move_into_package_folders(world):
     assert plan["count"] == 1 and plan["bytes"] == len(b"oldo.txt" * 7) and plan["refused"] == []
     assert plan["objects"][0]["source"] == saved["home"] + "OLD-NAME/o.txt"
     assert plan["objects"][0]["destination"] == saved["home"] + "NEW-NAME/o.txt" and plan["objects"][0]["placed"]
+
+
+def test_an_approved_rename_moves_the_placed_package_into_its_new_folder(world):
+    """Rename approval through the proposal route: the placed file moves from OLD-NAME/ to NEW-NAME/, its old home key
+    is hidden, the package points at the new key and processing still finds it home."""
+    from types import SimpleNamespace
+
+    from server.studio.processing_input import ProcessingInput
+
+    ws, bucket, service = world
+    client = studio_client(world)
+    store, pid, answer = add_to_container(world, client, "ren", ("r.txt",), label="OLD-NAME")
+    body = answer.json()
+    first = store.get(body["placement"]["plan_id"])
+    move(service, first)
+    old_key = first["members"][0]["destination"]
+    cid = body["container_id"]
+    made = client.post(f"/api/proposals/containers/{cid}/rename", json={
+        "request_key": "rn", "expected_membership_revision": 2, "packages": [{"package_id": pid, "label": "NEW-NAME"}]})
+    assert made.status_code == 202, made.text
+    approved = client.post(f"/api/proposals/{made.json()['proposal_id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    second = store.get(approved.json()["placement"]["plan_id"])
+    assert [m["destination"] for m in second["members"]] == [first["home"] + "NEW-NAME/r.txt"]
+    assert second["members"][0]["key"] == old_key  # moved from its placed home, not from the original source
+    move(service, second)
+    assert bucket.current(old_key) is None and bucket.version(old_key, second["members"][0]["b2_version"])
+    assert bucket.current(first["home"] + "NEW-NAME/r.txt")["body"] == b"renr.txt" * 7
+    assert ws.package_document(pid, member_limit=5)["members"][0]["uri"] == \
+        "b2://salem-data/" + first["home"] + "NEW-NAME/r.txt"
+    gate = ProcessingInput(SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(placement_service=service))))
+    assert run(gate.require_home(pid))["package_status"] == "placed"
+
+
+def test_a_failed_move_leaves_the_proposal_open_and_approving_again_moves_it(world):
+    """The hook fails once: the proposal is ``failed`` with step ``move``; Matt approves again, the committed adoption
+    replays and the move is planned and reserved."""
+    from propria_containerkit.membership import MembershipError
+
+    ws, bucket, service = world
+    calls = []
+
+    def flaky(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise MembershipError("move_not_started", "Unity is unreachable", 503)
+        return service.move_hook(start=False)(*args)
+
+    client = studio_client(world, move=flaky)
+    store = PlacementStore(ws)
+    head = store.membership.create({"request_key": "c-fl", "label": "Cfl"}, actor="owner", approved_by="matt")
+    pid = proposal(ws, bucket, "fl", ("f.txt",))
+    pin = {"proposal_id": pid, "proposal_revision": fingerprint(ws.get_package(pid)["payload"])}
+    made = client.post(f"/api/proposals/containers/{head['container_id']}/accept-packages", json={
+        "request_key": "fl", "expected_membership_revision": 1, "packages": [pin]})
+    assert made.status_code == 202, made.text
+    proposal_id = made.json()["proposal_id"]
+    refused = client.post(f"/api/proposals/{proposal_id}/approve", json={})
+    assert refused.status_code == 503
+    assert refused.json()["error"]["step"] == "move" and refused.json()["proposal"]["state"] == "failed"
+    approved = client.post(f"/api/proposals/{proposal_id}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    placement = approved.json()["placement"]
+    assert placement["state"] == "reserved" and calls[0][1] == calls[1][1] == 2  # the same committed revision
+    assert calls[0][4] == calls[1][4] == f"{proposal_id}:move:{head['container_id']}"
+    assert store.get(placement["plan_id"])["package_ids"] == [pid]
+
+
+def test_a_package_matt_composes_from_a_directory_keeps_the_directory_name(world):
+    """Manual add (a ``create_package`` edit of chosen files): ``<package name>/<original directory>/...``."""
+    ws, bucket, service = world
+    client = studio_client(world)
+    store = PlacementStore(ws)
+    head = store.membership.create({"request_key": "c-trip", "label": "Ctrip"}, actor="owner", approved_by="matt")
+    found = proposal(ws, bucket, "trip", ("trip/a.jpg", "trip/sub/b.jpg"))
+    ids = [row["unit_id"] for row in store.membership._rows("cs_occurrence", "package_id = $p", {"p": found})]
+    answer = client.post(f"/api/containers/{head['container_id']}/membership", json={
+        "request_key": "compose", "expected_membership_revision": 1,
+        "edits": [{"operation": "create_package", "label": "TRIP-2025", "member_entry_ids": ids}]})
+    assert answer.status_code == 200, answer.text
+    saved = store.get(answer.json()["placement"]["plan_id"])
+    assert sorted(m["destination"] for m in saved["members"]) == [
+        saved["home"] + "TRIP-2025/trip/a.jpg", saved["home"] + "TRIP-2025/trip/sub/b.jpg"]
+    move(service, saved)
+    for member in saved["members"]:
+        source = bucket.version(member["key"], member["b2_version"])["body"]
+        assert bucket.current(member["destination"])["body"] == source

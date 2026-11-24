@@ -130,9 +130,12 @@ const (
 //
 // Input: the execute outcome's body; "placements" maps a container ID to {state, plan_id, plan_digest, ...}. Each entry
 // in state "reserved" is started with workflow ID = plan ID (the Platform API reads a plan's run by that ID) and the
-// plan reference as input, then marked "started" in the body; one already running counts as started. Containers are
-// taken in sorted order (deterministic replay). Output: the first start failure, else nil. The child outlives this
-// approval run (ParentClosePolicy ABANDON); the run waits only until each child has started.
+// plan reference as input, then marked "started" in the body; one already running counts as started. A move that
+// cannot start is marked "start_failed" with the error and the plan's own start route (POST
+// /api/placement/plans/{plan_id}/start, Matt's session, the same plan digest), and the others are still started: the
+// proposal is already approved, so approving again cannot retry it. Containers are taken in sorted order
+// (deterministic replay). Output: the first start failure, else nil. The child outlives this approval run
+// (ParentClosePolicy ABANDON); the run waits only until each child has started.
 // Byline: Claude Code · Opus 5.5 · 2026-11-23 (Matt 17:03: "once I approve it ... it gets moved").
 func startMoves(ctx workflow.Context, body map[string]any) error {
 	placements, _ := body["placements"].(map[string]any)
@@ -141,6 +144,16 @@ func startMoves(ctx workflow.Context, body map[string]any) error {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
+	var first error
+	failed := func(id string, entry map[string]any, err error) {
+		entry["state"], entry["error"] = "start_failed", err.Error()
+		if planID, _ := entry["plan_id"].(string); planID != "" {
+			entry["retry"] = "POST /api/placement/plans/" + planID + "/start"
+		}
+		if first == nil {
+			first = fmt.Errorf("starting the move of %s: %w", id, err)
+		}
+	}
 	for _, id := range ids {
 		entry, _ := placements[id].(map[string]any)
 		state, _ := entry["state"].(string)
@@ -149,8 +162,12 @@ func startMoves(ctx workflow.Context, body map[string]any) error {
 		if state != "reserved" {
 			continue
 		}
+		if body["container_id"] == id {
+			body["placement"] = entry
+		}
 		if planID == "" || digest == "" {
-			return fmt.Errorf("the move for %s has no plan reference", id)
+			failed(id, entry, errors.New("the move has no plan reference"))
+			continue
 		}
 		childCtx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 			WorkflowID:               planID,
@@ -164,14 +181,12 @@ func startMoves(ctx workflow.Context, body map[string]any) error {
 		var execution workflow.Execution
 		if err := child.GetChildWorkflowExecution().Get(ctx, &execution); err != nil &&
 			!temporal.IsWorkflowExecutionAlreadyStartedError(err) {
-			return fmt.Errorf("starting the move of %s: %w", id, err)
+			failed(id, entry, err)
+			continue
 		}
 		entry["state"], entry["workflow_id"] = "started", planID
-		if body["container_id"] == id {
-			body["placement"] = entry
-		}
 	}
-	return nil
+	return first
 }
 
 // Workflow waits for Matt's decision on one Container Studio proposal and carries it out.
@@ -284,12 +299,10 @@ func Workflow(ctx workflow.Context, request Request) (Progress, error) {
 			progress.LastError = ""
 			// Approving a package IS the move (Matt 2026-11-23 17:03): the execute step planned the move and reserved
 			// its destinations; this run starts it. Guarded so runs that were waiting before this change replay.
+			// The proposal is already recorded approved, so a start that fails is reported on the move itself
+			// (state "start_failed", with the plan's own start route), not as a failed approval.
 			if outcome.Status == 200 && workflow.GetVersion(ctx, approvalStartsMoveChange, workflow.DefaultVersion, 1) == 1 {
 				if err := startMoves(ctx, outcome.Body); err != nil {
-					outcome.Status = 503
-					outcome.Body = map[string]any{"error": map[string]any{"code": "move_not_started", "step": "move",
-						"message": "The packages were added but their move did not start: " + err.Error() +
-							". Approve again to retry."}}
 					progress.LastError = err.Error()
 				}
 			}

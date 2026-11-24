@@ -76,18 +76,33 @@ func TestApprovalWithoutAReservedMoveStartsNothing(t *testing.T) {
 	}
 }
 
-func TestReservedMoveWithoutPlanReferenceKeepsTheProposalOpen(t *testing.T) {
+// The proposal is already approved when a move cannot start, so the outcome stays 200 and the move itself says
+// start_failed with the plan's start route; the other container's move still starts.
+func TestAMoveThatCannotStartIsReportedOnTheMoveAndTheOthersStart(t *testing.T) {
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
-	registerReservedExecute(env, map[string]any{"ctr_x": map[string]any{"state": "reserved"}})
+	registerReservedExecute(env, map[string]any{
+		"ctr_a": map[string]any{"state": "reserved", "plan_id": "placement_bad"},
+		"ctr_x": map[string]any{"state": "reserved", "plan_id": testPlan, "plan_digest": "d1"},
+	})
+	var started []string
+	env.RegisterWorkflowWithOptions(func(ctx workflow.Context, in map[string]string) (string, error) {
+		started = append(started, in["plan_id"])
+		return "moved", nil
+	}, workflow.RegisterOptions{Name: placementWorkflowName})
 	var got updateResult
 	send(env, time.Minute, Decision{DecisionID: decisionID("a"), Action: "approve"}, &got)
-	env.RegisterDelayedCallback(func() { env.CancelWorkflow() }, 2*time.Minute)
 	env.ExecuteWorkflow(Workflow, Request{ProposalID: testProposal})
-	if got.outcome == nil || got.outcome.Status != 503 {
-		t.Fatalf("outcome=%+v, want 503 move_not_started", got.outcome)
+	progress := progressOf(t, env)
+	if progress.State != "approved" || got.outcome == nil || got.outcome.Status != 200 || progress.LastError == "" {
+		t.Fatalf("progress=%+v outcome=%+v", progress, got.outcome)
 	}
-	if code := got.outcome.Body["error"].(map[string]any)["code"]; code != "move_not_started" {
-		t.Fatalf("error code %v", code)
+	moves := got.outcome.Body["placements"].(map[string]any)
+	bad := moves["ctr_a"].(map[string]any)
+	if bad["state"] != "start_failed" || bad["retry"] != "POST /api/placement/plans/placement_bad/start" || bad["error"] == "" {
+		t.Fatalf("failed move: %+v", bad)
+	}
+	if moves["ctr_x"].(map[string]any)["state"] != "started" || len(started) != 1 || started[0] != testPlan {
+		t.Fatalf("other move: %+v started=%v", moves["ctr_x"], started)
 	}
 }

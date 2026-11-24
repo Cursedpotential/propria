@@ -1107,8 +1107,9 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
         ``folder`` become the name, the previous key is kept once as ``detected_group_key``, and each of its
         associations' ``container_relative_path`` moves under the new folder (the old folder prefix replaced, or the
         layout rule ``container_path`` applied when the package had no folder yet). Output: the committed receipt.
-        Effects: one revision (container head label, package rows and documents, membership pages, receipt). Bytes in
-        B2 do not move: an earlier placement's copy stays at its old path until a new placement is run.
+        Effects: one revision (container head label, package rows and documents, membership pages, receipt). This
+        method moves no bytes; since 2026-11-23 the approved rename's run moves the renamed package's placed files into
+        the new folder (``membership_api.move_approved``; an AI chat keeps its ``<service>/<account>/`` parent).
         Byline: Claude Code · Opus 5.5 · 2026-11-16.
         """
         from .naming import check_name, check_unique
