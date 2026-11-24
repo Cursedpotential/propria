@@ -13,6 +13,19 @@ Source baseline `543796da2fbf107db0f9807de183984bd7748e5f`. The original handoff
 
 The installed SurrealDB **4.0.1** executable validated these four streams using `validate --stdin --json`. The VPS computed the same SHA-256 on each stream. This ran the parser without sending a query to the database. DDL evaluation, field constraints, reference behavior and live record writes still need readback.
 
+## Messenger candidate pending consolidated review
+
+The Messages into Analysis lane proposed a [Messenger JSON and HTML native schema](https://github.com/Cursedpotential/propria/blob/14dadecf5/docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/selected-messaging-20261123/2026-11-23-01-facebook-messenger-native.surql) for `analysis/main`. Candidate commit `14dadecf5`, SHA-256 `584f709dad00b6293f2cebc2935602a975bd8668f6aa1b976501e4abfca86a03`. The Messages lane verified the exact bytes with SurrealDB 4.0.1's parser. The follow-up SBV parser commit `42db9c7bb` preserves the same schema blob. The candidate has its own file and review state. The previously approved schema and corrected Reference seed retain their existing approval scope.
+
+The candidate reuses the applied `source_file`, `thread` and `message` tables and adds two native tables and corresponding backlinks on `message`. These are distinct from the definitions in the typed Analysis files above. For review, verify that the parser and writer can supply the required pins and preserve the selection. After an approved apply and deployment, use a real export to verify the full writer-to-reader path:
+
+- Verify the accepted generation and an owner selection against the exact native conversation key. In a multi-page or multi-file conversation, retain every selected occurrence across those sources and keep neighboring conversations outside Analysis.
+- Round-trip the original source member, occurrence and version, record position and exact byte digest, and retain the complete native envelope for the pinned source. The current DuckDB route reserializes records and cannot supply the complete envelope or exact record byte slices. Verify envelope lookup when a `source_file` hash is reused across occurrences or versions.
+- Show that the writer enforces one native row per `[generation_key, context_ordinal]` on retry. The candidate declares both fields and documents the record ID convention. Its secondary indexes cover thread and message. Verify deterministic IDs in the writer and prove that identical record text at distinct source positions produces distinct raw rows.
+- Verify the normalized `message` can navigate to every contributing native occurrence through the new backlinks. Resolve device, holder and sender through the existing identity model. Preserve call and system record types and surface unresolved identity without assigning a guessed person.
+
+The candidate remains review material. The [parser audit](https://github.com/Cursedpotential/propria/blob/42db9c7bb/docs/planning/messaging-elt-20261113/MESSAGES-INTO-ANALYSIS-2026-11-23.md) records the remaining transport, parser and live verification work. Any proposed Messenger apply belongs in this consolidated Analysis review with its own verified bytes and explicit approval.
+
 ## Tables and expected scope
 
 | Target | New definitions |
