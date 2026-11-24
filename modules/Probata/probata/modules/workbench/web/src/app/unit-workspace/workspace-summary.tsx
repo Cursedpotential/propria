@@ -383,6 +383,9 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   /* Sources is bound to Container Studio: the container listing, or the selected container's packages and files. */
   const legacySource = native.kind === "selected" || !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
   if (section === "package" && !legacySource) return <ContainerSummary containerId={props.containerId} params={props.params} />;
+  if (section === "viewer" && !props.containerId && !legacySource && !props.params.has("raw_message_source")) {
+    return <SummaryState title="Analysis messages">Open Messages to read selected conversations and follow their exact source links.</SummaryState>;
+  }
   if (section === "chunks" && props.containerId && !legacySource) return <ChunkDecision containerId={props.containerId} />;
   if (props.containerId && !legacySource && RETAINED_CONTEXT_SECTIONS.has(section)) return <RetainedContainerContext containerId={props.containerId} section={section} params={props.params} />;
   /* Geo Data reads its own loaded location exports, whatever source is selected. */

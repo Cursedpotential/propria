@@ -27,6 +27,7 @@ import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryPro
 import { AnalysisGraph } from "./analysis-graph";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { AnalysisTimelineModule } from "./analysis-timeline";
+import { AnalysisMessages } from "./analysis-messages";
 import { GeoModule } from "./geo/geo-module";
 import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
@@ -265,7 +266,11 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
       return <ContextMessageReader selection={selection} conversationId={section === "context" ? props.params.get("conversation") || undefined : undefined} startOrdinal={start !== undefined && Number.isSafeInteger(start) && start >= 0 ? start : undefined} selectedOrdinal={selectedOrdinal} onSelectRecord={onSelectRecord} />;
     }
     if (section === "viewer" && raw) return <div className="pw-module-content"><SourceMessagePreview selection={raw} /></div>;
-    if (section === "viewer") return <UnitIntakeWorkspace embedded initialView="reader" />;
+    if (section === "viewer") {
+      const scoped = props.containerId || handle || props.params.get("context_unit") || props.params.get("unit") ||
+        props.params.has("raw_message_source") || props.params.get("view") === "reader";
+      return scoped ? <UnitIntakeWorkspace embedded initialView="reader" /> : <AnalysisMessages onOpenSources={() => onOpen("package")} />;
+    }
     return <div className="pw-module-state"><SummaryState title="Select a source">{section === "context"
       ? "Choose an AI conversation in Sources to view its original and any retained content."
       : "Select a source document to inspect its original and retained extraction."}</SummaryState><button className="pw-button" type="button" onClick={() => onOpen("package")}>Open Sources</button></div>;

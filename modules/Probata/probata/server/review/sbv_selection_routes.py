@@ -8,7 +8,6 @@ import os
 import re
 from pathlib import PurePosixPath
 from typing import Annotated, Literal
-from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -160,6 +159,8 @@ async def _messenger_submission(
 
 
 async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
+    from app.service.analysis_messages import original_record_url
+
     key = _package_thread_key(body.package_id)
     if body.conversation_key is not None and body.conversation_key != key:
         raise HTTPException(409, "The selected Messenger thread differs from the open package")
@@ -218,13 +219,13 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
              "skip": skip},
         )
         skip = 0
-        coordinates = urlencode({
+        coordinates = {
             "unit_id": body.package_id, "occurrence_id": source["occurrence_id"],
             "version_id": source["version_id"], "generation_id": source["generation_id"],
-        })
+        }
         records.extend({
             **row, "source_path": source["path"], "version_id": source["version_id"],
-            "original_url": f"/api/context-reader/records/{row['ordinal']}/original?{coordinates}",
+            "original_url": original_record_url(row["ordinal"], coordinates),
         } for row in rows)
     if len(records) != min(total - body.offset, 400):
         raise HTTPException(409, "The published Messenger receipt does not match its raw records")
@@ -270,6 +271,7 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
     @app.post(PREFIX + "/runs/{workflow_id}/sbv-analysis", tags=["review"])
     async def read_selected_conversation(workflow_id: str, request: Request, body: SBVAnalysisRead) -> dict:
         from app.repo.analysis_store import open_store, plain, store_settings
+        from app.service.analysis_messages import original_record_url
         from app.types.analysis_timeline import TimelineError
 
         _check_workflow_id(workflow_id)
@@ -373,8 +375,7 @@ def register_sbv_selection_routes(app: FastAPI) -> None:
                         sha = row.get("record_sha256")
                         if (type(ordinal) is int and ordinal > 0 and position == f"element:{ordinal}"
                                 and isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{64}", sha)):
-                            query = urlencode(coordinates | {"sha256": sha})
-                            record["original_url"] = f"/api/context-reader/records/{ordinal}/original?{query}"
+                            record["original_url"] = original_record_url(ordinal, coordinates, sha256=sha)
                             if row.get("message_id") is not None:
                                 record["message_id"] = row["message_id"]
                         records.append(record)

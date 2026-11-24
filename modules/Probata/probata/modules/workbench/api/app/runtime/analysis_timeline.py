@@ -21,6 +21,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 
 from app.service import analysis_timeline as service
+from app.service.analysis_messages import read_messages
 
 router = APIRouter(prefix="/api/timeline", tags=["timeline"])
 
@@ -52,5 +53,18 @@ async def read_timeline(
                                         subject=subject, lane=lane, limit=limit, cursor=cursor)
         async with service.open_store() as store:
             return await service.read(request, store)
+    except service.TimelineError as error:
+        raise HTTPException(status_code=error.status_code, detail=error.detail) from None
+
+
+@router.get("/messages")
+async def read_message_page(
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    """Return a chronological page of owner-selected messages with exact originals."""
+    try:
+        async with service.open_store() as store:
+            return await read_messages(store, limit, offset)
     except service.TimelineError as error:
         raise HTTPException(status_code=error.status_code, detail=error.detail) from None
