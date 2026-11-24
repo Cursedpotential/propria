@@ -14,7 +14,7 @@ The 22:30 and 06:57–07:01 owner decisions are in `docs/OWNER-RULES.md` at `2a2
 
 ## UNCOMMITTED
 
-No DDL or implementation changes are in this increment. The review, held-candidate contract and coverage audit describe the corrected contract. The November 23 DDL and its receipt remain available at their prior revisions.
+The review, held-candidate contract and coverage audit describe the corrected contract. The November 23 DDL and its receipt remain available at their prior revisions. The graph-priority increment adds existing-relation projections to the Workbench API source. No DDL was applied and no runtime was deployed.
 
 ## BLOCKED ON OWNER
 
@@ -34,3 +34,15 @@ Review agent `agent-pid31968` replied on A2A task `01a20d7d-fb47-7b54-92df-19c3f
 The 07:17 follow-up specifies one versioned predicate mapping as data for the publisher's output filter. Validate every keep against the existing Pydantic handoff contracts. Keep unmapped or invalid candidates held with the exact reason visible in review. Successful keeps carry pack ID/version, mapping version and contract version. The coverage audit now inventories all 37 existing `ai_chat` local IDs and the 19 external `intermediate_context` local IDs as provisional inputs.
 
 Once available, reconcile each predicate against the original handoff's types, exact source and review requirements. Record missing predicates or targets in the coverage table and review the compatibility changes against the live schema before an apply is proposed. A real approved run must show the first-approval stop, Brain pack receipt and kept typed output with working original-export source links.
+
+## Graph priority at 07:21
+
+The review lane relayed that graph relationships belong to the first Analysis pass. Live reads verified `mentions`, `participated_in`, `occurred_before`, `same_event_as` and `contradicts_candidate` are already applied, with zero rows in each. This scope needs no new relation tables. `same_event_as` projects an applied `event_reconciliation`. A candidate contradiction retains both endpoint revisions, source basis and proposed status.
+
+The existing Brain held relation wire carries indexes local to its run and chunk. The current AI-chat facts do not supply enough exact, reviewed Analysis endpoint IDs to publish participation, order or conflicts directly. The current graph writer has owner-selected `said_by` and `describes` paths. An upstream held-link contract needs explicit kept candidate or verified identity references and the relation's original-export span. Asked the review lane to identify the App planning handoff branch or contact for that agreement. The relationship tables exist, and this is a producer/publisher contract dependency.
+
+Live Workbench still returned zero Claims and Timeline items for the adopted ChatGPT package. Its two existing executions remained parked at P1 and P2 with no held candidates. No run was started or advanced. This is the acceptance baseline for a future real reviewed graph.
+
+The Workbench source update reuses `GET /api/timeline` with `view=events|claims` and `view=undated&kind=event|claim`. All four reads can bind `package` and `conversation` together. Claim and event-account results add `mentions`. Events add `occurred_before.earlier` and `occurred_before.later`. Each adds scoped `conflict_details.incoming` and `conflict_details.outgoing`. Relationship IDs, endpoint refs, stored basis/status and exact scoped source-span refs are carried through. The new detail projections omit rejected edges. Existing response fields remain available.
+
+The three reader files compiled and imported on the VPS devbox. Their exact generated SELECT statements ran against live Analysis with an actual native conversation ID from the retained ChatGPT plan and returned zero rows in all four views. This verifies the query execution and scope plumbing against current empty data. The populated graph, UI wiring and original-export span reopening remain unverified.
