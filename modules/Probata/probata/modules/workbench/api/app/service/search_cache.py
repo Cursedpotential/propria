@@ -39,6 +39,11 @@ _FILES_COLUMNS = [
     "md5",
     "size",
     "media_type",
+    # Copy quality (unity_files_refresh_b2.py via casebible/tools/copy_quality.py, Matt 2026-11-23): 'empty',
+    # 'scrambled', 'zero_filled', 'scrambled_suspect', 'verified_good' or NULL (unchecked, not proven good).
+    "copy_quality",
+    "quality_basis",
+    "good_copy_sha1",
 ]
 _LOCK = threading.Lock()
 _STATE: dict[str, Any] = {
@@ -193,7 +198,8 @@ def _refresh(locate: Locate) -> None:
             _STATE["building"] = False
 
 
-_ITEM = "file_id, provider, bucket, key, original_location, current_location, sha1, md5, size, media_type"
+_ITEM = ("file_id, provider, bucket, key, original_location, current_location, sha1, md5, size, media_type, "
+         "copy_quality, quality_basis, good_copy_sha1")
 
 
 def _items(cur: Any, sql: str, params: list[Any]) -> list[dict[str, Any]]:
@@ -215,7 +221,11 @@ def names(cur: Any, words: str, limit: int) -> list[dict[str, Any]]:
 
 
 def copies(cur: Any, sha1: str | None, md5: str | None, limit: int) -> list[dict[str, Any]]:
-    """Every catalog file whose content matches *sha1*/*md5* (through content and copies), plus direct hash hits."""
+    """Every catalog file whose content matches *sha1*/*md5* (through content and copies), plus direct hash hits.
+
+    Rows carry ``copy_quality``, ``quality_basis`` and ``good_copy_sha1``; nothing is left out here (the caller,
+    ``search_catalog.copies_sync``, decides what to show).
+    """
     ids = [f"sha1:{sha1.lower()}"] if sha1 else []
     ids += [f"md5:{md5.lower()}"] if md5 else []
     sql = f"""WITH c AS (SELECT content_id FROM content WHERE sha1 = ? OR md5 = ? UNION SELECT unnest(?::VARCHAR[])),
@@ -230,6 +240,15 @@ def copies(cur: Any, sha1: str | None, md5: str | None, limit: int) -> list[dict
         if row["file_id"] not in best or row.get("content_id"):
             best[row["file_id"]] = row
     return list(best.values())[:limit]
+
+
+def quality_by_key(cur: Any, bucket: str, keys: list[str]) -> list[dict[str, Any]]:
+    """``key, copy_quality, quality_basis, good_copy_sha1`` of every B2 catalog row in *bucket* whose key is in *keys*.
+
+    Byline: Claude Code · Opus 5.5 · 2026-11-24 (copy quality, mount-scan marks)
+    """
+    return _items(cur, "SELECT key, copy_quality, quality_basis, good_copy_sha1 FROM files WHERE provider = 'b2' "
+                       "AND bucket = ? AND key IN (SELECT unnest(?::VARCHAR[]))", [bucket, keys])
 
 
 def by_location(cur: Any, locations: list[str], hashes: list[str]) -> list[dict[str, Any]]:

@@ -39,6 +39,8 @@ from typing import Any, Mapping
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
+from .quality import BAD_QUALITY, QUALITY_FIELDS
+
 DEFAULT_BUCKET = "salem-data"
 
 #: Providers whose detector changed under the 2026-11-16 HARD RULES (S5 and S5b); the rescan re-runs only these. ``ai_chat`` (already
@@ -413,8 +415,10 @@ def unity_copies_finder(client=None):
 
     Built on the one search module's copies lookup (``GET /v1/search/copies`` through
     ``catalog.WorkbenchSearchClient``; base URL ``WORKBENCH_API_BASE``), so the kit opens no second Delta reader.
-    Output: ``find(sha1=None, md5=None) -> [{"provider", "bucket", "key", "size", "sha1"}]``. Raises what the client
-    raises (the rescan records it as the source's reason). Claude Code · Opus 5.5 · 2026-11-16 (task studio).
+    Output: ``find(sha1=None, md5=None) -> [{"provider", "bucket", "key", "size", "sha1", "copy_quality",
+    "quality_basis", "good_copy_sha1", "twin_of"}]``, known-bad copies included (``refind_in_unity`` drops them and
+    names them in its reason). Raises what the client raises (the rescan records it as the source's reason).
+    Claude Code · Opus 5.5 · 2026-11-16 (task studio); copy quality 2026-11-24.
     """
     from .catalog import WorkbenchSearchClient
 
@@ -426,12 +430,13 @@ def unity_copies_finder(client=None):
         if (sha1, md5) in answers:
             return answers[(sha1, md5)]
         rows = []
-        for item in client.copies(sha1=sha1, md5=md5, limit=200):
+        for item in client.copies(sha1=sha1, md5=md5, limit=200, include_bad=True):
             provider, _, rest = str(item.get("path") or "").partition(":")
             bucket, _, key = rest.partition("/")
             if provider and bucket and key:
                 rows.append({"provider": provider, "bucket": bucket, "key": key, "size": item.get("size"),
-                             "sha1": item.get("sha1")})
+                             "sha1": item.get("sha1"), **{k: item.get(k) for k in QUALITY_FIELDS},
+                             "twin_of": item.get("twin_of")})
         answers[(sha1, md5)] = rows
         return rows
 
@@ -454,7 +459,10 @@ def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) ->
     URI) and the member path. A copy counts when its size equals the stored size (when one is stored), its key sits
     under a configured root's prefix and that file exists. One copy wins; with several, the one with the same file
     name as the stored path wins; otherwise the reason names how many copies were found, because the copy beside
-    its dependent folders is not known (nothing is guessed). Read-only: one lookup and a stat per copy.
+    its dependent folders is not known (nothing is guessed). Known-bad copies (``copy_quality`` scrambled,
+    zero_filled or empty) are dropped before choosing, and an intact twin's copies (``twin_of``: different bytes) are
+    never chosen; when only bad copies are left the reason names the quality and the twin's keys. Read-only: one lookup
+    and a stat per copy.
     """
     hashes = stored_hashes(row)
     if not hashes.get("sha1") and not hashes.get("md5"):
@@ -464,6 +472,23 @@ def refind_in_unity(locations: SourceLocations, finder, row: dict, path: str) ->
     except Exception as exc:  # noqa: BLE001 - a failed lookup is this source's reason, never a failed rescan
         return f"Unity copies lookup failed: {exc}"
     size = (row.get("payload") or {}).get("size")
+    twins = [c for c in copies if c.get("twin_of")]
+    copies = [c for c in copies if not c.get("twin_of")]
+    bad = [c for c in copies if c.get("copy_quality") in BAD_QUALITY]
+    copies = [c for c in copies if c.get("copy_quality") not in BAD_QUALITY]
+    if bad and not copies:
+        first = bad[0]
+        twin_sha1 = first.get("good_copy_sha1") or (twins[0].get("sha1") if twins else None)
+        if twins:
+            keys = ", ".join(f"{c.get('provider') or 'b2'}:{c.get('bucket')}/{c.get('key')}" for c in twins[:5])
+            twin = f"intact twin sha1 {twin_sha1} at {keys}{' ...' if len(twins) > 5 else ''}"
+        elif twin_sha1:
+            twin = f"intact twin sha1 {twin_sha1} is not in the index"
+        else:
+            twin = "no intact copy is known"
+        return (f"Unity has {len(bad)} cop{'y' if len(bad) == 1 else 'ies'} with this hash, all "
+                f"{first['copy_quality'].replace('_', '-')} ({first.get('quality_basis') or 'no basis recorded'}); "
+                f"{twin}")
     found = []
     for copy in copies:
         if copy.get("provider") not in (None, "b2") or copy.get("bucket") != locations.bucket:

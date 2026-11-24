@@ -1,0 +1,59 @@
+"""Placement refuses a known-bad source and names the intact twin (Matt 2026-11-23; copy-quality PROPOSAL.md §4).
+
+``UnitySourceIndex._match`` runs against an in-memory DuckDB ``indexed_files`` table with the catalog's columns, so its
+SQL runs as in production. Byline: Claude Code · Opus 5.5 · 2026-11-24
+"""
+from __future__ import annotations
+
+import duckdb
+import pytest
+from fastapi import HTTPException
+
+from server.studio.source_index import COLUMNS, UnitySourceIndex
+
+SCR, TWIN = "aa" * 20, "bb" * 20
+
+
+@pytest.fixture
+def db():
+    con = duckdb.connect(":memory:")
+    cols = ", ".join(f"{c} {'BIGINT' if c == 'size' else 'VARCHAR'}" for c in COLUMNS.split(", "))
+    con.execute(f"CREATE TABLE indexed_files (provider VARCHAR, {cols})")
+    rows = [
+        ("f1", "casevault/x/a.jpg", SCR, "scrambled", "survey A", TWIN),
+        ("f2", "vault/v1/long/folder/a.jpg", TWIN, None, None, None),
+        ("f3", "vault/a.jpg", TWIN, None, None, None),
+        ("f4", "vault/z.bin", "cc" * 20, "zero_filled", "all-zero hash", None),
+        ("f5", "vault/s.p7s", "dd" * 20, "scrambled_suspect", "survey C", None),
+        ("f6", "casevault/y/b.jpg", "ee" * 20, "scrambled", "survey A", "ff" * 20),
+    ]
+    for fid, key, sha1, q, basis, twin in rows:
+        con.execute("INSERT INTO indexed_files (provider, file_id, bucket, key, object_version_id, size, sha1, "
+                    "copy_quality, quality_basis, good_copy_sha1) VALUES ('b2', ?, 'salem-data', ?, 'v1', 10, ?, ?, "
+                    "?, ?)", [fid, key, sha1, q, basis, twin])
+    return con
+
+
+def source(key: str) -> dict:
+    return {"observation_id": "o", "source_locator": f"b2://salem-data/{key}"}
+
+
+def test_a_scrambled_source_is_refused_naming_the_shortest_twin_key(db):
+    with pytest.raises(HTTPException) as err:
+        UnitySourceIndex._match(db, source("casevault/x/a.jpg"))
+    assert err.value.status_code == 409
+    assert "is scrambled (survey A)" in err.value.detail
+    assert f"sha1 {TWIN}" in err.value.detail and err.value.detail.endswith("b2://salem-data/vault/a.jpg")
+
+
+def test_a_twin_missing_from_the_index_is_said_plainly(db):
+    with pytest.raises(HTTPException) as err:
+        UnitySourceIndex._match(db, source("casevault/y/b.jpg"))
+    assert "is not in the index" in err.value.detail
+
+
+def test_zero_filled_is_refused_and_suspect_and_unchecked_resolve(db):
+    with pytest.raises(HTTPException, match="zero-filled"):
+        UnitySourceIndex._match(db, source("vault/z.bin"))
+    assert UnitySourceIndex._match(db, source("vault/s.p7s"))["copy_quality"] == "scrambled_suspect"
+    assert UnitySourceIndex._match(db, source("vault/a.jpg"))["key"] == "vault/a.jpg"
