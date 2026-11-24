@@ -106,6 +106,8 @@ services:
       # that is the Platform API on ovh-app (tailnet 9071, the tailnet-open /context paths), not the Superindex.
       # No service token (owner 2026-10-31): the private tailnet is the boundary and no Authorization header is sent.
       INTAKE_CONTEXT_BACKEND_URL: ${INTAKE_CONTEXT_BACKEND_URL:-http://100.72.169.40:9071}
+      # Each SBV batch uses one Intake transaction. Bound the record count separately from its wire bytes.
+      SBV_CONTEXT_BATCH_RECORDS: ${SBV_CONTEXT_BATCH_RECORDS:-100}
       TEMPORAL_HOST_PORT: ${TEMPORAL_HOST_PORT:?set}
       TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-default}
       TEMPORAL_TASK_QUEUE: ${TEMPORAL_TASK_QUEUE:-proffer-v1}

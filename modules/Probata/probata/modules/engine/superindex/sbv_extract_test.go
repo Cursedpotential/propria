@@ -59,7 +59,7 @@ func runSBVExtract(t *testing.T, xml string) (SBVContextReceipt, error, []int) {
 		}
 	}))
 	defer server.Close()
-	a, err := NewSBVContextActivities(server.URL, t.TempDir(), memoryOpener{data: xml})
+	a, err := NewSBVContextActivities(server.URL, t.TempDir(), memoryOpener{data: xml}, sbvWireMaxRecords)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func extractFormat(t *testing.T, format, data, parserID string) (SBVContextRecei
 		}
 	}))
 	defer server.Close()
-	a, err := NewSBVContextActivities(server.URL, t.TempDir(), memoryOpener{data: data})
+	a, err := NewSBVContextActivities(server.URL, t.TempDir(), memoryOpener{data: data}, sbvWireMaxRecords)
 	if err != nil {
 		t.Fatal(err)
 	}

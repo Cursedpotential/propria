@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
@@ -16,6 +17,7 @@ import (
 )
 
 const intakeBackendURLEnv = "INTAKE_CONTEXT_BACKEND_URL"
+const sbvBatchRecordsEnv = "SBV_CONTEXT_BATCH_RECORDS"
 
 // buildPackageProcess composes the Go Activities of STEP 2: member detection and SBV streaming extraction.
 // Inputs: the configured object stores, the worker config (scratch root) and INTAKE_CONTEXT_BACKEND_URL.
@@ -28,6 +30,10 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 	if backendURL == "" {
 		return nil, nil, nil
 	}
+	batchRecords, err := strconv.Atoi(strings.TrimSpace(os.Getenv(sbvBatchRecordsEnv)))
+	if err != nil {
+		return nil, nil, errors.New(sbvBatchRecordsEnv + " must be a positive integer")
+	}
 	clients, err := humanObjectClients(stores)
 	if err != nil {
 		return nil, nil, err
@@ -37,7 +43,7 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 	if err := os.MkdirAll(scratch, 0o700); err != nil {
 		return nil, nil, errors.New("SBV scratch directory unavailable")
 	}
-	sbv, err := superindex.NewSBVContextActivities(backendURL, scratch, opener)
+	sbv, err := superindex.NewSBVContextActivities(backendURL, scratch, opener, batchRecords)
 	if err != nil {
 		return nil, nil, err
 	}

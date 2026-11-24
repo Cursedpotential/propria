@@ -24,9 +24,8 @@ import (
 const SBVExtractContextActivityName = "sbv_extract_context_activity"
 const (
 	sbvBatchBytes = 4 * 1024 * 1024
-	// The Intake store writes each batch in one transaction. A 500-record batch
-	// exceeded its query deadline on the live SMS backup.
-	sbvBatchRecords = 100
+	// Match the Intake WireBatch protocol's maximum request length.
+	sbvWireMaxRecords = 500
 )
 
 // SBVContextActivities streams one registered human-messaging original through the existing SBV parser for its format.
@@ -35,20 +34,24 @@ const (
 type SBVContextActivities struct {
 	backendURL, scratchRoot string
 	opener                  humancontext.SourceOpener
+	batchRecords            int
 }
 
 // NewSBVContextActivities wires existing backend/object-store transports without reading originals.
-// Inputs: backend URL, preprovisioned DeriveScratchDir and HumanObjectSource opener.
+// Inputs: backend URL, preprovisioned DeriveScratchDir, source opener and configured record limit.
 // Output: Activity implementation. Effects: none; register Extract on the existing Go worker.
-func NewSBVContextActivities(backendURL, scratchRoot string, opener humancontext.SourceOpener) (*SBVContextActivities, error) {
+func NewSBVContextActivities(backendURL, scratchRoot string, opener humancontext.SourceOpener, batchRecords int) (*SBVContextActivities, error) {
 	if opener == nil || strings.TrimSpace(scratchRoot) == "" {
 		return nil, errors.New("SBV source opener and scratch root required")
+	}
+	if batchRecords < 1 || batchRecords > sbvWireMaxRecords {
+		return nil, fmt.Errorf("SBV batch record limit must be between 1 and %d", sbvWireMaxRecords)
 	}
 	// Subject belongs to each request; validate static transport settings with a non-persisted sentinel.
 	if _, err := sbvadapter.NewContextBackend(backendURL, "configuration-check"); err != nil {
 		return nil, err
 	}
-	return &SBVContextActivities{backendURL: backendURL, scratchRoot: scratchRoot, opener: opener}, nil
+	return &SBVContextActivities{backendURL: backendURL, scratchRoot: scratchRoot, opener: opener, batchRecords: batchRecords}, nil
 }
 
 // SBVContextReceipt records extraction only; independent verification is a separate Activity.
@@ -226,12 +229,15 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	// The parser ID and version come from the shared identity (sbvadapter.StreamingParserIdentity), which
 	// packageprocess/workflow.go and agent/tools.go also hash; Intake investigation/sbv_context.py validates it.
 	batch := sbvBatch{Selection: selection, ParserID: parserID, ParserVersion: sbvadapter.StreamingParserVersion, WireRecords: []string{}}
+	var batchBytes int
 	digest := sha256.New()
 	flush := func() error {
 		if len(batch.WireRecords) == 0 {
 			return nil
 		}
 		if err := backend.Call(ctx, http.MethodPost, "/context/sbv/batches", batch, nil); err != nil {
+			activity.GetLogger(ctx).Warn("SBV Intake batch write failed", "records", len(batch.WireRecords),
+				"wire_bytes", batchBytes, "error", err)
 			return err
 		}
 		batch.WireRecords = []string{}
@@ -270,10 +276,11 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		}
 		// A single record larger than sbvBatchBytes is published alone as its own batch: there is no per-record size cap.
 		batch.WireRecords = candidate.WireRecords
+		batchBytes = len(body)
 		digest.Write(wire)
 		digest.Write([]byte{'\n'})
 		count++
-		if len(batch.WireRecords) == sbvBatchRecords {
+		if len(batch.WireRecords) == a.batchRecords {
 			return flush()
 		}
 		return nil
