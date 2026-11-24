@@ -1,4 +1,4 @@
-"""Named embedding slots: one Weaviate named vector per embedding model.
+"""Named embedding slots: one named vector per embedding model.
 
 > Byline: Claude Code · Sonnet 5.5 · 2026-10-02
 
@@ -8,8 +8,6 @@ named-vector support
 v1 docs,
 https://cocoindex.io/docs-v1/connectors/qdrant, and the multi-vector write-up
 https://cocoindex.io/blogs/multi-vector/).
-Weaviate takes the same shape: ``vectors: {slot: [...]}`` on the object, one ``vectorConfig`` entry
-per slot.
 
 Slots (``INTAKE_VECTOR_SLOTS``, comma separated, default ``text_nim``):
 

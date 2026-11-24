@@ -65,8 +65,8 @@ deploy). The contract is two
     routes on ``endpoint``: ``POST /embed_image`` with ``{"image": <base64>}`` and ``POST \
 /embed_query`` with
     ``{"text": <string>}``, each answering ``{"embeddings": [[128 floats], ...]}`` (a bag, \
-scored with MaxSim in
-    Weaviate exactly like the Jina bag). Bearer ``token`` is optional. Set \
+scored with MaxSim
+    exactly like the Jina bag). Bearer ``token`` is optional. Set \
 ``INTAKE_IMAGES_COLQWEN_URL`` /
     ``INTAKE_IMAGES_COLQWEN_TOKEN`` and add ``image_colqwen`` to ``INTAKE_IMAGES_SLOTS``."""
 

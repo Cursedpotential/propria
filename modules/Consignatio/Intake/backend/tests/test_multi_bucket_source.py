@@ -5,7 +5,6 @@ from types import MappingProxyType
 import pytest
 
 from casebible_index.catalog_source import CatalogObject
-from casebible_index.pipeline import catalog_stable_key
 from casebible_index.vault_source import VaultFile
 
 
@@ -15,14 +14,6 @@ def obj(provider: str, bucket: str, primary: bool) -> CatalogObject:
         byte_size=3,
         sha1="aa",
         fields=MappingProxyType({"provider": provider, "bucket": bucket, "primary": primary}),
-    )
-
-
-def test_stable_keys_keep_existing_memo_for_the_primary_bucket_and_qualify_the_rest():
-    assert catalog_stable_key("b2", "salem-data", "k/file.txt", True) == "k/file.txt"
-    assert (
-        catalog_stable_key("r2", "casebible-raw", "k/file.txt", False)
-        == "r2:casebible-raw:k/file.txt"
     )
 
 

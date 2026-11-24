@@ -4,7 +4,6 @@ ledger. One job: fetch.
 > _Byline: Claude Code · Sonnet 5.5 · 2026-10-03_
 
 The Super Index image stage extends Intake's image index (``image_pipeline.py``: facts, embedders,
-Weaviate target,
 search) with a catalog source. Instead of walking a directory it takes images from the represented
 inventory that
 discovery writes (``inventory/represented/<cycle>.parquet``, kind ``media``) and scanned PDFs from
@@ -17,7 +16,7 @@ slice at a time:
     facts    image_stage     original time, device, GPS, screenshot/photo/scan
     ocr      image_stage     text in the image (engine selectable)
     embed    image_stage     one vector slot (single vector, MaxSim bag), one Activity per slot
-    publish  image_stage     facts + text + vectors -> Weaviate IntakeImageV1, release the spool
+    publish  image_stage     facts + text + vectors -> the image collection, release the spool
 
 Every unit reads the slice manifest and writes one small Parquet keyed by ``identity`` under
 ``datasets/images/``, so a
