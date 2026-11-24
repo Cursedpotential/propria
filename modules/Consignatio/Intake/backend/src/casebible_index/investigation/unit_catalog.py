@@ -234,6 +234,10 @@ async def require_owner_commit(request: dict) -> str:
     file, or whose payload is not ``commit: true``. A 5xx or unreachable API is retryable. This is
     the write-side guard: a workflow or child started outside the reviewed path cannot make a
     generation current. Byline: Claude Code · Opus 5.5 · 2026-11-16 (task gates).
+
+    An AI chat has no commit pause: Matt's own stored P2 decision (pause ``chunks``) with
+    ``approve: true`` and no reject is its commit, under the same owner, run and file checks
+    (task aichat-p2, Claude Code · Opus 5.5 · 2026-11-23, parent ruling (B)).
     """
     import httpx
     from temporalio.exceptions import ApplicationError
@@ -270,8 +274,13 @@ async def require_owner_commit(request: dict) -> str:
         )
     stored = response.json()
     payload = stored.get("payload") or {}
-    if stored.get("pause") != "commit" or payload.get("commit") is not True:
-        raise refuse(f"Decision {decision} is not a commit")
+    # An AI chat's commit is Matt's own P2 approve (parent ruling (B), 2026-11-23, on Matt 17:19: the chunk check is
+    # the one stop before the Brain; 2026-11-16 11:13 still holds because the approve is his own action). Only AI
+    # chats are chunked, so only they have a P2 decision; every other file still needs its commit-pause decision.
+    commit = stored.get("pause") == "commit" and payload.get("commit") is True
+    p2_approve = stored.get("pause") == "chunks" and payload.get("approve") is True and not payload.get("reject")
+    if not (commit or p2_approve):
+        raise refuse(f"Decision {decision} is not a commit or an AI chat's P2 approve")
     if stored.get("actor_kind") != "owner":
         raise refuse(f"Decision {decision} was not made by Matt; only his commit publishes")
     same_run = stored.get("workflow_id") == request.get("workflow_id")

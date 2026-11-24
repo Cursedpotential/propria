@@ -64,6 +64,32 @@ async def test_anything_but_matts_commit_for_this_file_is_refused(journal, chang
     assert refused.value.type == "PublishNotCommitted" and refused.value.non_retryable
 
 
+P2_APPROVE = {**STORED, "pause": "chunks", "payload": {"approve": True, "file_key": "fkey", "plan_revision": 1}}
+
+
+async def test_matts_p2_approve_is_an_ai_chats_commit(journal):
+    """Task aichat-p2 (parent ruling (B), 2026-11-23): an AI chat publishes on Matt's own P2 approve."""
+    journal["body"] = dict(P2_APPROVE)
+    assert await unit_catalog.require_owner_commit(REQUEST) == DECISION
+
+
+@pytest.mark.parametrize("change", [
+    {"actor_kind": "test_client"},
+    {"actor_kind": "agent"},
+    {"payload": {"approve": False, "file_key": "fkey"}},
+    {"payload": {"approve": True, "reject": True, "file_key": "fkey"}},
+    {"payload": {"file_key": "fkey", "corrections": []}},
+    {"workflow_id": "package-process-other"},
+    {"file_key": "other"},
+    {"pause": "metadata"},
+])
+async def test_a_p2_decision_that_is_not_matts_approve_for_this_file_is_refused(journal, change):
+    journal["body"] = {**P2_APPROVE, **change}
+    with pytest.raises(ApplicationError) as refused:
+        await unit_catalog.require_owner_commit(REQUEST)
+    assert refused.value.type == "PublishNotCommitted" and refused.value.non_retryable
+
+
 async def test_no_decision_unstored_decision_and_unreachable_journal(journal):
     with pytest.raises(ApplicationError) as missing:
         await unit_catalog.require_owner_commit({**REQUEST, "commit_decision_id": ""})
