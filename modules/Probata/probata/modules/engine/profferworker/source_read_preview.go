@@ -49,6 +49,16 @@ func newSMSSummaryActivities(stores objectstores.Stores, cfg Config) (*sbvsummar
 		return nil, errors.New("SBV summary scratch directory unavailable")
 	}
 	out := &sbvsummary.Activities{Scratch: scratch}
+	// SMS_PEOPLE_FILE names the owner-confirmed number-to-person reference (people.json shape, the one Container
+	// Studio's naming reads). Unset leaves every device holder null ("holder not mapped"); a file that cannot be read
+	// fails the worker start rather than silently dropping holders.
+	if path := strings.TrimSpace(os.Getenv("SMS_PEOPLE_FILE")); path != "" {
+		holders, err := sbvsummary.LoadHolders(path)
+		if err != nil {
+			return nil, errors.New("SMS_PEOPLE_FILE unreadable: " + err.Error())
+		}
+		out.Holders = holders
+	}
 	if len(clients) > 0 {
 		out.Opener = &acquisition.HumanObjectSource{Clients: clients}
 	}
