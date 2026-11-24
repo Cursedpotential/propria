@@ -7,7 +7,7 @@
 import http from "node:http";
 import { readFile, stat, open } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { resolve, extname, sep } from "node:path";
+import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { cachedHealth } from "./health.mjs";
 import {createProviderLimits} from './provider-limits.mjs';
@@ -16,9 +16,6 @@ import { createOpenListBridge, StorageError } from "./openlist-bridge.mjs";
 import { createCatalog } from "./pg-catalog.mjs";
 import { createLiveWork } from "./live-work.mjs";
 import { createStorageHealth } from "./storage-health.mjs";
-
-// Hosted Intake engine (Coolify app intake-engine on ovh-files, tailnet only).
-const INTAKE_ENGINE_URL = process.env.INTAKE_ENGINE_URL || "http://100.91.190.107:8790";
 
 // Origins allowed to read the JSON board endpoints cross-origin (Homepage's
 // custom.js runs on the Homepage origin, not progress-board's, so its
@@ -196,35 +193,6 @@ export function liveTodoFeed(value) {
 }
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-export function safeAssetPath(base, requestPath) {
-  let decoded;
-  try {
-    decoded = decodeURIComponent(requestPath);
-  } catch {
-    return null;
-  }
-  if (decoded.includes("\\") || decoded.includes("\0")) return null;
-  const file = resolve(base, decoded || "index.html");
-  return file.startsWith(resolve(base) + sep) ? file : null;
-}
-const assetTypes = {
-  ".html": "text/html",
-  ".js": "text/javascript",
-  ".mjs": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".svg": "image/svg+xml",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".ttf": "font/ttf",
-  ".wasm": "application/wasm",
-  ".gif": "image/gif",
-};
 export const QUERY = `SELECT id, title, detail, project, owner, status, priority, due, source_doc, updated, closed_at FROM todo ORDER BY updated DESC LIMIT 501;
 SELECT id, lane, kind, title, status, owner, detail, source_url, observed_at, updated_at, heartbeat_at, checked_at, upcoming FROM portal_observation ORDER BY observed_at DESC LIMIT 301;`;
 const plain = (value, max = 2000) =>
@@ -469,61 +437,6 @@ export function createServer({
         return;
       }
       if (path === "/api/repair-jobs") { await repairQueue(req, res); return; }
-      // Byline: Claude Code · Opus 5 · 2026-09-17 — hosted Intake engine cutover (owner decision 9):
-      // /intake/storage/api/* is a streaming reverse proxy to the intake-engine Coolify app on
-      // ovh-files (donor Rust handlers, web-mode contract: POST /api/<command>, GET /api/asset with
-      // Range, SSE /api/events/<event>). The Node OpenList bridge is no longer the backend.
-      // Rollback: restore server.mjs.bak-20260917-pre-intake-engine-cutover and restart the service.
-      if (path.startsWith("/intake/storage/api/")) {
-        const upstream = new URL(
-          path.slice("/intake/storage".length) + new URL(req.url, "http://local").search,
-          INTAKE_ENGINE_URL,
-        );
-        const headers = {};
-        for (const h of ["content-type", "content-length", "range", "accept", "last-event-id", "if-none-match", "if-modified-since"]) {
-          if (req.headers[h]) headers[h] = req.headers[h];
-        }
-        await new Promise((done) => {
-          const up = http.request(
-            upstream,
-            { method: req.method, headers, timeout: 0 },
-            (ur) => {
-              const out = {};
-              for (const [k, v] of Object.entries(ur.headers)) {
-                if (!["connection", "keep-alive", "transfer-encoding"].includes(k)) out[k] = v;
-              }
-              res.removeHeader("Content-Security-Policy");
-              res.removeHeader("Cache-Control");
-              if (!out["content-security-policy"])
-                out["content-security-policy"] = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox allow-scripts";
-              if (String(ur.headers["content-type"] || "").startsWith("text/event-stream")) {
-                out["cache-control"] = "no-cache";
-                out["x-accel-buffering"] = "no";
-              }
-              res.writeHead(ur.statusCode || 502, out);
-              if (typeof res.flushHeaders === "function") res.flushHeaders();
-              ur.pipe(res);
-              ur.on("end", done);
-              ur.on("error", done);
-              res.on("close", () => {
-                ur.destroy();
-                done();
-              });
-            },
-          );
-          up.on("error", (e) => {
-            if (!res.headersSent) {
-              res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" });
-              res.end(`Intake engine unreachable: ${e.message}`);
-            } else res.destroy();
-            done();
-          });
-          req.on("aborted", () => up.destroy());
-          if (req.method === "GET" || req.method === "HEAD") up.end();
-          else req.pipe(up);
-        });
-        return;
-      }
       if(path==='/api/provider-limits'){await usageLimits.handle(req,res);return;}
       if (req.method !== "GET" && req.method !== "HEAD") {
         res.writeHead(405, { Allow: "GET, HEAD" });
@@ -851,62 +764,6 @@ export function createServer({
           "Content-Type": "application/json",
         });
         res.end(JSON.stringify(value));
-        return;
-      }
-      if (/^\/intake(?:\/(?:xplorer|metadata))?$/.test(path)) {
-        res.writeHead(308, { Location: incomingPath + "/" });
-        res.end();
-        return;
-      }
-      const intakeFiles = {
-        "/intake/": ["index.html", "text/html"],
-        "/intake/style.css": ["style.css", "text/css"],
-        "/intake/app.js": ["app.js", "text/javascript"],
-        "/intake/view.mjs": ["view.mjs", "text/javascript"],
-        "/intake/pr-tokens.css": ["pr-tokens.css", "text/css"],
-        "/intake/pr-theme.css": ["pr-theme.css", "text/css"],
-        "/intake/pr-intake-adapter.css": ["pr-intake-adapter.css", "text/css"],
-      };
-      if (intakeFiles[path]) {
-        const [file, type] = intakeFiles[path];
-        const content = await readFile(resolve(root, "intake-preview", file));
-        res.writeHead(200, { "Content-Type": `${type}; charset=utf-8` });
-        res.end(req.method === "HEAD" ? undefined : content);
-        return;
-      }
-      const intakeAsset = path.match(/^\/intake\/(xplorer|metadata)\/(.*)$/);
-      if (intakeAsset) {
-        res.setHeader(
-          "Content-Security-Policy",
-          "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
-        );
-        const manifest = JSON.parse(
-          await readFile(resolve(root, "intake-build", "current.json"), "utf8"),
-        );
-        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(manifest.release))
-          throw Error("Invalid release");
-        const base = resolve(
-          root,
-          "intake-build",
-          "releases",
-          manifest.release,
-          intakeAsset[1],
-        );
-        const file = safeAssetPath(base, intakeAsset[2]);
-        const type = file && assetTypes[extname(file)];
-        if (!file || !type) {
-          res.writeHead(404);
-          res.end("Not found");
-          return;
-        }
-        try {
-          const content = await readFile(file);
-          res.writeHead(200, { "Content-Type": type });
-          res.end(req.method === "HEAD" ? undefined : content);
-        } catch {
-          res.writeHead(404);
-          res.end("Preview asset not found");
-        }
         return;
       }
       // The read-only family-court preview is retired (2026-09-28, Claude Code · Opus 5.5): the

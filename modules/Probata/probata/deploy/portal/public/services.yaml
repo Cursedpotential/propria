@@ -6,8 +6,8 @@
 # login, and this portal lists user surfaces only. Infrastructure and admin consoles (Coolify,
 # Temporal, n8n, ContextForge, Portkey, Infisical, the portal editor) are tailnet-only and have no
 # tile here. Public service hrefs use Traefik's *.int.mitechconsult.com routes; the Devbox tile
-# explicitly requires Tailscale. A database UI without a public route (pgAdmin, DbGate, CloudBeaver,
-# Weaviate UI) and FileFlows are listed only on the tailnet portal.
+# explicitly requires Tailscale. Database UIs without a public route and FileFlows are
+# listed only on the tailnet portal.
 # Widget `url:`s and site monitors are fetched server-side by this container over the host's
 # tailnet address; they never pass Authentik and are not links.
 # Section order and contents mirror the tailnet portal (owner 2026-09-26 23:20 EDT).
@@ -170,11 +170,6 @@
 
 # ------------------------------------------------------------------ right column: the app buttons
 - Workspaces:
-    - Case Bible Intake:
-        href: https://progress.int.mitechconsult.com/intake/
-        description: Consignatio · Xplorer and metadata review
-        icon: mdi-folder-search-outline
-        siteMonitor: http://100.72.169.40:3020/intake/
     - Probata Workbench:
         href: https://workbench.int.mitechconsult.com
         description: Evidence review workspace

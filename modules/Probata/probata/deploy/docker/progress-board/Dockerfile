@@ -2,8 +2,7 @@
 # Propria progress board (the /progress pages and the JSON the portal's widgets read). Same Node
 # image the hand-built Coolify service runs; the source is baked in instead of bind-mounted from
 # /data/dashboards/progress-board. Runtime data that is not source stays on the host and is mounted
-# by deploy/progress-board.yaml: intake-build/ (Intake preview releases), data/ (synced
-# URGENT-TODO.md) and the secrets.
+# by deploy/progress-board.yaml: data/ (synced URGENT-TODO.md) and the secrets.
 FROM node:22.22.3-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./
