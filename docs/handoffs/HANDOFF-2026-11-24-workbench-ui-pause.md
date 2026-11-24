@@ -28,7 +28,7 @@ _Claude Code · Opus 5.5 ("Frontend excellence UI workbench" chat). Matt, 08:34 
 
 ## BLOCKED ON OWNER
 - The fresh start: his one yes on the backend chat's dry-run list.
-- Deploys, which the App planning handoff chat holds. The last Platform API deploy carried the AI-chat path (`8e1c5fec2` / `623d5f541`). Everything after it is on main and not deployed:
+- ~~Deploys, which the App planning handoff chat holds.~~ _Correction 2026-11-24 17:05 EST: Platform API deployment `oe1nyznsufdjjmlev1mkb6xl` (commit `98c9838da`, finished 21:59 UTC) contains every commit listed here, so they are deployed. See `HANDOFF-2026-11-24-workbench-ui-v2.md`._ The last Platform API deploy carried the AI-chat path (`8e1c5fec2` / `623d5f541`). Everything after it is on main and not deployed:
   - the five-step bar, then the next-step page;
   - the chunk check;
   - plain review labels and container paths;
