@@ -1,6 +1,6 @@
 // Read the selected conversation using the same Intake pins as the source view.
 import { useEffect, useState } from 'react'
-import { requestSelectionReview, reviewRequestId } from '../utils/analysisReview'
+import { analysisOriginalUrl, requestSelectionReview, reviewRequestId } from '../utils/analysisReview'
 
 function AnalysisCopy({ conversation, matterId }) {
   const [state, setState] = useState({ loading: true })
@@ -31,12 +31,16 @@ function AnalysisCopy({ conversation, matterId }) {
   return <div className="px-3">
     {state.data.truncated && <p className="text-muted">Showing the first available page of raw records.</p>}
     <ol className="list-unstyled">
-      {state.data.records.map(record => (
-        <li className="border-bottom py-2" key={record.ordinal}>
-          <div className="small text-muted">{record.kind.toUpperCase()} · {record.address} · {record.source_pos}</div>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{record.text || (record.kind === 'mms' ? 'MMS without a text part' : '')}</div>
-        </li>
-      ))}
+      {state.data.records.map(record => {
+        const originalUrl = analysisOriginalUrl(record.original_url)
+        return (
+          <li className="border-bottom py-2" key={record.ordinal}>
+            <div className="small text-muted">{record.kind.toUpperCase()} · {record.address} · {record.source_pos}</div>
+            <div style={{ whiteSpace: 'pre-wrap' }}>{record.text || (record.kind === 'mms' ? 'MMS without a text part' : '')}</div>
+            {originalUrl && <a href={originalUrl} target="_blank" rel="noreferrer">Open exact source record</a>}
+          </li>
+        )
+      })}
     </ol>
   </div>
 }

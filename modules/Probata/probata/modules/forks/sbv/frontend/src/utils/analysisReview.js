@@ -18,6 +18,11 @@ export function reviewRequestId() {
   return [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, '0')).join('')
 }
 
+export function analysisOriginalUrl(path) {
+  if (!workbench || typeof path !== 'string' || !path.startsWith('/api/context-reader/records/')) return null
+  return new URL(path, workbenchOrigin).href
+}
+
 export async function requestSelectionReview(payload, requestId, type = 'propria.sbv.select') {
   if (connection && !workbench) {
     let timer

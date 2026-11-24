@@ -1,4 +1,4 @@
-"""Copy one owner-selected SBV conversation from retained Intake into Analysis."""
+"""Copy and normalize one owner-selected SBV conversation in Analysis."""
 
 from __future__ import annotations
 
@@ -91,7 +91,10 @@ async def analysis_query(db: Any, sql: str, variables: dict[str, Any] | None = N
     results = response["result"]
     errors = "\n".join(str(statement.get("result", "")) for statement in results if statement.get("status") != "OK")
     if errors:
-        for conflict in ("selection_changed", "source_conflict", "raw_conflict", "occurrence_conflict", "thread_conflict"):
+        for conflict in (
+            "selection_changed", "source_conflict", "raw_conflict", "occurrence_conflict", "thread_conflict",
+            "message_source_missing", "message_sender_missing", "message_link_conflict",
+        ):
             if conflict in errors:
                 raise _refuse(f"Selected SBV publication stopped ({conflict})")
         # Surreal may include case fields in validation errors.
@@ -197,7 +200,7 @@ LET $latest = (SELECT VALUE id FROM review_decision WHERE target = $thread AND t
                AND anchor.package_id = $package AND anchor.generation_key = $generation_key
                AND anchor.b2_version_id = $b2_version
                ORDER BY decided_at DESC LIMIT 1)[0];
-LET $device_row = SELECT id, line.normalized_value AS line_value FROM ONLY $device;
+LET $device_row = SELECT id, line, line.normalized_value AS line_value FROM ONLY $device;
 IF $latest != $decision_id OR $decision.target != $thread OR $decision.decided_by != 'matt'
    OR $decision.verdict != 'select' OR $decision.surface != 'sbv_preview'
    OR $device_row = NONE OR $device_row.line_value != $own_line {
@@ -532,16 +535,9 @@ async def _raw_row(
         parts = [_attributes(part) for part in metadata.get("Parts") or []]
         document["parts"] = parts
         document["addrs"] = [_attributes(addr) for addr in metadata.get("Addrs") or []]
-        body = "\n".join(part.get("text", "") for part in parts if part.get("ct") == "text/plain")
         links, files = await _attachment_rows(client, selection, item, record, parts, sha, original)
-    else:
-        body = attributes.get("body", "")
-    direction = "received" if attributes.get("msg_box" if is_mms else "type") == "1" else "sent"
     document["conversation_key"] = selection.conversation
-    # 07 B0 match_key is only a candidate. Store it without using it as a raw or normalized identity.
-    document["match_key"] = [kind, attributes.get("address", ""), direction, attributes.get("date", ""),
-                             hashlib.sha256(body.encode("utf-8")).hexdigest()]
-    return {"table": "sms_backup_" + kind, "sha": sha, "document": document, "part_files": links,
+    return {"table": "sms_backup_" + kind, "kind": kind, "sha": sha, "document": document, "part_files": links,
             "occurrence": {"source_pos": position, "context_ordinal": ordinal,
                            "context_record_id": "context_record:" + _digest(["record", selection.generation_key, ordinal])}}, files
 
@@ -581,9 +577,15 @@ FOR $row IN $rows {
         } ELSE { $part };
       })})
     } ELSE { $row.document };
+    LET $box = IF $row.kind = 'mms' { $native.msg_box } ELSE { $native.type };
+    LET $body = IF $row.kind = 'mms' {
+      array::join($native.parts.filter(|$part| $part.ct = 'text/plain').map(|$part| $part.text ?? ''), '\\n')
+    } ELSE { $native.body ?? '' };
+    -- The body/time match key is for comparison. Publication uses the exact native hash.
+    LET $match_key = [$row.kind, $native.address ?? '', fn::sbr_direction($box), $native.date ?? '', crypto::sha256($body)];
     CREATE $raw_id CONTENT object::extend($native, {
       device: $device, record_sha256: $row.sha, package_id: $package,
-      generation: $generation, kept_in: [$group], multiplicity: 1
+      generation: $generation, kept_in: [$group], multiplicity: 1, match_key: $match_key
     }) RETURN NONE;
   } ELSE {
     IF $old.record_sha256 != $row.sha OR $old.conversation_key != $row.document.conversation_key {
@@ -619,7 +621,8 @@ async def _write_page(db: Any, selection: Selection, source: dict, rows: list[di
     })
 
 
-_COMPLETE_THREAD = "BEGIN TRANSACTION;\n" + _CHECK_SELECTION + """
+_COMPLETE_THREAD = (
+    "BEGIN TRANSACTION;\n" + _CHECK_SELECTION + """
 LET $existing = SELECT * FROM ONLY $thread;
 IF $existing = NONE {
   CREATE $thread CONTENT {device: $device, platform: 'sms', conversation_key: $conversation,
@@ -635,12 +638,14 @@ IF $existing = NONE {
       participants_raw = array::union(participants_raw, $participants) RETURN NONE;
   };
 };
-COMMIT TRANSACTION;
 """
+    + Path(__file__).with_name("selected_sms_projection.surql").read_text(encoding="utf-8")
+    + "\nCOMMIT TRANSACTION;"
+)
 
 
-async def publish_selected_messages(*, request_key: str) -> dict[str, Any]:
-    """Publish native rows from one new or retried stored selection and return reference/count receipts."""
+async def publish_selected_messages(*, request_key: str, projection_run: str | None = None) -> dict[str, Any]:
+    """Publish native rows and their Analysis projection for one stored selection."""
     async with (
         open_analysis() as db,
         httpx.AsyncClient(base_url=_platform_url(), timeout=httpx.Timeout(60, connect=10)) as client,
@@ -688,7 +693,7 @@ async def publish_selected_messages(*, request_key: str) -> dict[str, Any]:
                 for file in files:
                     attachments.setdefault(file["digest"], file)
                 counts[row["table"]] += 1
-                for participant in address.split("~") if address not in ABSENT_ADDRESS else addrs:
+                for participant in [*address.split("~"), *addrs]:
                     if participant not in ABSENT_ADDRESS:
                         participants[participant] = None
         _require(root is not None, "The stored selection matches no native SBV messages")
@@ -696,14 +701,23 @@ async def publish_selected_messages(*, request_key: str) -> dict[str, Any]:
         _require(declared_count.isascii() and declared_count.isdigit() and int(declared_count) == last_ordinal,
                  "Pinned SBV generation count differs from the original XML declaration")
         await _write_page(db, selection, source, pending, attachments)
-        await analysis_query(db, _COMPLETE_THREAD, _decision_params(selection) | {
+        results = await analysis_query(db, _COMPLETE_THREAD, _decision_params(selection) | {
             "conversation": selection.conversation, "participants": list(participants),
-            "is_group": "~" in selection.conversation,
+            "is_group": "~" in selection.conversation, "generation": selection.generation,
+            "source_digest": source["digest"], "projection_run": projection_run,
         })
+        projection = next((item for item in results if isinstance(item, dict) and "normalized_messages" in item), None)
+        if projection is None:
+            raise RuntimeError("Analysis did not return the selected message projection receipt")
         return {"status": "published", "request_key": request_key, "generation_key": selection.generation_key,
-                "sms_occurrences": counts["sms_backup_sms"], "mms_occurrences": counts["sms_backup_mms"]}
+                "sms_occurrences": counts["sms_backup_sms"], "mms_occurrences": counts["sms_backup_mms"],
+                **projection}
 
 
 async def package_selected_messages_activity(argument: dict) -> dict[str, Any]:
-    """Capped Python step entry with the existing stored decision reference as its only argument."""
-    return await publish_selected_messages(request_key=_reference(argument.get("request_key"), "request_key"))
+    """Capped step entry carrying the stored decision and publication workflow locator."""
+    projection_run = argument.get("projection_run")
+    return await publish_selected_messages(
+        request_key=_reference(argument.get("request_key"), "request_key"),
+        projection_run=_reference(projection_run, "projection_run") if projection_run is not None else None,
+    )

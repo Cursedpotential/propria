@@ -42,7 +42,10 @@ func SelectedMessagesWorkflow(ctx workflow.Context, selections []map[string]any)
 			return receipts, err
 		}
 		if receipt["verdict"] == "select" {
-			request := map[string]any{"request_key": receipt["request_key"]}
+			request := map[string]any{
+				"request_key":    receipt["request_key"],
+				"projection_run": workflow.GetInfo(ctx).WorkflowExecution.ID,
+			}
 			if err := workflow.ExecuteActivity(ctx, SelectedMessagesActivityName, request).Get(ctx, &receipt); err != nil {
 				return receipts, err
 			}
