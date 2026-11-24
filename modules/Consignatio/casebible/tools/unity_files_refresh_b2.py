@@ -22,7 +22,12 @@ Columns follow the 2026-11-10 load: file_id = sha256("b2:salem-data/<key>"), cur
 Run: on ovh-files as ubuntu:
   ARROW_DEFAULT_MEMORY_POOL=system uvx --with deltalake==0.22.3 --with pyarrow==18.1.0 --with duckdb==1.1.3 \
       python unity_files_refresh_b2.py [--dry-run]
-Byline: Claude Code · Opus 5.5 · 2026-11-12 (streaming rewrite and sha256/quickxor columns: unity-port, same day)
+Copy quality (2026-11-23, Matt "Yes, as proposed", docs/planning/copy-quality-20261123/PROPOSAL.md): every run
+  re-stamps copy_quality / quality_basis / good_copy_sha1 on ALL rows (every provider) by content, from copy_quality.py
+  (scrambled survey, the archive/_quarantine/scrambled-* folder, all-zero hash per size, verified_good). After the
+  write the Unity registration is replaced when the column list changed.
+Byline: Claude Code · Opus 5.5 · 2026-11-12 (streaming rewrite and sha256/quickxor columns: unity-port, same day;
+  copy quality: 2026-11-23)
 """
 
 import atexit
@@ -37,6 +42,7 @@ import duckdb
 import pyarrow as pa
 from deltalake import DeltaTable
 
+import copy_quality
 import delta_stream_write
 
 TABLE = "s3://salem-data/propria/unity/files"
@@ -67,6 +73,7 @@ SCHEMA = pa.schema(
         ("sha256", pa.string()),
         ("quickxor", pa.string()),
     ]
+    + copy_quality.FIELDS
 )
 LIVE = pa.schema(
     [
@@ -172,7 +179,10 @@ def main():
         for name in (
             "sha256",
             "quickxor",
-        ):  # a table written before 2026-11-12 has no such columns
+            "copy_quality",
+            "quality_basis",
+            "good_copy_sha1",
+        ):  # a table written before 2026-11-12 (hashes) or 2026-11-23 (quality) has no such columns
             if name not in part.column_names:
                 part = part.append_column(name, pa.nulls(part.num_rows, pa.string()))
         insert(con, "old", part.select(SCHEMA.names).cast(SCHEMA), SCHEMA)
@@ -224,6 +234,7 @@ def main():
              coalesce(nullif(o1.original_location, ''), nullif(o2.original_location, ''), 'b2:{BUCKET}/' || l."key")
                original_location,
              false read_only, l.modtime, '{now}' last_seen, CAST(NULL AS VARCHAR) sha256, CAST(NULL AS VARCHAR) quickxor,
+             CAST(NULL AS VARCHAR) copy_quality, CAST(NULL AS VARCHAR) quality_basis, CAST(NULL AS VARCHAR) good_copy_sha1,
              o1."key" IS NULL AND nullif(o2.original_location, '') IS NOT NULL carried,
              o1."key" IS NULL AND nullif(o2.original_location, '') IS NULL is_new
       FROM live2 l LEFT JOIN o o1 ON o1."key" = l."key" LEFT JOIN o o2 ON o2."key" = l.old_key""")
@@ -255,6 +266,14 @@ def main():
         flush=True,
     )
     print("by top folder:", json.dumps(tops), flush=True)
+
+    # Copy quality over every row of the new table (b2 rows from the listing, other providers as they were).
+    cols = ", ".join(SCHEMA.names)
+    con.execute(f"CREATE TABLE unstamped AS SELECT {cols} FROM b2 UNION ALL SELECT {cols} FROM old WHERE provider <> 'b2'")
+    copy_quality.load_inputs(con, os.path.dirname(WORK_DB), "unstamped", "old", opts,
+                             log=lambda m: print(m, flush=True), dry=dry)
+    copy_quality.stamp(con, "unstamped", "stamped", log=lambda m: print(m, flush=True))
+    con.execute("DROP TABLE unstamped")
     if dry:
         print("dry run: nothing written")
         return
@@ -263,10 +282,7 @@ def main():
         raise SystemExit(
             "the table changed while the listing ran (another writer); nothing written"
         )
-    cols = ", ".join(SCHEMA.names)
-    reader = con.execute(
-        f"SELECT {cols} FROM b2 UNION ALL SELECT {cols} FROM old WHERE provider <> 'b2' "
-    ).fetch_record_batch(100_000)
+    reader = con.execute(f"SELECT {cols} FROM stamped").fetch_record_batch(100_000)
 
     # One Parquet file at a time (delta_stream_write.py): both deltalake engines held far more than the data.
     delta_stream_write.overwrite(TABLE, reader, SCHEMA, opts)
@@ -275,19 +291,29 @@ def main():
         raise SystemExit(
             f"version after write is {new.version()}, expected {version_read + 1}: a commit was lost"
         )
-    counts = {}
+    counts, quality = {}, {}
     for batch in (
         new.to_pyarrow_dataset()
-        .scanner(columns=["provider"], batch_size=500_000)
+        .scanner(columns=["provider", "copy_quality"], batch_size=500_000)
         .to_batches()
     ):
-        for provider in batch.column("provider").to_pylist():
+        for provider, q in zip(batch.column("provider").to_pylist(), batch.column("copy_quality").to_pylist()):
             counts[provider] = counts.get(provider, 0) + 1
+            quality[q or "(unchecked)"] = quality.get(q or "(unchecked)", 0) + 1
     print(f"written: version {new.version()}, rows by provider {counts}", flush=True)
+    print(f"read back copy_quality: {quality}", flush=True)
     if sum(counts.values()) != n + others:
         raise SystemExit(
             f"read back {sum(counts.values())} rows, expected {n + others}"
         )
+    from unity_index_port import register  # the one Unity registration helper
+
+    print(register("files", SCHEMA, (
+        "Every object or file at every place: b2 (live listing, unity_files_refresh_b2.py), r2 (2026-11-10 load), "
+        "local/gdrive/onedrive (unity_index_port.py providers). file_id = sha256(current_location). copy_quality: "
+        "empty | scrambled | zero_filled | scrambled_suspect | verified_good | NULL (unchecked, not proven good); "
+        "quality_basis says which record; good_copy_sha1 = the intact twin of a scrambled copy (copy_quality.py).")),
+        flush=True)
 
 
 if __name__ == "__main__":

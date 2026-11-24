@@ -38,6 +38,7 @@ import duckdb
 import pyarrow as pa
 from deltalake import DeltaTable
 
+import copy_quality
 import delta_stream_write
 
 ROOT = "s3://salem-data/propria/unity/"
@@ -74,6 +75,7 @@ FILES_SCHEMA = pa.schema(
         ("sha256", pa.string()),
         ("quickxor", pa.string()),
     ]
+    + copy_quality.FIELDS  # 2026-11-23: stamped by copy_quality.py on every write of this table
 )
 
 # si location id + path -> catalog location "<provider>:<bucket>/<key>". Local roots come from each si row's recorded
@@ -179,7 +181,7 @@ def connect(opts, table):
         .to_batches()
     ):
         part = pa.Table.from_batches([batch])
-        for name in ("sha256", "quickxor"):
+        for name in ("sha256", "quickxor", "copy_quality", "quality_basis", "good_copy_sha1"):
             if name not in part.column_names:
                 part = part.append_column(name, pa.nulls(part.num_rows, pa.string()))
         con.register("f_part", part.select(FILES_SCHEMA.names).cast(FILES_SCHEMA))
@@ -595,6 +597,7 @@ def providers(con, opts, dry, version_read):
              substr(q.rest, strlen(split_part(q.rest, '/', 1)) + 2) "key",
              q.c.object_version_id, q.c.size, h.sha1, h.md5, q.c.media_type, q.loc current_location,
              q.loc original_location, false read_only, q.c.modtime, q.c.last_seen, h.sha256, h.quickxor,
+             CAST(NULL AS VARCHAR) copy_quality, CAST(NULL AS VARCHAR) quality_basis, CAST(NULL AS VARCHAR) good_copy_sha1,
              q.c.src chosen_from, q.observations
       FROM q LEFT JOIN hsh h USING (loc)""")
     for q in [
@@ -624,6 +627,12 @@ def providers(con, opts, dry, version_read):
         )
     cols = ", ".join(FILES_SCHEMA.names)
     non_bucket = ", ".join(f"'{p}'" for p in NON_BUCKET)
+    # Copy quality is re-stamped over every row (copy_quality.py), so this writer never drops the columns.
+    con.execute(f"CREATE OR REPLACE TABLE unstamped AS SELECT {cols} FROM f WHERE provider NOT IN ({non_bucket}) "
+                f"UNION ALL SELECT {cols} FROM prov")
+    copy_quality.load_inputs(con, os.path.dirname(WORK_DB), "unstamped", "f", opts, log=log)
+    copy_quality.stamp(con, "unstamped", "stamped", log=log)
+    con.execute("DROP TABLE unstamped")
     # Reopen the working file with a small cache before streaming: the build's 1.5 GB of DuckDB buffers plus the Delta
     # writer's went past the 3.2 GB watchdog (2026-11-13). The tables are on disk, so nothing is lost.
     con.execute("CHECKPOINT")
@@ -636,8 +645,7 @@ def providers(con, opts, dry, version_read):
     ).fetchone()
     # Not sorted by original_location: DuckDB's sort of these 5.3M wide rows jumped past 4 GB RSS despite its 1 GB cap
     # (2026-11-13), and lookups by original_location are served by the Workbench's local cache (search_cache.py).
-    reader = con.execute(f"SELECT {cols} FROM f WHERE provider NOT IN ({non_bucket}) "
-                         f"UNION ALL SELECT {cols} FROM prov").fetch_record_batch(100_000)
+    reader = con.execute(f"SELECT {cols} FROM stamped").fetch_record_batch(100_000)
     version, rows = write(
         "files", reader, FILES_SCHEMA, opts, expect_version=version_read
     )
