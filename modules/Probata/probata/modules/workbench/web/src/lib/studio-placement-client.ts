@@ -2,20 +2,10 @@
  * session, 2026-11-23). Run state and failures come from Temporal; where a file is comes from the placement record,
  * re-checked in B2 with `verify=head`. GET only. Claude Code · Opus 5.5 · 2026-11-23.
  */
-import { STUDIO_API_BASE, StudioApiError } from "@/lib/studio-client";
+import { studioRequest } from "@/lib/studio-client";
+import type { SmsSummary } from "@/components/sbv/sms-summary";
 
-async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${STUDIO_API_BASE}${path}`, { headers: { Accept: "application/json" }, credentials: "same-origin", signal });
-  const raw = await response.text();
-  let body: unknown = null;
-  try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
-  if (!response.ok) {
-    const record = body && typeof body === "object" ? body as { detail?: unknown; error?: unknown } : {};
-    const detail = typeof record.detail === "string" ? record.detail : typeof record.error === "string" ? record.error : "";
-    throw new StudioApiError(response.status, detail || `Request failed (${response.status})`);
-  }
-  return body as T;
-}
+const get = <T,>(path: string, signal?: AbortSignal) => studioRequest<T>(path, { signal });
 
 export type RunStatus = "RUNNING" | "COMPLETED" | "FAILED" | "TERMINATED" | "TIMED_OUT" | "CANCELED" | "not_found";
 export interface PendingActivity { activity: string; state: string; attempt: number; maximum_attempts: number; last_failure: string | null; last_started_at: string | null }
@@ -45,6 +35,8 @@ export interface PlacementPlan {
 export const placementApi = {
   proposalRun: (proposalId: string, signal?: AbortSignal) => get<ProposalRun>(`/proposals/${encodeURIComponent(proposalId)}/run`, signal),
   packageStatus: (packageId: string, signal?: AbortSignal) => get<PlacementStatus>(`/packages/${encodeURIComponent(packageId)}/placement-status?verify=head`, signal),
+  /** The package row; its `sms_summaries` are what the SBV parser read from each SMS backup. */
+  packageRow: (packageId: string, signal?: AbortSignal) => get<{ sms_summaries?: SmsSummary[] }>(`/packages/${encodeURIComponent(packageId)}`, signal),
   plans: (containerId: string, signal?: AbortSignal) => get<{ container_id: string; plans: PlacementPlan[] }>(`/containers/${encodeURIComponent(containerId)}/placement-plans?limit=5`, signal),
 };
 

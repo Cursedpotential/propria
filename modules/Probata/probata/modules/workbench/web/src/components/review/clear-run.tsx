@@ -5,25 +5,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-
-interface ClearAnswer {
-  workflow_id: string; package_id?: string; run_status?: string; outcome?: "dry_run" | "cleared" | "refused" | string;
-  reason?: string; stopped?: boolean; step?: { tables?: unknown; kept?: unknown }; audit?: unknown;
-}
-interface ClearResponse { workflow_id: string; state?: string; answer?: ClearAnswer; error?: string }
-
-async function clearRun(workflowId: string, dryRun: boolean, reason: string): Promise<ClearResponse> {
-  const response = await fetch(`/api/review/runs/${encodeURIComponent(workflowId)}/clear`, {
-    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ dry_run: dryRun, reason }),
-  });
-  const body = await response.json().catch(() => ({})) as ClearResponse & { detail?: unknown };
-  if (!response.ok && response.status !== 202) {
-    const detail = typeof body.detail === "string" ? body.detail : body.error;
-    throw new Error(detail || `Clearing failed (${response.status})`);
-  }
-  return body;
-}
+import { clearRun } from "@/lib/review-client";
 
 /** What a clear touches, in plain lines: table name and row count when the engine gives them. */
 function tableLines(tables: unknown): string[] {
