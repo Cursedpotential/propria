@@ -10,15 +10,13 @@ import hashlib
 import json
 from typing import Any, Literal
 
-from server.core.embedding_model import embedding_settings
 from server.core.retrieval_adapters import weaviate_score
 from server.core.retrieval_contracts import ReadHit, RetrievalScope
 
 AI_FIELDS = "body conversation_id conversation_title source_format source_version_id chunk_index record_kind embed_model provenance"
 AI_SCOPES = frozenset({"source_version_ids"})
-_embedding = embedding_settings()
-AI_EMBED_MODEL = _embedding.model
-AI_EMBED_DIMENSIONS = _embedding.dimensions
+AI_EMBED_MODEL = "nvidia/nemotron-3-embed-1b"
+AI_EMBED_DIMENSIONS = 2048
 AI_VECTOR = "text_nim"
 
 
@@ -70,7 +68,7 @@ def ai_hits(
         version = row.get("source_version_id")
         if version and provenance.get("source_version_id") != version:
             raise ValueError("AI chunk source version differs from provenance")
-        if mode != "keyword" and not _embedding.accepts_stored_model(row.get("embed_model")):
+        if mode != "keyword" and row.get("embed_model") != AI_EMBED_MODEL:
             raise ValueError("AI chunk embedding model differs from query")
         locator = {
             "source_ref": source,
