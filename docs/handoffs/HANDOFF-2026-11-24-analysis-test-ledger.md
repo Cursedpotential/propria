@@ -31,6 +31,7 @@ No owner action is needed for the empty-schema check. Any later owner-only appro
 | Devbox TEST directory | `/home/kasm-user/work/propria-test-analysis-filter-45f58531` in the existing devbox. The filter imported and compiled there. Its SHA-256 matched the worktree. |
 | Retained workstation transfer file | `C:/Users/matts/AppData/Local/Temp/propria-test-analysis-filter-45f58531.tar`. Copies only the filter and contract source. |
 | Manual graph reader TEST directory and transfer | `/home/kasm-user/work/propria-test-same-event-reader-45f58531` on the existing devbox and `C:/Users/matts/AppData/Local/Temp/propria-test-same-event-reader-45f58531.tar` on the workstation. Both are retained. |
+| Manual reconciliation writer TEST directory and transfer | `/home/kasm-user/work/propria-test-manual-reconciliation-45f58531` on the existing devbox and `C:/Users/matts/AppData/Local/Temp/propria-test-manual-reconciliation-45f58531.tar` on the workstation. Both are retained. Archive SHA-256 `742726fcce4449a3fddd67b72fd53c44f9db1ee392ead49dbfef94768a63b49f`. |
 | Brain test tenant, documents, decisions and committed records | Managed by App Planning. This lane created none and hasn't received their IDs. |
 | Data rows, users or access definitions | This lane created none. No TEST data was deleted. |
 
@@ -51,6 +52,12 @@ The filter validates a candidate against the exact requested document, approved 
 Passes so far are the scoped schema apply and readback, zero-row confirmation, and exact filter compile/import. None of them demonstrate the requested end-to-end test on committed Brain records.
 
 The 07:54 correction authorizes explicit manual event reconciliation only. The revised Workbench queries read both endpoints of an applied grouping and exclude a grouping with an applied split that names it. Both exact generated SELECTs ran successfully against the TEST database and returned zero rows. Populated grouping, split and exact linked-account verification remain pending. The UI lane was informed that the owner-authenticated write route is still pending. No fuzzy or automatic matching or Brain fold change was introduced.
+
+The [manual reconciliation transaction builder](../../modules/Probata/probata/server/analysis/intermediate/manual_event_reconciliation.py) binds the target Analysis scope, exact reviewed event revisions, and existing owner decision. An approved grouping appends a reconciliation, revision and deterministic edges between explicitly named members. An approved split pins the exact prior grouping and appends a new reconciliation. The event records, their wording and dates, and the grouping edges stay in history. Each new reconciliation starts at native revision 1. The two application-decision reference fields carry the same immutable decision ID. The decision payload under `decided_value.v` binds the exact record and reference scopes.
+
+The Python source compiled and imported on the existing VPS devbox. Source SHA-256 `fa713d48c7cd467a97ecc601c353ae54e6ae769d8698ba4e4694a55e6f06b9b1`. The deployed SurrealDB 4.0.1 parser accepted the exact generated SQL bytes, SHA-256 `6446c8e22ee738fb8d2f6c811ffd80eebab4818769eece2d5ce9e6275ae348b0`. No transaction was executed. The next proof needs TEST events with published revisions, an owner-authenticated apply route wired to this builder and Matt's actual grouping and split decisions. Read back the original wordings, dates and anchor links on both sides of each action. Check that retries retain the same applied records and that the split changes the active views while retaining the audit history.
+
+The [pack coverage review](../planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/ANALYSIS-TYPED-COVERAGE-20261123.md) records the 37 existing append-only predicates and the Analysis side of R04 conflict handling. The final per-predicate fold policy and table mapping still depend on the two producer manifests. A2A review task `01a20da6-87fb-741f-b952-9c2d8ef82a33` is the source of this follow-up.
 
 | Original graph query | Status and prerequisite |
 | --- | --- |
