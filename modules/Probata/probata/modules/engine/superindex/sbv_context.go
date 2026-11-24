@@ -198,7 +198,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	}
 	reader, observed, err := a.opener.Open(ctx, original)
 	if err != nil {
-		return empty, errors.New("SBV registered original unavailable")
+		return empty, fmt.Errorf("SBV registered original unavailable: %w", err)
 	}
 	if reader == nil {
 		return empty, errors.New("SBV original opener returned no reader")
@@ -217,7 +217,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	buffered := bufio.NewReaderSize(progress, probeBytes)
 	head, peekErr := buffered.Peek(probeBytes)
 	if peekErr != nil && peekErr != io.EOF {
-		return empty, errors.New("SBV original prefix read failed")
+		return empty, fmt.Errorf("SBV original prefix read failed: %w", peekErr)
 	}
 	if detected, ok := parseonly.DetectFormat(head, hintName); !ok || detected != importerFormat {
 		return empty, fmt.Errorf("registered source does not match the SBV %s grammar", in.Format)
@@ -269,7 +269,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		}
 		wire, err := json.Marshal(record)
 		if err != nil {
-			return errors.New("SBV native record encoding failed")
+			return fmt.Errorf("SBV native record encoding failed: %w", err)
 		}
 		ordinal := count + 1
 		if len(batch.WireRecords) == 0 {
@@ -279,7 +279,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		candidate.WireRecords = append(append([]string{}, batch.WireRecords...), string(wire))
 		body, err := json.Marshal(candidate)
 		if err != nil {
-			return errors.New("SBV wire batch encoding failed")
+			return fmt.Errorf("SBV wire batch encoding failed: %w", err)
 		}
 		if len(batch.WireRecords) > 0 && len(body) > sbvBatchBytes {
 			if err := flush(); err != nil {
@@ -290,7 +290,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 			candidate.WireRecords = []string{string(wire)}
 			body, err = json.Marshal(candidate)
 			if err != nil {
-				return errors.New("SBV wire batch encoding failed")
+				return fmt.Errorf("SBV wire batch encoding failed: %w", err)
 			}
 		}
 		// A single record larger than sbvBatchBytes is published alone as its own batch: there is no per-record size cap.
@@ -305,7 +305,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		return nil
 	}
 	if err := importer.ParseWithArtifacts(ctx, buffered, in.VersionID, sink, emit); err != nil {
-		return empty, errors.New("SBV source parsing or artifact publication failed")
+		return empty, fmt.Errorf("SBV source parsing or artifact publication failed: %w", err)
 	}
 	// An empty backup is a complete extraction of 0 records, not an error.
 	if err := flush(); err != nil {
