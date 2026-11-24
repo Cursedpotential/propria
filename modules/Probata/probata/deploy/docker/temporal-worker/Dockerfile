@@ -76,6 +76,7 @@ RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/wh
 # Activities call into the existing pipeline code, so the worker needs the
 # same application surface as agentos-api, not just an SDK stub.
 COPY server/ ./server/
+COPY registry/embedding.yaml ./registry/embedding.yaml
 COPY scripts/ ./scripts/
 COPY sql/ ./sql/
 

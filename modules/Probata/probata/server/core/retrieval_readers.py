@@ -22,6 +22,7 @@ from uuid import UUID
 
 import httpx
 
+from server.core.embedding_model import embedding_settings
 from server.core.retrieval_adapters import intake_hits, proffer_hits
 from server.core.retrieval_ai import (
     AI_EMBED_DIMENSIONS,
@@ -115,8 +116,12 @@ class ReaderConfig:
 
     @classmethod
     def from_environment(cls) -> ReaderConfig:
-        """Read explicit server allowlists without provider calls; return settings, never accept callback URLs in requests."""
+        """Read server allowlists and the shared embedding settings without provider calls."""
         values = {name: os.getenv(f"CONTEXT_RETRIEVAL_{name.upper()}", "") for name in cls.__dataclass_fields__}
+        embedding = embedding_settings()
+        values["embed_url"] = values["embed_url"] or embedding.base_url
+        values["embed_model"] = embedding.model
+        values["embed_dimensions"] = str(embedding.dimensions)
         values["proffer_matter_id"] = os.getenv("PROFFER_MATTER_ID", "")
         return cls(**values)
 

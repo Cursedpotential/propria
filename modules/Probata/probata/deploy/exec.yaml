@@ -216,8 +216,6 @@ services:
       # This establishes the sampled embedding contract, not index coverage.
       # Generic EMBED_TEXT_ID/DIM are unrelated and never inherited here.
       CONTEXT_RETRIEVAL_EMBED_URL: ${CONTEXT_RETRIEVAL_EMBED_URL:-${CONTEXT_CHUNKS_EMBED_BASE_URL:-${NIM_BASE_URL:-https://integrate.api.nvidia.com/v1}}}
-      CONTEXT_RETRIEVAL_EMBED_MODEL: ${CONTEXT_RETRIEVAL_EMBED_MODEL:-nvidia/nemotron-3-embed-1b}
-      CONTEXT_RETRIEVAL_EMBED_DIMENSIONS: ${CONTEXT_RETRIEVAL_EMBED_DIMENSIONS:-2048}
       # Reuse the existing Coolify NIM credential. If a file is selected it
       # must already be mounted in this service; do not assume the worker's
       # ovh-files host-secret path exists on this execution host.

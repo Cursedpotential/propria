@@ -1,0 +1,8 @@
+# Shared text-embedding settings. Existing vector metadata retains its original model.
+embedding:
+  model: nvidia/nemotron-3.5-embed-1b
+  dimensions: 2048
+  base_url: https://integrate.api.nvidia.com/v1
+  litellm_alias_prefix: embedding/nvidia/
+  compatible_stored_models:
+    - nvidia/nemotron-3-embed-1b
