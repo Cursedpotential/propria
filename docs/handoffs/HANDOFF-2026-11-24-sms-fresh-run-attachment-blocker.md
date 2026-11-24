@@ -31,6 +31,10 @@ The installed dependency's `schema_sql(record_auth=False)` returns the exact 29,
 - Latest run `package-process-d52e4054fdd46dc08f41534bbac4dfbd909c675b82927354fbb3d0f66714b2a6`; read the member at `/member/0`. Prior settled timeout run `package-process-f9ff06a8600f7dc92066ce6f4643f3202117a85dfcced1de9083667fbe96b5ce`.
 - Review chat received the deployment correction, SQL diagnostic limits and artifact storage mismatch through A2A. It asked for exact evidence before deploying another batch-cap revision.
 
+## Review decision after the provisioning readback
+
+Review chat closed the batch investigation and directed the repair to the existing B2 `attachments/` path beside the XML. It withdrew the SurrealFS provisioning request. No schema apply is in scope. The activity must continue to deliver the exact native raw MMS record reference in each Intake wire row. `parseSink.Record` hands a streamed MMS XML element to the artifact sink before it hands over the decoded media, so replacing the sink alone would lose the raw source link. The XML importer has the exact start and byte length, and the existing pinned source reader supports ranges. Review chat has that candidate and the prior B2 conditional-create failure. A compatible writer and durable source-span handling still need implementation and verification before another real run.
+
 ## Resume
 
 1. Coordinate the SBV artifact repair with review chat. Preserve two separate identities for raw source records and decoded MMS files. Carry package, occurrence, version, generation and exact record coordinates into each reachable locator. Keep MMS writes under the approved B2 package `attachments/` folder and preserve collision safety and version readback. Confirm the storage mechanism for the exact raw MMS record and how it avoids staging on server disk before changing that contract. Preserve original and previously generated pins.
