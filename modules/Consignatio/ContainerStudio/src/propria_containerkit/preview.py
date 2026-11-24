@@ -172,8 +172,12 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
     seen: set[tuple[str, str]] = set()
     unreadable: list[dict] = []
     truncated = bool(unit.get("truncated"))
+    archive_pages: list[dict] = []
+    unpageable = truncated
     need_local: list[tuple[dict, dict]] = []
-    for m in _members(unit):
+    members = _members(unit)
+    whole_paths = {m.get("path") for m in members if not m.get("record_pointer")}
+    for m in members:
         member = m.get("path") or ""
         pointer = m.get("record_pointer") or ""
         meta = m.get("metadata") or {}
@@ -223,16 +227,36 @@ def unit_tree(unit: dict, roots: Mapping[str, Path], prefixes: Mapping[str, str]
                 continue
             found, cut = listed
             truncated = truncated or cut
+            if cut:
+                if archive_type(row["member"]) == "zip" and row["member"] in whole_paths:
+                    archive_pages.append({"member": row["member"], "next_offset": MAX_ZIP_LIST})
+                else:
+                    unpageable = True
             for entry, size in found:
                 if (row["member"], entry) in seen:
                     continue
                 entries.append({"path": f"{row['member']}/{entry}", "member": row["member"], "entry": entry,
                                 "kind": kind_of(entry), "size": size, "version": None})
     entries.sort(key=lambda e: e["path"].lower())
-    return {"entries": entries, "truncated": truncated, "unreadable": unreadable}
+    return {"entries": entries, "truncated": truncated, "unreadable": unreadable,
+            "archive_pages": archive_pages, "unpageable": unpageable}
 
 
 package_tree = unit_tree  # the name the package routes have used since 096766f9
+
+
+def package_archive_page(unit: dict, member: str, offset: int, roots, prefixes) -> dict:
+    """Read a bounded directory page from a whole ZIP included in the package, not from a record-only pointer."""
+    if archive_type(member) != "zip":
+        raise ValueError("This archive does not support paged listings")
+    matching = [m for m in _members(unit) if m.get("path") == member]
+    if not matching or not any(not m.get("record_pointer") for m in matching):
+        raise PermissionError("The whole ZIP is not included in this package")
+    _, local = _check(unit, member, "", roots, prefixes)
+    found, cut = list_archive(local, member, limit=MAX_ZIP_LIST, offset=offset)
+    return {"entries": [{"path": f"{member}/{entry}", "member": member, "entry": entry,
+                        "kind": kind_of(entry), "size": size, "version": None} for entry, size in found],
+            "next_offset": offset + MAX_ZIP_LIST if cut else None}
 
 
 def _check(unit: dict, member: str, entry: str, roots, prefixes) -> tuple[dict, Path]:

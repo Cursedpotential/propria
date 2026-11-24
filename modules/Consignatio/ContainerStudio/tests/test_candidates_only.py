@@ -65,6 +65,41 @@ def scan(ws, phone_files):
     return report
 
 
+def test_candidate_preview_exposes_stored_coverage_and_possible_copies(tmp_path, snapchat_files):
+    ws = SurrealWorkspace(cfg(tmp_path))
+    app = create_app(config=cfg(tmp_path), workspace=ws, scan_roots={"snap": snapchat_files})
+    report = discover(LocalStorage(snapchat_files), provider="snapchat")
+    chat = next(p for p in report.packages if p.group_key == "chat_history.html")
+    # Synthetic alternate-form link: confirm both directions through the actual SurrealDB query and HTTP schema.
+    other = next(p for p in report.packages if p.container_id == chat.container_id and p.group_key == "memories")
+    chat.relationships.append({"type": "SAME_EXPORT_FORM", "from": chat.id, "to": other.id,
+                               "confidence": "candidate", "basis": "fixture link"})
+    with TestClient(app) as client:
+        ws.enable_documents()
+        ws.save_report(report)
+        path = f"/api/candidates/candidate_packages/{chat.id}?member_limit=0"
+        response = client.get(path)
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["detector_provider"] == "snapchat"
+        assert data["members"] == [] and data["members_truncated"]
+        coverage = data["export_coverage"]
+        assert coverage["state"] == "unresolved"
+        assert any(row["section"] == "chat_history" and row["expected_count"] == 2 and row["unresolved_count"] == 1
+                   for row in coverage["checks"])
+        assert any(row["code"] == "memories_index_coverage" for row in coverage["findings"])
+        assert "subpage_bob" not in str(coverage) and "account_one" not in str(coverage)
+        assert data["related_export_forms"] == [{"candidate_package_id": other.id, "name": other.group_key, "form": "extracted"}]
+        reverse = client.get(f"/api/candidates/candidate_packages/{other.id}?member_limit=0").json()
+        assert reverse["related_export_forms"] == [{"candidate_package_id": chat.id, "name": chat.group_key, "form": "archive"}]
+
+        chat.unresolved.append({"code": "package_content_unverified", "scope": "catalog_only"})
+        ws.save_report(report)
+        unverified = client.get(path).json()["export_coverage"]
+        assert unverified == {"state": "not_verified", "basis": "catalog_only", "checks": [], "findings": [],
+                              "findings_truncated": False}
+
+
 def adopt(ws, target: str, package_id: str, key: str = "adopt"):
     package = ws.get_package(package_id)
     return MembershipStore(ws).edit(

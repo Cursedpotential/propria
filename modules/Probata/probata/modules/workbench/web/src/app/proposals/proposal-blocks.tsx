@@ -16,7 +16,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
-import { StudioFileViewer, packageSource } from "@/components/studio/package-view";
+import { StudioFileViewer, packageSource, selectionSource, type PreviewMembership } from "@/components/studio/package-view";
 import {
   membershipApi,
   proposalApi,
@@ -83,7 +83,7 @@ export function ProposalBlocks({
         if (block.block === "selection") {
           const own = edits.packages[block.selection_id] ?? {};
           return (
-            <SelectionBlockCard key={block.selection_id} block={block} index={index} containerLabel={containerLabel}
+            <SelectionBlockCard key={block.selection_id} proposalId={proposal.proposal_id} block={block} index={index} containerLabel={containerLabel}
               editable={names} edit={own}
               onChange={(next) => onEdits({ ...edits, packages: { ...edits.packages, [block.selection_id]: next } })} />
           );
@@ -206,6 +206,21 @@ function ContainerBlockCard({ block, editable, value, onChange }: {
   );
 }
 
+function previewMembership(files: ProposalPlacement[], available: boolean, adopting: boolean, excluded: ReadonlySet<string>,
+  toggle: (id: string) => void, moved?: Record<string, string>): PreviewMembership {
+  const memberIds = new Map<string, string>();
+  const omitted = new Set<string>();
+  const ambiguous = new Set<string>();
+  for (const file of files) {
+    if (!file.member_id || !file.source_path) continue;
+    if (memberIds.has(file.source_path)) ambiguous.add(file.source_path);
+    memberIds.set(file.source_path, file.member_id);
+    if (!adopting || excluded.has(file.member_id) || moved?.[file.member_id]) omitted.add(file.source_path);
+  }
+  for (const path of ambiguous) memberIds.delete(path);
+  return { memberIds, excluded: omitted, onToggle: available && adopting ? toggle : undefined };
+}
+
 function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEditable, filesEditable, edit, onChange, composes, moved, onMove }: {
   block: PackageBlock;
   index: number;
@@ -235,7 +250,7 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
     enabled: !!id,
     retry: false,
   });
-  const source = useMemo(() => packageSource(id, { archives: true }), [id]);
+  const source = useMemo(() => packageSource(id), [id]);
   const c = candidate.data;
   const proposedName = block.label ?? "";
   const name = edit.label ?? proposedName;
@@ -250,6 +265,7 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
     if (next.has(memberId)) next.delete(memberId); else next.add(memberId);
     onChange({ ...edit, excluded: [...next] });
   };
+  const membership = previewMembership(files, filesEditable, adopting, excluded, toggleFile, moved);
   return (
     <section className={"pp-card pp-block pp-package" + (adopting ? "" : " pp-block--off")} aria-label={`Package ${id}`}>
       <div className="pp-block-head">
@@ -341,8 +357,14 @@ function PackageBlockCard({ block, index, containerLabel, nameEditable, adoptEdi
       )}
       {previewing && (
         <div className="pp-viewer">
-          <StudioFileViewer source={source} title={name || c?.title || id} subtitle={c?.source_uri ?? undefined}
-            onClose={() => setPreviewing(false)} />
+          {current.isPending ? <p className="pp-note" role="status">Checking the proposed file list…</p>
+            : current.isError ? <ReadError what="the proposed file list" error={current.error} />
+            : current.data?.proposal_revision !== block.proposal_revision ? <p className="pp-warn" role="status">This candidate changed. Review a fresh proposal to preview the files that would be adopted.</p>
+            : <>
+              {filesEditable && adopting && <p className="pp-note">Uncheck a file to leave it out. ZIPs stay whole; their entries are preview-only.</p>}
+              <StudioFileViewer source={source} title={name || c?.title || id} subtitle={c?.source_uri ?? undefined}
+                onClose={() => setPreviewing(false)} membership={membership} />
+            </>}
         </div>
       )}
       <Fields rows={[["Package ID", <code key="id">{id}</code>], ["Pinned fingerprint", <code key="p">{block.proposal_revision || "none"}</code>]]} />
@@ -376,7 +398,8 @@ export function PackageTypeField({ id, value, editable, onChange }: {
 /** A package made from files and folders Matt selected (Search or Browse): its name, its type, and its files, each
  * with a checkbox and where it lands; files that came in because the selection depends on them are marked Dependent.
  * Byline: Claude Code · Opus 5.5 · 2026-11-21. */
-function SelectionBlockCard({ block, index, containerLabel, editable, edit, onChange }: {
+function SelectionBlockCard({ proposalId, block, index, containerLabel, editable, edit, onChange }: {
+  proposalId: string;
   block: SelectionBlock;
   index: number;
   containerLabel: string;
@@ -384,6 +407,8 @@ function SelectionBlockCard({ block, index, containerLabel, editable, edit, onCh
   edit: PackageEdit;
   onChange: (next: PackageEdit) => void;
 }) {
+  const [previewing, setPreviewing] = useState(false);
+  const source = useMemo(() => selectionSource(proposalId, block.selection_id), [proposalId, block.selection_id]);
   const proposedName = block.label ?? "";
   const name = edit.label ?? proposedName;
   const adopting = edit.adopt !== false;
@@ -400,12 +425,20 @@ function SelectionBlockCard({ block, index, containerLabel, editable, edit, onCh
         {editable && <input type="checkbox" className="pp-check" checked={adopting} aria-label={`Adopt package ${name || index}`}
           onChange={() => onChange({ ...edit, adopt: !adopting })} />}
         <h3>{name || block.items.map((i) => i.path.split("/").at(-1)).join(", ")}</h3>
+        <button type="button" className="pp-preview-button" aria-pressed={previewing} onClick={() => setPreviewing(!previewing)}>
+          <Eye size={16} aria-hidden="true" /> Preview
+        </button>
       </div>
       <p className="pp-note">{block.root_id}/{block.folder} · {block.file_count.toLocaleString("en-US")} files</p>
       <NameField id={`pp-selection-name-${index}`} label="Package and folder name" value={name} editable={editable && adopting}
         kind="package" onChange={(value) => onChange({ ...edit, label: value })} />
       <PackageTypeField id={`pp-selection-type-${index}`} value={edit.package_format ?? block.package_format ?? ""}
         editable={editable && adopting} onChange={(value) => onChange({ ...edit, package_format: value })} />
+      {previewing && <div className="pp-viewer">
+        {editable && adopting && <p className="pp-note">Uncheck a file to leave it out. ZIPs stay whole; their entries are preview-only.</p>}
+        <StudioFileViewer source={source} title={name || "Proposed package"} expected={block.file_count}
+          membership={previewMembership(files, editable, adopting, excluded, toggleFile)} onClose={() => setPreviewing(false)} />
+      </div>}
       {files.length > 0 && (
         <ul className="pp-adopt" role="list" aria-label="Files">
           {files.map((file) => {

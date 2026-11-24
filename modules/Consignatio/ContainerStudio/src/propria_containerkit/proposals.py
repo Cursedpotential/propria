@@ -536,6 +536,23 @@ class ProposalStore:
                 block["files"] = selection_files(self.ws, block)
         return out
 
+    def selection_preview_unit(self, proposal_id: str, selection_id: str) -> dict | None:
+        """Read the exact saved selection as a viewer unit, without re-enumerating the vault."""
+        from .selection import enumeration_files
+
+        row = self.ws._read(TABLE, proposal_id)
+        if not row:
+            return None
+        request = _decoded(row).get("request") or {}
+        for block in blocks_of(row.get("kind") or "", row.get("target") or "", request):
+            if block.get("block") == "selection" and block.get("selection_id") == selection_id:
+                prefix = block.get("folder") or ""
+                files = enumeration_files(self.ws, block["enumeration_id"])
+                return {"payload": {"members": [{"path": "/".join(filter(None, (prefix, f.get("path")))),
+                        "uri": f.get("uri"), "metadata": {"size": (f.get("payload") or {}).get("size")}}
+                        for f in files if f.get("path") and f.get("uri")]}}
+        return None
+
     def record_decision(self, proposal_id: str, decision: dict) -> dict:
         """Store Matt's decision on a proposal before anything runs; the run reads it back by ``decision_id``.
 
