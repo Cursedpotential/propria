@@ -6,17 +6,18 @@
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation, type SimulationLinkDatum, type SimulationNodeDatum } from "d3-force";
-import { Box, Building2, FileText, MapPin, User } from "lucide-react";
+import { Box, Building2, CalendarClock, FileText, MapPin, MessageSquareQuote, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export type GraphNodeKind = "source" | "person" | "organization" | "document" | "location";
+/* event and claim: Analysis graph nodes (2026-11-24). */
+export type GraphNodeKind = "source" | "person" | "organization" | "document" | "location" | "event" | "claim";
 export interface GraphNode { id: string; label: string; kind: GraphNodeKind }
 export interface GraphLink { source: string; target: string; label?: string }
 type SimNode = GraphNode & SimulationNodeDatum;
 type SimLink = SimulationLinkDatum<SimNode> & { label?: string };
 
-const icons: Record<GraphNodeKind, LucideIcon> = { source: Box, person: User, organization: Building2, document: FileText, location: MapPin };
-const tones: Record<GraphNodeKind, string> = { source: "var(--pw-color-accent)", person: "var(--pw-color-accent)", organization: "var(--pw-color-attention)", document: "var(--pw-color-positive)", location: "var(--pw-color-danger)" };
+const icons: Record<GraphNodeKind, LucideIcon> = { source: Box, person: User, organization: Building2, document: FileText, location: MapPin, event: CalendarClock, claim: MessageSquareQuote };
+const tones: Record<GraphNodeKind, string> = { source: "var(--pw-color-accent)", person: "var(--pw-color-accent)", organization: "var(--pw-color-attention)", document: "var(--pw-color-positive)", location: "var(--pw-color-danger)", event: "var(--pw-color-positive)", claim: "var(--pw-color-attention)" };
 
 function endpoint(value: SimLink["source"]): SimNode | undefined { return typeof value === "object" ? value as SimNode : undefined; }
 
