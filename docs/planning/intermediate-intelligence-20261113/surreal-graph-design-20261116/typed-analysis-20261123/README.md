@@ -19,6 +19,23 @@ The revised [Messenger native schema candidate at `5cc2eb6c4`](https://github.co
 
 The Go SBV parser and selected-thread writer are implemented in the same source commit. The parser matched every raw record to its original byte slice across four retained Messenger exports. The writer binds the owner selection to the verified adopted transcript parts, and gates SBV readback on completion of that set. The open live check is the owner-selected multipart thread through publication and exact record source links under the applied candidate. The stage remains raw that can be linked to normalized messages in the later normalization step.
 
+### Exact current Messenger DDL and preflight
+
+The candidate runs in one transaction on `analysis/main`. It has the following definitions.
+
+| Destination | Statement inventory |
+| --- | --- |
+| New `facebook_messenger_json` and `facebook_messenger_html` | Both are `TYPE NORMAL SCHEMAFULL PERMISSIONS NONE`. Each defines `source_file: record<source_file>`, `thread: record<thread>`, and optional `message: none \| record<message>`, all with `REFERENCE ON DELETE REJECT`. Each has string `package_id`, `occurrence_id`, `version_id`, `generation`, `generation_key`, `context_record_id`, `source_pos`, `source_ref`, `b2_version_id`, `record_kind`, `source_raw_base64` and `record_sha256`, plus integer `context_ordinal`, `byte_start`, `byte_end`, and `record_status: 'parsed' \| 'rejected'`. The byte assertions are `$value >= 0` for the start and `$value > $this.byte_start` for the exclusive end. |
+| Format-specific fields | JSON adds `source_row: none \| object FLEXIBLE`. HTML adds `source_block: none \| string`. |
+| Six indexes | Each table has its own `_thread`, `_message` and `_generation` index with the table name as prefix. The first two index `thread` and `message` respectively. Both `_generation` indexes are `FIELDS generation_key, context_ordinal UNIQUE`. |
+| Existing tables | `source_file` gains `facebook_messenger_json_envelope` and `facebook_messenger_html_envelope`, each `none \| object FLEXIBLE`. `message` gains computed reverse fields `facebook_messenger_json_records` and `facebook_messenger_html_records`, each using `<~(… FIELD message)` on its native table. The one overwrite is `thread.is_group`, from live `bool` to `none \| bool`. |
+
+On 24 November 2026, `propria_admin` authenticated to live SurrealDB 4.0.1 and `INFO FOR USER propria_admin ON ROOT` confirmed `OWNER`. The live Analysis schema had 72 tables, no Messenger native table or backlink, and `thread.is_group TYPE bool`.
+
+The previously verified backup preceded the current Analysis schema. A fresh `analysis.main.surql` and SHA-256 sidecar were written under the existing private B2 backup prefix at `20261124T120039Z/`. Its 380,014 bytes matched both independent B2 readback and the live export after upload. SHA-256 `58e64a2855f0bea72efef16c9d8a1b7ff51f9c992928e2c57d1a9236ad3cf8c9`. [Preflight receipt](../../../../handoffs/HANDOFF-2026-11-24-messenger-schema-preflight.md)
+
+Studio returned one adopted package, a ChatGPT export. There is no adopted Messenger package or verified multipart thread ready for SBV selection. Candidate detail reads found eight Messenger thread packages among the multi-file JSON and HTML candidates checked. Each held one transcript plus attachments. No Studio adoption or processing operation ran. The candidate remains unapplied.
+
 ### Historical candidate and acceptance criteria
 
 The Messages into Analysis lane proposed a [Messenger JSON and HTML native schema](https://github.com/Cursedpotential/propria/blob/14dadecf5/docs/planning/intermediate-intelligence-20261113/surreal-graph-design-20261116/selected-messaging-20261123/2026-11-23-01-facebook-messenger-native.surql) for `analysis/main`. Candidate commit `14dadecf5`, SHA-256 `584f709dad00b6293f2cebc2935602a975bd8668f6aa1b976501e4abfca86a03`. The Messages lane verified the exact bytes with SurrealDB 4.0.1's parser. The follow-up SBV parser commit `42db9c7bb` preserves the same schema blob. The candidate has its own file and review state. The previously approved schema and corrected Reference seed retain their existing approval scope.
