@@ -31,6 +31,8 @@ var streamingFormats = map[string]struct{ importer, hintName string }{
 	"imessage_txt":               {parseonly.FormatIMessageTXT, "source.txt"},
 	"imessage_html":              {parseonly.FormatIMessageHTML, "source.html"},
 	"google_voice_html":          {parseonly.FormatGoogleVoice, "source.html"},
+	"facebook_messenger_json":   {parseonly.FormatFacebookJSON, "message_1.json"},
+	"facebook_messenger_html":   {parseonly.FormatFacebookHTML, "message_1.html"},
 }
 
 // StreamingParserID returns the SBV streaming parser ID of one registry format: sbv_streaming:<format>.

@@ -13,6 +13,7 @@ const (
 	SelectedMessagesWorkflowName      = "package_selected_messages_workflow"
 	StoreMessageSelectionActivityName = "package_store_sbv_selection_activity"
 	SelectedMessagesActivityName      = "package_selected_messages_activity"
+	SelectedMessengerActivityName     = "package_selected_messenger_activity"
 )
 
 // AnalysisPublishRequest points to an applied P3 decision in the review journal.
@@ -38,6 +39,13 @@ func SelectedMessagesWorkflow(ctx workflow.Context, selections []map[string]any)
 	receipts := make([]map[string]any, 0, len(selections))
 	for _, selection := range selections {
 		var receipt map[string]any
+		if messenger, ok := selection["messenger"]; ok {
+			if err := workflow.ExecuteActivity(ctx, SelectedMessengerActivityName, messenger).Get(ctx, &receipt); err != nil {
+				return receipts, err
+			}
+			receipts = append(receipts, receipt)
+			continue
+		}
 		if err := workflow.ExecuteActivity(ctx, StoreMessageSelectionActivityName, selection).Get(ctx, &receipt); err != nil {
 			return receipts, err
 		}

@@ -10,7 +10,7 @@ import { intakePins } from '../intake'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8085/api'
 
-function MessageThread({ conversation, startDate, endDate, messageLimit, matterId }) {
+function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule }) {
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
   const location = useLocation()
@@ -658,7 +658,8 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       <div ref={scrollContainerRef} className="flex-fill overflow-auto p-2 p-md-4 bg-body-secondary">
         {intakePins && copy === 'analysis' ? (
           // The Analysis copy of the same conversation, matched by the same pins
-          <AnalysisCopy conversation={conversation} matterId={matterId} />
+          <AnalysisCopy key={conversation.address} conversation={conversation} matterId={matterId}
+            conversationKeyRule={conversationKeyRule} />
         ) : showMediaOnly && !isCallLog ? (
           // Media Grid View
           <MediaGrid conversation={conversation} startDate={startDate} endDate={endDate} />
@@ -758,7 +759,8 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               // Intake records carry the source-native direction (07 B0 fn::sbr_direction)
               const isSent = message.direction ? message.direction === 'sent' : message.type === 2
               const isHighlighted = highlightedMessageId === String(message.id)
-              const showSenderLabel = isGroupConversation && !isSent
+              const isMessenger = conversationKeyRule === 'messenger-adopted-thread-v1'
+              const showSenderLabel = isMessenger || (isGroupConversation && !isSent)
 
               return (
                 <div
@@ -769,7 +771,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                     {/* Sender label for received messages in group conversations */}
                     {showSenderLabel && (
                       <div className="small text-muted mb-1 ms-2" style={{ fontSize: '0.7rem' }}>
-                        {getSenderDisplayName(message)}
+                        {isMessenger ? (message.sender || 'Unknown sender') : getSenderDisplayName(message)}
                       </div>
                     )}
                     <div
@@ -828,7 +830,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                           <svg style={{width: '0.7rem', height: '0.7rem'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
-                          {formatTime(message.date)}
+                          {isMessenger && message.occurred_at_known === false
+                            ? (message.metadata?.raw_timestamp || 'Time unavailable')
+                            : formatTime(message.date)}
                           {message.box && message.box !== 'sent' && message.box !== 'received' && <span>· {message.box}</span>}
                           {message.attachment_failures?.length > 0 && <span>· {message.attachment_failures.length} attachment(s) did not decode</span>}
                           {message.status === 'rejected' && <span>· rejected by the parser: {message.status_reason}</span>}

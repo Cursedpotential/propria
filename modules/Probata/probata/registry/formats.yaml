@@ -97,12 +97,10 @@ formats:
       - alias: messages-transcript
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:33"
   - id: facebook_messenger_json
-    route: duckdb
-    template: facebook_messenger_json
-    template_found_in: "modules/Probata/probata/modules/engine/activities/elt_structured.go:36, modules/Probata/probata/deploy/duckdb-elt/templates.json:1 (key facebook_messenger_json)"
+    route: sbv
     adapter: sbv
     source_type: messaging
-    note: "MVP source Facebook Messenger (JSON). Engine routes to DuckDB; an SBV adapter is also registered."
+    note: "Facebook Messenger JSON streams through SBV with exact native record bytes."
     found_in:
       - modules/Probata/probata/modules/engine/packageprocess/routes.go:101
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:37
@@ -111,12 +109,10 @@ formats:
       - alias: facebook-messenger-json
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:41"
   - id: facebook_messenger_html
-    route: duckdb
-    template: facebook_messenger_html
-    template_found_in: "modules/Probata/probata/modules/engine/activities/elt_structured.go:40, modules/Probata/probata/deploy/duckdb-elt/templates.json:1 (key facebook_messenger_html)"
+    route: sbv
     adapter: sbv
     source_type: messaging
-    note: "MVP source Facebook Messenger (HTML). Engine routes to DuckDB; an SBV adapter is also registered."
+    note: "Facebook Messenger HTML streams through SBV with exact native record bytes."
     found_in:
       - modules/Probata/probata/modules/engine/packageprocess/routes.go:102
       - modules/Probata/probata/modules/forks/sbv/pkg/parseonly/parseonly.go:32

@@ -571,16 +571,22 @@ func hashFile(path string) (string, error) {
 }
 
 func (s *parseSink) Reject(sourcePos, reason string, raw []byte, rawComplete bool) error {
+	return s.RejectWithMetadata(sourcePos, reason, raw, rawComplete, nil)
+}
+
+// RejectWithMetadata preserves the source coordinates supplied by an importer
+// for a span that could not be projected.
+func (s *parseSink) RejectWithMetadata(sourcePos, reason string, raw []byte, rawComplete bool, metadata map[string]any) error {
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
-	if s.metadataOnly {
-		return s.emit(s.ctx, Record{Status: StatusRejected, StatusReason: strings.TrimSpace(reason), SourcePos: sourcePos, Raw: append([]byte(nil), raw...)})
-	}
-	if !rawComplete || len(raw) == 0 {
+	if !s.metadataOnly && (!rawComplete || len(raw) == 0) {
 		return errors.New("SBV rejected span lacks complete raw bytes; malformed/unparsed status cannot be inferred safely")
 	}
-	return s.emit(s.ctx, Record{Status: StatusRejected, StatusReason: strings.TrimSpace(reason), SourcePos: sourcePos, Raw: append([]byte(nil), raw...)})
+	return s.emit(s.ctx, Record{
+		Status: StatusRejected, StatusReason: strings.TrimSpace(reason), SourcePos: sourcePos,
+		Raw: append([]byte(nil), raw...), Metadata: metadata,
+	})
 }
 
 func (*parseSink) RejectHashed(_, _, _, _ string, _ int64) error {

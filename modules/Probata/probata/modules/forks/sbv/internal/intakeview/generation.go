@@ -95,6 +95,10 @@ func (g *Generation) Thread(key string) *Thread { return g.Threads[key] }
 // Record returns one message record by ordinal, or nil.
 func (g *Generation) Record(ordinal int64) *Record { return g.byOrdinal[ordinal] }
 
+func (g *Generation) isMessenger() bool {
+	return g.ParserID == "sbv_streaming:facebook_messenger_json" || g.ParserID == "sbv_streaming:facebook_messenger_html"
+}
+
 func metaString(m map[string]any, key string) string {
 	if v, ok := m[key].(string); ok {
 		return v
@@ -138,14 +142,17 @@ func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 			after = item.Ordinal
 			g.Records++
 			g.KindCounts[item.Kind]++
-			if item.Kind != "message" || len(item.Native.SBVRecord) == 0 {
+			if (item.Kind != "message" && !g.isMessenger()) || len(item.Native.SBVRecord) == 0 {
 				continue
 			}
 			var wire wireRecord
 			if err := json.Unmarshal(item.Native.SBVRecord, &wire); err != nil {
 				return nil, &UpstreamError{Status: http.StatusConflict, Detail: fmt.Sprintf("record %d has an unreadable native SBV record", item.Ordinal)}
 			}
-			key := ConversationKey(metaString(wire.Metadata, "Address"), addrsOf(wire.Metadata), c.cfg.OwnLines)
+			key := "messenger-package:" + pins.UnitID
+			if !g.isMessenger() {
+				key = ConversationKey(metaString(wire.Metadata, "Address"), addrsOf(wire.Metadata), c.cfg.OwnLines)
+			}
 			rec := &Record{Ordinal: item.Ordinal, NativeID: item.NativeID, Kind: item.Kind, Key: key, OccurredAt: wire.OccurredAt, Wire: wire}
 			g.byOrdinal[rec.Ordinal] = rec
 			t := g.Threads[key]
@@ -167,6 +174,25 @@ func load(ctx context.Context, c *Client, pins Pins) (*Generation, error) {
 		sort.SliceStable(t.Records, func(i, j int) bool { return before(t.Records[i], t.Records[j]) })
 		seen := map[string]bool{}
 		for _, r := range t.Records {
+			if g.isMessenger() {
+				if title := metaString(r.Wire.Metadata, "thread_title_display"); title != "" {
+					t.ContactName = title
+				}
+				if t.ContactName == "" {
+					if source, ok := r.Wire.Metadata["MessengerSource"].(map[string]any); ok {
+						if envelope, ok := source["page_envelope"].(map[string]any); ok {
+							t.ContactName = metaString(envelope, "title_original")
+						}
+					}
+				}
+				for _, participant := range r.Wire.Participants {
+					if participant != "" && !seen[participant] {
+						seen[participant] = true
+						t.Participants = append(t.Participants, participant)
+					}
+				}
+				continue
+			}
 			if name := metaString(r.Wire.Metadata, "ContactName"); name != "" && name != "(Unknown)" && name != "null" {
 				t.ContactName = name
 			}

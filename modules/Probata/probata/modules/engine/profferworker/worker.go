@@ -335,6 +335,7 @@ func RegisterAll(registrar interface {
 	// Their Python steps, and container placement's, run here as capped child processes (pymove, 2026-11-16).
 	registerSteps(registrar)
 	registrar.RegisterActivityWithOptions(registrations.sbvExtractContext, activity.RegisterOptions{Name: superindex.SBVExtractContextActivityName})
+	registrar.RegisterActivityWithOptions(registrations.publishSelectedMessenger, activity.RegisterOptions{Name: packageprocess.SelectedMessengerActivityName})
 	activities.RegisterBatchImportActivities(registrar, registrations.BatchImport)
 	registrar.RegisterWorkflowWithOptions(repairplan.RepairPlanWorkflow, workflow.RegisterOptions{Name: repairplan.WorkflowName})
 	activities.RegisterRepairPlanActivities(registrar, registrations.RepairPlan)

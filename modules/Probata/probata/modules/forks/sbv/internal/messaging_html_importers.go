@@ -5,9 +5,11 @@ package internal
 import (
 	"bufio"
 	"bytes"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -69,10 +71,13 @@ func htmlExtension(filename string) bool {
 type htmlCapture struct {
 	raw      []byte
 	pos      string
+	start    int64
+	end      int64
 	depth    int
 	linger   bool
 	section  bool
 	overflow bool
+	unclosed bool
 }
 
 // runHTMLRecords tokenizes the document incrementally and builds at most one
@@ -91,6 +96,8 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 	z := html.NewTokenizer(r)
 	var current *htmlCapture
 	recordNo := 0
+	var offset int64
+	var pageHead []byte
 	var preceding []map[string]interface{}
 	precedingBytes := 0
 	flush := func() error {
@@ -98,10 +105,44 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 			return nil
 		}
 		recordNo++
+		var source map[string]interface{}
+		if platform == "facebook" {
+			source = map[string]interface{}{
+				"byte_start": current.start, "byte_end": current.end,
+				"byte_complete": !current.overflow,
+			}
+			if recordNo == 1 {
+				source["page_envelope"] = facebookHTMLPageEnvelope(pageHead, current.start, preceding)
+				pageHead = nil
+			}
+		}
 		if current.overflow {
+			if source != nil {
+				metadata := map[string]interface{}{"platform": "facebook", "format": "html", "MessengerSource": source}
+				return rejectMessengerRecord(sink, current.pos, "HTML logical record exceeds size bound", current.raw, false, metadata)
+			}
 			return sink.Reject(current.pos, "HTML logical record exceeds size bound", current.raw, false)
 		}
 		rec, err := projectHTMLRecord(current.raw, current.pos, platform)
+		if source != nil {
+			metadata := map[string]interface{}{"platform": "facebook", "format": "html"}
+			if rec != nil {
+				metadata = rec.Metadata
+				if writtenOffset := facebookHTMLWrittenOffset(metadata); writtenOffset != "" {
+					source["written_time_offset"] = writtenOffset
+					if envelope, ok := source["page_envelope"].(map[string]interface{}); ok {
+						envelope["written_time_offset"] = writtenOffset
+					}
+				}
+			}
+			metadata["MessengerSource"] = source
+			if current.unclosed {
+				err = fmt.Errorf("unclosed Facebook HTML logical record")
+			}
+			if err != nil {
+				return rejectMessengerRecord(sink, current.pos, err.Error(), current.raw, true, metadata)
+			}
+		}
 		if err != nil {
 			return sink.Reject(current.pos, err.Error(), current.raw, true)
 		}
@@ -118,9 +159,16 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 			if err := z.Err(); err != nil && err != io.EOF {
 				return fmt.Errorf("tokenize HTML: %w", err)
 			}
+			if platform == "facebook" && current != nil {
+				// The tokenizer can consume a partial final tag before EOF.
+				current.addRaw(z.Raw())
+				current.unclosed = current.depth > 0
+			}
 			return flush()
 		}
 		raw := append([]byte(nil), z.Raw()...)
+		start := offset
+		offset += int64(len(raw))
 		tok := z.Token()
 		isTarget, linger := htmlRecordStart(tok, tt, platform)
 		// depth is signed and relative to the record's own start tag, so a new
@@ -128,36 +176,37 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 		// flush it. Exports that wrap each bubble in an unclassed <div> leave
 		// depth negative after the wrapper closes; clamping it at zero used to
 		// swallow every later bubble into the first record.
-		if current != nil && current.linger && current.depth <= 0 && isTarget {
+		newFacebookCard := platform == "facebook" && isTarget && tokenClassSet(tok)["_a6-g"]
+		if current != nil && (newFacebookCard || (current.linger && current.depth <= 0 && isTarget)) {
+			current.unclosed = newFacebookCard && current.depth > 0
 			if err := flush(); err != nil {
 				return err
 			}
 			current = nil
 		}
 		if current == nil && isTarget {
-			current = &htmlCapture{pos: fmt.Sprintf("html-record:%d", recordNo+1), linger: linger, section: tok.Data == "section"}
+			current = &htmlCapture{
+				pos: fmt.Sprintf("html-record:%d", recordNo+1), start: start, end: start,
+				linger: linger, section: tok.Data == "section",
+			}
 		}
 		if current == nil {
+			if platform == "facebook" && recordNo == 0 {
+				if len(pageHead)+len(raw) > maxRawRecordBytes {
+					return fmt.Errorf("Facebook HTML page header exceeds %d-byte bound", maxRawRecordBytes)
+				}
+				pageHead = append(pageHead, raw...)
+			}
 			if item := htmlTokenItem(tok, tt); item != nil && precedingBytes+len(raw) <= maxRawRecordBytes {
 				preceding = append(preceding, item)
 				precedingBytes += len(raw)
 			}
 			continue
 		}
-		if !current.overflow {
-			if len(current.raw)+len(raw) > maxRawRecordBytes {
-				remaining := maxRawRecordBytes - len(current.raw)
-				if remaining > 0 {
-					current.raw = append(current.raw, raw[:remaining]...)
-				}
-				current.overflow = true
-			} else {
-				current.raw = append(current.raw, raw...)
-			}
-		}
+		current.addRaw(raw)
 		// A section has an explicit closing tag. Count nested sections only
 		// so a void element inside the record cannot hide that boundary.
-		if !current.section || tok.Data == "section" {
+		if (!current.section || tok.Data == "section") && (platform != "facebook" || !isHTMLVoidElement(tok.Data)) {
 			switch tt {
 			case html.StartTagToken:
 				current.depth++
@@ -172,6 +221,54 @@ func runHTMLRecords(sink ImportSink, r io.Reader, platform string) error {
 			current = nil
 		}
 	}
+}
+
+func (c *htmlCapture) addRaw(raw []byte) {
+	c.end += int64(len(raw))
+	if c.overflow {
+		return
+	}
+	remaining := maxRawRecordBytes - len(c.raw)
+	if len(raw) > remaining {
+		raw = raw[:remaining]
+		c.overflow = true
+	}
+	c.raw = append(c.raw, raw...)
+}
+
+func facebookHTMLPageEnvelope(raw []byte, end int64, elements []map[string]interface{}) map[string]interface{} {
+	envelope := map[string]interface{}{
+		"byte_start": int64(0), "byte_end": end,
+		"raw_base64": base64.StdEncoding.EncodeToString(raw), "elements": elements,
+	}
+	if root, err := html.Parse(bytes.NewReader(raw)); err == nil {
+		if title := nodeText(findFirstTag(root, "title")); title != "" {
+			envelope["title_original"] = title
+		}
+	}
+	return envelope
+}
+
+func isHTMLVoidElement(tag string) bool {
+	switch tag {
+	case "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr":
+		return true
+	default:
+		return false
+	}
+}
+
+var facebookWrittenOffset = regexp.MustCompile(`[0-9:[:space:]](Z|[+-][0-9]{2}:?[0-9]{2})$`)
+
+func facebookHTMLWrittenOffset(metadata map[string]interface{}) string {
+	for _, field := range []string{"timestamp_datetime_original", "raw_timestamp"} {
+		if timestamp, ok := metadata[field].(string); ok {
+			if parts := facebookWrittenOffset.FindStringSubmatch(strings.TrimSpace(timestamp)); len(parts) > 0 {
+				return parts[1]
+			}
+		}
+	}
+	return ""
 }
 
 func htmlRecordStart(tok html.Token, tt html.TokenType, platform string) (bool, bool) {
@@ -222,11 +319,11 @@ func projectHTMLRecord(raw []byte, pos, platform string) (*SourceRecord, error) 
 	default:
 		rec, err = projectIMessageHTML(root, raw, pos)
 	}
-	if err != nil {
+	if rec == nil {
 		return nil, err
 	}
 	rec.Metadata["Elements"] = htmlSourceItems(root)
-	return rec, nil
+	return rec, err
 }
 
 // htmlSourceItems lists every source item of a parsed record in document
@@ -307,13 +404,15 @@ func htmlAttributes(attrs []html.Attribute) map[string]string {
 
 func projectFacebookHTML(root *html.Node, raw []byte, pos string) (*SourceRecord, error) {
 	sender, content, timestamp, layout := "", "", "", "legacy"
+	var timestampNode *html.Node
 	var occurredAt *time.Time
 	if card := findNodeClass(root, "_a6-g"); card != nil {
 		layout = "card"
 		sender = nodeText(findNodeClass(card, "_a6-h"))
 		content = nodeText(findNodeClass(card, "_a6-p"))
 		if card.Data == "section" {
-			timestamp = nodeText(findNodeClass(card, "_a6-o"))
+			timestampNode = findNodeClass(card, "_a6-o")
+			timestamp = nodeText(timestampNode)
 			// A local display time alone cannot identify an instant. Preserve
 			// the source timestamp until the export's offset is established.
 			if parsed, err := time.Parse(time.RFC3339Nano, timestamp); err == nil {
@@ -321,11 +420,13 @@ func projectFacebookHTML(root *html.Node, raw []byte, pos string) (*SourceRecord
 				occurredAt = &utc
 			}
 		} else {
-			timestamp = nodeText(findNodeClass(root, "_a72d"))
+			timestampNode = findNodeClass(root, "_a72d")
+			timestamp = nodeText(timestampNode)
 			occurredAt = parseMessagingTime(timestamp)
 		}
 	} else if message := findNodeClass(root, "message"); message != nil {
-		meta := nodeText(findNodeClass(message, "meta"))
+		timestampNode = findNodeClass(message, "meta")
+		meta := nodeText(timestampNode)
 		content = nodeText(findFirstTag(message, "p"))
 		sender, timestamp = splitSenderTimestamp(meta)
 		occurredAt = parseMessagingTime(timestamp)
@@ -333,9 +434,6 @@ func projectFacebookHTML(root *html.Node, raw []byte, pos string) (*SourceRecord
 	attachmentMetadata, attachmentRefs := collectAttachmentLinks(root, "facebook")
 	if content == "" && len(attachmentRefs) > 0 {
 		content = fmt.Sprintf("[%d attachment(s)]", len(attachmentRefs))
-	}
-	if sender == "" || content == "" {
-		return nil, fmt.Errorf("Facebook message missing sender or content/attachment")
 	}
 	role, direction := sender, "inbound"
 	if strings.EqualFold(sender, "me") || strings.EqualFold(sender, "you") {
@@ -351,9 +449,24 @@ func projectFacebookHTML(root *html.Node, raw []byte, pos string) (*SourceRecord
 		"direction": direction, "sender_label": sender, "raw_timestamp": timestamp,
 		"msg_type": facebookMessageType(content), "attachments": attachmentMetadata,
 	}
-	return &SourceRecord{Kind: KindMessage, SourcePos: pos, Raw: raw, RawCanon: RecordHashCanonRawV1,
+	if timestampNode != nil {
+		if element := findFirstTag(timestampNode, "time"); element != nil {
+			if datetime := htmlAttributes(element.Attr)["datetime"]; datetime != "" {
+				metadata["timestamp_datetime_original"] = datetime
+				if parsed, err := time.Parse(time.RFC3339Nano, datetime); err == nil {
+					utc := parsed.UTC()
+					occurredAt = &utc
+				}
+			}
+		}
+	}
+	rec := &SourceRecord{Kind: KindMessage, SourcePos: pos, Raw: raw, RawCanon: RecordHashCanonRawV1,
 		OccurredAt: occurredAt, Participants: uniqueStrings("self", role), Sender: actualSender, Recipients: recipients, Content: content,
-		Metadata: metadata, AttachmentReferences: attachmentRefs}, nil
+		Metadata: metadata, AttachmentReferences: attachmentRefs}
+	if sender == "" || content == "" {
+		return rec, fmt.Errorf("Facebook message missing sender or content/attachment")
+	}
+	return rec, nil
 }
 
 func projectIMessageHTML(root *html.Node, raw []byte, pos string) (*SourceRecord, error) {

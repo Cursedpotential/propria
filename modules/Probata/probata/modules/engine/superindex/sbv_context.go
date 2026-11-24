@@ -16,6 +16,7 @@ import (
 
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/humancontext"
+	"github.com/Cursedpotential/probata/engine/sourceformat"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 	"go.temporal.io/sdk/activity"
 )
@@ -196,8 +197,13 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	}
 	var count int64
 	progress := &sbvProgressReader{ctx: ctx, reader: reader, records: &count, last: time.Now()}
-	buffered := bufio.NewReaderSize(progress, parseonly.DetectHeadBytes)
-	head, peekErr := buffered.Peek(parseonly.DetectHeadBytes)
+	probeBytes := parseonly.DetectHeadBytes
+	if importerFormat == parseonly.FormatFacebookJSON || importerFormat == parseonly.FormatFacebookHTML {
+		// The export can place its transcript signature after a long page header.
+		probeBytes = int(sourceformat.ReadLimit)
+	}
+	buffered := bufio.NewReaderSize(progress, probeBytes)
+	head, peekErr := buffered.Peek(probeBytes)
 	if peekErr != nil && peekErr != io.EOF {
 		return empty, errors.New("SBV original prefix read failed")
 	}

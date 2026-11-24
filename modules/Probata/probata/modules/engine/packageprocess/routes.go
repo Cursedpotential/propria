@@ -98,8 +98,8 @@ var routeTable = []RouteEntry{
 	{Format: "chatgpt_official_json", Route: RouteDuckDB, Template: "chatgpt_json_array"},
 	{Format: "claude_ai_export_json", Route: RouteDuckDB, Template: "claude_ai_export_json"},
 	{Format: "messages_transcript", Route: RouteDuckDB, Template: "imessage_text"},
-	{Format: "facebook_messenger_json", Route: RouteDuckDB, Template: "facebook_messenger_json"},
-	{Format: "facebook_messenger_html", Route: RouteDuckDB, Template: "facebook_messenger_html"},
+	{Format: "facebook_messenger_json", Route: RouteSBV, Note: "Messenger JSON retains exact native record bytes through SBV"},
+	{Format: "facebook_messenger_html", Route: RouteSBV, Note: "Messenger HTML retains exact native record bytes through SBV"},
 	{Format: "generic_html_document", Route: RouteDuckDB, Template: "generic_html_document"},
 	{Format: "document_txt", Route: RouteDuckDB, Template: "plain_text_document"},
 
@@ -131,6 +131,8 @@ var routeTable = []RouteEntry{
 // unroutedTemplates lists retained templates detection must never select, each with the reason.
 var unroutedTemplates = []UnroutedTemplate{
 	{Template: "sms_xml", Reason: "SMS XML is owned by the SBV streaming route; the DuckDB template is retained for the legacy structured-ELT path only"},
+	{Template: "facebook_messenger_json", Reason: "Messenger JSON uses the lossless SBV streaming route for new package runs"},
+	{Template: "facebook_messenger_html", Reason: "Messenger HTML uses the lossless SBV streaming route for new package runs"},
 	{Template: "chatgpt_json_array_legacy", Reason: "explicit legacy-only template; the orchestrator never selects it automatically"},
 }
 
