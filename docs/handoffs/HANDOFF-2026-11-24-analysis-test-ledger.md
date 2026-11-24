@@ -65,6 +65,14 @@ The 08:19 and 08:20 rulings in A2A tasks `01a20db6-69ff-73b2-9d19-8eacf3bef251` 
 
 The corrected source compiled and imported on the VPS devbox. SHA-256 matched locally and remotely, `0c5f89205f97e6972daee8730d930cb25e737da052c8a51a63c115754857c6d9`. This increment made no Brain, schema, or database changes. The updated App Planning readback request is A2A task `01a20db9-f227-7250-98ac-7494ccb91e41`. The remaining proof needs the selected outcome, exact decision and commitRef, native relationship readbacks, and original source pins before any Workbench display can be verified.
 
+## Shared configuration checkpoint
+
+The 08:27–08:31 owner rule relayed in task `01a20dc1-fa7d-7ebb-9fa7-55903196fc45` requires one definition for each shared deployment or routing value. Runtime callers read the definition and fail explicitly when a required setting is absent. The reviewed adapter already requires a `PublicationMapping`, verifies the producer pack ID and version from the indexer receipt, and holds unmapped predicates. The manual reconciliation builder requires the caller's namespace/database and rechecks it inside the transaction.
+
+The running-path audit found a legacy `ai_chat` gate in [S5 inputs](../../modules/Probata/probata/server/temporal/package_analysis_publish.py#L147), an embedded destination and scoped revision references in [S5 projection](../../modules/Probata/probata/server/temporal/package_analysis_projection.py#L25), and another fixed pair in [Workbench Timeline](../../modules/Probata/probata/modules/workbench/api/app/types/analysis_timeline_names.py#L15). The worker manifest still has an endpoint fallback at [proffer-worker.yaml](../../modules/Probata/probata/deploy/proffer-worker.yaml#L174). During S5 wiring these consumers need the agreed deployment binding and the versioned producer manifest mapping. The destination used for database connections and persisted revision references must come from the same value. Keep TEST destinations explicitly supplied to test callers. The fixed values above were inventoried in source only.
+
+The owner designated `registry/embedding.yaml` and its reader on `fix/embed-nemotron-35-1b` as the model authority when available. The live remote branch pointed to `6e390ee85` at this check, and that commit and `origin/main` lacked the registry file. This lane made no embedding configuration changes and ran no re-embedding. App Planning also reported that TEST document A was held with 20 candidates, zero entities and zero facts. B1, B2 and C were still extracting. An approved commit receipt had not arrived.
+
 | Original graph query | Status and prerequisite |
 | --- | --- |
 | 1. Accounts, incompatibilities and knowledge basis for one event | Not yet possible. Requires published accounts and a reviewed event fixture. |
