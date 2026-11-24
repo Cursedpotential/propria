@@ -65,3 +65,20 @@ Superindex, as-live walks, Agno, AgentOS, platform Weaviate, Neo4j ([registry](.
 1. Read the backend chat's return list and confirm the Brain serves `context`.
 2. Review the first Codex chat's single-source work per value before any merge; nothing deploys without Matt.
 3. Check each delivered piece against the handoff's eight queries (Graph_Semantics.md) and sixteen checks (Implementation_Checklist.md), on a real conversation.
+
+## Addendum 2026-11-24 10:07 EST (review chat out of usage; resets ~12:00)
+
+**DEAD (new):** Weaviate and Xplorer (Matt 08:46: "weiviate is dead  Debt xplorer is dead"). Coolify apps stopped 08:47, volumes kept, verified `exited`, no container: `data-weaviate-native-v1` (`v43tfq25o7i561n4lnc124p2`), `intake-engine` (`dbae59tufgs5zqvb7ym9fozk`). No live-caller check was done before stopping; if something breaks, fix the caller, do not restart them.
+
+**RULINGS (new, on main `90b2dfb49`, `docs/agents-md-restructure/propria-hard-rules.md`):** PRIMARY no patching / no hardcoding / one source; dead means removed in the same turn. `docs/DEAD-PIVOTED.md` updated.
+
+**IN PROGRESS, NOT VERIFIED:**
+- First Codex chat (A2A `http://127.0.0.1:8971`, tag "FOR THE FIRST CODEX CHAT"): single-source config, patch sweep, remove Weaviate + Xplorer code (task `01a20dcf-cfe4-7ce4-8de5-cf3723cfb551`). At 08:53 main still had 787 files naming Weaviate and the folder `modules/Consignatio/Intake/xplorer-copilot-buildkit`. Count again on main before calling it removed.
+- Second Codex chat (tag `[Propria-0c24]`, task `01a20dd7-4b97-7586-94b8-cc9b89aa7789`): define `brain-extract` in the repo LiteLLM config as OpenRouter free function-capable models with fallbacks (Matt 08:44), fix the cause of the >600 s extraction (caller timeout `server/temporal/package_brain_activities.py:173`), run real conversations 69370f92 then 69407b13 end to end in TEST tenant `linktest_20261124`, receipt under `docs/receipts/`. Submitted, not acknowledged.
+- Backend Claude chat: PAUSED; its list is `docs/handoffs/HANDOFF-2026-11-24-backend-brain-linktest-pause.md` (`e9a945477`). Its claim that the live Brain serves both tenants by key and his `context` tenant was never switched is not independently checked.
+
+**UNCOMMITTED / LINGERING:** branch `fix/embed-nemotron-35-1b` + worktree `_worktrees/embed35-20261124` (drop once the first Codex chat has taken `registry/embedding.yaml`, `server/core/embedding_model.py`, `server/core/retrieval_ai.py`; commit `6e390ee85` is a patch, never merge). Shared checkout still holds other sessions' Container Studio preview changes (UI chat: land web + backend halves together after one devbox build). Engram entry for this handoff NOT written.
+
+**BLOCKED ON OWNER:** unchanged list above, plus: delete (not just stop) the Weaviate and Xplorer apps and volumes.
+
+**RESUME:** 1) read both Codex reports and check main yourself (file counts, receipt, live route); 2) drop the embed branch/worktree; 3) verify against the handoff's eight queries and sixteen checks on the test data; 4) give Matt one short return list; 5) write the Engram entry.
