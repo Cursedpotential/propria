@@ -20,7 +20,9 @@ function readAll(view: "events" | "claims", containerId: string, packageId: stri
   return async ({ signal }: { signal: AbortSignal }) => {
     const items: TimelineItem[] = [];
     let cursor: string | null = null;
-    for (let page = 0; page < 10; page++) {
+    let cut = false;
+    /* Page to the end; past 100 pages (20,000 rows) the view says plainly that it is cut off (review 2026-11-24). */
+    for (let page = 0; page < 100; page++) {
       const query = new URLSearchParams({ view, limit: "200" });
       if (containerId) query.set("container", containerId);
       if (packageId) query.set("package", packageId);
@@ -30,7 +32,8 @@ function readAll(view: "events" | "claims", containerId: string, packageId: stri
       cursor = result.next_cursor;
       if (!cursor) break;
     }
-    return items;
+    if (cursor) cut = true;
+    return { items, cut };
   };
 }
 
@@ -46,8 +49,9 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
   const claims = useQuery({ queryKey: ["analysis-graph", "claims", containerId, packageId], queryFn: readAll("claims", containerId, packageId), retry: false, staleTime: 60_000 });
   const [view, setView] = useState<View>("people");
   const [selected, setSelected] = useState<string>("");
-  const eventList = useMemo(() => (events.data ?? []).filter((item): item is TimelineEvent => item.kind === "event"), [events.data]);
-  const claimList = useMemo(() => (claims.data ?? []).filter((item): item is TimelineClaim => item.kind === "claim"), [claims.data]);
+  const eventList = useMemo(() => (events.data?.items ?? []).filter((item): item is TimelineEvent => item.kind === "event"), [events.data]);
+  const claimList = useMemo(() => (claims.data?.items ?? []).filter((item): item is TimelineClaim => item.kind === "claim"), [claims.data]);
+  const cut = !!events.data?.cut || !!claims.data?.cut;
 
   /* People view: person, event and statement nodes; edges say how each is joined, in the relation's own words. */
   const graph = useMemo(() => {
@@ -78,8 +82,9 @@ export function AnalysisGraph({ containerId, packageId }: { containerId: string;
   const open = (id: string) => { setSelected(id); if (id.startsWith("event:")) setView("event"); };
 
   return <div className="ag">
+    {cut && <p className="pk-bad" role="alert">This view is cut off: it shows the first {eventList.length.toLocaleString()} events and {claimList.length.toLocaleString()} statements, and more exist. Narrow it to one container or package.</p>}
     <div className="pw-summary-tabs pw-module-tabs" role="group" aria-label="Graph view">
-      {([["people", "People and links"], ["events", "Events in order"], ["event", "One event"]] as const).map(([value, label]) =>
+      {([["people", "People and links"], ["events", "Events by date"], ["event", "One event"]] as const).map(([value, label]) =>
         <button type="button" key={value} aria-pressed={view === value} onClick={() => setView(value)}>{label}</button>)}
     </div>
     {view === "people" && <div className="ag-split">
