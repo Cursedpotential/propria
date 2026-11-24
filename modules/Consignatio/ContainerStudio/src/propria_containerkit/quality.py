@@ -19,8 +19,8 @@ from .models import DiscoveryReport
 
 BAD_QUALITY = frozenset({"scrambled", "zero_filled", "empty"})
 # What a chooser that pins one member's location refuses (the rescan re-find): bytes that are not the file. An empty
-# file is a real zero-byte file, so it is shown and ranked last but never refused (pending the parent session's ruling,
-# 2026-11-24): refusing it would unpin every empty member of a package.
+# file is a real zero-byte file, so it is shown and ranked last but never refused: refusing it would unpin every empty
+# member of a package (packages stay whole). Agent choice 2026-11-24 (Claude Code), not a ruling by Matt; he can flip it.
 REFUSE_QUALITY = frozenset({"scrambled", "zero_filled"})
 QUALITY_FIELDS = ("copy_quality", "quality_basis", "good_copy_sha1")
 

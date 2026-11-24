@@ -17,7 +17,8 @@ COLUMNS = ("file_id, bucket, key, object_version_id, size, sha1, sha256, current
            "copy_quality, quality_basis, good_copy_sha1")
 # Copy qualities whose bytes are not the file (Unity casevault.index.files, Matt 2026-11-23; proposal
 # docs/planning/copy-quality-20261123/PROPOSAL.md §4). NULL (unchecked) and scrambled_suspect are never refused; an
-# empty file is a real zero-byte file and is placed with its package (pending the parent session's ruling, 2026-11-24).
+# empty file is a real zero-byte file and is placed with its package (packages stay whole). Agent choice 2026-11-24
+# (Claude Code), not a ruling by Matt; he can flip it.
 BAD_QUALITY = ("scrambled", "zero_filled")
 
 
