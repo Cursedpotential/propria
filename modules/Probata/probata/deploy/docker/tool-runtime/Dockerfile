@@ -158,6 +158,7 @@ RUN pip install --no-cache-dir \
 # image; the build fails if any library a registered tool needs is missing, so a tool in GET /tools is a tool that runs.
 # Byline: Claude Code · Sonnet 5.5 · 2026-10-02
 COPY requirements-html-tools.txt /tmp/requirements-html-tools.txt
+COPY registry/embedding.yaml ./registry/embedding.yaml
 RUN pip install --no-cache-dir -r /tmp/requirements-html-tools.txt \
     && python -c "import docling, unstructured, markitdown, html2text, selectolax, bs4, lxml, chonkie, json_repair" \
     && python -c "from server.tools.registry import load_builtin_tools, registry; load_builtin_tools(); ids={t.id for t in registry.all()}; need={'html.docling','html.unstructured','html.markitdown','html.html2text','html.beautifulsoup4','html.lxml','html.selectolax','chunking.chonkie-token','chunking.chonkie-fast','chunking.chonkie-sentence','chunking.chonkie-recursive','repair.json-repair'}; missing=sorted(need-ids); assert not missing, missing; page='/tmp/probe.html'; open(page,'w',encoding='utf-8').write('<html><body><p>probe</p></body></html>'); failed=[i for i in sorted(need) if i.startswith('html.') and 'probe' not in registry.get(i).run({'path':page})['text']]; assert not failed, failed; r=registry.get('chunking.chonkie-fast').run({'lines':['a','b','c']}); assert r['spans'], r"
