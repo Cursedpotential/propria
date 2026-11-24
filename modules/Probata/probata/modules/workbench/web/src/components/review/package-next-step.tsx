@@ -14,7 +14,7 @@ import { ChunkCheck } from "@/components/review/chunk-check";
 import { useContainerPaths } from "@/components/review/use-container-paths";
 import { readableTime } from "@/components/review/review-time";
 import { SmsFirstPage, SmsLine, usePackageSmsSummaries } from "@/components/sbv/sms-summary";
-import { newRequestKey, readPackageProcess, runIsOpen, startPackageProcess } from "@/lib/intake-client";
+import { newRequestKey, readLatestPackageRun, readPackageProcess, runIsOpen, startPackageProcess } from "@/lib/intake-client";
 import { readPendingReviews } from "@/lib/review-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { proposalApi, type StudioProposal } from "@/lib/studio-membership-client";
@@ -48,7 +48,9 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   const pending = useQuery({ queryKey: ["review", "pending"], queryFn: ({ signal }) => readPendingReviews(undefined, signal), retry: false, refetchInterval: 10_000 });
   const runs = (pending.data?.runs ?? []).filter(run => run.pending?.package_id === packageId && run.pending.workflow_id === run.workflow_id);
   const current = runs.slice().sort((a, b) => (Date.parse(b.started_at ?? "") || 0) - (Date.parse(a.started_at ?? "") || 0))[0];
-  const workflowId = (inline ? rowWorkflow : params.get("workflow")) || current?.workflow_id || "";
+  const chosen = (inline ? rowWorkflow : params.get("workflow")) || current?.workflow_id || "";
+  const latest = useQuery({ queryKey: ["intake-package-latest-run", packageId], queryFn: ({ signal }) => readLatestPackageRun(packageId, signal), enabled: !chosen, retry: false });
+  const workflowId = chosen || latest.data?.workflow_id || "";
   const pause = runs.find(run => run.workflow_id === workflowId)?.pending?.reviews.slice().sort((a, b) => a.waiting_since.localeCompare(b.waiting_since))[0];
   const run = useQuery({ queryKey: ["intake-package-process", packageId, workflowId], queryFn: ({ signal }) => readPackageProcess(packageId, workflowId, signal),
     enabled: !!workflowId, retry: false, refetchInterval: q => runIsOpen(q.state.data?.state) ? 5_000 : false });
@@ -71,7 +73,7 @@ export function PackageNextStep({ packageId, containerId: givenContainer, inline
   const runFailed = run.isError || ["failed", "terminated", "timed_out", "canceled", "cancelled"].includes(runState);
   const proposalFailure = activityFailure(proposalRun.data);
   const since = (value?: string | null) => value ? `, since ${readableTime(value)}` : "";
-  const readError = proposals.error ?? view.error ?? pending.error;
+  const readError = proposals.error ?? view.error ?? pending.error ?? latest.error;
 
   let body: ReactNode;
   if (readError) {

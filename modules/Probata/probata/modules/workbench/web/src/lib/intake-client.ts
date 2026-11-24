@@ -180,6 +180,11 @@ export function startPackageProcess(packageId: string, requestKey: string, signa
   return intakeCall(`/packages/${encodeURIComponent(packageId)}/process`, { method: "POST", body: { request_key: requestKey }, headers: { "Idempotency-Key": requestKey }, signal });
 }
 
+/** The newest processing run of a package, or null when it has none. Read only; the run is the saved state. */
+export function readLatestPackageRun(packageId: string, signal?: AbortSignal): Promise<{ workflow_id: string | null }> {
+  return intakeCall(`/packages/${encodeURIComponent(packageId)}/process`, { signal });
+}
+
 /** Read one package process run with per-member format, route, step, record count and error. Read only. */
 export function readPackageProcess(packageId: string, workflowId: string, signal?: AbortSignal): Promise<PackageProcessStatus> {
   return intakeCall(`/packages/${encodeURIComponent(packageId)}/process/${encodeURIComponent(workflowId)}`, { signal });

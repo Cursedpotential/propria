@@ -33,6 +33,8 @@ from .unit_catalog import project as project_unit_source
 
 WORKFLOW_PREFIX = "package-process-"
 WORKFLOW_NAME = "PackageProcessWorkflow"
+# Memo key naming the package a run belongs to; the latest-run read finds a package's runs by it.
+RUN_PACKAGE_MEMO = "package_id"
 MEMBER_PAGE = 500
 SOURCE_KINDS = frozenset({"ai_conversation", "human_messaging", "document", "image", "geodata"})
 router = APIRouter(prefix="/context/packages", tags=["package-processing"])
@@ -539,10 +541,27 @@ async def start_processing(
             payload,
             id=wf_id,
             task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+            memo={RUN_PACKAGE_MEMO: package_id},
             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
         )
     return JSONResponse({"workflow_id": wf_id}, status_code=202)
+
+
+@router.get("/{package_id}/process")
+async def latest_processing(who: Verified, package_id: Annotated[str, Path(min_length=1, max_length=512)]) -> dict:
+    """Name the newest processing run of a package, so a screen shows where it stands on any visit.
+
+    Inputs: package ID. Output: {workflow_id}, None when the package has no run Temporal still keeps.
+    Effects: one visibility list of this workflow type, reading each run's memo; no query per run and
+    nothing stored, because the run itself is the saved state. Poll GET .../process/{workflow_id} with it.
+    """
+    client = await temporal_client()
+    newest = None
+    async for run in client.list_workflows(f'WorkflowType="{WORKFLOW_NAME}"'):
+        if (await run.memo()).get(RUN_PACKAGE_MEMO) == package_id and (newest is None or run.start_time > newest.start_time):
+            newest = run
+    return {"workflow_id": newest.id if newest else None}
 
 
 @router.get("/{package_id}/process/{workflow_id}")

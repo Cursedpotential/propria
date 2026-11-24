@@ -104,6 +104,7 @@ BROWSER_ALIASES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/context/native-chatgpt/{unit_id}/conversations", "/api/native-chatgpt/{unit_id}/conversations"),
     ("GET", "/context/native-chatgpt/{unit_id}/original", "/api/native-chatgpt/{unit_id}/original"),
     ("POST", "/context/packages/{package_id}/process", "/api/intake/packages/{package_id}/process"),
+    ("GET", "/context/packages/{package_id}/process", "/api/intake/packages/{package_id}/process"),
     (
         "GET",
         "/context/packages/{package_id}/process/{workflow_id}",
