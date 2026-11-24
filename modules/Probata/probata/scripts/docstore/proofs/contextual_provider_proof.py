@@ -78,7 +78,8 @@ async def run(paths: list[str], *, expected_hashes: dict[str, str] | None = None
             request = replace(request, rendering="stored-body exact substring; no additional normalization; proof locator")
             generation = {}
             description = await describe_context(request, policy, api_key=os.environ.get("DOCSTORE_LLM_API_KEY", ""), telemetry=generation)
-            description, search, provenance = search_metadata(request, policy, description)
+            description, search, provenance = search_metadata(
+                request, policy, description, embedding_model=policy.embedding_model)
             started = time.monotonic()
             raw_vector = await embedder.embed(embed_input(chunk["text"], allow_truncation=False))
             raw_ms = round((time.monotonic() - started) * 1000)

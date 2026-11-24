@@ -358,6 +358,7 @@ STATE_DB_PATH = pathlib.Path(
 # > default 1024. The default is what let 489 documents run at once.
 MAX_INFLIGHT = int(os.environ.get("COCOINDEX_MAX_INFLIGHT_COMPONENTS", "4"))
 MAX_RSS_MB = int(os.environ.get("DOCSTORE_MAX_RSS_MB", "2048"))
+EMBEDDING_SETTINGS = embedding_settings()
 
 CHUNK_SIZE = int(os.environ.get("DOCSTORE_CHUNK_SIZE", "1200"))
 CHUNK_OVERLAP = int(os.environ.get("DOCSTORE_CHUNK_OVERLAP", "150"))
@@ -998,12 +999,12 @@ def configure_environment() -> coco.Environment:
             credentials=_server_credentials(ns),
         ),
     )
-    settings = embedding_settings()
     provider.provide(
         EMBEDDER,
+        # The Docstore talks to NVIDIA's OpenAI-compatible API directly.
         LiteLLMEmbedder(
-            settings.litellm_model,
-            api_base=settings.base_url,
+            f"openai/{EMBEDDING_SETTINGS.model}",
+            api_base=EMBEDDING_SETTINGS.base_url,
             api_key=os.environ["NVIDIA_API_KEY"],
         ),
     )
@@ -1103,7 +1104,12 @@ async def process_contextual_chunk(
         provider_description = await contextual_description(cache_identity(request, context_document.policy),
                                                            request, context_document.policy)
         description, embedding_text, provenance = search_metadata(
-            request, context_document.policy, fold_non_bmp(provider_description), provider_output=provider_description)
+            request,
+            context_document.policy,
+            fold_non_bmp(provider_description),
+            embedding_model=EMBEDDING_SETTINGS.model,
+            provider_output=provider_description,
+        )
         derived = dict(context_description=description, search_text=embedding_text, context_provenance=provenance)
     table.declare_record(
         row=row_type(
