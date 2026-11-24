@@ -143,3 +143,7 @@ Continues `HANDOFF-2026-11-24-review-chat-coordination.md` (morning). Read §0 f
 - No patching, no hardcoded shared values, no gates, no branches, no worktrees. A move is just a move. Dead means removed in the same turn.
 - The test is his real file, live. Verify on the live site before saying it works.
 - Full names, no redaction. Never print secrets.
+
+## Engram
+
+Index `conv_xDeRsFVKtAJY1ebJvcjcB`, title `Propria | 2026-11-24 | review chat afternoon: one tree, plain move, messages path`. Thirteen owner messages verbatim with times, one labelled summary. Readback of the stored text was not done.
