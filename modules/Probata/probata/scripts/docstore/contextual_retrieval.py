@@ -9,11 +9,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Mapping
 
 from nim_input import EMBED_MAX_CHARS, embed_input
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
 
 PROMPT_VERSION = "docstore-chunk-context-v1"
 CONTEXT_RENDERING = "strip_data_uris+ftfy(NFC)+fold_non_bmp; normalized-character-offset"
@@ -45,7 +50,8 @@ class ContextPolicy:
 
     model: str
     api_base: str
-    embedding_model: str = "nvidia/nemotron-3-embed-1b"
+    # Keep this field and its legacy label in the serialized memo shape.
+    embedding_model: str = field(default_factory=lambda: embedding_settings().cache_identity_model)
     prompt_version: str = PROMPT_VERSION
     max_document_chars: int = 24_000
     max_chunk_context_chars: int = 8_000
@@ -177,7 +183,6 @@ def selected_policy(source_path: str, env: Mapping[str, str]) -> ContextPolicy |
         return None
     return ContextPolicy(model=env.get("DOCSTORE_LLM_MODEL", ""),
                          api_base=env.get("DOCSTORE_LLM_BASE_URL", ""),
-                         embedding_model=env.get("EMBED_MODEL", "nvidia/nemotron-3-embed-1b"),
                          disable_thinking=env.get("DOCSTORE_LLM_DISABLE_THINKING") == "1")
 
 
@@ -220,10 +225,10 @@ async def describe_context(request: ContextRequest, policy: ContextPolicy, *, ap
 
 
 def search_metadata(request: ContextRequest, policy: ContextPolicy, description: str,
-                    *, provider_output: str | None = None) -> tuple[str, str, str]:
+                    *, embedding_model: str, provider_output: str | None = None) -> tuple[str, str, str]:
     """Build contextual search text and provenance while retaining the entire chunk.
 
-    Inputs: request, policy and generated description. Output: description,
+    Inputs: request, policy, generated description and embedding provider model. Output: description,
     search_text, provenance JSON. Side effects: none. Prefix alone is shortened
     for the NIM character ceiling; oversized raw chunks raise instead of truncating.
     """
@@ -247,7 +252,7 @@ def search_metadata(request: ContextRequest, policy: ContextPolicy, description:
                   "provider_input_hash": digest(provider_input(request, policy)),
                   "chunk_context_span": [0, min(len(raw), policy.max_chunk_context_chars)],
                   "model": policy.model, "provider": policy.api_base, "prompt_version": policy.prompt_version,
-                  "embedding_model": policy.embedding_model,
+                  "embedding_model": embedding_model,
                   "provider_output_hash": digest(description if provider_output is None else provider_output),
                   "description_rendering": "fold_non_bmp" if provider_output is not None else "identity",
                   "description_hash": digest(prefix),

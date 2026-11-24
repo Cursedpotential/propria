@@ -8,7 +8,7 @@
 # - Database: its own clean namespace `brain` on surreal-analysis (SurrealDB 4.0.1; ws://100.91.190.107:8473/rpc, moved from surreal-case 2026-11-13), system database
 #   brain_system, tenant databases brain_tenant_<companyId>; ingest tenant companyId `context` (owner 13:47-13:51).
 # - Model calls: LiteLLM tailnet door, route `brain-extract` (owner 13:57, option B).
-# - Embeddings: NVIDIA nemotron-3-embed-1b, direct.
+# - Embeddings: direct NVIDIA provider, selected from the Brain embedding-space table.
 # - Stored files: B2 salem-data under vault/propria-containers/.brain/<companyId>/<sha256>; nothing on server disk.
 # - Secrets: host files mounted read-only and read in memory by brain_start.py; no secret values in Coolify env.
 #   credentials.json comes from scripts/brain_runtime_bootstrap.py; casebible-b2.json is the bucket key;

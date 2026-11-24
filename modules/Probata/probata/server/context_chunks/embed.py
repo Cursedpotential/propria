@@ -1,4 +1,4 @@
-"""NVIDIA NIM embedder for chunk text: nvidia/nemotron-3-embed-1b, 2048-d, batched, input_type passage.
+"""NVIDIA NIM embedder for chunk text, batched with input_type passage.
 
 Byline: Claude Code · Sonnet 5.5 · 2026-10-02
 
@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 import httpx
 
-from server.context_chunks.config import EMBED_DIMENSIONS, ChunkConfig
+from server.context_chunks.config import ChunkConfig
 from server.context_chunks.render import nim_input
 
 
@@ -80,8 +80,8 @@ class NimEmbedder:
             vectors = [item["embedding"] for item in data]
             if len(vectors) != len(inputs):
                 raise EmbedError(f"NIM returned {len(vectors)} vectors for {len(inputs)} inputs")
-            if any(len(v) != EMBED_DIMENSIONS for v in vectors):
-                raise EmbedError(f"NIM returned a vector that is not {EMBED_DIMENSIONS}-d")
+            if any(len(v) != self._config.embed_dimensions for v in vectors):
+                raise EmbedError(f"NIM returned a vector that is not {self._config.embed_dimensions}-d")
             self.texts += len(inputs)
             return vectors
         raise EmbedError(f"NIM embedding failed after {self._retries + 1} attempts: {last}")

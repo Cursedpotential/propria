@@ -65,12 +65,6 @@
     "status": "Read-only advanced preview"
   },
   {
-    "name": "Weaviate data explorer",
-    "lane": "Database tools",
-    "url": "https://workbench.tilapia-skilift.ts.net/schemas",
-    "status": "Read-only advanced preview"
-  },
-  {
     "name": "Neo4j Browser",
     "lane": "Database tools",
     "url": "https://neo4j.tilapia-skilift.ts.net/browser/"

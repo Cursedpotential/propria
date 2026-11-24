@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import sys
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +17,9 @@ from fastmcp.exceptions import ToolError
 from pydantic import Field
 
 from governance import query
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
 
 
 def fingerprint(content: bytes) -> str:
@@ -73,7 +77,8 @@ def assess(source: str, expected: str, snapshot: dict) -> dict:
     elif docs:
         document_state = "hash_match" if docs[0].get("content_hash") == expected else "hash_mismatch"
         lifecycle = docs[0].get("status")
-    malformed = sum(c.get("dimensions") != 2048 for c in chunks)
+    dimensions = embedding_settings().dimensions
+    malformed = sum(c.get("dimensions") != dimensions for c in chunks)
     broken = sum(c.get("linked_documents") != [expected_id] for c in chunks)
     ordinals = [c.get("ordinal") for c in chunks]
     ordinal_error = (any(not isinstance(i, int) for i in ordinals)

@@ -10,12 +10,15 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from server.core.embedding_model import embedding_settings
+
 # Owner-approved collection name (2026-10-02). Vector-store collection names have no other default.
 COLLECTION = "ProfferChunks20261002"
 VECTOR_NAME = "text_nim"
-EMBED_MODEL = "nvidia/nemotron-3-embed-1b"
-EMBED_DIMENSIONS = 2048
-EMBED_BASE_URL = "https://integrate.api.nvidia.com/v1"
+_embedding = embedding_settings()
+EMBED_MODEL = _embedding.model
+EMBED_DIMENSIONS = _embedding.dimensions
+EMBED_BASE_URL = _embedding.base_url
 # One NIM request embeds a whole batch (probed 2026-09-18 and 2026-09-26: a real array in, N vectors out).
 EMBED_BATCH = 32
 # The Case Bible writers' and the Go embedder's 8000-character cut for one input.
@@ -46,6 +49,7 @@ class ChunkConfig:
     # A collection of chunks cut elsewhere (the Case Bible's CaseBibleChunks20261002) whose objects, with their
     # vectors, are copied instead of chunked and embedded again when the content key matches. Empty: no reuse.
     reuse_collection: str = ""
+    embed_dimensions: int = EMBED_DIMENSIONS
 
 
 def load_config(env: Mapping[str, str] | None = None) -> ChunkConfig:
@@ -64,11 +68,13 @@ def load_config(env: Mapping[str, str] | None = None) -> ChunkConfig:
         key = env.get("NVIDIA_API_KEY", "").strip()
     if not key:
         raise RuntimeError("no NIM API key: set CONTEXT_CHUNKS_EMBED_API_KEY_FILE (or NVIDIA_API_KEY)")
+    embedding = embedding_settings(env)
     return ChunkConfig(
         weaviate_url=url,
         collection=env.get("CONTEXT_CHUNKS_COLLECTION", "").strip() or COLLECTION,
-        embed_base_url=(env.get("CONTEXT_CHUNKS_EMBED_BASE_URL", "").strip() or EMBED_BASE_URL).rstrip("/"),
-        embed_model=env.get("CONTEXT_CHUNKS_EMBED_MODEL", "").strip() or EMBED_MODEL,
+        embed_base_url=(env.get("CONTEXT_CHUNKS_EMBED_BASE_URL", "").strip() or embedding.base_url).rstrip("/"),
+        embed_model=embedding.model,
+        embed_dimensions=embedding.dimensions,
         api_key=key,
         reuse_collection=env.get("CONTEXT_CHUNKS_REUSE_COLLECTION", "").strip(),
     )
