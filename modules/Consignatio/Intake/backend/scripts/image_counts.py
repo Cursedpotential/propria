@@ -7,7 +7,7 @@ Run on the VPS (or anywhere that can reach the catalog):
 ``python scripts/image_counts.py``. It reads ``si.si_bucket_objects_current``
 through ``INTAKE_CATALOG_DSN`` (the same view the discovery stage reads), prints
 counts and bytes as JSON, and never prints the DSN. The answer feeds the cost
-table in the runbook: tokens, requests, and Weaviate storage per slot are per
+table in the runbook: tokens, requests, and vector storage per slot are per
 UNIQUE file, and the catalog lists every occurrence.
 """
 
