@@ -80,6 +80,10 @@ SOURCE_SPAN_REFS = "source_span_refs"  # scoped revision references, kept as sto
 RECONCILIATION_CANDIDATE = "candidate"
 RECONCILIATION_COMPARED = "compared_event_refs"
 RECONCILIATION_FIELDS = ("proposed_resolution", "rationale")
+RECONCILIATION_RESOLUTION = "proposed_resolution"
+RECONCILIATION_DECISION = "application_decision"
+RECONCILIATION_INPUTS = "input_revision_refs"
+SAME_EVENT_RECONCILIATION = "reconciliation"
 
 # timeline_entry (05 §1.7): one believed or literal place entry; `basis` is the record the entry rests on
 ENTRY_SUBJECT = "subject"  # record<person>

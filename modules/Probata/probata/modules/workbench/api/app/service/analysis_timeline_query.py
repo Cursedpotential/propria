@@ -163,6 +163,21 @@ def _page(params: dict[str, Any], request: TimelineRequest) -> str:
     return "LIMIT $limit START $offset"
 
 
+def _active_same_events() -> str:
+    """Read both endpoints of applied groupings that have no applied split."""
+    reconciliation = n.SAME_EVENT_RECONCILIATION
+    applied = n.RECONCILIATION_DECISION
+    return (
+        f"array::distinct((SELECT VALUE IF in = $parent.id {{ out }} ELSE {{ in }} FROM {n.SAME_EVENT_AS} "
+        f"WHERE (in = $parent.id OR out = $parent.id) AND {reconciliation}.{applied} != NONE "
+        f"AND {reconciliation}.{n.RECONCILIATION_RESOLUTION} = 'same_event' "
+        f"AND array::len((SELECT VALUE id FROM {n.EVENT_RECONCILIATION} "
+        f"WHERE {n.RECONCILIATION_RESOLUTION} = 'split' AND {applied} != NONE "
+        f"AND {n.RECONCILIATION_INPUTS}.*.item_id CONTAINS <string> $parent.{reconciliation})) = 0)) "
+        "AS applied_same_event"
+    )
+
+
 def events_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[str, Any]]:
     """05 query (a)'s projection over a page of events ordered by event time."""
     conditions: list[str] = []
@@ -179,7 +194,7 @@ def events_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[
     order = f"{n.OCCURRED_START}, id" if dated else "id"
     sql = (f"SELECT {fields}, {_account_projection()}, "
            f"<-{n.PARTICIPATED_IN}.{{ who: in, name: in.{n.PERSON_NAME}, {n.PARTICIPANT_ROLE}, {n.EDGE_STATUS} }} AS participants, "
-           f"->{n.SAME_EVENT_AS}->{n.EVENT} AS applied_same_event, "
+           f"{_active_same_events()}, "
            f"<-{before}.{{ id, event: in, {order_fields} }} AS earlier_events, "
            f"->{before}.{{ id, event: out, {order_fields} }} AS later_events, "
            f"{_conflict_projection(incoming=True)} AS incoming_conflicts, "

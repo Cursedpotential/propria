@@ -1,0 +1,83 @@
+# Analysis TEST ledger — 2026-11-24
+
+## DEAD
+
+Held Brain entity indexes are local extraction coordinates. The output filter consumes exact reviewed `commitRef` readback. A name, similarity score or model link cannot resolve a person or merge event identity.
+
+## PIVOTED
+
+The review lane relayed the owner's 07:45 instruction to test the whole process reversibly and delete nothing. Each test resource is new, marked TEST, isolated and retained. App Planning owns the TEST Brain run and publishes its approved readback. This lane owns the TEST Analysis database and filter.
+
+## RULINGS
+
+The test follows the original handoff's graph and record contracts. Actor resolution uses a verified reference. Leave unresolved identities visible. `same_event_as` projects an applied reconciliation. The latest no-deletion instruction supersedes the earlier suggestion to purge test data. Owner-only actions and production changes remain outside this test.
+
+## UNCOMMITTED
+
+The source increment is on `codex/analysis-coverage-20261123`. The TEST storage objects below are live and retained. No Graph or Analysis service deployment was made.
+
+## BLOCKED ON OWNER
+
+No owner action is needed for the empty-schema check. Any later owner-only approval, live apply, production run or removal needs Matt. Backend agent `agent-pid28404` replied to A2A task `01a20d9d-bc9a-7c65-acb2-a132458913bb` that the TEST Brain tenant is still being prepared. The execution dependency is its authenticated candidate audit, decision, committed-object readback, exact source spans and producer predicate mapping.
+
+## New resources and readback
+
+| Resource | Exact ID and state |
+| --- | --- |
+| SurrealDB namespace | `propria_test_analysis_20261124_45f58531` on the existing SurrealDB 4.0.1 host. Confirmed absent before creation and marked TEST. |
+| Analysis database | `propria_test_analysis_20261124_45f58531/main`. 72 tables. Claims, events, reconciliation, packets and the five relation tables returned zero rows. |
+| Reference database | `propria_test_analysis_20261124_45f58531/case`. 13 tables. Schema only. |
+| Source file | [committed_publication.py](../../modules/Probata/probata/server/analysis/intermediate/committed_publication.py) on `codex/analysis-coverage-20261123`. SHA-256 `e8bb4f60b3425301ad5714469a96c44362867415b846618fbfa36a406e6f2c22`. |
+| Devbox TEST directory | `/home/kasm-user/work/propria-test-analysis-filter-45f58531` in the existing devbox. The filter imported and compiled there. Its SHA-256 matched the worktree. |
+| Retained workstation transfer file | `C:/Users/matts/AppData/Local/Temp/propria-test-analysis-filter-45f58531.tar`. Copies only the filter and contract source. |
+| Manual graph reader TEST directory and transfer | `/home/kasm-user/work/propria-test-same-event-reader-45f58531` on the existing devbox and `C:/Users/matts/AppData/Local/Temp/propria-test-same-event-reader-45f58531.tar` on the workstation. Both are retained. |
+| Brain test tenant, documents, decisions and committed records | Managed by App Planning. This lane created none and hasn't received their IDs. |
+| Data rows, users or access definitions | This lane created none. No TEST data was deleted. |
+
+### Table and schema inventory
+
+The six Phase 4 source files and typed Analysis files 01–03 declared the TEST schema in nine requests. The TEST driver removed the original `USE` and bootstrap namespace/database statements and used only the exact new TEST namespace/database headers for file application. It checked the applying scope was absent before creation and refused source files containing top-level data mutations. The nine requests returned 3,006 successful statement responses. Phase 4 and typed files remain unchanged in Git, including the checksum receipts.
+
+- `/case` tables are `behavior_definition`, `case_law_reference`, `device`, `draft_revision`, `draft_revision_disposition`, `draft_work`, `holder_of`, `identifier`, `identifies`, `issue_definition`, `parse_key`, `person`, `reference_revision`. Types are `scoped_revision_ref` and `source_chunk_provenance`.
+- `/main` tables are `assesses`, `assessment`, `association_candidate`, `behavior_annotation`, `behavior_definition`, `behavior_observation`, `broadens`, `change_impact`, `claim`, `competes_with`, `condition`, `contradicts_candidate`, `conversation_analysis_packet`, `corrects`, `decision`, `depends_on`, `describes`, `device`, `draft_revision`, `draft_work`, `elaborates`, `event`, `event_reconciliation`, `evidence_assessment`, `evidence_relation`, `expresses`, `forks_from`, `holder_of`, `identifier`, `identifies`, `interest`, `interpretation`, `investigation_gap`, `issue`, `issue_analysis`, `issue_definition`, `item_revision`, `knowledge_snapshot`, `lane_mismatch`, `lead`, `mentions`, `message`, `narrows`, `occurred_before`, `participated_in`, `pattern_hypothesis`, `person`, `processing_run`, `proposition`, `question`, `recollection`, `records_decision_about`, `reopens`, `repeats`, `replaces`, `report`, `review`, `review_decision`, `said_by`, `same_event_as`, `same_message`, `sms_backup_mms`, `sms_backup_sms`, `source_file`, `source_provenance`, `strategy`, `supports`, `task`, `theory`, `thread`, `timeline_entry`, `timeline_entry_point`. Types are `coverage_receipt`, `item_provenance`, `place_ref`, `postal_address`, `processing_identity`, `scoped_revision_ref`, `source_chunk_provenance`, `time_bound`.
+- Both databases have the `case_text` analyzer. The 15 `/main` functions are `sbr_addr`, `sbr_box`, `sbr_conversation_key`, `sbr_counterpart`, `sbr_direction`, `sbr_identifier`, `sbr_join_parties`, `sbr_label`, `sbr_mms_recipients`, `sbr_mms_sender`, `sbr_ms`, `sbr_party`, `sbr_party_kind`, `sbr_sms_recipients`, `sbr_sms_sender`. Field and index definitions are declared by the nine reviewed files.
+
+## Filter checkpoint
+
+The filter validates a candidate against the exact requested document, approved candidate set and decision overlay, the matching committed object ID and predicate, actual indexer pack/version, a verified original source span and the handoff Pydantic record contract. It returns a typed keep with mapping/contract/pack versions or a reviewable hold reason. It performs no writes and introduces no default predicate vocabulary. Integration still needs the validated pack mapping, a record payload adapter that uses the original source proof, and a TEST-only sink. The existing production writer and Graph UI remain unchanged in this increment.
+
+## Handoff acceptance
+
+Passes so far are the scoped schema apply and readback, zero-row confirmation, and exact filter compile/import. None of them demonstrate the requested end-to-end test on committed Brain records.
+
+The 07:54 correction authorizes explicit manual event reconciliation only. The revised Workbench queries read both endpoints of an applied grouping and exclude a grouping with an applied split that names it. Both exact generated SELECTs ran successfully against the TEST database and returned zero rows. Populated grouping, split and exact linked-account verification remain pending. The UI lane was informed that the owner-authenticated write route is still pending. No fuzzy or automatic matching or Brain fold change was introduced.
+
+| Original graph query | Status and prerequisite |
+| --- | --- |
+| 1. Accounts, incompatibilities and knowledge basis for one event | Not yet possible. Requires published accounts and a reviewed event fixture. |
+| 2. Behavior hypothesis with support, counterexamples and scope | Not yet possible. Requires a typed hypothesis and episode references. |
+| 3. Affectionate communications alongside adverse events | Not yet possible. Requires separate grounded case examples in TEST. |
+| 4. Allegation transmission and unknown links | Not yet possible. Requires a documented reporting chain. |
+| 5. Strategies, assessments, prerequisites, decisions and drafts | Not yet possible. Requires typed strategy and draft fixtures. |
+| 6. Report lineage at a knowledge snapshot | Not yet possible. Requires a report and pinned inputs. |
+| 7. Impacts after a source correction | Not yet possible. Requires a correction and pinned dependents. |
+| 8. Exact source-check basis separate from factual support | Not yet possible. Requires original-span readback and distinct disposition evidence. |
+
+| Original integration check | Status |
+| --- | --- |
+| 1. Uncertain earlier occurrence and separate statement time | Not yet possible. |
+| 2. As-of versus current knowledge | Not yet possible. |
+| 3. Source-check, negation and hedges survive | Not yet possible. |
+| 4. Statement existence stays distinct from truth | Not yet possible. |
+| 5. Repeated allegation retains its reporting chain | Not yet possible. |
+| 6. Similar events stay separate absent approved reconciliation | Not yet possible. Reconciliation schema read back. |
+| 7. Reprocessing preserves review and stable identities | Not yet possible. |
+| 8. Missing inputs yield partial coverage | Not yet possible. |
+| 9. Behavior classification retains definition and alternatives | Not yet possible. |
+| 10. Temporal overlap establishes no motive or causation | Not yet possible. |
+| 11. Conditions and separate authorization states | Not yet possible. |
+| 12. Separate draft branches and purpose-scoped approval | Not yet possible. |
+| 13. New evidence identifies impacts without rewriting history | Not yet possible. |
+| 14. Scope authorization across source, graph and rendered output | Not yet possible. Isolated namespace read back. |
+| 15. Transaction prevents dangling packet references | Not yet possible. No typed writes ran. |
+| 16. Exact-source and model/input reproduction | Not yet possible. Awaiting approved original-span readback. |
