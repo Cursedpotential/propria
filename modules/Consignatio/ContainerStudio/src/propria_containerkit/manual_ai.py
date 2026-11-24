@@ -64,8 +64,8 @@ def reassemble_selected_ai_chat(
 
     Inputs: all catalog rows for one explicitly selected export folder, exact relative
     JSON paths, and a read-only byte opener. Output: a complete container inventory and
-    one context-only package per selected export, its conversations as entries with native record
-    pointers (owner, 2026-11-13: an export is one package; conversations are split in processing). Other files,
+    one whole context-only package per selected export; its conversation count is this function's own count
+    of the validated JSON (owner, 2026-11-13: an export is one package; conversations are split in processing). Other files,
     including original ZIPs and rendered companions, remain container members and are
     never probed for duplicate packages. No persistence, source writes or registry changes.
     Malformed, unavailable, stale or partially detected inputs fail before any report is saved.
@@ -133,13 +133,17 @@ def reassemble_selected_ai_chat(
     # The detector may update metadata, but cannot shrink the durable container inventory.
     view = replace(container, members=selected, metadata=dict(container.metadata))
     packages, issues = AiChatDetector().detect(view, SourceReader(storage))
-    entries = sum(int(p.identity.get("conversation_count") or 0) for p in packages)
-    if issues or len(packages) != len(selected) or entries != sum(counts.values()):
+    # The detector only detects: one whole package per selected export. The record counts above are this
+    # function's own reading of the bytes it validated, so completeness is checked against the selection.
+    package_paths = sorted(m.path for p in packages for m in p.members if m.role == "ai_chat_export")
+    if (issues or len(packages) != len(selected) or package_paths != selected
+            or sorted(counts) != selected):
         raise ValueError("Selected export detection was incomplete; no report was saved")
     for package in packages:
         if (package.kind != "ai_conversation" or not package.identity.get("context_only")
                 or package.identity.get("evidence_eligible") is not False):
             raise ValueError("Detector returned a non-context AI package")
+        package.identity["conversation_count"] = counts[package.group_key]
         package.members = [
             replace(member, metadata={**member.metadata,
                                       "version_id": by_path[member.path].version_id})

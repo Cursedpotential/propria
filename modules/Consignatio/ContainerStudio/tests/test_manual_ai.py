@@ -76,8 +76,9 @@ def test_selected_json_keeps_zip_and_companions_without_duplicate_packages(tmp_p
     assert {member.path for package in report.packages for member in package.members} == {
         "conversations.json"
     }
-    assert [member.record_pointer for member in report.packages[0].members] == [
-        None, "json:/[0]", "json:/[1]"
+    # Whole export: the one selected file is the single member; no per-record members from the detector.
+    assert [(m.role, m.record_pointer) for m in report.packages[0].members] == [
+        ("ai_chat_export", None)
     ]
     for package in report.packages:
         assert package.kind == "ai_conversation"

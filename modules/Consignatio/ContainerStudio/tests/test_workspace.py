@@ -158,10 +158,12 @@ def test_same_unit_storage_for_embedded_and_hosted(phone_files, tmp_path):
                 len([x for x in ws._list("cs_edge") if x.get("relation") == "CONTAINS_PACKAGE"])
                 == 1
             )
-            assert any(
-                x["role"] == "archive_html"
-                for x in ws.get_package(pkg["unit_id"])["payload"]["members"]
-            )
+            members = ws.get_package(pkg["unit_id"])["payload"]["members"]
+            roles = {x["role"] for x in members}
+            # Whole files only (detectors only detect): the number's ZIP, TXT and PDF stay together with the
+            # attachments and index of its folder; no per-ZIP-entry member such as archive_html.
+            assert {"source_zip", "transcript_txt", "rendering_pdf", "attachment", "html_index"} <= roles
+            assert not any(r.startswith("archive_") for r in roles)
             assert not hasattr(ws, "stage_for_platform") and not hasattr(
                 ws, "unit_bundle"
             )  # legacy Accept retired
