@@ -17,9 +17,11 @@
 # one-concern-per-app rule.
 #
 # Builds from Cursedpotential/propria, branch main, base directory
-# /modules/Probata/probata. Watch paths are repository-root paths:
-# modules/Probata/probata/modules/workbench/** and
-# modules/Probata/probata/deploy/workbench.yaml. Auto-deploy is off; every
+# /modules/Probata/probata. Build inputs for repository-root watch paths:
+# modules/Probata/probata/modules/workbench/**,
+# modules/Probata/probata/registry/embedding.yaml,
+# modules/Probata/probata/server/core/embedding_model.py and
+# modules/Probata/probata/deploy/workbench.trial.yaml. Auto-deploy is off; every
 # deploy is an explicit POST /api/v1/deploy.
 #
 # HOST-PREP (once, before first deploy):
@@ -67,8 +69,8 @@
 services:
   workbench:
     build:
-      context: ./modules/workbench
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: modules/workbench/Dockerfile
     image: probata-workbench:latest
     container_name: workbench
     restart: unless-stopped
