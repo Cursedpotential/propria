@@ -8,6 +8,14 @@ When a shared value is wrong or changes (model, host, port, bucket, store, names
 
 _Owner 2026-11-24 08:27–08:31._
 
+## ⛔ NO MORE WORKTREES. NO MORE BRANCHES. ONE TREE.
+
+"no moe fucking worktrees no more fucking branches" "Everything pushed to Maine ... everybody works off the same fucking tree. Every useful ... code is ... committed. Anything that's not ... useful gets ... dropped. Nothing gets ... left lingering."
+
+All work is committed to `main` in small commits with explicit paths. Do not create a branch or a worktree. Existing branches and worktrees are landed on main or dropped, one at a time, until none remain.
+
+_Owner 2026-11-24 08:35 and 12:35._
+
 ## ⛔ DEAD MEANS REMOVED, IN THE SAME TURN
 
 "yet its still thered / more patches" "STOP FUCKINJG DO THAT!!!! FIX IT!!!!!!!" When the owner declares a system dead: stop its running service, remove its code, settings and deploy files, fix any live caller properly (no stub, flag or disabled branch), and record it in `docs/DEAD-PIVOTED.md`, all in that turn. Never report a dead system as "still there" or "pending". A dead name found anywhere in code or config is a defect to remove, not to work around.

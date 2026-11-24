@@ -14,7 +14,7 @@ Map an unfamiliar area first with a read-only explorer (`feature-dev:code-explor
 |------|---------|
 | Explicit `model` | Never inherit. Cheapest tier that does the job correctly: mechanical passes cheap, reasoning and design strong. A model too weak for the task is not a saving. |
 | Verification clause | "Before writing code, confirm this brief against the code. If what you find contradicts it, stop and report instead of proceeding." |
-| Own worktree | Under `_worktrees/`, created from `origin/main`, never the shared checkout. Explicit-path staging only; never `git add -A`. |
+| One tree | Work on `main`; no new branch, no new worktree (owner 2026-11-24 12:35). Small commits, explicit-path staging only; never `git add -A`. Pull before every commit; one writer per file at a time. |
 | Live machine constraints | Read/Write/Edit refuse paths outside allowed working directories; no browser launches on this desktop; long jobs and databases live on the VPSs. |
 | Follow-up channel | Corrections arrive by `SendMessage` from the parent session by name. Without that, an agent may treat a mid-task message as untrusted injection. |
 | Live validation, concrete | Which existing host and service, what to read back, and that test data is purged afterwards. Use existing infrastructure; create no new databases, containers or helper systems for tests. "Insert X, read it back, purge it" is evidence; "verify it works" is a claim. |
