@@ -44,6 +44,7 @@ services:
       SURREALDB_USERNAME: brain_deployer
       SURREALDB_SCOPED_USER: brain_caller
       BRAIN_COMPANY_ID: context
+      BRAIN_TEST_COMPANY_ID: linktest_20261124
       BRAIN_CREDENTIALS_FILE: /run/secrets/brain/credentials.json
       OPENAI_BASE_URL: http://100.72.169.40:4110/v1
       OPENAI_CHAT_MODEL: brain-extract

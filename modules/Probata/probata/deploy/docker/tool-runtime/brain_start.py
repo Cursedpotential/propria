@@ -78,6 +78,16 @@ def load_secret_files(source):
         _assign(env, "FORGET_HMAC_KEY", bundle["forget_hmac"])
         keys = [{"keyHash": "sha256:" + hashlib.sha256(bundle[field].encode()).hexdigest(), "companyId": company,
                  "name": name, "scopes": scopes} for field, name, scopes in BUNDLE_KEYS]
+        # A marked test tenant (Matt 2026-11-24 07:44-07:45: "Get it tested" / "make sure it's all reversible.
+        # Don't delete anything."): its own company, so a test never writes into BRAIN_COMPANY_ID's graph. Off
+        # unless both BRAIN_TEST_COMPANY_ID and the bundle's test_key are set; removing either turns it off again.
+        test_company = env.get("BRAIN_TEST_COMPANY_ID", "").strip()
+        if test_company and bundle.get("test_key"):
+            if not re.fullmatch(r"[a-z0-9_]*test[a-z0-9_]*", test_company) or test_company == company:
+                raise ValueError("BRAIN_TEST_COMPANY_ID must contain 'test' and differ from BRAIN_COMPANY_ID")
+            keys.append({"keyHash": "sha256:" + hashlib.sha256(bundle["test_key"].encode()).hexdigest(),
+                         "companyId": test_company, "name": "Propria test tenant",
+                         "scopes": ["brain:read", "brain:write", "brain:admin", "brain:read_pii"]})
         _assign(env, "BRAIN_API_KEYS", json.dumps(keys))
     b2_path = env.get("BRAIN_B2_CREDENTIALS_FILE", "").strip()
     if b2_path:
