@@ -10,8 +10,8 @@ import type { GraphLink, GraphNode, GraphNodeKind } from "./relationship-graph";
 
 type G6Graph = import("@antv/g6").Graph;
 
-const tone: Record<GraphNodeKind, string> = { source: "#5AA8F7", person: "#5AA8F7", organization: "#C6A0FF", document: "#58D7AF", location: "#FF8793" };
-const legend: Array<[GraphNodeKind, string]> = [["source", "Source"], ["person", "Person"], ["organization", "Organization"], ["document", "Document"], ["location", "Location"]];
+const tone: Record<GraphNodeKind, string> = { source: "#5AA8F7", person: "#5AA8F7", organization: "#C6A0FF", document: "#58D7AF", location: "#FF8793", event: "#58D7AF", claim: "#C6A0FF" };
+const legend: Array<[GraphNodeKind, string]> = [["source", "Source"], ["person", "Person"], ["organization", "Organization"], ["document", "Document"], ["location", "Location"], ["event", "Event"], ["claim", "Statement"]];
 
 function toG6(nodes: GraphNode[], links: GraphLink[], center: { x: number; y: number }) {
   const ids = new Set(nodes.map(node => node.id));
@@ -25,7 +25,10 @@ function toG6(nodes: GraphNode[], links: GraphLink[], center: { x: number; y: nu
 }
 
 /** Mount one G6 graph in the container and keep it sized to the panel. */
-export function GraphModule({ nodes, links, caption }: { nodes: GraphNode[]; links: GraphLink[]; caption?: string }) {
+/** `onSelect` gets a clicked node's id, so a caller can open it at its source words (Analysis graph, 2026-11-24). */
+export function GraphModule({ nodes, links, caption, onSelect }: { nodes: GraphNode[]; links: GraphLink[]; caption?: string; onSelect?: (id: string) => void }) {
+  const selectRef = useRef(onSelect);
+  useEffect(() => { selectRef.current = onSelect; }, [onSelect]);
   const container = useRef<HTMLDivElement>(null);
   const graphRef = useRef<G6Graph | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -82,6 +85,7 @@ export function GraphModule({ nodes, links, caption }: { nodes: GraphNode[]; lin
           ],
         });
         graphRef.current = graph;
+        graph.on("node:click", event => { const id = (event as unknown as { target?: { id?: string } }).target?.id; if (id) selectRef.current?.(id); });
         // The force layout keeps simulating while nodes are dragged, so the render promise is not a readiness signal.
         setState("ready");
         await graph.render();
