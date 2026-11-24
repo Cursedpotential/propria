@@ -1,5 +1,19 @@
 # Propria — Hard Rules (imported from root AGENTS.md)
 
+## ⛔ PRIMARY: NO PATCHING. NO HARDCODING. ONE SOURCE.
+
+"Your primary instruction at this fucking point? Don't fucking patch. Fix the fucking code. Don't hard code. Modularize. Use variables." "When changing something like a ... model we shouldn't have to search through 50 fucking places to change it. ... Why isn't it set with a ... variable that gets ... pulled from somewhere." "Everything should be modular. Everything should be shared source where it can be."
+
+When a shared value is wrong or changes (model, host, port, bucket, store, namespace, queue, format ID): do not edit its occurrences. Find or create the ONE definition, make every caller read it, remove the literals and any literal fallback so a missing value fails loudly, then change the value once.
+
+_Owner 2026-11-24 08:27–08:31._
+
+## ⛔ DEAD MEANS REMOVED, IN THE SAME TURN
+
+"yet its still thered / more patches" "STOP FUCKINJG DO THAT!!!! FIX IT!!!!!!!" When the owner declares a system dead: stop its running service, remove its code, settings and deploy files, fix any live caller properly (no stub, flag or disabled branch), and record it in `docs/DEAD-PIVOTED.md`, all in that turn. Never report a dead system as "still there" or "pending". A dead name found anywhere in code or config is a defect to remove, not to work around.
+
+_Owner 2026-11-24 08:46._
+
 ## ⛔ DETECTORS ONLY DETECT. PACKAGES STAY WHOLE.
 
 A detector reads a file, fingerprints it, says what it is and recommends a package, then **stops**. It never splits a file, never extracts members, and never stores normalized messages, parsed text or chunks.

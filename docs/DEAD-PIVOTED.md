@@ -10,7 +10,9 @@
 | **Walk process / as-live walks** | DEAD | 2026-11-17 | Tri-temporal system | Owner: "Get rid of references to the walk situation through the walk process or the walk steps... We have a Tri temporal system that will allow us to run agents. With or without hindsight, based on a query filter." |
 | **Agno** | RETIRED | 2026-10-31 | — | Platform orchestration retired. Agent stack and settings in Git history only. |
 | **AgentOS** | RETIRED | 2026-10-31 | — | Platform orchestration retired. |
-| **Weaviate** | RETIRED for platform | 2026-11-09 | Unity Catalog | Retired for platform use. Still used by memsearch (separate lane). |
+| **Weaviate** | DEAD | 2026-11-24 08:46 | SurrealDB (vectors) | Owner: "weiviate is dead". Retired for platform 2026-11-09 but code and the Coolify app `data-weaviate-native-v1` were left running; app stopped 2026-11-24 (volume kept). Remove every client, setting and deploy file. |
+| **Xplorer** | DEAD | 2026-11-24 08:46 | — | Owner: "xplorer is dead". `modules/Consignatio/Intake/xplorer-copilot-buildkit` and the Coolify app `intake-engine`; app stopped 2026-11-24 (volume kept). Remove the build kit and anything that imports it. |
+| **`nvidia/nemotron-3-embed-1b`** | DEAD | 2026-11-23 | `nvidia/nemotron-3.5-embed-1b` | Retired by NVIDIA (HTTP 410). 3.5 reads vectors made with 3; no re-embed. The name lives in one shared definition, never as a literal. |
 | **Neo4j** | DEAD | 2026-11-09 | SurrealDB graph | Graph database replaced by SurrealDB. |
 | **Old evidence-pipeline tables** | SUPERSEDED | 2026-10-08 | Context-first intake | Custody/hash/approval gates removed from context ingestion. Evidence admission is separate later phase. |
 | **Sprint mode** | REMOVED | 2026-09-26 | — | Owner: "you're grounded — remove it entirely" |
