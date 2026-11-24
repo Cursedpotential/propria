@@ -151,6 +151,7 @@ func (smsXMLImporter) Run(sink ImportSink, r *bufio.Reader) error {
 				continue
 			}
 			offset += span.consumed() - int64(len(prefix))
+			rec.RawByteStart = &elementStart
 			if err := sink.Record(withRoot(rec)); err != nil {
 				return err
 			}
@@ -503,7 +504,10 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 	if err != nil {
 		return nil, err
 	}
-	defer sanitized.Close()
+	defer func() {
+		_ = sanitized.Close()
+		_ = os.Remove(sanitized.Name())
+	}()
 	rawSpool, err := os.CreateTemp(root, "mms-raw-*.xml")
 	if err != nil {
 		return nil, err
@@ -531,9 +535,7 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 		// Runs before span.seal (deferred later, so earlier); seal and Close are idempotent.
 		defer func() {
 			span.seal()
-			_ = sanitized.Close()
 			_ = os.Remove(rawSpool.Name())
-			_ = os.Remove(sanitized.Name())
 		}()
 	}
 	writeRaw := func(data []byte) error {

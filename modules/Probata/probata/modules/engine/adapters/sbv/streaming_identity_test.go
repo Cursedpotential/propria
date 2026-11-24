@@ -11,7 +11,7 @@ import (
 // TestStreamingIdentityParity pins the SBV streaming identity for SMS Backup & Restore XML. Intake's
 // tests/test_sbv_context_identity.py pins the same string, so a one-sided change fails in CI, not as a live 409.
 func TestStreamingIdentityParity(t *testing.T) {
-	if got := StreamingParserIdentity("smsbackuprestore_sms_xml"); got != "sbv_streaming:smsbackuprestore_sms_xml:1.5.0" {
+	if got := StreamingParserIdentity("smsbackuprestore_sms_xml"); got != "sbv_streaming:smsbackuprestore_sms_xml:1.6.0" {
 		t.Fatalf("identity = %q", got)
 	}
 	if got := StreamingParserID("smsbackuprestore_sms_xml"); got != "sbv_streaming:smsbackuprestore_sms_xml" {

@@ -127,6 +127,8 @@ type Artifact struct {
 	MIME              string
 	StagedPath        string
 	ByteCount         int64
+	RawByteStart      *int64
+	RawSHA256         string
 }
 
 // ArtifactRegistration is the governed registration request for a fully
@@ -149,6 +151,8 @@ type ArtifactLocator struct {
 	ContentHash  string
 	RelativePath string
 	VersionID    string
+	ByteStart    *int64 `json:"ByteStart,omitempty"`
+	ByteEnd      *int64 `json:"ByteEnd,omitempty"`
 }
 
 // ArtifactRegistrar binds a published object to its retained source version
@@ -468,6 +472,7 @@ func (s *parseSink) Record(record *internal.SourceRecord) error {
 		locator, _, err := s.storeArtifact(Artifact{
 			Kind: ArtifactRawRecord, SourceAssociation: s.sourceAssociation, AttemptID: s.attemptID,
 			ParentSourcePos: record.SourcePos, StagedPath: record.RawPath, ByteCount: record.RawSize,
+			RawByteStart: record.RawByteStart, RawSHA256: record.PrecomputedH2,
 		})
 		if err != nil {
 			return fmt.Errorf("persist exact raw record %q: %w", record.SourcePos, err)

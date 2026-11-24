@@ -10,11 +10,14 @@ import (
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 )
 
-// StreamingParserVersion is the version of the SBV streaming wire every SBV-routed format publishes. 1.5.0 is the
+// StreamingParserVersion is the default SBV streaming wire version. 1.5.0 is the
 // full-attribute SMS Backup & Restore wire (Metadata.Attributes and BackupRoot). Bump it only together with
 // PARSER_VERSION in Consignatio/Intake/backend/src/casebible_index/investigation/sbv_context.py: the identity feeds
 // GenerationID, so a one-sided bump splits or collides generations.
 const StreamingParserVersion = "1.5.0"
+
+// StreamingSMSVersion retains raw MMS by original byte range and decoded parts by B2 version.
+const StreamingSMSVersion = "1.6.0"
 
 // streamingParserPrefix starts every SBV streaming parser ID; sbv_context.py validates the same scheme.
 const streamingParserPrefix = "sbv_streaming:"
@@ -31,8 +34,8 @@ var streamingFormats = map[string]struct{ importer, hintName string }{
 	"imessage_txt":               {parseonly.FormatIMessageTXT, "source.txt"},
 	"imessage_html":              {parseonly.FormatIMessageHTML, "source.html"},
 	"google_voice_html":          {parseonly.FormatGoogleVoice, "source.html"},
-	"facebook_messenger_json":   {parseonly.FormatFacebookJSON, "message_1.json"},
-	"facebook_messenger_html":   {parseonly.FormatFacebookHTML, "message_1.html"},
+	"facebook_messenger_json":    {parseonly.FormatFacebookJSON, "message_1.json"},
+	"facebook_messenger_html":    {parseonly.FormatFacebookHTML, "message_1.html"},
 }
 
 // StreamingParserID returns the SBV streaming parser ID of one registry format: sbv_streaming:<format>.
@@ -44,10 +47,18 @@ func StreamingParserID(format string) string {
 
 // StreamingParserIdentity returns the parser string an SBV member's GenerationID is hashed from:
 // sbv_streaming:<format>:<StreamingParserVersion>. Inputs: a registry format ID. Outputs: the identity, for example
-// sbv_streaming:smsbackuprestore_sms_xml:1.5.0. Effects: none. packageprocess/workflow.go, superindex/sbv_context.go and
+// sbv_streaming:smsbackuprestore_sms_xml:1.6.0. Effects: none. packageprocess/workflow.go, superindex/sbv_context.go and
 // agent/tools.go all call it, so the three can never disagree.
 func StreamingParserIdentity(format string) string {
-	return StreamingParserID(format) + ":" + StreamingParserVersion
+	return StreamingParserID(format) + ":" + StreamingWireVersion(format)
+}
+
+// StreamingWireVersion keeps existing generations for other SBV importers readable.
+func StreamingWireVersion(format string) string {
+	if strings.TrimSpace(format) == "smsbackuprestore_sms_xml" {
+		return StreamingSMSVersion
+	}
+	return StreamingParserVersion
 }
 
 // StreamingImporter resolves a registry format to the parse-only importer the SBV streaming route runs and the

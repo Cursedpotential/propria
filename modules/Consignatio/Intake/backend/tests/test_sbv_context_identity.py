@@ -27,8 +27,8 @@ def wire(position: str, kind: str = "message") -> str:
 
 def test_sms_identity_matches_the_go_string():
     # The same literal is pinned in engine adapters/sbv/streaming_identity_test.go.
-    identity = sbv_context.parser_id_for("smsbackuprestore_sms_xml") + ":" + sbv_context.PARSER_VERSION
-    assert identity == "sbv_streaming:smsbackuprestore_sms_xml:1.5.0"
+    identity = sbv_context.parser_id_for("smsbackuprestore_sms_xml") + ":" + sbv_context.SMS_PARSER_VERSION
+    assert identity == "sbv_streaming:smsbackuprestore_sms_xml:1.6.0"
 
 
 def test_parser_id_scheme_is_validated():

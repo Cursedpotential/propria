@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Cursedpotential/probata/engine/derive/smsthreads"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 )
 
@@ -27,6 +28,9 @@ const ContainerHomePrefix = "vault/propria-containers/"
 
 // BesideSourceStorageClass names locators this sink returns.
 const BesideSourceStorageClass = "b2_beside_source"
+
+// OriginalXMLRangeStorageClass pins an MMS element to its immutable original object.
+const OriginalXMLRangeStorageClass = "b2_original_xml_range"
 
 // AttachmentsFolder is the folder, inside the package folder and next to the source XMLs, that holds every extracted part.
 const AttachmentsFolder = "attachments"
@@ -49,6 +53,27 @@ type VersionedCreateOnlyStore interface {
 // MMS parts, so they are never written beside the source; the caller decides where they live.
 type RawRecordStore interface {
 	StoreRawRecord(ctx context.Context, artifact parseonly.Artifact, stagedPath string) (parseonly.ArtifactLocator, error)
+}
+
+// OriginalXMLRecordStore references raw MMS bytes in the registered original without publishing a copy.
+type OriginalXMLRecordStore struct {
+	SourceRef, ProviderVersionID string
+	ByteLength                   int64
+}
+
+func (s OriginalXMLRecordStore) StoreRawRecord(ctx context.Context, a parseonly.Artifact, _ string) (parseonly.ArtifactLocator, error) {
+	if err := ctx.Err(); err != nil {
+		return parseonly.ArtifactLocator{}, err
+	}
+	if a.RawByteStart == nil || *a.RawByteStart < 0 || a.ByteCount <= 0 || a.ByteCount > s.ByteLength-*a.RawByteStart ||
+		s.ProviderVersionID == "" || s.ProviderVersionID == "null" || len(a.RawSHA256) != 64 {
+		return parseonly.ArtifactLocator{}, errors.New("raw MMS element has no complete original byte range")
+	}
+	end := *a.RawByteStart + a.ByteCount
+	return parseonly.ArtifactLocator{
+		StorageClass: OriginalXMLRangeStorageClass, URI: s.SourceRef, VersionID: s.ProviderVersionID,
+		ContentHash: a.RawSHA256, ByteStart: a.RawByteStart, ByteEnd: &end,
+	}, nil
 }
 
 // storedPart is where one distinct file (by SHA-256) lives, and the version written.
@@ -74,11 +99,8 @@ type storedPart struct{ relative, version string }
 // Known limit: the same bytes stored under two different names by two different XMLs cannot be seen without listing
 // the folder, so they are stored twice; within one XML (one sink) identical bytes are always stored once.
 //
-// STUB: SBV's decoder still writes each decoded part (and the raw MMS spool) to a local scratch file before Store
-// is called, because parseonly.ImmutableArtifactSink hands over a StagedPath. The streaming fix belongs in the SBV
-// fork (modules/forks/sbv: let the decoder hand Store an io.Reader so no part touches local disk). Until then this
-// sink keeps at most one record's parts on scratch and removes each staged file as soon as B2 holds a verified copy.
-// Tracked in the S1 report (2026-11-16).
+// The deployed SMS activity supplies memory-backed scratch for the decoder's per-record spools. On a successful
+// store the B2 locator identifies the exact verified attachment version, and the raw locator pins the original.
 type BesideSourceSink struct {
 	store   CreateOnlyStore
 	raw     RawRecordStore
@@ -100,7 +122,7 @@ type BesideSourceSink struct {
 // Effects: none (the scratch root must already exist). A package folder may hold several source XMLs: each gets its
 // own sink and they share the folder's attachments/ folder.
 func NewBesideSourceSink(sourceRef, scratchRoot string, store CreateOnlyStore, raw RawRecordStore) (*BesideSourceSink, error) {
-	if store == nil {
+	if store == nil && raw == nil {
 		return nil, errors.New("beside-source sink needs a create-only object store")
 	}
 	uri, err := url.Parse(sourceRef)
@@ -167,10 +189,21 @@ func partFileName(a parseonly.Artifact) string {
 	return name
 }
 
-// put writes one part create-only and returns the stored version when the store reports one.
-func (s *BesideSourceSink) put(ctx context.Context, key string, file *os.File, size int64, contentType string) (string, error) {
+// put writes one part and returns the stored version when the store reports one. B2 verifies an existing key
+// before reuse and pins a normal PUT to the returned version because the provider rejects conditional PUT.
+func (s *BesideSourceSink) put(ctx context.Context, key string, file *os.File, size int64, contentType, digest string) (string, error) {
+	if s.store == nil {
+		return "", errors.New("MMS attachment object store is unavailable")
+	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return "", errors.New("staged MMS part unreadable")
+	}
+	if store, ok := s.store.(smsthreads.S3Store); ok && s.scheme == "b2" {
+		version, err := store.PutRecoveredVersion(ctx, s.bucket, key, file, size, contentType, digest, nil)
+		if errors.Is(err, smsthreads.ErrRecoveredVersionMismatch) {
+			return "", fs.ErrExist
+		}
+		return version, err
 	}
 	if versioned, ok := s.store.(VersionedCreateOnlyStore); ok {
 		return versioned.CreateOnlyVersioned(ctx, s.bucket, key, file, size, contentType)
@@ -270,7 +303,7 @@ func (s *BesideSourceSink) writeDistinct(ctx context.Context, file *os.File, dig
 	}
 	var lastErr error
 	for _, candidate := range candidates {
-		version, err := s.put(ctx, s.folder+"/"+AttachmentsFolder+"/"+candidate, file, a.ByteCount, contentType)
+		version, err := s.put(ctx, s.folder+"/"+AttachmentsFolder+"/"+candidate, file, a.ByteCount, contentType, digest)
 		if err == nil {
 			part := storedPart{relative: AttachmentsFolder + "/" + candidate, version: version}
 			s.mu.Lock()
@@ -287,7 +320,7 @@ func (s *BesideSourceSink) writeDistinct(ctx context.Context, file *os.File, dig
 	return storedPart{}, fmt.Errorf("write MMS part beside the source: %w", lastErr)
 }
 
-// removeStaged removes a transient scratch file once its bytes are safely stored (see the STUB note on the type).
+// removeStaged releases a transient spool after its bytes have a durable locator.
 func removeStaged(staged string) {
 	_ = os.Remove(staged)
 }

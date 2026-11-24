@@ -38,7 +38,7 @@ func runSBVExtract(t *testing.T, xml string) (SBVContextReceipt, error, []int) {
 		case r.URL.Path == "/context/source":
 			size := int64(len(xml))
 			json.NewEncoder(w).Encode(map[string]any{
-				"matter_id": "matter", "unit_id": "unit", "occurrence_id": "occ", "version_id": "ver", "source_ref": "b2://bucket/sms.xml",
+				"matter_id": "matter", "unit_id": "unit", "occurrence_id": "occ", "version_id": "ver", "source_ref": "b2://bucket/vault/propria-containers/container/sms.xml",
 				"provider_version_id": "b2v", "source_kind": "human_messaging", "metadata": map[string]any{"byte_length": size},
 			})
 		case r.URL.Path == "/context/sbv/batches":
@@ -59,7 +59,8 @@ func runSBVExtract(t *testing.T, xml string) (SBVContextReceipt, error, []int) {
 		}
 	}))
 	defer server.Close()
-	a, err := NewSBVContextActivities(server.URL, t.TempDir(), memoryOpener{data: xml}, sbvWireMaxRecords)
+	scratch := t.TempDir()
+	a, err := NewSBVContextActivities(server.URL, scratch, scratch, memoryOpener{data: xml}, sbvWireMaxRecords, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +134,7 @@ func extractFormat(t *testing.T, format, data, parserID string) (SBVContextRecei
 		switch r.URL.Path {
 		case "/context/source":
 			json.NewEncoder(w).Encode(map[string]any{
-				"matter_id": "matter", "unit_id": "unit", "occurrence_id": "occ", "version_id": "ver", "source_ref": "b2://bucket/member",
+				"matter_id": "matter", "unit_id": "unit", "occurrence_id": "occ", "version_id": "ver", "source_ref": "b2://bucket/vault/propria-containers/container/member",
 				"provider_version_id": "b2v", "source_kind": "human_messaging", "metadata": map[string]any{"byte_length": len(data)},
 			})
 		case "/context/sbv/batches":
@@ -154,7 +155,8 @@ func extractFormat(t *testing.T, format, data, parserID string) (SBVContextRecei
 		}
 	}))
 	defer server.Close()
-	a, err := NewSBVContextActivities(server.URL, t.TempDir(), memoryOpener{data: data}, sbvWireMaxRecords)
+	scratch := t.TempDir()
+	a, err := NewSBVContextActivities(server.URL, scratch, scratch, memoryOpener{data: data}, sbvWireMaxRecords, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

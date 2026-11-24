@@ -63,6 +63,8 @@ services:
     # is TEMPORAL_TASK_QUEUE below (Coolify sets proffer-desktop-v1); the Python worker's queue and its own settings
     # are in deploy/docker/proffer-worker/supervisord.conf, so the Go worker's environment stays free of them. Byline: Claude Code · Opus 5.5 · 2026-11-05
     mem_limit: 6g
+    # The SMS parser spools individual records and decoded parts in memory, outside the persistent volume.
+    shm_size: 1g
     stop_grace_period: 5m
     healthcheck:
       test: ["CMD", "supervisorctl", "-c", "/etc/platform-worker/supervisord.conf", "status"]

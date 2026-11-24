@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
+	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/packageprocess"
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -43,7 +44,26 @@ func buildPackageProcess(stores objectstores.Stores, cfg Config) (*packageproces
 	if err := os.MkdirAll(scratch, 0o700); err != nil {
 		return nil, nil, errors.New("SBV scratch directory unavailable")
 	}
-	sbv, err := superindex.NewSBVContextActivities(backendURL, scratch, opener, batchRecords)
+	// The decoder needs one record's temporary spools. Keep new SMS processing off the persistent volume.
+	smsScratch := "/dev/shm/propria-sbv"
+	if err := os.MkdirAll(smsScratch, 0o700); err != nil {
+		return nil, nil, errors.New("SBV SMS memory scratch directory unavailable")
+	}
+	openStore := derivationStores(stores)
+	sbv, err := superindex.NewSBVContextActivities(backendURL, scratch, smsScratch, opener, batchRecords, func() (sbvadapter.CreateOnlyStore, error) {
+		store, err := openStore("b2")
+		if err != nil {
+			return nil, err
+		}
+		versioned, ok := store.(interface {
+			sbvadapter.CreateOnlyStore
+			sbvadapter.VersionedCreateOnlyStore
+		})
+		if !ok {
+			return nil, errors.New("B2 MMS attachment store cannot publish versioned objects")
+		}
+		return versioned, nil
+	})
 	if err != nil {
 		return nil, nil, err
 	}

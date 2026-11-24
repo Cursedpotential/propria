@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from surrealdb import RecordID
 from temporalio import activity
 
-from ..context.models import ContextBatch, ContextRecord, Generation
+from ..context.models import ContextBatch, ContextRecord, Generation, SourceVersion
 from ..context.store import ContextConflict, generation_key
 from ..identity import Identity, caller
 from .synapse import canonical, operation_key
@@ -35,6 +35,8 @@ Caller = Annotated[Identity, Depends(caller)]
 # each record's Metadata, so the wire differs from 1.4.0 and lands as a new generation.
 PARSER_PREFIX = "sbv_streaming:"
 PARSER_VERSION = "1.5.0"
+SMS_PARSER_VERSION = "1.6.0"
+ORIGINAL_XML_RANGE = "b2_original_xml_range"
 _PARSER_ID = re.compile(r"sbv_streaming:([a-z][a-z0-9_]*)\Z")
 # The XML formats whose SBV importer numbers records element:N (sms_xml_importer recordNo++); every other format's
 # SourcePos is the importer's opaque locator and its ordinal is the stream position Go sends as first_ordinal.
@@ -80,6 +82,13 @@ def element_positions(parser_id: str) -> bool:
     return parser_format(parser_id) in ELEMENT_POSITION_FORMATS
 
 
+def validate_parser_version(parser_id: str, version: str) -> None:
+    """Accept stored legacy generations and scope the new wire identity to SMS backups."""
+    format_id = parser_format(parser_id)
+    if version != PARSER_VERSION and (version != SMS_PARSER_VERSION or format_id != "smsbackuprestore_sms_xml"):
+        raise ValueError("SBV parser version differs from the format's wire contract")
+
+
 class WireBatch(BaseModel):
     """Validate the existing Go parser's full-wire batch without imposing a total-source cap.
 
@@ -91,7 +100,7 @@ class WireBatch(BaseModel):
     # "sbv_streaming:<registry format id>", validated by parser_format (2026-11-21, task sbvroutes).
     parser_id: str = Field(pattern=r"^sbv_streaming:[a-z][a-z0-9_]*$")
     # Bump with PARSER_VERSION and Go's StreamingParserVersion (adapters/sbv/streaming_identity.go).
-    parser_version: Literal["1.5.0"] = PARSER_VERSION
+    parser_version: Literal["1.5.0", "1.6.0"] = PARSER_VERSION
     # The 1-based stream ordinal of the first wire record; it numbers records without element:N positions.
     first_ordinal: int = Field(strict=True, ge=1)
     wire_records: list[str] = Field(min_length=1, max_length=500)
@@ -106,6 +115,7 @@ class StreamComplete(BaseModel):
     model_config = ConfigDict(extra="forbid")
     selection: Selection
     parser_id: str = Field(pattern=r"^sbv_streaming:[a-z][a-z0-9_]*$")
+    parser_version: Literal["1.5.0", "1.6.0"] = PARSER_VERSION
     record_count: int = Field(strict=True, gt=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     algorithm: Literal["sbv-wire-ndjson-v1"]
@@ -159,7 +169,7 @@ def parse_wire(wire: str, parser_id: str, ordinal: int | None = None) -> tuple[d
     return value, ordinal
 
 
-def context_record(wire: str, parser_id: str, ordinal: int | None = None) -> ContextRecord:
+def context_record(wire: str, parser_id: str, ordinal: int | None = None, version: str = PARSER_VERSION) -> ContextRecord:
     """Project explicit reading fields while retaining the complete native object and exact wire.
 
     Inputs: one full Go Record, its parser ID and (for formats without element:N positions) its stream ordinal.
@@ -174,12 +184,12 @@ def context_record(wire: str, parser_id: str, ordinal: int | None = None) -> Con
         native["sbv_attachment_relative_paths"] = paths
     return ContextRecord(native_id=value["SourcePos"], ordinal=ordinal,
         locator={"kind": "sbv_source_position", "source_pos": value["SourcePos"],
-                 "parser_id": parser_id, "parser_version": PARSER_VERSION},
+                 "parser_id": parser_id, "parser_version": version},
         kind=value["Kind"] or "sbv.rejected", content=value["Content"],
         occurred_at=value["OccurredAt"], native=native)
 
 
-def flagged_record(wire: str, ordinal: int, error: str, parser_id: str) -> ContextRecord:
+def flagged_record(wire: str, ordinal: int, error: str, parser_id: str, version: str = PARSER_VERSION) -> ContextRecord:
     """Keep a malformed wire record as a visible flagged record instead of refusing its batch.
 
     Inputs: the untouched wire text, the record's source ordinal and why it failed the contract.
@@ -188,11 +198,11 @@ def flagged_record(wire: str, ordinal: int, error: str, parser_id: str) -> Conte
     """
     digest = hashlib.sha256(wire.encode("utf-8", "replace")).hexdigest()[:16]
     return ContextRecord(native_id=f"malformed:{ordinal}:{digest}", ordinal=ordinal,
-        locator={"kind": "sbv_malformed_record", "parser_id": parser_id, "parser_version": PARSER_VERSION},
+        locator={"kind": "sbv_malformed_record", "parser_id": parser_id, "parser_version": version},
         kind=MALFORMED_KIND, content=wire, native={"sbv_wire_json": wire, "sbv_error": error})
 
 
-def records_for_batch(wires: list[str], parser_id: str, first_ordinal: int) -> list[ContextRecord]:
+def records_for_batch(wires: list[str], parser_id: str, first_ordinal: int, version: str = PARSER_VERSION) -> list[ContextRecord]:
     """Project every wire string of a batch; a malformed one becomes a flagged record.
 
     Inputs: the batch's wire strings in stream order, the parser ID and the 1-based stream ordinal of the
@@ -205,7 +215,7 @@ def records_for_batch(wires: list[str], parser_id: str, first_ordinal: int) -> l
     parsed: list[ContextRecord | tuple[str, str]] = []
     for index, wire in enumerate(wires):
         try:
-            parsed.append(context_record(wire, parser_id, None if elements else first_ordinal + index))
+            parsed.append(context_record(wire, parser_id, None if elements else first_ordinal + index, version))
         except ValueError as exc:
             parsed.append((wire, str(exc)))
     result: list[ContextRecord] = []
@@ -215,7 +225,7 @@ def records_for_batch(wires: list[str], parser_id: str, first_ordinal: int) -> l
             continue
         wire, error = item
         if not elements:
-            result.append(flagged_record(wire, first_ordinal + index, error, parser_id))
+            result.append(flagged_record(wire, first_ordinal + index, error, parser_id, version))
             continue
         ordinal = None
         try:
@@ -232,19 +242,19 @@ def records_for_batch(wires: list[str], parser_id: str, first_ordinal: int) -> l
             ordinal = ahead[1].ordinal - ahead[0] if ahead else None
         if ordinal is None or ordinal < 1:
             raise ValueError(f"SBV wire record {index} is malformed ({error}) and has no place in the stream")
-        result.append(flagged_record(wire, ordinal, error, parser_id))
+        result.append(flagged_record(wire, ordinal, error, parser_id, version))
     return result
 
 
-def _generation(selection: Selection, parser_id: str) -> Generation:
+def _generation(selection: Selection, parser_id: str, version: str = PARSER_VERSION) -> Generation:
     """Keep immutable generation metadata independent of final counts and partial decode status."""
     return Generation(generation_id=selection.generation_id, parser_id=parser_id,
-        parser_version=PARSER_VERSION, metadata={"streaming": True, "algorithm": ALGORITHM})
+        parser_version=version, metadata={"streaming": True, "algorithm": ALGORITHM})
 
 
-def _receipt_id(selection: Selection, parser_id: str) -> RecordID:
+def _receipt_id(selection: Selection, parser_id: str, version: str = PARSER_VERSION) -> RecordID:
     """Scope a completion metadata identity to the exact unit/source/generation and parser."""
-    key = hashlib.sha256(canonical([selection.model_dump(), parser_id, PARSER_VERSION]).encode()).hexdigest()
+    key = hashlib.sha256(canonical([selection.model_dump(), parser_id, version]).encode()).hexdigest()
     return RecordID("context_stream_receipt", key)
 
 
@@ -294,14 +304,14 @@ async def publish_batch(request: Request, who: Caller) -> dict:
     batch = await _body(request, WireBatch)
     trusted = _authenticated(who, batch.selection)
     try:
-        parser_format(batch.parser_id)
-        records = records_for_batch(batch.wire_records, batch.parser_id, batch.first_ordinal)
+        validate_parser_version(batch.parser_id, batch.parser_version)
+        records = records_for_batch(batch.wire_records, batch.parser_id, batch.first_ordinal, batch.parser_version)
         async with graph_session(trusted["subject"]) as (store, _, _):
             source = await _bound_source(store, batch.selection)
-            old = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(batch.selection, batch.parser_id)}))[0]
+            old = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(batch.selection, batch.parser_id, batch.parser_version)}))[0]
             if old and any(record.ordinal > json.loads(old["payload_json"])["record_count"] for record in records):
                 raise ValueError("Completed SBV generation cannot acquire new records")
-            return await store.ingest_batch(ContextBatch(source=source, generation=_generation(batch.selection, batch.parser_id), records=records))
+            return await store.ingest_batch(ContextBatch(source=source, generation=_generation(batch.selection, batch.parser_id, batch.parser_version), records=records))
     except (ValueError, TypeError, ContextConflict) as exc:
         raise HTTPException(409, f"SBV batch refused: {exc}") from None
 
@@ -310,6 +320,19 @@ def _heartbeat(count: int) -> None:
     """Report incremental cold-read progress only when invoked inside a real Activity."""
     if activity.in_activity():
         activity.heartbeat({"verified_records": count})
+
+
+def original_xml_range(locator: dict, source: SourceVersion) -> tuple[int, int, str]:
+    """Validate the half-open MMS element range against the registered immutable original."""
+    start, end, digest = locator.get("ByteStart"), locator.get("ByteEnd"), locator.get("ContentHash")
+    size = source.metadata.get("byte_length", source.metadata.get("bytes"))
+    if (locator.get("StorageClass") != ORIGINAL_XML_RANGE or locator.get("URI") != source.source_ref
+            or not source.provider_version_id or source.provider_version_id == "null"
+            or locator.get("VersionID") != source.provider_version_id or type(start) is not int
+            or type(end) is not int or type(size) is not int or not 0 <= start < end <= size
+            or not isinstance(digest, str) or not _SHA.fullmatch(digest)):
+        raise ValueError("SBV raw XML range does not identify the registered original record")
+    return start, end, digest
 
 
 def attachment_relative_path(attachment: dict) -> str | None:
@@ -376,8 +399,11 @@ async def scan_generation(store, fs, binding, selection: Selection, parser_id: s
     """
     args = (selection.matter_id, selection.occurrence_id, selection.version_id)
     generation = await store.get_generation(*args, selection.generation_id)
-    if generation != _generation(selection, parser_id):
+    if generation is None or generation != _generation(selection, parser_id, generation.parser_version):
         raise ValueError("SBV generation parser or streaming contract differs")
+    version = generation.parser_version
+    validate_parser_version(parser_id, version)
+    source = await _bound_source(store, selection) if artifacts and version == SMS_PARSER_VERSION else None
     elements = element_positions(parser_id)
     positions: set[str] = set()
     digest = hashlib.sha256()
@@ -401,7 +427,7 @@ async def scan_generation(store, fs, binding, selection: Selection, parser_id: s
                 continue
             stored_ordinal = None if elements else record["ordinal"]
             value, ordinal = parse_wire(wire, parser_id, stored_ordinal)
-            if canonical(value) != canonical(record["native"].get("sbv_record")) or canonical(context_record(wire, parser_id, stored_ordinal).model_dump(mode="json")) != canonical(record):
+            if canonical(value) != canonical(record["native"].get("sbv_record")) or canonical(context_record(wire, parser_id, stored_ordinal, version).model_dump(mode="json")) != canonical(record):
                 raise ValueError("Stored SBV native fields or projections differ")
             count += 1
             if ordinal != count:
@@ -416,7 +442,9 @@ async def scan_generation(store, fs, binding, selection: Selection, parser_id: s
             rejected += value["Status"] == "rejected"
             if artifacts:
                 raw = value["RawLocator"]
-                if raw:
+                if raw and source is not None:
+                    original_xml_range(raw, source)
+                elif raw:
                     await _artifact(fs, binding, selection, value, raw, kind="raw_record", ordinal=0,
                                     byte_count=None, sha256=raw.get("ContentHash", ""))
                 for attachment in value["Attachments"] or []:
@@ -431,7 +459,7 @@ async def scan_generation(store, fs, binding, selection: Selection, parser_id: s
             break
     return {"generation_key": generation_key(*args, selection.generation_id), "record_count": count,
             "sha256": digest.hexdigest(), "attachment_failures": failures, "rejected_records": rejected,
-            "attachment_references": references, "flagged_records": flagged, "parser_id": parser_id, "parser_version": PARSER_VERSION}
+            "attachment_references": references, "flagged_records": flagged, "parser_id": parser_id, "parser_version": version}
 
 
 @router.post("/complete")
@@ -445,9 +473,11 @@ async def complete_stream(request: Request, who: Caller) -> dict:
     trusted = _authenticated(who, complete.selection)
     try:
         async with graph_session(trusted["subject"]) as (store, fs, binding):
-            parser_format(complete.parser_id)
+            validate_parser_version(complete.parser_id, complete.parser_version)
             await _bound_source(store, complete.selection)
             result = await scan_generation(store, fs, binding, complete.selection, complete.parser_id, artifacts=False)
+            if result["parser_version"] != complete.parser_version:
+                raise ValueError("SBV completed generation parser version differs")
             if result["record_count"] != complete.record_count or result["sha256"] != complete.sha256:
                 raise ValueError(
                     f"verify mismatch: stored {result['record_count']} records "
@@ -461,7 +491,7 @@ async def complete_stream(request: Request, who: Caller) -> dict:
                 LET $old = SELECT * FROM ONLY $id;
                 IF $old != NONE AND $old.payload_json != $payload { THROW 'context_stream_receipt_conflict'; };
                 IF $old = NONE { CREATE $id CONTENT {payload_json:$payload}; };
-                COMMIT TRANSACTION;""", {"id": _receipt_id(complete.selection, complete.parser_id), "payload": payload})
+                COMMIT TRANSACTION;""", {"id": _receipt_id(complete.selection, complete.parser_id, complete.parser_version), "payload": payload})
             return {k: v for k, v in receipt.items() if k != "selection"}
     except (ValueError, TypeError, ContextConflict) as exc:
         raise HTTPException(409, f"SBV completion refused: {exc}") from None
@@ -489,7 +519,10 @@ async def verify_sbv_context(request: dict) -> dict:
     try:
         async with graph_session(request["subject"]) as (store, fs, binding):
             await _bound_source(store, selection)
-            row = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(selection, parser_id)}))[0]
+            generation = await store.get_generation(selection.matter_id, selection.occurrence_id,
+                                                    selection.version_id, selection.generation_id)
+            version = generation.parser_version if generation else PARSER_VERSION
+            row = (await store._query("SELECT * FROM ONLY $id;", {"id": _receipt_id(selection, parser_id, version)}))[0]
             if not row:
                 return {"status": "mismatch", "message": "verify mismatch: no completion receipt "
                         "is stored for this generation; run the stream completion step first"}

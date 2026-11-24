@@ -79,6 +79,7 @@ type SourceRecord struct {
 	RawCanon      string                 // H2 canon tag for this span (h2-rawelement-v1 for XML, h2-rawrecord-v1 otherwise)
 	PrecomputedH2 string                 // lowercase SHA-256 when Raw was streamed and not materialized
 	RawSize       int64                  // exact logical span length (len(Raw) when materialized)
+	RawByteStart  *int64                 // source byte offset when the importer can pin the complete span
 	OccurredAt    *time.Time             // when the recorded event occurred, if derivable
 	Participants  []string               // who was involved, if derivable
 	Sender        string                 // actual raw sender identity; self markers remain neutral until source principal resolution

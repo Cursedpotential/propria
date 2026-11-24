@@ -32,16 +32,17 @@ const (
 // Inputs: authenticated selection and configured source opener. Outputs: bounded extraction receipts.
 // Effects: original GET, private scratch staging and hosted context publication; never custody or models.
 type SBVContextActivities struct {
-	backendURL, scratchRoot string
-	opener                  humancontext.SourceOpener
-	batchRecords            int
+	backendURL, scratchRoot, smsScratchRoot string
+	opener                                  humancontext.SourceOpener
+	batchRecords                            int
+	openSMSAttachmentStore                  func() (sbvadapter.CreateOnlyStore, error)
 }
 
 // NewSBVContextActivities wires existing backend/object-store transports without reading originals.
 // Inputs: backend URL, preprovisioned DeriveScratchDir, source opener and configured record limit.
 // Output: Activity implementation. Effects: none; register Extract on the existing Go worker.
-func NewSBVContextActivities(backendURL, scratchRoot string, opener humancontext.SourceOpener, batchRecords int) (*SBVContextActivities, error) {
-	if opener == nil || strings.TrimSpace(scratchRoot) == "" {
+func NewSBVContextActivities(backendURL, scratchRoot, smsScratchRoot string, opener humancontext.SourceOpener, batchRecords int, openSMSAttachmentStore func() (sbvadapter.CreateOnlyStore, error)) (*SBVContextActivities, error) {
+	if opener == nil || strings.TrimSpace(scratchRoot) == "" || strings.TrimSpace(smsScratchRoot) == "" {
 		return nil, errors.New("SBV source opener and scratch root required")
 	}
 	if batchRecords < 1 || batchRecords > sbvWireMaxRecords {
@@ -51,7 +52,10 @@ func NewSBVContextActivities(backendURL, scratchRoot string, opener humancontext
 	if _, err := sbvadapter.NewContextBackend(backendURL, "configuration-check"); err != nil {
 		return nil, err
 	}
-	return &SBVContextActivities{backendURL: backendURL, scratchRoot: scratchRoot, opener: opener, batchRecords: batchRecords}, nil
+	return &SBVContextActivities{
+		backendURL: backendURL, scratchRoot: scratchRoot, smsScratchRoot: smsScratchRoot, opener: opener,
+		batchRecords: batchRecords, openSMSAttachmentStore: openSMSAttachmentStore,
+	}, nil
 }
 
 // SBVContextReceipt records extraction only; independent verification is a separate Activity.
@@ -218,7 +222,22 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	if detected, ok := parseonly.DetectFormat(head, hintName); !ok || detected != importerFormat {
 		return empty, fmt.Errorf("registered source does not match the SBV %s grammar", in.Format)
 	}
-	sink, err := sbvadapter.NewSurrealArtifactSink(a.scratchRoot, selection, backend)
+	var sink parseonly.ImmutableArtifactSink
+	version := sbvadapter.StreamingWireVersion(in.Format)
+	if version == sbvadapter.StreamingSMSVersion {
+		var attachmentStore sbvadapter.CreateOnlyStore
+		if a.openSMSAttachmentStore != nil {
+			attachmentStore, err = a.openSMSAttachmentStore()
+			if err != nil {
+				return empty, err
+			}
+		}
+		sink, err = sbvadapter.NewBesideSourceSink(original.SourceRef, a.smsScratchRoot, attachmentStore, sbvadapter.OriginalXMLRecordStore{
+			SourceRef: original.SourceRef, ProviderVersionID: original.ProviderVersionID, ByteLength: observed.ByteLength,
+		})
+	} else {
+		sink, err = sbvadapter.NewSurrealArtifactSink(a.scratchRoot, selection, backend)
+	}
 	if err != nil {
 		return empty, err
 	}
@@ -228,7 +247,7 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	}
 	// The parser ID and version come from the shared identity (sbvadapter.StreamingParserIdentity), which
 	// packageprocess/workflow.go and agent/tools.go also hash; Intake investigation/sbv_context.py validates it.
-	batch := sbvBatch{Selection: selection, ParserID: parserID, ParserVersion: sbvadapter.StreamingParserVersion, WireRecords: []string{}}
+	batch := sbvBatch{Selection: selection, ParserID: parserID, ParserVersion: version, WireRecords: []string{}}
 	var batchBytes int
 	digest := sha256.New()
 	flush := func() error {
@@ -293,7 +312,8 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		return empty, err
 	}
 	sha := hex.EncodeToString(digest.Sum(nil))
-	request := map[string]any{"selection": selection, "parser_id": parserID, "record_count": count, "sha256": sha, "algorithm": "sbv-wire-ndjson-v1"}
+	request := map[string]any{"selection": selection, "parser_id": parserID, "parser_version": version,
+		"record_count": count, "sha256": sha, "algorithm": "sbv-wire-ndjson-v1"}
 	var complete SBVContextReceipt
 	if err := backend.Call(ctx, http.MethodPost, "/context/sbv/complete", request, &complete); err != nil {
 		return empty, err
@@ -302,6 +322,6 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 		return empty, fmt.Errorf("SBV extraction completion readback differs")
 	}
 	complete.ParserID = parserID
-	complete.ParserVersion = sbvadapter.StreamingParserVersion
+	complete.ParserVersion = version
 	return complete, nil
 }

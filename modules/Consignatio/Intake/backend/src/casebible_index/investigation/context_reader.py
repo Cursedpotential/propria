@@ -347,12 +347,12 @@ async def read_original_record(
 ) -> Response:
     """Stream a retained SBV original record from the exact selected generation and ordinal.
 
-    Messenger records reopen the original B2 version at their stored complete byte range.
-    Other SBV records use the verified artifact manifest, when one was retained.
-    Serves retained inline SMS bytes or uses the existing verified artifact handler.
+    Messenger and streamed MMS records reopen the original B2 version at the stored byte range.
+    Inline SMS bytes and older verified artifact manifests keep their existing read paths.
     A supplied digest binds the selected Analysis row to the retained record.
     """
     from .attachments import read_content, read_manifest
+    from .sbv_context import ORIGINAL_XML_RANGE, SMS_PARSER_VERSION, original_xml_range
 
     if ordinal < 0 or selection.generation_id is None:
         raise HTTPException(422, "An exact generation and record ordinal are required")
@@ -376,6 +376,19 @@ async def read_original_record(
                 raise HTTPException(409, "Messenger original record has no complete source byte range")
             return await _stream_original_source(source, f"bytes={start}-{end - 1}", fragment=True)
         raw = wire.get("RawLocator") or {}
+        if raw.get("StorageClass") == ORIGINAL_XML_RANGE:
+            generation = await _generation(store, source, selection)
+            position = f"element:{ordinal}"
+            try:
+                start, end, digest = original_xml_range(raw, source)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
+            if (generation["parser_id"] != "sbv_streaming:smsbackuprestore_sms_xml"
+                    or generation["parser_version"] != SMS_PARSER_VERSION or wire.get("Kind") != "message"
+                    or wire.get("SourcePos") != position or record["native_id"] != position
+                    or record["locator"].get("source_pos") != position or (sha256 is not None and sha256 != digest)):
+                raise HTTPException(409, "MMS original range does not match its selected source coordinates")
+            return await _stream_original_source(source, f"bytes={start}-{end - 1}", fragment=True)
         inline = wire.get("Raw")
         if inline and not raw:
             generation = await _generation(store, source, selection)

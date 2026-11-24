@@ -382,6 +382,12 @@ def _raw_sha(record: dict) -> str:
         except (TypeError, ValueError, binascii.Error):
             raise _refuse("Selected SBV inline raw bytes are malformed") from None
     digest = locator.get("ContentHash")
+    if locator.get("StorageClass") == "b2_original_xml_range":
+        start, end = locator.get("ByteStart"), locator.get("ByteEnd")
+        _require(type(start) is int and type(end) is int and 0 <= start < end
+                 and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest),
+                 "Selected MMS raw range has no exact record SHA-256")
+        return digest
     _require(
         locator.get("StorageClass") == "surrealfs_chunked" and isinstance(locator.get("URI"), str)
         and re.fullmatch(r"surrealfs\+chunks:///home/[^/]+/intake_attachments/[a-f0-9]{64}/manifest\.json", locator["URI"])
@@ -437,7 +443,8 @@ async def _retained_part_payloads(
         async with client.stream(
             "GET", f"/context/reader/records/{ordinal}/original", params=selection.params, headers=selection.headers,
         ) as response:
-            _check_response(response, "Exact retained MMS artifact")
+            if response.status_code != 206:
+                _check_response(response, "Exact retained MMS artifact")
             async for data in response.aiter_bytes():
                 size += len(data)
                 _require(size <= MAX_XML_FALLBACK_BYTES, "Ambiguous MMS exceeds the retained-record association budget")
@@ -483,16 +490,17 @@ async def _attachment_rows(
         locator = attachment.get("Locator") or {}
         digest, size = attachment.get("DigestSHA256"), attachment.get("ByteCount")
         relative, version = locator.get("RelativePath"), locator.get("VersionID")
-        bucket, key = _file_location(locator.get("URI"))
+        _require(isinstance(relative, str) and re.fullmatch(r"attachments/[^/]+", relative)
+                 and relative.rsplit("/", 1)[1] not in {".", ".."}, "Selected MMS attachment path is invalid")
+        bucket = fields["b2_bucket"]
+        key = str(PurePosixPath(fields["b2_key"]).parent / relative)
         _require(
             attachment.get("AttachmentOrdinal") == native_ordinal
             and attachment.get("ParentSourcePos") == item["native_id"]
             and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
             and digest == locator.get("ContentHash") and type(size) is int and size >= 0
-            and locator.get("StorageClass") == "b2_beside_source" and bucket == fields["b2_bucket"]
-            and isinstance(relative, str) and re.fullmatch(r"attachments/[^/]+", relative)
+            and locator.get("StorageClass") == "b2_beside_source" and locator.get("URI") == f"b2://{bucket}/{key}"
             and relative == recorded_paths.get(native_ordinal) and version and version != "null"
-            and key == str(PurePosixPath(fields["b2_key"]).parent / relative)
             and attachment.get("MIME") == part.get("ct", ""),
             "Selected MMS attachment does not have its exact part, digest, and beside-source locator",
         )
@@ -524,6 +532,13 @@ async def _raw_row(
     sha = _raw_sha(record)
     metadata = record["Metadata"]
     is_mms = "Parts" in metadata and "Addrs" in metadata
+    raw_locator = record.get("RawLocator") or {}
+    if raw_locator.get("StorageClass") == "b2_original_xml_range":
+        fields = original["fields"]
+        _require(is_mms and _file_location(raw_locator.get("URI")) == (fields["b2_bucket"], fields["b2_key"])
+                 and raw_locator.get("VersionID") == fields["b2_version_id"]
+                 and raw_locator["ByteEnd"] <= fields["size_bytes"],
+                 "Selected MMS raw range differs from its registered original")
     kind = "mms" if is_mms else "sms"
     named = MMS_FIELDS if is_mms else SMS_FIELDS
     attributes = _attributes(metadata)
