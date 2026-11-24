@@ -104,7 +104,7 @@ def path_label(path: str) -> str:
     """Label (never filter) forks, retired/archived copies and tests by path; the row stays in the index."""
     p = "/" + path.lower()
     labels = []
-    if "/forks/" in p or "/vendored/" in p or "/xplorer-copilot/" in p:
+    if "/forks/" in p or "/vendored/" in p:
         labels.append("fork")
     if re.search(r"/(to_be_deleted|_retired|_stale|_superseded|archive|archives|parked|retired)[^/]*/", p):
         labels.append("retired_or_archive")

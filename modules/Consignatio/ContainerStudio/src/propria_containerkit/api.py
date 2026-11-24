@@ -38,6 +38,7 @@ from .manifest import package_manifest
 from .workspace import WorkspaceConfig, SurrealWorkspace, WorkspaceUnavailable, UNIT_CONTRACT
 from .catalog import WorkbenchSearchClient
 from .mount_listing import SEARCH_CAP, VaultListing
+from .quality import mark_members
 
 
 class ScanRequest(BaseModel):
@@ -483,6 +484,8 @@ def create_app(
     app.include_router(membership)
     # The host's approval workflow reaches the stored-decision runner here (Claude Code · Opus 5.5 · 2026-11-16).
     app.state.proposal_runner = membership.proposal_runner
+    # The host sets hooks["move"] so an approval starts the move (Matt 2026-11-23; Claude Code · Opus 5.5).
+    app.state.membership_hooks = membership.hooks
 
     # Container and package documents (shape C), read nested; the same builder serves the Platform API's /v1/studio.
     # Byline: Claude Code · Opus 5.5 · 2026-11-11.
@@ -610,11 +613,17 @@ def create_app(
             inspect_zip=request.inspect_zip,
             source_id=location_identity(root_id, sub, recursive=request.recursive),
         )
+        # Copy quality from Unity by B2 key (proposal §4, Matt 2026-11-23); marks only, a root without a key prefix
+        # is not looked up.
+        base = superindex_prefix(root_id, roots, superindex_prefixes())
+        quality = (mark_members(report, base + (sub + "/" if sub else ""), WorkbenchSearchClient().quality)
+                   if base is not None else {"error": f"no B2 key prefix configured for root {root_id}"})
         outcome = available().save_report(report, source_label=label)
         return found(
             report,
             outcome,
             label,
+            copy_quality=quality,
             scope_findings=[
                 {**row, "paths": row.get("paths", [])[:200]}
                 for row in report.unresolved
@@ -679,9 +688,8 @@ def create_app(
         if not sha1 and not md5:
             raise HTTPException(422, "Pass sha1 or md5")
         try:
-            client = WorkbenchSearchClient()
-            rows = client.copies(sha1=sha1, md5=md5, limit=limit)
-            return {"items": rows, "count": len(rows)}
+            answer = WorkbenchSearchClient().copies_answer(sha1=sha1, md5=md5, limit=limit)
+            return {**answer, "count": len(answer.get("items") or [])}
         except Exception as exc:
             raise HTTPException(502, f"Workbench copies lookup failed: {exc}") from None
 
@@ -837,9 +845,10 @@ def create_app(
         """Start reading each SMS Backup & Restore file's header under a root Matt names (his scan for that pattern).
 
         In the background: walk the root's mount folder for ``sms-*.xml`` / ``calls-*.xml`` names (the detector's own
-        directory scan, no catalog), then read each backup's own header on the read-only vault mount (the backup's
-        root attributes, and for the owner at most 16 MB of an sms backup, the whole of a calls backup), once per
-        process. Files of a provisional Takeout are left out before anything is read (``unlocked``; Matt 2026-11-18
+        directory scan, no catalog), then read each backup's own header on the read-only vault mount (the root
+        element and its attributes from at most 64 KB; no record is read), once per process. Message counts, people
+        and dates come from the Go SBV summary that ContainerStudioSmsProposeWorkflow stores on the candidate
+        (docstring corrected by Claude Code · Opus 5.5 · 2026-11-23, task sbvsummary). Files of a provisional Takeout are left out before anything is read (``unlocked``; Matt 2026-11-18
         08:52). Returns 202 with ``state`` (running, finished or failed); GET /api/sms/sets shows the people. Nothing
         is written. Detection runs only when Matt starts it (owner, 2026-11-11 22:59), so this POST is the only way
         the walk and the reading start.
@@ -1100,6 +1109,7 @@ def create_app(
                         "detail": rel.get("basis"),
                     }
                 )
+        stats["copy_quality"] = mark_members(report, prefix, catalog.search.quality)
         outcome = available().save_report(report, source_label="scan:" + label)
         return found(
             report,

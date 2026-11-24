@@ -502,7 +502,10 @@ async def start_processing(
     from temporalio.exceptions import WorkflowAlreadyStartedError
 
     subject, matter = who
-    # A container is workable from creation; the move is never a prerequisite (owner 12:44).
+    # A Container Studio package is processed only from its home (Matt 2026-11-23 17:03, superseding the 2026-11-09
+    # 12:44 "never a prerequisite"): the reader refuses, 409 "This package has not been moved into its container
+    # yet", until its approved move put it in <container home>/<package name>/ (ProcessingInput.require_home). The
+    # same reader serves the Go workflow's resolve step, so a run an agent or the queue starts stops there too.
     try:
         listing = await studio_listing(package_id, request)
     except ApplicationError as exc:

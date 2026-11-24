@@ -2,19 +2,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { timelineStateHref } from "@/lib/analysis-timeline";
 import { newRequestKey } from "@/lib/intake-client";
 import { retainedReaderHref } from "@/lib/intermediate-client";
 import {
   ReviewError, decisionInResponse, readHeldBatch, readPendingReviews, readReviewDecision,
   retryStoredDecision, sendCandidateDecision, type CandidateDecisionBody,
-  type DecisionView, type HeldBatchReference, type HeldCandidate, type Relevance,
+  type DecisionView, type HeldBatchReference, type HeldCandidate,
 } from "@/lib/review-client";
 import { AppLink } from "@/lib/router-compat";
 import { ReviewStatusChip } from "@/platform-ui/review-controls";
 import { PENDING_REVIEW_KEY } from "./use-package-reviews";
-import { ReviewRelevance } from "./review-relevance";
+import { typeLabel } from "@/lib/labels";
 import { useCandidateReviewDraft, type CandidateBatchDraft, type CandidateChoice } from "./use-candidate-review-draft";
 
 const PAGE_SIZE = 25;
@@ -119,15 +118,17 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
     && batch?.run?.pause === "P3" && typeof batch.run.revision === "number" && !held.isError;
   const candidates = batch?.documents.flatMap(document => document.candidates.map(candidate => ({ document, candidate }))) ?? [];
   const visible = candidates.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  /* Default keep (Matt 2026-11-24 07:21): only junk is filtered out, so an item counts as kept until Matt drops or parks it. */
+  const choiceOf = (id: string): CandidateChoice => draft.choices[id] ?? "keep";
+  const ticked = candidates.filter(({ candidate }) => choiceOf(candidate.id) === "keep").map(({ candidate }) => candidate.id);
+  const rejected = candidates.filter(({ candidate }) => choiceOf(candidate.id) === "reject").map(({ candidate }) => candidate.id);
   const entries = Object.entries(draft.choices);
-  const ticked = entries.filter(([, choice]) => choice === "keep").map(([id]) => id);
-  const rejected = entries.filter(([, choice]) => choice === "reject").map(([id]) => id);
+  const parked = candidates.filter(({ candidate }) => choiceOf(candidate.id) === "park").length;
   const appliedPayload = decisionReadback?.delivery_state === "applied" ? decisionReadback.payload : undefined;
   const recordedIds = (field: "ticked" | "rejected") => Array.isArray(appliedPayload?.[field])
     ? (appliedPayload[field] as unknown[]).filter((id): id is string => typeof id === "string") : [];
   const appliedTicked = new Set(batch?.decision?.ticked ?? recordedIds("ticked"));
   const appliedRejected = new Set(batch?.decision?.rejected ?? recordedIds("rejected"));
-  const recordedRelevance = appliedPayload?.relevance;
   const publication = decision?.analysis_publication;
   const publicationError = publication?.error ?? (publication?.state === "not_scheduled" ? submittedDecision?.analysis_publication?.error : undefined);
   const published = publication?.state === "completed";
@@ -147,9 +148,19 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
     saveDraft({ ...draft, choices });
   }
 
+  /** Drop every item of one conversation at once, for a conversation that is all junk; pressing again keeps them. */
+  function dropConversation(documentId: string) {
+    if (!editable || preparing.current || sending.current) return;
+    const ids = candidates.filter(({ document }) => document.document_id === documentId).map(({ candidate }) => candidate.id);
+    const allDropped = ids.every(id => draft.choices[id] === "reject");
+    const choices = { ...draft.choices };
+    for (const id of ids) { if (allDropped) delete choices[id]; else choices[id] = "reject"; }
+    saveDraft({ ...draft, choices });
+  }
+
   /** Refetch exact pending/batch coordinates before freezing a new owner decision; no automatic submission. */
   async function submit() {
-    if (!editable || !entries.length || typeof batch?.run?.revision !== "number" || submission.isPending || sending.current || preparing.current) return;
+    if (!editable || !candidates.length || typeof batch?.run?.revision !== "number" || submission.isPending || sending.current || preparing.current) return;
     const revision = batch.run.revision;
     if (draft.revision !== revision) { setReviewError("Review the current candidates and update your choices before sending this recovered or changed revision."); return; }
     setReviewError("");
@@ -195,14 +206,20 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
     {batch?.truncated && <p role="status" className={muted}>The server returned the first {batch.candidates_read.toLocaleString()} candidates. Candidates outside this list stay held.</p>}
     {batch && !candidates.length && <p className={muted}>This batch has no readable candidates.</p>}
     {batch && visible.length > 0 && <ul className="divide-y divide-pw-border-subtle rounded-pw-control border border-pw-border-subtle">
-      {visible.map(({ document, candidate }) => {
+      {visible.map(({ document, candidate }, index) => {
         const title = candidateTitle(candidate);
-        const choice = draft.choices[candidate.id];
+        const choice = choiceOf(candidate.id);
+        const firstOfConversation = index === 0 || visible[index - 1].document.document_id !== document.document_id;
         const verdict = appliedTicked.has(candidate.id) ? "Kept for Analysis" : appliedRejected.has(candidate.id) ? "Rejected"
           : batch?.decision || appliedPayload ? "Held" : "Decision readback pending";
-        return <li key={`${document.document_id}:${candidate.id}`} className="space-y-2 p-3">
+        return <li key={`${document.document_id}:${candidate.id}`} className={`space-y-2 p-3${choice === "reject" ? " opacity-50" : ""}`}>
+          {firstOfConversation && !applied && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-pw-border-subtle pb-2">
+            <span className={muted}>Conversation {batch!.documents.findIndex(item => item.document_id === document.document_id) + 1}</span>
+            <Button size="sm" variant="outline" disabled={!editable || submission.isPending} onClick={() => dropConversation(document.document_id)}>
+              {candidates.filter(item => item.document.document_id === document.document_id).every(item => choiceOf(item.candidate.id) === "reject") ? "Keep this conversation" : "Drop this whole conversation"}</Button>
+          </div>}
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0"><h3 className="whitespace-pre-wrap break-words font-medium">{title}</h3><p className={muted}>{candidate.kind}</p></div>
+            <div className="min-w-0"><h3 className="whitespace-pre-wrap break-words font-medium">{title}</h3><p className={muted}>{typeLabel(candidate.kind)}</p></div>
             {applied && <ReviewStatusChip label={verdict} />}
           </div>
           {candidate.quote && <blockquote className="whitespace-pre-wrap break-words border-l-2 border-pw-border-subtle pl-3 text-sm">{candidate.quote}</blockquote>}
@@ -216,21 +233,13 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
               </li>)}
             </ul>
           </> : <p className={muted}>No exact source span was resolved. Claims and events need one to publish.</p>}
-          {applied ? <p className={muted}>Decision relevance: {appliedPayload ? recordedRelevance && typeof recordedRelevance === "object" && !Array.isArray(recordedRelevance)
-            ? String(recordedRelevance[candidate.id] ?? "unmarked").replaceAll("_", " ") : "unmarked" : "readback unavailable"}</p>
-            : <ReviewRelevance value={draft.relevance[candidate.id] ?? "unmarked"} disabled={!editable || submission.isPending}
-              onChange={(value: Relevance) => { if (editable && !preparing.current && !sending.current) saveDraft({ ...draft, relevance: { ...draft.relevance, [candidate.id]: value } }); }} />}
-          {!applied && <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={choice === "keep"} disabled={!editable || submission.isPending}
-                aria-label={`Keep for Analysis: ${title}`} onCheckedChange={() => choose(candidate.id, "keep")} />
-              Keep for Analysis
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={choice === "reject"} disabled={!editable || submission.isPending}
-                aria-label={`Reject: ${title}`} onCheckedChange={() => choose(candidate.id, "reject")} />
-              Reject
-            </label>
+          {!applied && <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant={choice === "reject" ? "destructive" : "outline"} disabled={!editable || submission.isPending}
+              aria-pressed={choice === "reject"} aria-label={`Drop: ${title}`} onClick={() => choose(candidate.id, "reject")}>{choice === "reject" ? "Dropped · undo" : "Drop"}</Button>
+            <Button size="sm" variant={choice === "park" ? "secondary" : "outline"} disabled={!editable || submission.isPending}
+              aria-pressed={choice === "park"} aria-label={`Not now: ${title}`} onClick={() => choose(candidate.id, "park")}>{choice === "park" ? "Not now · undo" : "Not now"}</Button>
+            {/* STUB: "Modify to keep" (fix the words or the links: who, which event, when) waits on the backend's typed
+                correction route (HELD-CANDIDATE-CONTRACT.md "P3 owner choices"). Tracked in URGENT-TODO, "AI-chat path". */}
           </div>}
         </li>;
       })}
@@ -241,15 +250,15 @@ function CandidateBatchReview({ batchRef, container }: { batchRef: HeldBatchRefe
       <Button size="sm" variant="outline" disabled={(page + 1) * PAGE_SIZE >= candidates.length} onClick={() => setPage(page + 1)}>Next candidates</Button>
     </div>}
     {editable && <div className="flex flex-wrap items-center gap-3">
-      <Button disabled={!entries.length || submission.isPending || checking} onClick={submit}>Apply P3 choices</Button>
-      <span className={muted}>{ticked.length} to keep · {rejected.length} to reject</span>
+      <Button disabled={!candidates.length || submission.isPending || checking} onClick={submit}>Approve</Button>
+      <span className={muted}>{ticked.length} kept · {rejected.length} dropped{parked ? ` · ${parked} not now` : ""}. Approve publishes the kept ones.</span>
     </div>}
     {submission.isPending && <p role="status">Sending review decision…</p>}
     {checking && <p role="status">Checking the current batch revision…</p>}
     {submission.error && <p role="alert">{submission.error.message}</p>}
     {decision?.error && <p role="alert">{decision.error}</p>}
     {applied && <p role="status">P3 decision applied · {batch?.decision || appliedPayload ? `${appliedTicked.size} kept · ${appliedRejected.size} rejected` : "reading choices…"}</p>}
-    {publication && <p role="status">Analysis publication · {publication.state.replaceAll("_", " ")}</p>}
+    {publication && <p role="status">Analysis publication · {typeLabel(publication.state)}</p>}
     {published && publication.receipt && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       {typeof publication.receipt.claims === "number" && <><span className={muted}>{publication.receipt.claims} claims published by this decision</span>
         <AppLink href={analysisHref("claims")} className={sourceLink}>Package claims · dated occurrences</AppLink>

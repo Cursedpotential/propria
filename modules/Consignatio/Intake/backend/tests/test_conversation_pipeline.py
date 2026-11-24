@@ -1,7 +1,7 @@
-"""Routing, message parsing and conversation chunks. Byline: Claude Code · Sonnet 5.5 ·
-2026-10-02"""
+"""Routing, the message spool and conversation chunks. Byline: Claude Code · Sonnet 5.5 ·
+2026-10-02. The SMS XML parse tests left with the Python reader on 2026-11-23 (one SMS parser:
+Go SBV); the routing sniff, spool and chunker tests stay."""
 
-import io
 from pathlib import Path
 
 import pytest
@@ -9,12 +9,8 @@ import pytest
 from casebible_index import routing
 from casebible_index.chunk_identity import chunk_object_id
 from casebible_index.conversation_chunks import ChunkCoreMissing, chunk_spool, chunk_thread
-from casebible_index.message_sources import (
-    CALLS_THREAD,
-    MessageSpool,
-    SourceMessage,
-    parse_message_xml,
-)
+from casebible_index.extractors import extract_text
+from casebible_index.message_sources import CALLS_THREAD, MessageSpool, SourceMessage
 
 SMS_XML = (
     b"""<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
@@ -66,32 +62,36 @@ def test_routing_by_key_and_by_head():
     )
 
 
-def test_sms_xml_is_parsed_with_source_stated_senders_not_resolved_names():
-    notes: list[str] = []
-    records = list(parse_message_xml(io.BytesIO(SMS_XML), notes))
-    assert notes == []
-    by_body = {m.body: (thread, m) for thread, m in records}
-    thread, received = by_body["third, received"]
-    assert (
-        thread == "+18105550101" and received.sender == "+18105550101"
-    )  # contact_name is NOT used
-    assert by_body["first, sent"][1].sender == "device -> +18105550101"
-    assert by_body["mms text"][1].kind == "mms" and by_body["mms text"][1].sender == "+18105550101"
-    call_thread, call = by_body["call outgoing 61s"]
-    assert call_thread == CALLS_THREAD and call.sender == "+18105550101"
-    assert not any("Resolved Name" in m.sender for _, m in records)
+def _at(seconds: int):
+    from datetime import UTC, datetime
+
+    return datetime.fromtimestamp(seconds, tz=UTC)
 
 
-def test_truncated_xml_keeps_the_records_read_and_says_so():
-    cut = SMS_XML[: SMS_XML.index(b"<mms")]
-    notes: list[str] = []
-    records = list(parse_message_xml(io.BytesIO(cut), notes))
-    assert len(records) == 4 and notes and "ends early" in notes[0]
+SPOOLED = [
+    ("+18105550101", SourceMessage(_at(1700000300), "+18105550101", "third, received", "sms")),
+    (
+        "+18105550101",
+        SourceMessage(_at(1700000100), "device -> +18105550101", "first, sent", "sms"),
+    ),
+    ("+18105550101", SourceMessage(_at(1700000200), "+18105550101", "second & received", "sms")),
+    ("+13135550199", SourceMessage(_at(1700000150), "+13135550199", "other thread", "sms")),
+    ("+18105550101", SourceMessage(_at(1700000400), "+18105550101", "mms text", "mms")),
+    (CALLS_THREAD, SourceMessage(_at(1700000500), "+18105550101", "call outgoing 61s", "call")),
+]
+
+
+def test_sms_backup_xml_is_not_read_as_text_by_python():
+    """The generic extractor leaves SMS Backup & Restore XML to the Go SBV parser."""
+    extracted = extract_text(Path("sms-backup.xml"), SMS_XML)
+    assert extracted.status == routing.STATUS_ROUTED_MESSAGES and extracted.text == ""
+    other = extract_text(Path("note.xml"), b"<doc><p>plain xml text</p></doc>")
+    assert other.status == "indexed" and "plain xml text" in other.text
 
 
 def test_spool_orders_each_thread_by_time_and_quarantines_itself(tmp_path: Path):
     spool = MessageSpool(tmp_path, "t")
-    for thread, message in parse_message_xml(io.BytesIO(SMS_XML), []):
+    for thread, message in SPOOLED:
         spool.add(thread, message)
     spool.finish()
     assert spool.threads() == sorted({"+18105550101", "+13135550199", CALLS_THREAD})
@@ -146,7 +146,7 @@ def test_chunks_overlap_by_two_messages_and_are_content_addressed(tmp_path: Path
 def test_chunk_spool_runs_every_thread_and_calls_use_the_call_chunker(tmp_path: Path):
     pytest.importorskip("server.context_chunks.chunker")
     spool = MessageSpool(tmp_path, "t2")
-    for thread, message in parse_message_xml(io.BytesIO(SMS_XML), []):
+    for thread, message in SPOOLED:
         spool.add(thread, message)
     spool.finish()
     chunks = list(

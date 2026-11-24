@@ -13,6 +13,8 @@
 #   docker_compose_location  /modules/Probata/probata/deploy/docstore.yaml
 #   watch_paths           modules/Probata/probata/scripts/docstore/**
 #                         modules/Probata/probata/plugins/docstore/control/**
+#                         modules/Probata/probata/server/core/embedding_model.py
+#                         modules/Probata/probata/registry/embedding.yaml
 #                         modules/Probata/probata/deploy/docker/docstore/**
 #                         modules/Probata/probata/deploy/docstore.yaml
 #   Source changes are staged and verified under /data/probata/volumes/docstore-sources

@@ -7,9 +7,9 @@ being in it does not
 mean a file is relevant). What differs is how far it goes:
 
     document        a supported text/PDF/office/web format: extracted, chunked, embedded, published
-    message_export  an SMS/call backup (smsbackuprestore XML) and other message exports:
-    conversation chunks
-                    (INTAKE_CONVERSATION_MODE=chunk, the default) or a document row only (route)
+    message_export  an SMS/call backup (smsbackuprestore XML): a document row only, status
+                    ``routed_message_export``. The Go SBV streaming parser reads it through package
+                    processing; nothing here parses it (Matt 2026-11-23, one SMS parser).
     ai_chat_export  an AI chat export (ChatGPT/Claude ``conversations.json``): NEVER chunked here.
     The AI-chat
                     workstream owns it through Proffer (topic chunking). The Super Index keeps a
@@ -53,8 +53,6 @@ VIDEO_EXTENSIONS = frozenset({".mp4", ".mov", ".avi", ".mkv", ".3gp", ".webm", "
 MEDIA_EXTENSIONS = IMAGE_EXTENSIONS | AUDIO_EXTENSIONS | VIDEO_EXTENSIONS
 EXCLUDED_SEGMENTS = frozenset({".git", ".review_hold", "to_be_deleted", "__pycache__"})
 _TEXT_EXTENSIONS = frozenset(SUPPORTED_EXTENSIONS)
-
-CONVERSATION_MODES = ("chunk", "route")
 
 # AI chat export file names (ChatGPT data export, Claude data export). A name match alone is not
 # enough: the head of

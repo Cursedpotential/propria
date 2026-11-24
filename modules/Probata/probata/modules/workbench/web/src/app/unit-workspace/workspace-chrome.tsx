@@ -96,11 +96,11 @@ export function ChatDock({ state, onOpen, onCollapse, onExpand, hostRef }: {
 }
 
 /** Wrap a non-Workspace screen in the one app frame. `crumbs` is the breadcrumb after Workspace and the selected container. */
-export function WorkspaceFrame({ current, crumbs, children }: { current: RailPlace; crumbs: ReactNode; children: ReactNode }) {
-  return <QueryClientProvider client={queryClient}><Frame current={current} crumbs={crumbs}>{children}</Frame></QueryClientProvider>;
+export function WorkspaceFrame({ current, crumbs, children, waiting = true }: { current: RailPlace; crumbs: ReactNode; children: ReactNode; waiting?: boolean }) {
+  return <QueryClientProvider client={queryClient}><Frame current={current} crumbs={crumbs} waiting={waiting}>{children}</Frame></QueryClientProvider>;
 }
 
-function Frame({ current, crumbs, children }: { current: RailPlace; crumbs: ReactNode; children: ReactNode }) {
+function Frame({ current, crumbs, children, waiting }: { current: RailPlace; crumbs: ReactNode; children: ReactNode; waiting: boolean }) {
   const params = useBrowserSearchParams();
   const pathname = useCurrentPath();
   const navigate = useAppNavigate();
@@ -125,7 +125,7 @@ function Frame({ current, crumbs, children }: { current: RailPlace; crumbs: Reac
         <span aria-hidden="true">/</span>{crumbs}
       </>} />
     <WorkspaceRail open={navOpen} current={current} container={container} />
-    <main className="pw-main pw-main--framed" id="workspace-content"><WaitingOnYou />{children}</main>
+    <main className="pw-main pw-main--framed" id="workspace-content">{/* A package page has its own next step; a second guide competes (17:20). */}{waiting && <WaitingOnYou />}{children}</main>
     <ChatDock state={dockOpen ? "open" : "closed"} onOpen={() => setDockOpen(true)} onCollapse={() => setDockOpen(false)}
       onExpand={() => void navigate.push(workspaceLink("chat", container))} hostRef={setHost} />
     <AgentChat context={context} tools={tools} target={dockOpen ? host : null} variant="docked"

@@ -61,11 +61,23 @@ export function openSbvForReview(url: string, selection: ContextSelection, workf
           ...(action === "sbv-selection" ? {
             request_key: event.data.requestId, conversation_key_rule: event.data.conversation_key_rule,
             own_lines: event.data.own_lines, conversations: event.data.conversations,
-          } : { conversation_key: event.data.conversation_key }),
+          } : {
+            conversation_key: event.data.conversation_key,
+            conversation_key_rule: event.data.conversation_key_rule,
+            offset: event.data.offset,
+            page_request_key: event.data.page_request_key,
+          }),
         }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Selection was refused");
+      if (Array.isArray(result.records)) {
+        for (const record of result.records) {
+          if (typeof record.original_url === "string" && record.original_url.startsWith("/api/context-reader/records/")) {
+            record.original_url = new URL(record.original_url, window.location.origin).href;
+          }
+        }
+      }
       reply(event.data.requestId, { ok: true, result });
     } catch (error) {
       reply(event.data.requestId, { ok: false, error: error instanceof Error ? error.message : "Selection request failed" });

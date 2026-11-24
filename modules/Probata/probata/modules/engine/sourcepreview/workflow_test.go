@@ -45,7 +45,7 @@ func (c syntheticObjectClient) GetObject(context.Context, *s3.GetObjectInput, ..
 }
 func TestActivityUsesPrivateCallbackAndReturnsNoMessagePayload(t *testing.T) {
 	id := strings.Repeat("a", 43)
-	fixture := "<smses><sms body='private synthetic text'/></smses>"
+	fixture := `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><smses count="1"><sms address="+15550000001" date="946684800000" type="1" body="private synthetic text" /></smses>`
 	var completed Completion
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -81,7 +81,8 @@ func TestActivityUsesPrivateCallbackAndReturnsNoMessagePayload(t *testing.T) {
 		t.Fatal(err)
 	}
 	encoded, _ := json.Marshal(receipt)
-	if calls != 1 || len(completed.Page.Messages) != 1 || completed.Page.Messages[0].Body != "private synthetic text" || strings.Contains(string(encoded), "private") || receipt.Rows != 1 {
+	if calls != 1 || len(completed.Page.Messages) != 1 || completed.Page.Messages[0].Body != "private synthetic text" || strings.Contains(string(encoded), "private") || receipt.Rows != 1 ||
+		completed.Page.Messages[0].Kind != "sms" || completed.Page.Messages[0].Direction != "incoming" || completed.Page.NextCursor != "" || completed.Page.ScannedBytes != int64(len(fixture)) {
 		t.Fatal("private callback boundary failed")
 	}
 }

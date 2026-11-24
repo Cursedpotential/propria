@@ -237,6 +237,24 @@ def check_package_boundaries(packages: dict[str, set[str]], files: dict[str, dic
                 422, files=sorted(group), packages=sorted(names), left_out=left_out)
 
 
+def keep_relocated(members: list[dict], current: list[dict]) -> list[dict]:
+    """``members`` (a revision's package definition) with every member a placement move relocated taken from ``current``.
+
+    A move (``PlacementStore.relocate``) rewrites a package member's ``uri`` to its new home and keeps the location it
+    had at adoption as ``moved_from.original_uri``. A membership commit rebuilds the package rows from the committed
+    definition, which still names that original location; this keeps the relocated member instead, matched on
+    (original uri, record pointer, role). Pure. Byline: Claude Code · Opus 5.5 · 2026-11-23.
+    """
+    def key(member: dict, uri: str | None) -> tuple:
+        return uri, member.get("record_pointer") or "", member.get("role") or ""
+
+    moved = {key(m, m["moved_from"]["original_uri"]): m for m in current
+             if isinstance(m.get("moved_from"), dict) and m["moved_from"].get("original_uri")}
+    if not moved:
+        return members
+    return [copy.deepcopy(moved.get(key(m, m.get("uri")), m)) for m in members]
+
+
 def member_key(package_id: str, member: dict) -> str:
     """The server-issued key of one member file of a package definition, as adoption resolves it.
 
@@ -252,8 +270,12 @@ def container_path(source_path: str | None, package_paths: list[str] | None = No
     """Where one source file lands inside its container: the package's own name, never the scan folders above it.
 
     ``folder`` (2026-11-16): the package/folder name Matt approved (``package_folder``). With it, every file of the
-    package lands under that folder: a one-file package as ``<folder>/<basename>``, a package of several files as
-    ``<folder>/<path below the package's own folder>``. Without it, the rule below is unchanged.
+    package lands under that folder, and the packaged file or directory keeps its exact original name inside it
+    (Matt 2026-11-23 17:03-17:06, ``docs/OWNER-RULES.md``: ``<package name>/.propria/`` beside the original file or
+    directory): a one-file package as ``<folder>/<basename>``, a package of several files as
+    ``<folder>/<the package's own directory, original name>/<path below it>``. Until 2026-11-23 the folder replaced the
+    package's own directory; it is now prepended to the path the rule below gives. Without a folder, that rule is
+    unchanged.
 
     Owner, 2026-11-13 08:22: "You're supposed to just extract the package. No subfolders." Design record
     (MEMBERSHIP-API-CONTRACT-2026-11-05): source ancestors are not destination structure.
@@ -274,8 +296,6 @@ def container_path(source_path: str | None, package_paths: list[str] | None = No
     files = sorted({p for p in (package_paths or []) if p})
     if len(files) <= 1 or source_path not in files:
         result = parts[-1] if parts else None
-        if folder and result:
-            result = f"{folder}/{result}"
     else:
         split = [[p for p in f.split("/") if p][:-1] for f in files]
         common = []
@@ -284,11 +304,10 @@ def container_path(source_path: str | None, package_paths: list[str] | None = No
                 break
             common.append(level[0])
         keep_from = max(len(common) - 1, 0)  # the package's own folder is the last common directory
-        if folder:
-            # Matt's name replaces the package's own folder; the files keep their paths below it.
-            result = "/".join([folder] + parts[len(common):])
-        else:
-            result = "/".join(parts[keep_from:]) if common else "/".join(parts)
+        result = "/".join(parts[keep_from:]) if common else "/".join(parts)
+    if folder and result:
+        # The package's folder holds the original file or directory under its own name (Matt 2026-11-23).
+        result = f"{folder}/{result}"
     try:
         return relative_path(result)
     except MembershipError:
@@ -497,6 +516,14 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
             definition["id"] = definition.get("id") or pin.get("proposal_id")
             try:
                 folder = package_folder(pin.get("label"))
+                # The folder adoption gives it (2026-11-23): the typed name, else the label made safe, under
+                # <service>/<account>/ for an AI chat (a clash suffix, if any, is added at adoption).
+                from .naming import chat_service_path, package_folder_name
+
+                chat = chat_service_path(definition | ({"package_format": pin["package_format"]}
+                                                       if pin.get("package_format") else {}))
+                folder = package_folder_name(folder or definition.get("group_key") or "", definition["id"], (),
+                                             chat["path"] if chat else None)
             except MembershipError:
                 folder = None  # an invalid name is refused at approval; the preview shows the unnamed layout
             excluded = set(pin.get("exclude_member_ids") or [])
@@ -540,6 +567,19 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
         if fingerprint({"entries": decisions, "packages": packages}) != header["digest"]:
             raise MembershipError("revision_digest_mismatch", "Stored membership digest differs", 503)
         return header, decisions, copy.deepcopy(packages)
+
+    def changed_packages(self, container_id: str, revision: int) -> list[str]:
+        """The packages one committed revision adopted or changed: new in it, or with a new package revision.
+
+        Input: a container and a committed revision. Output: sorted package IDs. A package's revision rises when it is
+        adopted, renamed or its files change (``_edit``, ``rename``), so these are the packages whose move an approval
+        starts (``membership_api.move_approved``). Reads the two revision headers only. Byline: Claude Code · Opus
+        5.5 · 2026-11-23.
+        """
+        current = json.loads(self._revision(container_id, revision)["packages_json"])
+        previous = json.loads(self._revision(container_id, revision - 1)["packages_json"]) if revision > 1 else {}
+        return sorted(pid for pid, item in current.items()
+                      if pid not in previous or previous[pid].get("package_revision") != item.get("package_revision"))
 
     def _revision(self, container_id: str, revision: int | None = None) -> dict:
         """Resolve a committed revision header without loading its membership pages."""
@@ -604,6 +644,29 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
         member["payload"]["version_id"] = pin.get("version_id")
         member["unit_id"] = candidates[0]["unit_id"]
         return member
+
+    @staticmethod
+    def _home_folder(name: str, package_id: str, decisions: dict, packages: dict, folders: dict,
+                     definition: dict) -> tuple[str, dict | None]:
+        """The folder an adopted package gets in its container home (``naming.package_folder_name``). Pure.
+
+        An AI-chat package sits under ``<service>/<account>/`` (``naming.chat_service_path``; the service folder alone
+        when the account is unknown); any other package at the top of the home. Paths already taken, ignoring case:
+        every other package's stored ``folder`` (this revision and this command) and the first path segment of each
+        included loose file. Output: ``(folder, chat path or None)``; the chat path is stored on the definition as
+        ``folder_basis`` so an unknown account is said, not hidden. Byline: Claude Code · Opus 5.5 · 2026-11-23 (Matt
+        17:03-17:05: the package folder is the package's name).
+        """
+        from .naming import chat_service_path, package_folder_name
+
+        taken = {item["container_relative_path"].split("/")[0] for item in decisions.values()
+                 if not item.get("package_id") and item.get("decision") == "include"
+                 and item.get("container_relative_path")}
+        taken |= {(entry.get("definition") or {}).get("folder") or "" for pid, entry in packages.items()
+                  if pid != package_id}
+        taken |= {value for pid, value in folders.items() if pid != package_id}
+        chat = chat_service_path(definition)
+        return package_folder_name(name, package_id, taken - {""}, chat["path"] if chat else None), chat
 
     def _decision(self, row: dict, package: str | None, decision: str = "include", *,
                   package_paths: list[str] | None = None, folder: str | None = None) -> dict:
@@ -693,9 +756,20 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
                 add(self.ws._read("cs_occurrence", decision["entry_id"]))
         if not sources:
             return {}
+        return resolve_pins(list(sources.values()), placed=placed_pins(*self.placement_records(container_id)),
+                            resolver=self.resolver)
+
+    def placement_records(self, container_id: str) -> tuple[list[dict], list[dict]]:
+        """This container's ``cs_audit`` placement publications and source-removal rows (what ``placed_pins`` takes).
+
+        Read-only. A removal row says the move hid that source key and version, so the file is pinned to its
+        destination (Claude Code · Opus 5.5 · 2026-11-23).
+        """
         publications = list(self._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
                                        {"cid": container_id}))
-        return resolve_pins(list(sources.values()), placed=placed_pins(publications), resolver=self.resolver)
+        removals = list(self._rows("cs_audit", "kind = 'placement_source_removal' AND container_id = $cid",
+                                   {"cid": container_id}))
+        return publications, removals
 
     @serialized
     def _edit(self, container_id: str, request: dict, *, actor: str, accept: bool = False,
@@ -782,6 +856,14 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 raise MembershipError("nothing_to_adopt", "Every file of the package is unticked; leave the package "
                                       "out instead", 422, package_id=pid)
             by_uri = self._physical_pins(row["container_id"])
+            # Every adopted package gets its own folder in the container home, named after the package: the name Matt
+            # typed, else the package's label (Matt 2026-11-23 17:03-17:05: "Yes, package name"). A label the name
+            # guard refuses is refused here (422), so Matt names the package before it moves.
+            typed = folder
+            chosen_format = {"package_format": selected["package_format"]} if selected.get("package_format") else {}
+            folder, chat = self._home_folder(typed or row["payload"].get("group_key") or "", pid, decisions,
+                                             packages, folders, row["payload"] | chosen_format)
+            folders[pid] = folder
             # The package root comes from the saved definition, read here at approve time (owner, 2026-11-13).
             package_paths = [item.get("path") for item in row["payload"].get("members", [])]
             for member in members:
@@ -792,12 +874,14 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 # Existing explicit exclusion is not overwritten by adoption.
                 decisions.setdefault(item["association_id"], item)
             definition = copy.deepcopy(row["payload"])
-            if folder:
+            if typed:
                 # The typed name is the package's name (its label everywhere) and its folder; the detector's grouping
                 # key is kept beside it. The candidate row's own payload is untouched (``_commit`` compares it).
                 definition["detected_group_key"] = definition.get("group_key")
-                definition["group_key"] = folder
-                definition["folder"] = folder
+                definition["group_key"] = typed
+            definition["folder"] = folder
+            if chat:
+                definition["folder_basis"] = chat
             # One field for the package type (2026-11-21): Matt's choice, else what the detector sniffed.
             from .package_types import sniffed_format
             chosen = selected.get("package_format") or sniffed_format(definition)
@@ -856,6 +940,11 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                     from .naming import check_unique
                     check_unique(self.ws, new_folder, "package", kind="package")
                 pid = "pkg_" + digest_id(rid, str(index))
+                # Its folder in the container home is named after the package (Matt 2026-11-23): the folder named
+                # here, else the package's label.
+                new_folder, chat = self._home_folder(new_folder or label, pid, decisions, packages, folders,
+                                                     {"kind": "unresolved",
+                                                      "package_format": edit.get("package_format")})
                 members, rows = [], []
                 pins: dict[str, dict] = {}
                 for oid in observations:
@@ -882,9 +971,10 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 definition = {"id": pid, "container_id": container_id, "kind": "unresolved",
                               "group_key": label, "confidence": "needs_review", "selection": "keep",
                               "members": members, "representation": "logical", "identity": {}, "stats": {}}
-                if new_folder:
-                    definition["folder"] = new_folder
-                    folders[pid] = new_folder
+                definition["folder"] = new_folder
+                if chat:
+                    definition["folder_basis"] = chat
+                folders[pid] = new_folder
                 if edit.get("package_format"):
                     # The package type Matt chose (format registry ID); it decides the parse plan (owner 01:19).
                     definition["package_format"] = edit["package_format"]
@@ -1017,8 +1107,9 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
         ``folder`` become the name, the previous key is kept once as ``detected_group_key``, and each of its
         associations' ``container_relative_path`` moves under the new folder (the old folder prefix replaced, or the
         layout rule ``container_path`` applied when the package had no folder yet). Output: the committed receipt.
-        Effects: one revision (container head label, package rows and documents, membership pages, receipt). Bytes in
-        B2 do not move: an earlier placement's copy stays at its old path until a new placement is run.
+        Effects: one revision (container head label, package rows and documents, membership pages, receipt). This
+        method moves no bytes; since 2026-11-23 the approved rename's run moves the renamed package's placed files into
+        the new folder (``membership_api.move_approved``; an AI chat keeps its ``<service>/<account>/`` parent).
         Byline: Claude Code · Opus 5.5 · 2026-11-16.
         """
         from .naming import check_name, check_unique
@@ -1051,25 +1142,27 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
         for pid, name in sorted(renames.items()):
             check_name(name, "package")
             definition = packages[pid]["definition"]
-            if definition.get("group_key") == name and definition.get("folder") == name:
+            old_folder = definition.get("folder")
+            # An AI-chat package keeps its <service>/<account>/ parent; only its own folder takes the new name.
+            new_folder = f"{old_folder.rsplit('/', 1)[0]}/{name}" if old_folder and "/" in old_folder else name
+            if definition.get("group_key") == name and old_folder == new_folder:
                 continue
             check_unique(self.ws, name, "package", kind="package", exclude=set(renames))
-            old_folder = definition.get("folder")
             definition.setdefault("detected_group_key", definition.get("group_key"))
             definition["group_key"] = name
-            definition["folder"] = name
+            definition["folder"] = new_folder
             member_paths = [m.get("path") for m in definition.get("members") or []]
             for entry in entries:
                 if entry.get("package_id") != pid:
                     continue
                 current = entry.get("container_relative_path")
                 if old_folder and current and current.startswith(old_folder + "/"):
-                    entry["container_relative_path"] = name + current[len(old_folder):]
+                    entry["container_relative_path"] = new_folder + current[len(old_folder):]
                 else:
                     occurrence = self.ws._read("cs_occurrence", entry["source"]["observation_id"]) or {}
                     path = occurrence.get("path") or (occurrence.get("payload") or {}).get("path")
-                    moved = container_path(path, member_paths, name) if path else None
-                    entry["container_relative_path"] = moved or (f"{name}/{current}" if current else None)
+                    moved = container_path(path, member_paths, new_folder) if path else None
+                    entry["container_relative_path"] = moved or (f"{new_folder}/{current}" if current else None)
             packages[pid]["package_revision"] += 1
             guards.append((self.ws.get_package(pid), container_id, packages[pid]["package_revision"]))
             changed = True
@@ -1098,10 +1191,9 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
             occurrence = self.ws._read("cs_occurrence", source["observation_id"]) or {}
             source["catalog_path"] = occurrence.get("path") or (occurrence.get("payload") or {}).get("path") or ""
             sources.append(source)
-        publications = list(self._rows("cs_audit", "kind = 'placement_publication' AND container_id = $cid",
-                                       {"cid": container_id}))
         unique = {s["observation_id"]: s for s in sources}
-        pins = resolve_pins(list(unique.values()), placed=placed_pins(publications), resolver=self.resolver)
+        pins = resolve_pins(list(unique.values()), placed=placed_pins(*self.placement_records(container_id)),
+                            resolver=self.resolver)
         rows = plan_repair(entries, pins)
         counts: dict[str, int] = {}
         for row in rows:
@@ -1340,6 +1432,10 @@ untouched) and ``package_refs`` record links on each committed revision header (
                 definition = next(packages[old["unit_id"]]["definition"] for head, _, packages in changes
                                   if head["container_id"] == owner and old["unit_id"] in packages)
                 document["payload"] = copy.deepcopy(definition)
+                # A completed move rewrote this package's members to their new home; the revision's definition keeps
+                # the original locations (history), so the live rows keep the relocated members.
+                document["payload"]["members"] = keep_relocated(
+                    document["payload"].get("members") or [], (old.get("payload") or {}).get("members") or [])
                 document["representation"] = definition.get("representation")
                 document["member_count"] = len(definition.get("members", []))
                 if definition.get("folder"):

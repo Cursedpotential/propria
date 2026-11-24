@@ -314,6 +314,9 @@ from chunk_batching import group_for_batching
 from nim_input import embed_input
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "server" / "core"))
+from embedding_model import embedding_settings  # noqa: E402
+
 PROJECT_REGISTRY_PATH = (
     pathlib.Path(os.environ["DOCSTORE_PROJECT_REGISTRY"])
     if os.environ.get("DOCSTORE_PROJECT_REGISTRY") else None
@@ -355,10 +358,7 @@ STATE_DB_PATH = pathlib.Path(
 # > default 1024. The default is what let 489 documents run at once.
 MAX_INFLIGHT = int(os.environ.get("COCOINDEX_MAX_INFLIGHT_COMPONENTS", "4"))
 MAX_RSS_MB = int(os.environ.get("DOCSTORE_MAX_RSS_MB", "2048"))
-
-NVIDIA_API_BASE = os.environ.get("NVIDIA_API_BASE", "https://integrate.api.nvidia.com/v1")
-EMBED_MODEL = os.environ.get("EMBED_MODEL", "nvidia/nemotron-3-embed-1b")
-EMBED_DIM = int(os.environ.get("EMBED_DIM", "2048"))
+EMBEDDING_SETTINGS = embedding_settings()
 
 CHUNK_SIZE = int(os.environ.get("DOCSTORE_CHUNK_SIZE", "1200"))
 CHUNK_OVERLAP = int(os.environ.get("DOCSTORE_CHUNK_OVERLAP", "150"))
@@ -1001,9 +1001,10 @@ def configure_environment() -> coco.Environment:
     )
     provider.provide(
         EMBEDDER,
+        # The Docstore talks to NVIDIA's OpenAI-compatible API directly.
         LiteLLMEmbedder(
-            f"openai/{EMBED_MODEL}",
-            api_base=NVIDIA_API_BASE,
+            f"openai/{EMBEDDING_SETTINGS.model}",
+            api_base=EMBEDDING_SETTINGS.base_url,
             api_key=os.environ["NVIDIA_API_KEY"],
         ),
     )
@@ -1103,7 +1104,12 @@ async def process_contextual_chunk(
         provider_description = await contextual_description(cache_identity(request, context_document.policy),
                                                            request, context_document.policy)
         description, embedding_text, provenance = search_metadata(
-            request, context_document.policy, fold_non_bmp(provider_description), provider_output=provider_description)
+            request,
+            context_document.policy,
+            fold_non_bmp(provider_description),
+            embedding_model=EMBEDDING_SETTINGS.model,
+            provider_output=provider_description,
+        )
         derived = dict(context_description=description, search_text=embedding_text, context_provenance=provenance)
     table.declare_record(
         row=row_type(
@@ -1505,7 +1511,7 @@ def _run_live() -> None:
 
     Locality: this application runs on the desktop and reads the doc roots in
     place, so there is no upload-then-index hop. Nothing is embedded or stored
-    locally -- embeddings are remote API calls (LiteLLMEmbedder -> NVIDIA_API_BASE)
+    locally -- embeddings are remote API calls to the registered NIM endpoint
     and configure_environment() refuses anything but a remote Surreal endpoint.
     Isolation is unchanged: its own CocoIndex application on its own explicit
     environment and state database (DOCSTORE_ENV / STATE_DB_PATH), never ccc's

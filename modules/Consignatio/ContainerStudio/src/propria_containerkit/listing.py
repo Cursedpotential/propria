@@ -19,7 +19,7 @@ from .workspace import digest_id
 CONTRACT = "container-studio.listing/v1"
 HOME_BUCKET = "salem-data"
 HOME_ROOT = "vault/propria-containers"
-SUMMARY_KIND = "listing_summary"
+SUMMARY_KIND = "listing_summary/v2"  # v2 (2026-11-23): each package carries its ``folder``
 
 
 HOME_FOLDER_FIELD = "home_folder"  # key in the container head's payload; set once at creation (Matt 2026-11-23 08:36)
@@ -198,7 +198,9 @@ class ContainerListing:
             definition = package["definition"]
             evidence = definition.get("evidence") or []
             listed.append({"package_id": pid, "package_revision": package["package_revision"],
-                           "label": definition.get("group_key"), "kind": definition.get("kind"),
+                           "label": definition.get("group_key"),
+                           # The package's folder in the container home (stored at adoption since 2026-11-23).
+                           "folder": definition.get("folder"), "kind": definition.get("kind"),
                            "representation": definition.get("representation"),
                            "detector": definition.get("detector") or (evidence[0].get("rule") if evidence else None),
                            "identity": definition.get("identity") or {}, "stats": definition.get("stats") or {},

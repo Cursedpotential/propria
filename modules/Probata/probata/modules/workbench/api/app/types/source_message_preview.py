@@ -45,14 +45,19 @@ class PreviewSource(BaseModel):
 
 
 class SourceMessagePreviewReady(BaseModel):
-    """Return at most fifty messages and one continuation, without corpus writes."""
+    """Return at most fifty messages of a source's first page, read by SBV, without corpus writes.
+
+    Since the SBV first page replaced the lexical scanner (2026-11-23, task sbvsummary) there is one page per
+    source: ``next_cursor`` is always empty, and ``scanned_bytes`` is what SBV read before it stopped, at most
+    64 MiB (sourcepreview.MaxReadBytes). Message ``kind`` is sms, mms, call or rejected.
+    """
     model_config = ConfigDict(extra="forbid")
     page_id: PageID
     status: Literal["ready"]
     source: PreviewSource
     messages: Annotated[list[PreviewMessage], Field(max_length=50)]
     next_cursor: Annotated[str, StringConstraints(max_length=4096)] | None = None
-    scanned_bytes: Annotated[int, Field(ge=0, le=1048576)]
+    scanned_bytes: Annotated[int, Field(ge=0, le=67108864)]
     truncation_reason: Short | None = None
     preview_only: Literal[True]
 

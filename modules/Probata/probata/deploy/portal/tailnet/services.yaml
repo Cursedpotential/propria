@@ -172,11 +172,6 @@
 
 # ------------------------------------------------------------------ right column: the app buttons
 - Workspaces:
-    - Case Bible Intake:
-        href: https://homepage.tilapia-skilift.ts.net/progress/intake/
-        description: Consignatio · Xplorer and metadata review
-        icon: mdi-folder-search-outline
-        siteMonitor: http://100.72.169.40:3020/intake/
     - Probata Workbench:
         href: https://workbench.tilapia-skilift.ts.net/
         description: Sources, reading, case and activity workspace
@@ -226,11 +221,6 @@
         description: PostgreSQL · probata-db and casebible preloaded
         icon: mdi-database-cog-outline
         siteMonitor: http://100.91.190.107:8978
-    - Weaviate:
-        href: https://weaviate-ui.tilapia-skilift.ts.net/
-        description: Collections, objects, search · connect 100.91.190.107, HTTP 8082, gRPC 50052
-        icon: mdi-vector-polyline
-        siteMonitor: http://100.91.190.107:8082/v1/meta
     - Attu:
         href: https://attu.tilapia-skilift.ts.net/
         description: Milvus vector database browser

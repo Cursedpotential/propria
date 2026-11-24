@@ -21,9 +21,6 @@
 backups/
 exports/
 gdrive/
-# Xplorer's Google Drive source folders share the name; they are code, not corpus.
-!Intake/xplorer-copilot-buildkit/xplorer-copilot/apps/client/src/components/gdrive/
-!Intake/xplorer-copilot-buildkit/xplorer-copilot/packages/extensions/gdrive/
 pilot/
 recovery_by_tree/
 samples/
@@ -74,13 +71,6 @@ viz/.evidence/
 Thumbs.db
 Desktop.ini
 
-# --- Xplorer copilot fork: tracked source, not a nested repository (2026-09-27) ---
-# Until the 2026-09-26 subtree import these were two independent child Git roots and this
-# file ignored xplorer-copilot-buildkit/ wholesale. The import made the fork tracked source
-# in the monorepo (1,257 files) and it carries its own .gitignore for node_modules, dist,
-# target and .env. The blanket rule outlived its reason: tracked files ignore .gitignore,
-# so all it still did was silently drop NEW files -- it blocked scripts/verify-sidebar-live.mjs.
-# Removed by Claude Code - Opus 5, 2026-09-27.
 
 # --- _intake exports that embed private keys / live DSNs (secret scan 2026-09-09) ---
 _intake/drive-download-20260907-deduped/conversations-20251215_153247-2f08f0ab.json
@@ -110,7 +100,6 @@ Intake/vite.config.d.ts
 # Local copy-operation reports, not product UI.
 Intake/evidanceio.html
 Intake/evidanceio (2).html
-Intake/xplorer-copilot-buildkit.html
 casebible/Consignatio.html
 casebible/casebible-coordination-e.html
 casebible/casebible-coordination/specs/_survivors58.json

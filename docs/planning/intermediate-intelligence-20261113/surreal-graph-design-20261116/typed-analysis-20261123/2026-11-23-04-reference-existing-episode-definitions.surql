@@ -1,0 +1,232 @@
+-- Proposed seed. Copy existing episode definitions verbatim. No detectors or findings.
+USE NS reference DB case;
+BEGIN TRANSACTION;
+LET $definition = type::record('behavior_definition', ['ep_love_bombing', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: love bombing",
+    description: "ADMIT  intense affection, gifts or promises, out of proportion and shortly before or after conflict\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["intense affection, gifts or promises, out of proportion and shortly before or after conflict"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_love_bombing","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_deceit', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: deceit",
+    description: "ADMIT  a statement in the episode that another source in the record contradicts\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["a statement in the episode that another source in the record contradicts"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_deceit","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_parental_blocking', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: parental blocking",
+    description: "ADMIT  a parent's contact with or information about a child is refused, delayed or cut off\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["a parent's contact with or information about a child is refused, delayed or cut off"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_parental_blocking","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_conflict', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: conflict",
+    description: "ADMIT  an open disagreement or argument, with no judgment of fault; name every party\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["an open disagreement or argument, with no judgment of fault; name every party"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_conflict","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_darvo_like', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: DARVO-like",
+    description: "ADMIT  deny, attack, reverse victim and offender within one exchange\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["deny, attack, reverse victim and offender within one exchange"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_darvo_like","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_reality_destabilization', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: reality destabilisation",
+    description: "ADMIT  disputing the other person's memory or perception of a shared event\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["disputing the other person's memory or perception of a shared event"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_reality_destabilization","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_commitment_withdrawal_cycle', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: commitment/withdrawal cycle",
+    description: "ADMIT  repeated commitment followed by withdrawal across linked episodes\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["repeated commitment followed by withdrawal across linked episodes"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_commitment_withdrawal_cycle","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_communication_restriction', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: communication restriction",
+    description: "ADMIT  blocking, silence or channel restriction used in the episode\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["blocking, silence or channel restriction used in the episode"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_communication_restriction","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_cooperation', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: cooperation",
+    description: "ADMIT  information shared, flexibility, an agreement kept\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["information shared, flexibility, an agreement kept"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_cooperation","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_repair', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: repair",
+    description: "ADMIT  an apology, an acknowledgement, a correction or a return to an agreement after conflict\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["an apology, an acknowledgement, a correction or a return to an agreement after conflict"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_repair","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_triangulation', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: triangulation",
+    description: "ADMIT  a third person brought in to pressure or relay\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["a third person brought in to pressure or relay"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_triangulation","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+LET $definition = type::record('behavior_definition', ['ep_threat', '0.3.0']);
+IF (SELECT VALUE id FROM ONLY $definition) = NONE {
+  CREATE ONLY $definition CONTENT {
+    kind: "descriptive_category",
+    name: "episode: threat",
+    description: "ADMIT  an explicit threat (legal, custody, financial, physical)\nTYPE   episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person\nVALUE  json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}\nNOT FOR labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker.",
+    inclusion_criteria: ["an explicit threat (legal, custody, financial, physical)"],
+    exclusion_criteria: ["labelling a person as a type, inferring intent, motive, diagnosis or personality, or anything an AI assistant said about someone. Apply the definition identically to every party, including the speaker."],
+    examples: [],
+    scope: "episode-level behaviour HYPOTHESIS about one interaction or a short run of turns; never a property of a person",
+    evaluation_notes: ["json {episode, parties:[{name, did}], trigger_quote, counter_reading, review_state:'hypothesis'}"],
+    status: "draft",
+    ref_rev: 1,
+    source_pack_id: "ai_chat",
+    source_pack_version: "0.3.0",
+    source_definition_ref: {"namespace":"git","database":"Propria","item_id":"modules/Probata/probata/modules/forks/inite-brain/packs/ai-chat.pack.json#ep_threat","revision_id":"543796da2fbf107db0f9807de183984bd7748e5f"}
+  };
+};
+
+COMMIT TRANSACTION;

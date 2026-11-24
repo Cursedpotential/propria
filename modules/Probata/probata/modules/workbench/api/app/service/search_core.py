@@ -30,9 +30,9 @@ from app.service.search_catalog import (
     _read_secret,
     _required,
     _table_location,
-    copies_sync,
     name_rows_sync,
 )
+from app.service.search_copies import copies_sync, quality_by_key_sync
 from app.service.search_vector_paths import current_locations_sync
 
 _KINDS = ("vectors", "names", "both")
@@ -151,14 +151,22 @@ async def _vector_rows(words: str, limit: int, within: dict[str, Any] | None = N
     return rows
 
 
-async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
+async def copies(sha1: str | None = None, md5: str | None = None, limit: int = 200,
+                 include_bad: bool = False) -> dict[str, Any]:
     """Return every recorded copy of one content (by sha1 and/or md5) from the Unity file list.
 
-    Inputs: at least one hash and a cap. Output: rows in the one search shape, score None. Side effects: one
-    Unity lookup and a Delta scan, run in a thread. Pick this over ``search`` when the inspector needs "every
-    copy of this file" rather than a name match.
+    Inputs: at least one hash, a cap and ``include_bad``. Output: ``search_copies.copies_sync``'s answer
+    ``{items, omitted_bad, copy_quality, good_copy_sha1}``: known-bad copies (scrambled, zero_filled, empty) left out
+    unless ``include_bad``, an intact twin's copies first. Side effects: one Unity lookup and a cache or Delta read,
+    run in a thread. Pick this over ``search`` when the inspector needs "every copy of this file" rather than a name
+    match.
     """
-    return await asyncio.to_thread(copies_sync, sha1, md5, limit)
+    return await asyncio.to_thread(copies_sync, sha1, md5, limit, include_bad)
+
+
+async def quality_by_key(bucket: str, keys: list[str]) -> list[dict[str, Any]]:
+    """Copy quality of the B2 catalog rows at these keys (``search_catalog.quality_by_key_sync``), in a thread."""
+    return await asyncio.to_thread(quality_by_key_sync, bucket, keys)
 
 
 def _code_rows_sync(words: str, limit: int) -> list[dict[str, Any]]:

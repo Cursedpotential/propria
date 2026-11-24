@@ -235,6 +235,10 @@ func toMessage(g *Generation, r *Record) *message {
 		AttachmentFailures: r.Wire.AttachmentFailures, AttachmentReferences: r.Wire.AttachmentReferences,
 		Occurrence: OccurrenceOf(g, r), Attachments: []attachmentView{}, OccurredAtKnown: r.OccurredAt != nil,
 	}
+	if g.isMessenger() {
+		m.Direction, m.Box = "unknown", "other"
+		m.Addresses = r.Wire.Participants
+	}
 	if s := metaString(meta, "Subject"); s != "" && s != "null" {
 		m.Subject = s
 	}
@@ -431,11 +435,15 @@ func (v *View) GenerationSummary(c echo.Context) error {
 			recordKey = &r.Key
 		}
 	}
+	keyRule, ownLines := ConversationKeyRule, v.ownLines
+	if g.isMessenger() {
+		keyRule, ownLines = "messenger-adopted-thread-v1", []string{}
+	}
 	return c.JSON(http.StatusOK, map[string]any{
 		"pins": g.Pins, "matter_id": g.MatterID, "generation_key": g.GenerationKey, "b2_version_id": g.B2VersionID,
 		"source_kind": g.SourceKind, "parser_id": g.ParserID, "parser_version": g.ParserVersion,
 		"records": g.Records, "kinds": g.KindCounts, "messages": messages, "conversations": len(g.Threads),
-		"conversation_key_rule": ConversationKeyRule, "own_lines": v.ownLines, "record_conversation_key": recordKey,
+		"conversation_key_rule": keyRule, "own_lines": ownLines, "record_conversation_key": recordKey,
 	})
 }
 

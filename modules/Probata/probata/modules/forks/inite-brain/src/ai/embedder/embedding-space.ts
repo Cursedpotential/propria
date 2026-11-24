@@ -64,7 +64,7 @@ export interface EmbeddingSpaceConfig {
  * edits one.
  */
 export const EMBEDDING_SPACES = {
-  nvidia: { provider: 'nvidia', model: 'nvidia/nemotron-3-embed-1b', dim: 2048, norm: 'l2' },
+  nvidia: { provider: 'nvidia', model: 'nvidia/nemotron-3.5-embed-1b', dim: 2048, norm: 'l2' },
   openai: { provider: 'openai', model: 'text-embedding-3-small', dim: 1536, norm: 'l2' },
   'bge-m3': { provider: 'bge-m3', model: 'Xenova/bge-m3', dim: 1024, norm: 'l2' },
 } as const satisfies Record<string, EmbeddingSpaceConfig>;

@@ -22,6 +22,8 @@ import os
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from server.core.embedding_model import embedding_settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -118,7 +120,6 @@ class Settings(BaseSettings):
     # --- Search (Find-5): the one search function over the two stores ---
     # Vectors: the LiteLLM embedding route plus SurrealDB's fn::vector_search (namespace propria, database index).
     # Names: the Unity Catalog table casevault.index.files, a Delta table on B2 read with the b2 key file.
-    search_embed_model: str = "embedding/nvidia/nvidia/nemotron-3-embed-1b"
     search_surreal_url: str = ""  # e.g. http://100.91.190.107:8471
     search_surreal_ns: str = "propria"
     search_surreal_db: str = "index"
@@ -183,6 +184,10 @@ class Settings(BaseSettings):
     workbench_api_key: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="allow")
+
+    @property
+    def search_embed_model(self) -> str:
+        return embedding_settings().litellm_model
 
     @property
     def mcp_servers_parsed(self) -> list[dict]:

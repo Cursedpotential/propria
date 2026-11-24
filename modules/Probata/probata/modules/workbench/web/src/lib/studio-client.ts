@@ -142,7 +142,7 @@ export class StudioApiError extends Error {
 }
 
 /** Call one kit route under the mount and return its JSON. Errors carry the kit's own `detail`, which names what to fix. */
-async function studioRequest<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function studioRequest<T>(path: string, init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const response = await fetch(`${STUDIO_API_BASE}${path}`, {
     method,

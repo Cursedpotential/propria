@@ -613,3 +613,25 @@ a.pw-brand { text-decoration: none; }
 .pw-chunk-turn-head { margin: 0 0 2px; color: var(--pw-color-text-muted); font-size: 12px; }
 .pw-chunk-turn > p { margin: 0; white-space: pre-wrap; }
 .pw-shell .pw-chunk-browser .ds-field select { color: var(--pw-color-text-primary); background: var(--pw-color-surface-raised); border-color: var(--pw-color-border-control); }
+
+.pw-waiting-actions { display: inline-flex; align-items: center; gap: 10px; }
+.pw-waiting-older-link { color: var(--pw-color-text-muted); font-size: var(--pw-type-dense-size); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Analysis graph card (2026-11-24). */
+.ag { display: grid; gap: 12px; padding: 0 20px 20px; }
+.ag-split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; }
+.ag-side { display: grid; align-content: start; gap: 8px; padding: 12px; border: 1px solid var(--pw-border); border-radius: var(--pw-radius-inset); }
+.ag-side p { margin: 0; overflow-wrap: anywhere; }
+.ag-type { color: var(--pw-color-text-muted); font-size: var(--pw-type-caption-size); text-transform: capitalize; }
+.ag-list, .ag-events { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ag-link { border: 0; padding: 0; color: var(--pw-color-accent); background: transparent; text-align: left; }
+.ag-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ag-when { color: var(--pw-color-text-muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.ag-event h3 { margin: 4px 0; }
+.ag-accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.ag-account { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--pw-border); border-radius: var(--pw-radius-inset); }
+.ag-account--conflict { border-color: var(--pw-color-danger); }
+.ag-account--conflict .ag-type { color: var(--pw-color-danger); }
+.ag-account blockquote { margin: 0; padding-left: 10px; border-left: 2px solid var(--pw-border); white-space: pre-wrap; }
+@media (max-width: 999px) { .ag-split { grid-template-columns: minmax(0, 1fr); } }
+.ag-conflicts { margin: 0; padding-left: 18px; color: var(--pw-color-danger); font-size: var(--pw-type-dense-size); }

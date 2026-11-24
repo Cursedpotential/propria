@@ -250,3 +250,89 @@ def test_reset_mark_must_be_a_bool_and_the_run_cleared_step_checks_its_reference
     with pytest.raises(ApplicationError) as caught:
         step(request_)
     assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable
+
+
+# The SBV summary path (task sbvsummary, Claude Code · Opus 5.5 · 2026-11-23): the propose step hands the Go summary one
+# reference per backup XML, and the save step stores only what Go read.
+def test_sms_backup_refs_give_one_reference_per_backup_xml() -> None:
+    from types import SimpleNamespace as NS
+
+    member = lambda path: NS(path=path, uri="b2://bucket/archive/vault/v1/" + path)  # noqa: E731
+    report = NS(packages=[
+        NS(id="pkg_a", members=[member("Phones/sms-20250101000000.xml"), member("Phones/attachments/a.jpg")]),
+        NS(id="pkg_b", members=[member("Phones/calls-20250101000000.xml"), member("Phones/sms-20250101000000.xml")]),
+    ])
+    census = {"files": [
+        {"path": "Phones/sms-20250101000000.xml", "kind": "sms", "root": {"tag": "smses"}, "size": 10},
+        {"path": "Phones/calls-20250101000000.xml", "kind": "calls", "root": None, "size": 20},
+    ]}
+    refs = steps.sms_backup_refs(report, census)
+    assert refs == [
+        {"package_id": "pkg_a", "path": "Phones/sms-20250101000000.xml",
+         "source_ref": "b2://bucket/archive/vault/v1/Phones/sms-20250101000000.xml",
+         "format": "smsbackuprestore_sms_xml", "size": 10},
+        {"package_id": "pkg_b", "path": "Phones/calls-20250101000000.xml",
+         "source_ref": "b2://bucket/archive/vault/v1/Phones/calls-20250101000000.xml",
+         "format": "smsbackuprestore_calls_xml", "size": 20},
+    ]
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [{}, {"package_id": "pkg_a", "path": "a.xml", "source": {}},
+     {"package_id": "pkg a", "path": "a.xml", "source": {}, "summary": {}},
+     {"package_id": "pkg_a", "path": "../a.xml", "source": {}, "summary": {}},
+     {"package_id": "pkg_a", "path": "/a.xml", "source": {}, "summary": {}},
+     {"package_id": "pkg_a", "path": "a.xml", "source": {}, "summary": "text"},
+     {"package_id": "pkg_a", "path": "a.xml", "source": {}, "summary": {}, "messages": []}],
+)
+def test_the_sms_summary_step_refuses_anything_but_its_four_references(request_: dict) -> None:
+    with pytest.raises(ApplicationError) as caught:
+        steps.container_studio_sms_summary_save_step(request_)
+    assert caught.value.type == "ProposalInvalid" and caught.value.non_retryable
+
+
+def test_the_sms_summary_step_saves_on_the_candidate(tmp_path, monkeypatch) -> None:
+    """The real step on a throwaway embedded store (purged with tmp_path): a summary lands on the candidate package
+    and a path that is not a member is a final refusal."""
+    pytest.importorskip("surrealdb_embedded")
+    from propria_containerkit.engine import discover
+    from propria_containerkit.sessions import SessionManager
+    from propria_containerkit.storage import LocalStorage
+    from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig
+
+    folder = tmp_path / "Phones"
+    folder.mkdir()
+    (folder / "sms-20250101000000.xml").write_text('<?xml version="1.0"?><smses count="0"></smses>', encoding="utf8")
+    data = tmp_path / "db"
+    url = "surrealkv://" + (data / "surrealkv").as_posix()
+    config = WorkspaceConfig(url=url, data_dir=data, namespace="studio_test", database="workspace")
+    SessionManager.reset()
+    ws = SurrealWorkspace(config).connect()
+    report = discover(LocalStorage(folder))
+    ws.save_report(report)
+    ws.close()
+    SessionManager.reset()
+    package = report.packages[0]
+    path = package.members[0].path
+    for key, value in {"CS_DB_MODE": "embedded", "CS_DB_URL": url, "CS_DB_NAMESPACE": "studio_test",
+                       "CS_DB_DATABASE": "workspace", "CS_DATA_DIR": str(data)}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("CS_DB_PASSWORD_FILE", raising=False)
+    summary = {"kinds": {"sms": 2}, "records_seen": 2, "people": [{"identity": "+15550000001", "records": 2}]}
+    try:
+        answer = steps.container_studio_sms_summary_save_step(
+            {"package_id": package.id, "path": path, "source": {"source_ref": "b2://b/k", "byte_length": 0},
+             "summary": summary})
+        assert answer == {"package_id": package.id, "path": path, "saved": True}
+        with pytest.raises(ApplicationError) as caught:
+            steps.container_studio_sms_summary_save_step(
+                {"package_id": package.id, "path": "Phones/other.xml", "source": {}, "summary": summary})
+        assert caught.value.type == "ProposalActivityFailed" and caught.value.non_retryable
+        SessionManager.reset()
+        ws = SurrealWorkspace(config).connect()
+        row = ws.get_package(package.id)
+        ws.close()
+        assert row["sms_summaries"][0]["summary"]["records_seen"] == 2 and row["message_count"] == 2
+    finally:
+        SessionManager.reset()

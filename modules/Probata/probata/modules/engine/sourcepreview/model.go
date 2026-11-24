@@ -1,20 +1,29 @@
-// Package sourcepreview reads bounded raw SMS backup pages without ingesting or retaining source content.
+// Package sourcepreview shows the first page of a raw SMS Backup & Restore backup without ingesting or retaining
+// source content. The page is read by SBV's streaming parser (engine/sbvsummary.FirstPage), which stops reading
+// after the requested number of messages.
+//
+// Owner, 2026-11-23 08:22-08:23: "Why aren't we using the fucking SPV parser? Why isn't that also the preview engine?
+// Because that is fucking memory safe." / "They were supposed to be the preview engine and everything". The
+// hand-written lexical scanner (scanner.go, with its resumable cursor) was removed by Claude Code · Opus 5.5 ·
+// 2026-11-23 (task sbvsummary); a preview is now page one only.
 package sourcepreview
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/Cursedpotential/probata/engine/sbvsummary"
+)
 
 const (
-	MaxRows                 = 50
-	MaxScanBytes      int64 = 1 << 20
-	MaxRecordBytes    int64 = 64 << 20
-	MaxBodyBytes            = 4096
-	MaxAttributeBytes       = 4096
-	MaxPayloadBytes         = 512 << 10
-	MaxStateBytes           = 64 << 10
-	MaxParticipants         = 8
-	MaxAttachments          = 8
-	MaxDepth                = 16
-	MaxTags                 = 4096
+	MaxRows = sbvsummary.MaxPageMessages
+	// MaxScanBytes is the byte window Provider.Open serves (batch unit entrypoint reads).
+	MaxScanBytes int64 = 1 << 20
+	// MaxReadBytes bounds how far one preview page may read before it stops (one huge MMS, a run of rejects).
+	MaxReadBytes    = sbvsummary.MaxPageReadBytes
+	MaxBodyBytes    = sbvsummary.MaxBodyBytes
+	MaxPayloadBytes = 512 << 10
+	MaxParticipants = sbvsummary.MaxParticipants
+	MaxAttachments  = sbvsummary.MaxAttachments
 )
 
 var (
@@ -25,6 +34,8 @@ var (
 	ErrCapacity    = errors.New("source_preview_capacity")
 )
 
+// Request pins one source version and asks for its first Limit messages. Cursor is kept on the wire for older
+// callers; there is only one page, so any non-empty cursor is answered as expired.
 type Request struct {
 	SourceRef    string `json:"source_ref"`
 	ExpectedETag string `json:"expected_etag"`
@@ -38,22 +49,13 @@ type Source struct {
 	VersionID  string `json:"version_id,omitempty"`
 	ByteLength int64  `json:"byte_length"`
 }
-type Attachment struct {
-	ContentType  string `json:"content_type"`
-	Name         string `json:"name,omitempty"`
-	EncodedBytes int64  `json:"encoded_bytes,omitempty"`
-}
-type Message struct {
-	ID                string       `json:"id"`
-	Kind              string       `json:"kind"`
-	DateMS            *int64       `json:"date_ms"`
-	Direction         string       `json:"direction"`
-	Participants      []string     `json:"participants"`
-	Body              string       `json:"body"`
-	BodyTruncated     bool         `json:"body_truncated"`
-	MetadataTruncated bool         `json:"metadata_truncated,omitempty"`
-	Attachments       []Attachment `json:"attachments"`
-}
+
+// Attachment and Message are SBV's preview rows (sbvsummary): kind sms, mms, call or rejected; no payload bytes.
+type Attachment = sbvsummary.Attachment
+type Message = sbvsummary.Message
+
+// Page is one preview page. NextCursor is always empty (page one only). ScannedBytes is what SBV read before it
+// stopped; TruncationReason is "row_limit", "scan_byte_limit" or "" when the file ended first.
 type Page struct {
 	PageID           string    `json:"page_id"`
 	Status           string    `json:"status"`
@@ -65,16 +67,14 @@ type Page struct {
 	PreviewOnly      bool      `json:"preview_only"`
 }
 
-// Task is fetched privately by the Activity; partial message state never enters Temporal history.
+// Task is fetched privately by the Activity.
 type Task struct {
 	Request Request `json:"request"`
-	State   State   `json:"state"`
 }
 
-// Completion transfers a bounded page and scanner continuation through the authenticated callback only.
+// Completion transfers a bounded page through the authenticated callback only.
 type Completion struct {
 	Page      Page   `json:"page"`
-	State     State  `json:"state"`
 	ErrorCode string `json:"error_code,omitempty"`
 }
 

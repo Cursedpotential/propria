@@ -20,12 +20,15 @@ def fixture_bundle():
     source = {"source_locator": "b2://salem-data/archive/placement-tests/source.json",
               "provider_version": "fixture-version", "size": 5, "source_occurrence_id": "fixture-source",
               "source_version_id": "fixture-version", "internal_locator": {"kind": "json_pointer", "value": "/0"}}
-    associations = [{"association_id": f"a{index}", "package_id": f"p{index}", "source": copy.deepcopy(source),
-                     "decision": "include", "container_relative_path": "source.json"}
+    # Two record pointers into one file of one package; the package stores its folder (adopted since 2026-11-23).
+    associations = [{"association_id": f"a{index}", "package_id": "p0", "source": copy.deepcopy(source),
+                     "decision": "include", "container_relative_path": "PKG-ONE/source.json"}
                     for index in range(2)]
+    packages = [{"package_id": "p0", "package_revision": 1,
+                 "definition": {"id": "p0", "group_key": "PKG-ONE", "folder": "PKG-ONE"}}]
     bundle = {"contract": "container-studio.membership/v1", "container_id": "fixture-container",
               "membership_revision": 2, "membership_revision_id": "fixture-revision",
-              "membership_digest": "fixture-digest", "packages": [], "included_associations": associations,
+              "membership_digest": "fixture-digest", "packages": packages, "included_associations": associations,
               "exclusions_ref": "fixture-revision"}
     return bundle | {"manifest_digest": fingerprint(bundle)}
 
@@ -50,9 +53,10 @@ def test_shared_object_copies_once_and_preserves_identity_and_exclusions():
     assert plan["counts"] == {"objects": 1, "bytes": 5, "associations": 2, "excluded": 1}
     assert plan["members"][0]["association_ids"] == ["a0", "a1"]
     assert plan["members"][0]["source_refs"][0]["internal_locator"]["value"] == "/0"
-    assert plan["members"][0]["destination"].endswith("tests/fixture-container/source.json")
+    assert plan["members"][0]["destination"].endswith("tests/fixture-container/PKG-ONE/source.json")
+    assert plan["members"][0]["package_id"] == "p0" and plan["members"][0]["package_folder"] == "PKG-ONE"
     assert plan["exclusions"] == excluded and plan["source_files_modified"] is False
-    assert plan["source_removal"] == "separate_owner_action"
+    assert plan["source_removal"] == "hidden_after_verify_publish_relocate"  # a placement is a move (2026-11-23)
     assert bundle == before
 
 
@@ -188,3 +192,75 @@ def test_a_destination_that_would_rename_the_file_is_refused():
         association["container_relative_path"] = "CHATGPT-MS-matt_salemnet-122025/source.json"
     plan = build_plan(rehash(bundle), "fixture", volume(), [])
     assert all(m["destination"].endswith("/CHATGPT-MS-matt_salemnet-122025/source.json") for m in plan["members"])
+
+
+# -- package-folder layout (Matt 2026-11-23 17:03-17:06; Claude Code · Opus 5.5 · 2026-11-23) ---------------------
+def test_package_files_land_in_the_package_folder_under_their_original_names():
+    """``<home>/<package name>/<original file>``; the package's metadata folder sits beside it (home.build_home)."""
+    plan = build_plan(fixture_bundle(), "SMS-M_SALEM__ctr_d9feba22", volume(), [])
+    assert [m["destination"] for m in plan["members"]] == [
+        "vault/propria-containers/SMS-M_SALEM__ctr_d9feba22/PKG-ONE/source.json"]
+    assert plan["members"][0]["key"].rsplit("/", 1)[-1] == "source.json"
+
+
+def test_a_package_adopted_before_folders_is_planned_into_its_label_folder():
+    """A package with no stored folder (adopted before 2026-11-23, files at the top of the home) gets its label."""
+    bundle = fixture_bundle()
+    bundle["packages"][0]["definition"] = {"id": "p0", "group_key": "export_chatgpt"}
+    for association in bundle["included_associations"]:
+        association["container_relative_path"] = "source.json"
+    plan = build_plan(rehash(bundle), "ctr_b13dad00", volume(), [])
+    assert plan["members"][0]["destination"] == "vault/propria-containers/ctr_b13dad00/export_chatgpt/source.json"
+
+
+def test_a_detector_label_is_made_safe_and_one_with_nothing_usable_is_refused():
+    """The folder is the package's label (never the file's name), made safe (``naming.safe_folder_name``)."""
+    bundle = fixture_bundle()
+    bundle["packages"][0]["definition"] = {"id": "p0", "group_key": "+1 906.204"}
+    for association in bundle["included_associations"]:
+        association["container_relative_path"] = "source.json"
+    plan = build_plan(rehash(bundle), "fixture", volume(), [])
+    assert plan["members"][0]["destination"] == "vault/propria-containers/fixture/1_906_204/source.json"
+    bundle["packages"][0]["definition"] = {"id": "p0", "group_key": "+++"}
+    with pytest.raises(MembershipError) as refused:
+        build_plan(rehash(bundle), "fixture", volume(), [])
+    assert refused.value.error["code"] == "invalid_name"
+
+
+def test_package_scope_plans_only_the_approved_packages():
+    bundle = fixture_bundle()
+    other = copy.deepcopy(bundle["included_associations"][0]) | {"association_id": "b0", "package_id": "p1",
+                                                                   "container_relative_path": "PKG-TWO/two.json"}
+    other["source"]["source_locator"] = "b2://salem-data/archive/placement-tests/two.json"
+    bundle["included_associations"].append(other)
+    bundle["packages"].append({"package_id": "p1", "package_revision": 1,
+                               "definition": {"id": "p1", "group_key": "PKG-TWO", "folder": "PKG-TWO"}})
+    rehash(bundle)
+    assert build_plan(bundle, "fixture", volume(), [])["counts"]["objects"] == 2
+    scoped = build_plan(bundle, "fixture", volume(), [], package_ids=["p1"])
+    assert [m["destination"] for m in scoped["members"]] == ["vault/propria-containers/fixture/PKG-TWO/two.json"]
+    assert scoped["package_ids"] == ["p1"]
+    with pytest.raises(MembershipError):
+        build_plan(bundle, "fixture", volume(), [], package_ids=["not-here"])
+
+
+def test_package_folder_is_the_package_name_with_an_id_suffix_only_on_a_clash():
+    from propria_containerkit.naming import package_folder_name
+
+    assert package_folder_name("SMS-KK-8102689630-021825", "pkg_0123456789ab", set()) == "SMS-KK-8102689630-021825"
+    assert package_folder_name("notes", "pkg_0123456789ab", {"NOTES", "other"}) == "notes__pkg_01234567"
+    assert package_folder_name("chat 1", "pkg_0123456789ab", set(),
+                               "chatgpt/mattsalem85") == "chatgpt/mattsalem85/chat_1"
+    with pytest.raises(MembershipError):
+        package_folder_name("...", "pkg_0123456789ab", set())
+
+
+def test_ai_chat_service_and_account_come_from_the_package():
+    from propria_containerkit.naming import chat_service_path
+
+    assert chat_service_path({"kind": "ai_conversation", "identity": {
+        "platform": "chatgpt", "account": "mattsalem85@gmail.com"}})["path"] == "chatgpt/mattsalem85"
+    unknown = chat_service_path({"kind": "unresolved", "package_format": "claude_official_export"})
+    assert unknown == {"path": "claude", "service": "claude", "account": None, "account_known": False}
+    assert chat_service_path({"kind": "files", "identity": {"platform": "unknown"}}) is None
+    assert chat_service_path({"kind": "files", "package_format": "smsbackuprestore_sms_xml"}) is None

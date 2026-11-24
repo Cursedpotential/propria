@@ -8,6 +8,9 @@ standalone-dataset copy (retired, ADR-0101) or package-membership completion cla
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
 import json
 import re
 from contextlib import AsyncExitStack, asynccontextmanager
@@ -17,7 +20,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 from surrealdb import RecordID
@@ -200,6 +203,7 @@ async def canonical_selection(
             )
             members_declared = isinstance(source.metadata.get("members"), list)
             metadata_states = sorted({entry.get("metadata_state", "unknown") for entry in matches})
+            commits = {entry.get("committed_by_decision") for entry in matches}
             envelope = {
                 "scope": SCOPE,
                 "selection": selection.payload(),
@@ -207,6 +211,7 @@ async def canonical_selection(
                 "catalog": {
                     "revision": projection["revision"],
                     "metadata_state": metadata_states[0] if len(metadata_states) == 1 else "mixed",
+                    "committed_by_decision": next(iter(commits)) if len(commits) == 1 else None,
                     "metadata_states": metadata_states,
                     "missing_metadata": missing,
                     "membership_state": "declared_unverified" if members_declared else "unknown",
@@ -336,11 +341,16 @@ async def read_records(
 
 
 @router.get("/records/{ordinal}/original")
-async def read_original_record(request: Request, who: Caller, selection: Selected, ordinal: int) -> StreamingResponse:
+async def read_original_record(
+    request: Request, who: Caller, selection: Selected, ordinal: int,
+    sha256: Annotated[str | None, Query(pattern=r"^[a-f0-9]{64}$")] = None,
+) -> Response:
     """Stream a retained SBV original record from the exact selected generation and ordinal.
 
-    Validates the record's artifact locator against the private manifest before using the
-    existing verified streaming handler. DuckDB derived rows remain on the record envelope.
+    Messenger records reopen the original B2 version at their stored complete byte range.
+    Other SBV records use the verified artifact manifest, when one was retained.
+    Serves retained inline SMS bytes or uses the existing verified artifact handler.
+    A supplied digest binds the selected Analysis row to the retained record.
     """
     from .attachments import read_content, read_manifest
 
@@ -354,7 +364,49 @@ async def read_original_record(request: Request, who: Caller, selection: Selecte
         if not items or items[0]["ordinal"] != ordinal:
             raise HTTPException(404, "Original record unavailable")
         record = items[0]
-        raw = (record["native"].get("sbv_record") or {}).get("RawLocator") or {}
+        wire = record["native"].get("sbv_record") or {}
+        messenger = (wire.get("Metadata") or {}).get("MessengerSource")
+        if isinstance(messenger, dict):
+            start, end = messenger.get("byte_start"), messenger.get("byte_end")
+            size = source.metadata.get("byte_length", source.metadata.get("bytes"))
+            if (
+                type(start) is not int or type(end) is not int or type(size) is not int
+                or not (0 <= start < end <= size) or messenger.get("byte_complete") is not True
+            ):
+                raise HTTPException(409, "Messenger original record has no complete source byte range")
+            return await _stream_original_source(source, f"bytes={start}-{end - 1}", fragment=True)
+        raw = wire.get("RawLocator") or {}
+        inline = wire.get("Raw")
+        if inline and not raw:
+            generation = await _generation(store, source, selection)
+            if generation["parser_id"] not in {
+                "sbv_streaming:smsbackuprestore_sms_xml", "sbv_streaming:smsbackuprestore_xml",
+            }:
+                raise HTTPException(404, "No separate original record artifact was retained")
+            position = f"element:{ordinal}"
+            if (
+                wire.get("Kind") != "message" or wire.get("Status") != "parsed"
+                or wire.get("SourcePos") != position or record["native_id"] != position
+                or record["locator"].get("source_pos") != position
+            ):
+                raise HTTPException(409, "Inline SMS original does not match its source coordinates")
+            try:
+                payload = base64.b64decode(inline, validate=True)
+            except (TypeError, ValueError, binascii.Error):
+                raise HTTPException(409, "Retained inline SMS original is malformed") from None
+            digest = hashlib.sha256(payload).hexdigest()
+            if sha256 is not None and digest != sha256:
+                raise HTTPException(409, "Inline SMS original does not match the selected SHA-256")
+            return Response(
+                payload, media_type="application/xml",
+                headers={
+                    "Cache-Control": "private, no-store",
+                    "X-Content-Type-Options": "nosniff",
+                    "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'self'",
+                    "Content-Disposition": f'inline; filename="sms-{ordinal}.xml"',
+                    "ETag": f'"{digest}"',
+                },
+            )
         match = re.fullmatch(r"surrealfs\+chunks:///home/[^/]+/intake_attachments/([a-f0-9]{64})/manifest\.json",
                              raw.get("URI", ""))
         if raw.get("StorageClass") != "surrealfs_chunked" or not match:
@@ -366,6 +418,7 @@ async def read_original_record(request: Request, who: Caller, selection: Selecte
     artifact_selection = descriptor.get("selection") or {}
     if (manifest.get("status") != "ready" or not raw.get("ContentHash")
             or manifest.get("sha256") != raw["ContentHash"]
+            or (sha256 is not None and raw["ContentHash"] != sha256)
             or descriptor.get("kind") != "raw_record"
             or descriptor.get("parent_native_id") != record["native_id"]
             or any(artifact_selection.get(key) != value for key, value in expected.items())):
@@ -382,71 +435,80 @@ async def read_original(request: Request, who: Caller, selection: Selected) -> S
     only; no hydration copy, parse-on-read, guessed provider version or credential
     exposure. CSP and nosniff constrain active source content in the reader.
     """
+    ranges = request.headers.getlist("range")
+    byte_range = ranges[0] if len(ranges) == 1 else ",".join(ranges) or None
     async with _request_selection(who, selection) as (_, source, _, _):
-        stack = AsyncExitStack()
+        return await _stream_original_source(source, byte_range)
+
+
+async def _stream_original_source(
+    source: SourceVersion, byte_range: str | None, *, fragment: bool = False
+) -> StreamingResponse:
+    stack = AsyncExitStack()
+    try:
+        client = await stack.enter_async_context(httpx.AsyncClient(timeout=60))
+        reader = PinnedSourceReader.configured(client)
+        response = await stack.enter_async_context(reader.open(source, byte_range=byte_range))
+    except SourceReadError as exc:
+        await stack.aclose()
+        raise HTTPException(exc.status, str(exc), headers=exc.headers) from None
+    except Exception:
+        await stack.aclose()
+        raise
+
+    async def windows():
+        """Yield original byte windows and release the pinned provider connection.
+
+        Inputs: authorized open provider response. Outputs: unchanged bytes.
+        Effects: network reads/close only; cancellation closes the owned stack.
+        """
         try:
-            client = await stack.enter_async_context(httpx.AsyncClient(timeout=60))
-            reader = PinnedSourceReader.configured(client)
-            ranges = request.headers.getlist("range")
-            byte_range = ranges[0] if len(ranges) == 1 else ",".join(ranges) or None
-            response = await stack.enter_async_context(reader.open(source, byte_range=byte_range))
-        except SourceReadError as exc:
+            async for window in response.aiter_raw():
+                yield window
+        finally:
             await stack.aclose()
-            raise HTTPException(exc.status, str(exc), headers=exc.headers) from None
-        except Exception:
-            await stack.aclose()
-            raise
 
-        async def windows():
-            """Yield original byte windows and release the pinned provider connection.
-
-            Inputs: authorized open provider response. Outputs: unchanged bytes.
-            Effects: network reads/close only; cancellation closes the owned stack.
-            """
-            try:
-                async for window in response.aiter_raw():
-                    yield window
-            finally:
-                await stack.aclose()
-
-        media_type = source.metadata.get("media_type") or source.metadata.get("mime_type")
-        if (
-            not isinstance(media_type, str)
-            or len(media_type) > 256
-            or not media_type.isascii()
-            or any(c in media_type for c in "\x00\r\n")
-            or not re.fullmatch(
-                r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type.split(";", 1)[0].strip()
-            )
-        ):
-            media_type = "application/octet-stream"
-        filename = source.metadata.get("filename")
-        if not isinstance(filename, str) or not filename or len(filename) > 1000:
-            filename = "original"
-        headers = {
-            key: response.headers[key]
-            for key in (
-                "content-length",
-                "content-range",
-                "etag",
-                "x-amz-version-id",
-                "last-modified",
-            )
-            if key in response.headers
+    media_type = source.metadata.get("media_type") or source.metadata.get("mime_type")
+    if (
+        not isinstance(media_type, str)
+        or len(media_type) > 256
+        or not media_type.isascii()
+        or any(c in media_type for c in "\x00\r\n")
+        or not re.fullmatch(
+            r"[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+", media_type.split(";", 1)[0].strip()
+        )
+    ):
+        media_type = "application/octet-stream"
+    if fragment:
+        media_type = "application/octet-stream"
+    filename = source.metadata.get("filename")
+    if not isinstance(filename, str) or not filename or len(filename) > 1000:
+        filename = "original"
+    headers = {
+        key: response.headers[key]
+        for key in (
+            "content-length",
+            "content-range",
+            "etag",
+            "x-amz-version-id",
+            "last-modified",
+        )
+        if key in response.headers
+    }
+    headers.update(
+        {
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'self'",
+            "Content-Disposition": ("attachment" if fragment else "inline")
+            + "; filename*=UTF-8''" + quote(filename, safe=""),
         }
-        headers.update(
-            {
-                "Accept-Ranges": "bytes",
-                "Cache-Control": "private, no-store",
-                "X-Content-Type-Options": "nosniff",
-                "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'self'",
-                "Content-Disposition": "inline; filename*=UTF-8''" + quote(filename, safe=""),
-            }
-        )
-        return StreamingResponse(
-            windows(),
-            status_code=response.status_code,
-            media_type=media_type,
-            headers=headers,
-            background=BackgroundTask(stack.aclose),
-        )
+    )
+    return StreamingResponse(
+        windows(),
+        status_code=response.status_code,
+        media_type=media_type,
+        headers=headers,
+        background=BackgroundTask(stack.aclose),
+    )

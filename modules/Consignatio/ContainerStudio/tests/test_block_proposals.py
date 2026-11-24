@@ -430,7 +430,8 @@ def test_older_proposals_stay_readable_as_blocks(tmp_path, phone_files, monkeypa
 def test_container_path_puts_a_named_package_under_its_folder():
     assert container_path("a/b/sms.xml", ["a/b/sms.xml"], "SMS-KK-1") == "SMS-KK-1/sms.xml"
     paths = ["fb/inbox/jane_1/message_1.json", "fb/inbox/jane_1/photos/x.jpg"]
-    assert container_path(paths[1], paths, "Jane") == "Jane/photos/x.jpg"
+    # The package folder holds the original directory under its own name (Matt 2026-11-23); it no longer replaces it.
+    assert container_path(paths[1], paths, "Jane") == "Jane/jane_1/photos/x.jpg"
     assert container_path(paths[1], paths) == "jane_1/photos/x.jpg"  # unchanged without a name
     assert package_folder("  SMS-KK-8102689630-021825 ") == "SMS-KK-8102689630-021825"
     for bad in ("", "a/b", "..", "a:b", "x" * 201):

@@ -99,12 +99,9 @@ class Settings:
     object_store_scheme: str = "b2"
     index_archive_members: bool = False
     archive_member_limit: int = 0
-    # Claude Code · Sonnet 5.5 · 2026-10-02
-    # "chunk": message exports (SMS/MMS/call XML) become conversation chunks (shared chunking
-    # module);
-    # "route": a document row only. AI chat exports are never chunked here ("route", owner
-    # 2026-10-02).
-    conversation_mode: str = "chunk"
+    # Claude Code · Sonnet 5.5 · 2026-10-02: AI chat exports are never chunked here ("route", owner
+    # 2026-10-02). Message exports (SMS Backup & Restore XML) are always a document row only; the
+    # INTAKE_CONVERSATION_MODE=chunk Python parser was removed 2026-11-23 (one SMS parser: Go SBV).
     ai_chat_mode: str = "route"
     chunker_name: str = ""  # "" = the shared module's default (neural_distilbert)
     overlap_messages: int = 0  # 0 = the shared module's default (2)
@@ -152,7 +149,6 @@ class Settings:
             object_store_scheme=os.getenv("INTAKE_OBJECT_STORE_SCHEME", "b2").strip() or "b2",
             index_archive_members=os.getenv("INTAKE_INDEX_ARCHIVE_MEMBERS", "0") == "1",
             archive_member_limit=_int_env("INTAKE_ARCHIVE_MEMBER_LIMIT", 0),
-            conversation_mode=os.getenv("INTAKE_CONVERSATION_MODE", "chunk").strip().casefold(),
             ai_chat_mode=os.getenv("INTAKE_AI_CHAT_MODE", "route").strip().casefold(),
             chunker_name=os.getenv("INTAKE_CHUNKER", "").strip(),
             overlap_messages=_int_env("INTAKE_CHUNK_OVERLAP_MESSAGES", 0),
@@ -208,8 +204,6 @@ class Settings:
             raise ValueError("INTAKE_MAX_INFLIGHT_FILES must be between 1 and 8")
         if self.source_mode not in SOURCE_MODES:
             raise ValueError(f"INTAKE_SOURCE_MODE must be one of {SOURCE_MODES}")
-        if self.conversation_mode not in ("chunk", "route"):
-            raise ValueError("INTAKE_CONVERSATION_MODE must be chunk or route")
         if self.ai_chat_mode not in ("route", "index"):
             raise ValueError("INTAKE_AI_CHAT_MODE must be route or index")
         if self.catalog_limit < 0 or self.archive_member_limit < 0:

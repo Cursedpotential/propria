@@ -24,7 +24,7 @@ import { SourceMessagePreview } from "@/components/sbv/source-message-preview";
 import { NativeChatGPTViewer } from "@/components/intake/native-chatgpt-panel";
 import type { NativeChatGPTSelection } from "@/lib/native-chatgpt-location";
 import { SummaryFields, SummaryState, WorkspaceSummary, type WorkspaceSummaryProps } from "./workspace-summary";
-import { GraphModule } from "./graph-module";
+import { AnalysisGraph } from "./analysis-graph";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { AnalysisTimelineModule } from "./analysis-timeline";
 import { GeoModule } from "./geo/geo-module";
@@ -32,7 +32,6 @@ import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
-import { graphSelection } from "./workspace-summary";
 import { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, type WorkspaceSection } from "./workspace-state";
 import { WaitingOnYou } from "./waiting-on-you";
 import { allSections, sections } from "./workspace-sections";
@@ -246,7 +245,8 @@ function ExpandedModule(props: WorkspaceSummaryProps & { selectedOrdinal?: numbe
     <ContextSourceMetadataCard selection={selection} expanded />
   </div>;
   if (section === "workflow") return <UnitProcessProgress />;
-  if (section === "graph") { const graph = graphSelection(props); return <div className="pw-module-content"><GraphModule nodes={graph.nodes} links={graph.links} caption={graph.caption} /></div>; }
+  /* The Graph card reads Analysis, not the selected source (Matt 2026-11-24 07:21: the graph is part of analysis). */
+  if (section === "graph") return <div className="pw-module-content"><AnalysisGraph containerId={props.containerId || selectedContainerId(props.params)} packageId={selection?.unit_id || props.params.get("context_unit") || props.params.get("unit") || ""} /></div>;
   if (section === "provenance") return <div className="pw-module-content">
     <WorkspaceSummary {...props} />
     {source && <SummaryFields fields={[["Package", source.selection.unit_id], ["Occurrence", source.selection.occurrence_id], ["Membership", source.catalog.membership_state]]} />}

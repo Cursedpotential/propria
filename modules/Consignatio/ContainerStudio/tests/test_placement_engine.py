@@ -162,7 +162,7 @@ def test_destination_conflict_rolls_back_earlier_free_destination(placement):
     added = proposal(placement, "added", ("a-new.txt",))
     newer = accept(placement, head, "add-package", added)
     second = plan(placement, newer, key="second")
-    assert second["members"][0]["path"] == "a-new.txt"
+    assert second["members"][0]["path"] == "added/a-new.txt"  # its package folder (2026-11-23)
     registry = placement.ws._read("cs_meta", "placement_home_registry")
     with pytest.raises(MembershipError, match="Another placement") as conflict:
         reserve(placement, second)
@@ -225,7 +225,7 @@ def test_published_members_can_be_reused_by_later_revision(placement):
     added = proposal(placement, "added", ("a-new.txt",))
     newer = accept(placement, head, "add-package", added)
     second = plan(placement, newer, key="second")
-    old_member = next(member for member in second["members"] if member["path"] == "z-existing.txt")
+    old_member = next(member for member in second["members"] if member["path"] == "one/z-existing.txt")
     assert old_member["prior_placement"] == {"operation": first["plan_id"], "home": first["home"],
                                              "destination_version": proof["members"][0]["destination_version"]}
     assert reserve(placement, second)["status"]["state"] == "reserved"

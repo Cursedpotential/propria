@@ -113,6 +113,12 @@ def _runner(environ: dict[str, str] | None = None):
             volume_from_environment(env),
             source_resolver=unity_source_resolver(env),
         )
+        # Approval starts the move (Matt 2026-11-23 17:03): after the approved command commits, the kit plans the move
+        # and reserves its destinations here; the Go approval workflow then starts ContainerPlacementWorkflow as its
+        # child (this child process has no Temporal settings). Claude Code · Opus 5.5 · 2026-11-23.
+        from server.studio.placement import PlacementService
+
+        router.hooks["move"] = PlacementService(workspace, env).move_hook(start=False)
         yield router.proposal_runner
     finally:
         workspace.close()
@@ -183,7 +189,10 @@ def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]
 
     Inputs: ``{"root_id", "folder"}``: a configured scan root (``CS_SCAN_ROOTS_JSON`` with its B2 key prefix in
     ``CS_SUPERINDEX_PREFIXES_JSON``) and the folder of backups under it ("" for the root itself). Output: references
-    only: ``{candidate_container_id, packages, files, attachments, saved}``. Effects: one directory walk of the
+    only: ``{candidate_container_id, packages, files, attachments, saved, backups}``; ``backups`` is one
+    ``{package_id, path, source_ref, format, size}`` per backup XML, which the workflow hands to the Go SBV summary
+    (``summarize_sms_backup_activity``) and then to ``container_studio_sms_summary_save_step`` (task sbvsummary,
+    Claude Code · Opus 5.5 · 2026-11-23). Effects: one directory walk of the
     read-only vault mount for SMS backup names, the first 64 KB of each backup in that folder, and one ``save_report``
     into the candidate tables (``cs_*``) of Container Studio's hosted working database. Never writes a container or a
     package Matt owns. Errors: ``ProposalInvalid`` for a bad request, ``ProposalConfiguration`` for a missing setting,
@@ -251,7 +260,87 @@ def container_studio_sms_propose_step(request: dict[str, Any]) -> dict[str, Any]
     finally:
         workspace.close()
     return {"candidate_container_id": report.containers[0].id, "packages": [p.id for p in report.packages],
-            "files": stats["files"], "attachments": stats["attachments"], "saved": outcome["saved"]}
+            "files": stats["files"], "attachments": stats["attachments"], "saved": outcome["saved"],
+            "backups": sms_backup_refs(report, result)}
+
+
+SMS_FORMATS = {"smses": "smsbackuprestore_sms_xml", "calls": "smsbackuprestore_calls_xml"}
+
+
+def sms_backup_refs(report: Any, census_result: dict[str, Any]) -> list[dict[str, Any]]:
+    """One reference per backup XML of the proposed candidate, for the Go SBV summary.
+
+    Inputs: the proposal report and the census result (each backup's path, kind, root element and size). Output:
+    ``[{package_id, path, source_ref, format, size}]``: the candidate package holding the XML, its member path, its
+    object locator (``b2://bucket/key``), the registry format ID from the root element the detector read
+    (``<calls>`` = ``smsbackuprestore_calls_xml``, otherwise ``smsbackuprestore_sms_xml``; the file name's
+    ``calls-`` prefix when no root was read) and its size. Pure; reads no file. Claude Code · Opus 5.5 · 2026-11-23.
+    """
+    files = {f["path"]: f for f in census_result.get("files", [])}
+    refs, seen = [], set()
+    for package in report.packages:
+        for member in package.members:
+            backup = files.get(member.path)
+            if backup is None or member.path in seen or not str(member.uri).startswith(("b2://", "r2://")):
+                continue
+            seen.add(member.path)
+            tag = (backup.get("root") or {}).get("tag") or ("calls" if backup.get("kind") == "calls" else "smses")
+            refs.append({"package_id": package.id, "path": member.path, "source_ref": member.uri,
+                         "format": SMS_FORMATS.get(tag, SMS_FORMATS["smses"]), "size": backup.get("size")})
+    return refs
+
+
+SMS_SUMMARY_SAVE_STEP = "container_studio_sms_summary_save_step"
+_PACKAGE_ID = re.compile(r"[A-Za-z0-9_.:-]{1,200}")
+_SUMMARY_KEYS = {"package_id", "path", "source", "summary"}
+
+
+def container_studio_sms_summary_save_step(request: dict[str, Any]) -> dict[str, Any]:
+    """Store one backup's SBV summary on its candidate package (Go save_container_studio_sms_summary).
+
+    Owner 2026-11-23 08:36: "Python only saves that result". This step reads no source file and no record; the Go
+    Activity summarize_sms_backup_activity streamed the XML.
+
+    Inputs: ``{"package_id", "path", "source", "summary"}``: the candidate package, the backup's member path, the pins
+    the Go Activity read (``source_ref``, ``provider_version_id``, ``etag``, ``byte_length``) and its summary (counts
+    by kind, people with contact names, first and last dates, declared count versus records seen). Output:
+    ``{package_id, path, saved}``. Effects: one update of that candidate package's ``sms_summaries`` and
+    ``message_count`` in Container Studio's working database (``SurrealWorkspace.save_sms_summary``). Errors:
+    ``ProposalInvalid`` for a bad request; ``ProposalActivityFailed`` final when the package is gone, adopted, or does
+    not hold the path, retried when the database is unavailable; ``ProposalConfiguration`` for a missing setting.
+    Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
+    """
+    package_id, path = request.get("package_id"), request.get("path")
+    source, summary = request.get("source"), request.get("summary")
+    if (set(request) != _SUMMARY_KEYS or not isinstance(package_id, str) or not _PACKAGE_ID.fullmatch(package_id)
+            or not isinstance(path, str) or not path or len(path) > 2000 or path.startswith("/")
+            or ".." in path.split("/") or not isinstance(source, dict) or not isinstance(summary, dict)):
+        raise _error("the SMS summary step accepts only package_id, path, source and summary", ERROR_INVALID, True)
+    from server.studio.live import with_password_file
+
+    env = with_password_file(dict(os.environ))
+    if isinstance(env, str):
+        raise _error("Container Studio configuration is invalid: " + env, ERROR_CONFIGURATION, True)
+    try:
+        from propria_containerkit.workspace import SurrealWorkspace, WorkspaceConfig, WorkspaceUnavailable
+
+        config = WorkspaceConfig.load(env)
+    except ImportError as exc:
+        raise _error(f"Container Studio is not installed in this image: {exc}", ERROR_CONFIGURATION, True) from None
+    except (ValueError, OSError) as exc:
+        raise _error(f"Container Studio configuration is invalid: {exc}", ERROR_CONFIGURATION, True) from None
+    workspace = SurrealWorkspace(config)
+    try:
+        workspace.connect()
+    except WorkspaceUnavailable as exc:
+        raise _error(f"Container Studio working database is unavailable: {exc}", ERROR_FAILED, False) from None
+    try:
+        workspace.save_sms_summary(package_id, path, {"source": source, "summary": summary})
+    except (KeyError, ValueError) as exc:
+        raise _error(f"the SMS summary was not saved: {exc}", ERROR_FAILED, True) from None
+    finally:
+        workspace.close()
+    return {"package_id": package_id, "path": path, "saved": True}
 
 
 RESCAN_STEP = "container_studio_candidates_rescan_step"
@@ -524,4 +613,4 @@ def container_studio_run_cleared_step(request: dict[str, Any]) -> dict[str, Any]
 __all__ = ["container_studio_candidates_rescan_step", "container_studio_membership_read_step",
            "container_studio_processing_queue_run_step", "container_studio_run_cleared_step",
            "container_studio_proposal_execute_step", "container_studio_proposal_remind_step",
-           "container_studio_sms_propose_step"]
+           "container_studio_sms_propose_step", "container_studio_sms_summary_save_step", "sms_backup_refs"]

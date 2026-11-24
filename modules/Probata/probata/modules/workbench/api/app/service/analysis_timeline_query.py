@@ -110,6 +110,10 @@ def _knowledge_filters(request: TimelineRequest, conditions: list[str], params: 
     if request.package:
         conditions.append(f"{n.PACKAGE_ID} = $package")
         params["package"] = request.package
+    if request.conversation:
+        matches = " OR ".join(f"{field} CONTAINS $conversation" for field in n.CONVERSATION_FIELDS)
+        conditions.append(f"({matches})")
+        params["conversation"] = request.conversation
     if request.review:
         conditions.append(f"{n.REVIEW_STATE} INSIDE $review")
         params["review"] = list(request.review)
@@ -129,12 +133,27 @@ def _window(field: str, end_field: str | None, request: TimelineRequest, conditi
         params["from"] = plain(request.start)
 
 
+def _mention_projection(source: str = "") -> str:
+    return (f"{source}->({n.MENTIONS} WHERE {n.EDGE_STATUS} != 'rejected').{{ "
+            f"id, who: out, name: out.{n.PERSON_NAME}, {n.EDGE_BASIS}, {n.EDGE_STATUS}, {n.SOURCE_SPAN_REFS} }}")
+
+
+def _conflict_projection(*, incoming: bool, source: str = "") -> str:
+    direction, endpoint = ("<-", "in") if incoming else ("->", "out")
+    fields = f"{n.EDGE_BASIS}, {n.EDGE_STATUS}, {n.EDGE_REASON}, {n.SOURCE_SPAN_REFS}"
+    return (f"{source}{direction}({n.CONTRADICTS} WHERE {n.EDGE_STATUS} != 'rejected')"
+            f".{{ id, other: {endpoint}, {fields} }}")
+
+
 def _account_projection() -> str:
     claim_fields = ", ".join(n.ACCOUNT_COLUMNS)
     return (f"<-({n.DESCRIBES} WHERE {n.EDGE_STATUS} != 'rejected').{{ "
             f"account: in.{{ {claim_fields} }}, "
             f"speaker: in->({n.SAID_BY} WHERE {n.EDGE_STATUS} != 'rejected').{{ who: out, name: out.{n.PERSON_NAME} }}, "
+            f"mentions: {_mention_projection('in')}, "
             f"conflicts: in->{n.CONTRADICTS}->(?), "
+            f"incoming_conflicts: {_conflict_projection(incoming=True, source='in')}, "
+            f"outgoing_conflicts: {_conflict_projection(incoming=False, source='in')}, "
             f"{n.EDGE_BASIS}, {n.EDGE_STATUS} }} AS accounts")
 
 
@@ -142,6 +161,21 @@ def _page(params: dict[str, Any], request: TimelineRequest) -> str:
     params["limit"] = request.limit + 1
     params["offset"] = request.offset
     return "LIMIT $limit START $offset"
+
+
+def _active_same_events() -> str:
+    """Read both endpoints of applied groupings that have no applied split."""
+    reconciliation = n.SAME_EVENT_RECONCILIATION
+    applied = n.RECONCILIATION_DECISION
+    return (
+        f"array::distinct((SELECT VALUE IF in = $parent.id {{ out }} ELSE {{ in }} FROM {n.SAME_EVENT_AS} "
+        f"WHERE (in = $parent.id OR out = $parent.id) AND {reconciliation}.{applied} != NONE "
+        f"AND {reconciliation}.{n.RECONCILIATION_RESOLUTION} = 'same_event' "
+        f"AND array::len((SELECT VALUE id FROM {n.EVENT_RECONCILIATION} "
+        f"WHERE {n.RECONCILIATION_RESOLUTION} = 'split' AND {applied} != NONE "
+        f"AND {n.RECONCILIATION_INPUTS}.*.item_id CONTAINS <string> $parent.{reconciliation})) = 0)) "
+        "AS applied_same_event"
+    )
 
 
 def events_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[str, Any]]:
@@ -155,10 +189,16 @@ def events_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[
     _knowledge_filters(request, conditions, params)
     fields = ", ".join(n.EVENT_COLUMNS)
     reconciliation = ", ".join(n.RECONCILIATION_COLUMNS)
+    order_fields = f"{n.EDGE_BASIS}, {n.EDGE_STATUS}, {n.SOURCE_SPAN_REFS}"
+    before = f"({n.OCCURRED_BEFORE} WHERE {n.EDGE_STATUS} != 'rejected')"
     order = f"{n.OCCURRED_START}, id" if dated else "id"
     sql = (f"SELECT {fields}, {_account_projection()}, "
            f"<-{n.PARTICIPATED_IN}.{{ who: in, name: in.{n.PERSON_NAME}, {n.PARTICIPANT_ROLE}, {n.EDGE_STATUS} }} AS participants, "
-           f"->{n.SAME_EVENT_AS}->{n.EVENT} AS applied_same_event, "
+           f"{_active_same_events()}, "
+           f"<-{before}.{{ id, event: in, {order_fields} }} AS earlier_events, "
+           f"->{before}.{{ id, event: out, {order_fields} }} AS later_events, "
+           f"{_conflict_projection(incoming=True)} AS incoming_conflicts, "
+           f"{_conflict_projection(incoming=False)} AS outgoing_conflicts, "
            f"(SELECT {reconciliation} FROM {n.EVENT_RECONCILIATION} WHERE {n.RECONCILIATION_CANDIDATE} = $parent.id "
            f"OR {n.RECONCILIATION_COMPARED}.* CONTAINS $parent.id) AS reconciliations "
            f"FROM {n.EVENT} WHERE {' AND '.join(conditions)} ORDER BY {order} {_page(params, request)}")
@@ -175,15 +215,15 @@ def claims_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[
     else:
         conditions.append(f"{n.OCCURRED_START} = NONE")
     _knowledge_filters(request, conditions, params)
-    if request.conversation:
-        conditions.append(f"{n.CONTEXT_CONVERSATION} CONTAINS $conversation")
-        params["conversation"] = request.conversation
     fields = ", ".join(n.CLAIM_COLUMNS)
     order = f"{time_field}, id" if dated else "id"
     sql = (f"SELECT {fields}, "
            f"->({n.SAID_BY} WHERE {n.EDGE_STATUS} != 'rejected').{{ who: out, name: out.{n.PERSON_NAME}, {n.SPEAKER_ROLE}, {n.EDGE_STATUS} }} AS speakers, "
            f"->({n.DESCRIBES} WHERE {n.EDGE_STATUS} != 'rejected')->{n.EVENT} AS describes_events, "
-           f"->{n.CONTRADICTS}->(?) AS conflicts "
+           f"{_mention_projection()} AS mentions, "
+           f"->{n.CONTRADICTS}->(?) AS conflicts, "
+           f"{_conflict_projection(incoming=True)} AS incoming_conflicts, "
+           f"{_conflict_projection(incoming=False)} AS outgoing_conflicts "
            f"FROM {n.CLAIM} WHERE {' AND '.join(conditions)} ORDER BY {order} {_page(params, request)}")
     return sql, params
 

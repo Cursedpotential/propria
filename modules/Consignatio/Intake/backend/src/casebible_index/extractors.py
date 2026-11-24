@@ -147,6 +147,19 @@ def extract_text(path: Path, content: bytes) -> ExtractedText:
                 text = decoded
                 notes = ("Invalid JSON indexed as decoded text.",)
         elif extension == ".xml":
+            # SMS Backup & Restore XML is read only by the Go SBV parser (Matt 2026-11-23, one SMS
+            # parser); a fingerprint run keeps its exact hashes and reads no message text.
+            from .routing import STATUS_ROUTED_MESSAGES, sniff_message_export
+
+            if sniff_message_export(content[:65536]):
+                return ExtractedText(
+                    text="",
+                    media_type=media_type,
+                    page_count=None,
+                    extraction_method="routed",
+                    status=STATUS_ROUTED_MESSAGES,
+                    notes=("SMS Backup & Restore XML is parsed only by the Go SBV parser.",),
+                )
             decoded = _decode(content)
             try:
                 root = ET.fromstring(decoded)

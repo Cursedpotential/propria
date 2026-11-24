@@ -134,7 +134,6 @@ async def capabilities(request: Request):
                 "claude-ai-json",
                 "gemini-json",
                 "claude-code-jsonl",
-                "smsbackuprestore-xml",
             )
         ],
         "storage": {"namespace": "intake", "database": "workspaces", "canonical": "surrealfs"},

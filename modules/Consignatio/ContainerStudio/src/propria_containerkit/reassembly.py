@@ -15,9 +15,21 @@ import contextlib
 from typing import Any, BinaryIO, Callable, Iterable, Iterator, Mapping
 
 from .engine import discover
+from .quality import BAD_QUALITY
 from .models import DiscoveryReport, InventoryRow, ObjectInfo
 
 Lookup = Callable[[str], list[Mapping[str, Any]]]
+
+
+def quality_rank(hit: Mapping[str, Any]) -> int:
+    """Sort key for name-lookup hits by Unity's ``copy_quality``: verified_good 0, unchecked or suspect 1, bad 2.
+
+    Replaces the folder-name ranking (``_quarantine``, ``to_be_deleted``...), which broke the rule that folders never
+    decide what counts (docs/OWNER-RULES.md; copy-quality proposal §4, Matt 2026-11-23). Bad = scrambled, zero_filled,
+    empty: ranked last, never dropped (they are still where the file was found).
+    """
+    quality = hit.get("copy_quality")
+    return 0 if quality == "verified_good" else 2 if quality in BAD_QUALITY else 1
 
 
 class CatalogStorage:
@@ -85,10 +97,8 @@ def reassemble(rows: list[InventoryRow], *, opener: Callable[[str], contextlib.A
         if not names:
             continue
         for name in names:
-            # Copies under quarantine or holding prefixes rank after live vault and Case Vault copies.
-            hits = sorted((dict(h) for h in lookup(name)),
-                          key=lambda h: any(m in str(h.get("key", "")).lower()
-                                            for m in ("_quarantine", "quarantine/", "to_be_deleted", "deleted-objects/")))[:15]
+            # Good copies first, known-bad copies last, by Unity's copy_quality; folders never rank (stable sort).
+            hits = sorted((dict(h) for h in lookup(name)), key=quality_rank)[:15]
             if hits:
                 found += 1
                 report.relationships.append({

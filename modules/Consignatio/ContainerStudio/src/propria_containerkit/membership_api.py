@@ -333,6 +333,11 @@ The returned router carries ``proposal_runner`` (``ProposalRunner``), which ``cr
 gets it, so adoption pins members to their real B2 key and version and the location repair dry run (read-only; no apply) can run.
 """
     router = APIRouter(prefix="/api", tags=["membership"])
+    # Host hooks the kit calls without importing the host (2026-11-23): ``move(container_id, membership_revision,
+    # package_ids, actor, request_key) -> dict`` plans and starts an approved move (``run_command``). The Platform API
+    # and the Go worker's approval step set it; None in a host without placement.
+    hooks: dict = {"move": None}
+    router.hooks = hooks
 
     def members() -> MembershipStore:
         """The membership store on the current workspace, with the host's source resolver."""
@@ -636,19 +641,68 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         return outcome | {"container_id": cid}
 
     def run_command(kind: str, target: str, command: dict, subject: str, proposal_id: str | None = None):
-        """Run one approved command through the same code the direct route uses."""
+        """Run one approved command through the same code the direct route uses, then start the move it approved.
+
+        Approving a package IS the move (Matt 2026-11-23 17:03, ``docs/OWNER-RULES.md``): after the command commits,
+        ``move_approved`` moves the packages it adopted or changed into their folders in the container home.
+        """
         approved = {"actor": subject, "approved_by": "matt", "proposal_id": proposal_id}
         if kind == "blocks":
-            return run_blocks(command, subject, proposal_id or "")
-        if kind == "create_container":
+            outcome = run_blocks(command, subject, proposal_id or "")
+        elif kind == "create_container":
             return create_flow(command, subject, proposal_id)
-        if kind == "adopt_packages":
-            return with_home(invoke(members().edit, target, command, accept=True, **approved))
-        if kind == "edit_membership":
-            return with_home(invoke(members().edit, target, command, **approved))
-        if kind == "rename":
-            return with_home(invoke(members().rename, target, command, **approved))
-        return with_home(invoke(members().reassign, target, command, **approved))
+        elif kind == "adopt_packages":
+            outcome = with_home(invoke(members().edit, target, command, accept=True, **approved))
+        elif kind == "edit_membership":
+            outcome = with_home(invoke(members().edit, target, command, **approved))
+        elif kind == "rename":
+            outcome = with_home(invoke(members().rename, target, command, **approved))
+        else:
+            outcome = with_home(invoke(members().reassign, target, command, **approved))
+        return move_approved(outcome, subject, proposal_id or command.get("request_key") or "")
+
+    def move_approved(outcome, subject: str, approval_key: str):
+        """Start the move of every package an approved command adopted or changed; the approval's last step.
+
+        Inputs: the committed outcome (an error response is returned unchanged), the actor (Matt's own subject on his
+        direct route, or his stored decision's ``decided_by``) and a key naming the approval (the proposal ID, or the
+        direct route's request key), so approving again replays the same plan. For each committed container head the
+        packages are those new in the revision or whose package revision changed (``MembershipStore.
+        changed_packages``); the host's ``move`` hook plans and starts their move (``hooks["move"]``, set by the
+        Platform API; ``server.studio.placement.PlacementService.move_approved``). Output: the outcome plus
+        ``placements`` ``{container_id: {state, plan_id, plan_digest, workflow_id, ...}}`` and ``placement`` (this
+        container's). ``state`` is ``started``, ``reserved`` (the Go approval workflow starts it), ``nothing_to_move``
+        or ``not_configured`` (a host with no placement, such as the desktop). A move that cannot start is an error
+        response (``step: move``) naming the committed revision; the adoption stays, and approving again retries the
+        move. Byline: Claude Code · Opus 5.5 · 2026-11-23.
+        """
+        if not isinstance(outcome, dict):
+            return outcome
+        mover = hooks.get("move")
+        placements = {}
+        for head in outcome.get("heads") or [outcome]:
+            cid, revision = head.get("container_id"), head.get("membership_revision")
+            if not cid or not revision:
+                continue
+            changed = members().changed_packages(cid, revision)
+            if not changed:
+                placements[cid] = {"state": "nothing_to_move"}
+            elif mover is None:
+                placements[cid] = {"state": "not_configured", "packages": changed,
+                                   "message": "This host has no placement service; nothing was moved"}
+            else:
+                try:
+                    placements[cid] = mover(cid, revision, changed, subject, f"{approval_key}:move:{cid}")
+                except Exception as exc:  # the adoption is committed; the move's failure is the approval's answer
+                    error = exc.error if isinstance(exc, MembershipError) else {
+                        "code": "move_not_started", "message": f"{type(exc).__name__}: {exc}"}
+                    status = exc.status if isinstance(exc, MembershipError) else 503
+                    return JSONResponse({"error": error | {
+                        "step": "move", "container_id": cid, "membership_revision": revision, "packages": changed,
+                        "message": f"The packages were added (membership revision {revision}) but their move into "
+                                   f"the container did not start: {error.get('message')}. Approve again to retry."},
+                        "container_id": cid, "membership_revision": revision}, status_code=status)
+        return outcome | {"placements": placements, "placement": placements.get(outcome.get("container_id"))}
 
     @router.post("/containers", status_code=201)
     def create_container(body: CreateContainer, request: Request):
@@ -721,7 +775,10 @@ gets it, so adoption pins members to their real B2 key and version and the locat
 
     @router.post("/containers/{container_id}/accept-packages")
     def accept_packages(container_id: str, body: AcceptPackages, request: Request):
-        """Matt adopts candidate packages (and exceptions) into his container; rewrites ``.propria/``, moves nothing.
+        """Matt adopts candidate packages (and exceptions) into his container; rewrites ``.propria/``, then moves them.
+
+        Approving a package IS the move (Matt 2026-11-23 17:03): the adopted packages move into their folders in the
+        container home through the one placement workflow (``move_approved``); the answer carries ``placement``.
 
         Each adopted candidate is copied into ``package`` with ``owner`` = this container. Requires Matt's identity
         (an agent proposes it with ``POST /api/proposals/containers/{id}/accept-packages``).
@@ -838,7 +895,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         decided = store.decide(proposal_id, state="approved", decided_by=subject,
                                approved_request=decision.get("approved_request"),
                                result={k: outcome.get(k) for k in ("container_id", "membership_revision",
-                                                                   "membership_revision_id", "receipt_id")}
+                                                                   "membership_revision_id", "receipt_id",
+                                                                   "placements")}
                                | {"decision_id": decision_id})
         return 200, outcome | {"proposal": decided}
 
@@ -897,7 +955,8 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         ``packages`` ``[{package_id, label}]``. Every name passes the name guard (only ``A-Z a-z 0-9 _ -``, at most
         100 characters; 422 otherwise). On approval (``POST /api/proposals/{id}/approve``, Matt may change the names
         with ``blocks``) one membership revision renames the container and moves each renamed package's files under its
-        new folder (``MembershipStore.rename``); B2 bytes do not move until a new placement. Output: the proposal.
+        new folder (``MembershipStore.rename``), and the approval moves the placed files there (2026-11-23).
+        Output: the proposal.
         Byline: Claude Code · Opus 5.5 · 2026-11-16 (task studioproc).
         """
         return propose("rename", container_id, body, request)

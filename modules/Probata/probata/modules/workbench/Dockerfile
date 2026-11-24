@@ -10,9 +10,9 @@ WORKDIR /web
 # package.json + package-lock.json first for layer caching; npm ci installs
 # exactly what's locked (deterministic) instead of npm install's unconstrained
 # resolution against whatever's newest on the registry at build time.
-COPY web/package.json web/package-lock.json ./
+COPY modules/workbench/web/package.json modules/workbench/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY web/ ./
+COPY modules/workbench/web/ ./
 # output: Vite production bundle in /web/dist
 RUN npm run build
 
@@ -22,9 +22,12 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     STATIC_DIR=/app/static \
     LANCEDB_PATH=/data/lancedb
-COPY api/requirements.txt ./requirements.txt
+COPY modules/workbench/api/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
-COPY api/ ./
+COPY modules/workbench/api/ ./
+COPY server/__init__.py /app/server/__init__.py
+COPY server/core/__init__.py server/core/embedding_model.py /app/server/core/
+COPY registry/embedding.yaml /app/registry/embedding.yaml
 COPY --from=webbuild /web/dist /app/static
 EXPOSE 8020
 # 0.0.0.0 inside the container is fine — host exposure is restricted to

@@ -410,6 +410,7 @@ func resyncMalformedSpan(r *bufio.Reader, seed []byte, offset *int64) ([]byte, s
 }
 
 type streamedAttachment struct {
+	encoded   int64 // inline payload length, set only by countMMSAttribute
 	path      string
 	hash      string
 	bytes     int64
@@ -509,7 +510,15 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 	}
 	defer rawSpool.Close()
 	rawBuffered := bufio.NewWriterSize(rawSpool, mmsStreamBufferBytes)
-	h := sha256.New()
+	// A payload-discarding sink keeps no raw bytes: no hash, payloads skip the raw spool, and both spools are removed
+	// on return (Claude Code · Opus 5.5 · 2026-11-23, task sbvsummary).
+	discard := discardsPayloads(sink)
+	var h hash.Hash = sha256.New()
+	var payloadSpool io.Writer = rawBuffered
+	if discard {
+		h = noHash{}
+		payloadSpool = io.Discard
+	}
 	var rawSize int64
 	span.spool = rawSpool
 	span.buffered = rawBuffered
@@ -518,6 +527,15 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 	// Flush retained source bytes before the deferred raw-spool close, including
 	// when malformed input interrupts streaming.
 	defer span.seal()
+	if discard {
+		// Runs before span.seal (deferred later, so earlier); seal and Close are idempotent.
+		defer func() {
+			span.seal()
+			_ = sanitized.Close()
+			_ = os.Remove(rawSpool.Name())
+			_ = os.Remove(sanitized.Name())
+		}()
+	}
 	writeRaw := func(data []byte) error {
 		if _, err := h.Write(data); err != nil {
 			return err
@@ -614,7 +632,7 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 			if string(candidate) != "data" {
 				continue
 			}
-			draft, captured, err := captureMMSDataAttribute(r, writeBoth, writeRaw, sanitized, h, rawBuffered, &rawSize, attachmentDir, len(drafts))
+			draft, captured, err := captureMMSDataAttribute(r, writeBoth, writeRaw, sanitized, h, payloadSpool, &rawSize, attachmentDir, len(drafts), discard)
 			if err != nil {
 				return nil, err
 			}
@@ -665,6 +683,22 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 			if matchedDrafts[draftIndex] {
 				return nil, fmt.Errorf("MMS attachment marker %d appeared more than once", draftIndex)
 			}
+			if discard {
+				// The payload was counted, not read: an empty one is still a gap in this backup.
+				if draft.encoded == 0 && mmsPartExpectsPayload(*part) {
+					withoutPayload = append(withoutPayload, mmsPartWithoutPayloadReference(*part))
+				} else {
+					attachments = append(attachments, AttachmentArtifact{
+						OriginalName: sanitizedAttachmentName(part.Name, part.CL, draftIndex), MIME: part.ContentType,
+						EncodedByteCount: draft.encoded, ConversionStatus: AttachmentPayloadNotRead,
+					})
+				}
+				matchedDrafts[draftIndex] = true
+				matchedPart = true
+				associated++
+				part.Data = ""
+				break
+			}
 			if draft.bytes == 0 && draft.decodeErr == "" && mmsPartExpectsPayload(*part) {
 				if err := os.Remove(draft.path); err != nil && !os.IsNotExist(err) {
 					return nil, err
@@ -714,9 +748,11 @@ func streamMMSRecordInto(sink ImportSink, r *bufio.Reader, prefix []byte, pos st
 		msg.MediaType = attachments[0].MIME
 	}
 	rec := messageSourceRecord(nil, pos, &msg, entry)
-	rec.RawPath = rawSpool.Name()
-	rec.PrecomputedH2 = hex.EncodeToString(h.Sum(nil))
 	rec.RawSize = rawSize
+	if !discard {
+		rec.RawPath = rawSpool.Name()
+		rec.PrecomputedH2 = hex.EncodeToString(h.Sum(nil))
+	}
 	rec.Attachments = attachments
 	rec.AttachmentReferences = append(rec.AttachmentReferences, withoutPayload...)
 	return rec, nil
@@ -760,6 +796,7 @@ func captureMMSDataAttribute(
 	rawSize *int64,
 	dir string,
 	ordinal int,
+	discard bool,
 ) (streamedAttachment, bool, error) {
 	consumed := make([]byte, 0, 16)
 	flushOrdinary := func() (streamedAttachment, bool, error) {
@@ -819,6 +856,10 @@ func captureMMSDataAttribute(
 	}
 	if _, err := io.WriteString(sanitized, marker+string(b)); err != nil {
 		return streamedAttachment{}, false, err
+	}
+	if discard {
+		draft, err := countMMSAttribute(r, rawSize, b, marker)
+		return draft, err == nil, err
 	}
 	draft, err := decodeMMSAttribute(r, rawHash, rawSpool, rawSize, b, dir, marker)
 	if err != nil {
@@ -892,6 +933,36 @@ func decodeMMSAttribute(r *bufio.Reader, rawHash hash.Hash, rawSpool io.Writer, 
 	return streamedAttachment{path: f.Name(), hash: hex.EncodeToString(decodedHash.Sum(nil)),
 		bytes: written, status: status, decodeErr: errText, marker: marker}, nil
 }
+
+// countMMSAttribute consumes one quoted inline payload without decoding, hashing or storing it, for a
+// payload-discarding sink. Inputs: the reader positioned after the opening quote, the record's consumed-byte counter,
+// the quote byte and the sanitized-spool marker. Output: a draft with only encoded and marker set. Effects: reads
+// the payload through a fixed buffer. Byline: Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
+func countMMSAttribute(r *bufio.Reader, rawSize *int64, quote byte, marker string) (streamedAttachment, error) {
+	var encoded int64
+	for {
+		chunk, err := r.ReadSlice(quote)
+		n := int64(len(chunk))
+		*rawSize += n
+		if err == nil {
+			encoded += n - 1
+			return streamedAttachment{encoded: encoded, marker: marker, status: AttachmentPayloadNotRead}, nil
+		}
+		encoded += n
+		if err != bufio.ErrBufferFull {
+			return streamedAttachment{}, err
+		}
+	}
+}
+
+// noHash is the hash.Hash of a payload-discarding read: it hashes nothing.
+type noHash struct{}
+
+func (noHash) Write(p []byte) (int, error) { return len(p), nil }
+func (noHash) Sum(b []byte) []byte         { return b }
+func (noHash) Reset()                      {}
+func (noHash) Size() int                   { return 0 }
+func (noHash) BlockSize() int              { return 1 }
 
 func sanitizedAttachmentName(values ...interface{}) string {
 	name := ""

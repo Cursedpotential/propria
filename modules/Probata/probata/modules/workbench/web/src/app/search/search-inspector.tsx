@@ -78,16 +78,19 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
       {!hashed && <p className="text-xs text-pw-text-muted">No hash recorded — copies can't be looked up.</p>}
       {hashed && copies.isPending && <p className="text-xs text-pw-text-muted" role="status">Looking up copies…</p>}
       {copies.isError && <p className="text-xs text-pw-danger" role="alert">Copies unavailable: {copies.error instanceof Error ? copies.error.message : "the lookup did not answer."}</p>}
-      {copies.data && (copies.data.items.length
+      {copies.data && ([...(copies.data.intact_twin?.items ?? []), ...copies.data.items].length
         ? <ul className="divide-y divide-pw-border-subtle">
           <li className="pb-1 text-xs text-pw-text-muted">{copies.data.items.length.toLocaleString()} recorded {copies.data.items.length === 1 ? "copy" : "copies"}</li>
-          {copies.data.items.map((copy, index) => <li key={`${copy.path}:${index}`} className="space-y-1 py-2">
+          {[...(copies.data.intact_twin?.items ?? []), ...copies.data.items].map((copy, index) => <li key={`${copy.path}:${index}`} className="space-y-1 py-2">
             <div className="break-all text-sm">{copy.path}</div>
             <div className="text-xs text-pw-text-muted">Provider: {copy.source || "not recorded"} · {formatSize(copy.size)}</div>
+            {copy.twin_of && <div className="text-xs text-pw-text-muted">Intact twin of this scrambled file (different bytes, same name and size)</div>}
+            {!copy.twin_of && copy.copy_quality && <div className="text-xs text-pw-text-muted">Copy quality: {copy.copy_quality.replace("_", " ")}</div>}
             <OpenActions path={copy.path} lane="names" row={copy} />
           </li>)}
         </ul>
         : <p className="text-xs text-pw-text-muted">No copy is recorded for this hash.</p>)}
+      {!!copies.data?.omitted_bad && <p className="text-xs text-pw-text-muted">{copies.data.omitted_bad.toLocaleString()} {copies.data.copy_quality?.replace("_", " ") ?? "known-bad"} {copies.data.omitted_bad === 1 ? "copy" : "copies"} not shown</p>}
     </section>
   </aside>;
 }

@@ -1,5 +1,5 @@
 # =============================================================================
-# PROPRIA PROGRESS BOARD — the /progress pages (lanes, health, Intake preview; /family-court
+# PROPRIA PROGRESS BOARD — the /progress pages (lanes and health; /family-court
 # redirects to the hosted Family Law Toolkit since 2026-09-28) and the JSON API the portal's Live board widgets read (/api/lane-rollups,
 # /api/surfaces-summary, /api/health-summary, /api/todo-feed, /api/health-history, /api/timeline).
 #
@@ -10,7 +10,6 @@
 # Source: deploy/docker/progress-board/ (copied byte-for-byte from the running host copy
 # /data/dashboards/progress-board on 2026-09-26; file hashes in its README). Host data that is not
 # source stays on the host (absolute binds; Coolify's render directory has no repository checkout):
-#   /data/dashboards/progress-board/intake-build  Intake preview releases + current.json pointer
 #   /data/dashboards/progress-board/data          URGENT-TODO.md copy written by the to-do sync
 #   /data/dashboards/progress-board.env           Surreal, OpenList and catalog settings
 #   /data/probata/secrets/...                     catalog read-only password, repair-queue config
@@ -38,7 +37,6 @@ services:
     ports:
       - "100.72.169.40:3020:3020"
     volumes:
-      - /data/dashboards/progress-board/intake-build:/app/intake-build:ro
       - /data/dashboards/progress-board/data:/app/data:ro
       - /data/probata/secrets/progress-board/metabase-ro:/run/secrets/metabase-ro:ro
       - /data/probata/secrets/portal-repair:/run/secrets/portal-repair:ro

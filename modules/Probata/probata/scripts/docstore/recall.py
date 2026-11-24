@@ -8,7 +8,7 @@ worker HTTP API (import `recall()`).
 
 Pipeline (all inside this tool, the caller only sees the final table or JSON):
   1. keyword leg  - chunk-level BM25 (chunk_text_ft), filler words stripped (the index ANDs every term)
-  2. vector leg   - query embedded with NIM nemotron-3-embed-1b (runs concurrently with step 1),
+  2. vector leg   - query embedded with the registered NIM model (runs concurrently with step 1),
                     chunk-level HNSW KNN
   3. fusion       - each document's best chunk per leg, reciprocal-rank fused (k=60)
   4. rerank       - top 25 candidates re-scored against title + best chunk: NIM llama-nemotron-rerank-vl-1b-v2
@@ -37,7 +37,9 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "server" / "core"))
 import sq  # noqa: E402  (same directory: connect, render, env parsing)
+from embedding_model import embedding_settings  # noqa: E402
 from nim_input import embed_input  # noqa: E402  (NIM rejects data:image/ and blank input)
 
 KINDS = {"doc": None, "adr": "decision", "decision": "decision", "handoff": "handoff", "todo": "todo",
@@ -66,12 +68,16 @@ def embed(text: str) -> list[float]:
     key = _secret("NVIDIA_API_KEY") or _secret("NVIDIA_NIM_API_KEY")
     if not key:
         raise RuntimeError("NVIDIA_API_KEY not set (needed to embed the question)")
+    settings = embedding_settings()
     req = urllib.request.Request(
-        "https://integrate.api.nvidia.com/v1/embeddings",
-        data=json.dumps({"model": "nvidia/nemotron-3-embed-1b", "input": [embed_input(text)], "encoding_format": "float"}).encode(),
+        f"{settings.base_url}/embeddings",
+        data=json.dumps({"model": settings.model, "input": [embed_input(text)], "encoding_format": "float"}).encode(),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)["data"][0]["embedding"]
+        vector = json.load(r)["data"][0]["embedding"]
+    if len(vector) != settings.dimensions:
+        raise ValueError(f"NIM returned {len(vector)} embedding dimensions, expected {settings.dimensions}")
+    return vector
 
 
 LAST_RERANK_NOTE: str | None = None

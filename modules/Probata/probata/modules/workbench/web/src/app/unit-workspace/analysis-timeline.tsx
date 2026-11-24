@@ -77,7 +77,7 @@ export function AnalysisClaimsSummary() {
   </div>;
 }
 
-function AnchorLinks({ anchors, params }: { anchors: TimelineAnchor[]; params: URLSearchParams }) {
+export function AnchorLinks({ anchors, params }: { anchors: TimelineAnchor[]; params: URLSearchParams }) {
   if (!anchors.length) return <p className="pw-summary-description">No source anchor recorded.</p>;
   return <ul className="pw-summary-description">{anchors.map((anchor, i) => {
     const quote = typeof anchor.stored.exact_text === "string" ? anchor.stored.exact_text : "";

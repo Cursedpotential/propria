@@ -83,7 +83,6 @@ x-superindex-env: &superindex-env
   INTAKE_MANIFEST_WRITE_CREDENTIALS: ${INTAKE_MANIFEST_WRITE_CREDENTIALS:-/run/secrets/casebible-b2.json}
 
   # What a message export / AI chat export / archive does (owner 2026-10-02).
-  INTAKE_CONVERSATION_MODE: ${INTAKE_CONVERSATION_MODE:-chunk}
   INTAKE_AI_CHAT_MODE: ${INTAKE_AI_CHAT_MODE:-route}
   INTAKE_CHUNKER: ${INTAKE_CHUNKER:-}
   INTAKE_CHUNK_OVERLAP_MESSAGES: ${INTAKE_CHUNK_OVERLAP_MESSAGES:-0}

@@ -114,7 +114,7 @@ function SourceMessagePages({ selection }: { selection: PreviewSelection }) {
         </aside>
       </div>
       <footer className="border-t px-4 py-2 text-xs text-pw-text-muted">
-        {query.data.truncation_reason ? "This page reached its preview limit." : query.data.next_cursor ? "More messages are available." : "End of preview."}
+        {query.data.truncation_reason ? "This page reached its preview limit." : query.data.next_cursor ? "More messages are available." : "First page only. Processing reads the whole file."}
       </footer>
     </>}
   </section>;

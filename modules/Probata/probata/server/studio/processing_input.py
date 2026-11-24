@@ -26,6 +26,36 @@ class ProcessingInput:
             raise HTTPException(404, "Created container not found")
         return stored_home_folder(row, container_id)
 
+    async def require_home(self, package_id: str) -> dict:
+        """Refuse (409) a package that is not in its home: processing starts only from the package's folder.
+
+        Matt 2026-11-23 17:03 (``docs/OWNER-RULES.md``; the 2026-11-18 08:54 ruling restated): once he approves a
+        package it is moved into ``<container home>/<package name>/``, and processing runs from there. This is a
+        correctness check, not an approval gate: the same placement status the Workbench shows
+        (``PlacementService.placement_status``: a file is placed only when its verified publication put it in its
+        package folder). Output: that status when ``package_status`` is ``placed``. Raises 409 with ``This package has
+        not been moved into its container yet`` and the state (``not_placed``, ``partial``, ``not_adopted``), 503
+        when placement is not registered. Byline: Claude Code · Opus 5.5 · 2026-11-23.
+        """
+        service = getattr(self.studio.app.state, "placement_service", None)
+        if service is None:
+            raise HTTPException(503, "Container placement is unavailable, so the package's home cannot be checked")
+        from propria_containerkit.membership import MembershipError
+
+        try:
+            status = await service.placement_status(package_id=package_id, limit=1)
+        except MembershipError as exc:
+            raise HTTPException(409, f"This package has not been moved into its container yet: {exc}") from None
+        if isinstance(status, dict) and status.get("package_status") == "placed":
+            return status
+        state = status.get("package_status") if isinstance(status, dict) else None
+        row = next((p for p in (status or {}).get("packages", []) if p.get("package_id") == package_id), {})
+        home = ((status or {}).get("home") or {}).get("prefix") or "its container home"
+        raise HTTPException(409, f"This package has not been moved into its container yet (placement state: "
+                                 f"{state or 'unknown'}; {row.get('placed', 0)} of {row.get('files', 0)} files are "
+                                 f"in its package folder under {home}). Processing starts only from the package's "
+                                 f"home: approve adding it to the container, which moves it, then process it.")
+
     async def read(self, package_id: str) -> dict:
         """Read and HEAD-verify exact current locations without rewriting saved source identity.
 
@@ -48,6 +78,7 @@ class ProcessingInput:
         filesystem = getattr(studio.app.state, "container_filesystem", None)
         if filesystem is None:
             raise HTTPException(503, "Container source-location resolver is unavailable")
+        await self.require_home(package_id)
         # A member with no exact B2 version anywhere (placement record or Unity row) is refused by original_sources
         # with each member's reason, including the reason adoption recorded (``unpinned_reason``). A member adopted
         # before pinning existed but located through its placement record is processed (task studio, 2026-11-16).
@@ -80,6 +111,7 @@ class ProcessingInput:
                         "byte_length": location["size"],
                         "record_pointer": source.get("internal_locator"),
                         "role": "container_source",
+                        "adopted_role": association.get("role"),
                         "membership_source": source,
                         "location_receipt": original.get("location_receipt"),
                         "membership_revision": selected["membership_revision"],
@@ -88,6 +120,7 @@ class ProcessingInput:
                 )
         if not members:
             raise HTTPException(409, "Adopted package has no included source associations")
+        identity = package.get("identity") or {}
         return {
             "contract": "container-studio.processing-input/v1",
             "container_id": cid,
@@ -95,6 +128,7 @@ class ProcessingInput:
             "home_folder": await self.home_folder(cid),
             "package_id": package_id,
             "membership_revision": selected["membership_revision"],
+            "thread_identity": {key: identity[key] for key in ("thread_path", "account_id") if identity.get(key)},
             "members": members,
         }
 

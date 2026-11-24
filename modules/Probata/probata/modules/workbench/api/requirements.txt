@@ -13,6 +13,7 @@ pyarrow>=18.0.0
 # Match the platform NumPy pin for bounded server-side vector-map projection.
 numpy==2.5.2
 httpx>=0.27.0
+pyyaml==6.0.3
 # DF-30 (Claude Code · Opus 5.5 · 2026-09-28): verifies Authentik machine-client JWTs against JWKS
 PyJWT[crypto]>=2.10,<3
 psycopg[binary]>=3.2,<4

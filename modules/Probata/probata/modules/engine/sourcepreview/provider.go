@@ -51,6 +51,18 @@ func NewProvider(stores objectstores.Stores, legacy map[string]string) (*Provide
 // Inputs: source locator, expected ETag/version and absolute offset. Outputs: exact source pins and stream.
 // Effects: one HEAD and one conditional Range GET; choose only for pre-ingestion inspection, with no source writes.
 func (p *Provider) Open(ctx context.Context, request Request, offset int64) (Source, io.ReadCloser, error) {
+	return p.open(ctx, request, offset, true)
+}
+
+// OpenStream opens the whole pinned object as one stream, for a reader that stops on its own (the SBV first page
+// closes it after its last message, so only what it read is transferred).
+// Inputs: source locator and expected ETag/version. Outputs: exact source pins and stream.
+// Effects: one HEAD and one conditional GET; no source writes. Byline: Claude Code · Opus 5.5 · 2026-11-23.
+func (p *Provider) OpenStream(ctx context.Context, request Request) (Source, io.ReadCloser, error) {
+	return p.open(ctx, request, 0, false)
+}
+
+func (p *Provider) open(ctx context.Context, request Request, offset int64, ranged bool) (Source, io.ReadCloser, error) {
 	u, err := url.Parse(request.SourceRef)
 	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || request.ExpectedETag == "" || len(request.ExpectedETag) > 512 || len(request.VersionID) > 512 {
 		return Source{}, nil, ErrInvalid
@@ -84,10 +96,13 @@ func (p *Provider) Open(ctx context.Context, request Request, offset int64) (Sou
 	}
 	source := Source{SourceRef: request.SourceRef, ETag: aws.ToString(head.ETag), VersionID: aws.ToString(head.VersionId), ByteLength: *head.ContentLength}
 	end := offset + MaxScanBytes - 1
-	if end >= source.ByteLength {
+	if end >= source.ByteLength || !ranged {
 		end = source.ByteLength - 1
 	}
-	input := &s3.GetObjectInput{Bucket: aws.String(u.Host), Key: aws.String(key), IfMatch: aws.String(source.ETag), Range: aws.String(fmt.Sprintf("bytes=%d-%d", offset, end))}
+	input := &s3.GetObjectInput{Bucket: aws.String(u.Host), Key: aws.String(key), IfMatch: aws.String(source.ETag)}
+	if ranged {
+		input.Range = aws.String(fmt.Sprintf("bytes=%d-%d", offset, end))
+	}
 	if source.VersionID != "" {
 		input.VersionId = aws.String(source.VersionID)
 	}
@@ -98,7 +113,7 @@ func (p *Provider) Open(ctx context.Context, request Request, offset int64) (Sou
 	if out.Body == nil {
 		return Source{}, nil, ErrUnavailable
 	}
-	if aws.ToString(out.ETag) != source.ETag || source.VersionID != "" && aws.ToString(out.VersionId) != source.VersionID || out.ContentLength == nil || *out.ContentLength != end-offset+1 || aws.ToString(out.ContentRange) != fmt.Sprintf("bytes %d-%d/%d", offset, end, source.ByteLength) {
+	if aws.ToString(out.ETag) != source.ETag || source.VersionID != "" && aws.ToString(out.VersionId) != source.VersionID || out.ContentLength == nil || *out.ContentLength != end-offset+1 || ranged && aws.ToString(out.ContentRange) != fmt.Sprintf("bytes %d-%d/%d", offset, end, source.ByteLength) {
 		out.Body.Close()
 		return Source{}, nil, ErrChanged
 	}
